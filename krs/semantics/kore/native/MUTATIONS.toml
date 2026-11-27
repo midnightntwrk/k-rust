@@ -385,11 +385,23 @@ misunderstanding = "owise{}() beside priority attributes that state two or more 
 
 [[mutation]]
 id = "opens-wherever-the-form-stands"
-misunderstanding = "an axiom of kk:t409-priority-not-numeral's form leaves the closure at its sort open wherever it stands at the start's sort, alone included: the narrowed open predicate badBears replaced by \"the form stands at the sort\", the consequence of the not-a-rule reading the entry once had. native/controls/c1-t409-alone has such an axiom alone at its sort, so it kills it. Restated for KD-PRIO: the mutation once also replaced formMeets by the form's presence, so that t410's and t424's forms opened wherever they stood (c2 to c5 killed that half). Under the registry's decided defaults neither point is an end kore.k reaches (kore.k section 2, ruleNum), so that edit changed no end but ticketPrioPair's, which no program reached; it is dropped, and the mutation is t409's alone. KD-T400 has since retired that ticket and removed formMeets with it"
+misunderstanding = "an axiom of kk:t409-priority-not-numeral's form leaves the closure at its sort open wherever it stands at the start's sort, alone included: the narrowed open predicate badBears replaced by \"the form stands at the sort\", the consequence of the not-a-rule reading the entry once had. native/controls/c1-t409-alone has such an axiom alone at its sort, so it kills it. Restated for KD-PRIO: the mutation once also replaced formMeets by the form's presence, so that t410's and t424's forms opened wherever they stood (c2 to c5 killed that half). Under the registry's decided defaults neither point is an end kore.k reaches (kore.k section 2, ruleNum), so that edit changed no end but ticketPrioPair's, which no program reached; it is dropped, and the mutation is t409's alone. KD-T400 has since retired that ticket and removed formMeets with it. Restated for KDRULESITE (k-rust-a8's ruling): prepareAt no longer answers open at badBears, but runs the decided default unstated's classes of the rule's number (ruleOrders, orderEnds), and alone at its sort the rule has one class, so the badBears edit alone changed no end (c1 ends {b} either way). The mutation is now the point left open wherever the form stands: badBears widened as before, and the classes' rule of prepareAt answering open(kk:t409-priority-not-numeral). c1 kills it (open against {b}), as do c185-t409-rule-orders-differ (open against refused) and c186-t409-rule-orders-agree (open against {b})"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule badBears(Rs) => anyNum(Rs, badNum) andBool size(Rs) >=Int 2"
   replace = "rule badBears(Rs) => anyNum(Rs, badNum)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule prepareAt(Sy, At, Rs) => ruleOrders(Rs)"
+  replace = "rule prepareAt(Sy, At, Rs) => stopWith(open(SetItem(priorityNotNumeral())))"
+
+[[mutation]]
+id = "t409-rule-unread-is-50-taken"
+misunderstanding = "kk:t409-priority-not-numeral's reading unread-is-50 is taken at a rewrite axiom beside another at the start's sort: a priority attribute that states no natural number indicates no priority, and the rule has 50 (against the registry's decided default unstated, parameter priority-not-a-numeral: the rule has a natural number no sentence names, fixed by each interpretation, whose classes against the other rules' numbers are each run; KDRULESITE, k-rust-a8's ruling). The edit is rule [t409-unstated-rule], whose classes become unread-is-50's one number. native/controls/c185-t409-rule-orders-differ kills it (r = a => b with priority{}(\"-1\") beside q = a => c at 50: the default's classes end {b}, {b, c} and {c}, refused naming kk:t409; taken, r and q tie at 50 and the end is {b, c})"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule [t409-unstated-rule]: orderNums(Rs) => allInts(classes(sortInts(fixedNums(Rs), .List)) ListItem(0), .List)"
+  replace = "rule [t409-unstated-rule]: orderNums(_) => ListItem(50)"
 
 [[mutation]]
 id = "t409-unread-is-50-taken"
