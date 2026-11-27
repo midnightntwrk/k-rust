@@ -2040,6 +2040,70 @@ fn a_set_holding_an_element_twice_matches_nothing() {
     ));
 }
 
+/// At a `SET.Set` sort that is not the library's (`SetSortKind::Other`), a set holding an
+/// element twice matches nothing only under the reading `hook-carries` of hook-at-declared-sort;
+/// under `dedup` it is the set holding the element once. So the pattern `{X, a}` whose `X` the
+/// substitution makes `a` refutes the match where a default-mode scope takes that reading,
+/// recording it, and work that takes no reading leaves the match undecided. The library's Set
+/// ([`a_set_holding_an_element_twice_matches_nothing`]) refutes it in every mode, with no reading.
+#[test]
+fn a_repeated_element_at_another_set_sort_refutes_only_under_hook_carries() {
+    use k_rust_backend::open_point::{OpenPoint, ParameterReading, ReadingMode, ReadingScope};
+    let other = Arc::new(k_rust_backend::term::SetDefinition {
+        set_kind: k_rust_backend::term::SetSortKind::Other,
+        ..(*set_definition()).clone()
+    });
+    let element = domain_value(Sort::simple("SetElement"), "a");
+    let pair = Arc::new(Symbol::constructor(
+        "pair",
+        vec![Sort::simple("SetElement"), Sort::simple("SetSort")],
+        sort(),
+    ));
+    let x = var("X", Sort::simple("SetElement"));
+    let pair_of = |definition: &Arc<k_rust_backend::term::SetDefinition>, first, elements| {
+        Term::application(
+            pair.clone(),
+            Vec::new(),
+            vec![first, Term::set(definition.clone(), elements, None)],
+        )
+    };
+    let pattern = |definition| pair_of(definition, x.clone(), vec![x.clone(), element.clone()]);
+    let subject = |definition| pair_of(definition, element.clone(), vec![element.clone()]);
+    let matched = |definition| {
+        match_terms(
+            MatchMode::Rewrite,
+            &sort_graph(),
+            &pattern(definition),
+            &subject(definition),
+        )
+    };
+
+    assert!(matches!(matched(&other), MatchResult::Indeterminate { .. }));
+    let scope = ReadingScope::enter(ReadingMode::Default);
+    assert!(matches!(
+        matched(&other),
+        MatchResult::Failed(FailReason::DuplicateKeys(found, _)) if found == element
+    ));
+    assert_eq!(
+        scope.readings(),
+        [ParameterReading {
+            parameter: OpenPoint::HOOK_AT_DECLARED_SORT.parameter,
+            reading: "hook-carries",
+        }]
+    );
+    drop(scope);
+
+    // The contrast: at the library's Set the repeat refutes the match in strict mode too, and no
+    // reading is taken.
+    let scope = ReadingScope::enter(ReadingMode::Strict);
+    assert!(matches!(
+        matched(&set_definition()),
+        MatchResult::Failed(FailReason::DuplicateKeys(found, _)) if found == element
+    ));
+    assert_eq!(scope.readings(), []);
+    assert_eq!(scope.opened(), None);
+}
+
 #[test]
 fn reports_duplicate_map_keys() {
     let definition = map_definition();

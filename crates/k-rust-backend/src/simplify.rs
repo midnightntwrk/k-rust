@@ -14394,6 +14394,11 @@ mod tests {
     /// left as the membership.
     #[test]
     fn membership_in_a_set_of_written_elements_is_equality_with_one_of_them() {
+        // `SortSet` declares its element at `SortInt`, not `KItem`, so it is no library Set
+        // (`SetSortKind::Other`): the definedness of `S` (its elements pairwise different) is
+        // the reading `hook-carries` of hook-at-declared-sort, which a default-mode scope takes,
+        // recording it (`definedness::repeat_reading_stated`).
+        let scope = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         let source = r#"[]
             module MAIN
                 hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
@@ -14472,6 +14477,13 @@ mod tests {
         assert_eq!(
             membership(k, &open, true),
             vec![Predicate::Term(open_membership)]
+        );
+        assert_eq!(
+            scope.readings(),
+            vec![crate::open_point::ParameterReading::of(
+                crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT,
+                crate::open_point::HOOK_CARRIES,
+            )]
         );
     }
 

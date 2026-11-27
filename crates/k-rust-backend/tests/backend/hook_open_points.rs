@@ -3393,3 +3393,319 @@ mod cell_set_overlap {
         }
     }
 }
+
+/// The two places where a set's elements are read as distinct by the Set sort's nilpotence: a
+/// set's definedness, which states its elements pairwise different, and a match of a set
+/// pattern whose elements the substitution so far makes equal, which fails. At the library's Set
+/// sort (`SortSet`, its element declared at `KItem`) the concatenation of sets with an element in
+/// common has no value (kk:t35-set-concat-overlap), so both are K's text and take no reading. At
+/// `SortISet`, whose element is declared at `Int`, that is the reading `hook-carries` of
+/// hook-at-declared-sort (kk:t207-hook-result-sort (7)): under `dedup` such a set holds the
+/// element once.
+mod set_overlap_readings {
+    use std::sync::Arc;
+
+    use k_rust_backend::definition::BackendDefinition;
+    use k_rust_backend::open_point::{GapCause, OpenPoint, ReadingMode};
+    use k_rust_backend::rewrite::{ExecutionOptions, Pattern};
+    use k_rust_backend::rule::Predicate;
+    use k_rust_kore::kore::parser::parse_definition;
+
+    use crate::support::internal_term;
+
+    const SETS: &str = r#"
+  sort SortKItem{} []
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  axiom{R} \exists{R}(Value:SortKItem{},
+      \equals{SortKItem{}, R}(Value:SortKItem{}, inj{SortInt{}, SortKItem{}}(From:SortInt{})))
+      [subsort{SortInt{}, SortKItem{}}()]
+  hooked-sort SortSet{}
+    [hook{}("SET.Set"), unit{}(setUnit{}()), element{}(setItem{}()), concat{}(setConcat{}())]
+  hooked-symbol setUnit{}() : SortSet{} [function{}(), total{}(), hook{}("SET.unit")]
+  hooked-symbol setItem{}(SortKItem{}) : SortSet{} [function{}(), total{}(), hook{}("SET.element")]
+  hooked-symbol setConcat{}(SortSet{}, SortSet{}) : SortSet{}
+    [function{}(), hook{}("SET.concat"), assoc{}(), comm{}(), idem{}()]
+  hooked-sort SortISet{}
+    [hook{}("SET.Set"), unit{}(isetUnit{}()), element{}(isetItem{}()), concat{}(isetConcat{}())]
+  hooked-symbol isetUnit{}() : SortISet{} [function{}(), total{}(), hook{}("SET.unit")]
+  hooked-symbol isetItem{}(SortInt{}) : SortISet{} [function{}(), total{}(), hook{}("SET.element")]
+  hooked-symbol isetConcat{}(SortISet{}, SortISet{}) : SortISet{}
+    [function{}(), hook{}("SET.concat"), assoc{}(), comm{}(), idem{}()]
+  sort SortC{} []
+  symbol done{}() : SortC{} [constructor{}()]
+  symbol pickK{}(SortInt{}, SortSet{}) : SortC{} [constructor{}()]
+  symbol pickI{}(SortInt{}, SortISet{}) : SortC{} [constructor{}()]
+  symbol mkK{}(SortInt{}, SortInt{}) : SortC{} [constructor{}()]
+  symbol mkI{}(SortInt{}, SortInt{}) : SortC{} [constructor{}()]
+  symbol builtK{}(SortSet{}) : SortC{} [constructor{}()]
+  symbol builtI{}(SortISet{}) : SortC{} [constructor{}()]
+  axiom{} \rewrites{SortC{}}(
+    \and{SortC{}}(pickK{}(X:SortInt{}, setConcat{}(setItem{}(inj{SortInt{}, SortKItem{}}(X:SortInt{})),
+      setItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1"))))), \top{SortC{}}()),
+    done{}()) [label{}("pick-k")]
+  axiom{} \rewrites{SortC{}}(
+    \and{SortC{}}(pickI{}(X:SortInt{}, isetConcat{}(isetItem{}(X:SortInt{}),
+      isetItem{}(\dv{SortInt{}}("1")))), \top{SortC{}}()),
+    done{}()) [label{}("pick-i")]
+  axiom{} \rewrites{SortC{}}(
+    \and{SortC{}}(mkK{}(X:SortInt{}, Y:SortInt{}), \top{SortC{}}()),
+    builtK{}(setConcat{}(setItem{}(inj{SortInt{}, SortKItem{}}(X:SortInt{})),
+      setItem{}(inj{SortInt{}, SortKItem{}}(Y:SortInt{}))))) [label{}("mk-k")]
+  axiom{} \rewrites{SortC{}}(
+    \and{SortC{}}(mkI{}(X:SortInt{}, Y:SortInt{}), \top{SortC{}}()),
+    builtI{}(isetConcat{}(isetItem{}(X:SortInt{}), isetItem{}(Y:SortInt{})))) [label{}("mk-i")]
+"#;
+
+    fn definition() -> BackendDefinition {
+        let source = format!("[]\nmodule MAIN\n{SETS}\nendmodule []\n");
+        let syntax = parse_definition(&source).expect("the definition parses");
+        BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads")
+    }
+
+    /// A leaf: its term and constraints, printed, its readings, and the point it stopped at.
+    type Leaf = (
+        String,
+        Vec<String>,
+        Vec<(&'static str, &'static str)>,
+        Option<OpenPoint>,
+    );
+
+    fn leaves(result: &k_rust_backend::rewrite::ExecutionResult) -> Vec<Leaf> {
+        let mut leaves = result
+            .leaves
+            .iter()
+            .map(|leaf| {
+                (
+                    format!("{:?}", leaf.pattern.term),
+                    leaf.pattern
+                        .constraints
+                        .iter()
+                        .map(|constraint| format!("{constraint:?}"))
+                        .collect(),
+                    leaf.readings()
+                        .iter()
+                        .map(|reading| (reading.parameter, reading.reading))
+                        .collect(),
+                    match &leaf.halt_reason {
+                        k_rust_backend::rewrite::HaltReason::Indeterminate(
+                            k_rust_backend::rewrite::IndeterminateReason::OpenPoint {
+                                point, ..
+                            },
+                        ) => Some(*point),
+                        _ => None,
+                    },
+                )
+            })
+            .collect::<Vec<_>>();
+        leaves.sort();
+        leaves
+    }
+
+    fn run(definition: &BackendDefinition, initial: &str, mode: ReadingMode) -> Vec<Leaf> {
+        leaves(&crate::support::execute_checking_explore(
+            definition,
+            Pattern {
+                term: internal_term(definition, initial),
+                constraints: Vec::new(),
+            },
+            ExecutionOptions {
+                reading_mode: mode,
+                ..ExecutionOptions::default()
+            },
+            &k_rust_backend::smt::NoSolver,
+        ))
+    }
+
+    /// What an Explore run gives: its leaves, the point it first needed, and its gaps' (point,
+    /// reading, cause).
+    type Explored = (
+        Vec<Leaf>,
+        Option<OpenPoint>,
+        Vec<(OpenPoint, &'static str, GapCause)>,
+    );
+
+    fn explored(
+        definition: &BackendDefinition,
+        initial: &str,
+        assignment: &[(&str, &str)],
+    ) -> Explored {
+        let (result, needed, gaps) = crate::support::execute_explored(
+            definition,
+            Pattern {
+                term: internal_term(definition, initial),
+                constraints: Vec::new(),
+            },
+            ExecutionOptions::default(),
+            assignment,
+        );
+        (
+            leaves(&result),
+            needed,
+            gaps.iter()
+                .map(|gap| (gap.point, gap.reading, gap.cause))
+                .collect(),
+        )
+    }
+
+    fn int(value: i64) -> String {
+        format!(r#"\dv{{SortInt{{}}}}("{value}")"#)
+    }
+
+    const POINT: OpenPoint = OpenPoint::HOOK_AT_DECLARED_SORT;
+    const CARRIES: (&str, &str) = ("hook-at-declared-sort", "hook-carries");
+
+    fn printed(definition: &BackendDefinition, source: &str) -> String {
+        format!("{:?}", internal_term(definition, source))
+    }
+
+    fn sorted(mut leaves: Vec<Leaf>) -> Vec<Leaf> {
+        leaves.sort();
+        leaves
+    }
+
+    /// `pick-i`'s pattern `pickI(X, {X, 1})` against `pickI(1, {1})`: the substitution so far
+    /// makes the pattern's set hold `1` twice. Under `hook-carries` that set is `\bottom`, so the
+    /// rule does not apply and the run ends at the start, a default-mode run recording the
+    /// reading; under `dedup` it is `{1}`, which the subject is. A strict run stops at the step,
+    /// naming the point; an Explore run with nothing assigned needs it, one assigning `dedup` or
+    /// `rest` records a gap, and one assigning `hook-carries` reads it. The contrast: `pick-k`,
+    /// the same rule at the library's Set, does not apply in every mode, taking no reading
+    /// (kk:t35-set-concat-overlap).
+    #[test]
+    fn a_set_pattern_the_substitution_makes_repeat_an_element_is_the_point() {
+        let definition = definition();
+        let initial = format!("pickI{{}}({}, isetItem{{}}({}))", int(1), int(1));
+        let start = printed(&definition, &initial);
+        assert_eq!(
+            run(&definition, &initial, ReadingMode::Strict),
+            [(start.clone(), vec![], vec![], Some(POINT))]
+        );
+        assert_eq!(
+            run(&definition, &initial, ReadingMode::Default),
+            [(start.clone(), vec![], vec![CARRIES], None)]
+        );
+        assert_eq!(
+            explored(&definition, &initial, &[]),
+            (
+                vec![(start.clone(), vec![], vec![], Some(POINT))],
+                Some(POINT),
+                vec![]
+            )
+        );
+        for (reading, cause) in [
+            ("dedup", GapCause::NotComputed),
+            ("rest", GapCause::NamesNoValue),
+        ] {
+            assert_eq!(
+                explored(&definition, &initial, &[(POINT.parameter, reading)]),
+                (
+                    vec![(
+                        start.clone(),
+                        vec![],
+                        vec![(POINT.parameter, reading)],
+                        Some(POINT)
+                    )],
+                    None,
+                    vec![(POINT, reading, cause)]
+                ),
+                "{reading}"
+            );
+        }
+        assert_eq!(
+            explored(&definition, &initial, &[CARRIES]),
+            (vec![(start, vec![], vec![CARRIES], None)], None, vec![])
+        );
+
+        let library = format!(
+            "pickK{{}}({}, setItem{{}}(inj{{SortInt{{}}, SortKItem{{}}}}({})))",
+            int(1),
+            int(1)
+        );
+        let start = printed(&definition, &library);
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            assert_eq!(
+                run(&definition, &library, mode),
+                [(start.clone(), vec![], vec![], None)],
+                "{mode:?}"
+            );
+        }
+    }
+
+    /// `mk-i` builds `{A, B}` at `SortISet` from `mkI(A, B)`. Under `hook-carries` that set is
+    /// defined where `A` and `B` differ, so a default-mode run splits on `A = B`, recording the
+    /// reading; under `dedup` it is defined at `A = B` too. A strict run takes no reading: the
+    /// set's definedness is one opaque `\ceil`, on which the step splits, the successor's
+    /// `\ceil` implied by its term. So does an Explore run with nothing assigned (a symbolic
+    /// decider's weaker statement holds in every reading, so no step depends on the point); one
+    /// assigning `dedup` or `rest` records a gap, and one assigning `hook-carries` reads it. The
+    /// contrast: `mk-k` builds the set at the library's Set, where the split on `A = B` is K's
+    /// text in every mode, with no reading (kk:t35-set-concat-overlap).
+    #[test]
+    fn a_set_of_elements_not_shown_distinct_is_defined_under_hook_carries_only() {
+        let definition = definition();
+        let (a, b) = (
+            internal_term(&definition, "A:SortInt{}"),
+            internal_term(&definition, "B:SortInt{}"),
+        );
+        let equal = Predicate::Equals(a, b);
+        let distinct = format!("{:?}", Predicate::Not(Arc::new(equal.clone())));
+        let equal = format!("{equal:?}");
+        let initial = "mkI{}(A:SortInt{}, B:SortInt{})";
+        let set = "isetConcat{}(isetItem{}(A:SortInt{}), isetItem{}(B:SortInt{}))";
+        let (start, built) = (
+            printed(&definition, initial),
+            printed(&definition, &format!("builtI{{}}({set})")),
+        );
+        let read = sorted(vec![
+            (built.clone(), vec![distinct.clone()], vec![CARRIES], None),
+            (start.clone(), vec![equal.clone()], vec![CARRIES], None),
+        ]);
+        let opaque = format!(
+            "{:?}",
+            Predicate::Not(Arc::new(Predicate::Ceil(internal_term(&definition, set))))
+        );
+        let withheld = sorted(vec![
+            (built, vec![], vec![], None),
+            (start, vec![opaque], vec![], None),
+        ]);
+        assert_eq!(run(&definition, initial, ReadingMode::Default), read);
+        assert_eq!(run(&definition, initial, ReadingMode::Strict), withheld);
+        assert_eq!(
+            explored(&definition, initial, &[]),
+            (withheld.clone(), None, vec![])
+        );
+        for (reading, cause) in [
+            ("dedup", GapCause::NotComputed),
+            ("rest", GapCause::NamesNoValue),
+        ] {
+            assert_eq!(
+                explored(&definition, initial, &[(POINT.parameter, reading)]),
+                (withheld.clone(), None, vec![(POINT, reading, cause)]),
+                "{reading}"
+            );
+        }
+        assert_eq!(
+            explored(&definition, initial, &[CARRIES]),
+            (read, None, vec![])
+        );
+
+        let library = "mkK{}(A:SortInt{}, B:SortInt{})";
+        let split = sorted(vec![
+            (
+                printed(
+                    &definition,
+                    "builtK{}(setConcat{}(setItem{}(inj{SortInt{}, SortKItem{}}(A:SortInt{})), \
+                     setItem{}(inj{SortInt{}, SortKItem{}}(B:SortInt{}))))",
+                ),
+                vec![distinct],
+                vec![],
+                None,
+            ),
+            (printed(&definition, library), vec![equal], vec![], None),
+        ]);
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            assert_eq!(run(&definition, library, mode), split, "{mode:?}");
+        }
+    }
+}
