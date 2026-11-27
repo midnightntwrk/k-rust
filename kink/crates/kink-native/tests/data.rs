@@ -1200,7 +1200,9 @@ fn the_data_judgement_kink_reads_is_pinned() {
 /// `injective`, of the same signature and over the same arguments, is `FreeConstructor`, free,
 /// and its pairs are decomposed: `c(X)` against `c(Y)` is equal exactly if `X = Y`, and
 /// `c(z)` against `c(s(z))` is a clash. The control rules out the other routes to
-/// `Indeterminate` (the sorts, the variables, the stack), so the difference is the head's.
+/// `Indeterminate` (the sorts, the variables, the stack), and `f(X)` against itself is `Equal`
+/// for every head, which `relate` answers only after admitting both sides, so each head's
+/// applications reach the unifier and the difference is the head's.
 #[test]
 fn a_function_declared_injective_is_no_constructor_head() {
     use k_rust_backend::smt::NoSolver;
@@ -1247,6 +1249,7 @@ fn a_function_declared_injective_is_no_constructor_head() {
     let relate = |name: &str| {
         let head = |argument| support::app(name, vec![argument]);
         [
+            relations.relate(&path, &[], &head(nat("X")), &head(nat("X"))),
             relations.relate(&path, &[], &head(nat("X")), &head(nat("Y"))),
             relations.relate(&path, &[], &head(z()), &head(s(z()))),
         ]
@@ -1271,8 +1274,12 @@ fn a_function_declared_injective_is_no_constructor_head() {
         assert!(!is_free_constructor(&definition, name), "{name}");
         assert_eq!(
             relate(name),
-            [const { RelationDecision::Indeterminate }; 2],
-            "{name}: no decomposition and no clash on `injective`"
+            [
+                RelationDecision::Equal,
+                RelationDecision::Indeterminate,
+                RelationDecision::Indeterminate,
+            ],
+            "{name}: admitted, but no decomposition and no clash on `injective`"
         );
     }
     let constructor = &definition.symbols().get("Lblcons").unwrap().attributes;
@@ -1281,6 +1288,7 @@ fn a_function_declared_injective_is_no_constructor_head() {
     assert_eq!(
         relate("Lblcons"),
         [
+            RelationDecision::Equal,
             RelationDecision::EqualIf(vec![TermRelation {
                 left: nat("X"),
                 right: nat("Y"),
