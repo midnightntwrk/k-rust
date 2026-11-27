@@ -27,7 +27,7 @@ use k_rust_backend::{
     stop::{CancellationToken, Stop, StopCause, Stoppable},
     substitution::Substitution,
     term::{
-        Sort, Term, TermKind, Variable,
+        HeadRole, Sort, Term, TermKind, Variable,
         names::{VariableProvenance, encode_variable_name},
     },
     timeout::StepTimeoutMode,
@@ -740,11 +740,75 @@ fn rewrite_coverage_definition() -> BackendDefinition {
         .expect("coverage fixture should internalize")
 }
 
+/// The anywhere heads of the coverage fixtures, each declared `[anywhere{}(), injective{}()]`
+/// beside its one-value sentence: `box` and `overloadedList` in `rewrite-coverage.kore`, `heat`
+/// in the cell-map and cell-set ones.
+const REWRITE_COVERAGE_HEADS: [&str; 2] = ["box", "overloadedList"];
+const CELL_COVERAGE_HEADS: [&str; 1] = ["heat"];
+
+/// The rigid contrast of a coverage fixture: `source` with each head it declares
+/// `[anywhere{}(), injective{}()]` declared with `functional{}()` beside those attributes, and
+/// nothing else changed.
+///
+/// The fixtures' heads are plain (neither `function` nor `functional`), and `anywhere{}()` adds
+/// no sentence (`kk:t490`), so under the never-rigid ruling their normal forms are not rigid: a
+/// rule's pattern rooted at one is neither refuted by another root nor decomposed, and the
+/// heating rule (priority 40) stays open on every cell, ahead of the rules below it. With
+/// `functional{}()` beside `anywhere{}()` the head is the rigid equation head, whose readings
+/// the heating and lookup tests are about; the fixture modules themselves stay as they are,
+/// since other tests read them.
+fn rigid_coverage_definition(source: &str, module: &str, heads: &[&str]) -> BackendDefinition {
+    let source = source.replace(
+        "[anywhere{}(), injective{}()]",
+        "[functional{}(), anywhere{}(), injective{}()]",
+    );
+    let syntax = parse_definition(&source).expect("rigid coverage definition should parse");
+    let definition = BackendDefinition::internalize(&syntax, module)
+        .expect("rigid coverage definition should internalize");
+    assert_rigid_heads(&definition, heads, true);
+    definition
+}
+
+/// Asserts that each of `heads` has rigid normal forms exactly when `rigid`.
+fn assert_rigid_heads(definition: &BackendDefinition, heads: &[&str], rigid: bool) {
+    for head in heads {
+        let attributes = &definition.symbols()[*head].attributes;
+        assert_eq!(attributes.head_role(), HeadRole::EquationHead, "{head}");
+        assert_eq!(attributes.has_rigid_normal_forms(), rigid, "{head}");
+    }
+}
+
+/// Whether `result` is the step left open at the plain-head heating rule: the rule's pattern
+/// `heat(HOLE, K1)` (or `box(E)`) is not refuted against a cell's head, and the equality it
+/// leaves is a condition only a solver could decide, which `NoSolver` does not.
+fn left_open_at(result: &RewriteResult, rule: &str) -> bool {
+    matches!(
+        result,
+        RewriteResult::Indeterminate {
+            reason: IndeterminateReason::Smt {
+                rule_id,
+                error: SmtError::Unavailable,
+            },
+            ..
+        } if rule_id == rule
+    )
+}
+
 fn cell_map_coverage_definition() -> BackendDefinition {
     let syntax = parse_definition(include_str!("../fixtures/cell-map-coverage.kore"))
         .expect("cell-map coverage fixture should parse");
-    BackendDefinition::internalize(&syntax, "CELL-MAP-COVERAGE")
-        .expect("cell-map coverage fixture should internalize")
+    let definition = BackendDefinition::internalize(&syntax, "CELL-MAP-COVERAGE")
+        .expect("cell-map coverage fixture should internalize");
+    assert_rigid_heads(&definition, &CELL_COVERAGE_HEADS, false);
+    definition
+}
+
+fn rigid_cell_map_coverage_definition() -> BackendDefinition {
+    rigid_coverage_definition(
+        include_str!("../fixtures/cell-map-coverage.kore"),
+        "CELL-MAP-COVERAGE",
+        &CELL_COVERAGE_HEADS,
+    )
 }
 
 fn cell_map_thread(definition: &BackendDefinition, key: &str, head: &str) -> Term {
@@ -781,8 +845,18 @@ fn cell_map_state(definition: &BackendDefinition, entries: &[Term]) -> Pattern {
 fn cell_set_coverage_definition() -> BackendDefinition {
     let syntax = parse_definition(include_str!("../fixtures/cell-set-coverage.kore"))
         .expect("cell-set coverage fixture should parse");
-    BackendDefinition::internalize(&syntax, "CELL-SET-COVERAGE")
-        .expect("cell-set coverage fixture should internalize")
+    let definition = BackendDefinition::internalize(&syntax, "CELL-SET-COVERAGE")
+        .expect("cell-set coverage fixture should internalize");
+    assert_rigid_heads(&definition, &CELL_COVERAGE_HEADS, false);
+    definition
+}
+
+fn rigid_cell_set_coverage_definition() -> BackendDefinition {
+    rigid_coverage_definition(
+        include_str!("../fixtures/cell-set-coverage.kore"),
+        "CELL-SET-COVERAGE",
+        &CELL_COVERAGE_HEADS,
+    )
 }
 
 fn cell_set_task(definition: &BackendDefinition, head: &str) -> Term {
@@ -814,20 +888,28 @@ fn cell_set_state(definition: &BackendDefinition, entries: &[Term]) -> Pattern {
     }
 }
 
+/// The heating rule's pattern `heat(HOLE, K1)` against a thread whose head is an injected
+/// integer or statement: with the rigid `heat` (`functional{}()` beside `anywhere{}()`) the
+/// match is impossible and the fallback applies. Re-expected for the fixture's plain `heat`
+/// under the never-rigid ruling (`anywhere{}()` adds no sentence, `kk:t490`): `heat(HOLE, K1)`
+/// is not refuted against `inj(0)`, so the heating rule stays open ahead of the fallback.
 #[test]
 fn cell_map_heating_rejects_rigid_heads_and_allows_a_lower_priority_rule() {
-    let definition = cell_map_coverage_definition();
     let int_head = r#"inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("0"))"#;
     let stmt_head = "inj{SortStmt{}, SortKItem{}}(stmt{}())";
+    let states = |definition: &BackendDefinition| {
+        [
+            vec![cell_map_thread(definition, "first", int_head)],
+            vec![
+                cell_map_thread(definition, "first", int_head),
+                cell_map_thread(definition, "second", stmt_head),
+            ],
+        ]
+        .map(|entries| cell_map_state(definition, &entries))
+    };
 
-    for entries in [
-        vec![cell_map_thread(&definition, "first", int_head)],
-        vec![
-            cell_map_thread(&definition, "first", int_head),
-            cell_map_thread(&definition, "second", stmt_head),
-        ],
-    ] {
-        let subject = cell_map_state(&definition, &entries);
+    let definition = rigid_cell_map_coverage_definition();
+    for subject in states(&definition) {
         let result = rewrite_step(&definition, &subject, &mut FreshCounter::default());
         let RewriteResult::Finished(applied) = result else {
             panic!("an impossible heating match must not block the fallback: {result:?}");
@@ -839,23 +921,39 @@ fn cell_map_heating_rejects_rigid_heads_and_allows_a_lower_priority_rule() {
         );
         assert!(applied.pattern.constraints.is_empty());
     }
+
+    let definition = cell_map_coverage_definition();
+    for subject in states(&definition) {
+        let result = rewrite_step(&definition, &subject, &mut FreshCounter::default());
+        assert!(left_open_at(&result, "heat"), "{result:?}");
+    }
 }
 
+/// With the rigid `heat`, the literal `heat(expA, expB)` selects its thread, and the other
+/// thread's injected integer is refuted. Re-expected for the fixture's plain `heat` under the
+/// never-rigid ruling (`kk:t490`): the injected integer is not refuted against
+/// `heat(HOLE, K1)`, so the step stays open at the heating rule.
 #[test]
 fn cell_map_heating_selects_the_entry_with_the_literal_anywhere_head() {
-    let definition = cell_map_coverage_definition();
-    let other = cell_map_thread(
-        &definition,
-        "first",
-        r#"inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("0"))"#,
-    );
-    let matching = cell_map_thread(
-        &definition,
-        "second",
-        "inj{SortExp{}, SortKItem{}}(heat{}(expA{}(), expB{}()))",
-    );
-    let subject = cell_map_state(&definition, &[other.clone(), matching]);
+    let state = |definition: &BackendDefinition| {
+        let other = cell_map_thread(
+            definition,
+            "first",
+            r#"inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("0"))"#,
+        );
+        let matching = cell_map_thread(
+            definition,
+            "second",
+            "inj{SortExp{}, SortKItem{}}(heat{}(expA{}(), expB{}()))",
+        );
+        (
+            cell_map_state(definition, &[other.clone(), matching]),
+            other,
+        )
+    };
 
+    let definition = rigid_cell_map_coverage_definition();
+    let (subject, other) = state(&definition);
     let result = rewrite_step(&definition, &subject, &mut FreshCounter::default());
     let RewriteResult::Finished(applied) = result else {
         panic!("the literal heating head should select exactly one cell: {result:?}");
@@ -875,21 +973,46 @@ fn cell_map_heating_selects_the_entry_with_the_literal_anywhere_head() {
         )
     );
     assert!(applied.pattern.constraints.is_empty());
+
+    let definition = cell_map_coverage_definition();
+    let (subject, _) = state(&definition);
+    let result = rewrite_step(&definition, &subject, &mut FreshCounter::default());
+    assert!(left_open_at(&result, "heat"), "{result:?}");
 }
 
+/// The Set-cell form of the two cell-map tests above: with the rigid `heat`, injected integer and
+/// statement heads are refuted (the fallback applies) and the literal head selects its element.
+/// Re-expected for the fixture's plain `heat` under the never-rigid ruling (`kk:t490`): neither
+/// the integer head nor the constructor `expA` is refuted against `heat(HOLE, K1)`, so every
+/// state stays open at the heating rule.
 #[test]
 fn cell_set_heating_rejects_rigid_heads_and_selects_the_literal_anywhere_head() {
-    let definition = cell_set_coverage_definition();
     let int_head = r#"inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("0"))"#;
     let stmt_head = "inj{SortStmt{}, SortKItem{}}(stmt{}())";
-    for entries in [
-        vec![cell_set_task(&definition, int_head)],
-        vec![
-            cell_set_task(&definition, int_head),
-            cell_set_task(&definition, stmt_head),
-        ],
-    ] {
-        let subject = cell_set_state(&definition, &entries);
+    let impossible = |definition: &BackendDefinition| {
+        [
+            vec![cell_set_task(definition, int_head)],
+            vec![
+                cell_set_task(definition, int_head),
+                cell_set_task(definition, stmt_head),
+            ],
+        ]
+        .map(|entries| cell_set_state(definition, &entries))
+    };
+    let literal = |definition: &BackendDefinition| {
+        let other = cell_set_task(definition, "inj{SortExp{}, SortKItem{}}(expA{}())");
+        let matching = cell_set_task(
+            definition,
+            "inj{SortExp{}, SortKItem{}}(heat{}(expA{}(), expB{}()))",
+        );
+        (
+            cell_set_state(definition, &[other.clone(), matching]),
+            other,
+        )
+    };
+
+    let definition = rigid_cell_set_coverage_definition();
+    for subject in impossible(&definition) {
         let result = rewrite_step(&definition, &subject, &mut FreshCounter::default());
         let RewriteResult::Finished(applied) = result else {
             panic!("an impossible Set-cell heating match must allow the fallback: {result:?}");
@@ -897,13 +1020,7 @@ fn cell_set_heating_rejects_rigid_heads_and_selects_the_literal_anywhere_head() 
         assert_eq!(applied.unique_id, "fallback");
         assert!(applied.pattern.constraints.is_empty());
     }
-
-    let other = cell_set_task(&definition, "inj{SortExp{}, SortKItem{}}(expA{}())");
-    let matching = cell_set_task(
-        &definition,
-        "inj{SortExp{}, SortKItem{}}(heat{}(expA{}(), expB{}()))",
-    );
-    let subject = cell_set_state(&definition, &[other.clone(), matching]);
+    let (subject, other) = literal(&definition);
     let result = rewrite_step(&definition, &subject, &mut FreshCounter::default());
     let RewriteResult::Finished(applied) = result else {
         panic!("the literal heating head should select exactly one Set element: {result:?}");
@@ -922,24 +1039,56 @@ fn cell_set_heating_rejects_rigid_heads_and_selects_the_literal_anywhere_head() 
         )
     );
     assert!(applied.pattern.constraints.is_empty());
+
+    let definition = cell_set_coverage_definition();
+    for subject in impossible(&definition)
+        .into_iter()
+        .chain([literal(&definition).0])
+    {
+        let result = rewrite_step(&definition, &subject, &mut FreshCounter::default());
+        assert!(left_open_at(&result, "heat"), "{result:?}");
+    }
 }
 
+/// Two Set elements whose heads are literal `heat` applications, each a candidate of the heating
+/// rule: all mode keeps both, any mode one. The candidates are told apart from each other only
+/// with the rigid `heat` (`functional{}()` beside `anywhere{}()`), so that is the definition the
+/// modes are compared on. Re-expected for the fixture's plain `heat` under the never-rigid ruling
+/// (`anywhere{}()` adds no sentence, `kk:t490`): matching `heat(HOLE, K1)` against either
+/// element is not decomposed, so each mode leaves the step open at the heating rule.
 #[test]
 fn any_mode_keeps_one_collection_candidate_while_all_keeps_both() {
-    let definition = cell_set_coverage_definition();
-    let subject = cell_set_state(
-        &definition,
-        &[
-            cell_set_task(
-                &definition,
-                "inj{SortExp{}, SortKItem{}}(heat{}(expA{}(), expB{}()))",
-            ),
-            cell_set_task(
-                &definition,
-                "inj{SortExp{}, SortKItem{}}(heat{}(expB{}(), expA{}()))",
-            ),
-        ],
-    );
+    let state = |definition: &BackendDefinition| {
+        cell_set_state(
+            definition,
+            &[
+                cell_set_task(
+                    definition,
+                    "inj{SortExp{}, SortKItem{}}(heat{}(expA{}(), expB{}()))",
+                ),
+                cell_set_task(
+                    definition,
+                    "inj{SortExp{}, SortKItem{}}(heat{}(expB{}(), expA{}()))",
+                ),
+            ],
+        )
+    };
+    {
+        let definition = cell_set_coverage_definition();
+        let subject = state(&definition);
+        let all = rewrite_step(&definition, &subject, &mut FreshCounter::default());
+        let any = rewrite_step_sequential_with_solver(
+            &definition,
+            &subject,
+            &mut FreshCounter::default(),
+            &NoSolver,
+        );
+        for result in [&all, &any] {
+            assert!(left_open_at(result, "heat"), "{result:?}");
+        }
+    }
+    let definition = rigid_cell_set_coverage_definition();
+    let subject = state(&definition);
 
     let RewriteResult::Branch { branches, .. } =
         rewrite_step(&definition, &subject, &mut FreshCounter::default())
@@ -964,34 +1113,60 @@ fn any_mode_keeps_one_collection_candidate_while_all_keeps_both() {
     assert_eq!(delta.get(Counter::RewriteRulesApplied), 1);
 }
 
-fn ground_anywhere_defense_definition() -> BackendDefinition {
-    let source = include_str!("../fixtures/rewrite-coverage.kore").replace(
+fn ground_anywhere_defense_source() -> String {
+    include_str!("../fixtures/rewrite-coverage.kore").replace(
         "endmodule []",
         r#"axiom{} \rewrites{SortS{}}(
     \and{SortS{}}(state{}(ordinaryFunction{}(E:SortS{})), \top{SortS{}}()),
     heated{}(E:SortS{})
   ) [label{}("ground-defense"), priority{}("41")]
 endmodule []"#,
-    );
-    let syntax = parse_definition(&source).expect("ground defense definition should parse");
+    )
+}
+
+fn ground_anywhere_defense_definition() -> BackendDefinition {
+    let syntax = parse_definition(&ground_anywhere_defense_source())
+        .expect("ground defense definition should parse");
     BackendDefinition::internalize(&syntax, "REWRITE-COVERAGE")
         .expect("ground defense definition should internalize")
 }
 
+fn rigid_rewrite_coverage_definition() -> BackendDefinition {
+    rigid_coverage_definition(
+        include_str!("../fixtures/rewrite-coverage.kore"),
+        "REWRITE-COVERAGE",
+        &REWRITE_COVERAGE_HEADS,
+    )
+}
+
+/// The constructor `id()` under `state` against the heating rule's `state(box(E))`: with the
+/// rigid `box` (`functional{}()` beside `anywhere{}()`) the roots differ, so the heating rule
+/// does not block the lookup. Re-expected for the fixture's plain `box` under the never-rigid
+/// ruling (`anywhere{}()` adds no sentence, `kk:t490`): `box(E)` is not refuted against `id()`,
+/// so the step stays open at the heating rule.
 #[test]
 fn concrete_anywhere_head_rejects_a_different_rigid_head() {
-    let definition = rewrite_coverage_definition();
-    let subject = Pattern {
-        term: internal_term(&definition, "state{}(id{}())"),
+    let subject = |definition: &BackendDefinition| Pattern {
+        term: internal_term(definition, "state{}(id{}())"),
         constraints: Vec::new(),
     };
-    assert!(subject.term.attributes().constructor_like);
+
+    let definition = rigid_rewrite_coverage_definition();
+    let rigid_subject = subject(&definition);
+    assert!(rigid_subject.term.attributes().constructor_like);
     let mut fresh = FreshCounter::default();
-    let result = rewrite_step(&definition, &subject, &mut fresh);
+    let result = rewrite_step(&definition, &rigid_subject, &mut fresh);
     let RewriteResult::Finished(applied) = result else {
         panic!("a different anywhere head must not block the applicable lookup: {result:?}");
     };
     assert_eq!(applied.unique_id, "lookup");
+    assert_eq!(fresh.next_index(), 0);
+
+    let definition = rewrite_coverage_definition();
+    assert_rigid_heads(&definition, &REWRITE_COVERAGE_HEADS, false);
+    let mut fresh = FreshCounter::default();
+    let result = rewrite_step(&definition, &subject(&definition), &mut fresh);
+    assert!(left_open_at(&result, "heat"), "{result:?}");
     assert_eq!(fresh.next_index(), 0);
 }
 
@@ -1049,6 +1224,12 @@ fn concrete_instantiation_coverage_is_checked_after_requires() {
     }
 }
 
+/// The anywhere equation `box(X) = value() requires X in value()` normalizes `box(value())`, and
+/// with the rigid `box` (`functional{}()` beside `anywhere{}()`) the ground `state(box(id()))`
+/// is a covered instance of the heating rule's `state(box(E))`. Re-expected for the fixture's
+/// plain `box` under the never-rigid ruling (`anywhere{}()` adds no sentence, `kk:t490`): the
+/// equation still fires, but `box(E)` against `box(id())` is not decomposed, so the step stays
+/// open at the heating rule.
 #[test]
 fn anywhere_normalization_and_covered_matching_remain_available() {
     let definition = rewrite_coverage_definition();
@@ -1060,14 +1241,22 @@ fn anywhere_normalization_and_covered_matching_remain_available() {
         normalized.term,
         internal_term(&definition, "state{}(value{}())")
     );
-    let subject = Pattern {
-        term: internal_term(&definition, "state{}(box{}(id{}()))"),
+    let subject = |definition: &BackendDefinition| Pattern {
+        term: internal_term(definition, "state{}(box{}(id{}()))"),
         constraints: Vec::new(),
     };
-    assert!(!subject.term.attributes().constructor_like);
-    assert!(subject.term.attributes().variables.is_empty());
     let mut fresh = FreshCounter::default();
-    let RewriteResult::Finished(applied) = rewrite_step(&definition, &subject, &mut fresh) else {
+    let result = rewrite_step(&definition, &subject(&definition), &mut fresh);
+    assert!(left_open_at(&result, "heat"), "{result:?}");
+    assert_eq!(fresh.next_index(), 0);
+
+    let definition = rigid_rewrite_coverage_definition();
+    let rigid_subject = subject(&definition);
+    assert!(!rigid_subject.term.attributes().constructor_like);
+    assert!(rigid_subject.term.attributes().variables.is_empty());
+    let mut fresh = FreshCounter::default();
+    let RewriteResult::Finished(applied) = rewrite_step(&definition, &rigid_subject, &mut fresh)
+    else {
         panic!("a covered anywhere match must still apply");
     };
     assert_eq!(
@@ -1077,19 +1266,57 @@ fn anywhere_normalization_and_covered_matching_remain_available() {
     assert_eq!(fresh.next_index(), 0);
 }
 
+/// A ground configuration is not narrowed to instantiate a rule's free variable: with the rigid
+/// `box` and `overloadedList` (`functional{}()` beside `anywhere{}()`) the heating rule is
+/// refuted and the step stops at `ground-defense`'s uninstantiated `E`. Re-expected for the
+/// fixture's plain heads under the never-rigid ruling (`kk:t490`): the step stops at the heating
+/// rule's `E` instead, still without narrowing.
 #[test]
 fn ground_anywhere_fragments_do_not_enable_narrowing() {
-    let definition = ground_anywhere_defense_definition();
-    let subject = Pattern {
-        term: internal_term(&definition, "state{}(overloadedList{}(id{}()))"),
+    let subject = |definition: &BackendDefinition| Pattern {
+        term: internal_term(definition, "state{}(overloadedList{}(id{}()))"),
         constraints: Vec::new(),
     };
-    assert!(!subject.term.attributes().constructor_like);
-    assert!(subject.term.concrete_after_normalization());
     let solver = FixedSolver {
         satisfiability: Ok(Satisfiability::Sat),
         validity: Ok(Validity::Contingent),
     };
+    // The plain heads: `box(E)` is not refuted against `overloadedList(id())`, so the heating
+    // rule is reached first and its `E` is the variable the ground configuration does not
+    // instantiate; it is still not narrowed.
+    {
+        let definition = ground_anywhere_defense_definition();
+        assert_rigid_heads(&definition, &REWRITE_COVERAGE_HEADS, false);
+        let mut fresh = FreshCounter::default();
+        let result =
+            rewrite_step_with_solver(&definition, &subject(&definition), &mut fresh, &solver);
+        assert!(
+            matches!(
+                result,
+                RewriteResult::Indeterminate {
+                    reason: IndeterminateReason::Instantiation {
+                        ref rule_id,
+                        ref missing_variables,
+                    },
+                    ..
+                } if rule_id == "heat" && missing_variables.len() == 1
+            ),
+            "{result:?}"
+        );
+        assert_eq!(
+            fresh.next_index(),
+            0,
+            "a ground configuration must not be narrowed"
+        );
+    }
+    let definition = rigid_coverage_definition(
+        &ground_anywhere_defense_source(),
+        "REWRITE-COVERAGE",
+        &REWRITE_COVERAGE_HEADS,
+    );
+    let subject = subject(&definition);
+    assert!(!subject.term.attributes().constructor_like);
+    assert!(subject.term.concrete_after_normalization());
     let mut fresh = FreshCounter::default();
     let result = rewrite_step_with_solver(&definition, &subject, &mut fresh, &solver);
     assert!(matches!(
