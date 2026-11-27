@@ -714,15 +714,6 @@ misunderstanding = "the ends of a fork's readings are compared as built, before 
   find = '''endsInOrder(Sy, At, Es ListItem(E))'''
   replace = '''endsInOrder(Sy, At, .List) Es ListItem(E)'''
 
-[[mutation]]
-id = "guard-ignores-overlap"
-misunderstanding = "KK-GUARDED-FACT's guarded fact holds where the operands share an item (key): a concatenation term whose operands have an item in common is read as one element, the union, as at disjoint operands (against kk:t35-set-concat-overlap and kk:t36-map-concat [ruling]: there SET.concat and MAP.concat have no value, and kk:t405-hook-attribute [ruling] (A), (B) give the hook that graph, so the one value is guarded by disjointness). An equivalent mutant in every run, so expect = survive (GUARD's scratch run: no killer among c67-c69, c83, c110, c111): valuesIn reads only values the evaluation built, and dec decides every item pair of a concatenation by the same crossAll/keyBy before the term stands, an item in common giving it no value (crossed, kSame -> decNone), so no concatenation with a shared item reaches headValueWhy. native/controls/c110-guard-set-concat-overlap states that no-value end (finals none), which holds under this mutant too. A program kills it only once some path asks valuesIn of a term dec did not build"
-expect = "survive"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''rule guardBy(_, kApart) => noWhy'''
-  replace = '''rule guardBy(_, V:KeyV) => noWhy requires V ==K kApart orBool V ==K kSame'''
-
 # --- no model across a fork's readings (NOMODEL) -------------------------------------------------
 
 [[mutation]]

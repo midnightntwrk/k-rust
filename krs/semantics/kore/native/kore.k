@@ -1545,7 +1545,9 @@ module KORE-NATIVE
   rule oneWayInAll(_, .KorePatterns) => noWhy
   rule oneWayInAll(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => worse(oneWayIn(Fa, P), oneWayInAll(Fa, Ps))
   // The head's one value: its written sentence (oneValueWhy), else, at a collection concatenation,
-  // the guarded fact of its hook (KK-GUARDED-FACT, section 12: headValueWhy).
+  // the guarded fact of its hook (KK-GUARDED-FACT, section 12: headValueWhy). valuesIn sees only
+  // values the evaluation built, and relies on dec (section 12) as the single place that refuses
+  // a concatenation whose operands share an item (key).
   rule valuesIn(Fa, `kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => worse(headValueWhy(Fa, F, Ps), valuesInAll(Fa, Ps))
   rule valuesIn(Fa, P:KorePattern) => dvValuesWhy(Fa, P) [owise]   // a \dv's literal facts (section 11); any other: noWhy
   rule valuesInAll(_, .KorePatterns) => noWhy
@@ -4026,13 +4028,17 @@ module KORE-NATIVE
   // keyBy: the matcher's apart verdict, so a written apart or one-way fact, or H1's literals of
   // different values, with each item's one value by valuesIn). Every pair apart: the guard holds,
   // noWhy. An undecided pair: its own answer (an open point's openAt(..) or a missing fact's
-  // unsupported(..)), which is why the guard is not shown. A pair one item, the hook's no-value
-  // case, or an operand no collection term: the guard does not hold, and the head's Why stays
-  // oneValueWhy's (KK-WAVE0-L3-UNSTATED where F has no functional attribute). A cell collection's
-  // sort fails c1Sym, so no guard fires there (kk:t207-hook-result-sort (5)). A sentence that
-  // applies F is not tested here (plainHook needs the context, not the facts): every term valuesIn
-  // reads in a run is a value the evaluation built, and dec answers such a sentence's ticket before
-  // any concatenation term stands (decHead). The operands' own one value is valuesInAll's, beside.
+  // unsupported(..)), which is why the guard is not shown. Any other outcome, an operand no
+  // collection term among them: the guard is not shown, and the head's Why stays oneValueWhy's
+  // (KK-WAVE0-L3-UNSTATED where F has no functional attribute). Overlap is not the guard's to
+  // refuse: valuesIn relies on dec as the single place that refuses it. Every term valuesIn reads
+  // in a run is a value the evaluation built, and dec crosses the same item (key) pairs before a
+  // concatenation term stands, an item in common giving it no value (crossed, t35 and t36), so no
+  // term with a shared item reaches this guard. A cell collection's sort fails c1Sym, so no guard
+  // fires there (kk:t207-hook-result-sort (5)). A sentence that applies F is not tested here
+  // (plainHook needs the context, not the facts): for the same reason, dec answers such a
+  // sentence's ticket before any concatenation term stands (decHead). The operands' own one value
+  // is valuesInAll's, beside.
   syntax Why ::= headValueWhy(Facts, KoreSymbolId, KorePatterns)       [function, total, symbol(headValueWhy)]
                | headGuard(Why, Bool, Facts, KoreSymbolId, KorePatterns) [function, total, symbol(headGuard)]
                | guardBy(Why, KeyV)                                     [function, total, symbol(guardBy)]
@@ -4048,7 +4054,7 @@ module KORE-NATIVE
   rule headGuard(W, _, _, _, _) => W [owise]
   rule guardBy(_, kApart) => noWhy
   rule guardBy(_, kUndec(W:Why)) => W
-  rule guardBy(W, _) => W [owise]   // kSame, the hook's no-value case; or kNoItems
+  rule guardBy(W, _) => W [owise]   // the guard not shown, kNoItems among them; no shared item reaches here (dec refuses it)
   // The items of a collection term (the keys of a map's pairs), read by the hooks of its unit,
   // element and concatenation symbols at c1Sym's signature; itemsNone at any other pattern (a
   // variable, an unnamed value, a symbol of another hook), where no item is known.
