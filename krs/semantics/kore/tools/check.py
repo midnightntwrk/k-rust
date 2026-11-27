@@ -111,6 +111,11 @@ of the checkout (a JSON array of {"name", "point"}, in PENDING_ROWS' order). Whe
 absent there is no pending state, and one line says so; a file that does not decode, or is not of
 that form, fails the run.
 
+Every [[reading]] of an entry a registry row names carries `value` (some, none, some-or-none or
+not-a-value: SCHEMA.md 2.4, "A reading's value"). An entry none of whose readings has it is reported
+on a line `<id>: pending value` and counted in the summary; one some of whose readings have it and
+others not fails the registry rule, and a value outside the four is a schema fault.
+
 An implementation that differs from the ruling under a disposition is not a failure, whichever
 implementation it is. The implementations are the rows of evidence.json and, for a case, kore.k
 as krust runs it now: kore.k is kompiled once with `krust kcompile` (cached in the build directory
@@ -209,7 +214,14 @@ RULING_KEYS = {'status', 'reason', 'basis', 'kore', 'finals', 'finals_canonical'
 # 2.1, 2.3 and 3). The field is read as written, never inferred from the statement or the reason.
 REFUSES = 'refuses'
 READING_KEYS = {'name', 'statement', 'finals', 'finals_canonical', 'answer', 'consequence', 'points',
-                'kore'}
+                'kore', 'value'}
+# a [[reading]]'s value (SCHEMA.md 2.4, "A reading's value"; k-rust-a8, READVALUE): the reading's own
+# claim on whether the application its point is about has a value, judged by hand and read as
+# written, one of this closed set. Every reading of an entry a registry row names carries it
+# (reading_value_faults); an entry none of whose readings carries it is reported pending
+# (value_pending) until every such entry does
+VALUE = 'value'
+READING_VALUES = ('some', 'none', 'some-or-none', 'not-a-value')
 # a [[reading]]'s kore holds end alone, [reading.kore.end]: the end of the written KORE under the
 # reading, of the forms of [ruling.kore].end (SCHEMA.md, section 2.3, "The end under a reading")
 READING_KORE_KEYS = {'end'}
@@ -537,6 +549,8 @@ def schema_faults(entry, directory, index, parameters=None, family_required=Fals
                 out.append(f'reading[{i}] needs one answer: finals, or answer in prose')
             if not is_text(r.get('consequence')):
                 out.append(f'reading[{i}] needs a consequence')
+            if VALUE in r and r[VALUE] not in READING_VALUES:
+                out.append(f'reading[{i}].{VALUE} {r[VALUE]!r} is not one of {", ".join(READING_VALUES)}')
         if kind == 'case':
             interp = ruling.get('interpreter')
             if interp not in ('outside', REFUSED, UNSUPPORTED) and interp not in names:
@@ -1055,6 +1069,40 @@ def default_end_registry_faults(entry, rows, pending=None):
             out.append(f'default_end.{READINGS}: {parameter} = {reading!r}, where the registry\'s '
                        + (f'default is {theirs!r}' if theirs is not None else f'picks are {allowed!r}'))
     return out
+
+
+def registry_paired(entry, rows):
+    """Whether a registry row names the entry: its `entry` is kk:<id>, decided or not (the pairing
+    of [default])."""
+    own = f'kk:{entry.get("id")}'
+    return any(r.get('entry') == own for r in rows)
+
+
+def readings_without_value(entry):
+    """The indices of the entry's [[reading]]s that carry no value."""
+    readings = entry.get('reading')
+    return [i for i, r in enumerate(readings if isinstance(readings, list) else [])
+            if not isinstance(r, dict) or VALUE not in r]
+
+
+def value_pending(entry, rows):
+    """Whether the entry waits on its readings' values (SCHEMA.md 2.4, "A reading's value"): a
+    registry row names it, it has readings, and none of them carries value. Reported, not a fault,
+    until every such entry carries them."""
+    readings = entry.get('reading')
+    if rows is None or not registry_paired(entry, rows) or not isinstance(readings, list) or not readings:
+        return False
+    return len(readings_without_value(entry)) == len(readings)
+
+
+def reading_value_faults(entry, rows):
+    """The readings of an entry a registry row names that carry no value, where another of its
+    readings carries one (SCHEMA.md 2.4, "A reading's value"). Whether the value is the reading's
+    claim is the entry's, judged by hand; its form is schema_faults'."""
+    if not registry_paired(entry, rows) or value_pending(entry, rows):
+        return []
+    return [f'reading[{i}] has no {VALUE}, which every reading of an entry the registry names carries '
+            f'({", ".join(READING_VALUES)})' for i in readings_without_value(entry)]
 
 
 def as_set(picks):
@@ -2458,7 +2506,8 @@ def check_entry(directory, index, live=None, open_points=None, parameters=None, 
     status = entry['ruling']['status']
     if open_points is not None:
         disagreements = (open_point_faults(entry, open_points, pending)
-                         + default_end_registry_faults(entry, open_points, pending))
+                         + default_end_registry_faults(entry, open_points, pending)
+                         + reading_value_faults(entry, open_points))
         if disagreements:
             return False, f'{cid}: FAIL registry: ' + '; '.join(disagreements), status, []
     ev = evidence_of(directory)
@@ -2677,6 +2726,10 @@ def main(args, package=PACKAGE):
     for cid in absent:
         print(f'{cid}: pending default_end: a [default] beside an open ruling.kore.end, and no '
               '[ruling.kore.default_end] (reported, not a fault)')
+    unvalued = [os.path.basename(e) for e in entries if value_pending(load(e)[0] or {}, open_points)]
+    for cid in unvalued:
+        print(f'{cid}: pending value: a registry row names the entry, and none of its readings has '
+              f'{VALUE} (reported, not a fault)')
     waiting = 0
     if open_points is not None:
         for e in entries:
@@ -2702,6 +2755,7 @@ def main(args, package=PACKAGE):
           f'at {own}; {ran}; ' + (f'open points: {len(open_points)} parameters of {registry}'
                                    if open_points is not None else 'open points: not checked')
           + f'; default_end pending at {len(absent)}'
+          + f'; value pending at {len(unvalued)}'
           + f'; pending registry row at {waiting} '
           + (f'({len(pending)} names pending at {pending_path})' if pending is not None
              else '(no pending rows read)'))

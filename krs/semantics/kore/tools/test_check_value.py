@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""Tests of check.py's rules on a [[reading]]'s value (SCHEMA.md 2.4, "A reading's value";
+k-rust-a8, READVALUE): python3 tools/test_check_value.py.
+
+`value` is one of a closed set of four, a schema fault otherwise (schema_faults). Every reading of an
+entry a registry row names carries it, the row paired by its `entry` as a [default] is, decided or
+not: an entry none of whose readings has it is pending (value_pending), reported and not a fault;
+one some of whose readings have it and others not is a registry fault (reading_value_faults). Which
+value a reading claims is judged by hand from its text, and no test here judges one. The entries
+are built as dicts, the tables an entry.toml parses to; no file is read, and no test holds KORE or
+K text."""
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import check  # noqa: E402
+
+OWN = 't95-valued'
+INDEX = {OWN: 'unsettled'}
+DIRECTORY = '/nonexistent/texts/' + OWN
+
+
+def reading(name, value=None, points=None):
+    out = {'name': name, 'statement': 'A statement.', 'answer': 'An answer.',
+           'consequence': 'A consequence.'}
+    if value is not None:
+        out['value'] = value
+    if points is not None:
+        out['points'] = points
+    return out
+
+
+def entry(*readings):
+    """An unsettled text entry of the readings given."""
+    return {'id': OWN, 'kind': 'text', 'subject': 'A subject.',
+            'text': {'files': [f'{OWN}.kore'], 'kompile': 'not-run'},
+            'ruling': {'status': 'unsettled', 'reason': 'A reason.',
+                       'basis': [{'source': 'manual', 'locator': 'manual.md:1', 'quote': 'A quote.'}]},
+            'reading': list(readings)}
+
+
+def row(status='decided', point=None, of=OWN, name='two-values'):
+    out = {'name': name, 'entry': f'kk:{of}', 'status': status, 'reason': 'KCore\'s reason.',
+           'lean': 'a lean'}
+    if status == 'decided':
+        out['default'] = 'first'
+    if point is not None:
+        out['point'] = point
+    return out
+
+
+def value_faults(e):
+    return [f for f in check.schema_faults(e, DIRECTORY, INDEX) if '.value' in f]
+
+
+class Form(unittest.TestCase):
+    """The closed set of four (schema_faults)."""
+
+    def test_each_of_the_four(self):
+        for v in ('some', 'none', 'some-or-none', 'not-a-value'):
+            with self.subTest(value=v):
+                self.assertEqual(value_faults(entry(reading('first', v), reading('second', v))), [])
+
+    def test_the_set_is_exactly_four(self):
+        self.assertEqual(check.READING_VALUES, ('some', 'none', 'some-or-none', 'not-a-value'))
+
+    def test_a_value_outside_the_four(self):
+        faults = value_faults(entry(reading('first', 'maybe'), reading('second', 'some')))
+        self.assertEqual(len(faults), 1, faults)
+        self.assertIn("reading[0].value 'maybe' is not one of", faults[0])
+
+    def test_a_value_that_is_no_text(self):
+        faults = value_faults(entry(reading('first', True), reading('second', 'some')))
+        self.assertEqual(len(faults), 1, faults)
+
+    def test_value_is_a_reading_key(self):
+        faults = check.schema_faults(entry(reading('first', 'some'), reading('second', 'none')),
+                                     DIRECTORY, INDEX)
+        self.assertFalse(any('unknown field' in f for f in faults), faults)
+
+    def test_no_value_is_no_schema_fault(self):
+        # the requirement is the registry rule's, not the schema's
+        self.assertEqual(value_faults(entry(reading('first'), reading('second'))), [])
+
+
+class Required(unittest.TestCase):
+    """Every reading of an entry a registry row names (reading_value_faults, value_pending)."""
+
+    def test_all_readings_valued(self):
+        e = entry(reading('first', 'some'), reading('second', 'none'))
+        self.assertEqual(check.reading_value_faults(e, [row()]), [])
+        self.assertFalse(check.value_pending(e, [row()]))
+
+    def test_one_reading_without_a_value(self):
+        e = entry(reading('first', 'some'), reading('second'), reading('rest', 'some-or-none'))
+        faults = check.reading_value_faults(e, [row()])
+        self.assertEqual(len(faults), 1, faults)
+        self.assertIn('reading[1] has no value', faults[0])
+        self.assertFalse(check.value_pending(e, [row()]))
+
+    def test_no_reading_valued_is_pending(self):
+        e = entry(reading('first'), reading('second'))
+        self.assertEqual(check.reading_value_faults(e, [row()]), [])
+        self.assertTrue(check.value_pending(e, [row()]))
+
+    def test_an_undecided_row_requires_it(self):
+        e = entry(reading('first', 'none'), reading('second'))
+        self.assertEqual(len(check.reading_value_faults(e, [row('undecided')])), 1)
+        self.assertTrue(check.value_pending(entry(reading('first'), reading('second')), [row('undecided')]))
+
+    def test_no_row_requires_none(self):
+        e = entry(reading('first', 'some'), reading('second'))
+        rows = [row(of='t96-other')]
+        self.assertEqual(check.reading_value_faults(e, rows), [])
+        self.assertFalse(check.value_pending(entry(reading('first'), reading('second')), rows))
+
+    def test_no_registry_requires_none(self):
+        self.assertFalse(check.value_pending(entry(reading('first'), reading('second')), None))
+
+    def test_several_points_require_every_reading(self):
+        # an entry of several points: a reading of no point a row names is a reading of the entry too
+        rows = [row(point='zero', name='at-zero'), row(point='nan', name='at-nan')]
+        e = entry(reading('keeps', 'some', ['zero']), reading('flips', 'some', ['zero']),
+                  reading('quiet', 'some', ['nan']), reading('signed-limits'))
+        faults = check.reading_value_faults(e, rows)
+        self.assertEqual(len(faults), 1, faults)
+        self.assertIn('reading[3] has no value', faults[0])
+
+    def test_a_value_outside_the_four_still_counts_as_written(self):
+        # the form is schema_faults'; the requirement asks only that the key stand
+        e = entry(reading('first', 'maybe'), reading('second', 'some'))
+        self.assertEqual(check.reading_value_faults(e, [row()]), [])
+
+
+class Hashes(unittest.TestCase):
+    """value is inside the ruling hash, as the whole [[reading]] is, and outside the answer hash."""
+
+    def test_the_value_moves_the_ruling_hash(self):
+        a = entry(reading('first', 'some'), reading('second', 'none'))
+        b = entry(reading('first', 'some'), reading('second', 'some-or-none'))
+        c = entry(reading('first'), reading('second'))
+        self.assertNotEqual(check.ruling_hash(a), check.ruling_hash(b))
+        self.assertNotEqual(check.ruling_hash(a), check.ruling_hash(c))
+
+    def test_the_value_leaves_the_answer_hash(self):
+        a = entry(reading('first', 'some'), reading('second', 'none'))
+        c = entry(reading('first'), reading('second'))
+        self.assertEqual(check.answer_hash(a), check.answer_hash(c))
+
+
+if __name__ == '__main__':
+    unittest.main()
