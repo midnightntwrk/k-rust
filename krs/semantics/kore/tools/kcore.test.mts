@@ -1,40 +1,28 @@
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
-import { createHash } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { respond } from "./kcore.mts";
 
 const protocol = "kink-implementation/6";
-const request = { protocol, inputs: { PGM: { $text: "case input\n" } } };
+const request = { protocol, inputs: {
+  DEF: { $text: "object definition\n" }, PGM: { $text: "start\n" },
+  MODULE: { $text: "M" }, READINGS: { $text: "hypotheses\n" },
+} };
 const readings = [
   "kk:t440-hookless-token-dv#distinct-elements",
   "kk:t143-float-special-operands/abs-nan#rest",
   "kk:t143-float-special-operands/neg-nan#rest",
 ];
-const inputReadings = ["kk:t439-kompiled-start#initializer-value"];
-const mode = [...readings, ...inputReadings];
-let dir: string, cases: string, build: string, kcore: string, definition: string, pgm: string;
-let options: { cases: string; build: string; kcore: string; timeoutMs: number };
+const readerConvention = [readings[0]];
+const mode = [...readings, "kk:t439-kompiled-start#initializer-value"];
+let dir: string, kcore: string;
+let options: { kcore: string; timeoutMs: number };
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "kcore-leg-"));
-  cases = join(dir, "cases");
-  build = join(dir, "build");
   kcore = join(dir, "kcore");
-  const source = join(cases, "sample");
-  mkdirSync(source, { recursive: true });
-  mkdirSync(join(build, "sample/hs"), { recursive: true });
-  pgm = join(source, "pgm.kore");
-  definition = join(build, "sample/hs/definition.kore");
-  for (const f of [pgm, definition]) writeFileSync(f, "");
-  writeFileSync(join(source, "kore.pgm"), request.inputs.PGM.$text);
-  const key = Object.fromEntries(["def.k", "pgm"].map(name => {
-    writeFileSync(join(source, name), name);
-    return [name, createHash("sha256").update(name).digest("hex")];
-  }));
-  writeFileSync(join(build, "sample/inputs.json"), JSON.stringify(key));
-  options = { cases, build, kcore, timeoutMs: 50_000 };
+  options = { kcore, timeoutMs: 50_000 };
 });
 
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
@@ -45,36 +33,33 @@ function executable(body: string) {
 }
 
 function oracle(fields: Record<string, unknown>, status = 0) {
-  const record = { definition, readings, oracle: false, reason: "reader diagnostic", ...fields };
+  const record = { readings, oracle: false, reason: "reader diagnostic", ...fields };
   executable(`#!/usr/bin/env bun
 const args = process.argv.slice(2);
 if (JSON.stringify(args) === '["oracle","--readings"]') {
   console.log(JSON.stringify(${JSON.stringify({ readings: mode })}));
 } else {
-  if (JSON.stringify(args) !== JSON.stringify(${JSON.stringify(["oracle", definition, "--pgm", pgm])})) process.exit(1);
-  console.log(JSON.stringify(${JSON.stringify(record)}));
+  if (args[0] !== "oracle" || args[1] !== "--native" || args.length !== 6) process.exit(1);
+  const texts = await Promise.all(args.slice(2).map(path => Bun.file(path).text()));
+  if (JSON.stringify(texts) !== JSON.stringify(${JSON.stringify(Object.values(request.inputs).map(v => v.$text))})) process.exit(1);
+  console.log(JSON.stringify({ definition: args[2], ...${JSON.stringify(record)} }));
   process.exit(${status});
 }
 `);
 }
 
-test("final forwards the oracle's readings and passes both files by path", async () => {
+test("final forwards the oracle's readings and passes all four native inputs verbatim by path", async () => {
   oracle({ oracle: true });
   expect(await respond(request, options)).toEqual({ end: "final", readings });
 });
 
-for (const [refusal, detail, named] of [
-  ["owisePriority", "", true],
-  ["ruleAttribute", "owise and priority on a rule", true],
-  ["ruleAttribute", "anywhere", false],
-  ["registrySortName", "", false],
-] as const) {
-  test(`reader rejection ${refusal} / ${detail}`, async () => {
-    oracle({ refusal, detail });
-    expect(await respond(request, options)).toEqual({
-      end: "rejected", message: "KCore: reader diagnostic", readings,
-      ...(named ? { refused: { end: "refusedOwisePriority" } } : {}),
-    });
+for (const [refusal, kind, end] of [
+  ["illSortedApplication", "no-meaning", "answerRefused"],
+  ["preludeDiffers", "unsupported", "answerUnsupported"],
+]) {
+  test(`reader rejection ${refusal} names the native end ${end}`, async () => {
+    oracle({ refusal, refusal_kind: kind });
+    expect(await respond(request, options)).toEqual({ end: "rejected", refused: { end }, message: "KCore: reader diagnostic", readings });
   });
 }
 
@@ -85,25 +70,24 @@ for (const [reason, status] of [["outOfFuel", 0], ["readiness", 4]] as const) {
   });
 }
 
-test("unidentified and ambiguous inputs give no oracle verdict", async () => {
-  const unknown = { protocol, inputs: { PGM: { $text: request.inputs.PGM.$text.trim() } } };
-  expect(await respond(unknown, options)).toMatchObject({ end: "could-not-apply", readings: inputReadings });
-  mkdirSync(join(cases, "duplicate"));
-  writeFileSync(join(cases, "duplicate/kore.pgm"), request.inputs.PGM.$text);
-  expect(await respond(request, options)).toMatchObject({ end: "could-not-apply", reason: expect.stringContaining("multiple cases") });
-});
+for (const name of Object.keys(request.inputs)) {
+  test(`a native request needs the ${name} text`, async () => {
+    const inputs = { ...request.inputs, [name]: undefined };
+    expect(await respond({ protocol, inputs }, options)).toMatchObject({
+      end: "could-not-apply", reason: expect.stringContaining(name), readings: readerConvention,
+    });
+  });
+}
 
-test("missing executable, build directory and stale stamp are unavailable", async () => {
-  expect(await respond(request, options)).toMatchObject({ end: "unavailable", reason: expect.stringContaining("no kcore"), readings: inputReadings });
-  oracle({ oracle: true });
-  expect(await respond(request, { ...options, build: join(dir, "absent") })).toMatchObject({ end: "unavailable", reason: expect.stringContaining("no build directory") });
-  writeFileSync(join(cases, "sample/pgm"), "changed");
-  expect(await respond(request, options)).toMatchObject({ end: "unavailable", reason: expect.stringContaining("no kompiled text") });
+test("missing executable is unavailable", async () => {
+  expect(await respond(request, options)).toMatchObject({
+    end: "unavailable", reason: expect.stringContaining("no kcore"), readings: readerConvention,
+  });
 });
 
 test("an executable with a missing interpreter is unavailable", async () => {
   executable("#!/nonexistent/kcore-interpreter\n");
-  expect(await respond(request, options)).toMatchObject({ end: "unavailable", readings: inputReadings });
+  expect(await respond(request, options)).toMatchObject({ end: "unavailable", readings: readerConvention });
 });
 
 test("a shared deadline spent obtaining the mode leaves that mode on the timeout", async () => {
@@ -133,7 +117,7 @@ for (const [label, invalid] of Object.entries({
   });
 }
 
-test("refuses a /5 request before lookup", async () => {
+test("refuses a /5 request before reading inputs", async () => {
   await expect(respond({ ...request, protocol: "kink-implementation/5" }, options)).rejects.toThrow(protocol);
 });
 
@@ -141,8 +125,29 @@ const configuredOracle = process.env.KCORE && resolve(process.env.KCORE);
 const hasOracle = Boolean(configuredOracle && existsSync(configuredOracle));
 if (!hasOracle) {
   const reason = configuredOracle ? `no file at ${configuredOracle}` : "KCORE is unset";
-  console.warn(`Skipping live oracle --readings coverage: ${reason}`);
+  console.warn(`Skipping live oracle tests: ${reason}`);
 }
+for (const [document, expected] of [
+  ["texts/t412-ill-sorted-application/kore-k.toml", { refusal: "illSortedApplication", refusal_kind: "no-meaning" }],
+  ["native/controls/c82-mainmod-t462-module-absent/kore-k.toml", { reason: expect.stringContaining("requested T462-NO-SUCH-MODULE") }],
+  ["native/controls/c75-dd-t03-applied-blocks/kore-k.t03-applied-rule-blocks.applied-blocks.toml", { reason: expect.stringContaining("READINGS") }],
+] as const) {
+  test.skipIf(!hasOracle)(`native oracle reads ${document}`, async () => {
+    const path = resolve(import.meta.dir, "..", document);
+    const doc = Bun.TOML.parse(readFileSync(path, "utf8"));
+    const inputs = doc.inputs as { DEF: { $file: string }; PGM: { $file: string }; MODULE: string; READINGS: string };
+    const moduleFile = join(dir, "module");
+    const hypotheses = join(dir, "readings.kore");
+    writeFileSync(moduleFile, inputs.MODULE);
+    writeFileSync(hypotheses, inputs.READINGS);
+    const proc = Bun.spawn([configuredOracle!, "oracle", "--native", join(dirname(path), inputs.DEF.$file),
+      join(dirname(path), inputs.PGM.$file), moduleFile, hypotheses], { stdout: "pipe" });
+    const [status, record] = await Promise.all([proc.exited, new Response(proc.stdout).json()]);
+    expect(status).toBe(0);
+    expect(record).toMatchObject({ oracle: false, ...expected, readings: expect.arrayContaining(readerConvention) });
+  }, 60_000); // These cases run the real Lean oracle.
+}
+
 test.skipIf(!hasOracle)("oracle --readings covers the registry and names catalogue readings", async () => {
   const proc = Bun.spawn([configuredOracle!, "oracle", "--readings"], { stdout: "pipe" });
   const [status, record] = await Promise.all([proc.exited, new Response(proc.stdout).json()]);

@@ -41,14 +41,11 @@ work_factor = 4
 
 # Projections. `default` is what a kill compares, every observable cell of each end, as in a flow
 # that declares none; `[run] projections` lists it alone, so `run` judges every mutation as without
-# projections and no kill moves. The acceptance view compares only cases that encode a KORE text.
+# projections and no kill moves. The projection `kore-text`, the acceptance of every case (its domain
+# excluding malformed/**), was named by KCore's view alone, so it is out with KCore's leg (below) and
+# comes back with it.
 [[projection]]
 name = "default"
-
-[[projection]]
-name = "kore-text"
-kind = "accepts"
-domain = { exclude = ["malformed/**"] }
 
 [run]
 projections = ["default"]
@@ -120,10 +117,5 @@ mutation = "owise-beside-above-200-read"
 cites = "kk:t211-eq-owise-prio250"
 reason = "the encoded flow refuses at c60 by ruling (kk:t211-eq-owise-prio250; a8 2026-11-27); no killer exists in the retired flow"
 
-# KCore reads the case's stamped definition and unfolds its initializer at the supplied PGM.
-[[implementation]]
-name = "kcore"
-command = ["bun", "tools/kcore.mts"]
-given = "inputs"
-time_ms = 60000
-views = [{ projection = "kore-text", required = true }]
+# KCore's leg (tools/kcore.py) is out until it speaks kink-implementation/6: ticket KCORE-LEG-6
+# (native/TICKETS.toml). Restore when KCore says so.

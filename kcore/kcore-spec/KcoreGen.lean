@@ -4321,14 +4321,22 @@ when the reader and the account accept the text, `execReady` holds, the input is
 and no reached configuration has `outOfFuel`, and `exact` says what the lists then rest on. With an
 expected result (a case's `expected`), `vs_expected` compares N with it as `kcore agree` does. -/
 def oracleOne (path : String) (readInput : IO (Option String)) (expected : Option String)
-    (fromProgram : Bool := false) :
+    (fromProgram : Bool := false) (nativeRequest : Option (String × String) := none) :
     IO (List (String × Lean.Json)) := do
   let fail := fun (why : String) => pure [("oracle", Lean.Json.bool false), ("reason", Lean.Json.str why)]
   unless ← System.FilePath.pathExists path do return ← fail s!"no text at {path}"
   let .ok k := Kore.parseDefinition (← IO.FS.readFile path) | return ← fail "the text is not KORE"
+  if let some (requestedModule, hypotheses) := nativeRequest then
+    -- Parse.parse reads the last module. The oracle has its own fixed mode and
+    -- cannot select extra hypotheses supplied in the native READINGS input.
+    unless k.modules.getLast?.map (·.name.ident.name) == some requestedModule do
+      return ← fail s!"KCore can only read the final module; requested {requestedModule}"
+    let .ok (.app h [] []) := Kore.parsePattern hypotheses
+      | return ← fail "KCore requires the empty native READINGS assignment"
+    unless h.ident.name == "readings" do return ← fail "expected the native readings pattern"
   match Parse.parse k with
   | .error r => return [("oracle", .bool false), ("reason", .str s!"the text is refused by the reader ({r.toText})"),
-      ("refusal", .str r.reason.name), ("detail", .str r.detail)]
+      ("refusal", .str r.reason.name), ("refusal_kind", .str r.reason.kind.name), ("detail", .str r.detail)]
   | .ok d =>
     let c := d.sem
     let .ok ready := CExec.ready? c | return [("oracle", Lean.Json.bool false), ("execReady", Lean.Json.bool false),
@@ -4378,6 +4386,8 @@ def oracleOne (path : String) (readInput : IO (Option String)) (expected : Optio
 
 /-- `kcore oracle DEFINITION.kore --pgm PGM.kore` unfolds the text's cell initializer.
 `kcore oracle DEFINITION.kore CONFIG.kore` and `kcore oracle CASES.jsonl...` read a supplied start.
+`kcore oracle --native DEF PGM MODULE READINGS` reads the four native input files and uses PGM
+as the supplied start when MODULE and READINGS are supported.
 Each emits the conservative reading profile (`--readings` prints it alone) and KCore's verdict
 (`oracleOne`), one JSON line per definition and initial configuration (per case, with its `id`); it
 does not compare with a backend, except `vs_expected` where a case carries an expected result. -/
@@ -4389,6 +4399,12 @@ def oracle (args : List String) : IO UInt32 := do
   let mut hasUnsupported := false
   match args with
   | ["--readings"] => output []; return 0
+  | ["--native", df, start, modFile, hypFile] =>
+    let requestedModule ← IO.FS.readFile modFile
+    let hypotheses ← IO.FS.readFile hypFile
+    let fields ← oracleOne df (some <$> IO.FS.readFile start) none false (some (requestedModule, hypotheses))
+    output (("definition", .str df) :: fields)
+    return if unsupported fields then CExec.readinessExit else 0
   | [df, "--pgm", pgm] =>
     let fields ← oracleOne df (some <$> IO.FS.readFile pgm) none true
     output (("definition", .str df) :: fields)
@@ -5196,4 +5212,4 @@ def main (argv : List String) : IO UInt32 := do
     KcoreGen.gen kore out ns (certs := certs) (high := high) (keyed := keyed) (tie := rest.contains "--tie")
       (wfMods := rest.contains "--wf") (core := rest.contains "--core") (withSyntax := !rest.contains "--no-syntax")
       (asNotPlain := rest.contains "--as-not-plain") (refusalsJson := rest.contains "--refusals-json")
-  | _ => IO.eprintln "usage: kcore gen definition.kore OUTDIR NAME [--tie | --wf | --core [--no-syntax]] [--as-not-plain] [--refusals-json] [--cert NAME=RUN.json]... [--high CELL]... [--keyed CELL]...\n       kcore account definition.kore\n       kcore wf-parts definition.kore\n       kcore roundtrip definition.kore\n       kcore gap definition.kore [--all]\n       kcore agree CASES.jsonl...\n       kcore oracle definition.kore --pgm pgm.kore | kcore oracle definition.kore config.kore | kcore oracle CASES.jsonl...\n       kcore kk-native KK.kore CASES.jsonl [ID...]\n       kcore kk-native-hooks KK.kore\n       kcore exec definition.kore config.kore [--steps N] [--fuel F]\n       kcore exec-ready definition.kore\n       kcore rule-ids definition.kore\n       kcore sem-fields definition.kore\n       kcore scope-count definition.kore\n       kcore sentence-heads definition.kore\n       kcore encodable definition.kore | kcore encodable --library"; return 2
+  | _ => IO.eprintln "usage: kcore gen definition.kore OUTDIR NAME [--tie | --wf | --core [--no-syntax]] [--as-not-plain] [--refusals-json] [--cert NAME=RUN.json]... [--high CELL]... [--keyed CELL]...\n       kcore account definition.kore\n       kcore wf-parts definition.kore\n       kcore roundtrip definition.kore\n       kcore gap definition.kore [--all]\n       kcore agree CASES.jsonl...\n       kcore oracle --native DEF PGM MODULE READINGS | kcore oracle definition.kore --pgm pgm.kore | kcore oracle definition.kore config.kore | kcore oracle CASES.jsonl...\n       kcore kk-native KK.kore CASES.jsonl [ID...]\n       kcore kk-native-hooks KK.kore\n       kcore exec definition.kore config.kore [--steps N] [--fuel F]\n       kcore exec-ready definition.kore\n       kcore rule-ids definition.kore\n       kcore sem-fields definition.kore\n       kcore scope-count definition.kore\n       kcore sentence-heads definition.kore\n       kcore encodable definition.kore | kcore encodable --library"; return 2

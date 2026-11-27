@@ -1,30 +1,14 @@
-// kink-implementation/6, given = "inputs". Only the encoded PGM's bytes identify a case.
-// KCore reads the two KORE files, constructs the start and supplies the run's reading IDs.
-import { createHash } from "node:crypto";
-import { accessSync, constants, readFileSync, readdirSync, statSync } from "node:fs";
+// Native kink-implementation/6 inputs are opaque text documents. KCore reads
+// the definition, start, module and hypotheses, and supplies the run's reading IDs.
+import { accessSync, constants, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { isDeepStrictEqual } from "node:util";
 
-const root = resolve(import.meta.dir, "..");
 const defaults = {
-  cases: join(root, "cases"),
-  build: resolve(process.env.KORE_IN_K_BUILD || join(tmpdir(), "kore-in-k")),
-  kcore: resolve(process.env.KCORE || join(root, "../../../kcore/kcore-spec/.lake/build/bin/kcore")),
+  kcore: resolve(process.env.KCORE || join(import.meta.dir, "../../../../kcore/kcore-spec/.lake/build/bin/kcore")),
   timeoutMs: 50_000,
 };
-
-function sha(bytes: string | Buffer) {
-  return createHash("sha256").update(bytes).digest("hex");
-}
-
-function fileDigest(path: string) {
-  return sha(readFileSync(path));
-}
-
-function isFile(path: string) {
-  return statSync(path, { throwIfNoEntry: false })?.isFile() === true;
-}
+const nativeInputs = ["DEF", "PGM", "MODULE", "READINGS"];
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -66,27 +50,6 @@ async function runOracle(kcore: string, args: string[], deadline: number) {
   }
 }
 
-function caseOf(cases: string, inputs: unknown): string {
-  if (!isObject(inputs) || !isObject(inputs.PGM) || typeof inputs.PGM.$text !== "string") {
-    throw new Error("the request's inputs hold no PGM text");
-  }
-  const digest = sha(inputs.PGM.$text);
-  const ids = readdirSync(cases).filter(id => {
-    const path = join(cases, id, "kore.pgm");
-    return isFile(path) && fileDigest(path) === digest;
-  });
-  if (!ids.length) throw new Error("the request's PGM is no case's kore.pgm");
-  if (ids.length > 1) throw new Error("the request's PGM matches multiple cases: " + ids.sort().join(", "));
-  return ids[0];
-}
-
-// KCore's reader reason and (for ruleAttribute) its diagnostic detail determine the
-// corresponding declared end. Other reader refusals still reject the program.
-const REFUSED_END = new Map<string, (detail: string) => string | undefined>([
-  ["owisePriority", () => "refusedOwisePriority"],
-  ["ruleAttribute", detail => detail.startsWith("owise and priority") ? "refusedOwisePriority" : undefined],
-]);
-
 function verdict(record: unknown, definition: string, status: number) {
   if (!isObject(record) || record.definition !== definition || typeof record.oracle !== "boolean") {
     throw new Error("kcore oracle gave no verdict for the requested definition");
@@ -98,8 +61,11 @@ function verdict(record: unknown, definition: string, status: number) {
   if (record.oracle) return { end: "final", readings: ids };
   if (typeof record.reason !== "string" || !record.reason) throw new Error("kcore oracle gave no reason");
   if (typeof record.refusal === "string") {
-    const end = REFUSED_END.get(record.refusal)?.(typeof record.detail === "string" ? record.detail : "");
-    return { end: "rejected", message: "KCore: " + record.reason, ...(end && { refused: { end } }), readings: ids };
+    // The native flow distinguishes a ruled refusal from an incomplete reader.
+    let end: string | undefined;
+    if (record.refusal_kind === "invalid" || record.refusal_kind === "no-meaning") end = "answerRefused";
+    if (record.refusal_kind === "unsupported") end = "answerUnsupported";
+    if (end) return { end: "rejected", refused: { end }, message: "KCore: " + record.reason, readings: ids };
   }
   return { end: "could-not-apply", reason: "KCore gave no answer: " + record.reason, readings: ids };
 }
@@ -108,27 +74,23 @@ export async function respond(request: unknown, options = defaults) {
   if (!isObject(request) || request.protocol !== "kink-implementation/6") {
     throw new Error("expected kink-implementation/6");
   }
-  // /6 requires readings even for unavailable. Before KCore reports its mode, the
-  // only hypothesis we can name is the input convention: --pgm requests the
-  // value of the definition's top-cell initializer.
-  let mode = ["kk:t439-kompiled-start#initializer-value"];
+  // /6 requires readings even before mode discovery. This leg requests KCore's
+  // reader, whose fixed interpretation of hookless token literals is distinct-elements
+  // (KcoreGen.readOracleRegistry). Once available, the binary supplies its own mode.
+  let mode = ["kk:t440-hookless-token-dv#distinct-elements"];
+  let dir: string | undefined;
   try {
-    const id = caseOf(options.cases, request.inputs);
-    const dir = join(options.cases, id);
+    const inputs = request.inputs;
+    if (!isObject(inputs)) throw new Error("expected native inputs");
+    const texts = nativeInputs.map(name => {
+      const document = inputs[name];
+      if (!isObject(document) || typeof document.$text !== "string") throw new Error(`missing native text input ${name}`);
+      return { name, text: document.$text };
+    });
+    const unknown = Object.keys(inputs).find(name => !nativeInputs.includes(name));
+    if (unknown) throw new Error(`unsupported native input ${unknown}`);
     try { accessSync(options.kcore, constants.X_OK); } catch {
       throw new Unavailable(`no kcore at ${options.kcore}: set KCORE or build kcore`);
-    }
-    if (!statSync(options.build, { throwIfNoEntry: false })?.isDirectory()) {
-      throw new Unavailable(`no build directory at ${options.build}: set KORE_IN_K_BUILD`);
-    }
-    const definition = join(options.build, id, "hs", "definition.kore");
-    const stamp = join(options.build, id, "inputs.json");
-    const pgm = join(dir, "pgm.kore");
-    let key: unknown;
-    try { key = JSON.parse(readFileSync(stamp, "utf8")); } catch { /* absent or stale */ }
-    if (!isFile(definition) || !isFile(pgm) ||
-        !isDeepStrictEqual(key, { "def.k": fileDigest(join(dir, "def.k")), pgm: fileDigest(join(dir, "pgm")) })) {
-      throw new Unavailable(`${id}: no kompiled text of the present def.k and pgm at ${options.build}`);
     }
     // Learn this executable's assumptions before starting its search: a host timeout
     // can discard the verdict even when the run has already met an open point.
@@ -140,10 +102,24 @@ export async function respond(request: unknown, options = defaults) {
     } catch (e) {
       throw new Unavailable(`cannot read oracle mode at ${options.kcore}: ${e}`);
     }
-    const { status, record } = await runOracle(options.kcore, [definition, "--pgm", pgm], deadline);
+    const files: string[] = [];
+    try {
+      dir = mkdtempSync(join(tmpdir(), "kcore-native-"));
+      for (const { name, text } of texts) {
+        const file = join(dir, name);
+        writeFileSync(file, text);
+        files.push(file);
+      }
+    } catch (e) {
+      throw new Unavailable(`cannot stage the native input files: ${e}`);
+    }
+    const [definition] = files;
+    const { status, record } = await runOracle(options.kcore, ["--native", ...files], deadline);
     return verdict(record, definition, status);
   } catch (e) {
     return { end: e instanceof Unavailable ? "unavailable" : "could-not-apply", reason: String(e), readings: mode };
+  } finally {
+    if (dir) rmSync(dir, { recursive: true, force: true });
   }
 }
 
