@@ -256,6 +256,26 @@ theorem fire_singleton_alias : PatValAt s ss imageBindings namedImage sx :=
 example : (Tm.injAt s ss (⟨x⟩ : Tm C) : Tm Y).val = sx ∧
     (Tm.injAt m ms (⟨mx⟩ : Tm Y) : Tm I).val = .inj C I x := by decide +kernel
 
+-- Both patterns denote the same contained Set. The box is visible to the index;
+-- neither the collection nor a child of its written injection has a fixed tag.
+private def boxed := { setOps with ctors := wrap :: setOps.ctors }
+private def boxedRule (p : Term) : Rule :=
+  { vars := [K], lhs := .app wrap.name [p], rhs := .app wrap.name [p],
+    req := none, ens := none, prio := 50 }
+private def cellPat := Term.app cell.name [.var 0]
+private def boxedRules := { boxed with rules := [
+  boxedRule (.inj C Y cellPat), boxedRule (.app entry [cellPat])] }
+private def probes : List (List Nat) := [[], [0], [0,0]]
+private def index := Det.DetIndex.build boxedRules (tables boxedRules) probes ss
+
+theorem singleton_index :
+    admit (written false) boxedRules ss = true ∧
+    Det.idxOK boxedRules (tables boxedRules) index ss = true ∧
+    (index.keys == List.replicate 2 [some [.sym wrap.name], none, none]) = true ∧
+    (index.cands 2 0 [some [.sym wrap.name], none, none]).contains 1 = true ∧
+    (Det.witnessedKey ss (tables boxedRules) (.inj C I cellPat) [0] == some (.sym cell.name)) = true := by
+  decide +kernel
+
 private def certCore (map : Bool) : Semantics :=
   let c := fixture map
   { c with

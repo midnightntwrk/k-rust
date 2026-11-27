@@ -243,7 +243,7 @@ partial def termAt : Term → List Nat → Option Term
 /-- Pairs of rules of one priority whose keys are compatible at the paths: those that reach
 `apart` in the determinism decision. -/
 def compatPairs (c : Semantics) (T : Tables) (paths : List (List Nat)) : List (Nat × Nat) :=
-  let ks := (c.rules.map (Det.ruleKeys c T paths)).toArray
+  let ks := (c.rules.map fun r => Det.ruleKeys c T paths r).toArray
   let ps := (c.rules.map (·.prio)).toArray
   (List.range ps.size).flatMap fun i => ((List.range ps.size).filter (i < ·)).filterMap fun j =>
     if ps[i]! == ps[j]! && Det.compat ks[i]! ks[j]! then some (i, j) else none
