@@ -2176,7 +2176,8 @@ def readings_lines(report, verdict):
     mode = 'strict' if verdict['strict'] else 'report only'
     prem = report['premcheck']
     behind = report['behind_ticket']
-    of_which = ''.join(f', of which {n} behind {node}' for node, n in behind['nodes'].items())
+    of_which = (', of which ' + ', '.join(f'{n} behind {node}' for node, n in behind['nodes'].items())
+                if behind['nodes'] else '')
     lines = [f'readings: {len(report["ids"])} reading ids, {c[COVERED_BY_DEFAULT]} covered-by-default, '
              f'{c[COVERED_WITH_RECORDED]} covered-with-recorded, '
              f'{c[COVERED_BY_MUTANT]} covered-by-mutant, {c[RECORDED_NO_MUTATION]} recorded-no-mutation, '
