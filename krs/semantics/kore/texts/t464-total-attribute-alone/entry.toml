@@ -93,12 +93,14 @@ name = "at-least-one"
 statement = "The attribute total{}() on a symbol that carries no function{}() states that every application of it has at least one value: axiom{R} \\ceil{S, R}(f(X1:S1, ..., Xn:Sn)) at the symbol's signature, as though written. The manual's sentence on total (user_manual.md:546-552) gives the meaning, and 'not yet implemented' speaks of the tools."
 answer = "f(a) is at least one element of SortA and may be several. A sentence that gives f no value somewhere makes the text have no model."
 consequence = "A reader may take f(x) to be defined at every x (a \\ceil of it is true), but not to be one value: matching f(x) as one element, or equating two applications of f at one argument, adds a statement the text does not make."
+value = "some"
 
 [[reading]]
 name = "states-nothing"
 statement = "The attribute total{}() on a symbol that carries no function{}() states nothing: the use on multi-valued symbols is not implemented (user_manual.md:551-552), and the meaning of an attribute is the implementation's (kore-syntax.md:228)."
 answer = "f(a) is any subset of SortA's carrier, the empty set included. A sentence that gives f no value somewhere holds as written."
 consequence = "A reader may not take f(x) to be defined: a step that needs f(x) to have a value has no ground in the text."
+value = "some-or-none"
 
 [[note]]
 implementation = "krust"
