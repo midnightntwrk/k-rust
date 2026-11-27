@@ -14,8 +14,9 @@
 #   declared function, not total (978). The readings (t356 (4) and (6)): no-value, the decided default,
 #   gives the application no value; from-back-update reads L[I]'s count into the update, so
 #   upd(L, -1, k(9)) is k(1), k(9); rest leaves the value to the interpretation.
-#   The end, under the default. upd's application has no value, so r applied to it has none (as at c230
-#   and c243): the start denotes no state, and the end is done of the empty set. Under from-back-update
+#   The end, under the default. upd's application has no value, so r at an argument with no value has
+#   none (kk:t10-fn-innermost (2), as at c230 and c243): the start denotes nothing, and the end is done of
+#   the empty set (kk:t07-undefined-initial-term). Under from-back-update
 #   the start is r(cat(el(k(1)), el(k(9))), k(0), 0), one final; under rest kore.k answers a ticket. So
 #   the control kills t356-from-back-update-taken and t356-rest-taken.
 

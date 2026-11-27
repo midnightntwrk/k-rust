@@ -14,9 +14,9 @@ and get is declared function, not total (968): K's text says nothing at L[2] (t3
 readings: no-value, the decided default, gives the application no value; rest leaves the value to the
 interpretation, an element of SortKItem{} or none; from-back-update states nothing of L[i] off the
 list, as rest.
-The end, under the default. get's application has no value, so r applied to it has none
-(kk:t05-rule-ensures-result's reading of an argument with no value, as at c230): the start denotes no
-state, and the end is done of the empty set. Under rest a run cannot name one end (the reading does
+The end, under the default. get's application has no value, so r at an argument with no value has
+none (kk:t10-fn-innermost (2), as at c230): the start denotes nothing, and the end is done of the empty
+set (kk:t07-undefined-initial-term). Under rest a run cannot name one end (the reading does
 not fix L[2]), which kore.k answers with a ticket. So the control kills a mutant that reads rest at
 this point (t356-rest-taken) or that gives L[2] a value.
 '''
