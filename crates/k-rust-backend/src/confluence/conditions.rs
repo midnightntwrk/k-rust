@@ -1,5 +1,6 @@
 //! What the check reads from the conditions of a pair, after the simplifier has simplified their
-//! conjunction with every claim withheld.
+//! conjunction with every claim withheld, and, where that leaves them open, as written ("guards
+//! as written", below).
 //!
 //! The simplifier refutes a conjunction it evaluates to `\bottom`. Two propositional facts it does
 //! not use are decided here, on the conjuncts it leaves. A conjunct states a Boolean literal when
@@ -179,8 +180,10 @@
 //! orBool u(X) ==K c3) andBool (the same of Y)` beside its negation simplifies to `a(X)`, `a(Y)`,
 //! `L` false, a disjunction of three equalities for each of `X` and `Y`, and the disjunction of
 //! the two ways the negation fails, which is 3 · 3 · 2 = 18 cases, more than [`DISJUNCT_CASES`],
-//! though each case is refuted. The reading as written only adds refutations of pairs that would
-//! otherwise stay open; every other answer is the simplified reading's.
+//! though each case is refuted (with two equalities each, 8 cases, they are split and refuted).
+//! The reading as written only turns conjunctions the simplified reading leaves open into
+//! refuted ones, wherever the check asks (a pair's conditions, and those the join asks about);
+//! every other answer is the simplified reading's.
 //!
 //! Every remaining conjunct `X = t` (a variable equal to a term without `X`) is an equality every
 //! instance satisfying the conditions has, which the join may apply (`confluence.rs`).

@@ -1778,8 +1778,10 @@ impl<'d> Context<'d> {
 
     /// What the conjunction of `requires` instantiated by `substitution` says, simplified with no
     /// assumption, no solver and every claim withheld (the definition holds
-    /// [`ValueClaims::withheld`]): refuted when it simplifies to `\bottom` or its conjuncts are
-    /// contradictory (`conditions.rs`), else the equalities between a variable and a term that
+    /// [`ValueClaims::withheld`]): refuted when it simplifies to `\bottom`, its conjuncts are
+    /// contradictory (`conditions.rs`), or, where it would otherwise stay open, the conditions as
+    /// written hold complementary guards (`conditions.rs`, "guards as written"), else the
+    /// equalities between a variable and a term that
     /// every instance satisfying it has. Each simplification step is an axiom instance that
     /// carries its bindings' definedness, so a `\bottom` holds in every model.
     fn conditions(&mut self, rules: &[&RewriteRule], substitution: &Substitution) -> Conditions {

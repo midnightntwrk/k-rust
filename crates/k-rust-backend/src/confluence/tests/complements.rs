@@ -88,11 +88,16 @@ fn k(sort: &str, item: &str) -> String {
 }
 
 /// `unitOf(X) ==K noUnit orBool unitOf(X) ==K unitOther orBool unitOf(X) ==K unitUndeclared`.
-fn unit_test(symbol: &str) -> String {
+fn unit_test(symbol: &str, constants: &[&str]) -> String {
     let unit = k("SortUnit{}", &app("unitOf", &[symbol]));
-    any(&["noUnit", "unitOther", "unitUndeclared"]
-        .map(|constant| app("eqK", &[&unit, &k("SortUnit{}", &app(constant, &[]))])))
+    any(&constants
+        .iter()
+        .map(|constant| app("eqK", &[&unit, &k("SortUnit{}", &app(constant, &[]))]))
+        .collect::<Vec<_>>())
 }
+
+const THREE_UNITS: [&str; 3] = ["noUnit", "unitOther", "unitUndeclared"];
+const TWO_UNITS: [&str; 2] = ["noUnit", "unitOther"];
 
 /// `ctorApart(F, G) = symHas(F) andBool symHas(G)`.
 fn apart_plain() -> String {
@@ -100,14 +105,19 @@ fn apart_plain() -> String {
 }
 
 /// `ctorApart(F, G) = symHas(F) andBool symHas(G) andBool (unitOf(F) ==K noUnit orBool ...)
-/// andBool (unitOf(G) ==K noUnit orBool ...)`: the unit-law test folded in.
-fn apart_unit_tests() -> String {
+/// andBool (unitOf(G) ==K noUnit orBool ...)`: the unit-law test folded in, over `constants`.
+fn apart_unit_tests_over(constants: &[&str]) -> String {
     all(&[
         app("symHas", &[F]),
         app("symHas", &[G]),
-        unit_test(F),
-        unit_test(G),
+        unit_test(F, constants),
+        unit_test(G, constants),
     ])
+}
+
+/// [`apart_unit_tests_over`] the three units the mutant tests.
+fn apart_unit_tests() -> String {
+    apart_unit_tests_over(&THREE_UNITS)
 }
 
 /// `\in(X<i>, variable)` for each argument, nested in `\and` with `requires`.
@@ -249,7 +259,10 @@ fn a_guard_and_its_negation_are_refuted_whatever_the_guard_unfolds_to() {
                 .collect::<Vec<_>>()
         })
     };
+    // The cause is the number of cases: with two units each, 2 · 2 · 2 = 8 cases, the simplified
+    // reading splits them and refutes every one; with three, 18 cases, it splits none.
     assert_eq!(open(&apart_plain()), []);
+    assert_eq!(open(&apart_unit_tests_over(&TWO_UNITS)), []);
     assert_eq!(open(&apart_unit_tests()), [UnjoinedReason::ConditionOpen]);
 }
 
