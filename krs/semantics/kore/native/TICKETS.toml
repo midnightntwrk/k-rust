@@ -126,7 +126,7 @@ ticket = "KK-WAVE0-S2-HOOK"
 family = "KK-WAVE0-S2"
 construct = "other hook"
 function = "ticketHook"
-prose = "A hooked symbol that no row of the table reads at a passing signature (another hook, KEQUAL.ite among them; an INT, BOOL or KEQUAL hook other than INT.add at a failing signature; a hook string with an escape; a hook attribute naming no hook) in a rule's right side or the start (the gate's walk, symGate). Before H1, every hook but INT.add; before H2, the partial INT hooks too; before H3, KEQUAL.eq and KEQUAL.ne. INT.powmod answered it at every argument until it was read by kk:t203-int-powmod's statement (INTEG-A, a8's ruling of 2026-11-27). Since C1 also not MAP.unit, MAP.element, MAP.concat, MAP.lookup, SET.unit, SET.element or SET.concat at the library's signature (c1Sym); those at another signature, a cell collection's sort among them (kk:t207-hook-result-sort, slice C3), still answer it."
+prose = "A hooked symbol that no row of the table reads at a passing signature (another hook, KEQUAL.ite among them; an INT, BOOL or KEQUAL hook other than INT.add at a failing signature; a hook string with an escape; a hook attribute naming no hook) in a rule's right side or the start (the gate's walk, symGate). Before H1, every hook but INT.add; before H2, the partial INT hooks too; before H3, KEQUAL.eq and KEQUAL.ne. INT.powmod answered it at every argument until it was read by kk:t203-int-powmod's statement (INTEG-A, a8's ruling of 2026-11-27). Since C1 also not MAP.unit, MAP.element, MAP.concat, MAP.lookup, SET.unit, SET.element or SET.concat at the library's signature (c1Sym); those at another signature, a cell collection's sort among them (kk:t207-hook-result-sort, node COLLSLICE), still answer it."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-PARAM"
@@ -231,14 +231,7 @@ ticket = "KK-WAVE0-S2-COLL-ARG"
 family = "KK-WAVE0-S2"
 construct = "collection hook on a non-collection term"
 function = "ticketCollArg"
-prose = "MAP.concat, MAP.lookup or SET.concat (C1), at a passing signature, at a collection argument that is no term of its unit, element and concatenation symbols: a constructor at a collection sort (kk:t103-ctor-hooked-sort's question) or an unnamed value (decVal, kore.k section 12)."
-
-[[ticket]]
-ticket = "KK-WAVE0-S2-COLL-VALUE"
-family = "KK-WAVE0-S2"
-construct = "collection value outside a lookup"
-function = "ticketCollValue"
-prose = "RETIRED by INTEG-C (a8's ruling on D1-SORT x C1, 2026-11-27): no run answers it. It was answered where a Map or Set term of C1's hooks that has a value stood anywhere but as a lookup's map (under a constructor, as a function's argument, as the start or a right side), while the end's one order of a collection's items (design item D1) was open. D1-SORT wrote that order (kore.k section 13), so such a term now stands as its object term in the order it was built (standing, standTerm, kore.k section 12), which the end writer (endInOrder) and a fork's comparison (endsInOrder) order, and c67-c69's values reach their ends where the step reads the term as one element (unverified by a run, INTEG-C). The function stays, total, for this row; no rule produces its answer."
+prose = "MAP.concat, MAP.lookup or SET.concat (C1), at a passing signature, at a collection argument that is no term of its unit, element and concatenation symbols: a constructor at a collection sort (kk:t103-ctor-hooked-sort's question) or an unnamed value (decVal, kore.k section 12). The probe of 2026-11-28 (COLL-ARG) found it also at an operand that is a function application or a variable whose value is a term of those symbols (f(Y) = Y written as an equation kore.k reads, at xs(xconcat(f(xitem(x(2))), xitem(x(1)))) at a Set cell collection); since COLLSLICE's LIST gaps such a value is read as the term it is (decVal, collTermAt) and stands as that term (standVal; controls c249-collslice-list-step and c250-collslice-list-step-build, a List bound by a rule's match), so the ticket stays at values that are no such term. Probed then at c240's text: that start ends done with xs(xconcat(xitem(x(1)), xitem(x(2)))), and with x(1) in both operands done of the empty set (t207's decided default). Outside a concatenation or lookup such a value stands, written in normal form: xs(f(xitem(x(1)))) ends done with xs(xitem(x(1))) (control c240), and xs(f(xconcat(xitem(x(2)), xitem(x(1))))) with its items ordered (c241): standing makes it a value, and section 13 writes every final in normal form."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-UNBUILT"
@@ -590,6 +583,17 @@ family = "KK-CHECK"
 construct = "the tickets of checks combined by &&C"
 function = "none: not a kore.k point"
 prose = "NOT BUILT; no run answers this name. Where kore.k makes two checks together and both fail on a construct it does not read, the combinator &&C keeps one ticket, the lesser, and drops the other. So one unread construct hides another: a text holding two constructs kore.k does not read answers unsupported of the lesser ticket alone, and when that construct is read the answer moves to the second ticket, which no earlier answer named. An unsupported answer then names one reason the run stopped, not every reason, and what it names depends on the tickets' order, not on the text alone. The fix: combined checks keep every ticket, as a set, and unsupported names the set (or a stated choice from it whose rule reads every member). It touches what unsupported names everywhere a combined check stands, so every document whose end is unsupported is re-read under it, and the declared end's reason (native/README.md (e), answerReason) may become a set. Ticket only (a8's ruling 3): no fix is made here. Answered when &&C, and each combination of tickets like it, keeps the set."
+
+# A work ticket (COLLSLICE, a8's request of 2026-11-28): a debt slice C3 left, recorded before it is
+# paid. No run answers its name, and no function of kore.k produces it: it names a refactor of
+# kore.k's configuration.
+
+[[ticket]]
+ticket = "KK-COLLSLICE-CELLS-CELL"
+family = "COLLSLICE"
+construct = "the cell declarations kept in <attrs> under cellsKey"
+function = "none: not a kore.k point"
+prose = "NOT BUILT; no run answers this name. COLLSLICE (7cdb6e4384) keeps the text's cell declarations (cellDecls, section 3) in the attribute map <attrs> under the key cellsKey (judge: At[cellsKey <- Cs]), so that c1Sym's cell test (cellSym, cellSort, section 12) and section 13's writer (nfKindAt, cellSort) reach them through the At they already take. One map then holds two value types: every other key is a sort's or a symbol's name mapped to its attributes, cellsKey a List of CellDecl, and cellsIn reads it back with a cast ({At[cellsKey]}:>List). The readers of At by a name never meet cellsKey, so no answer moves, but the map's type no longer says what it holds. The fix: a dedicated <cells> cell holding Cs, judge writing it beside <attrs>, and Cs threaded as an argument through c1Sym (and cellSym, cellSort, concatKind), nfKindOf (and nfKindAt), canonP and endInOrder, with cellsKey and cellsIn deleted. Answered when that lands with every native document's answer unmoved."
 
 # A refusal ticket (k-rust-a8's by-hook audit, krs-exec): krs-exec's refusal
 # ExecError::BuiltinSortHook names it (krs_exec::BUILTIN_SORT_HOOK_TICKET). The audit record is

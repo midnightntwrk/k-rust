@@ -1170,3 +1170,67 @@ misunderstanding = "kk:t245-rfind-direction's reading at-or-after is taken: the 
   file = "kore.k"
   find = '''rule rfindDir(L, _, I) => h2Open(ticketRfindDir()) requires L >=Int 0 andBool L =/=Int I'''
   replace = '''rule rfindDir(L, _, I) => h2Val(#if L >Int I #then L #else -1 #fi) requires L >=Int 0 andBool L =/=Int I'''
+
+[[mutation]]
+id = "t207-dedup-taken"
+misunderstanding = "kk:t207-hook-result-sort's reading dedup is taken at (5): the manual's de-duplication rules two Set cell collections with an instance in common, so their concatenation is the collection of the instances of either, each once (against the registry's decided default hook-carries, parameter hook-at-declared-sort: no value there, the Set sort's nilpotence carried to the collection's sort). The edit is at crossed's rule for a Set cell collection whose operands share an instance (rule t207-hook-at-declared-sort, kore.k section 12): it gives decItems(L1 L2) in place of decNone. A repeat in that list stands for one instance, as in t35-library-dedup-taken, since every reader of a Set's items asks membership only, so the list is dedup's collection. native/controls/c230-collslice-t207-cell-set-shared kills it: the start xs(xconcat(xitem(x(1)), xitem(x(01)))) has no value under the default, done of the empty set; taken, xconcat's operands, which share the instance x(1), have a value, which stands as its object term, so the run ends with a final where none is due"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t207-hook-at-declared-sort]: crossed(collCellSet, kSame, _, _) => decNone'''
+  replace = '''rule [t207-hook-at-declared-sort]: crossed(collCellSet, kSame, L1, L2) => decItems(L1 L2)'''
+
+[[mutation]]
+id = "t207-rest-taken"
+misunderstanding = "kk:t207-hook-result-sort's reading rest is taken at (5): K's text states no single value of the concatenation of two Set cell collections with an instance in common, each interpretation giving its own element of the declared sort or none, so the point's readings cannot all be run to an end and kore.k answers the cell collection's hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default hook-carries, parameter hook-at-declared-sort: no value). The edit is at crossed's rule for a Set cell collection whose operands share an instance (rule t207-hook-at-declared-sort, kore.k section 12). native/controls/c230-collslice-t207-cell-set-shared kills it: under the default the start has no value and the end is done of the empty set; taken, unsupported(KK-WAVE0-S2-HOOK)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t207-hook-at-declared-sort]: crossed(collCellSet, kSame, _, _) => decNone'''
+  replace = '''rule [t207-hook-at-declared-sort]: crossed(collCellSet, kSame, _, _) => decStop(evStop(unsupported(ticketHook())))'''
+
+[[mutation]]
+id = "t356-from-back-update-taken"
+misunderstanding = "kk:t356-list-off-range's reading from-back-update is taken at (4): L[I <- V] reads a negative index from the end, as L[I] does, so at -size(L) <= I < 0 it replaces the item at size(L) + I (against the registry's decided default no-value, parameter list-off-range: no value there). The edit is at updAt's rule for that index (rule t356-list-update-from-back, kore.k section 12): it gives the list term with that item replaced in place of no value. native/controls/c244-collslice-t356-update-from-back kills it: under the default the start r(upd(cat(el(k(1)), el(k(2))), -1, k(9)), k(0), 0) has no value, done of the empty set; taken, upd's value is k(1), k(9), and the run ends with a final where none is due"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t356-list-update-from-back]: updAt(idx(I), Es, _, _, _) => vals(.List) requires I <Int 0 andBool 0 <=Int size(Es) +Int I'''
+  replace = '''rule [t356-list-update-from-back]: updAt(idx(I), Es, At, T:KorePattern, V:KorePattern) => vals(ListItem(replOut(replAt(At, T, size(Es) +Int I, V)))) requires I <Int 0 andBool 0 <=Int size(Es) +Int I'''
+
+[[mutation]]
+id = "t356-rest-taken"
+misunderstanding = "kk:t356-list-off-range's reading rest is taken: K's text states no value of LIST.get or LIST.update off the list, nor of LIST.update at a negative index within its length, each interpretation giving its own value of the result sort or none, so the point's readings cannot all be run to an end and kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default no-value, parameter list-off-range). The edits are at the three labelled rules of the point (t356-list-get-off-range, t356-list-update-off-range, t356-list-update-from-back; kore.k section 12, getAt and updAt). native/controls/c243-collslice-t356-get-off-range kills it (L[2] at a list of two items: done of the empty set under the default; taken, unsupported(KK-WAVE0-S2-HOOK)), and so does c244-collslice-t356-update-from-back"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t356-list-get-off-range]: getAt(idx(I), Es) => vals(.List)'''
+  replace = '''rule [t356-list-get-off-range]: getAt(idx(I), Es) => evStop(unsupported(ticketHook()))'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t356-list-update-off-range]: updAt(idx(I), Es, _, _, _) => vals(.List)'''
+  replace = '''rule [t356-list-update-off-range]: updAt(idx(I), Es, _, _, _) => evStop(unsupported(ticketHook()))'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t356-list-update-from-back]: updAt(idx(I), Es, _, _, _) => vals(.List)'''
+  replace = '''rule [t356-list-update-from-back]: updAt(idx(I), Es, _, _, _) => evStop(unsupported(ticketHook()))'''
+
+[[mutation]]
+id = "c1-collection-value-operand-unread"
+misunderstanding = "A collection operand whose value is a collection term (one a match binds to a variable, or an equation passes on) is not read as the term it is: only a unit, element or concatenation term written in place is, and such a value answers the operand ticket KK-WAVE0-S2-COLL-ARG. The term denotes the collection of its items whatever names it (kk:t34-collection-values), and dec's reading of a term depends on the term alone. The edit is at decVal's rule for one value that is such a term (kore.k section 12). native/controls/c249-collslice-list-step kills it: a(X) => b(get(X, 1), size(X)) at the list go's step built ends b(k(2), 2); unread, unsupported(KK-WAVE0-S2-COLL-ARG)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule decVal(K, Cx, Sg, Stk, Th, vals(ListItem(V:KorePattern))) => dec(K, Cx, Sg, Stk, Th, V) requires collTermAt(K, Cx, V)'''
+  replace = '''rule decVal(K, Cx, Sg, Stk, Th, vals(ListItem(V:KorePattern))) => decStop(evStop(unsupported(ticketCollArg()))) requires collTermAt(K, Cx, V)'''
+
+[[mutation]]
+id = "c1-collection-value-stands-as-written"
+misunderstanding = "A collection operand whose value is a collection term is read (decVal) but stands as written, the variable or the function application in place of the term it denotes, where the value is built into a new collection term (an update, a concatenation). The edit is at standVal's rule for one value that is such a term (kore.k section 12). native/controls/c250-collslice-list-step-build kills it: a(X) => c(upd(X, 0, k(9)), cat(X, el(k(3)))) at the list k(1), k(2) ends c(k(9), k(2); k(1), k(2), k(3)); as written, the final holds the variable X"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule standVal(K, Cx, Sg, Stk, Th, vals(ListItem(V:KorePattern)), _) => standTerm(K, Cx, Sg, Stk, Th, V) requires collTermAt(K, Cx, V)'''
+  replace = '''rule standVal(K, Cx, _, _, _, vals(ListItem(V:KorePattern)), P:KorePattern) => P requires collTermAt(K, Cx, V)'''
+
+[[mutation]]
+id = "c1-list-get-counts-from-one"
+misunderstanding = "L[I] at a non-negative index counts from 1, the first item at index 1, against domains.md:960-963 (0 the first item). The edit is at getAt's rule for 0 <= I < size(L) (kore.k section 12). native/controls/c247-collslice-list-get-front kills it: get of the sequence k(1), k(2), k(3) at 1 is k(2); counted from 1, k(1)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule getAt(idx(I), Es) => vals(ListItem(Es[I])) requires 0 <=Int I andBool I <Int size(Es)'''
+  replace = '''rule getAt(idx(I), Es) => vals(ListItem(Es[I -Int 1])) requires 0 <=Int I andBool I <Int size(Es)'''

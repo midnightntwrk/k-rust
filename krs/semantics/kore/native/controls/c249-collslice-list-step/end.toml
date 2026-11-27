@@ -1,0 +1,31 @@
+# The end the native kore.k must give the control c249-collslice-list-step (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C249-COLLSLICE-LIST-STEP"
+argument = '''
+Node COLLSLICE, the LIST increment's gaps: a List value inside a rewrite step, built by one rule's
+right side and read by the next rule's.
+The text: c242's sorts and k, with cat, el, nil, get and size declared as there (t405 [ruling.kore]
+(2)); constants go, a at (L) : S and b at (SortKItem{}, N) : S; the one-value axioms of go, of every
+a-term and of every b-term, and the three apart axioms between them; the rewrite axioms
+go => a(cat(el(k(1)), cat(el(k(2)), nil))) and a(X) => b(get(X, 1), size(X)), X an element variable
+of L. The start is go.
+The first step. go is go's left side, and no a-term is go by the apart axiom. cat, el and nil are
+total (domains.md:930-946), so a's argument is the sequence k(1), k(2), the unit adding no item, and
+a of it is one element by a's one-value axiom: go steps to it and to no other (kk:t02-step-successors
+[ruling.kore] (2) and (3)).
+The second step. At a(l), l that sequence, a(X)'s left side holds at X = l, one element, and no
+other rule's (go is no a-term); so the step's successor is b(get(l, 1), size(l)). l's items at 0 and
+1 are k(1) and k(2) (960-963): get gives k(2); size gives 2 (1039). b of them is one element by b's
+one-value axiom. The list is read through X: its value is the sequence the first step built, not the
+spelling it was written in (kk:t34-collection-values), so the rule's reading cannot depend on that
+spelling.
+The end. At b(k(2), 2) no left side holds (go and the a-terms are apart from every b-term): it is
+final (kk:t06-final-configuration). The end is one final, 2 written \dv{SortN{}}("2")
+(domains.md:1822-1823). No unsettled entry bears. The control fails where a List value bound by a
+match is not read at a hook of the right side.
+'''
+
+[[end]]
+finals = ['''Lblb{}(Lblk{}(\dv{SortN{}}("2")), \dv{SortN{}}("2"))''']

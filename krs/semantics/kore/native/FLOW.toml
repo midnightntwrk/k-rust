@@ -189,6 +189,18 @@ reason = "statements (3) and (4) of the ruling: the idempotency equality under a
 # waiver here (ticket KK-NOMODEL-UNIT-FACT): NOMODEL's check (kore.k section 3, "no model under the
 # unit law", case (b)) reaches its ruled end nomodel(kk:t100-ctor-unit), so the waiver is gone.
 
+# A LIST hook a sentence of the text applies (COLLSLICE, the LIST increment's gaps): the equation
+# size(nil) = 0 states the value LIST.size's hook gives (kk:t405-hook-attribute A; kk:t11-eq-applies),
+# so the end is ruled. kore.k reads no hook a sentence applies and answers the interim ticket
+# (TICKETS.toml, KK-WAVE0-S2-HOOK-EQ; listAt's eqTicket).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c248-collslice-list-hook-eq/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-EQ\\\"\",\"String\"))" } }] }
+cites = "kk:t405-hook-attribute"
+ticket = "KK-WAVE0-S2-HOOK-EQ"
+reason = "ruling (A): the hook gives size(nil) the empty sequence's number of items, 0, and the text's own equation size(nil) = 0 states that value, so the end is r(nil, k(0), 0); kore.k answers its interim hook-equation ticket at the start's application of size"
+
 # The reference leg (README.md, "The reference leg"): kore.k kompiled by reference K on the Haskell
 # backend (reference-k.pin), run by reference krun on each program's four inputs, its answer cell
 # read back through the k-rust binding. Its identity is the adapter, the pin and kore.k's two files,
