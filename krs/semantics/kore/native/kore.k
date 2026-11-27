@@ -1145,6 +1145,7 @@ module KORE-NATIVE
   // The axioms of the theory: the written ones but the errata ("errata", above), then each kept one
   // read through its aliases (section 15). An erratum is a written sentence by its exact form, so the
   // errata are found among the axioms as written, before any alias is expanded.
+  // kk:t100-ctor-unit [ruling.kore] (4)(a): the errata filter comes before alias reading, since an erratum is defined by a sentence's written form, which decides which sentences are in the theory before any is read for meaning.
   rule <k> judge(sig(So, Sy, Ax, C), Cm, Ad, Cs)
         => aliasRead(axiomsRead(names(So, Sy), Ad, keptAxioms(errCx(Sy, At, Cs), Ax)), C &&C Cm &&C errataCheck(errCx(Sy, At, Cs), Ax), Ad) </k>
        <sorts> _ => So </sorts>
