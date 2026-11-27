@@ -364,7 +364,7 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     row(
         "equation-nonexecutable-beside-owise",
         "weaker",
-        "simplify::scan reads in-order where an owise equation applies and a non-executable sibling may, records it, and blocks the owise equation, keeping the application unevaluated (OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE); strict mode stops there; the sibling's own value, which in-order gives, is not computed, so a run's leaves past it are indeterminate",
+        "simplify::scan reads in-order where an owise equation applies and a non-executable sibling may, records it, and blocks the owise equation, keeping the application unevaluated (OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE); strict mode stops there; the sibling's own value, which in-order gives, is not computed",
     ),
     row(
         "function-application-without-equation",

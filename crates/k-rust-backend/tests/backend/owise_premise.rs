@@ -148,8 +148,9 @@ fn run(definition: &BackendDefinition, mode: ReadingMode) -> Vec<(String, Option
 /// The run from `source` in default mode at kk:t214-eq-nonexec-owise's point, where an owise
 /// equation applies and a non-executable sibling may: the run takes the default `in-order`, so
 /// the owise equation states nothing and the application is kept unevaluated (the sibling's own
-/// value is not computed). It records the reading by its id on its leaves, stops at no open
-/// point, and claims no stuck or final end: each leaf is indeterminate.
+/// value is not computed). It records the reading by its id on its leaves and stops at no open
+/// point; with no solver each leaf is indeterminate (with one, whether a leaf can end stuck or
+/// final holding the kept application is not checked here).
 fn assert_reads_in_order(definition: &BackendDefinition, source: &str) {
     let subject = Pattern {
         term: internal_term(definition, source),
