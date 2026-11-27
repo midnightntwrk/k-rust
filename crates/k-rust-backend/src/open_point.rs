@@ -967,8 +967,6 @@ pub const PARAMETERS: &[Parameter] = &[
             "value-order",
             "least-first",
             "greatest-first",
-            "values-per-key",
-            "values-once",
             "rest",
         ],
         kind: RowKind::Choice,
@@ -2270,9 +2268,10 @@ pub(crate) fn holds_in_every_reading() {
 /// parameter whose readings are all `not-a-value` is outside the rule.
 const VALUED_IN_EVERY_READING: &[OpenPoint] = &[
     // t451-collection-member-order/entry.toml: `value-order` (:60-62) gives the least member
-    // and the increasing listing; `least-first` and `greatest-first` (:66-68, :72-74) and
-    // `values-per-key` and `values-once` (:78-80, :84-86) name a member, an order or a
-    // multiplicity and leave the rest "as rest leaves them"; `rest` (:90-92): "in each
+    // and the increasing listing; `least-first` and `greatest-first` (:66-68, :72-74) name a
+    // member or an order and leave the rest "as rest leaves them" (`values-per-key` and
+    // `values-once` are struck: domains.md fixes one entry per key in keys_list and values);
+    // `rest`: "in each
     // interpretation choice of a collection with two or more members is one of its members,
     // the same at every occurrence; Set2List, keys_list and values list in an order the
     // interpretation gives". A collection of two or more items has a member and a listing in
