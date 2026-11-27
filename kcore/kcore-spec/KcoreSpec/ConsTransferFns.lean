@@ -400,7 +400,7 @@ theorem kfrag_clauseRhs_fn (c : Semantics) (f : Fn) (cl : Clause) :
   unfold clauseRhs
   split
   · exact ⟨kfrag_kore_fg c _ _, hens⟩
-  · refine ⟨kfrag_foldrExist_fn _ (.and fun r hr => ?_) _, kfrag_reqPat_fg _ none fun _ h => by cases h⟩
+  · refine ⟨kfrag_foldrExist_fn _ (.and fun r hr => ?_) _, .top⟩
     rcases List.mem_append.mp hr with hr | hr
     · rcases mem_two hr with rfl | rfl
       · exact kfrag_kore_fg c _ _
