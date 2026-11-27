@@ -172,6 +172,14 @@ impl OpenPoint {
         parameter: "replaceat-empty-off-range",
     };
 
+    /// kk:t411-rewrite-free-set-variable: a step through a rewrite axiom whose left side holds a
+    /// set variable. Every model has the diagonal step, the set variable bound to the matched
+    /// singleton; under `model-condition` a model may add cross edges, witnessed by a larger set,
+    /// so the step's successor set is not complete (`rewrite::apply`, `rewrite::step`).
+    pub const REWRITE_FREE_SET_VARIABLE: Self = Self {
+        parameter: "rewrite-free-set-variable",
+    };
+
     /// The registry's parameter this point names.
     pub fn parameter(self) -> &'static Parameter {
         Parameter::named(self.parameter).expect("an open point names a registry parameter")
@@ -193,8 +201,15 @@ pub struct Parameter {
     /// records names it; a comparison of the readings' ends names the entries its ends differ
     /// at by it.
     pub entry: &'static str,
-    /// The names of the entry's `[[reading]]` tables, in the entry's order: the readings an
-    /// [`Assignment`] may give the parameter.
+    /// The registry's `point`: at an entry of several open points (the catalogue's
+    /// `[[default]]`, krs/semantics/kore/SCHEMA.md 2.4 "Several points"), the entry's name of
+    /// the point this parameter decides, lower-case words joined by hyphens; `None` at an entry
+    /// of one point, whose one registry row carries no `point`. A reading of a parameter with a
+    /// point is cited `kk:<dir>/<point>#<reading>` ([`Self::reading_id`]).
+    pub point: Option<&'static str>,
+    /// The entry's readings at the point: the names of the entry's `[[reading]]` tables, or, at
+    /// an entry of several points, of those whose `points` name [`Self::point`]. The readings
+    /// an [`Assignment`] may give the parameter. They are a set; their order here means nothing.
     pub readings: &'static [&'static str],
     /// The registry's `default`, or its `policy` and `picks`; [`Choice::Undecided`] exactly when
     /// its `status` is `undecided`.
@@ -232,6 +247,18 @@ impl Parameter {
     pub fn named(name: &str) -> Option<&'static Self> {
         PARAMETERS.iter().find(|parameter| parameter.name == name)
     }
+
+    /// The full id of `reading`, a reading of this parameter, the spelling
+    /// `kcore/open-points.toml` and the catalogue cite a reading in: `kk:<dir>#<reading>` at an
+    /// entry of one point (`kk:t260-cell-collection-subsort#one-cell-collection`), and
+    /// `kk:<dir>/<point>#<reading>` at an entry of several, where a reading name alone does not
+    /// say which point it answers.
+    pub fn reading_id(&self, reading: &str) -> String {
+        match self.point {
+            None => format!("{}#{reading}", self.entry),
+            Some(point) => format!("{}/{point}#{reading}", self.entry),
+        }
+    }
 }
 
 /// kk:t03-applied-rule-blocks' reading `applied-blocks`: whether a rule applies is decided by
@@ -253,6 +280,11 @@ pub(crate) const PRIORITY_OWISE: &str = "priority-owise";
 /// kk:t427-mint-literal-width's reading `residue`: a machine-integer literal names its numeral
 /// modulo 2^N, whatever its magnitude or sign.
 pub(crate) const RESIDUE: &str = "residue";
+/// kk:t411-rewrite-free-set-variable's reading `model-condition`: a step is an instance of a rule
+/// at some valuation, set variables included, so a rewrite axiom's left-side set variable bound
+/// to the matched element gives a successor, and the closure admits others the text does not
+/// name.
+pub(crate) const MODEL_CONDITION: &str = "model-condition";
 /// kk:t202-int-pow-negative's and kk:t208-int-powmod-negative's reading `integer-power`: at
 /// `B < 0` the power is stated where it is an integer, at `|A| = 1`.
 pub(crate) const INTEGER_POWER: &str = "integer-power";
@@ -325,42 +357,49 @@ pub const PARAMETERS: &[Parameter] = &[
     Parameter {
         name: "rule-blocks-with-undefined-result",
         entry: "kk:t03-applied-rule-blocks",
+        point: None,
         readings: &["applied-blocks", "undefined-rhs-does-not-block"],
         choice: Choice::Default(APPLIED_BLOCKS),
     },
     Parameter {
         name: "hook-at-declared-sort",
         entry: "kk:t207-hook-result-sort",
+        point: None,
         readings: &[HOOK_CARRIES, "dedup", "rest"],
         choice: Choice::Default(HOOK_CARRIES),
     },
     Parameter {
         name: "constructor-attribute-meaning",
         entry: "kk:t396-ctor-attribute-alone",
+        point: None,
         readings: &["stated-laws-only", "no-confusion", "constructors-for-sort"],
         choice: Choice::Default("constructors-for-sort"),
     },
     Parameter {
         name: "functional-attribute-meaning",
         entry: "kk:t397-functional-attribute-alone",
+        point: None,
         readings: &["stated-laws-only", "functional-axiom"],
         choice: Choice::Default("functional-axiom"),
     },
     Parameter {
         name: "constructor-term-value-count",
         entry: "kk:t400-ctor-functional",
+        point: None,
         readings: &["one-value", "at-least-one"],
         choice: Choice::Default("one-value"),
     },
     Parameter {
         name: "rule-with-two-priorities",
         entry: "kk:t410-two-priority-attributes",
+        point: None,
         readings: &["priority-smaller", "priority-larger"],
         choice: Choice::Default(SMALLER_PRIORITY),
     },
     Parameter {
         name: "rule-owise-beside-priority",
         entry: "kk:t424-rewrite-owise-beside-another-priority",
+        point: None,
         readings: &["priority-attribute", "priority-owise"],
         choice: Choice::Policy {
             name: "least-candidate",
@@ -370,6 +409,7 @@ pub const PARAMETERS: &[Parameter] = &[
     Parameter {
         name: "equation-owise-beside-priority",
         entry: "kk:t425-eq-owise-beside-another-priority",
+        point: None,
         readings: &["priority-attribute", "priority-owise"],
         choice: Choice::Policy {
             name: "least-candidate",
@@ -379,59 +419,71 @@ pub const PARAMETERS: &[Parameter] = &[
     Parameter {
         name: "mint-literal-out-of-range",
         entry: "kk:t427-mint-literal-width",
+        point: None,
         readings: &["residue", "no-value", "rest"],
         choice: Choice::Default(RESIDUE),
     },
     Parameter {
         name: "overload-uncovered-arguments",
         entry: "kk:t407-overload-uncovered",
+        point: None,
         readings: &[
             "overload-equal",
             "overload-equal-covered-only",
             "distinct",
             "as-written",
         ],
-        choice: Choice::Undecided,
+        choice: Choice::Policy {
+            name: "meet-closed-family",
+            picks: &["overload-equal", "overload-equal-covered-only"],
+        },
     },
     Parameter {
         name: "priority-not-a-numeral",
         entry: "kk:t409-priority-not-numeral",
+        point: None,
         readings: &["unread-is-50", "unstated", "as-integer"],
-        choice: Choice::Undecided,
+        choice: Choice::Default("unstated"),
     },
     Parameter {
         name: "rewrite-free-set-variable",
         entry: "kk:t411-rewrite-free-set-variable",
+        point: None,
         readings: &["model-condition", "outside-step"],
-        choice: Choice::Undecided,
+        choice: Choice::Default(MODEL_CONDITION),
     },
     Parameter {
         name: "cell-below-its-collection",
         entry: "kk:t260-cell-collection-subsort",
+        point: None,
         readings: &["apart", "one-cell-collection"],
         choice: Choice::Default("one-cell-collection"),
     },
     Parameter {
         name: "equation-nonexecutable-beside-owise",
         entry: "kk:t214-eq-nonexec-owise",
+        point: None,
         readings: &["in-order", "outside-order"],
         choice: Choice::Undecided,
     },
     Parameter {
         name: "function-application-without-equation",
         entry: "kk:t13-fn-no-equation",
+        point: None,
         readings: &["closure-none", "any-member", "rest"],
         choice: Choice::Undecided,
     },
     Parameter {
         name: "start-counter",
         entry: "kk:t439-kompiled-start",
+        point: None,
         readings: &["initializer-value", "counter-unstated"],
         choice: Choice::Default("initializer-value"),
     },
     Parameter {
         name: "int-pow-negative",
         entry: "kk:t202-int-pow-negative",
+        point: None,
         readings: &["rest", "integer-power", "no-value"],
         choice: Choice::Policy {
             name: "stated-value-else-none",
@@ -441,6 +493,7 @@ pub const PARAMETERS: &[Parameter] = &[
     Parameter {
         name: "int-powmod-negative",
         entry: "kk:t208-int-powmod-negative",
+        point: None,
         readings: &["rest", "integer-power", "no-value"],
         choice: Choice::Policy {
             name: "stated-value-else-none",
@@ -450,60 +503,70 @@ pub const PARAMETERS: &[Parameter] = &[
     Parameter {
         name: "replace-negative-count",
         entry: "kk:t175-replace-negative-count",
+        point: None,
         readings: &["no-value", "some-value", "rest"],
         choice: Choice::Default("no-value"),
     },
     Parameter {
         name: "memset-bounds",
         entry: "kk:t179-memset-bounds",
+        point: None,
         readings: &["no-value", "rest"],
         choice: Choice::Default("no-value"),
     },
     Parameter {
         name: "memset-value-range",
         entry: "kk:t450-memset-value-range",
+        point: None,
         readings: &["letter", "description", "rest"],
         choice: Choice::Default("letter"),
     },
     Parameter {
         name: "bytes-negative-start",
         entry: "kk:t447-replaceat-memset-negative-start",
+        point: None,
         readings: &["no-value", "rest"],
         choice: Choice::Undecided,
     },
     Parameter {
         name: "replaceat-empty-off-range",
         entry: "kk:t448-replaceat-empty-off-range",
+        point: None,
         readings: &["letter", "description", "rest"],
         choice: Choice::Undecided,
     },
     Parameter {
         name: "rangemap-off-domain",
         entry: "kk:t355-rangemap-off-domain",
+        point: None,
         readings: &["no-value", "rest"],
         choice: Choice::Default("no-value"),
     },
     Parameter {
         name: "list-off-range",
         entry: "kk:t356-list-off-range",
+        point: None,
         readings: &["no-value", "from-back-update", "rest"],
         choice: Choice::Default("no-value"),
     },
     Parameter {
         name: "chr-ord-off-range",
         entry: "kk:t174-chr-off-range",
+        point: None,
         readings: &["no-value", "some-value", "rest"],
         choice: Choice::Default("no-value"),
     },
     Parameter {
         name: "collection-order-and-choice",
         entry: "kk:t206-collection-order-choice",
+        point: None,
         readings: &["empty-no-value", "empty-some-value", "rest"],
         choice: Choice::Default("empty-no-value"),
     },
     Parameter {
         name: "collection-member-order",
         entry: "kk:t451-collection-member-order",
+        point: None,
         readings: &[
             "value-order",
             "least-first",
@@ -517,6 +580,7 @@ pub const PARAMETERS: &[Parameter] = &[
     Parameter {
         name: "mint-division-by-zero",
         entry: "kk:t441-mint-division-by-zero",
+        point: None,
         readings: &["no-value", "modulus-dividend", "some-value", "rest"],
         choice: Choice::Policy {
             name: "stated-value-else-none",
@@ -526,6 +590,7 @@ pub const PARAMETERS: &[Parameter] = &[
     Parameter {
         name: "float-format-nonpositive-field",
         entry: "kk:t442-float-nonpositive-format-field",
+        point: None,
         readings: &[
             "productions",
             "prose-form",
@@ -538,18 +603,21 @@ pub const PARAMETERS: &[Parameter] = &[
     Parameter {
         name: "int-to-bytes-unsigned-negative",
         entry: "kk:t444-int2bytes-nolen-unsigned-negative",
+        point: None,
         readings: &["length-bound", "rest"],
         choice: Choice::Default("length-bound"),
     },
     Parameter {
         name: "bytes-to-int-empty",
         entry: "kk:t445-bytes2int-empty",
+        point: None,
         readings: &["zero", "rest"],
         choice: Choice::Default("zero"),
     },
     Parameter {
         name: "hookless-token-literal",
         entry: "kk:t440-hookless-token-dv",
+        point: None,
         readings: &[
             "unconstrained",
             "distinct-texts",
@@ -561,6 +629,7 @@ pub const PARAMETERS: &[Parameter] = &[
     Parameter {
         name: "replaceat-end-bound",
         entry: "kk:t178-replaceat-end-bound",
+        point: None,
         readings: &["letter", "description", "rest"],
         choice: Choice::Default("description"),
     },
@@ -1282,7 +1351,7 @@ mod tests {
     fn an_undecided_parameter_is_open_in_both_modes() {
         let _scope = ReadingScope::enter(ReadingMode::Default);
         let point = OpenPoint {
-            parameter: "priority-not-a-numeral",
+            parameter: "function-application-without-equation",
         };
         assert!(!takes_readings(point, &[]));
     }
@@ -1514,6 +1583,30 @@ mod tests {
                 (OpenPoint::INT_POW_NEGATIVE, GapCause::NamesNoValue),
                 (OpenPoint::LIST_OFF_RANGE, GapCause::NotComputed),
             ]
+        );
+    }
+
+    /// A reading of a parameter of an entry of one point is cited `kk:<dir>#<reading>`; one of
+    /// a parameter with a point, `kk:<dir>/<point>#<reading>`. No registry row carries a point
+    /// yet, so the pointed parameter is built here.
+    #[test]
+    fn a_reading_id_names_the_point_where_the_parameter_has_one() {
+        let single = Parameter::named("cell-below-its-collection").expect("a registry parameter");
+        assert_eq!(single.point, None);
+        assert_eq!(
+            single.reading_id("one-cell-collection"),
+            "kk:t260-cell-collection-subsort#one-cell-collection"
+        );
+        let pointed = Parameter {
+            name: "abs-at-special-operand",
+            entry: "kk:t900-two-points",
+            point: Some("abs-special"),
+            readings: &["abs-keeps", "rest"],
+            choice: Choice::Undecided,
+        };
+        assert_eq!(
+            pointed.reading_id("abs-keeps"),
+            "kk:t900-two-points/abs-special#abs-keeps"
         );
     }
 }
