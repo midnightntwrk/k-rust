@@ -29,6 +29,9 @@ inductive Schema where
   | intOne (s : Kore.KSort)
   | intApart (s : Kore.KSort)
   | intSame (s : Kore.KSort)
+  | infinityOne (s : Kore.KSort)
+  | infinityApart (s : Kore.KSort)
+  | infinitySame (s : Kore.KSort)
   | stringOne (s : Kore.KSort)
   | stringApart (s : Kore.KSort)
   | distinctCollections (c : CollSignature)
@@ -44,6 +47,9 @@ def Schema.source : Schema → Source
   | .intOne s => atSort "Int singleton" "dvOneAx" s
   | .intApart s => atSort "Int apartness" "dvApartAx" s
   | .intSame s => atSort "Int spelling equality" "dvSameAx" s
+  | .infinityOne s => atSort "Float infinity singleton" "dvOneAx" s
+  | .infinityApart s => atSort "Float infinity apartness" "dvApartAx" s
+  | .infinitySame s => atSort "Float infinity spelling equality" "dvSameAx" s
   | .stringOne s => atSort "String singleton" "dvOneAx" s
   | .stringApart s => atSort "String apartness" "dvApartAx" s
   | .distinctCollections c =>
@@ -79,6 +85,19 @@ def Schema.emit (k : Kore.Definition) (schema : Schema) (args : Arguments) : Opt
     guard (i == j && s != t)
     return image (dvSameAx S s t)
   | .stringOne S, .spelling s => return image (dvOneAx S s)
+  | .infinityOne S, .spelling s =>
+    guard (infinityValue? s).isSome
+    return image (dvOneAx S s)
+  | .infinityApart S, .spellings s t =>
+    let v ← infinityValue? s
+    let w ← infinityValue? t
+    guard (v != w)
+    return image (dvApartAx S s t)
+  | .infinitySame S, .spellings s t =>
+    let v ← infinityValue? s
+    let w ← infinityValue? t
+    guard (v == w && s != t)
+    return image (dvSameAx S s t)
   | .stringApart S, .spellings s t =>
     guard (s != t)
     return image (dvApartAx S s t)
@@ -125,6 +144,7 @@ def schemaIndex (Rs : List ReadingId) (Cs : List ConvReading) (Hs : List HookRea
   hookSchemas k .spec none ++
   ((intSorts k).flatMap fun s => [.intOne s, .intApart s, .intSame s]) ++
   ((hookedSorts k "STRING.String").flatMap fun s => [.stringOne s, .stringApart s]) ++
+  ((hookedSorts k "FLOAT.Float").flatMap fun s => [.infinityOne s, .infinityApart s, .infinitySame s]) ++
   ((collAts k).map Schema.distinctCollections) ++ iteSchemas k ++
   ((liveReadings Rs).map fun r => .definedAt (some r.key)) ++
   (Cs.flatMap fun c => [Schema.definedAt (some c.key)] ++ (match c with

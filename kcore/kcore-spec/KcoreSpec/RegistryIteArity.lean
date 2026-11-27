@@ -26,7 +26,7 @@ sorts at which the text does not write a separate equation or execute a term. -/
 theorem iteBranch_of_decl {k : Kore.Definition} {d : Spec.SymDecl} {B : Kore.KSort}
     (hd : d ∈ Spec.symDecls k) (hc : Spec.iteCondition? k d = some B) (b : Bool) :
     Spec.hookSpec k (Spec.iteBranch d.name B b) :=
-  .inr (.inr (.inr (.inr ⟨d, hd, B, hc, b, rfl⟩)))
+  .inr (.inr (.inr (.inr (.inl ⟨d, hd, B, hc, b, rfl⟩))))
 
 /-- A certificate identifies an item of the registry at its actual sort and both
 branch equations in the text's hook theory. -/
