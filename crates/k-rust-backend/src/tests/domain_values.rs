@@ -498,7 +498,8 @@ fn a_string_pattern_is_built_with_the_kind_of_sort_string() {
 }
 
 /// A definition whose `SortFloat` and a user sort `SortMyFloat` are hooked `FLOAT.Float`, with
-/// `String2Token` functions into both (`total` and partial) and the Float addition.
+/// `String2Token` functions into both (`total` and partial) and the Float addition, also declared
+/// with its result at a token sort `SortFloatTok`.
 const FLOAT_DEFINITION: &str = indoc! {r#"
     []
     module MAIN
@@ -506,6 +507,7 @@ const FLOAT_DEFINITION: &str = indoc! {r#"
         hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
         hooked-sort SortFloat{} [hook{}("FLOAT.Float"), hasDomainValues{}()]
         hooked-sort SortMyFloat{} [hook{}("FLOAT.Float"), hasDomainValues{}()]
+        sort SortFloatTok{} [hasDomainValues{}()]
         hooked-symbol LblString2Float{}(SortString{}) : SortFloat{}
             [function{}(), total{}(), hook{}("STRING.string2token")]
         hooked-symbol LblString2FloatPartial{}(SortString{}) : SortFloat{}
@@ -513,6 +515,8 @@ const FLOAT_DEFINITION: &str = indoc! {r#"
         hooked-symbol LblString2MyFloat{}(SortString{}) : SortMyFloat{}
             [function{}(), total{}(), hook{}("STRING.string2token")]
         hooked-symbol Lbl'Unds'plusFloat'Unds'{}(SortFloat{}, SortFloat{}) : SortFloat{}
+            [function{}(), total{}(), hook{}("FLOAT.add")]
+        hooked-symbol Lbl'Unds'plusFloatTok'Unds'{}(SortFloat{}, SortFloat{}) : SortFloatTok{}
             [function{}(), total{}(), hook{}("FLOAT.add")]
         hooked-symbol Lbl'UndsEqlsEqls'Float'Unds'{}(SortFloat{}, SortFloat{}) : SortBool{}
             [function{}(), total{}(), hook{}("FLOAT.eq")]
@@ -680,8 +684,10 @@ fn string_to_float_beyond_a_bound_is_too_large_whatever_its_totality() {
 
 /// A Float hook's value is checked against the kind the definition gives its sort: at a
 /// `SortFloat` hooked `FLOAT.Float` the sum is the canonical value the literal `2.0` loads as;
-/// at an unhooked `SortFloat` (a token sort) the hook's value is no value of the sort, and the
-/// application is not evaluated.
+/// declared with its result at a token sort, the same sum of the same Float arguments is no value
+/// of that sort, and the application is not evaluated (`NotApplicable`). At an unhooked
+/// `SortFloat` the arguments are refused before any result is built: they are of a sort without
+/// the hook's kind, so the hook's description states nothing there (`ArgumentSortUnhooked`).
 #[test]
 fn a_float_hook_result_is_checked_against_the_kind_of_its_sort() {
     let sum = r#"Lbl'Unds'plusFloat'Unds'{}(\dv{SortFloat{}}("1.0"), \dv{SortFloat{}}("1.00"))"#;
@@ -691,14 +697,24 @@ fn a_float_hook_result_is_checked_against_the_kind_of_its_sort() {
         BuiltinResult::Value(term(&definition, r#"\dv{SortFloat{}}("2.0")"#))
     );
     assert_eq!(
-        evaluated(&load(UNHOOKED_FLOAT_DEFINITION), sum),
+        evaluated(
+            &definition,
+            r#"Lbl'Unds'plusFloatTok'Unds'{}(\dv{SortFloat{}}("1.0"), \dv{SortFloat{}}("1.00"))"#
+        ),
         BuiltinResult::NotApplicable
+    );
+    assert_eq!(
+        evaluated(&load(UNHOOKED_FLOAT_DEFINITION), sum),
+        BuiltinResult::Unsupported(UnsupportedHookReason::ArgumentSortUnhooked {
+            sort: "SortFloat{}".to_owned(),
+        })
     );
 }
 
 /// The Float hooks read only Float values: at a `SortFloat` hooked `FLOAT.Float`, `1.0 ==Float
 /// 1.00` is `true`; at an unhooked `SortFloat`, whose tokens `1.0` and `1.00` are two values of a
-/// token sort, the comparison is not evaluated, although its result is a Boolean.
+/// token sort, the comparison is not evaluated, although its result is a Boolean: its arguments
+/// are of a sort without the hook's kind (`ArgumentSortUnhooked`, naming `SortFloat{}`).
 #[test]
 fn float_hooks_read_no_token_of_an_unhooked_sort_float() {
     let equal =
@@ -710,7 +726,9 @@ fn float_hooks_read_no_token_of_an_unhooked_sort_float() {
     );
     assert_eq!(
         evaluated(&load(UNHOOKED_FLOAT_DEFINITION), equal),
-        BuiltinResult::NotApplicable
+        BuiltinResult::Unsupported(UnsupportedHookReason::ArgumentSortUnhooked {
+            sort: "SortFloat{}".to_owned(),
+        })
     );
 }
 
@@ -803,8 +821,9 @@ fn string_definition(hooked: bool) -> String {
 /// unhooked, `SortMInt{S}` is a hookless sort with a sort argument, outside
 /// kk:t440-hookless-token-dv's scope, so no text is read as a value of it: the literals are
 /// refused where they are internalized, and `widthW` is not evaluated on a variable of it either:
-/// the definition gives such a sort no machine-integer value. `1.0` and `1.00` at an unhooked
-/// `SortFloat` are two tokens, which `==Float` is not evaluated on.
+/// the variable is of a sort without the hook's kind, which the hook's description states nothing
+/// at (`ArgumentSortUnhooked`, naming `SortMInt{Sort8{}}`). `1.0` and `1.00` at an unhooked
+/// `SortFloat` are two tokens, which `==Float` is not evaluated on, for the same cause.
 #[test]
 fn mint_and_float_hooks_read_no_token_of_a_sort_named_after_their_builtin() {
     let (hooked, unhooked) = (
@@ -817,22 +836,27 @@ fn mint_and_float_hooks_read_no_token_of_a_sort_named_after_their_builtin() {
             Err(crate::definition::DefinitionError::HooklessParametricDomainValue { .. })
         )
     };
-    for (pattern, literal) in [
+    // `None`: a literal the unhooked definition refuses where it is internalized; `Some(sort)`:
+    // an application the entry refuses for its argument of the unhooked `sort`.
+    for (pattern, unhooked_argument) in [
         (
             r#"eqW{}(\dv{SortMInt{Sort8{}}}("01p8"), \dv{SortMInt{Sort8{}}}("1p8"))"#,
-            true,
+            None,
         ),
         (
             r#"ultW{}(\dv{SortMInt{Sort8{}}}("01p8"), \dv{SortMInt{Sort8{}}}("2p8"))"#,
-            true,
+            None,
         ),
-        (r#"uW{}(\dv{SortMInt{Sort8{}}}("01p8"))"#, true),
-        (r#"sW{}(\dv{SortMInt{Sort8{}}}("255p8"))"#, true),
-        (r#"widthW{}(\dv{SortMInt{Sort8{}}}("1p8"))"#, true),
-        ("widthW{}(VarX:SortMInt{Sort8{}})", false),
+        (r#"uW{}(\dv{SortMInt{Sort8{}}}("01p8"))"#, None),
+        (r#"sW{}(\dv{SortMInt{Sort8{}}}("255p8"))"#, None),
+        (r#"widthW{}(\dv{SortMInt{Sort8{}}}("1p8"))"#, None),
+        (
+            "widthW{}(VarX:SortMInt{Sort8{}})",
+            Some("SortMInt{Sort8{}}"),
+        ),
         (
             r#"eqF{}(\dv{SortFloat{}}("1.0"), \dv{SortFloat{}}("1.00"))"#,
-            false,
+            Some("SortFloat{}"),
         ),
     ] {
         let at_hooked = evaluated(&hooked, pattern);
@@ -840,14 +864,15 @@ fn mint_and_float_hooks_read_no_token_of_a_sort_named_after_their_builtin() {
             matches!(at_hooked, BuiltinResult::Value(_)),
             "{pattern} at the hooked sort: {at_hooked:?}"
         );
-        if literal {
-            assert!(refused(pattern), "{pattern} at the token sort");
-        } else {
-            assert_eq!(
+        match unhooked_argument {
+            None => assert!(refused(pattern), "{pattern} at the token sort"),
+            Some(sort) => assert_eq!(
                 evaluated(&unhooked, pattern),
-                BuiltinResult::NotApplicable,
+                BuiltinResult::Unsupported(UnsupportedHookReason::ArgumentSortUnhooked {
+                    sort: sort.to_owned(),
+                }),
                 "{pattern} at the token sort"
-            );
+            ),
         }
     }
 
@@ -871,8 +896,9 @@ fn mint_and_float_hooks_read_no_token_of_a_sort_named_after_their_builtin() {
 /// The `STRING`, `BYTES`, `KRYPTO` and `IO` hooks read a value of `SortString` or `SortBytes`
 /// only where the definition declares the sort with its hook (kk:t405-hook-attribute D, and
 /// [ruling.kore] (2): a hook states its value at arguments of the sorts it names). At a sort of
-/// that name with domain values and no hook, the same applications are not evaluated; the
-/// definitions differ only in the hook. `STRING.token2string`, which K's text states at any
+/// that name with domain values and no hook, the same applications are not evaluated, and the
+/// outcome names that sort as the argument's without the hook's kind (`ArgumentSortUnhooked`);
+/// the definitions differ only in the hook. `STRING.token2string`, which K's text states at any
 /// token sort (kk:t405-hook-attribute A), reads the token's text at both.
 ///
 /// The hooks are evaluated in an execution, which takes every value an evaluator gives, so the
@@ -887,9 +913,10 @@ fn string_and_bytes_hooks_read_their_sorts_by_hook_only() {
 }
 
 fn string_and_bytes_hooks_read_their_sorts_by_hook_only_in_an_execution() {
-    for (definition, patterns) in [
+    for (definition, unhooked_sort, patterns) in [
         (
             scalar_definition as fn(bool) -> String,
+            "SortBytes{}",
             vec![
                 r#"lenB{}(\dv{SortBytes{}}("abc"))"#,
                 r#"getB{}(\dv{SortBytes{}}("abc"), \dv{SortInt{}}("0"))"#,
@@ -900,6 +927,7 @@ fn string_and_bytes_hooks_read_their_sorts_by_hook_only_in_an_execution() {
         ),
         (
             string_definition,
+            "SortString{}",
             vec![
                 r#"lenS{}(\dv{SortString{}}("abc"))"#,
                 r#"eqS{}(\dv{SortString{}}("abc"), \dv{SortString{}}("abc"))"#,
@@ -925,7 +953,9 @@ fn string_and_bytes_hooks_read_their_sorts_by_hook_only_in_an_execution() {
             } else {
                 assert_eq!(
                     at_unhooked,
-                    BuiltinResult::NotApplicable,
+                    BuiltinResult::Unsupported(UnsupportedHookReason::ArgumentSortUnhooked {
+                        sort: unhooked_sort.to_owned(),
+                    }),
                     "{pattern} at the token sort"
                 );
             }
@@ -960,9 +990,10 @@ const DECLARED_DEFINITION: &str = indoc! {r#"
 
 /// `evaluate_declared` over a loaded definition's own declarations is the evaluation entry for
 /// the hooks those declarations decide: in both evaluation modes it gives every application below
-/// the outcome the entry gives it in the definition. The applications reach each outcome: a value, no value of the declared sort, a
-/// value only an execution chooses, a value the definition does not determine, `\bottom`, and a
-/// value beyond a bound.
+/// the outcome the entry gives it in the definition. The applications reach each outcome: a
+/// value, no value of the declared sort, an argument of a sort without the hook's kind (the
+/// unhooked `SortMInt{S}` and `SortFloat`), a value only an execution chooses, a value the
+/// definition does not determine, `\bottom`, and a value beyond a bound.
 #[test]
 fn evaluate_declared_agrees_with_the_entry() {
     let int = |text: &str| format!(r#"\dv{{SortInt{{}}}}("{text}")"#);
@@ -1063,6 +1094,12 @@ fn evaluate_declared_agrees_with_the_entry() {
                     (_, BuiltinResult::Value(_)) => "value",
                     (_, BuiltinResult::NotApplicable) => "no value of the sort",
                     (
+                        _,
+                        BuiltinResult::Unsupported(UnsupportedHookReason::ArgumentSortUnhooked {
+                            ..
+                        }),
+                    ) => "an argument of a sort without the hook's kind",
+                    (
                         EvaluationMode::Proof,
                         BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
                             defined: true,
@@ -1088,7 +1125,7 @@ fn evaluate_declared_agrees_with_the_entry() {
             }
         }
     }
-    assert_eq!(outcomes.len(), 6, "{outcomes:?}");
+    assert_eq!(outcomes.len(), 7, "{outcomes:?}");
 
     // A hook whose evaluator reads more of a loaded definition than its declarations (here
     // `KEQUAL`, which reads the sort graph) is not evaluated over the declarations alone.
