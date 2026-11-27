@@ -4579,10 +4579,13 @@ identity_sha256 = "aa"
         assert!(bare.standings.is_empty(), "{:?}", bare.standings);
     }
 
+    /// A row of [`sets_document`]: `(id, status, killer, killed_by)`.
+    type SetsRow<'a> = (&'a str, &'a str, Option<&'a str>, Option<&'a [&'a str]>);
+
     /// A run document judging `rows` (`(id, status, killer, killed_by)`), admitted: a full run's
     /// where a row's `killed_by` is given (corpus order, as the search lists it), a first-kill
     /// run's where none is.
-    fn sets_document(rows: &[(&str, &str, Option<&str>, Option<&[&str]>)]) -> Value {
+    fn sets_document(rows: &[SetsRow<'_>]) -> Value {
         let mut document = run_document(
             &rows
                 .iter()
@@ -4678,7 +4681,10 @@ identity_sha256 = "aa"
                 path.display()
             )]
         );
-        // A full run over a lock a first-kill run wrote attests a set the lock lacks.
+        // A full run over a lock a first-kill run wrote attests a set the lock lacks. The
+        // `killed_by` legend comes with the first attested set, so the header's comments differ
+        // too: the legend is written only where some row has a set, which keeps a lock that
+        // attests none (an old one, or a first-kill run's) unchanged under `--locked`.
         let first = sets_document(&[("m1", "killed", Some("t1"), None)]);
         let (value, _) = Lock::read(&path).unwrap().settle(&store, &first, WRITE);
         assert_eq!(value["status"], "written", "{value:#}");
@@ -4688,10 +4694,15 @@ identity_sha256 = "aa"
         document["lock"] = value;
         assert_eq!(
             stale_lines(&document),
-            [format!(
-                "{}: m1: killed_by none -> [t1, t2]",
-                path.display()
-            )]
+            [
+                format!(
+                    "{}: the [run] section's header differs (the file has no [run] section, or \
+                     the record's header, or a comment or spacing before its first mutation, \
+                     differs)",
+                    path.display()
+                ),
+                format!("{}: m1: killed_by none -> [t1, t2]", path.display()),
+            ]
         );
     }
 
