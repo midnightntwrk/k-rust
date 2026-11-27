@@ -1071,22 +1071,26 @@ Every kompiled start and rule side applies `inj{S, SortKItem{}}`, so before PARA
 - **Facts at written pairs, not the closure.** Section 16 reads an injection's one value, one way, match and value at its written one-value instances (`injAt`). So a pair of the closure that is not written, or two injections into one sort whose source sorts are not written below one another (kk:t401-inj-ctor-distinct's convention (2), coherence through a common lower sort), answer the ticket `KK-WAVE0-S2-INJ` (`ticketInj`, section 16). Any other sort-parameterised application keeps `KK-WAVE0-S2-PARAM`.
 - **No mutant.** Each rule is a fact the text or a settled entry states (the one-value sentence, the conventions of t399 and t298, t16's ruling), with no reading to choose. The composed form `inj{X,B}(W)` is the one element the triangle names, written one way; it is no choice of meaning.
 
-### Injections against constructors: kore.k section 18
-
-- **The relation, closed.** The subsort relation is the pairs (A, B) for which an axiom of $MODULE's scope, stated or rewrite, carries `subsort{A, B}()`, closed under transitivity (kk:t399-inj-coherence-convention [ruling.kore] (4); kk:t401-inj-ctor-distinct [ruling.kore] (4)). It is computed once with the evaluation's context (`convCtx`, from `groundChecked`): each sort's written supersorts (`supersOf`), then each sort's cone walked once with a Set of the sorts seen (`coneFrom`), held as `subBelow(A, B)` items of the facts' first Set and read by `in` only. Cost is the written pairs times the cones. Section 16's facts are not widened to it.
-- **t401 (1).** At a match of two different heads (section 4), an injection at S', S against a symbol c at no sort argument, either way round, is apart (`apartAt`, rule `t401-inj-ctor-apart`) where the closed relation gives S' < S and not S <= S', and the scope test of t401 [ruling.kore] (4) selects c: a symbol sentence, not hooked, of result S, S not `SortK{}`, with none of t400's excluded attributes (`ctorExcluded`) nor `idem` or `unit` (by name), and named as `c{}()` by no `symbol-overload{}()` attribute's arguments. Any other pair of heads asks `apartWhy` as before. t401 (2), two injections into one sort, is not read yet (`matchOther`'s `ticketInj`).
-- **Mutants** (premise `conventions`): `t401-inj-ctor-unread` (c444), `t401-relation-written-pairs-only` (c445), `t401-overload-unread` (c446), `t401-idem-unit-in-scope` (c447).
-
 | control | the text | end |
 | --- | --- | --- |
 | `c440-param-inj-step` | S < T written; inj(a) => inj(b) at T; start inj(a) | {inj{S,T}(b)}: an injection read in both sides and the start, apart through its one way |
 | `c441-param-other-symbol` | f{A}(A) : A with no sortInjection; start f{S}(a) | `unsupported("KK-WAVE0-S2-PARAM")` |
 | `c442-param-inj-unwritten-pair` | c440 without its subsort sentence | `unsupported("KK-WAVE0-S2-INJ")` |
 | `c443-param-inj-triangle` | S < T < U, S < U written; inj{T,U}(inj{S,T}(b)) => inj{T,U}(inj{S,T}(a)); start inj{S,U}(b) | {inj{S,U}(a)}: the triangle in the match and in the value |
+
+### Injections against constructors: kore.k section 18
+
+- **The relation, closed.** The subsort relation is the pairs (A, B) for which an axiom of $MODULE's scope, stated or rewrite, carries `subsort{A, B}()`, closed under transitivity (kk:t399-inj-coherence-convention [ruling.kore] (4); kk:t401-inj-ctor-distinct [ruling.kore] (4)). It is computed once with the evaluation's context (`convCtx`, from `groundChecked`): each sort's written supersorts (`supersOf`), then each sort's cone walked once with a Set of the sorts seen (`coneFrom`), held as `subBelow(A, B)` items of the facts' first Set and read by `in` only. Cost is the written pairs times the cones. Section 16's facts are not widened to it.
+- **t401 (1).** At a match of two different heads (section 4), an injection at S', S against a symbol c at no sort argument, either way round, is apart (`apartAt`, rule `t401-inj-ctor-apart`) where the closed relation gives S' < S and not S <= S', and the scope test of t401 [ruling.kore] (4) selects c: a symbol sentence, not hooked, of result S, S not `SortK{}`, with none of t400's excluded attributes (`ctorExcluded`) nor `idem` or `unit` (by name), and named as `c{}()` by no `symbol-overload{}()` attribute's arguments. Any other pair of heads asks `apartWhy` as before. t401 (2), two injections into one sort, is not read yet (`matchOther`'s `ticketInj`).
+- **Mutants** (premise `conventions`): `t401-inj-ctor-unread` (c444), `t401-relation-written-pairs-only` (c445, c448), `t401-overload-unread` (c446), `t401-idem-unit-in-scope` (c447).
+
+| control | the text | end |
+| --- | --- | --- |
 | `c444-inj-ctor-apart` | S < T written; c, d of T; inj(a) => c, d => c; start inj(a) | {c}: t401 (1) both ways round |
 | `c445-inj-ctor-cycle` | A < B, B < M, M < A written; inj{A,B}(a) => c; start c | `unsupported("KK-WAVE0-L3-UNSTATED")`: B <= A in the closure |
 | `c446-inj-ctor-overload` | c named by `symbol-overload{}()`; inj(a) => e; start c | `unsupported("KK-WAVE0-L3-UNSTATED")`: c out of scope |
 | `c447-inj-ctor-idem` | c : T, T -> T with `idem{}()`; inj(a) => d; start c(d, d) | `unsupported("KK-WAVE0-L3-UNSTATED")`: c out of scope |
+| `c448-inj-ctor-chain` | A < B, B < M written, A < M not; inj{A,M}(a) => c; start c | {c}: A < M in the closure only |
 
 ## Next
 
