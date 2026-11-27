@@ -3039,6 +3039,30 @@ impl<'a> Execution<'a> {
         )
     }
 
+    /// The undecided leaf of `open`, an undecided remainder of `state`'s step: the leaf its
+    /// remainder state (`remaining_state`) reaches on its own pass, which takes no step and
+    /// halts with the remainder's cause.
+    fn open_alternative_leaf(
+        &mut self,
+        state: &ExecutionState,
+        open: RemainderBranch,
+    ) -> ExecutionLeaf {
+        let undecided = open
+            .indeterminate
+            .clone()
+            .expect("an open alternative is undecided");
+        let remaining = remaining_state(
+            self.definition,
+            state.clone(),
+            state.pattern.clone(),
+            open,
+            &mut self.observation_log,
+            self.observation,
+        );
+        let pattern = remaining.pattern.clone();
+        self.halt_leaf(remaining, undecided.into_result(pattern), None)
+    }
+
     /// E7: several rules applied, or one with a complete remainder. Under `StopAtBranch`, the
     /// original and every child are simplified and reported together. Under `ExploreAll`, applied
     /// branches and the remainder become the returned successors.
@@ -3052,6 +3076,25 @@ impl<'a> Execution<'a> {
     ) -> Phase<Vec<ExecutionState>> {
         record_trivial_candidates(&mut self.discarded, &trivial, &original, self.observation);
         let (branches, mut remainder) = self.read_stop_step(branches, remainder);
+        // A remainder of the kind `UndecidedStep::Incomplete`, beside a candidate, holds no
+        // instance the candidates leave over: it stands for further successors of the same
+        // instances that the step does not name (the open alternative of
+        // `step::with_set_variable_alternative`). It is no successor state, so it does not make
+        // the state a branch point: stopping at branches, it ends here as its undecided leaf, as
+        // it would on the next pass exploring all paths, and the step goes on with its
+        // candidates alone. The leaf precedes every leaf of the path the step goes on with. An
+        // undecided remainder of another kind holds instances no candidate covers, and the step
+        // branches over it below.
+        if self.options.branch_mode == ExecutionBranchMode::StopAtBranch
+            && !branches.is_empty()
+            && remainder.as_ref().is_some_and(|candidate| {
+                matches!(candidate.indeterminate, Some(UndecidedStep::Incomplete(_)))
+            })
+        {
+            let open = remainder.take().expect("the open alternative is present");
+            let leaf = self.open_alternative_leaf(&state, open);
+            self.leaves.push(leaf);
+        }
         // The instances the step itself left without a defined successor (its trivial entries)
         // are parts of its undefined step, with those of the candidates whose successors
         // normalize to `\bottom`: the step has one `Trivial` leaf, standing for every instance on

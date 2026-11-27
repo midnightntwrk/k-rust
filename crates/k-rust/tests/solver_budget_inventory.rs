@@ -58,6 +58,13 @@ const BUILDS: &[Build] = &[
         function: "backend",
         options: "options",
     },
+    // The native flow's direct answer: the backend's own default, Z3 resource units
+    // (`BackendOptions::DEFAULT.smt_budget`, asserted by `library_defaults_are_units`).
+    Build {
+        file: "crates/k-rust/src/direct_answer.rs",
+        function: "direct_record",
+        options: "BackendOptions::DEFAULT",
+    },
     // krust's commands: their `SmtArgs` (`--smt-timeout` asks for the clock).
     Build {
         file: "crates/k-rust/src/main.rs",

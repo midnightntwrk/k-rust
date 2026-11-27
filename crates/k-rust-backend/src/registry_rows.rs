@@ -342,6 +342,16 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "literal.rs reads residue and records it (OpenPoint::MINT_LITERAL_OUT_OF_RANGE)",
     ),
     row(
+        PRIORITY_NOT_A_NUMERAL,
+        "refuses",
+        "rule::RuleAttributes::parse refuses at load every axiom whose priority attribute states no decimal numeral of digits only (empty, another string, sort parameters, no argument or several, no string literal), naming this row (AxiomError::PriorityNotANumeral; following unstated is ticket krust-priority-unstated-follows)",
+    ),
+    row(
+        "rewrite-free-set-variable",
+        "follows",
+        "a step through a rewrite rule whose left side holds a set variable reads model-condition and records it (OpenPoint::REWRITE_FREE_SET_VARIABLE, apply::set_variable_answer): it gives the diagonal successors beside an undecided remainder naming the point (step::with_set_variable_alternative), so stuck, final, no-path and exact-successor answers past it are withheld; a left side that matches only with a set variable at several elements gives only that open point, and one refuted with each set-variable occurrence read as its own element variable gives no step",
+    ),
+    row(
         "equation-nonexecutable-beside-owise",
         "follows",
         "undecided: simplify::scan stops at open(equation-nonexecutable-beside-owise) in every mode (OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE)",
@@ -583,14 +593,6 @@ pub const BLOCKED: &[BlockedRow] = &[
         problem: "overload-equal, unrecorded: Matcher::resolve_overloads lifts both sides to a common overload (covered arguments equal), and where none lifts matcher_root_policy refutes an overloaded root against a rigid one or another constructor (refutes_roots, refutes_another_symbol; Clash::OverloadFamily, open question Q2), with no open-point check",
     },
     BlockedRow {
-        row: "priority-not-a-numeral",
-        problem: "rule::RuleAttributes::parse reads priority{}(\"\") as UNSTATED_NUMBER (unread-is-50) at load, recording nothing; Attributes::strings ignores sort parameters, so priority{S}(\"7\") reads 7",
-    },
-    BlockedRow {
-        row: "rewrite-free-set-variable",
-        problem: "a rewrite rule's left-side set variable loads (rule.rs refuses only an unbound one, UnboundSetVariable) and Matcher::match_variable binds it to one subterm, so a(@X) => b(@X) gives a(c) the one successor b(c): model-condition's stated successor read as the only one, not outside-step; nothing recorded",
-    },
-    BlockedRow {
         row: "cell-below-its-collection",
         problem: "apart, not the default one-cell-collection, unrecorded: inj{XCell, XCellSet}(c) stays an injection; a rule's collection pattern is refuted against it by term::head::compare_roots (DifferentSymbols) and, under inj into KItem, by Matcher::may_be_injected_from (DifferentSorts)",
     },
@@ -748,10 +750,16 @@ const REFUSALS: &[(&str, &[&str])] = &[
 /// The registry row of an equation whose marks state `owise` beside another number.
 pub const EQUATION_OWISE_BESIDE_PRIORITY: &str = "equation-owise-beside-priority";
 
+/// The registry row of an axiom whose priority attribute states no decimal numeral of digits
+/// only.
+pub const PRIORITY_NOT_A_NUMERAL: &str = "priority-not-a-numeral";
+
 /// The rows a load refusal names, outside the hooks: an equation whose marks state `owise`
 /// beside another number is refused at load naming [`EQUATION_OWISE_BESIDE_PRIORITY`]
-/// (`rule::AxiomError::EquationSeveralNumbers`).
-const LOAD_REFUSALS: &[&str] = &[EQUATION_OWISE_BESIDE_PRIORITY];
+/// (`rule::AxiomError::EquationSeveralNumbers`), and an axiom whose priority attribute states no
+/// decimal numeral of digits only naming [`PRIORITY_NOT_A_NUMERAL`]
+/// (`rule::AxiomError::PriorityNotANumeral`).
+const LOAD_REFUSALS: &[&str] = &[EQUATION_OWISE_BESIDE_PRIORITY, PRIORITY_NOT_A_NUMERAL];
 
 /// The rows the unsupported-hook refusal of `hook` names ([`REFUSALS`]); empty for a hook whose
 /// refusal is about capability alone.

@@ -373,6 +373,11 @@ pub struct RuleIdentity {
     /// Whether one successor's normalization can refute the rule's `preserves-definedness`
     /// ([`claims_defined_result`]), a function of the rule.
     pub(crate) claims_defined_result: bool,
+    /// Whether the rule's left side holds a set variable, so that a step through it has its
+    /// diagonal successors and, in other models, others (the registry row
+    /// rewrite-free-set-variable, `rewrite::step::with_set_variable_alternative`); a function of
+    /// the rule.
+    pub(crate) binds_set_variable: bool,
 }
 
 impl RuleIdentity {
@@ -382,6 +387,7 @@ impl RuleIdentity {
             label: rule.attributes.label.clone(),
             origin: rule.attributes.origins.first().cloned(),
             claims_defined_result: claims_defined_result(rule),
+            binds_set_variable: crate::definedness::holds_set_variable(&rule.lhs),
         }
     }
 
@@ -1846,6 +1852,7 @@ mod tests {
                     label: None,
                     origin: None,
                     claims_defined_result: false,
+                    binds_set_variable: false,
                 }),
                 Dependence::default(),
             ))
@@ -1880,6 +1887,7 @@ mod tests {
                     label: None,
                     origin: None,
                     claims_defined_result: false,
+                    binds_set_variable: false,
                 }),
                 Dependence::default(),
             ))

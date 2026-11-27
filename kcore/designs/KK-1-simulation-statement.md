@@ -5,6 +5,8 @@ Lean read at `<worktree:kcore-merge>/.../KcoreSpec` (`Step.lean`, `Evaluation.le
 Names followed outside the set, one declaration each: `sortOf`, `injNormal`, `GroundTerm.cmp` (`Value.lean`), `CoherentAll`, `Coherent`, `Eval.functional` (`EvalFunctional.lean`), `FnHyp` (`Statements.lean`), `Terminates` (`Terminates.lean`), `execReady`, `outOfFuel` (`CollExec.lean`), `silentTable` (`Hooks.lean:483`), `Config` (`Value.lean:324`).
 "Shown" = by reading the quoted text. "Suspected" = follows from text read, depends on something not read or not run.
 
+*Amended 2026-11-27.* The catalogue deleted the encoded `kore.k`, programs, Python tools and mutation records cited below. KCore keeps its pinned copy in `kk/kk.k` (`kk/PIN.toml`) and the committed kompiled text in `examples/ref-kk`.
+
 ## 0. Decisions taken here
 
 | # | Decision | Reason | Reverse when |

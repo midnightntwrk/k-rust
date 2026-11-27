@@ -301,19 +301,34 @@ pub struct RemainderBranch {
 }
 
 /// Why a rewrite step could not decide the successors of a pattern.
+///
+/// The kind says what an undecided remainder stands for. `Indeterminate` and `Simplification`:
+/// instances of the step's subject that no candidate covers and whose successors no named rule
+/// decides (a lower priority group left undecided, a remainder whose satisfiability is unknown),
+/// so a step with such a remainder beside its candidates branches. `Incomplete`: no instance of
+/// its own, only further successors of the instances the candidates already cover, which the step
+/// does not name, so its successor set is withheld as incomplete; such a remainder is no
+/// successor state, and a step stopping at branches goes on with its candidates beside it.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum UndecidedStep {
     /// The rules' applicability could not be decided for the pattern.
     Indeterminate(IndeterminateReason),
     /// Simplifying a term or condition of a rule application failed.
     Simplification(SimplificationError),
+    /// The step's candidates are successors of every instance they cover, and `reason` withholds
+    /// that they are all of them: further successors of the same instances may exist (the open
+    /// alternative of rewrite-free-set-variable, `step::with_set_variable_alternative`).
+    Incomplete(IndeterminateReason),
 }
 
 impl UndecidedStep {
-    /// The step result that reports this undecided step for `pattern`.
+    /// The step result that reports this undecided step for `pattern`. An `Incomplete` one is
+    /// indeterminate there: what the pattern's successors are beyond those named is undecided.
     pub fn into_result(self, pattern: Pattern) -> RewriteResult {
         match self {
-            Self::Indeterminate(reason) => RewriteResult::Indeterminate { pattern, reason },
+            Self::Indeterminate(reason) | Self::Incomplete(reason) => {
+                RewriteResult::Indeterminate { pattern, reason }
+            }
             Self::Simplification(error) => RewriteResult::Simplification { pattern, error },
         }
     }
@@ -422,6 +437,9 @@ pub struct TrivialApplication {
     /// application of it to bottom: a diagnostic about the definition that changes nothing else
     /// about the entry ([`ContradictedTotal`]).
     pub contradicted_total: Option<Box<ContradictedTotal>>,
+    /// Whether the rule's left side holds a set variable, so that the step through it has, in
+    /// other models, successors it does not name (`path_facts::RuleIdentity::binds_set_variable`).
+    pub(crate) binds_set_variable: bool,
 }
 
 impl TrivialApplication {
@@ -515,6 +533,7 @@ impl crate::tests::alpha::AlphaComparable for TrivialApplication {
             || self.kind != other.kind
             || self.right_side_may_be_undefined != other.right_side_may_be_undefined
             || self.effects != other.effects
+            || self.binds_set_variable != other.binds_set_variable
         {
             return Err("non-predicate trivial-application fields differ".into());
         }
@@ -539,6 +558,7 @@ impl crate::tests::alpha::AlphaComparable for TrivialApplication {
             diagnostics: self.diagnostics.rename_alpha(context)?,
             remainder_simplifications: self.remainder_simplifications.rename_alpha(context)?,
             contradicted_total: self.contradicted_total.clone(),
+            binds_set_variable: self.binds_set_variable,
         })
     }
 }

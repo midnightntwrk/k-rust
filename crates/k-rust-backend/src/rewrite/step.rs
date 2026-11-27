@@ -1092,6 +1092,122 @@ fn with_blocking_reading(
     result
 }
 
+/// `result`, a step from `pattern`, with the open alternative of the registry row
+/// rewrite-free-set-variable (kk:t411-rewrite-free-set-variable) where a rule whose left side
+/// holds a set variable applied in it.
+///
+/// Such a rule's attempt took the reading `model-condition` (`apply::set_variable_answer`) and
+/// bound each set variable to one element: its candidates are the diagonal successors, which
+/// every model has. Under `model-condition` a model may also have cross edges (`a(n) => b(m)`
+/// through `a(@X) => b(@X)`, witnessed by `@X = {n, m}`), which the step does not name, so its
+/// successor set is not complete. The step keeps its candidates and gains a remainder that names
+/// the point, of the kind `UndecidedStep::Incomplete` (`RemainderBranch::indeterminate`),
+/// standing for those unnamed successors: its pattern is the step's subject, it holds no instance
+/// of its own, and every consumer of an undecided remainder withholds what rests on completeness
+/// (an execution ends it as an `Indeterminate` leaf beside the candidates it goes on with, also
+/// when it stops at branches, a search reports it incomplete, a proof cannot close over it). The
+/// reading is recorded on that remainder and on each of the rules' candidates and undefined
+/// sub-cases. A remainder the step already has (its subject's part where no rule applies, such
+/// as where a candidate's `requires` fails) is the one slot: it holds instances no candidate
+/// covers, so it is left undecided with the point as `UndecidedStep::Indeterminate`, a branch
+/// beside the candidates, unless it is undecided already, which withholds its own stuck answer
+/// too.
+fn with_set_variable_alternative(
+    pattern: &Pattern,
+    result: Stoppable<RewriteResult>,
+) -> Stoppable<RewriteResult> {
+    let (original, mut branches, remainder, mut trivial) = match result? {
+        RewriteResult::Finished(applied) if applied.identity.binds_set_variable => {
+            (pattern.clone(), vec![applied], None, Vec::new())
+        }
+        RewriteResult::Branch {
+            original,
+            branches,
+            remainder,
+            trivial,
+        } if branches
+            .iter()
+            .any(|applied| applied.identity.binds_set_variable)
+            || trivial.iter().any(|entry| entry.binds_set_variable) =>
+        {
+            (original, branches, remainder, trivial)
+        }
+        RewriteResult::Trivial(original, trivial)
+            if trivial.iter().any(|entry| entry.binds_set_variable) =>
+        {
+            (original, Vec::new(), None, trivial)
+        }
+        other => return Ok(other),
+    };
+    let reading = BackendDiagnostic::ParameterReading(super::apply::model_condition());
+    let record = |diagnostics: &mut Vec<BackendDiagnostic>| {
+        if !diagnostics.contains(&reading) {
+            diagnostics.push(reading.clone());
+        }
+    };
+    let mut rule_ids = Vec::<String>::new();
+    for (binds, rule_id, diagnostics) in branches
+        .iter_mut()
+        .map(|applied| {
+            (
+                applied.identity.binds_set_variable,
+                &applied.unique_id,
+                &mut applied.diagnostics,
+            )
+        })
+        .chain(trivial.iter_mut().map(|entry| {
+            (
+                entry.binds_set_variable,
+                &entry.rule_id,
+                &mut entry.diagnostics,
+            )
+        }))
+    {
+        if binds {
+            if !rule_ids.contains(rule_id) {
+                rule_ids.push(rule_id.clone());
+            }
+            record(diagnostics);
+        }
+    }
+    let open = IndeterminateReason::OpenPoint {
+        rule_id: rule_ids
+            .first()
+            .cloned()
+            .expect("a rule binding a set variable applied"),
+        point: crate::open_point::OpenPoint::REWRITE_FREE_SET_VARIABLE,
+    };
+    let remainder = match remainder {
+        // The remainder the step has holds instances no candidate covers (where a candidate's
+        // `requires` fails, or a lower group's part): taking the point there leaves those
+        // instances undecided, so the step branches over them (`UndecidedStep::Indeterminate`).
+        Some(mut remainder) => {
+            if remainder.indeterminate.is_none() {
+                remainder.indeterminate = Some(UndecidedStep::Indeterminate(open));
+                record(&mut remainder.diagnostics);
+            }
+            remainder
+        }
+        // Every instance is covered: the remainder holds none of its own and withholds only the
+        // completeness of the candidates' successors (`UndecidedStep::Incomplete`).
+        None => RemainderBranch {
+            pattern: original.clone(),
+            rule_ids,
+            effects: Vec::new(),
+            simplifications: Vec::new(),
+            indeterminate: Some(UndecidedStep::Incomplete(open)),
+            diagnostics: vec![reading.clone()],
+            observations: Vec::new(),
+        },
+    };
+    Ok(RewriteResult::Branch {
+        original,
+        branches,
+        remainder: Some(remainder),
+        trivial,
+    })
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn rewrite_step_all(
     definition: &BackendDefinition,
@@ -1116,6 +1232,7 @@ pub(super) fn rewrite_step_all(
         &mut took_blocking,
     );
     let result = with_blocking_reading(result, took_blocking);
+    let result = with_set_variable_alternative(pattern, result);
     with_order_readings(definition, pattern, result)
 }
 
@@ -1845,6 +1962,7 @@ pub(super) fn rewrite_step_any(
         &mut took_blocking,
     );
     let result = with_blocking_reading(result, took_blocking);
+    let result = with_set_variable_alternative(pattern, result);
     with_order_readings(definition, pattern, result)
 }
 
