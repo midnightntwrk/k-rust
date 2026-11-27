@@ -41,6 +41,46 @@ pub fn parse_definition_with_spans(input: &str) -> Result<(Definition, SentenceS
     Ok((definition, SentenceSpans { modules }))
 }
 
+/// Parse a definition and say where in `input` each of its attribute lists is written: the
+/// definition's, each module's, and each sentence's.
+pub fn parse_definition_with_attribute_spans(
+    input: &str,
+) -> Result<(Definition, AttributeSpans), ParseError> {
+    let mut parser = Parser::new(input)?;
+    parser.attribute_spans = Some(AttributeSpans::default());
+    let definition = parser.definition()?;
+    if let Some(token) = parser.peek() {
+        return Err(ParseError {
+            offset: token.offset,
+            message: format!("unexpected trailing token {}", token.kind),
+        });
+    }
+    Ok((
+        definition,
+        parser.attribute_spans.take().unwrap_or_default(),
+    ))
+}
+
+/// Where each attribute list of a parsed definition is written in the text it was parsed from:
+/// the bytes from its `[` through its `]`, so comments and whitespace around the list are not
+/// part of it (comments inside it are).
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct AttributeSpans {
+    /// The byte range of the definition's own attribute list, the one before its first module.
+    pub definition: Range<usize>,
+    /// For each module in definition order, its attribute lists' byte ranges.
+    pub modules: Vec<ModuleAttributeSpans>,
+}
+
+/// The attribute lists of one module of [`AttributeSpans`].
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct ModuleAttributeSpans {
+    /// Each sentence's attribute list, in sentence order.
+    pub sentences: Vec<Range<usize>>,
+    /// The module's own attribute list, the one after its `endmodule`.
+    pub module: Range<usize>,
+}
+
 /// Parse a bare sequence of sentences, with no module around them, as an excerpt of a definition
 /// writes them, and say where each sentence and each comment is written.
 ///
@@ -54,6 +94,8 @@ pub fn parse_sentences_with_spans(input: &str) -> Result<SentenceSequence, Parse
         cursor: 0,
         input_len: input.len(),
         spans: None,
+        attribute_spans: None,
+        last_attributes: 0..0,
     };
     let mut sentences = Vec::new();
     let mut spans = Vec::new();
@@ -212,6 +254,10 @@ struct Parser<'a> {
     input_len: usize,
     /// Each parsed module's sentences' byte ranges, when the caller asked for them.
     spans: Option<Vec<Vec<Range<usize>>>>,
+    /// Each parsed module's attribute lists' byte ranges, when the caller asked for them.
+    attribute_spans: Option<AttributeSpans>,
+    /// The byte range of the attribute list read last, `[` through `]`.
+    last_attributes: Range<usize>,
 }
 
 impl<'a> Parser<'a> {
@@ -221,6 +267,8 @@ impl<'a> Parser<'a> {
             cursor: 0,
             input_len: input.len(),
             spans: None,
+            attribute_spans: None,
+            last_attributes: 0..0,
         })
     }
 

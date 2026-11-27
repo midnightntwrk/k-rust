@@ -1127,6 +1127,20 @@ def default_end_faults(entry, directory, index):
     return out + end_form_faults(entry, directory, index, end, where, open_at=strict - with_default)
 
 
+def default_end_absent(entry):
+    """Whether the entry is decided and lacks [ruling.kore.default_end] where it could stand: it has a
+    [default] (or [[default]]) and an open [ruling.kore].end, and no default_end (a8's ruling (D), 1:
+    every decided entry carries the end under its registry default). The entry's structure only:
+    what default_end restates, the end of the reading its default names, is compared by
+    native/tools/expect.ts (DEFAULT_END_RESTATES), never here. Reported, not a fault, until the
+    entries that lack it gain it (main)."""
+    ruling = entry.get('ruling') if isinstance(entry, dict) else None
+    kore = ruling.get('kore') if isinstance(ruling, dict) else None
+    if not isinstance(kore, dict) or 'default_end' in kore:
+        return False
+    return bool(defaults_of(entry)) and bool(open_ids_of(kore))
+
+
 def mutation_ids(package):
     path = os.path.join(package, 'MUTATIONS.toml')
     if not os.path.exists(path):
@@ -1491,6 +1505,10 @@ def main(args, package=PACKAGE):
         for impl in differing:
             differences[impl] = differences.get(impl, 0) + 1
         print(line)
+    absent = [os.path.basename(e) for e in entries if default_end_absent(load(e)[0] or {})]
+    for cid in absent:
+        print(f'{cid}: pending default_end: a [default] beside an open ruling.kore.end, and no '
+              '[ruling.kore.default_end] (reported, not a fault)')
     fine = passed == len(entries) and registry_fine
     own = differences.pop(INTERPRETER, 0)
     counted = ', '.join(f'{n} {s}' for s, n in statuses.items())
@@ -1502,7 +1520,8 @@ def main(args, package=PACKAGE):
     print(f'{"PASS" if fine else "FAIL"} kore-in-k: {passed} of {len(entries)} entries pass ({counted}); '
           f'recorded differences: {recorded}; {INTERPRETER} is not the ruling, or is outside the readings, '
           f'at {own}; {ran}; ' + (f'open points: {len(open_points)} parameters of {registry}'
-                                   if open_points is not None else 'open points: not checked'))
+                                   if open_points is not None else 'open points: not checked')
+          + f'; default_end pending at {len(absent)}')
     return 0 if fine else 1
 
 

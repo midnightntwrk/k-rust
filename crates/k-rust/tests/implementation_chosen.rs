@@ -450,6 +450,60 @@ fn float_letter_case_and_substitution_values_computed_at_run_time_are_marked() {
     );
 }
 
+/// A mark names its registry row on the wire (`registry_rows::chosen_row`): each leaf's
+/// `implementation-chosen-value` diagnostic and each entry of the result's list carry `row`
+/// beside `hook` and `class`. The contrast, a run that reads no open value, carries no mark and
+/// so no row.
+#[test]
+fn a_mark_names_its_registry_row_and_an_unmarked_run_names_none() {
+    let rows = |entries: Vec<&Value>| {
+        entries
+            .into_iter()
+            .map(|entry| entry["row"].clone())
+            .collect::<Vec<_>>()
+    };
+    for (program, row) in [
+        ("b2s(255)", "letter-case"),
+        ("mixed(0.1f)", "float-destination"),
+    ] {
+        let (kore, initial) = compile(VALUES, program);
+        let result = execute(&kore, &initial, ResultModalityOutput::PathSet);
+        let leaf_marks = leaves(&result)
+            .iter()
+            .flat_map(|leaf| leaf["diagnostics"].as_array().into_iter().flatten())
+            .filter(|diagnostic| diagnostic["kind"] == "implementation-chosen-value")
+            .collect::<Vec<_>>();
+        assert!(!leaf_marks.is_empty(), "{program}: {result:#}");
+        assert!(
+            rows(leaf_marks).iter().all(|found| *found == row),
+            "{program}: {result:#}"
+        );
+        let listed = result["implementationChosenValues"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .collect::<Vec<_>>();
+        assert_eq!(rows(listed), [row], "{program}: {result:#}");
+    }
+    let (kore, initial) = compile(VALUES, "b2s(9)");
+    let unmarked = execute(&kore, &initial, ResultModalityOutput::PathSet);
+    assert!(!leaves(&unmarked).is_empty(), "{unmarked:#}");
+    for leaf in leaves(&unmarked) {
+        assert!(
+            leaf["diagnostics"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .all(|diagnostic| diagnostic.get("row").is_none()),
+            "{unmarked:#}"
+        );
+    }
+    assert!(
+        unmarked.get("implementationChosenValues").is_none(),
+        "{unmarked:#}"
+    );
+}
+
 /// GAP K1: the values `domains.md` and `krypto.md` leave open beyond the classes above, each
 /// beside a determined neighbour. A Float conversion or root the text names no rounding for
 /// (`float-rounding`: an inexact `Int2Float`, `Int2Float` of 0, an inexact `roundFloat`,
