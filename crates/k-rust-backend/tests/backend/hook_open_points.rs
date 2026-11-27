@@ -1210,6 +1210,53 @@ fn a_collection_member_or_order_is_the_point_collection_member_order() {
     }
 }
 
+/// A strict run that stops at collection-member-order while simplifying its starting state
+/// reports that state simplified everywhere but at the open application: `init()`'s equation
+/// gives `doneL(setToList(..))`, and the leaf is that configuration with the `total` `Set2List`
+/// of two items in place, unevaluated, the halt still naming the point. The surroundings have
+/// one value in every reading of the point, so evaluating them answers nothing the halt left
+/// open. (Moved: the leaf was the start as written, `init()`.) Contrasts: a halt met when a
+/// step's result is simplified (`go()`'s successor) keeps the leaf it had, the step's
+/// right-hand side; the default-mode run of the start records `value-order` and lists the set.
+#[test]
+fn a_strict_halt_in_a_starting_state_keeps_the_rest_of_it_simplified() {
+    let point = OpenPoint::COLLECTION_MEMBER_ORDER;
+    let application = format!("setToList{{}}({})", set_of(&[9, 10]));
+    let init = format!(
+        r#"symbol init{{}}() : SortC{{}} [function{{}}()]
+  axiom{{R}} \implies{{R}}(\and{{R}}(\top{{R}}(), \top{{R}}()),
+    \equals{{SortC{{}}, R}}(init{{}}(), \and{{SortC{{}}}}(doneL{{}}({application}), \top{{SortC{{}}}}())))
+    [label{{}}("init")]"#
+    );
+    let definition = definition(&format!(
+        "{SCALARS}\n{MEMBER_ORDER}\n{init}\n{}",
+        go("go{}()", "doneL", &application)
+    ));
+    let printed = |source: &str| format!("{:?}", internal_term(&definition, source));
+    let configuration = printed(&format!("doneL{{}}({application})"));
+    for start in ["init{}()", "go{}()"] {
+        assert_eq!(
+            strict_leaves(&execution(&definition, start, ReadingMode::Strict)),
+            [(configuration.clone(), vec![], Some(point))],
+            "{start}: strict"
+        );
+        assert_ne!(
+            configuration,
+            printed(start),
+            "{start}: the start is simplified"
+        );
+        assert_eq!(
+            leaves(&execution(&definition, start, ReadingMode::Default)),
+            [(
+                printed(&format!("doneL{{}}({})", list(&[10, 9]))),
+                vec![("collection-member-order", "value-order")],
+                None
+            )],
+            "{start}: default"
+        );
+    }
+}
+
 /// An evaluation that reads only an application's definedness (the operand a decided `ite`
 /// discards) reads what holds in every reading of collection-member-order: a strict run does
 /// not stop there and a default-mode run records nothing.
