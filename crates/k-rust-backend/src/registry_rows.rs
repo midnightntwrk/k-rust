@@ -229,12 +229,50 @@ pub fn pending(name: &str) -> Option<&'static PendingRow> {
     PENDING_ROWS.iter().find(|row| row.name == name)
 }
 
-/// Every row of the shared set: the registry's ([`PARAMETERS`]), in its order, then the
-/// pending ones ([`PENDING_ROWS`]).
+/// A registry row whose point is met in krust's K frontend (`crates/k-rust`: the loader, the
+/// token grammar, kompile) and nowhere in the backend's steps, so it is no
+/// [`Parameter`]: no step reads it, no [`crate::open_point::ReadingScope`] records it, and
+/// [`PARAMETERS`], the mirror of what the backend reads, leaves it out. It has a disposition
+/// like every other row of the shared set ([`DISPOSITIONS`]).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct FrontendRow {
+    /// The row's registry name.
+    pub name: &'static str,
+    /// The row's catalogue entry, `kk:<dir>`, as the registry states it.
+    pub entry: &'static str,
+}
+
+/// The registry row of `kk:t434-literal-equal-prec-regex`: a literal token production and a
+/// regex matching it at its whole length, both at one written precedence.
+pub const LITERAL_EQUAL_PREC_REGEX: &str = "literal-equal-prec-regex";
+
+/// The registry rows krust's frontend answers ([`FrontendRow`]), in the registry's order: an
+/// explicit list, never a name pattern. Its source is KRS's frontend index,
+/// `krs/semantics/kore/FRONTEND-TESTS.toml` (branch `kdfrontcov`, not on main yet), whose
+/// entries are the lexer points kompile rejects the texts of, which have no KORE; the
+/// cross-check of this list against that index waits until the index is on main. Until then
+/// `tests/backend/open_points.rs` checks each row here against the registry file and the
+/// catalogue: a registry row with this entry, whose text kompile rejects (`[text] kompile =
+/// "rejects"`, so no KORE of kompile's reaches a backend at the point), and no parameter of
+/// [`PARAMETERS`] shares its entry.
+pub const FRONTEND_ROWS: &[FrontendRow] = &[FrontendRow {
+    name: LITERAL_EQUAL_PREC_REGEX,
+    entry: "kk:t434-literal-equal-prec-regex",
+}];
+
+/// Whether `name` is a frontend row ([`FRONTEND_ROWS`]).
+pub fn is_frontend_row(name: &str) -> bool {
+    FRONTEND_ROWS.iter().any(|row| row.name == name)
+}
+
+/// Every row of the shared set: the registry's that the backend reads ([`PARAMETERS`]), in its
+/// order, then the registry's frontend ones ([`FRONTEND_ROWS`]), then the pending ones
+/// ([`PENDING_ROWS`]).
 pub fn known_rows() -> impl Iterator<Item = &'static str> {
     PARAMETERS
         .iter()
         .map(|parameter| parameter.name)
+        .chain(FRONTEND_ROWS.iter().map(|row| row.name))
         .chain(PENDING_ROWS.iter().map(|row| row.name))
 }
 
@@ -517,6 +555,12 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         FLOAT_FLOOR_INFINITY,
         "weaker",
         "an execution takes the infinity itself and marks the leaf outside-domain at FLOAT.floor, naming this row (float::special_operand_outside_domain, chosen_row); every other route leaves it unevaluated",
+    ),
+    // The frontend rows, in FRONTEND_ROWS' order: the site is in crates/k-rust.
+    row(
+        LITERAL_EQUAL_PREC_REGEX,
+        "weaker",
+        "a program parse lexes the token as the literal by literal-first and records the reading on its answer, success or failure (k-rust inner::ProgramParser: ParsedProgram::readings, ProgramParseError::readings); the rule and configuration views, a literal at prec(0) beside the layout (Scanner::halt_at_layout) and the Bison exporter's halting rule still stop lexing at the token, citing kk:t434-literal-equal-prec-regex, and the CLI and the configuration assembler carry no record (ticket krust-frontend-reading-record; tests/frontend_registry_rows.rs)",
     ),
     // The pending rows, in PENDING_ROWS' order.
     row(

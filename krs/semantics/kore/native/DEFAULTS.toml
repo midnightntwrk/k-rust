@@ -46,9 +46,11 @@
 # alternatives (MUTATIONS.toml) and their killers as the mutants' arguments state them; whether
 # kink.lock records each killed is check.py's readings report's, not this file's.
 
-# kore.k section 2, ruleNum; section 6, eqDecidedNum. Alternative priority-larger:
-# t410-priority-larger-taken (c6-t424-6-inside, c121-kdprio-owise-above-two) and, at equation
-# axioms, t410-priority-larger-taken-equation (c9-t425-two-priorities).
+# kore.k section 2, ruleNum; section 6, eqDecidedNum. t410's default is one reading at two sites:
+# ruleNum's rule for rewrite axioms and eqDecidedNum's for equations, each the least of the stated
+# numbers' span. Alternative priority-larger: t410-priority-larger-taken (c6-t424-6-inside,
+# c121-kdprio-owise-above-two) and, at equation axioms, t410-priority-larger-taken-equation
+# (c9-t425-two-priorities).
 [[default]]
 entry = "kk:t410-two-priority-attributes"
 parameter = "rule-with-two-priorities"
@@ -57,6 +59,11 @@ labels = ["KORE-NATIVE.t410-priority-default", "KORE-NATIVE.t410-priority-defaul
 
 # kore.k section 2, ruleNum. Each pick taken where it is not the policy's: t424-priority-attribute-taken
 # (c120-kdprio-t424-above-200), t424-priority-owise-taken (c38-t424-ends-differ).
+# least-candidate over a rewrite axiom's owise{}() beside one number n: one ruleNum rule per pick,
+# priority-attribute where n < 200, priority-owise where n > 200. Controls, by the number each
+# text's axiom r states beside owise{}() (read in each control's end argument):
+#   c38:  owise and 40 beside a rule of 100, n < 200;
+#   c120: owise and 300 beside a rule of 250, n > 200.
 [[default]]
 entry = "kk:t424-rewrite-owise-beside-another-priority"
 parameter = "rule-owise-beside-priority"
@@ -70,6 +77,11 @@ priority-owise = ["c120-kdprio-t424-above-200"]
 # kore.k section 6, eqDecidedNum. Each pick taken where it is not the policy's:
 # t425-priority-attribute-taken (c122-kdefaults-t425-above-200), t425-priority-owise-taken
 # (texts/t425-eq-owise-beside-another-priority, c37-t425-ends-differ).
+# least-candidate over an equation's owise{}() beside one number N: one eqDecidedNum rule gives
+# both picks, the least of N and 200. Controls, by the number each text's equation e1 states
+# beside owise{}() (read in each control's end argument):
+#   c37:  owise and 40 beside a sibling of 50, N < 200;
+#   c122: owise and 300 beside a sibling of 250, N > 200.
 [[default]]
 entry = "kk:t425-eq-owise-beside-another-priority"
 parameter = "equation-owise-beside-priority"
@@ -90,7 +102,10 @@ labels = ["KORE-NATIVE.t03-applied-blocks-default"]
 
 # kore.k section 11, powNeg. The reading no pick takes, rest: t202-rest-taken (c118, c52); each pick
 # taken at the whole point: t202-integer-power-taken (c52-h2-int-pow-negative), t202-no-value-taken
-# (c118-kdefaults-t202-unit-base).
+# (c118-kdefaults-t202-unit-base). Each pick is one labelled rule: integer-power at |A| = 1,
+# no-value at |A| > 1 and A = 0. Controls, by what each text applies (read in its .kore):
+#   c118: pow(1, -3), pow(-1, -3), pow(-1, -2), pm(-1, -3, 5) and pm(1, -2, 1), all at |A| = 1;
+#   c52:  pow(2, -1), at |A| > 1.
 [[default]]
 entry = "kk:t202-int-pow-negative"
 parameter = "int-pow-negative"
@@ -103,7 +118,9 @@ no-value = ["c52-h2-int-pow-negative"]
 
 # kore.k section 11, powmodNeg. rest: t208-rest-taken (c118, c119); each pick taken at the whole
 # point: t208-integer-power-taken (c119-kdefaults-t208-no-value), t208-no-value-taken
-# (c118-kdefaults-t202-unit-base).
+# (c118-kdefaults-t202-unit-base). The pick is int-pow-negative's at the same A and B, read by
+# powmodNeg. Controls: c118 (|A| = 1, above); c119: pm(2, -1, 5) and pm(0, -1, 5), at |A| > 1 and
+# A = 0, C not 0.
 [[default]]
 entry = "kk:t208-int-powmod-negative"
 parameter = "int-powmod-negative"
@@ -115,7 +132,7 @@ integer-power = ["c118-kdefaults-t202-unit-base"]
 no-value = ["c119-kdefaults-t208-no-value"]
 
 # kore.k section 3. Alternatives: stated-laws-only, t396-stated-laws-only-taken (c125) and, at the
-# apart fact, t396-stated-laws-only-taken-apart (waived, ticket NOMODEL); no-confusion is recorded in
+# apart fact, t396-stated-laws-only-taken-apart (c170-nomodel-t396-unit-ctor, since NOMODEL); no-confusion is recorded in
 # UNMUTATED.toml.
 [[default]]
 entry = "kk:t396-ctor-attribute-alone"
@@ -182,14 +199,14 @@ reading = "kk:t13-fn-no-equation#rest"
 labels = ["KORE-NATIVE.t13-rest"]
 
 # KDROWS3: t409's unstated, at an equation axiom's number (numReadings's classes and their ends'
-# combination). At a rewrite axiom kore.k still answers open(kk:t409-priority-not-numeral) where
-# another rule stands at the start's sort (prepareAt, badBears): no fork runs unstated's classes
-# of a rule's number there yet (README.md, "The decided defaults of KDROWS3").
+# combination). KDRULESITE: at a rewrite axiom beside another at the start's sort (prepareAt,
+# badBears), the classes of the rule's number, each run from the start (ruleOrders's rule
+# [t409-unstated-rule]), their ends combined by orderEnds (refused naming t409 where two differ).
 [[default]]
 entry = "kk:t409-priority-not-numeral"
 parameter = "priority-not-a-numeral"
 reading = "kk:t409-priority-not-numeral#unstated"
-labels = ["KORE-NATIVE.t409-unstated", "KORE-NATIVE.t409-unstated-ends"]
+labels = ["KORE-NATIVE.t409-unstated", "KORE-NATIVE.t409-unstated-ends", "KORE-NATIVE.t409-unstated-rule"]
 
 # kore.k section 11, STRSLICE, chrDom and ordDom. Alternatives: some-value, t174-some-value-taken;
 # rest, t174-rest-taken (MUTATIONS.toml rows and their killer owed: HOOK-PLAN 6.1 (c), "Left").
@@ -206,3 +223,22 @@ entry = "kk:t175-replace-negative-count"
 parameter = "replace-negative-count"
 reading = "kk:t175-replace-negative-count#no-value"
 labels = ["KORE-NATIVE.t175-replace-no-value"]
+
+# COLLSLICE (HOOK-PLAN.md 5 (e), slice C3): two Set cell collections with an instance in common
+# have no concatenation, the Set sort's nilpotence carried to the collection's sort (kore.k
+# section 12, crossed at collCellSet). Controls: native/controls/c230-collslice-t207-cell-set-shared.
+[[default]]
+entry = "kk:t207-hook-result-sort"
+parameter = "hook-at-declared-sort"
+reading = "kk:t207-hook-result-sort#hook-carries"
+labels = ["KORE-NATIVE.t207-hook-at-declared-sort"]
+
+# COLLSLICE, the LIST increment: LIST.get off the list, LIST.update off the list, and LIST.update at
+# a negative index within the list's length (kk:t356-list-off-range (4)) have no value (kore.k
+# section 12, getAt and updAt). Controls: native/controls/c243-collslice-t356-get-off-range and
+# c244-collslice-t356-update-from-back.
+[[default]]
+entry = "kk:t356-list-off-range"
+parameter = "list-off-range"
+reading = "kk:t356-list-off-range#no-value"
+labels = ["KORE-NATIVE.t356-list-get-off-range", "KORE-NATIVE.t356-list-update-off-range", "KORE-NATIVE.t356-list-update-from-back"]

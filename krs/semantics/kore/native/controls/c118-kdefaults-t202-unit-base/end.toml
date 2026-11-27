@@ -41,4 +41,5 @@ end.
 '''
 
 [[end]]
+defaults = {int-pow-negative = "integer-power", int-powmod-negative = "integer-power"}
 finals = ['''Lblc{}(\dv{SortN{}}("1"), \dv{SortN{}}("-1"), \dv{SortN{}}("1"), \dv{SortN{}}("-1"), \dv{SortN{}}("0"))''']

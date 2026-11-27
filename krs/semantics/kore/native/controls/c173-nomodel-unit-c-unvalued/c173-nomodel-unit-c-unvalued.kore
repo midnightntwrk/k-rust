@@ -1,0 +1,15 @@
+[]
+module C173-NOMODEL-UNIT-C-UNVALUED
+  sort SortS{} []
+  // e and c carry anywhere{}(), which leaves both out of kk:t400-ctor-functional's reader's test;
+  // c also carries constructor{}() and unit{}(e()); neither carries functional{}(), injective{}() or total{}()
+  symbol Lble{}() : SortS{} [anywhere{}()]
+  symbol Lblc{}(SortS{}, SortS{}) : SortS{} [anywhere{}(), constructor{}(), unit{}(Lble{}())]
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  // a and b each denote exactly one element, and not the same one
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  // no rewrite axiom: the start is c(a, e)
+endmodule []

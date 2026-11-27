@@ -8,7 +8,10 @@
 # Fields of each [[parameter]]:
 #   name     a stable descriptive name: the Rust identifier, error code and wire value. Never a catalogue id.
 #   entry    the catalogue entry's full id, kk:<dir> (krs/semantics/kore/texts/<dir>/entry.toml).
-#   default  one of the entry's [[reading]] names; absent when `policy` is set, and while undecided.
+#   default  one of the entry's [[reading]] names; absent when `policy` is set, and while undecided. On a
+#            departure (kind = "depart") it may also be "rest", the decision's reserved outcome, with no
+#            [[reading]] of that name: where the text gives a value and the decision is rest (a8, 2026-11-28).
+#            Strict mode answers open there, and default mode rest.
 #   policy   instead of `default`: a stated rule that picks one named reading per instance. `picks`
 #            lists every reading it can pick. The run records the reading picked at each instance.
 #   reason   KCore's one-line reason for the default.
@@ -34,7 +37,7 @@
 # the catalogue's readings fails the check only when it removes a default or a reading a policy picks.
 # The check (with the full-id checker, L18a):
 #   - every entry exists;
-#   - a decided default, and every policy pick, is one of the entry's [[reading]] names;
+#   - a decided default, and every policy pick, is one of the entry's [[reading]] names, or rest on a departure;
 #   - every reading name KCore's Lean uses belongs to an entry with a parameter here;
 #   - names are unique and contain neither "kk:" nor a t<digits> id.
 #   - rows of one entry carry distinct points, and a point is lower-case words joined by hyphens;
@@ -456,3 +459,11 @@ default = "rest"
 reason = '''The next lowest integer (domains.md 1583–1584) supplies no datum at an infinity. Totality (1610) requires a value, but selects neither the operand nor NaN, the two candidate answers. The existence requirement holds independently of the choice. A default names a hypothesis; it discharges nothing.'''
 status = "decided"
 lean = "FLOAT.floor at either infinity has no fixed value. The model supplies its graph subject to the symbol's totality."
+
+[[parameter]]
+name = "literal-equal-prec-regex"
+entry = "kk:t434-literal-equal-prec-regex"
+default = "literal-first"
+reason = "Common-value: literal-first lexes abc as Kw, and prec-order leaves the lexer an arbitrary choice between Kw and Name at equal precedence, Kw among them. So Kw is the one lexing both allow, and kw(abc) parses under the default. Both readings accept the text, and every other string of a, b and c is Name under both. It holds whatever kk:t433-literal-own-prec-before-regex decides, since at equal precedence both of that entry's readings allow Kw."
+status = "decided"
+lean = "No Lean: KCore reads KORE, and lexing is a frontend matter that leaves the text's KORE unchanged. krs (the frontend) is the implementation the row binds."

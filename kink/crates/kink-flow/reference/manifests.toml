@@ -430,13 +430,25 @@ zz_unknown = 1
 [[table]]
 file = "MUTATIONS.toml"
 path = "mutation[]"
-meaning = "A mutation: the misreading it stands for, whether it is expected to be killed, and its edits."
-keys = ["id", "misunderstanding", "note", "expect", "edit"]
+meaning = "A mutation: the misreading it stands for, whether it is expected to be killed or pending on a ticket, and its edits."
+keys = ["id", "misunderstanding", "note", "expect", "pending", "edit"]
 refused_at = "mutation \"m\".zz_unknown"
 probe = '''
 [[mutation]]
 id = "m"
 zz_unknown = 1
+'''
+
+[[table]]
+file = "MUTATIONS.toml"
+path = "mutation[].pending"
+meaning = "A mutation's pending marker: the ticket whose work would let the consistency check decide the mutant, and why it cannot yet."
+keys = ["ticket", "reason"]
+refused_at = "mutation \"m\".pending.zz_unknown"
+probe = '''
+[[mutation]]
+id = "m"
+pending = { zz_unknown = 1 }
 '''
 
 [[table]]

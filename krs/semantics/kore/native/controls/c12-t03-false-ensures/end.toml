@@ -29,4 +29,5 @@ it, so the end is applied-blocks's, {}: done of the empty set.
 '''
 
 [[end]]
+defaults = {rule-blocks-with-undefined-result = "applied-blocks"}
 finals = []
