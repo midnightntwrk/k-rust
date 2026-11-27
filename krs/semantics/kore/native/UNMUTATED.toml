@@ -11,36 +11,3 @@
 # A row whose reading is no reading id of the catalogue, is recorded twice, is its point's default
 # or a policy pick, or is taken by a mutant (its -taken mutant, or one whose misunderstanding claims
 # it) is a fault, and fails check.py's run.
-
-# ---- strings (MUTCOV-strings, 2026-11-28). kore.k computes no value of a STRING, BYTES or JSON
-# operation. Its table of hooks (hookSig, hookValue; kore.k section 11) names INT and BOOL hooks,
-# H2's partial INT hooks and H3's KEQUAL.eq and KEQUAL.ne only, c1Sym (section 12) MAP and SET
-# hooks only, and dvRead reads a \dv only at a sort hooked INT.Int or BOOL.Bool. So wherever an
-# object text applies one of these operations kore.k answers a construct ticket before the
-# application has a value, one answer under every reading: KK-WAVE0-S2-HOOK in a rule's right side
-# or the start (symGate, through rhsAppGate and addGate), KK-WAVE0-S2-HOOK-LHS in a left side
-# (lhsAppGate), KK-EQ-S1 in an equation's right side or premise, KK-WAVE0-S2-DV or -DV-LHS at a \dv
-# of a String or Bytes sort (dvGate, dvLhsGate). A scratch run of kore.k at 38f10d5de4 gave
-# KK-WAVE0-S2-HOOK for go => c(substrString("abc", 2, 1)) and KK-EQ-S1 for the same application as
-# an equation's right side. The readings' default ids (t174, t175, t178, t179, t444, t445, t450)
-# are not recorded: a default is covered by a choice rule, which kore.k has none of here.
-
-[[unmutated]]
-reading = "kk:t170-substr-invalid-indices#empty-string"
-argument = '''kore.k computes no value of substrString (hook{}("STRING.substr")): no row of hookSig names the hook and dvRead reads no \dv of a String sort, so an application anywhere in a text answers KK-WAVE0-S2-HOOK (a right side or the start), KK-WAVE0-S2-HOOK-LHS (a left side), KK-EQ-S1 (an equation) or KK-WAVE0-S2-DV (its String argument), the same under empty-string and rest, and no rule of kore.k has the application's value as its result. An edit that answered "" at startIndex > endIndex would add the STRING slice (HOOK-PLAN.md 6.1: a String domain in dvRead and litOf, a decoder of KORE's escapes, a String HVal written back by encodeH, hookSig and hookValue rows), a family kore.k does not read, not a changed decision. kore.k's own run applies substrString to a \dv's text (escLit: substrString(S, 0, 1) and substrString(S, 1, lengthString(S)) at S not "", intLit's "" rule tested first): K's hook in kore.k's own semantics, at a valid range or at (n, n) of a non-empty string, never at this point (startIndex > endIndex, or endIndex past the length).'''
-reopens_if = '''kore.k reads STRING.substr (HOOK-PLAN.md 6.1's STRING slice): a hookSig and hookValue row at a String domain dvRead admits, so that a rule computes substrString's value at invalid indices and can be edited to answer the empty string.'''
-
-[[unmutated]]
-reading = "kk:t170-substr-invalid-indices#rest"
-argument = '''kore.k computes no value of substrString (hook{}("STRING.substr")): no row of hookSig names the hook and dvRead reads no \dv of a String sort, so an application anywhere in a text answers KK-WAVE0-S2-HOOK, KK-WAVE0-S2-HOOK-LHS, KK-EQ-S1 or KK-WAVE0-S2-DV, the same under empty-string and rest, and no rule of kore.k has the application's value as its result. rest, a value per interpretation, would be an unnamed value of the application or an open answer at invalid indices; either needs a rule that reads the application's arguments as String and Int values, which is the STRING slice (HOOK-PLAN.md 6.1), not an edit of a rule kore.k has. kore.k's own substrString calls (escLit, at S not "") are a valid range or (n, n) of a non-empty string, never this point.'''
-reopens_if = '''kore.k reads STRING.substr at a String domain (HOOK-PLAN.md 6.1), so that a rule decides substrString at invalid indices and can be edited to leave the value to each interpretation.'''
-
-[[unmutated]]
-reading = "kk:t171-substr-empty-range#empty-range"
-argument = '''kore.k computes no value of substrString (hook{}("STRING.substr")): no row of hookSig names the hook and dvRead reads no \dv of a String sort, so an application anywhere in a text answers KK-WAVE0-S2-HOOK, KK-WAVE0-S2-HOOK-LHS, KK-EQ-S1 or KK-WAVE0-S2-DV, the same under empty-range and rest, and no rule of kore.k has the application's value as its result; an edit answering "" at an empty range would add the STRING slice (HOOK-PLAN.md 6.1). kore.k's own escLit applies substrString(S, 1, lengthString(S)) at a one-character S, an empty range at (n, n) of a non-empty string: the entry's reason decides "" there under every reading ("The edge empty ranges are decided"), and the readings part only at 0 < k < n, which kore.k's own calls never ask.'''
-reopens_if = '''kore.k reads STRING.substr at a String domain (HOOK-PLAN.md 6.1), so that a rule computes substrString's value at an empty range inside a string and can be edited to answer "".'''
-
-[[unmutated]]
-reading = "kk:t171-substr-empty-range#rest"
-argument = '''kore.k computes no value of substrString (hook{}("STRING.substr")): no row of hookSig names the hook and dvRead reads no \dv of a String sort, so an application anywhere in a text answers KK-WAVE0-S2-HOOK, KK-WAVE0-S2-HOOK-LHS, KK-EQ-S1 or KK-WAVE0-S2-DV, the same under empty-range and rest, and no rule of kore.k has the application's value as its result; an edit leaving the value at (k, k), 0 < k < n, to each interpretation would add the STRING slice (HOOK-PLAN.md 6.1). kore.k's own empty range, escLit's substrString(S, 1, 1) at a one-character S, is (n, n) of a non-empty string, which the reason decides "" under every reading.'''
-reopens_if = '''kore.k reads STRING.substr at a String domain (HOOK-PLAN.md 6.1), so that a rule decides substrString at an empty range inside a string and can be edited to leave the value to each interpretation.'''
