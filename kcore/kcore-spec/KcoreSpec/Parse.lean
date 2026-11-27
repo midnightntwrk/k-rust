@@ -7946,9 +7946,16 @@ def envRead (m : Kore.Module) (S : Scan) : Rd Env := do
   -- owned by its declaration, even if another sentence imports the library module.
   let fixedSort := fun (X : String) =>
     cellSortNames.contains X || (genSorts.map (regSortNames.getD · "")).contains X
+  -- libBlocks also emits ground sort declarations from the imported modules' plainSorts.
+  -- These generated declarations have no entry in libraryPlaced.
+  let libPlainNames := ((importsOf imports).flatMap (·.plainSorts)).map fun i =>
+    "Sort" ++ regSortNames.getD i ""
+  let isLibPlain := fun (s : Kore.Sentence) => match s with
+    | .sort d => d.sortVars.isEmpty && d.attributes.all isPlaceAttr && libPlainNames.contains d.sort.ident.name
+    | _ => false
   let ownSort := fun (X : String) =>
     !fixedSort X && (!regSortNames.contains X || m.sentences.any fun s =>
-      ownBuiltinDeclName? s == some ("Sort" ++ X) && !isLibrarySentence s)
+      ownBuiltinDeclName? s == some ("Sort" ++ X) && !isLibPlain s && !isLibrarySentence s)
   let plainNames := S.plainSorts.filter ownSort
   let userSortNames := plainNames ++
     ((S.locSorts.map (·.1)).filter fun X => ownSort X && !plainNames.contains X).eraseDups ++ S.colls.map (·.1)
