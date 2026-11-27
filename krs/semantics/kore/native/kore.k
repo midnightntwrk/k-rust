@@ -1097,13 +1097,16 @@ module KORE-NATIVE
   syntax UnitLaw ::= unitOf(Map, Map, KoreSymbolId)       [function, total, symbol(unitOf)]   // symbols, attributes
                    | unitAt(Map, SymDecl, List)            [function, total, symbol(unitAt)]
   syntax List ::= unitAttrs(List) [function, total, symbol(unitAttrs)]
-  rule unitOf(Sy, At, F:KoreSymbolId) => unitUndeclared
+  // unitOf's condition reads only operands defined at every F (in_keys, symHasNamed); F's
+  // declaration and attributes are looked up after it holds (symHasNamed holds only where
+  // F in_keys(At)), and unitBy tells an undeclared unit from a declared one. So no condition reads
+  // At[F] where F has no attributes, and its value does not hang on whether andBool skips it.
+  syntax UnitLaw ::= unitBy(Map, SymDecl, List) [function, total, symbol(unitBy)]   // symbols, F's declaration, its unit attributes
+  rule unitOf(Sy, At, F:KoreSymbolId) => unitBy(Sy, {Sy[F]}:>SymDecl, unitAttrs({At[F]}:>List))
     requires F in_keys(Sy) andBool symHasNamed(At, F, #token("unit", "KoreId"))
-             andBool markIn(Sy, unitAttrs({At[F]}:>List), markNone) ==K markUnnamed
-  rule unitOf(Sy, At, F:KoreSymbolId) => unitAt(Sy, {Sy[F]}:>SymDecl, unitAttrs({At[F]}:>List))
-    requires F in_keys(Sy) andBool symHasNamed(At, F, #token("unit", "KoreId"))
-             andBool markIn(Sy, unitAttrs({At[F]}:>List), markNone) =/=K markUnnamed
   rule unitOf(_, _, _) => noUnit [owise]
+  rule unitBy(Sy, _, Us) => unitUndeclared requires markIn(Sy, Us, markNone) ==K markUnnamed
+  rule unitBy(Sy, D:SymDecl, Us) => unitAt(Sy, D, Us) requires markIn(Sy, Us, markNone) =/=K markUnnamed
   rule unitAt(Sy, sym(.KoreSortVars, `kore'Sorts`(S:KoreSort, `kore'Sorts`(S, .KoreSorts)), S, _),
               ListItem(`kore'App`(_:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'App`(E:KoreSymbolId, .KoreSorts, .KorePatterns), .KorePatterns))))
     => unitLaw(E) requires E in_keys(Sy) andBool {Sy[E]}:>SymDecl ==K sym(.KoreSortVars, .KoreSorts, S, false)
@@ -3349,8 +3352,10 @@ module KORE-NATIVE
   rule [t409-unstated-ends]: classesLive(F:KoreSymbolId, Vs:KorePatterns, _, true, L, _, Ls) => classesBy(F, Vs, Ls)
     requires notBool anyStopClass(Ls) andBool classNums(Ls) ==K L
   rule classesBy(_, _, ListItem(cls(N, V:EvRes)) Ls) => V requires sameVals(ListItem(cls(N, V)) Ls)
+  // allOneVal gives atMostOneVal (one value is at most one); the first rule states it, so the
+  // three rules are told apart by their literals.
   rule classesBy(F:KoreSymbolId, Vs:KorePatterns, Ls) => residual(F, Vs, resDefined(distinct(classValues(Ls), .List)))
-    requires notBool sameVals(Ls) andBool allOneVal(Ls)
+    requires notBool sameVals(Ls) andBool allOneVal(Ls) andBool atMostOneVal(Ls)
   rule classesBy(F:KoreSymbolId, Vs:KorePatterns, Ls) => residual(F, Vs, resUnknown)
     requires notBool sameVals(Ls) andBool notBool allOneVal(Ls) andBool atMostOneVal(Ls)
   rule classesBy(_, _, Ls) => evStop(unsupported(ticketEqS1()))   // several values where one is due
@@ -4913,7 +4918,9 @@ module KORE-NATIVE
   rule encChar(V) => chrChar(V) requires escLetter(V) ==String "" andBool V >=Int 32 andBool V <=Int 126
   rule encChar(V) => "\\x" +String hexN(V, 2)
     requires escLetter(V) ==String "" andBool (V <Int 32 orBool V >Int 126) andBool V <=Int 255
-  rule encChar(V) => "\\u" +String hexN(V, 4) requires V >Int 255 andBool V <=Int 65535
+  // escLetter(V) is "" above 255 (its letters are at 9 to 92); the \u and \U equations state it, as
+  // the two before do, so no V meets the letter equation and another.
+  rule encChar(V) => "\\u" +String hexN(V, 4) requires escLetter(V) ==String "" andBool V >Int 255 andBool V <=Int 65535
   rule escLetter(V) => "t"  requires V ==Int 9
   rule escLetter(V) => "n"  requires V ==Int 10
   rule escLetter(V) => "f"  requires V ==Int 12
@@ -4921,7 +4928,7 @@ module KORE-NATIVE
   rule escLetter(V) => "\"" requires V ==Int 34
   rule escLetter(V) => "\\" requires V ==Int 92
   rule escLetter(_) => "" [owise]
-  rule encChar(V) => "\\U" +String hexN(V, 8) requires V >Int 65535
+  rule encChar(V) => "\\U" +String hexN(V, 8) requires escLetter(V) ==String "" andBool V >Int 65535
   rule hexN(_, N) => "" requires N <=Int 0
   rule hexN(V, N) => hexN(V /Int 16, N -Int 1) +String substrString("0123456789abcdef", V %Int 16, (V %Int 16) +Int 1)
     requires N >Int 0
@@ -5877,11 +5884,14 @@ module KORE-NATIVE
   rule getAt(idxStop(E), _) => E
   rule getAt(idx(I), Es) => vals(ListItem(Es[I])) requires 0 <=Int I andBool I <Int size(Es)
   rule getAt(idx(I), Es) => vals(ListItem(Es[size(Es) +Int I])) requires I <Int 0 andBool 0 <=Int size(Es) +Int I
-  rule [t356-list-get-off-range]: getAt(idx(I), Es) => vals(.List) requires size(Es) <=Int I orBool size(Es) +Int I <Int 0
+  // Off the list: from the front past its end, or from the back past its start. Each case names
+  // I's sign, as the two equations before do, so the three are told apart by their literals; as a
+  // size is never negative, it is the same as size(Es) <=Int I orBool size(Es) +Int I <Int 0.
+  rule [t356-list-get-off-range]: getAt(idx(I), Es) => vals(.List) requires (0 <=Int I andBool size(Es) <=Int I) orBool (I <Int 0 andBool size(Es) +Int I <Int 0)
   rule updAt(idxStop(E), _, _, _, _) => E
   rule updAt(idx(I), Es, At, T:KorePattern, V:KorePattern) => vals(ListItem(replOut(replAt(At, T, I, V)))) requires 0 <=Int I andBool I <Int size(Es)
   rule [t356-list-update-from-back]: updAt(idx(I), Es, _, _, _) => vals(.List) requires I <Int 0 andBool 0 <=Int size(Es) +Int I
-  rule [t356-list-update-off-range]: updAt(idx(I), Es, _, _, _) => vals(.List) requires size(Es) <=Int I orBool size(Es) +Int I <Int 0
+  rule [t356-list-update-off-range]: updAt(idx(I), Es, _, _, _) => vals(.List) requires (0 <=Int I andBool size(Es) <=Int I) orBool (I <Int 0 andBool size(Es) +Int I <Int 0)   // as getAt's
   syntax Bool ::= sameAsFirst(SymDecl) [function, total, symbol(sameAsFirst)]
   rule sameAsFirst(sym(_, `kore'Sorts`(A:KoreSort, _:KoreSorts), R:KoreSort, _)) => A ==K R
   rule sameAsFirst(_) => false [owise]
