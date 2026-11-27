@@ -319,6 +319,12 @@ PENDING_ROWS = os.path.join('crates', 'k-rust-backend', 'registry-pending-rows.j
 PENDING_SOURCE = "krust's PENDING_ROWS"
 # the status of a registry row: only a decided one has a default or a policy
 OPEN_POINT_STATUSES = ('decided', 'undecided')
+# a departure row (kind = "depart", a8, 2026-11-28): the decision departs from the text, and rest,
+# the decision's reserved outcome, may be its default or a pick with no [[reading]] of that name.
+# Its columns are the registry's form, checked by KCore's kkids (reg-columns, reg-source,
+# reg-relation, reg-mutant and the rest), not here.
+DEPART = 'depart'
+REST = 'rest'
 
 
 def sha(path):
@@ -388,10 +394,12 @@ def basis_faults(basis, where):
     return out
 
 
-def schema_faults(entry, directory, index, parameters=None, family_required=False):
+def schema_faults(entry, directory, index, parameters=None, family_required=False, departs=frozenset()):
     """The schema faults of a parsed entry.toml; `index` gives the status of every entry by id,
-    `parameters`, where given, the ids of the entries whose [default] names each parameter, and
-    `family_required` whether a missing `family` is a fault (families_required)."""
+    `parameters`, where given, the ids of the entries whose [default] names each parameter,
+    `family_required` whether a missing `family` is a fault (families_required), and `departs` the
+    pairing keys of the entry's departure rows (depart_keys), at which a default of rest needs no
+    rest reading."""
     out = []
     cid = os.path.basename(directory)
     kind = entry.get('kind')
@@ -465,14 +473,14 @@ def schema_faults(entry, directory, index, parameters=None, family_required=Fals
         return out + ['reading and disposition are arrays of tables']
     names = [r.get('name') for r in readings]
     if 'default' in entry:
-        out += defaults_faults(entry['default'], names, status)
+        out += defaults_faults(entry['default'], names, status, departs)
         for default in defaults_of(entry):
             parameter = default.get('parameter')
             others = [i for i in (parameters or {}).get(parameter, []) if i != cid]
             if others:
                 out.append(f'default.parameter {parameter} is also the parameter of '
                            + ', '.join(f'kk:{i}' for i in sorted(set(others))) + ': a parameter names one entry')
-    out += points_faults(entry)
+    out += points_faults(entry, departs)
 
     seen = set()
     for i, d in enumerate(dispositions):
@@ -900,13 +908,15 @@ def alias_registry_faults(entry, rows):
     return out
 
 
-def points_faults(entry):
+def points_faults(entry, departs=frozenset()):
     """The faults of the entry's [[reading]] points against the entry alone (SCHEMA.md, section 2.4,
     "Several points"): at an entry of several points every reading has points (k-rust-a8,
     2026-11-28), and each points a non-empty list of descriptive names, each once; none beside a
     [default], the form of an entry of one point; and each [[default]] table's reading, or each of
-    its picks, a reading of the table's point, one whose points name it. That each name of points
-    is a point a [[default]] table or a registry row of the entry declares is open_point_faults'."""
+    its picks, a reading of the table's point, one whose points name it. At a point of `departs`
+    (depart_keys) rest is the decision's reserved outcome and needs no reading there, so such a
+    point may be one no reading names (a8, 2026-11-28). That each name of points is a point a
+    [[default]] table or a registry row of the entry declares is open_point_faults'."""
     readings = entry.get('reading')
     if not isinstance(readings, list):
         return []
@@ -942,25 +952,27 @@ def points_faults(entry):
             else:
                 named = default['picks'] if is_texts(default.get('picks')) else []
             for name in named:
-                if name not in own:
+                if name not in own and not (name == REST and point in departs):
                     out.append(f'default[{i}]: {name!r} is no reading of point {point}, whose readings '
                                f'are those whose {POINTS} name it: {own!r}')
     return out
 
 
-def defaults_faults(value, names, status):
+def defaults_faults(value, names, status, departs=frozenset()):
     """The faults of the entry's default, of either form (SCHEMA.md, section 2.4): one [default]
     table with no point, or [[default]], a non-empty array of tables, each with a point, no two of
-    one point or of one parameter."""
+    one point or of one parameter. A table whose pairing key (its point, none at [default]) is one
+    of `departs` (depart_keys) may name rest with no rest reading."""
     if isinstance(value, dict):
-        return default_faults(value, names, status, 'default', DEFAULT_KEYS)
+        return default_faults(value, names, status, 'default', DEFAULT_KEYS, None in departs)
     if not isinstance(value, list) or not value:
         return ['default is a table, [default], or a non-empty array of tables, [[default]]']
     out = []
     points, parameters = {}, {}
     for i, default in enumerate(value):
         where = f'default[{i}]'
-        out += default_faults(default, names, status, where, POINT_DEFAULT_KEYS)
+        depart = isinstance(default, dict) and is_text(default.get(POINT)) and default[POINT] in departs
+        out += default_faults(default, names, status, where, POINT_DEFAULT_KEYS, depart)
         if not isinstance(default, dict):
             continue
         point = default.get(POINT)
@@ -981,14 +993,17 @@ def defaults_faults(value, names, status):
     return out
 
 
-def default_faults(default, names, status, where='default', keys=DEFAULT_KEYS):
+def default_faults(default, names, status, where='default', keys=DEFAULT_KEYS, depart=False):
     """The faults of [default], or of one table of [[default]] at `where` (SCHEMA.md, section 2.4),
     against the entry alone: its fields, exactly one of reading and policy, picks with a policy
-    only, every name it gives one of the entry's [[reading]] names, and an unsettled entry.
-    Agreement with KCore's registry is open_point_faults'. A [[default]] table's point is
-    defaults_faults'."""
+    only, every name it gives one of the entry's [[reading]] names, and an unsettled entry. Where
+    `depart`, the table pairs with a departure row of the registry, and rest, the decision's
+    reserved outcome, is a name it may give with no rest reading (a8, 2026-11-28). Agreement with
+    KCore's registry is open_point_faults'. A [[default]] table's point is defaults_faults'."""
     if not isinstance(default, dict):
         return [f'{where} is not a table']
+    if depart and REST not in names:
+        names = list(names) + [REST]
     out = [f'unknown field {where}.{k}' for k in sorted(set(default) - keys)]
     if status != 'unsettled':
         out.append(f'{where} stands at an unsettled entry only: a settled entry leaves no point open')
@@ -1272,6 +1287,18 @@ def registry_paired(entry, rows):
     of [default])."""
     own = f'kk:{entry.get("id")}'
     return any(r.get('entry') == own for r in rows)
+
+
+def depart_keys(entry, rows):
+    """The pairing keys of the entry's departure rows (DEPART): for each row whose entry is kk:<id>
+    and whose kind is "depart", its point, None where it has none (the key a [default], or a
+    [[default]] table of that point, pairs by in open_point_faults). Empty where there is no
+    registry, so that without one a default of rest needs a rest reading as any other name does."""
+    if rows is None:
+        return frozenset()
+    own = f'kk:{entry.get("id")}'
+    return frozenset(r.get(POINT) if is_text(r.get(POINT)) else None
+                     for r in rows if r.get('entry') == own and r.get('kind') == DEPART)
 
 
 def readings_without_value(entry):
@@ -3365,7 +3392,8 @@ def check_entry(directory, index, live=None, open_points=None, parameters=None, 
     entry, fault = load(directory)
     if entry is None:
         return False, f'{cid}: FAIL schema: {fault}', None, []
-    faults = schema_faults(entry, directory, index, parameters, family_required)
+    faults = schema_faults(entry, directory, index, parameters, family_required,
+                           depart_keys(entry, open_points))
     if faults:
         return False, f'{cid}: FAIL schema: ' + '; '.join(faults), None, []
     status = entry['ruling']['status']
