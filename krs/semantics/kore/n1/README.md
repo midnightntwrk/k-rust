@@ -9,7 +9,7 @@ A hook row's family, and the per-family counts set beside `native/HOOK-PLAN.md` 
 
 | file | what it is |
 | --- | --- |
-| `ROWS.toml` | the hand rows: 48 grammar rows and 19 validity rows from `haskell-backend/docs/kore-syntax.md` (K 7.1.337), their hand ties, and the attribute names of `docs/user_manual.md`'s Attribute Index; the W hook names (`[world]`) and the hook-value entries' hook lists (`[[hookValue]]`) |
+| `ROWS.toml` | the hand rows: 49 grammar rows and 19 validity rows from `haskell-backend/docs/kore-syntax.md` (K 7.1.337), their hand ties, and the attribute names of `docs/user_manual.md`'s Attribute Index; the W hook names (`[world]`) and the hook-value entries' hook lists (`[[hookValue]]`) |
 | `universe.k` | the universe text: one module importing every builtin module of K 7.1.337 a semantic module can import; its header lists the 32 modules left out and why |
 | `kompiled.toml` | N1's own build table: the universe text's one row, apart from the catalogue's index |
 | `n1.ts` | generates `N1.json`; `--check` regenerates and compares |
@@ -68,7 +68,7 @@ The builds of runs 1 and 2 were deleted from the cache. Run 3's build was first 
 
 | group | rows | tied by |
 | --- | --- | --- |
-| grammar | 48 | 24 pattern forms (the 20 of kore-syntax.md:186-213, element and set variables, application, string literal), 2 sort forms, 8 sentence kinds, attributes, definition, module, 9 escapes, 2 comment forms |
+| grammar | 49 | 24 pattern forms (the 20 of kore-syntax.md:186-213, element and set variables, application, string literal), 2 sort forms, 8 sentence kinds, attributes, definition, module, 9 escapes, a string literal's raw character (kore-syntax.md:17-29, the condition `RawCharacterInLiteral`), 2 comment forms |
 | validity | 19 | 13 definition conditions (condition 3 as two) and 6 pattern conditions, kore-syntax.md:303-331; hand ties are `native/README.md`'s map |
 | attribute key | 42 | one per attribute key in any compiled text: the universe, native `kore.k` and every catalogue entry's cached text, with where each was seen |
 | hook | 296 | one per hook name the universe's compile declares (below, "Hook rows") |
@@ -80,14 +80,14 @@ A row is tied to an entry by a computed fact or, where none can be, by a hand ti
 - for a hand-written KORE text: its definition and modules, and the condition the binding's `validity()` names;
 - an attribute key.
 
-Hand ties are used only for the two comment forms (t106) and the validity rows. The escapes have no tie at all: the binding gives a literal's decoded value, so no computed fact sees an escape, and hand ties were not sought.
+Hand ties are used only for the two comment forms (t106), the raw-character row (t492) and the validity rows. The escapes have no tie at all: the binding gives a literal's decoded value, so no computed fact sees an escape, and hand ties were not sought.
 
 ### State
 
 A row's state is one of: case, ruled refusal, "stated, not executed", open.
 - **The rule (a8, citing NORTH-STAR:64):** an answer of unsupported never marks a row, family or entry covered; it counts as open. A row whose only tie is an unsupported end is open. Kills from programs that end unsupported stand as kills and move no coverage.
 - Whether a case's expected end is unsupported is written only in K text (`case.toml`'s `ends`, `entry.toml`'s `interpreter`), which no script here may read. So slice 1 credits no row with "case" from its case ties: every computed row is open, with its case and text ties counted.
-- The validity rows are "ruled refusal" (`ROWS.toml`): their entries rule that a text failing the condition is refused, an end that is a refusal, not unsupported.
+- The validity rows, and the grammar row `g-string-literal-raw-character`, are "ruled refusal" (`ROWS.toml`): their entries rule that a text failing the condition is refused, an end that is a refusal, not unsupported.
 - "stated, not executed" needs `kore.k`'s answers, so it is not used yet.
 
 The four done-parts are columns of each row. Slice 1 fills `ruled` with the number of tied entries (cases and texts apart) and leaves `mutations`, `kcore` and `compare` as `unknown`.
