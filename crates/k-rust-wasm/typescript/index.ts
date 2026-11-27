@@ -568,7 +568,11 @@ export interface StateMatch {
   depth: number
   state: Kore
   diagnostics?: BackendDiagnostic[]
-  /** The readings of open parameters the path's steps took up to the state; absent when none. */
+  /**
+   * The readings of open parameters the verdict holds under: those the path's steps took up to the
+   * state and those the state's own match took in the run's reading mode (never among the run's
+   * readings); absent when none.
+   */
   readings?: ParameterReading[]
   /** Present (true) when the state's term holds a term-level `\and`. */
   termConjunction?: boolean

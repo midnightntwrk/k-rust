@@ -1597,8 +1597,12 @@ pub struct StateMatchOutput<K = Value> {
     pub state: K,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub diagnostics: Vec<BackendDiagnosticOutput<K>>,
-    /// The readings of open parameters the path's steps took ([`wire::ReadingOutput`]); omitted
-    /// when none.
+    /// The readings of open parameters the verdict holds under ([`wire::ReadingOutput`]),
+    /// sorted, each once: those the path's steps took and those the state's own match took,
+    /// which reads in the run's reading mode (a default run's match takes a decided parameter's
+    /// default, an Explore run's its assignment's, a strict run's none; a chain's match takes
+    /// none in any mode). A reading the match took is never among the run's own readings, nor
+    /// does it make the prefix unclean. Omitted when none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub readings: Vec<wire::ReadingOutput>,
     /// The state's term holds a term-level `\and` (present only when true).

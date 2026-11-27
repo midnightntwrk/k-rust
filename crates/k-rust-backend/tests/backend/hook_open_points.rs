@@ -3884,6 +3884,123 @@ mod set_overlap_readings {
         }
     }
 
+    /// `matchStates` over `dropI({1, 2})` with the pattern `dropI({X} R)`, `drop-i`'s frame
+    /// beside an element, at depth zero: the run takes no step, so only the match reads the
+    /// point. The match is part of the run's answer and reads in the run's mode, apart from the
+    /// run. A default run's match takes `hook-carries` and reaches, and the verdict lists that
+    /// reading while the run's leaf lists none. A strict run's match withholds and leaves the
+    /// state undecided. An Explore run's match follows its assignment: with nothing assigned it
+    /// is undecided, as strict, and the run records no needed point; with `dedup` assigned it is
+    /// undecided, and the run records no gap; with `hook-carries` assigned it reaches under it.
+    /// In every mode every other field of the result is the field of the run without
+    /// `matchStates`.
+    #[test]
+    fn a_state_match_of_a_frame_beside_an_element_reads_in_the_run_s_mode() {
+        use k_rust_backend::rewrite::{StateMatchOptions, StateMatches, UndecidedMatchReason};
+
+        let definition = definition();
+        let pattern = |source: &str| Pattern {
+            term: internal_term(&definition, source),
+            constraints: Vec::new(),
+        };
+        let initial = format!(
+            "dropI{{}}(isetConcat{{}}(isetItem{{}}({}), isetItem{{}}({})))",
+            int(1),
+            int(2)
+        );
+        let start = pattern(&initial);
+        let target = pattern("dropI{}(isetConcat{}(isetItem{}(X:SortInt{}), R:SortISet{}))");
+        let options = |matching: bool, mode: ReadingMode| ExecutionOptions {
+            max_depth: 0,
+            reading_mode: mode,
+            match_states: matching.then(|| StateMatchOptions {
+                target: target.clone(),
+                proof_agreement: false,
+                chain: None,
+            }),
+            ..ExecutionOptions::default()
+        };
+        // The run's one leaf, as the run without `matchStates` gives it: no reading.
+        let unread = vec![(printed(&definition, &initial), vec![], vec![], None)];
+        // The matches of a run in `mode`, after checking that the rest of its result is the
+        // result without `matchStates`.
+        let matched = |mode: ReadingMode| -> StateMatches {
+            let run = |matching| {
+                crate::support::execute_checking_explore(
+                    &definition,
+                    start.clone(),
+                    options(matching, mode),
+                    &k_rust_backend::smt::NoSolver,
+                )
+            };
+            let plain = run(false);
+            let mut with = run(true);
+            let found = with.state_matches.take().expect("the run matched states");
+            assert_eq!(with, plain, "{mode:?}");
+            assert_eq!(leaves(&plain), unread, "{mode:?}");
+            found
+        };
+        // The same under the Explore mode of `assignment`, with what the run's scope recorded.
+        let explored = |assignment: &[(&str, &str)]| -> StateMatches {
+            let run = |matching| {
+                crate::support::execute_explored(
+                    &definition,
+                    start.clone(),
+                    options(matching, ReadingMode::Default),
+                    assignment,
+                )
+            };
+            let (plain, plain_needed, plain_gaps) = run(false);
+            let (mut with, needed, gaps) = run(true);
+            let found = with.state_matches.take().expect("the run matched states");
+            assert_eq!(with, plain, "{assignment:?}");
+            assert_eq!(
+                (needed, &gaps),
+                (plain_needed, &plain_gaps),
+                "{assignment:?}"
+            );
+            assert_eq!(
+                (needed, gaps, leaves(&plain)),
+                (None, vec![], unread.clone())
+            );
+            found
+        };
+        let reach_readings = |found: &StateMatches| {
+            assert_eq!(found.matched, 1, "{found:?}");
+            let reach = found.first_clean_reach.as_ref().expect("a clean reach");
+            assert!(found.undecided.is_empty(), "{found:?}");
+            reach
+                .readings
+                .iter()
+                .map(|reading| (reading.parameter, reading.reading))
+                .collect::<Vec<_>>()
+        };
+        let undecided = |found: &StateMatches| {
+            assert_eq!(found.matched, 1, "{found:?}");
+            assert!(found.first_clean_reach.is_none() && found.first_dirty_reach.is_none());
+            let [entry] = found.undecided.as_slice() else {
+                panic!("one undecided state: {found:?}");
+            };
+            assert_eq!(entry.first.readings, []);
+            entry.reason
+        };
+
+        assert_eq!(reach_readings(&matched(ReadingMode::Default)), [CARRIES]);
+        assert_eq!(
+            undecided(&matched(ReadingMode::Strict)),
+            UndecidedMatchReason::UndecidedMatch
+        );
+        assert_eq!(
+            undecided(&explored(&[])),
+            UndecidedMatchReason::UndecidedMatch
+        );
+        assert_eq!(
+            undecided(&explored(&[(POINT.parameter, "dedup")])),
+            UndecidedMatchReason::UndecidedMatch
+        );
+        assert_eq!(reach_readings(&explored(&[CARRIES])), [CARRIES]);
+    }
+
     /// The one leaf of an execution, stuck: no rule applies to it.
     fn stuck(result: &k_rust_backend::rewrite::ExecutionResult) -> bool {
         result.leaves.len() == 1

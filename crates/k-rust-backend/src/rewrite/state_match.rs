@@ -65,9 +65,21 @@
 //! reach, and the first undecided state of each of the four reasons), each with a copy of its
 //! path's diagnostics up to it; nothing else grows with the run.
 //!
+//! A state's match (its normalization and its match) is part of the run's answer, so it reads
+//! the registry's open parameters in the run's reading mode, as the run's steps do
+//! ([`ExecutionOptions::reading_mode`](super::ExecutionOptions::reading_mode)): a default run's
+//! match takes a decided parameter's default reading, an Explore run's its assignment's, and a
+//! strict run's none, its match being left undecided where it would rest on one. It reads apart
+//! from the run (`open_point::read_apart`): a point it takes no reading of leaves the match
+//! undecided and never stops the run, and the readings it took are the state's own
+//! ([`StateMatch::readings`]), never the run's. A chain's match takes no reading (a completion
+//! would rest on the readings of every step and unless that made it): it is withheld undecided
+//! where it would rest on one, in every mode.
+//!
 //! Matching is isolated from the run (`coverage::isolated_on_the_clock`): it reports to no
-//! coverage set, notes no path fact into the run, emits no diagnostic into the run, takes
-//! nothing from the run's `FreshCounter`, and fills none of the run's memos. Its solver queries
+//! coverage set, notes no path fact into the run, emits no diagnostic into the run, records no
+//! reading into the run, takes nothing from the run's `FreshCounter`, and fills none of the
+//! run's memos. Its solver queries
 //! go to the request's solver without the run's count of undecided answers, and are counted in
 //! [`StateMatches::smt_unknowns`] instead; its stops for lack of native stack are counted in
 //! [`StateMatches::stack_stops`], not the run's. It runs on the run's clock, so a request's step
@@ -87,6 +99,7 @@ use crate::{
     definition::BackendDefinition,
     diagnostic::{BackendDiagnostic, PathDiagnostics},
     evaluation::{EvaluationMode, with_evaluation},
+    open_point::{ParameterReading, ReadingMode},
     search::{
         PatternMatchError, PatternMatches, match_disjunction_decided_with_solver,
         match_disjunction_existential_with_solver,
@@ -157,6 +170,11 @@ pub struct StateMatch {
     pub depth: u64,
     pub pattern: Pattern,
     pub diagnostics: Vec<BackendDiagnostic>,
+    /// The readings of open parameters the state's own match took (its normalization and its
+    /// match, in the run's reading mode; module documentation), sorted, each once; the verdict
+    /// holds under them. Those the path's steps took are among `diagnostics`. Empty in strict
+    /// mode and for a chain's match.
+    pub readings: Vec<ParameterReading>,
     /// The state's term holds a term-level `\and` (equal sides included); `false` for an
     /// undecided state.
     pub term_conjunction: bool,
@@ -202,13 +220,17 @@ pub struct StateMatches {
 
 /// What the merge table keeps of a recorded state's verdict: whether it reaches, so that an
 /// arrival merged into it on a cleaner prefix can be reported.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(super) enum MatchMark {
     /// Not matched, refuted or undecided.
     #[default]
     Other,
-    /// It reaches the target (on a clean prefix or not).
-    Reach { term_conjunction: bool },
+    /// It reaches the target (on a clean prefix or not), under the readings its match took
+    /// ([`StateMatch::readings`]).
+    Reach {
+        term_conjunction: bool,
+        readings: Vec<ParameterReading>,
+    },
 }
 
 /// One state's verdict.
@@ -307,10 +329,14 @@ impl StateWays {
 }
 
 /// What the state matcher and the chain matcher share to read one state: the solver without
-/// the run's count, the simplification bounds, and whether proof agreement is required. Every
-/// call runs isolated from the run (module documentation).
+/// the run's count, the simplification bounds, whether proof agreement is required, and the
+/// reading mode its matches read in. Every call runs isolated from the run, inside
+/// [`StateReader::apart`] (module documentation).
 struct StateReader<'a> {
     proof_agreement: bool,
+    /// The run's reading mode for the state matcher; strict, which withholds, for the chain
+    /// matcher.
+    reading_mode: ReadingMode,
     solver: UndecidedCounting<'a>,
     options: SimplificationOptions,
     max_iterations: usize,
@@ -329,14 +355,21 @@ pub(super) struct StateMatcher<'a> {
 /// sites = ["StateMatcher", "StateMatchOptions", "impl StateMatcher"]
 /// ```
 impl<'a> StateMatcher<'a> {
+    /// The matcher of a run whose reading mode is `reading_mode`, which its matches read in.
     pub(super) fn new(
         options: StateMatchOptions,
         solver: &'a dyn SmtSolver,
         max_iterations: usize,
+        reading_mode: ReadingMode,
     ) -> Self {
         Self {
             target: options.target,
-            reader: StateReader::new(options.proof_agreement, solver, max_iterations),
+            reader: StateReader::new(
+                options.proof_agreement,
+                solver,
+                max_iterations,
+                reading_mode,
+            ),
             found: StateMatches::default(),
         }
     }
@@ -369,14 +402,19 @@ impl<'a> StateMatcher<'a> {
         if self.done() {
             return MatchMark::Other;
         }
-        let (normalized, normalizing_stops) = self.reader.normalized(definition, pattern);
-        let (verdict, matching_stops) = isolated(|| self.verdict(definition, &normalized));
+        let ((normalized, normalizing_stops, verdict, matching_stops), readings) =
+            self.reader.apart(|| {
+                let (normalized, normalizing_stops) = self.reader.normalized(definition, pattern);
+                let (verdict, matching_stops) = isolated(|| self.verdict(definition, &normalized));
+                (normalized, normalizing_stops, verdict, matching_stops)
+            });
         self.found.stack_stops += normalizing_stops + matching_stops;
         self.found.matched += 1;
         let state = |term_conjunction| StateMatch {
             depth,
             pattern: normalized.clone(),
             diagnostics: diagnostics.to_vec(),
+            readings: readings.clone(),
             term_conjunction,
         };
         match verdict {
@@ -389,7 +427,10 @@ impl<'a> StateMatcher<'a> {
                         self.found.first_dirty_reach = Some(state(term_conjunction));
                     }
                 }
-                MatchMark::Reach { term_conjunction }
+                MatchMark::Reach {
+                    term_conjunction,
+                    readings,
+                }
             }
             Verdict::Refuted => {
                 self.found.refuted += 1;
@@ -431,13 +472,17 @@ impl<'a> StateMatcher<'a> {
         if self.done() {
             return;
         }
-        if let MatchMark::Reach { term_conjunction } = mark
+        if let MatchMark::Reach {
+            term_conjunction,
+            readings,
+        } = mark
             && clean(diagnostics)
         {
             self.keep_clean(StateMatch {
                 depth,
                 pattern: pattern.clone(),
                 diagnostics: diagnostics.to_vec(),
+                readings,
                 term_conjunction,
             });
         }
@@ -482,9 +527,15 @@ fn isolated<T>(action: impl FnOnce() -> T) -> (T, usize) {
 }
 
 impl<'a> StateReader<'a> {
-    fn new(proof_agreement: bool, solver: &'a dyn SmtSolver, max_iterations: usize) -> Self {
+    fn new(
+        proof_agreement: bool,
+        solver: &'a dyn SmtSolver,
+        max_iterations: usize,
+        reading_mode: ReadingMode,
+    ) -> Self {
         Self {
             proof_agreement,
+            reading_mode,
             solver: UndecidedCounting::new(solver),
             options: SimplificationOptions {
                 max_iterations,
@@ -492,6 +543,12 @@ impl<'a> StateReader<'a> {
             },
             max_iterations,
         }
+    }
+
+    /// Run `action`, the reading of one state, in the reader's reading mode apart from the run
+    /// (`open_point::read_apart`), with the readings it took (module documentation).
+    fn apart<T>(&self, action: impl FnOnce() -> T) -> (T, Vec<ParameterReading>) {
+        crate::open_point::read_apart(self.reading_mode, action)
     }
 
     /// The state `pattern` as it is matched, isolated from the run, with the stops for lack of
@@ -579,9 +636,9 @@ impl<'a> StateReader<'a> {
         carried: &[Variable],
         mode: EvaluationMode,
     ) -> StateWays {
-        // A match is no step of the run: it takes no reading of an open parameter, and an
-        // evaluation that would rest on one is left undecided, which claims nothing.
-        let _withholding = crate::open_point::ReadingScope::withholding();
+        // The match reads open parameters in the scope its caller opened apart from the run
+        // (`StateReader::apart`); an evaluation that would rest on a parameter that scope takes
+        // no reading of is left undecided, which claims nothing.
         let outcome: Stoppable<PatternMatches> = with_evaluation(mode, || {
             let subjects = std::slice::from_ref(pattern);
             if carried.is_empty() {
@@ -661,6 +718,7 @@ mod tests {
             depth: 1,
             pattern: pattern(name),
             diagnostics: Vec::new(),
+            readings: Vec::new(),
             term_conjunction,
         }
     }
@@ -679,6 +737,7 @@ mod tests {
             },
             &solver,
             10,
+            ReadingMode::Default,
         );
         let kept = |matcher: &StateMatcher<'_>| {
             matcher
