@@ -181,4 +181,88 @@ theorem graph_of_statedScalarHook (hreg : sig ∈ hookSigs) (hh : statedScalarHo
     simp only [List.map_map]
     exact hempty
 
+
+/-- The parameter implements a declared KEQUAL.ite instance at this result sort. -/
+def statedIteHead (k : Kore.Definition) (c : Semantics) (p : ParamSig) : Bool :=
+  c.litSort Srt.bool && literalSortDeclared k (c.sortName p.sig.result) &&
+    p.impl == some kIte && p.sig == RegistryIte.signature p.sig.name p.sig.result &&
+    c.lookupParam p.sig.name == some p &&
+    match instDecode? (c.symName p.sig.name) with
+    | some (head, [s]) => s == c.sortName p.sig.result &&
+        (Spec.symDecls k).any (fun d => d.name == head &&
+          decide (Spec.iteCondition? k d = some (srtOf c Srt.bool)))
+    | _ => false
+
+private theorem denotingElement {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
+    (hD : DefOK I) {s : Srt} {σ : M} (hS : ∀ a, I.evalSymb (.sort ("Sort" ++ c.sortName s)) a ↔ a = σ)
+    {v : GroundTerm} (hv : I ⊧ᴵ sExists ⟨1⟩ (KCore.sortP (c.sortName s)) (KCore.den c v ≡ .evar ⟨1⟩))
+    (e : Valuation M) : ∃ a, Inh I σ a ∧ ∀ m, (KCore.den c v).interpret I e m ↔ m = a := by
+  obtain ⟨a, hmem, he⟩ := interp_sExists.mp (hv e default)
+  have hin := (interp_member hD).mp hmem
+  simp only [Function.update_same] at hin
+  refine ⟨a, (interp_inhOf_of hS).mp hin, fun m => ?_⟩
+  rw [(den_closed c v).interp e ⟨Function.update e.evalEvar ⟨1⟩ a, e.evalSvar⟩ m,
+    (interp_equal hD).mp he m, interp_evar]
+  simp only [Function.update_same]
+
+/-- The two sorted equations of KEQUAL.ite give the parameter graph on ground branches
+which denote single elements of their carrier. This includes nonliteral result sorts when
+their value items have been proved. -/
+theorem graph_of_statedIte {p : ParamSig} (hh : statedIteHead k c p = true)
+    {vs : List GroundTerm} (ht : c.sortsOf vs = some p.sig.args)
+    {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP theory Rs Cs Hs k)
+    (values : ∀ v, c.sortOf v = some p.sig.result → I ⊧ᴵ sExists ⟨1⟩ (KCore.sortP (c.sortName p.sig.result))
+      (KCore.den c v ≡ .evar ⟨1⟩)) :
+    I ⊧ᴵ (KoreAML.den (symApp c p.sig.name (GroundTerm.koreList c vs)) ≡
+      match c.paramVal p.sig.name vs with | some v => KCore.den c v | none => ⊥) := by
+  simp only [statedIteHead, Bool.and_eq_true, beq_iff_eq] at hh
+  obtain ⟨⟨⟨⟨⟨hb, hd⟩, hi⟩, ha⟩, hl⟩, hw⟩ := hh
+  split at hw
+  · next head s he =>
+      simp only [List.any_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hw
+      obtain ⟨rfl, d, hmem, rfl, hc⟩ := hw
+      have inst : RegistryIte.Instance c p d.name p.sig.result := ⟨hl, hi, ha, he⟩
+      have hargs := congrArg CtorSig.args ha
+      rw [hargs] at ht
+      change c.sortsOf vs = some [Srt.bool, p.sig.result, p.sig.result] at ht
+      obtain ⟨v, x, y, rfl, hv, hx, hy⟩ : ∃ v x y, vs = [v,x,y] ∧ c.sortOf v = some Srt.bool ∧
+          c.sortOf x = some p.sig.result ∧ c.sortOf y = some p.sig.result := by
+        cases vs with
+        | nil => cases ht
+        | cons v vs =>
+          obtain ⟨hv, ht⟩ := sortsOf_eq_cons.mp ht
+          cases vs with
+          | nil => cases ht
+          | cons x vs =>
+            obtain ⟨hx, ht⟩ := sortsOf_eq_cons.mp ht
+            obtain ⟨y, rfl, hy⟩ := EmptyInh.sortsOf_single ht
+            exact ⟨_, _, _, rfl, hv, hx, hy⟩
+      obtain ⟨b, rfl⟩ := boolValuesCl hb hv
+      have ret := inst.value b ⟨x, hx⟩ ⟨y, hy⟩
+      simp only [bool] at ret
+      rw [ret, symApp_inst he]
+      obtain ⟨σ, hs, hS, _⟩ := declaredCarrier hd hI
+      have hD := defOK_of (sat_definedness hI)
+      intro e m
+      obtain ⟨a, hax, hdx⟩ := denotingElement hD hS (values _ hx) e
+      obtain ⟨z, haz, hdy⟩ := denotingElement hD hS (values _ hy) e
+      let u : Valuation M := ⟨fun i => if i = ⟨1⟩ then σ else if i = ⟨2⟩ then a else z, e.evalSvar⟩
+      have law := iteBranch_at hD b (hI _ (.inl (.inr (.inl (iteBranch_of_decl hmem hc b))))) u
+        (show IsSort I σ from hs) (show Inh I σ a from hax) (show Inh I σ z from haz)
+      have eqHead : ∀ m, (sym (.symbol d.name) ⬝ KCore.sortP (c.sortName p.sig.result)).interpret I e m ↔
+          (sym (.symbol d.name) ⬝ .evar ⟨1⟩).interpret I u m :=
+        interp_app_congr (fun _ => Iff.rfl) hS
+      have eqBool : ∀ m, (KCore.den c (bool b)).interpret I e m ↔
+          (sym (.dv (toString b)) ⬝ trSort [] (srtOf c Srt.bool)).interpret I u m := by
+        cases b <;> intro m <;> rfl
+      have same := interp_app_congr (interp_app_congr (interp_app_congr eqHead eqBool)
+        (ψ' := .evar ⟨2⟩) hdx) (ψ' := .evar ⟨3⟩) hdy
+      apply (interp_equal hD).mpr
+      intro n
+      have result := (same n).trans (law n)
+      cases b
+      · exact result.trans (hdy n).symm
+      · exact result.trans (hdx n).symm
+  · contradiction
+
 end KCore.TieCheck

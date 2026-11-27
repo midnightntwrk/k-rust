@@ -109,11 +109,13 @@ private def paramGraph (c : Semantics) (p : ParamSig) (vs : List GroundTerm) : P
   KoreAML.den (symApp c p.sig.name (GroundTerm.koreList c vs)) ≡
     match c.paramVal p.sig.name vs with | some v => KCore.den c v | none => ⊥
 
-/-- A retained nullary parameter may have an explicit equation for the actual answer.
+/-- The sorted conditional has both branch equations. A retained nullary parameter may
+have an explicit equation for the actual answer.
 The existence of an implementation alone says nothing about entailment. -/
 private def parameterCovered (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
     (k : Kore.Definition) (c : Semantics) (p : ParamSig) : Bool :=
-  !headOwn k c p.sig.name || p.sig.args.isEmpty &&
+  !headOwn k c p.sig.name || (statedIteHead k c p && statedValueSort k c p.sig.result) ||
+    p.sig.args.isEmpty &&
     (certify1 (textSentences Rs Cs k) (paramGraph c p []) ||
       match c.paramVal p.sig.name [] with
       | some (.dv s l) => literalGraphCheck Rs Cs k c p.sig.name [] s l
@@ -127,6 +129,8 @@ private theorem statedParameter {p : ParamSig} {vs : List GroundTerm}
   have hh := ownHead ho
   simp only [parameterCovered, hh, Bool.not_true, Bool.false_or, Bool.and_eq_true,
     List.isEmpty_iff, Bool.or_eq_true] at h
+  rcases h with ⟨hh, hs⟩ | h
+  · exact graph_of_statedIte hh ha hI (values_of_statedValueSort hs hI).1
   rw [h.1] at ha
   obtain rfl := EmptyInh.sortsOf_nil_of ha
   rcases h.2 with hf | hl
