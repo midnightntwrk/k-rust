@@ -468,8 +468,8 @@ fn a_check_partitions_its_subjects_by_the_value_they_give() {
 fn a_function_left_in_an_answer_makes_it_different() {
     let dir = scratch("unevaluated");
     let unevaluated = Answers {
-        print: r#"{"end": "final", "cells": {"out": "1 +Int 2", "seen": ".Set"}}"#,
-        fail: r#"{"end": "rejected", "refused": {"end": "failed", "reason": "\"fail \" +String \"4\""}}"#,
+        print: r#"{"end": "final", "readings": [], "cells": {"out": "1 +Int 2", "seen": ".Set"}}"#,
+        fail: r#"{"end": "rejected", "readings": [], "refused": {"end": "failed", "reason": "\"fail \" +String \"4\""}}"#,
         ..RIGHT
     };
     let flow = format!(

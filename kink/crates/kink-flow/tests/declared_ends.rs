@@ -695,7 +695,7 @@ fn answering(dir: &Path, name: &str, views: &str, answers: &[(&str, &str)]) -> S
         &dir.join(&script),
         &format!(
             "req=$(cat); printf '%s\\n' \"$req\" >> requests.log\ncase \"$req\" in\n{cases}  \
-             *) printf '%s\\n' '{{\"end\": \"final\"}}' ;;\nesac\n"
+             *) printf '%s\\n' '{{\"end\": \"final\", \"readings\": []}}' ;;\nesac\n"
         ),
     );
     format!(
@@ -708,10 +708,10 @@ fn answering(dir: &Path, name: &str, views: &str, answers: &[(&str, &str)]) -> S
 fn rejection(end: &str, reason: Option<&str>) -> String {
     match reason {
         Some(reason) => format!(
-            r#"{{"end": "rejected", "refused": {{"end": "{end}", "reason": {}}}}}"#,
+            r#"{{"end": "rejected", "readings": [], "refused": {{"end": "{end}", "reason": {}}}}}"#,
             Value::String(reason.to_owned())
         ),
-        None => format!(r#"{{"end": "rejected", "refused": {{"end": "{end}"}}}}"#),
+        None => format!(r#"{{"end": "rejected", "readings": [], "refused": {{"end": "{end}"}}}}"#),
     }
 }
 
@@ -1825,9 +1825,9 @@ fn several_refused_ends_that_hold_at_one_end_are_several_ends() {
     write(&dir.join("several.k"), SEVERAL_K);
     let rejects = |end: &str, reason: Option<&str>| match reason {
         Some(reason) => format!(
-            r#"{{"end": "rejected", "refused": {{"end": "{end}", "reason": "\"{reason}\""}}}}"#
+            r#"{{"end": "rejected", "readings": [], "refused": {{"end": "{end}", "reason": "\"{reason}\""}}}}"#
         ),
-        None => format!(r#"{{"end": "rejected", "refused": {{"end": "{end}"}}}}"#),
+        None => format!(r#"{{"end": "rejected", "readings": [], "refused": {{"end": "{end}"}}}}"#),
     };
     let fail = rejects("failed", Some("fail 4"));
     let subjects = [
