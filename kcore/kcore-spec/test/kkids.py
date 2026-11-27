@@ -61,10 +61,10 @@ def readings(d):
     return _readings[d]
 
 
-# kk:<dir>, optionally /<point>, optionally #<reading> or #{a,b,...}. A reading ending in '-' before '{' is a template
+# kk:<dir>, optionally /<point> (not followed by ":", so "kk:a/kk:b" is two ids), optionally #<reading> or #{a,b,...}. A reading ending in '-' before '{' is a template
 # (s!"kk:...#priority-{n}"), whose instances test/KkIds.lean prints. A one-letter name is a
 # metavariable (an open kind's `kk:e`), not an id.
-ID = re.compile(r"kk:([A-Za-z][A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)(?:/([a-z0-9]+(?:-[a-z0-9]+)*))?(?:#(\{[^}]*\}|[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*-?))?")
+ID = re.compile(r"kk:([A-Za-z][A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)(?:/([a-z0-9]+(?:-[a-z0-9]+)*)(?![\w:-]))?(?:#(\{[^}]*\}|[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*-?))?")
 
 
 def ids_in(text):
