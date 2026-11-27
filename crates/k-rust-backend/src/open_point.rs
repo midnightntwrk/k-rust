@@ -172,6 +172,18 @@ impl OpenPoint {
         parameter: "replaceat-empty-off-range",
     };
 
+    /// kk:t143-float-special-operands, point abs-zero: `absFloat` of `0.0` or `-0.0`, of either
+    /// format krust computes (`builtin::float`).
+    pub const FLOAT_ABS_ZERO: Self = Self {
+        parameter: "float-abs-zero",
+    };
+
+    /// kk:t143-float-special-operands, point neg-zero: `--Float` of a zero other than binary64's
+    /// `0.0`, whose negation `domains.md`:1554 states (`builtin::float`).
+    pub const FLOAT_NEG_ZERO: Self = Self {
+        parameter: "float-neg-zero",
+    };
+
     /// The registry's parameter this point names.
     pub fn parameter(self) -> &'static Parameter {
         Parameter::named(self.parameter).expect("an open point names a registry parameter")
@@ -301,6 +313,18 @@ pub(crate) const ZERO: &str = "zero";
 /// replaced position is a valid index, so a replacement that ends at the length of `DEST` is
 /// `DEST` with its last `N` bytes replaced.
 pub(crate) const DESCRIPTION: &str = "description";
+/// kk:t143-float-special-operands' reading `abs-positive-zero` (point abs-zero): `absFloat` of
+/// either zero is the datum without its sign, the positive zero of the operand's format.
+pub(crate) const ABS_POSITIVE_ZERO: &str = "abs-positive-zero";
+/// kk:t143-float-special-operands' reading `keeps-zero` (point abs-zero): `absFloat` gives back
+/// each zero itself, neither being below 0.
+pub(crate) const KEEPS_ZERO: &str = "keeps-zero";
+/// kk:t143-float-special-operands' reading `neg-flip-zero` (point neg-zero): `--Float` of a zero
+/// is the zero of the other sign of its format.
+pub(crate) const NEG_FLIP_ZERO: &str = "neg-flip-zero";
+/// kk:t143-float-special-operands' reading `neg-keeps-zero` (point neg-zero): `--Float` gives
+/// back the zero itself where the text does not state its negation.
+pub(crate) const NEG_KEEPS_ZERO: &str = "neg-keeps-zero";
 /// The policy `stated-value-else-none` (kk:t202-int-pow-negative, kk:t208-int-powmod-negative,
 /// kk:t441-mint-division-by-zero):
 /// the reading that states a value where one of its picks states one at the instance, and
