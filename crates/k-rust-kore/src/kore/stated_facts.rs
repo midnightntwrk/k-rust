@@ -15,8 +15,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::ast::{Definition, Module, Pattern, Sentence, Variable, VariableKind};
-use super::errata::{Declarations, matching_in};
+use super::errata::{Declarations, matching_in, unit_no_confusion_under_sort_parameters};
 use super::query::{attribute, sentence_attributes};
+use super::silence::Silence;
 
 /// A fact one sentence states of its symbols, each named by its KORE name.
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -59,6 +60,9 @@ pub enum StatedFact {
 /// carrying `simplification{}()` is a claim, no sentence of the theory
 /// (kk:t217-simp-ens), and states no fact. A sentence that is a compiler erratum
 /// ([`matching_in`]) is out of the theory and states no fact.
+///
+/// A sentence at a named silence ([`passed_silence`]) states no fact either: the reader passes
+/// it, and does not read it as what its pattern would state.
 #[must_use]
 pub fn stated_fact(declarations: &Declarations<'_>, sentence: &Sentence) -> Option<StatedFact> {
     let Sentence::Axiom { pattern, .. } = sentence else {
@@ -67,10 +71,26 @@ pub fn stated_fact(declarations: &Declarations<'_>, sentence: &Sentence) -> Opti
     let fact = form(declarations, pattern)?;
     if attribute(sentence_attributes(sentence), "simplification").is_some()
         || matching_in(declarations, sentence).is_some()
+        || passed_silence(declarations, sentence).is_some()
     {
         return None;
     }
     Some(fact)
+}
+
+/// The named silence `sentence` stands at, read against `declarations`' definition, if it
+/// stands at one: a sentence of the theory whose statement no ruling gives, so it is neither
+/// read as a fact nor left out.
+///
+/// Today that is [`Silence::UNIT_NO_CONFUSION_UNDER_SORT_PARAMETERS`]: kk:t100-ctor-unit's
+/// erratum form in everything but the axiom's sort parameters
+/// ([`unit_no_confusion_under_sort_parameters`]). A sentence carrying `simplification{}()` is
+/// a claim, no sentence of the theory (kk:t217-simp-ens), and stands at no silence.
+#[must_use]
+pub fn passed_silence(declarations: &Declarations<'_>, sentence: &Sentence) -> Option<Silence> {
+    (attribute(sentence_attributes(sentence), "simplification").is_none()
+        && unit_no_confusion_under_sort_parameters(declarations, sentence))
+    .then_some(Silence::UNIT_NO_CONFUSION_UNDER_SORT_PARAMETERS)
 }
 
 fn form(declarations: &Declarations<'_>, pattern: &Pattern) -> Option<StatedFact> {
@@ -271,20 +291,35 @@ pub fn stated_facts(definition: &Definition, module: &str) -> StatedFacts {
         );
     }
     let declarations = Declarations::indexed(definition);
-    stated_facts_of(&declarations, reached.into_iter().map(|name| modules[name])).0
+    stated_facts_of(&declarations, reached.into_iter().map(|name| modules[name])).facts
+}
+
+/// What [`stated_facts_of`] read from the sentences of some modules. A position is a
+/// sentence's module's name and its index among that module's sentences.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct StatedFactsReading<'m> {
+    /// The facts the sentences state.
+    pub facts: StatedFacts,
+    /// The position of every sentence read as a fact.
+    pub read: Vec<(&'m str, usize)>,
+    /// The position of every sentence at a named silence ([`passed_silence`]), with the
+    /// silence: passed, neither read as a fact nor left out.
+    pub passed: Vec<((&'m str, usize), Silence)>,
 }
 
 /// The facts the sentences of `modules` state, read against `declarations`' definition, with
-/// the position of every sentence read as a fact: its module's name and its index among that
-/// module's sentences. A reader that also classifies the sentences (the backend's load) takes
-/// those positions as read, so no sentence is both a fact and something else.
+/// the position of every sentence read as a fact and of every sentence passed at a named
+/// silence. A reader that also classifies the sentences (the backend's load) takes both kinds
+/// of position as read, so no sentence is both a fact and something else, and a sentence at a
+/// silence is classified as nothing it might be read as.
 #[must_use]
 pub fn stated_facts_of<'m>(
     declarations: &Declarations<'_>,
     modules: impl IntoIterator<Item = &'m Module>,
-) -> (StatedFacts, Vec<(&'m str, usize)>) {
+) -> StatedFactsReading<'m> {
     let mut facts = StatedFacts::default();
     let mut read = Vec::new();
+    let mut passed = Vec::new();
     for module in modules {
         for (index, sentence) in module.sentences.iter().enumerate() {
             match sentence {
@@ -299,13 +334,20 @@ pub fn stated_facts_of<'m>(
                     facts.nullary.insert(symbol.name.clone());
                 }
                 _ => {
-                    if let Some(fact) = stated_fact(declarations, sentence) {
+                    let position = (module.name.as_str(), index);
+                    if let Some(silence) = passed_silence(declarations, sentence) {
+                        passed.push((position, silence));
+                    } else if let Some(fact) = stated_fact(declarations, sentence) {
                         facts.record(fact);
-                        read.push((module.name.as_str(), index));
+                        read.push(position);
                     }
                 }
             }
         }
     }
-    (facts, read)
+    StatedFactsReading {
+        facts,
+        read,
+        passed,
+    }
 }

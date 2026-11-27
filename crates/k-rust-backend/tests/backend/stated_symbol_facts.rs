@@ -7,7 +7,7 @@ use k_rust_backend::{
     rule::AxiomError,
     term::HeadRole,
 };
-use k_rust_kore::kore::parser::parse_definition;
+use k_rust_kore::kore::{parser::parse_definition, silence::Silence};
 
 /// Two constructors of one argument, `c` and `d`, and a constant `a`, with `axioms` written
 /// after them, every axiom carrying no attribute.
@@ -141,4 +141,56 @@ fn the_fixtures_anywhere_heads_have_their_one_value_from_a_sentence() {
             );
         }
     }
+}
+
+/// A text whose binary `plus` carries `unit{}(e())` when `unit` holds, with `axiom`
+/// written after the declarations as the module's fifth sentence (index 4).
+fn unit_text(unit: bool, axiom: &str) -> String {
+    let plus_attributes = if unit { "unit{}(e{}())" } else { "" };
+    format!(
+        r#"[]
+    module MAIN
+        sort SortS{{}} []
+        symbol plus{{}}(SortS{{}}, SortS{{}}) : SortS{{}} [{plus_attributes}]
+        symbol e{{}}() : SortS{{}} []
+        symbol x{{}}() : SortS{{}} []
+        {axiom}
+    endmodule []"#
+    )
+}
+
+/// kk:t100-ctor-unit's erratum form at a unit symbol, written as an axiom with a sort
+/// parameter, is outside the erratum's exact form: the load passes it at the named silence. The
+/// text loads (the sentence is no rule and no refusal), the sentence is not read as the
+/// apartness of `plus` and `x`, and the definition keeps its position with the silence. The
+/// cause is the unit symbol: with `unit{}()` taken off `plus` the same sentence is read as the
+/// apartness and passes no silence.
+#[test]
+fn a_unit_symbols_apartness_under_a_sort_parameter_loads_as_a_named_silence() {
+    let variant = r"axiom{R} \not{SortS{}}(\and{SortS{}}(plus{}(X:SortS{}, Y:SortS{}), x{}())) []";
+    let definition = internalize(&unit_text(true, variant))
+        .expect("a sentence at a named silence is no refusal");
+    assert!(
+        !definition.symbols()["plus"]
+            .attributes
+            .stated_facts()
+            .apart_from("x")
+    );
+    assert_eq!(
+        definition.passed_silences(),
+        [(
+            ("MAIN".into(), 4),
+            Silence::UNIT_NO_CONFUSION_UNDER_SORT_PARAMETERS
+        )]
+    );
+
+    let without_unit = internalize(&unit_text(false, variant))
+        .expect("the apart form at a symbol without a unit is read");
+    assert!(
+        without_unit.symbols()["plus"]
+            .attributes
+            .stated_facts()
+            .apart_from("x")
+    );
+    assert!(without_unit.passed_silences().is_empty());
 }

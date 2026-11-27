@@ -15,6 +15,7 @@ pub mod normalize;
 pub mod parser;
 pub mod printer;
 pub mod query;
+pub mod silence;
 pub mod stated_facts;
 pub mod string;
 pub mod validity;

@@ -66,6 +66,7 @@ use std::{
 
 pub use k_rust_domain::{DomainValueBound, InvalidDomainValueReason};
 use k_rust_kore::kore::ast as kore;
+use k_rust_kore::kore::silence::Silence;
 use k_rust_kore::kore::string as kore_string;
 use k_rust_kore::measure::{self, Algorithm};
 use k_rust_kore::names::{BuiltinSort, KoreAttribute, MalformedAttribute, WellKnownSymbol};
@@ -1338,6 +1339,10 @@ pub struct BackendDefinition {
     overloads: OverloadGraph,
     axioms: Vec<PendingAxiom>,
     classified_axioms: Vec<ClassifiedAxiom>,
+    /// The sentences the load passed at a named silence
+    /// (`k_rust_kore::kore::stated_facts::passed_silence`), each by its position with its
+    /// silence: read as no fact and classified as no axiom, and kept in the theory.
+    passed_silences: Vec<(SentenceKey, Silence)>,
     /// The sorts at which the order of the rewrite axioms is an open point (`rule_order`), each
     /// with how a step from a term of the sort answers it.
     open_rule_orders: BTreeMap<Sort, crate::rule_order::OpenRuleOrder>,
@@ -2670,6 +2675,14 @@ impl BackendDefinition {
         &self.classified_axioms
     }
 
+    /// The sentences the load passed at a named silence, each by its position (its module's
+    /// name and its index among that module's sentences) with its silence: read as no fact and
+    /// classified as no axiom, and kept in the theory. A step whose answer depends on one
+    /// answers unsupported, naming it.
+    pub fn passed_silences(&self) -> &[(SentenceKey, Silence)] {
+        &self.passed_silences
+    }
+
     /// The stored claims of this semantic snapshot.
     #[inline]
     pub fn claims(&self) -> &[PendingAxiom] {
@@ -3074,13 +3087,23 @@ impl BackendDefinition {
 
         // The facts the written sentences state, each read by its form: every symbol holds its
         // own, and the sentences read as facts are classified as nothing else.
-        let (stated_facts, stated_sentences) = k_rust_kore::kore::stated_facts::stated_facts_of(
+        // A sentence at a named silence is passed the same way: read as no fact, left out of no
+        // theory, classified as no rule, and kept on the definition by its position.
+        let reading = k_rust_kore::kore::stated_facts::stated_facts_of(
             &k_rust_kore::kore::errata::Declarations::indexed(definition),
             ordered.iter().copied(),
         );
-        let stated_sentences = stated_sentences
+        let stated_facts = reading.facts;
+        let passed_silences = reading
+            .passed
+            .into_iter()
+            .map(|((module, index), silence)| ((Name::from(module), index), silence))
+            .collect::<Vec<(SentenceKey, Silence)>>();
+        let stated_sentences = reading
+            .read
             .into_iter()
             .map(|(module, index)| (Name::from(module), index))
+            .chain(passed_silences.iter().map(|(position, _)| position.clone()))
             .collect::<BTreeSet<SentenceKey>>();
         let mut symbols = BTreeMap::new();
         for module in ordered {
@@ -3167,6 +3190,7 @@ impl BackendDefinition {
                 symbols,
                 aliases,
                 &stated_sentences,
+                passed_silences,
                 deepest,
                 hooks,
             )
@@ -3188,6 +3212,7 @@ impl BackendDefinition {
         symbols: BTreeMap<Name, Arc<Symbol>>,
         aliases: BTreeMap<String, AliasDefinition>,
         stated_sentences: &BTreeSet<SentenceKey>,
+        passed_silences: Vec<(SentenceKey, Silence)>,
         deepest: usize,
         hooks: k_rust_hooks::HookTable,
     ) -> Result<Self, DefinitionError> {
@@ -3359,6 +3384,7 @@ impl BackendDefinition {
             axioms,
             open_rule_orders,
             classified_axioms,
+            passed_silences,
             claims,
             reachability_claims: Vec::new(),
             rewrite_theory: RewriteTheory::new(),

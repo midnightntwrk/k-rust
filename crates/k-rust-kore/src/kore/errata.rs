@@ -229,18 +229,43 @@ fn declarations_of(definition: &Definition) -> impl Iterator<Item = Declaration<
 
 /// Whether `sentence` is [`Erratum::T100`]'s form (see [`matching`]).
 fn unit_no_confusion(declarations: &Declarations<'_>, sentence: &Sentence) -> bool {
+    unit_no_confusion_pattern(declarations, sentence)
+        .is_some_and(|parameters| parameters.is_empty())
+}
+
+/// Whether `sentence` is [`Erratum::T100`]'s form in everything but the axiom's sort
+/// parameters, of which it has at least one. The erratum's form writes `axiom{}`, so such a
+/// sentence is not the erratum; what it states beside the unit law is the named silence
+/// [`Silence::UNIT_NO_CONFUSION_UNDER_SORT_PARAMETERS`](super::silence::Silence).
+#[must_use]
+pub fn unit_no_confusion_under_sort_parameters(
+    declarations: &Declarations<'_>,
+    sentence: &Sentence,
+) -> bool {
+    unit_no_confusion_pattern(declarations, sentence)
+        .is_some_and(|parameters| !parameters.is_empty())
+}
+
+/// The sort parameters of `sentence` when it is an axiom whose pattern is [`Erratum::T100`]'s
+/// (see [`matching`]): the form, with the axiom's sort parameters left to the caller.
+fn unit_no_confusion_pattern<'s>(
+    declarations: &Declarations<'_>,
+    sentence: &'s Sentence,
+) -> Option<&'s [String]> {
     let Sentence::Axiom {
         parameters,
         pattern,
         ..
     } = sentence
     else {
-        return false;
+        return None;
     };
-    if !parameters.is_empty() {
-        return false;
-    }
-    match pattern.as_ref() {
+    unit_no_confusion_form(declarations, pattern).then_some(parameters.as_slice())
+}
+
+/// Whether `pattern` is the pattern of [`Erratum::T100`]'s form.
+fn unit_no_confusion_form(declarations: &Declarations<'_>, pattern: &Pattern) -> bool {
+    match pattern {
         Pattern::Not { sort, argument } => {
             let Some((left, right)) = binary_and(argument, sort) else {
                 return false;

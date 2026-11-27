@@ -5,7 +5,10 @@ use k_rust_kore::kore::ast::{Definition, Sentence};
 use k_rust_kore::kore::errata::{Declarations, Erratum, matching_in};
 use k_rust_kore::kore::parser::parse_definition;
 use k_rust_kore::kore::query::{attribute_string, sentence_attributes};
-use k_rust_kore::kore::stated_facts::{StatedFact, stated_fact, stated_facts};
+use k_rust_kore::kore::silence::Silence;
+use k_rust_kore::kore::stated_facts::{
+    StatedFact, passed_silence, stated_fact, stated_facts, stated_facts_of,
+};
 
 fn definition() -> Definition {
     parse_definition(include_str!("fixtures/stated-facts.kore")).unwrap()
@@ -137,11 +140,14 @@ fn an_erratum_states_no_fact() {
 }
 
 /// What the frontend's errata pass and the fact reader do with the sentence labelled `label` of
-/// errata-unit.kore, whose `Lblplus` carries `unit{}(Lbl'Stop'E{}())`: the erratum it matches
-/// (a matched sentence is left out of the text), and the fact it states.
-fn at_the_unit_symbol(label: &str) -> (Option<Erratum>, Option<StatedFact>) {
-    let definition = parse_definition(include_str!("fixtures/errata-unit.kore")).unwrap();
-    let declarations = Declarations::indexed(&definition);
+/// `definition` (errata-unit.kore, whose `Lblplus` carries `unit{}(Lbl'Stop'E{}())`, unless the
+/// caller changed it): the erratum it matches (a matched sentence is left out of the text), the
+/// fact it states, and the named silence the reader passes it at.
+fn at_the_unit_symbol_of(
+    definition: &Definition,
+    label: &str,
+) -> (Option<Erratum>, Option<StatedFact>, Option<Silence>) {
+    let declarations = Declarations::indexed(definition);
     let sentence = definition.modules[0]
         .sentences
         .iter()
@@ -150,24 +156,75 @@ fn at_the_unit_symbol(label: &str) -> (Option<Erratum>, Option<StatedFact>) {
     (
         matching_in(&declarations, sentence),
         stated_fact(&declarations, sentence),
+        passed_silence(&declarations, sentence),
     )
+}
+
+fn errata_unit() -> Definition {
+    parse_definition(include_str!("fixtures/errata-unit.kore")).unwrap()
+}
+
+fn at_the_unit_symbol(label: &str) -> (Option<Erratum>, Option<StatedFact>, Option<Silence>) {
+    at_the_unit_symbol_of(&errata_unit(), label)
 }
 
 /// kk:t100-ctor-unit's erratum is its exact form, which writes the axiom with no sort parameter.
 /// The same apartness of `Lblplus` and `Lblx` written as an axiom with a sort parameter is
-/// outside that form: it is a sentence the text writes, kept and read as the fact it states. The
-/// exact form, differing from it only in the parameter, is the erratum: left out, it states no
-/// fact.
+/// outside that form, and no ruling says what it states beside the unit law: the reader passes
+/// it at the named silence, neither reading it as the apartness nor leaving it out, and the table
+/// registers its position. The cause is the unit symbol: with `unit{}()` taken off `Lblplus`'s
+/// declaration the same sentence is read as the apartness, at no silence. The exact form,
+/// differing from the variant only in the parameter, is the erratum: left out, it states no fact
+/// and stands at no silence.
 #[test]
-fn a_unit_symbols_apartness_under_an_axiom_sort_parameter_is_read() {
+fn a_unit_symbols_apartness_under_an_axiom_sort_parameter_is_a_named_silence() {
     assert_eq!(
         at_the_unit_symbol("a-sort-parameter"),
         (
             None,
-            Some(StatedFact::Apart("Lblplus".to_owned(), "Lblx".to_owned()))
+            None,
+            Some(Silence::UNIT_NO_CONFUSION_UNDER_SORT_PARAMETERS)
         )
     );
-    assert_eq!(at_the_unit_symbol("a"), (Some(Erratum::T100), None));
+    let definition = errata_unit();
+    let declarations = Declarations::indexed(&definition);
+    let reading = stated_facts_of(&declarations, &definition.modules);
+    let variant = definition.modules[0]
+        .sentences
+        .iter()
+        .position(|sentence| {
+            attribute_string(sentence_attributes(sentence), "label") == Some("a-sort-parameter")
+        })
+        .unwrap();
+    assert_eq!(
+        reading.passed,
+        [(
+            ("ERRATA-UNIT", variant),
+            Silence::UNIT_NO_CONFUSION_UNDER_SORT_PARAMETERS
+        )]
+    );
+    assert!(!reading.read.contains(&("ERRATA-UNIT", variant)));
+    assert!(!reading.facts.apart("Lblplus", "Lblx"));
+
+    let mut without_unit = errata_unit();
+    for sentence in &mut without_unit.modules[0].sentences {
+        if let Sentence::SymbolDeclaration {
+            symbol, attributes, ..
+        } = sentence
+            && symbol.name == "Lblplus"
+        {
+            attributes.0.clear();
+        }
+    }
+    assert_eq!(
+        at_the_unit_symbol_of(&without_unit, "a-sort-parameter"),
+        (
+            None,
+            Some(StatedFact::Apart("Lblplus".to_owned(), "Lblx".to_owned())),
+            None
+        )
+    );
+    assert_eq!(at_the_unit_symbol("a"), (Some(Erratum::T100), None, None));
 }
 
 /// kk:t100-ctor-unit's erratum is its exact form, whose inner conjunctions pair the arguments in
@@ -179,9 +236,9 @@ fn a_unit_symbols_apartness_under_an_axiom_sort_parameter_is_read() {
 fn a_unit_symbols_one_way_with_an_inner_pair_exchanged_is_read() {
     assert_eq!(
         at_the_unit_symbol("b-one-inner-pair-exchanged"),
-        (None, Some(StatedFact::OneWay("Lblplus".to_owned())))
+        (None, Some(StatedFact::OneWay("Lblplus".to_owned())), None)
     );
-    assert_eq!(at_the_unit_symbol("b"), (Some(Erratum::T100), None));
+    assert_eq!(at_the_unit_symbol("b"), (Some(Erratum::T100), None, None));
 }
 
 /// The table of a module holds the facts of its sentences and of the modules it imports, and
