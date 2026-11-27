@@ -3516,10 +3516,11 @@ endmodule
 /// `int_bit_range`, in `k-rust-backend`'s `builtin.rs`) gives a value, and `\bottom` exactly
 /// where it gives `\bottom`. Where it gives a value and the production has an `smt-hook` (`^Int`,
 /// `^%Int`, `divInt`), the solver, given the operands' values as known equalities, must find the
-/// application on the symbolic operands equal to that value: the term's `smt-hook` encoding
-/// (with the power guarded and read by its value's cases, `guard_powers` in `smt.rs`) agrees
-/// with the evaluator wherever the operation is defined, `0 ^Int 0` at an exponent not written as
-/// the numeral 0 included (GAP K16). `log2Int` and `bitRangeInt` have no `smt-hook`. Every
+/// application on the symbolic operands equal to that value: the term's encoding (its `smt-hook`,
+/// and for `^%Int` the t-division remainder of the power that replaces it,
+/// `power_remainder_encoding`; the power guarded and read by its value's cases, `guard_powers` in
+/// `smt.rs`) agrees with the evaluator wherever the operation is defined, `0 ^Int 0` at an
+/// exponent not written as the numeral 0 included (GAP K16). `log2Int` and `bitRangeInt` have no `smt-hook`. Every
 /// disagreement is collected before the assertion, so a failure lists them all.
 ///
 /// At a negative exponent `^Int` and `^%Int` are the open points int-pow-negative and

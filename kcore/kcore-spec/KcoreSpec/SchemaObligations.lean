@@ -279,6 +279,32 @@ theorem schemaFallback_of_checks (hh : silentHooksDetached k = true) (hf : funct
   · obtain ⟨cl, hc, hn⟩ := exists_not_fails_of_functionsCovered hf hfn hvs
     exact (hn (hall cl hc)).elim
 
+/-- The schema goals left by the forward tie. Literal arity is proved for every input.
+The fallback goal remains only where the two sufficient coverage checks do not both pass. -/
+inductive SchemaGoal where
+  | domains
+  | fallback
+  deriving DecidableEq, Repr
+
+def schemaGoals (k : Kore.Definition) (c : Semantics) : List SchemaGoal :=
+  .domains :: (if silentHooksDetached k && functionsCovered c then [] else [.fallback])
+
+/-- The exact entailment that discharges a reported goal under the selected readings. -/
+def SchemaGoal.Holds (goal : SchemaGoal) (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
+    (Hs : List Spec.HookReadingId) (k : Kore.Definition) (c : Semantics) : Prop :=
+  match goal with
+  | .domains => SchemaDomains Rs Cs Hs k c
+  | .fallback => SchemaFallback Rs Cs Hs k c
+
+/-- Discharging the listed goals supplies the three hypotheses of the existing forward theorem. -/
+theorem schemas_of_goals
+    (h : ∀ g ∈ schemaGoals k c, g.Holds Rs Cs Hs k c) :
+    SchemaDvArity Rs Cs Hs k c ∧ SchemaDomains Rs Cs Hs k c ∧ SchemaFallback Rs Cs Hs k c := by
+  refine ⟨schemaDvArity, h .domains List.mem_cons_self, ?_⟩
+  by_cases hc : (silentHooksDetached k && functionsCovered c) = true
+  · exact schemaFallback_of_checks (Bool.and_eq_true_iff.mp hc).1 (Bool.and_eq_true_iff.mp hc).2
+  · exact h .fallback (by simp [schemaGoals, hc])
+
 /-- The signature declares the literal's nullary sort. -/
 def literalSortDeclared (k : Kore.Definition) (N : String) : Bool :=
   k.sortDecls.any fun d => d.name == "Sort" ++ N && d.params.isEmpty

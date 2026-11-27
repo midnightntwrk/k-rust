@@ -131,7 +131,7 @@ fn run(
     mode: ReadingMode,
     solver: &dyn SmtSolver,
 ) -> ExecutionResult {
-    k_rust_backend::rewrite::execute_with_solver(
+    crate::support::execute_checking_explore(
         definition,
         Pattern {
             term: internal_term(definition, initial),

@@ -57,9 +57,9 @@
 //! `refused`, which an agreeing entry, the lock and an `accepts` snapshot hold, has the answer's
 //! normal form as kink prints it, so no spelling of one reason changes the record.
 //!
-//! # Pairs
+//! # Two answers
 //!
-//! Two implementations a pair compares (`agrees_with`, `crate::compare::claims`) are compared by
+//! Two implementations a check compares (`[[check]]`, `crate::compare::claims`) are compared by
 //! the same readings. A compared cell's two texts are each read as above, and the first reading
 //! is matched against the second's content as against an end ([`EndMatcher::match_reading`]):
 //! the second's content in its normal form, set in the configuration its own reading completes,
@@ -82,8 +82,8 @@ use serde_json::{Map, Value, json};
 
 use crate::admit::{AdmittedSpec, InputFiles};
 use crate::compare::{
-    AnswerRefusals, AnswersQuestion, Distance, EndsJudged, EndsQuestion, Judged, NotCompared,
-    PAIR_DIFFERENCE_FORMAT, Question, RefusalJudged, RefusalQuestion, TraceAnswer, TraceQuestion,
+    ANSWERS_DIFFERENCE_FORMAT, AnswerRefusals, AnswersQuestion, Distance, EndsJudged, EndsQuestion,
+    Judged, NotCompared, Question, RefusalJudged, RefusalQuestion, TraceAnswer, TraceQuestion,
     UNSUPPORTED_FRONT_END, Vocabulary,
 };
 use crate::declared_ends::{KEnds, ReasonReading};
@@ -333,7 +333,7 @@ impl<'m> OwnVocabulary<'m> {
     /// Two reasons' normal forms ([`EndMatcher::read_reason`]) compared as terms (module
     /// documentation, "Refusals"): one where they are one term, two values, each printed, where
     /// they differ and neither applies a function, and not decided (both printed) where one still
-    /// applies one. The definition's refusal and a pair's two refusals are judged by it alike.
+    /// applies one. The definition's refusal and two answers' refusals are judged by it alike.
     fn judge_reasons(&self, left: &Pattern, right: &Pattern) -> Result<Reasons, String> {
         if left == right {
             return Ok(Reasons::One);
@@ -629,7 +629,7 @@ impl Vocabulary for OwnVocabulary<'_> {
 
     /// The view's cells of two answers, each answer's text read as [`Self::compare`] reads it,
     /// the first's reading matched against the second's content as against an end
-    /// ([`EndMatcher::match_reading`]; module documentation, "Pairs"). A view without
+    /// ([`EndMatcher::match_reading`]; module documentation, "Two answers"). A view without
     /// `compare` compares the cells both answers state.
     fn compare_answers(&self, question: &AnswersQuestion<'_>) -> Result<Judged, String> {
         let object = |cells: &Value| {
@@ -699,11 +699,11 @@ impl Vocabulary for OwnVocabulary<'_> {
             Ok(match (differing.first(), undecided) {
                 (Some((cell, [first, second])), _) => Judged::Different {
                     difference: json!({
-                        "format": PAIR_DIFFERENCE_FORMAT,
+                        "format": ANSWERS_DIFFERENCE_FORMAT,
                         "at": "cell",
                         "cell": cell,
-                        "implementation": one_line(first),
-                        "agrees_with": one_line(second),
+                        "first": one_line(first),
+                        "second": one_line(second),
                     }),
                     omitted: Vec::new(),
                     distance,
@@ -729,10 +729,10 @@ impl Vocabulary for OwnVocabulary<'_> {
         let end = first["end"].as_str().unwrap_or_default();
         if first["end"] != second["end"] {
             return Ok(RefusalJudged::Different(json!({
-                "format": PAIR_DIFFERENCE_FORMAT,
+                "format": ANSWERS_DIFFERENCE_FORMAT,
                 "at": "refused",
-                "implementation": first,
-                "agrees_with": second,
+                "first": first,
+                "second": second,
             })));
         }
         fn reason(refused: &Value) -> Option<&str> {
@@ -750,10 +750,10 @@ impl Vocabulary for OwnVocabulary<'_> {
         Ok(match self.judge_reasons(&left, &right)? {
             Reasons::One => RefusalJudged::Agree,
             Reasons::Two(first, second) => RefusalJudged::Different(json!({
-                "format": PAIR_DIFFERENCE_FORMAT,
+                "format": ANSWERS_DIFFERENCE_FORMAT,
                 "at": "refused",
-                "implementation": {"end": end, "reason": first},
-                "agrees_with": {"end": end, "reason": second},
+                "first": {"end": end, "reason": first},
+                "second": {"end": end, "reason": second},
             })),
             Reasons::Undecided(detail) => RefusalJudged::Undecided(detail),
         })

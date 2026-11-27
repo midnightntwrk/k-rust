@@ -18,11 +18,24 @@
 //!   successors, which holds in every reading, and what lies past it may or may not differ
 //!   between the readings.
 //!
-//! A run stops so at an undecided parameter in both modes. The mode is the innermost open
-//! [`ReadingScope`] on the thread; with none open a step stops so too, so that no step runs on a
-//! reading no one records.
+//! - [`ReadingMode::Explore`] runs under an [`Assignment`] of readings to parameters, the building
+//!   block of a comparison of the readings' ends: a step at an assigned parameter takes its
+//!   assigned reading, which may be any reading of the entry, decided or not; a step at an
+//!   unassigned one stops as in strict mode and the scope records the point as needed
+//!   ([`ReadingScope::needed`]). Where the step's code computes no answer under the assigned
+//!   reading, the scope records a gap ([`ExploreGap`]) and the step goes on as work that must
+//!   hold in every reading does, taking none. Under the empty assignment a run stops exactly
+//!   where a strict run does.
+//!
+//! A run stops so at an undecided parameter in strict and default mode. The mode is the innermost
+//! open [`ReadingScope`] on the thread; with none open a step stops so too, so that no step runs
+//! on a reading no one records.
 
-use std::{cell::RefCell, collections::BTreeSet, marker::PhantomData};
+use std::{
+    cell::RefCell,
+    collections::{BTreeMap, BTreeSet},
+    marker::PhantomData,
+};
 
 /// A place where a step depends on one of KCore's named parameters ([`PARAMETERS`]).
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -176,9 +189,13 @@ impl std::fmt::Display for OpenPoint {
 pub struct Parameter {
     /// The stable descriptive name: the identifier a run's answer and record use.
     pub name: &'static str,
-    /// The catalogue entry that rules on the point, `kk:<dir>`. Provenance for readers only:
-    /// nothing a run answers or records names it.
+    /// The catalogue entry that rules on the point, `kk:<dir>`. Nothing a run answers or
+    /// records names it; a comparison of the readings' ends names the entries its ends differ
+    /// at by it.
     pub entry: &'static str,
+    /// The names of the entry's `[[reading]]` tables, in the entry's order: the readings an
+    /// [`Assignment`] may give the parameter.
+    pub readings: &'static [&'static str],
     /// The registry's `default`, or its `policy` and `picks`; [`Choice::Undecided`] exactly when
     /// its `status` is `undecided`.
     pub choice: Choice,
@@ -266,12 +283,27 @@ pub(crate) const DESCRIPTION: &str = "description";
 /// `no-value` elsewhere.
 const STATED_VALUE_ELSE_NONE: &str = "stated-value-else-none";
 
-/// The reading the choice of `point`'s parameter takes at an instance, where `stated` says
-/// whether a reading among its picks states a value there (read only by a policy that asks):
-/// its default; `stated-value-else-none`'s pick (the pick other than `no-value` where `stated`,
+/// The reading a step at `point` reads where `stated` says whether a reading among the picks of
+/// its parameter's policy states a value at the instance (read only by a policy that asks).
+///
+/// In an [`ReadingMode::Explore`] scope that assigns the parameter, its assigned reading,
+/// whatever `stated` says: an entry's reading speaks of every instance alike. Elsewhere, an
+/// unassigned parameter under Explore included, the reading the parameter's choice takes: its
+/// default; `stated-value-else-none`'s pick (the pick other than `no-value` where `stated`,
 /// `no-value` elsewhere); `None` for an undecided parameter or a policy this build does not
-/// know, which no step reads.
+/// know, which no step reads. Under Explore an unassigned parameter is never read, whatever this
+/// gives ([`answer`]); it is given so that work that concludes without taking a reading (the
+/// total guard, `builtin::at_open_point`) concludes as in strict mode.
 pub(crate) fn chosen_reading(point: OpenPoint, stated: bool) -> Option<&'static str> {
+    if let Some(reading) = assigned(point) {
+        return Some(reading);
+    }
+    registry_reading(point, stated)
+}
+
+/// The reading the choice of `point`'s parameter takes at an instance, in every mode
+/// ([`chosen_reading`] outside an Explore scope that assigns it).
+fn registry_reading(point: OpenPoint, stated: bool) -> Option<&'static str> {
     match &point.parameter().choice {
         Choice::Default(reading) => Some(reading),
         Choice::Policy { name, picks } if *name == STATED_VALUE_ELSE_NONE => picks
@@ -288,36 +320,43 @@ pub const PARAMETERS: &[Parameter] = &[
     Parameter {
         name: "rule-blocks-with-undefined-result",
         entry: "kk:t03-applied-rule-blocks",
+        readings: &["applied-blocks", "undefined-rhs-does-not-block"],
         choice: Choice::Default(APPLIED_BLOCKS),
     },
     Parameter {
         name: "hook-at-declared-sort",
         entry: "kk:t207-hook-result-sort",
+        readings: &["hook-carries", "dedup", "rest"],
         choice: Choice::Default("hook-carries"),
     },
     Parameter {
         name: "constructor-attribute-meaning",
         entry: "kk:t396-ctor-attribute-alone",
+        readings: &["stated-laws-only", "no-confusion", "constructors-for-sort"],
         choice: Choice::Default("constructors-for-sort"),
     },
     Parameter {
         name: "functional-attribute-meaning",
         entry: "kk:t397-functional-attribute-alone",
+        readings: &["stated-laws-only", "functional-axiom"],
         choice: Choice::Default("functional-axiom"),
     },
     Parameter {
         name: "constructor-term-value-count",
         entry: "kk:t400-ctor-functional",
+        readings: &["one-value", "at-least-one"],
         choice: Choice::Default("one-value"),
     },
     Parameter {
         name: "rule-with-two-priorities",
         entry: "kk:t410-two-priority-attributes",
+        readings: &["priority-smaller", "priority-larger"],
         choice: Choice::Default(SMALLER_PRIORITY),
     },
     Parameter {
         name: "rule-owise-beside-priority",
         entry: "kk:t424-rewrite-owise-beside-another-priority",
+        readings: &["priority-attribute", "priority-owise"],
         choice: Choice::Policy {
             name: "least-candidate",
             picks: &[PRIORITY_ATTRIBUTE, PRIORITY_OWISE],
@@ -326,6 +365,7 @@ pub const PARAMETERS: &[Parameter] = &[
     Parameter {
         name: "equation-owise-beside-priority",
         entry: "kk:t425-eq-owise-beside-another-priority",
+        readings: &["priority-attribute", "priority-owise"],
         choice: Choice::Policy {
             name: "least-candidate",
             picks: &[PRIORITY_ATTRIBUTE, PRIORITY_OWISE],
@@ -334,46 +374,60 @@ pub const PARAMETERS: &[Parameter] = &[
     Parameter {
         name: "mint-literal-out-of-range",
         entry: "kk:t427-mint-literal-width",
+        readings: &["residue", "no-value", "rest"],
         choice: Choice::Default(RESIDUE),
     },
     Parameter {
         name: "overload-uncovered-arguments",
         entry: "kk:t407-overload-uncovered",
+        readings: &[
+            "overload-equal",
+            "overload-equal-covered-only",
+            "distinct",
+            "as-written",
+        ],
         choice: Choice::Undecided,
     },
     Parameter {
         name: "priority-not-a-numeral",
         entry: "kk:t409-priority-not-numeral",
+        readings: &["unread-is-50", "unstated", "as-integer"],
         choice: Choice::Undecided,
     },
     Parameter {
         name: "rewrite-free-set-variable",
         entry: "kk:t411-rewrite-free-set-variable",
+        readings: &["model-condition", "outside-step"],
         choice: Choice::Undecided,
     },
     Parameter {
         name: "cell-below-its-collection",
         entry: "kk:t260-cell-collection-subsort",
+        readings: &["apart", "one-cell-collection"],
         choice: Choice::Default("one-cell-collection"),
     },
     Parameter {
         name: "equation-nonexecutable-beside-owise",
         entry: "kk:t214-eq-nonexec-owise",
+        readings: &["in-order", "outside-order"],
         choice: Choice::Undecided,
     },
     Parameter {
         name: "function-application-without-equation",
         entry: "kk:t13-fn-no-equation",
+        readings: &["closure-none", "any-member", "rest"],
         choice: Choice::Undecided,
     },
     Parameter {
         name: "start-counter",
         entry: "kk:t439-kompiled-start",
+        readings: &["initializer-value", "counter-unstated"],
         choice: Choice::Default("initializer-value"),
     },
     Parameter {
         name: "int-pow-negative",
         entry: "kk:t202-int-pow-negative",
+        readings: &["rest", "integer-power", "no-value"],
         choice: Choice::Policy {
             name: "stated-value-else-none",
             picks: &["integer-power", "no-value"],
@@ -382,6 +436,7 @@ pub const PARAMETERS: &[Parameter] = &[
     Parameter {
         name: "int-powmod-negative",
         entry: "kk:t208-int-powmod-negative",
+        readings: &["rest", "integer-power", "no-value"],
         choice: Choice::Policy {
             name: "stated-value-else-none",
             picks: &["integer-power", "no-value"],
@@ -390,56 +445,74 @@ pub const PARAMETERS: &[Parameter] = &[
     Parameter {
         name: "replace-negative-count",
         entry: "kk:t175-replace-negative-count",
+        readings: &["no-value", "some-value", "rest"],
         choice: Choice::Default("no-value"),
     },
     Parameter {
         name: "memset-bounds",
         entry: "kk:t179-memset-bounds",
+        readings: &["no-value", "rest"],
         choice: Choice::Default("no-value"),
     },
     Parameter {
         name: "memset-value-range",
         entry: "kk:t450-memset-value-range",
+        readings: &["letter", "description", "rest"],
         choice: Choice::Default("letter"),
     },
     Parameter {
         name: "bytes-negative-start",
         entry: "kk:t447-replaceat-memset-negative-start",
+        readings: &["no-value", "rest"],
         choice: Choice::Undecided,
     },
     Parameter {
         name: "replaceat-empty-off-range",
         entry: "kk:t448-replaceat-empty-off-range",
+        readings: &["letter", "description", "rest"],
         choice: Choice::Undecided,
     },
     Parameter {
         name: "rangemap-off-domain",
         entry: "kk:t355-rangemap-off-domain",
+        readings: &["no-value", "rest"],
         choice: Choice::Default("no-value"),
     },
     Parameter {
         name: "list-off-range",
         entry: "kk:t356-list-off-range",
+        readings: &["no-value", "from-back-update", "rest"],
         choice: Choice::Default("no-value"),
     },
     Parameter {
         name: "chr-ord-off-range",
         entry: "kk:t174-chr-off-range",
+        readings: &["no-value", "some-value", "rest"],
         choice: Choice::Default("no-value"),
     },
     Parameter {
         name: "collection-order-and-choice",
         entry: "kk:t206-collection-order-choice",
+        readings: &["empty-no-value", "empty-some-value", "rest"],
         choice: Choice::Default("empty-no-value"),
     },
     Parameter {
         name: "collection-member-order",
         entry: "kk:t451-collection-member-order",
+        readings: &[
+            "value-order",
+            "least-first",
+            "greatest-first",
+            "values-per-key",
+            "values-once",
+            "rest",
+        ],
         choice: Choice::Default("value-order"),
     },
     Parameter {
         name: "mint-division-by-zero",
         entry: "kk:t441-mint-division-by-zero",
+        readings: &["no-value", "modulus-dividend", "some-value", "rest"],
         choice: Choice::Policy {
             name: "stated-value-else-none",
             picks: &["modulus-dividend", "no-value"],
@@ -448,26 +521,42 @@ pub const PARAMETERS: &[Parameter] = &[
     Parameter {
         name: "float-format-nonpositive-field",
         entry: "kk:t442-float-nonpositive-format-field",
+        readings: &[
+            "productions",
+            "prose-form",
+            "no-value",
+            "some-value",
+            "rest",
+        ],
         choice: Choice::Default("no-value"),
     },
     Parameter {
         name: "int-to-bytes-unsigned-negative",
         entry: "kk:t444-int2bytes-nolen-unsigned-negative",
+        readings: &["length-bound", "rest"],
         choice: Choice::Default("length-bound"),
     },
     Parameter {
         name: "bytes-to-int-empty",
         entry: "kk:t445-bytes2int-empty",
+        readings: &["zero", "rest"],
         choice: Choice::Default("zero"),
     },
     Parameter {
         name: "hookless-token-literal",
         entry: "kk:t440-hookless-token-dv",
+        readings: &[
+            "unconstrained",
+            "distinct-texts",
+            "every-string-one-element",
+            "distinct-elements",
+        ],
         choice: Choice::Default("distinct-elements"),
     },
     Parameter {
         name: "replaceat-end-bound",
         entry: "kk:t178-replaceat-end-bound",
+        readings: &["letter", "description", "rest"],
         choice: Choice::Default("description"),
     },
 ];
@@ -480,10 +569,92 @@ pub enum ReadingMode {
     Default,
     /// Take no reading: stop at a step depending on a parameter (the `open(<parameter>)` halt).
     Strict,
+    /// Take the assignment's reading of an assigned parameter, and stop at a step depending on
+    /// an unassigned one, as [`Self::Strict`] does, recording it as needed.
+    Explore(&'static Assignment),
+}
+
+impl ReadingMode {
+    /// The Explore mode of `assignment` ([`Assignment::interned`]).
+    pub fn explore(assignment: Assignment) -> Self {
+        Self::Explore(assignment.interned())
+    }
+}
+
+/// Readings of some of the registry's parameters, one per parameter, each one of the readings of
+/// the parameter's catalogue entry: a reading speaks of every instance of its entry alike, so
+/// one reading holds at every instance a run meets.
+#[derive(Clone, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub struct Assignment(BTreeMap<&'static str, &'static str>);
+
+impl Assignment {
+    /// The empty assignment: a run under it stops where a strict run does.
+    pub fn empty() -> Self {
+        Self::default()
+    }
+
+    /// This assignment with `parameter` read as `reading`. `None` where `parameter` names no
+    /// parameter of the registry, `reading` is no reading of its entry ([`Parameter::readings`]),
+    /// or the assignment already reads `parameter`.
+    pub fn with(&self, parameter: &str, reading: &str) -> Option<Self> {
+        let parameter = Parameter::named(parameter)?;
+        let reading = *parameter.readings.iter().find(|known| **known == reading)?;
+        if self.0.contains_key(parameter.name) {
+            return None;
+        }
+        let mut readings = self.0.clone();
+        readings.insert(parameter.name, reading);
+        Some(Self(readings))
+    }
+
+    /// The reading assigned to the parameter `parameter`, if any.
+    pub fn reading(&self, parameter: &str) -> Option<&'static str> {
+        self.0.get(parameter).copied()
+    }
+
+    /// The one copy of this assignment the process keeps, which an Explore mode names: equal
+    /// assignments give the same copy. A reading mode is a small value every run's options
+    /// carry and copy (`search::SearchOptions`, `proof::ProofOptions`, the evaluation caches'
+    /// keys), so it names its assignment rather than owning it. The copies are kept for the
+    /// life of the process: one per distinct assignment, each a reading of a few of the
+    /// registry's parameters, of which there are finitely many.
+    pub fn interned(self) -> &'static Self {
+        let mut interned = Self::interned_copies();
+        if let Some(&known) = interned.get(&self) {
+            return known;
+        }
+        let known: &'static Self = Box::leak(Box::new(self));
+        interned.insert(known);
+        known
+    }
+
+    /// How many distinct assignments the process keeps ([`Assignment::interned`]): one per
+    /// distinct assignment ever interned, never fewer later. A long-lived host that explores
+    /// many assignments reads it to see what the copies cost.
+    pub fn interned_count() -> usize {
+        Self::interned_copies().len()
+    }
+
+    /// The process's interned copies, locked.
+    fn interned_copies() -> std::sync::MutexGuard<'static, BTreeSet<&'static Assignment>> {
+        static INTERNED: std::sync::Mutex<BTreeSet<&'static Assignment>> =
+            std::sync::Mutex::new(BTreeSet::new());
+        INTERNED
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// The assigned readings, by parameter name.
+    pub fn readings(&self) -> impl Iterator<Item = ParameterReading> + '_ {
+        self.0
+            .iter()
+            .map(|(parameter, reading)| ParameterReading { parameter, reading })
+    }
 }
 
 /// A reading a step of a run took for a parameter: `reading` is one of the readings of the
-/// parameter's catalogue entry, the one its default or policy gave there.
+/// parameter's catalogue entry, the one its default or policy gave there, or, in an Explore
+/// scope, the one its assignment gives.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct ParameterReading {
     /// The parameter's registry name ([`Parameter::name`]).
@@ -495,14 +666,40 @@ impl ParameterReading {
     /// `reading` of the parameter `point` names.
     pub(crate) fn of(point: OpenPoint, reading: &'static str) -> Self {
         debug_assert!(
-            point.parameter().choice.admits(reading),
-            "{reading} is no reading {point}'s choice takes"
+            point.parameter().choice.admits(reading) || assigned(point) == Some(reading),
+            "{reading} is no reading {point}'s choice takes or the scope assigns"
         );
         Self {
             parameter: point.parameter,
             reading,
         }
     }
+}
+
+/// Where an [`ReadingMode::Explore`] scope assigns a point's parameter a reading under which the
+/// step's code gives no answer of its own, so that the run's ends are not those of the
+/// assignment: the step went on taking no reading, as work that must hold in every reading does.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub struct ExploreGap {
+    pub point: OpenPoint,
+    /// The assigned reading.
+    pub reading: &'static str,
+    pub cause: GapCause,
+}
+
+/// Why an assigned reading gives a step no answer ([`ExploreGap`]).
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub enum GapCause {
+    /// The reading names no value at the instance (`rest`, `some-value`, or a reading that
+    /// leaves the instance as `rest` does): a run cannot go on with one unnamed value as if it
+    /// were the answer. A symbolic evaluator over every value the entry admits there would
+    /// answer it; krust has none yet.
+    NamesNoValue,
+    /// The step's code computes another reading of the parameter, or none, at this instance.
+    NotComputed,
+    /// The reading gives no value at an application whose symbol the definition declares
+    /// `total`, which excludes the reading there (`builtin::at_open_point`'s total guard).
+    ExcludedByTotal,
 }
 
 /// The readings of the innermost open [`ReadingScope`]: its mode, whether a step depending on a
@@ -514,6 +711,12 @@ struct Record {
     used: BTreeSet<ParameterReading>,
     /// The first point at which the work inside stopped, taking no reading ([`Answer::Open`]).
     opened: Option<OpenPoint>,
+    /// The first point at which the work inside stopped because the Explore assignment does not
+    /// assign it.
+    needed: Option<OpenPoint>,
+    /// The points the Explore assignment assigns where the work inside has no answer under the
+    /// assigned reading.
+    gaps: BTreeSet<ExploreGap>,
     /// Whether the scope is a request's ([`read_request`]) whose own out-of-range literals it
     /// has read (default mode): its admissions take them as written.
     request_literals_read: bool,
@@ -545,6 +748,8 @@ impl ReadingScope {
             answers_open: true,
             used: BTreeSet::new(),
             opened: None,
+            needed: None,
+            gaps: BTreeSet::new(),
             request_literals_read: false,
         })
     }
@@ -559,6 +764,8 @@ impl ReadingScope {
             answers_open: false,
             used: BTreeSet::new(),
             opened: None,
+            needed: None,
+            gaps: BTreeSet::new(),
             request_literals_read: false,
         })
     }
@@ -586,6 +793,24 @@ impl ReadingScope {
     pub fn opened(&self) -> Option<OpenPoint> {
         SCOPE.with_borrow(|scope| scope.as_ref().and_then(|record| record.opened))
     }
+
+    /// The first point at which the work inside this scope stopped because its Explore
+    /// assignment does not assign the point's parameter, so far; `None` when it stopped at none,
+    /// and outside Explore.
+    pub fn needed(&self) -> Option<OpenPoint> {
+        SCOPE.with_borrow(|scope| scope.as_ref().and_then(|record| record.needed))
+    }
+
+    /// The points its Explore assignment assigns where the work inside this scope had no answer
+    /// under the assigned reading, so far, sorted, each once ([`ExploreGap`]).
+    pub fn gaps(&self) -> Vec<ExploreGap> {
+        SCOPE.with_borrow(|scope| {
+            scope
+                .as_ref()
+                .map(|record| record.gaps.iter().copied().collect())
+                .unwrap_or_default()
+        })
+    }
 }
 
 impl Drop for ReadingScope {
@@ -595,6 +820,8 @@ impl Drop for ReadingScope {
             if let (Some(inner), Some(outer)) = (inner, scope.as_mut()) {
                 outer.used.extend(inner.used);
                 outer.opened = outer.opened.or(inner.opened);
+                outer.needed = outer.needed.or(inner.needed);
+                outer.gaps.extend(inner.gaps);
             }
         });
     }
@@ -667,6 +894,82 @@ pub(crate) fn reading_free<R>(action: impl FnOnce() -> R) -> R {
 /// The mode of the innermost open [`ReadingScope`] on this thread, `None` when none is open.
 pub fn current() -> Option<ReadingMode> {
     SCOPE.with_borrow(|scope| scope.as_ref().map(|record| record.mode))
+}
+
+/// The reading the innermost scope's Explore assignment gives `point`'s parameter; `None` where
+/// it assigns none, and outside an Explore scope.
+pub(crate) fn assigned(point: OpenPoint) -> Option<&'static str> {
+    SCOPE.with_borrow(|scope| match scope {
+        Some(Record {
+            mode: ReadingMode::Explore(assignment),
+            ..
+        }) => assignment.reading(point.parameter),
+        _ => None,
+    })
+}
+
+/// Note that work at `point` has no answer of its own under the reading the innermost scope's
+/// Explore assignment gives it, for `cause`; nothing where the scope assigns `point` no reading
+/// (outside Explore included). The work goes on taking no reading, as work that must hold in
+/// every reading does.
+pub(crate) fn note_gap(point: OpenPoint, cause: GapCause) {
+    SCOPE.with_borrow_mut(|scope| {
+        if let Some(Record {
+            mode: ReadingMode::Explore(assignment),
+            gaps,
+            ..
+        }) = scope
+            && let Some(reading) = assignment.reading(point.parameter)
+        {
+            gaps.insert(ExploreGap {
+                point,
+                reading,
+                cause,
+            });
+        }
+    });
+}
+
+/// The readings of the registry's entries whose statement names no value where they speak, but
+/// each interpretation's own one: work cannot go on with one unnamed value as if it were the
+/// answer ([`GapCause::NamesNoValue`]).
+const UNNAMED_VALUE_READINGS: &[&str] = &["rest", "some-value", "empty-some-value"];
+
+/// Note that work at `point` that takes the reading the innermost scope's Explore assignment
+/// gives it computes no answer there ([`note_gap`]): [`GapCause::NamesNoValue`] where that
+/// reading names no value ([`UNNAMED_VALUE_READINGS`]), [`GapCause::NotComputed`] otherwise,
+/// a reading that names a value or its absence at the instance, which krust does not compute
+/// there, or one that leaves the instance as `rest` does.
+pub(crate) fn note_unanswered(point: OpenPoint) {
+    if let Some(reading) = assigned(point) {
+        let cause = if UNNAMED_VALUE_READINGS.contains(&reading) {
+            GapCause::NamesNoValue
+        } else {
+            GapCause::NotComputed
+        };
+        note_gap(point, cause);
+    }
+}
+
+/// Note that a step stops at `point` whatever the reading mode, taking no reading of it, at a
+/// place krust computes no reading of (`hook-at-declared-sort` at a repeated element of a
+/// `SET.Set` sort other than the library's, `term::SetSortKind`). In an Explore scope it is a
+/// stop at the point: needed where the assignment does not assign it, a gap
+/// ([`GapCause::NotComputed`]) where it does. Elsewhere nothing is recorded, as before.
+pub(crate) fn stops_unread(point: OpenPoint) {
+    if assigned(point).is_some() {
+        note_gap(point, GapCause::NotComputed);
+        return;
+    }
+    SCOPE.with_borrow_mut(|scope| {
+        if let Some(record) = scope
+            && matches!(record.mode, ReadingMode::Explore(_))
+        {
+            ANSWERED.set(ANSWERED.get().wrapping_add(1));
+            record.needed = record.needed.or(Some(point));
+            record.opened = record.opened.or(Some(point));
+        }
+    });
 }
 
 /// What a cache of evaluations keys on to serve an entry only to work that answers the
@@ -797,9 +1100,12 @@ pub(crate) fn answered() -> u64 {
 /// Whether a symbolic decider of `point` takes `readings` there ([`answer_readings`]): a
 /// reading of the point stated as a condition or a value over terms that are not all values (a
 /// domain of a partial application, an SMT translation of it). In a default-mode scope it does,
-/// and the scope records them. Anywhere else it takes none and leaves the point undecided
-/// without stopping: the decider's weaker statement, which does not decide the point, holds in
-/// every reading, so no step depends on the parameter there.
+/// and the scope records them. Anywhere else, an Explore scope included, it takes none and
+/// leaves the point undecided without stopping: the decider's weaker statement, which does not
+/// decide the point, holds in every reading, so no step depends on the parameter there. A
+/// decider whose statement is the registry's choice itself, fixed whatever reading is assigned
+/// (k-rust's own ceil equations of `^Int` and `^%Int`, `builtin::ceil_equation_may_state`), asks
+/// here; one that computes its statement from [`chosen_reading`] asks [`decides_by_reading`].
 pub(crate) fn decides_symbolically(point: OpenPoint, readings: &[Option<&'static str>]) -> bool {
     if current() == Some(ReadingMode::Default) {
         answer_readings(point, readings) == Answer::Read
@@ -821,15 +1127,14 @@ pub(crate) fn holds_in_every_reading() {
 fn answer_decided(point: OpenPoint, decided: bool, readings: &[ParameterReading]) -> Answer {
     ANSWERED.set(ANSWERED.get().wrapping_add(1));
     let answer = SCOPE.with_borrow_mut(|scope| match scope {
+        Some(record) if matches!(record.mode, ReadingMode::Explore(_)) => {
+            explore_answer(record, point, readings)
+        }
         Some(record) if decided && record.mode == ReadingMode::Default => {
             record.used.extend(readings.iter().copied());
             Answer::Read
         }
-        Some(record) if record.answers_open => {
-            record.opened = record.opened.or(Some(point));
-            STOPPED.set((STOPPED.get().0.wrapping_add(1), Some(point)));
-            Answer::Open
-        }
+        Some(record) if record.answers_open => stop(record, point),
         _ => Answer::Withhold,
     });
     if answer == Answer::Read {
@@ -838,6 +1143,74 @@ fn answer_decided(point: OpenPoint, decided: bool, readings: &[ParameterReading]
         }
     }
     answer
+}
+
+/// A stop of the work in `record` at `point`, taking no reading ([`Answer::Open`]).
+fn stop(record: &mut Record, point: OpenPoint) -> Answer {
+    record.opened = record.opened.or(Some(point));
+    STOPPED.set((STOPPED.get().0.wrapping_add(1), Some(point)));
+    Answer::Open
+}
+
+/// How work in the Explore scope `record` answers `point`, where it would take `readings`: the
+/// parameters it depends on are `point`'s and those of `readings`.
+///
+/// - One of them unassigned: the work stops there as in strict mode, and the first such is
+///   recorded as needed.
+/// - Every one assigned, and `readings` holds, for each, exactly its assigned reading: the work
+///   takes them, as default mode takes a choice's, and the scope records them.
+/// - Every one assigned, but for one of them `readings` holds another reading or none (the
+///   work's code computes another reading there, or none): a gap, and the work takes none and
+///   leaves the point undecided ([`Answer::Withhold`]), as work that must hold in every reading
+///   does.
+fn explore_answer(record: &mut Record, point: OpenPoint, readings: &[ParameterReading]) -> Answer {
+    let ReadingMode::Explore(assignment) = record.mode else {
+        unreachable!("an Explore scope's record");
+    };
+    let parameters = std::iter::once(point.parameter)
+        .chain(readings.iter().map(|reading| reading.parameter))
+        .collect::<Vec<_>>();
+    if let Some(&parameter) = parameters
+        .iter()
+        .find(|parameter| assignment.reading(parameter).is_none())
+    {
+        record.needed = record.needed.or(Some(OpenPoint { parameter }));
+        return stop(record, point);
+    }
+    let not_computed = parameters.iter().find_map(|&parameter| {
+        let assigned = assignment.reading(parameter)?;
+        let mut taken = readings
+            .iter()
+            .filter(|reading| reading.parameter == parameter)
+            .peekable();
+        let computed = taken.peek().is_some() && taken.all(|reading| reading.reading == assigned);
+        (!computed).then_some(ExploreGap {
+            point: OpenPoint { parameter },
+            reading: assigned,
+            cause: GapCause::NotComputed,
+        })
+    });
+    if let Some(gap) = not_computed {
+        record.gaps.insert(gap);
+        return Answer::Withhold;
+    }
+    record.used.extend(readings.iter().copied());
+    Answer::Read
+}
+
+/// Whether a symbolic decider of `point` whose statement is computed from the readings
+/// `readings` takes them there ([`answer_readings`]), each given by [`chosen_reading`]: in a
+/// default-mode scope, as [`decides_symbolically`] says; in an Explore scope that assigns the
+/// parameter, where they are its assigned reading, which the scope records. Anywhere else it
+/// takes none and leaves the point undecided without stopping, an Explore scope that does not
+/// assign the parameter included: the decider's weaker statement holds in every reading, so no
+/// step depends on the parameter there, as in strict mode.
+pub(crate) fn decides_by_reading(point: OpenPoint, readings: &[Option<&'static str>]) -> bool {
+    if assigned(point).is_some() {
+        answer_readings(point, readings) == Answer::Read
+    } else {
+        decides_symbolically(point, readings)
+    }
 }
 
 /// Whether a step takes `readings` at `point` ([`answer`] is [`Answer::Read`]); a rewrite step
@@ -889,5 +1262,230 @@ mod tests {
             parameter: "priority-not-a-numeral",
         };
         assert!(!takes_readings(point, &[]));
+    }
+
+    fn explore(assignment: &[(&str, &str)]) -> ReadingMode {
+        ReadingMode::explore(assignment.iter().fold(
+            Assignment::empty(),
+            |assignment, (parameter, reading)| {
+                assignment
+                    .with(parameter, reading)
+                    .expect("a reading of the parameter's entry")
+            },
+        ))
+    }
+
+    /// An assignment reads only registry parameters, each at one of its entry's readings, once;
+    /// equal assignments name one copy.
+    #[test]
+    fn an_assignment_reads_an_entrys_readings_once() {
+        let empty = Assignment::empty();
+        assert!(
+            empty
+                .with("rule-with-two-priorities", "priority-larger")
+                .is_some()
+        );
+        // Not a parameter; not a reading of its entry; already assigned.
+        assert_eq!(empty.with("priority-larger", "priority-larger"), None);
+        assert_eq!(empty.with("rule-with-two-priorities", "no-value"), None);
+        let once = empty
+            .with("rule-with-two-priorities", "priority-larger")
+            .unwrap();
+        assert_eq!(
+            once.with("rule-with-two-priorities", "priority-smaller"),
+            None
+        );
+        assert_eq!(
+            explore(&[("rule-with-two-priorities", "priority-larger")]),
+            ReadingMode::Explore(once.interned())
+        );
+    }
+
+    /// Equal assignments are interned as one copy, so interning one again keeps no further copy:
+    /// a thousand repeats return the first copy and leave the count below a thousand more, while
+    /// the tests running beside this one intern only a handful of distinct assignments. The
+    /// contrast is the first interning of an assignment, after which the count holds it.
+    #[test]
+    fn an_assignment_interned_again_is_the_same_copy_and_keeps_no_other() {
+        let assignment = Assignment::empty()
+            .with("rule-with-two-priorities", "priority-smaller")
+            .unwrap();
+        let first = assignment.clone().interned();
+        let after_first = Assignment::interned_count();
+        assert!(after_first >= 1);
+        for _ in 0..1000 {
+            assert!(std::ptr::eq(assignment.clone().interned(), first));
+        }
+        assert!(Assignment::interned_count() < after_first + 1000);
+    }
+
+    /// Under the empty assignment a step at a decided parameter stops as in strict mode and the
+    /// scope records the point as needed; with the parameter assigned the reading the step
+    /// computes, it takes it and records it, as default mode does, and nothing is needed.
+    #[test]
+    fn an_explore_scope_stops_at_an_unassigned_point_and_reads_an_assigned_one() {
+        let strict = ReadingScope::enter(ReadingMode::Strict);
+        assert!(!takes_readings(
+            OpenPoint::RULE_WITH_TWO_PRIORITIES,
+            &[READING]
+        ));
+        assert_eq!(strict.needed(), None, "strict mode records no need");
+        drop(strict);
+
+        let empty = ReadingScope::enter(explore(&[]));
+        let before = stops();
+        assert!(!takes_readings(
+            OpenPoint::RULE_WITH_TWO_PRIORITIES,
+            &[READING]
+        ));
+        assert_eq!(
+            stopped_since(before),
+            Some(OpenPoint::RULE_WITH_TWO_PRIORITIES)
+        );
+        assert_eq!(empty.needed(), Some(OpenPoint::RULE_WITH_TWO_PRIORITIES));
+        assert_eq!(empty.opened(), Some(OpenPoint::RULE_WITH_TWO_PRIORITIES));
+        assert_eq!((empty.readings(), empty.gaps()), (vec![], vec![]));
+        drop(empty);
+
+        let assigned =
+            ReadingScope::enter(explore(&[("rule-with-two-priorities", SMALLER_PRIORITY)]));
+        assert_eq!(
+            chosen_reading(OpenPoint::RULE_WITH_TWO_PRIORITIES, false),
+            Some(SMALLER_PRIORITY)
+        );
+        assert!(takes_readings(
+            OpenPoint::RULE_WITH_TWO_PRIORITIES,
+            &[READING]
+        ));
+        assert_eq!(assigned.readings(), [READING]);
+        assert_eq!((assigned.needed(), assigned.gaps()), (None, vec![]));
+    }
+
+    /// A step whose code computes another reading than the assigned one takes none: a gap,
+    /// recorded with the assigned reading, and the step neither reads nor stops. The contrast is
+    /// the same step with the reading it computes assigned (above).
+    #[test]
+    fn an_assigned_reading_the_step_does_not_compute_is_a_gap() {
+        let scope =
+            ReadingScope::enter(explore(&[("rule-with-two-priorities", "priority-larger")]));
+        let before = stops();
+        assert_eq!(
+            answer(OpenPoint::RULE_WITH_TWO_PRIORITIES, &[READING]),
+            Answer::Withhold
+        );
+        assert_eq!(stopped_since(before), None);
+        assert_eq!(
+            scope.gaps(),
+            [ExploreGap {
+                point: OpenPoint::RULE_WITH_TWO_PRIORITIES,
+                reading: "priority-larger",
+                cause: GapCause::NotComputed,
+            }]
+        );
+        assert_eq!((scope.needed(), scope.readings()), (None, vec![]));
+    }
+
+    /// An undecided parameter is read under an assignment where the step computes its reading,
+    /// and a step that computes none (no readings) is a gap there.
+    #[test]
+    fn an_undecided_parameter_is_read_or_a_gap_under_an_assignment() {
+        let point = OpenPoint::BYTES_NEGATIVE_START;
+        let empty = ReadingScope::enter(explore(&[]));
+        assert_eq!(chosen_reading(point, false), None);
+        assert_eq!(answer_readings(point, &[None]), Answer::Open);
+        assert_eq!(empty.needed(), Some(point));
+        drop(empty);
+        let scope = ReadingScope::enter(explore(&[("bytes-negative-start", NO_VALUE)]));
+        assert_eq!(chosen_reading(point, false), Some(NO_VALUE));
+        assert_eq!(answer_readings(point, &[Some(NO_VALUE)]), Answer::Read);
+        assert_eq!(scope.readings(), [ParameterReading::of(point, NO_VALUE)]);
+        assert_eq!(answer(point, &[]), Answer::Withhold);
+        assert_eq!(scope.gaps().len(), 1);
+    }
+
+    /// Work that must hold in every reading, inside an Explore run, takes no reading of the
+    /// assignment and records nothing; what an inner run scope records reaches the outer one
+    /// when it is dropped.
+    #[test]
+    fn a_withholding_scope_inside_explore_ignores_the_assignment_and_inner_records_merge() {
+        let outer = ReadingScope::enter(explore(&[("rule-with-two-priorities", SMALLER_PRIORITY)]));
+        {
+            let _withholding = ReadingScope::withholding();
+            assert_eq!(assigned(OpenPoint::RULE_WITH_TWO_PRIORITIES), None);
+            assert_eq!(
+                answer(OpenPoint::RULE_WITH_TWO_PRIORITIES, &[READING]),
+                Answer::Withhold
+            );
+        }
+        assert_eq!((outer.readings(), outer.gaps()), (vec![], vec![]));
+        {
+            let _inner =
+                ReadingScope::enter(explore(&[("rule-with-two-priorities", SMALLER_PRIORITY)]));
+            assert_eq!(answer(OpenPoint::INT_POW_NEGATIVE, &[]), Answer::Open);
+            note_unanswered(OpenPoint::RULE_WITH_TWO_PRIORITIES);
+        }
+        assert_eq!(outer.needed(), Some(OpenPoint::INT_POW_NEGATIVE));
+        assert_eq!(
+            outer.gaps(),
+            [ExploreGap {
+                point: OpenPoint::RULE_WITH_TWO_PRIORITIES,
+                reading: SMALLER_PRIORITY,
+                cause: GapCause::NotComputed,
+            }]
+        );
+    }
+
+    /// A step that stops at a point krust computes no reading of records nothing outside
+    /// Explore, as before; under Explore it is needed where unassigned, a gap where assigned.
+    #[test]
+    fn a_stop_without_a_reading_is_needed_or_a_gap_only_under_explore() {
+        let point = OpenPoint::HOOK_AT_DECLARED_SORT;
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let scope = ReadingScope::enter(mode);
+            stops_unread(point);
+            assert_eq!(
+                (scope.opened(), scope.needed(), scope.gaps()),
+                (None, None, vec![]),
+                "{mode:?}"
+            );
+        }
+        let empty = ReadingScope::enter(explore(&[]));
+        stops_unread(point);
+        assert_eq!((empty.needed(), empty.gaps()), (Some(point), vec![]));
+        drop(empty);
+        let assigned = ReadingScope::enter(explore(&[("hook-at-declared-sort", "rest")]));
+        stops_unread(point);
+        assert_eq!(assigned.needed(), None);
+        assert_eq!(
+            assigned.gaps(),
+            [ExploreGap {
+                point,
+                reading: "rest",
+                cause: GapCause::NotComputed,
+            }]
+        );
+    }
+
+    /// A reading that names no value is told from one krust does not compute.
+    #[test]
+    fn an_unanswered_reading_is_told_by_whether_it_names_a_value() {
+        let scope = ReadingScope::enter(explore(&[
+            ("int-pow-negative", "rest"),
+            ("list-off-range", FROM_BACK_UPDATE),
+        ]));
+        note_unanswered(OpenPoint::INT_POW_NEGATIVE);
+        note_unanswered(OpenPoint::LIST_OFF_RANGE);
+        note_unanswered(OpenPoint::CHR_ORD_OFF_RANGE);
+        assert_eq!(
+            scope
+                .gaps()
+                .iter()
+                .map(|gap| (gap.point, gap.cause))
+                .collect::<Vec<_>>(),
+            [
+                (OpenPoint::INT_POW_NEGATIVE, GapCause::NamesNoValue),
+                (OpenPoint::LIST_OFF_RANGE, GapCause::NotComputed),
+            ]
+        );
     }
 }
