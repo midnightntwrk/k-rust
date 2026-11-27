@@ -81,6 +81,8 @@ struct Point {
     readings: &'static [(&'static str, &'static [&'static [Outcome]])],
     /// krs's outcomes now, one per input.
     krs: &'static [Outcome],
+    /// Whether krs's frontend now compiles the text to a definition (load and compile).
+    krs_compiles: bool,
 }
 
 /// `kk:t430-literal-two-prec`: `Foo ::= "abc" [token, prec(1)]` and `Bar ::= "abc" [token, prec(2)]`.
@@ -102,6 +104,7 @@ const T430: Point = Point {
         ("rest", &[&[Halt, Parses]]),
     ],
     krs: &[Halt, Halt],
+    krs_compiles: KRS_COMPILES_PROGRAMS,
 };
 
 /// `kk:t431-literal-keyword-and-token`: `Exp ::= "abc"` and `Foo ::= "abc" [token, prec(1)]`.
@@ -128,6 +131,7 @@ const T431: Point = Point {
         ("rest", &[&[Halt, Halt]]),
     ],
     krs: &[Halt, Halt],
+    krs_compiles: KRS_COMPILES_PROGRAMS,
 };
 
 /// `kk:t433-literal-own-prec-before-regex`: `Name ::= r"[a-c]+" [token, prec(2)]` and
@@ -149,6 +153,7 @@ const T433: Point = Point {
         ("rest", &[&[Halt, Halt]]),
     ],
     krs: &[Halt, Halt],
+    krs_compiles: KRS_COMPILES_PROGRAMS,
 };
 
 /// `kk:t434-literal-equal-prec-regex`: the regex and the literal both at `prec(2)`. literal-first:
@@ -168,6 +173,7 @@ const T434: Point = Point {
         ("prec-order", &[&[Parses, NoParse], &[NoParse, Parses]]),
     ],
     krs: &[Halt, Halt],
+    krs_compiles: KRS_COMPILES_PROGRAMS,
 };
 
 /// `kk:t435-literal-rule-view`: `Kw ::= "abc" [token, prec(1)]` written in the rule
@@ -191,6 +197,7 @@ const T435: Point = Point {
         ("rest", &[&[Halt]]),
     ],
     krs: &[Halt],
+    krs_compiles: false,
 };
 
 /// `kk:t112-prio-owise-written-rejected`: a rule writing `[owise, priority(40)]` beside a second
@@ -221,7 +228,11 @@ endmodule
         ("not-a-definition", &[&[NoParse]]),
     ],
     krs: &[NoParse],
+    krs_compiles: false,
 };
+
+/// Whether krs's frontend compiles the texts of t430, t431, t433 and t434 now.
+const KRS_COMPILES_PROGRAMS: bool = true;
 
 const POINTS: [&Point; 6] = [&T430, &T431, &T433, &T434, &T435, &T112];
 
@@ -354,25 +365,29 @@ fn registry() -> toml::Table {
         .expect("kcore/open-points.toml parses")
 }
 
-/// The registry state every test here depends on: no `[[parameter]]` row names the point's entry,
-/// so its point awaits a decision. A row that lands fails the test until it is rewritten to assert
-/// the decided reading's behaviour.
-fn awaits_a_decision(point: &Point) {
-    let rows = registry()
+/// The names of the registry's `[[parameter]]` rows whose `entry` is `entry`.
+fn rows_for(registry: &toml::Table, entry: &str) -> Vec<String> {
+    registry
         .get("parameter")
         .and_then(toml::Value::as_array)
-        .cloned()
-        .unwrap_or_default();
-    let landed = rows
+        .map(Vec::as_slice)
+        .unwrap_or_default()
         .iter()
-        .filter(|row| row.get("entry").and_then(toml::Value::as_str) == Some(point.entry))
+        .filter(|row| row.get("entry").and_then(toml::Value::as_str) == Some(entry))
         .map(|row| {
             row.get("name")
                 .and_then(toml::Value::as_str)
                 .unwrap_or("<no name>")
                 .to_owned()
         })
-        .collect::<Vec<_>>();
+        .collect()
+}
+
+/// The registry state every test here depends on: no `[[parameter]]` row names the point's entry,
+/// so its point awaits a decision. A row that lands fails the test until it is rewritten to assert
+/// the decided reading's behaviour.
+fn awaits_a_decision(point: &Point) {
+    let landed = rows_for(&registry(), point.entry);
     assert!(
         landed.is_empty(),
         "{}: kcore/open-points.toml now has the row(s) {landed:?} for this entry; this test asserts \
@@ -394,6 +409,12 @@ fn distinguishing_control(point: &Point, reading: &str, takes: bool) {
     );
     let krs = krs_outcomes(point);
     assert_eq!(krs, point.krs, "{}: krs's outcomes changed", point.entry);
+    assert_eq!(
+        compiles(point, point.file, point.text).is_ok(),
+        point.krs_compiles,
+        "{}: whether krs compiles the text changed",
+        point.entry
+    );
     assert_eq!(
         vectors(point, reading).contains(&krs.as_slice()),
         takes,
@@ -462,6 +483,12 @@ fn not_told_apart(point: &Point, reading: &str, by: &[&str]) {
     }
     let krs = krs_outcomes(point);
     assert_eq!(krs, point.krs, "{}: krs's outcomes changed", point.entry);
+    assert_eq!(
+        compiles(point, point.file, point.text).is_ok(),
+        point.krs_compiles,
+        "{}: whether krs compiles the text changed",
+        point.entry
+    );
 }
 
 /// `kk:t431-literal-keyword-and-token#per-production-arbitrary`: a consumer that takes it lexes
@@ -524,6 +551,19 @@ const NOT_TOLD_APART_TESTS: &[(&str, &str)] = &[
         "t434_literal_first_is_not_told_apart",
     ),
 ];
+
+/// [`awaits_a_decision`]'s lookup finds a row that names an entry, and only such a row.
+#[test]
+fn a_registry_row_for_an_entry_is_found() {
+    let registry: toml::Table = toml::from_str(
+        "[[parameter]]\nname = \"literal-pairing\"\nentry = \"kk:t430-literal-two-prec\"\nstatus = \"decided\"\n\
+         [[parameter]]\nname = \"other\"\nentry = \"kk:t431-literal-keyword-and-token\"\n",
+    )
+    .expect("the literal parses");
+    assert_eq!(rows_for(&registry, T430.entry), ["literal-pairing"]);
+    assert!(rows_for(&registry, T433.entry).is_empty());
+    assert!(rows_for(&toml::Table::new(), T430.entry).is_empty());
+}
 
 /// The vectors stated above have one outcome per input, and so has krs's.
 #[test]
