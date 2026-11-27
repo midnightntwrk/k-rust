@@ -546,6 +546,14 @@ reason = "A declaration entry with no K text of its own. A text applying BYTES.b
 trigger = "Native kore.k importing BYTES (native/HOOK-PLAN.md 6.2, E4); then a native control at Bytes2Hex of the one byte 0x12, ending in \"12\" (unstated if the entry's step (3) is reversed), and one at Bytes2Hex of the one byte 0xab compared with itself by ==String, ending in true. No control fixes the case of a letter digit."
 
 [[edge]]
+id = "t478-memset-empty-in-range"
+subject = "memsetBytes(dest, index, 0, v) at 0 <= index < the length of dest (not total): with v within -128 to 127 the description names dest and nothing contests it, so memsetBytes(b\"abcd\", 2, 0, 0) = b\"abcd\" under every reading; with v outside the range the description still names dest (no byte is written) and the range sentence, read by its letter, contests it: t450's question at count 0, open with t450's readings letter (no value), description (dest) and rest. count 0 off the range with v outside the range is not joined here."
+found = "Ticket GGAP-9 (2026-11-27): native/HOOK-PLAN.md section 9's gap G10, its two memset count-0 points; written by GGAP-14"
+ruling = "kk:t478-memset-empty-in-range"
+reason = "A declaration entry with no K text of its own. A text applying BYTES.memset is refused by the encoder: the BYTES hooks are outside its hook list (tools/korek.py, HOOKS). The encoder is retired and gains no hook, so no encoded case can hold the point."
+trigger = "Native kore.k importing BYTES (native/HOOK-PLAN.md 6.2, E4); then a native control at memsetBytes(B, 2, 0, 0) on a four-byte B, ending in B under every reading, and one at memsetBytes(B, 2, 0, 200) answering open in strict mode, whose readings part there (no successor under letter, B under description)."
+
+[[edge]]
 id = "k1b-x7-private-makerat"
 subject = "A module importing RAT whose rules name makeRat, private to the [private] module RAT."
 found = "K1b decisions X7 (k-semantics-core findings/work/k1b-decisions.md; decision-rat-overlap.md:39)"
