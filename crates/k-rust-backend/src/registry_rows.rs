@@ -516,7 +516,7 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     row(
         "substr-empty-range-inside",
         "follows",
-        "builtin::string reads empty-range at substrString of every empty range but those at 0 and the length, inside the string, below 0 or past the length, gives \"\" and records it (OpenPoint::SUBSTR_EMPTY_RANGE_INSIDE, string::empty_range_inside)",
+        "builtin::string reads empty-range at substrString of every empty range but those at 0 and the length of a non-empty string, inside the string, (0, 0) of \"\", below 0 or past the length, gives \"\" and records it (OpenPoint::SUBSTR_EMPTY_RANGE_INSIDE, string::empty_range_inside)",
     ),
     row(
         "find-past-end",

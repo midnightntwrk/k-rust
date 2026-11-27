@@ -108,23 +108,27 @@ fn concatenate(arguments: &[Term]) -> HookResult<BuiltinResult> {
 /// indices the application is defined and the text gives it no value.
 /// - `0 <= START < END <= lengthString(S)`: the described substring.
 /// - `START == END`: `START < END` fails, so the empty range is outside this sentence, although
-///   `[START..END)` holds no code point. At `0` and at `lengthString(S)` `domains.md`'s own
-///   `replaceFirst` rule (STRING-COMMON, beside `substrString`'s declaration), part of the
-///   hook's specification, fixes it nonetheless: `replaceFirst(S, S, R)` "replaces exactly one
-///   ocurrence of the string, the first occurrence" (`domains.md`:1844-1845), which gives `R`,
-///   and its rule (:1901-1903) gives `substrString(S, 0, 0) +String R +String substrString(S,
-///   |S|, |S|)` (`findString(S, S, 0)` is 0), so both have length 0 and are `""` in every model.
-///   At `S = ""` that search starts at the length, so this rests on a search from
-///   `lengthString(S)` being described (the empty needle occurs at the length, [`find`]): the
-///   two readings stand or fall together. Strictly inside the string (`0 < START == END <
-///   lengthString(S)`) no `domains.md` text or rule reaches the application (the rules of
-///   `replaceFirst`, `replace`, `countAllOccurrences`, `findChar` and `rfindChar` take a prefix
-///   from 0 or a suffix up to the length): the open point substr-empty-range-inside
-///   (kk:t171-substr-empty-range), whose default `empty-range` gives `""`
-///   ([`empty_range_inside`]). An empty range below 0 or past the length is that point too:
-///   kk:t182-substr-past-length and kk:t183-substr-negative-start both take `START < END` and
-///   leave `START == END` to kk:t171-substr-empty-range, whose reading `empty-range` speaks of
-///   every empty range.
+///   `[START..END)` holds no code point. At `0` and at `lengthString(S)` of a non-empty `S`,
+///   `domains.md`'s own `replaceFirst` rule (STRING-COMMON, beside `substrString`'s
+///   declaration), part of the hook's specification, fixes it nonetheless:
+///   `replaceFirst(S, S, R)` "replaces exactly one ocurrence of the string, the first
+///   occurrence" (`domains.md`:1844-1845), which gives `R`, and its rule (:1901-1903) gives
+///   `substrString(S, 0, 0) +String R +String substrString(S, |S|, |S|)` (`findString(S, S, 0)`
+///   is 0, a search from below the length), so both have length 0 and are `""` in every model
+///   (kk:t171-substr-empty-range, the edge empty ranges). Every other empty range is the open
+///   point substr-empty-range-inside (kk:t171-substr-empty-range), whose default `empty-range`
+///   gives `""` ([`empty_range_inside`]):
+///   - strictly inside the string (`0 < START == END < lengthString(S)`), where no `domains.md`
+///     text or rule reaches the application (the rules of `replaceFirst`, `replace`,
+///     `countAllOccurrences`, `findChar` and `rfindChar` take a prefix from 0 or a suffix up to
+///     the length);
+///   - `(0, 0)` of `""`, the empty string's one empty range: the edge derivation does not reach
+///     it, since at `S = ""` its search would start at the length, and `substrString` is no
+///     search, so its value there rests on `empty-range` and on no reading of a search from the
+///     length;
+///   - an empty range below 0 or past the length: kk:t182-substr-past-length and
+///     kk:t183-substr-negative-start both take `START < END` and leave `START == END` to
+///     kk:t171-substr-empty-range, whose reading `empty-range` speaks of every empty range.
 /// - `END < START`, at every such pair, below 0 or past the length included: the open point
 ///   substr-start-after-end (kk:t170-substr-invalid-indices), whose default `empty-string` gives
 ///   `""`, the interval `[START..END)` holding no index ([`start_after_end`]).
@@ -148,7 +152,7 @@ fn substring(arguments: &[Term]) -> HookResult<BuiltinResult> {
         return start_after_end(&arguments[1]);
     }
     if start == end {
-        if start.sign() == Sign::NoSign || start == length {
+        if length.sign() != Sign::NoSign && (start.sign() == Sign::NoSign || start == length) {
             return Ok(BuiltinResult::Value(string_term("")));
         }
         return empty_range_inside(&arguments[1]);
@@ -226,8 +230,10 @@ fn start_after_end(at: &Term) -> HookResult<BuiltinResult> {
     )
 }
 
-/// `substrString(S, I, I)` at `0 < I < lengthString(S)` (`at` the start index): the open point
-/// substr-empty-range-inside (kk:t171-substr-empty-range). Under the default `empty-range` the
+/// `substrString(S, I, I)` at every empty range but `0` and `lengthString(S)` of a non-empty `S`
+/// (`at` the start index): `0 < I < lengthString(S)`, `(0, 0)` of `""`, and any `I` below 0 or
+/// past the length; the open point substr-empty-range-inside
+/// (kk:t171-substr-empty-range) ([`substring`]). Under the default `empty-range` the
 /// value is `""`, and `rest` names none; read as [`start_after_end`] is.
 fn empty_range_inside(at: &Term) -> HookResult<BuiltinResult> {
     empty_at_open_point(
@@ -345,7 +351,8 @@ fn empty_needle(operation: &str, needle: &Term) -> Option<BuiltinResult> {
 /// occurrence of a needle can start are `0..=lengthString(S)` (the empty needle occurs at the
 /// length), the same range the section's valid indices give an end index (`endIndex` "less than
 /// or equal to the string length"), so a start in it is a described search, the length
-/// included; `substrString("", 0, 0)` being `""` rests on this reading ([`substring`]).
+/// included. No value of `substrString` rests on this reading: `substrString("", 0, 0)` is the
+/// empty string's one empty range, read at substr-empty-range-inside ([`substring`]).
 /// `findString` from an `I` past the length is the open point find-past-end
 /// (kk:t172-find-out-of-range), whose default `rest` names no value ([`past_end`]). `findString` from a negative `I` is the open
 /// point find-negative-index (kk:t184-find-negative-index), whose default `rest` names no
@@ -1142,8 +1149,8 @@ mod tests {
     }
 
     /// `substrString` has its value on the valid indices `0 <= start < end <= length`, and the
-    /// `replaceFirst` rule of `domains.md` fixes the empty range at 0 and at the length, taking
-    /// no reading; outside a run's scope the open points substr-start-after-end (`start > end`)
+    /// `replaceFirst` rule of `domains.md` fixes the empty range at 0 and at the length of the
+    /// non-empty `"hello"`, taking no reading; outside a run's scope the open points substr-start-after-end (`start > end`)
     /// and substr-empty-range-inside (`(2, 2)`) take no reading and leave the application
     /// unevaluated, naming the point ([`substr_and_find_read_their_open_points`]); so do
     /// substr-negative-start (`start < 0`, `start < end`) and substr-end-past-length (`0 <=
@@ -1243,12 +1250,13 @@ mod tests {
     /// says: a strict run stops there, and a default-mode run takes the default, records it and
     /// gives its value. `substrString` at every `start > end` (below 0 and past the length
     /// included) reads `empty-string` of substr-start-after-end; at an empty range strictly
-    /// inside or off the string, `empty-range` of substr-empty-range-inside; at `start < end`
+    /// inside or off the string, and at `(0, 0)` of `""`, `empty-range` of
+    /// substr-empty-range-inside; at `start < end`
     /// with a negative start or an end past the length, `characters-in-range` of
     /// substr-negative-start or substr-end-past-length; `findString` past the length reads
     /// `rest` of find-past-end, and from a negative start `rest` of find-negative-index, each of
     /// which computes nothing. The contrasts take no reading: a valid range, the empty ranges at
-    /// the edges, and `findString` at the length and `rfindString` past it.
+    /// the edges of a non-empty string, and `findString` at the length and `rfindString` past it.
     #[test]
     fn substr_and_find_read_their_open_points() {
         use crate::builtin::open_point_scopes::{assert_reads, in_mode};
@@ -1283,6 +1291,29 @@ mod tests {
                 EMPTY_RANGE,
                 &empty,
                 substr(index, index),
+            );
+        }
+        // `(0, 0)` of the empty string is its one empty range, which the edge derivation of a
+        // non-empty string does not reach: its `""` is `empty-range`'s, read and recorded, and
+        // rests on no search from the length. Moved: it gave `""` with no reading, resting on
+        // a search from the length being described (cause: KCore's row
+        // substr-empty-range-inside, whose reason gives `""` there by the default).
+        for index in [0, 1, -1] {
+            assert_reads(
+                OpenPoint::SUBSTR_EMPTY_RANGE_INSIDE,
+                EMPTY_RANGE,
+                &empty,
+                move || {
+                    super::evaluate(
+                        "STRING.substr",
+                        &[
+                            string_term(""),
+                            int_term(index.into()),
+                            int_term(index.into()),
+                        ],
+                        declared(None),
+                    )
+                },
             );
         }
         for (start, end, point, expected) in [

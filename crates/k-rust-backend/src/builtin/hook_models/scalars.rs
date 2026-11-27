@@ -681,9 +681,10 @@ fn string_model(hook: &str, arguments: &[Val]) -> Spec {
         }
         ("STRING.length", [Str(value)]) => Spec::value(Val::int(units(value).len())),
         // `[startIndex..endIndex)` on valid indices `0 <= start < end <= length`, and `""` on
-        // the empty ranges at 0 and at the length, which `domains.md`'s `replaceFirst` rule
-        // fixes. At `start > end` (the open point substr-start-after-end) and at every other
-        // empty range (substr-empty-range-inside), the defaults `empty-string` and
+        // the empty ranges at 0 and at the length of a non-empty string, which `domains.md`'s
+        // `replaceFirst` rule fixes. At `start > end` (the open point substr-start-after-end)
+        // and at every other empty range (substr-empty-range-inside, `(0, 0)` of `""`
+        // included), the defaults `empty-string` and
         // `empty-range`, which the models' default-mode scope takes, give `""`. At `start < end`
         // with a negative `start` (substr-negative-start) or an `end` past the length
         // (substr-end-past-length), the default `characters-in-range` gives the code points at

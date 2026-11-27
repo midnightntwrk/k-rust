@@ -1155,6 +1155,24 @@ fn substr_reads_its_open_points() {
     }
 }
 
+/// kk:t171-substr-empty-range: `substrString("", 0, 0)`, the empty string's one empty range, is
+/// `""` by the default `empty-range` of substr-empty-range-inside, read and recorded, and a
+/// strict run stops there. The edge derivation that gives `""` at `(0, 0)` and `(n, n)` of a
+/// non-empty string in every reading does not reach it (on `""` its search would start at the
+/// length), and `substrString` is no search, so the value rests on no search from the length.
+/// The contrast is `(0, 0)` of `"abc"`, an edge: `""`, no reading
+/// ([`the_string_applications_beside_the_points_take_no_reading`]).
+#[test]
+fn the_empty_strings_one_empty_range_is_empty_by_empty_range() {
+    assert_reads_total(
+        "doneS",
+        &substr("", 0, 0),
+        OpenPoint::SUBSTR_EMPTY_RANGE_INSIDE,
+        "empty-range",
+        Pick::Value(text("")),
+    );
+}
+
 /// kk:t184-find-negative-index: `findString` from a negative start is the open point
 /// find-negative-index. Its default `rest` names no value: a default-mode run takes and records
 /// it, and the application stays unevaluated, its definedness unknown, so the step splits on it
