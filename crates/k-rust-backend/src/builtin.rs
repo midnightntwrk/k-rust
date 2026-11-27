@@ -324,11 +324,11 @@ pub(crate) fn evaluate_in_definition(
 ///
 /// It is the entry's composition, not a second one: the entry calls the same function, with the
 /// loaded definition as its facts. In order, it
-/// - refuses an application of a hook that reads builtin values (`reads_builtin_values`) to an
-///   argument whose sort's name makes the readers take it for a Float or a machine integer while
-///   the facts give the sort another kind (`misread_by_name`): an unhooked `SortFloat` or
-///   `SortMInt{Sort8{}}` is a token sort whose texts are its values, which those readings would
-///   identify;
+/// - refuses an application of a hook to an argument it reads as a builtin value
+///   (`builtin_value_operands`) whose sort's name makes the readers take it for a builtin's
+///   value while the facts give the sort another kind (`misread_by_name`): an unhooked
+///   `SortInt`, `SortBool`, `SortString`, `SortFloat` or `SortMInt{Sort8{}}` is a sort with no
+///   hook whose texts are its own values, which no reader takes for the builtin's;
 /// - runs the hook's evaluator with the declared result sort and the facts;
 /// - keeps a value only if every domain value the hook built has the kind the facts give its
 ///   sort (a builtin hook declared at a sort whose hook gives its values another kind gives no
@@ -1298,21 +1298,20 @@ fn evaluate_composed(
     };
     let evaluation = crate::provided_hooks::Evaluation::enter(hooks, hook, total);
     // The hooks' readers take an argument for a builtin value by its sort's name: a domain value
-    // of `SortFloat` for a Float, one of `SortMInt{Sort8{}}` for an 8-bit pattern, and
-    // `bitwidthMInt` takes 8 for any term of that sort. That is the element the argument denotes
-    // only where the definition gives its sort the builtin's kind. An unhooked `SortFloat` or
-    // `SortMInt{Sort8{}}` is a token sort: its texts `1.0` and `1.00`, or `01p8` and `1p8`, are
-    // two elements, which `==K` and apartness keep apart, while a reader would take them for one
-    // value, so that `01p8 ==MInt 1p8` would hold of two terms the definition says differ. Such
-    // a token is no Float and no machine integer, so the description of a hook that reads one
-    // gives the application no value, whatever its result sort, and it is not evaluated. This
-    // one check stands for every reader and every namespace (`misread_by_name` says which sorts
-    // it covers, and why `String` and `Bytes` tokens are not among them).
+    // of `SortInt` for an integer, one of `SortBool` for a Boolean, one of `SortFloat` for a
+    // Float, one of `SortMInt{Sort8{}}` for an 8-bit pattern, and `bitwidthMInt` takes 8 for any
+    // term of that sort. That is the element the argument denotes only where the definition
+    // gives its sort the builtin's kind, which the sort's hook states (kk:t405-hook-attribute D;
+    // [ruling.kore] (1): the convention is keyed on the attribute, never on a name). A sort of
+    // that name declared without the hook is a sort with domain values and no hook: its texts
+    // (`true`, `07` and `7`, `01p8` and `1p8`) are its own, and a reader would take them for
+    // values they are not, so that `07 ==Int 7` would hold of two terms the definition keeps
+    // apart. A hook's description states its value only at arguments of the sorts it names
+    // (kk:t405-hook-attribute [ruling.kore] (2)), so the application is not evaluated. This one
+    // check stands for every reader and every namespace (`builtin_value_operands` says which
+    // arguments each hook reads as builtin values).
     if let Some(facts) = facts
-        && reads_builtin_values(hook)
-        && arguments
-            .iter()
-            .any(|argument| misread_by_name(argument, facts))
+        && builtin_value_operands(hook, arguments).any(|argument| misread_by_name(argument, facts))
     {
         return evaluation.exit(Ok(BuiltinResult::NotApplicable));
     }
@@ -1544,25 +1543,37 @@ fn reads_builtin_values(hook: &str) -> bool {
         )
 }
 
-/// Whether the hooks' readers would take `argument` for a builtin value its sort does not hold,
-/// one that identifies elements the sort keeps apart: its sort's name gives it a builtin kind
-/// ([`DomainKind::named`]) under which two texts can name one element
-/// ([`DomainKind::identifies_texts`]), and `facts` give the sort another kind, or none.
-///
-/// The `String` and `Bytes` kinds are not checked. A value of either holds its payload as its one
-/// text, and the payload's encoding follows the sort's KORE name, not its kind
-/// (`LiteralEncoding::of_domain_value`), so at a token sort named `SortString` or `SortBytes`
-/// two tokens are equal exactly when the strings or byte sequences a reader takes them for are:
-/// the reading is a function of the token and identifies none. `SortInt` and `SortBool` are not
-/// looked up: their names fix their kinds wherever they have domain values
-/// ([`DomainKind::of_declared_sort`]), and where they have none no domain value of theirs exists
-/// for a reader to read.
+/// The arguments of an application of `hook` that its evaluator reads as builtin values, by their
+/// sorts' names: every argument of a hook that reads builtin values ([`reads_builtin_values`]);
+/// of the others, the Boolean condition of `KEQUAL.ite` and the integer index, length or bounds
+/// of `LIST.get`, `LIST.make`, `LIST.range`, `LIST.update` and `LIST.updateAll`. Their other
+/// arguments are compared, stored or rebuilt as terms, whatever they denote.
+fn builtin_value_operands<'a>(
+    hook: &str,
+    arguments: &'a [Term],
+) -> impl Iterator<Item = &'a Term> + 'a {
+    let every = reads_builtin_values(hook);
+    let read: &'static [usize] = match hook {
+        "KEQUAL.ite" | "LIST.make" => &[0],
+        "LIST.get" | "LIST.update" | "LIST.updateAll" => &[1],
+        "LIST.range" => &[1, 2],
+        _ => &[],
+    };
+    arguments
+        .iter()
+        .enumerate()
+        .filter(move |(position, _)| every || read.contains(position))
+        .map(|(_, argument)| argument)
+}
+
+/// Whether the hooks' readers would take `argument` for a builtin value its sort does not hold:
+/// its sort's name gives it a builtin kind ([`DomainKind::named`]), and `facts` give the sort
+/// another kind, or none. A sort's kind is its hook's (kk:t405-hook-attribute D), so a sort
+/// named `SortInt`, `SortBool`, `SortString` or `SortBytes` declared without that hook is one
+/// no reader reads, whether or not its texts would name one element under the builtin's reading.
 fn misread_by_name(argument: &Term, facts: &dyn DeclarationFacts<Sort = Sort>) -> bool {
     let sort = argument_sort(argument);
-    match DomainKind::named(&*sort) {
-        None | Some(DomainKind::Int | DomainKind::Bool) => false,
-        Some(named) => named.identifies_texts() && facts.domain_kind(&sort) != Some(named),
-    }
+    DomainKind::named(&*sort).is_some_and(|named| facts.domain_kind(&sort) != Some(named))
 }
 
 /// The sort of `term`, borrowed where the term holds it.
@@ -6960,6 +6971,8 @@ mod tests {
                     "SortFloat" => "FLOAT.Float",
                     "SortString" => "STRING.String",
                     "SortBytes" => "BYTES.Bytes",
+                    "SortInt" => "INT.Int",
+                    "SortBool" => "BOOL.Bool",
                     _ => return DomainKind::of_declared_sort(sort, true, None),
                 },
                 SortNode::Variable(_) => return None,
@@ -6976,15 +6989,15 @@ mod tests {
         }
     }
 
-    /// An argument is misread exactly where its sort's name gives it a kind that identifies
-    /// texts (a Float, a machine integer) and the definition gives the sort another: a domain
-    /// value, a variable and an application of an unhooked `SortMInt{Sort8{}}` or `SortFloat`,
-    /// not a token of an unhooked `SortString` or `SortBytes`, whose payload is its one text, and
-    /// no argument of a hooked sort, of `SortInt` or of a sort whose name is no builtin's.
+    /// An argument is misread exactly where its sort's name gives it a builtin's kind and the
+    /// definition, by the sort's hook, gives the sort another: a domain value, a variable and an
+    /// application of an unhooked `SortMInt{Sort8{}}`, `SortFloat`, `SortInt`, `SortBool`,
+    /// `SortString` or `SortBytes` (kk:t405-hook-attribute D: the kind is the hook's), and no
+    /// argument of the same sort declared with its hook, nor of a sort whose name is no
+    /// builtin's. The two cases differ only in the hook.
     #[test]
     fn an_argument_is_misread_where_its_name_and_its_kind_disagree_on_its_elements() {
         let word = Sort::application(k_rust_kore::names::MINT_SORT, vec![Sort::simple("Sort8")]);
-        let float = Sort::builtin(BuiltinSort::Float);
         let arguments = |sort: &Sort, text: &str| {
             vec![
                 Term::raw_domain_value(*sort, text),
@@ -6996,7 +7009,11 @@ mod tests {
             let facts = BuiltinNamedSorts { hooked: with_hooks };
             for argument in arguments(&word, "1p8")
                 .into_iter()
-                .chain(arguments(&float, "1.0"))
+                .chain(arguments(&Sort::builtin(BuiltinSort::Float), "1.0"))
+                .chain(arguments(&Sort::builtin(BuiltinSort::Int), "7"))
+                .chain(arguments(&Sort::builtin(BuiltinSort::Bool), "true"))
+                .chain(arguments(&Sort::builtin(BuiltinSort::String), "a"))
+                .chain(arguments(&Sort::builtin(BuiltinSort::Bytes), "a"))
             {
                 assert_eq!(
                     misread_by_name(&argument, &facts),
@@ -7004,18 +7021,39 @@ mod tests {
                     "{argument:?}, hooked: {with_hooks}"
                 );
             }
-            for argument in arguments(&Sort::builtin(BuiltinSort::String), "a")
-                .into_iter()
-                .chain(arguments(&Sort::builtin(BuiltinSort::Bytes), "a"))
-                .chain(arguments(&Sort::builtin(BuiltinSort::Int), "1"))
-                .chain(arguments(&Sort::simple("SortWord"), "1p8"))
-            {
+            for argument in arguments(&Sort::simple("SortWord"), "1p8") {
                 assert!(
                     !misread_by_name(&argument, &facts),
                     "{argument:?}, hooked: {with_hooks}"
                 );
             }
         }
+    }
+
+    /// The arguments each hook reads as builtin values: every argument of a hook that reads
+    /// builtin values, and of the term-level hooks only the condition of `KEQUAL.ite` and the
+    /// integer positions of the `LIST` hooks; a stored element, list or map is not read.
+    #[test]
+    fn the_term_level_hooks_read_only_their_condition_and_integer_operands() {
+        let arguments = (0..4)
+            .map(|index| Term::raw_domain_value(Sort::simple("SortX"), index.to_string()))
+            .collect::<Vec<_>>();
+        let positions = |hook: &str| {
+            builtin_value_operands(hook, &arguments)
+                .map(|argument| arguments.iter().position(|a| a == argument).unwrap())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(positions("INT.add"), [0, 1, 2, 3]);
+        assert_eq!(positions("KEQUAL.ite"), [0]);
+        assert_eq!(positions("LIST.make"), [0]);
+        assert_eq!(positions("LIST.get"), [1]);
+        assert_eq!(positions("LIST.update"), [1]);
+        assert_eq!(positions("LIST.updateAll"), [1]);
+        assert_eq!(positions("LIST.range"), [1, 2]);
+        assert!(positions("LIST.element").is_empty());
+        assert!(positions("KEQUAL.eq").is_empty());
+        assert!(positions("MAP.update").is_empty());
+        assert!(positions("STRING.token2string").is_empty());
     }
 
     /// The machine-integer path of the `INT` comparisons and of the binary hooks that have one

@@ -6023,7 +6023,7 @@ mod tests {
 
     const LOG_DEFINITION: &str = r#"[]
         module MAIN
-            sort SortString{} [hasDomainValues{}()]
+            hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
             sort SortK{} []
             symbol dotk{}() : SortK{} [constructor{}()]
             hooked-symbol log{}(SortString{}) : SortK{}
@@ -6032,7 +6032,7 @@ mod tests {
 
     const EFFECTFUL_BRANCH_DEFINITION: &str = r#"[]
         module MAIN
-            sort SortString{} [hasDomainValues{}()]
+            hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
             sort SortK{} []
             sort SortState{} []
             symbol initial{}() : SortState{} [constructor{}()]
@@ -6053,7 +6053,7 @@ mod tests {
 
     const OBSERVATION_ERASURE_DEFINITION: &str = r#"[]
         module MAIN
-            sort SortString{} [hasDomainValues{}()]
+            hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
             sort SortK{} []
             sort SortState{} []
             symbol initial{}() : SortState{} [constructor{}()]
@@ -6154,7 +6154,7 @@ mod tests {
     /// `IO.logString` in a definition without the `dotk` symbol its result needs.
     const LOG_WITHOUT_DOTK_DEFINITION: &str = r#"[]
         module MAIN
-            sort SortString{} [hasDomainValues{}()]
+            hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
             sort SortK{} []
             sort SortS{} []
             symbol go{}() : SortS{} [constructor{}()]

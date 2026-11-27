@@ -646,7 +646,7 @@ fn ceil_term_node<'a>(
             // fold by builtin hooks, whatever its deciding operand: this walk also runs on
             // unsimplified terms (an instantiated `requires`, a claim's left-hand side), where
             // the deciding operand may be a literal.
-            let deferred = crate::deferred::deferred_positions(term);
+            let deferred = crate::deferred::deferred_positions(definition, term);
             if deferred.is_empty() {
                 children.extend(arguments);
             } else {

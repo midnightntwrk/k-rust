@@ -3361,42 +3361,61 @@ fn hex_parse(root: &Path, compiled: &Path, name: &str, digest: &str) -> (String,
     (simplified, discharges)
 }
 
-/// A sort named `SortInt` declared without the hook `INT.Int` is still the integers, as the SMT
-/// translation and the INT hooks read it: its literal `07` is `7`, and `X = 07` contradicts
-/// `X =/= 7`.
+/// A sort named `SortInt` is the integers by its hook only (kk:t405-hook-attribute D,
+/// [ruling.kore] (1)). Declared without `INT.Int` its literal `07` is its own text, and `X = 07`
+/// does not contradict `X =/= 7` by the integers' reading. The contrast is the same text with the
+/// hook added: `07` is `7`, and the conjunction is `\bottom`. (Whether two texts of a sort with
+/// no hook are apart is kk:t440-hookless-token-dv's point; only the absence of the integers'
+/// reading is pinned here.)
 #[test]
-fn kore_simplify_reads_an_unhooked_sort_int_as_the_integers() {
+fn kore_simplify_reads_a_sort_int_as_the_integers_by_its_hook_only() {
     let (root, _) = fixture();
-    let definition = root.join("unhooked-int.kore");
-    fs::write(
-        &definition,
-        r#"[]
-module MAIN
-  sort SortInt{} [hasDomainValues{}()]
-  hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
-  sort SortK{} []
-  symbol c{}(SortInt{}) : SortK{} [constructor{}(), functional{}(), injective{}()]
-endmodule []
-"#,
-    )
-    .unwrap();
     let compact = |text: String| text.split_whitespace().collect::<String>();
-    assert_eq!(
-        compact(kore_simplify_in(
+    for hooked in [false, true] {
+        let definition = root.join(format!("int-hooked-{hooked}.kore"));
+        let int = if hooked {
+            r#"hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]"#
+        } else {
+            "sort SortInt{} [hasDomainValues{}()]"
+        };
+        fs::write(
+            &definition,
+            format!(
+                r#"[]
+module MAIN
+  {int}
+  hooked-sort SortBool{{}} [hook{{}}("BOOL.Bool"), hasDomainValues{{}}()]
+  sort SortK{{}} []
+  symbol c{{}}(SortInt{{}}) : SortK{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+endmodule []
+"#
+            ),
+        )
+        .unwrap();
+        assert_eq!(
+            compact(kore_simplify_in(
+                &root,
+                &definition,
+                r#"c{}(\dv{SortInt{}}("07"))"#
+            )),
+            if hooked {
+                r#"c{}(\dv{SortInt{}}("7"))"#
+            } else {
+                r#"c{}(\dv{SortInt{}}("07"))"#
+            },
+            "hooked: {hooked}"
+        );
+        let contradiction = compact(kore_simplify_in(
             &root,
             &definition,
-            r#"c{}(\dv{SortInt{}}("07"))"#
-        )),
-        r#"c{}(\dv{SortInt{}}("7"))"#
-    );
-    assert_eq!(
-        compact(kore_simplify_in(
-            &root,
-            &definition,
-            r#"\and{SortK{}}(c{}(X:SortInt{}), \and{SortK{}}(\equals{SortInt{}, SortK{}}(X:SortInt{}, \dv{SortInt{}}("07")), \not{SortK{}}(\equals{SortInt{}, SortK{}}(X:SortInt{}, \dv{SortInt{}}("7")))))"#
-        )),
-        r#"\bottom{SortK{}}()"#
-    );
+            r#"\and{SortK{}}(c{}(X:SortInt{}), \and{SortK{}}(\equals{SortInt{}, SortK{}}(X:SortInt{}, \dv{SortInt{}}("07")), \not{SortK{}}(\equals{SortInt{}, SortK{}}(X:SortInt{}, \dv{SortInt{}}("7")))))"#,
+        ));
+        assert_eq!(
+            contradiction == r#"\bottom{SortK{}}()"#,
+            hooked,
+            "hooked: {hooked}: {contradiction}"
+        );
+    }
     fs::remove_dir_all(root).unwrap();
 }
 

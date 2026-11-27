@@ -14,7 +14,6 @@ use crate::{
     stop::{self, Stoppable},
     term::{Term, TermKind, equal_terms_bounded},
 };
-use k_rust_kore::names::BuiltinSort;
 use rustc_hash::FxHashSet;
 use std::sync::Arc;
 
@@ -95,8 +94,8 @@ pub(super) fn sufficient(
             if !seen.insert((a.node_address(), b.node_address())) {
                 continue;
             }
-            let scalar =
-                a.sort().is_builtin(BuiltinSort::Int) || a.sort().is_builtin(BuiltinSort::Bool);
+            let scalar = definition.reads_as(&a.sort(), crate::term::DomainKind::Int)
+                || definition.reads_as(&a.sort(), crate::term::DomainKind::Bool);
             let children = if scalar {
                 None
             } else {

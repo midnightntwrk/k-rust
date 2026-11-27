@@ -794,7 +794,7 @@ pub(crate) fn replace_symbols(definition: &BackendDefinition) -> Vec<Arc<Symbol>
             return false;
         };
         let truth_holds = matches!(truth.kind(), TermKind::DomainValue { sort, value }
-            if *sort == Sort::builtin(BuiltinSort::Bool) && value.as_bytes() == b"true");
+            if definition.reads_as(sort, DomainKind::Bool) && value.as_bytes() == b"true");
         let mut bound = BTreeMap::new();
         // A row holding a literal whose element the definition leaves open is not the written
         // meaning's (`crate::literal`): the template would be matched on k-rust's element.

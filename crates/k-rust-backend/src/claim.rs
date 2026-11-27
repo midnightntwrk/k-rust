@@ -261,7 +261,8 @@ fn set_variable(
 
 /// Why the predicate reading refused a claim's side, when `error` is such a refusal: an
 /// `\equals` that would read a term as a predicate, a connective over terms conjoined to a term,
-/// or a term of another sort than Bool read as a predicate.
+/// a term of another sort than Bool read as a predicate, or one of a `SortBool` with no hook and
+/// no value `true`.
 fn refused_reading(error: &DefinitionError) -> Option<UnstatedDefinedness> {
     match error {
         DefinitionError::UnstatedDefinedness(UnstatedDefinedness::TermReadAsPredicate) => {
@@ -269,7 +270,8 @@ fn refused_reading(error: &DefinitionError) -> Option<UnstatedDefinedness> {
         }
         DefinitionError::RulePattern(
             error @ (RulePatternError::TermConnectiveInConjunction { .. }
-            | RulePatternError::NonBoolTermAsPredicate { .. }),
+            | RulePatternError::NonBoolTermAsPredicate { .. }
+            | RulePatternError::UnhookedBoolTermWithoutTrue { .. }),
         ) => Some(UnstatedDefinedness::RefusedReading(Box::new(error.clone()))),
         _ => None,
     }

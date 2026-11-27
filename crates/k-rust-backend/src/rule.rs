@@ -957,10 +957,20 @@ pub enum RulePatternError {
     },
     /// A term of another sort than `SortBool{}` (`sort`, in its KORE form) where a predicate is
     /// read: a term read as a predicate states that it is `true`, which has a meaning only for a
-    /// Boolean term. When the term is in a definition's axiom, carries the axiom's name and
-    /// position ([`RuleAttributes::diagnostic_name`]) and its sentence.
+    /// term of a sort named `SortBool`, the Boolean where the sort is hooked `BOOL.Bool` and an
+    /// equality with its hookless value `true` where it is not. When the term is in a
+    /// definition's axiom, carries the axiom's name and position
+    /// ([`RuleAttributes::diagnostic_name`]) and its sentence.
     NonBoolTermAsPredicate {
         sort: Box<kore::Sort>,
+        axiom: Option<String>,
+        sentence: Option<Box<SentenceKey>>,
+    },
+    /// A term of a `SortBool{}` declared with no hook `BOOL.Bool` and no domain values where a
+    /// predicate is read. Read as written, the term is compared with the sort's value `true`;
+    /// the cause of the refusal is that the sort has no domain values, so there is no `true` to
+    /// compare it with. Located as [`Self::NonBoolTermAsPredicate`] is.
+    UnhookedBoolTermWithoutTrue {
         axiom: Option<String>,
         sentence: Option<Box<SentenceKey>>,
     },
@@ -1061,6 +1071,23 @@ impl std::fmt::Display for RulePatternError {
                     formatter,
                     "a term of sort {sort} is read as a predicate, which states that the term is \
                      true and has a meaning only for a term of sort SortBool{{}}"
+                )?;
+                match (axiom, sentence) {
+                    (Some(axiom), Some(sentence)) => write!(
+                        formatter,
+                        ", in the axiom {axiom} (sentence index {} of module {})",
+                        sentence.1, sentence.0
+                    ),
+                    _ => Ok(()),
+                }
+            }
+            Self::UnhookedBoolTermWithoutTrue { axiom, sentence } => {
+                write!(
+                    formatter,
+                    "a term of sort SortBool{{}} is read as a predicate, which compares the term \
+                     with the value true; SortBool{{}} has no domain values (no hook BOOL.Bool \
+                     and no hasDomainValues attribute), so there is no value true to compare \
+                     the term with"
                 )?;
                 match (axiom, sentence) {
                     (Some(axiom), Some(sentence)) => write!(
@@ -2726,6 +2753,13 @@ pub(crate) fn located_axiom_error(
             axiom: Some(axiom()),
             sentence: Some(sentence()),
         }),
+        DefinitionError::RulePattern(RulePatternError::UnhookedBoolTermWithoutTrue {
+            axiom: None,
+            ..
+        }) => DefinitionError::RulePattern(RulePatternError::UnhookedBoolTermWithoutTrue {
+            axiom: Some(axiom()),
+            sentence: Some(sentence()),
+        }),
         DefinitionError::RulePattern(RulePatternError::TermConnectiveInConjunction {
             connective,
             axiom: None,
@@ -3706,7 +3740,10 @@ fn contains_strict_bottom(pattern: &kore::Pattern) -> bool {
 pub(crate) enum PredicateReading {
     /// As written, a term in a predicate position being the predicate that it is `true`
     /// ([`Predicate::Term`]), which has a meaning only for a term of sort Bool, so a term of
-    /// another sort is refused ([`RulePatternError::NonBoolTermAsPredicate`]).
+    /// another sort is refused ([`RulePatternError::NonBoolTermAsPredicate`]). At a `SortBool`
+    /// without the hook `BOOL.Bool` the term is read as its equality with the sort's hookless
+    /// value `true` ([`Predicate::Equals`]), refused where the sort has no such value
+    /// ([`RulePatternError::UnhookedBoolTermWithoutTrue`]).
     Written,
     /// A frontend's condition slot ([`ConditionSlot`], an equation's `requires`): as
     /// [`Self::Written`], and an `\equals{Bool, R}(P, true)` with `P` not a term (as k-rust's
@@ -3923,8 +3960,14 @@ pub(crate) fn internalize_predicate_reading(
             definition.internalize_variable(variable, sort_parameters)?,
             Arc::new(predicate(body)?),
         )),
-        // A term read as a predicate states that it is `true`, which says something only of a
-        // Boolean term.
+        // A term read as a predicate states that it is `true`. At a sort the definition hooks
+        // `BOOL.Bool` that `true` is the Boolean (kk:t405-hook-attribute D), and the predicate is
+        // `Predicate::Term`. At a `SortBool` declared without the hook, `true` is the sort's
+        // domain value of that text, a value with no hook, and the predicate is read as written:
+        // the equality of the term and that value, an equality of hookless values, which holds
+        // by identity and is otherwise left to the equality's own reading. A `SortBool` that
+        // declares no domain values has no such value, so the term states nothing there, and a
+        // term of any other sort says nothing as a predicate.
         pattern if is_term_pattern(pattern) => {
             let term = term(pattern)?;
             let sort = term.sort();
@@ -3932,7 +3975,10 @@ pub(crate) fn internalize_predicate_reading(
                 reading,
                 PredicateReading::Conjunct | PredicateReading::Unchecked
             );
-            if !any_sort && !sort.is_builtin(k_rust_kore::names::BuiltinSort::Bool) {
+            if any_sort || definition.reads_as(&sort, crate::term::DomainKind::Bool) {
+                return Ok(Predicate::Term(term));
+            }
+            if !sort.is_builtin(k_rust_kore::names::BuiltinSort::Bool) {
                 return Err(DefinitionError::RulePattern(
                     RulePatternError::NonBoolTermAsPredicate {
                         sort: Box::new(crate::externalize::sort(&sort)),
@@ -3941,7 +3987,24 @@ pub(crate) fn internalize_predicate_reading(
                     },
                 ));
             }
-            Ok(Predicate::Term(term))
+            let truth = kore::Pattern::DomainValue {
+                sort: crate::externalize::sort(&sort),
+                value: "true".into(),
+            };
+            match definition.internalize_term_with_validation(
+                &truth,
+                sort_parameters,
+                injection_role,
+            ) {
+                Ok(truth) => Ok(Predicate::Equals(term, truth)),
+                Err(DefinitionError::SortWithoutDomainValues { .. }) => Err(
+                    DefinitionError::RulePattern(RulePatternError::UnhookedBoolTermWithoutTrue {
+                        axiom: None,
+                        sentence: None,
+                    }),
+                ),
+                Err(error) => Err(error),
+            }
         }
         kore::Pattern::Next { .. } => Err(DefinitionError::RulePattern(
             RulePatternError::UnsupportedPredicate("next"),
@@ -4098,10 +4161,15 @@ pub(crate) fn term_connective(component: &kore::Pattern) -> Option<&'static str>
 }
 
 /// Whether `\equals(left, right)` is a frontend's encoding of the condition "`P` holds": one
-/// operand the Boolean `true` and the other not a term, `true` on the right as k-rust's compiler
-/// and the pinned frontend write it, or on the left as pyk's `mlEqualsTrue` writes it.
+/// operand `\dv{SortBool{}}("true")` and the other not a term, `true` on the right as k-rust's
+/// compiler and the pinned frontend write it, or on the left as pyk's `mlEqualsTrue` writes it.
+///
+/// The encoding is read as the `\iff` of `P` and `true` read as a predicate, which needs no hook:
+/// at a `SortBool` hooked `BOOL.Bool` that is `true = true` of the Boolean, and at a `SortBool`
+/// without the hook it is the equality of the hookless value `true` with itself
+/// (`internalize_predicate_reading`), which holds by identity; either way the `\iff` is `P`.
 fn is_condition_encoding(left: &kore::Pattern, right: &kore::Pattern) -> bool {
-    fn is_true(pattern: &kore::Pattern) -> bool {
+    let is_true = |pattern: &kore::Pattern| {
         matches!(
             pattern,
             kore::Pattern::DomainValue {
@@ -4109,7 +4177,7 @@ fn is_condition_encoding(left: &kore::Pattern, right: &kore::Pattern) -> bool {
                 value,
             } if name == "SortBool" && arguments.is_empty() && value.as_utf8().ok() == Some("true")
         )
-    }
+    };
     (is_true(right) && !is_term_pattern(left)) || (is_true(left) && !is_term_pattern(right))
 }
 

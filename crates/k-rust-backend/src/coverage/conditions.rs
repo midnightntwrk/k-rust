@@ -36,7 +36,7 @@ use crate::{
     simplify::{SimplificationOptions, simplify_predicates_with_solver, simplify_with_solver},
     smt::NoSolver,
     substitution::{Substitution, substitute},
-    term::{Term, TermKind, Variable, names::rule_variable_definition_name},
+    term::{DomainKind, Term, TermKind, Variable, names::rule_variable_definition_name},
 };
 
 /// The records a run keeps per rule unless the request says otherwise
@@ -621,6 +621,16 @@ pub(super) fn is_boolean(term: &Term) -> bool {
         .is_builtin(k_rust_kore::names::BuiltinSort::Bool)
 }
 
+/// Whether `literal` is the domain value `value` of `SortBool` as written, compared without
+/// building one: `Term::bool` checks its kind against the definition in scope, and at a `SortBool`
+/// declared without its hook the text is no Boolean. The skeleton names the guard's written
+/// shape; whether the text is a Boolean is the evaluation's to read ([`Evaluation`]).
+pub(super) fn is_boolean_literal(literal: &Term, value: bool) -> bool {
+    matches!(literal.kind(), TermKind::DomainValue { sort, value: text }
+        if sort.is_builtin(k_rust_kore::names::BuiltinSort::Bool)
+            && text.as_utf8().ok() == Some(if value { "true" } else { "false" }))
+}
+
 /// A term of the condition evaluated under the instance: its record, and the term its parent
 /// is rebuilt from (the simplified term; the instance where the evaluation failed; none where
 /// it found the term undefined or was stopped, so that the parent evaluates the instance
@@ -682,6 +692,12 @@ fn equals_literal(literal: bool, value: Truth) -> Truth {
 }
 
 impl Evaluation<'_> {
+    /// Whether `term` is the Boolean `value`: its literal at a `SortBool` the definition hooks
+    /// `BOOL.Bool` (kk:t405-hook-attribute D).
+    fn is_boolean_value(&self, term: &Term, value: bool) -> bool {
+        self.definition.reads_as(&term.sort(), DomainKind::Bool) && is_boolean_literal(term, value)
+    }
+
     /// Every conjunct of `requires` evaluated under the instance, isolated from the run
     /// ([`super::isolated`]) with a budget of `record_polls` polls, and whether the evaluation
     /// read a value the definition leaves open.
@@ -723,7 +739,9 @@ impl Evaluation<'_> {
             Predicate::Equals(left, right) => {
                 for (literal, operand) in [(right, left), (left, right)] {
                     for value in [true, false] {
-                        if is_boolean(operand) && *literal == Term::bool(value) {
+                        if self.definition.reads_as(&operand.sort(), DomainKind::Bool)
+                            && is_boolean_literal(literal, value)
+                        {
                             return equals(value, operand);
                         }
                     }
@@ -795,8 +813,20 @@ impl Evaluation<'_> {
             let evaluated = self.operand(term);
             let value = match &evaluated.value {
                 RecordedValue::Undefined => Truth::Undefined,
-                _ if evaluated.term.as_ref() == Some(&Term::bool(true)) => Truth::True,
-                _ if evaluated.term.as_ref() == Some(&Term::bool(false)) => Truth::False,
+                _ if evaluated
+                    .term
+                    .as_ref()
+                    .is_some_and(|term| self.is_boolean_value(term, true)) =>
+                {
+                    Truth::True
+                }
+                _ if evaluated
+                    .term
+                    .as_ref()
+                    .is_some_and(|term| self.is_boolean_value(term, false)) =>
+                {
+                    Truth::False
+                }
                 _ => Truth::Undecided,
             };
             let node = ConditionNode::Atom(ConditionAtom {
@@ -981,6 +1011,11 @@ impl Evaluation<'_> {
     /// `true` where the first holds, `false` where the second does, undefined where both are
     /// refuted (a defined `Bool` is one of the two), and undecided otherwise.
     fn truth(&self, term: &Term) -> (Truth, Option<Term>) {
+        // A term of a sort without the hook `BOOL.Bool` (a `SortBool` declared without it
+        // included) is no Boolean, and `true` is no value of its sort.
+        if !self.definition.reads_as(&term.sort(), DomainKind::Bool) {
+            return (Truth::Undecided, Some(term.clone()));
+        }
         let empty = Substitution::new();
         let equals = |literal: bool| {
             self.predicate_truth(
