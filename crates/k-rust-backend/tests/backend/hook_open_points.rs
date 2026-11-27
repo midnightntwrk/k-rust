@@ -3444,6 +3444,20 @@ mod set_overlap_readings {
   symbol dropI{}(SortISet{}) : SortC{} [constructor{}()]
   symbol oneI{}(SortISet{}) : SortC{} [constructor{}()]
   symbol got{}(SortInt{}) : SortC{} [constructor{}()]
+  sort SortT{} []
+  symbol tag{}(SortInt{}, SortInt{}) : SortT{} [constructor{}()]
+  hooked-sort SortTSet{}
+    [hook{}("SET.Set"), unit{}(tsetUnit{}()), element{}(tsetItem{}()), concat{}(tsetConcat{}())]
+  hooked-symbol tsetUnit{}() : SortTSet{} [function{}(), total{}(), hook{}("SET.unit")]
+  hooked-symbol tsetItem{}(SortT{}) : SortTSet{} [function{}(), total{}(), hook{}("SET.element")]
+  hooked-symbol tsetConcat{}(SortTSet{}, SortTSet{}) : SortTSet{}
+    [function{}(), hook{}("SET.concat"), assoc{}(), comm{}(), idem{}()]
+  symbol dropT{}(SortTSet{}) : SortC{} [constructor{}()]
+  symbol builtT{}(SortTSet{}) : SortC{} [constructor{}()]
+  axiom{} \rewrites{SortC{}}(
+    \and{SortC{}}(dropT{}(tsetConcat{}(tsetItem{}(tag{}(\dv{SortInt{}}("1"), X:SortInt{})),
+      R:SortTSet{})), \top{SortC{}}()),
+    builtT{}(R:SortTSet{})) [label{}("drop-t")]
   axiom{} \rewrites{SortC{}}(
     \and{SortC{}}(dropK{}(setConcat{}(setItem{}(inj{SortInt{}, SortKItem{}}(X:SortInt{})),
       R:SortSet{})), \top{SortC{}}()),
@@ -3850,5 +3864,108 @@ mod set_overlap_readings {
         for mode in [ReadingMode::Default, ReadingMode::Strict] {
             assert_eq!(run(&definition, &library, mode), split, "{mode:?}");
         }
+    }
+
+    /// `drop-t`'s pattern `dropT({tag(1, X)} R)` against `dropT({tag(2, 5), tag(3, 6)})`: the
+    /// element `tag(1, X)` is no instance of either subject element, so no reading gives a
+    /// match. Under `hook-carries` and `dedup` an instance of the pattern's set holds its element
+    /// (or is `\bottom`, under `hook-carries`), while the subject's set, of two different
+    /// constructor terms and no rest, is the set of those two in every reading. So the rule is
+    /// refuted without reading hook-at-declared-sort: the run is stuck at the start in strict,
+    /// default and every Explore mode, recording no reading, needing no point and recording no
+    /// gap. The contrast: against `dropT({tag(1, 5), tag(3, 6)})` the element takes `tag(1, 5)`
+    /// and `R` the other element only under `hook-carries` (under `dedup` `R` may hold
+    /// `tag(1, 5)` again), so a strict run stops at `drop-t`, naming the point, and a default
+    /// run steps, recording the reading.
+    #[test]
+    fn a_set_pattern_element_no_subject_element_matches_refutes_in_every_reading() {
+        let definition = definition();
+        let tag =
+            |key: i64, value: i64| format!("tsetItem{{}}(tag{{}}({}, {}))", int(key), int(value));
+        let subject = |first: i64| {
+            format!(
+                "dropT{{}}(tsetConcat{{}}({}, {}))",
+                tag(first, 5),
+                tag(3, 6)
+            )
+        };
+        let refuted = subject(2);
+        let start = printed(&definition, &refuted);
+        let stuck = |result: &k_rust_backend::rewrite::ExecutionResult| {
+            result.leaves.len() == 1
+                && matches!(
+                    result.leaves[0].halt_reason,
+                    k_rust_backend::rewrite::HaltReason::Stuck
+                )
+        };
+        let pattern = || Pattern {
+            term: internal_term(&definition, &refuted),
+            constraints: Vec::new(),
+        };
+        for mode in [ReadingMode::Strict, ReadingMode::Default] {
+            let result = crate::support::execute_checking_explore(
+                &definition,
+                pattern(),
+                ExecutionOptions {
+                    reading_mode: mode,
+                    ..ExecutionOptions::default()
+                },
+                &k_rust_backend::smt::NoSolver,
+            );
+            assert_eq!(
+                leaves(&result),
+                [(start.clone(), vec![], vec![], None)],
+                "{mode:?}"
+            );
+            assert!(
+                stuck(&result),
+                "{mode:?}: {:?}",
+                result.leaves[0].halt_reason
+            );
+        }
+        let assignments: [&[(&str, &str)]; 4] = [
+            &[],
+            &[CARRIES],
+            &[(POINT.parameter, "dedup")],
+            &[(POINT.parameter, "rest")],
+        ];
+        for assignment in assignments {
+            let (result, needed, gaps) = crate::support::execute_explored(
+                &definition,
+                pattern(),
+                ExecutionOptions::default(),
+                assignment,
+            );
+            assert_eq!(
+                (leaves(&result), needed, gaps.len()),
+                (vec![(start.clone(), vec![], vec![], None)], None, 0),
+                "{assignment:?}"
+            );
+            assert!(
+                stuck(&result),
+                "{assignment:?}: {:?}",
+                result.leaves[0].halt_reason
+            );
+        }
+
+        let matching = subject(1);
+        assert_eq!(
+            run(&definition, &matching, ReadingMode::Strict),
+            [(
+                printed(&definition, &matching),
+                vec![],
+                vec![],
+                Some(("drop-t".to_owned(), POINT))
+            )]
+        );
+        assert_eq!(
+            run(&definition, &matching, ReadingMode::Default),
+            [(
+                printed(&definition, &format!("builtT{{}}({})", tag(3, 6))),
+                vec![],
+                vec![CARRIES],
+                None
+            )]
+        );
     }
 }

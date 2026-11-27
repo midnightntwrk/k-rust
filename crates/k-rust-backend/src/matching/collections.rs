@@ -571,7 +571,7 @@ fn solve_term_pair_as_bound(
 /// both sides undecided ([`UndecidedReason::SharedVariables`]), the pair is matched with the
 /// pattern's occurrences renamed apart ([`match_sharing_subject_variables`]). The answer then
 /// depends on the pair's terms, not on which names they share.
-fn match_collection_part(
+pub(super) fn match_collection_part(
     mode: MatchMode,
     definition: &BackendDefinition,
     pattern: &Term,
@@ -1419,21 +1419,54 @@ fn solve_set_pair(
     // common elements and opaque chunks cancel, the pattern's elements take distinct subject
     // elements, and its rest the subject's elements left. At a Set sort other than the
     // library's that is the reading `hook-carries` (`super::elements_read_distinct`), which is
-    // asked only where an instance of a side, as it was given, may hold an element twice.
+    // asked only where an instance of a side, as it was given, may hold an element twice. A
+    // pattern element held by no element of a subject that may hold none twice refutes the pair
+    // in every reading, and is asked first ([`element_held_by_no_subject_element`]); each pair is
+    // tried under the bindings so far, without narrowing, which could bind the subject.
     let concat = &pattern_definition.symbols.concat;
-    if (set_side_may_repeat(
-        pattern_elements.len(),
-        pattern_elements.symbolic_keys(),
-        original_pattern_rest.as_ref(),
-        concat,
-    ) || set_side_may_repeat(
+    let subject_may_repeat = set_side_may_repeat(
         subject_elements.len(),
         subject_elements.symbolic_keys(),
         original_subject_rest.as_ref(),
         concat,
-    )) && !super::elements_read_distinct(&pattern_definition)
+    );
+    if subject_may_repeat
+        || set_side_may_repeat(
+            pattern_elements.len(),
+            pattern_elements.symbolic_keys(),
+            original_pattern_rest.as_ref(),
+            concat,
+        )
     {
-        return Solved::undecided();
+        if !subject_may_repeat
+            && original_subject_rest.is_none()
+            && narrowing.is_none()
+            && pattern_definition.set_kind.repeat_open_point().is_some()
+            && element_held_by_no_subject_element(
+                pattern_elements.iter(),
+                &subject_elements,
+                |element, candidate| {
+                    matches!(
+                        solve_term_pair(
+                            mode,
+                            definition,
+                            solution.clone(),
+                            element,
+                            candidate,
+                            &mut None,
+                            depth,
+                        ),
+                        PairSolution::NoSolution
+                    )
+                },
+            )
+            .is_some()
+        {
+            return Solved::complete(Vec::new());
+        }
+        if !super::elements_read_distinct(&pattern_definition) {
+            return Solved::undecided();
+        }
     }
     // The elements both sides hold syntactically cancel: each pattern element is sought in the
     // subject's tree, and the subject's other elements are that tree with the found ones
@@ -1874,6 +1907,36 @@ pub(super) fn set_side_may_repeat(
         Some(rest) => elements > 0 || is_opaque_concat(rest, concat),
         None => elements >= 2 && symbolic > 0,
     }
+}
+
+/// A fixed element of a set pattern that is the value of no element of the subject, a set with
+/// no rest none of whose instances holds an element twice ([`set_side_may_repeat`]): it is held
+/// syntactically by no subject element, and each subject element is constructor-like where it
+/// is (two syntactically different constructor-like terms denote different values) or one that
+/// `refutes` the element against (no instance of the element is an instance of it).
+///
+/// Such an element refutes the set match whatever hook-at-declared-sort reads, so the matcher
+/// refutes it there without reading the point. Every reading gives a set of the subject's shape
+/// one value, the set of its elements' values (kk:t207-hook-result-sort (3), the concatenation
+/// where no instance is shared). An instance of the pattern whose elements and rest share
+/// nothing has the value holding each of its fixed elements, in every reading too. Under
+/// `hook-carries` an instance that shares one is `\bottom`, which matches nothing; under
+/// `dedup` it is the set of the values of either part, which holds each fixed element as well.
+/// So in both a match makes each fixed element's value some subject element's, which this
+/// element's is not. Under `rest` the value of an instance that shares one is an element of the
+/// sort the interpretation chooses, or nothing; the refutation takes it to match nothing.
+pub(super) fn element_held_by_no_subject_element<'p>(
+    pattern_elements: impl IntoIterator<Item = &'p Term>,
+    subject_elements: &Items<Term>,
+    mut refutes: impl FnMut(&Term, &Term) -> bool,
+) -> Option<&'p Term> {
+    pattern_elements.into_iter().find(|element| {
+        subject_elements.search(element).is_err()
+            && subject_elements.iter().all(|candidate| {
+                (element.attributes().constructor_like && candidate.attributes().constructor_like)
+                    || refutes(element, candidate)
+            })
+    })
 }
 
 /// The items of a set or map pattern whose parts [`merge_free_parts`] reads.

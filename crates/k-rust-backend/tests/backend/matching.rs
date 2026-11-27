@@ -2240,6 +2240,67 @@ fn a_frame_beside_an_element_at_another_set_sort_is_bound_only_under_hook_carrie
     assert_eq!(scope.opened(), None);
 }
 
+/// `{c} REST` against `{a, b}`, all three distinct domain values, at a Set sort that is not the
+/// library's: the subject denotes the set of `a` and `b` in every reading of
+/// hook-at-declared-sort, and an instance of the pattern holds `c` under `hook-carries` and
+/// `dedup` alike (or is `\bottom`, under `hook-carries`), so the match is refuted on `c` without
+/// reading the point: in no scope, and in a default, a strict and each Explore scope, none of
+/// which records a reading, stops, needs the point or records a gap. The contrast: `{a} REST`
+/// against the same subject binds `REST` to `{b}` only under `hook-carries` (under `dedup` it
+/// may be `{a, b}`), so a strict scope stops at the point and a default one records the reading.
+#[test]
+fn an_element_no_subject_element_holds_refutes_a_set_match_in_every_reading() {
+    use k_rust_backend::open_point::{Assignment, OpenPoint, ReadingMode, ReadingScope};
+    let element = |value: &str| domain_value(Sort::simple("SetElement"), value);
+    let rest = variable("REST", Sort::simple("SetSort"));
+    let other = other_set_definition();
+    let matched = |fixed: &str| {
+        let pattern = Term::set(
+            other.clone(),
+            vec![element(fixed)],
+            Some(Term::variable(rest.clone())),
+        );
+        let subject = Term::set(other.clone(), vec![element("a"), element("b")], None);
+        match_terms(MatchMode::Rewrite, &sort_graph(), &pattern, &subject)
+    };
+    let refuted = |result: &MatchResult| matches!(result, MatchResult::Failed(FailReason::KeyNotFound(key)) if *key == element("c"));
+
+    let result = matched("c");
+    assert!(refuted(&result), "{result:?}");
+    let mut modes = vec![ReadingMode::Default, ReadingMode::Strict];
+    modes.push(ReadingMode::explore(Assignment::empty()));
+    for reading in ["hook-carries", "dedup", "rest"] {
+        modes.push(ReadingMode::explore(
+            Assignment::empty()
+                .with(OpenPoint::HOOK_AT_DECLARED_SORT.parameter, reading)
+                .expect("a reading of the point"),
+        ));
+    }
+    for mode in modes {
+        let scope = ReadingScope::enter(mode);
+        let result = matched("c");
+        assert!(refuted(&result), "{mode:?}: {result:?}");
+        assert_eq!(scope.readings(), [], "{mode:?}");
+        assert_eq!(scope.opened(), None, "{mode:?}");
+        assert_eq!(scope.needed(), None, "{mode:?}");
+        assert_eq!(scope.gaps(), [], "{mode:?}");
+    }
+
+    let scope = ReadingScope::enter(ReadingMode::Strict);
+    assert!(matches!(matched("a"), MatchResult::Indeterminate { .. }));
+    assert_eq!(scope.opened(), Some(OpenPoint::HOOK_AT_DECLARED_SORT));
+    drop(scope);
+    let scope = ReadingScope::enter(ReadingMode::Default);
+    assert_eq!(
+        matched("a"),
+        MatchResult::Success(Substitution::from([(
+            rest.clone(),
+            Term::set(other.clone(), vec![element("b")], None)
+        )]))
+    );
+    assert_eq!(scope.readings(), [carries()]);
+}
+
 #[test]
 fn reports_duplicate_map_keys() {
     let definition = map_definition();

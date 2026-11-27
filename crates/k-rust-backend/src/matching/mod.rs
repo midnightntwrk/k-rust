@@ -75,8 +75,9 @@ pub(crate) use collections::{
 pub(crate) use collections::cancel_common_opaque_chunks;
 use collections::{
     CommonKeys, MapRemainder, PairRemainder, PatternMapRemainder, binds_each_key_once,
-    find_common_elements, find_common_keys, is_opaque_concat, list_update_cannot_match,
-    pair_prefix, pair_suffix, prepend, set_side_may_repeat,
+    element_held_by_no_subject_element, find_common_elements, find_common_keys, is_opaque_concat,
+    list_update_cannot_match, match_collection_part, pair_prefix, pair_suffix, prepend,
+    set_side_may_repeat,
 };
 
 use std::{
@@ -2420,8 +2421,12 @@ impl<'a> Matcher<'a> {
         // `{a, B}` where `B = a`. Where no instance of either side may hold an element twice
         // (`collections::set_side_may_repeat`) every reading agrees, and so it does where the
         // pattern fixes no element and has a rest, which takes the whole subject, and where the
-        // two sides are the same closed set. Elsewhere, unless `hook-carries` is read, the pair
-        // stays undecided, which the collection solver answers alike.
+        // two sides are the same closed set. A pattern element held by no element of a subject
+        // that may hold none twice refutes the match in every reading
+        // (`collections::element_held_by_no_subject_element`), and is asked first; the pairs are
+        // tried apart from this problem, under its bindings so far, unless those are a
+        // sufficient instance only (`tentative_arguments`). Elsewhere, unless `hook-carries` is
+        // read, the pair stays undecided, which the collection solver answers alike.
         let concat = &definition.symbols.concat;
         let pattern_symbolic = pattern_elements
             .iter()
@@ -2431,19 +2436,41 @@ impl<'a> Matcher<'a> {
             && subject_rest.is_none()
             && found.pattern_only.is_empty()
             && pattern_elements.len() == subject_elements.len();
+        let subject_may_repeat = set_side_may_repeat(
+            subject_elements.len(),
+            subject_elements.symbolic_keys(),
+            subject_rest.as_ref(),
+            concat,
+        );
         let may_overlap = !(pattern_elements.is_empty() && pattern_rest.is_some())
             && !same_closed_set
-            && (set_side_may_repeat(
-                pattern_elements.len(),
-                pattern_symbolic,
-                pattern_rest.as_ref(),
-                concat,
-            ) || set_side_may_repeat(
-                subject_elements.len(),
-                subject_elements.symbolic_keys(),
-                subject_rest.as_ref(),
-                concat,
-            ));
+            && (subject_may_repeat
+                || set_side_may_repeat(
+                    pattern_elements.len(),
+                    pattern_symbolic,
+                    pattern_rest.as_ref(),
+                    concat,
+                ));
+        if may_overlap
+            && !subject_may_repeat
+            && subject_rest.is_none()
+            && !self.tentative_arguments
+            && definition.set_kind.repeat_open_point().is_some()
+            && let Some(element) = element_held_by_no_subject_element(
+                &found.pattern_only,
+                subject_elements,
+                |element, candidate| {
+                    self.definition.is_some_and(|backend| {
+                        matches!(
+                            match_collection_part(self.mode, backend, element, candidate).0,
+                            MatchResult::Failed(_)
+                        )
+                    })
+                },
+            )
+        {
+            return Err(FailReason::KeyNotFound(element.clone()));
+        }
         if may_overlap && !elements_read_distinct(&definition) {
             let pattern_elements = self.unalias_elements(pattern_elements)?;
             return self.defer(
