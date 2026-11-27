@@ -1362,8 +1362,8 @@ misunderstanding = "kk:t451-collection-member-order's reading rest is taken at (
     => evStop(unsupported(ticketHook()))'''
 
 [[mutation]]
-id = "t451-choice-greatest-taken"
-misunderstanding = "kk:t451-collection-member-order's value-order is read with choice giving the greatest member under the order, greatest-first's statement carried from integers to every member (against the registry's decided default value-order: the least member). The edits are at choicePick's rules for a next member less and greater than the one held (kore.k section 12b): the greater is taken in place of the less. native/controls/c423-nd-t451-choice-written-order kills it (choice of k(2), k(1) is k(1) under the default; taken, k(2)), and so do c422-nd-t451-choice-numerals (k(9)) and c424-nd-t451-map-choice (k(2))"
+id = "nd-choice-greatest-in-kore-order"
+misunderstanding = "A probe, no reading: choice at a Set or Map of two or more members gives the greatest member under the order kore.k names (../SCHEMA.md 2.3's order of patterns on named values, k(10) before k(9) and k(1) before k(2)), against the registry's decided default value-order of kk:t451-collection-member-order, the least member under that order. It is not t451's reading greatest-first, which speaks of a collection of integers and their numeric order and leaves other members as rest leaves them: the controls choose among constructor terms k(n), whose order here is that of their arguments' strings, not of integers, and integer members, which reach choice under an injection, are not read yet. The edits are at choicePick's rules for a next member less and greater than the one held (kore.k section 12b): the greater is taken in place of the less. native/controls/c423-nd-t451-choice-written-order kills it (choice of k(2), k(1) is k(1) under the default; taken, k(2)), and so do c422-nd-t451-choice-numerals (k(9)) and c424-nd-t451-map-choice (k(2))"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule choicePick(_, N:KorePattern, Ms, ordLt) => choiceFold(N, Ms)'''
