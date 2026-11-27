@@ -302,8 +302,12 @@ pub fn is_known_row(name: &str) -> bool {
 /// krust's disposition at a row, in the form of the registry's typed `krust` field.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Disposition {
-    /// krust answers the row's point as its decided reading (or its policy's pick), or, at an
-    /// undecided row, takes no reading there in any mode.
+    /// krust answers the row's point as its decided reading (or its policy's pick); at a row
+    /// whose default is `rest`, which names no value, it concludes only what holds under every
+    /// interpretation, recording `rest` where a step reads the point
+    /// (replaceat-empty-off-range) and nothing where no step does
+    /// (function-application-without-equation); at an undecided row, it takes no reading there
+    /// in any mode.
     Follows,
     /// krust refuses the step at the row's point, and the refusal names the row
     /// ([`refusal_rows`]).
@@ -401,6 +405,11 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "literal.rs reads residue and records it (OpenPoint::MINT_LITERAL_OUT_OF_RANGE)",
     ),
     row(
+        "cell-below-its-collection",
+        "weaker",
+        "krust answers the row wherever it builds the one-instance form and withholds elsewhere, contradicting nothing: definition::BackendDefinition::canonical_injection makes inj{C, Y}(c) YItem(c) at a Set or List cell collection and, at a Map one, the binding of the key the definition's one key equation (f(cell(X1, ..., Xn)) = Xi, found by shape) states, and inj{C, T}(c) above Y inj{Y, T} of that collection, wherever the internalizer, the matcher or the unifier builds or meets it; an instance whose key is not computed (a variable, a function application, no key equation or several) keeps its injection, which the matcher, the unifier and match_injection_equality (Withheld: simplify, KEQUAL, definedness) leave open against its collection, and which is not constructor-like (SymbolAttributes::cell_collection_instance), so the context-free truth of an equation (rewrite::predicates::predicate_truth, predicate_root_truth) leaves a ground one open against its collection too, at any depth (every term holding a ground kept injection, a configuration included, is then not constructor-like, so it is not taken as defined, as unequal to another constructor-like term, or as concrete for a rule's concrete/symbolic side condition by the syntactic readings); recording nothing",
+    ),
+    row(
         PRIORITY_NOT_A_NUMERAL,
         "refuses",
         "rule::RuleAttributes::parse refuses at load every axiom whose priority attribute states no decimal numeral of digits only (empty, another string, sort parameters, no argument or several, no string literal), naming this row (AxiomError::PriorityNotANumeral; following unstated is ticket krust-priority-unstated-follows)",
@@ -412,13 +421,13 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     ),
     row(
         "equation-nonexecutable-beside-owise",
-        "follows",
-        "undecided: simplify::scan stops at open(equation-nonexecutable-beside-owise) in every mode (OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE)",
+        "weaker",
+        "simplify::scan reads in-order where an owise equation applies and a non-executable sibling may, records it, and blocks the owise equation, keeping the application unevaluated (OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE); strict mode stops there; the sibling's own value, which in-order gives, is not computed",
     ),
     row(
         "function-application-without-equation",
         "follows",
-        "undecided: a partial application with no equation keeps an opaque definedness obligation the successor carries (definedness.rs, rewrite::apply), taking no reading; a cycle stops with EvaluationCycle",
+        "rest names no value and no answer rests on it: a partial application no equation fixes keeps an opaque definedness obligation the successor carries (definedness.rs, rewrite::apply), which holds under every interpretation, so no reading is taken or recorded and strict mode has no step to stop at; a cycle stops with EvaluationCycle",
     ),
     row(
         "int-pow-negative",
@@ -447,13 +456,13 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     ),
     row(
         "bytes-negative-start",
-        "follows",
-        "undecided: builtin::bytes stops at open(bytes-negative-start) at replaceAtBytes in every mode; memsetBytes is the unsupported-hook refusal naming this row, which takes no reading either",
+        "weaker",
+        "builtin::bytes reads no-value at replaceAtBytes and records it (OpenPoint::BYTES_NEGATIVE_START, absent_at_open_point); memsetBytes has no evaluator and is the unsupported-hook refusal naming this row",
     ),
     row(
         "replaceat-empty-off-range",
         "follows",
-        "undecided: builtin::bytes stops at open(replaceat-empty-off-range) in every mode (OpenPoint::REPLACEAT_EMPTY_OFF_RANGE)",
+        "builtin::bytes reads rest at replaceAtBytes of an empty src off range and records it (OpenPoint::REPLACEAT_EMPTY_OFF_RANGE, empty_off_range): rest names no value, so nothing is computed and the application stays unevaluated with its definedness unknown, which holds under every interpretation; strict mode stops there",
     ),
     row(
         "rangemap-off-domain",
@@ -692,10 +701,6 @@ pub const BLOCKED: &[BlockedRow] = &[
     BlockedRow {
         row: "overload-uncovered-arguments",
         problem: "overload-equal, unrecorded: Matcher::resolve_overloads lifts both sides to a common overload (covered arguments equal), and where none lifts matcher_root_policy refutes an overloaded root against a rigid one or another constructor (refutes_roots, refutes_another_symbol; Clash::OverloadFamily, open question Q2), with no open-point check",
-    },
-    BlockedRow {
-        row: "cell-below-its-collection",
-        problem: "apart, not the default one-cell-collection, unrecorded: inj{XCell, XCellSet}(c) stays an injection; a rule's collection pattern is refuted against it by term::head::compare_roots (DifferentSymbols) and, under inj into KItem, by Matcher::may_be_injected_from (DifferentSorts)",
     },
     // The next three are removed by krust-plain-t491-recorded's land commit, together with their
     // PENDING_ROWS lines.

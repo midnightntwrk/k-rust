@@ -519,7 +519,6 @@ fn the_blocked_rows_are_exactly_the_known_ones() {
         blocked,
         [
             "overload-uncovered-arguments",
-            "cell-below-its-collection",
             // Removed by krust-plain-t491-recorded's land commit, together with their
             // PENDING_ROWS lines.
             "total-attribute-meaning",
