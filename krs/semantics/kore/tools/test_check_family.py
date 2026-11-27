@@ -130,22 +130,20 @@ class Run(unittest.TestCase):
                     os.environ[k] = v
         return out.getvalue()
 
-    def test_no_entry_carries_one(self):
-        self.write('t01-x')
+    def test_a_package_elsewhere_requires_none(self):
+        self.write('t01-x', 'steps')
         self.write('t02-y')
         self.assertFalse(check.families_required(self.root))
         out = self.main()
-        self.assertIn('families: skipped: no entry of the package carries a family', out)
+        self.assertIn('families: skipped: the package is not krs/semantics/kore', out)
         self.assertNotIn('no family', out)
 
-    def test_one_entry_carries_one(self):
-        self.write('t01-x', 'steps')
+    def test_the_catalogue_itself_requires_one(self):
+        # Keyed on the path (k-rust-a8, 2026-11-27): the package above tools/ always requires a
+        # family, whatever its entries carry, so stripping every family cannot switch it off.
+        own = os.path.dirname(os.path.dirname(os.path.realpath(check.__file__)))
+        self.assertTrue(check.families_required(own))
         d = self.write('t02-y')
-        self.assertTrue(check.families_required(self.root))
-        out = self.main()
-        self.assertNotIn('families: skipped', out)
-        self.assertIn('t02-y: FAIL schema: no family', out)
-        self.assertNotIn('t01-x: FAIL schema', out)
         ok, line, _, _ = check.check_entry(d, check.index_of(self.root))
         self.assertNotIn('no family', line)
         ok, line, _, _ = check.check_entry(d, check.index_of(self.root), family_required=True)

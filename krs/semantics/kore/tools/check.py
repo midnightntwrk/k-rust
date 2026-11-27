@@ -2120,12 +2120,12 @@ def index_of(package):
 
 
 def families_required(package):
-    """Whether every entry must carry a family: some entry of the package carries the key."""
-    for d in entries_of(package):
-        entry, _ = load(d)
-        if isinstance(entry, dict) and FAMILY in entry:
-            return True
-    return False
+    """Whether every entry must carry a family: the package is this tool's own catalogue
+    (krs/semantics/kore, the directory above tools/). Keyed on the path, not on the entries, so
+    stripping every family cannot switch the requirement off (k-rust-a8, 2026-11-27); a package
+    built elsewhere, as the tests' fixtures are, does not require it."""
+    own = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+    return os.path.realpath(package) == own
 
 
 def krust():
@@ -2243,7 +2243,7 @@ def main(args, package=PACKAGE):
     parameters = parameters_of(package)
     family_required = families_required(package)
     if not family_required:
-        print('families: skipped: no entry of the package carries a family, so none is required '
+        print('families: skipped: the package is not krs/semantics/kore, so no family is required '
               '(SCHEMA.md 2.1, "The families")')
     registry = open_points_path(package)
     open_points, fault = load_open_points(registry)
