@@ -83,11 +83,10 @@ fn open_rules() -> String {
 /// - `lh(I)`, the same with `I %Int 0`, which a false ceil lemma over the hooked `%Int` states
 ///   defined.
 fn ends(mutations: &[(&str, &str)], function: Function) -> (String, String, String) {
-    let flow = format!(
-        "[spec]\nentry = \"open.k\"\nmain_module = \"OPEN\"\nsyntax_module = \
+    let flow = "[spec]\nentry = \"open.k\"\nmain_module = \"OPEN\"\nsyntax_module = \
                 \"OPEN-SYNTAX\"\n\n[budget]\nmax_depth = 4\n\n[[program]]\nid = \
                 \"five\"\nfile = \"programs/five.open\"\n"
-    );
+        .to_owned();
     let function = f_rules(function);
     let specification = format!(
         "{}  syntax Exp ::= keep(Int) | mid(Int) | fork(Int) | forks(Int) | deep(Int) | \
