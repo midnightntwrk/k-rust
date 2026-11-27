@@ -3304,6 +3304,9 @@ fn kequal(
                     .map(|equal| bool_term(equal != negate)));
             }
             Some(InjectionEquality::Distinct) => return Ok(Some(bool_term(negate))),
+            // A cell and its collection (`cell-below-its-collection`): the two items may be one
+            // value though their roots differ, so they are not compared by root either.
+            Some(InjectionEquality::Withheld) => return Ok(None),
             Some(InjectionEquality::Unknown) | None => {
                 // Items of sorts that may share values: compare the injected operands, which
                 // separates two certified normal forms of different heads.
@@ -3428,7 +3431,9 @@ fn evaluate_equality_by_roots(
                         | InjectionEquality::Split(left, right),
                     ) => pending.push((left, right)),
                     Some(InjectionEquality::Distinct) => return Some(false),
-                    Some(InjectionEquality::Unknown) | None => undecided = true,
+                    Some(InjectionEquality::Unknown | InjectionEquality::Withheld) | None => {
+                        undecided = true;
+                    }
                 }
             }
             (TermKind::DomainValue { .. }, TermKind::DomainValue { .. }) => {
