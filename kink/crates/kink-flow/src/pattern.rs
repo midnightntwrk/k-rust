@@ -1858,7 +1858,8 @@ impl Searcher {
 
     /// A SET or MAP concatenation in `term` whose operands certainly share an element or a key,
     /// where the term has no value because of it (`CollectionLaws::overlap`): such a
-    /// concatenation is undefined (kk:t35-set-concat-overlap), and so is every application it is
+    /// concatenation is undefined (kk:t35-set-concat-overlap for a SET's, kk:t36-map-concat for a
+    /// MAP's, even where the shared key is bound to one value), and so is every application it is
     /// an argument of, applications being strict. The search starts at `term` and goes on only
     /// through applications, so that every concatenation it reports is reached from `term`
     /// through applications alone: at each one that is a term (applications, domain values and
