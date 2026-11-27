@@ -72,10 +72,11 @@ catalogue, is recorded twice, is its point's default or a policy pick, or is tak
 fault, and fails the run. A default (or a policy's picks) whose conditions hold with every
 alternative killed or recorded-no-mutation, at least one recorded, is covered-with-recorded (a8), a
 status of its own that lists the recorded alternatives. A mutant takes a reading
-where its id is the reading's mutant name (--mutant-name) or where the prose route reads a claim
-in its misunderstanding
-(`<kk:entry or tNNN>'s reading <name> taken as the ruling` or `... is taken`); an evidence mutant
-(its misunderstanding leads `An evidence mutant of kk:<entry>`) takes no reading and is listed
+where its id is the reading's mutant name (--mutant-name), or that name and `-<site>`, one
+hyphen-free word (a8, KDINTEG Q1); a reading so taken is killed, for every rule above, only where
+every mutant that takes it is killed. One mutant alone takes its reading by its misunderstanding
+(eq-nonexec-in-order, kk:t214-eq-nonexec-owise#in-order: the restricted prose route, which the
+DECIDE4 slice deletes). An evidence mutant, `<tNNN>-<what>-evidence`, takes no reading and is listed
 apart, covered iff killed. A READINGS.toml row covers nothing.
   premcheck  a DEFAULTS.toml row of the wrong form, disagreeing with the registry or the entry, or
              naming a control directory that does not exist, fails the run; a decided registry row
@@ -1382,14 +1383,15 @@ def mutation_ids(package):
 # The rule (k-rust-a8, graph v75). A default reading (its point's [default] reading) is
 # covered-by-default iff (i) a row of native/DEFAULTS.toml cites it (PREMCHECK: the row names its
 # entry, parameter, point and reading id, and agrees with the registry's decided row and the entry's
-# [default]) and (ii) every other reading of its point has a mutant that takes it and that kink.lock
-# records killed. A default is never covered by a mutant of its own. Any other reading id is
-# covered-by-mutant where a mutant that takes it is killed. A policy default (a8, graph v79) covers
-# its picks iff a policy row cites it, every reading it never picks has a killed mutant, and each
-# pick has a control in the row (pick-without-control otherwise); a pick's own mutant covers nothing.
-# A mutant takes a reading where its id is the reading's mutant name (mutant_name), or where the
-# prose route says so (prose_route). A READINGS row covers nothing: it is reported for the ids a
-# control's hypothesis block names.
+# [default]) and (ii) every other reading of its point has mutants that take it, each of which
+# kink.lock records killed. A default is never covered by a mutant of its own. Any other reading id
+# is covered-by-mutant where it has mutants and every one is killed (a8, KDINTEG Q1: "any killed"
+# before). A policy default (a8, graph v79) covers its picks iff a policy row cites it, every
+# reading it never picks has its mutants all killed, and each pick has a control in the row
+# (pick-without-control otherwise); a pick's own mutant covers nothing. A mutant takes a reading
+# where its id is the reading's mutant name (mutant_name) or that name and one site (takes), or, for
+# the one id PROSE_ROUTE keeps, where the restricted prose route says so (prose_route). A READINGS
+# row covers nothing: it is reported for the ids a control's hypothesis block names.
 # That the labels of a DEFAULTS.toml row are rules of kore.k is checked through the napi binding by
 # native/tools/defaults.ts, never here: the coverage is a function of the TOML alone.
 NATIVE = 'native'
@@ -1603,55 +1605,80 @@ def default_policy(entry, point):
     return None
 
 
-# --- the prose route (to be deleted when the KD slices finish renaming) ---------------------------
-# Today a mutant may take a reading by its misunderstanding text, not its name, and an evidence
-# mutant is told by its misunderstanding's leading phrase: MUTATIONS.toml has no field for either,
-# and kink-flow admits no other key. Everything that reads a misunderstanding is prose_route; with
-# it deleted, a mutant takes a reading by its mutant name alone and no mutant is an evidence mutant.
-#
-# A claim: `<ref>'s reading <name>` then one of CLAIM_ENDS, <ref> the entry's kk: id (kk:<entry>/
-# <point> at an entry of several points) or its number, with no id character before <ref> (t10's is
-# not inside t410's).
+# --- mutant names (a8, KDINTEG Q1, 2026-11-28) ---------------------------------------------------
+# A mutant takes a reading by its name alone: <tNNN>[-<point>]-<reading>-taken (mutant_name), or
+# that name and one site, `-<site>` with <site> one hyphen-free word (SITE_FORM), where several edits
+# of kore.k each take the one reading (t410-priority-larger-taken and
+# t410-priority-larger-taken-equation). A reading is covered by its mutants only where every mutant
+# that takes it is killed: a site left alive is a place kore.k still answers the reading.
+SITE_FORM = re.compile(r'[a-z0-9]+\Z')
+# An evidence mutant (a8, MUTCHECK-2; named by its suffix since KDINTEG Q1): an alternative some
+# evidence supports (a tool's behaviour, a document's plain wording) that is no reading of the
+# catalogue text, so it has no reading id. Its id is <tNNN>-<what>-evidence, <tNNN> its entry's
+# number; it must be killed and counts toward no reading's coverage.
+EVIDENCE = '-evidence'
+
+
+def takes(mid, name):
+    """Whether the mutant mid takes the reading whose mutant name is `name`: mid is the name, or the
+    name and one hyphen-free site word."""
+    return mid == name or (mid.startswith(name + '-') and bool(SITE_FORM.match(mid[len(name) + 1:])))
+
+
+def taken_base(mid):
+    """The reading's mutant name a -taken mutant id carries (its id less a site), or None where the
+    id is of neither form."""
+    if mid.endswith(TAKEN):
+        return mid
+    base, _, site = mid.rpartition('-')
+    return base if base.endswith(TAKEN) and SITE_FORM.match(site) else None
+
+
+def evidence_entry(mid, numbers):
+    """The kk: id of the entry an evidence mutant <tNNN>-<what>-evidence is of: the one entry of
+    number tNNN; None where no entry, or several, have it, or <what> is empty."""
+    num, _, rest = mid.partition('-')
+    if not rest[:-len(EVIDENCE)] or not rest.endswith(EVIDENCE):
+        return None
+    ids = numbers.get(num, [])
+    return f'kk:{ids[0]}' if len(ids) == 1 else None
+
+
+# --- the prose route, restricted (to be deleted by the DECIDE4 slice) -----------------------------
+# a8, KDINTEG Q1 (a): one mutant still takes its reading by its misunderstanding text, not its name:
+# eq-nonexec-in-order takes kk:t214-eq-nonexec-owise#in-order. The DECIDE4 slice makes that reading
+# t214's decided default and deletes this route when it lands; until then the route reads that one
+# mutant's text for that one id, and no other mutant claims anything but by its name. A claim:
+# `<ref>'s reading <name>` then one of CLAIM_ENDS, <ref> the entry's kk: id or its number, with no id
+# character before <ref> (t10's is not inside t410's).
+PROSE_ROUTE = {'eq-nonexec-in-order': 'kk:t214-eq-nonexec-owise#in-order'}
 CLAIM_ENDS = (' taken as the ruling', ' is taken')
-# An evidence mutant (a8, MUTCHECK-2): an alternative some evidence supports (a tool's behaviour, a
-# document's plain wording) that is no reading of the catalogue text, so it has no reading id. Its
-# misunderstanding starts `An evidence mutant of kk:<entry>`, the entry's id followed by no id
-# character.
-EVIDENCE_LEAD = 'An evidence mutant of kk:'
 ID_CHARACTERS = '-:/'
 
 
-def prose_route(mutations, catalogue_ids, reading_refs):
-    """(claims, evidence) from the misunderstandings: claims, mutant id -> the reading ids its text
-    claims; evidence, mutant id -> the kk: id of the entry an evidence mutant cites (None where its
-    lead names no entry of the catalogue). `reading_refs` lists (reading id, refs, reading name).
-    An evidence mutant claims nothing."""
-    claims, evidence = {}, {}
+def prose_route(mutations, reading_refs):
+    """mutant id -> the reading ids its text claims, for PROSE_ROUTE's mutant and id alone.
+    `reading_refs` lists (reading id, refs, reading name)."""
+    claims = {}
 
-    def at_boundary(text, at, length):
-        before = at == 0 or not (text[at - 1].isalnum() or text[at - 1] in ID_CHARACTERS)
-        end = at + length
-        after = end == len(text) or not (text[end].isalnum() or text[end] in ID_CHARACTERS)
-        return before, after
+    def after_boundary(text, at):
+        return at == 0 or not (text[at - 1].isalnum() or text[at - 1] in ID_CHARACTERS)
 
     for mid, text in mutations:
-        if text.startswith(EVIDENCE_LEAD):
-            evidence[mid] = None
-            for eid in catalogue_ids:
-                lead = f'{EVIDENCE_LEAD}{eid}'
-                if text.startswith(lead) and at_boundary(text, 0, len(lead))[1]:
-                    evidence[mid] = f'kk:{eid}'
+        if mid not in PROSE_ROUTE:
             continue
         for hypothesis, refs, reading in reading_refs:
+            if hypothesis != PROSE_ROUTE[mid]:
+                continue
             for ref in refs:
                 for end in CLAIM_ENDS:
                     phrase = f"{ref}'s reading {reading}{end}"
                     at = text.find(phrase)
-                    while at >= 0 and not at_boundary(text, at, len(phrase))[0]:
+                    while at >= 0 and not after_boundary(text, at):
                         at = text.find(phrase, at + 1)
                     if at >= 0:
                         claims.setdefault(mid, set()).add(hypothesis)
-    return claims, evidence
+    return claims
 
 
 # --- PREMCHECK: native/DEFAULTS.toml --------------------------------------------------------------
@@ -1920,20 +1947,21 @@ def reading_coverage(package, registry=None):
                         'policy_pick': reading in policy_picks(entry, point),
                         'mutant_name': name, 'readings_row': hypothesis in rows,
                         'controls': sorted(blocks.get(hypothesis, ()))})
-    claims, evidence = prose_route(mutations, [e['id'] for e in loaded], refs_of)
+    evidence = {mid: evidence_entry(mid, numbers) for mid, _ in mutations if mid.endswith(EVIDENCE)}
+    claims = prose_route(mutations, refs_of)
     takers = {}
     for mid, _ in mutations:
-        if mid in evidence:
-            continue
         for h in claims.get(mid, ()):
             takers.setdefault(h, []).append(mid)
     for row in ids:
         for mid, _ in mutations:
-            if mid == row['mutant_name'] and mid not in evidence and mid not in takers.get(row['id'], []):
+            if takes(mid, row['mutant_name']) and mid not in evidence and mid not in takers.get(row['id'], []):
                 takers.setdefault(row['id'], []).append(mid)
     for row in ids:
         row['mutants'] = [m for m, _ in mutations if m in takers.get(row['id'], [])]
         row['killed'] = [m for m in row['mutants'] if m in killed]
+        # a8 (KDINTEG Q1): a reading is covered by its mutants only where every one is killed
+        row['all_killed'] = bool(row['mutants']) and len(row['killed']) == len(row['mutants'])
     records, record_faults = unmutated_check(unmutated, ids)
     if unmutated_fault:
         record_faults.insert(0, unmutated_fault)
@@ -1941,7 +1969,7 @@ def reading_coverage(package, registry=None):
     def covered(row, alternatives, labels, **extra):
         """A default or policy pick whose conditions hold: covered-by-default where every alternative
         is killed, covered-with-recorded where some are recorded-no-mutation instead (a8), listed."""
-        recorded = [r['id'] for r in alternatives if not r['killed'] and r['id'] in records]
+        recorded = [r['id'] for r in alternatives if not r['all_killed'] and r['id'] in records]
         row['status'] = COVERED_WITH_RECORDED if recorded else COVERED_BY_DEFAULT
         if recorded:
             row['recorded_alternatives'] = recorded
@@ -1968,9 +1996,9 @@ def reading_coverage(package, registry=None):
                 why.append('no citing rule (native/DEFAULTS.toml)')
             unpicked = [r for r in ids if r['entry'] == row['entry'] and r['point'] == row['point']
                         and not r['policy_pick']]
-            never = [r['id'] for r in unpicked if not r['killed'] and r['id'] not in records]
+            never = [r['id'] for r in unpicked if not r['all_killed'] and r['id'] not in records]
             if never:
-                why.append(f'readings the policy never picks without a killed mutant: {", ".join(never)}')
+                why.append(f'readings the policy never picks without every mutant killed: {", ".join(never)}')
             if policy is not None:
                 bare = [p for p in policy['picks'] if not policy[CONTROLS][p]]
                 if bare:
@@ -1988,13 +2016,13 @@ def reading_coverage(package, registry=None):
                            f'({PENDING_SOURCE})')
             else:
                 why.append('no citing rule (native/DEFAULTS.toml)')
-            bare = [r['id'] for r in alternatives if not r['killed'] and r['id'] not in records]
+            bare = [r['id'] for r in alternatives if not r['all_killed'] and r['id'] not in records]
             if bare:
-                why.append(f'alternatives without a killed mutant: {", ".join(bare)}')
+                why.append(f'alternatives without every mutant killed: {", ".join(bare)}')
             if not why:
                 covered(row, alternatives, None)
                 continue
-        elif row['killed']:
+        elif row['all_killed']:
             row['status'] = f'{COVERED_BY_MUTANT}({", ".join(row["killed"])})'
             row['killers'] = {m: killed[m] for m in row['killed']}
             continue
@@ -2004,14 +2032,14 @@ def reading_coverage(package, registry=None):
                 row['waived'] = held
             for ticket in dict.fromkeys(held.values()):
                 why.append(f'{waived_why(ticket)}: {", ".join(m for m, t in held.items() if t == ticket)}')
-            rest = [m for m in row['mutants'] if m not in held]
+            rest = [m for m in row['mutants'] if m not in held and m not in killed]
             if rest:
                 why.append(f'mutant without killer: {", ".join(rest)}')
         else:
             why.append('no-mutant')
         row['status'] = f'{UNCOVERED}({"; ".join(why)})'
     expected = {r['id']: r['mutant_name'] for r in ids}
-    # each mutant's taken ids (by name or by prose), in the ids' order
+    # each mutant's taken ids (by name, or by the restricted prose route), in the ids' order
     taken_by = {}
     for row in ids:
         for mid in row['mutants']:
@@ -2021,9 +2049,10 @@ def reading_coverage(package, registry=None):
         if mid in evidence:
             continue
         claimed = taken_by.get(mid, [])
-        if mid.endswith(TAKEN):
+        base = taken_base(mid)
+        if base is not None:
             names = sorted({expected[h] for h in claimed})
-            if names != [mid]:
+            if names != [base]:
                 mismatched.append({'mutant': mid, 'claims': claimed, 'rule_names': names})
         elif claimed:
             other_claimers.append({'mutant': mid, 'claims': claimed,

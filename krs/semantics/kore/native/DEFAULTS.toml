@@ -48,7 +48,7 @@
 
 # kore.k section 2, ruleNum; section 6, eqDecidedNum. Alternative priority-larger:
 # t410-priority-larger-taken (c6-t424-6-inside, c121-kdprio-owise-above-two) and, at equation
-# axioms, t410-equation-priority-larger (c9-t425-two-priorities).
+# axioms, t410-priority-larger-taken-equation (c9-t425-two-priorities).
 [[default]]
 entry = "kk:t410-two-priority-attributes"
 parameter = "rule-with-two-priorities"
@@ -115,7 +115,7 @@ integer-power = ["c118-kdefaults-t202-unit-base"]
 no-value = ["c119-kdefaults-t208-no-value"]
 
 # kore.k section 3. Alternatives: stated-laws-only, t396-stated-laws-only-taken (c125) and, at the
-# apart fact, t396-stated-laws-only-apart (waived, ticket NOMODEL); no-confusion is recorded in
+# apart fact, t396-stated-laws-only-taken-apart (waived, ticket NOMODEL); no-confusion is recorded in
 # UNMUTATED.toml.
 [[default]]
 entry = "kk:t396-ctor-attribute-alone"

@@ -1436,7 +1436,7 @@ module KORE-NATIVE
   //   spanOf(M): the least and the largest of candsOf(M), as Ints (the span above).
   //   leastOf(Sp) and mostOf(Sp): the least and the largest of a span. mostOf is read by no rule
   //     of kore.k as written; the mutations that take a form's largest number (MUTATIONS.toml,
-  //     t410-priority-larger-taken and t410-equation-priority-larger-taken) write it.
+  //     t410-priority-larger-taken and t410-priority-larger-taken-equation-taken) write it.
   // Attributes that state one number twice ("40" and "040") are that number, of no form.
   syntax Set  ::= candsOf(Num) [function, total, symbol(candsOf)]
   syntax Span ::= spanOf(Num)  [function, total, symbol(spanOf)]
@@ -1911,7 +1911,7 @@ module KORE-NATIVE
   // The alternatives: stated-laws-only states neither fact at a symbol whose terms the unit law,
   // unitOf's unitLaw(E), equates with others of its sort, and both elsewhere; it is two mutations,
   // one per rule: t396-stated-laws-only-taken (no one-way fact there, rule t396-one-way) and
-  // t396-stated-laws-only-apart (no apart fact where either symbol is such, rule t396-apart).
+  // t396-stated-laws-only-taken-apart (no apart fact where either symbol is such, rule t396-apart).
   // no-confusion states what the default states but no junk, which no rule here reads, so it
   // changes no rule and has no mutation (native/UNMUTATED.toml).
   syntax Bool ::= ctorOneWay(Map, Map, KoreSymbolId)               [function, total, symbol(ctorOneWay)]   // symbols, attributes
@@ -2639,7 +2639,7 @@ module KORE-NATIVE
   // numbers is of this form with 200 among the candidates (numOfMarks adds it to the Set, as for
   // rules, kk:t424-rewrite-owise-beside-another-priority (6)). The rule [t410-priority-default-
   // equation] is ruleNum's [t410-priority-default] for equations. The alternative priority-larger
-  // (mutation t410-equation-priority-larger: the span's largest).
+  // (mutation t410-priority-larger-taken-equation: the span's largest).
   //
   // kk:t425-eq-owise-beside-another-priority, parameter equation-owise-beside-priority, policy
   // least-candidate, picks priority-attribute (N < 200) and priority-owise (N > 200): owise{}()

@@ -250,7 +250,7 @@ class Default(unittest.TestCase):
                      verdict('t91-second-taken') + verdict('t91-third-taken', status='survived', killer=None)):
             p = Package([ONE], mutations=KILL_ALTERNATIVES[0], lock=lock, defaults=self.CITE)
             self.assertEqual(p.status(self.ID),
-                             'uncovered(alternatives without a killed mutant: kk:t91-one-point#third)')
+                             'uncovered(alternatives without every mutant killed: kk:t91-one-point#third)')
 
     def test_no_citing_rule(self):
         p = Package([ONE], mutations=KILL_ALTERNATIVES[0], lock=KILL_ALTERNATIVES[1])
@@ -285,7 +285,7 @@ class Default(unittest.TestCase):
         # right has one reading: nothing to kill
         self.assertEqual(p.status(right), 'covered-by-default')
         # at left rest is the alternative
-        self.assertEqual(p.status(left), 'uncovered(alternatives without a killed mutant: '
+        self.assertEqual(p.status(left), 'uncovered(alternatives without every mutant killed: '
                                          'kk:t92-several-points/left#rest)')
         p = Package([SEVERAL], mutations=mutation('t92-left-rest-taken', 'x'),
                     lock=verdict('t92-left-rest-taken'), defaults=cites)
@@ -486,7 +486,7 @@ class Policy(unittest.TestCase):
                            {'low': ['c9-low'], 'high': ['c9-high']})
         p = Package([POLICY_REST], controls=self.CONTROLS, defaults=cite)
         self.assertEqual(p.status('kk:t94-policy-rest#low'), 'uncovered(readings the policy never picks without '
-                                                             'a killed mutant: kk:t94-policy-rest#rest)')
+                                                             'every mutant killed: kk:t94-policy-rest#rest)')
         p = Package([POLICY_REST], controls=self.CONTROLS, defaults=cite,
                     mutations=mutation('t94-rest-taken', 'x'), lock=verdict('t94-rest-taken'))
         self.assertEqual(p.status('kk:t94-policy-rest#high'), 'covered-by-default')
@@ -581,7 +581,7 @@ class Family(unittest.TestCase):
     """An uncovered id's family: its entry's `family` (a8, graph v81), else unclassified; and, as a
     secondary detail, the PREMISES.toml families of the mutants at its point."""
     PREMISES = ('premises = ["ends", "order", "collections"]\n[mutations]\n'
-                't91-second-taken = ["collections", "ends"]\nsecond-wins = ["order"]\n')
+                't91-second-taken = ["collections", "ends"]\nt91-second-taken-site = ["order"]\n')
 
     @staticmethod
     def of(text, family):
@@ -624,9 +624,8 @@ class Family(unittest.TestCase):
                       '(native/PREMISES.toml, by the mutants at each point)', lines)
 
     def test_covered_ids_have_none(self):
-        text = "kk:t91-one-point's reading second taken as the ruling"
-        p = Package([self.of(ONE, 'collections')], mutations=mutation('second-wins', text),
-                    lock=verdict('second-wins'), premises=self.PREMISES)
+        p = Package([self.of(ONE, 'collections')], mutations=mutation('t91-second-taken-site', 'x'),
+                    lock=verdict('t91-second-taken-site'), premises=self.PREMISES)
         rows = {r['id']: r for r in p.report()['ids']}
         self.assertNotIn('family', rows['kk:t91-one-point#second'])
         self.assertNotIn('premise_families', rows['kk:t91-one-point#second'])
@@ -645,35 +644,49 @@ class Mutant(unittest.TestCase):
         p = Package([ONE], mutations=mutation('t91-second-taken', 'x'), lock=verdict('t91-second-taken'))
         self.assertEqual(p.status(self.ID), 'covered-by-mutant(t91-second-taken)')
 
-    def test_by_claim(self):
-        text = "kk:t91-one-point's reading second taken as the ruling"
-        p = Package([ONE], mutations=mutation('second-wins', text), lock=verdict('second-wins'))
-        self.assertEqual(p.status(self.ID), 'covered-by-mutant(second-wins)')
+    def test_a_claim_in_prose_takes_nothing(self):
+        # a8 (KDINTEG Q1): a mutant claims by its name alone, outside PROSE_ROUTE's one mutant
+        for text in ("kk:t91-one-point's reading second taken as the ruling", "(t91's reading second is taken)"):
+            p = Package([ONE], mutations=mutation('second-wins', text), lock=verdict('second-wins'))
+            self.assertEqual(p.status(self.ID), 'uncovered(no-mutant)')
 
-    def test_by_short_claim(self):
-        text = "(t91's reading second is taken)"
-        p = Package([ONE], mutations=mutation('second-wins', text), lock=verdict('second-wins'))
-        self.assertEqual(p.status(self.ID), 'covered-by-mutant(second-wins)')
+    def test_by_name_and_site(self):
+        p = Package([ONE], mutations=mutation('t91-second-taken', 'x') + mutation('t91-second-taken-equation', 'x'),
+                    lock=verdict('t91-second-taken') + verdict('t91-second-taken-equation'))
+        self.assertEqual(p.status(self.ID), 'covered-by-mutant(t91-second-taken, t91-second-taken-equation)')
 
-    def test_bare_mention_is_no_claim(self):
-        text = "t91's reading second, which the ruling leaves open"
-        p = Package([ONE], mutations=mutation('second-wins', text), lock=verdict('second-wins'))
-        self.assertEqual(p.status(self.ID), 'uncovered(no-mutant)')
+    def test_a_site_alone(self):
+        p = Package([ONE], mutations=mutation('t91-second-taken-apart', 'x'), lock=verdict('t91-second-taken-apart'))
+        self.assertEqual(p.status(self.ID), 'covered-by-mutant(t91-second-taken-apart)')
 
-    def test_short_claim_needs_a_boundary(self):
-        # t91's is not inside t191's
-        text = "t191's reading second taken as the ruling"
-        p = Package([ONE], mutations=mutation('second-wins', text), lock=verdict('second-wins'))
-        self.assertEqual(p.status(self.ID), 'uncovered(no-mutant)')
+    def test_every_site_must_be_killed(self):
+        # a site left alive is a place kore.k still answers the reading: not covered
+        p = Package([ONE], mutations=mutation('t91-second-taken', 'x') + mutation('t91-second-taken-equation', 'x'),
+                    lock=verdict('t91-second-taken'))
+        self.assertEqual(p.status(self.ID), 'uncovered(mutant without killer: t91-second-taken-equation)')
 
-    def test_point_needs_the_point_in_the_claim(self):
+    def test_a_default_needs_every_site_of_an_alternative_killed(self):
+        cited = cite('kk:t91-one-point', 'one-meaning', 'kk:t91-one-point#first')
+        p = Package([ONE], mutations=KILL_ALTERNATIVES[0] + mutation('t91-third-taken-apart', 'x'),
+                    lock=KILL_ALTERNATIVES[1], defaults=cited)
+        self.assertEqual(p.status('kk:t91-one-point#first'),
+                         'uncovered(alternatives without every mutant killed: kk:t91-one-point#third)')
+        p = Package([ONE], mutations=KILL_ALTERNATIVES[0] + mutation('t91-third-taken-apart', 'x'),
+                    lock=KILL_ALTERNATIVES[1] + verdict('t91-third-taken-apart'), defaults=cited)
+        self.assertEqual(p.status('kk:t91-one-point#first'), 'covered-by-default')
+
+    def test_a_site_is_one_hyphen_free_word(self):
+        for mid in ('t91-second-taken-two-words', 't91-second-taken-', 't91-second-takenx'):
+            p = Package([ONE], mutations=mutation(mid, 'x'), lock=verdict(mid))
+            self.assertEqual(p.status(self.ID), 'uncovered(no-mutant)', mid)
+
+    def test_point_needs_the_point_in_the_name(self):
         hid = 'kk:t92-several-points/left#rest'
-        text = "kk:t92-several-points's reading rest taken as the ruling"
-        p = Package([SEVERAL], mutations=mutation('rest-wins', text), lock=verdict('rest-wins'))
+        p = Package([SEVERAL], mutations=mutation('t92-rest-taken', 'x'), lock=verdict('t92-rest-taken'))
         self.assertEqual(p.status(hid), 'uncovered(no-mutant)')
-        text = "kk:t92-several-points/left's reading rest taken as the ruling"
-        p = Package([SEVERAL], mutations=mutation('rest-wins', text), lock=verdict('rest-wins'))
-        self.assertEqual(p.status(hid), 'covered-by-mutant(rest-wins)')
+        p = Package([SEVERAL], mutations=mutation('t92-left-rest-taken-site', 'x'),
+                    lock=verdict('t92-left-rest-taken-site'))
+        self.assertEqual(p.status(hid), 'covered-by-mutant(t92-left-rest-taken-site)')
 
     def test_without_killer(self):
         for lock in ('', verdict('t91-second-taken', status='survived', killer=None),
@@ -693,38 +706,78 @@ class Mutant(unittest.TestCase):
                                             'recorded-no-mutation': 0, 'uncovered': 3})
 
 
-class ProseRoute(unittest.TestCase):
-    """Everything read from a misunderstanding is prose_route's."""
-    REFS = [('kk:t91-one-point#second', ['kk:t91-one-point', 't91'], 'second')]
+T214 = '''id = "t214-eq-nonexec-owise"
+kind = "text"
+[ruling]
+status = "unsettled"
+[[reading]]
+name = "in-order"
+[[reading]]
+name = "outside-order"
+'''
 
-    def test_claims_and_evidence(self):
-        claims, evidence = check.prose_route(
-            [('a', "kk:t91-one-point's reading second is taken"),
-             ('b', 'An evidence mutant of kk:t91-one-point, no reading of its text'),
-             ('c', "An evidence mutant of kk:t91-one-point-more; kk:t91-one-point's reading second is taken"),
-             ('d', 'nothing')],
-            ['t91-one-point'], self.REFS)
-        self.assertEqual(claims, {'a': {'kk:t91-one-point#second'}})
-        # an evidence mutant claims nothing, and its lead names an entry whole or none
-        self.assertEqual(evidence, {'b': 'kk:t91-one-point', 'c': None})
+
+class ProseRoute(unittest.TestCase):
+    """The prose route, restricted to eq-nonexec-in-order's claim of kk:t214-eq-nonexec-owise#in-order
+    (a8, KDINTEG Q1 (a); the DECIDE4 slice deletes it)."""
+    ID = 'kk:t214-eq-nonexec-owise#in-order'
+    REFS = [(ID, ['kk:t214-eq-nonexec-owise', 't214'], 'in-order'),
+            ('kk:t214-eq-nonexec-owise#outside-order', ['kk:t214-eq-nonexec-owise', 't214'], 'outside-order'),
+            ('kk:t91-one-point#second', ['kk:t91-one-point', 't91'], 'second')]
+    CLAIM = "kk:t214-eq-nonexec-owise's reading in-order taken as the ruling"
+
+    def test_the_one_mutant_and_id(self):
+        claims = check.prose_route(
+            [('eq-nonexec-in-order', self.CLAIM + "; kk:t214-eq-nonexec-owise's reading outside-order is taken"),
+             ('a', "kk:t91-one-point's reading second is taken"),
+             ('b', self.CLAIM)], self.REFS)
+        self.assertEqual(claims, {'eq-nonexec-in-order': {self.ID}})
+
+    def test_its_claim_still_needs_its_text(self):
+        self.assertEqual(check.prose_route([('eq-nonexec-in-order', 'nothing')], self.REFS), {})
+        # t214's is not inside t1214's
+        self.assertEqual(check.prose_route([('eq-nonexec-in-order', "t1214's reading in-order is taken")],
+                                           self.REFS), {})
+
+    def test_covered_by_its_kill(self):
+        p = Package([T214], mutations=mutation('eq-nonexec-in-order', self.CLAIM), lock=verdict('eq-nonexec-in-order'))
+        report = p.report()
+        self.assertEqual({r['id']: r['status'] for r in report['ids']}[self.ID], 'covered-by-mutant(eq-nonexec-in-order)')
+        self.assertEqual([c['mutant'] for c in report['claimers_without_taken_suffix']], ['eq-nonexec-in-order'])
 
 
 class Evidence(unittest.TestCase):
-    TEXT = 'An evidence mutant of kk:t91-one-point, no reading of its text'
+    """An evidence mutant is named <tNNN>-<what>-evidence (a8, KDINTEG Q1 (b))."""
+    TEXT = 'no reading of its text'
 
     def test_listed_apart_and_covered_iff_killed(self):
-        p = Package([ONE], mutations=mutation('t91-library-taken', self.TEXT) + mutation('t91-other-taken', self.TEXT),
-                    lock=verdict('t91-library-taken') + verdict('t91-other-taken', status='survived', killer=None))
+        p = Package([ONE], mutations=mutation('t91-library-evidence', self.TEXT) + mutation('t91-other-evidence', self.TEXT),
+                    lock=verdict('t91-library-evidence') + verdict('t91-other-evidence', status='survived', killer=None))
         report = p.report()
         self.assertEqual(report['evidence_mutants'], {
-            't91-library-taken': {'entry': 'kk:t91-one-point', 'killed': True, 'status': 'covered'},
-            't91-other-taken': {'entry': 'kk:t91-one-point', 'killed': False, 'status': 'uncovered'}})
+            't91-library-evidence': {'entry': 'kk:t91-one-point', 'killed': True, 'status': 'covered'},
+            't91-other-evidence': {'entry': 'kk:t91-one-point', 'killed': False, 'status': 'uncovered'}})
         self.assertEqual(report['mismatched_taken_names'], [])
+        self.assertEqual(report['claimers_without_taken_suffix'], [])
 
     def test_never_takes_a_reading(self):
-        # its id is second's mutant name, and it still takes no reading
-        p = Package([ONE], mutations=mutation('t91-second-taken', self.TEXT), lock=verdict('t91-second-taken'))
-        self.assertEqual(p.status('kk:t91-one-point#second'), 'uncovered(no-mutant)')
+        # its name holds second's mutant name, and it still takes no reading
+        p = Package([ONE], mutations=mutation('t91-second-taken-evidence', self.TEXT),
+                    lock=verdict('t91-second-taken-evidence'))
+        report = p.report()
+        self.assertEqual({r['id']: r['status'] for r in report['ids']}['kk:t91-one-point#second'],
+                         'uncovered(no-mutant)')
+        self.assertIn('t91-second-taken-evidence', report['evidence_mutants'])
+
+    def test_its_entry_is_by_number(self):
+        p = Package([ONE], mutations=mutation('t95-library-evidence', self.TEXT) + mutation('t91-evidence', self.TEXT))
+        report = p.report()
+        self.assertIsNone(report['evidence_mutants']['t95-library-evidence']['entry'])
+        self.assertIsNone(report['evidence_mutants']['t91-evidence']['entry'])
+
+    def test_the_old_lead_is_no_evidence_mutant(self):
+        p = Package([ONE], mutations=mutation('t91-library-taken', 'An evidence mutant of kk:t91-one-point'))
+        self.assertEqual(p.report()['evidence_mutants'], {})
 
 
 class Ratchet(unittest.TestCase):
@@ -737,7 +790,7 @@ class Ratchet(unittest.TestCase):
                                    'stale': ['no baseline: native/READINGS-BASELINE.toml']})
 
     def test_written_baseline_has_no_fault_once_nodes_are_given(self):
-        p = Package([ONE], mutations=mutation('t91-second-taken', 'x') + mutation('t91-ev-taken', Evidence.TEXT),
+        p = Package([ONE], mutations=mutation('t91-second-taken', 'x') + mutation('t91-ev-evidence', Evidence.TEXT),
                     lock=verdict('t91-second-taken'))
         code, out = p.main(['--readings-baseline'])
         self.assertEqual(code, 0)
@@ -752,7 +805,7 @@ class Ratchet(unittest.TestCase):
         data = check.load_baseline(p.root)
         self.assertEqual(data['reading']['kk:t91-one-point#first'], {'status': 'uncovered', 'waits_on': 'H24'})
         self.assertEqual(data['reading']['kk:t91-one-point#second'], {'status': 'covered-by-mutant'})
-        self.assertEqual(data['evidence'], {'t91-ev-taken': {'status': 'uncovered'}})
+        self.assertEqual(data['evidence'], {'t91-ev-evidence': {'status': 'uncovered'}})
 
     def test_writer_keeps_strict_and_nodes(self):
         p = Package([ONE], baseline=self.baseline(
@@ -764,17 +817,17 @@ class Ratchet(unittest.TestCase):
         self.assertEqual(data['reading']['kk:t91-one-point#third']['waits_on'], 'S2')
 
     def test_faults_and_stale_rows(self):
-        p = Package([ONE], mutations=mutation('t91-third-taken', 'x') + mutation('t91-ev-taken', Evidence.TEXT),
+        p = Package([ONE], mutations=mutation('t91-third-taken', 'x') + mutation('t91-ev-evidence', Evidence.TEXT),
                     lock=verdict('t91-third-taken'), baseline=self.baseline(
                         '"kk:t91-one-point#first" = { status = "covered-by-default" }\n'
                         '"kk:t91-one-point#third" = { status = "uncovered", waits_on = "H24" }\n'
                         '"kk:t91-gone#x" = { status = "uncovered", waits_on = "H24" }\n',
-                        '"t91-ev-taken" = { status = "covered" }\n'))
+                        '"t91-ev-evidence" = { status = "covered" }\n'))
         report, seen = p.verdict()
         self.assertEqual(seen['faults'], [
             'kk:t91-one-point#first: covered-by-default in the baseline, uncovered now',
             'kk:t91-one-point#second: uncovered and not in the baseline (add it with the node it waits on)',
-            'evidence mutant t91-ev-taken: covered in the baseline, uncovered now'])
+            'evidence mutant t91-ev-evidence: covered in the baseline, uncovered now'])
         self.assertEqual(seen['stale'], ['kk:t91-one-point#third: uncovered, covered-by-mutant now',
                                             'kk:t91-gone#x: in the baseline, no reading id of the catalogue'])
         self.assertFalse(seen['strict'])
@@ -807,25 +860,24 @@ class Mismatch(unittest.TestCase):
         p = Package([ONE], mutations=mutation('t91-second-taken', 'x'))
         self.assertEqual(p.report()['mismatched_taken_names'], [])
 
-    def test_taken_name_off_the_rule(self):
-        text = "kk:t91-one-point's reading second taken as the ruling"
-        p = Package([ONE], mutations=mutation('second-wins-taken', text) + mutation('t91-third-taken', 'x'))
-        report = p.report()
-        self.assertEqual(report['mismatched_taken_names'],
-                         [{'mutant': 'second-wins-taken', 'claims': ['kk:t91-one-point#second'],
-                           'rule_names': ['t91-second-taken']}])
+    def test_a_site_name_on_the_rule(self):
+        p = Package([ONE], mutations=mutation('t91-second-taken', 'x') + mutation('t91-second-taken-equation', 'x'))
+        self.assertEqual(p.report()['mismatched_taken_names'], [])
 
     def test_taken_name_claiming_nothing(self):
-        p = Package([ONE], mutations=mutation('nothing-taken', 'x'))
+        # a -taken name, with a site or none, that is no reading's mutant name is off the rule
+        p = Package([ONE], mutations=mutation('nothing-taken', 'x') + mutation('t91-fourth-taken-apart', 'x')
+                    + mutation('t91-second-taken-two-words', 'x'))
         self.assertEqual(p.report()['mismatched_taken_names'],
-                         [{'mutant': 'nothing-taken', 'claims': [], 'rule_names': []}])
+                         [{'mutant': 'nothing-taken', 'claims': [], 'rule_names': []},
+                          {'mutant': 't91-fourth-taken-apart', 'claims': [], 'rule_names': []}])
 
-    def test_claimer_without_suffix_is_listed_apart(self):
+    def test_a_prose_claim_off_the_route_is_no_claimer(self):
         text = "kk:t91-one-point's reading second taken as the ruling"
         p = Package([ONE], mutations=mutation('second-wins', text))
         report = p.report()
         self.assertEqual(report['mismatched_taken_names'], [])
-        self.assertEqual([c['mutant'] for c in report['claimers_without_taken_suffix']], ['second-wins'])
+        self.assertEqual(report['claimers_without_taken_suffix'], [])
 
 
 class Report(unittest.TestCase):
@@ -891,7 +943,7 @@ class Waived(unittest.TestCase):
                     defaults=cite('kk:t91-one-point', 'one-meaning', 'kk:t91-one-point#first'),
                     flow=waiver('t91-third-taken'))
         self.assertEqual(p.status('kk:t91-one-point#first'),
-                         'uncovered(alternatives without a killed mutant: kk:t91-one-point#third)')
+                         'uncovered(alternatives without every mutant killed: kk:t91-one-point#third)')
 
     def test_a_policy_whose_unpicked_reading_is_waived(self):
         p = Package([POLICY_REST], mutations=mutation('t94-rest-taken', 'x'), lock=verdict('t94-rest-taken'),
@@ -900,14 +952,14 @@ class Waived(unittest.TestCase):
                                          ['low', 'high'], {'low': ['c1-low'], 'high': ['c2-high']}),
                     flow=waiver('t94-rest-taken'))
         self.assertEqual(p.status('kk:t94-policy-rest#low'),
-                         'uncovered(readings the policy never picks without a killed mutant: kk:t94-policy-rest#rest)')
+                         'uncovered(readings the policy never picks without every mutant killed: kk:t94-policy-rest#rest)')
         p.write('native/FLOW.toml', '')
         self.assertEqual(p.status('kk:t94-policy-rest#low'), 'covered-by-default')
 
     def test_waived_evidence_mutant_is_uncovered(self):
-        p = Package([ONE], mutations=mutation('t91-library-taken', Evidence.TEXT), lock=verdict('t91-library-taken'),
-                    flow=waiver('t91-library-taken'))
-        self.assertEqual(p.report()['evidence_mutants']['t91-library-taken'],
+        p = Package([ONE], mutations=mutation('t91-library-evidence', Evidence.TEXT), lock=verdict('t91-library-evidence'),
+                    flow=waiver('t91-library-evidence'))
+        self.assertEqual(p.report()['evidence_mutants']['t91-library-evidence'],
                          {'entry': 'kk:t91-one-point', 'killed': False, 'status': 'uncovered',
                           'waived': 'waived (ticket NOMODEL)'})
 
@@ -969,7 +1021,7 @@ class Unmutated(unittest.TestCase):
         p = Package([ONE], defaults=cite('kk:t91-one-point', 'one-meaning', 'kk:t91-one-point#first'),
                     unmutated=record('kk:t91-one-point#third'))
         self.assertEqual(p.status('kk:t91-one-point#first'),
-                         'uncovered(alternatives without a killed mutant: kk:t91-one-point#second)')
+                         'uncovered(alternatives without every mutant killed: kk:t91-one-point#second)')
 
     def test_with_recorded_still_needs_its_citing_rule(self):
         p = Package([ONE], mutations=mutation('t91-second-taken', 'x'), lock=verdict('t91-second-taken'),
@@ -1023,14 +1075,13 @@ class Unmutated(unittest.TestCase):
         self.assertEqual(report['counts']['recorded-no-mutation'], 1)
 
     def test_taken_by_a_mutant(self):
-        # its -taken mutant, killed, survived or waived, and a claimer by the prose route
-        claim = "kk:t91-one-point's reading second is taken"
+        # its -taken mutant, killed, survived or waived, and a mutant at a site of its name
         for mutations, lock, flow, mid in (
                 (mutation('t91-second-taken', 'x'), verdict('t91-second-taken'), None, 't91-second-taken'),
                 (mutation('t91-second-taken', 'x'), '', None, 't91-second-taken'),
                 (mutation('t91-second-taken', 'x'), verdict('t91-second-taken'), waiver('t91-second-taken'),
                  't91-second-taken'),
-                (mutation('second-wins', claim), '', None, 'second-wins')):
+                (mutation('t91-second-taken-site', 'x'), '', None, 't91-second-taken-site')):
             report, faults = self.faults(record(self.ID), mutations=mutations, lock=lock, flow=flow)
             self.assertEqual(faults, [f'UNMUTATED.toml [[unmutated]] 1: {self.ID} is taken by a mutant: {mid}'])
             self.assertNotEqual({r['id']: r['status'] for r in report['ids']}[self.ID], 'recorded-no-mutation')

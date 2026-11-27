@@ -147,7 +147,7 @@ cites = "kk:t405-hook-attribute"
 ticket = "KK-WAVE0-S2-DV"
 reason = "depends on c80-h1-unhooked-sortint's waived expectation (ticket KK-WAVE0-S2-DV) and expires with it: c80, the one program with a sort named SortInt, kills the mutant once its expectation holds, and until then counts towards no kill; by t405 [ruling.kore] (1) to (3) a sort is a hook's domain by its sort hook, never its name"
 
-# A survivor no program can kill yet (k-rust-a8's ruling, graph v85): t396-stated-laws-only-apart
+# A survivor no program can kill yet (k-rust-a8's ruling, graph v85): t396-stated-laws-only-taken-apart
 # withholds the apart fact of two constructor{}() symbols of a sort where one of them carries the
 # unit law, and every text where that changes kore.k's answer has no model under the decided
 # default (t396 [ruling.kore] (4), reason (5)). kore.k does not decide that a theory has no model at
@@ -157,7 +157,7 @@ reason = "depends on c80-h1-unhooked-sortint's waived expectation (ticket KK-WAV
 # which holds the tickets of unsupported answers). The waiver lapses once a program kills it.
 [[waiver]]
 check = "mutation"
-mutation = "t396-stated-laws-only-apart"
+mutation = "t396-stated-laws-only-taken-apart"
 cites = "kk:t396-ctor-attribute-alone"
 ticket = "NOMODEL"
 reason = "the mutant parts from the default constructors-for-sort only on texts with two constructor{}() symbols of one sort, one with the unit law, which have no model under the default by t396 [ruling.kore] (4) and reason (5); kore.k does not detect that no model, so no program states an end that tells the two apart; waits on NOMODEL, no-model detection under the decided defaults, as c72 and c73 detect it across t12's readings"
