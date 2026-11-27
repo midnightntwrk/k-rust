@@ -2443,6 +2443,16 @@ fn apply_rhs_alternative(
     // held and its result is built (`ComputedRuleAttributes::discharged_by`): a refuted or
     // undecided `requires` builds nothing, and decides none of them.
     crate::coverage::replay(&rule.computed_attributes.discharged_by);
+    // Where that discharge rested on kk:t491-anywhere-production-value#is-value, so does this
+    // construction: a strict run stops here, and the attempt names the parameter
+    // (`apply_rule_reporting`); an Explore run that does not assign it needs it; a default run
+    // took it before its first step. Under an assigned mutant the scope records a gap and the
+    // construction goes on, as work at a point the assignment leaves uncomputed does.
+    if rule.computed_attributes.discharge_rests_on_production_value {
+        let _ = crate::open_point::rests_on_load_reading(
+            crate::open_point::ANYWHERE_PRODUCTION_IS_VALUE,
+        );
+    }
     let rhs = substitute(&substitute(rhs, substitution), existential_substitution);
     let io = io.filter(|_| {
         pattern.constraints.is_empty()

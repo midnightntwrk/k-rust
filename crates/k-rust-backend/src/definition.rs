@@ -2585,7 +2585,7 @@ impl BackendDefinition {
                             // The equations the discharge applies or decides are what a run of
                             // the rule relies on in place of the obligations it removes
                             // (`crate::coverage`).
-                            let answered = crate::open_point::answered();
+                            let answered = crate::open_point::rested_mark();
                             let ((is_defined, coverage), stops) =
                                 crate::confluence::budgeted(|| {
                                     crate::coverage::collect(|| {
@@ -2596,7 +2596,12 @@ impl BackendDefinition {
                             // no reading, `crate::open_point`): whether the rule's terms are
                             // defined may rest on the point's reading, so it keeps its
                             // obligation, as a rule holding an open literal does.
-                            let withheld = crate::open_point::answered() != answered;
+                            let withheld = answered.answered_otherwise();
+                            // One that rested on a reading of the load itself
+                            // (`Self::load_readings`) stands, under that reading: the rule is
+                            // marked, and a run that does not take the reading stops at, or
+                            // needs, each step by it (`open_point::rests_on_load_reading`).
+                            let rested = answered.rested();
                             counts.budget_stops += usize::from(stops.budget_exhausted);
                             counts.stack_stops += usize::from(stops.stack_exhausted);
                             // A rule declared `preserves-definedness` had its obligation cleared
@@ -2613,6 +2618,7 @@ impl BackendDefinition {
                                 position,
                                 is_defined && !stops.any() && !declared && !open && !withheld,
                                 coverage,
+                                rested,
                             ));
                         }
                     }
@@ -2621,7 +2627,7 @@ impl BackendDefinition {
         }
         self.discharge_counts = counts;
 
-        for (index, priority, position, is_defined, coverage) in discharged {
+        for (index, priority, position, is_defined, coverage, rested) in discharged {
             if !is_defined {
                 continue;
             }
@@ -2638,6 +2644,7 @@ impl BackendDefinition {
             // keeps the coverage of that discharge.
             if !rule.computed_attributes.undefined_symbols.is_empty() {
                 rule.computed_attributes.discharged_by = Arc::new(coverage);
+                rule.computed_attributes.discharge_rests_on_production_value = rested;
             }
             // The declared attribute stays the author's claim; the discharge is recorded apart.
             rule.computed_attributes.definedness_discharged = true;
@@ -2823,9 +2830,11 @@ impl BackendDefinition {
     /// that row lands, krust records it under the orchestrator's ruling (c) of 2026-11-27. The
     /// answer is reached at load (the discharge of rewrite-rule definedness) and at run time
     /// alike, so the reading is recorded once, on the definition ([`Self::load_readings`]), and
-    /// every run over it takes it, rather than per discharge: the load's discharge withholds any
-    /// discharge during which an open point is answered (`discharge_rewrite_definedness`), and
-    /// this route answers none.
+    /// every default-mode run over it takes it. Where it is reached is asked of
+    /// `open_point::rests_on_load_reading`: the load answers by it and marks each rule whose
+    /// discharge rested on it (`ComputedRuleAttributes::discharge_rests_on_production_value`),
+    /// which does not withhold the discharge as another open point would; a strict run stops
+    /// there, naming the parameter, and an Explore run that does not assign it needs it.
     ///
     /// Such heads come from krust's from-source frontend, which emits `value-production` without
     /// a functional axiom where kompile writes `functional` and the axiom: a translation mutant
@@ -2847,6 +2856,13 @@ impl BackendDefinition {
                 } else {
                     self.instance_normal(term).is_some()
                 })
+            // At a head whose definedness no written sentence states, the answer is the reading
+            // kk:t491-anywhere-production-value#is-value: given where the work takes it, a stop
+            // or a need where it does not.
+            && (!symbol.attributes.owes_definedness()
+                || crate::open_point::rests_on_load_reading(
+                    crate::open_point::ANYWHERE_PRODUCTION_IS_VALUE,
+                ))
     }
 
     /// Whether the definition declares `symbol` a `value-production`: an application of it that

@@ -178,9 +178,11 @@ impl OpenPoint {
     /// head whose definedness no written sentence states reads `is-value`
     /// (`BackendDefinition::irreducible_application_is_defined`); a definition with such a head
     /// records the reading once, at load ([`crate::definition::BackendDefinition::load_readings`]),
-    /// and every run over it carries it ([`take_load_readings`]). The default is pending KCore's
-    /// registry row; until that row lands, krust records it under the orchestrator's ruling (c)
-    /// of 2026-11-27.
+    /// and every default-mode run over it carries it ([`take_load_readings`]). A strict run stops
+    /// at it, and an Explore run that does not assign it needs it, where a step rests on it: a
+    /// run-time use of the discharge, or a step by a rule whose definedness the load discharged
+    /// through it ([`rests_on_load_reading`]). The default is pending KCore's registry row; until
+    /// that row lands, krust records it under the orchestrator's ruling (c) of 2026-11-27.
     pub const ANYWHERE_PRODUCTION_VALUE: Self = Self {
         parameter: "anywhere-production-value",
     };
@@ -302,6 +304,13 @@ pub(crate) const DESCRIPTION: &str = "description";
 /// pending KCore's registry row, and krust records it under the orchestrator's ruling (c) of
 /// 2026-11-27 until that row lands.
 pub(crate) const IS_VALUE: &str = "is-value";
+/// `is-value` of `anywhere-production-value` ([`IS_VALUE`]), the reading the definedness
+/// discharge of an irreducible `value-production` application rests on at a head whose
+/// definedness no written sentence states ([`rests_on_load_reading`]).
+pub(crate) const ANYWHERE_PRODUCTION_IS_VALUE: ParameterReading = ParameterReading {
+    parameter: OpenPoint::ANYWHERE_PRODUCTION_VALUE.parameter,
+    reading: IS_VALUE,
+};
 /// The policy `stated-value-else-none` (kk:t202-int-pow-negative, kk:t208-int-powmod-negative,
 /// kk:t441-mint-division-by-zero):
 /// the reading that states a value where one of its picks states one at the instance, and
@@ -942,11 +951,12 @@ pub(crate) fn reading_free<R>(action: impl FnOnce() -> R) -> R {
 ///   the parameter another reading records a gap ([`GapCause::NotComputed`]): the load computed
 ///   its verdicts under the default only, so the run's ends are not the assignment's.
 /// - Strict mode, an Explore scope that does not assign the parameter, a withholding scope and
-///   no scope take none and stop nowhere: the load's verdicts were made before any run, and
-///   nothing here withdraws them. A strict run over such a definition therefore gives answers
-///   that may rest on the reading without naming it.
+///   no scope take none and stop nowhere here. A strict or Explore run stops instead, or needs
+///   the parameter, at each step that rests on the reading ([`rests_on_load_reading`]): a
+///   run-time use of the discharge the reading decides, or a step by a rule whose definedness
+///   the load discharged through it. A run that meets neither is not affected by the reading.
 ///
-/// Neither a stop nor an answered point is counted ([`answered`]): the readings are taken
+/// Neither a stop nor an answered point is counted here ([`answered`]): the readings are taken
 /// before any work of the run, so no cache of its work compares across them.
 pub(crate) fn take_load_readings(readings: &[ParameterReading]) -> Vec<ParameterReading> {
     if readings.is_empty() {
@@ -994,6 +1004,97 @@ pub(crate) fn take_load_readings(readings: &[ParameterReading]) -> Vec<Parameter
 pub(crate) fn note_load_readings(readings: &[ParameterReading]) {
     for reading in take_load_readings(readings) {
         crate::path_facts::note(crate::path_facts::PathFact::ParameterReading(reading));
+    }
+}
+
+thread_local! {
+    /// How often work on this thread rested on a reading of a definition's load
+    /// ([`rests_on_load_reading`]): the times it answered by the reading, and the times it
+    /// counted that as an answered point ([`answered`]) outside a run's scope.
+    static RESTED: std::cell::Cell<(u64, u64)> = const { std::cell::Cell::new((0, 0)) };
+}
+
+/// Whether work at a place that the reading `reading` of a definition's load decides
+/// ([`crate::definition::BackendDefinition::load_readings`]) answers by it, and so rests on it.
+/// The one such place today is the definedness discharge of an irreducible `value-production`
+/// application at a head whose definedness no written sentence states
+/// (`BackendDefinition::irreducible_application_is_defined`, [`ANYWHERE_PRODUCTION_IS_VALUE`]);
+/// a step by a rule whose definedness the load discharged through it asks too, since the step
+/// rests on that discharge.
+///
+/// - A default-mode run's scope answers by it and records nothing more: the run took the
+///   reading before its first step ([`take_load_readings`]), so every answer of the run already
+///   names it.
+/// - A strict or Explore run's scope answers as at any other point of the registry ([`answer`]):
+///   strict mode stops there, taking no reading (the `open(<parameter>)` halt, which a rule
+///   attempt reports as its own, `rewrite::apply`); an Explore scope that does not assign the
+///   parameter stops and records it as needed, one that assigns the reading takes it, and one
+///   that assigns another reading records a gap and does not answer by it.
+/// - No scope, the load's, and a withholding scope answer by it. The load computes its verdicts
+///   under the default reading and marks each rule whose discharge rested on it
+///   ([`RestedMark`]), which a run reads at each step by that rule. A withholding scope inside a
+///   strict run answers by it too, since the scope carries no mode of the run around it: work
+///   that must hold in every reading may rest on it there without naming it.
+///
+/// Outside a run's scope the answer counts as an answered point ([`answered`]), so that no
+/// cache keeps work that rested on it and serves it to work the load would then not see rest
+/// on it; [`RestedMark::answered_otherwise`] tells those counts apart from other points'.
+pub(crate) fn rests_on_load_reading(reading: ParameterReading) -> bool {
+    let point = OpenPoint {
+        parameter: reading.parameter,
+    };
+    let run = SCOPE.with_borrow(|scope| {
+        scope
+            .as_ref()
+            .filter(|record| record.answers_open)
+            .map(|record| record.mode)
+    });
+    let rests = match run {
+        Some(ReadingMode::Default) => true,
+        Some(_) => answer(point, &[reading]) == Answer::Read,
+        None => {
+            ANSWERED.set(ANSWERED.get().wrapping_add(1));
+            let (rested, answered) = RESTED.get();
+            RESTED.set((rested, answered.wrapping_add(1)));
+            true
+        }
+    };
+    if rests {
+        let (rested, answered) = RESTED.get();
+        RESTED.set((rested.wrapping_add(1), answered));
+    }
+    rests
+}
+
+/// A mark of the answers on this thread so far, and of how many of them rested on a reading of
+/// a definition's load ([`rested_mark`], [`rests_on_load_reading`]): the load's discharge of a
+/// rule's definedness reads one around each rule.
+pub(crate) struct RestedMark {
+    rested: (u64, u64),
+    answered: u64,
+}
+
+/// A mark of the answers on this thread so far ([`RestedMark`]).
+pub(crate) fn rested_mark() -> RestedMark {
+    RestedMark {
+        rested: RESTED.get(),
+        answered: ANSWERED.get(),
+    }
+}
+
+impl RestedMark {
+    /// Whether work since the mark answered by a reading of a definition's load.
+    pub(crate) fn rested(&self) -> bool {
+        RESTED.get().0 != self.rested.0
+    }
+
+    /// Whether work since the mark answered a point other than by resting on a reading of a
+    /// definition's load ([`answered`]): the load withholds a rule's discharge during which
+    /// one was, and not one that only rested on its own reading, which it marks instead.
+    pub(crate) fn answered_otherwise(&self) -> bool {
+        let answered = ANSWERED.get().wrapping_sub(self.answered);
+        let rested = RESTED.get().1.wrapping_sub(self.rested.1);
+        answered != rested
     }
 }
 
@@ -1616,5 +1717,75 @@ mod tests {
                 (OpenPoint::LIST_OFF_RANGE, GapCause::NotComputed),
             ]
         );
+    }
+
+    /// Work resting on a reading of a definition's load answers by it outside a run (the load),
+    /// where it is marked apart from other answered points, and in a default run, which took it
+    /// before its first step and records nothing more. A strict run stops there; an Explore run
+    /// needs it unassigned, takes it assigned, and records a gap under the mutant.
+    #[test]
+    fn work_resting_on_a_load_reading_answers_by_the_scope_it_runs_in() {
+        let point = OpenPoint::ANYWHERE_PRODUCTION_VALUE;
+        let reading = ANYWHERE_PRODUCTION_IS_VALUE;
+
+        let mark = rested_mark();
+        assert!(rests_on_load_reading(reading));
+        assert!(mark.rested());
+        assert!(
+            !mark.answered_otherwise(),
+            "the load's mark is no other point"
+        );
+        let other = rested_mark();
+        let _ = answer(OpenPoint::INT_POW_NEGATIVE, &[]);
+        assert!(!other.rested());
+        assert!(
+            other.answered_otherwise(),
+            "another point withholds the discharge"
+        );
+        {
+            let _withholding = ReadingScope::withholding();
+            let mark = rested_mark();
+            assert!(rests_on_load_reading(reading));
+            assert!(mark.rested() && !mark.answered_otherwise());
+        }
+
+        {
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            assert!(rests_on_load_reading(reading));
+            assert_eq!((scope.opened(), scope.readings()), (None, vec![]));
+        }
+        {
+            let scope = ReadingScope::enter(ReadingMode::Strict);
+            let before = stops();
+            assert!(!rests_on_load_reading(reading));
+            assert_eq!(scope.opened(), Some(point));
+            assert_eq!(stopped_since(&before), Some(point));
+        }
+        {
+            let scope = ReadingScope::enter(explore(&[]));
+            assert!(!rests_on_load_reading(reading));
+            assert_eq!((scope.opened(), scope.needed()), (Some(point), Some(point)));
+        }
+        {
+            let scope = ReadingScope::enter(explore(&[(point.parameter, IS_VALUE)]));
+            assert!(rests_on_load_reading(reading));
+            assert_eq!((scope.needed(), scope.readings()), (None, vec![reading]));
+        }
+        {
+            let scope = ReadingScope::enter(explore(&[(point.parameter, "may-denote-nothing")]));
+            assert!(!rests_on_load_reading(reading));
+            assert_eq!(
+                (scope.opened(), scope.needed(), scope.readings()),
+                (None, None, vec![])
+            );
+            assert_eq!(
+                scope.gaps(),
+                [ExploreGap {
+                    point,
+                    reading: "may-denote-nothing",
+                    cause: GapCause::NotComputed,
+                }]
+            );
+        }
     }
 }
