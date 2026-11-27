@@ -9304,7 +9304,11 @@ mod tests {
         }
         let committed = committed.expect("the step was run");
         let kept = sequential_alternatives_step(&ScriptedSolver::new([], Ok(Satisfiability::Sat)));
-        assert_eq!(rule_of(&kept), [committed.clone()], "{kept:#?}");
+        assert_eq!(
+            rule_of(&kept),
+            std::slice::from_ref(&committed),
+            "{kept:#?}"
+        );
         // `Unsat` on the committed rule's successor only; the other rule's successor, which the
         // step does not ask about, is then the step's.
         let dropped = sequential_alternatives_step(&ScriptedSolver::new(
