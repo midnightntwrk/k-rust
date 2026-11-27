@@ -355,6 +355,34 @@ def collNoJunk (c : Semantics) (k : CollSig) : KoreAML.P :=
   KoreAML.inhOf (sortP (c.sortName k.sort)) ⊆⊆
     .mu X (symP (c.symName k.unit) ⋁ KoreAML.appList (symP (c.symName k.concat)) [el, .svar X])
 
+/-- The equations of the declared parameters in `params` at sorted ground arguments.
+The answer uses the same lookup, raw-generator default and result-sort filter as evaluation. -/
+def parameterGraphs (c : Semantics) (params : List ParamSig) : Premises KoreAML.Sym := fun φ =>
+  ∃ (k : ParamSig) (vs : List GroundTerm),
+      k ∈ params ∧ c.sortsOf vs = some k.sig.args ∧
+      φ = (KoreAML.den (symApp c k.sig.name (GroundTerm.koreList c vs)) ≡
+        (match c.paramVal k.sig.name vs with
+          | some v => den c v
+          | none => ⊥))
+
+/-- The domain premises with the parameter-graph family restricted to the given declarations.
+Every other family is independent of this selection. -/
+def domainsWithParameters (c : Semantics) (params : List ParamSig) : Premises KoreAML.Sym := fun φ =>
+  (∃ (k : CtorSig) (vs : List GroundTerm) (r : Option GroundTerm),
+      k ∈ hookSigs ∧ c.sortsOf vs = some k.args ∧ hook k.name vs = some r ∧
+      (r = none → silent k.name vs = false) ∧
+      φ = (KoreAML.den (symApp c k.name (GroundTerm.koreList c vs)) ≡ (match r with
+        | some v => den c v
+        | none => ⊥))) ∨
+  parameterGraphs c params φ ∨
+  (∃ (v : GroundTerm) (s : Srt), c.sortOf v = some s ∧
+      φ = KoreAML.sExists ⟨1⟩ (sortP (c.sortName s)) (den c v ≡ .evar ⟨1⟩)) ∨
+  (∃ (v w : GroundTerm) (s : Srt),
+      (distinctSorts c).contains s = true ∧
+      c.sortOf v = some s ∧ c.sortOf w = some s ∧ GroundTerm.cmp v w ≠ .eq ∧
+      φ = ∼(den c v ⋀ den c w)) ∨
+  (∃ k ∈ c.allColls, φ = collNoJunk c k)
+
 /-- **The domains.** What the semantics says of its values and of the symbols it interprets:
 - the graph of every interpreted hooked symbol on ground values of its argument sorts, ⊥ where it
   is undefined, except at its silent points (`silent`), where `ΓFallback` holds the
@@ -368,26 +396,7 @@ def collNoJunk (c : Semantics) (k : CollSig) : KoreAML.P :=
 
 That a value is an element follows from the constructors' functionality for a constructor term;
 for a collection nothing else gives it. -/
-def ΓDomains (c : Semantics) : Premises KoreAML.Sym := fun φ =>
-  (∃ (k : CtorSig) (vs : List GroundTerm) (r : Option GroundTerm),
-      k ∈ hookSigs ∧ c.sortsOf vs = some k.args ∧ hook k.name vs = some r ∧
-      (r = none → silent k.name vs = false) ∧
-      φ = (KoreAML.den (symApp c k.name (GroundTerm.koreList c vs)) ≡ (match r with
-        | some v => den c v
-        | none => ⊥))) ∨
-  (∃ (k : ParamSig) (vs : List GroundTerm),
-      k ∈ c.params ∧ c.sortsOf vs = some k.sig.args ∧
-      φ = (KoreAML.den (symApp c k.sig.name (GroundTerm.koreList c vs)) ≡
-        (match c.paramVal k.sig.name vs with
-          | some v => den c v
-          | none => ⊥))) ∨
-  (∃ (v : GroundTerm) (s : Srt), c.sortOf v = some s ∧
-      φ = KoreAML.sExists ⟨1⟩ (sortP (c.sortName s)) (den c v ≡ .evar ⟨1⟩)) ∨
-  (∃ (v w : GroundTerm) (s : Srt),
-      (distinctSorts c).contains s = true ∧
-      c.sortOf v = some s ∧ c.sortOf w = some s ∧ GroundTerm.cmp v w ≠ .eq ∧
-      φ = ∼(den c v ⋀ den c w)) ∨
-  (∃ k ∈ c.allColls, φ = collNoJunk c k)
+def ΓDomains (c : Semantics) : Premises KoreAML.Sym := domainsWithParameters c c.params
 
 /-! ## 4. The collections
 
