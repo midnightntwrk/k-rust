@@ -92,7 +92,8 @@ pub struct Kept {
     pub stopped: Vec<Value>,
     /// Each entry whose recorded value the lock keeps over a different one a stopped run decided
     /// (`lock.kept`): `{<row>: id, recorded, now}` for a mutation or a flip (each side `{status,
-    /// killer, reason}`), `{family, obligation, recorded, now}` for an obligation (each side
+    /// killer, reason}`, or for a run row's kept set `{status, killer, killed_by}`,
+    /// [`crate::lock`], "Every killer"), `{family, obligation, recorded, now}` for an obligation (each side
     /// `"open"`, `"waived"`, `"undecided"` or null where that side lists it neither way), and
     /// `{waiver, recorded, now}` for a waived item's standing.
     pub kept: Vec<Value>,
@@ -815,9 +816,22 @@ pub fn clock_lines(document: &Value) -> Vec<String> {
             )
         });
     }
-    let verdict = |side: &Value| match side["killer"].as_str() {
-        Some(killer) => format!("{} (killer {killer})", text(&side["status"])),
-        None => text(&side["status"]),
+    // A kept `killed_by` (`crate::lock`, "Every killer") is named after the verdict.
+    let verdict = |side: &Value| {
+        let verdict = match side["killer"].as_str() {
+            Some(killer) => format!("{} (killer {killer})", text(&side["status"])),
+            None => text(&side["status"]),
+        };
+        match side["killed_by"].as_array() {
+            Some(set) => {
+                let ids = set.iter().map(|id| id.as_str().unwrap_or("?"));
+                format!(
+                    "{verdict} killed_by [{}]",
+                    ids.collect::<Vec<_>>().join(", ")
+                )
+            }
+            None => verdict,
+        }
     };
     let state = |side: &Value| side.as_str().unwrap_or("unlisted").to_owned();
     for entry in lock["kept"].as_array().into_iter().flatten() {
