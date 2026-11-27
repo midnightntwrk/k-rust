@@ -389,19 +389,19 @@ lean = "KCore's frozen FLOAT layer gives no value at both zeros (FloatDomain.lea
 name = "float-abs-infinity"
 entry = "kk:t143-float-special-operands"
 point = "abs-infinity"
-default = "rest"
-reason = '''Which value Infinity and -Infinity name is open (kk:t144-float-comparisons, ends or rest), and under neither does a sentence state the absolute value of an infinity (kk:t143-float-special-operands). Infinity is no datum common to the readings: under kk:t144-float-comparisons's rest a token may name a value whose absolute value is another datum, and reading the infinities as extended reals is the reading kk:t143-float-special-operands withdrew. Under rest a consumer computes nothing; the run records rest. A default names a hypothesis; it discharges nothing.'''
+default = "abs-infinity"
+reason = "Measured (HOOKPROBE, q-hookprobe 63e52f7ad, /artifacts/kcore-rows/evidence-measured.md): LLVM backend of K 7.1.337 [measured]; the Haskell backend has no FLOAT evaluator; krust is excluded (owner's evidence ruling via a8, 2026-11-28). absFloat(Infinity) and absFloat(-Infinity) are Infinity. abs-infinity is the one reading with evidence and has a model. A default names a hypothesis; it discharges nothing."
 status = "decided"
-lean = "KCore computes Infinity at both infinities (FloatDomain.lean:219-226, u.abs) and test/SchemaDomainPoints.lean:55 pins absFloat(-Infinity) = Infinity: stronger than rest. SILENTFIX-C makes these points silent with rest's treatment."
+lean = "KCore follows the default: it computes Infinity at both infinities (FloatDomain.lean:219-226, u.abs); test/SchemaDomainPoints.lean:55 pins absFloat(-Infinity) = Infinity."
 
 [[parameter]]
 name = "float-abs-nan"
 entry = "kk:t143-float-special-operands"
 point = "abs-nan"
-default = "rest"
-reason = '''At a NaN no sentence states a value (kk:t143-float-special-operands, "what a NaN gives"), and the text keeps a NaN's identity open (kk:t90-float-literal-forms, kk:t405-hook-attribute, row float-nan-literal-identity), so no datum is common to the readings. Under rest a consumer computes nothing; the run records rest. A default names a hypothesis; it discharges nothing.'''
+default = "abs-nan"
+reason = "Measured (HOOKPROBE, q-hookprobe 63e52f7ad, /artifacts/kcore-rows/evidence-measured.md): LLVM backend of K 7.1.337 [measured]; the Haskell backend has no FLOAT evaluator; krust is excluded (owner's evidence ruling via a8, 2026-11-28). absFloat(NaN) is a NaN (isNaN true). abs-nan is the one reading with evidence and has a model. A default names a hypothesis; it discharges nothing."
 status = "decided"
-lean = "KCore gives no value at NaN (FloatDomain.lean:219-226) and the point is silent (Hooks.lean:887): rest's answer once SILENTFIX-C makes silent points unconstrained rather than ⊥ under HookParams.none."
+lean = "A differ, weaker than the default: KCore gives no value at NaN (FloatDomain.lean:219-226), silent (Hooks.lean:887). Fix: absFloat(NaN) is a NaN of the format."
 
 [[parameter]]
 name = "float-neg-zero"
@@ -416,43 +416,45 @@ lean = "KCore's frozen FLOAT layer computes the sign-flipped zero (Hooks.lean:88
 name = "float-neg-infinity"
 entry = "kk:t143-float-special-operands"
 point = "neg-infinity"
-default = "rest"
-reason = '''Which value Infinity and -Infinity name is open (kk:t144-float-comparisons) and no sentence states the negation of an infinity (kk:t143-float-special-operands): an order states no arithmetic of its ends, and reading --Float Infinity as -Infinity reads the infinities as extended reals, which kk:t143-float-special-operands withdrew. No datum is common to the readings. Under rest a consumer computes nothing; the run records rest. A default names a hypothesis; it discharges nothing.'''
+default = "neg-infinity"
+reason = "Measured (HOOKPROBE, q-hookprobe 63e52f7ad, /artifacts/kcore-rows/evidence-measured.md): LLVM backend of K 7.1.337 [measured]; the Haskell backend has no FLOAT evaluator; krust is excluded (owner's evidence ruling via a8, 2026-11-28). --Float Infinity is -Infinity and --Float -Infinity is Infinity. neg-infinity is the one reading with evidence and has a model. A default names a hypothesis; it discharges nothing."
 status = "decided"
-lean = "KCore computes the other infinity (Hooks.lean:885-892) and test/SchemaDomainPoints.lean:54 pins --Float Infinity = -Infinity: stronger than rest. SILENTFIX-C makes these points silent with rest's treatment."
+lean = "KCore follows the default: it computes the other infinity (Hooks.lean:885-892); test/SchemaDomainPoints.lean:54 pins --Float Infinity = -Infinity."
 
 [[parameter]]
 name = "float-neg-nan"
 entry = "kk:t143-float-special-operands"
 point = "neg-nan"
-default = "rest"
-reason = '''At a NaN no sentence states a value (kk:t143-float-special-operands) and a NaN's identity is open (row float-nan-literal-identity), so no datum is common to the readings. Under rest a consumer computes nothing; the run records rest. A default names a hypothesis; it discharges nothing.'''
+default = "neg-nan"
+reason = "Measured (HOOKPROBE, q-hookprobe 63e52f7ad, /artifacts/kcore-rows/evidence-measured.md): LLVM backend of K 7.1.337 [measured]; the Haskell backend has no FLOAT evaluator; krust is excluded (owner's evidence ruling via a8, 2026-11-28). --Float NaN is a NaN (isNaN true). neg-nan is the one reading with evidence and has a model. A default names a hypothesis; it discharges nothing."
 status = "decided"
-lean = "KCore gives no value for --Float at NaN and the point is silent (Hooks.lean:885-887): rest's answer once SILENTFIX-C makes silent points unconstrained rather than ⊥ under HookParams.none."
+lean = "A differ, weaker than the default: KCore gives no value for --Float at NaN, silent (Hooks.lean:885-887). Fix: --Float NaN is a NaN of the format."
 
 [[parameter]]
 name = "float-zero-result-sign"
 entry = "kk:t143-float-special-operands"
 point = "zero-result-sign"
-default = "rest"
-reason = '''At equal finite operands the difference has value zero (domains.md 1559), and the two zeros have that same value (1638). The example in 1553 gives the sign at two positive binary64 zeros only (1485–1486). At every other such difference the candidate readings select opposite signs. Neither sign is common to them. A default names a hypothesis; it discharges nothing.'''
+reason = "Measured (HOOKPROBE, q-hookprobe 01bdbe053, /artifacts/kcore-rows/evidence-measured.md): LLVM backend of K 7.1.337 [measured]; the Haskell backend has no FLOAT evaluator; krust is excluded (owner's evidence ruling via a8, 2026-11-28). The point is the sign of every zero result of +Float and -Float, and one reading survives at each case. Exact cancellation of equal nonzero operands and a sum of zeros of opposite sign give +0.0: 1.0 -Float 1.0, (-1.0) -Float (-1.0), 1.0 +Float (-1.0), (-1.0) +Float 1.0, 0.0 -Float 0.0, -0.0 -Float -0.0, 0.0 +Float (-0.0), (-0.0) +Float 0.0, 0.0 -Float (-0.0) are all +0.0 (sign bit false): signed-limits' positive zero. A sum of two negative zeros, (-0.0) +Float (-0.0), and (-0.0) -Float 0.0 give -0.0 (sign bit true), at binary64 and binary32: nan-and-negative-zero's negative zero, which signed-limits does not give there. A default names a hypothesis; it discharges nothing."
+policy = "per-case"
+picks = ["signed-limits", "nan-and-negative-zero"]
 status = "decided"
-lean = "Keep the binary64 example. At another zero difference no sign is fixed, including at binary32 and at a format with a field of one."
+lean = "To be checked by the Float follow-up lane: test/SchemaDomainPoints.lean:56 pins 0.0f -Float 0.0f = 0.0f, which follows; the negative-zero cases are unchecked."
 
 [[parameter]]
 name = "float-zero-divisor"
 entry = "kk:t143-float-special-operands"
 point = "zero-divisor"
-default = "rest"
-reason = '''The quotient sentence (domains.md 1556–1558) supplies no quotient at a zero divisor. Unlike integer division (1233–1234), /Float writes no #False there. Its declaration (1566) is partial. The candidate infinity and NaN differ; an interpretation may also leave the application undefined. No one of those answers follows. A default names a hypothesis; it discharges nothing.'''
+policy = "per-case"
+picks = ["signed-limits", "nan-and-negative-zero"]
+reason = "Measured (HOOKPROBE, q-hookprobe 63e52f7ad, /artifacts/kcore-rows/evidence-measured.md): LLVM backend of K 7.1.337 [measured]; the Haskell backend has no FLOAT evaluator; krust is excluded (owner's evidence ruling via a8, 2026-11-28). Per case, one reading survives: at a nonzero dividend x, x /Float 0.0 and x /Float -0.0 are the infinity of the quotient's sign (1/+0 = +Infinity, -1/+0 = -Infinity, 1/-0 = -Infinity, -1/-0 = +Infinity), signed-limits; at a zero or NaN dividend (0/±0, NaN/±0) the result is NaN, nan-and-negative-zero's value there, which signed-limits does not name (the quotient has no sign). A default names a hypothesis; it discharges nothing."
 status = "decided"
-lean = "FLOAT.div at a zero divisor has no fixed graph. An interpretation can give a value or none."
+lean = "To be checked by the Float follow-up lane: the row's earlier lean said FLOAT.div at a zero divisor has no fixed graph in KCore, which is weaker than the default."
 
 [[parameter]]
 name = "float-floor-infinity"
 entry = "kk:t143-float-special-operands"
 point = "floor-infinity"
-default = "rest"
-reason = '''The next lowest integer (domains.md 1583–1584) supplies no datum at an infinity. Totality (1610) requires a value, but selects neither the operand nor NaN, the two candidate answers. The existence requirement holds independently of the choice. A default names a hypothesis; it discharges nothing.'''
+default = "signed-limits"
+reason = "Measured (HOOKPROBE, q-hookprobe 63e52f7ad, /artifacts/kcore-rows/evidence-measured.md): LLVM backend of K 7.1.337 [measured]; the Haskell backend has no FLOAT evaluator; krust is excluded (owner's evidence ruling via a8, 2026-11-28). floorFloat(Infinity) is Infinity and floorFloat(-Infinity) is -Infinity. signed-limits is the one reading with evidence at this point and has a model; nan-and-negative-zero (NaN) is a probe mutant. A default names a hypothesis; it discharges nothing."
 status = "decided"
-lean = "FLOAT.floor at either infinity has no fixed value. The model supplies its graph subject to the symbol's totality."
+lean = "To be checked by the Float follow-up lane: the row's earlier lean said FLOAT.floor at either infinity has no fixed value in KCore, which is weaker than the default."
