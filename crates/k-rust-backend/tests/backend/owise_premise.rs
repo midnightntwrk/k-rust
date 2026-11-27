@@ -3,9 +3,10 @@
 //! (`owise_premise`): where it states exactly that no executable sibling applies, the function's
 //! order decides it, the equation being tried after every sibling group (a sibling of a number
 //! above 200 included, kk:t211-eq-owise-prio250); any other premise is evaluated as written. An
-//! `owise` equation beside a non-executable sibling its premise does not exclude stops at the
-//! open point equation-nonexecutable-beside-owise (kk:t214-eq-nonexec-owise) where that sibling
-//! may match, and runs on where it cannot, in both reading modes.
+//! `owise` equation beside a non-executable sibling its premise does not exclude meets the open
+//! point equation-nonexecutable-beside-owise (kk:t214-eq-nonexec-owise) where that sibling may
+//! match: a strict run stops there, and a default-mode run takes `in-order`, records it, and
+//! the owise equation states nothing; where the sibling cannot match it runs on in both modes.
 
 use k_rust_backend::definition::BackendDefinition;
 use k_rust_backend::open_point::{OpenPoint, ReadingMode, ReadingScope};
@@ -142,6 +143,47 @@ fn run(definition: &BackendDefinition, mode: ReadingMode) -> Vec<(String, Option
         .into_iter()
         .map(|(term, point, _)| (term, point))
         .collect()
+}
+
+/// The run from `source` in default mode at kk:t214-eq-nonexec-owise's point, where an owise
+/// equation applies and a non-executable sibling may: the run takes the default `in-order`, so
+/// the owise equation states nothing and the application is kept unevaluated (the sibling's own
+/// value is not computed). It records the reading by its id on its leaves, stops at no open
+/// point, and claims no stuck or final end: each leaf is indeterminate.
+fn assert_reads_in_order(definition: &BackendDefinition, source: &str) {
+    let subject = Pattern {
+        term: internal_term(definition, source),
+        constraints: Vec::new(),
+    };
+    let result = crate::support::execute_checking_explore(
+        definition,
+        subject,
+        ExecutionOptions {
+            max_depth: 2,
+            reading_mode: ReadingMode::Default,
+            ..ExecutionOptions::default()
+        },
+        &k_rust_backend::smt::NoSolver,
+    );
+    let point = OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE;
+    let mut ids = std::collections::BTreeSet::new();
+    for leaf in &result.leaves {
+        assert!(
+            matches!(&leaf.halt_reason, HaltReason::Indeterminate(reason)
+                if !matches!(reason, IndeterminateReason::OpenPoint { .. })),
+            "{source}: {:?}",
+            leaf.halt_reason
+        );
+        for reading in leaf.readings() {
+            ids.insert(point.parameter().reading_id(reading.reading));
+            assert_eq!(reading.parameter, point.parameter, "{source}");
+        }
+    }
+    assert_eq!(
+        ids.into_iter().collect::<Vec<_>>(),
+        ["kk:t214-eq-nonexec-owise#in-order"],
+        "{source}"
+    );
 }
 
 /// [`run`] from `source`, with each leaf's halt reason as it prints.
@@ -498,8 +540,10 @@ endmodule []"#
 /// decided only by bounded steps; the one equation step there selects the owise equation and
 /// declines, so the atom stays open, in both modes: no reading is taken. Where the sibling cannot
 /// apply (g(2)) the step decides the atom. A rule condition `\ceil(g(1))` is an ordinary
-/// condition: its evaluation applies the owise equation in the scan, and the run stops at
-/// equation-nonexecutable-beside-owise in both modes; at g(2) the run steps to b.
+/// condition: its evaluation meets the owise equation in the scan, and a strict run stops at
+/// equation-nonexecutable-beside-owise, while a default-mode run takes `in-order`, records it,
+/// and keeps g(1) unevaluated, so the condition is undecided and the leaf indeterminate
+/// ([`assert_reads_in_order`]); at g(2) the run steps to b in both modes, taking no reading.
 #[test]
 fn a_definedness_decision_over_the_owise_application_takes_no_reading() {
     let at_one = deferred_definition("1");
@@ -538,18 +582,19 @@ fn a_definedness_decision_over_the_owise_application_takes_no_reading() {
             "{mode:?}"
         );
     }
+    assert_eq!(
+        run_from(&at_one, "Lblc{}()", ReadingMode::Strict)
+            .into_iter()
+            .map(|(term, point, _)| (term, point))
+            .collect::<Vec<_>>(),
+        [(
+            printed(&at_one, "Lblc{}()"),
+            Some(OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE)
+        )],
+        "strict"
+    );
+    assert_reads_in_order(&at_one, "Lblc{}()");
     for mode in MODES {
-        assert_eq!(
-            run_from(&at_one, "Lblc{}()", mode)
-                .into_iter()
-                .map(|(term, point, _)| (term, point))
-                .collect::<Vec<_>>(),
-            [(
-                printed(&at_one, "Lblc{}()"),
-                Some(OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE)
-            )],
-            "{mode:?}"
-        );
         assert_eq!(
             run_from(&at_two, "Lblc{}()", mode)
                 .into_iter()
@@ -564,8 +609,9 @@ fn a_definedness_decision_over_the_owise_application_takes_no_reading() {
 /// kk:t214-eq-nonexec-owise's shape: a non-executable f(a) = b beside the owise equation
 /// f(_) = c, whose premise names no executable sibling (there is none). Where the
 /// non-executable sibling may match (f(a), and f(V) with V a variable) the owise equation's
-/// application stops at equation-nonexecutable-beside-owise in both modes; where it cannot
-/// (f(b)) the owise equation applies in both modes.
+/// application stops at equation-nonexecutable-beside-owise in strict mode, and in default mode
+/// takes `in-order`, recorded, and is kept unevaluated; where it cannot (f(b)) the owise equation
+/// applies in both modes, taking no reading (the contrast).
 fn beside_a_nonexecutable_sibling(start: &str) -> BackendDefinition {
     definition(
         1,
@@ -609,26 +655,54 @@ fn an_owise_equation_where_a_nonexecutable_sibling_may_match_stops() {
         printed(&definition, "Lblf{}(Lbla{}())")
     );
     assert!(kept.applied_rules.is_empty(), "{:?}", kept.applied_rules);
-    for mode in MODES {
-        for source in ["Lblf{}(Lbla{}())", "Lblf{}(VarV:SortS{})"] {
-            match simplified(&definition, source, mode) {
-                Err(SimplificationError::OpenPoint { point, .. }) => assert_eq!(
-                    point,
-                    OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE,
-                    "{mode:?} {source}"
-                ),
-                other => panic!("{mode:?} {source}: {other:?}"),
-            }
-        }
-        assert_eq!(
-            run(&definition, mode),
-            [(
-                printed(&definition, "Lbld{}()"),
-                Some(OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE)
-            )],
-            "{mode:?}"
-        );
+    for source in ["Lblf{}(Lbla{}())", "Lblf{}(VarV:SortS{})"] {
+        assert_stops_strict_and_keeps_in_order(&definition, source);
     }
+    assert_eq!(
+        run(&definition, ReadingMode::Strict),
+        [(
+            printed(&definition, "Lbld{}()"),
+            Some(OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE)
+        )],
+        "strict"
+    );
+    assert_reads_in_order(&definition, "Lbld{}()");
+}
+
+/// At `source`, an application an owise equation applies to where a non-executable sibling may
+/// apply: a strict simplification stops at equation-nonexecutable-beside-owise; a default-mode
+/// one takes `in-order`, records it, and keeps the application as written, applying no
+/// equation.
+fn assert_stops_strict_and_keeps_in_order(definition: &BackendDefinition, source: &str) {
+    let point = OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE;
+    match simplified(definition, source, ReadingMode::Strict) {
+        Err(SimplificationError::OpenPoint { point: stopped, .. }) => {
+            assert_eq!(stopped, point, "strict {source}");
+        }
+        other => panic!("strict {source}: {other:?}"),
+    }
+    let scope = ReadingScope::enter(ReadingMode::Default);
+    let kept = simplify(
+        definition,
+        &internal_term(definition, source),
+        SimplificationOptions::default(),
+    )
+    .unwrap_or_else(|error| panic!("default {source}: {error:?}"));
+    assert_eq!(
+        format!("{:?}", kept.term),
+        printed(definition, source),
+        "{source}"
+    );
+    assert!(kept.applied_rules.is_empty(), "{:?}", kept.applied_rules);
+    assert_eq!(
+        scope
+            .readings()
+            .iter()
+            .map(|reading| point.parameter().reading_id(reading.reading))
+            .collect::<Vec<_>>(),
+        ["kk:t214-eq-nonexec-owise#in-order"],
+        "default {source}"
+    );
 }
 
 #[test]
@@ -652,7 +726,7 @@ fn an_owise_equation_where_no_nonexecutable_sibling_can_match_runs_on() {
 /// owise equation f(_) = c. At f(b) the sibling matches and its `requires` is false, so it cannot
 /// apply, every reading agrees, and the owise equation applies in both modes. At f(a) its
 /// `requires` holds and at f(V) it is undecided: the sibling may apply, and the application stops
-/// at equation-nonexecutable-beside-owise in both modes.
+/// at equation-nonexecutable-beside-owise in strict mode and takes `in-order` in default mode.
 fn beside_a_conditional_nonexecutable_sibling(start: &str) -> BackendDefinition {
     let sibling = r#"axiom{R} \implies{R}(\and{R}(\equals{SortS{}, R}(VarX:SortS{}, Lbla{}()), \and{R}(\in{SortS{}, R}(X0:SortS{}, VarX:SortS{}), \top{R}())), \equals{SortS{}, R}(Lblf{}(X0:SortS{}), \and{SortS{}}(Lblb{}(), \top{SortS{}}()))) [label{}("hidden"), non-executable{}()]"#;
     definition(
@@ -681,26 +755,18 @@ fn a_nonexecutable_sibling_whose_requires_is_false_does_not_stop_the_owise_equat
             "{mode:?}"
         );
         assert_eq!(run(&definition, mode), [(c.clone(), None)], "{mode:?}");
-        for source in ["Lblf{}(Lbla{}())", "Lblf{}(VarV:SortS{})"] {
-            match simplified(&definition, source, mode) {
-                Err(SimplificationError::OpenPoint { point, .. }) => assert_eq!(
-                    point,
-                    OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE,
-                    "{mode:?} {source}"
-                ),
-                other => panic!("{mode:?} {source}: {other:?}"),
-            }
-        }
+    }
+    for source in ["Lblf{}(Lbla{}())", "Lblf{}(VarV:SortS{})"] {
+        assert_stops_strict_and_keeps_in_order(&definition, source);
     }
     let at_a = beside_a_conditional_nonexecutable_sibling("Lblf{}(Lbla{}())");
-    for mode in MODES {
-        assert_eq!(
-            run(&at_a, mode),
-            [(
-                printed(&at_a, "Lbld{}()"),
-                Some(OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE)
-            )],
-            "{mode:?}"
-        );
-    }
+    assert_eq!(
+        run(&at_a, ReadingMode::Strict),
+        [(
+            printed(&at_a, "Lbld{}()"),
+            Some(OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE)
+        )],
+        "strict"
+    );
+    assert_reads_in_order(&at_a, "Lbld{}()");
 }

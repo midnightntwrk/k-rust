@@ -388,8 +388,9 @@ fn bytes_model(hook: &str, arguments: &[Val]) -> Spec {
         // or below 0, or a negative start whose end is the length, has no value. A negative start
         // whose end is inside the value (kk:t447-replaceat-memset-negative-start), and an empty
         // `src` at an index below 0 or past the length (kk:t448-replaceat-empty-off-range), are
-        // the open points bytes-negative-start and replaceat-empty-off-range, both undecided:
-        // the models' scope stops there, taking no reading, which says nothing of the value.
+        // the open points bytes-negative-start (default `no-value`, which the models'
+        // default-mode scope takes) and replaceat-empty-off-range (default `rest`, where the
+        // scope stops, taking no reading); the model accepts either answer there.
         ("BYTES.replaceAt", [Bytes(bytes), Int(index), Bytes(source)]) => {
             let end = index + BigInt::from(source.len());
             let length = BigInt::from(bytes.len());

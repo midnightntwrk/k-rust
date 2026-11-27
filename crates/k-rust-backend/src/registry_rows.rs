@@ -251,8 +251,10 @@ pub fn is_known_row(name: &str) -> bool {
 /// krust's disposition at a row, in the form of the registry's typed `krust` field.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Disposition {
-    /// krust answers the row's point as its decided reading (or its policy's pick), or, at an
-    /// undecided row, takes no reading there in any mode.
+    /// krust answers the row's point as its decided reading (or its policy's pick); at a row
+    /// whose default is `rest`, which names no value, it concludes only what holds under every
+    /// interpretation, taking no reading; at an undecided row, it takes no reading there in any
+    /// mode.
     Follows,
     /// krust refuses the step at the row's point, and the refusal names the row
     /// ([`refusal_rows`]).
@@ -361,13 +363,13 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     ),
     row(
         "equation-nonexecutable-beside-owise",
-        "follows",
-        "undecided: simplify::scan stops at open(equation-nonexecutable-beside-owise) in every mode (OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE)",
+        "weaker",
+        "simplify::scan reads in-order where an owise equation applies and a non-executable sibling may, records it, and blocks the owise equation, keeping the application unevaluated (OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE); strict mode stops there; the sibling's own value, which in-order gives, is not computed, so a run's leaves past it are indeterminate",
     ),
     row(
         "function-application-without-equation",
         "follows",
-        "undecided: a partial application with no equation keeps an opaque definedness obligation the successor carries (definedness.rs, rewrite::apply), taking no reading; a cycle stops with EvaluationCycle",
+        "rest names no value and no answer rests on it: a partial application no equation fixes keeps an opaque definedness obligation the successor carries (definedness.rs, rewrite::apply), which holds under every interpretation, so no reading is taken or recorded and strict mode has no step to stop at; a cycle stops with EvaluationCycle",
     ),
     row(
         "int-pow-negative",
@@ -396,13 +398,13 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     ),
     row(
         "bytes-negative-start",
-        "follows",
-        "undecided: builtin::bytes stops at open(bytes-negative-start) at replaceAtBytes in every mode; memsetBytes is the unsupported-hook refusal naming this row, which takes no reading either",
+        "weaker",
+        "builtin::bytes reads no-value at replaceAtBytes and records it (OpenPoint::BYTES_NEGATIVE_START, absent_at_open_point); memsetBytes has no evaluator and is the unsupported-hook refusal naming this row",
     ),
     row(
         "replaceat-empty-off-range",
-        "follows",
-        "undecided: builtin::bytes stops at open(replaceat-empty-off-range) in every mode (OpenPoint::REPLACEAT_EMPTY_OFF_RANGE)",
+        "weaker",
+        "rest names no value, so builtin::bytes computes none and takes no reading: a run stops at open(replaceat-empty-off-range) in both modes (OpenPoint::REPLACEAT_EMPTY_OFF_RANGE), where rest's consequence would let it go on with the application unevaluated, its definedness unknown",
     ),
     row(
         "rangemap-off-domain",
