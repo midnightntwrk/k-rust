@@ -355,9 +355,42 @@ function usage(message: string): never {
   process.exit(2);
 }
 
+// TOML is read by Python's tomllib (plumbing over TOML: no KORE is read here), one process for all
+// the corpus's TOML files at once (prefetchToml): a process per file made a run's time that of a few
+// hundred process starts, minutes at nice 19 on a loaded host. Each file is read in the batch as
+// readTomlOne reads it alone; a file the batch did not read (none prefetched, or one tomllib refuses)
+// is read alone, so its error is the one a single read gives. Every call parses afresh.
+const TOML_ONE = "import json, sys, tomllib\nwith open(sys.argv[1], 'rb') as f:\n    json.dump(tomllib.load(f), sys.stdout)\n";
+const TOML_MANY = "import json, sys, tomllib\nout = {}\nfor p in sys.argv[1:]:\n    try:\n        with open(p, 'rb') as f:\n            out[p] = json.dumps(tomllib.load(f))\n    except Exception:\n        pass\njson.dump(out, sys.stdout)\n";
+const tomlRead = new Map<string, string>();
+
+function readTomlOne(file: string): Record<string, unknown> {
+  return JSON.parse(execFileSync("python3", ["-I", "-c", TOML_ONE, file], { encoding: "utf8" }));
+}
+
+function readTomlMany(files: string[]): Map<string, string> {
+  if (files.length === 0) return new Map();
+  const out = JSON.parse(execFileSync("python3", ["-I", "-c", TOML_MANY, ...files], { encoding: "utf8", maxBuffer: 1 << 30 })) as Record<string, string>;
+  return new Map(Object.entries(out));
+}
+
+function prefetchToml(files: string[]): void {
+  const wanted = [...new Set(files.map((f) => path.resolve(f)))].filter((f) => !tomlRead.has(f) && fs.existsSync(f));
+  for (const [file, json] of readTomlMany(wanted)) tomlRead.set(file, json);
+}
+
+// The TOML files a run reads: the read-table, every text's and case's entry.toml, and every
+// malformed program's and control's end.toml.
+function corpusTomlFiles(): string[] {
+  const files = [path.join(corpusRoot, READINGS_TABLE)];
+  for (const dir of ["texts", "cases"]) for (const name of sortedDirs(dir)) files.push(path.join(corpusRoot, dir, name, "entry.toml"));
+  for (const dir of ["malformed", CONTROLS_DIR]) for (const name of sortedDirs(dir)) files.push(path.join(corpusRoot, dir, name, "end.toml"));
+  return files;
+}
+
 function readToml(file: string): Record<string, unknown> {
-  const script = "import json, sys, tomllib\nwith open(sys.argv[1], 'rb') as f:\n    json.dump(tomllib.load(f), sys.stdout)\n";
-  return JSON.parse(execFileSync("python3", ["-I", "-c", script, file], { encoding: "utf8" }));
+  const json = tomlRead.get(path.resolve(file));
+  return json === undefined ? readTomlOne(file) : JSON.parse(json);
 }
 
 function table(value: unknown, where: string): Record<string, unknown> {
@@ -1090,9 +1123,21 @@ function selfTest(run?: { binding: Binding; kore: ReturnType<Binding["RunnableDe
     if (!ok) failed++;
     process.stdout.write(`${ok ? "ok" : "FAIL"}: ${name}: ${got}${ok ? "" : `, expected ${want}`}\n`);
   }
+  // The batched TOML read (prefetchToml) gives each committed file what a single read gives, and a
+  // file it was not given is not in its answer.
+  const tomlFiles = [path.join(corpusRoot, READINGS_TABLE), path.join(corpusRoot, "texts", E, "entry.toml"), path.join(corpusRoot, CONTROLS_DIR, "c232-collslice-cell-map-order", "end.toml")];
+  const batch = readTomlMany(tomlFiles.slice(0, 2));
+  const tomlCases: [string, boolean][] = [
+    ...tomlFiles.slice(0, 2).map((f): [string, boolean] => [`batched read of ${path.relative(corpusRoot, f)} equals its single read`, batch.get(f) !== undefined && JSON.stringify(JSON.parse(batch.get(f) as string)) === JSON.stringify(readTomlOne(f))]),
+    [`a file not given to the batch is not in its answer`, !batch.has(tomlFiles[2])],
+  ];
+  for (const [name, ok] of tomlCases) {
+    if (!ok) failed++;
+    process.stdout.write(`${ok ? "ok" : "FAIL"}: ${name}\n`);
+  }
   const defaults = defaultEndSelfTest(run);
   failed += defaults.failed;
-  const total = cases.length + shapes.length + keyCases.length + rowCases.length + severalCases.length + defaults.cases;
+  const total = cases.length + shapes.length + keyCases.length + rowCases.length + severalCases.length + tomlCases.length + defaults.cases;
   process.stdout.write(`${total} cases, ${failed} failed\n`);
   return failed === 0 ? 0 : 1;
 }
@@ -1138,6 +1183,7 @@ function main(): number {
   }
   if (bindingPath === undefined || definition === undefined) usage("--binding and --definition are required");
   const { binding, kore } = openKore(bindingPath, definition);
+  prefetchToml(corpusTomlFiles());
   let progs: Program[];
   let mismatches = 0;
   const docs = new Map<string, string>();
