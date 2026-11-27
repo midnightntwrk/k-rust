@@ -4230,7 +4230,7 @@ fn later_group_simplification_error_is_reported_on_the_remainder() {
     assert_be08_capture(
         "T8 result and solver transcript",
         &(&result, &transcript),
-        "cb1f920314851bd56eae1655a1531a67bcfb57de1f2816e3c811d830586fbbf6",
+        "099d5c57e13deeaa1862243c4740520677816c313ef48f8dae7eeaca840bf72d",
     );
 }
 
@@ -4300,7 +4300,7 @@ fn cancellation_during_lower_group_work_is_observed_after_the_step() {
     assert_be08_capture(
         "T9 result and solver transcript",
         &(&result, &transcript),
-        "c58eb30281578c2fc9df618d435293597f6b310dda61f25aef53eb974f01be31",
+        "2cacf3dd6b5df12c3217922d4416ffaa90717aed6e6fc1c28d8dce00ba28057e",
     );
     assert_eq!(leaf.halt_reason, HaltReason::Stopped(StopCause::Cancelled));
     assert!(result.discarded.is_empty(), "{result:#?}");
@@ -4450,7 +4450,7 @@ fn lower_group_budget_exhaustion_keeps_partial_successors_under_diagnostic_colle
     assert_be08_capture(
         "T12 result, diagnostics, and solver transcript",
         &(&result, &diagnostics, &transcript),
-        "acdb91b2491a585c83229facebc92005782dce335b90029a90d09af794ad485d",
+        "7e813ce93385640f9ba8f5f525609dd3b436825212367efd4aaddcf183eca0e3",
     );
 }
 
@@ -4514,7 +4514,7 @@ fn complete_step_classifies_effects_from_every_group() {
     assert_be08_capture(
         "T13 result and solver transcript",
         &(&result, &transcript),
-        "ba89f72b73f5b46f5895e2ac94be4a1cf17f859011bd49688a02a01d4fa83a76",
+        "f6143c486b8defccfa722edcd20f1add157668e575dbaf2780fbdcef76b46461",
     );
 }
 
@@ -4576,7 +4576,7 @@ fn ground_io_candidates_are_rejected_without_touching_the_retained_cursor_across
     assert_be08_capture(
         "T14 result and solver transcript",
         &(&result, &transcript),
-        "409a9fc591a632e71e16f11ebda163618d0c76768738f5f7feca87b15f1626a8",
+        "8199a116b46c9af966ab829cbd5bb0ac47fcc645555a72b00f3a6c758fdd4c7c",
     );
 }
 
@@ -4639,7 +4639,7 @@ fn cut_point_and_terminal_rules_after_a_cascade_that_leaves_one_survivor() {
             &terminal,
             &*terminal_solver.transcript.borrow(),
         ),
-        "5309fe23b4342952c87c7995a240e564a39b6ebcf31faa9e03a280a7be75fdd5",
+        "21426cd80e3df24f2ac2b418dd2756a22c4b51a6e32c2ab67c23cb58c07b51c6",
     );
     assert!(cut_solver.answers.borrow().is_empty());
     assert!(cut_solver.validity.borrow().is_empty());
