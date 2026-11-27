@@ -132,7 +132,7 @@ theorem spareSymB_of_unresolved {c : Semantics} {n : String} (h : unresolvedB c 
 /-- A name no symbol bears, other than `inj` and `Lblite`, at which no symbol is named as an
 instance (`Semantics.instHeadFree`), is unresolved. -/
 theorem unresolvedB_of_unnumbered (c : Semantics) {n : String}
-    (hn : (regSymNames ++ c.symNames).contains n = false) (he : n ≠ "") (hi : n ≠ "inj") (hl : n ≠ "Lblite")
+    (hn : (Faithful.allSymNames c).contains n = false) (he : n ≠ "") (hi : n ≠ "inj") (hl : n ≠ "Lblite")
     (hh : c.instHeadFree n = true) : unresolvedB c n = true := by
   have hres : resolve c n [] = none := by
     rw [resolve_nil, Option.map_eq_none_iff, List.find?_eq_none]
@@ -731,7 +731,7 @@ denotes exactly `G n ws`, nothing where that is `none` (a name of arity 0 is a c
 (`InitModel`), and whose steps at configurations are `Step`'s. -/
 theorem model_with_inits_step (c : Semantics) (h : c.coreOK = true) (hf : FnHyp c) (N : String → Prop)
     (ar : String → Nat) (G : String → List GroundTerm → Option GroundTerm)
-    (hN : ∀ n, N n → (regSymNames ++ c.symNames).contains n = false ∧ n ≠ "" ∧ n ≠ "inj" ∧ n ≠ "Lblite" ∧
+    (hN : ∀ n, N n → (Faithful.allSymNames c).contains n = false ∧ n ≠ "" ∧ n ≠ "inj" ∧ n ≠ "Lblite" ∧
       c.instHeadFree n = true) :
     ∃ I : Interpretation KoreAML.Sym Elem, InitModel c N ar G I ∧
       ∀ x y : Config c, Step c x y ↔ ¬ (I ⊧ᴵ (den c x.val ⇒ ∼ KoreAML.sNext (den c y.val))) := by

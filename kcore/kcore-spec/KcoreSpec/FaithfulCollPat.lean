@@ -2171,7 +2171,7 @@ theorem exclusion_emptyC {fn : Fn} {cl : Clause} (hpre : cl.pre = .top)
   let vs := canonVars c cl.vars
   obtain ⟨hnd, hsrt⟩ := canon_binders hkeys
   have hm' : (KoreAML.tr ⟨tbl, []⟩ (KoreAML.existsAll KoreAML.R (vs.map KoreAML.Var.kore)
-      (premise (fn.args.map c.sortName) (cl.req.map (Term.kore c vs)) (Term.koreList c vs cl.pats)))).interpret I e m := hm
+      (premise c (fn.args.map c.sortName) (cl.req.map (Term.kore c vs)) (Term.koreList c vs cl.pats)))).interpret I e m := hm
   obtain ⟨e', hag, hguard, hbody⟩ := existsAll_elim hD _ e m hnd hsrt hm'
   have hnotb : ∀ k, k ∈ tbl → (∀ i < cl.vars.length, k ≠ canonKey c cl.vars i) →
       ∀ b ∈ vs.map KoreAML.Var.kore, tbl.ev k ≠ tbl.ev (KoreAML.evarKey b) := by
@@ -2234,7 +2234,7 @@ theorem applies_emptyC {r : Rule} (hlhs : sortOfTerm c.patCtxNF r.vars r.lhs = s
   let vs := canonVars c r.vars
   obtain ⟨hnd, hsrt⟩ := canon_binders hkeys
   have hm' : (KoreAML.tr ⟨tbl, []⟩ (KoreAML.existsAll (srtOf c topCellSort) (vs.map KoreAML.Var.kore)
-      (.and (srtOf c topCellSort) [Term.kore c vs r.lhs, reqPat (srtOf c topCellSort) (r.req.map (Term.kore c vs))]))).interpret
+      (.and (srtOf c topCellSort) [Term.kore c vs r.lhs, reqPat c (srtOf c topCellSort) (r.req.map (Term.kore c vs))]))).interpret
         I e (elemOf c I x) := hm
   obtain ⟨e', -, hguard, hbody⟩ := existsAll_elim hD _ e _ hnd hsrt hm'
   rw [tr_and2, KoreAML.interp_sAnd] at hbody

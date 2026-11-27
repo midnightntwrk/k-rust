@@ -36,12 +36,12 @@ theorem intBelowH (H : HookParams) : Srt.int ∈ (cH H).sortsBelowKItem :=
 
 theorem ev176 (H : HookParams) : EntailsAtValues (cH H) U.ax176 (trS U.ax176).pat := by
   rw [(by decide +kernel : (trS U.ax176).pat = (trAxiom [] [] U.ax176).pat)]
-  exact LibEv.boolKEq_ev (coreOKH H) (shapesOKH H) (boolBelowH H) U.ax176 (by decide +kernel)
+  exact LibEv.boolKEq_ev (coreOKH H) (shapesOKH H) (boolBelowH H) U.ax176 (by decide_text_names)
     (by decide +kernel)
 
 theorem ev177 (H : HookParams) : EntailsAtValues (cH H) U.ax177 (trS U.ax177).pat := by
   rw [(by decide +kernel : (trS U.ax177).pat = (trAxiom [] [] U.ax177).pat)]
-  exact LibEv.intKEq_ev (coreOKH H) (shapesOKH H) (intBelowH H) U.ax177 (by decide +kernel)
+  exact LibEv.intKEq_ev (coreOKH H) (shapesOKH H) (intBelowH H) U.ax177 (by decide_text_names)
     (by decide +kernel)
 
 end KCore.LibEvBoolKEns

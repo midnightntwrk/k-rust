@@ -797,10 +797,12 @@ conventions' readings (`eqReading`) or neither (`eqOpen`).
   that carries it has no competitor). Elsewhere it is open under the entry (`EqOpen.nonExec`), and
   each reading states its own (`eqReading`; `ConvReading.eqNonExecInOrder`,
   `ConvReading.eqNonExecOutsideOrder`).
-- **Its number** is `numOf`'s, as a rule's (kk:t426-eq-owise-beside-numbered-sibling `[ruling]`).
+- **Its number** comes from `numOf`, as a rule's does (kk:t426-eq-owise-beside-numbered-sibling).
+  For owise beside one explicit number N, the registry's decided equation policy selects min N 200.
 - **Its competitors** (`eqCompAt`, `eqState`) are the other equation axioms of `f` of a smaller
-  number (`below`). Where the numbers' readings part, the sentence is open: owise beside one
-  priority number is kk:t425-eq-owise-beside-another-priority's point (`eqClashKeys`).
+  number (`below`) after the policy is applied to both equations. Other unresolved numbers
+  can still leave a sentence open. `eqNumberReading` also gives the sentences specific
+  to either named catalogue reading of kk:t425-eq-owise-beside-another-priority.
 - **The sentence** (`eqAxiom?`): `\implies{R}(\and{R}(P, \not{R}(A_p)), \equals{S,R}(f(T̄), Q))`,
   `A_p` the disjunction over the competitors of `\exists x'. \and{R}(P', \in{Sᵢ,R}(Tᵢ, Tᵢ')…)`
   (`eqApp`), the competitor's element variables renamed apart (`renE`: every one, binders
@@ -923,25 +925,25 @@ def eqFormOK (r c : EqAx) : Bool :=
 
 /-- Whether `c` is a competitor of `r`: another equation axiom of the same function, of a smaller
 number. Every sibling counts by its number alone. -/
-def eqCompAt (r c : EqAx) : Comp :=
+def eqCompAt (r c : EqAx) (number : Num → Num := Num.equationPolicy) : Comp :=
   if c.ad.index = r.ad.index then .no
   else if c.fn.ident.name = r.fn.ident.name then
-    match below (numOf c.ad.ax.attributes) (numOf r.ad.ax.attributes) with
+    match below (number (numOf c.ad.ax.attributes)) (number (numOf r.ad.ax.attributes)) with
     | .yes => if eqFormOK r c then .yes else .unsure
     | b => b
   else .no
 
 /-- The competitors of `r`, or why its sentence is open. -/
-def eqState (es : List EqAx) (r : EqAx) : Except OpenWhy (List EqAx) :=
-  match es.find? (fun c => eqCompAt r c = .unsure) with
+def eqState (es : List EqAx) (r : EqAx) (number : Num → Num := Num.equationPolicy) : Except OpenWhy (List EqAx) :=
+  match es.find? (fun c => eqCompAt r c number = .unsure) with
   | some c =>
-    .error (if below (numOf c.ad.ax.attributes) (numOf r.ad.ax.attributes) = .unsure then
-      match numOf r.ad.ax.attributes with
+    .error (if below (number (numOf c.ad.ax.attributes)) (number (numOf r.ad.ax.attributes)) = .unsure then
+      match number (numOf r.ad.ax.attributes) with
       | .clash ns ow => .clash ns ow
       | .unread _ => .unread
       | .is _ => .dependsOn c.ad.index
     else .form)
-  | none => .ok (es.filter fun c => eqCompAt r c = .yes)
+  | none => .ok (es.filter fun c => eqCompAt r c number = .yes)
 
 /-- The readings of an equation axiom's number stated twice: owise beside one priority number is
 kk:t425-eq-owise-beside-another-priority's two readings. For two or more priority numbers the
@@ -963,8 +965,8 @@ def eqApp (r c : EqAx) : Kore.Pattern :=
   existsAll r.R ((freeEVars (.and r.R (c.prem :: c.args))).map (sufE suf)) body
 
 /-- The restricted equation sentence; `none` where it is open. -/
-def eqAxiom? (es : List EqAx) (r : EqAx) : Option Kore.Axiom :=
-  match eqState es r with
+def eqAxiom? (es : List EqAx) (r : EqAx) (number : Num → Num := Num.equationPolicy) : Option Kore.Axiom :=
+  match eqState es r number with
   | .ok [] => some r.ad.ax
   | .ok cs => some ⟨r.ad.ax.sortVars,
       .implies r.R (.and r.R [r.prem, .not r.R (disjK r.R (cs.map (eqApp r)))])
@@ -997,9 +999,10 @@ theorem eqAxiom?_alone {es : List EqAx} {r : EqAx} (h : eqState es r = .ok []) :
 
 /-- The competitors `eqState` gives are the other equation axioms of the function whose number is
 below `r`'s (`below … = .yes`), whatever else their attributes hold. -/
-theorem eqState_competitors {es : List EqAx} {r : EqAx} {cs : List EqAx} (h : eqState es r = .ok cs)
+theorem eqState_competitors {es : List EqAx} {r : EqAx} {cs : List EqAx} {number : Num → Num}
+    (h : eqState es r number = .ok cs)
     (c : EqAx) : c ∈ cs ↔ c ∈ es ∧ c.ad.index ≠ r.ad.index ∧ c.fn.ident.name = r.fn.ident.name ∧
-      below (numOf c.ad.ax.attributes) (numOf r.ad.ax.attributes) = .yes := by
+      below (number (numOf c.ad.ax.attributes)) (number (numOf r.ad.ax.attributes)) = .yes := by
   unfold eqState at h
   split at h
   · cases h
@@ -1009,7 +1012,7 @@ theorem eqState_competitors {es : List EqAx} {r : EqAx} {cs : List EqAx} (h : eq
     constructor
     · rintro ⟨hc, hy⟩
       refine ⟨hc, ?_⟩
-      have hy' : eqCompAt r c = .yes := by simpa using hy
+      have hy' : eqCompAt r c number = .yes := by simpa using hy
       unfold eqCompAt at hy'
       split at hy'
       · cases hy'
@@ -1023,7 +1026,7 @@ theorem eqState_competitors {es : List EqAx} {r : EqAx} {cs : List EqAx} (h : eq
         · cases hy'
     · rintro ⟨hc, hne, hf, hb⟩
       refine ⟨hc, ?_⟩
-      have hu : eqCompAt r c ≠ .unsure := by
+      have hu : eqCompAt r c number ≠ .unsure := by
         intro hu
         have := List.find?_eq_none.mp hnone c hc
         simp [hu] at this
@@ -1043,8 +1046,8 @@ def eqAxiomOut? (es : List EqAx) (r : EqAx) : Option Kore.Axiom :=
 
 /-- `r`'s sentence is formed and is not kk:t214-eq-nonexec-owise's point: no competitor carries
 `non-executable{}()`, and `r` carries it only where it has no competitor. -/
-def eqSettled (es : List EqAx) (r : EqAx) : Bool :=
-  match eqState es r with
+def eqSettled (es : List EqAx) (r : EqAx) (number : Num → Num := Num.equationPolicy) : Bool :=
+  match eqState es r number with
   | .ok cs => cs.all (!·.nonExec) && (!r.nonExec || cs.isEmpty)
   | .error _ => false
 
@@ -1079,6 +1082,15 @@ def eqReading (k : Kore.Definition) (inOrder : Bool) : List (Nat × Kore.Axiom) 
     if eqSettled es r then none
     else ((if inOrder then eqAxiom? es r else eqAxiomOut? es r)).map (r.ad.index, ·)
 
+/-- Sentences resolved by choosing the number of a doubly marked equation (t425 (2)–(3)).
+The restriction always conjoins the original premise, including every written exclusion.
+Only sentences that this choice settles independently of the non-executable reading enter. -/
+def eqNumberReading (k : Kore.Definition) (number : Num → Num) : List (Nat × Kore.Axiom) :=
+  let es := eqns k
+  es.filterMap fun r =>
+    if (eqState es r id).isOk || !eqSettled es r number then none
+    else (eqAxiom? es r number).map (r.ad.index, ·)
+
 /-- The readings of kk:t214-eq-nonexec-owise. -/
 def nonExecKeys : List String :=
   ["kk:t214-eq-nonexec-owise#in-order", "kk:t214-eq-nonexec-owise#outside-order"]
@@ -1110,7 +1122,7 @@ def EqOpen.keys (k : Kore.Definition) : EqOpen → List String
   | .state _ (.clash ns ow) => eqClashKeys ns ow
   | .state _ .unread => unreadKeys
   | .state _ (.dependsOn i) => match (eqns k).find? (·.ad.index = i) with
-    | some c => eqNumKeys (numOf c.ad.ax.attributes)
+    | some c => eqNumKeys (numOf c.ad.ax.attributes).equationPolicy
     | none => []
   | .state _ _ => []
   | .nonExec _ => nonExecKeys
@@ -1233,6 +1245,25 @@ theorem specFull_functionBound {k : Kore.Definition} {d : SymDecl}
     (hd : d ∈ symDecls k) (hf : hasFunctionBound d = true) :
     specFull k (readingItem k "kk:t244-eq-many-valued-no-functional" (functionBoundAxiom d)).pat :=
   .inr (.inr (.inr (.inr ⟨_, List.mem_map.mpr ⟨d, List.mem_filter.mpr ⟨hd, hf⟩, rfl⟩, rfl⟩)))
+
+/-- Every equation resolved by the registry's least-candidate pick is a premise of the
+theory used by the tie. Its axiom index and its entire restricted sentence are preserved. -/
+theorem specFull_equationPolicy {k : Kore.Definition} {i : Nat} {ax : Kore.Axiom}
+    (h : (i, ax) ∈ eqNumberReading k Num.equationPolicy) :
+    specFull k (axiomItem k ⟨i, "kk:t12-eq-priority-owise", ax⟩).pat := by
+  obtain ⟨r, hr, hrow⟩ := List.mem_filterMap.mp h
+  split at hrow
+  · cases hrow
+  · rename_i hformed
+    have hs : eqSettled (eqns k) r = true := by
+      cases hs : eqSettled (eqns k) r with
+      | false => simp [hs] at hformed
+      | true => rfl
+    have hmem : (i, ax) ∈ eqSpec k :=
+      List.mem_filterMap.mpr ⟨r, hr, by simpa only [hs, ↓reduceIte] using hrow⟩
+    refine .inl (.inl ⟨_, List.mem_append_right _ ?_, rfl⟩)
+    simp only [convSentences, List.mem_append, List.mem_map]
+    exact .inl (.inl (.inl (.inl (.inl (.inr ⟨(i, ax), hmem, rfl⟩)))))
 
 /-- The singleton reading at a Set instance, and at a Map instance constructor
 whose first field is the key (kk:t260-cell-collection-subsort). -/

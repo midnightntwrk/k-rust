@@ -67,7 +67,7 @@ mutual
       simp only [Semantics.groundValue, Bool.and_eq_true] at hg
       cases h with
       | inj h' =>
-        rw [gval_eval hg.2 h', Option.map_some, gval, injNormal_of_not_inj (gval_not_inj hg.2 hg.1)]
+        rw [gval_eval hg.2 h', Option.map_some, gval, CellCollection.inject_nil, injNormal_of_not_inj (gval_not_inj hg.2 hg.1)]
     | .app f ts, r, hg, h => by
       simp only [Semantics.groundValue, Bool.and_eq_true] at hg
       have hct : c.isCtor f = true := hg.1
@@ -159,7 +159,7 @@ theorem kEq_inv {σ : Subst} {t u : Term} (h : EvalTerm c σ (.app kEq [t, u]) (
       | none => rw [hund (by simp [allSome])] at hr; cases hr
       | some w₂ =>
         have hv := hh [w₁, w₂] (by simp [allSome])
-        rw [Semantics.hookRes_of_value (hook_kEq w₁ w₂), Option.some.injEq] at hv
+        rw [CellCollection.valueSort_nil, Semantics.hookRes_of_value (hook_kEq w₁ w₂), Option.some.injEq] at hv
         subst hv
         have hb := bool_inj (Option.some.inj hr.symm)
         have he := GroundTerm.cmp_eq w₁ w₂ (beq_iff_eq.mp hb)
@@ -197,7 +197,7 @@ theorem int2_inv {σ : Subst} {f : Sym} {t u : Term} {b : Bool} {P : Int → Int
       | none => rw [hund (by simp [allSome])] at hr; cases hr
       | some w₂ =>
         have hv := hh [w₁, w₂] (by simp [allSome])
-        rw [Semantics.hookRes_of_notKey hs, hf, Option.some.injEq] at hv
+        rw [CellCollection.valueSort_nil, Semantics.hookRes_of_notKey hs, hf, Option.some.injEq] at hv
         subst hv
         simp only [int2] at hr
         cases hx : asInt w₁ with
@@ -507,7 +507,7 @@ theorem or_inv {σ : Subst} {t₁ t₂ : Term} (h : EvalTerm c σ (.app boolOr [
       | none => rw [hund (by simp [allSome])] at hr; cases hr
       | some w₂ =>
         have hv := hh [w₁, w₂] (by simp [allSome])
-        rw [Semantics.hookRes_of_notKey (f := boolOr) (silentKey_of_mem rfl), hook_or, Option.some.injEq] at hv
+        rw [CellCollection.valueSort_nil, Semantics.hookRes_of_notKey (f := boolOr) (silentKey_of_mem rfl), hook_or, Option.some.injEq] at hv
         subst hv
         have hr' := hr.symm
         unfold bool2 at hr'
@@ -593,7 +593,7 @@ theorem PatVal.app_cases {f : Sym} (hf : c.ovlPlain f = true) {σ : Subst} {ps :
     cases ht
     refine .inr ⟨collHead_of_collPat hp, fun _ _ h => ?_⟩
     rcases collVal_shape hp hv with ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ <;> cases h
-  | ovl _ _ hs hv => cases ht; rw [norm_plain hf] at hv; exact .inl ⟨_, hv.symm, hs⟩
+  | ovl _ _ hs hv => cases ht; rw [CellCollection.norm_nil, norm_plain hf] at hv; exact .inl ⟨_, hv.symm, hs⟩
   | _ => cases ht
 
 theorem PatVal.app_not_inj {f : Sym} (hf : c.ovlPlain f = true) {σ : Subst} {ps : List Term} {v : GroundTerm}

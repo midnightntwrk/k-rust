@@ -105,7 +105,7 @@ policy = "least-candidate"
 picks = ["priority-attribute", "priority-owise"]
 reason = "rule-owise-beside-priority's policy, for equations: an equation's number restricts its premise as a rule's does (kk:t12-eq-priority-owise, re-ruled). priority-attribute holds where N < 200, priority-owise where N > 200, and at N = 200 the two agree. kk:t212-eq-owise-prio40 is its N = 40 instance and folds in here."
 status = "decided"
-lean = "Parse refuses owise beside a priority on an equation (owisePriority)"
+lean = "Parse.eqnPrio, the tie's AttrsAgree.prioOf and Spec.eqState use Num.equationPolicy. Owise beside one explicit number N gives min N 200. Spec.eqSpec contributes the equation restricted by smaller-numbered siblings to Spec.specFull. Parse.withWrittenExclusion retains the written exclusion when rank alone does not express it."
 
 [[parameter]]
 name = "mint-literal-out-of-range"

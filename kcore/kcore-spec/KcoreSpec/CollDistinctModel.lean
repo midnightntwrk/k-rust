@@ -308,7 +308,7 @@ The model's statement is at a collection `k` of the semantics and its key and va
 ruled sentence is at a `Spec.CollAt` of the text and at `SortKItem{}` (`itemSorts`). `CollAtRead`
 is what joins the two; under it the model gives the predicate the sentence's image is
 (`collDistinct_at`), and so the sentences (`sat_collDistinct_at`). The library's list, set and map
-are read so at their own names (`collAtRead_builtin`).
+are read so at their own names when the registry KItem has the text's spelling (`collAtRead_builtin`).
 
 **Not proved: that each `CollAt` of `Spec.collAts k` is read so by the semantics of `k`.** No lemma
 joins the two readers. `Spec.collAts` takes the sorts by their `hook{}` attribute and each symbol
@@ -373,8 +373,10 @@ theorem sat_collDistinct_at (h : HypModelCore c) {ca : Spec.CollAt} {S : String}
     stdI c ⊧ᴵ (KoreAML.trAxiom decls aliases ⟨0, key, Spec.collDistinctAx ca n m⟩).pat :=
   (collDistinctImage (stdI c) hD hceil decls aliases key ca S hS hSN hKN hu he hcc).mpr (collDistinct_at h hr) n m
 
-/-- The library's list, set and map are read at their own names. -/
+/-- The library's list, set and map are read at their own names when their item sort is
+the `KItem` named by the collection sentence. -/
 theorem collAtRead_builtin (c : Semantics) {dom : String} {K : CollKind}
+    (hItem : c.sortName Srt.kitem = "KItem")
     (hK : (dom = "LIST.List" ∧ K = .list) ∨ (dom = "SET.Set" ∧ K = .set) ∨ (dom = "MAP.Map" ∧ K = .map)) :
     CollAtRead c ⟨dom, Spec.namedSort ("Sort" ++ c.sortName (builtinColl K).sort), c.symName (builtinColl K).unit,
       c.symName (builtinColl K).elem, c.symName (builtinColl K).concat⟩ (c.sortName (builtinColl K).sort)
@@ -386,8 +388,12 @@ theorem collAtRead_builtin (c : Semantics) {dom : String} {K : CollKind}
     · exact .inr (.inl ⟨rfl, rfl⟩)
     · exact .inr (.inr ⟨rfl, rfl⟩)
   sort := rfl
-  key := by rcases hK with ⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩ <;> rfl
-  val := fun hm => by rcases hK with ⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩ <;> first | rfl | exact absurd hm (by decide)
+  key := by rcases hK with ⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩ <;> exact hItem
+  val := fun hm => by
+    rcases hK with ⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩
+    · exact absurd hm (by decide)
+    · exact absurd hm (by decide)
+    · exact hItem
   unit := rfl
   elem := rfl
   concat := rfl

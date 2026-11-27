@@ -102,7 +102,7 @@ theorem ens_false_empty (h : c.coreOK = true) (hrc : c.readsConfined = false) (h
     (hs : c.ruleSorted r = true) {σ : Subst} (hσ : c.WellSorted r.vars σ) {t : Term}
     (ht : r.ens = some t) (hev : EvalTerm c σ t (some (KCore.bool false)))
     {tbl : VarTable} (hkeys : ∀ i < r.vars.length, canonKey c r.vars i ∈ tbl) (e : Valuation M) (b : M) :
-    ¬ (tr ⟨tbl, []⟩ (reqPat (srtOf c topCellSort) (some (Term.kore c (canonVars c r.vars) t)))).interpret I
+    ¬ (tr ⟨tbl, []⟩ (reqPat c (srtOf c topCellSort) (some (Term.kore c (canonVars c r.vars) t)))).interpret I
       (overV c I tbl r.vars σ e) b := by
   obtain ⟨hok, hsr, -, hg, -, -, -, -, hno⟩ := hypSound_of_core h
   haveI : OvlOK c := hno
@@ -111,7 +111,6 @@ theorem ens_false_empty (h : c.coreOK = true) (hrc : c.readsConfined = false) (h
   have hc := sat_sigItem hI (sig_ceilDef (c := c))
   obtain ⟨σC, hσC1, hσC2⟩ := sortSing hI (top_numbered (c := c))
   obtain ⟨σB, hσB1, hσB2⟩ := sortSing hI (bool_numbered (c := c))
-  rw [sortName_bool] at hσB1
   generalize hev' : overV c I tbl r.vars σ e = e'
   have hSC : ∀ a, (trSort tbl (srtOf c topCellSort)).interpret I e' a ↔ a = σC := by
     unfold srtOf; rw [trSort_srt]; exact hσC1
@@ -122,13 +121,12 @@ theorem ens_false_empty (h : c.coreOK = true) (hrc : c.readsConfined = false) (h
   have hT := elemOf_spec hI (sortOf_bool (c := c) true) e'
   have hFin : Inh I σB (elemOf c I (KCore.bool false)) := by
     have := hF.2
-    rw [sortName_bool] at this
     exact (interp_inhOf_of (S := KoreAML.sym _) hσB1).mp this
   have h1 := (hall _ hFin).mp (by
     rw [← hev']; exact (ens_at_match h hrc hI hs hσ ht hev hkeys e _).mpr (by rw [hev']; exact (hF.1 _).mpr rfl))
   have h2 : (den c (KCore.bool true)).interpret I e' (elemOf c I (KCore.bool false)) := by
     unfold den KoreAML.den KCore.bool
-    rw [GroundTerm.kore, sortName_bool]
+    rw [GroundTerm.kore]
     exact h1
   exact absurd (values_apart hI hg htr (apart_of_distinct bool_distinct) (sortOf_bool (c := c) false) (sortOf_bool (c := c) true)
     ((hT.1 _).mp h2)) (by decide)
@@ -195,7 +193,7 @@ theorem ens_false_empty_everyH (hcore : c.coreOK = true) (hraw : ∀ k ∈ c.par
     (hev : evalTC c n σ t = some (some (KCore.bool false)))
     {tbl : VarTable} (hkeys : (List.range r.vars.length).all (fun i => tbl.contains (canonKey c r.vars i)) = true)
     (H : HookParams) (hI : I ⊧ᴵP Γ (c.withHooks H)) (hσ : (c.withHooks H).WellSorted r.vars σ) (b : M) :
-    ¬ (tr ⟨tbl, []⟩ (reqPat (srtOf c topCellSort) (some (Term.kore c (canonVars c r.vars) t)))).interpret I
+    ¬ (tr ⟨tbl, []⟩ (reqPat c (srtOf c topCellSort) (some (Term.kore c (canonVars c r.vars) t)))).interpret I
       (overV (c.withHooks H) I tbl r.vars σ (val0 : Valuation M)) b := by
   have hokH := (Semantics.ok_withHooks c H).trans hok
   have hsrH := (Semantics.srReady_withHooks c H).trans hsr

@@ -94,7 +94,7 @@ theorem rule_step_of_witnessed_ppCEx (h : c.coreOKEx = true) (hft : FnTerminates
     (hprem : ∀ φ ∈ Cond.conj c (canonVars c r.vars) (srtOf c topCellSort) r.pre,
       (KoreAML.tr ⟨tbl, []⟩ φ).interpret I e (elemOf c I x.val))
     (hy : (KoreAML.tr ⟨tbl, []⟩ (Term.kore c (canonVars c r.vars) r.rhs)).interpret I e (elemOf c I y.val))
-    (hens : ∀ t, r.ens = some t → (KoreAML.tr ⟨tbl, []⟩ (reqPat (srtOf c topCellSort)
+    (hens : ∀ t, r.ens = some t → (KoreAML.tr ⟨tbl, []⟩ (reqPat c (srtOf c topCellSort)
       (some (Term.kore c (canonVars c r.vars) t)))).interpret I e (elemOf c I y.val))
     (hpostm : ∀ φ ∈ Cond.conj c (canonVars c r.vars) (srtOf c topCellSort) r.post,
       (KoreAML.tr ⟨tbl, []⟩ φ).interpret I e (elemOf c I y.val))
@@ -160,7 +160,7 @@ theorem rule_step_C_witCEx (h : c.coreOKEx = true) (hft : FnTerminates c) (hI : 
     (x y : Config c)
     (hl : (KoreAML.tr ⟨tbl, []⟩ (Term.kore c (canonVars c r.vars) r.lhs)).interpret I e (elemOf c I x.val))
     (hy : (KoreAML.tr ⟨tbl, []⟩ (Term.kore c (canonVars c r.vars) r.rhs)).interpret I e (elemOf c I y.val))
-    (hens : ∀ t, r.ens = some t → (KoreAML.tr ⟨tbl, []⟩ (reqPat (srtOf c topCellSort)
+    (hens : ∀ t, r.ens = some t → (KoreAML.tr ⟨tbl, []⟩ (reqPat c (srtOf c topCellSort)
       (some (Term.kore c (canonVars c r.vars) t)))).interpret I e (elemOf c I y.val))
     (hpostm : ∀ φ ∈ Cond.conj c (canonVars c r.vars) (srtOf c topCellSort) r.post,
       (KoreAML.tr ⟨tbl, []⟩ φ).interpret I e (elemOf c I y.val)) :
@@ -210,7 +210,7 @@ theorem rule_step_C_witCEx (h : c.coreOKEx = true) (hft : FnTerminates c) (hI : 
     fun T hlt hT i hi => (hoff i (hlt i hi) (fun hc => hT i hc hi)).symm
   have hl'' := (tr_kore_congr r.lhs (hag r.lhs (Exec.sortOfTerm_vars hlhs) hcl) _).mp hl
   have hy'' := (tr_kore_congr r.rhs (hag r.rhs (Exec.sortOfTerm_vars hrhs) hcr) _).mp hy
-  have hens'' : ∀ t, r.ens = some t → (KoreAML.tr ⟨tbl, []⟩ (reqPat (srtOf c topCellSort)
+  have hens'' : ∀ t, r.ens = some t → (KoreAML.tr ⟨tbl, []⟩ (reqPat c (srtOf c topCellSort)
       (some (Term.kore c vs t)))).interpret I e'' (elemOf c I y.val) := fun t ht => by
     have htS : sortOfTerm (c.rhsCtx (c.fns.map Fn.sig)) r.vars t = some Srt.bool := by
       rw [ht] at hensK; simpa [reqOK] using hensK
@@ -334,12 +334,12 @@ theorem rule_step_values_heldCEx (h : c.coreOKEx = true) (hft : FnTerminates c) 
       (e.evalEvar (tbl.ev (keyAt (canonVars c r.vars) i))))
     (x y : Config c)
     (hl : (KoreAML.tr ⟨tbl, []⟩ (Term.kore c (canonVars c r.vars) r.lhs)).interpret I e (elemOf c I x.val))
-    (hreqm : (KoreAML.tr ⟨tbl, []⟩ (reqPat (srtOf c topCellSort)
+    (hreqm : (KoreAML.tr ⟨tbl, []⟩ (reqPat c (srtOf c topCellSort)
       (r.req.map (Term.kore c (canonVars c r.vars))))).interpret I e (elemOf c I x.val))
     (hprem : ∀ φ ∈ Cond.conj c (canonVars c r.vars) (srtOf c topCellSort) r.pre,
       (KoreAML.tr ⟨tbl, []⟩ φ).interpret I e (elemOf c I x.val))
     (hy : (KoreAML.tr ⟨tbl, []⟩ (Term.kore c (canonVars c r.vars) r.rhs)).interpret I e (elemOf c I y.val))
-    (hensm : (KoreAML.tr ⟨tbl, []⟩ (reqPat (srtOf c topCellSort)
+    (hensm : (KoreAML.tr ⟨tbl, []⟩ (reqPat c (srtOf c topCellSort)
       (r.ens.map (Term.kore c (canonVars c r.vars))))).interpret I e (elemOf c I y.val))
     (hpostm : ∀ φ ∈ Cond.conj c (canonVars c r.vars) (srtOf c topCellSort) r.post,
       (KoreAML.tr ⟨tbl, []⟩ φ).interpret I e (elemOf c I y.val)) :
@@ -351,10 +351,10 @@ theorem rule_step_values_heldCEx (h : c.coreOKEx = true) (hft : FnTerminates c) 
   haveI : OvlOK c := hno
   have hsc := sortCtx_of_allCEx hok hsr (OvlOK.ovlCase hno)
   obtain ⟨hlhs, hreqK, -, hrhs⟩ := Semantics.ruleSorted_parts c hs
-  have hreq' : ∀ t, r.req = some t → (KoreAML.tr ⟨tbl, []⟩ (reqPat (srtOf c topCellSort)
+  have hreq' : ∀ t, r.req = some t → (KoreAML.tr ⟨tbl, []⟩ (reqPat c (srtOf c topCellSort)
       (some (Term.kore c (canonVars c r.vars) t)))).interpret I e (elemOf c I x.val) := fun t ht => by
     rw [ht] at hreqm; exact hreqm
-  have hens' : ∀ t, r.ens = some t → (KoreAML.tr ⟨tbl, []⟩ (reqPat (srtOf c topCellSort)
+  have hens' : ∀ t, r.ens = some t → (KoreAML.tr ⟨tbl, []⟩ (reqPat c (srtOf c topCellSort)
       (some (Term.kore c (canonVars c r.vars) t)))).interpret I e (elemOf c I y.val) := fun t ht => by
     rw [ht] at hensm; exact hensm
   have hopens := Semantics.rulePlainHeldH_opens hp
@@ -445,7 +445,7 @@ theorem stepVals_of_right_heldCEx (h : c.coreOKEx = true) (hft : FnTerminates c)
       (e.evalEvar (tbl.ev (keyAt (canonVars c r.vars) i))))
     (x y : Config c)
     (hl : (KoreAML.tr ⟨tbl, []⟩ (Term.kore c (canonVars c r.vars) r.lhs)).interpret I e (elemOf c I x.val))
-    (hreqm : (KoreAML.tr ⟨tbl, []⟩ (reqPat (srtOf c topCellSort)
+    (hreqm : (KoreAML.tr ⟨tbl, []⟩ (reqPat c (srtOf c topCellSort)
       (r.req.map (Term.kore c (canonVars c r.vars))))).interpret I e (elemOf c I x.val))
     (hprem : ∀ φ ∈ Cond.conj c (canonVars c r.vars) (srtOf c topCellSort) r.pre,
       (KoreAML.tr ⟨tbl, []⟩ φ).interpret I e (elemOf c I x.val))
@@ -473,7 +473,7 @@ theorem stepVals_of_right_heldCEx (h : c.coreOKEx = true) (hft : FnTerminates c)
   unfold Model.ruleRightBodyPP at hbody
   rw [interp_and (by simp)] at hbody
   have hyR := hbody (Term.kore c (canonVars c r.vars) r.rhs) (List.mem_append_left _ (List.mem_cons_self ..))
-  have hensR := hbody (reqPat (srtOf c topCellSort) (r.ens.map (Term.kore c (canonVars c r.vars))))
+  have hensR := hbody (reqPat c (srtOf c topCellSort) (r.ens.map (Term.kore c (canonVars c r.vars))))
     (List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))
   have hpostR : ∀ φ ∈ Cond.conj c (canonVars c r.vars) (srtOf c topCellSort) r.post,
       (KoreAML.tr ⟨tbl, []⟩ φ).interpret I eR (elemOf c I y.val) :=
@@ -495,7 +495,7 @@ theorem stepVals_of_right_heldCEx (h : c.coreOKEx = true) (hft : FnTerminates c)
       rw [hoffE i hi hx]; exact hin i hi hx
   have hlR : (KoreAML.tr ⟨tbl, []⟩ (Term.kore c (canonVars c r.vars) r.lhs)).interpret I eR (elemOf c I x.val) :=
     (tr_kore_congr r.lhs (fun i hi => (hoffE i (hnxL i hi).1 (hnxL i hi).2).symm) _).mp hl
-  have hreqR : (KoreAML.tr ⟨tbl, []⟩ (reqPat (srtOf c topCellSort)
+  have hreqR : (KoreAML.tr ⟨tbl, []⟩ (reqPat c (srtOf c topCellSort)
       (r.req.map (Term.kore c (canonVars c r.vars))))).interpret I eR (elemOf c I x.val) :=
     reqPat_transferSplit hIΓ (fun t ht i hi => (hoffE i (hnxQ t ht i hi).1 (hnxQ t ht i hi).2).symm) hreqm
       (reqPat_inhSplit hIΓ hreqm tbl eR)
