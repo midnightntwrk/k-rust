@@ -37,6 +37,7 @@
   `hfails_of_noFail` (the sort predicates by `sortPreds_noFail`).
 -/
 import KcoreSpec.Sound
+import KcoreSpec.NameCodes
 
 set_option autoImplicit false
 
@@ -83,7 +84,8 @@ theorem symName_plus (f : Sym) : (plus c E).symName f = c.symName f := by
       rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi, Option.getD_some]
       intro he
       exact (by decide +kernel : "" ∉ regSymNames) (he ▸ List.getElem_mem hi)
-    simp [plus, registrySpelling, List.contains_iff_mem, hn, Ne.symm hn, List.foldr_append]
+    generalize regSymNames.getD f "" = n at hn ⊢
+    simp [plus, registrySpelling, hn, List.foldr_append]
   · exact getD_append_empty c.symNames _
 
 theorem symName_plus_fun : (plus c E).symName = c.symName := funext symName_plus
