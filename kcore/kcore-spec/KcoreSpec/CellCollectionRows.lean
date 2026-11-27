@@ -77,17 +77,18 @@ structure Admitted (c : Semantics) (es : List Row) : Prop where
   unique : (es.map Row.coll).Nodup
   generators : genWf c es = true
   typed : ∀ e ∈ es, Typed c e
+  collSort : ∀ e ∈ es, collSortOK c e.coll = true
 
 def admit (k : Kore.Definition) (c : Semantics) (es : List Row) : Bool :=
   (es.isEmpty || (Spec.injName? k).isSome) && decide (es.map Row.coll).Nodup &&
-  genWf c es && es.all (fun e => decide (Written k c e ∧ Typed c e))
+  genWf c es && es.all (fun e => decide (Written k c e ∧ Typed c e) && collSortOK c e.coll)
 
 theorem admit_sound {k c es} (h : admit k c es = true) : Admitted c es := by
   simp only [admit, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at h
-  exact ⟨h.1.1.2, h.1.2, fun e he => (h.2 e he).2⟩
+  exact ⟨h.1.1.2, h.1.2, fun e he => (h.2 e he).1.2, fun e he => (h.2 e he).2⟩
 
 theorem admit_written {k c es} (h : admit k c es = true) {e} (he : e ∈ es) : Written k c e := by
   simp only [admit, Bool.and_eq_true, List.all_eq_true] at h
-  exact (of_decide_eq_true (h.2 e he)).1
+  exact (of_decide_eq_true (h.2 e he).1).1
 
 end KCore.CellCollection

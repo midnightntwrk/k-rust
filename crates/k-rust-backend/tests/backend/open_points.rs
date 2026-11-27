@@ -140,7 +140,7 @@ fn the_parameters_mirror_kcores_registry() {
 }
 
 /// Every decided default and every policy pick is one of the `[[reading]]` names of the
-/// parameter's catalogue entry.
+/// parameter's catalogue entry, and the mirror's readings are exactly those names, in order.
 #[test]
 fn every_default_and_pick_is_a_reading_of_its_entry() {
     for parameter in PARAMETERS {
@@ -171,6 +171,13 @@ fn every_default_and_pick_is_a_reading_of_its_entry() {
                     .collect::<Vec<_>>()
             })
             .unwrap_or_default();
+        assert_eq!(
+            parameter.readings,
+            readings.as_slice(),
+            "{}: the readings of {}",
+            parameter.name,
+            parameter.entry
+        );
         let chosen: Vec<&str> = match &parameter.choice {
             Choice::Default(default) => vec![default],
             Choice::Policy { picks, .. } => picks.to_vec(),

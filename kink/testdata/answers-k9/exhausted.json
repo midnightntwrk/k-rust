@@ -1,0 +1,12 @@
+{
+  "answer": null,
+  "case": "exhausted",
+  "end": "exhausted",
+  "failure": {
+    "detail": "krun --depth 100000: the run took all 100000 steps",
+    "kind": "exhausted"
+  },
+  "format": "kink-k9-answer/1",
+  "protocol": "kink-implementation/5",
+  "status": "unanswered"
+}

@@ -1748,7 +1748,8 @@ fn a_waiver_states_its_check_its_key_its_cites_and_its_reason() {
         (
             at("[[waiver]]\ncheck = \"kill\"\ncites = \"c\"\nreason = \"r\"\n"),
             "waiver[0].check",
-            "`kill` is no check a waiver accepts: `expectation`, `obligation`, `view` or `mutation`",
+            "`kill` is no check a waiver accepts: `expectation`, `obligation`, `view`, `mutation`, \
+             or a [[check]] of the flow (the flow declares no [[check]])",
         ),
         (
             at("[[waiver]]\nitem = \"rule:a\"\ncites = \"c\"\nreason = \"r\"\n"),
