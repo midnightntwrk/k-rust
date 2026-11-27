@@ -246,7 +246,9 @@ theorem sortOf_withHooks_hrC (v : GroundTerm) : (c.withHooks H).sortOf v = c.sor
   congrFun (Semantics.sortOf_withHooks c H hr) v
 
 theorem wellSorted_withHooks_hr (vars : List Srt) : wellSorted (c.withHooks H) vars = wellSorted c vars := by
-  funext σ; unfold wellSorted; simp only [sortOf_withHooks_hrC c H hr]
+  funext σ
+  simp only [wellSorted, wellSortedWith, CellCollection.valueSort, List.isEmpty_nil, ↓reduceIte,
+    sortOf_withHooks_hrC c H hr]
 
 theorem clauseMatches_withHooks_hr (cl : Clause) (vs : List GroundTerm) :
     clauseMatches (c.withHooks H) cl vs = clauseMatches c cl vs := by
