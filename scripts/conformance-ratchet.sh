@@ -402,15 +402,17 @@ fi
 
 python3 "$summarize" "$results" "$run_dir/summary.md"
 
-# The readings the run's krust executions took, recorded from krust's own warning in the driver's
-# step logs and standard-error files ("the run took the reading R of the open parameter P, its default; ..."), one
+# The readings the run's krust executions took, recorded from krust's own warnings in the driver's
+# step logs and standard-error files ("the run took the reading R of the open parameter P, its
+# default; ...", and kprove's "the proof of claim C took the reading R of ..."), one
 # `<log>\t<parameter>\t<reading>` line per distinct pair. It reads krust's diagnostic text, which
-# names registry identifiers only; nothing of K or KORE is read.
-python3 - "$logs" "$run_dir/readings.tsv" <<'PY'
+# names registry identifiers only; nothing of K or KORE is read. A failure here only loses the
+# record, never the run.
+python3 - "$logs" "$run_dir/readings.tsv" <<'PY' || echo "warning: the readings of this run were not recorded" >&2
 import pathlib, re, sys
 logs, out = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
 warning = re.compile(
-    r"^warning: the run took the reading ([a-z0-9-]+) of the open parameter ([a-z0-9-]+), ", re.M
+    r"^warning: .*? took the reading ([a-z0-9-]+) of the open parameter ([a-z0-9-]+)[,;]", re.M
 )
 rows = set()
 if logs.is_dir():

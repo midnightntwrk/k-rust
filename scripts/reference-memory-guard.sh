@@ -60,12 +60,16 @@ krust_gate_binary="$krust_gate_target_dir/release/krust"
 # parameter of KCore's registry (kcore/open-points.toml) takes its default or its policy's pick and
 # krust warns which reading it took (reference_krust_readings reads those warnings back), while a
 # step depending on an undecided parameter still stops there in either mode, naming
-# open(<parameter>) (k_rust_backend::open_point). The mode is exported rather than left to an
-# inherited KRUST_READING_MODE, which would otherwise make the gates strict again. The argument
-# array is the one place a gate's krust execution reads its mode arguments from; it is empty
-# because default mode is krust's own. crates/k-rust/tests/differential_manifest.rs pins that each
-# gate's krust execution passes it.
-export KRUST_READING_MODE=default
+# open(<parameter>) (k_rust_backend::open_point). Each comparing gate calls
+# reference_use_gate_reading_mode right after sourcing this file, so the mode is exported rather
+# than left to an inherited KRUST_READING_MODE, which would otherwise make the gate strict again;
+# the other scripts that source this file keep their caller's mode. The argument array is the one
+# place a gate's krust execution reads its mode arguments from; it is empty because default mode
+# is krust's own. crates/k-rust/tests/differential_manifest.rs pins that each gate calls the
+# function and that its krust execution passes the array.
+reference_use_gate_reading_mode() {
+  export KRUST_READING_MODE=default
+}
 # shellcheck disable=SC2034  # the gate scripts that source this file pass it
 krust_gate_reading_args=()
 # The arguments of the strict run a gate adds at a program its decided-readings table lists: that

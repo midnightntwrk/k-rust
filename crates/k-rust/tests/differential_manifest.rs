@@ -100,17 +100,19 @@ fn every_gate_builds_krust_with_the_gate_cargo_arguments() {
 
 /// Gates compare decided answers: every krust run, search, proof, kore-exec and RPC server a
 /// gate starts reads K's open parameters in the default mode. It passes
-/// `reference-memory-guard.sh`'s `krust_gate_reading_args`, which is empty, under the guard's
-/// exported `KRUST_READING_MODE=default` (so an inherited `strict` cannot make the gate strict),
-/// and the conformance runner's entry points export `KRUST_READING_MODE=default` to every krust it
-/// spawns. `--strict-readings` is only the strict check at a program a decided-readings table
+/// `reference-memory-guard.sh`'s `krust_gate_reading_args`, which is empty, after the gate has
+/// called the guard's `reference_use_gate_reading_mode`, which exports `KRUST_READING_MODE=default`
+/// (so an inherited `strict` cannot make the gate strict), and the conformance runner's entry
+/// points export `KRUST_READING_MODE=default` to every krust it spawns. `--strict-readings` is only the strict check at a program a decided-readings table
 /// lists (`krust_gate_strict_reading_args`).
 #[test]
 fn every_gate_runs_krust_in_the_default_reading_mode() {
     let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let guard = fs::read_to_string(workspace.join("scripts/reference-memory-guard.sh"))
         .expect("read the memory guard");
-    assert!(guard.contains("\nexport KRUST_READING_MODE=default\n"));
+    assert!(guard.contains(
+        "\nreference_use_gate_reading_mode() {\n  export KRUST_READING_MODE=default\n}\n"
+    ));
     assert!(guard.contains("\nkrust_gate_reading_args=()\n"));
     assert!(guard.contains("\nkrust_gate_strict_reading_args=(--strict-readings)\n"));
     const EXECUTING: [&str; 4] = ["krun", "kore-exec", "kprove", "kore-rpc"];
@@ -123,6 +125,12 @@ fn every_gate_runs_krust_in_the_default_reading_mode() {
         "scripts/wasm-execution-gate.sh",
     ] {
         let text = fs::read_to_string(workspace.join(script)).expect("read gate script");
+        assert!(
+            text.contains(
+                "\nsource \"$workspace/scripts/reference-memory-guard.sh\"\nreference_use_gate_reading_mode\n"
+            ),
+            "{script} does not select the gates' reading mode right after sourcing the guard"
+        );
         let mut executions = 0;
         // The WASM gate runs krust through `run_case LIMIT NAME SUBCOMMAND ...`.
         for starter in [
@@ -1890,7 +1898,10 @@ fn execution_gate_requires_the_decided_readings_and_the_strict_halt() {
     ] {
         assert!(stdout.contains(needle), "{needle}: {stdout}");
     }
-    assert!(!stdout.contains("[star-cell-heating-set:one.pgm] strict run"), "{stdout}");
+    assert!(
+        !stdout.contains("[star-cell-heating-set:one.pgm] strict run"),
+        "{stdout}"
+    );
     // The default-mode run passes no reading argument; only the strict check does.
     let krust_runs = log
         .lines()
