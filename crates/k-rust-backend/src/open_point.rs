@@ -787,14 +787,14 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t143-float-special-operands",
         point: Some("abs-infinity"),
         readings: &["rest", "abs-infinity"],
-        choice: Choice::Default("rest"),
+        choice: Choice::Default("abs-infinity"),
     },
     Parameter {
         name: "float-abs-nan",
         entry: "kk:t143-float-special-operands",
         point: Some("abs-nan"),
         readings: &["rest", "abs-nan"],
-        choice: Choice::Default("rest"),
+        choice: Choice::Default("abs-nan"),
     },
     Parameter {
         name: "float-neg-zero",
@@ -808,35 +808,41 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t143-float-special-operands",
         point: Some("neg-infinity"),
         readings: &["rest", "neg-infinity"],
-        choice: Choice::Default("rest"),
+        choice: Choice::Default("neg-infinity"),
     },
     Parameter {
         name: "float-neg-nan",
         entry: "kk:t143-float-special-operands",
         point: Some("neg-nan"),
         readings: &["rest", "neg-nan"],
-        choice: Choice::Default("rest"),
+        choice: Choice::Default("neg-nan"),
     },
     Parameter {
         name: "float-zero-result-sign",
         entry: "kk:t143-float-special-operands",
         point: Some("zero-result-sign"),
         readings: &["rest", "signed-limits", "nan-and-negative-zero"],
-        choice: Choice::Default("rest"),
+        choice: Choice::Policy {
+            name: "per-case",
+            picks: &["signed-limits", "nan-and-negative-zero"],
+        },
     },
     Parameter {
         name: "float-zero-divisor",
         entry: "kk:t143-float-special-operands",
         point: Some("zero-divisor"),
         readings: &["rest", "signed-limits", "nan-and-negative-zero"],
-        choice: Choice::Default("rest"),
+        choice: Choice::Policy {
+            name: "per-case",
+            picks: &["signed-limits", "nan-and-negative-zero"],
+        },
     },
     Parameter {
         name: "float-floor-infinity",
         entry: "kk:t143-float-special-operands",
         point: Some("floor-infinity"),
         readings: &["rest", "signed-limits", "nan-and-negative-zero"],
-        choice: Choice::Default("rest"),
+        choice: Choice::Default("signed-limits"),
     },
 ];
 
