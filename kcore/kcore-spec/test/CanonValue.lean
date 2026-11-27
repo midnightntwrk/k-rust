@@ -155,13 +155,31 @@ theorem singleton_call_at_ordinary_target :
     admit (written false) liftSet ss = true ∧ rowAt ss I = none ∧
     sortOfTerm liftSet.patCtx [Y] liftPattern = some I ∧
     sortOfTerm (liftSet.rhsCtx [liftCall.sig]) [Y] (.app liftCall.label [liftArgument]) = some I ∧
-    liftSet.decreasingOKL liftCall (some 0) ss = true ∧
+    liftSet.decreasingOKL liftCall (some 0) ss = false ∧
     sortOf liftSet ss sx = some Y ∧ sortOf liftSet ss wrapped = some D ∧
     project liftSet ss D I (.inj D I wrapped) = some wrapped ∧
     embed? liftSet ss D I wrapped = some (.inj D I wrapped) ∧
     embed? liftSet ss Y I sx = some (.inj C I x) ∧
     (GroundTerm.inj D I wrapped).weight = 3 ∧ (GroundTerm.inj C I x).weight = 3 ∧
     (embed liftSet [] Y I sx).weight < (embed liftSet [] D I wrapped).weight := by
+  decide +kernel
+
+-- Both ordinary sources embed into KItem while the Set row is admitted elsewhere.
+private def ordinaryPattern := Term.inj C I (.app cell.name [.var 0])
+private def ordinaryArgument := Term.inj K I (.var 0)
+private def ordinaryCall : Fn :=
+  { recur with args := [I], result := I, clauses := [
+    { vars := [K], pats := [ordinaryPattern], req := none,
+      rhs := .app recur.label [ordinaryArgument], ens := none }] }
+private def ordinarySet := { recursiveSet with fns := [ordinaryCall] }
+
+theorem ordinary_call_weight :
+    admit (written false) ordinarySet ss = true ∧
+    sortOfTerm ordinarySet.patCtx [K] ordinaryPattern = some I ∧
+    sortOfTerm (ordinarySet.rhsCtx [ordinaryCall.sig]) [K]
+      (.app ordinaryCall.label [ordinaryArgument]) = some I ∧
+    ordinarySet.decreasingOKL ordinaryCall (some 0) ss = true ∧
+    (embed ordinarySet ss K I k₀).weight < (embed ordinarySet ss C I x).weight := by
   decide +kernel
 
 -- The curried application in the witnessed model follows the same graph.

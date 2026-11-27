@@ -206,26 +206,29 @@ def _root_.KCore.selfCallsL (f : Fn) : List (List Term × List Term) :=
       (cl.ens.map (callsOf f.label)).getD []).map (cl.pats, ·)
 
 mutual
-  /-- Every injection in the term targets a sort without a witnessed collection row. -/
-  def _root_.KCore.Term.ordinaryInjTargets (rows : List CellCollection.Row) : Term → Bool
-    | .inj _ b t => (CellCollection.rowAt rows b).isNone && t.ordinaryInjTargets rows
-    | .app _ ts => ordinaryInjTargetsList rows ts
-    | .as t _ => t.ordinaryInjTargets rows
+  /-- Neither endpoint of an injection in the term has a witnessed collection row. -/
+  def _root_.KCore.Term.ordinaryInjEdges (rows : List CellCollection.Row) : Term → Bool
+    | .inj a b t => (CellCollection.rowAt rows a).isNone && (CellCollection.rowAt rows b).isNone &&
+        t.ordinaryInjEdges rows
+    | .app _ ts => ordinaryInjEdgesList rows ts
+    | .as t _ => t.ordinaryInjEdges rows
     | .var _ | .dv .. => true
-  def _root_.KCore.ordinaryInjTargetsList (rows : List CellCollection.Row) : List Term → Bool
+  def _root_.KCore.ordinaryInjEdgesList (rows : List CellCollection.Row) : List Term → Bool
     | [] => true
-    | t :: ts => t.ordinaryInjTargets rows && ordinaryInjTargetsList rows ts
+    | t :: ts => t.ordinaryInjEdges rows && ordinaryInjEdgesList rows ts
 end
 
-/-- Check `argLt` at `dec` in each reachable self call. With collection rows,
-also check the injection targets in every pattern and recursive argument.
-The weight proof below applies at the production table `[]`. -/
+/-- Check `argLt` at `dec` in each reachable self call. Neither endpoint of any injection
+in the clause patterns or recursive arguments may have an admitted row.
+This condition is vacuous under today's empty production table. Once a reading admits rows,
+this check does not certify termination of functions whose recursive calls put an injection
+on a row endpoint until a measure that handles equal singleton values exists (K9-extension). -/
 def decreasingOKL (f : Fn) (dec : Option Nat) (rows : List CellCollection.Row := []) : Bool :=
   let calls := selfCallsL f
   calls.isEmpty || match dec with
     | none => false
     | some i => calls.all fun (pats, args) =>
-      (rows.isEmpty || (ordinaryInjTargetsList rows pats && ordinaryInjTargetsList rows args)) &&
+      (rows.isEmpty || (ordinaryInjEdgesList rows pats && ordinaryInjEdgesList rows args)) &&
       match args[i]?, pats[i]? with
         | some a, some p => c.argLt a p
         | _, _ => false
