@@ -20,6 +20,15 @@
 #            points"), the entry's name of the point the row decides. Such an entry has one row per
 #            decided point, each with its point and none without, and a reading id of it is spelled
 #            kk:<dir>/<point>#<reading>; an entry of one point has one row with no point.
+#   kind     optional: "depart" on a decided row whose default or policy departs from the text or an
+#            implementation. The decision is still the default or the policy and its picks.
+#   columns  present exactly when kind is "depart". An array of tables, one per reported source:
+#            "text", "kompile", "haskell", "llvm" or "krust". Each gives a nonempty string outcome.
+#            A measured column gives its relation ("agrees", "departs" or "unsettled") to the decision
+#            and evidence (a file path relative to the repo root, optionally followed by :line).
+#            At least one column departs. Each departing column names its mutant (an entry-local id);
+#            sources with the same outcome may share that id. An unmeasured column has only source
+#            and outcome = "unmeasured".
 #
 # The readings are not copied here. They are read from the entry's [[reading]] tables, so a change to
 # the catalogue's readings fails the check only when it removes a default or a reading a policy picks.

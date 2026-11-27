@@ -19,3 +19,4 @@ mapfile -t scanned < <(git ls-files -- ':(glob)*.lean' ':(glob)KcoreSpec/**/*.le
   ':(glob)test/*.lean' ':(glob)test/KcoreTests/**/*.lean' ':(glob)../kore-lean/**/*.lean')
 python3 -I test/kkids.py ../../krs/semantics/kore ../open-points.toml "$out" test/kk-ids.expected \
   "${scanned[@]}" ../open-points.toml
+test/kk-ids-depart.sh
