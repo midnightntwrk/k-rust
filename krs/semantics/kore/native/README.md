@@ -538,7 +538,7 @@ kore.k section 15 (section 12 on the kk-alias branch; renumbered at its merge in
 
 An application with another number of sort parameters or arguments than its declaration is refused before the theory is read (`kk:t412-ill-sorted-application`), or at the start answers `KK-WAVE0-L2`; the expansion's own case for it is `KK-WAVE0-S2-UNBUILT`, which no valid text reaches.
 
-**Controls** (`controls/c90-*` to `c96-*`, each argued in its `end.toml`; their `kore-k.toml` is written at land; c90 to c92 were c46 to c48 before KK-ALIAS-2, renumbered for ids taken on the integration branch):
+**Controls** (`controls/c90-*` to `c96-*`, each argued in its `end.toml`, one strict `[[end]]` block each since INTEG-F ((b)), from which expect.ts writes `kore-k.toml`; c90 to c92 were c46 to c48 before KK-ALIAS-2, renumbered for ids taken on the integration branch):
 
 | control | the text | end |
 | --- | --- | --- |

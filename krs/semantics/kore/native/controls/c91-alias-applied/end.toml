@@ -29,5 +29,5 @@ end is {a}; with the sort parameter not instantiated the rule's sort is a sort v
 written (no meaning given to back) the axiom is no rewrite axiom and a is final.
 '''
 
-[end]
+[[end]]
 finals = ["Lblb{}()"]

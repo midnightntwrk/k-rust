@@ -27,5 +27,5 @@ left side (a and b share no element, stated), so it has no successor and is fina
 in every model.
 '''
 
-[end]
+[[end]]
 finals = ["Lblb{}()"]

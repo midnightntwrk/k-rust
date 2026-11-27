@@ -22,5 +22,5 @@ b share no element, stated), so it has no successor and is final (kk:t06-final-c
 The end is {Lblb{}()}. No unsettled entry bears: the end is the same in every model.
 '''
 
-[end]
+[[end]]
 finals = ["Lblb{}()"]

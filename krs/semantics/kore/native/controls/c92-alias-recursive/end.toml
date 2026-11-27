@@ -19,8 +19,8 @@ theory has the rule a => \bottom; the readings part the end, and kore.k computes
 answers the alias's ticket rather than an end. The point bears wherever an axiom of the module's
 scope applies loop, whether or not the run reads that axiom; here the run reads it too.
 The end: unsupported("KK-WAVE0-S2-ALIAS-REC"), the ticket of an alias applied inside its own
-expansion (kore.k section 12, native/TICKETS.toml).
+expansion (kore.k section 15, native/TICKETS.toml).
 '''
 
-[end]
+[[end]]
 unsupported = "KK-WAVE0-S2-ALIAS-REC"

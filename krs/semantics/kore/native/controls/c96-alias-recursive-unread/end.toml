@@ -22,5 +22,5 @@ reading's end and answers the alias's ticket.
 The end: unsupported("KK-WAVE0-S2-ALIAS-REC"). Strict mode's ruled end is open on t481.
 '''
 
-[end]
+[[end]]
 unsupported = "KK-WAVE0-S2-ALIAS-REC"

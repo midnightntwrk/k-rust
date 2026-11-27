@@ -17,5 +17,5 @@ The end: unsupported("KK-VALIDITY-UNDECIDED-4C"). Before KK-ALIAS-2 it was the f
 construct ticket, KK-WAVE0-S2-FIXPOINT.
 '''
 
-[end]
+[[end]]
 unsupported = "KK-VALIDITY-UNDECIDED-4C"
