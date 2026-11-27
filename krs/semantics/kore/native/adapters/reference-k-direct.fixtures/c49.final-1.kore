@@ -1,0 +1,18 @@
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      inj{SortS{}, SortKItem{}}(
+        Lblb'LParUndsCommUndsCommUndsCommUndsCommUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Bool'Unds'Bool'Unds'Bool'Unds'Bool'Unds'Bool'Unds'Bool{}(
+          \dv{SortBool{}}("false"),
+          \dv{SortBool{}}("true"),
+          \dv{SortBool{}}("false"),
+          \dv{SortBool{}}("true"),
+          \dv{SortBool{}}("false"),
+          \dv{SortBool{}}("true")
+        )
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
