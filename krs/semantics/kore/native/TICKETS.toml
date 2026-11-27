@@ -487,7 +487,7 @@ ticket = "KK-WAVE0-S2-FIND-NEG"
 family = "KK-WAVE0-S2"
 construct = "STRING point"
 function = "ticketFindNeg"
-prose = "findString, and findChar at a search string not empty, at a negative index: kk:t184-find-negative-index's point, settled from-start (the first occurrence of the needle, as at 0), which kore.k does not compute yet; answered when findDom computes from-start there (kore.k section 11, STRSLICE, findDom; HOOK-PLAN 6.1 (c)). At or past the length findDom gives values: -1, and the length at the empty needle at the length (kk:t172-find-out-of-range, kk:t245-rfind-direction (4)). rfindString and rfindChar at a negative index are kk:t494-rfind-out-of-range's (KK-WAVE0-S2-RFIND-RANGE)."
+prose = "findString, and findChar at a search string not empty, at a negative index: kk:t184-find-negative-index's point. Since KDSTRLAG no rule of kore.k as written produces it: the point is decided rest (KCore's staged row find-negative-index), and the application stays a residual ([t184-find-negative-rest]; kore.k section 11, STRSLICE, findDom; HOOK-PLAN 6.1 (c))."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-STR-EMPTY-NEEDLE"
@@ -508,21 +508,14 @@ ticket = "KK-WAVE0-S2-RFIND-DIRECTION"
 family = "KK-WAVE0-S2"
 construct = "STRING point"
 function = "ticketRfindDir"
-prose = "rfindString or rfindChar at an index of the haystack (0 to its length less one) where the direction readings of kk:t245-rfind-direction part: the needle (a character of the search string) occurs and its last position is not the index (undecided: at-or-before, at-or-after) (kore.k section 11, STRSLICE, rfindDir; HOOK-PLAN 6.1 (c))."
-
-[[ticket]]
-ticket = "KK-WAVE0-S2-RFIND-LENGTH"
-family = "KK-WAVE0-S2"
-construct = "STRING point"
-function = "ticketRfindLength"
-prose = "rfindString at the haystack's length, and rfindChar there at a search string not empty: kk:t245-rfind-direction (4)'s point, whether the length is an index of the haystack (undecided: length-an-index, length-past-the-end, length-rest). No value there is every reading's: under length-past-the-end the length takes kk:t494-rfind-out-of-range's readings, whose no-value gives none even where the needle occurs nowhere (kore.k section 11, STRSLICE, rfindDom, rfindCharDom; HOOK-PLAN 6.1 (c))."
+prose = "rfindString or rfindChar at an index of the haystack (0 to its length less one) where the direction readings of kk:t245-rfind-direction part: the needle (a character of the search string) occurs and its last position is not the index. Since KDSTRLAG no rule of kore.k as written produces it: the direction is decided at-or-before (KCore's staged row rfind-direction; [t245-direction-at-or-before]; kore.k section 11, STRSLICE, rfindDir; HOOK-PLAN 6.1 (c))."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-RFIND-RANGE"
 family = "KK-WAVE0-S2"
 construct = "STRING point"
 function = "ticketRfindRange"
-prose = "rfindString past the haystack's length or below 0, and rfindChar there at a search string not empty: kk:t494-rfind-out-of-range's point (undecided: bound-at-or-before, bound-at-or-after), not kk:t172-find-out-of-range's, which rules findString's search for the first occurrence alone (kore.k section 11, STRSLICE, rfindDom, rfindCharDom; HOOK-PLAN 6.1 (c))."
+prose = "rfindString past the haystack's length or below 0, and rfindChar there at a search string not empty: kk:t494-rfind-out-of-range's point. Since KDSTRLAG no rule of kore.k as written produces it: past the length the decided direction (at-or-before) gives the last occurrence, and below 0 the point is decided rest (KCore's staged row rfind-below-zero; [t494-below-zero-rest]; kore.k section 11, STRSLICE, rfindDom, rfindCharDom; HOOK-PLAN 6.1 (c))."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-STRING2INT-SYNTAX"
