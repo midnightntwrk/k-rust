@@ -717,15 +717,9 @@ fn search_claim(
                     solver,
                 ) {
                     Ok(ProofUndefined::Leaves(undefined)) => {
-                        for (undefined, contradicted_total) in undefined {
-                            if let Some(outcome) =
-                                vacuous_outcome(&undefined, options, ProofLeafOutcome::Trivial)
-                            {
-                                record_leaf!(
-                                    undefined
-                                        .leaf(outcome)
-                                        .with_contradicted_total(contradicted_total)
-                                );
+                        for undefined in undefined {
+                            if let Some(leaf) = undefined.leaf(options) {
+                                record_leaf!(leaf);
                             }
                         }
                     }
@@ -1279,15 +1273,8 @@ fn search_claim(
                     match decision {
                         Ok(UndefinedDecision::Groups(groups, _)) => {
                             for group in groups {
-                                let (undefined, contradicted_total) = state.undefined_group(group);
-                                if let Some(outcome) =
-                                    vacuous_outcome(&undefined, options, ProofLeafOutcome::Trivial)
-                                {
-                                    record_leaf!(
-                                        undefined
-                                            .leaf(outcome)
-                                            .with_contradicted_total(contradicted_total)
-                                    );
+                                if let Some(leaf) = state.undefined_group(group).leaf(options) {
+                                    record_leaf!(leaf);
                                 }
                             }
                         }
@@ -2105,10 +2092,11 @@ impl ProofState {
     /// The proof state of one group of a step's undefined step taken from `self`: the
     /// configuration under the group's conditions, one rewrite step below, on the path through
     /// the remainder simplifications its first part went through, naming that part's rule.
-    fn undefined_group(
-        &self,
-        group: UndefinedGroup,
-    ) -> (ProofState, Option<Box<ContradictedTotal>>) {
+    ///
+    /// Its outcome is the group's halt ([`UndefinedLeaf::outcome`]): `Trivial` for a group whose
+    /// instances were not shown empty, `Indeterminate` for one whose emptiness was left undecided
+    /// (`rewrite::execute`'s `undecided_part_halt`).
+    fn undefined_group(&self, group: UndefinedGroup) -> UndefinedLeaf {
         let mut undefined = ProofState {
             producer: None,
             origin: StateOrigin::Successor,
@@ -2128,13 +2116,30 @@ impl ProofState {
                     }),
             );
         }
-        let (rule_id, label, contradicted_total) = match group.halt {
+        let (rule_id, label, contradicted_total, outcome) = match group.halt {
             HaltReason::Trivial {
                 rule_id,
                 label,
                 contradicted_total,
                 ..
-            } => (rule_id, label, contradicted_total),
+            } => (
+                rule_id,
+                label,
+                contradicted_total,
+                ProofLeafOutcome::Trivial,
+            ),
+            HaltReason::Indeterminate(reason) => {
+                let rule_id = match &reason {
+                    IndeterminateReason::OpenPoint { rule_id, .. } => Some(rule_id.clone()),
+                    _ => None,
+                };
+                (
+                    rule_id,
+                    None,
+                    None,
+                    ProofLeafOutcome::Indeterminate(ProofIndeterminateReason::Rewrite(reason)),
+                )
+            }
             HaltReason::Stopped(_)
             | HaltReason::Stuck
             | HaltReason::Vacuous { .. }
@@ -2148,8 +2153,7 @@ impl ProofState {
             | HaltReason::DepthBound
             | HaltReason::BreadthBound
             | HaltReason::WorkBound
-            | HaltReason::Indeterminate(_)
-            | HaltReason::Simplification(_) => (None, None, None),
+            | HaltReason::Simplification(_) => (None, None, None, ProofLeafOutcome::Trivial),
         };
         undefined.pattern = group.pattern;
         undefined.depth += 1;
@@ -2159,7 +2163,41 @@ impl ProofState {
             label,
             unique_id: rule_id.unwrap_or_else(|| "trivial".into()),
         });
-        (undefined, contradicted_total)
+        UndefinedLeaf {
+            state: undefined,
+            outcome,
+            contradicted_total,
+        }
+    }
+}
+
+/// One group of a step's undefined step as a proof leaf ([`ProofState::undefined_group`]).
+struct UndefinedLeaf {
+    state: ProofState,
+    /// `Trivial`, or `Indeterminate` where the group's emptiness was left undecided: its query
+    /// needed a reading of a hookless literal and took none. Such a group has instances in some
+    /// readings and none in others, so it is an undefined step only in some, and a `Trivial`
+    /// leaf would fail the claim on instances that may not exist.
+    outcome: ProofLeafOutcome,
+    contradicted_total: Option<Box<ContradictedTotal>>,
+}
+
+impl UndefinedLeaf {
+    /// The leaf this group records, if any. A `Trivial` group is graded by the vacuity policy
+    /// ([`vacuous_outcome`]); an undecided one keeps its `Indeterminate` outcome whatever the
+    /// policy, so that no reading-dependent group becomes `Proven`.
+    fn leaf(self, options: ProofOptions) -> Option<ProofLeaf> {
+        let outcome = match self.outcome {
+            ProofLeafOutcome::Trivial => {
+                vacuous_outcome(&self.state, options, ProofLeafOutcome::Trivial)?
+            }
+            undecided => undecided,
+        };
+        Some(
+            self.state
+                .leaf(outcome)
+                .with_contradicted_total(self.contradicted_total),
+        )
     }
 }
 
@@ -3000,8 +3038,9 @@ fn is_proven(leaf: &ProofLeaf) -> bool {
 
 /// What a proof state that denotes no state comes to ([`proof_undefined_step`]).
 enum ProofUndefined {
-    /// The undefined step of the step that produced it: its `Trivial` states.
-    Leaves(Vec<(ProofState, Option<Box<ContradictedTotal>>)>),
+    /// The undefined step of the step that produced it: its groups' leaves, `Trivial` or, where
+    /// a group's emptiness was left undecided, `Indeterminate`.
+    Leaves(Vec<UndefinedLeaf>),
     /// No instance is left undefined: another candidate or the remainder takes every instance,
     /// or an earlier decision of the step already reported its instances.
     Covered,
@@ -5905,6 +5944,76 @@ mod tests {
                     }
                     assert_eq!(outcome(StateOrigin::Split), None, "{label}");
                 }
+            }
+        }
+    }
+
+    /// A group of a step's undefined step whose emptiness was left undecided (the halt
+    /// `decide_undefined_step` gives a part whose query needed a reading of a hookless literal
+    /// and took none) has instances in some readings and none in others: its leaf, one step
+    /// below, is `Indeterminate` at the point, naming the part's rule, and accepting vacuous
+    /// results does not make it `Proven`. The contrast is the same group decided non-empty
+    /// (a `Trivial` halt): a `Trivial` leaf, or `Proven(False)` where vacuous results are allowed.
+    #[test]
+    fn an_undecided_group_of_an_undefined_step_is_an_indeterminate_leaf() {
+        let definition = definition("", "");
+        let parent = ProofState::initial(Pattern {
+            term: term(&definition, "a{}()"),
+            constraints: Vec::new(),
+        });
+        let leaf = |halt: HaltReason, allow_vacuous: bool| {
+            parent
+                .undefined_group(UndefinedGroup {
+                    pattern: parent.pattern.clone(),
+                    halt,
+                    remainder_simplifications: Vec::new(),
+                })
+                .leaf(ProofOptions {
+                    allow_vacuous,
+                    ..ProofOptions::default()
+                })
+                .expect("a successor is a leaf")
+        };
+        let undecided = IndeterminateReason::OpenPoint {
+            rule_id: "drop".into(),
+            point: crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL,
+        };
+        let trivial = HaltReason::Trivial {
+            depth: 1,
+            rule_id: Some("drop".into()),
+            label: None,
+            obligation: crate::rule::Predicate::True,
+            contradicted_total: None,
+        };
+        let names_the_rule = |leaf: &ProofLeaf| {
+            leaf.depth == 1
+                && matches!(
+                    leaf.trace.as_slice(),
+                    [TraceEntry { depth: 1, kind: TraceKind::Rewrite, unique_id, .. }]
+                        if unique_id == "drop"
+                )
+        };
+        for allow_vacuous in [false, true] {
+            let left_open = leaf(HaltReason::Indeterminate(undecided.clone()), allow_vacuous);
+            assert_eq!(
+                left_open.outcome,
+                ProofLeafOutcome::Indeterminate(ProofIndeterminateReason::Rewrite(
+                    undecided.clone()
+                )),
+                "allow_vacuous {allow_vacuous}"
+            );
+            assert!(names_the_rule(&left_open), "{left_open:#?}");
+            assert_eq!(
+                leaf_status(&left_open),
+                Some(ProofStatus::Indeterminate),
+                "allow_vacuous {allow_vacuous}"
+            );
+            let decided = leaf(trivial.clone(), allow_vacuous);
+            assert!(names_the_rule(&decided), "{decided:#?}");
+            if allow_vacuous {
+                assert!(is_vacuous_proof(&decided.outcome), "{decided:#?}");
+            } else {
+                assert_eq!(decided.outcome, ProofLeafOutcome::Trivial);
             }
         }
     }
