@@ -18,7 +18,7 @@ C denotes a sufficient decidable condition, E an unconditional case, and N a mis
 | Value item (Faithful.lean:366–367) | C | At every Int, String and Bool spelling for which t405 states singleton denotation. Bytes alone need not have any literal singleton. |
 | Distinctness (Faithful.lean:368–371) | C | At every pair distinguished by the Int, Bool or String sentences (Spec.lean:621,655,771). Bytes alone need not distinguish even two different byte strings. |
 | Silent hook (Faithful.lean:758–762) | C | If every registry head with a silent key is detached, no such graph is own. At a retained silent point the literal hook convention emits nothing (Spec.lean:924–934). The hook reading at foreign and cell sorts supplies only the specified nilpotence (Spec.lean:569,919). |
-| Fallback equation (Faithful.lean:763–765) | C | Generated sort predicates have a clause which cannot fail (E, ModelEmptyInhabited.lean:854). Check that each user function also has an unconditional nullary or unary variable clause matching its argument sorts. Otherwise the priority equations (SpecConv.lean:1522,1642) leave uncovered calls open. |
+| Fallback equation (Faithful.lean:763–765) | C | Generated sort predicates have a clause which cannot fail (E, ModelEmptyInhabited.lean:854). For user functions, check a catch-all clause or coverage by unconditional typed pattern rows. Otherwise the priority equations (SpecConv.lean:1522,1642) leave uncovered calls open. |
 
 ## Discharged obligations
 
@@ -243,30 +243,72 @@ def coversFnArgs (fn : Fn) (cl : Clause) : Bool :=
     | [s], [.var 0] => cl.vars == [s]
     | _, _ => false
 
-/-- User functions have a checked covering clause. Generated predicates are covered by construction. -/
+/-- Unconditional, well-sorted pattern rows with distinct variables.
+Only the variables of the left side need a binding to rule out failure. -/
+def fallbackRows (c : Semantics) (fn : Fn) : List (List Term) :=
+  (fn.clauses.filter fun cl =>
+    cl.req.isNone && cl.pre.isTop &&
+    sortsOfTerms c.patCtxAll cl.vars cl.pats == some fn.args &&
+    nodup (varOccsList cl.pats)).map (·.pats)
+
+private theorem mem_fallbackRows {fn : Fn} {r : List Term} (h : r ∈ fallbackRows c fn) :
+    ∃ cl ∈ fn.clauses, cl.req = none ∧ cl.pre = .top ∧
+      sortsOfTerms c.patCtxAll cl.vars cl.pats = some fn.args ∧
+      (varOccsList cl.pats).Nodup ∧ cl.pats = r := by
+  obtain ⟨cl, hc, rfl⟩ := List.mem_map.mp h
+  obtain ⟨hm, hrow⟩ := List.mem_filter.mp hc
+  simp only [Bool.and_eq_true, Option.isNone_iff_eq_none, beq_iff_eq] at hrow
+  obtain ⟨⟨⟨hr, hp⟩, ht⟩, hn⟩ := hrow
+  exact ⟨cl, hm, hr, Cond.eq_top_of_isTop hp, ht, nodup_of_eq_true hn, rfl⟩
+
+/-- A single catch-all clause or exhaustive constructor and injection rows cover the arguments. -/
+def functionArgsCovered (c : Semantics) (fn : Fn) : Bool :=
+  fn.clauses.any (coversFnArgs fn) || c.covers (Semantics.coverFuel fn) fn.args (fallbackRows c fn)
+
+/-- User functions have covering clauses. Generated predicates are covered by construction. -/
 def functionsCovered (c : Semantics) : Bool :=
-  c.fns.all fun fn => fn.clauses.any (coversFnArgs fn)
+  c.fns.all (functionArgsCovered c)
+
+private theorem exists_not_fails_of_catchAll {fn : Fn} {vs : List GroundTerm}
+    (hvs : c.sortsOf vs = some fn.args) (h : fn.clauses.any (coversFnArgs fn) = true) :
+    ∃ cl ∈ fn.clauses, ¬ Fails c vs cl := by
+  obtain ⟨cl, hc, hcover⟩ := List.any_eq_true.mp h
+  refine ⟨cl, hc, ?_⟩
+  simp only [coversFnArgs, Bool.and_eq_true, Option.isNone_iff_eq_none] at hcover
+  obtain ⟨⟨hr, ht⟩, hargs⟩ := hcover
+  have hpre := Cond.eq_top_of_isTop ht
+  split at hargs
+  · next ha hp =>
+    rw [ha] at hvs
+    rw [EmptyInh.sortsOf_nil_of hvs]
+    exact EmptyInh.not_fails_nil hp (List.isEmpty_iff.mp hargs) hr hpre
+  · next s ha hp =>
+    rw [ha] at hvs
+    obtain ⟨v, rfl, hv⟩ := EmptyInh.sortsOf_single hvs
+    exact EmptyInh.not_fails_var (beq_iff_eq.mp hargs) hp hr hpre hv
+  · contradiction
 
 /-- At every well-sorted tuple there is a clause that cannot fail, so the equation disjunct has no witness. -/
 theorem exists_not_fails_of_functionsCovered (h : functionsCovered c = true)
     {fn : Fn} (hf : fn ∈ c.allFns) {vs : List GroundTerm} (hvs : c.sortsOf vs = some fn.args) :
     ∃ cl ∈ fn.clauses, ¬ Fails c vs cl := by
   rcases List.mem_append.mp hf with hu | hg
-  · obtain ⟨cl, hc, hcover⟩ := List.any_eq_true.mp (List.all_eq_true.mp h fn hu)
-    refine ⟨cl, hc, ?_⟩
-    simp only [coversFnArgs, Bool.and_eq_true, Option.isNone_iff_eq_none] at hcover
-    obtain ⟨⟨hr, ht⟩, hargs⟩ := hcover
-    have hpre := Cond.eq_top_of_isTop ht
-    split at hargs
-    · next ha hp =>
-      rw [ha] at hvs
-      rw [EmptyInh.sortsOf_nil_of hvs]
-      exact EmptyInh.not_fails_nil hp (List.isEmpty_iff.mp hargs) hr hpre
-    · next s ha hp =>
-      rw [ha] at hvs
-      obtain ⟨v, rfl, hv⟩ := EmptyInh.sortsOf_single hvs
-      exact EmptyInh.not_fails_var (beq_iff_eq.mp hargs) hp hr hpre hv
-    · contradiction
+  · rcases Bool.or_eq_true_iff.mp (List.all_eq_true.mp h fn hu) with hcl | hrows
+    · exact exists_not_fails_of_catchAll hvs hcl
+    · have ht : ∀ r ∈ fallbackRows c fn, ∃ vars, RowTyped c vars fn.args r := by
+        intro r hr
+        obtain ⟨cl, _, _, _, hp, _, rfl⟩ := mem_fallbackRows hr
+        exact ⟨_, rowTyped_of_sorts hp⟩
+      obtain ⟨r, hr, hm⟩ := covers_sound _ _ _ hrows ht vs hvs
+      obtain ⟨cl, hc, hreq, hpre, hp, hn, rfl⟩ := mem_fallbackRows hr
+      obtain ⟨σ, hkeys, hm, hs⟩ := rowMatches_subst hm hp hvs hn
+      refine ⟨cl, hc, EmptyInh.not_fails_of hreq hpre (σ := σ) ?_ hm⟩
+      intro i hi s hiSort
+      have hiKey : i ∈ σ.map (·.1) := by
+        simpa [hkeys, Clause.leftVars, Clause.condVars, hreq, hpre, varOccsCond] using hi
+      obtain ⟨v, hv, hmem⟩ := lookup_of_mem_keys σ hiKey
+      obtain ⟨_, hsort, hvSort⟩ := hs _ hmem
+      exact ⟨v, hv, Option.some.inj (hsort.symm.trans hiSort) ▸ hvSort⟩
   · exact EmptyInh.sortPreds_noFail fn hg vs hvs
 
 /-- Both checks beside the tie discharge its fallback hypothesis at this pair. -/
