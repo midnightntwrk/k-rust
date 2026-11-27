@@ -74,9 +74,7 @@ pub use passes::{
 pub(crate) use passes::{DefinedBody, DefinedInitializer, Injectable, SoleGenerator};
 #[cfg(feature = "cli")]
 pub(crate) use passes::{Placement, PlacementKind};
-pub use program_start::{
-    ProgramStart, ProgramStartError, program_start, program_start_of, refusal_cause,
-};
+pub use program_start::{ProgramStart, ProgramStartError, program_start, refusal_cause};
 pub use search_pattern::{
     CellFragmentSplits, CompileSearchPatternError, CompiledSearchPattern, KoreVariableIdentity,
     TokenShadowingVariable, compile_search_pattern, compile_search_pattern_with_splits,

@@ -1231,6 +1231,18 @@ impl KompiledStart {
         definition: &BackendDefinition,
         mode: ReadingMode,
     ) -> Result<AdmittedStart, ConfigurationError> {
+        self.admit_with_sites(definition, mode)
+            .map(|(admitted, _)| admitted)
+    }
+
+    /// [`Self::admit`], with the positions of the constructor start at which the unfolding wrote
+    /// a configuration variable's value in place of its lookup (none where the start is the
+    /// application).
+    pub(super) fn admit_with_sites(
+        &self,
+        definition: &BackendDefinition,
+        mode: ReadingMode,
+    ) -> Result<(AdmittedStart, Vec<ValueSite>), ConfigurationError> {
         match self.constructor(definition) {
             Ok(admitted) => Ok(admitted),
             Err(Unfolded::Missing(names)) => Err(ConfigurationError::Missing { names }),
@@ -1247,10 +1259,13 @@ impl KompiledStart {
                     k_rust_backend::open_point::DISTINCT_ELEMENTS,
                 );
                 if reads_keys {
-                    Ok(AdmittedStart {
-                        pattern: self.pattern.clone(),
-                        content_readings: Vec::new(),
-                    })
+                    Ok((
+                        AdmittedStart {
+                            pattern: self.pattern.clone(),
+                            content_readings: Vec::new(),
+                        },
+                        Vec::new(),
+                    ))
                 } else {
                     Err(ConfigurationError::StartUnsupported(refusal))
                 }
@@ -1258,7 +1273,10 @@ impl KompiledStart {
         }
     }
 
-    fn constructor(&self, definition: &BackendDefinition) -> Result<AdmittedStart, Unfolded> {
+    fn constructor(
+        &self,
+        definition: &BackendDefinition,
+    ) -> Result<(AdmittedStart, Vec<ValueSite>), Unfolded> {
         let refused = |refusal| Err(Unfolded::Refused(refusal));
         let Pattern::Application { symbol, arguments } = &self.pattern else {
             return refused(StartRefusal::NotAnInitializerApplication);
@@ -1285,6 +1303,8 @@ impl KompiledStart {
             bindings,
             missing: BTreeSet::new(),
             stack: Vec::new(),
+            path: Vec::new(),
+            sites: Vec::new(),
         };
         let pattern = unfolder
             .unfold(symbol, !arguments.is_empty())
@@ -1293,11 +1313,29 @@ impl KompiledStart {
             return Err(Unfolded::Missing(unfolder.missing.into_iter().collect()));
         }
         let content_readings = start_counter_content(&pattern).into_iter().collect();
-        Ok(AdmittedStart {
-            pattern,
-            content_readings,
-        })
+        Ok((
+            AdmittedStart {
+                pattern,
+                content_readings,
+            },
+            unfolder.sites,
+        ))
     }
+}
+
+/// A position of a constructor start at which the unfolding wrote a configuration variable's
+/// value in place of the lookup an initializer's equation applies there
+/// ([`KompiledStart::admit`]).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(super) struct ValueSite {
+    /// The variable, with its `$`, as the lookup's key names it.
+    pub(super) name: String,
+    /// KORE argument indices from the start's top application to the value.
+    pub(super) path: Vec<u32>,
+    /// The length of the prefix of [`Self::path`] at which the right side of the equation that
+    /// applies the lookup stands: the applications at `path[..i]`, `written <= i < path.len()`,
+    /// are that right side's own, and none of them lies inside the value.
+    pub(super) written: usize,
 }
 
 /// Why [`KompiledStart::constructor`] built no start.
@@ -1507,6 +1545,10 @@ struct Unfolder<'d> {
     missing: BTreeSet<String>,
     /// The symbols being unfolded, outermost first.
     stack: Vec<String>,
+    /// The position in the start of the pattern being walked.
+    path: Vec<u32>,
+    /// Where each variable's value was written in place of its lookup.
+    sites: Vec<ValueSite>,
 }
 
 impl<'d> Unfolder<'d> {
@@ -1559,16 +1601,21 @@ impl<'d> Unfolder<'d> {
         let (map, right) = form_a(arguments, premise, right, takes_map)
             .ok_or_else(|| StartRefusal::InitializerCondition { symbol: name() })?;
         self.stack.push(symbol.name.clone());
-        let unfolded = self.walk(right, &map, &symbol.name);
+        // The right side replaces the application at the position being walked.
+        let written = self.path.len();
+        let unfolded = self.walk(right, &map, &symbol.name, written);
         self.stack.pop();
         unfolded
     }
 
+    /// `pattern`, a subpattern of an equation's right side whose root stands at `written`
+    /// ([`ValueSite::written`]), with the map's uses replaced.
     fn walk(
         &mut self,
         pattern: &Pattern,
         map: &BTreeSet<&str>,
         enclosing: &str,
+        written: usize,
     ) -> Result<Pattern, StartRefusal> {
         let is_map = |pattern: &Pattern| matches!(pattern, Pattern::Variable(variable) if map.contains(variable.name.as_str()));
         match pattern {
@@ -1580,20 +1627,27 @@ impl<'d> Unfolder<'d> {
                     .and_then(|declared| declared.attributes.hook.as_deref());
                 match arguments.as_slice() {
                     [looked_up, key] if is_map(looked_up) && hook == Some(MAP_LOOKUP_HOOK) => {
-                        self.lookup(key, &symbol.name)
+                        self.lookup(key, &symbol.name, written)
                     }
                     [argument] if is_map(argument) && hook.is_none() => self.unfold(symbol, true),
                     [] if self.unfolds_nullary(symbol) => self.unfold(symbol, false),
                     _ if arguments.iter().any(is_map) => Err(StartRefusal::MapPassedWhole {
                         symbol: symbol.name.clone(),
                     }),
-                    _ => Ok(Pattern::Application {
-                        symbol: symbol.clone(),
-                        arguments: arguments
-                            .iter()
-                            .map(|argument| self.walk(argument, map, &symbol.name))
-                            .collect::<Result<_, _>>()?,
-                    }),
+                    _ => {
+                        let mut walked = Vec::with_capacity(arguments.len());
+                        for (index, argument) in arguments.iter().enumerate() {
+                            self.path
+                                .push(u32::try_from(index).expect("an argument index fits u32"));
+                            let argument = self.walk(argument, map, &symbol.name, written);
+                            self.path.pop();
+                            walked.push(argument?);
+                        }
+                        Ok(Pattern::Application {
+                            symbol: symbol.clone(),
+                            arguments: walked,
+                        })
+                    }
                 }
             }
             pattern @ (Pattern::String(_)
@@ -1633,8 +1687,13 @@ impl<'d> Unfolder<'d> {
     }
 
     /// The value the start binds to the configuration variable `key` names, looked up by
-    /// `symbol`.
-    fn lookup(&mut self, key: &Pattern, symbol: &str) -> Result<Pattern, StartRefusal> {
+    /// `symbol` at the position being walked, which it records ([`ValueSite`]).
+    fn lookup(
+        &mut self,
+        key: &Pattern,
+        symbol: &str,
+        written: usize,
+    ) -> Result<Pattern, StartRefusal> {
         let Some(name) = configuration_key_name(key) else {
             return Err(StartRefusal::LookupKey {
                 symbol: symbol.to_owned(),
@@ -1646,7 +1705,14 @@ impl<'d> Unfolder<'d> {
                 .find(|entry| configuration_key_name(&entry.key) == Some(name))
         });
         match bound {
-            Some(entry) => Ok(entry.value.clone()),
+            Some(entry) => {
+                self.sites.push(ValueSite {
+                    name: String::from_utf8_lossy(name.as_bytes()).into_owned(),
+                    path: self.path.clone(),
+                    written,
+                });
+                Ok(entry.value.clone())
+            }
             None => {
                 self.missing
                     .insert(String::from_utf8_lossy(name.as_bytes()).into_owned());

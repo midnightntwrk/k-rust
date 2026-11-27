@@ -1,15 +1,23 @@
 //! The start of a run of a kompiled KORE text at a `pgm.kore` (`kompile::program_start`): the
 //! constructor pattern the initializers' equations give at the map binding `$PGM` to the
-//! program, with the projections those equations leave applied reduced by their own equations
-//! (kk:t439-kompiled-start [ruling.kore] (2)-(5)). The definition is c131's text as K 7.1.337's
-//! kompile writes it for the haskell backend; its configuration is
-//! `<t> <k> $PGM:S </k> <xs> .. </xs> </t>`.
+//! program, with the projections the `$PGM` initializer's equation applies above the program
+//! reduced by their own equations (kk:t439-kompiled-start [ruling.kore] (2)-(5)), and the text
+//! read as written (an import after another sentence is refused, kk:t415-import-order).
+//!
+//! The first definition is c131's text as K 7.1.337's kompile writes it for the haskell backend;
+//! its configuration is `<t> <k> $PGM:S </k> <xs> .. </xs> </t>`. The committed text is in a
+//! canonical form, which orders a module's sentences as a multiset and so writes imports after
+//! other sentences: the tests that build its start read the same sentences with each module's
+//! imports first ([`imports_first`]). The other definitions are written in KORE here
+//! ([`TEMPLATE`]), so each case's cause is one written sentence or program.
 
 use k_rust::{
     kompile::{ContentReading, ProgramStartError, program_start},
     kore::{
-        ast::{Definition, Pattern},
+        ast::{Definition, Pattern, Sentence},
         parser::{parse_definition, parse_pattern},
+        query::attribute,
+        validity::{Condition, violations},
     },
 };
 
@@ -18,10 +26,28 @@ const CASE: &str = concat!(
     "/../../krs/semantics/kore/cases/c131-set-overlap-library-and-cell"
 );
 
-fn definition() -> Definition {
+/// c131's kompiled text as committed.
+fn committed() -> Definition {
     let text = std::fs::read_to_string(format!("{CASE}/definition.kompile-7.1.337-haskell.kore"))
         .expect("the case's kompiled text is committed");
     parse_definition(&text).expect("the kompiled text parses")
+}
+
+/// The same sentences with each module's imports before its other sentences, each part in its
+/// written order: a valid text (kk:t415-import-order).
+fn imports_first(mut definition: Definition) -> Definition {
+    for module in &mut definition.modules {
+        let (mut imports, others): (Vec<_>, Vec<_>) = std::mem::take(&mut module.sentences)
+            .into_iter()
+            .partition(|sentence| matches!(sentence, Sentence::Import { .. }));
+        imports.extend(others);
+        module.sentences = imports;
+    }
+    definition
+}
+
+fn definition() -> Definition {
+    imports_first(committed())
 }
 
 fn program() -> String {
@@ -51,7 +77,7 @@ fn stated_counter(definition: &Definition) -> Pattern {
         .iter()
         .flat_map(|module| &module.sentences)
         .filter_map(|sentence| match sentence {
-            k_rust::kore::ast::Sentence::Axiom { pattern, .. } => Some(&**pattern),
+            Sentence::Axiom { pattern, .. } => Some(&**pattern),
             _ => None,
         })
         .filter_map(|axiom| {
@@ -120,6 +146,73 @@ fn the_start_holds_the_program_in_k_and_the_stated_counter() {
     );
 }
 
+/// c131's kompiled text declares each sort projection `project:S` with no `projection`
+/// attribute, so a projection is known by its declaration and its one equation, not by an
+/// attribute (`kompile::program_start`, step 2).
+#[test]
+fn the_kompiled_text_carries_no_projection_attribute() {
+    let definition = committed();
+    let projections: Vec<_> = definition
+        .modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| match sentence {
+            Sentence::SymbolDeclaration {
+                symbol, attributes, ..
+            } if symbol.name.starts_with("Lblproject'Coln'") => Some(attributes),
+            _ => None,
+        })
+        .collect();
+    assert!(!projections.is_empty(), "the text declares projections");
+    for attributes in projections {
+        assert!(attribute(attributes, "projection").is_none());
+        assert!(attribute(attributes, "function").is_some());
+    }
+}
+
+/// c131's sentences with each module's imports first, but CASE's first import moved after its
+/// other sentences: refused as `import-order`, naming CASE and the import, the module
+/// `validity` reports the same condition in, and the entry kk:t415-import-order. The contrast,
+/// the same sentences with the imports first, gives the start
+/// (`the_start_holds_the_program_in_k_and_the_stated_counter`).
+#[test]
+fn an_import_after_another_sentence_is_refused() {
+    let mut definition = definition();
+    let case = definition
+        .modules
+        .iter_mut()
+        .find(|module| module.name == "CASE")
+        .expect("c131 declares CASE");
+    let import = case.sentences.remove(0);
+    let Sentence::Import {
+        module: imported, ..
+    } = &import
+    else {
+        panic!("CASE's first sentence is an import once imports are first");
+    };
+    let imported = imported.clone();
+    case.sentences.push(import);
+    let reported: Vec<_> = violations(&definition)
+        .into_iter()
+        .filter(|violation| violation.condition == Condition::ImportAfterDeclaration)
+        .map(|violation| violation.module)
+        .collect();
+    assert_eq!(reported, ["CASE"]);
+    let refused = program_start(&definition, "CASE", &program()).unwrap_err();
+    assert_eq!(refused.cause(), "import-order", "{refused}");
+    let ProgramStartError::ImportOrder { module, import } = &refused else {
+        panic!("{refused:?}");
+    };
+    assert_eq!(
+        (module.as_str(), import.as_str()),
+        ("CASE", imported.as_str())
+    );
+    assert!(
+        refused.to_string().contains("kk:t415-import-order"),
+        "{refused}"
+    );
+}
+
 /// The same text without its `topCellInitializer` attribute names no symbol whose equations
 /// give the start: the start is refused for that cause, and the application is not returned in
 /// its place. The contrast is `the_start_holds_the_program_in_k_and_the_stated_counter`.
@@ -142,4 +235,178 @@ fn a_text_naming_no_top_cell_initializer_is_refused() {
 fn a_program_text_that_is_no_pattern_is_refused() {
     let refused = program_start(&definition(), "CASE", "Lblgo{}(").unwrap_err();
     assert_eq!(refused.cause(), "program-text", "{refused}");
+}
+
+/// A top cell `<generatedTop>(<t>(<k>, <mode>))` whose `<k>` initializer applies `project:S` to
+/// the lookup of `$PGM`, as a kompiled text writes `<k> $PGM:S </k>`. `sel` is a look-alike:
+/// declared and stated as `project:S` is (a unary function with no hook, one equation of the
+/// projection form). `MODE_BODY` stands for the content of `<mode>`; `IMPORT_FIRST` and
+/// `IMPORT_LAST` for MAIN's import of BASE, before and after its other sentences.
+const TEMPLATE: &str = r#"[topCellInitializer{}(LblinitGeneratedTopCell{}())]
+module BASE
+  sort SortKItem{} []
+endmodule []
+module MAIN
+  IMPORT_FIRST
+  sort SortKConfigVar{} [hasDomainValues{}(), token{}()]
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  sort SortS{} []
+  sort SortK{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  axiom{R} \exists{R}(Value:SortKItem{},
+      \equals{SortKItem{}, R}(Value:SortKItem{}, inj{SortInt{}, SortKItem{}}(From:SortInt{})))
+      [subsort{SortInt{}, SortKItem{}}()]
+  axiom{R} \exists{R}(Value:SortKItem{},
+      \equals{SortKItem{}, R}(Value:SortKItem{}, inj{SortS{}, SortKItem{}}(From:SortS{})))
+      [subsort{SortS{}, SortKItem{}}()]
+  axiom{R} \exists{R}(Value:SortKItem{},
+      \equals{SortKItem{}, R}(Value:SortKItem{},
+        inj{SortKConfigVar{}, SortKItem{}}(From:SortKConfigVar{})))
+      [subsort{SortKConfigVar{}, SortKItem{}}()]
+  hooked-sort SortMap{}
+    [hook{}("MAP.Map"), unit{}(Lbl'Stop'Map{}()), element{}(Lbl'UndsPipe'-'-GT-Unds'{}()),
+     concat{}(Lbl'Unds'Map'Unds'{}())]
+  hooked-symbol Lbl'Stop'Map{}() : SortMap{} [function{}(), total{}(), hook{}("MAP.unit")]
+  hooked-symbol Lbl'UndsPipe'-'-GT-Unds'{}(SortKItem{}, SortKItem{}) : SortMap{}
+    [function{}(), total{}(), hook{}("MAP.element")]
+  hooked-symbol Lbl'Unds'Map'Unds'{}(SortMap{}, SortMap{}) : SortMap{}
+    [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}()]
+  hooked-symbol LblMap'Coln'lookup{}(SortMap{}, SortKItem{}) : SortKItem{}
+    [function{}(), hook{}("MAP.lookup")]
+
+  symbol Lblc{}() : SortS{} [constructor{}()]
+  symbol Lblwrap{}(SortS{}) : SortS{} [constructor{}()]
+  symbol dotk{}() : SortK{} [constructor{}()]
+  symbol Lblproject'Coln'S{}(SortKItem{}) : SortS{} [function{}()]
+  symbol Lblsel{}(SortKItem{}) : SortS{} [function{}()]
+  axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortKItem{}, R}(X0:SortKItem{}, inj{SortS{}, SortKItem{}}(V:SortS{})), \top{R}())),
+    \equals{SortS{}, R}(Lblproject'Coln'S{}(X0:SortKItem{}), \and{SortS{}}(V:SortS{}, \top{SortS{}}()))) []
+  axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortKItem{}, R}(X0:SortKItem{}, inj{SortS{}, SortKItem{}}(V:SortS{})), \top{R}())),
+    \equals{SortS{}, R}(Lblsel{}(X0:SortKItem{}), \and{SortS{}}(V:SortS{}, \top{SortS{}}()))) []
+
+  sort SortKCell{} []
+  sort SortModeCell{} []
+  sort SortTCell{} []
+  sort SortGeneratedTopCell{} []
+  symbol Lbl'-LT-'k'-GT-'{}(SortS{}) : SortKCell{} [constructor{}()]
+  symbol Lbl'-LT-'mode'-GT-'{}(SortKItem{}) : SortModeCell{} [constructor{}()]
+  symbol Lbl'-LT-'t'-GT-'{}(SortKCell{}, SortModeCell{}) : SortTCell{} [constructor{}()]
+  symbol Lbl'-LT-'generatedTop'-GT-'{}(SortTCell{}) : SortGeneratedTopCell{} [constructor{}()]
+  symbol LblinitGeneratedTopCell{}(SortMap{}) : SortGeneratedTopCell{} [function{}()]
+  symbol LblinitTCell{}(SortMap{}) : SortTCell{} [function{}()]
+  symbol LblinitKCell{}(SortMap{}) : SortKCell{} [function{}()]
+  symbol LblinitModeCell{}(SortMap{}) : SortModeCell{} [function{}()]
+
+  axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortMap{}, R}(X0:SortMap{}, VarInit:SortMap{}), \top{R}())),
+    \equals{SortGeneratedTopCell{}, R}(LblinitGeneratedTopCell{}(X0:SortMap{}),
+      \and{SortGeneratedTopCell{}}(Lbl'-LT-'generatedTop'-GT-'{}(LblinitTCell{}(VarInit:SortMap{})),
+        \top{SortGeneratedTopCell{}}()))) []
+  axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortMap{}, R}(X0:SortMap{}, VarInit:SortMap{}), \top{R}())),
+    \equals{SortTCell{}, R}(LblinitTCell{}(X0:SortMap{}),
+      \and{SortTCell{}}(Lbl'-LT-'t'-GT-'{}(LblinitKCell{}(VarInit:SortMap{}),
+        LblinitModeCell{}(VarInit:SortMap{})), \top{SortTCell{}}()))) []
+  axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortMap{}, R}(X0:SortMap{}, VarInit:SortMap{}), \top{R}())),
+    \equals{SortKCell{}, R}(LblinitKCell{}(X0:SortMap{}),
+      \and{SortKCell{}}(Lbl'-LT-'k'-GT-'{}(Lblproject'Coln'S{}(LblMap'Coln'lookup{}(VarInit:SortMap{},
+        inj{SortKConfigVar{}, SortKItem{}}(\dv{SortKConfigVar{}}("$PGM"))))), \top{SortKCell{}}()))) []
+  axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortMap{}, R}(X0:SortMap{}, VarInit:SortMap{}), \top{R}())),
+    \equals{SortModeCell{}, R}(LblinitModeCell{}(X0:SortMap{}),
+      \and{SortModeCell{}}(Lbl'-LT-'mode'-GT-'{}(MODE_BODY), \top{SortModeCell{}}()))) []
+  IMPORT_LAST
+endmodule []
+"#;
+
+/// `<mode>`'s content when the initializer writes it without a configuration variable: an
+/// application of the look-alike `sel` at an instance of its form.
+const STATIC_MODE: &str =
+    r"inj{SortS{}, SortKItem{}}(Lblsel{}(inj{SortS{}, SortKItem{}}(Lblc{}())))";
+const IMPORT: &str = "import BASE []";
+
+fn written(mode_body: &str, import_first: bool) -> Definition {
+    let (first, last) = if import_first {
+        (IMPORT, "")
+    } else {
+        ("", IMPORT)
+    };
+    let source = TEMPLATE
+        .replace("MODE_BODY", mode_body)
+        .replace("IMPORT_FIRST", first)
+        .replace("IMPORT_LAST", last);
+    parse_definition(&source).expect("the definition parses")
+}
+
+/// A program of sort `S` holding the look-alike `sel` applied at an instance of its form.
+const LOOK_ALIKE_PROGRAM: &str = r"Lblwrap{}(Lblsel{}(inj{SortS{}, SortKItem{}}(Lblc{}())))";
+
+/// `<k>`'s projection is reduced, so `<k>` holds the program, while `sel`, declared and stated
+/// as the projection is, stays applied both inside the program and in `<mode>`, which the
+/// initializers write without `$PGM`: only the position the `<k>` initializer's own equation
+/// applies the projection at, above `$PGM`'s value, is reduced.
+#[test]
+fn only_the_projection_above_the_program_is_reduced() {
+    let start = program_start(&written(STATIC_MODE, true), "MAIN", LOOK_ALIKE_PROGRAM)
+        .expect("the start is built");
+    assert_eq!(
+        start.pattern,
+        pattern(&format!(
+            "Lbl'-LT-'generatedTop'-GT-'{{}}(Lbl'-LT-'t'-GT-'{{}}(Lbl'-LT-'k'-GT-'{{}}({LOOK_ALIKE_PROGRAM}), \
+             Lbl'-LT-'mode'-GT-'{{}}({STATIC_MODE})))"
+        ))
+    );
+}
+
+/// MAIN's import of BASE after its other sentences: refused as `import-order` before the text is
+/// loaded, naming MAIN and BASE. The contrast, the import first, gives the start
+/// (`only_the_projection_above_the_program_is_reduced`).
+#[test]
+fn a_written_import_after_a_sentence_is_refused() {
+    let refused =
+        program_start(&written(STATIC_MODE, false), "MAIN", LOOK_ALIKE_PROGRAM).unwrap_err();
+    assert_eq!(refused.cause(), "import-order", "{refused}");
+    let ProgramStartError::ImportOrder { module, import } = &refused else {
+        panic!("{refused:?}");
+    };
+    assert_eq!((module.as_str(), import.as_str()), ("MAIN", "BASE"));
+}
+
+/// A program of sort `Int`: `$PGM`'s value `inj{Int,KItem}(P)` is no instance of the form
+/// `project:S`'s equation states it at, so the start is refused as `unreduced`, naming it.
+#[test]
+fn a_projection_outside_its_form_is_refused() {
+    let refused = program_start(
+        &written(STATIC_MODE, true),
+        "MAIN",
+        r#"\dv{SortInt{}}("1")"#,
+    )
+    .unwrap_err();
+    assert_eq!(refused.cause(), "unreduced", "{refused}");
+    let ProgramStartError::Unreduced { symbol } = &refused else {
+        panic!("{refused:?}");
+    };
+    assert_eq!(symbol, "Lblproject'Coln'S");
+}
+
+/// `<mode>`'s initializer looks `$MODE` up, which the program alone does not bind: refused as
+/// `missing`, naming `$MODE` (kk:t265-config-variable-input).
+#[test]
+fn a_variable_other_than_pgm_is_missing() {
+    let lookup_mode = r#"LblMap'Coln'lookup{}(VarInit:SortMap{}, inj{SortKConfigVar{}, SortKItem{}}(\dv{SortKConfigVar{}}("$MODE")))"#;
+    let refused =
+        program_start(&written(lookup_mode, true), "MAIN", LOOK_ALIKE_PROGRAM).unwrap_err();
+    assert_eq!(refused.cause(), "missing", "{refused}");
+    let ProgramStartError::Missing { names } = &refused else {
+        panic!("{refused:?}");
+    };
+    assert_eq!(names, &["$MODE"]);
+}
+
+/// A program of sort `K`: refused as `program-sort`, naming the sort.
+#[test]
+fn a_program_of_sort_k_is_refused() {
+    let refused = program_start(&written(STATIC_MODE, true), "MAIN", "dotk{}()").unwrap_err();
+    assert_eq!(refused.cause(), "program-sort", "{refused}");
+    let ProgramStartError::ProgramSort { sort } = &refused else {
+        panic!("{refused:?}");
+    };
+    assert_eq!(sort.to_string(), "SortK{}");
 }
