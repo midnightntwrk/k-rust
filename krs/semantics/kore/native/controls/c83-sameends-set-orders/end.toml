@@ -19,7 +19,8 @@ name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
 The signatures pass kk:t405-hook-attribute [ruling.kore] (2)'s test, as in c67-d1-set-order: cat, el
 and nil are SET.concat, SET.element and SET.unit, and C has kk:t34-collection-values's values, the
 finite sets of elements of SortKItem{}. This is what makes the order of cat's operands no part of a
-value; it is not what makes a term one element.
+value, and what gives a cat-term its one value at disjoint operands (below); el-terms are one element
+by el's written sentence.
 The values. a and b denote one element each by their written sentences, el(a) and el(b) by el's, the
 r-term by r's (no attribute is read for it: el's functional{}() alone is
 kk:t397-functional-attribute-alone's point). a and b are apart, so el(a) and el(b) are sets of one
