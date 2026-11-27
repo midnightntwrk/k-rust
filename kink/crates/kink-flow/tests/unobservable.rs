@@ -3553,7 +3553,13 @@ fn an_undecided_difference_ends_no_request() {
     // `default` alone: its request is the one without a stop set, whose first difference is
     // undecided, so it is made again latching it and goes on to the run's end (depth 3; `mk`
     // splits on the open definedness of `pf(2)` into its successor and an undefined step); unit
-    // A's request ended at the difference.
+    // A's request ended at the difference. The undefined-step leaf is the instances where `pf(2)`
+    // is undefined: `trivial` with Z3, which shows that set nonempty (no equation decides
+    // `pf(2)`); without a solver its emptiness is undecided, and since k-rust 10db054222 an
+    // undecided feasibility query ends the step `indeterminate` rather than keeping it on no
+    // evidence. The successor still runs to the end at depth 3 and holds `pf(2)`, so the claim
+    // (the undecided difference ends no request, and nothing past it decides) is the same in both
+    // profiles.
     let alone = flow("default", "\"default\"");
     assert_eq!(
         statuses(&alone),
@@ -3569,8 +3575,15 @@ fn an_undecided_difference_ends_no_request() {
     let cause = entry["cause"]
         .as_str()
         .unwrap_or_else(|| panic!("{alone:#}"));
+    let census = if cfg!(feature = "z3") {
+        "stuck 1, trivial 1"
+    } else {
+        "stuck 1, indeterminate 1"
+    };
     assert!(
-        cause.ends_with("k-rust returned 2 leaves (stuck 1, trivial 1), the deepest at depth 3"),
+        cause.ends_with(&format!(
+            "k-rust returned 2 leaves ({census}), the deepest at depth 3"
+        )),
         "{cause}"
     );
     // Every projection is decided the same way whatever else the flow lists: `outem` reads the
