@@ -2574,13 +2574,16 @@ fn with_undecided_answer(
     };
     object.insert("reason".into(), Value::String("aborted".into()).into());
     let (point, rule) = match undecided {
-        UndecidedStep::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point }) => {
+        UndecidedStep::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point })
+        | UndecidedStep::Incomplete(IndeterminateReason::OpenPoint { rule_id, point }) => {
             (Some(point.parameter), Some(rule_id))
         }
         UndecidedStep::Simplification(SimplificationError::OpenPoint { point, .. }) => {
             (Some(point.parameter), None)
         }
-        UndecidedStep::Indeterminate(_) | UndecidedStep::Simplification(_) => (None, None),
+        UndecidedStep::Indeterminate(_)
+        | UndecidedStep::Incomplete(_)
+        | UndecidedStep::Simplification(_) => (None, None),
     };
     if let Some(parameter) = point {
         object.insert(
@@ -7102,6 +7105,80 @@ endmodule
         );
         assert!(result.get("readings").is_none(), "{response:#}");
         assert!(result.get("open-alternatives").is_none(), "{response:#}");
+    }
+
+    /// A set-variable candidate whose `requires` may fail: from `w(c(), N)` through
+    /// `w(@X, N) => b(@X) requires 0 < N`, the diagonal candidate covers the instances with
+    /// `0 < N`, and the step's remainder holds those with `N <= 0`, which no candidate covers.
+    /// That remainder is the one slot the open point takes, as undecided instances
+    /// (`UndecidedStep::Indeterminate`), not as withheld completeness: the step branches over
+    /// it. The remainder is a next state of the `branching` answer, carrying `reason`
+    /// `aborted`, `open-point` and `readings` but no `rule-id`, and nothing is listed under
+    /// `open-alternatives`.
+    #[test]
+    fn execute_branches_at_a_set_variable_candidate_whose_requires_may_fail() {
+        let mut service = RpcService::new(BackendSession::new(
+            parse_definition(
+                r#"[]
+                module TEST
+                  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+                  hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+                  sort SortS{} []
+                  symbol w{}(SortS{}, SortInt{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+                  symbol b{}(SortS{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+                  symbol c{}() : SortS{} [constructor{}(), functional{}()]
+                  symbol lt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), smt-hook{}("<")]
+                  axiom{} \rewrites{SortS{}}(
+                    \and{SortS{}}(
+                      w{}(@X:SortS{}, N:SortInt{}),
+                      \equals{SortBool{}, SortS{}}(
+                        lt{}(\dv{SortInt{}}("0"), N:SortInt{}),
+                        \dv{SortBool{}}("true")
+                      )
+                    ),
+                    \and{SortS{}}(b{}(@X:SortS{}), \top{SortS{}}())
+                  ) [UNIQUE'Unds'ID{}("guarded")]
+                endmodule []"#,
+            )
+            .unwrap(),
+            "TEST",
+        ));
+        let state = encode_kore(&parse_pattern("w{}(c{}(), N:SortInt{})").unwrap()).unwrap();
+        let response = request(
+            &mut service,
+            1,
+            "execute",
+            json!({ "state": state, "max-depth": 1 }),
+        );
+        let result = &response["result"];
+        assert_eq!(result["reason"], "branching", "{response:#}");
+        assert_eq!(result["depth"], 0, "{response:#}");
+        assert!(result.get("open-alternatives").is_none(), "{response:#}");
+        let next_states = result["next-states"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{response:#}"));
+        let [candidate, remainder] = next_states.as_slice() else {
+            panic!("the candidate and the remainder: {response:#}");
+        };
+        assert_eq!(candidate["rule-id"], "guarded", "{response:#}");
+        assert_eq!(
+            answered_pattern(&candidate["term"]),
+            parse_pattern("b{}(c{}())").unwrap(),
+            "{response:#}"
+        );
+        assert!(remainder.get("rule-id").is_none(), "{response:#}");
+        assert!(remainder.get("predicate").is_some(), "{response:#}");
+        assert_eq!(remainder["reason"], "aborted", "{response:#}");
+        assert_eq!(
+            remainder["open-point"], "rewrite-free-set-variable",
+            "{response:#}"
+        );
+        assert_eq!(
+            remainder["readings"],
+            json!([{ "parameter": "rewrite-free-set-variable", "reading": "model-condition" }]),
+            "{response:#}"
+        );
     }
 
     #[test]

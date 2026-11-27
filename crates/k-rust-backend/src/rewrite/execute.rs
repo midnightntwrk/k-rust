@@ -3076,17 +3076,19 @@ impl<'a> Execution<'a> {
     ) -> Phase<Vec<ExecutionState>> {
         record_trivial_candidates(&mut self.discarded, &trivial, &original, self.observation);
         let (branches, mut remainder) = self.read_stop_step(branches, remainder);
-        // An undecided remainder whose pattern is the step's whole subject, beside a candidate,
-        // holds no instance the candidates leave over: it stands for further successors of the
-        // same instances that the step does not name (the open alternative of
+        // A remainder of the kind `UndecidedStep::Incomplete`, beside a candidate, holds no
+        // instance the candidates leave over: it stands for further successors of the same
+        // instances that the step does not name (the open alternative of
         // `step::with_set_variable_alternative`). It is no successor state, so it does not make
         // the state a branch point: stopping at branches, it ends here as its undecided leaf, as
         // it would on the next pass exploring all paths, and the step goes on with its
-        // candidates alone. The leaf precedes every leaf of the path the step goes on with.
+        // candidates alone. The leaf precedes every leaf of the path the step goes on with. An
+        // undecided remainder of another kind holds instances no candidate covers, and the step
+        // branches over it below.
         if self.options.branch_mode == ExecutionBranchMode::StopAtBranch
             && !branches.is_empty()
             && remainder.as_ref().is_some_and(|candidate| {
-                candidate.indeterminate.is_some() && candidate.pattern == original
+                matches!(candidate.indeterminate, Some(UndecidedStep::Incomplete(_)))
             })
         {
             let open = remainder.take().expect("the open alternative is present");

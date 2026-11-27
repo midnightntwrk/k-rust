@@ -1101,14 +1101,17 @@ fn with_blocking_reading(
 /// every model has. Under `model-condition` a model may also have cross edges (`a(n) => b(m)`
 /// through `a(@X) => b(@X)`, witnessed by `@X = {n, m}`), which the step does not name, so its
 /// successor set is not complete. The step keeps its candidates and gains a remainder that names
-/// the point, undecided (`RemainderBranch::indeterminate`), standing for those unnamed
-/// successors: its pattern is the step's subject, and every consumer of an undecided remainder
-/// withholds what rests on completeness (an execution ends it as an `Indeterminate` leaf beside
-/// the candidates it goes on with, a search reports it incomplete, a proof cannot close over
-/// it). The reading is recorded on that remainder and on each of the rules' candidates and
-/// undefined sub-cases. A remainder the step already has (its subject's part where no rule
-/// applies) is the one slot: it is left undecided with the point unless it is undecided already,
-/// which withholds its own stuck answer too.
+/// the point, of the kind `UndecidedStep::Incomplete` (`RemainderBranch::indeterminate`),
+/// standing for those unnamed successors: its pattern is the step's subject, it holds no instance
+/// of its own, and every consumer of an undecided remainder withholds what rests on completeness
+/// (an execution ends it as an `Indeterminate` leaf beside the candidates it goes on with, also
+/// when it stops at branches, a search reports it incomplete, a proof cannot close over it). The
+/// reading is recorded on that remainder and on each of the rules' candidates and undefined
+/// sub-cases. A remainder the step already has (its subject's part where no rule applies, such
+/// as where a candidate's `requires` fails) is the one slot: it holds instances no candidate
+/// covers, so it is left undecided with the point as `UndecidedStep::Indeterminate`, a branch
+/// beside the candidates, unless it is undecided already, which withholds its own stuck answer
+/// too.
 fn with_set_variable_alternative(
     pattern: &Pattern,
     result: Stoppable<RewriteResult>,
@@ -1167,27 +1170,32 @@ fn with_set_variable_alternative(
             record(diagnostics);
         }
     }
-    let open = UndecidedStep::Indeterminate(IndeterminateReason::OpenPoint {
+    let open = IndeterminateReason::OpenPoint {
         rule_id: rule_ids
             .first()
             .cloned()
             .expect("a rule binding a set variable applied"),
         point: crate::open_point::OpenPoint::REWRITE_FREE_SET_VARIABLE,
-    });
+    };
     let remainder = match remainder {
+        // The remainder the step has holds instances no candidate covers (where a candidate's
+        // `requires` fails, or a lower group's part): taking the point there leaves those
+        // instances undecided, so the step branches over them (`UndecidedStep::Indeterminate`).
         Some(mut remainder) => {
             if remainder.indeterminate.is_none() {
-                remainder.indeterminate = Some(open);
+                remainder.indeterminate = Some(UndecidedStep::Indeterminate(open));
                 record(&mut remainder.diagnostics);
             }
             remainder
         }
+        // Every instance is covered: the remainder holds none of its own and withholds only the
+        // completeness of the candidates' successors (`UndecidedStep::Incomplete`).
         None => RemainderBranch {
             pattern: original.clone(),
             rule_ids,
             effects: Vec::new(),
             simplifications: Vec::new(),
-            indeterminate: Some(open),
+            indeterminate: Some(UndecidedStep::Incomplete(open)),
             diagnostics: vec![reading.clone()],
             observations: Vec::new(),
         },

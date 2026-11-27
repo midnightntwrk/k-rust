@@ -913,7 +913,8 @@ impl AlphaComparable for RemainderSimplification {
 impl AlphaComparable for UndecidedStep {
     fn collect_alpha(&self, other: &Self, context: &mut AlphaContext) -> Result<(), String> {
         match (self, other) {
-            (Self::Indeterminate(left), Self::Indeterminate(right)) => {
+            (Self::Indeterminate(left), Self::Indeterminate(right))
+            | (Self::Incomplete(left), Self::Incomplete(right)) => {
                 left.collect_alpha(right, context)
             }
             (Self::Simplification(left), Self::Simplification(right)) => {
@@ -926,6 +927,7 @@ impl AlphaComparable for UndecidedStep {
     fn rename_alpha(&self, context: &AlphaContext) -> Result<Self, String> {
         Ok(match self {
             Self::Indeterminate(reason) => Self::Indeterminate(reason.rename_alpha(context)?),
+            Self::Incomplete(reason) => Self::Incomplete(reason.rename_alpha(context)?),
             Self::Simplification(error) => Self::Simplification(error.rename_alpha(context)?),
         })
     }

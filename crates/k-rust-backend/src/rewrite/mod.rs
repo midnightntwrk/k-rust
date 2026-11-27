@@ -301,19 +301,34 @@ pub struct RemainderBranch {
 }
 
 /// Why a rewrite step could not decide the successors of a pattern.
+///
+/// The kind says what an undecided remainder stands for. `Indeterminate` and `Simplification`:
+/// instances of the step's subject that no candidate covers and whose successors no named rule
+/// decides (a lower priority group left undecided, a remainder whose satisfiability is unknown),
+/// so a step with such a remainder beside its candidates branches. `Incomplete`: no instance of
+/// its own, only further successors of the instances the candidates already cover, which the step
+/// does not name, so its successor set is withheld as incomplete; such a remainder is no
+/// successor state, and a step stopping at branches goes on with its candidates beside it.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum UndecidedStep {
     /// The rules' applicability could not be decided for the pattern.
     Indeterminate(IndeterminateReason),
     /// Simplifying a term or condition of a rule application failed.
     Simplification(SimplificationError),
+    /// The step's candidates are successors of every instance they cover, and `reason` withholds
+    /// that they are all of them: further successors of the same instances may exist (the open
+    /// alternative of rewrite-free-set-variable, `step::with_set_variable_alternative`).
+    Incomplete(IndeterminateReason),
 }
 
 impl UndecidedStep {
-    /// The step result that reports this undecided step for `pattern`.
+    /// The step result that reports this undecided step for `pattern`. An `Incomplete` one is
+    /// indeterminate there: what the pattern's successors are beyond those named is undecided.
     pub fn into_result(self, pattern: Pattern) -> RewriteResult {
         match self {
-            Self::Indeterminate(reason) => RewriteResult::Indeterminate { pattern, reason },
+            Self::Indeterminate(reason) | Self::Incomplete(reason) => {
+                RewriteResult::Indeterminate { pattern, reason }
+            }
             Self::Simplification(error) => RewriteResult::Simplification { pattern, error },
         }
     }

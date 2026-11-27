@@ -1007,7 +1007,7 @@ fn search_claim(
 
         if let ProofStateKind::Remaining(undecided) = state.kind.clone() {
             let outcome = match undecided {
-                Some(UndecidedStep::Indeterminate(reason)) => {
+                Some(UndecidedStep::Indeterminate(reason) | UndecidedStep::Incomplete(reason)) => {
                     ProofLeafOutcome::Indeterminate(ProofIndeterminateReason::Rewrite(reason))
                 }
                 Some(UndecidedStep::Simplification(error)) => {
