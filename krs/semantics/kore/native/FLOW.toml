@@ -199,11 +199,14 @@ reason = "ruling (A): the hook gives size(nil) the empty sequence's number of it
 # backend (reference-k.pin), run by reference krun on each program's four inputs, its answer cell
 # read back through the k-rust binding. Its identity is the adapter, the pin and kore.k's two files,
 # and its answers are committed records (answers/), so a host without the reference reads them.
-# Both projections are required: the answer cell, and acceptance.
+# Both projections are required: the answer cell, and acceptance. time_ms is above [budget]'s 60000:
+# reference K running a kompiled catalogue case under kore.k takes 1.5 to 4.5 minutes, and a run
+# stopped by the clock is never cached and compares nothing; [budget] stays for the controls' legs.
 [[implementation]]
 name = "reference-k-kore-k"
 command = ["bun", "adapters/reference-k-kore-k.mts"]
 given = "inputs"
+time_ms = 600000
 identity = { files = ["adapters/reference-k-kore-k.mts", "reference-k.pin", "kore.k", "kore-syntax.k"] }
 answers = "answers/"
 views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
