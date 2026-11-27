@@ -330,16 +330,6 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "builtin::set reads hook-carries at an overlap and records it (OpenPoint::HOOK_AT_DECLARED_SORT)",
     ),
     row(
-        "constructor-attribute-meaning",
-        "follows",
-        "the matcher and rewrite::step's clash walk build constructors-for-sort's no confusion in, recording nothing (no step depends on another reading's successors)",
-    ),
-    row(
-        "functional-attribute-meaning",
-        "follows",
-        "definition.rs reads functional{}() as exactly one value per argument (functional-axiom)",
-    ),
-    row(
         "rule-with-two-priorities",
         "follows",
         "rule_order reads priority-smaller and records it (OpenPoint::RULE_WITH_TWO_PRIORITIES)",
@@ -378,11 +368,6 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "function-application-without-equation",
         "follows",
         "undecided: a partial application with no equation keeps an opaque definedness obligation the successor carries (definedness.rs, rewrite::apply), taking no reading; a cycle stops with EvaluationCycle",
-    ),
-    row(
-        "start-counter",
-        "follows",
-        "a run from a program starts at LblinitGeneratedTopCell(..) (k-rust kompile::initial_configuration::top_cell_initializer, by the symbol's spelling, which the kompiled text marks topCellInitializer), which the backend evaluates by the written equations, initGeneratedCounterCell's value included (initializer-value)",
     ),
     row(
         "int-pow-negative",
@@ -463,11 +448,6 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "bytes-to-int-empty",
         "follows",
         "builtin::bytes reads zero and records it (OpenPoint::BYTES_TO_INT_EMPTY)",
-    ),
-    row(
-        "hookless-token-literal",
-        "follows",
-        "the matcher and rewrite::step's clash walk build distinct-elements in, recording nothing (the t443 sites are lane krust-hookless-token-check's)",
     ),
     row(
         "replaceat-end-bound",
@@ -638,6 +618,23 @@ pub const BLOCKED: &[BlockedRow] = &[
     BlockedRow {
         row: "constructor-term-value-count",
         problem: "one-value, the default, but silent and in every reading mode: term.rs SymbolAttributes::exactly_one_value is true at every constructor, built in on every route, and no open point records it; to be recorded as a per-definition load reading with krust-plain-t491-recorded's load_readings once that lands (ticket krust-ctor-value-count-load-reading)",
+    },
+    // The follows audit: the same defect at four more rows the table listed as follows.
+    BlockedRow {
+        row: "constructor-attribute-meaning",
+        problem: "constructors-for-sort, the default, but silent and in every reading mode: two free constructors' distinct roots clash in term::head::compare_roots (RootComparison::Distinct), read by matching/mod.rs refutation (matcher_root_policy) and unification.rs unification_root_policy, and in rewrite::step clashes_at_every_instance, so every match, unification and refutation resting on such a clash (a right side's, an ensures' or a binding's definedness, a selector's domain) takes no confusion, built in on every route, and no open point records it; to be recorded as a per-definition load reading with krust-plain-t491-recorded's load_readings once that lands (ticket krust-ctor-value-count-load-reading)",
+    },
+    BlockedRow {
+        row: "functional-attribute-meaning",
+        problem: "functional-axiom, the default, but silent and in every reading mode: definition.rs symbol_attributes reads functional{}() as a total function (SymbolType::Function(Total)), so term.rs SymbolAttributes::exactly_one_value is true and owes_definedness false at every application of a functional symbol, built in on every route, and no open point records it; to be recorded as a per-definition load reading with krust-plain-t491-recorded's load_readings once that lands (ticket krust-ctor-value-count-load-reading)",
+    },
+    BlockedRow {
+        row: "start-counter",
+        problem: "initializer-value, the default, but silent and in every reading mode: a run from a program starts at LblinitGeneratedTopCell(..) (k-rust kompile::initial_configuration::top_cell_initializer), which the backend evaluates by the written equations, initGeneratedCounterCell's value included, and no open point records it, so a strict run does not stop where its end depends on the counter; the fix is not a per-definition load reading (krust-ctor-value-count-load-reading's) but a reading recorded on every run from such a start (ticket krust-start-counter-reading)",
+    },
+    BlockedRow {
+        row: "hookless-token-literal",
+        problem: "distinct-elements, the default, but silent and in every reading mode: the matcher's and the unifier's clash of two literals of a sort with no hook (term::head::compare_roots RootComparison::DomainValues), rewrite::step clashes_at_every_instance, KEQUAL, the key search of Map and Set and the definedness of their concatenation read distinct texts as distinct elements, and no open point records it; the fix is not a per-definition load reading (krust-ctor-value-count-load-reading's) but a reading recorded at each site that compares two such domain values (ticket krust-hookless-dv-reading)",
     },
 ];
 
