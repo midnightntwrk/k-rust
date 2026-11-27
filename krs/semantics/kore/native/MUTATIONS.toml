@@ -447,11 +447,11 @@ misunderstanding = "an equation axiom whose priority attribute is of kk:t409-pri
   [[mutation.edit]]
   file = "kore.k"
   find = '''
-rule numReadingsBy(true, eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As), Es, Sg)
+rule numReadings(eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As), Es, Sg)
     => allInts(classes(sortInts(siblingNums(eqn(I, F, Ts, P, Q, As), Es, Sg), .List))
                ListItem(#if hasBare(As, #token("owise", "KoreId")) #then 200 #else 50 #fi) asIntOf(As), .List)'''
   replace = '''
-rule numReadingsBy(true, eqn(_, _, _, _, _, As), _, _)
+rule numReadings(eqn(_, _, _, _, _, As), _, _)
     => ListItem(#if hasBare(As, #token("owise", "KoreId")) #then 200 #else 50 #fi)'''
 
 [[mutation]]
@@ -460,11 +460,11 @@ misunderstanding = "an equation axiom whose priority attribute is a sign and dig
   [[mutation.edit]]
   file = "kore.k"
   find = '''
-rule numReadingsBy(true, eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As), Es, Sg)
+rule numReadings(eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As), Es, Sg)
     => allInts(classes(sortInts(siblingNums(eqn(I, F, Ts, P, Q, As), Es, Sg), .List))
                ListItem(#if hasBare(As, #token("owise", "KoreId")) #then 200 #else 50 #fi) asIntOf(As), .List)'''
   replace = '''
-rule numReadingsBy(true, eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As), Es, Sg)
+rule numReadings(eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As), Es, Sg)
     => #if asIntOf(As) =/=K .List #then asIntOf(As) #else allInts(classes(sortInts(siblingNums(eqn(I, F, Ts, P, Q, As), Es, Sg), .List))
                ListItem(#if hasBare(As, #token("owise", "KoreId")) #then 200 #else 50 #fi) asIntOf(As), .List) #fi'''
 
