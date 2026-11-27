@@ -1,0 +1,43 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c170-nomodel-t396-unit-ctor.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: one sort S; e of no argument, which carries constructor{}(); c of (S, S) to S, which
+#   carries constructor{}() and unit{}(e()). No axiom. The start is c(e, e).
+#   The unit law. c is c : S, S -> S, declared with no sort parameter and exactly one unit attribute,
+#   unit{}(e()), e of no argument and result S: kk:t100-ctor-unit [ruling.kore] (2)'s convention adds
+#   c(K, e()) = K and c(e(), K) = K.
+#   The decided default. kk:t396-ctor-attribute-alone's registry default constructors-for-sort
+#   (parameter constructor-attribute-meaning) states, at every symbol that carries constructor{}(),
+#   whatever sentences stand, its no confusion with the sort's other symbols that carry it (t396
+#   [ruling.kore] (4), "The readings do reach the symbol"): no element is both a c-term's and e()'s.
+#   No model. S's carrier is not empty; take an element x. c(x, e()) is x, so e() is not empty (a
+#   symbol applied to the empty set is empty, introduction-to-matching-logic.tex:704-715, the step of
+#   kk:t100-ctor-unit [ruling.kore] (3)); take u in e(). c(u, e()) is u, so u is in c(u, u1) for some u1
+#   in e(): u is a c-term's element and e()'s, which the no confusion of c and e denies. So the theory
+#   has no model under the default, whatever else it holds: t396 [ruling.kore] (4), "Where e also
+#   carries constructor{}(), the two readings have no model", and kk:t100-ctor-unit [ruling.kore] (5),
+#   the settled entry, under that entry's readings no-confusion and constructors-for-sort: "the
+#   convention contradicts it by (3), and the text has no model under those readings". The no model
+#   is ruled by kk:t100-ctor-unit, a settled entry (../SCHEMA.md 2.3, `nomodel`, which stands under
+#   the readings' hypotheses, the decided default among them): the end is
+#   nomodel("kk:t100-ctor-unit").
+#   What kore.k reads. unitOf gives c unitLaw(e); apartWhy gives c and e apart under the default (rule
+#   t396-apart); kore.k section 3, "no model under the unit law", case (a), answers no model before any
+#   step.
+#   What this control kills. t396-stated-laws-only-apart (MUTATIONS.toml): the apart fact is withheld
+#   where either symbol's declaration gives the unit law, so c and e are not apart. c keeps its one-way
+#   fact (rule t396-one-way) and e and c one value each (kk:t400-ctor-functional's default one-value),
+#   but no symbol of S is apart from e or from another, so neither case (b) nor case (c) holds, and the
+#   run steps: c(e, e) is e by the law, no rule applies, and the mutant ends in the finals e. Its
+#   theory has the model S = {0}, e = {0}, c(0, 0) = {0}. The end it gives is not this one.
+
+[inputs]
+DEF = { "$file" = "c170-nomodel-t396-unit-ctor.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C170-NOMODEL-T396-UNIT-CTOR"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(#token(\"\\\"kk:t100-ctor-unit\\\"\",\"String\"))" } }]
