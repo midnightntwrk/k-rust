@@ -1666,7 +1666,7 @@ mod tests {
             assert!(is_functional_pattern(&opaque));
             assert!(distinct(&scope).is_empty() && scope.opened().is_none());
         }
-        assert_eq!(stopped_since(mark), None);
+        assert_eq!(stopped_since(&mark), None);
         {
             let scope = ReadingScope::enter(ReadingMode::Default);
             assert!(is_functional_pattern(&opaque));

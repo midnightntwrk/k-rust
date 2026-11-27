@@ -145,7 +145,7 @@ pub(super) fn family(
         let Some(record) = &row.record else {
             continue;
         };
-        let slot = usize::from(!row.counts());
+        let slot = usize::from(!row.covers());
         for sentence in record["coverage"]["bindings"]["paths"]
             .as_array()
             .into_iter()
@@ -289,6 +289,7 @@ pub(super) fn derive(
     family: &mut Value,
     syntax: &[Value],
     waived: &BTreeMap<String, Value>,
+    open: &std::collections::BTreeSet<String>,
 ) -> Derived {
     let none = Derived {
         counts: None,
@@ -392,7 +393,7 @@ pub(super) fn derive(
                 "text": format!(
                     "{}{}",
                     item["krs"]["target"].as_str().unwrap_or_default(),
-                    super::touched_note(&touched)
+                    super::touched_note(&touched, open)
                 ),
                 "file": file,
                 "line": line,

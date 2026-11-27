@@ -258,14 +258,14 @@ pub const COMPARE_LEGEND: &[&str] = &[
     "`identity_sha256` its build (its `identity` file); a run that gave no answer keeps its rows.",
 ];
 
-/// The comment before a compare section's first `[[compare.pair]]`: what a pair row is.
-pub const PAIR_LEGEND: &[&str] = &[
-    "Each [[compare.pair]] is one view on one program of two implementations one of which",
-    "declares that they compute the same function (`agrees_with`), their two answers compared",
-    "with each other as an answer is compared with the definition: holds, does-not-hold",
-    "(`difference`, the first difference), both-differ-from-definition (they agree, and both",
-    "are different from the definition there) or not-compared (`reason` says why); a pair a run",
-    "gave no answer to keeps its row.",
+/// The comment before a compare section's first `[[compare.check]]`: what a check row is.
+pub const CHECK_LEGEND: &[&str] = &[
+    "Each [[compare.check]] is one [[check]] on one program: whether its subjects (the",
+    "specification and implementations) give one value of its projection, before any waiver:",
+    "holds, does-not-hold or inconclusive (`reason` says why). `classes` are the subjects that",
+    "gave a value, grouped by the value they gave; `incomplete` the subjects at an end the flow",
+    "declares incomplete. A subject that gave no answer is in neither; a row one of whose",
+    "subjects gave no answer keeps its recorded row where nothing this run decided contradicts it.",
 ];
 
 /// The comment before a compare section's first `[[compare.view]]`: what its counts are.
@@ -1015,32 +1015,47 @@ fn compare(text: &mut String, document: &Value) {
             }
         }
     }
-    // The pairs' verdicts (`agrees_with`), only in the section of a flow that compares a pair.
-    let pairs = crate::compare::claims::pair_rows(document);
-    if !pairs.is_empty() {
+    // The checks' rows (`[[check]]`), only in the section of a flow that evaluates a check.
+    let checks = crate::compare::claims::check_rows(document);
+    if !checks.is_empty() {
         text.push('\n');
-        comment(text, PAIR_LEGEND);
+        comment(text, CHECK_LEGEND);
     }
-    for (index, pair) in pairs.iter().enumerate() {
+    // An array of subject names, or of such arrays, as TOML writes it.
+    let names = |subjects: &Value| {
+        format!(
+            "[{}]",
+            subjects
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|subject| string(subject.as_str().unwrap_or_default()))
+                .collect::<Vec<_>>()
+                .join(", ")
+        )
+    };
+    for (index, row) in checks.iter().enumerate() {
         text.push_str(if index == 0 {
-            "[[compare.pair]]\n"
+            "[[compare.check]]\n"
         } else {
-            "\n[[compare.pair]]\n"
+            "\n[[compare.check]]\n"
         });
-        for key in [
-            "implementation",
-            "agrees_with",
-            "program",
-            "view",
-            "verdict",
-        ] {
-            line(text, key, &string(pair[key].as_str().unwrap_or_default()));
+        for key in ["check", "program", "verdict"] {
+            line(text, key, &string(row[key].as_str().unwrap_or_default()));
         }
-        if let Some(reason) = pair["reason"].as_str() {
+        let classes = row["classes"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(names)
+            .collect::<Vec<_>>()
+            .join(", ");
+        line(text, "classes", &format!("[{classes}]"));
+        if row["incomplete"].is_array() {
+            line(text, "incomplete", &names(&row["incomplete"]));
+        }
+        if let Some(reason) = row["reason"].as_str() {
             line(text, "reason", &string(reason));
-        }
-        if let Some(difference) = pair["difference"].as_str() {
-            line(text, "difference", &literal(difference));
         }
     }
     // The agreement of each (implementation, view), counted from the rows the section holds,

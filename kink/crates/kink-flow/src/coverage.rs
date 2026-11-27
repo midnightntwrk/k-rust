@@ -987,7 +987,7 @@ fn run_flips(
         .programs
         .iter()
         .zip(&context.update.rows)
-        .filter(|(_, row)| row.counts())
+        .filter(|(_, row)| row.covers())
         .filter(|(_, row)| {
             row.record
                 .as_ref()
@@ -1738,7 +1738,7 @@ fn rule_items(
         let Some(record) = &row.record else {
             continue;
         };
-        let counted = row.counts();
+        let counted = row.covers();
         if counted {
             comparable.push((program.id.as_str(), record));
         } else {
@@ -1773,7 +1773,7 @@ fn rule_items(
         let Some(record) = &row.record else {
             continue;
         };
-        let offset = if row.counts() { 0 } else { 2 };
+        let offset = if row.covers() { 0 } else { 2 };
         for (key, slot) in [("matched", offset), ("fired", offset + 1)] {
             for id in record["coverage"]["strictness"][key]
                 .as_array()
@@ -2228,7 +2228,7 @@ fn syntax_family(
         let Some(record) = &row.record else {
             continue;
         };
-        let slot = usize::from(!row.counts());
+        let slot = usize::from(!row.covers());
         let coverage = &record["coverage"];
         let mut seen: [BTreeSet<&str>; 3] = Default::default();
         for at in coverage["fired_sentences"]
@@ -3610,22 +3610,52 @@ fn listed(names: &[String]) -> String {
     }
 }
 
-/// What a target adds for programs that touch its item and are not comparable.
-fn touched_note(touched: &[String]) -> String {
-    if touched.is_empty() {
-        String::new()
-    } else {
-        format!(
+/// What a target adds for programs that touch its item and do not count: those `open` names end
+/// at an end the flow declares incomplete (`crate::results::covers`), the others are not
+/// comparable.
+fn touched_note(touched: &[String], open: &BTreeSet<String>) -> String {
+    let (silent, other): (Vec<String>, Vec<String>) =
+        touched.iter().cloned().partition(|id| open.contains(id));
+    let mut note = String::new();
+    if !other.is_empty() {
+        note.push_str(&format!(
             "; {} {} it but {} not comparable: make one comparable (its row's cause says why)",
-            listed(touched),
-            if touched.len() == 1 {
+            listed(&other),
+            if other.len() == 1 { "touches" } else { "touch" },
+            if other.len() == 1 { "is" } else { "are" }
+        ));
+    }
+    if !silent.is_empty() {
+        note.push_str(&format!(
+            "; {} {} it but {} at an end the flow declares incomplete: the definition gives \
+             {} no value yet, so {} nothing until that ticket closes (its row's `incomplete` \
+             names it)",
+            listed(&silent),
+            if silent.len() == 1 {
                 "touches"
             } else {
                 "touch"
             },
-            if touched.len() == 1 { "is" } else { "are" }
-        )
+            if silent.len() == 1 { "ends" } else { "end" },
+            if silent.len() == 1 { "it" } else { "them" },
+            if silent.len() == 1 {
+                "it covers"
+            } else {
+                "they cover"
+            },
+        ));
     }
+    note
+}
+
+/// The programs of `programs`, a document's program rows, whose run ends at an end the flow
+/// declares incomplete (`crate::results::ends_incomplete`), by id.
+fn open_programs(programs: &[Value]) -> BTreeSet<String> {
+    programs
+        .iter()
+        .filter(|row| crate::results::ends_incomplete(row))
+        .filter_map(|row| row["id"].as_str().map(str::to_owned))
+        .collect()
 }
 
 /// Fill the derived part of a coverage document from its rules' items (module documentation):
@@ -3638,12 +3668,18 @@ pub fn derive(document: &mut Value, spelling: &dyn CommandSpelling) {
         return;
     }
     let programs = document["programs"].as_array().cloned().unwrap_or_default();
-    let summary_programs = json!({
+    let open = open_programs(&programs);
+    let mut summary_programs = json!({
         "programs": programs.len(),
         "comparable": programs.iter().filter(|p| ResultClass::can_kill(&p["class"])).count(),
         "computed": programs.iter().filter(|p| p["cached"] == false).count(),
         "mismatches": document["mismatches"].as_array().map_or(0, Vec::len),
     });
+    // The comparable programs whose run ends at an end the flow declares incomplete, which cover
+    // nothing; stated only where some is, so a flow that declares no such end keeps its bytes.
+    if !open.is_empty() {
+        summary_programs["incomplete"] = json!(open.len());
+    }
     unwaive(document);
     // A failed waiver stands in for nothing: its item is open, with its target, wherever the
     // derived part reads the waivers.
@@ -3770,7 +3806,7 @@ pub fn derive(document: &mut Value, spelling: &dyn CommandSpelling) {
             targets.push(json!({
                 "family": "rules",
                 "item": id,
-                "text": format!("{}{}", heating_target(item, status == MATCHED), touched_note(&touched)),
+                "text": format!("{}{}", heating_target(item, status == MATCHED), touched_note(&touched, &open)),
                 "file": file,
                 "line": line,
                 "programs": if status == MATCHED { entered.clone() } else { Vec::new() },
@@ -3804,7 +3840,7 @@ pub fn derive(document: &mut Value, spelling: &dyn CommandSpelling) {
             targets.push(json!({
                 "family": "rules",
                 "item": id,
-                "text": format!("{text}{}", touched_note(&touched)),
+                "text": format!("{text}{}", touched_note(&touched, &open)),
                 "file": file,
                 "line": line,
                 "programs": if status == MATCHED { entered.clone() } else { Vec::new() },
@@ -3878,7 +3914,7 @@ pub fn derive(document: &mut Value, spelling: &dyn CommandSpelling) {
             requirement_targets.push(json!({
                 "family": "requirements",
                 "item": requirement["id"],
-                "text": format!("{text}{}", touched_note(&touched)),
+                "text": format!("{text}{}", touched_note(&touched, &open)),
                 "file": file,
                 "line": line,
                 "programs": entered,
@@ -3946,7 +3982,8 @@ pub fn derive(document: &mut Value, spelling: &dyn CommandSpelling) {
             "covered": level.iter().filter(|item| item["covered"] == true).count(),
         });
     }
-    let (syntax_counts, syntax_targets) = derive_syntax(&mut families["syntax"], &rule_ids, &fuzz);
+    let (syntax_counts, syntax_targets) =
+        derive_syntax(&mut families["syntax"], &rule_ids, &fuzz, &open);
     // The rule windows family, where the document built it (depth above 1); `null` otherwise.
     let rule_items_now = families["rules"]["items"]
         .as_array()
@@ -3973,6 +4010,7 @@ pub fn derive(document: &mut Value, spelling: &dyn CommandSpelling) {
             &mut families["syntax_paths"],
             &syntax_items_now,
             &waived_entries,
+            &open,
         ))
     } else {
         families["syntax_paths"] = Value::Null;
@@ -4528,6 +4566,7 @@ fn derive_syntax(
     family: &mut Value,
     rule_ids: &BTreeMap<SentenceRef, String>,
     fuzz: &str,
+    open: &BTreeSet<String>,
 ) -> (Option<(usize, usize)>, Vec<Value>) {
     let mut targets = Vec::new();
     if family["reason"].is_string() {
@@ -4660,7 +4699,7 @@ fn derive_syntax(
         targets.push(json!({
             "family": "syntax",
             "item": id,
-            "text": format!("{text}{}", touched_note(&touched)),
+            "text": format!("{text}{}", touched_note(&touched, open)),
             "file": file,
             "line": line,
             "programs": [],
@@ -5005,12 +5044,16 @@ pub fn text(document: &Value) -> Result<String, String> {
     }
     let summary = &document["summary"];
     out.push_str(&format!(
-        "coverage: {} covered, {} waived, {} open; {} programs, {} comparable\n",
+        "coverage: {} covered, {} waived, {} open; {} programs, {} comparable{}\n",
         summary["covered"],
         summary["waived"],
         summary["open"],
         summary["programs"],
-        summary["comparable"]
+        summary["comparable"],
+        summary["incomplete"]
+            .as_u64()
+            .map(|count| format!(" ({count} at an incomplete end, which cover nothing)"))
+            .unwrap_or_default()
     ));
     if let Some(line) = expectations_line(document) {
         out.push_str(&line);
@@ -5187,6 +5230,18 @@ pub fn text(document: &Value) -> Result<String, String> {
                 program["id"].as_str().unwrap_or("?"),
                 program["class"].as_str().unwrap_or("?"),
                 program["cause"].as_str().unwrap_or("no cause"),
+            ));
+        } else if crate::results::ends_incomplete(program) {
+            let incomplete = &program[crate::expect::INCOMPLETE];
+            out.push_str(&format!(
+                "program {}: ends at `{}`, an end the flow declares incomplete ({}), so it covers \
+                 nothing\n",
+                program["id"].as_str().unwrap_or("?"),
+                incomplete["end"].as_str().unwrap_or("?"),
+                incomplete["ticket"].as_str().map_or_else(
+                    || "no ticket".to_owned(),
+                    |ticket| format!("ticket {ticket}")
+                ),
             ));
         }
     }
@@ -5601,7 +5656,12 @@ mod tests {
     #[test]
     fn an_unread_syntax_family_counts_nothing() {
         let mut family = json!({"tier": 1, "items": [], "binders": [], "reason": "unreadable"});
-        let (counts, targets) = derive_syntax(&mut family, &BTreeMap::new(), "kink-flow fuzz");
+        let (counts, targets) = derive_syntax(
+            &mut family,
+            &BTreeMap::new(),
+            "kink-flow fuzz",
+            &BTreeSet::new(),
+        );
         assert_eq!(counts, None);
         assert!(targets.is_empty());
         for key in ["obligations", "covered", "measure", "counts"] {
@@ -5636,7 +5696,12 @@ mod tests {
             ],
             "binders": [],
         });
-        let (counts, targets) = derive_syntax(&mut family, &BTreeMap::new(), "kink-flow fuzz");
+        let (counts, targets) = derive_syntax(
+            &mut family,
+            &BTreeMap::new(),
+            "kink-flow fuzz",
+            &BTreeSet::new(),
+        );
         assert_eq!(counts, Some((0, 7)));
         assert_eq!(targets.len(), 7);
         let ids = family["items"]

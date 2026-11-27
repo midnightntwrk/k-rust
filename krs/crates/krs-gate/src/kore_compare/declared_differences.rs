@@ -845,7 +845,7 @@ const LOG2_INT_DEFINEDNESS: &str = r#"\implies{R}(\top{R}(), \equals{Q0,R}(\ceil
 /// `#Ceil(I1 divInt I2)` states that the quotient of a division by zero is no integer, the domain of the hooked partial operation, which the conditional equation of `divInt` leaves open at zero.
 /// The three rules of k-rust's AM-12 state the domains of hooked partial operations that no equation of the library defines.
 /// `#Ceil(I1 ^Int I2)`: the power is an integer for every `I2 >=Int 0` (the empty product at zero), and for `I2 = -n` it is `1 / I1^n`, an integer exactly when `I1` is 1 or -1 and no number at all for `I1 = 0`.
-/// `#Ceil(I1 ^%Int I2 I3)`: the text makes it equal in value to `(I1 ^Int I2) %Int I3`, defined exactly where the power is and the divisor `I3` is nonzero, the domain of the Euclidean remainder (k-rust AM-13) as well.
+/// `#Ceil(I1 ^%Int I2 I3)`: the text makes it equal in value to `(I1 ^Int I2) %Int I3`, defined exactly where the power is and the divisor `I3` is nonzero (kk:t203-int-powmod).
 /// `#Ceil(log2Int(I))`: "Log base 2 of zero or a negative number is `#False`", and of a positive integer it is the index of its highest set bit, so the domain is `I >Int 0`.
 /// An axiom is removed only when its sort parameters and pattern are exactly one of the five rules, its source is `krust-builtin://domains.md`, it carries `simplification` without a priority, and its only other attributes are its identifier and location.
 /// Returns the number of removed axioms.

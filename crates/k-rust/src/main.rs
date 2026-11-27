@@ -3455,6 +3455,9 @@ fn kore_rpc(options: KoreRpcArgs) -> Result<(), Box<dyn Error>> {
         k_rust_backend::open_point::ReadingMode::Default => {
             k_rust::backend::ReadingModeArg::Default
         }
+        k_rust_backend::open_point::ReadingMode::Explore(_) => {
+            unreachable!("the command line names no Explore mode")
+        }
     };
     rpc::serve(backend, (options.host.as_str(), options.port), reading_mode)
 }

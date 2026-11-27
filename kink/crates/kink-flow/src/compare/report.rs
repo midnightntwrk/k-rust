@@ -166,10 +166,11 @@ pub fn keep(lock: &Lock, document: &Value) -> Kept {
                 "program": program,
                 "run": run,
             })),
-            // A crash its acceptance views judged decides them (README D1); the pair is undecided
-            // only where some other view has no verdict. Only such a row states `decided`: a run
-            // asked only for a pair on a program the definition gives no end keeps the
-            // definition's rows beside its failure, and its failure gave the pair no answer.
+            // A crash its acceptance views judged decides them (README D1); the (implementation,
+            // program) is undecided only where some other view has no verdict. Only such a row
+            // states `decided`: a run asked only for a check on a program the definition gives no
+            // end keeps the definition's rows beside its failure, and its failure gave the check
+            // no answer.
             None if row["failure"].is_object()
                 && row["failure"].get("decided").is_some()
                 && row["views"].as_array().is_some_and(|views| {
@@ -273,8 +274,8 @@ pub fn keep(lock: &Lock, document: &Value) -> Kept {
     }
     let mut document = document.clone();
     document["verdicts"] = json!(verdicts);
-    if document[claims::PAIRS].is_array() {
-        document["pair_verdicts"] = json!(claims::kept_pairs(
+    if document[claims::CHECKS].is_array() {
+        document["check_verdicts"] = json!(claims::kept_checks(
             lock.recorded_table().as_ref(),
             &document,
             &undecided
@@ -347,11 +348,14 @@ pub fn clock_lines(document: &Value) -> Vec<String> {
 
 /// The verdicts a summary counts, in the order its line gives them; `pending` only in one with a
 /// snapshot or a metric view (`snapshots`, `metrics`), since only those have that verdict, and `improved`, `regressed`,
-/// `stayed` and `measured` only in one with a metric view.
-fn counted(snapshots: bool, metrics: bool) -> impl Iterator<Item = &'static str> {
+/// `stayed` and `measured` only in one with a metric view; `agree-incomplete` and `incomplete`
+/// only in one of a flow that declares an incomplete end (`incomplete`).
+fn counted(snapshots: bool, metrics: bool, incomplete: bool) -> impl Iterator<Item = &'static str> {
     [
         "equal",
         "agree-up-to",
+        AGREE_INCOMPLETE,
+        INCOMPLETE_VERDICT,
         "different",
         "improved",
         "regressed",
@@ -365,6 +369,7 @@ fn counted(snapshots: bool, metrics: bool) -> impl Iterator<Item = &'static str>
     .filter(move |verdict| match *verdict {
         "pending" => snapshots || metrics,
         "improved" | "regressed" | "stayed" | "measured" => metrics,
+        AGREE_INCOMPLETE | INCOMPLETE_VERDICT => incomplete,
         _ => true,
     })
 }
@@ -567,10 +572,11 @@ pub(super) fn summary(
     rows: &[Value],
     snapshots: &[(String, String)],
     metrics: &[MetricView],
+    incomplete: bool,
 ) -> Value {
     let mut verdicts = Map::new();
     let mut required = Map::new();
-    for verdict in counted(!snapshots.is_empty(), !metrics.is_empty()) {
+    for verdict in counted(!snapshots.is_empty(), !metrics.is_empty(), incomplete) {
         let count = |only_required: bool| {
             rows.iter()
                 .flat_map(|row| row["views"].as_array().into_iter().flatten())
@@ -719,7 +725,11 @@ pub fn view_counts<'a>(entries: impl IntoIterator<Item = ViewEntry<'a>>) -> Vec<
                 counts.len() - 1
             }
         };
-        if !matches!(entry.verdict, "not-compared" | "pending") {
+        // A view on which a side gives no value yet (`silence`) compares nothing either.
+        if !matches!(
+            entry.verdict,
+            "not-compared" | "pending" | AGREE_INCOMPLETE | INCOMPLETE_VERDICT
+        ) {
             counts[index].3 += 1;
             if agrees(entry.verdict, &entry.horizon) {
                 counts[index].4 += 1;
@@ -840,7 +850,8 @@ pub fn text(document: &Value) -> Result<String, String> {
                     metric_text(&view["metric"]),
                     view["detail"].as_str().unwrap_or_default()
                 ),
-                "could-not-apply" | "not-compared" | "agree-up-to" | "pending" => view["detail"]
+                "could-not-apply" | "not-compared" | "agree-up-to" | "pending"
+                | AGREE_INCOMPLETE | INCOMPLETE_VERDICT => view["detail"]
                     .as_str()
                     .map(|detail| format!(": {detail}"))
                     .unwrap_or_default(),
@@ -873,7 +884,7 @@ pub fn text(document: &Value) -> Result<String, String> {
     }
     for line in claims::waiver_lines(document)
         .into_iter()
-        .chain(claims::pair_lines(document))
+        .chain(claims::check_lines(document))
     {
         text.push_str(&line);
         text.push('\n');
@@ -884,6 +895,7 @@ pub fn text(document: &Value) -> Result<String, String> {
             counted(
                 summary[member].get("pending").is_some(),
                 summary[member].get("measured").is_some(),
+                summary[member].get(AGREE_INCOMPLETE).is_some(),
             )
             .map(|verdict| format!("{} {verdict}", summary[member][verdict]))
             .collect::<Vec<_>>()
@@ -940,7 +952,7 @@ pub fn text(document: &Value) -> Result<String, String> {
                 )
             });
         }
-        // A pair's verdicts and the view waivers' outcomes, where the document has them.
+        // The checks' verdicts and the waivers' outcomes, where the document has them.
         let claimed = |member: &str, words: &[&str], name: &str| {
             summary[member]
                 .as_object()
@@ -957,7 +969,7 @@ pub fn text(document: &Value) -> Result<String, String> {
         text.push_str(&format!(
             "verdicts: {}{}{}; required views: {}; failed runs: {}\n",
             counts("verdicts"),
-            claimed(claims::PAIRS, &claims::PAIR_VERDICTS, "pairs"),
+            claimed(claims::CHECKS, &claims::CHECK_VERDICTS, "checks"),
             claimed("waivers", &claims::WAIVER_OUTCOMES, "waivers"),
             counts("required"),
             summary["failures"]

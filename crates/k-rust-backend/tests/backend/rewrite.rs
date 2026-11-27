@@ -566,6 +566,67 @@ fn spawning_under_a_withdrawn_claim_on_the_cell_value_head_leaves_its_variable_u
     assert!(applied.pattern.constraints.is_empty());
 }
 
+/// The step of [`spawning_a_duplicate_ground_cell_reaches_an_open_point`] under an Explore
+/// assignment: it stops at hook-at-declared-sort whatever is assigned, since krust computes no
+/// reading of the concatenation there; with nothing assigned the run needs the point, and with
+/// a reading assigned it records a gap. Outside Explore (the strict contrast) neither is
+/// recorded.
+#[test]
+fn a_duplicate_ground_cell_is_needed_or_a_gap_under_explore() {
+    use k_rust_backend::open_point::{
+        Assignment, ExploreGap, GapCause, OpenPoint, ReadingMode, ReadingScope,
+    };
+    let definition = ground_cell_set_definition();
+    let value = r#"\dv{SortValue{}}("a")"#;
+    let subject = Pattern {
+        term: internal_term(
+            &definition,
+            &format!("spawnDuplicate{{}}(setItem{{}}(cell{{}}(f{{}}({value}))))"),
+        ),
+        constraints: Vec::new(),
+    };
+    let solver = FixedSolver {
+        satisfiability: Ok(Satisfiability::Sat),
+        validity: Ok(Validity::Contingent),
+    };
+    let point = OpenPoint::HOOK_AT_DECLARED_SORT;
+    let stopped = |mode: ReadingMode| {
+        let scope = ReadingScope::enter(mode);
+        let result =
+            rewrite_step_with_solver(&definition, &subject, &mut FreshCounter::default(), &solver);
+        assert!(
+            matches!(
+                &result,
+                RewriteResult::Indeterminate {
+                    reason: IndeterminateReason::OpenPoint { point: stopped, .. },
+                    ..
+                } if *stopped == point
+            ),
+            "{mode:?}: {result:#?}"
+        );
+        (scope.needed(), scope.gaps())
+    };
+    assert_eq!(stopped(ReadingMode::Strict), (None, vec![]));
+    assert_eq!(
+        stopped(ReadingMode::explore(Assignment::empty())),
+        (Some(point), vec![])
+    );
+    let dedup = Assignment::empty()
+        .with(point.parameter, "dedup")
+        .expect("a reading of kk:t207-hook-result-sort");
+    assert_eq!(
+        stopped(ReadingMode::explore(dedup)),
+        (
+            None,
+            vec![ExploreGap {
+                point,
+                reading: "dedup",
+                cause: GapCause::NotComputed,
+            }]
+        )
+    );
+}
+
 #[test]
 fn ground_non_result_overload_heats_without_a_remainder_branch() {
     let definition = ground_overload_definition();

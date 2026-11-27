@@ -3309,8 +3309,13 @@ pub(super) fn list_update_cannot_match(pattern: &Term, subject: &Term) -> bool {
     // caller's poll (`rewrite::apply`, `open_point::stopped_since`).
     let point = crate::open_point::OpenPoint::LIST_OFF_RANGE;
     let reading = crate::open_point::chosen_reading(point, false);
+    if conflicts && reading != Some(crate::open_point::NO_VALUE) {
+        // An Explore run whose assigned reading is another: the refutation, `no-value`'s, is not
+        // that reading's, and the match refutes nothing there.
+        crate::open_point::note_unanswered(point);
+        return false;
+    }
     conflicts
-        && reading == Some(crate::open_point::NO_VALUE)
         && crate::open_point::answer_readings(point, &[reading]) == crate::open_point::Answer::Read
 }
 

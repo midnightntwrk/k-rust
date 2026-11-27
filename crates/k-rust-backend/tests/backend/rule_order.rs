@@ -9,8 +9,7 @@ use k_rust_backend::definition::{BackendDefinition, DefinitionError};
 use k_rust_backend::fresh::FreshCounter;
 use k_rust_backend::open_point::{OpenPoint, ParameterReading, ReadingMode, ReadingScope};
 use k_rust_backend::rewrite::{
-    ExecutionOptions, HaltReason, IndeterminateReason, Pattern, RewriteResult, execute,
-    rewrite_step,
+    ExecutionOptions, HaltReason, IndeterminateReason, Pattern, RewriteResult, rewrite_step,
 };
 use k_rust_kore::kore::parser::parse_definition;
 
@@ -112,7 +111,7 @@ fn run(
         term: internal_term(&definition, "Lbla{}()"),
         constraints: Vec::new(),
     };
-    let result = execute(
+    let result = crate::support::execute_checking_explore(
         &definition,
         subject,
         ExecutionOptions {
@@ -120,6 +119,7 @@ fn run(
             reading_mode: mode,
             ..ExecutionOptions::default()
         },
+        &k_rust_backend::smt::NoSolver,
     );
     result
         .leaves

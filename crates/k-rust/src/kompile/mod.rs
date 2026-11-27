@@ -16,6 +16,7 @@ mod invariants;
 mod label_graph;
 pub(crate) mod ml_constructs;
 mod module_to_kore;
+pub(crate) use module_to_kore::BUILTIN_HOOK_NAMESPACES;
 pub(crate) use module_to_kore::attribute_value_string;
 mod passes;
 pub mod pipeline;

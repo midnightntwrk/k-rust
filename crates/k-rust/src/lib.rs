@@ -5,9 +5,12 @@ pub mod backend;
 pub mod bison;
 mod build_identity;
 pub mod builtin;
+pub mod canonical_term;
 pub mod definition;
 pub mod diagnostic;
+pub mod direct_answer;
 pub mod hook_module_loader;
+pub mod hook_parts;
 pub mod hook_totality;
 pub mod inner;
 pub mod kast;
@@ -42,6 +45,7 @@ pub mod outer;
 pub mod provenance;
 mod stack;
 pub mod timings;
+pub mod unparse;
 
 pub use build_identity::{UNVERIFIED_BUILD, build_identity, is_verified_build};
 

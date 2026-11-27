@@ -491,6 +491,10 @@ pub(super) fn answered_rows(
                     return Err(format!("the trace view `{}` was not compared", view.name));
                 }
             }
+        } else if let Some(silence) = acceptance.and_then(|side| side.silence) {
+            // A side ends at an incomplete end: it gives no value, so the view compares nothing
+            // and states the gap, or the two silences, instead (`silence`).
+            silence.row(view, &implementation.name)
         } else if view.accepts {
             match acceptance {
                 Some(side) => acceptance_row(view, side.definition, stated, side.refusal),
@@ -800,11 +804,14 @@ pub(super) fn with_snapshot_rows(snapshots: Vec<Option<Value>>, judged: Vec<Valu
 /// What the views judged by acceptance read of one (implementation, program) with an answer:
 /// the definition's acceptance, whether it refuses the program at every end (so its end views
 /// are judged by acceptance too), and, where the answer is `rejected` with a `refused` and the
-/// definition rejects the program, its canonical document and the front end's comparison.
+/// definition rejects the program, its canonical document and the front end's comparison; and
+/// the sides that end at an end the flow declares incomplete, whose verdict every acceptance and
+/// end view takes (`silence`).
 pub struct AcceptanceSide<'a> {
     pub definition: &'a Acceptance,
     pub refused_everywhere: bool,
     pub refusal: Option<&'a (Value, RefusalJudged)>,
+    pub silence: Option<&'a Silence>,
 }
 
 /// `count` elements, as a line says it.
@@ -1127,6 +1134,8 @@ fn row_statuses(row: &Value, pending: u8) -> Vec<u8> {
             // A `different` the flow waives (`[[waiver]] check = "view"`).
             Some("different") if claims::waiver_status(view) == Some(EXIT_YES) => EXIT_YES,
             Some("equal") => EXIT_YES,
+            // A side gives no value yet (`silence`): open, neither a finding nor a run to retry.
+            Some(AGREE_INCOMPLETE | INCOMPLETE_VERDICT) => EXIT_YES,
             Some("different" | "could-not-apply") => EXIT_NO,
             Some("pending") => pending,
             // A metric's verdict states its own status: 1 for a regression beyond its
@@ -1154,8 +1163,8 @@ fn row_statuses(row: &Value, pending: u8) -> Vec<u8> {
 
 /// The status of `part`, what a compare run says of one program that is no corpus case
 /// ([`program_part`], `admit --compare`): each part of its rows that decides a status
-/// ([`row_status`]) and each pair verdict's, a finding ([`EXIT_NO`]: a `different` or
-/// `could-not-apply` verdict, a `disagree` pair) read as [`EXIT_YES`], joined. A disagreement on
+/// ([`row_status`]) and each check row's, a finding ([`EXIT_NO`]: a `different` or
+/// `could-not-apply` verdict, a check that does not hold) read as [`EXIT_YES`], joined. A disagreement on
 /// such a program is the answer asked of it; a verdict that could not be asked or was not decided
 /// keeps its status. A required view's `pending` is [`EXIT_YES`]: it says that no value or
 /// baseline is accepted for the program (its snapshot file does not exist), and a program that is
@@ -1169,17 +1178,18 @@ pub(crate) fn answered_status(part: &Value) -> u8 {
         .into_iter()
         .flatten()
         .flat_map(|row| row_statuses(row, EXIT_YES));
-    let pairs = part[claims::PAIRS]
+    // A split between subjects is an answer about the candidate, asked as its view verdicts are.
+    let checks = part[claims::CHECKS]
         .as_array()
         .into_iter()
         .flatten()
-        .map(|pair| {
-            pair["status"]
+        .map(|row| {
+            row["status"]
                 .as_u64()
                 .and_then(|status| u8::try_from(status).ok())
                 .unwrap_or(EXIT_UNASKED)
         });
-    rows.chain(pairs).map(answered).fold(EXIT_YES, exit_join)
+    rows.chain(checks).map(answered).fold(EXIT_YES, exit_join)
 }
 
 /// The status of a `compare` document: [`EXIT_UNASKED`] for a refused one (its lock included),
@@ -1195,13 +1205,13 @@ pub fn compare_status(document: &Value) -> u8 {
     {
         return EXIT_UNASKED;
     }
-    // A pair's verdict decides its own status (`claims`): a disagreement is a finding.
-    let pairs = document[claims::PAIRS]
+    // A check row decides its own status (`claims`), gated by the check's `required`.
+    let checks = document[claims::CHECKS]
         .as_array()
         .into_iter()
         .flatten()
-        .map(|pair| {
-            pair["status"]
+        .map(|row| {
+            row["status"]
                 .as_u64()
                 .and_then(|status| u8::try_from(status).ok())
                 .unwrap_or(EXIT_UNASKED)
@@ -1211,7 +1221,7 @@ pub fn compare_status(document: &Value) -> u8 {
         .into_iter()
         .flatten()
         .map(row_status)
-        .chain(pairs)
+        .chain(checks)
         .fold(
             exit_join(
                 crate::cli::lock_status(document),
@@ -1247,9 +1257,20 @@ pub(super) fn head(record: &AdmissionRecord, digest: Option<String>) -> Value {
 
 /// A document refusing the comparison before any run: stage `implementation`.
 pub(super) fn refused(manifest: &FlowManifest, reason: &str, detail: String) -> Value {
+    refused_at(manifest, "implementation", reason, detail)
+}
+
+/// A document refusing the comparison before any run, at `stage` (`implementation`, or `check`
+/// for a declared check the front end cannot compare).
+pub(super) fn refused_at(
+    manifest: &FlowManifest,
+    stage: &str,
+    reason: &str,
+    detail: String,
+) -> Value {
     let mut document = head(&AdmissionRecord::new(&manifest.spec.entry), None);
     // Refused before the specification is admitted: it was not asked.
     document["spec"] = Value::Null;
-    document["refusal"] = json!({"stage": "implementation", "reason": reason, "detail": detail});
+    document["refusal"] = json!({"stage": stage, "reason": reason, "detail": detail});
     document
 }

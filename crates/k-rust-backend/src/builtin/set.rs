@@ -52,6 +52,7 @@ pub(super) fn evaluate(
         if let TermKind::Set { definition, .. } = repeat.kind()
             && let Some(point) = definition.set_kind.repeat_open_point()
         {
+            crate::open_point::stops_unread(point);
             return Err(BuiltinError::OpenPoint {
                 point,
                 term: repeat.clone(),
@@ -198,6 +199,7 @@ fn concat(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Builti
         // At a sort where the overlap's value is open (`SetSortKind`): the concatenation is the
         // set holding the shared element twice, the open term, and the hook stops there.
         if let Some(point) = left_definition.set_kind.repeat_open_point() {
+            crate::open_point::stops_unread(point);
             return Err(BuiltinError::OpenPoint {
                 point,
                 term: Term::set_of_items(

@@ -3,6 +3,8 @@
 
 #[path = "backend/anywhere_matching.rs"]
 mod anywhere_matching;
+#[path = "backend/bare_rewrite_left_sides.rs"]
+mod bare_rewrite_left_sides;
 #[path = "backend/collection_item_sorts.rs"]
 mod collection_item_sorts;
 #[path = "backend/collection_roles.rs"]

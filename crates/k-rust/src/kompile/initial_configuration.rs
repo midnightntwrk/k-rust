@@ -1228,13 +1228,28 @@ impl KompiledStart {
         match self.constructor(definition) {
             Ok(admitted) => Ok(admitted),
             Err(Unfolded::Missing(names)) => Err(ConfigurationError::Missing { names }),
-            Err(Unfolded::Refused(refusal)) => match mode {
-                ReadingMode::Default => Ok(AdmittedStart {
-                    pattern: self.pattern.clone(),
-                    content_readings: Vec::new(),
-                }),
-                ReadingMode::Strict => Err(ConfigurationError::StartUnsupported(refusal)),
-            },
+            Err(Unfolded::Refused(refusal)) => {
+                // The application is the start only where the run reads the evaluation of its
+                // map's keys, a reading of hookless-token-literal: default mode takes the
+                // default, an Explore run takes the assigned reading if there is one and is
+                // strict otherwise.
+                let point = k_rust_backend::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL;
+                let reads_keys = match mode {
+                    ReadingMode::Default => true,
+                    ReadingMode::Strict => false,
+                    ReadingMode::Explore(assignment) => {
+                        assignment.reading(point.parameter).is_some()
+                    }
+                };
+                if reads_keys {
+                    Ok(AdmittedStart {
+                        pattern: self.pattern.clone(),
+                        content_readings: Vec::new(),
+                    })
+                } else {
+                    Err(ConfigurationError::StartUnsupported(refusal))
+                }
+            }
         }
     }
 

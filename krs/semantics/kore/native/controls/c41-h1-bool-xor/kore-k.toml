@@ -1,0 +1,33 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c41-h1-bool-xor.
+# Its text, its start, the module whose theory is read, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort B declared with hook{}("BOOL.Bool"), a symbol xor declared with hook{}("BOOL.xor")
+#   at (B, B) : B, a symbol neg declared with hook{}("BOOL.not") at (B) : B, constants go and c of one
+#   argument at B, the one-value axioms of go and of every c-term, the apart axiom \not(\and(go, c(X0))),
+#   and the rewrite axiom go => c(xor(\dv{B}("true"), neg(\dv{B}("true")))). No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The signatures. K's text states BOOL.xor at (Bool, Bool) : Bool and BOOL.not at (Bool) : Bool
+#   (domains.md:1120, 1123); every sort of xor and neg is declared with BOOL.Bool's sort hook, so both
+#   pass kk:t405-hook-attribute [ruling.kore] (2)'s test: the theory holds neg(v) = the negation of v and
+#   xor(v1, v2) = the exclusive or of v1 and v2 (domains.md:1106, 1108), one element, at every value.
+#   The literals. "true" is a literal of Bool, its value true (t405 [ruling] (D); reason (13);
+#   domains.md:1084, 1093-1094). So neg(\dv{B}("true")) is false, and xor(true, false) is true: the
+#   negation by BOOL-COMMON's rule notBool true => false (domains.md:1138), and the exclusive or by the
+#   prose alone, since the one rule that would give true xorBool false, B xorBool false => B
+#   (domains.md:1152), is a simplification, a claim and no sentence of the theory (kk:t217-simp-ens;
+#   HOOK-PLAN.md section 4 (b)).
+#   The step. go steps to c(true), one element by c's one-value axiom, and to no other
+#   (kk:t02-step-successors [ruling.kore] (2) and (3)); no c-term is go's element by the apart axiom, so
+#   c(true) is final (kk:t06-final-configuration).
+#   The end: the finals pattern c(\dv{B}("true")). No unsettled entry bears: the end is the same in
+#   every model.
+
+[inputs]
+DEF = { "$file" = "c41-h1-bool-xor.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C41-H1-BOOL-XOR"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

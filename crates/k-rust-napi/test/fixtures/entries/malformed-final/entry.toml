@@ -1,0 +1,6 @@
+# A final that is no KORE pattern: its application is not closed.
+[ruling]
+status = "unsettled"
+
+[ruling.kore.end]
+finals = ['Lblc{}()', 'Lblc{}(']
