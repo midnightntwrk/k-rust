@@ -257,9 +257,9 @@ impl Replacement {
 /// - At `N = 0`, `INDEX < 0` or `INDEX > L`: the `#False` sentence gives no value, and the
 ///   description, where it names `DEST`, gives `DEST`. That is the open point
 ///   replaceat-empty-off-range (kk:t448-replaceat-empty-off-range, unsettled between `letter`,
-///   `description` and `rest`), whose default `rest` names no value: no reading is taken there
-///   ([`empty_off_range`]), a run stops at a step that depends on the application, in both
-///   modes, and work no run answers with leaves it unevaluated, its definedness unknown.
+///   `description` and `rest`), whose default `rest` names no value: a default-mode run takes
+///   it, records it, and leaves the application unevaluated, its definedness unknown, computing
+///   nothing ([`empty_off_range`]); a strict run stops at a step that depends on it.
 fn replace_at(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("BYTES.replaceAt", arguments, 3)?;
     let Some(mut bytes) = read_bytes(&arguments[0]) else {
@@ -316,15 +316,18 @@ fn end_bound(at: &Term, replaced: impl FnOnce() -> BuiltinResult) -> HookResult<
 /// point replaceat-empty-off-range (kk:t448-replaceat-empty-off-range), whose default is `rest`.
 /// Two sentences conflict there (the `#False` gives no value, the description gives `DEST`), so
 /// the text states nothing and each interpretation gives its own value or none. `rest` names no
-/// value and is no hypothesis a step computes from, so krust computes nothing here and takes no
-/// reading: `super::at_open_point` is given no reading (`None`) but an Explore assignment's,
-/// so a run stops at the application in both modes, and work no run answers with (no scope, or
-/// a withholding one) leaves it unevaluated, its definedness unknown, which holds under every
-/// interpretation. Under an assignment the assigned reading is taken and, computing nothing
+/// value, so krust computes none here: what `rest` lets work conclude is only what holds under
+/// every interpretation, the application left unevaluated with its definedness unknown, and
+/// that is what `super::at_open_point` gives where the reading taken states nothing (`None`).
+/// The reading the parameter's choice takes is read as `super::at_open_point` says: a
+/// default-mode run takes `rest` and records it (`kk:t448-replaceat-empty-off-range#rest`),
+/// leaving the application so; a strict run stops; work no run answers with leaves it so taking
+/// no reading. Under an Explore assignment the assigned reading is taken and, computing nothing
 /// here, is a gap of the run.
 fn empty_off_range(at: &Term) -> HookResult<BuiltinResult> {
     let point = crate::open_point::OpenPoint::REPLACEAT_EMPTY_OFF_RANGE;
-    super::at_open_point(point, &[crate::open_point::assigned(point)], at, || None)
+    let reading = crate::open_point::chosen_reading(point, false);
+    super::at_open_point(point, &[reading], at, || None)
 }
 
 /// `padRightBytes` (`left` false) or `padLeftBytes` (`left` true) under the cap that `allowance`
@@ -851,22 +854,24 @@ mod tests {
     /// Moved: the last two regions were refused as unsupported (`ArgumentOutOfRange`) while
     /// their entries had no registry row, then stopped in both modes while their parameters were
     /// undecided. KCore decided them (DECIDE4): at bytes-negative-start a default-mode run takes
-    /// `no-value`, records it, and gives no value, while a strict run stops; at
-    /// replaceat-empty-off-range, whose default `rest` names no value, a run's scope still stops
-    /// in both modes, taking no reading. Outside a scope either application is left
-    /// unevaluated, its definedness unknown.
+    /// `no-value`, records it, and gives no value, while a strict run stops. At
+    /// replaceat-empty-off-range a default-mode run takes `rest`, records it, and leaves the
+    /// application unevaluated, its definedness unknown, while a strict run stops (moved: it
+    /// stopped in default mode too, taking no reading, after DECIDE4 first landed; rest:
+    /// recorded). Outside a scope either application is left unevaluated, its definedness
+    /// unknown.
     #[test]
     fn replace_at_answers_by_region() {
         use crate::builtin::open_point_scopes::in_mode;
-        use crate::open_point::{NO_VALUE, OpenPoint, ParameterReading, ReadingMode};
+        use crate::open_point::{NO_VALUE, OpenPoint, ParameterReading, REST, ReadingMode};
         let replace = |index: i64, source: &[u8]| {
             replace_at(&[bytes_term(b"abc"), integer(index), bytes_term(source)])
         };
         let stated = || Some(BuiltinResult::Bottom(Undefinedness::Stated));
         let value = |bytes: &[u8]| Some(BuiltinResult::Value(bytes_term(bytes)));
-        let negative_start = || Err((OpenPoint::BYTES_NEGATIVE_START, Some(NO_VALUE)));
-        let empty_off_range = || Err((OpenPoint::REPLACEAT_EMPTY_OFF_RANGE, None));
-        type Expected = Result<Option<BuiltinResult>, (OpenPoint, Option<&'static str>)>;
+        let negative_start = || Err((OpenPoint::BYTES_NEGATIVE_START, NO_VALUE));
+        let empty_off_range = || Err((OpenPoint::REPLACEAT_EMPTY_OFF_RANGE, REST));
+        type Expected = Result<Option<BuiltinResult>, (OpenPoint, &'static str)>;
         let cases: [(i64, &[u8], Expected); 14] = [
             (1, b"", Ok(value(b"abc"))),
             (0, b"", Ok(value(b"abc"))),
@@ -887,23 +892,39 @@ mod tests {
             let case = format!("replaceAtBytes(abc, {index}, {source:?})");
             match expected {
                 Ok(result) => assert_eq!(replace(index, source).ok(), result, "{case}"),
-                Err((point, default)) => {
+                Err((point, reading)) => {
                     assert_eq!(
                         in_mode(ReadingMode::Strict, || replace(index, source)),
                         Err(point),
                         "{case} strict"
                     );
-                    let read = in_mode(ReadingMode::Default, || replace(index, source));
-                    match default {
-                        Some(reading) => assert_eq!(
-                            read,
-                            Ok((
-                                BuiltinResult::Bottom(Undefinedness::Stated),
-                                vec![ParameterReading::of(point, reading)]
-                            )),
+                    let Ok((result, readings)) =
+                        in_mode(ReadingMode::Default, || replace(index, source))
+                    else {
+                        panic!("{case} default: stopped");
+                    };
+                    assert_eq!(
+                        readings,
+                        [ParameterReading::of(point, reading)],
+                        "{case} default"
+                    );
+                    if reading == NO_VALUE {
+                        assert_eq!(
+                            result,
+                            BuiltinResult::Bottom(Undefinedness::Stated),
                             "{case} default"
-                        ),
-                        None => assert_eq!(read, Err(point), "{case} default"),
+                        );
+                    } else {
+                        assert!(
+                            matches!(
+                                result,
+                                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                                    defined: false,
+                                    ..
+                                })
+                            ),
+                            "{case} default: {result:?}"
+                        );
                     }
                     assert!(
                         matches!(

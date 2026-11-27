@@ -619,9 +619,8 @@ pub(super) fn evaluate(hook: &str, arguments: &[Term]) -> Result<BuiltinResult, 
 }
 
 /// [`evaluate`] in the models' default-mode scope ([`run`]), where an application at an open
-/// point whose parameter KCore's registry leaves undecided, or decides as `rest`, which names
-/// no value (replaceat-empty-off-range), stops, taking no reading of it: `None` there, which
-/// says nothing of the value, as a decline does.
+/// point whose parameter KCore's registry leaves undecided stops, taking no reading of it:
+/// `None` there, which says nothing of the value, as a decline does.
 fn evaluate_unless_undecided(
     hook: &str,
     arguments: &[Term],
@@ -629,11 +628,7 @@ fn evaluate_unless_undecided(
     match evaluate_hook_into(hook, arguments, result_collection(hook).as_ref()) {
         Ok(Ok(result)) => Ok(Some(result)),
         Ok(Err(super::BuiltinError::OpenPoint { point, .. }))
-            if matches!(
-                point.parameter().choice,
-                crate::open_point::Choice::Undecided
-                    | crate::open_point::Choice::Default(crate::open_point::REST)
-            ) =>
+            if point.parameter().choice == crate::open_point::Choice::Undecided =>
         {
             Ok(None)
         }

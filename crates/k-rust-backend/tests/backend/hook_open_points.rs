@@ -216,16 +216,19 @@ fn assert_splits_on_definedness(
 ) {
     let definition = definition(&go(left, wrap, application));
     for mode in MODES {
-        assert_splits_in(&definition, start, wrap, instance, mode);
+        assert_splits_in(&definition, start, wrap, instance, mode, &[]);
     }
 }
 
+/// [`assert_splits_on_definedness`]'s split in reading mode `mode`, every leaf recording
+/// `readings` (parameter, reading).
 fn assert_splits_in(
     definition: &BackendDefinition,
     start: &str,
     wrap: &str,
     application: &str,
     mode: ReadingMode,
+    readings: &[(&'static str, &'static str)],
 ) {
     let result = run(definition, start, mode);
     let [first, second] = result.leaves.as_slice() else {
@@ -277,7 +280,11 @@ fn assert_splits_in(
         "{application}: {guarded:#?}"
     );
     assert!(
-        result.leaves.iter().all(|leaf| leaf.readings().is_empty()),
+        result.leaves.iter().all(|leaf| leaf
+            .readings()
+            .iter()
+            .map(|reading| (reading.parameter, reading.reading))
+            .eq(readings.iter().copied())),
         "{application}: {:#?}",
         result.leaves
     );
@@ -2464,13 +2471,17 @@ fn open_replacements() -> [(String, OpenPoint); 3] {
 /// A step whose result holds the application depends on the point's parameter, so a strict run
 /// stops before it at `open(<parameter>)`. At bytes-negative-start a default-mode run takes
 /// `no-value` (`kk:t447-replaceat-memset-negative-start#no-value`), records it, and the step has
-/// no successor. At replaceat-empty-off-range the default `rest` names no value, so no reading is
-/// taken and a default-mode run stops too, recording nothing. (These regions were refused as
-/// unsupported, `ArgumentOutOfRange`, while their entries had no registry row, and stopped in
-/// both modes while their parameters were undecided.) The contrast, the regions beside them, is
-/// [`the_regions_beside_the_open_replacements_keep_their_answers`].
+/// no successor. At replaceat-empty-off-range a default-mode run takes `rest`
+/// (`kk:t448-replaceat-empty-off-range#rest`), which names no value, and records it: nothing is
+/// computed, so the application's definedness stays unknown and the step splits on it as at a
+/// partial hook with no evaluator ([`assert_splits_in`]), the successor keeping the application
+/// unevaluated, both leaves recording `rest`. (These regions were refused as unsupported,
+/// `ArgumentOutOfRange`, while their entries had no registry row, and stopped in both modes
+/// while their parameters were undecided; moved again: replaceat-empty-off-range's default-mode
+/// run stopped, recording nothing, when DECIDE4 first landed; rest: recorded.) The contrast,
+/// the regions beside them, is [`the_regions_beside_the_open_replacements_keep_their_answers`].
 #[test]
-fn a_replacement_at_a_negative_start_reads_no_value_and_an_empty_one_off_range_stops() {
+fn a_replacement_at_a_negative_start_reads_no_value_and_an_empty_one_off_range_reads_rest() {
     for (application, point) in open_replacements() {
         if point == OpenPoint::BYTES_NEGATIVE_START {
             assert_eq!(
@@ -2492,13 +2503,23 @@ fn a_replacement_at_a_negative_start_reads_no_value_and_an_empty_one_off_range_s
             go("go{}()", "doneB", &application)
         ));
         let start = format!("{:?}", internal_term(&definition, "go{}()"));
-        for mode in MODES {
-            assert_eq!(
-                leaves(&run(&definition, "go{}()", mode)),
-                [(start.clone(), vec![], Some(point))],
-                "{application} {mode:?}"
-            );
-        }
+        assert_eq!(
+            leaves(&run(&definition, "go{}()", ReadingMode::Strict)),
+            [(start.clone(), vec![], Some(point))],
+            "{application} strict"
+        );
+        assert_eq!(
+            point.parameter().reading_id("rest"),
+            "kk:t448-replaceat-empty-off-range#rest"
+        );
+        assert_splits_in(
+            &definition,
+            "go{}()",
+            "doneB",
+            &application,
+            ReadingMode::Default,
+            &[(point.parameter, "rest")],
+        );
     }
 }
 
@@ -2573,9 +2594,11 @@ fn a_replacement_at_an_open_point_is_not_folded() {
 /// A run reads that definedness, as at a dependent step: a strict run stops there; at
 /// bytes-negative-start a default-mode run takes `no-value`, records it, and the conditional,
 /// strict in the operand, has no value, so the step has no successor; at
-/// replaceat-empty-off-range, whose `rest` names no value, a default-mode run stops too,
-/// recording nothing. Outside a run the definedness is read without a stop and stays unknown
-/// ([`a_replacement_at_an_open_point_is_unevaluated_outside_a_run`]).
+/// replaceat-empty-off-range a default-mode run takes `rest`, which names no value, and records
+/// it: the operand's definedness stays unknown, so the step splits on it, the successor the
+/// taken branch (moved: the default-mode run stopped, recording nothing, when DECIDE4 first
+/// landed; rest: recorded). Outside a run the definedness is read without a stop and stays
+/// unknown ([`a_replacement_at_an_open_point_is_unevaluated_outside_a_run`]).
 #[test]
 fn a_discarded_replacement_at_an_open_point_is_read_as_at_a_dependent_step() {
     for (application, point) in open_replacements() {
@@ -2599,39 +2622,86 @@ fn a_discarded_replacement_at_an_open_point_is_read_as_at_a_dependent_step() {
             go("go{}()", "doneI", &conditional)
         ));
         let start = format!("{:?}", internal_term(&definition, "go{}()"));
-        for mode in MODES {
-            assert_eq!(
-                leaves(&run(&definition, "go{}()", mode)),
-                [(start.clone(), vec![], Some(point))],
-                "{conditional} {mode:?}"
-            );
-        }
+        assert_eq!(
+            leaves(&run(&definition, "go{}()", ReadingMode::Strict)),
+            [(start.clone(), vec![], Some(point))],
+            "{conditional} strict"
+        );
+        // The successor `doneI(7)` holds no application, so it keeps the operand's definedness as
+        // its constraint; the instances where the operand has no value end `Indeterminate` for the
+        // missing solver, at the start.
+        let result = run(&definition, "go{}()", ReadingMode::Default);
+        let mut ends = result
+            .leaves
+            .iter()
+            .map(|leaf| {
+                assert_eq!(
+                    leaf.readings()
+                        .iter()
+                        .map(|reading| (reading.parameter, reading.reading))
+                        .collect::<Vec<_>>(),
+                    [(point.parameter, "rest")],
+                    "{conditional} default: {leaf:#?}"
+                );
+                match &leaf.halt_reason {
+                    HaltReason::Stuck => {
+                        assert_eq!(leaf.pattern.constraints.len(), 1, "{leaf:#?}");
+                        (format!("{:?}", leaf.pattern.term), "stuck")
+                    }
+                    HaltReason::Indeterminate(IndeterminateReason::Smt {
+                        rule_id,
+                        error: SmtError::Unavailable,
+                    }) if rule_id == "go" => (format!("{:?}", leaf.pattern.term), "undecided"),
+                    other => panic!("{conditional} default: {other:#?}"),
+                }
+            })
+            .collect::<Vec<_>>();
+        ends.sort();
+        let mut expected = vec![
+            (
+                format!(
+                    "{:?}",
+                    internal_term(&definition, &format!("doneI{{}}({})", int(7)))
+                ),
+                "stuck",
+            ),
+            (start, "undecided"),
+        ];
+        expected.sort();
+        assert_eq!(ends, expected, "{conditional} default");
     }
 }
 
-/// At a symbol declared `total`, at replaceat-empty-off-range, where no reading is taken, the
-/// declaration excludes none, so the point is answered as at a partial symbol but for the step's
-/// own definedness, which the declaration gives: the step applies, and a run, strict or default,
-/// stops at the point when it simplifies the step's result, which keeps the application as
-/// written, recording no reading. At bytes-negative-start the declaration excludes the default
-/// `no-value` (the `total` rule): the application is a defined value left unevaluated, and no
-/// run stops or records a reading. Discarded by a decided `#if`, the operand is defined by the
-/// declaration, so the conditional's value is the taken branch whatever the operand's value,
-/// and no run stops.
+/// At a symbol declared `total`, at replaceat-empty-off-range, whose default `rest` names no
+/// value, the declaration excludes no reading that is read, so the point is answered as at a
+/// partial symbol but for the step's own definedness, which the declaration gives: the step
+/// applies, and when the run simplifies the step's result, which keeps the application as
+/// written, a strict run stops at the point and a default-mode run takes `rest` and records it
+/// (moved: the default-mode run stopped too, recording nothing, when DECIDE4 first landed; rest:
+/// recorded). At bytes-negative-start the declaration excludes the default `no-value` (the
+/// `total` rule): the application is a defined value left unevaluated, and no run stops or
+/// records a reading. Discarded by a decided `#if`, the operand is defined by the declaration,
+/// so the conditional's value is the taken branch whatever the operand's value, and no run
+/// stops; at replaceat-empty-off-range the default-mode run still records `rest`, which its
+/// simplification of the operand took, though the taken branch holds under every reading
+/// (rest: recorded; a record the conclusion does not need, which claims no more than it
+/// would without it).
 #[test]
 fn a_total_replacement_at_an_open_point_stops_only_where_its_value_is_read() {
-    for (index, source, stop) in [
-        (6, "", Some(OpenPoint::REPLACEAT_EMPTY_OFF_RANGE)),
-        (-1, "XY", None),
-    ] {
-        total_replacement_at(index, source, stop);
-    }
+    let point = OpenPoint::REPLACEAT_EMPTY_OFF_RANGE;
+    total_replacement_at(6, "", Some(point), &[(point.parameter, "rest")]);
+    total_replacement_at(-1, "XY", None, &[]);
 }
 
 /// [`a_total_replacement_at_an_open_point_stops_only_where_its_value_is_read`] at
-/// `totalReplaceAtBytes(abcde, index, source)`, where a run that reads the value stops at
-/// `stop`.
-fn total_replacement_at(index: i64, source: &str, stop: Option<OpenPoint>) {
+/// `totalReplaceAtBytes(abcde, index, source)`, where a strict run that reads the value stops at
+/// `stop` and a default-mode one records `readings`.
+fn total_replacement_at(
+    index: i64,
+    source: &str,
+    stop: Option<OpenPoint>,
+    readings: &[(&'static str, &'static str)],
+) {
     let application = format!(
         "totalReplaceAtBytes{{}}({}, {}, {})",
         bytes("abcde"),
@@ -2651,6 +2721,11 @@ fn total_replacement_at(index: i64, source: &str, stop: Option<OpenPoint>) {
         go("go{}()", "doneI", &conditional)
     ));
     for mode in MODES {
+        let (readings, stop) = if mode == ReadingMode::Strict {
+            (vec![], stop)
+        } else {
+            (readings.to_vec(), None)
+        };
         assert_eq!(
             strict_leaves(&run(&read, "go{}()", mode)),
             [(
@@ -2658,7 +2733,7 @@ fn total_replacement_at(index: i64, source: &str, stop: Option<OpenPoint>) {
                     "{:?}",
                     internal_term(&read, &format!("doneB{{}}({application})"))
                 ),
-                vec![],
+                readings.clone(),
                 stop
             )],
             "{application} {mode:?}"
@@ -2670,7 +2745,7 @@ fn total_replacement_at(index: i64, source: &str, stop: Option<OpenPoint>) {
                     "{:?}",
                     internal_term(&discarded, &format!("doneI{{}}({})", int(7)))
                 ),
-                vec![],
+                readings,
                 None
             )],
             "{conditional} {mode:?}"

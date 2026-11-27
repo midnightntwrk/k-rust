@@ -169,8 +169,9 @@ impl OpenPoint {
 
     /// kk:t448-replaceat-empty-off-range: `replaceAtBytes(DEST, INDEX, SRC)` at an empty `SRC`
     /// with `INDEX < 0` or `INDEX > L` (`L` the length of `DEST`) (`builtin::bytes`). Its default
-    /// `rest` names no value, so no run computes one there or takes it as a hypothesis: a run
-    /// stops there in both modes.
+    /// `rest` names no value, so no run computes one there: a default-mode run takes `rest`,
+    /// records it, and leaves the application unevaluated, its definedness unknown, which holds
+    /// under every interpretation; a strict run stops.
     pub const REPLACEAT_EMPTY_OFF_RANGE: Self = Self {
         parameter: "replaceat-empty-off-range",
     };
@@ -1359,9 +1360,11 @@ mod tests {
         assert_eq!(current(), None);
     }
 
-    /// A point where the step names no reading (`None`, as `builtin::bytes` gives at
-    /// replaceat-empty-off-range, whose default `rest` names no value) is open in both modes and
-    /// records nothing; the contrast is the same parameter's default read as a reading.
+    /// A point where the step names no reading (`None`, a reading no choice gives) is open in
+    /// both modes and records nothing: the stop that strict mode and hypothesis runs rely on.
+    /// The contrast is the parameter's default read as a reading, as `builtin::bytes` gives it at
+    /// replaceat-empty-off-range, where a default-mode run records `rest` (moved: `builtin::bytes`
+    /// gave `None` there, so a default-mode run stopped; rest: recorded).
     #[test]
     fn a_point_read_by_no_reading_is_open_in_both_modes() {
         let point = OpenPoint::REPLACEAT_EMPTY_OFF_RANGE;

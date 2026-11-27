@@ -403,8 +403,8 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     ),
     row(
         "replaceat-empty-off-range",
-        "weaker",
-        "rest names no value, so builtin::bytes computes none and takes no reading: a run stops at open(replaceat-empty-off-range) in both modes (OpenPoint::REPLACEAT_EMPTY_OFF_RANGE), where rest's consequence would let it go on with the application unevaluated, its definedness unknown",
+        "follows",
+        "builtin::bytes reads rest at replaceAtBytes of an empty src off range and records it (OpenPoint::REPLACEAT_EMPTY_OFF_RANGE, empty_off_range): rest names no value, so nothing is computed and the application stays unevaluated with its definedness unknown, which holds under every interpretation; strict mode stops there",
     ),
     row(
         "rangemap-off-domain",
