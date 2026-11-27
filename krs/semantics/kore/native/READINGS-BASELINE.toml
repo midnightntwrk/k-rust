@@ -112,7 +112,9 @@ strict = false
 "kk:t183-substr-negative-start#characters-in-range" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t183-substr-negative-start#rest" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t184-find-negative-index#from-start" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t184-find-negative-index#no-value" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t184-find-negative-index#rest" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t184-find-negative-index#some-value" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t197-overload-ctor#as-written" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t197-overload-ctor#distinct" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t197-overload-ctor#overload-equal" = { status = "uncovered", waits_on = "MUTCOV" }

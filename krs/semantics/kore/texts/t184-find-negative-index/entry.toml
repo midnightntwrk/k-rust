@@ -13,8 +13,8 @@ reason = '''
 (1) What is stated. findString finds the first occurrence of a substring, starting at a certain index, and returns -1 if the substring is not found (domains.md:1763-1765). It is not declared total (1768), so no sentence gives it a value at every argument. The premise, occurrence: T occurs in S at i exactly when the characters of S from i on begin with T (S is u T v, u of length i); the occurrences of T in S are so at indices from 0 to the length of S. At an index of S the sentence gives the least index at or after it at which T occurs, or -1 where there is none: findString("abc", "c", 0) = 2 (kk:t172-find-out-of-range, what is stated). The pairs of this entry are every haystack and needle at an index below 0. An index at or past the length is kk:t172-find-out-of-range's point.
 (2) Where the readings part. At -1 the index names no position of "abc", and the sentence speaks of a search "starting at a certain `index`". Its words read two ways there:
   - as a bound: the search covers the indices at or after the index, which at a negative one are all the indices of the string. The first occurrence of "c" at an index at or after -1 is the one at 2, so findString("abc", "c", -1) = 2; where T occurs nowhere in S it is not found, and the value is -1;
-  - as a search from a position of the string only: at a negative index the sentence states nothing, and findString, which is not total, takes some value there or none in each interpretation.
-  -1 at findString("abc", "c", -1) is no reading of its own. Under the first way the substring is found, its occurrence at 2 being at an index at or after -1, and the sentence gives -1 only where it is not found; under the second, -1 is one interpretation's value among others. No sentence states that findString has no value at a negative index: the replace function's note of an undefined value (1908-1910) is of replace at a negative count, and no sentence of findString's is like it.
+  - as a search from a position of the string only: at a negative index the sentence states nothing. findString is not total (1768), and the prelude's note on the functions that are not total says that where one is invoked on an input it is not defined on, the behaviour is undefined (domains.md:14-16), which names no value and no absence of one. So the text states neither a value nor that there is none, and both are consistent with it, as at kk:t174-chr-off-range. Fixed one way, findString has no value at a negative index (no-value); fixed the other, it has some integer value there that no sentence names (some-value); and rest keeps the choice open per interpretation (SCHEMA.md 2.2, "A value the text leaves open").
+  -1 at findString("abc", "c", -1) is no reading of its own. Under the first way the substring is found, its occurrence at 2 being at an index at or after -1, and the sentence gives -1 only where it is not found; under the second, -1 is one value some-value and rest admit among others, and no sentence names it. The replace function's note of an undefined value (1908-1910) is of replace at a negative count, and states nothing of findString.
 (3) No library equation decides the point. countAllOccurrences, replaceFirst and replace apply findString at 0 (1896-1914). findChar applies it at its own index, through findString(S1, substrString(S2, 0, 1), I) (1891), so findChar at a negative index takes this entry's readings and decides none of them.'''
 
 [[ruling.basis]]
@@ -26,6 +26,11 @@ quote = "You can find the first (respectively, last) occurrence of a substring, 
 source = "builtin-module"
 locator = "k-distribution/include/kframework/builtin/domains.md:1768 (K 7.1.337)"
 quote = "syntax Int ::= findString ( haystack: String , needle: String , index: Int ) [function, hook(STRING.find)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:14-16 (K 7.1.337)"
+quote = "Note that some functions in the K prelude functions are not total, that is, they are not defined on all possible input values. When you invoke such a function on an undefined input, the behavior is undefined. In particular, when"
 
 [[ruling.basis]]
 source = "builtin-module"
@@ -65,6 +70,18 @@ name = "from-start"
 statement = "The index bounds the search from below: at a negative index the search covers every index of the string, and the value is the first occurrence of the needle in the haystack, or -1 where it occurs nowhere."
 answer = 'findString("abc", "c", -1) = 2; findString("abc", "d", -1) = -1'
 consequence = "findString(S, T, I) at I < 0 is findString(S, T, 0), wherever that value is stated: a negative index acts as 0."
+
+[[reading]]
+name = "no-value"
+statement = "The sentence describes a search from a position of the string only, and findString, which is not total, has no value at a negative index."
+answer = 'findString("abc", "c", -1) denotes nothing'
+consequence = "A rule whose right side holds findString at a negative index has no successor there."
+
+[[reading]]
+name = "some-value"
+statement = "The sentence describes a search from a position of the string only, and findString has some integer value at a negative index, not named."
+answer = 'findString("abc", "c", -1) is some integer, not named'
+consequence = "No sentence excludes a value at a negative index; a consumer may not assume a particular one."
 
 [[reading]]
 name = "rest"
