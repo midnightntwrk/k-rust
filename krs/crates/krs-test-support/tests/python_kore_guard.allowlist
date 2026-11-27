@@ -49,7 +49,6 @@ benchmarks/programs/toy/growth/predicate-chains/gen.py k-rust 2c2eccf2d7d0d0d0a2
 crates/k-rust/tests/fixtures/reference/execution/branching-execution/refresh.py k-rust eda2171804427de52c9574b5e2756716dc29dcb3
 k2lean/tests/krs-imp-ill-typed.py kcore ab01f2fbf1e262e7faf86fa0d5f30c9d7d5988ef
 kcore/kcore-spec/kk/coverage.py PY.port-kcore-constructs a225546060c2045f702270f53aad1d1d4237d3ec
-kcore/kcore-spec/kk/tie-data.py PY.port-kcore-constructs 8f604c8e150ec0557aacbf86d4195406e365703c
 kcore/kcore-spec/prelude/extract_builtin.py kcore b9d14417053df338be0838222f52262997c49774
 kcore/kcore-spec/test/carried/variants.py kcore 5c4cd0ca77822741707345d4d041563dee08b5d9
 kcore/kcore-spec/test/constructs/e4e5.py PY.port-kcore-constructs 7f956f92a40ea801e0e79d989111669d83933f9d
@@ -58,8 +57,6 @@ kcore/kcore-spec/test/constructs/extract.py PY.port-kcore-constructs 1f0f5c2c476
 kcore/kcore-spec/test/constructs/kfix.py PY.port-kcore-constructs d4c1832413c057f455cea9eafc6ecd09fe1400fc
 kcore/kcore-spec/test/constructs/nodirgen.py PY.port-kcore-constructs 77ee7414f6cb480a73a69ba17327924fbf9792be
 kcore/kcore-spec/test/constructs/rest.py PY.port-kcore-constructs 5ac6ddc71d8832c43b2c56b0ebd7915790a18ef8
-kcore/kcore-spec/test/constructs/seed-rows.py kcore bf55a87d4e080b90496e10feeabb21efcf74d841
-kcore/kcore-spec/test/constructs/simp-count.py kcore 4e78310615f5524d1ca9b049bf0ac13b30c516cc
 kcore/kcore-spec/test/constructs/tiegen.py PY.port-kcore-constructs ce5b9005aa657229eb58786e6b0ae098ca8dec15
 kcore/kcore-spec/test/place/flip.py kcore a335563e35de1f5a5999c5e8d54755bff40da73e
 kcore/kcore-spec/test/place/flipnorm.py kcore cd6155a9721bc0b7ed5cc8ea362382a32ffce167
