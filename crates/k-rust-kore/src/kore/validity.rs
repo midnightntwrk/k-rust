@@ -13,6 +13,12 @@
 //! and two free variables of one name and different sorts are two variables (only a binder's
 //! variable must agree with its free occurrences in the binder's body, pattern 5).
 //!
+//! One condition is the string literal grammar's, not the Validity section's: a literal anywhere
+//! in the text, an attribute's as much as a pattern's, writes a character outside printable ASCII
+//! only as an escape (`kore-syntax.md`:17-29). The reader reads such a character written as
+//! itself as its code point and records it, and the text is reported here
+//! ([`Condition::RawCharacterInLiteral`]); its entry is pending.
+//!
 //! Two forms are read as the k-rust backend reads them, which the syntax document leaves open:
 //! a string literal pattern has the sort `SortString{}`, and `\left-assoc{}(f(a1, ..., an))`
 //! and `\right-assoc{}` are the folds of the binary `f` they denote, each application of which
@@ -30,7 +36,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::json_tree::Node;
 
 use super::ast::{
-    Associativity, Definition, Module, Pattern, Sentence, Sort, Symbol, Variable, VariableKind,
+    Associativity, Attributes, Definition, Module, Pattern, Sentence, Sort, Symbol, Variable,
+    VariableKind,
 };
 
 /// The condition a violation breaks, as kk:t414 to kk:t419 and kk:t412 rule them.
@@ -102,10 +109,25 @@ pub enum Condition {
     /// An alias whose right side has a free variable its left side does not declare (definition
     /// 4d).
     AliasFreeVariable,
+    /// A string literal, in a pattern or an attribute, that writes a character outside printable
+    /// ASCII as itself rather than as an escape. The string literal grammar admits as itself only
+    /// U+0020 to U+007E other than `"` and `\` (`kore-syntax.md`:17-29), so the text is no KORE
+    /// text, though the reader reads the character as its code point
+    /// ([`super::ast::KoreString::raw_character`]). That reading is the only one the character
+    /// has, and the same code point written as an escape is valid, so the text would have a
+    /// definite theory.
+    RawCharacterInLiteral,
 }
 
+// TODO: the validity entry id for `Condition::RawCharacterInLiteral`, and its place in
+// `ENTRY_RANK`, are pending from KRS. Until then `Condition::entry` answers this placeholder, which
+// names no catalogue entry. It ranks first: the condition is one of the string literal grammar,
+// which a text fails before any condition of the Validity section is read.
+const PENDING_ENTRY: &str = "pending";
+
 /// The entries in the order a text's first violation is chosen by (the family's ruling).
-const ENTRY_RANK: [&str; 7] = [
+const ENTRY_RANK: [&str; 8] = [
+    PENDING_ENTRY,
     "kk:t414-duplicate-declaration",
     "kk:t418-variable-binding",
     "kk:t415-import-order",
@@ -143,6 +165,7 @@ impl Condition {
             Self::AliasLeftSignature => "kore-syntax.md Validity, definition 4b",
             Self::AliasResultSort => "kore-syntax.md Validity, definition 4c",
             Self::AliasFreeVariable => "kore-syntax.md Validity, definition 4d",
+            Self::RawCharacterInLiteral => "kore-syntax.md:17-29, String literals",
         }
     }
 
@@ -172,6 +195,8 @@ impl Condition {
             | Self::AliasLeftSignature
             | Self::AliasResultSort
             | Self::AliasFreeVariable => "kk:t419-alias-sentence",
+            // TODO: pending from KRS (`PENDING_ENTRY`).
+            Self::RawCharacterInLiteral => PENDING_ENTRY,
         }
     }
 
@@ -187,6 +212,7 @@ impl Condition {
                 | Self::BinderSort
                 | Self::ImportNotEarlier
                 | Self::ImportAfterDeclaration
+                | Self::RawCharacterInLiteral
         )
     }
 
@@ -203,7 +229,8 @@ impl Condition {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Violation {
     pub condition: Condition,
-    /// The module's name and its position among the definition's modules.
+    /// The module's name and its position among the definition's modules; an empty name, which
+    /// no module has, and position 0 for a violation in the definition's own attributes.
     pub module: String,
     pub module_position: usize,
     /// The sentence's position among its module's sentences, or `None` for a violation of the
@@ -218,12 +245,14 @@ pub struct Violation {
 }
 
 /// Every violation of `definition`, in the order its first is chosen by: by the rank of the
-/// condition's entry (kk:t414 > t418 > t415 > t416 > t417 > t412 > t419), then the conditions
+/// condition's entry (the pending string literal entry, then kk:t414 > t418 > t415 > t416 >
+/// t417 > t412 > t419), then the conditions
 /// without a meaning before those with a definite theory, then the order of the text (module,
 /// sentence, the pre-order position of the pattern node).
 #[must_use]
 pub fn violations(definition: &Definition) -> Vec<Violation> {
     let mut found = Vec::new();
+    raw_characters(definition, &mut found);
     duplicate_names(definition, &mut found);
     let declared = Declarations::of(definition);
     let scopes = import_scopes(definition, &mut found);
@@ -516,6 +545,84 @@ fn violation(
         message,
         node,
     }
+}
+
+/// Each string literal of the text that writes a character outside printable ASCII as itself
+/// ([`Condition::RawCharacterInLiteral`]): the first of the definition's attributes, of each
+/// module's attributes, and of each sentence (its patterns, then its attributes), each reported
+/// at the place that holds it.
+fn raw_characters(definition: &Definition, found: &mut Vec<Violation>) {
+    let report = |found: &mut Vec<Violation>,
+                  module: &str,
+                  position: usize,
+                  sentence: Option<usize>,
+                  character: char| {
+        found.push(Violation {
+            condition: Condition::RawCharacterInLiteral,
+            module: module.to_owned(),
+            module_position: position,
+            sentence,
+            message: format!(
+                "a string literal writes U+{:04X} as itself; write it as an escape",
+                u32::from(character)
+            ),
+            node: 0,
+        });
+    };
+    if let Some(character) = first_raw_character(&definition.attributes.0) {
+        report(found, "", 0, None, character);
+    }
+    for (position, module) in definition.modules.iter().enumerate() {
+        for (index, sentence) in module.sentences.iter().enumerate() {
+            let (patterns, attributes): (Vec<&Pattern>, &Attributes) = match sentence {
+                Sentence::Import { attributes, .. }
+                | Sentence::SortDeclaration { attributes, .. }
+                | Sentence::SymbolDeclaration { attributes, .. } => (Vec::new(), attributes),
+                Sentence::AliasDeclaration {
+                    left,
+                    right,
+                    attributes,
+                    ..
+                } => (vec![&**left, &**right], attributes),
+                Sentence::Axiom {
+                    pattern,
+                    attributes,
+                    ..
+                }
+                | Sentence::Claim {
+                    pattern,
+                    attributes,
+                    ..
+                } => (vec![&**pattern], attributes),
+            };
+            if let Some(character) =
+                first_raw_character(patterns).or_else(|| first_raw_character(&attributes.0))
+            {
+                report(found, &module.name, position, Some(index), character);
+            }
+        }
+        if let Some(character) = first_raw_character(&module.attributes.0) {
+            report(found, &module.name, position, None, character);
+        }
+    }
+}
+
+/// The first character outside printable ASCII that a string literal of `patterns` writes as
+/// itself, in the order of the text.
+fn first_raw_character<'a>(patterns: impl IntoIterator<Item = &'a Pattern>) -> Option<char> {
+    let mut work: Vec<&Pattern> = patterns.into_iter().collect();
+    work.reverse();
+    while let Some(pattern) = work.pop() {
+        let raw = match pattern {
+            Pattern::String(value) | Pattern::DomainValue { value, .. } => value.raw_character(),
+            _ => None,
+        };
+        if raw.is_some() {
+            return raw;
+        }
+        work.extend(super::walk::children(pattern).into_iter().rev());
+    }
+    None
 }
 
 /// Names declared more than once in the definition, and module names declared more than once.

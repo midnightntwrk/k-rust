@@ -31,27 +31,6 @@ pub const HEX_ESCAPES: [(char, usize); 3] = [('x', 2), ('u', 4), ('U', 8)];
 /// [`NAMED_ESCAPES`] names.
 pub const UNESCAPED: RangeInclusive<char> = ' '..='~';
 
-/// Why a literal cannot hold `character` as itself, `None` when it can (a `"` or `\` aside,
-/// which the reader takes as the literal's end or an escape before it gets here).
-/// `kore-syntax.md`, "String literals", admits as itself only printable ASCII:
-///
-/// ```text
-/// <char> ::= <escape-sequence> | <printable-ascii-char> except ['"', '\']
-/// <printable-ascii-char> ::= U+0020 through U+007E
-/// ```
-///
-/// so every other code point, an ASCII control or DEL as much as U+00E9 or U+2028, is written as an
-/// escape, and a literal holding one raw is not a literal.
-pub(crate) fn raw_character_refusal(character: char) -> Option<&'static str> {
-    if UNESCAPED.contains(&character) {
-        None
-    } else if character.is_ascii() {
-        Some("non-printable character in string")
-    } else {
-        Some("non-ASCII character in string; write it as an escape")
-    }
-}
-
 /// How a [`KoreString`] stores the code points of a literal.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum LiteralEncoding {
@@ -149,6 +128,11 @@ pub fn unquote(input: &str) -> Result<KoreString, StringError> {
 
 /// The code points of the literal `input` stored by `encoding`; in a `Bytes` literal a code point
 /// above U+00FF is an error, since it names no byte.
+///
+/// A control character written as itself is refused. Any other character outside printable ASCII
+/// written as itself is read as that code point, though the string literal grammar admits it only
+/// as an escape (`kore-syntax.md`:17-29): the value records the first such character
+/// ([`KoreString::raw_character`]), and the text's validity reports it, so reading stays total.
 pub fn unquote_as(input: &str, encoding: LiteralEncoding) -> Result<KoreString, StringError> {
     unquote_reporting(input, encoding, &mut |_| {})
 }
@@ -195,11 +179,15 @@ fn unquote_reporting(
             .map_err(|_| error(at, "code point above U+00FF in a Bytes literal")),
     };
     let mut offset = 0;
+    let mut raw = None;
     while offset < body.len() {
         let character = body[offset..].chars().next().expect("offset is in bounds");
         if character != '\\' {
-            if let Some(refusal) = raw_character_refusal(character) {
-                return Err(error(offset, refusal));
+            if character.is_control() {
+                return Err(error(offset, "non-printable character in string"));
+            }
+            if raw.is_none() && !UNESCAPED.contains(&character) {
+                raw = Some(character);
             }
             push(character, offset)?;
             offset += character.len_utf8();
@@ -224,7 +212,11 @@ fn unquote_reporting(
         };
         push(character, escape_offset)?;
     }
-    Ok(KoreString::from(result))
+    let value = KoreString::from(result);
+    Ok(match raw {
+        Some(character) => value.written_with_raw(character),
+        None => value,
+    })
 }
 
 /// The literal of `value`, a UTF-8 payload (a string pattern, or a domain value of a sort other

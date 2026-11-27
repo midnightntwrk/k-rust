@@ -11599,7 +11599,7 @@ fn console_write_and_putc_preserve_hook_order_and_exact_bytes() {
     let initial = console_pattern(
         &definition,
         r#"pair{}(
-            write{}(\dv{SortInt{}}("1"), \dv{SortString{}}("h\xe9")),
+            write{}(\dv{SortInt{}}("1"), \dv{SortString{}}("hé")),
             putc{}(\dv{SortInt{}}("2"), \dv{SortInt{}}("255"))
         )"#,
     );
@@ -11617,7 +11617,7 @@ fn console_write_and_putc_preserve_hook_order_and_exact_bytes() {
     assert_eq!(leaf.io.transcript().len(), 2);
     assert_eq!(leaf.io.transcript()[0].hook, "IO.write");
     assert_eq!(leaf.io.transcript()[0].descriptor, 1);
-    // Each character is one byte, its code point (`\xe9` is U+00E9), as `putc` writes 255 as one.
+    // Each character is one byte, its code point (`é` is U+00E9), as `putc` writes 255 as one.
     assert_eq!(leaf.io.transcript()[0].bytes.as_ref(), [b'h', 0xe9]);
     assert_eq!(leaf.io.transcript()[1].hook, "IO.putc");
     assert_eq!(leaf.io.transcript()[1].descriptor, 2);
