@@ -686,7 +686,7 @@ host = "human-uid"
 name = "kcore-nodir-instances"
 run = "certification"
 host = "human-uid"
-command = """kcore/kcore-spec/test/lake-serial.sh KcoreSpec && cd kcore/kcore-spec && \
+command = """kcore/kcore-spec/test/lake-serial.sh KcoreSpec KcoreSpec.GenEqsNodirChecks && cd kcore/kcore-spec && \
   for file in test/GenEqsNodirE2CellsStream.lean test/GenEqsNodirRdrConfigDeep.lean; do \
   LEAN_NUM_THREADS=1 systemd-run --user --scope -q -p MemoryMax=12G -p MemorySwapMax=0 timeout 3600 lake env lean -j1 "$file" || exit $?; done"""
 paths = [
