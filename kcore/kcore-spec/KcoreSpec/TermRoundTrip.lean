@@ -133,22 +133,20 @@ theorem symName_of_sym {N : Parse.Names} {c : Semantics} (hs : N.syms = c.symNam
 theorem sortName_of_srt {N : Parse.Names} {c : Semantics} (hs : N.sorts = c.sortNames) {n : String} {s : Srt}
     (h : N.srt? n = some s) : c.sortName s = n := by
   unfold Parse.Names.srt? at h
-  split at h
-  · rename_i i hi
-    cases h
-    obtain ⟨hlt, hg⟩ := getD_of_idxOf hi
+  cases hj : N.sorts.idxOf? n with
+  | none =>
+    simp only [hj] at h
+    obtain ⟨hlt, hg⟩ := getD_of_idxOf h
     rw [Faithful.regSortNames_length] at hlt
     unfold Semantics.sortName
     rw [ifP hlt]
     exact hg
-  · cases hj : N.sorts.idxOf? n with
-    | none => rw [hj] at h; cases h
-    | some j =>
-      rw [hj] at h
-      cases h
-      unfold Semantics.sortName
-      rw [ifN (Nat.not_lt.mpr (Nat.le_add_right _ _)), Nat.add_sub_cancel_left, ← hs]
-      exact (getD_of_idxOf hj).2
+  | some j =>
+    rw [hj] at h
+    cases h
+    unfold Semantics.sortName
+    rw [ifN (Nat.not_lt.mpr (Nat.le_add_right _ _)), Nat.add_sub_cancel_left, ← hs]
+    exact (getD_of_idxOf hj).2
 
 theorem symE_ok {N : Parse.Names} {n : String} {f : Sym} (h : N.symE n = .ok f) : N.sym? n = some f :=
   need_ok h

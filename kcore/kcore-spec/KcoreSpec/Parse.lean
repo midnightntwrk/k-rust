@@ -1287,9 +1287,24 @@ def sym? (N : Names) (n : String) : Option Sym :=
   | [] => reg ()
   | own => if own.contains n then (N.syms.idxOf? n).map (nRegSyms + ·) else reg ()
 def srt? (N : Names) (n : String) : Option Srt :=
-  match regSortNames.idxOf? n with
-  | some i => some i
-  | none => (N.sorts.idxOf? n).map (nRegSorts + ·)
+  match N.sorts.idxOf? n with
+  | some i => some (nRegSorts + i)
+  | none => regSortNames.idxOf? n
+
+/-- Every use of a sort the reader numbered as the text's own resolves above the reserved registry range. -/
+theorem srt?_of_own {N : Names} {n : String} {i : Nat} (h : N.sorts.idxOf? n = some i) :
+    N.srt? n = some (nRegSorts + i) :=
+  by simp only [srt?, h]
+
+/-- A declaration allocated an own symbol number shadows an entry of the registry with the same spelling. -/
+theorem sym?_of_own {N : Names} {n : String} {i : Nat} (ho : n ∈ N.own) (hi : N.syms.idxOf? n = some i) :
+    N.sym? n = some (nRegSyms + i) := by
+  unfold sym?
+  cases hs : N.own with
+  | nil => simp [hs] at ho
+  | cons x xs =>
+    rw [hs] at ho
+    simp only [List.contains_iff_mem.mpr ho, ↓reduceIte, hi, Option.map_some]
 def sortOf? (N : Names) (s : Kore.KSort) : Option Srt := sortName? s >>= N.srt?
 /-- The number of the symbol `n`, or why it has none. -/
 def symE (N : Names) (n : String) : Rd Sym :=
