@@ -1555,7 +1555,7 @@ module KORE-NATIVE
   rule ctorTerm(_, _, `kore'ElemVar`(_:KoreId, _:KoreSort), B) => B
   rule ctorTerm(Sy, At, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns), B)
     => ctorSym(Sy, At, F) andBool ctorTerms(Sy, At, Ps, B)
-  rule ctorTerm(_, At, P:KorePattern, _) => dvTerm(At, P) [owise]   // a \dv of a domain the hooks read (H3, section 11), else false
+  rule ctorTerm(Sy, At, P:KorePattern, B) => ctorOther(Sy, At, P, B) [owise]   // an injection (section 16), a \dv of a domain the hooks read (H3, section 11), else false
   rule ctorTerms(_, _, .KorePatterns, _) => true
   rule ctorTerms(Sy, At, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), B)
     => ctorTerm(Sy, At, P, B) andBool ctorTerms(Sy, At, Ps, B)
@@ -1763,7 +1763,7 @@ module KORE-NATIVE
                 `kore'App`(F, .KoreSorts, Zs:KorePatterns) ))
     => facts(Fu, Di, In |Set SetItem(F), At, Sy)
     requires distinctVars(Xs, .Set) andBool distinctVars(Ys, varNames(Xs)) andBool pairedAnds(Xs, Ys, Zs)
-  rule factOf(Fa, _) => Fa [owise]
+  rule factOf(Fa, P:KorePattern) => factInst(Fa, P) [owise]   // one value at sort arguments (section 16)
 
   syntax Bool ::= distinctVars(KorePatterns, Set)              [function, total, symbol(distinctVars)]  // names seen
                 | pairedAnds(KorePatterns, KorePatterns, KorePatterns) [function, total, symbol(pairedAnds)]
@@ -2078,8 +2078,8 @@ module KORE-NATIVE
   syntax Why ::= someIn(Facts, KorePattern)                         [function, total, symbol(someIn)]
                | someInAll(Facts, KorePatterns)                     [function, total, symbol(someInAll)]
                | someHead(Bool, Facts, KoreSymbolId, KorePatterns)  [function, total, symbol(someHead)]
-  rule someIn(facts(Fu, Di, In, At, Sy), `kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns))
-    => someHead(totalAtLeastOne(At, F), facts(Fu, Di, In, At, Sy), F, Ps)
+  rule someIn(facts(Fu, Di, In, At, Sy), `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns))
+    => someAt(Ss, totalAtLeastOne(At, F), facts(Fu, Di, In, At, Sy), F, Ps)   // at sort arguments: section 16
   rule someIn(Fa, P:KorePattern) => dvValuesWhy(Fa, P) [owise]
   rule someHead(true, Fa, _, Ps:KorePatterns) => someInAll(Fa, Ps)
   rule someHead(false, Fa, F:KoreSymbolId, Ps:KorePatterns) => worse(headValueWhy(Fa, F, Ps), someInAll(Fa, Ps))
@@ -2102,7 +2102,7 @@ module KORE-NATIVE
   // symbol the walk meets twice changing nothing. Since KK-GUARDED-FACT valuesIn's head Why may also
   // be a key pair's (headValueWhy, section 12: the matcher's undecided answer, an openAt(..) or an
   // unsupported(..)); worse on those is still commutative, so the walk's order changes nothing.
-  rule oneWayIn(Fa, `kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => worse(oneWayWhy(Fa, F), oneWayInAll(Fa, Ps))
+  rule oneWayIn(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => worse(oneWayAt(Fa, F, Ss), oneWayInAll(Fa, Ps))
   rule oneWayIn(_, _) => noWhy [owise]
   rule oneWayInAll(_, .KorePatterns) => noWhy
   rule oneWayInAll(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => worse(oneWayIn(Fa, P), oneWayInAll(Fa, Ps))
@@ -2110,7 +2110,7 @@ module KORE-NATIVE
   // the guarded fact of its hook (KK-GUARDED-FACT, section 12: headValueWhy). valuesIn sees only
   // values the evaluation built, and relies on dec (section 12) as the single place that refuses
   // a concatenation whose operands share an item (key).
-  rule valuesIn(Fa, `kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => worse(headValueWhy(Fa, F, Ps), valuesInAll(Fa, Ps))
+  rule valuesIn(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => worse(headValueAt(Fa, F, Ss, Ps), valuesInAll(Fa, Ps))
   rule valuesIn(Fa, P:KorePattern) => dvValuesWhy(Fa, P) [owise]   // a \dv's literal facts (section 11); any other: noWhy
   rule valuesInAll(_, .KorePatterns) => noWhy
   rule valuesInAll(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => worse(valuesIn(Fa, P), valuesInAll(Fa, Ps))
@@ -2165,7 +2165,7 @@ module KORE-NATIVE
   rule match(Fa, `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns), `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns))
     => headsAt(unnamedSym(Fa, F), unnamedSym(Fa, G), apartWhy(Fa, F, G))
     requires F =/=K G andBool notBool unitOpen(Fa, `kore'App`(G, Gs, Gp))
-  rule match(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), `kore'App`(F, _:KoreSorts, Ts:KorePatterns))
+  rule match(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), `kore'App`(F, Ss, Ts:KorePatterns))   // one symbol at the same sorts
     => sameHead(unnamedSym(Fa, F), argsDone(Fa, `kore'App`(F, Ss, Ps), matchArgs(Fa, Ps, Ts, acc(.Map, false, false, noWhy))))
     requires notBool unitOpen(Fa, `kore'App`(F, Ss, Ps))
   // A pattern headed by a symbol that carries a unit attribute, holding a variable: under the law
@@ -2173,7 +2173,7 @@ module KORE-NATIVE
   rule match(Fa, `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns), `kore'App`(_:KoreSymbolId, _:KoreSorts, _:KorePatterns))
     => undecided(unsupported(ticketUnitMatch()))
     requires unitOpen(Fa, `kore'App`(G, Gs, Gp))
-  rule match(Fa, P:KorePattern, T:KorePattern) => dvMatch(Fa, P, T) [owise]   // two \dv values (section 11), else ticketDvMatch
+  rule match(Fa, P:KorePattern, T:KorePattern) => matchOther(Fa, P, T) [owise]   // two injections at different sorts (section 16), two \dv values (section 11), else ticketDvMatch
   syntax Bool ::= unitOpen(Facts, KorePattern) [function, total, symbol(unitOpen)]
   rule unitOpen(facts(_, _, _, At, _), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns))
     => symHasNamed(At, G, #token("unit", "KoreId")) andBool freeVars(`kore'App`(G, Gs, Gp), .Set) =/=K .Set
@@ -2228,7 +2228,7 @@ module KORE-NATIVE
   // worse(oneWayWhy(Fa, F), noWhy), which is oneWayWhy(Fa, F) (every rank is at least noWhy's),
   // and oneWayIn walks the symbols symsOf collected (oneWayIn, above).
   syntax Why ::= oneWayBelow(Facts, KoreSymbolId, KorePattern, Bool) [function, total, symbol(oneWayBelow)]
-  rule oneWayBelow(Fa, F:KoreSymbolId, _, false) => oneWayWhy(Fa, F)
+  rule oneWayBelow(Fa, F:KoreSymbolId, P:KorePattern, false) => oneWayAt(Fa, F, sortsOf(P))   // the head at its sorts (section 16)
   rule oneWayBelow(Fa, _, P:KorePattern, true) => oneWayIn(Fa, P)
   syntax Match ::= apartBelow(Why, Why) [function, total, symbol(apartBelow)]
   rule apartBelow(noWhy, _) => apart
@@ -2932,7 +2932,7 @@ module KORE-NATIVE
   rule fnTerm(_, _, `kore'ElemVar`(_:KoreId, _:KoreSort), B) => B
   rule fnTerm(Sy, At, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns), B)
     => ((ctorSym(Sy, At, F) orBool fnSym(Sy, At, F)) andBool fnTerms(Sy, At, Ps, B)) orBool hookTerm(Sy, At, F, Ps, B)
-  rule fnTerm(_, At, P:KorePattern, _) => dvTerm(At, P) [owise]   // a \dv of a domain the hooks read (section 11)
+  rule fnTerm(Sy, At, P:KorePattern, B) => fnOther(Sy, At, P, B) [owise]   // an injection (section 16), a \dv of a domain the hooks read (section 11)
   rule fnTerms(_, _, .KorePatterns, _) => true
   rule fnTerms(Sy, At, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), B)
     => fnTerm(Sy, At, P, B) andBool fnTerms(Sy, At, Ps, B)
@@ -3096,7 +3096,7 @@ module KORE-NATIVE
     => evAnd(Cx, Sg, Stk, Th, B, A)
     requires isPred(A) andBool notBool isPred(B)
   rule ev(Cx, Sg, Stk, Th, \or { _:KoreSort } ( Ps:KorePatterns )) => evOr(Cx, Sg, Stk, Th, Ps)
-  rule ev(Cx, _, Stk, _, P:KorePattern) => evOther(Cx, Stk ==K .List, P) [owise]   // a \dv where Stk is empty (section 11), else KK-EQ-S1
+  rule ev(Cx, Sg, Stk, Th, P:KorePattern) => evParam(Cx, Sg, Stk, Th, P) [owise]   // an injection (section 16), a \dv where Stk is empty (section 11), else KK-EQ-S1
 
   // The term T where the predicate E holds, empty where it fails (kk:t15-eq-ensures [ruling.kore]).
   // The predicate is judged first: where it fails the value is empty whatever T answers. Where it
@@ -4248,7 +4248,7 @@ module KORE-NATIVE
   // A left side (ctorTerm, B true).
   rule lhsGate(_, _, `kore'ElemVar`(_:KoreId, _:KoreSort)) => formed
   rule lhsGate(Sy, At, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => lhsAppGate(ctorSym(Sy, At, F), Sy, At, F, Ps)
-  rule lhsGate(_, _, `kore'App`(_:KoreSymbolId, `kore'Sorts`(_:KoreSort, _:KoreSorts), _:KorePatterns)) => notRead(ticketParam())
+  rule lhsGate(Sy, At, `kore'App`(F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts), Ps:KorePatterns)) => lhsParamGate(Sy, At, `kore'App`(F, `kore'Sorts`(S, Ss), Ps))
   rule lhsGate(_, At, \dv { S:KoreSort } ( _:KoreString )) => dvLhsGate(dvRead(At, S))   // H3: a \dv of a domain read
   rule lhsGate(_, _, _) => notRead(ticketSide()) [owise]
   rule lhsGates(_, _, .KorePatterns) => formed
@@ -4262,7 +4262,7 @@ module KORE-NATIVE
   rule rhsGate(_, _, `kore'ElemVar`(_:KoreId, _:KoreSort), false) => notRead(ticketNonGround())
   rule rhsGate(Sy, At, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns), B)
     => rhsAppGate(h1Sym(Sy, At, F), ctorSym(Sy, At, F), fnSym(Sy, At, F), Sy, At, F, Ps, B)
-  rule rhsGate(_, _, `kore'App`(_:KoreSymbolId, `kore'Sorts`(_:KoreSort, _:KoreSorts), _:KorePatterns), _) => notRead(ticketParam())
+  rule rhsGate(Sy, At, `kore'App`(F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts), Ps:KorePatterns), B) => rhsParamGate(Sy, At, `kore'App`(F, `kore'Sorts`(S, Ss), Ps), B)
   rule rhsGate(_, At, \dv { S:KoreSort } ( _:KoreString ), _) => dvGate(dvRead(At, S))
   rule rhsGate(_, _, _, _) => notRead(ticketSide()) [owise]
   rule rhsGates(_, _, .KorePatterns, _) => formed
@@ -6693,5 +6693,167 @@ module KORE-NATIVE
   rule freeNamesAt(notVar, P:KorePattern, B) => freeNamesAll(subPatterns(P), B)
   rule freeNamesAll(.List, _) => .Set
   rule freeNamesAll(ListItem(P:KorePattern) L, B) => freeNames(P, B) |Set freeNamesAll(L, B)
+
+  // ================================================================ 16. injections (PARAM)
+  //
+  // An injection is a symbol declared with two different sort parameters, one argument of the
+  // first and a result of the second, as an ordinary symbol carrying sortInjection{}() (K's prelude
+  // writes it symbol inj{From, To}(From) : To [sortInjection{}()], prelude.kore:50). Applied at
+  // S1, S2 it is the injection of S1 into S2, an element of S1 seen at S2.
+  //   - The relation. A KORE text writes each subsort pair S1 < S2 as the one-value sentence of
+  //     that instance, \exists{R}(Val:S2, \equals{S2, R}(Val:S2, inj{S1, S2}(From:S1)))
+  //     (kk:t399-inj-coherence-convention [ruling.kore] (2)): an element of S1 is one element of
+  //     S2. factInst keeps such a sentence as the one-value fact inst(F, S1 S2). The relation is
+  //     the instances so written of an injection, closed under transitivity.
+  //   - Along it a text's theory holds two conventions (kk:t399 [ruling] (3) and [ruling.kore] (3);
+  //     kk:t298-inj-triangle-chains): each injection is one-to-one, and at every chain
+  //     S1 < S2 < S3, inj{S2,S3}(inj{S1,S2}(x)) = inj{S1,S3}(x), one element. The prelude's own
+  //     triangle axiom carries simplification{}() and is a claim (kk:t399 [ruling] (2)), so
+  //     factsOf reads nothing of it, and no instance off the relation has either fact.
+  //   - kore.k reads the relation at its written pairs (injAt), not its closure: the closure asks
+  //     for a walk over the written instances, a Set, and no rule of kore.k matches a Set pattern
+  //     (FLOW.toml, [spec]). A pair of the closure that is not written answers ticketInj where one
+  //     of its facts is asked.
+  //   - So an injection application is read where its argument is (the gate, ctorOther, fnOther);
+  //     its one value and its one way hold at a written pair (oneValueAt, oneWayAt); its value is
+  //     the injection of its argument's value, and a value inj{X,A}(W) injected along A < B is the
+  //     one element inj{X,B}(W) where X < B is written too (the triangle at X < A < B; evParam,
+  //     injOne); and a pattern inj{A,S}(P) against a value inj{D,S}(V) with D < A written is P
+  //     against inj{D,A}(V), the same element by the triangle at D < A < S (kk:t16-match-inj's
+  //     ruling; matchOther).
+  // Any other application with sort parameters keeps ticketParam. Two injections into one sort
+  // from different sorts the first not written below the second answer ticketInj too: whether
+  // they share an element is kk:t401-inj-ctor-distinct's convention (2) where no sort lies below
+  // both, and coherence where one does, which this section does not read yet.
+  syntax String ::= ticketInj() [function, total, symbol(ticketInj)]   // an injection at sorts this section does not read
+  rule ticketInj() => "KK-WAVE0-S2-INJ"
+
+  syntax Bool ::= injSym(Map, Map, KoreSymbolId)   [function, total, symbol(injSym)]
+                | injDecl(SymDecl)                 [function, total, symbol(injDecl)]
+                | injApp(Map, Map, KorePattern)    [function, total, symbol(injApp)]
+  rule injSym(Sy, At, F:KoreSymbolId) => injDecl({Sy[F]}:>SymDecl) andBool symHasNamed(At, F, #token("sortInjection", "KoreId"))
+    requires F in_keys(Sy)
+  rule injSym(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
+  rule injDecl(sym(`kore'SortVars`(A:KoreId, `kore'SortVars`(B:KoreId, .KoreSortVars)), `kore'Sorts`(X:KoreSort, .KoreSorts), Y:KoreSort, false))
+    => X ==K A andBool Y ==K B andBool A =/=K B
+  rule injDecl(_) => false [owise]
+  rule injApp(Sy, At, `kore'App`(F:KoreSymbolId, `kore'Sorts`(_:KoreSort, `kore'Sorts`(_:KoreSort, .KoreSorts)), `kore'Patterns`(_:KorePattern, .KorePatterns)))
+    => injSym(Sy, At, F)
+  rule injApp(_, _, _) => false [owise]
+  syntax KorePattern ::= injArg(KorePattern) [function, total, symbol(injArg)]
+  rule injArg(`kore'App`(_:KoreSymbolId, _:KoreSorts, `kore'Patterns`(P:KorePattern, .KorePatterns))) => P
+  rule injArg(P:KorePattern) => P [owise]
+  syntax KoreSorts ::= sortsOf(KorePattern) [function, total, symbol(sortsOf)]
+  rule sortsOf(`kore'App`(_:KoreSymbolId, Ss:KoreSorts, _:KorePatterns)) => Ss
+  rule sortsOf(_) => .KoreSorts [owise]
+
+  // The gate and the reading of a term (section 2 and section 6): an injection is read where its
+  // argument is; any other pattern as before.
+  syntax Bool ::= ctorOther(Map, Map, KorePattern, Bool) [function, total, symbol(ctorOther)]
+                | fnOther(Map, Map, KorePattern, Bool)   [function, total, symbol(fnOther)]
+  rule ctorOther(Sy, At, P:KorePattern, B) => ctorTerm(Sy, At, injArg(P), B) requires injApp(Sy, At, P)
+  rule ctorOther(_, At, P:KorePattern, _) => dvTerm(At, P) [owise]
+  rule fnOther(Sy, At, P:KorePattern, B) => fnTerm(Sy, At, injArg(P), B) requires injApp(Sy, At, P)
+  rule fnOther(_, At, P:KorePattern, _) => dvTerm(At, P) [owise]
+  syntax Gate ::= lhsParamGate(Map, Map, KorePattern)       [function, total, symbol(lhsParamGate)]
+                | rhsParamGate(Map, Map, KorePattern, Bool) [function, total, symbol(rhsParamGate)]
+  rule lhsParamGate(Sy, At, P:KorePattern) => lhsGate(Sy, At, injArg(P)) requires injApp(Sy, At, P)
+  rule lhsParamGate(_, _, _) => notRead(ticketParam()) [owise]
+  rule rhsParamGate(Sy, At, P:KorePattern, B) => rhsGate(Sy, At, injArg(P), B) requires injApp(Sy, At, P)
+  rule rhsParamGate(_, _, _, _) => notRead(ticketParam()) [owise]
+
+  // One value at sort arguments: the one-value sentence (section 3) of a symbol applied at sorts,
+  // either side of the equality.
+  syntax Inst  ::= inst(KoreSymbolId, KoreSorts) [symbol(inst)]
+  syntax Facts ::= factInst(Facts, KorePattern) [function, total, symbol(factInst)]
+  rule factInst(facts(Fu, Di, In, At, Sy),
+              \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, S:KoreSort) ,
+                \equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(V, S) , `kore'App`(F:KoreSymbolId, `kore'Sorts`(S1:KoreSort, Ss:KoreSorts), Xs:KorePatterns) ) ))
+    => facts(Fu SetItem(inst(F, `kore'Sorts`(S1, Ss))), Di, In, At, Sy)
+    requires distinctVars(Xs, SetItem(V)) andBool notBool inst(F, `kore'Sorts`(S1, Ss)) in Fu
+  rule factInst(facts(Fu, Di, In, At, Sy),
+              \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, S:KoreSort) ,
+                \equals { _:KoreSort , _:KoreSort } ( `kore'App`(F:KoreSymbolId, `kore'Sorts`(S1:KoreSort, Ss:KoreSorts), Xs:KorePatterns) , `kore'ElemVar`(V, S) ) ))
+    => facts(Fu SetItem(inst(F, `kore'Sorts`(S1, Ss))), Di, In, At, Sy)
+    requires distinctVars(Xs, SetItem(V)) andBool notBool inst(F, `kore'Sorts`(S1, Ss)) in Fu
+  rule factInst(Fa, _) => Fa [owise]
+
+  // F an injection at a written pair of the relation: its one-value sentence at those sorts.
+  syntax Bool ::= injAt(Facts, KoreSymbolId, KoreSorts) [function, total, symbol(injAt)]
+                | injIs(Facts, KoreSymbolId)            [function, total, symbol(injIs)]
+  rule injAt(facts(Fu, _, _, At, Sy), F:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)))
+    => injSym(Sy, At, F) andBool inst(F, `kore'Sorts`(A, `kore'Sorts`(B, .KoreSorts))) in Fu
+  rule injAt(_, _, _) => false [owise]
+  rule injIs(facts(_, _, _, At, Sy), F:KoreSymbolId) => injSym(Sy, At, F)
+
+  // The facts at sort arguments. At none, a symbol's own facts (section 3). An injection at a
+  // written pair has one value (its written sentence) and is one way (one-to-one, the convention);
+  // at other sorts its facts are the closure's or none, which this section does not read
+  // (ticketInj). Any other instance has one value where its sentence is written (unstated
+  // otherwise), and its one way is unstated.
+  syntax Why ::= oneWayAt(Facts, KoreSymbolId, KoreSorts)                   [function, total, symbol(oneWayAt)]
+               | oneValueAt(Facts, KoreSymbolId, KoreSorts)                 [function, total, symbol(oneValueAt)]
+               | headValueAt(Facts, KoreSymbolId, KoreSorts, KorePatterns)  [function, total, symbol(headValueAt)]
+               | someAt(KoreSorts, Bool, Facts, KoreSymbolId, KorePatterns) [function, total, symbol(someAt)]
+  rule oneWayAt(Fa, F:KoreSymbolId, .KoreSorts) => oneWayWhy(Fa, F)
+  rule oneWayAt(Fa, F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => noWhy
+    requires injAt(Fa, F, `kore'Sorts`(S, Ss))
+  rule oneWayAt(Fa, F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => unreadAt(injIs(Fa, F))
+    requires notBool injAt(Fa, F, `kore'Sorts`(S, Ss))
+  rule oneValueAt(Fa, F:KoreSymbolId, .KoreSorts) => oneValueWhy(Fa, F)
+  rule oneValueAt(facts(Fu, _, _, _, _), F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => noWhy
+    requires inst(F, `kore'Sorts`(S, Ss)) in Fu
+  rule oneValueAt(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => unreadAt(injIs(facts(Fu, Di, In, At, Sy), F))
+    requires notBool inst(F, `kore'Sorts`(S, Ss)) in Fu
+  syntax Why ::= unreadAt(Bool) [function, total, symbol(unreadAt)]
+  rule unreadAt(true) => why(unsupported(ticketInj()))
+  rule unreadAt(false) => why(unsupported(ticketUnstated()))
+  rule headValueAt(Fa, F:KoreSymbolId, .KoreSorts, Ps:KorePatterns) => headValueWhy(Fa, F, Ps)
+  rule headValueAt(Fa, F:KoreSymbolId, Ss:KoreSorts, _) => oneValueAt(Fa, F, Ss) [owise]
+  rule someAt(.KoreSorts, T:Bool, Fa, F:KoreSymbolId, Ps:KorePatterns) => someHead(T, Fa, F, Ps)
+  rule someAt(Ss:KoreSorts, _, Fa, F:KoreSymbolId, Ps:KorePatterns) => worse(oneValueAt(Fa, F, Ss), someInAll(Fa, Ps)) [owise]
+
+  // The match of two applications of one symbol at different sorts (section 4). inj{A,S}(P)
+  // against inj{D,S}(V), D < A and A < S written: the value is the one element
+  // inj{A,S}(inj{D,A}(V)) (the triangle at D < A < S), and inj{A,S} is one-to-one, so the
+  // verdict is P's against inj{D,A}(V) (kk:t16-match-inj's ruling). Two applications otherwise:
+  // ticketInj (the head of this section).
+  syntax Match ::= matchOther(Facts, KorePattern, KorePattern) [function, total, symbol(matchOther)]
+  rule matchOther(Fa, `kore'App`(F:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(S:KoreSort, .KoreSorts)), `kore'Patterns`(P:KorePattern, .KorePatterns)),
+                      `kore'App`(F, `kore'Sorts`(D:KoreSort, `kore'Sorts`(S, .KoreSorts)), `kore'Patterns`(V:KorePattern, .KorePatterns)))
+    => match(Fa, P, `kore'App`(F, `kore'Sorts`(D, `kore'Sorts`(A, .KoreSorts)), `kore'Patterns`(V, .KorePatterns)))
+    requires A =/=K D andBool injAt(Fa, F, `kore'Sorts`(D, `kore'Sorts`(A, .KoreSorts))) andBool injAt(Fa, F, `kore'Sorts`(A, `kore'Sorts`(S, .KoreSorts)))
+  rule matchOther(Fa, `kore'App`(F:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(S:KoreSort, .KoreSorts)), `kore'Patterns`(_:KorePattern, .KorePatterns)),
+                      `kore'App`(F, `kore'Sorts`(D:KoreSort, `kore'Sorts`(S, .KoreSorts)), `kore'Patterns`(_:KorePattern, .KorePatterns)))
+    => undecided(unsupported(ticketInj()))
+    requires A =/=K D andBool notBool (injAt(Fa, F, `kore'Sorts`(D, `kore'Sorts`(A, .KoreSorts))) andBool injAt(Fa, F, `kore'Sorts`(A, `kore'Sorts`(S, .KoreSorts))))
+  rule matchOther(Fa, P:KorePattern, T:KorePattern) => dvMatch(Fa, P, T) [owise]
+
+  // The value of an injection application (section 7): the injection of each value of its
+  // argument. A value inj{X,A}(W) injected along A < B, with X < A and X < B written, is the one
+  // element inj{X,B}(W) (the triangle at X < A < B), written so; any other value V is inj{A,B}(V).
+  syntax EvRes ::= evParam(Ctx, Map, List, Map, KorePattern) [function, total, symbol(evParam)]
+                 | injVals(Facts, KorePattern, EvRes)        [function, total, symbol(injVals)]
+  syntax Facts ::= injCxFacts(Ctx) [function, total, symbol(injCxFacts)]
+  syntax List ::= injAll(Facts, KorePattern, List) [function, total, symbol(injAll)]
+  syntax KorePattern ::= injOne(Facts, KorePattern, KorePattern) [function, total, symbol(injOne)]
+  rule injCxFacts(ectx(Fa, _, _, _)) => Fa
+  rule evParam(Cx, Sg, Stk, Th, P:KorePattern) => injVals(injCxFacts(Cx), P, ev(Cx, Sg, Stk, Th, injArg(P)))
+    requires injApp(cxSy(Cx), cxAt(Cx), P)
+  rule evParam(Cx, _, Stk, _, P:KorePattern) => evOther(Cx, Stk ==K .List, P) [owise]
+  rule injVals(Fa, I:KorePattern, vals(L)) => vals(injAll(Fa, I, L))
+  rule injVals(_, _, E) => E [owise]
+  rule injAll(_, _, .List) => .List
+  rule injAll(Fa, I:KorePattern, ListItem(V:KorePattern) L) => ListItem(injOne(Fa, I, V)) injAll(Fa, I, L)
+  rule injAll(Fa, I:KorePattern, ListItem(X) L) => ListItem(X) injAll(Fa, I, L) [owise]
+  rule injOne(Fa, `kore'App`(F:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)), _:KorePatterns),
+              `kore'App`(F, `kore'Sorts`(X:KoreSort, `kore'Sorts`(A, .KoreSorts)), Ws:KorePatterns))
+    => `kore'App`(F, `kore'Sorts`(X, `kore'Sorts`(B, .KoreSorts)), Ws)
+    requires injAt(Fa, F, `kore'Sorts`(X, `kore'Sorts`(A, .KoreSorts))) andBool injAt(Fa, F, `kore'Sorts`(A, `kore'Sorts`(B, .KoreSorts)))
+     andBool injAt(Fa, F, `kore'Sorts`(X, `kore'Sorts`(B, .KoreSorts)))
+  rule injOne(_, I:KorePattern, V:KorePattern) => injWrap(I, V) [owise]
+  syntax KorePattern ::= injWrap(KorePattern, KorePattern) [function, total, symbol(injWrap)]
+  rule injWrap(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), V:KorePattern) => `kore'App`(F, Ss, `kore'Patterns`(V, .KorePatterns))
+  rule injWrap(_, V:KorePattern) => V [owise]   // evParam passes an injection application only
 
 endmodule
