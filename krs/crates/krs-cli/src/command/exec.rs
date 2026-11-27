@@ -1815,16 +1815,9 @@ fn search(
                     .or_else(|| krs_exec::undecided_readings(&report.readings))
                     .map(|reason| format!("the search {reason}"));
             }
-            let mut checked = check(
-                semantics,
-                &mut views,
-                case,
-                &mut expected,
-                &actual,
-                request.view_budget,
-            )?;
-            checked.readings = krs_exec::decided_readings(&report.readings);
-            Some(checked)
+            let budget = request.view_budget;
+            let checked = check(semantics, &mut views, case, &mut expected, &actual, budget)?;
+            Some(checked.with_readings(&report.readings))
         }
         _ => None,
     };
@@ -1973,9 +1966,8 @@ pub(super) fn check_run(
     expected: &mut [Expected],
     budget: u64,
 ) -> Result<Checked, Failure> {
-    let mut checked = check_run_verdict(semantics, observers, condition, run, expected, budget)?;
-    checked.readings = krs_exec::decided_readings(&run.report.readings);
-    Ok(checked)
+    let checked = check_run_verdict(semantics, observers, condition, run, expected, budget)?;
+    Ok(checked.with_readings(&run.report.readings))
 }
 
 /// [`check_run`]'s verdict, before the run's decided readings are listed on it.
@@ -2138,6 +2130,13 @@ impl Checked {
             joined: None,
             readings: Vec::new(),
         }
+    }
+
+    /// This verdict, listing the readings of `readings`, those of the checked run or search,
+    /// that `KCore`'s registry decides ([`Self::readings`]).
+    fn with_readings(mut self, readings: &[krs_exec::ReadingOutput]) -> Self {
+        self.readings = krs_exec::decided_readings(readings);
+        self
     }
 
     /// The one verdict of the expectations a case states of the definition it runs on, each
