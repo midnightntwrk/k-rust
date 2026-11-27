@@ -1423,32 +1423,35 @@ mod kink_tier {
         assert_eq!(fs::read_to_string(&lock).unwrap(), recorded);
     }
 
-    /// `dir`'s definition with two more programs the definition gives no end: `pow -1 ;`, a power
-    /// at a negative exponent, at which a strict run stops (the open point `int-pow-negative`),
-    /// and `spin ;`, which never ends, so the clock (500 ms, the work budget too large to bind
-    /// first) stops it on every host. Each implementation here answers both as it answers
-    /// `fail 4`.
+    /// `dir`'s definition with two more programs the definition gives no end: `splice -1 ;`, which
+    /// writes `lengthBytes(replaceAtBytes(b"abc", -1, b"xy"))` to `<out>`, a nonempty replacement
+    /// at a negative index whose end is below the length, at which a run stops in either reading
+    /// mode (the undecided open point `bytes-negative-start`), and `spin ;`, which never ends, so
+    /// the clock (500 ms, the work budget too large to bind first) stops it on every host. Each
+    /// implementation here answers both as it answers `fail 4`.
     fn no_end_head(dir: &Path) -> String {
         let k = CLAIMS_K
+            .replace("  imports STRING\n", "  imports STRING\n  imports BYTES\n")
             .replace(
                 "| \"fail\" Int [symbol(fail)]",
-                "| \"fail\" Int [symbol(fail)]\n                | \"pow\" Int \";\" \
-                 [symbol(pow)]\n                | \"spin\" \";\" [symbol(spin)]",
+                "| \"fail\" Int [symbol(fail)]\n                | \"splice\" Int \";\" \
+                 [symbol(splice)]\n                | \"spin\" \";\" [symbol(spin)]",
             )
             .replace(
                 "  rule [add]:",
-                "  rule [pow]: <k> pow I ; => .K ... </k> <out> _ => 2 ^Int I </out>\n  rule \
+                "  rule [splice]: <k> splice I ; => .K ... </k> <out> _ => \
+                 lengthBytes(replaceAtBytes(b\"abc\", I, b\"xy\")) </out>\n  rule \
                  [spin]: <k> spin ; => spin ; ... </k>\n  rule [add]:",
             );
         fs::write(dir.join("claims.k"), k).unwrap();
         format!(
-            "{HEAD}{PROJECTIONS}[[program]]\nid = \"pow\"\ntext = \"pow -1 ;\"\n\n[[program]]\nid \
+            "{HEAD}{PROJECTIONS}[[program]]\nid = \"splice\"\ntext = \"splice -1 ;\"\n\n[[program]]\nid \
              = \"spin\"\ntext = \"spin ;\"\n\n[budget]\ntime_ms = 500\nmax_depth = 1000000000\n\
              work_factor = 1000000000000\n\n"
         )
     }
 
-    /// Where a strict run of the definition stops at an open point (`unknown`) or the clock stops
+    /// Where a run of the definition stops at an open point (`unknown`) or the clock stops
     /// it (`timeout`), the specification stands beside the classes (`no-end`, and `no-answer` for
     /// the clock, which gave no answer on this host) and the implementations of a check with two
     /// of them are compared. In the lock a row resting on a run that gave no answer (the
@@ -1457,7 +1460,7 @@ mod kink_tier {
     /// host's runs give, and the section is stale.
     #[test]
     #[ignore = "kink"]
-    fn a_check_where_a_strict_run_stops_or_the_clock_does() {
+    fn a_check_where_a_run_stops_or_the_clock_does() {
         let dir = scratch("check-stops");
         let lock = dir.join("kink.lock");
         let lock_arg = lock.to_str().unwrap().to_owned();
@@ -1472,12 +1475,12 @@ mod kink_tier {
         };
         let (document, _) = compare_flow(&dir, &head, &flow(RIGHT), &["--lock", &lock_arg]);
         assert_eq!(
-            json!([class(&document, "pow"), class(&document, "spin")]),
+            json!([class(&document, "splice"), class(&document, "spin")]),
             json!(["unknown", "timeout"]),
             "{document:#}"
         );
         assert_eq!(
-            check_row(&document, "legs", "pow"),
+            check_row(&document, "legs", "splice"),
             json!([
                 "holds",
                 [["a", "b"]],

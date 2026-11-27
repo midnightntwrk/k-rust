@@ -819,11 +819,13 @@ fn float_and_mint_spellings_are_admitted_where_g_f_refused() {
 /// before. A default-mode run takes it and records the reading, and a strict run stops at a step
 /// whose rule holds such a literal, taking no reading (the `open(mint-literal-out-of-range)`
 /// halt). The paragraph also says that a literal whose suffix names another width than its
-/// sort's, or that has no `p` suffix, names no element and is refused where it is read. Kink asks
-/// for strict runs, so a path that would read such a literal stops at an open point and gives
-/// no end, where a marked run used to be excluded. Either way no compared end rests on the
-/// element, and a refused literal gives no element at all. The in-range element is unchanged, so
-/// admission reads the same.
+/// sort's, or that has no `p` suffix, names no element and is refused where it is read. Since
+/// KDEFRUN kink's runs read in default mode (kink-native `execution::READING_MODE`), so a path
+/// that reads such a literal takes `residue`, a decided reading, and its leaf records it; a
+/// compared end that rests on the element lists that reading. (Until KDEFRUN kink's runs were
+/// strict, and such a path stopped at an open point and gave no end; before the re-pin a marked
+/// run was excluded.) A refused literal gives no element at all. The in-range element is
+/// unchanged, so admission reads the same.
 #[test]
 fn the_domain_value_passages_float_and_mint_admission_rests_on_are_pinned() {
     let passage = |anchor, opening, digest| passage::Passage {

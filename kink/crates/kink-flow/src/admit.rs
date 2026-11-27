@@ -117,7 +117,10 @@ use kink_native::{
     exclusion::{
         CeilMemo, DefinitionExclusions, Exclusion, state_references_implementation_chosen,
     },
-    execution::{ExecutionAdapter, ExecutionBudget, HaltClass, SolverProfile},
+    execution::{
+        AdaptedExecution, ExecutionAdapter, ExecutionAdapterFailure, ExecutionBudget, HaltClass,
+        READING_MODE, ReadingModeArg, SolverProfile,
+    },
 };
 use kink_patch::SemanticInput;
 use std::{
@@ -694,6 +697,7 @@ impl ProgramInputs {
             time: self.time,
             assembler: None,
             ceil_memo: CeilMemo::default(),
+            reading_mode: READING_MODE,
         }
     }
 }
@@ -1101,9 +1105,44 @@ pub struct InputSession<'a> {
     /// The ceil-theory judgements of the initial-state exclusions read so far, on the input
     /// backend's definition ([`Self::exclusion`]).
     ceil_memo: CeilMemo,
+    /// The reading mode of the session's depth-0 runs ([`Self::initial_run`], [`Self::start`]):
+    /// kink-native `READING_MODE`, the mode of every run kink judges, unless a check asks for
+    /// another ([`Self::with_reading_mode`]).
+    reading_mode: ReadingModeArg,
 }
 
 impl<'a> InputSession<'a> {
+    /// This session with its depth-0 runs read in `mode`. Every admission kink records is made in
+    /// kink-native `READING_MODE`, the mode of the program's own runs, so that the value check
+    /// of a start ([`Self::check_initial_value`]) reads the start as those runs do; another mode
+    /// is for a check that compares the two on one case, whose admission no store keeps.
+    #[must_use]
+    pub fn with_reading_mode(mut self, mode: ReadingModeArg) -> Self {
+        self.reading_mode = mode;
+        self
+    }
+
+    /// The run of `initial` to depth 0 in the session's reading mode: the normalization of the
+    /// start, which the value check of a start reads ([`Self::check_initial_value`]).
+    ///
+    /// # Errors
+    ///
+    /// The adapter's failure of the run.
+    pub fn initial_run(
+        &mut self,
+        initial: &k_rust::kore::ast::Pattern,
+    ) -> Result<AdaptedExecution, ExecutionAdapterFailure> {
+        let budget = ExecutionBudget {
+            time: self.time,
+            max_simplification_iterations: crate::results::SIMPLIFICATION_ITERATIONS,
+            max_depth: Some(0),
+            max_breadth: None,
+        };
+        ExecutionAdapter::new(SolverProfile::of(self.backend))
+            .with_reading_mode(self.reading_mode)
+            .execute(self.backend, initial, budget)
+    }
+
     /// The admission of one program: its inputs ([`Self::read`]), its test case
     /// ([`Self::test_case`]) and, when it is admitted, its exclusion ([`Self::exclusion`]),
     /// which the test case's value check has already read.
@@ -1326,15 +1365,8 @@ impl<'a> InputSession<'a> {
     /// then has no answer on this host. `Err` says why there is none: the run failed, or it has
     /// another number of states than one.
     pub fn start(&mut self, test: &TestCase) -> Result<Option<k_rust::kore::ast::Pattern>, String> {
-        let budget = ExecutionBudget {
-            time: self.time,
-            max_simplification_iterations: crate::results::SIMPLIFICATION_ITERATIONS,
-            max_depth: Some(0),
-            max_breadth: None,
-        };
-        let adapter = ExecutionAdapter::new(SolverProfile::of(self.backend));
-        let run = adapter
-            .execute(self.backend, &test.initial_state, budget)
+        let run = self
+            .initial_run(&test.initial_state)
             .map_err(|error| format!("the depth-0 run failed: {error:?}"))?;
         if run.timed_out() {
             return Ok(None);
@@ -1564,20 +1596,24 @@ impl InputSession<'_> {
     /// vacuity is a fact of both readings (a run with no counting entry is the same run in both),
     /// and the program is refused. Any other answer admits the program too: a defined start, a
     /// timeout or a failure is what the program's own run then reports.
+    ///
+    /// The run reads in the session's mode ([`Self::initial_run`]), kink-native `READING_MODE`
+    /// for every admission kink records: where the start's value depends on a decided parameter
+    /// (`2 ^Int -1` at `int-pow-negative`, whose policy picks `no-value` there), the run takes and
+    /// records the decided reading, and a start with no value under it is refused, as the
+    /// program's own runs, in the same mode, would find no value there. Its vacuity holds under
+    /// the decided readings the leaf recorded (kink `trust.md`, "What every verdict holds
+    /// under"); a leaf that took a reading that is not decided is an open-point leaf, so it
+    /// admits the program. A strict run stops at the open point before the vacuity, taking no
+    /// reading: its leaf is `Indeterminate`, so the program is admitted, and the run is unknown
+    /// and names the point.
     fn check_initial_value(
         &mut self,
         program: &Program,
         inputs: &CaseInputs,
         initial: &k_rust::kore::ast::Pattern,
     ) -> Result<Option<ProgramExclusion>, AdmissionRefusal> {
-        let budget = ExecutionBudget {
-            time: self.time,
-            max_simplification_iterations: crate::results::SIMPLIFICATION_ITERATIONS,
-            max_depth: Some(0),
-            max_breadth: None,
-        };
-        let adapter = ExecutionAdapter::new(SolverProfile::of(self.backend));
-        let Ok(run) = adapter.execute(self.backend, initial, budget) else {
+        let Ok(run) = self.initial_run(initial) else {
             return Ok(None);
         };
         if run.timed_out() {
