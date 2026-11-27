@@ -408,3 +408,87 @@ family = "KRS-RENDER"
 construct = "a several-ends entry's typed reasons"
 function = "none: not a kore.k point"
 prose = "NOT BUILT; no run answers this name. A `several-ends` entry (kink-flow README, `declared_ends`) carries each refusal's item and reason text, but its `reason` is null until kink's format carries each refusal's typed reason: krs-cli's kink/render.rs `declared_of_run_ends` keeps each refusal's item and EndReason.text and drops EndReason.document (RENDER-2, landed 433e13cbb7). RENDER-2's 76d5a37738 removed `declared_of_refusals`, which dropped it there too; its successor for the end document, `declared_class_of`, keeps each refusal's typed reason. Answered when kink's format carries each refusal's typed reason and the renderer passes EndReason.document into it."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-CHR-ORD"
+family = "KK-WAVE0-S2"
+construct = "STRING point"
+function = "ticketChrOrd"
+prose = "chrChar off the code points or ordChar off one code point (kk:t174-chr-off-range), what its reading rest answers: no rule of kore.k as written produces it (the decided default no-value), the t174-rest-taken mutation does (kore.k section 11, STRSLICE; HOOK-PLAN 6.1 (c))."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-REPLACE-NEG"
+family = "KK-WAVE0-S2"
+construct = "STRING point"
+function = "ticketReplaceNeg"
+prose = "replace at a negative count (kk:t175-replace-negative-count), what its reading rest answers: no rule of kore.k as written produces it (the decided default no-value), the t175-rest-taken mutation does (kore.k section 11, STRSLICE; HOOK-PLAN 6.1 (c))."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-STR-UNNAMED"
+family = "KK-WAVE0-S2"
+construct = "STRING point"
+function = "ticketStrUnnamed"
+prose = "a STRING hook's value that no sentence names, which kore.k does not carry; what the -some-value-taken mutations of t174 and t175 answer (kore.k section 11, STRSLICE; HOOK-PLAN 6.1 (c))."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-STR-SURROGATE"
+family = "KK-WAVE0-S2"
+construct = "STRING point"
+function = "ticketStrSurrogate"
+prose = "chrChar at a surrogate's number (U+D800 to U+DFFF): whether a String holds one is kk:t405-hook-attribute reason (12)'s open point (kore.k section 11, STRSLICE; HOOK-PLAN 6.1 (c))."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-SUBSTR-REVERSED"
+family = "KK-WAVE0-S2"
+construct = "STRING point"
+function = "ticketSubstrReversed"
+prose = "substrString at startIndex > endIndex, kk:t170-substr-invalid-indices's point (undecided: empty-string, rest) (kore.k section 11, STRSLICE; HOOK-PLAN 6.1 (c))."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-SUBSTR-EMPTY"
+family = "KK-WAVE0-S2"
+construct = "STRING point"
+function = "ticketSubstrEmpty"
+prose = "substrString at startIndex = endIndex, kk:t171-substr-empty-range's point (undecided: empty-range, rest) (kore.k section 11, STRSLICE; HOOK-PLAN 6.1 (c))."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-SUBSTR-PAST"
+family = "KK-WAVE0-S2"
+construct = "STRING point"
+function = "ticketSubstrPast"
+prose = "substrString at 0 <= startIndex < endIndex beyond the length: a silent point (kk:t170-substr-invalid-indices (5)), one string no sentence names (kore.k section 11, STRSLICE; HOOK-PLAN 6.1 (c))."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-SUBSTR-NEG"
+family = "KK-WAVE0-S2"
+construct = "STRING point"
+function = "ticketSubstrNeg"
+prose = "substrString at a negative startIndex below endIndex, which no entry rules (kore.k section 11, STRSLICE; HOOK-PLAN 6.1 (c))."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-FIND-PAST"
+family = "KK-WAVE0-S2"
+construct = "STRING point"
+function = "ticketFindPast"
+prose = "findString at an index at or past the haystack's length, kk:t172-find-out-of-range's point (undecided: not-found, rest) (kore.k section 11, STRSLICE; HOOK-PLAN 6.1 (c))."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-FIND-NEG"
+family = "KK-WAVE0-S2"
+construct = "STRING point"
+function = "ticketFindNeg"
+prose = "findString at a negative index, where neither of kk:t172-find-out-of-range's readings has a sentence (kore.k section 11, STRSLICE; HOOK-PLAN 6.1 (c))."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-STR-EMPTY-NEEDLE"
+family = "KK-WAVE0-S2"
+construct = "STRING point"
+function = "ticketStrEmptyNeedle"
+prose = "findString at an index of the haystack, or replace at a positive count, with an empty needle, which no entry here rules (kore.k section 11, STRSLICE; HOOK-PLAN 6.1 (c))."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-COUNT-EMPTY"
+family = "KK-WAVE0-S2"
+construct = "STRING point"
+function = "ticketCountEmpty"
+prose = "countAllOccurrences with an empty needle, kk:t176-count-empty-needle's point (undecided: letter, rest) (kore.k section 11, STRSLICE; HOOK-PLAN 6.1 (c))."

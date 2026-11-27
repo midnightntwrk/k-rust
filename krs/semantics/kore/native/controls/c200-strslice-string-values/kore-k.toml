@@ -1,0 +1,36 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c200-strslice-string-values.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); cat
+#   declared with hook{}("STRING.concat") at (T, T) : T and len with hook{}("STRING.length") at (T) : N,
+#   both function and total; constants go and c of two arguments; the one-value axioms of go and of
+#   every c-term; the apart axiom of go and the c-terms; and the one rewrite axiom
+#   go => c(cat(L1, L2), len(L3)). The run starts at go. No name is read (kk:t405-hook-attribute
+#   [ruling.kore] (1) to (3)): T is String's domain and N Int's by their sort hooks, and both symbols
+#   pass t405 (2)'s test at the sorts K's text states them at (domains.md:1725, 1733).
+#   The literals. A \dv of String's domain is the string its literal decodes to (t405 (12)), by KORE's
+#   lexical syntax (kore-syntax.md:17-77): a printable ASCII character but the quote and the backslash
+#   stands for itself, and an escape for its code point. L1 is a, \x41 and \n: the string of the code
+#   points 97, 65 and 10. L2 is \", \\ and \xE9: 34, 92 and 233. L3 is \t and \x7f: 9 and 127, two code
+#   points. Each literal is one element (t405 [ruling.kore] (3)).
+#   The values. cat's value is the concatenation (domains.md:1725), the code points 97, 65, 10, 34, 92,
+#   233; len's is the number of code points of L3, 2 (domains.md:1733). Both are total and described at
+#   every argument, so the right side is c of two values, one element by c's one-value axiom.
+#   The end. go steps to that c-term and nothing steps from it; it is final (kk:t02-step-successors,
+#   kk:t06-final-configuration). A value in an end is written in kore.k's one spelling of it
+#   (HOOK-PLAN 6.1 (c)): a printable ASCII character but the quote and the backslash as itself, every
+#   other code point at or below U+00FF as \x and two lowercase hex digits; an Int in its numeral
+#   without leading zeros. So the end is {c("aA\x0a\x22\x5c\xe9", "2")}; any other spelling of the same
+#   code points is a literal of the same value (t405 (3)), and the spelling is fixed so that the end is
+#   one pattern.
+
+[inputs]
+DEF = { "$file" = "c200-strslice-string-values.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C200-STRSLICE-STRING-VALUES"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"aA\\\\x0a\\\\x22\\\\x5c\\\\xe9\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))" } }]
