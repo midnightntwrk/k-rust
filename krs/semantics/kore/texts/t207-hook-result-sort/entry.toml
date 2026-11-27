@@ -107,18 +107,21 @@ name = "hook-carries"
 statement = "The hook name carries domains.md's description to every declared sort where K's text does not state otherwise: at a Set cell collection, two collections with an instance in common have no concatenation, the Set sort's nilpotence; a List cell collection is the List sort's sequences at its own sort; a production of the text's own at a sort at which K's text does not state its hook is the library operation at its declared signature."
 answer = "At a Set cell collection, the concatenation of two collections sharing an instance has no value; at a List cell collection the concatenation is that of sequences; at any other signature the hooked symbol is the library operation, its arguments and result taken at the declared sorts. At the points of (3) every reading's answer."
 consequence = "A rule whose right side adds to a Set cell collection an instance it already holds has no value there, and a written sentence stating the collection's concatenation idempotent at such a pair is false, as kk:t297-prose-against-sentence rules at the library's Set, so the reading does not add back the held-open sentence of [ruling.kore] (3); a cell collection behaves in every point as the library collection, at its own sort."
+value = "some-or-none"
 
 [[reading]]
 name = "dedup"
 statement = "At a Set cell collection the manual's de-duplication rules the overlap: the concatenation of two collections with instances in common is the collection of the instances of either, each once. At (6) and (7), as hook-carries."
 answer = "At a Set cell collection, the concatenation of two collections is the collection of the instances of either, each once: the union, idempotent. Elsewhere hook-carries' answer, and at the points of (3) every reading's."
 consequence = "A rule that adds to a Set cell collection an instance it already holds leaves the collection as it was, and a written sentence stating the concatenation idempotent holds at the collection's sort: the reading adds back the held-open sentence of [ruling.kore] (3)."
+value = "some-or-none"
 
 [[reading]]
 name = "rest"
 statement = "Where K's text states no single value, at (5), (6) and (7), the symbol's value is not stated, and each interpretation gives its own element of the declared sort, or none. At the points of (3) K's text states the values, and they hold."
 answer = "At a Set cell collection's shared instance, at a List cell collection and at a sort at which K's text does not state the hook, the hooked symbol's value is an element of the declared sort the interpretation chooses, or nothing; at the points of (3) every reading's answer."
 consequence = "Nothing is concluded at those points of a configuration built by the symbol beyond its sort; a Map cell collection, and a Set cell collection where no instance is shared, are as (3) states. The held-open sentence of [ruling.kore] (3) is unstated here, and the reading does not add it back."
+value = "some-or-none"
 
 [ruling.kore]
 statement = '''(1) The written text, the reader's test of a cell collection's sort, and the convention at the points every reading holds are kk:t405-hook-attribute [ruling.kore] (5). At a sort that passes that test the written text carries what K's text states of the collection only by the hook attributes; the SET concatenation is declared with idem{}() besides (t261-cell-nojunk-finite/kore.txt:38).

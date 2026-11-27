@@ -1613,3 +1613,69 @@ fn a_search_reports_every_parameter_its_states_stopped_at() {
     );
     assert!(super::search_open_points(&[IncompleteSearchOutput::ResultBound]).is_empty());
 }
+
+/// A builtin domain is the sort its hook names (`kk:t405-hook-attribute`, [ruling.kore] (3)):
+/// krs-exec reads `SortBool`'s and `SortInt`'s values as the domains' only where those sorts
+/// carry `BOOL.Bool` and `INT.Int`, so a definition that gives such a name no hook, or another
+/// hook, is refused by name and hook; one with the prelude's hooks, or without the names, passes.
+#[test]
+fn a_builtin_domain_name_without_its_hook_is_refused() {
+    use super::{BUILTIN_SORT_HOOK_TICKET, BUILTIN_SORT_HOOKS, check_builtin_sort_hooks};
+    assert!(
+        check_builtin_sort_hooks(BUILTIN_SORT_HOOKS.map(|(name, hook)| (name, Some(hook)))).is_ok()
+    );
+    assert!(check_builtin_sort_hooks([("SortState", None), ("SortMInt", None)]).is_ok());
+    for (sorts, sort, hook) in [
+        (vec![("SortBool", None)], "SortBool", None),
+        (
+            vec![("SortInt", Some("INT.Int")), ("SortBool", Some("INT.Int"))],
+            "SortBool",
+            Some("INT.Int"),
+        ),
+        (
+            vec![("SortInt", Some("STRING.String"))],
+            "SortInt",
+            Some("STRING.String"),
+        ),
+    ] {
+        let error = check_builtin_sort_hooks(sorts).unwrap_err();
+        let ExecError::BuiltinSortHook {
+            sort: refused,
+            hook: carried,
+            ..
+        } = &error
+        else {
+            panic!("{error}");
+        };
+        assert_eq!((refused.as_str(), carried.as_deref()), (sort, hook));
+        let message = error.to_string();
+        assert!(
+            message.contains(sort) && message.contains(BUILTIN_SORT_HOOK_TICKET),
+            "{message}"
+        );
+    }
+}
+
+/// A text of its own that declares `SortInt` without a hook loads into the backend, and
+/// krs-exec refuses it before reading a value: `\dv{SortInt{}}("1")` there is no integer that
+/// K's text states, so reading it as `1` would be an answer the text does not give.
+#[test]
+fn a_hookless_int_sort_is_refused_at_load() {
+    let definition = r#"[]
+        module MAIN
+            sort SortInt{} [hasDomainValues{}()]
+            sort SortState{} []
+            symbol initial{}() : SortState{} [constructor{}()]
+            symbol done{}(SortInt{}) : SortState{} [constructor{}()]
+            axiom{} \rewrites{SortState{}}(
+                \and{SortState{}}(initial{}(), \top{SortState{}}()),
+                done{}(\dv{SortInt{}}("1"))
+            ) [label{}("done")]
+        endmodule []"#;
+    let mut backend = Backend::new(definition, "MAIN", BackendOptions::default()).unwrap();
+    let error = result_sort_hooks(&mut backend).unwrap_err();
+    assert!(
+        matches!(&error, ExecError::BuiltinSortHook { sort, hook: None, expected: "INT.Int" } if sort == "SortInt"),
+        "{error}"
+    );
+}

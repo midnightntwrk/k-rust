@@ -28,18 +28,21 @@ name = "rest"
 statement = "The text states no value of A ^Int B at B < 0 (kk:t202-int-pow-negative, reading rest): each interpretation gives it its own value, an integer or none, and A ^%Int B C is that integer's remainder by C, or has no value."
 answer = "2 ^%Int -1 5 is V %Int 5 where the interpretation gives 2 ^Int -1 the integer V, and has no value where it gives none."
 consequence = "A rule whose right side holds 2 ^%Int -1 5 has a successor per value an interpretation may give, or none; in each interpretation the value is that of (2 ^Int -1) %Int 5."
+value = "some-or-none"
 
 [[reading]]
 name = "integer-power"
 statement = "A ^Int B at B < 0 is the power where it is an integer, at |A| = 1, and is not stated elsewhere (kk:t202-int-pow-negative, reading integer-power); A ^%Int B C is its remainder by C there."
 answer = "1 ^%Int -3 5 = 1 and (-1) ^%Int -3 5 = -1; 2 ^%Int -1 5 is not stated."
 consequence = "At |A| = 1 the value is fixed; elsewhere as under rest."
+value = "some-or-none"
 
 [[reading]]
 name = "no-value"
 statement = "A ^Int B has no value at B < 0 (kk:t202-int-pow-negative, reading no-value), and so has (A ^Int B) %Int C."
 answer = "2 ^%Int -1 5 and 1 ^%Int -3 5 have no value."
 consequence = "A rule whose right side holds A ^%Int B C with B < 0 gives no successor."
+value = "none"
 
 [[note]]
 implementation = "kore.k"

@@ -1,6 +1,6 @@
 // R3-ADMIT-FLOAT: Float literals are compared by value. `start(I)` reaches `chk` with
-// `Int2Float(I, 53, 11) -Float Int2Float(I, 53, 11)`, from `start(1)` the binary64 +0.0 (`fp.sub`
-// of two equal finite values under roundNearestTiesToEven, domains.md 1570); `point` matches the
+// `Int2Float(I, 53, 11) *Float 0.0`, from `start(1)` the binary64 +0.0 (`fp.mul` of 1.0 and +0.0,
+// exact, its sign the exclusive or of the operands' signs, domains.md 1565); `point` matches the
 // binary64 zero. A respelling of `0.0` that names the
 // same element (`0.00e5`, `0e+00p53x11`) is the baseline's rule. `0.0f` names the binary32 zero,
 // another element by K's text (the suffix fixes the format, and `precisionFloat` is a function).
@@ -10,9 +10,14 @@
 //
 // R3-ADMIT-FLOAT fix round 1 (TB-03 without the census): the rows below reach NaN, Infinity,
 // `==K`, a function equation and the route V5b through `Int2Float` of 1 (the one binary64 element
-// of value 1) and (since kink27 GK-0) one-format `/Float` and `-Float`, whose values their
-// `smt-hook`s fix (domains.md 1566, 1570), so no rule applies a hook the census reads and no run
-// takes a value k-rust marks.
+// of value 1) and one-format `*Float` (since k-rust floatrows, `7d80343976`), whose values its
+// `smt-hook` fixes (`fp.mul` under roundNearestTiesToEven, domains.md 1565), so no rule applies a
+// hook the census reads and no run takes a value k-rust marks. From kink27 GK-0 to floatrows the
+// rows went through one-format `/Float` and `-Float` (`1.0 -Float 1.0` and quotients by it); since
+// floatrows k-rust marks a zero difference other than binary64's `0.0 -Float 0.0` (point
+// zero-result-sign of `kk:t143-float-special-operands`, class `signed-zero`) and every quotient by
+// a zero (point zero-divisor, class `outside-domain`), so each of those baselines read a marked
+// value and was refused (`implementation-chosen-value`). Every row reaches the element it did.
 // kompile folds `fold`'s `0.1 +Float 0.2` into a literal, so no `FLOAT.add` application is left;
 // FLOATMIXED's sum of a binary32 and a binary64 literal is not folded, and its run is marked.
 module FLOATZERO-SYNTAX
@@ -47,19 +52,28 @@ module FLOATZERO
   imports FLOAT
   imports K-EQUAL
   configuration <k> .K </k>
-  // GAP K1: `start` reached the zero as `Int2Float(0, 53, 11)`, whose sign no text fixes (both
-  // zeros hold the integer 0; k-rust marks it `float-rounding`); `1.0 -Float 1.0` is +0.0 in
-  // every model, the element k-rust's conversion picked, so every row keeps its verdict.
-  rule [start]: start(I) => chk(Int2Float(I, 53, 11) -Float Int2Float(I, 53, 11))
+  // GAP K1: `start` reached the zero as `Int2Float(0, 53, 11)`, whose sign no text fixed then
+  // (both zeros hold the integer 0; AM-5 fixes it as +0.0 since); it then reached it as
+  // `1.0 -Float 1.0`, which floatrows (`7d80343976`) marks (point zero-result-sign: a zero
+  // difference has the value 0, which both zeros have, and only binary64's `0.0 -Float 0.0` is
+  // given a sign, domains.md 1553, 1638). `1.0 *Float 0.0` is +0.0 in every model (`fp.mul`), the
+  // element both routes reached, so every row keeps its verdict.
+  rule [start]: start(I) => chk(Int2Float(I, 53, 11) *Float 0.0)
   rule [point]: chk(0.0) => done(7)
   rule [pointow]: chk(_) => done(0) [owise]
-  // F8: the binary64 NaN, `(1.0 -Float 1.0) /Float (1.0 -Float 1.0)`, +0.0 over +0.0 (`fp.sub`,
-  // `fp.div`, domains.md 1570, 1566).
-  rule [nans]: nans(I) => nanc((Int2Float(I, 53, 11) -Float Int2Float(I, 53, 11)) /Float (Int2Float(I, 53, 11) -Float Int2Float(I, 53, 11)))
+  // F8: the binary64 NaN, `(1.0 *Float 0.0) *Float ((1.0 *Float 1.0e200) *Float 1.0e200)`, +0.0
+  // times the positive infinity of F9 (`fp.mul`: the product of a zero and an infinity is
+  // invalid, so a NaN, and a format has one NaN, kink's premise P-F3). It was `(1.0 -Float 1.0)
+  // /Float (1.0 -Float 1.0)`, which reads floatrows' marked zero difference and zero divisor.
+  rule [nans]: nans(I) => nanc((Int2Float(I, 53, 11) *Float 0.0) *Float ((Int2Float(I, 53, 11) *Float 1.0e200) *Float 1.0e200))
   rule [nanp]: nanc(NaN) => done(7)
   rule [nanow]: nanc(_) => done(0) [owise]
-  // F9: the binary64 infinity, 1.0 over `1.0 -Float 1.0`, which is +0.0 (`fp.div`, `fp.sub`).
-  rule [infs]: infs(I) => infc(Int2Float(I, 53, 11) /Float (Int2Float(I, 53, 11) -Float Int2Float(I, 53, 11)))
+  // F9: the binary64 infinity, `(1.0 *Float 1.0e200) *Float 1.0e200`: the exact product of the
+  // element `1.0e200` names (AM-8) with itself, about 1.0e400, is past the largest finite value
+  // by more than half an ulp, so `fp.mul` under roundNearestTiesToEven overflows it to the
+  // positive infinity (domains.md 1565). It was 1.0 over `1.0 -Float 1.0`, which reads
+  // floatrows' marked zero difference and zero divisor.
+  rule [infs]: infs(I) => infc((Int2Float(I, 53, 11) *Float 1.0e200) *Float 1.0e200)
   rule [infp]: infc(Infinity) => done(7)
   rule [infow]: infc(_) => done(0) [owise]
   // F11: `==Float` against a literal (the mutant writes `==K`).

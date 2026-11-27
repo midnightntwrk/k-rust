@@ -28,7 +28,7 @@ e2-cells-exit | parse: ok; wf true | none | strip same swap same kinst same
 e2-cells-stream | parse: ok; wf true | none | strip same swap same kinst same
 c3-cells-star | parse: ok; wf true | none | strip same swap same kinst same
 e3-k-fun2 | parse: ok; wf true | none | strip same swap same kinst same
-e3-mint | no parse line | parametricSort(Lbl'-LT-'generatedTop'-GT-') parametricSort(Lbla) parametricSort(classified) sortAttribute(classified)  | strip same swap same kinst same
+e3-mint | no parse line | parametricSort(Lbl'-LT-'generatedTop'-GT-') parametricSort(Lbla) parametricSort(LblisMInt'LBra'8'RBra') parametricSort(Lblproject'Coln'MInt'LBra'8'RBra') parametricSort(classified) sortAttribute(classified)  | strip same swap same kinst same
 e3-eq-exists-unheld-ml | parse: ok; wf true | none | strip same swap same kinst same
 e5-ovl-hook | no parse line | overloadForm(LblplusExp)  | strip same swap same kinst same
 e5-ovl-param | no parse line | overloadForm(LblplusExp)  | strip same swap same kinst same

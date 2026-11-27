@@ -75,6 +75,12 @@ statement = '''A literal token production that writes prec(N) is ordered by N ag
 answer = '''In the program parser abc is lexed as a token of sort Name. The program name(abc) parses; kw(abc) does not. Kw's production yields no token. The text is valid.'''
 consequence = "A consumer lexes abc as Name and refuses kw(abc) as a parse error at abc; it accepts the text."
 
+[[reading]]
+name = "rest"
+statement = '''No sentence chooses between literal-first and prec-order (point (3)). The text holds what both readings hold: it is valid under each, and a program has a parse where both readings give it the same one, and no stated parse where they differ.'''
+answer = '''The text is valid. Every string of a, b and c other than abc, such as cab, is a token of sort Name under both readings, and name(cab) parses. The program kw(abc) parses under literal-first and not under prec-order, name(abc) the converse, and the text states a parse of neither.'''
+consequence = "A consumer accepts the text and parses name(cab); it refuses kw(abc) and name(abc), naming kk:t433-literal-own-prec-before-regex, as programs whose parse the text does not state."
+
 [[observe]]
 file = "kompile.txt"
 contains = "Inconsistent token precedence detected"

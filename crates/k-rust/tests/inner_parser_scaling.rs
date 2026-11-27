@@ -609,6 +609,10 @@ fn list_literals_in_rule_bodies_parse_in_polynomial_work() {
         totals.get(Counter::AllocatedBytes)
     };
     let _measuring = measuring();
+    // The first prelude load in a process also allocates what the process keeps once (about
+    // 2.8 MB, more than the 12 to 16 element step); that is no function of the list's length,
+    // so one load before the measured ones leaves only the work that grows with it.
+    drop(load_with_prelude(&definition(12)));
     let [at_12, at_16, at_20] = [12, 16, 20].map(|length| {
         let before = allocated();
         drop(load_with_prelude(&definition(length)));

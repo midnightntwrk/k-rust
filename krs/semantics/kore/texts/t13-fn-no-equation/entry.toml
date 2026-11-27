@@ -89,18 +89,21 @@ name = "closure-none"
 statement = "An application whose value no equation fixes has no value: at arguments no equation applies to, and at an application whose applying equations state only that it equals itself or the other applications of a cycle or chain of such equations (reason (6))."
 answer = "g(1) denotes nothing; any term containing it as an argument denotes nothing."
 consequence = "A rule whose right side holds g(1) gives no successor from a configuration that needs it."
+value = "none"
 
 [[reading]]
 name = "any-member"
 statement = "An application whose value no equation fixes, as closure-none says, has one value of its sort, the same at every occurrence, which the text does not name; on a cycle or chain of reason (6), one value shared by every application on it."
 answer = "g(1) is some integer n; the text does not say which."
 consequence = "A rule whose right side holds g(1) has a successor, holding an integer the text does not determine."
+value = "some"
 
 [[reading]]
 name = "rest"
 statement = "The text does not choose: for each interpretation the application has either no value or one value of its sort, as that interpretation gives."
 answer = "g(1) is, per interpretation, nothing or one integer; a statement true of the text holds under each choice."
 consequence = "Only what holds under both closure-none and every choice of any-member is a consequence of the text."
+value = "some-or-none"
 
 [ruling.kore]
 statement = '''g carries function{}() and no functional axiom (kore.txt:2), and its one axiom states g(X0) = 1 where X0 is 0 (kore.txt:63-78). No written axiom names g at another argument, and none bounds the values of g to at most one: KORE's text says the semantic content of an attribute should correspond to an axiom (kore-syntax.md:223-228), and no such axiom is written. So the written sentences alone admit g(1) to denote any subset of Int. The bound is carried by the attribute function{}(): KORE's text leaves an attribute's meaning to the implementation (kore-syntax.md:223-228), K's manual gives function the bound (user_manual.md:540-544), and the convention keyed on function{}() adds it (kk:t244-eq-many-valued-no-functional, [ruling.kore] (1), (5)). In the theory g(1) denotes at most one integer, as reason (2) states of the K text. Whether it denotes none or one, and which, is the open point of the readings, at the KORE level as at the K level.
@@ -124,4 +127,10 @@ quote = "Attributes are hints to the backend, often collected by the frontend. .
 
 [[note]]
 implementation = "kcore"
-text = "KCore states the interpretation's value at such a point, none where the interpretation gives none (Eval.rest, Semantics.fnRest): the reading rest; at HookParams.none this is closure-none. kore.k computes closure-none (bot)."
+text = "KCore states the interpretation's value at such a point, none where the interpretation gives none (Eval.rest, Semantics.fnRest): the reading rest; at HookParams.none this is closure-none. kore.k computes closure-none (bot). The native kore.k (native/kore.k) computes the decided default rest (rule t13-rest): the end there is conditioned on the application's definedness and value, and it answers that interim, unsupported KK-EQ-SILENT."
+
+[default]
+parameter = "function-application-without-equation"
+reading = "rest"
+decided_by = "KCore"
+reason = '''Common-value: closure-none gives an uncovered application no value, any-member gives it one unnamed element, and no outcome is allowed by both, so the default is rest: each interpretation gives its own element or none. KORE writes no sentence closing a function's graph to its equations (no analogue of kk:t02-step-successors's step closure), so closure-none would add a sentence the text does not state, and any-member would assert a value no sentence gives. rest states only what the equations state.'''
