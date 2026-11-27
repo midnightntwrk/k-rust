@@ -2879,9 +2879,11 @@ mod tests {
 
         use crate::rewrite::{RewriteResult, TrivialKind, rewrite_step};
 
+        // `SortS` carries a hook the backend does not know: the rules write its literals as
+        // values, each one element, with no reading.
         let source = r#"[]
             module MAIN
-                sort SortS{} [hasDomainValues{}()]
+                hooked-sort SortS{} [hook{}("BOX.Box"), hasDomainValues{}()]
                 symbol wrap{}(SortS{}) : SortS{}
                     [function{}(), total{}(), injective{}(), no-evaluators{}()]
                 axiom{} \rewrites{SortS{}}(

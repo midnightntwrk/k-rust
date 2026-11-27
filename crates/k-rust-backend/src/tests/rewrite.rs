@@ -41,11 +41,13 @@ fn recognizes_alpha_equivalent_applicability_exclusions() {
     ));
 }
 
+/// `SortS` carries a hook the backend does not know: the tests read its literals as values,
+/// each one element, apart from the others by its text.
 fn definition(axioms: &str) -> BackendDefinition {
     let source = format!(
         r#"[]
             module MAIN
-                sort SortS{{}} [hasDomainValues{{}}()]
+                hooked-sort SortS{{}} [hook{{}}("BOX.Box"), hasDomainValues{{}}()]
                 symbol wrap{{}}(SortS{{}}) : SortS{{}}
                     [function{{}}(), total{{}}(), injective{{}}(), no-evaluators{{}}()]
                 symbol injectiveFunction{{}}(SortS{{}}) : SortS{{}}
@@ -62,7 +64,7 @@ fn ground_normalized_inequality_is_decided_but_symbolic_inequality_is_not() {
     let syntax = parse_definition(
         r#"[]
             module MAIN
-                sort SortValue{} [hasDomainValues{}()]
+                hooked-sort SortValue{} [hook{}("BOX.Box"), hasDomainValues{}()]
                 sort SortCell{} []
                 symbol f{}(SortValue{}) : SortValue{} [anywhere{}(), total{}(), injective{}()]
                 symbol g{}(SortValue{}) : SortValue{} [anywhere{}(), total{}(), injective{}()]

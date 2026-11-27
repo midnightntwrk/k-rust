@@ -3054,13 +3054,14 @@ mod tests {
     }
 
     /// A map and a set over an opaque rest, with a partial function on keys; `membership`
-    /// declares further symbols.
+    /// declares further symbols. Keys and values carry a hook the backend does not know, so
+    /// their literals of different texts are distinct values, as the tests read them.
     fn collection_definition(membership: &str) -> BackendDefinition {
         let source = r#"[]
             module MAIN
                 hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
-                sort SortKey{} [hasDomainValues{}()]
-                sort SortValue{} [hasDomainValues{}()]
+                hooked-sort SortKey{} [hook{}("BOX.Box"), hasDomainValues{}()]
+                hooked-sort SortValue{} [hook{}("BOX.Box"), hasDomainValues{}()]
                 sort SortState{} []
                 hooked-sort SortMap{}
                     [hook{}("MAP.Map"), unit{}(mapUnit{}()), element{}(mapItem{}()), concat{}(mapConcat{}())]

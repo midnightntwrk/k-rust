@@ -12637,12 +12637,14 @@ mod tests {
 
     /// `wrap` is a constructor, `partial` and `opaque` are partial functions without equations,
     /// `discard` and `guarded` are total functions whose equations discard their argument;
-    /// `guarded` additionally requires its argument to be the value `expected`.
+    /// `guarded` additionally requires its argument to be the value `expected`. `SortS` carries a
+    /// hook the backend does not know, so each of its literals is one value, apart from the
+    /// others by its text.
     fn definedness_definition() -> BackendDefinition {
         let syntax = parse_definition(
             r#"[]
             module MAIN
-                sort SortS{} [hasDomainValues{}()]
+                hooked-sort SortS{} [hook{}("BOX.Box"), hasDomainValues{}()]
                 sort SortC{} []
                 symbol wrap{}(SortS{}) : SortC{} [constructor{}(), functional{}(), injective{}()]
                 symbol partial{}(SortS{}) : SortS{} [function{}()]
@@ -13185,7 +13187,7 @@ mod tests {
                 r#"[]
             module MAIN
                 sort SortK{} []
-                sort SortString{} [hasDomainValues{}()]
+                hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
                 symbol a{}() : SortK{} [constructor{}(), functional{}(), injective{}()]
                 symbol b{}() : SortK{} [constructor{}(), functional{}(), injective{}()]
                 symbol dotk{}() : SortK{} [constructor{}()]

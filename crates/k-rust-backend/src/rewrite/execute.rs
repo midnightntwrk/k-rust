@@ -6064,11 +6064,14 @@ mod tests {
         pub(super) static FINAL_MERGES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     }
 
+    /// The tests' states are literals of `SortS`, which they read as distinct values: the sort
+    /// carries a hook the backend does not know, so its literals are apart by their texts and
+    /// outside kk:t440-hookless-token-dv's point.
     fn definition(axioms: &str) -> BackendDefinition {
         let source = format!(
             r#"[]
             module MAIN
-                sort SortS{{}} [hasDomainValues{{}}()]
+                hooked-sort SortS{{}} [hook{{}}("BOX.Box"), hasDomainValues{{}}()]
                 symbol wrap{{}}(SortS{{}}) : SortS{{}}
                     [function{{}}(), total{{}}(), injective{{}}(), no-evaluators{{}}()]
                 symbol injectiveFunction{{}}(SortS{{}}) : SortS{{}}
