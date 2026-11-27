@@ -1097,12 +1097,12 @@ module KORE-NATIVE
   syntax UnitLaw ::= unitOf(Map, Map, KoreSymbolId)       [function, total, symbol(unitOf)]   // symbols, attributes
                    | unitAt(Map, SymDecl, List)            [function, total, symbol(unitAt)]
   syntax List ::= unitAttrs(List) [function, total, symbol(unitAttrs)]
-  rule unitOf(Sy, At, F:KoreSymbolId) => unitUndeclared
+  rule unitOf(Sy, At, F:KoreSymbolId) => unitBy(Sy, {Sy[F]}:>SymDecl, unitAttrs({At[F]}:>List))
     requires F in_keys(Sy) andBool symHasNamed(At, F, #token("unit", "KoreId"))
-             andBool markIn(Sy, unitAttrs({At[F]}:>List), markNone) ==K markUnnamed
-  rule unitOf(Sy, At, F:KoreSymbolId) => unitAt(Sy, {Sy[F]}:>SymDecl, unitAttrs({At[F]}:>List))
-    requires F in_keys(Sy) andBool symHasNamed(At, F, #token("unit", "KoreId"))
-             andBool markIn(Sy, unitAttrs({At[F]}:>List), markNone) =/=K markUnnamed
+  // symHasNamed holds only at a key of At, so both lookups are of keys (unitBy, section 17).
+  rule unitBy(Sy, _, Us) => unitUndeclared
+    requires markIn(Sy, Us, markNone) ==K markUnnamed
+  rule unitBy(Sy, D, Us) => unitAt(Sy, D, Us) [owise]
   rule unitOf(_, _, _) => noUnit [owise]
   rule unitAt(Sy, sym(.KoreSortVars, `kore'Sorts`(S:KoreSort, `kore'Sorts`(S, .KoreSorts)), S, _),
               ListItem(`kore'App`(_:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'App`(E:KoreSymbolId, .KoreSorts, .KorePatterns), .KorePatterns))))
@@ -2026,12 +2026,12 @@ module KORE-NATIVE
   rule unitNoModelIn(Fa, ListItem(_) L) => unitNoModelIn(Fa, L) [owise]
   rule unitClash(facts(Fu, Di, In, At, Sy), C:KoreSymbolId, unitLaw(E:KoreSymbolId))
     => (C =/=K E andBool apartWhy(facts(Fu, Di, In, At, Sy), C, E) ==K noWhy)
-       orBool apartValued(facts(Fu, Di, In, At, Sy), C, E, keys_list(Sy))
+       orBool apartValued(facts(Fu, Di, In, At, Sy), C, E, unitOfSort(Sy, E, keys_list(Sy)))
        orBool (oneWayWhy(facts(Fu, Di, In, At, Sy), C) ==K noWhy
-               andBool (apartValued(facts(Fu, Di, In, At, Sy), E, E, keys_list(Sy))
+               andBool (apartValued(facts(Fu, Di, In, At, Sy), E, E, unitOfSort(Sy, E, keys_list(Sy)))
                         orBool ((oneValueWhy(facts(Fu, Di, In, At, Sy), E) ==K noWhy
                                  orBool valuedAt(facts(Fu, Di, In, At, Sy), C))
-                                andBool twoApartValued(facts(Fu, Di, In, At, Sy), E, keys_list(Sy), keys_list(Sy)))))
+                                andBool twoApartValued(facts(Fu, Di, In, At, Sy), E, unitOfSort(Sy, E, keys_list(Sy)), unitOfSort(Sy, E, keys_list(Sy))))))
   rule unitClash(_, _, _) => false [owise]
   // apartValued(Fa, F, E, Ds): some D of Ds, of E's result sort and not F, whose term has a value,
   // is apart from F.
@@ -6855,5 +6855,36 @@ module KORE-NATIVE
   syntax KorePattern ::= injWrap(KorePattern, KorePattern) [function, total, symbol(injWrap)]
   rule injWrap(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), V:KorePattern) => `kore'App`(F, Ss, `kore'Patterns`(V, .KorePatterns))
   rule injWrap(_, V:KorePattern) => V [owise]   // evParam passes an injection application only
+
+  // ================================================================ 17. the unit law's symbols
+  //
+  // Section 3's no model under the unit law (unitClash) asks, at a unit-law symbol c with unit e,
+  // apartValued(.., Ds) and twoApartValued(.., Ds, All) over the symbols of the text. Every
+  // disjunct of both conjoins sameResult(Sy, D, E) for the symbol D it reads, so a symbol of
+  // another result sort than e's adds false to the disjunction, and both functions have the same
+  // value on the symbols of e's result sort as on all symbols. unitOfSort(Sy, E, keys_list(Sy)) is
+  // that list, in keys_list's order. Over all symbols twoApartValued read apartValued's walk of
+  // all symbols at each symbol, every operand of andBool and orBool evaluated, so each symbol's
+  // valuedAt and apartWhy were computed once per symbol: a number of applications quadratic in a
+  // text's symbols (a kompiled text's prelude, 94 symbols at k-c58-final, three unit-law symbols:
+  // about 4.4 million applications of section 3's facts before any step). Over the list the walk
+  // is quadratic only in the symbols of e's result sort. The filter is a rule condition, so a
+  // symbol of another sort reaches no valuedAt, and the skip rule is [owise], so the condition is
+  // decided once per symbol.
+  syntax List ::= unitOfSort(Map, KoreSymbolId, List) [function, total, symbol(unitOfSort)]   // symbols, e, keys
+  rule unitOfSort(_, _, .List) => .List
+  rule unitOfSort(Sy, E:KoreSymbolId, ListItem(D:KoreSymbolId) L) => ListItem(D) unitOfSort(Sy, E, L)
+    requires sameResult(Sy, D, E)
+  rule unitOfSort(Sy, E:KoreSymbolId, ListItem(_) L) => unitOfSort(Sy, E, L) [owise]
+  //
+  // unitOf (section 3) read its symbol's attribute List, {At[F]}:>List, in each rule's condition,
+  // after F in_keys(Sy) andBool symHasNamed(At, F, unit): at a symbol with no attributes (no key of
+  // At) the conditions were false by symHasNamed, and the lookup after it, an operand andBool does
+  // not need there, has no value, so a run that evaluated it read an undefined operand. The law is
+  // unchanged: unitUndeclared where the symbol carries unit and every unit attribute names a symbol
+  // declared nowhere (markUnnamed), unitAt otherwise, noUnit where it carries none. unitBy takes
+  // the declaration and the unit attributes once the symbol is known to carry unit, so both lookups
+  // are of keys, and decides the first two cases by the mark, the second by [owise].
+  syntax UnitLaw ::= unitBy(Map, SymDecl, List) [function, total, symbol(unitBy)]   // symbols, the declaration, its unit attributes
 
 endmodule
