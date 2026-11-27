@@ -690,7 +690,7 @@ misunderstanding = "two keys of a map are one key where they are written alike a
 
 [[mutation]]
 id = "c1-set-concat-idempotent"
-misunderstanding = "SET.concat is idempotent where the two sets share an item, S S = S, as the idem attribute is read to state (against kk:t35-set-concat-overlap: the sets are nilpotent, the concatenation of two sets with an item in common has no value, domains.md:705-709, and idem states no value there). native/controls/c63-c1-set-concat-common kills it (the start has no value, done of the empty set; under the mutant the set has a value outside any lookup, which since INTEG-C stands as its object term, so the mutant ends with a final where none is due; before INTEG-C it answered KK-WAVE0-S2-COLL-VALUE)"
+misunderstanding = "SET.concat is idempotent where the two sets share an item, S S = S, as the idem attribute is read to state (against kk:t35-set-concat-overlap: the sets are nilpotent, the concatenation of two sets with an item in common has no value, domains.md:705-709, and idem states no value there). native/controls/c63-c1-set-concat-common kills it (the start has no value, done of the empty set; under the mutant the set has a value outside any lookup, which since INTEG-C stands as its object term, so the mutant ends with a final where none is due; before INTEG-C it answered KK-WAVE0-S2-COLL-VALUE). native/controls/c110-guard-set-concat-overlap kills it too (GUARD-2's scratch run, c110 alone): dec is the single place that refuses a shared item, which KK-GUARDED-FACT's guard relies on (valuesIn sees only values the evaluation built), so this mutation, not one of the guard, is what c110 guards"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule crossed(collSet, kSame, _, _) => decNone"
