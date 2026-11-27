@@ -90,6 +90,24 @@ pub fn sentence_from_str(input: &str) -> Result<Sentence, Error> {
     read_sentence(json_tree::parse(input)?)
 }
 
+/// The attributes a JSON text of the schema's `[Pattern]` holds, as a document's `attributes`
+/// member writes them.
+///
+/// # Errors
+///
+/// Returns an error for malformed JSON, a value that is not an array, or an element that is not a
+/// KORE JSON version 1 term.
+pub fn attributes_from_str(input: &str) -> Result<Attributes, Error> {
+    let node = json_tree::parse(input)?;
+    let kind = node.kind();
+    let nodes = node.into_array().ok_or_else(|| {
+        Error::Shape(format!(
+            "invalid type: {kind}, expected an array of attributes"
+        ))
+    })?;
+    read_attributes(nodes)
+}
+
 /// The JSON node of `definition` (the schema's `Definition`).
 #[must_use]
 pub fn definition_node(definition: &Definition) -> Node {

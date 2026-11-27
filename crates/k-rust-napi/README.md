@@ -267,6 +267,18 @@ each escape sequence of KORE (`\"`, `\\`, `\n`, `\r`, `\t`, `\f`, `\x`, `\u`, `\
 string literals, zeros included, and its `//` and `/* */` comments. A text the lexer refuses, or a
 literal that does not unquote, throws.
 
+`replaceKoreAttributes(definitionText, edits)` returns the KORE definition text with the attribute
+lists the edits name replaced, and every other byte (comments, whitespace, other sentences, other
+lists) as written (`kore::splice`). An edit names the definition's own list (no `module`), a
+module's (`module` alone), or a sentence's, by `module` and `index` (as `KoreDefinition.sentences`
+counts it) or by `module`, the `name` it declares (sort, symbol, alias, imported module) and an
+optional `kind`. Its `attributes` are KORE JSON terms, as `toJson()` gives a list's; the new list
+is printed on one line by k-rust-kore's printer, over the parser's span of the old list, `[`
+through `]`, and the result is parsed again and must read as the definition with exactly those
+lists replaced. A comment inside a replaced list goes with it. A text that does not parse, a
+module or sentence it does not have (named in the error), a name two sentences declare, and two
+edits of one list throw.
+
 `erratumSentences(definitionText, moduleName)` reports the sentences of the module `moduleName`
 and of every module it imports, transitively, that k-rust-kore's errata matcher
 (`kore::errata::matching`, each sentence read in the whole text) names: one

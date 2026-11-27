@@ -17,6 +17,7 @@ pub mod printer;
 pub mod query;
 pub mod search_result;
 pub mod silence;
+pub mod splice;
 pub mod stated_facts;
 pub mod string;
 pub mod validity;

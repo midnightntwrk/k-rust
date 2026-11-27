@@ -33,6 +33,7 @@ import {
   printKoreNative,
   printKoreSentenceNative,
   renumberGeneratedVariablesNative,
+  replaceKoreAttributesNative,
   runFuzzCampaignNative,
   type NativeBackend,
   type NativeDiagnostic,
@@ -3530,6 +3531,38 @@ export interface ErratumSentence {
  */
 export function erratumSentences(definitionText: string, moduleName: string): ErratumSentence[] {
   return erratumSentencesNative(definitionText, moduleName)
+}
+
+/**
+ * One replacement of `replaceKoreAttributes`. The list it names is the definition's own (no
+ * `module`), a module's (`module` alone), or a sentence's of that module, by its `index` among
+ * the module's sentences (from 0, every kind counted, as `KoreDefinition.sentences` counts), or by
+ * the `name` it declares (a sort, a symbol, an alias, or an import's module) and, optionally, its
+ * `kind`. An axiom or a claim declares no name, so it is named by index.
+ */
+export interface KoreAttributeEdit {
+  module?: string
+  index?: number
+  kind?: KoreSentenceKind
+  name?: string
+  /** The new attributes, as `KoreDefinition.toJson()` and `sentences()` give a list's `attributes`. */
+  attributes: KorePattern[]
+}
+
+/**
+ * The KORE definition `definitionText` with the attribute list each edit names replaced by its
+ * `attributes`, printed on one line by k-rust-kore's printer, and every byte outside the replaced
+ * lists, comments and whitespace included, unchanged. The text is parsed once and the result
+ * parsed again, which must read as the definition with exactly those lists replaced. A comment
+ * inside a replaced list goes with it. Throws, naming the module or sentence, where the text does
+ * not parse, an edit names a module or sentence the text does not have (or a name more than one
+ * sentence declares, or a module name declared twice), or two edits name one list.
+ */
+export function replaceKoreAttributes(definitionText: string, edits: KoreAttributeEdit[]): string {
+  return replaceKoreAttributesNative(
+    definitionText,
+    edits.map(({ attributes, ...target }) => ({ ...target, attributes: JSON.stringify(attributes) })),
+  )
 }
 
 /** A term in canonical form (`RunnableDefinition.canonicalTerm`). */
