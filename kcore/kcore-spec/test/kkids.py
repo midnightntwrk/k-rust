@@ -19,7 +19,7 @@ Kinds:
   reg-unlisted   a reading id KCore's Lean emits whose entry has no parameter
   reg-bare       a reason or note cites an entry by a bare t<digits>/c<digits>, not by kk:<dir>
   reg-kind       kind and columns do not occur together, or kind is unknown
-  reg-depart-status    a departure is on a row with no decided status
+  reg-depart-status    a departure lacks a decided default or policy with picks
   reg-columns    columns is not an array of tables, or a column has an unknown field
   reg-source     a column's source is missing, unknown or repeated
   reg-outcome    a column has no nonempty string outcome
@@ -138,7 +138,13 @@ def depart_findings(row, where):
     if row.get("kind") != "depart" or "columns" not in row:
         yield "reg-kind", where
         return
-    if row.get("status") != "decided":
+    if "policy" in row:
+        picks = row.get("picks")
+        choice = ("default" not in row and nonempty(row["policy"])
+                  and isinstance(picks, list) and bool(picks) and all(map(nonempty, picks)))
+    else:
+        choice = nonempty(row.get("default")) and "picks" not in row
+    if row.get("status") != "decided" or not choice:
         yield "reg-depart-status", where
     columns = row["columns"]
     if not isinstance(columns, list):
@@ -223,7 +229,11 @@ for p in reg.get("parameter", []):
         continue
     param_entries.add(d)
     status = p.get("status")
-    picks = ([p["default"]] if "default" in p else []) + p.get("picks", [])
+    picks = [p["default"]] if "default" in p else []
+    if isinstance(p.get("picks", []), list):
+        picks.extend(p.get("picks", []))
+    else:
+        findings.add(("reg-default", entry, where))
     if status == "decided" and not ("default" in p or "policy" in p):
         findings.add(("reg-status", entry, where))
     if status == "undecided" and ("default" in p or "policy" in p):

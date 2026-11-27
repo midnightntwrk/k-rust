@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 mkdir -p "$scratch/texts/sample" "$scratch/cases"
-printf '[[reading]]\nname = "chosen"\n' > "$scratch/texts/sample/entry.toml"
+printf '[[reading]]\nname = "%s"\n' chosen other > "$scratch/texts/sample/entry.toml"
 registry="$scratch/registry.toml"
 expected="$scratch/expected"
 evidence='evidence = "kcore/open-points.toml:1"'
@@ -25,7 +25,7 @@ bad_column() {
 }
 
 decided plain
-row shared 'status = "decided"' 'policy = "by-instance"' 'picks = ["chosen"]' 'kind = "depart"' \
+row shared 'status = "decided"' 'policy = "by-instance"' 'picks = ["chosen", "other"]' 'kind = "depart"' \
     "columns = [$departure, ${departure/llvm/haskell}, $unmeasured,
       { source = \"kompile\", outcome = \"chosen\", relation = \"agrees\", evidence = \"kcore/open-points.toml\" },
       { source = \"krust\", outcome = \"open\", relation = \"unsettled\", $evidence }]"
@@ -37,6 +37,13 @@ decided unknown-kind 'kind = "other"' "columns = [$departure]"
 expect reg-kind unknown-kind
 row undecided 'status = "undecided"' 'kind = "depart"' "columns = [$departure]"
 expect reg-depart-status undecided
+row no-picks 'status = "decided"' 'policy = "by-instance"' 'kind = "depart"' "columns = [$departure]"
+expect reg-depart-status no-picks
+decided two-choices 'policy = "by-instance"' 'picks = ["chosen", "other"]' 'kind = "depart"' "columns = [$departure]"
+expect reg-depart-status two-choices
+row scalar-picks 'status = "decided"' 'policy = "by-instance"' 'picks = "chosen"' 'kind = "depart"' "columns = [$departure]"
+expect reg-depart-status scalar-picks
+expect reg-default scalar-picks
 decided scalar 'kind = "depart"' 'columns = "text"'
 expect reg-columns scalar
 decided none-depart 'kind = "depart"' "columns = [$unmeasured]"
