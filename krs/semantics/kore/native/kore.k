@@ -5044,23 +5044,66 @@ module KORE-NATIVE
   // (domains.md:1763-1765). The sentence speaks at every index, the index bounding the search, and T
   // occurs in S only at indices from 0 to n, n the length (kk:t185-find-empty-needle (2)). So at
   // I > n no occurrence is at or after I: -1 at every needle, the empty one included
-  // (kk:t172-find-out-of-range, settled). At I = n the length is no point of its own
-  // (kk:t245-rfind-direction (4)): the empty T occurs at n, so n, and any other T at no index at or
-  // after n, so -1 (at the empty S, findString("", "", 0) = 0, t245 (5)). These are values, not the
-  // host's findString, whose behaviour past the end is no sentence's. At I < 0,
-  // kk:t184-find-negative-index (settled from-start: the first occurrence, as at 0) is not yet
-  // computed here: ticketFindNeg. The empty needle at an index of S, 0 <= I < n, is
-  // kk:t185-find-empty-needle's, settled at I, and not yet computed here: ticketStrEmptyNeedle.
-  rule findDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(I))) => h2Open(ticketFindNeg()) requires I <Int 0
+  // (kk:t172-find-out-of-range, settled). These are values, not the host's findString, whose
+  // behaviour past the end is no sentence's.
+  //   - I = n, T not empty: no occurrence of a non-empty T starts at n, nor after it, so -1 under
+  //     every reading of the length.
+  //   - I = n, T empty: kk:t245-rfind-direction's length point, whether the empty string occurs at
+  //     index n. It is one choice, shared by every application it fixes (searchAtLength, below), not
+  //     a silence at each: an interpretation that has "" occur at n for findString and not for
+  //     countAllOccurrences breaks the equations relating them (domains.md:1896, 1904, 1915) at
+  //     ("", ""). Decided rest (KCore's staged row search-at-length, not yet a native/DEFAULTS.toml
+  //     row): findString(S, "", n) is the interpretation's, for every S, ("", "", 0) included.
+  //   - I < 0: kk:t184-find-negative-index. Read as a bound, the first occurrence at or after a
+  //     negative index is the first from 0; read as an index, a negative one names no position and
+  //     the search none. The text does not fix one interpretation's value against the other's, and
+  //     the decision is rest (KCore's staged row find-negative-index, not yet a DEFAULTS row): each
+  //     interpretation gives its own value or none, and the application stays (h2Rest). The
+  //     alternatives, taken (MUTATIONS.toml): t184-from-start-taken (the answer at 0, h2From) and
+  //     t184-no-value-taken (h2None). findChar takes the same answer through its equation (1891,
+  //     findCharDom).
+  // The empty needle at an index of S, 0 <= I < n, is kk:t185-find-empty-needle's, settled at I,
+  // and not yet computed here: ticketStrEmptyNeedle.
+  rule [t184-find-negative-rest]: findDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(I))) => h2Rest requires I <Int 0
   rule findDom(ListItem(hStr(S)) ListItem(hStr(_)) ListItem(hInt(I))) => h2Val(-1)
     requires I >Int lengthString(S)
-  rule findDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I))) => h2Val(I)
+  rule findDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I))) => findAtLength(searchAtLength(), I)
     requires I ==Int lengthString(S) andBool T ==String ""
   rule findDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I))) => h2Val(-1)
     requires I ==Int lengthString(S) andBool T =/=String ""
   rule findDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I))) => h2Open(ticketStrEmptyNeedle())
     requires I >=Int 0 andBool I <Int lengthString(S) andBool T ==String ""
   rule findDom(_) => h2In [owise]
+  // The length point (kk:t245-rfind-direction (4), (5)), one choice for every application it fixes:
+  // whether the empty string occurs at index n, n the length. Its readings: occurs-at-length (the
+  // text: "" occurs at every index 0 to n, kk:t185-find-empty-needle (2)), not-at-length ("" occurs
+  // at the indices of S alone, 0 to n - 1), un-rebased-offset (findString(S, "", n) is 0 at every S,
+  // a value no sentence gives at n > 0), and rest. What each fixes here: findString(S, "", n), n or
+  // -1 (0 under un-rebased-offset); rfindString(S, "", I) at I >= n, the last index at or before I
+  // where "" occurs (rfind's decided direction), n or n - 1 (which is -1 at the empty S, where ""
+  // occurs at no index of S). Decided rest (KCore's staged row search-at-length, not yet a
+  // native/DEFAULTS.toml row): no interpretation's choice is every interpretation's, so each
+  // application stays (h2Rest). The readings, taken (MUTATIONS.toml), each one edit of this rule:
+  // t245-length-occurs-at-length-taken, t245-length-not-at-length-taken and
+  // t245-length-un-rebased-offset-taken (which names no rfind value: rfind stays a residual).
+  // countAllOccurrences(S, "") and the replacements at the empty needle are fixed by the same
+  // choice and are not read here (ticketCountEmpty, ticketStrEmptyNeedle).
+  syntax LenPick ::= "lenOccurs" [symbol(lenOccurs)]
+                   | "lenNotAt"  [symbol(lenNotAt)]
+                   | "lenOffset" [symbol(lenOffset)]
+                   | "lenRest"   [symbol(lenRest)]
+  syntax LenPick ::= searchAtLength() [function, total, symbol(searchAtLength)]
+  syntax HDom ::= findAtLength(LenPick, Int)  [function, total, symbol(findAtLength)]    // the reading, n
+                | rfindAtLength(LenPick, Int) [function, total, symbol(rfindAtLength)]   // the reading, n
+  rule [t245-search-at-length-rest]: searchAtLength() => lenRest
+  rule findAtLength(lenOccurs, N) => h2Val(N)
+  rule findAtLength(lenNotAt, _) => h2Val(-1)
+  rule findAtLength(lenOffset, _) => h2Val(0)
+  rule findAtLength(lenRest, _) => h2Rest
+  rule rfindAtLength(lenOccurs, N) => h2Val(N)
+  rule rfindAtLength(lenNotAt, N) => h2Val(N -Int 1)
+  rule rfindAtLength(lenOffset, _) => h2Rest
+  rule rfindAtLength(lenRest, _) => h2Rest
   // kk:t175-replace-negative-count, parameter replace-negative-count, decided default no-value:
   // replace has no value at a negative count. The alternatives: some-value (t175-some-value-taken,
   // ticketStrUnnamed) and rest (t175-rest-taken, ticketReplaceNeg). The empty needle at a positive
@@ -5091,7 +5134,8 @@ module KORE-NATIVE
   // domain is findString's at I: an index of S, 0 <= I < the length, the needle being one character
   // and never empty. Off it the values are findString's, and findDom gives them: at I >= n, -1, every
   // findString of the equation being -1 at a needle not empty (kk:t172-find-out-of-range (4)); at
-  // I < 0, ticketFindNeg.
+  // I < 0, t184's decided rest ([t184-find-negative-rest]): every findString of the equation is at
+  // the one negative index, so the point is findString's, and the application stays a residual.
   rule findCharDom(ListItem(hStr(_)) ListItem(hStr(T)) ListItem(hInt(_))) => h2Val(-1) requires T ==String ""
   rule findCharDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I))) => findDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I)))
     requires T =/=String ""
