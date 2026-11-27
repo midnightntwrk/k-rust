@@ -68,8 +68,8 @@ quote = '''  rule replaceFirst(Source:String, ToReplace:String, Replacement:Stri
 
 [[note]]
 implementation = "llvm"
-text = "LLVM's hook_STRING_find (llvm-backend runtime/strings/strings.cpp:105-111 at v0.1.140, the backend K 7.1.337 pins) gives no value at a negative index: findString(\"abc\", \"c\", -1) throws std::invalid_argument (\"Arg too large for int64_t\"), measured on K 7.1.337 (/artifacts/kcore-rows/evidence-measured.md case 33). A divergence from the ruling's 2."
+text = "LLVM's hook_STRING_find (llvm-backend runtime/strings/strings.cpp:105-111 at v0.1.140, the backend K 7.1.337 pins) gives no value at a negative index: findString(\"abc\", \"c\", -1) throws std::invalid_argument (\"Arg too large for int64_t\"), measured on K 7.1.337 (HOOKPROBE case 33, raw outputs in crates/k-rust/tests/fixtures/reference/hooks/evidence-*). A divergence from the ruling's 2."
 
 [[note]]
 implementation = "haskell"
-text = "Haskell's evalFind (kore/src/Kore/Builtin/String.hs:285-302) gives 2 at findString(\"abc\", \"c\", -1), measured on K 7.1.337 (/artifacts/kcore-rows/evidence-measured.md case 33): it agrees with the ruling there."
+text = "Haskell's evalFind (kore/src/Kore/Builtin/String.hs:285-302) gives 2 at findString(\"abc\", \"c\", -1), measured on K 7.1.337 (HOOKPROBE case 33, raw outputs in crates/k-rust/tests/fixtures/reference/hooks/evidence-*): it agrees with the ruling there."

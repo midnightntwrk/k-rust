@@ -51,7 +51,7 @@ quote = 'rule findChar(S1:String, S2:String, I:Int) => #if findString(S1, substr
 
 [[note]]
 implementation = "llvm"
-text = "LLVM's hook_STRING_find (llvm-backend runtime/strings/strings.cpp:105-111 at v0.1.140, the backend K 7.1.337 pins) gives -1 wherever the index is at or past the haystack's length, before any search: so -1 at every I > n and every needle, the empty needle included (measured on K 7.1.337: findString(\"abc\", \"c\", 5) = -1, /artifacts/kcore-rows/evidence-measured.md case 01). It agrees with the ruling past n. At a negative index, kk:t184-find-negative-index's point, it gives no value: it throws std::invalid_argument (\"Arg too large for int64_t\"; measured, case 33), where the text gives the first occurrence."
+text = "LLVM's hook_STRING_find (llvm-backend runtime/strings/strings.cpp:105-111 at v0.1.140, the backend K 7.1.337 pins) gives -1 wherever the index is at or past the haystack's length, before any search: so -1 at every I > n and every needle, the empty needle included (measured on K 7.1.337: findString(\"abc\", \"c\", 5) = -1, HOOKPROBE case 01, raw outputs in crates/k-rust/tests/fixtures/reference/hooks/evidence-*). It agrees with the ruling past n. At a negative index, kk:t184-find-negative-index's point, it gives no value: it throws std::invalid_argument (\"Arg too large for int64_t\"; measured, case 33), where the text gives the first occurrence."
 
 [[note]]
 implementation = "haskell"
