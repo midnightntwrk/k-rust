@@ -1127,9 +1127,10 @@ fn an_answer_whose_set_or_map_shares_an_element_has_no_value() {
             dir.join(&script),
             format!(
                 "req=$(cat)\ncase \"$req\" in\n  *'\"$text\":\"fail\"'*) printf '%s\\n' \
-                 '{{\"end\": \"rejected\", \"refused\": {{\"end\": \"failed\", \"reason\": \
-                 \"{reason}\"}}}}' ;;\n  *) printf '%s\\n' '{{\"end\": \"final\", \"cells\": \
-                 {{\"seen\": \"{seen}\", \"env\": \"{env}\"}}}}' ;;\nesac\n"
+                 '{{\"end\": \"rejected\", \"readings\": [], \"refused\": {{\"end\": \
+                 \"failed\", \"reason\": \"{reason}\"}}}}' ;;\n  *) printf '%s\\n' '{{\"end\": \
+                 \"final\", \"readings\": [], \"cells\": {{\"seen\": \"{seen}\", \"env\": \
+                 \"{env}\"}}}}' ;;\nesac\n"
             ),
         )
         .unwrap();
