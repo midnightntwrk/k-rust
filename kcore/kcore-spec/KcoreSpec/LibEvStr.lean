@@ -9,7 +9,8 @@
   - Function form (`FnEqn`), for every H: `fnB2S` (1787, 1788 `Bool2String`), `fnS2B` (1793, 1794
     `String2Bool`), `fnNeStr` (1867 `=/=String`), `fnLeStr`, `fnGtStr`, `fnGeStr` (1887 to 1889),
     `fnCharNone` (1892, 1894: `findChar`, `rfindChar` at the empty set of characters),
-    `fnCountNone` (1896), `fnRepFirst`, `fnRepFirstNone` (1901, 1904), `fnReplace` (1911).
+    `fnCountNone` (1896), `fnRepFirst`, `fnRepFirstNone` (1901, 1904).
+  - `fnReplace` (1911) at substitutions with a nonempty needle, or with a nonempty source and count ≤ 1.
   - Function form under a condition on H: `fnReplaceAll` (1917, `replaceAllEq`), `fnRfindChar`
     (1893, `rfindCharEq`). Off the silent points both sides are `hook`'s; at a silent point of the
     left side the condition is the sentence.
@@ -234,8 +235,7 @@ theorem st_hv_substr (a : String) (i j : Int) (h1 : ¬ (0 < i ∧ i = j ∧ j < 
     c.hv stringSubstr [foS a, int i, int j] = some (strV ((a.toList.drop i.toNat).take (j - i).toNat)) := by
   refine hv_of_value ?_
   show some ((KStr.substrString a.toList i j).map strV) = _
-  unfold KStr.substrString KStr.substr
-  simp only [h1, h2, and_self, ↓reduceIte, Option.map_some]
+  rw [KStr.substrString_of_bounds h2]; rfl
 
 theorem st_hv_replaceFirst (a b r : String) :
     c.hv stringReplaceFirst [foS a, foS b, foS r] = some (strV (KStr.replaceFirst a.toList b.toList r.toList)) :=
@@ -337,10 +337,8 @@ theorem st_hv_substr_pre (x : List Char) (p : Nat) (hp : p ≤ x.length) :
     (KStr.substrString y i j).map strV) = _
   rw [st_asStr]
   show some ((KStr.substrString x 0 p).map strV) = _
-  have h1 : ¬ ((0 : Int) < 0 ∧ (0 : Int) = p ∧ (p : Int) < x.length) := by omega
   have h2 : (0 : Int) ≤ 0 ∧ (0 : Int) ≤ p ∧ (p : Int) ≤ x.length := by omega
-  unfold KStr.substrString KStr.substr
-  simp only [h1, h2, ↓reduceIte]
+  rw [KStr.substrString_of_bounds h2]
   congr 3
 
 /-- `substrString(S, q, lengthString(S))` at a position: the characters from `q` on. -/
@@ -351,10 +349,9 @@ theorem st_hv_substr_suf (x : List Char) (q : Nat) (hq : q ≤ x.length) :
     (KStr.substrString y i j).map strV) = _
   rw [st_asStr]
   show some ((KStr.substrString x q x.length).map strV) = _
-  have h1 : ¬ ((0 : Int) < q ∧ (q : Int) = x.length ∧ (x.length : Int) < x.length) := by omega
   have h2 : (0 : Int) ≤ q ∧ (q : Int) ≤ x.length ∧ (x.length : Int) ≤ x.length := by omega
-  unfold KStr.substrString KStr.substr
-  simp only [h1, h2, and_self, ↓reduceIte, Option.map_some, Int.toNat_natCast]
+  rw [KStr.substrString_of_bounds h2]
+  simp only [Option.map_some, Int.toNat_natCast]
   rw [List.take_of_length_le (by simp only [List.length_drop]; omega)]
 
 end
@@ -444,12 +441,13 @@ def fnReplace : FnEqn :=
       .app stringReplace [.app stringSubstr [.var 0, .app intAdd [stFind 0 1, .app stringLength [.var 1]],
         .app stringLength [.var 0]], .var 1, .var 2, .app intSub [.var 3, intT 1]]]⟩
 
-theorem fnReplace_holds {c : Semantics} (hs : c.shapesOK = true) : fnReplace.Holds c := by
-  intro σ hσ hreq hm
-  obtain ⟨a, ha⟩ := st_string_at hs hσ 0 (n := "VarSource") rfl
-  obtain ⟨b, hb⟩ := st_string_at hs hσ 1 (n := "VarToReplace") rfl
+theorem fnReplace_holds {c : Semantics} (hs : c.shapesOK = true) (σ : Subst) {a b : String} {k : Int}
+    (ha : σ.lookup 0 = some (foS a)) (hb : σ.lookup 1 = some (foS b)) (hk : σ.lookup 3 = some (int k))
+    (hd : b.toList ≠ [] ∨ (a.toList ≠ [] ∧ k ≤ 1))
+    (hσ : ∀ i p, fnReplace.av[i]? = some p → ∃ v, σ.lookup i = some v ∧ c.sortOf v = some p.2)
+    (hreq : ∀ q, fnReplace.req = some q → val c σ q = some (bool true))
+    (hm : FnEqn.Matches c σ fnReplace.vars.length fnReplace.pats) : val c σ fnReplace.lhs = val c σ fnReplace.rhs := by
   obtain ⟨r, hr⟩ := st_string_at hs hσ 2 (n := "VarReplacement") rfl
-  obtain ⟨k, hk⟩ := int_at hs hσ 3 (n := "VarCount") rfl
   obtain ⟨h4, -, h5, -, h6, -, h7, -, -⟩ := hm
   have h4' : σ.lookup 4 = some (foS a) := st_arg h4 ha
   have h5' : σ.lookup 5 = some (foS b) := st_arg h5 hb
@@ -465,7 +463,7 @@ theorem fnReplace_holds {c : Semantics} (hs : c.shapesOK = true) : fnReplace.Hol
   obtain ⟨v1, v2⟩ := st_val_around (c := c) ha hb hocc
   have hR : σ.lookup 2 = some (strV r.toList) := by rw [st_foS_strV]; exact hr
   have hl : val c σ fnReplace.lhs = some (strV (KStr.replaceN b.toList r.toList k.toNat a.toList)) := by
-    fq_eval [fnReplace, h4', h5', h6', h7', fo_hv_stringReplace a b r (k := k) (by omega)]
+    fq_eval [fnReplace, h4', h5', h6', h7', fo_hv_stringReplace a b r (k := k) (by omega) hd]
   rw [hl]
   show _ = val c σ (.app stringConcat [.app stringConcat [_, .var 2], .app stringReplace [_, .var 1, .var 2, _]])
   simp only [val, valList, allSome] at v1 v2 ⊢
@@ -474,15 +472,34 @@ theorem fnReplace_holds {c : Semantics} (hs : c.shapesOK = true) : fnReplace.Hol
   have hrep : c.hv stringReplace [strV (a.toList.drop (p + b.toList.length)), strV b.toList, strV r.toList,
       int (k - 1)] =
       some (strV (KStr.replaceN b.toList r.toList (k - 1).toNat (a.toList.drop (p + b.toList.length)))) := by
-    rw [st_foS_strV, st_foS_strV, st_strV_foS, fo_hv_stringReplace _ b r (by omega), String.toList_ofList]
+    have htail : b.toList ≠ [] ∨ ((a.toList.drop (p + b.toList.length)) ≠ [] ∧ k - 1 ≤ 1) := by
+      by_cases h : b.toList = []
+      · obtain ⟨ha', hk'⟩ := hd.resolve_left (not_not_intro h)
+        have hp : p = 0 := by
+          rw [h, st_occ_nil] at hocc
+          simpa [KStr.positions, List.range_succ_eq_map] using hocc.symm
+        exact Or.inr ⟨by simpa [h, hp] using ha', by omega⟩
+      · exact Or.inl h
+    rw [st_foS_strV, st_foS_strV, st_strV_foS, fo_hv_stringReplace _ b r (by omega)
+      (by simpa only [String.toList_ofList] using htail), String.toList_ofList]
   simp only [val, hR, hB, hk, intT, dv_int, Option.bind_some, Option.map_some, hv_intSub, hrep, st_hv_concat']
   have hkn : k.toNat = (k - 1).toNat + 1 := by omega
   rw [hkn, KStr.replaceN, st_firstAt, hocc]
 
+/-- Equation 1911 at valuations representing a substitution in its domain of agreement.
+For a nonempty needle this includes the empty source. For an empty needle the source must
+be nonempty and the positive count at most one. -/
 theorem fnReplace_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (ad : KoreAML.AxiomDecl)
-    (hp : ad.ax.pattern = fnReplace.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv]) :
-    EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  FnEqn.entailed_reg h fnReplace (by decide_registry c) (by rfl) (fnReplace_holds hs) ad hp hsv
+    (hp : ad.ax.pattern = fnReplace.patR c.registryNames) (hsv : ad.ax.sortVars = [KoreAML.Rv])
+    {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γ c) (e : Valuation M)
+    (σ : Subst) {a b : String} {k : Int} (ha : σ.lookup 0 = some (foS a)) (hb : σ.lookup 1 = some (foS b))
+    (hk : σ.lookup 3 = some (int k)) (hd : b.toList ≠ [] ∨ (a.toList ≠ [] ∧ k ≤ 1))
+    (hσ : ∀ i p, fnReplace.av[i]? = some p → ∃ v, σ.lookup i = some v ∧ c.sortOf v = some p.2)
+    (hag : ∀ i v, i < fnReplace.av.length → σ.lookup i = some v → ∀ m,
+      m = e.evalEvar ((KoreAML.tableOf ad.ax.sortVars ad.ax.pattern).ev (vkey c fnReplace.av i)) ↔
+        (den c v).interpret I e m) : ∀ m, (KoreAML.trAxiom [] [] ad).pat.interpret I e m :=
+  fnReplace.entailed_at_subst h (by rfl) ad (hp.trans (FnEqn.pattern_reg c (by decide_registry c)).symm)
+    hsv hI e σ hσ hag (fnReplace_holds hs σ ha hb hk hd hσ)
 
 /-! ## The last position of a filter of `0 … n - 1` -/
 
@@ -578,7 +595,7 @@ theorem fnReplaceAll_holds {c : Semantics} (hs : c.shapesOK = true) (hc : c.repl
       refine hv_of_value ?_
       show some ((KStr.replaceAll a.toList b.toList r.toList).map strV) = _
       simp only [KStr.replaceAll, KStr.countAll, hne, Bool.false_eq_true, ↓reduceIte, Option.map_some]
-    rw [hall, hcount, Option.bind_some, fo_hv_stringReplace a b r (by omega)]
+    rw [hall, hcount, Option.bind_some, fo_hv_stringReplace a b r (by omega) (Or.inl (by simp [hbe]))]
     simp
 
 theorem fnReplaceAll_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (hc : c.replaceAllEq)

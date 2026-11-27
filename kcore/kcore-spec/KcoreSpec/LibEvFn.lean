@@ -183,27 +183,27 @@ def Holds (c : Semantics) (E : FnEqn) : Prop :=
 
 end FnEqn
 
-/-- **A library equation in the function form that holds of the values is entailed at values.**
-For a semantics meeting `coreOK` and an equation `E` with `FnEqn.Holds`: the translation of any
-axiom declaration whose pattern is `E`'s, over the one sort variable `R` and with each variable
-of `E` free in it, holds in every model of `Γ c` at every valuation that sends the axiom's free
-element variables to values. -/
-theorem FnEqn.entailed {c : Semantics} (h : c.coreOK = true) (E : FnEqn) (ht : E.typed c = true)
-    (hE : E.Holds c) (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = E.pattern c)
-    (hsv : ad.ax.sortVars = [KoreAML.Rv])
-    (hfv : ∀ i, i < E.av.length → vkey c E.av i ∈ KoreAML.freeOf [] ad.ax.pattern) :
-    EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat := by
-  intro M _ I hI e hat m
+/-- The translated equation holds at a valuation denoting the values in σ when the equation
+holds at that substitution. This also applies to equations with a restricted domain. -/
+theorem FnEqn.entailed_at_subst {c : Semantics} (h : c.coreOK = true) (E : FnEqn) (ht : E.typed c = true)
+    (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = E.pattern c) (hsv : ad.ax.sortVars = [KoreAML.Rv])
+    {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γ c) (e : Valuation M)
+    (σ : Subst) (hσ : ∀ i p, E.av[i]? = some p → ∃ v, σ.lookup i = some v ∧ c.sortOf v = some p.2)
+    (hag : ∀ i v, i < E.av.length → σ.lookup i = some v → ∀ m,
+      m = e.evalEvar ((KoreAML.tableOf ad.ax.sortVars ad.ax.pattern).ev (vkey c E.av i)) ↔ (den c v).interpret I e m)
+    (hE : (∀ q, E.req = some q → val c σ q = some (bool true)) → FnEqn.Matches c σ E.vars.length E.pats →
+      val c σ E.lhs = val c σ E.rhs) :
+    ∀ m, (KoreAML.trAxiom [] [] ad).pat.interpret I e m := by
+  intro m
   obtain ⟨hok, hsr, -, hg, -, -, -, -, hno⟩ := hypSound_of_core h
   haveI : OvlOK c := hno
   have hsc := sortCtx_of_all hok hsr (OvlOK.ovlCase hno)
   have hD := defOK hI
   have hc := sat_sigItem hI (sig_ceilDef (c := c))
   simp only [FnEqn.typed, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, beq_iff_eq] at ht
-  obtain ⟨⟨⟨⟨⟨hsR, hvR⟩, htl⟩, htr⟩, htp⟩, htq⟩ := ht
+  obtain ⟨⟨⟨⟨⟨hsR, _⟩, htl⟩, htr⟩, htp⟩, htq⟩ := ht
   have hnum : ∀ {s : Srt}, s < nRegSorts → s < nRegSorts + c.sortNames.length :=
     fun hs => Nat.lt_of_lt_of_le hs (Nat.le_add_right _ _)
-  obtain ⟨σ, hσ, hag⟩ := fq_subst h hI E.av hvR ad.ax hfv e hat
   unfold KoreAML.trAxiom
   dsimp only
   generalize htb : KoreAML.tableOf ad.ax.sortVars ad.ax.pattern = t at hag ⊢
@@ -331,7 +331,7 @@ theorem FnEqn.entailed {c : Semantics} (h : c.coreOK = true) (E : FnEqn) (ht : E
         · rw [hne]
         · exact absurd ⟨hq1, (hT1 _).mpr rfl⟩
             (dom_apart hI hdist hw hT hne e _)
-    have heq := hE σ hσ hreq (hmatch E.pats E.vars.length a htp hins)
+    have heq := hE hreq (hmatch E.pats E.vars.length a htp hins)
     rw [KoreAML.tr, KoreAML.interp_sEquals hD hc (hτ t e) hRv hτsort hR]
     refine ⟨(KoreAML.interp_inhOf_of hRv).mp ha, fun b hb => ?_⟩
     rw [(hDV E.lhs _ htl).1 b, heq, ← (hDV E.rhs _ htr).1 b, KoreAML.tr]
@@ -341,6 +341,23 @@ theorem FnEqn.entailed {c : Semantics} (h : c.coreOK = true) (E : FnEqn) (ht : E
       KoreAML.sTop (KoreAML.trSort t (srtOf c E.s)) from by rw [KoreAML.tr]]
     rw [KoreAML.interp_sTop hD (by rw [trSort_srtOf_twoT]; rfl), KoreAML.interp_inhOf_of (hτ t e)]
     exact ⟨fun h' => ⟨h', hb⟩, And.left⟩
+
+/-- **A library equation in the function form that holds of the values is entailed at values.**
+For a semantics meeting `coreOK` and an equation `E` with `FnEqn.Holds`: the translation of any
+axiom declaration whose pattern is `E`'s, over the one sort variable `R` and with each variable
+of `E` free in it, holds in every model of `Γ c` at every valuation that sends the axiom's free
+element variables to values. -/
+theorem FnEqn.entailed {c : Semantics} (h : c.coreOK = true) (E : FnEqn) (ht : E.typed c = true)
+    (hE : E.Holds c) (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = E.pattern c)
+    (hsv : ad.ax.sortVars = [KoreAML.Rv])
+    (hfv : ∀ i, i < E.av.length → vkey c E.av i ∈ KoreAML.freeOf [] ad.ax.pattern) :
+    EntailsAtValues c ad (KoreAML.trAxiom [] [] ad).pat := by
+  intro M _ I hI e hat m
+  have hav := ht
+  simp only [FnEqn.typed, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, beq_iff_eq] at hav
+  obtain ⟨⟨⟨⟨⟨_, hvR⟩, _⟩, _⟩, _⟩, _⟩ := hav
+  obtain ⟨σ, hσ, hag⟩ := fq_subst h hI E.av hvR ad.ax hfv e hat
+  exact E.entailed_at_subst h ht ad hp hsv hI e σ hσ hag (hE σ hσ) m
 
 /-! ## Over the registry's names -/
 

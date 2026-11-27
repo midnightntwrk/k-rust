@@ -17,23 +17,23 @@
     clause, and no condition over a variable the patterns leave open, `fnFun_clauses`).
   - Hooked functional (`fun_entailed`, `funS_entailed`, `fun_indices`): the class's 61 sentences
     `\exists{R}(Val:s, \equals{s, R}(Val:s, f(K0:s0, …)))` whose symbol is an interpreted hooked
-    symbol (`LibEv.functional_ev`). 58 are of symbols that are not partial, for every H; 3, of
-    `countAllOccurrences` (210), `replaceAll` (349) and `substrString` (369), which `hook` leaves
+    symbol (`LibEv.functional_ev`). 59 are of symbols that are not partial, for every H; 2, of
+    `countAllOccurrences` (210) and `replaceAll` (349), which `hook` leaves
     without a value at points where the library's text declares them `total` (`totalSilentKeys`),
     for every H meeting `silentTotal`, the first conjunct of `libAdmitted` (`funS_entailed`;
     `funS_lib` at `HookParams.lib`).
   - Collection law (`laws_entailed`, `law_indices`): associativity and the two units of `_List_`,
     `_Map_`, `_Set_` (LibEvLaw.lean), the nine sentences of the class.
-  - Library (`lib_entailed`, `libSet_entailed`, `libA_entailed`, `lib_indices`): 100 of the
+  - Library (`lib_entailed`, `libSet_entailed`, `libA_entailed`, `lib_indices`): 99 of the
     class's 101. The sixteen predicate equations of `==Int`, `=/=Int`, `==K`, `=/=K`
-    (`pred_entailed`); 74 term and function equations, each by its own theorem (`evN`), those of
+    (`pred_entailed`); 73 term and function equations, each by its own theorem (`evN`), those of
     STRING-COMMON among them (domains.md 1787 to 1925: `Bool2String`, `String2Bool`, the String
     comparisons, `findChar` and `rfindChar` at the empty set of characters, `countAllOccurrences`
     where the needle does not occur, `replaceFirst`, `replace`, `S1 ==K S2`); the eight Bool
     predicate sentences over set variables (422 to 425, 430, 431, 436, 437), entailed at set
     values (`EntailsAtSetValues`); and 857 (`replaceAll`, 1917) and 864 (`rfindChar`, 1893), for
     every H meeting `libAdmitted` (`libA_entailed`; `ev857_lib`, `ev864_lib` at `HookParams.lib`).
-    The 101st, 554 (`countAllOccurrences`' second equation, 1898), is refuted with the class's 210
+    Sentence 855 holds on the restricted substitutions of ev855. Sentence 554 (`countAllOccurrences`' second equation, 1898), is refuted with the class's 210
     for every H (test/TieKkCountEmpty.lean `s554_210_refuted`).
 -/
 import RefKk.CoreOK
@@ -124,12 +124,12 @@ theorem fnFun_at_values (H : HookParams) : ∀ ad ∈ fnFunText, EntailsAtValues
 
 /-! ## Hooked functional (61) -/
 
-/-- The indices of the 58 sentences of symbols that are not partial. -/
+/-- The indices of the 59 sentences of symbols that are not partial. -/
 -- kk/tie-data.py: BEGIN funIdx
 def funIdx : List Nat :=
   [45, 46, 51, 64, 66, 67, 68, 69, 70, 71, 72, 74, 75, 76, 77, 81, 83, 84, 85, 86, 87, 88, 89, 90, 91,
    92, 93, 94, 95, 96, 97, 98, 102, 110, 111, 112, 113, 114, 115, 116, 117, 118, 120, 122, 123, 246,
-   266, 307, 312, 320, 321, 332, 342, 348, 350, 358, 359, 360]
+   266, 307, 312, 320, 321, 332, 342, 348, 350, 358, 359, 360, 369]
 -- kk/tie-data.py: END funIdx
 
 /-- The sentences, in text order. -/
@@ -139,19 +139,19 @@ noncomputable def funText : List AxiomDecl := U.all.filter fun ad => funIdx.cont
 theorem fun_indices : funText.map (·.index) =
     [45, 46, 51, 64, 66, 67, 68, 69, 70, 71, 72, 74, 75, 76, 77, 81, 83, 84, 85, 86, 87, 88, 89, 90, 91,
      92, 93, 94, 95, 96, 97, 98, 102, 110, 111, 112, 113, 114, 115, 116, 117, 118, 120, 122, 123, 246,
-     266, 307, 312, 320, 321, 332, 342, 348, 350, 358, 359, 360] := by
+     266, 307, 312, 320, 321, 332, 342, 348, 350, 358, 359, 360, 369] := by
   decide +kernel
 -- kk/tie-data.py: END funIndices
 
-/-- The indices of the 3 sentences of symbols of `totalSilentKeys`. -/
+/-- The indices of the 2 sentences of symbols of `totalSilentKeys`. -/
 -- kk/tie-data.py: BEGIN funSIdx
-def funSIdx : List Nat := [210, 349, 369]
+def funSIdx : List Nat := [210, 349]
 -- kk/tie-data.py: END funSIdx
 
 noncomputable def funSText : List AxiomDecl := U.all.filter fun ad => funSIdx.contains ad.index
 
 -- kk/tie-data.py: BEGIN funSIndices
-theorem funS_indices : funSText.map (·.index) = [210, 349, 369] := by decide +kernel
+theorem funS_indices : funSText.map (·.index) = [210, 349] := by decide +kernel
 -- kk/tie-data.py: END funSIndices
 
 /-- The name of the symbol a sentence of the form `\exists{R}(Val, \equals{s, R}(Val, f(…)))`
@@ -188,7 +188,7 @@ theorem fun_trS : (funText ++ funSText).all (fun ad => decide ((trS ad).pat = (t
   decide +kernel
 
 /-- **Ev for the `functional` sentences of the interpreted symbols that are not partial**: each of
-the 58 holds in every model of Γ at every valuation sending its variables to values, for every H. -/
+the 59 holds in every model of Γ at every valuation sending its variables to values, for every H. -/
 theorem fun_entailed (H : HookParams) : ∀ ad ∈ funText, EntailsAtValues (cH H) ad (trS ad).pat := by
   intro ad had
   rw [of_decide_eq_true (List.all_eq_true.mp fun_trS ad (List.mem_append_left _ had))]
@@ -204,8 +204,7 @@ theorem fun_entailed (H : HookParams) : ∀ ad ∈ funText, EntailsAtValues (cH 
     exact LibEv.functional_ev (coreOKH H) (shapesOKH H) (List.mem_of_find?_eq_some hfind) (Or.inl hpar) hreg ad hp
       hsv
 
-/-- **Ev for the `functional` sentences of `countAllOccurrences`, `replaceAll` and
-`substrString`**, for every H under which `silentTotal` holds. -/
+/-- **Ev for the `functional` sentences of `countAllOccurrences` and `replaceAll`**, for every H under which `silentTotal` holds. -/
 theorem funS_entailed (H : HookParams) (ht : (cH H).silentTotal) :
     ∀ ad ∈ funSText, EntailsAtValues (cH H) ad (trS ad).pat := by
   intro ad had
@@ -322,7 +321,7 @@ theorem pred_entailed (H : HookParams) : ∀ ad ∈ predText, EntailsAtValues (c
     obtain ⟨x, -, rfl⟩ := hE
     exact LibEv.kEqPred_ev (coreOKH H) x.1 x.2.1 x.2.2 ad hp hsv
 
-/-! ## Library: term and function equations (74) -/
+/-! ## Library: term and function equations (73) -/
 
 theorem ev449 (H : HookParams) : EntailsAtValues (cH H) U.ax449 (trS U.ax449).pat := by
   rw [(by decide +kernel : (trS U.ax449).pat = (trAxiom [] [] U.ax449).pat)]
@@ -598,9 +597,17 @@ theorem ev850 (H : HookParams) : EntailsAtValues (cH H) U.ax850 (trS U.ax850).pa
   rw [(by decide +kernel : (trS U.ax850).pat = (trAxiom [] [] U.ax850).pat)]
   exact LibEv.fnPushList_ev (coreOKH H) (shapesOKH H) U.ax850 (by decide_text_names) (by decide +kernel)
 
-theorem ev855 (H : HookParams) : EntailsAtValues (cH H) U.ax855 (trS U.ax855).pat := by
+theorem ev855 (H : HookParams) {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
+    (hI : I ⊧ᴵP Γ (cH H)) (e : Valuation M) (σ : Subst) {a b : String} {k : Int}
+    (ha : σ.lookup 0 = some (LibEv.foS a)) (hb : σ.lookup 1 = some (LibEv.foS b)) (hk : σ.lookup 3 = some (int k))
+    (hd : b.toList ≠ [] ∨ (a.toList ≠ [] ∧ k ≤ 1))
+    (hσ : ∀ i p, LibEv.fnReplace.av[i]? = some p → ∃ v, σ.lookup i = some v ∧ (cH H).sortOf v = some p.2)
+    (hag : ∀ i v, i < LibEv.fnReplace.av.length → σ.lookup i = some v → ∀ m,
+      m = e.evalEvar ((tableOf U.ax855.ax.sortVars U.ax855.ax.pattern).ev (LibEv.vkey (cH H) LibEv.fnReplace.av i)) ↔
+        (den (cH H) v).interpret I e m) : ∀ m, (trS U.ax855).pat.interpret I e m := by
   rw [(by decide +kernel : (trS U.ax855).pat = (trAxiom [] [] U.ax855).pat)]
   exact LibEv.fnReplace_ev (coreOKH H) (shapesOKH H) U.ax855 (by decide_text_names) (by decide +kernel)
+    hI e σ ha hb hk hd hσ hag
 
 theorem ev856 (H : HookParams) : EntailsAtValues (cH H) U.ax856 (trS U.ax856).pat := by
   rw [(by decide +kernel : (trS U.ax856).pat = (trAxiom [] [] U.ax856).pat)]
@@ -622,7 +629,7 @@ theorem ev867 (H : HookParams) : EntailsAtValues (cH H) U.ax867 (trS U.ax867).pa
   rw [(by decide +kernel : (trS U.ax867).pat = (trAxiom [] [] U.ax867).pat)]
   exact LibEv.fnSignExt_ev (coreOKH H) (shapesOKH H) U.ax867 (by decide_text_names) (by decide +kernel)
 
-/-- The 74 sentences of `evN`. -/
+/-- The 73 sentences of `evN`. -/
 noncomputable def evText : List AxiomDecl :=
   [U.ax449, U.ax450, U.ax451, U.ax452, U.ax453, U.ax455, U.ax456, U.ax457, U.ax458, U.ax459,
    U.ax460, U.ax461, U.ax462, U.ax463, U.ax464, U.ax465, U.ax466, U.ax467, U.ax468, U.ax469,
@@ -630,11 +637,11 @@ noncomputable def evText : List AxiomDecl :=
    U.ax480, U.ax481, U.ax482, U.ax483, U.ax484, U.ax485, U.ax486, U.ax487, U.ax488, U.ax489,
    U.ax490, U.ax492, U.ax493, U.ax494, U.ax495, U.ax496, U.ax497, U.ax498, U.ax499, U.ax500,
    U.ax501, U.ax502, U.ax503, U.ax504, U.ax505, U.ax506, U.ax507, U.ax508, U.ax509, U.ax529,
-   U.ax555, U.ax584, U.ax596, U.ax780, U.ax781, U.ax795, U.ax796, U.ax850, U.ax855, U.ax856,
+   U.ax555, U.ax584, U.ax596, U.ax780, U.ax781, U.ax795, U.ax796, U.ax850, U.ax856,
    U.ax858, U.ax859, U.ax865, U.ax867]
 
 theorem ev_entailed (H : HookParams) : ∀ ad ∈ evText, EntailsAtValues (cH H) ad (trS ad).pat :=
-  List.forall_mem_cons.mpr ⟨ev449 H, List.forall_mem_cons.mpr ⟨ev450 H, List.forall_mem_cons.mpr ⟨ev451 H, List.forall_mem_cons.mpr ⟨ev452 H, List.forall_mem_cons.mpr ⟨ev453 H, List.forall_mem_cons.mpr ⟨ev455 H, List.forall_mem_cons.mpr ⟨ev456 H, List.forall_mem_cons.mpr ⟨ev457 H, List.forall_mem_cons.mpr ⟨ev458 H, List.forall_mem_cons.mpr ⟨ev459 H, List.forall_mem_cons.mpr ⟨ev460 H, List.forall_mem_cons.mpr ⟨ev461 H, List.forall_mem_cons.mpr ⟨ev462 H, List.forall_mem_cons.mpr ⟨ev463 H, List.forall_mem_cons.mpr ⟨ev464 H, List.forall_mem_cons.mpr ⟨ev465 H, List.forall_mem_cons.mpr ⟨ev466 H, List.forall_mem_cons.mpr ⟨ev467 H, List.forall_mem_cons.mpr ⟨ev468 H, List.forall_mem_cons.mpr ⟨ev469 H, List.forall_mem_cons.mpr ⟨ev470 H, List.forall_mem_cons.mpr ⟨ev471 H, List.forall_mem_cons.mpr ⟨ev472 H, List.forall_mem_cons.mpr ⟨ev473 H, List.forall_mem_cons.mpr ⟨ev474 H, List.forall_mem_cons.mpr ⟨ev475 H, List.forall_mem_cons.mpr ⟨ev476 H, List.forall_mem_cons.mpr ⟨ev477 H, List.forall_mem_cons.mpr ⟨ev478 H, List.forall_mem_cons.mpr ⟨ev479 H, List.forall_mem_cons.mpr ⟨ev480 H, List.forall_mem_cons.mpr ⟨ev481 H, List.forall_mem_cons.mpr ⟨ev482 H, List.forall_mem_cons.mpr ⟨ev483 H, List.forall_mem_cons.mpr ⟨ev484 H, List.forall_mem_cons.mpr ⟨ev485 H, List.forall_mem_cons.mpr ⟨ev486 H, List.forall_mem_cons.mpr ⟨ev487 H, List.forall_mem_cons.mpr ⟨ev488 H, List.forall_mem_cons.mpr ⟨ev489 H, List.forall_mem_cons.mpr ⟨ev490 H, List.forall_mem_cons.mpr ⟨ev492 H, List.forall_mem_cons.mpr ⟨ev493 H, List.forall_mem_cons.mpr ⟨ev494 H, List.forall_mem_cons.mpr ⟨ev495 H, List.forall_mem_cons.mpr ⟨ev496 H, List.forall_mem_cons.mpr ⟨ev497 H, List.forall_mem_cons.mpr ⟨ev498 H, List.forall_mem_cons.mpr ⟨ev499 H, List.forall_mem_cons.mpr ⟨ev500 H, List.forall_mem_cons.mpr ⟨ev501 H, List.forall_mem_cons.mpr ⟨ev502 H, List.forall_mem_cons.mpr ⟨ev503 H, List.forall_mem_cons.mpr ⟨ev504 H, List.forall_mem_cons.mpr ⟨ev505 H, List.forall_mem_cons.mpr ⟨ev506 H, List.forall_mem_cons.mpr ⟨ev507 H, List.forall_mem_cons.mpr ⟨ev508 H, List.forall_mem_cons.mpr ⟨ev509 H, List.forall_mem_cons.mpr ⟨ev529 H, List.forall_mem_cons.mpr ⟨ev555 H, List.forall_mem_cons.mpr ⟨ev584 H, List.forall_mem_cons.mpr ⟨ev596 H, List.forall_mem_cons.mpr ⟨ev780 H, List.forall_mem_cons.mpr ⟨ev781 H, List.forall_mem_cons.mpr ⟨ev795 H, List.forall_mem_cons.mpr ⟨ev796 H, List.forall_mem_cons.mpr ⟨ev850 H, List.forall_mem_cons.mpr ⟨ev855 H, List.forall_mem_cons.mpr ⟨ev856 H, List.forall_mem_cons.mpr ⟨ev858 H, List.forall_mem_cons.mpr ⟨ev859 H, List.forall_mem_cons.mpr ⟨ev865 H, List.forall_mem_cons.mpr ⟨ev867 H, fun _ h => nomatch h⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩
+  List.forall_mem_cons.mpr ⟨ev449 H, List.forall_mem_cons.mpr ⟨ev450 H, List.forall_mem_cons.mpr ⟨ev451 H, List.forall_mem_cons.mpr ⟨ev452 H, List.forall_mem_cons.mpr ⟨ev453 H, List.forall_mem_cons.mpr ⟨ev455 H, List.forall_mem_cons.mpr ⟨ev456 H, List.forall_mem_cons.mpr ⟨ev457 H, List.forall_mem_cons.mpr ⟨ev458 H, List.forall_mem_cons.mpr ⟨ev459 H, List.forall_mem_cons.mpr ⟨ev460 H, List.forall_mem_cons.mpr ⟨ev461 H, List.forall_mem_cons.mpr ⟨ev462 H, List.forall_mem_cons.mpr ⟨ev463 H, List.forall_mem_cons.mpr ⟨ev464 H, List.forall_mem_cons.mpr ⟨ev465 H, List.forall_mem_cons.mpr ⟨ev466 H, List.forall_mem_cons.mpr ⟨ev467 H, List.forall_mem_cons.mpr ⟨ev468 H, List.forall_mem_cons.mpr ⟨ev469 H, List.forall_mem_cons.mpr ⟨ev470 H, List.forall_mem_cons.mpr ⟨ev471 H, List.forall_mem_cons.mpr ⟨ev472 H, List.forall_mem_cons.mpr ⟨ev473 H, List.forall_mem_cons.mpr ⟨ev474 H, List.forall_mem_cons.mpr ⟨ev475 H, List.forall_mem_cons.mpr ⟨ev476 H, List.forall_mem_cons.mpr ⟨ev477 H, List.forall_mem_cons.mpr ⟨ev478 H, List.forall_mem_cons.mpr ⟨ev479 H, List.forall_mem_cons.mpr ⟨ev480 H, List.forall_mem_cons.mpr ⟨ev481 H, List.forall_mem_cons.mpr ⟨ev482 H, List.forall_mem_cons.mpr ⟨ev483 H, List.forall_mem_cons.mpr ⟨ev484 H, List.forall_mem_cons.mpr ⟨ev485 H, List.forall_mem_cons.mpr ⟨ev486 H, List.forall_mem_cons.mpr ⟨ev487 H, List.forall_mem_cons.mpr ⟨ev488 H, List.forall_mem_cons.mpr ⟨ev489 H, List.forall_mem_cons.mpr ⟨ev490 H, List.forall_mem_cons.mpr ⟨ev492 H, List.forall_mem_cons.mpr ⟨ev493 H, List.forall_mem_cons.mpr ⟨ev494 H, List.forall_mem_cons.mpr ⟨ev495 H, List.forall_mem_cons.mpr ⟨ev496 H, List.forall_mem_cons.mpr ⟨ev497 H, List.forall_mem_cons.mpr ⟨ev498 H, List.forall_mem_cons.mpr ⟨ev499 H, List.forall_mem_cons.mpr ⟨ev500 H, List.forall_mem_cons.mpr ⟨ev501 H, List.forall_mem_cons.mpr ⟨ev502 H, List.forall_mem_cons.mpr ⟨ev503 H, List.forall_mem_cons.mpr ⟨ev504 H, List.forall_mem_cons.mpr ⟨ev505 H, List.forall_mem_cons.mpr ⟨ev506 H, List.forall_mem_cons.mpr ⟨ev507 H, List.forall_mem_cons.mpr ⟨ev508 H, List.forall_mem_cons.mpr ⟨ev509 H, List.forall_mem_cons.mpr ⟨ev529 H, List.forall_mem_cons.mpr ⟨ev555 H, List.forall_mem_cons.mpr ⟨ev584 H, List.forall_mem_cons.mpr ⟨ev596 H, List.forall_mem_cons.mpr ⟨ev780 H, List.forall_mem_cons.mpr ⟨ev781 H, List.forall_mem_cons.mpr ⟨ev795 H, List.forall_mem_cons.mpr ⟨ev796 H, List.forall_mem_cons.mpr ⟨ev850 H, List.forall_mem_cons.mpr ⟨ev856 H, List.forall_mem_cons.mpr ⟨ev858 H, List.forall_mem_cons.mpr ⟨ev859 H, List.forall_mem_cons.mpr ⟨ev865 H, List.forall_mem_cons.mpr ⟨ev867 H, fun _ h => nomatch h⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩
 
 /-! ## Library: the Bool predicate sentences over set variables (8), at set values -/
 
@@ -695,7 +702,7 @@ noncomputable def admText : List AxiomDecl := [U.ax857, U.ax864]
 
 /-! ## The class -/
 
-/-- **Ev for the library sentences over element variables**: the 16 predicate equations and the 74
+/-- **Ev for the library sentences over element variables**: the 16 predicate equations and the 73
 term and function equations, for every H. -/
 theorem lib_entailed (H : HookParams) : ∀ ad ∈ predText ++ evText, EntailsAtValues (cH H) ad (trS ad).pat :=
   fun ad had => (List.mem_append.mp had).elim (pred_entailed H ad) (ev_entailed H ad)
@@ -709,14 +716,14 @@ theorem libA_entailed (H : HookParams) (hA : (cH H).libAdmitted) :
     ∀ ad ∈ admText, EntailsAtValues (cH H) ad (trS ad).pat :=
   List.forall_mem_cons.mpr ⟨ev857 H hA, List.forall_mem_cons.mpr ⟨ev864 H hA, fun _ h => nomatch h⟩⟩
 
-/-- The 100 library sentences tied here; with 554 (test/TieKkCountEmpty.lean) the class's list
+/-- The 99 library sentences tied here; with 855 and 554 (test/TieKkCountEmpty.lean) the class's list
 (test/TieKk.lean `classes`) in another order. -/
 theorem lib_indices : (predText ++ evText ++ setText ++ admText).map (·.index) =
     [414, 415, 416, 417, 418, 419, 420, 421, 426, 427, 428, 429, 432, 433, 434, 435, 449, 450, 451, 452,
      453, 455, 456, 457, 458, 459, 460, 461, 462, 463, 464, 465, 466, 467, 468, 469, 470, 471, 472, 473,
      474, 475, 476, 477, 478, 479, 480, 481, 482, 483, 484, 485, 486, 487, 488, 489, 490, 492, 493, 494,
      495, 496, 497, 498, 499, 500, 501, 502, 503, 504, 505, 506, 507, 508, 509, 529, 555, 584, 596, 780,
-     781, 795, 796, 850, 855, 856, 858, 859, 865, 867, 422, 423, 424, 425, 430, 431, 436, 437, 857, 864] := by
+     781, 795, 796, 850, 856, 858, 859, 865, 867, 422, 423, 424, 425, 430, 431, 436, 437, 857, 864] := by
   decide +kernel
 
 end KCore.TieKkAtValues

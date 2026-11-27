@@ -660,13 +660,13 @@ def floatResInt : List Sym := [floatPrecision, floatExponentBits]
 /-- STRING's and BYTES' interpreted symbols that are partial: `hook` gives no value off valid indices or digits,
 at an invalid radix, at a negative count or length, at a byte outside 0–255, at an integer that is no code point.
 At the points in `silentTable` the interpretation supplies the result. The integer/string conversions have no silent points.
-`substrString` and `Int2Bytes`, declared `total` by the library's text, are among them
+`Int2Bytes`, declared `total` by the library's text, is among them
 (findings/KN-4-string-bytes.md §1.4, §3), and so are `countAllOccurrences` and `replaceAll`, declared
 `total` and without a `hook` value at the empty needle. `Bytes2Int` is not: `hook` gives it no value only at an Endianness
 or Signedness value that is no constructor of BYTES (a silent point: the interpretation's value), and the deciders count on its totality where
 those sorts have only BYTES' constructors (`enumShapesOK`). -/
 def stringPartial : List Sym :=
-  [stringOrd, stringSubstr, stringFind, stringRfind, stringFindChar, stringRfindChar, string2Bool, string2Int,
+  [stringOrd, stringFind, stringRfind, stringFindChar, stringRfindChar, string2Bool, string2Int,
    base2String, string2Base, stringReplace, stringChr, stringCountAll, stringReplaceAll]
 def bytesPartial : List Sym :=
   [bytesUpdate, bytesGet, bytesSubstr, bytesReplaceAt, bytesMemset, bytesPadRight, bytesPadLeft, int2Bytes]

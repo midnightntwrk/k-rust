@@ -1028,15 +1028,14 @@ with the premise `⌈rhs ∧ ens⌉` (`ReadingNote.ruleRightDefined`).
   `==K`, `=/=K` and `ite` at every argument list; no row is a key of `silentTable` and the prose
   leaves no region unstated; `true` and `false` are the values of Bool, every token literal a value
   of a token sort.
-- `test/HooksString.lean`: the 21 supported hook rows of STRING (the sort and twenty operations)
+- `test/HooksString.lean`: the 24 supported hook rows of STRING (the sort and twenty-three operations)
   against domains.md's prose, cited by line: hand-derived values that `hook` gives, the result and
-  Γ's statement under every interpretation (`strbytes`); ten rows with no unstated region (no key of
-  `silentTable`, a value at every argument list); ten keys whose predicate is true everywhere, each
+  Γ's statement under every interpretation (`strbytes`); eleven everywhere-valued rows; three conversions with a stated no-value domain;
+  nine keys of `silentTable` whose predicate is true everywhere, each
   with the region where `hook` gives no value at every argument list of literals (`*_none`) and a
   point of each part of it where Γ over all interpretations entails neither ⊥ nor a value;
-  `replaceFirst` against its equation; the header's findings (`substrString`'s two readings, code
-  points, a search index above the length, the direction of `rfindString`, stated only where its
-  two readings agree, kk:t245-rfind-direction).
+  `replaceFirst` against its equation; clipped substring intervals, code points, searches past
+  the length, empty-needle count and replacement, and reverse search at or before the index.
 - `test/RhsReader.lean`: the reading functions of `KcoreSpec/Parse.lean` for an equation's right
   side (`Parse.dropEmptyAlts`: the alternatives of an `\or` that are `\bottom` left out; `Parse.frRead`: `\or`; `Parse.exRead`: one `\exists` over a Bool variable, a conjunction of terms with the variable among them read as the variable with its memberships), each by itself (the reader calls them through `Parse.clausesBody`, test/ReaderWire.lean). Each is run on the fixtures'
   kompiled texts from `kfix.py`'s cache (so the cache must hold them, as for `kfix.py accounts`) and
