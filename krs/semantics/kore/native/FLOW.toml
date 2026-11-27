@@ -26,6 +26,11 @@ root = ".."
 #   catalogue, a nomodel answer an inconsistency a settled entry rules; coverage, no refusal.
 # - answerRefused: refused(_), a text a catalogue entry rules invalid; a ruled refusal, coverage.
 # - answerUnsupported: unsupported(_), a construct kore.k does not read yet; open, never coverage.
+#   Declared incomplete (kink-flow's README, "Incomplete ends"): a run ending there states that
+#   kore.k gives the program no value yet, so against a real answer it is a coverage gap
+#   (`incomplete`), never `different`, and two such ends agree (`agree-incomplete`). Its reason is
+#   the run's ticket, the TICKETS.toml row of unsupported(T) (kore.k, "the tickets of an
+#   unsupported answer"), one row per ticket, so no single row is named here.
 # The two refused ends are told apart by the end itself, not by the reason's form. Each reason is
 # answerReason, the entry's id or the ticket's name, a String, which a refusal compares by.
 [[end]]
@@ -41,6 +46,7 @@ reason = "answerReason"
 class = "refused"
 function = "answerUnsupported"
 reason = "answerReason"
+incomplete = true
 
 # kore.k's runs are deterministic and short: a few hundred steps on texts under 1 KB.
 [budget]
