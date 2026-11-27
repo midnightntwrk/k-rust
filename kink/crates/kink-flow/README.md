@@ -1944,8 +1944,6 @@ pending = { ticket = "krust-confluence-complement-as-written", reason = "the che
 
 The marker is refused at decode, exit 2, naming `mutation "ID".pending` or the key under it: a value that is not a table, a key other than `ticket` and `reason`, a missing or blank (empty or whitespace) `ticket` or `reason` (a blank ticket names no work, and a blank reason says nothing a reviewer can judge), a marker beside `expect` (the opposite claim, above), and one on a generated grammar set (its rows are judged one by one). A marker on a mutation that a `[[waiver]] check = "mutation"` also names is refused where the list is read with its flow, at the same key: a waiver accepts a survival, which is a verdict, and a pending row has none, so the two cannot both be about one row. `run` and `check --mutations` refuse alike; `check` checks nothing else of a marker, since it runs nothing.
 
-kink has no report of coverage by reading or by id over mutations (for example ids `kk:<dir>/<point>#<reading>`): such ids reach kink only as the `readings` an implementation's answer names in `compare`, and the map from a reading to its mutants lives with the corpus that writes them (KRS's `native/READINGS.toml`). A reader that builds such a report from the run document should take a reading whose only mutants are pending as uncovered, naming the ticket from `pending.rows`.
-
 ### Grammar edits
 
 An edit may edit a grammar declaration instead of a rule (PJ-34): a `syntax` declaration of productions (a token definition among them), `syntax priority`, `syntax left|right|non-assoc` or `syntax lexical`.
