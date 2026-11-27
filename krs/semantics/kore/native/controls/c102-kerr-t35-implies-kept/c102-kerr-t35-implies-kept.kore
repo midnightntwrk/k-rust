@@ -1,0 +1,23 @@
+[]
+module C102-KERR-T35-IMPLIES-KEPT
+  sort SortS{} []
+  sort SortKItem{} []
+  // C is a Set sort by its sort hook, its element el at KItem
+  hooked-sort SortC{} [concat{}(Lblcat{}()), element{}(Lblel{}()), hook{}("SET.Set"), unit{}(Lblnil{}())]
+  symbol Lblr{}(SortC{}) : SortS{} []
+  symbol Lbla{}() : SortKItem{} []
+  symbol Lblb{}() : SortKItem{} []
+  // the collection symbols by their hooks; their names say nothing
+  hooked-symbol Lblcat{}(SortC{}, SortC{}) : SortC{} [function{}(), hook{}("SET.concat"), idem{}()]
+  hooked-symbol Lblel{}(SortKItem{}) : SortC{} [function{}(), functional{}(), hook{}("SET.element"), total{}()]
+  hooked-symbol Lblnil{}() : SortC{} [function{}(), functional{}(), hook{}("SET.unit"), total{}()]
+  // every r-term, a and b denote exactly one element; a and b are apart
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblr{}(K0:SortC{}))) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lblb{}())) []
+  axiom{} \not{SortKItem{}} (\and{SortKItem{}} (Lbla{}(), Lblb{}())) []
+  // kk:t35-set-concat-overlap [ruling.kore] (4)'s equality under \implies{R}(\top{R}(), ..): not
+  // unconditional, so not the form; it stays in the theory
+  axiom{R} \implies{R} (\top{R}(), \equals{SortC{}, R} (Lblcat{}(K:SortC{}, K:SortC{}), K:SortC{})) [idem{}()]
+  // no rewrite axiom: the start is r(cat(el(a), el(b)))
+endmodule []

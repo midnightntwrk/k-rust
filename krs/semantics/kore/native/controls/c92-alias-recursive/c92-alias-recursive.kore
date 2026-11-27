@@ -1,0 +1,15 @@
+[]
+module C92-ALIAS-RECURSIVE
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  // loop{}(X) is defined by an application of loop itself
+  alias loop{}(SortS{}) : SortS{} where loop{}(X:SortS{}) := loop{}(X:SortS{}) []
+  // each constant denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  // no two constants denote one element
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  // a => loop(b)
+  axiom{} \rewrites{SortS{}} (Lbla{}(), loop{}(Lblb{}())) []
+endmodule []

@@ -1,0 +1,20 @@
+# The end the native kore.k must give the control c94-alias-capture-read (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C94-ALIAS-CAPTURE-READ"
+argument = '''
+The text is c93-alias-capture-unread's, under its own module name: at SortS{} a => b with its
+facts, at SortT{} the alias cap{}(X:SortT{}) := \exists{SortT{}}(Y:SortT{}, X:SortT{}) and the
+rewrite axiom c => cap(Y:SortT{}). It is valid (c93's argument). The start is c, of sort SortT{}.
+The rule c => cap(Y) is a rule of the run at SortT{} (kk:t02-step-successors [ruling.kore] (2)),
+and the run reads its right side: cap(Y) denotes cap's right side with Y in place of X
+(kk:t224-all-path-alias reason (2), kk:t480-alias-sort-instance), a replacement under the binder of
+Y that must not capture the argument's Y. kore.k does not rename binders: it answers the limit's
+ticket (KK-WAVE0-S2-ALIAS-CAPTURE), which bears in an axiom the run reads (k-rust-a8's ruling,
+KK-ALIAS-2).
+The end: unsupported("KK-WAVE0-S2-ALIAS-CAPTURE").
+'''
+
+[[end]]
+unsupported = "KK-WAVE0-S2-ALIAS-CAPTURE"

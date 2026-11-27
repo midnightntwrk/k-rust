@@ -1,0 +1,21 @@
+# The end the native kore.k must give the control c100-kerr-t100-no-unit (README.md, "Controls";
+# KERR): the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from
+# this file.
+module = "C100-KERR-T100-NO-UNIT"
+argument = '''
+The text: c98-kerr-t100-unit-step's, with unit{}() removed from plus's declaration: no symbol carries
+a unit attribute or constructor{}(). The rewrite axiom x => .E. The start is plus(x, .E). This is the
+variant just outside kk:t100-ctor-unit [ruling.kore] (4)'s form by its declaration (a8's ruling on
+KERR Q1, 2026-11-27).
+The theory. (4)'s form needs a symbol whose declaration carries unit{}(e()); none does, so no
+sentence is an erratum and all four no-confusion axioms (:18, 20, 26, 28) stay, facts. (2)'s
+convention is keyed on unit{}() and adds nothing. The sentences have a model: the terms built by plus
+from .E and x, all different.
+The step. plus(x, .E) is one element (:24). The left side x does not match it: x and every plus-term
+are apart by :28, a written fact. So the start is final (kk:t06-final-configuration), and the finals
+are {plus(x, .E)}. No unsettled entry bears.
+'''
+
+[[end]]
+finals = ['''Lblplus{}(Lblx{}(), Lbl'Stop'E{}())''']

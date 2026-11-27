@@ -1,0 +1,24 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c94-alias-capture-read.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text is c93-alias-capture-unread's, under its own module name: at SortS{} a => b with its
+#   facts, at SortT{} the alias cap{}(X:SortT{}) := \exists{SortT{}}(Y:SortT{}, X:SortT{}) and the
+#   rewrite axiom c => cap(Y:SortT{}). It is valid (c93's argument). The start is c, of sort SortT{}.
+#   The rule c => cap(Y) is a rule of the run at SortT{} (kk:t02-step-successors [ruling.kore] (2)),
+#   and the run reads its right side: cap(Y) denotes cap's right side with Y in place of X
+#   (kk:t224-all-path-alias reason (2), kk:t480-alias-sort-instance), a replacement under the binder of
+#   Y that must not capture the argument's Y. kore.k does not rename binders: it answers the limit's
+#   ticket (KK-WAVE0-S2-ALIAS-CAPTURE), which bears in an axiom the run reads (k-rust-a8's ruling,
+#   KK-ALIAS-2).
+#   The end: unsupported("KK-WAVE0-S2-ALIAS-CAPTURE").
+
+[inputs]
+DEF = { "$file" = "c94-alias-capture-read.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C94-ALIAS-CAPTURE-READ"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-ALIAS-CAPTURE\\\"\",\"String\"))" } }]

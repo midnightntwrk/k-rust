@@ -1,0 +1,17 @@
+[]
+module C51-H2-INT-HOOK-LIT
+  sort SortS{} []
+  // N is Int's domain by its sort hook; its name says nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortN{}) : SortS{} []
+  // tdiv is INT.tdiv by its hook; it is declared function, not total
+  hooked-symbol Lbltdiv{}(SortN{}, SortN{}) : SortN{} [function{}(), hook{}("INT.tdiv")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
+  // go steps to c(tdiv("7.0", 2)): a first argument that is no literal of Int
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbltdiv{}(\dv{SortN{}}("7.0"), \dv{SortN{}}("2")))) []
+endmodule []

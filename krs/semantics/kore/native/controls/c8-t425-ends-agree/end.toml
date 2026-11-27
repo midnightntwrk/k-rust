@@ -23,5 +23,5 @@ What this control tells. The readings part at the point, so a reading that opens
 value at the point differs, rather than the ends, answers open here.
 '''
 
-[end]
+[[end]]
 finals = ["Lble{}()"]

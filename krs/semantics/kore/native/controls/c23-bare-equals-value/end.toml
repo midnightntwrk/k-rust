@@ -17,5 +17,5 @@ The end. d steps to c (kk:t02-step-successors [ruling.kore]), which has no succe
 {Lblc{}()}.
 '''
 
-[end]
+[[end]]
 finals = ["Lblc{}()"]

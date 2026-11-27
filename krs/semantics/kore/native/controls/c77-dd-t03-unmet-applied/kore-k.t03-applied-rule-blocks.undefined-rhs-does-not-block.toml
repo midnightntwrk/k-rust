@@ -1,0 +1,26 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c77-dd-t03-unmet-applied.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text is c11-t210-tie-agrees's, byte for byte, with its start d; its strict end is {b}, argued
+#   in c11's end.toml. Its two other blocks take it under each hypothesis of
+#   kk:t03-applied-rule-blocks (applied-blocks, undefined-rhs-does-not-block), a point the run never
+#   meets.
+#   f(a) is the element of b: e1 and e2 both have 200 and neither restricts the other
+#   (kk:t12-eq-priority-owise [ruling.kore]; kk:t426-eq-owise-beside-numbered-sibling (5)), and both
+#   state b at a (kk:t210-eq-several-owise, reason (3)). So d steps to b (kk:t02-step-successors
+#   [ruling.kore]), and b, which no rule's left side holds, is final.
+#   kk:t03-applied-rule-blocks's point is a rule that applies with a right side that has no value; the
+#   one rule's right side here has the value b, and at b no rule applies. So the point is never met,
+#   and its readings give one end: neither hypothesis changes anything. The end is {Lblb{}()}, c11's,
+#   in all three blocks.
+
+[inputs]
+DEF = { "$file" = "c77-dd-t03-unmet-applied.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C11-T210-TIE-AGREES"
+READINGS = "readings{}(\"kk:t03-applied-rule-blocks#undefined-rhs-does-not-block\")"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

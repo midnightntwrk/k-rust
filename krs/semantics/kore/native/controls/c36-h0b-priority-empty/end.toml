@@ -20,5 +20,5 @@ closure it has no successor and is final (kk:t06-final-configuration). The end i
 c1-t409-alone.
 '''
 
-[end]
+[[end]]
 finals = ["Lblb{}()"]

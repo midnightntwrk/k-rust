@@ -1,0 +1,7 @@
+[]
+module T492-RAW-NON-ASCII-LITERAL
+  sort SortString{} []
+  symbol Lbla{}() : SortString{} []
+  // the literal writes U+00E9 as itself; the same string written as KORE admits it is "caf\xe9"
+  axiom{R} \equals{SortString{}, R}(Lbla{}(), \dv{SortString{}}("café")) []
+endmodule []
