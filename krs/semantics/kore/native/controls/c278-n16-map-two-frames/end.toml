@@ -1,9 +1,9 @@
-# The end the native kore.k must give the control c270-n16-map-two-frames (README.md, "Controls"):
+# The end the native kore.k must give the control c278-n16-map-two-frames (README.md, "Controls"):
 # the module whose theory is read, the end, and the argument for it from the entries' rulings.
 # Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from
 # this file. It carries the malformed program n16-map-two-frames's point, a rule whose left side is a
 # Map pattern of two frame variables, at a map of two pairs.
-module = "C270-N16-MAP-TWO-FRAMES"
+module = "C278-N16-MAP-TWO-FRAMES"
 argument = '''
 The text: KItem declared with hook{}("INT.Int"); M with hook{}("MAP.Map"), its element symbol elem
 declared at (KItem, KItem); unit, elem and concat by their MAP hooks at the library's signature, as in

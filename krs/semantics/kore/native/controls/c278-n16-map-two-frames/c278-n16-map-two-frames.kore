@@ -1,5 +1,5 @@
 []
-module C270-N16-MAP-TWO-FRAMES
+module C278-N16-MAP-TWO-FRAMES
   sort SortS{} []
   // KItem, the sort kk:t405-hook-attribute [ruling.kore] (2) names at a collection's elements, is
   // Int's domain here by its sort hook

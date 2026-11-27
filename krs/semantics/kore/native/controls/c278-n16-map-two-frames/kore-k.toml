@@ -1,4 +1,4 @@
-# A kink case of the native kore.k (native/FLOW.toml): native/controls/c270-n16-map-two-frames.
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c278-n16-map-two-frames.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
@@ -45,9 +45,9 @@
 #   unsupported with a ticket, never refused (kk:t38-collection-patterns [ruling.kore] (4)).
 
 [inputs]
-DEF = { "$file" = "c270-n16-map-two-frames.kore" }
+DEF = { "$file" = "c278-n16-map-two-frames.kore" }
 PGM = { "$file" = "start.kore" }
-MODULE = "C270-N16-MAP-TWO-FRAMES"
+MODULE = "C278-N16-MAP-TWO-FRAMES"
 READINGS = "readings{}()"
 
 [expect]

@@ -185,7 +185,7 @@ reason = "whether two hookless literals of different strings are different eleme
 # written.
 [[waiver]]
 check = "expectation"
-program = "native/controls/c270-n16-map-two-frames/kore-k.toml"
+program = "native/controls/c278-n16-map-two-frames/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-LHS\\\"\",\"String\"))" } }] }
 cites = "kk:t38-collection-patterns"
 ticket = "KK-WAVE0-S2-HOOK-LHS"
