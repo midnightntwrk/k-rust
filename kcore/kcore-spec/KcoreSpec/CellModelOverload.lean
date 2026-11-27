@@ -304,7 +304,7 @@ private theorem raw_sorted (H : Admitted c es) (tr : Trans c) (F : OvlFnFacts c)
 or constructs the raw application at its own result sort. -/
 def Answer (c : Semantics) (es : List Row) (k : CtorSig) (vs : List GroundTerm) (v : GroundTerm) : Prop :=
   sortOf c es v = some k.result ∧
-    (if c.ovlByFn k then Eval c k.name vs (some v) else v = .ctor k.name vs)
+    (if c.ovlByFn k then EvalAt c es k.name vs (some v) else v = .ctor k.name vs)
 
 private def Reads (c : Semantics) (es : List Row) (k l : CtorSig) (us : List GroundTerm) (m : Elem) : Prop :=
   ∃ w, Answer c es l us w ∧ m = .val (embed c es l.result k.result w)
