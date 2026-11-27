@@ -63,6 +63,7 @@ private def checkHi (path : String) (ow top : Nat) (edit : Kore.Definition → K
   unless tieRanks.isPerm ranks do
     throw <| IO.userError s!"{path}: tie ranks {tieRanks} disagree with reader ranks {ranks}"
 
+#guard_msgs in
 #eval show IO Unit from do
   for path in ["f2-examples/fprio-refused.kore", "f2-examples/fprio-refused.kompile.kore"] do
     checkHi path 200 250
