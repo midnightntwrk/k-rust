@@ -6,7 +6,9 @@ An alias at a case holds `name`, `same_as` and its finals (`finals` or `finals_c
 hold the finals: they are the final configurations of the case's program under the target's
 reading, which the target, a reading of another text, does not state. ruling_canonical has them by
 the alias's name, and each implementation's result is matched against them as against any reading's
-finals. An alias at a text entry still holds name and same_as only.
+finals. The mark of a result that is an alias's finals names the target's full reading id, the
+alias's name after via (`reading:kk:<id>#<reading>:via:<name>`). An alias at a text entry still
+holds name and same_as only.
 
 The entries are built here as dicts, the TOML tables an entry.toml would parse to, and check.load
 is patched to give them (as test_check_implalt.py's CheckEntry does); evidence.json is written from
@@ -26,6 +28,9 @@ import check  # noqa: E402
 TARGET = 't90-target'
 CASE = 'c90-aliasing'
 ONE, TWO = 'final-one', 'final-two'
+# the reading marks of the case's aliases: the target's reading id, the alias after via
+BLOCKS = f'reading:kk:{TARGET}#applied:via:blocks'
+PASSES = f'reading:kk:{TARGET}#failed:via:passes'
 BASIS = [{'source': 'manual', 'locator': 'docs/user_manual.md:1', 'quote': 'A sentence.'}]
 
 
@@ -137,8 +142,18 @@ class CaseAlias(unittest.TestCase):
 
     def test_a_case_alias_with_its_finals_passes_and_matches_by_its_name(self):
         d = self.p.entry(case_entry(), {'haskell': finals(ONE, TWO), 'llvm': finals(ONE)})
-        self.passes(d, f'{CASE}: ok unsettled haskell:reading:passes kore.k:reading:blocks llvm:reading:blocks',
-                    live=finals(ONE))
+        self.passes(d, f'{CASE}: ok unsettled haskell:{PASSES} kore.k:{BLOCKS} llvm:{BLOCKS}', live=finals(ONE))
+
+    def test_its_mark_names_the_target_reading_id_via_the_alias(self):
+        # a reading is cited by its full id, so the mark names the target's, the alias after via; the
+        # alias's own name is no reading mark of its own
+        d = self.p.entry(case_entry(), {'haskell': finals(ONE, TWO)})
+        ok, line, _ = self.p.check(d, live=finals(ONE))
+        self.assertTrue(ok, line)
+        marks = line.split()[3:]
+        self.assertEqual(marks, [f'haskell:reading:kk:{TARGET}#failed:via:passes',
+                                 f'kore.k:reading:kk:{TARGET}#applied:via:blocks'])
+        self.assertNotIn('haskell:reading:passes', marks)
 
     def test_its_finals_are_what_kore_k_is_held_to(self):
         d = self.p.entry(case_entry(), {})
@@ -151,7 +166,7 @@ class CaseAlias(unittest.TestCase):
     def test_finals_canonical_stands_for_finals(self):
         d = self.p.entry(case_entry(first={'finals_canonical': [ONE]}), {'haskell': finals(ONE)},
                          canon={'readings': {'blocks': [ONE], 'passes': [ONE, TWO]}})
-        self.passes(d, 'haskell:reading:blocks')
+        self.passes(d, f'haskell:{BLOCKS}')
 
     def test_a_case_alias_needs_its_finals(self):
         d = self.p.entry(case_entry(first={}), {})

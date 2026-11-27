@@ -3520,6 +3520,16 @@ def refusal_reasons(entry, index=None):
     return sorted(w for w, covers in korek.REFUSALS.items() if any(r in covers for r in rests))
 
 
+def reading_mark(entry, name):
+    """What a reading mark names for the reading `name` of an unsettled case: the name itself, and for
+    a case alias its target's full reading id with the alias's name after `via`
+    (`<target id>:via:<name>`), since a reading is cited by its id (SCHEMA.md 2.4, "A reading alias")."""
+    for r in entry.get('reading') or []:
+        if is_alias(r) and r.get('name') == name and isinstance(r[SAME_AS], str):
+            return f'{r[SAME_AS]}:via:{name}'
+    return name
+
+
 def compare(entry, ev, live):
     """(failures, marks, the implementations that differ as recorded) of each implementation's
     result against the ruling. `live` is kore.k's result of now ({'finals': [...]} or
@@ -3574,10 +3584,10 @@ def compare(entry, ev, live):
             elif interp in readings and finals != readings[interp]:
                 bad.append(f'{impl}={shown(res)} is not the reading {interp}, which interpreter names')
             else:
-                marks.append(f'{impl}:reading:{interp}')
+                marks.append(f'{impl}:reading:{reading_mark(entry, interp)}')
         elif how is None:
             if equal_to:
-                marks.append(f'{impl}:reading:{equal_to[0]}')
+                marks.append(f'{impl}:reading:{reading_mark(entry, equal_to[0])}')
             else:
                 bad.append(f'{impl}={shown(res)} is no reading and no disposition names {impl}')
         elif how == 'difference':
