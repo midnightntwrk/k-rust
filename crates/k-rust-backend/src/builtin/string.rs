@@ -1022,7 +1022,10 @@ mod tests {
                 assert!(
                     matches!(
                         in_mode(mode, || {
-                            let _application = crate::builtin::Application::enter(true);
+                            let _application = crate::builtin::Application::enter(
+                                true,
+                                std::slice::from_ref(&argument),
+                            );
                             super::evaluate(hook, std::slice::from_ref(&argument), total)
                         }),
                         Ok((

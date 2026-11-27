@@ -53,14 +53,15 @@ pub(super) fn evaluate(
         // application with it; it is answered as every point is (`answered_at_open_point`). A
         // `total` declaration of this hook states a value at every argument that has one, and
         // so excludes nothing about an argument that has none: the point is answered here
-        // whatever the declaration (not `at_open_point`).
+        // whatever the declaration (not `at_open_point`), and the repeat, not `ceil_free`,
+        // leaves the application's definedness unknown (`builtin::arguments_defined`).
         if let TermKind::Set { definition, .. } = repeat.kind()
             && let Some(point) = definition.set_kind.repeat_open_point()
         {
             let reading = crate::open_point::chosen_reading(point, false);
             // `dedup` gives the argument the set of its elements once each, which krust does
             // not compute here (`None`, a gap under Explore).
-            return super::answered_at_open_point(point, &[reading], repeat, false, || {
+            return super::answered_at_open_point(point, &[reading], repeat, || {
                 (reading? == crate::open_point::HOOK_CARRIES).then_some(super::Stated::Answer(
                     BuiltinResult::Bottom(Undefinedness::Stated),
                 ))
@@ -985,8 +986,9 @@ mod tests {
     /// An argument holding a repeat at a cell-collection sort, left unevaluated under `rest`, has
     /// its definedness unknown even at a hook application declared `total`: the declaration
     /// states a value only at arguments that have one, and under `rest` the argument may have
-    /// none. The contrast is `Bytes2Int(.Bytes, E, S)`, whose unevaluated application a `total`
-    /// declaration makes defined (`bytes`'s
+    /// none (the repeat is not `ceil_free`, `builtin::arguments_defined`). The contrast is
+    /// `Bytes2Int(.Bytes, E, S)` over defined arguments, whose unevaluated application a
+    /// `total` declaration makes defined (`bytes`'s
     /// `bytes_to_int_of_no_byte_left_unevaluated_is_defined_where_declared_total`).
     #[test]
     fn a_total_declaration_leaves_a_repeated_argument_of_unknown_definedness() {
@@ -997,7 +999,7 @@ mod tests {
         let point = OpenPoint::HOOK_AT_DECLARED_SORT;
         let repeated = Term::set(cell_set_definition(), vec![item("a"), item("a")], None);
         for total in [true, false] {
-            let _application = Application::enter(total);
+            let _application = Application::enter(total, std::slice::from_ref(&repeated));
             let scope = ReadingScope::enter(ReadingMode::explore(
                 Assignment::empty()
                     .with(point.parameter, REST)

@@ -231,7 +231,10 @@ pub enum UnsupportedHookReason {
         /// a Float result, the sign of a NaN): this holds whatever the symbol's declaration
         /// says. Or the description gives it no value and the applied symbol is declared
         /// `total`, which states that it has one in every model (`Int2MInt` at a sort that
-        /// names no width, `String2Token` of a text that names no element).
+        /// names no width, `String2Token` of a text that names no element). Either fact gives
+        /// a value at arguments that have values: application is pointwise, so an application
+        /// left unevaluated at an open point is `defined` only where every argument is defined
+        /// too (`at_open_point`, `arguments_defined`).
         ///
         /// `false` asserts nothing: neither fact is shown. The definition leaves open whether
         /// a value exists, or the description gives none and the outcome does not read the
@@ -1287,7 +1290,7 @@ fn evaluate_composed(
     mode: Option<EvaluationMode>,
     provided: &mut Option<crate::hook_table::Provided>,
 ) -> HookResult<BuiltinResult> {
-    let _application = Application::enter(total);
+    let _application = Application::enter(total, arguments);
     // The record of the provided hooks this evaluation reads (`crate::provided_hooks`): the
     // entry of the table the dispatch consults, at every exit but the ones that read nothing of
     // its provider beyond its declaration, which pass the result through `exit`. A failure or a
@@ -1732,7 +1735,7 @@ fn evaluate_hook_with_context(
     total: bool,
     provided: &mut Option<crate::hook_table::Provided>,
 ) -> HookResult<BuiltinResult> {
-    let _application = Application::enter(total);
+    let _application = Application::enter(total, arguments);
     crate::stop::check()?;
     // A name the hook table serves is its provider's, before any namespace of the dispatch.
     let hooks = match definition {
@@ -2492,27 +2495,41 @@ thread_local! {
     /// Whether the symbol of the innermost hook application under evaluation on this thread is
     /// declared `total` ([`Application`]).
     static DECLARED_TOTAL: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// Whether every argument of the innermost hook application under evaluation on this thread
+    /// is defined by its own construction ([`Application`]).
+    static ARGUMENTS_DEFINED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// The evaluation of one hook application, whose symbol is declared `total` exactly when `total`
-/// holds, for as long as the value lives: a site inside an evaluator reads the declaration
-/// through [`declared_total`] ([`at_open_point`], and the test-only chooser,
-/// `crate::choice_sampling`) without every evaluator on the way taking it as an argument. The
+/// holds and whose arguments are `arguments`, for as long as the value lives: a site inside an
+/// evaluator reads the declaration through [`declared_total`] ([`at_open_point`], and the
+/// test-only chooser, `crate::choice_sampling`), and whether every argument is defined through
+/// [`arguments_defined`], without every evaluator on the way taking them as arguments. The
 /// dispatch of each application enters one ([`evaluate_hook_with_context`], and the composition
 /// around it, [`evaluate_composed`]), so a nested evaluation, a context-free one included, reads
-/// its own application's declaration and never its caller's. Scopes are dropped innermost first,
-/// as local guards are; the guard is not `Send`, since the scope belongs to the thread that
-/// entered it.
+/// its own application's declaration and arguments and never its caller's. Scopes are dropped
+/// innermost first, as local guards are; the guard is not `Send`, since the scope belongs to the
+/// thread that entered it.
 #[must_use = "the declaration holds only while the scope is alive"]
 pub(crate) struct Application {
-    enclosing: bool,
+    enclosing: (bool, bool),
     _thread: std::marker::PhantomData<*const ()>,
 }
 
 impl Application {
-    pub(crate) fn enter(total: bool) -> Self {
+    pub(crate) fn enter(total: bool, arguments: &[Term]) -> Self {
+        // `ceil_free`: no node of the argument owes definedness (its constructors, total
+        // functions, domain values and element variables each denote exactly one element), so
+        // it has a value in every model, whatever the path condition. An argument defined only
+        // under a path fact is not counted: the evaluator reads no path condition.
+        let defined = arguments
+            .iter()
+            .all(|argument| argument.attributes().ceil_free());
         Self {
-            enclosing: DECLARED_TOTAL.replace(total),
+            enclosing: (
+                DECLARED_TOTAL.replace(total),
+                ARGUMENTS_DEFINED.replace(defined),
+            ),
             _thread: std::marker::PhantomData,
         }
     }
@@ -2520,7 +2537,8 @@ impl Application {
 
 impl Drop for Application {
     fn drop(&mut self) {
-        DECLARED_TOTAL.set(self.enclosing);
+        DECLARED_TOTAL.set(self.enclosing.0);
+        ARGUMENTS_DEFINED.set(self.enclosing.1);
     }
 }
 
@@ -2528,6 +2546,25 @@ impl Drop for Application {
 /// ([`Application`]); `false` outside one, where no declaration is read.
 pub(crate) fn declared_total() -> bool {
     DECLARED_TOTAL.get()
+}
+
+/// Whether every argument of the hook application under evaluation on this thread is defined by
+/// its own construction (`ceil_free`, [`Application`]); `false` outside one, where no argument
+/// is read. Application is pointwise: an argument that denotes nothing makes the application
+/// denote nothing, whatever the symbol's declaration, so an application left unevaluated is
+/// known defined only where this holds.
+pub(crate) fn arguments_defined() -> bool {
+    ARGUMENTS_DEFINED.get()
+}
+
+/// Whether an application left unevaluated at an open point is defined in every reading that
+/// remains: its symbol is declared `total` ([`declared_total`]), which gives exactly one value
+/// at every tuple of arguments that have values (kk:t465's `function` and `total`), and every
+/// argument has one ([`arguments_defined`]). At an argument of unknown definedness, a residual
+/// partial application in particular, the application's definedness is that argument's, which
+/// the declaration does not decide.
+fn total_at_defined_arguments() -> bool {
+    declared_total() && arguments_defined()
 }
 
 /// What the reading an open point's choice takes states of the hook application at the
@@ -2539,9 +2576,10 @@ pub(crate) enum Stated {
     /// The reading states nothing of the application at this instance: its entry says that
     /// there the application is as `rest` leaves it (kk:t202-int-pow-negative's
     /// `integer-power` at `|A| != 1`, "elsewhere as under rest"). What `rest` lets work
-    /// conclude, the application left unevaluated with its definedness unknown, holds under
-    /// every interpretation and so under this reading: it is the reading's answer, recorded,
-    /// with no gap, in every mode.
+    /// conclude, the application left unevaluated with its definedness unknown (known defined
+    /// only at a `total` symbol over defined arguments, [`total_at_defined_arguments`]), holds
+    /// under every interpretation and so under this reading: it is the reading's answer,
+    /// recorded, with no gap, in every mode.
     Nothing,
 }
 
@@ -2562,10 +2600,14 @@ pub(crate) enum Stated {
 /// here, which is a gap of the run (`open_point::note_unanswered`), and the application is left
 /// as work that holds in every reading leaves it.
 ///
-/// At a symbol the definition declares `total`, an application left unevaluated is defined
-/// (`Unspecified` with `defined`) wherever it is left so: the declaration states a value in
-/// every model, whichever reading is taken or none, so the readings that remain (`rest`'s
+/// At a symbol the definition declares `total`, an application left unevaluated whose every
+/// argument is defined ([`arguments_defined`]) is defined (`Unspecified` with `defined`)
+/// wherever it is left so: the declaration gives exactly one value at every tuple of arguments
+/// that have values, whichever reading is taken or none, so the readings that remain (`rest`'s
 /// "some value or none" narrowed to some value) all give it one, and its definedness is known.
+/// Application is pointwise, so at an argument of unknown definedness (a residual application
+/// of a partial function, say) the application denotes nothing wherever that argument does, and
+/// its definedness stays unknown even at a `total` symbol ([`total_at_defined_arguments`]).
 ///
 /// An evaluation that reads only the application's definedness (`crate::path_facts::suspend`:
 /// the operand a decided `#if`, `andThenBool` or `orElseBool` discards, or any operand whose
@@ -2579,9 +2621,11 @@ pub(crate) enum Stated {
 /// At a symbol the definition declares `total` ([`declared_total`]), where the readings the
 /// choice takes give the application no value (`outcome` is `\bottom`): the declaration states
 /// a value in every model, which excludes those readings. Every reading it leaves gives the
-/// application a value, and krust computes none of theirs here, so what it concludes, a defined
-/// application left unevaluated (`Unspecified` with `defined`), holds under each of them: no
-/// step depends on the parameter there. No reading is taken or recorded, and nothing stops, in
+/// application a value at defined arguments, and krust computes none of theirs here, so what it
+/// concludes, the application left unevaluated (`Unspecified`, `defined` where every argument
+/// is: [`total_at_defined_arguments`]), holds under each of them: at an argument with no value
+/// the application has none under every reading alike, so no step depends on the parameter
+/// there either. No reading is taken or recorded, and nothing stops, in
 /// every reading mode and scope; the point is not answered. Where the choice gives a value, or
 /// takes no reading (an undecided parameter), the declaration excludes nothing that is read, and
 /// the point is answered as above. An Explore assignment of a reading that gives no value here
@@ -2597,23 +2641,25 @@ fn at_open_point(
     outcome: impl FnOnce() -> Option<Stated>,
 ) -> HookResult<BuiltinResult> {
     if definedness_holds_in_every_reading(point) {
+        // Every reading gives a value at defined arguments; at an argument with none, none
+        // does. The definedness is the arguments', known only where each is defined.
         return Ok(BuiltinResult::Unsupported(
             UnsupportedHookReason::Unspecified {
                 detail: format!(
                     "the application is at the open point {point}, where every reading the \
                      instance admits gives it a value, and only its definedness is read"
                 ),
-                defined: true,
+                defined: arguments_defined(),
                 point: Some(point),
             },
         ));
     }
-    let total = declared_total();
-    if total && readings.iter().all(Option::is_some) {
+    if declared_total() && readings.iter().all(Option::is_some) {
         // The outcome is a function of the readings alone: computing it takes and records none.
         let outcome = outcome();
         if let Some(Stated::Answer(BuiltinResult::Bottom(_))) = outcome {
-            // The declaration excludes the reading, an Explore assignment's as a default's.
+            // The declaration excludes the reading, an Explore assignment's as a default's, at
+            // defined arguments; at an argument with no value every reading gives none.
             return Ok(BuiltinResult::Unsupported(
                 UnsupportedHookReason::Unspecified {
                     detail: format!(
@@ -2621,14 +2667,14 @@ fn at_open_point(
                          declaration excludes the reading that gives it no value, and the value \
                          is one the definition does not determine"
                     ),
-                    defined: true,
+                    defined: arguments_defined(),
                     point: Some(point),
                 },
             ));
         }
-        return answered_at_open_point(point, readings, at, total, || outcome);
+        return answered_at_open_point(point, readings, at, || outcome);
     }
-    answered_at_open_point(point, readings, at, total, outcome)
+    answered_at_open_point(point, readings, at, outcome)
 }
 
 /// Whether the evaluation of the hook application under way at `point` reads only its
@@ -2636,7 +2682,8 @@ fn at_open_point(
 /// a value: the parameter's entry says so of every reading
 /// ([`crate::open_point::some_reading_gives_no_value`] is false), or the symbol is declared
 /// `total` ([`declared_total`]), a declaration that excludes every reading giving it none. What
-/// such an evaluation reads, a defined application, then holds in every reading: no step depends
+/// such an evaluation reads, an application defined exactly where its arguments are
+/// ([`arguments_defined`]), then holds in every reading: no step depends
 /// on the parameter there, so nothing is read, recorded or stopped at, in every mode, and the
 /// point counts as answered so that no cache serves the result to a read of the value
 /// ([`crate::open_point::holds_in_every_reading`]). Elsewhere, at a point where some reading
@@ -2652,23 +2699,24 @@ fn definedness_holds_in_every_reading(point: crate::open_point::OpenPoint) -> bo
 }
 
 /// [`at_open_point`] where no declaration excludes the readings taken: the point is answered.
-/// `total`: the application's symbol is declared `total`, so an application left unevaluated
-/// is defined in every reading that remains ([`at_open_point`]). A caller whose application is
-/// strict in an argument with no value (`set`'s repeated element) passes `false`: the
-/// declaration states a value only at arguments that have one.
+/// An application left unevaluated is defined in every reading that remains exactly where its
+/// symbol is declared `total` and every argument is defined ([`total_at_defined_arguments`]);
+/// elsewhere its definedness is unknown. An argument holding a repeated set element (`set`'s
+/// repeat, `\bottom` under `hook-carries`) is not defined by its construction, so the
+/// declaration decides nothing there.
 fn answered_at_open_point(
     point: crate::open_point::OpenPoint,
     readings: &[Option<&'static str>],
     at: &Term,
-    total: bool,
     outcome: impl FnOnce() -> Option<Stated>,
 ) -> HookResult<BuiltinResult> {
+    let defined = total_at_defined_arguments();
     let unknown = || {
         BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-            detail: if total {
+            detail: if defined {
                 format!(
-                    "the application is at the open point {point}, declared total: it has a \
-                     value, which no reading taken here gives"
+                    "the application is at the open point {point}, declared total, at defined \
+                     arguments: it has a value, which no reading taken here gives"
                 )
             } else {
                 format!(
@@ -2676,7 +2724,7 @@ fn answered_at_open_point(
                      taken here gives"
                 )
             },
-            defined: total,
+            defined,
             point: Some(point),
         })
     };
@@ -5875,7 +5923,7 @@ mod tests {
             &BuiltinResult::Value(int(1)),
             || at_total("INT.pow", &[int(1), int(-3)]),
         );
-        let _application = Application::enter(true);
+        let _application = Application::enter(true, &[int(2), int(-1)]);
         assert_reads(
             OpenPoint::INT_POW_NEGATIVE,
             "no-value",

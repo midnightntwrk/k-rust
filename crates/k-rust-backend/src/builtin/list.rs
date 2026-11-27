@@ -1259,6 +1259,96 @@ mod tests {
         }
     }
 
+    /// `LIST.get` at index 5 of a one-item list, at a symbol declared `total`, evaluated through
+    /// the dispatch (which enters the application's scope with its arguments): over a ground
+    /// item the application left unevaluated is defined at every site that leaves it so; over a
+    /// residual item, an application of a partial function that nothing evaluates, its
+    /// definedness is unknown at each. Application is pointwise: the list, and the `get` of it,
+    /// denote nothing wherever the item does, and the declaration, which gives a value at
+    /// arguments that have values (kk:t465's `function` and `total`), does not decide whether
+    /// it has one. The sites: a default-mode run, whose choice the declaration excludes (no
+    /// reading); `rest` and `from-back-update` ("of the other points the text states nothing",
+    /// `Stated::Nothing`) under Explore, each recorded with no gap; work that withholds; and an
+    /// evaluation that reads only the definedness (`path_facts::suspend`). Only the item differs
+    /// between the case and its contrast. Moved: over the residual item each was `defined:
+    /// true`.
+    #[test]
+    fn a_total_list_get_over_a_residual_item_leaves_its_definedness_unknown() {
+        use crate::open_point::{
+            Assignment, FROM_BACK_UPDATE, ParameterReading, REST, ReadingMode, ReadingScope,
+        };
+        let point = OpenPoint::LIST_OFF_RANGE;
+        let source = Sort::simple("SortS");
+        let mut partial =
+            crate::term::Symbol::constructor("partial", vec![source], Sort::simple("SortItem"));
+        partial
+            .attributes
+            .set_symbol_type(crate::term::SymbolType::Function(
+                crate::term::FunctionType::Partial,
+            ));
+        let residual = Term::application(
+            Arc::new(partial),
+            Vec::new(),
+            vec![Term::raw_domain_value(source, "a")],
+        );
+        assert!(!residual.attributes().ceil_free());
+        let at_total = |item: &Term| {
+            super::super::evaluate_hook_with_context(
+                "LIST.get",
+                &[
+                    Term::list(definition(), vec![item.clone()], None),
+                    integer(5),
+                ],
+                None,
+                ResultCollection::undeclared(None),
+                None,
+                None,
+                None,
+                None,
+                true,
+                &mut None,
+            )
+        };
+        let left = |result: HookResult<BuiltinResult>| match result {
+            Ok(BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                defined,
+                point: Some(at),
+                ..
+            })) if at == point => Some(defined),
+            _ => None,
+        };
+        for (item, defined) in [(item("a"), true), (residual, false)] {
+            {
+                let scope = ReadingScope::enter(ReadingMode::Default);
+                assert_eq!(left(at_total(&item)), Some(defined), "default: {item:?}");
+                assert_eq!(scope.readings(), vec![], "default: {item:?}");
+            }
+            for reading in [REST, FROM_BACK_UPDATE] {
+                let scope = ReadingScope::enter(ReadingMode::explore(
+                    Assignment::empty()
+                        .with(point.parameter, reading)
+                        .expect("a reading of list-off-range"),
+                ));
+                assert_eq!(left(at_total(&item)), Some(defined), "{reading}: {item:?}");
+                assert_eq!(
+                    (scope.readings(), scope.gaps()),
+                    (vec![ParameterReading::of(point, reading)], vec![]),
+                    "{reading}: {item:?}"
+                );
+            }
+            {
+                let withholding = ReadingScope::withholding();
+                assert_eq!(left(at_total(&item)), Some(defined), "withheld: {item:?}");
+                assert_eq!(withholding.opened(), None, "withheld: {item:?}");
+            }
+            assert_eq!(
+                left(crate::path_facts::suspend(|| at_total(&item))),
+                Some(defined),
+                "definedness read: {item:?}"
+            );
+        }
+    }
+
     /// A length the list's tree cannot count is refused, and the refusal names the length and
     /// the count.
     #[test]

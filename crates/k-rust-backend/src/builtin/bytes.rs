@@ -1429,7 +1429,7 @@ mod tests {
             )
         };
         for total in [true, false] {
-            let _application = Application::enter(total);
+            let _application = Application::enter(total, &arguments);
             {
                 let scope = ReadingScope::enter(ReadingMode::explore(
                     Assignment::empty()
