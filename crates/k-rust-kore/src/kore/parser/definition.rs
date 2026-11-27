@@ -1,7 +1,7 @@
 use crate::kore::ast::{Definition, Module};
 use crate::kore::lexer::TokenKind;
 
-use super::{ParseError, Parser};
+use super::{ModuleAttributeSpans, ParseError, Parser};
 
 impl Parser<'_> {
     pub(super) fn module(&mut self) -> Result<Module, ParseError> {
@@ -9,18 +9,31 @@ impl Parser<'_> {
         let name = self.expect(TokenKind::Id)?.text.to_owned();
         let mut sentences = Vec::new();
         let mut spans = Vec::new();
+        let track_attributes = self.attribute_spans.is_some();
+        let mut sentence_attributes = Vec::new();
         while !self.at(TokenKind::EndModule) {
             let Some(first) = self.peek() else {
                 return Err(self.expected(TokenKind::EndModule));
             };
             sentences.push(self.sentence()?);
             spans.push(first.offset..self.consumed_end());
+            // Every sentence form ends with its attribute list, so the list just read is this
+            // sentence's own.
+            if track_attributes {
+                sentence_attributes.push(self.last_attributes.clone());
+            }
         }
         if let Some(modules) = &mut self.spans {
             modules.push(spans);
         }
         self.expect(TokenKind::EndModule)?;
         let attributes = self.attributes()?;
+        if let Some(spans) = &mut self.attribute_spans {
+            spans.modules.push(ModuleAttributeSpans {
+                sentences: sentence_attributes,
+                module: self.last_attributes.clone(),
+            });
+        }
         Ok(Module {
             name,
             sentences,
@@ -30,6 +43,9 @@ impl Parser<'_> {
 
     pub(super) fn definition(&mut self) -> Result<Definition, ParseError> {
         let attributes = self.attributes()?;
+        if let Some(spans) = &mut self.attribute_spans {
+            spans.definition = self.last_attributes.clone();
+        }
         let mut modules = vec![self.module()?];
         while self.peek().is_some() {
             modules.push(self.module()?);

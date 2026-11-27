@@ -9913,7 +9913,9 @@ const FOLDED_HOOK_CASES: &[FoldedHookCase] = &[
         "String",
         &[&[r#"#token("x", "Id")"#], &[r#"#token("Foo1", "Id")"#]],
     ),
-    ("FLOAT.abs", &["Float"], "Float", &[&["-0.0"], &["-1.5f"]]),
+    // t143 float-abs-zero: `absFloat(-0.0)` is the point abs-zero, recorded in a run and left as
+    // written by the fold, so a finite nonzero operand stands in.
+    ("FLOAT.abs", &["Float"], "Float", &[&["-2.5"], &["-1.5f"]]),
     (
         "FLOAT.add",
         &["Float", "Float"],
@@ -9931,11 +9933,14 @@ const FOLDED_HOOK_CASES: &[FoldedHookCase] = &[
         "FLOAT.div",
         &["Float", "Float"],
         "Float",
+        // t143 float-zero-divisor: `0.0 /Float 0.0` and `0.0f /Float 0.0f` are the point
+        // zero-divisor, rest, marked, so the fold leaves them as written; a NaN dividend and a
+        // finite binary32 quotient stand in.
         &[
             &["1.0", "3.0"],
-            &["0.0", "0.0"],
+            &["NaN", "2.0"],
             &["-1.0", "4.0"],
-            &["0.0f", "0.0f"],
+            &["1.0f", "4.0f"],
         ],
     ),
     (
@@ -10060,7 +10065,10 @@ const FOLDED_HOOK_CASES: &[FoldedHookCase] = &[
         "FLOAT.sub",
         &["Float", "Float"],
         "Float",
-        &[&["-0.0", "0.0"], &["1.0f", "0.5f"], &["NaN", "1.0"]],
+        // t143 float-zero-result-sign: `-0.0 -Float 0.0` is the point zero-result-sign, rest,
+        // marked, so the fold leaves it as written; binary64's `0.0 -Float 0.0`, whose positive
+        // zero `domains.md`:1553 states, stands in.
+        &[&["0.0", "0.0"], &["1.0f", "0.5f"], &["NaN", "1.0"]],
     ),
     ("FLOAT.trunc", &["Float"], "Float", &[&["-2.7"], &["2.7f"]]),
 ];
@@ -10131,6 +10139,13 @@ endmodule
 /// infinity is determined but written `-Infinity`) no longer fold; each is replaced by
 /// a determined neighbour (the largest finite value, the least subnormal, a finite sum,
 /// product or quotient, a NaN operand), and the open ones are pinned unfolded in `kompile_passes`.
+///
+/// t143 re-pin: the fold leaves as written the points of kk:t143-float-special-operands, which
+/// only a run reads: `absFloat(-0.0)` (row `float-abs-zero`, recorded), `/Float` at a zero divisor
+/// (`float-zero-divisor`, marked) and `-0.0 -Float 0.0` (`float-zero-result-sign`, marked). There
+/// the fold writes nothing, so it cannot disagree with the run, and those cases would only be
+/// evaluated twice; each is replaced by a determined neighbour, and the points are pinned unfolded
+/// in `kompile_passes` (`the_fold_reads_no_open_literal_and_folds_every_float_literal`).
 #[test]
 fn folded_and_evaluated_applications_agree() {
     let manifest: toml::Value =

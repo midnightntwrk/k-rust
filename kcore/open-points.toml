@@ -16,6 +16,19 @@
 #   lean     the reading KCore's Lean uses today (provenance for reviewers; not checked).
 #   differs  optional: where another implementation is known or suspected to differ. kore.k's case
 #            records the difference.
+#   point    optional: for an entry of several open points (krs/semantics/kore/SCHEMA.md 2.4, "Several
+#            points"), the entry's name of the point the row decides. Such an entry has one row per
+#            decided point, each with its point and none without, and a reading id of it is spelled
+#            kk:<dir>/<point>#<reading>; an entry of one point has one row with no point.
+#   kind     optional: "depart" on a decided row whose default or policy departs from the text or an
+#            implementation. The decision is still the default or the policy and its picks.
+#   columns  present exactly when kind is "depart". An array of tables, one per reported source:
+#            "text", "kompile", "haskell", "llvm" or "krust". Each gives a nonempty string outcome.
+#            A measured column gives its relation ("agrees", "departs" or "unsettled") to the decision
+#            and evidence (a file path relative to the repo root, optionally followed by :line).
+#            At least one column departs. Each departing column names its mutant (an entry-local id);
+#            sources with the same outcome may share that id. An unmeasured column has only source
+#            and outcome = "unmeasured".
 #
 # The readings are not copied here. They are read from the entry's [[reading]] tables, so a change to
 # the catalogue's readings fails the check only when it removes a default or a reading a policy picks.
@@ -24,6 +37,8 @@
 #   - a decided default, and every policy pick, is one of the entry's [[reading]] names;
 #   - every reading name KCore's Lean uses belongs to an entry with a parameter here;
 #   - names are unique and contain neither "kk:" nor a t<digits> id.
+#   - rows of one entry carry distinct points, and a point is lower-case words joined by hyphens;
+#   - a kk:<dir>/<point>#<reading> id names a point one of the entry's rows carries.
 
 [[parameter]]
 name = "rule-blocks-with-undefined-result"
@@ -104,23 +119,27 @@ differs = "krust builds the residue and marks the leaf (literal.rs:1-17); kompil
 [[parameter]]
 name = "overload-uncovered-arguments"
 entry = "kk:t407-overload-uncovered"
-reason = "Undecided. Leaning overload-equal, which keeps matching determined at uncovered arguments, until KCore reads [ruling.kore] (1) of kk:t197-overload-ctor and kk:t407-overload-uncovered and checks as-written for a model."
-status = "undecided"
-lean = "names all four readings"
+policy = "meet-closed-family"
+picks = ["overload-equal", "overload-equal-covered-only"]
+reason = '''distinct and as-written have no model wherever an overload equation applies: the restriction equates a more specific production's application with the general one's at covered arguments, and their distinctness denies it (kk:t197-overload-ctor, line 78 against line 90). overload-equal is the reading under which K sentences (the tutorial's distinctness and the projection) state something at uncovered arguments, and it has a model when, for any two productions of the family whose argument sorts share a lower bound, the family has a production at their meet: a term at uncovered arguments then has one most specific production, and trees tagged by that production realize the restriction and the distinctness together. Without such a meet, two productions both terminal at a common argument tuple are equated by the restriction through a third and kept apart by overload-equal, which has no model there (Q(Exp,Exp) with L(Int,Exp) and R(Exp,Int) and no production at (Int,Int)). The policy picks overload-equal for a family closed under meets and overload-equal-covered-only otherwise, which states nothing of uncovered terms beyond what holds of every element. The test is on sorts alone; it ignores whether a meet is inhabited, which can only pick the weaker reading. A default names a hypothesis; it discharges nothing.'''
+status = "decided"
+lean = "ConvReading names all four readings; Faithful.consItemsK includes the overload equations and a guarded distUncItem for an overloading constructor (overload-equal's distinctness, not conditioned on meet-closure), with ordinary distinctness for disjoint closures; Parse records contradictory unrestricted distinctness as overloadConfusion. KCore does not yet test meet-closure, so on a family that is not meet-closed it states more than the pick."
 
 [[parameter]]
 name = "priority-not-a-numeral"
 entry = "kk:t409-priority-not-numeral"
-reason = "Undecided. as-integer keeps a signed numeral's order but does not cover a string that is no integer numeral, and KRS may drop readings that have no source."
-status = "undecided"
-lean = "unreadKeys"
+default = "unstated"
+reason = '''K's text gives each rule and equation a natural-number priority, tried in increasing order starting at zero, a rule with no attribute indicating its priority being assigned 50 (user_manual.md:1726-1730, 1748-1749), and names no number for an attribute whose argument is no natural numeral ("-1", "+5", ""). Reading such an attribute as no indication (unread-is-50) or as a signed integer (as-integer) each supplies a rank no sentence names. unstated reads exactly what is written: the axiom has some rank each interpretation fixes. It has a model at every rank. Under it a consumer computes a result exactly where the rank does not change it, a lone axiom keeping its guard under every rank, and withholds the result where it does (priority(-1) beside a priority-50 competitor: {b(n)}, {b(n), c(n)} or {c(n)} by rank). A default names a hypothesis; it discharges nothing.'''
+status = "decided"
+lean = "Spec.numOf returns Num.unread and unreadKeys names all three readings; Parse.priorityGuard refuses a rewrite (priorityConflict) when the relative order differs between ranks and otherwise rulePrio uses 50; Parse.eqnPrio has its own digit reader and fallback for equations. KCore withholds where the rank matters for rules; equations are to be checked against the same rule."
 
 [[parameter]]
 name = "rewrite-free-set-variable"
 entry = "kk:t411-rewrite-free-set-variable"
-reason = "Undecided. outside-step makes the axiom no rule while it still holds as written beside a closure that omits it; model-condition keeps a closure no sentence writes. Each reading has to be checked for a model."
-status = "undecided"
-lean = "setVarKeys"
+default = "model-condition"
+reason = '''The axiom is in the text and holds at every valuation of its set variable, its singleton instances included, so the diagonal step a(n) => b(n) is required in every model. outside-step makes the axiom no rule of K's step while the axiom still holds; a step closure that omits it then contradicts the axiom's required instances, so outside-step has no model on t411's text. model-condition reads a step as an instance of a rule at some valuation, set variables included. The relation of exactly the diagonal steps is a model, and adding a cross edge a(n) => b(m), witnessed by the set {n, m}, is another, so it has models and keeps both the axiom and K's description of a step as a rule's application. The existential choice of a set is a condition on models because KORE has no existential set binder. A default names a hypothesis; it discharges nothing.'''
+status = "decided"
+lean = "Spec.noSetVar and ruleState mark the axiom open and setVarKeys names both readings; Parse.svRewrite? and ruleBodyUncut translate one set variable under applications into fresh element variables with a right-side membership condition and refuse other forms. That proves the positive obligation for supported shapes and does not establish the set-valued closure, so KCore is weaker than the default at the closure."
 
 [[parameter]]
 name = "cell-below-its-collection"
@@ -312,3 +331,84 @@ lean = "KCore's frozen BYTES layer computes replaceAtBytes wherever 0 <= index a
 # - silent-hook, a name under kk:t35-set-concat-overlap: a retired placeholder (that entry is settled, with no readings).
 # - kk:t405-hook-attribute's int/float-no-other-hypothesis names: kk:t405-hook-attribute is settled. L18a's checker decides whether
 #   these names are live.
+
+[[parameter]]
+name = "float-abs-zero"
+entry = "kk:t143-float-special-operands"
+point = "abs-zero"
+default = "abs-positive-zero"
+reason = '''absFloat is function and total (domains.md:1608), so it has a value at both zeros and no-value is no reading. The text states the absolute value (1578); at 0.0 and -0.0 the value is 0 (1638), and kk:t143-float-special-operands names two readings of "absolute value" that part there: not below 0 (kk:t144-float-comparisons) admits either zero, and the operand without its sign gives the positive zero. The positive zero of the operand's format, at every format alike (kk:t141-float-thin-formats), is the one datum inside every reading's set. A default names a hypothesis; it discharges nothing.'''
+status = "decided"
+lean = "KCore's frozen FLOAT layer gives no value at both zeros (FloatDomain.lean:219-226, KFloat.abs?), and the points are silent (Hooks.lean:887): KCore is weaker than the default. The named reading kk:t143-float-special-operands/abs-zero#abs-positive-zero is to be added (SILENTFIX-C)."
+
+[[parameter]]
+name = "float-abs-infinity"
+entry = "kk:t143-float-special-operands"
+point = "abs-infinity"
+default = "rest"
+reason = '''Which value Infinity and -Infinity name is open (kk:t144-float-comparisons, ends or rest), and under neither does a sentence state the absolute value of an infinity (kk:t143-float-special-operands). Infinity is no datum common to the readings: under kk:t144-float-comparisons's rest a token may name a value whose absolute value is another datum, and reading the infinities as extended reals is the reading kk:t143-float-special-operands withdrew. Under rest a consumer computes nothing; the run records rest. A default names a hypothesis; it discharges nothing.'''
+status = "decided"
+lean = "KCore computes Infinity at both infinities (FloatDomain.lean:219-226, u.abs) and test/SchemaDomainPoints.lean:55 pins absFloat(-Infinity) = Infinity: stronger than rest. SILENTFIX-C makes these points silent with rest's treatment."
+
+[[parameter]]
+name = "float-abs-nan"
+entry = "kk:t143-float-special-operands"
+point = "abs-nan"
+default = "rest"
+reason = '''At a NaN no sentence states a value (kk:t143-float-special-operands, "what a NaN gives"), and the text keeps a NaN's identity open (kk:t90-float-literal-forms, kk:t405-hook-attribute, row float-nan-literal-identity), so no datum is common to the readings. Under rest a consumer computes nothing; the run records rest. A default names a hypothesis; it discharges nothing.'''
+status = "decided"
+lean = "KCore gives no value at NaN (FloatDomain.lean:219-226) and the point is silent (Hooks.lean:887): rest's answer once SILENTFIX-C makes silent points unconstrained rather than ⊥ under HookParams.none."
+
+[[parameter]]
+name = "float-neg-zero"
+entry = "kk:t143-float-special-operands"
+point = "neg-zero"
+default = "neg-flip-zero"
+reason = '''--Float is function and total (domains.md:1562). --Float 0.0 at binary64 is stated negative zero (1554, an example stating its own instance); this point is every other zero: -0.0 at binary64 and both zeros at every other format (kk:t141-float-thin-formats). The value is 0 and its negation is 0, which both zeros have (1638), so negation read as a value admits either zero; negation read as the datum of the other sign gives the zero of the other sign. The zero of the other sign is the one datum inside every reading's set, and is the datum 1554 states at binary64's positive zero. A default names a hypothesis; it discharges nothing.'''
+status = "decided"
+lean = "KCore's frozen FLOAT layer computes the sign-flipped zero (Hooks.lean:885-892, by negation undoing itself, the argument kk:t143-float-special-operands withdrew) and test/SchemaDomainPoints.lean:57 pins --Float -0.0 = 0.0 as a stated value: neg-flip-zero's answer without naming it. SILENTFIX-C cites kk:t143-float-special-operands/neg-zero#neg-flip-zero there."
+
+[[parameter]]
+name = "float-neg-infinity"
+entry = "kk:t143-float-special-operands"
+point = "neg-infinity"
+default = "rest"
+reason = '''Which value Infinity and -Infinity name is open (kk:t144-float-comparisons) and no sentence states the negation of an infinity (kk:t143-float-special-operands): an order states no arithmetic of its ends, and reading --Float Infinity as -Infinity reads the infinities as extended reals, which kk:t143-float-special-operands withdrew. No datum is common to the readings. Under rest a consumer computes nothing; the run records rest. A default names a hypothesis; it discharges nothing.'''
+status = "decided"
+lean = "KCore computes the other infinity (Hooks.lean:885-892) and test/SchemaDomainPoints.lean:54 pins --Float Infinity = -Infinity: stronger than rest. SILENTFIX-C makes these points silent with rest's treatment."
+
+[[parameter]]
+name = "float-neg-nan"
+entry = "kk:t143-float-special-operands"
+point = "neg-nan"
+default = "rest"
+reason = '''At a NaN no sentence states a value (kk:t143-float-special-operands) and a NaN's identity is open (row float-nan-literal-identity), so no datum is common to the readings. Under rest a consumer computes nothing; the run records rest. A default names a hypothesis; it discharges nothing.'''
+status = "decided"
+lean = "KCore gives no value for --Float at NaN and the point is silent (Hooks.lean:885-887): rest's answer once SILENTFIX-C makes silent points unconstrained rather than ⊥ under HookParams.none."
+
+[[parameter]]
+name = "float-zero-result-sign"
+entry = "kk:t143-float-special-operands"
+point = "zero-result-sign"
+default = "rest"
+reason = '''At equal finite operands the difference has value zero (domains.md 1559), and the two zeros have that same value (1638). The example in 1553 gives the sign at two positive binary64 zeros only (1485–1486). At every other such difference the candidate readings select opposite signs. Neither sign is common to them. A default names a hypothesis; it discharges nothing.'''
+status = "decided"
+lean = "Keep the binary64 example. At another zero difference no sign is fixed, including at binary32 and at a format with a field of one."
+
+[[parameter]]
+name = "float-zero-divisor"
+entry = "kk:t143-float-special-operands"
+point = "zero-divisor"
+default = "rest"
+reason = '''The quotient sentence (domains.md 1556–1558) supplies no quotient at a zero divisor. Unlike integer division (1233–1234), /Float writes no #False there. Its declaration (1566) is partial. The candidate infinity and NaN differ; an interpretation may also leave the application undefined. No one of those answers follows. A default names a hypothesis; it discharges nothing.'''
+status = "decided"
+lean = "FLOAT.div at a zero divisor has no fixed graph. An interpretation can give a value or none."
+
+[[parameter]]
+name = "float-floor-infinity"
+entry = "kk:t143-float-special-operands"
+point = "floor-infinity"
+default = "rest"
+reason = '''The next lowest integer (domains.md 1583–1584) supplies no datum at an infinity. Totality (1610) requires a value, but selects neither the operand nor NaN, the two candidate answers. The existence requirement holds independently of the choice. A default names a hypothesis; it discharges nothing.'''
+status = "decided"
+lean = "FLOAT.floor at either infinity has no fixed value. The model supplies its graph subject to the symbol's totality."

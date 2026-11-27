@@ -750,7 +750,9 @@ impl Unlowered {
 
 /// A concatenation that has no value (`Searcher::overlap`): its symbol as a K label where it
 /// decodes, and the element (a SET's) or the key (a MAP's) two of its operands share, in
-/// k-rust's canonical form.
+/// k-rust's canonical form. A SET concatenation of two sets with an element in common is
+/// undefined (kk:t35-set-concat-overlap); so is a MAP concatenation of two maps with a key in
+/// common, even where the two bind it to one value (kk:t36-map-concat).
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct NoValue {
     pub concatenation: String,
@@ -862,7 +864,8 @@ impl Cause {
     }
 
     /// `no value: `c` shares `e` in <leg>`: the side `leg` holds the concatenation `c` of
-    /// `no_value`, two of whose operands share `e` (`shared`, printed), so it has no value.
+    /// `no_value`, two of whose operands share `e` (`shared`, printed), so it has no value
+    /// (kk:t35-set-concat-overlap for an element, kk:t36-map-concat for a key; [`NoValue`]).
     #[must_use]
     pub fn no_value(no_value: &NoValue, shared: &str, leg: &str) -> Self {
         Self {

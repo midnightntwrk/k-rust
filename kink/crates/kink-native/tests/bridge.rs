@@ -717,7 +717,7 @@ mod kink_tier {
                     leaf.diagnostics.iter().any(|diagnostic| {
                         matches!(
                             diagnostic,
-                            BackendDiagnosticOutput::ImplementationChosenValue { hook, class }
+                            BackendDiagnosticOutput::ImplementationChosenValue { hook, class, .. }
                                 if hook == "FLOAT.add" && class == "float-destination"
                         )
                     })

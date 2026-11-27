@@ -145,9 +145,9 @@ pub(super) fn refused_everywhere(summaries: &[Value]) -> bool {
 /// that reached it, which a summary states only where there are some), each once. A view compares
 /// an answer with the definition's ends as a set, never with one of them chosen, so its side
 /// rests on the readings of every end; with one end they are that end's own. kink runs the
-/// definition in strict mode, which takes no reading, so the set is normally empty; it is read
-/// from the record all the same, so that a difference never says the definition took none where
-/// its result says otherwise.
+/// definition in default mode (kink-native `execution::READING_MODE`), so the set holds the
+/// decided readings its ends' paths took; it is read from the record, so that a difference never
+/// says the definition took none where its result says otherwise.
 pub(super) fn definition_readings(summaries: &[Value]) -> BTreeSet<String> {
     summaries
         .iter()

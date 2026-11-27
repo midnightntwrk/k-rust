@@ -2090,6 +2090,17 @@ misunderstanding = "a test mutation"
     /// and never cached, as `choice-of-two` was. The scratch copy's spec imports `STRING` for it
     /// (`MAP_STORE_WITH_STRING`, otherwise the fixture's text); the store rule and the other
     /// mutations read nothing of `STRING`, so their statuses are as before.
+    ///
+    /// KDEFRUN: kink's runs read in default mode, where `collection-member-order` is decided
+    /// `value-order`: `choice` of `1 |-> 2` and `2 |-> 1` is the least key, 1, recorded on the
+    /// run's leaves, so `choice-of-two` stores 1 at 1 and is killed by `store` under that decided
+    /// reading (kink `trust.md`, "What every verdict holds under"), and cached as any kill is. That
+    /// an open point's `unknown` is a judged one, cached and naming the point, moves to the new
+    /// `negative-start`, which adds `lengthBytes(replaceAtBytes(b"abc", -1, b"xy")) -Int 3` to the
+    /// stored value: a nonempty replacement at a negative index whose end is below the length,
+    /// the point `bytes-negative-start`, undecided in the registry, at which a default-mode run
+    /// stops as a strict one does. The scratch copy imports `BYTES` for it; no other mutation
+    /// reads `BYTES`.
     #[test]
     #[ignore = "kink"]
     fn an_implementation_chosen_mutant_is_unknown_and_never_cached() {
@@ -2127,6 +2138,13 @@ misunderstanding = "a test mutation"
   rule = "store"
   find = "M[K <- V]"
   replace = "M[K <- V +Int lengthString(Base2String(255, 16)) -Int 2]"
+[[mutation]]
+id = "negative-start"
+misunderstanding = "a test mutation"
+  [[mutation.edit]]
+  rule = "store"
+  find = "M[K <- V]"
+  replace = "M[K <- V +Int lengthBytes(replaceAtBytes(b\"abc\", -1, b\"xy\")) -Int 3]"
 "#,
         );
         let (document, ok) = search(&manifest, &mutations, &[]);
@@ -2148,15 +2166,16 @@ misunderstanding = "a test mutation"
                 .is_some_and(|cause| cause.starts_with("implementation-chosen-value")),
             "{row:#}"
         );
-        // collection-member-order: a strict stop, no reason, cached as a judged unknown (below).
-        let row = mutation(&document, "choice-of-two");
+        // bytes-negative-start: an undecided point's stop, no reason, cached as a judged
+        // unknown (below).
+        let row = mutation(&document, "negative-start");
         assert_eq!(
             (row["status"].as_str(), row["reason"].as_str()),
             (Some("unknown"), None),
             "{row:#}"
         );
         assert_eq!(
-            executed(&document, "choice-of-two"),
+            executed(&document, "negative-start"),
             [("store".to_owned(), "unknown".to_owned(), false)],
             "{row:#}"
         );
@@ -2164,7 +2183,7 @@ misunderstanding = "a test mutation"
             row["executed"][0]["cause"]
                 .as_str()
                 .is_some_and(|cause| cause
-                    .contains("1 leaf stopped at a step depending on collection-member-order")),
+                    .contains("1 leaf stopped at a step depending on bytes-negative-start")),
             "{row:#}"
         );
         assert_eq!(
@@ -2174,7 +2193,8 @@ misunderstanding = "a test mutation"
                     "value-plus-one",
                     "key-value-swap",
                     "choice-agrees",
-                    "choice-differs"
+                    "choice-differs",
+                    "choice-of-two"
                 ]
             ),
             [
@@ -2194,10 +2214,20 @@ misunderstanding = "a test mutation"
                     "killed".to_owned(),
                     Some("store".to_owned())
                 ),
+                (
+                    "choice-of-two".to_owned(),
+                    "killed".to_owned(),
+                    Some("store".to_owned())
+                ),
             ]
         );
         assert!(!outcome_file(&manifest, &document, "letter-case").exists());
-        for id in ["choice-agrees", "choice-differs", "choice-of-two"] {
+        for id in [
+            "choice-agrees",
+            "choice-differs",
+            "choice-of-two",
+            "negative-start",
+        ] {
             assert!(outcome_file(&manifest, &document, id).exists(), "{id}");
         }
         let file = read_json(&outcome_file(&manifest, &document, "value-plus-one"));
@@ -2235,12 +2265,13 @@ misunderstanding = "a test mutation"
         assert_eq!(record["record_sha256"], json!(sealed.to_string()));
     }
 
-    /// `testdata/flow/map-store/map-store.k` with `STRING` imported, for the `letter-case` mutant
-    /// of `an_implementation_chosen_mutant_is_unknown_and_never_cached`.
+    /// `testdata/flow/map-store/map-store.k` with `STRING` and `BYTES` imported, for the
+    /// `letter-case` and `negative-start` mutants of
+    /// `an_implementation_chosen_mutant_is_unknown_and_never_cached`.
     const MAP_STORE_WITH_STRING: &str = r#"// Flow fixture (F-03): a program that writes a value into a Map cell and halts.
 // A final configuration holding a ground natural Map is comparable.
 // Collections with entries kink cannot compare remain class unknown.
-// (Imports STRING: a test's copy, for a mutant that reads Base2String.)
+// (Imports STRING and BYTES: a test's copy, for mutants that read Base2String and replaceAtBytes.)
 module MAP-STORE-SYNTAX
   imports INT-SYNTAX
   syntax Stmt ::= "store" "(" Int "," Int ")" [symbol(store)]
@@ -2251,6 +2282,7 @@ module MAP-STORE
   imports INT
   imports MAP
   imports STRING
+  imports BYTES
   configuration <k> $PGM:Stmt </k> <mem> .Map </mem>
 
   rule [store]: <k> store(K, V) => .K ... </k> <mem> M => M[K <- V] </mem>
