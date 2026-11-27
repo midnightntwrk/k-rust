@@ -1,0 +1,104 @@
+id = "t495-bytes-foreign-enum-value"
+kind = "text"
+subject = "Bytes2Int, Int2Bytes with a length and Int2Bytes without one (Int2BytesNoLen), applied at an Endianness or a Signedness that is no constructor of BYTES: a module that adds ME to Endianness and Biased to Signedness, with b2iME() => Bytes2Int(b\"ab\", ME, Unsigned), i2bME() => Int2Bytes(2, 24930, ME), i2bNoLenME() => Int2Bytes(24930, ME, Unsigned), i2bNoLenZeroME() => Int2Bytes(0, ME, Biased) and i2bNoLenBiased() => Int2Bytes(97, BE, Biased). Whether such a definition is inside what K's text describes, and what it states of the five values."
+rests_on = ["kk:t296-total-silent-hook", "kk:t11-eq-applies", "kk:t228-ctor-distinct"]
+
+[text]
+files = ["t495-bytes-foreign-enum-value.k"]
+kompile = "accepts"
+
+[ruling]
+status = "unsettled"
+reason = '''
+(1) What the text's own sentences state. The productions add ME to Endianness, whose constructors in BYTES are LE and BE (domains.md:2043-2044), and Biased to Signedness, whose constructors are Signed and Unsigned (2053-2054); each constructor is apart from the others (kk:t228-ctor-distinct). Each of the five equations has no argument and no requires, so it states its left side equal to its right side (kk:t11-eq-applies).
+(2) What K's text says of the two sorts. "When converting to/from an integer, byte arrays can be treated as either little endian ... or big endian" (2038-2040), and "either signed or unsigned" (2049-2050). Bytes2Int interprets the Bytes as a two's-complement or an unsigned representation "in the specified byte order" (2059-2063); the first variant of Int2Bytes gives a Bytes of the specified length whose "endianness ... is as specified" (2065-2072); the second gives the smallest Bytes that converts back via Bytes2Int, at least N+1 bits rounded up to a byte (2074-2079). No sentence describes a byte order ME or a signedness Biased. All three conversions are declared function and total (2082-2084).
+(3) Where the readings part. The either-or of (2) can be read three ways, and the text does not say which.
+  - As naming the treatments the prose describes, which leaves the sort open to a definition that adds a value. Then the conversions are total at every argument, ME and Biased included, and each application has exactly one value (user_manual.md:546-551; kk:t296-total-silent-hook): this is the reading rest. At each instance no equation reaches, the value is one no sentence names, which is kk:t14-total-no-equation's shape and leaves no further point open.
+  - As stating what the conversions do at every value of the sorts, without stating which values the sorts have. The sentences are of the conversion, not of the sort's productions: "When converting to/from an integer, byte arrays can be treated as either little endian ... or big endian" (2038-2040), "either signed or unsigned" (2049-2050), and Bytes2Int's integer is made by interpreting the Bytes "as either a twos-complement representation, or an unsigned representation, of an integer, in the specified byte order" (2059-2063). Read so, a conversion at any Endianness treats the bytes in one of the two orders the prose describes and at any Signedness as one of the two representations, the treatment being the value's, so the same at all three conversions: ME's is LE's or BE's, and Biased's Signed's or Unsigned's. The sort stays open, since no sentence says that LE and BE (2043-2044), Signed and Unsigned (2053-2054) are its only values, and the definition is in the text: this is the reading described. It is a reading of the sentences, not a value chosen where the text names none, and it has a model: take each conversion at ME to be the conversion at BE and at Biased the conversion at Unsigned (or at LE, at Signed). Module BYTES's equations written with a variable or a wildcard of the sort (2250-2253) hold there at ME and Biased as they hold at BE and Unsigned, and one written at a constructor of BYTES, as Unsigned (2252), says nothing of ME or Biased.
+  - As exhaustive: an Endianness is little or big endian and a Signedness signed or unsigned, so a definition that adds a third value contradicts BYTES' account of its own sorts, and the conversions' text (the prose and the hooks that carry it) does not reach it. Then the definition is outside the text, and a request of it has no answer by the text: this is the reading closed-sort.
+  No reading is excluded by a sentence: the prose speaks of the treatments it describes and says nothing of a definition that adds a value, nor of whether an added value is treated as a described one, and nothing in BYTES forbids a production of Endianness or Signedness elsewhere. That choice, and not the value at ME under rest, is the entry's open point, which is why it is unsettled although every application under rest has one value.
+(4) What rest states of each value. Module BYTES's equations are written with a variable of sort Endianness and wildcards (2250-2253), and a variable of a sort ranges over each of its values, ME and Biased included.
+  - i2bNoLenZeroME(): the equation Int2Bytes(I, _, _) => .Bytes requires I ==Int 0 applies, so it is .Bytes.
+  - i2bNoLenME(): the Unsigned equation applies at I = 24930 > 0, giving Int2Bytes((log2Int(24930) +Int 8) /Int 8, 24930, ME), and log2Int(24930) is 14, so the length is 2 and i2bNoLenME() equals i2bME().
+  - i2bME(): a Bytes of length 2, by the first variant's length sentence, which names no byte order; which two bytes, the text does not say at ME. A described order would give b"ab" (big endian) or b"ba" (little endian): under rest those are hypotheses, and they are described's values, (5).
+  - b2iME(): some integer; a described order would give 24930 (big endian, unsigned) or 25185 (little endian).
+  - i2bNoLenBiased(): no equation reaches Biased at 97, which is not 0; it is some Bytes. Signed and Unsigned at 97 both give b"a" (log2Int(97) is 6, one byte either way), under rest a hypothesis.
+(5) What described states of each value. ME is treated in one of the two orders and Biased as one of the two representations, the same at each conversion.
+  - i2bNoLenZeroME(): .Bytes, as under rest.
+  - i2bME(): 24930 is 97·256 + 98, below 2^16, so its two bytes are 97 and 98, with no padding and no truncation (2065-2072); most significant first, b"ab", where ME's order is big endian, least significant first, b"ba", where it is little endian (2038-2040).
+  - i2bNoLenME(): equal to i2bME(), as under rest, so b"ab" or b"ba" with it.
+  - b2iME(): b"ab" read unsigned in ME's order (2059-2063): 24930 where it is big endian, 25185 = 98·256 + 97 where little endian. So i2bME() and b2iME() are b"ab" and 24930, or b"ba" and 25185.
+  - i2bNoLenBiased(): b"a" whichever Biased is. As Unsigned, the equation at Unsigned (2252) gives Int2Bytes(1, 97, BE), the one byte 97. As Signed, the second variant gives the smallest Bytes that Bytes2Int reads back as 97 (2074-2079): 97's highest set bit is 6, so 7 bits rounded up to one byte, and the byte 97, below 128, reads 97 as two's complement.
+(6) The neighbour kk:t357-endianness-extended is Bytes2Int alone at ME and Biased: its point is this entry's at Bytes2Int, and it rests on this entry, whose readings it restates there. This entry does not rest on it.
+(7) The step most open to reversal is (3)'s first branch: if "can be treated as either ... or" is held to state what the sort's values are, closed-sort follows from the words and the entry settles as a refusal. Described's branch turns on the same words: if they are held to speak only of BYTES' four constructors, described is no reading and rest stands for an added value.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2038-2040 (K 7.1.337)"
+quote = "When converting to/from an integer, byte arrays can be treated as either little endian (ie, least significant byte first) or big endian (ie, most significant byte first)."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2043-2044 (K 7.1.337)"
+quote = '''syntax Endianness ::= "LE" [symbol(littleEndianBytes)] | "BE" [symbol(bigEndianBytes)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2049-2050 (K 7.1.337)"
+quote = "When converting to/from an integer, byte arrays can be treated as either signed or unsigned."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2053-2054 (K 7.1.337)"
+quote = '''syntax Signedness ::= "Signed" [symbol(signedBytes)] | "Unsigned" [symbol(unsignedBytes)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2059-2063 (K 7.1.337)"
+quote = "You can convert from a `Bytes` to an `Int`. In order to do this, the endianness and signedness of the `Bytes` must be provided. The resulting integer is created by means of interpreting the `Bytes` as either a twos-complement representation, or an unsigned representation, of an integer, in the specified byte order."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2065-2072 (K 7.1.337)"
+quote = "You can also convert from an `Int` to a `Bytes`. This comes in two variants. In the first, the `length` of the resulting `Bytes` in bytes is explicitly specified. If the `length` is greater than the highest set bit in the magnitude of the integer, the result is padded with 0 bits if the number is positive and 1 bits if the number is negative. If the `length` is less than the highest bit set in the magnitude of the integer, the most-significant bits of the integer will be truncated. The endianness of the resulting `Bytes` object is as specified."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2074-2079 (K 7.1.337)"
+quote = "In the second variant, both endianness and signedness are specified, and the resulting `Bytes` object will be the smallest number of bytes necessary for the resulting `Bytes` object to be convertible back to the original integer via `Bytes2Int`. In other words, if the highest bit set in the magnitude of the integer is N, then the byte array will be at least N+1 bits long, rounded up to the nearest byte."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2082-2084 (K 7.1.337)"
+quote = "syntax Int ::= Bytes2Int(Bytes, Endianness, Signedness) [function, total, hook(BYTES.bytes2int)] syntax Bytes ::= Int2Bytes(length: Int, Int, Endianness) [function, total, hook(BYTES.int2bytes)] | Int2Bytes(Int, Endianness, Signedness) [function, total, symbol(Int2BytesNoLen)]"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2245-2253 (K 7.1.337)"
+quote = '''module BYTES ... rule Int2Bytes(I::Int, _::Endianness, _)        => .Bytes
+    requires I ==Int 0
+  rule Int2Bytes(I::Int, E::Endianness, Unsigned) => Int2Bytes((log2Int(I) +Int 8) /Int 8, I, E)
+    requires I >Int 0 [preserves-definedness]'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-551 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments. It can be added to a production with the `function` attribute to indicate to the symbolic reasoning engine that a given symbol is a *total function*, that is it has *exactly* one return value for every possible input."
+
+[[reading]]
+name = "rest"
+statement = "The either-or sentences name the treatments the prose describes and leave Endianness and Signedness open to a definition that adds a value. The conversions are total there too, and each application at ME or Biased has exactly one value, which the text states only where module BYTES's equations reach it."
+answer = "i2bNoLenZeroME() is .Bytes and i2bNoLenME() equals i2bME(), a Bytes of length 2; b2iME() is some integer, and i2bME() and i2bNoLenBiased() some Bytes, each the one value of the interpretation, not named."
+consequence = "A consumer accepts the definition, computes the instances the equations reach, and at the others keeps the application as the unnamed value; a value it computes there is one interpretation's, not the text's."
+
+[[reading]]
+name = "closed-sort"
+statement = "The either-or sentences are exhaustive: Endianness has the values LE and BE and Signedness Signed and Unsigned, and the conversions' text reaches no other. A definition that adds a value to either sort is outside the text."
+answer = "No value of the five: the definition is refused, the refusal naming kk:t495-bytes-foreign-enum-value."
+consequence = "A consumer refuses a definition that adds a production of sort Endianness or Signedness, naming this entry, and computes the conversions only at BYTES' four constructors."
+
+[[reading]]
+name = "described"
+statement = "The either-or sentences state what the conversions do at every value of Endianness and Signedness, and leave the sorts open to a definition that adds a value: each value is treated as one of BYTES' two, the same at all three conversions, so ME's byte order is LE's or BE's and Biased's signedness Signed's or Unsigned's."
+answer = "i2bNoLenZeroME() is .Bytes; i2bME() and i2bNoLenME() are b\"ab\" and b2iME() 24930 where ME is treated as BE, b\"ba\" and 25185 where as LE; i2bNoLenBiased() is b\"a\", Signed's and Unsigned's value agreeing."
+consequence = "A consumer accepts the definition, computes i2bNoLenZeroME() as .Bytes and i2bNoLenBiased() as b\"a\", and i2bME(), i2bNoLenME() and b2iME() as one of the two triples, without the text saying which; computing ME as LE or as BE is one interpretation's choice."
