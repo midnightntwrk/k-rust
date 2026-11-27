@@ -839,3 +839,44 @@ fn a_strict_proof_leaves_a_state_whose_emptiness_reads_a_hookless_literal_undeci
         [DISTINCT]
     );
 }
+
+/// A definition whose `SortBool` has domain values and no hook `BOOL.Bool`, as one compiled
+/// without K's prelude declares it, and the rule `chk(B) => ok() requires B = true`, the
+/// frontend's encoding of the condition `B`.
+const UNHOOKED_BOOL_CONDITION: &str = r#"[]
+module MAIN
+  sort SortBool{} [hasDomainValues{}()]
+  sort SortC{} []
+  symbol chk{}(SortBool{}) : SortC{} [constructor{}()]
+  symbol ok{}() : SortC{} [constructor{}()]
+  axiom{} \rewrites{SortC{}}(
+      \and{SortC{}}(chk{}(B:SortBool{}),
+          \equals{SortBool{}, SortC{}}(B:SortBool{}, \dv{SortBool{}}("true"))),
+      ok{}()) [label{}("chk")]
+endmodule []
+"#;
+
+/// The condition `B = true` of a rule at an unhooked `SortBool` is the equality of hookless
+/// values. With `B` bound to `false` it fails only if `false` and `true` share no element,
+/// sentence (a): a strict run stops at the attempt, taking no reading, and a default-mode run
+/// takes `distinct-elements`, records it, and the rule does not apply. The contrast, `B` bound to
+/// `true`, holds by identity in every reading: both modes take the step and record nothing.
+#[test]
+fn a_failing_condition_at_an_unhooked_sort_bool_reads_the_point() {
+    let syntax = parse_definition(UNHOOKED_BOOL_CONDITION).expect("the definition parses");
+    let definition = BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads");
+    assert_decided(
+        &definition,
+        r#"chk{}(\dv{SortBool{}}("true"))"#,
+        "ok{}()",
+    );
+    let failing = r#"chk{}(\dv{SortBool{}}("false"))"#;
+    assert_eq!(
+        leaves(&run(&definition, failing, ReadingMode::Strict)),
+        [(printed(&definition, failing), vec![], Some(POINT))]
+    );
+    assert_eq!(
+        leaves(&run(&definition, failing, ReadingMode::Default)),
+        [(printed(&definition, failing), vec![DISTINCT], None)]
+    );
+}

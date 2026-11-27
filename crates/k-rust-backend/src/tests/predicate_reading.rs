@@ -791,3 +791,54 @@ fn the_encoding_at_an_unhooked_sort_bool_holds_exactly_where_its_condition_does(
         }
     }
 }
+
+/// `\equals(P, true)` at a `SortBool` without the hook is an equality of hookless values. Where
+/// `P` is the hookless value `false`, the equality fails only if `false` and `true` share no
+/// element, sentence (a) of kk:t440-hookless-token-dv, which the written text does not state: a
+/// strict scope stops at hookless-token-literal, taking no reading and leaving the equality
+/// undecided, and a default scope takes `distinct-elements`, records it, and decides `false`.
+/// The contrast is `P = true` itself, an equality that holds by identity in every reading: both
+/// modes decide it `true` and record nothing.
+#[test]
+fn a_failing_equality_with_true_at_an_unhooked_sort_bool_rests_on_hookless_apartness() {
+    use crate::open_point::{
+        DISTINCT_ELEMENTS, OpenPoint, ParameterReading, ReadingMode, ReadingScope,
+    };
+    let point = OpenPoint::HOOKLESS_TOKEN_LITERAL;
+    let unhooked = load_with(UNHOOKED_BOOL, "").expect("the definition loads");
+    let decide_in = |mode: ReadingMode, predicate: &Predicate| {
+        let scope = ReadingScope::enter(mode);
+        let decided = crate::simplify::simplify_predicate_with_solver(
+            &unhooked,
+            predicate,
+            &[],
+            crate::simplify::SimplificationOptions::default(),
+            &crate::smt::NoSolver,
+        )
+        .expect("no stop is armed");
+        (decided, scope.opened(), scope.readings())
+    };
+
+    let failing = read_written(&unhooked, FALSE).expect("read as written");
+    assert_eq!(
+        failing,
+        Predicate::Equals(term_of(&unhooked, FALSE), term_of(&unhooked, TRUE))
+    );
+    let (decided, opened, readings) = decide_in(ReadingMode::Strict, &failing);
+    assert_ne!(decided, Ok(Predicate::False), "strict: no reading decides it");
+    assert_eq!(opened, Some(point), "strict: {decided:?}");
+    assert_eq!(readings, []);
+    let (decided, opened, readings) = decide_in(ReadingMode::Default, &failing);
+    assert_eq!(decided, Ok(Predicate::False));
+    assert_eq!(opened, None);
+    assert_eq!(readings, [ParameterReading::of(point, DISTINCT_ELEMENTS)]);
+
+    let holding = read_written(&unhooked, TRUE).expect("read as written");
+    for mode in [ReadingMode::Strict, ReadingMode::Default] {
+        assert_eq!(
+            decide_in(mode, &holding),
+            (Ok(Predicate::True), None, vec![]),
+            "{mode:?}"
+        );
+    }
+}

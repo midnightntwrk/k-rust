@@ -935,9 +935,11 @@ fn blocking_entry<'t>(
 ///   stored in its kind's canonical text (`term::domain`). At a hooked sort the hook makes
 ///   distinct canonical texts distinct elements; at an unhooked sort, whose values KORE gives no
 ///   domain and no axiom separates, that distinct token texts are distinct elements (and each
-///   text one element) is the reading `distinct-elements` of `hookless-token-literal`
-///   (`kk:t440-hookless-token-dv`, unsettled; execution's default, decided by KCore, not a
-///   ruling of K's), which the backend builds in (the matcher too) and records nowhere;
+///   text one element) is sentence (a) of `hookless-token-literal` (`kk:t440-hookless-token-dv`),
+///   read only where the walk takes the reading `distinct-elements`
+///   (`hookless::decides_symbolically`: a default-mode scope, which records it). Elsewhere two
+///   hookless literals do not clash: "no clash" is the weaker answer here, a rule that may
+///   apply, so no step rests on the point;
 /// - a conjunction on either side, which clashes where one of its conjuncts does.
 ///
 /// Anything else may match: a variable on either side, a function or partial application, an
@@ -973,6 +975,7 @@ fn clashes_at_every_instance(
             pattern_sort == subject_sort
                 && !pattern_sort.has_variable()
                 && pattern_value != subject_value
+                && (!pattern.holds_hookless_literal() || crate::hookless::decides_symbolically())
         }
         (
             TermKind::Injection {
