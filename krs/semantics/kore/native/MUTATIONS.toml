@@ -786,3 +786,23 @@ misunderstanding = "the attribute unit{}(e{}()) states nothing, so a constructor
   file = "kore.k"
   find = '''rule evApp(ctorKind, Cx, _, _, F:KoreSymbolId, A) => evUnit(unitOf(cxSy(Cx), cxAt(Cx), F), cxSy(Cx), cxAt(Cx), F, A)'''
   replace = '''rule evApp(ctorKind, _, _, _, F:KoreSymbolId, A) => evCtor(F, A)'''
+
+[[mutation]]
+id = "kerr-parametric-read-as-fact"
+misunderstanding = "t100 (4)'s parametric variant (its (a) or (b) sentence but for the axiom's sort parameters, axiom{R}) is read as written, a fact, as any sentence of no erratum's form (against kk:t100-ctor-unit [ruling.kore] (4): a parametric variant is outside the form, never extended to it by analogy, and a point on which the entry is silent; a8's ruling of 2026-11-27 names the silence KK-ERRATUM-PARAMETRIC). native/controls/c103-kerr-t100-parametric ((b), the end {.E} where KK-ERRATUM-PARAMETRIC is due) and c107-kerr-t100-a-parametric ((a), the same) kill it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''requires Vs =/=K .KoreSortVars andBool (unitMark(Sy, At, F) |M unitMark(Sy, At, G)) =/=K markNone'''
+  replace = '''requires false andBool (unitMark(Sy, At, F) |M unitMark(Sy, At, G)) =/=K markNone'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''requires Vs =/=K .KoreSortVars andBool unitMark(Sy, At, F) =/=K markNone'''
+  replace = '''requires false andBool unitMark(Sy, At, F) =/=K markNone'''
+
+[[mutation]]
+id = "kerr-t396-stated-as-no-confusion"
+misunderstanding = "the hypothesis kk:t396-ctor-attribute-alone#stated-laws-only is read as the reading no-confusion: the attribute constructor{}() states injectivity and distinctness within its sort (against t396's [[reading]] stated-laws-only: the attribute adds nothing; at a constructor that carries unit{}(e()), e a constructor, the unit law holds there and the text has a model, t396 [ruling.kore] (4), kk:t100-ctor-unit [ruling.kore] (5)). native/controls/c105-kerr-t396-ctor-unit's stated-laws-only document (no model where {x} is due) kills it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule hypReading(T) => ctorStatedOnly requires T ==String hypCtorStated()'''
+  replace = '''rule hypReading(T) => ctorNoConfusion requires T ==String hypCtorStated()'''

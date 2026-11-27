@@ -1117,6 +1117,8 @@ module KORE-NATIVE
                   | ticketUnitMatch() [function, total, symbol(ticketUnitMatch)]   // a pattern with a variable under a unit symbol
                   | ticketUnitUndeclared() [function, total, symbol(ticketUnitUndeclared)]   // unit{}(e{}()) with e declared nowhere in scope
                   | ticketErratumParametric() [function, total, symbol(ticketErratumParametric)]   // t100 (4)'s form but for the axiom's sort parameters
+                  | ticketUnitCtorModel() [function, total, symbol(ticketUnitCtorModel)]   // the law at a constructor under t396's no-confusion readings, e no constructor
+  rule ticketUnitCtorModel() => "KK-UNIT-CTOR-MODEL"
   rule ticketUnitUndeclared() => "KK-UNIT-UNDECLARED"
   rule ticketErratumParametric() => "KK-ERRATUM-PARAMETRIC"
   rule ticketUnitShape() => "KK-UNIT-SHAPE"
@@ -1191,7 +1193,9 @@ module KORE-NATIVE
   // the text does not write:
   //   - the symbols carry constructor{}() (apart, one way): kk:t396-ctor-attribute-alone's open
   //     point, openAt(SetItem("kk:t396-ctor-attribute-alone")), a named silence, which the
-  //     answer gives as unsupported("KK-EQ-OPEN-SET-PARTIAL") (outAnswer: a lower bound only);
+  //     answer gives as unsupported("KK-EQ-OPEN-SET-PARTIAL") (outAnswer: a lower bound only),
+  //     where no reading of t396 is fixed; under a fixed reading (pCtor, section 8) the fact is
+  //     unstated (stated-laws-only) or holds (the other two) (ctorFactWhy, section 3);
   //   - the symbol carries functional{}() (one value): openAt(SetItem("kk:t397-functional-attribute-alone")),
   //     the same;
   //   - neither: under every reading of both entries nothing states the fact (kk:t396 reason (6),
@@ -1749,7 +1753,7 @@ module KORE-NATIVE
   rule oneValueWhy(facts(Fu, _, _, At, _), F:KoreSymbolId) => why(unsupported(ticketUnstated()))
     requires notBool F in Fu andBool notBool symHas(At, F, #token("functional", "KoreId"))
   rule apartWhy(facts(_, Di, _, _, _), F:KoreSymbolId, G:KoreSymbolId) => noWhy requires dpair(F, G) in Di
-  rule apartWhy(facts(_, Di, _, At, _), F:KoreSymbolId, G:KoreSymbolId) => why(openAt(SetItem(ctorAlone())))
+  rule apartWhy(facts(_, Di, _, At, _), F:KoreSymbolId, G:KoreSymbolId) => ctorFactWhy(At)
     requires notBool dpair(F, G) in Di
              andBool symHas(At, F, #token("constructor", "KoreId")) andBool symHas(At, G, #token("constructor", "KoreId"))
   // The interim answer to kk:t423-unstated-fact-conditional-end's ruled end (a conditioned finals
@@ -1759,8 +1763,21 @@ module KORE-NATIVE
              andBool notBool (symHas(At, F, #token("constructor", "KoreId")) andBool symHas(At, G, #token("constructor", "KoreId")))
   rule oneWayWhy(facts(_, _, In, _, Sy), F:KoreSymbolId) => noWhy
     requires F in In orBool symArity(Sy, F) ==Int 0
-  rule oneWayWhy(facts(_, _, In, At, Sy), F:KoreSymbolId) => why(openAt(SetItem(ctorAlone())))
+  rule oneWayWhy(facts(_, _, In, At, Sy), F:KoreSymbolId) => ctorFactWhy(At)
     requires notBool F in In andBool symArity(Sy, F) =/=Int 0 andBool symHas(At, F, #token("constructor", "KoreId"))
+  // An apart or one-way fact no sentence writes, at symbols that carry constructor{}() (two of one
+  // sort, as a match meets them): kk:t396-ctor-attribute-alone's point, by its reading (pCtor,
+  // section 8, carried in the attributes by ctxWith). No reading fixed: the named silence, a lower
+  // bound (openAt, outAnswer). stated-laws-only: the attribute adds nothing, so the fact is unstated
+  // as at symbols with no attribute (KK-WAVE0-L3-UNSTATED, below). no-confusion and
+  // constructors-for-sort: the attribute states injectivity and no element built both by it and by
+  // another symbol of its result sort that carries it (t396's [[reading]]s), so the fact holds.
+  syntax Why ::= ctorFactWhy(Map) [function, total, symbol(ctorFactWhy)]
+  rule ctorFactWhy(At) => why(openAt(SetItem(ctorAlone()))) requires notBool pCtor in_keys(At)
+  rule ctorFactWhy(At) => why(unsupported(ticketUnstated()))
+    requires pCtor in_keys(At) andBool (At[pCtor] orDefault 0) ==K ctorStatedOnly
+  rule ctorFactWhy(At) => noWhy
+    requires pCtor in_keys(At) andBool (At[pCtor] orDefault 0) =/=K ctorStatedOnly
   // Injectivity unstated: t423's split into a conditioned finals list would apply here too, a
   // proposal no entry rules.
   rule oneWayWhy(facts(_, _, In, At, Sy), F:KoreSymbolId) => why(unsupported(ticketUnstated()))
@@ -2082,7 +2099,7 @@ module KORE-NATIVE
 
   rule <k> prepared(stopWith(A:Answer), _) => .K </k>
        <answer> _ => A </answer>
-  rule <k> prepared(ready(Rs), P:KorePattern) => begin(ctxOf(St, At, Sy), Rs, readingsMap(H), P) ... </k>
+  rule <k> prepared(ready(Rs), P:KorePattern) => begin(ctxRead(ctxOf(St, At, Sy), readingsMap(H)), Rs, readingsMap(H), P) ... </k>
        <symbols> Sy </symbols>
        <attrs> At </attrs>
        <stated> St </stated> <readings> H:KorePattern </readings>
@@ -2600,9 +2617,47 @@ module KORE-NATIVE
   rule evUnit(noUnit, _, _, F:KoreSymbolId, A) => evCtor(F, A)
   rule evUnit(unitOther, _, _, _, _) => evStop(unsupported(ticketUnitShape()))
   rule evUnit(unitUndeclared, _, _, _, _) => evStop(unsupported(ticketUnitUndeclared()))
-  rule evUnit(unitLaw(E:KoreSymbolId), Sy, At, F:KoreSymbolId, argVals(Vs)) => unitVal(Sy, At, E, F, Vs)
-  rule evUnit(unitLaw(_), _, _, _, argNone) => vals(.List)
-  rule evUnit(unitLaw(_), _, _, _, argStop(X)) => X
+  rule evUnit(unitLaw(E:KoreSymbolId), Sy, At, F:KoreSymbolId, A) => unitBy(ctorUnit(At, F, E), Sy, At, E, F, A)
+  // The law beside the attribute constructor{}() (kk:t396-ctor-attribute-alone [ruling.kore] (4);
+  // kk:t100-ctor-unit [ruling.kore] (5)). At c that carries no constructor{}(), no reading of t396
+  // says anything of c, and the law gives the value. At c that carries it, what the attribute states
+  // is t396's point (pCtor, section 8), read from the context's attributes (ctxWith):
+  //   - no reading fixed: the run forks on pCtor (lawFork);
+  //   - stated-laws-only: the attribute adds nothing, and the law gives the value (t396 (4), last
+  //     bullets; t100 (5));
+  //   - no-confusion or constructors-for-sort, e carrying constructor{}() too: the law makes e()
+  //     non-empty, an element u of e() is in c(u, u1) for some u1 of e(), and that c-term and e()
+  //     share u, against the distinctness of c and e the reading states: the theory has no model,
+  //     whatever else it holds (t396 [ruling.kore] (4)), here at the application evaluated, the id
+  //     t396's, whose statement (4) states it of each of the two readings (lawNoModel);
+  //   - no-confusion or constructors-for-sort, e carrying no constructor{}(): models remain only
+  //     where e() denotes every element of S (t396 (4)); whether this text has one is not decided
+  //     here (lawUnread, ticketUnitCtorModel).
+  syntax LawAt ::= "lawHolds"   [symbol(lawHolds)]
+                 | "lawFork"    [symbol(lawFork)]
+                 | "lawNoModel" [symbol(lawNoModel)]
+                 | "lawUnread"  [symbol(lawUnread)]
+  syntax LawAt ::= ctorUnit(Map, KoreSymbolId, KoreSymbolId) [function, total, symbol(ctorUnit)]   // attributes, c, e
+  syntax EvRes ::= unitBy(LawAt, Map, Map, KoreSymbolId, KoreSymbolId, EvArgs) [function, total, symbol(unitBy)]
+  rule ctorUnit(At, F:KoreSymbolId, _) => lawHolds
+    requires notBool symHas(At, F, #token("constructor", "KoreId"))
+  rule ctorUnit(At, F:KoreSymbolId, _) => lawFork
+    requires symHas(At, F, #token("constructor", "KoreId")) andBool notBool pCtor in_keys(At)
+  rule ctorUnit(At, F:KoreSymbolId, _) => lawHolds
+    requires symHas(At, F, #token("constructor", "KoreId")) andBool pCtor in_keys(At)
+             andBool (At[pCtor] orDefault 0) ==K ctorStatedOnly
+  rule ctorUnit(At, F:KoreSymbolId, E:KoreSymbolId) => lawNoModel
+    requires symHas(At, F, #token("constructor", "KoreId")) andBool pCtor in_keys(At)
+             andBool (At[pCtor] orDefault 0) =/=K ctorStatedOnly andBool symHas(At, E, #token("constructor", "KoreId"))
+  rule ctorUnit(At, F:KoreSymbolId, E:KoreSymbolId) => lawUnread
+    requires symHas(At, F, #token("constructor", "KoreId")) andBool pCtor in_keys(At)
+             andBool (At[pCtor] orDefault 0) =/=K ctorStatedOnly andBool notBool symHas(At, E, #token("constructor", "KoreId"))
+  rule unitBy(lawFork, _, _, _, _, _) => evNeeds(pCtor, ctorReadings())
+  rule unitBy(lawNoModel, _, _, _, _, _) => evNoModelAt(ctorAlone())
+  rule unitBy(lawUnread, _, _, _, _, _) => evStop(unsupported(ticketUnitCtorModel()))
+  rule unitBy(lawHolds, Sy, At, E:KoreSymbolId, F:KoreSymbolId, argVals(Vs)) => unitVal(Sy, At, E, F, Vs)
+  rule unitBy(lawHolds, _, _, _, _, argNone) => vals(.List)
+  rule unitBy(lawHolds, _, _, _, _, argStop(X)) => X
   rule unitVal(_, _, E:KoreSymbolId, _, `kore'Patterns`(V1:KorePattern, `kore'Patterns`(V2:KorePattern, .KorePatterns)))
     => vals(ListItem(V1)) requires V2 ==K `kore'App`(E, .KoreSorts, .KorePatterns)
   rule unitVal(_, _, E:KoreSymbolId, _, `kore'Patterns`(V1:KorePattern, `kore'Patterns`(V2:KorePattern, .KorePatterns)))
@@ -3094,12 +3149,19 @@ module KORE-NATIVE
   //     as any) or outside-order (false: it neither restricts nor is restricted), one reading
   //     for the text;
   //   pBlocks: kk:t03-applied-rule-blocks's applied-blocks (true) or undefined-rhs-does-not-block
-  //     (false), one reading for the text.
+  //     (false), one reading for the text;
+  //   pCtor: kk:t396-ctor-attribute-alone's stated-laws-only (ctorStatedOnly), no-confusion
+  //     (ctorNoConfusion) or constructors-for-sort (ctorForSort), what the attribute constructor{}()
+  //     states, one reading for the text. Unlike the others it is also read by the facts (sections 3
+  //     and 7), which see only the context, so the context carries it too: its attributes map, under
+  //     the key pCtor, which names no symbol or sort (ctxWith). Read where the unit law meets the
+  //     attribute (evUnit, section 7) and at the apart and one-way facts (ctorFactWhy, section 3).
   // A fork is made wherever the parameter may bear (an over-approximation): the comparison of
   // the ends then tells where it does, and none that bears is missed.
   syntax Param ::= pNum(Int, String) [symbol(pNum)]
                  | "pNonExec"        [symbol(pNonExec)]
                  | "pBlocks"         [symbol(pBlocks)]
+                 | "pCtor"           [symbol(pCtor)]
   // pAnyNum is no parameter: the readings hold under it the place of the equation whose number a
   // reading fixed, so that a second open number is told without reading the keys in an order
   // (keys_list's order is the implementation's).
@@ -3111,10 +3173,27 @@ module KORE-NATIVE
   rule entryOf(pNum(_, Id)) => Id
   rule entryOf(pNonExec) => eqNonExec()
   rule entryOf(pBlocks) => appliedBlocks()
+  rule entryOf(pCtor) => ctorAlone()
+
+  // kk:t396-ctor-attribute-alone's three [[reading]]s, in its order.
+  syntax CtorRd ::= "ctorStatedOnly"  [symbol(ctorStatedOnly)]
+                  | "ctorNoConfusion" [symbol(ctorNoConfusion)]
+                  | "ctorForSort"     [symbol(ctorForSort)]
+  syntax List ::= ctorReadings() [function, total, symbol(ctorReadings)]
+  rule ctorReadings() => ListItem(ctorStatedOnly) ListItem(ctorNoConfusion) ListItem(ctorForSort)
 
   syntax KItem ::= withReading(KItem, Param, KItem) [function, symbol(withReading)]
-  rule withReading(begin(Cx, Rs, Sg, P:KorePattern), Pm, R) => begin(Cx, Rs, withParam(Sg, Pm, R), P)
-  rule withReading(explore(Cx, Rs, Sg, Q, Seen, Fs, FL), Pm, R) => explore(Cx, Rs, withParam(Sg, Pm, R), Q, Seen, Fs, FL)
+  rule withReading(begin(Cx, Rs, Sg, P:KorePattern), Pm, R) => begin(ctxWith(Cx, Pm, R), Rs, withParam(Sg, Pm, R), P)
+  rule withReading(explore(Cx, Rs, Sg, Q, Seen, Fs, FL), Pm, R) => explore(ctxWith(Cx, Pm, R), Rs, withParam(Sg, Pm, R), Q, Seen, Fs, FL)
+  // The context under a reading: pCtor's is put in the facts' attributes map (above); every other
+  // parameter is read from the readings alone. ctxRead does the same for the readings a run begins
+  // with (prepared, section 5; the hypotheses, section 14).
+  syntax Ctx ::= ctxWith(Ctx, Param, KItem) [function, total, symbol(ctxWith)]
+               | ctxRead(Ctx, Map)          [function, total, symbol(ctxRead)]
+  rule ctxWith(ectx(facts(Fu, Di, In, At, Sy), E, Q, U), pCtor, R) => ectx(facts(Fu, Di, In, At[pCtor <- R], Sy), E, Q, U)
+  rule ctxWith(Cx, _, _) => Cx [owise]
+  rule ctxRead(Cx, Sg) => ctxWith(Cx, pCtor, Sg[pCtor] orDefault 0) requires pCtor in_keys(Sg)
+  rule ctxRead(Cx, Sg) => Cx requires notBool pCtor in_keys(Sg)
 
   // The numbers an equation's open number may have, as far as they part the run. The value of f
   // reads an equation's number only through its order against the numbers of f's other equation
@@ -4639,7 +4718,8 @@ module KORE-NATIVE
   // kore.k never holds which reading is a default (NORTH-STAR): it computes what the written text
   // gives under the readings it is handed.
   // Slice 1 reads kk:t03-applied-rule-blocks's two readings, which fix pBlocks:
-  // applied-blocks true, undefined-rhs-does-not-block false (section 8). A hypothesis is compared
+  // applied-blocks true, undefined-rhs-does-not-block false (section 8); KERR-4 adds
+  // kk:t396-ctor-attribute-alone's stated-laws-only, which fixes pCtor. A hypothesis is compared
   // with these by whole-value String equality; nothing reads inside it.
   // An input kore.k does not read is never ignored: before the text is read (start), the run is
   // refused by a ticket, and no step runs.
@@ -4659,7 +4739,12 @@ module KORE-NATIVE
   rule hypAppliedBlocks() => "kk:t03-applied-rule-blocks#applied-blocks"
   rule hypRhsNoBlock()    => "kk:t03-applied-rule-blocks#undefined-rhs-does-not-block"
   syntax Bool ::= hypRead(String) [function, total, symbol(hypRead)]
-  rule hypRead(T) => T ==String hypAppliedBlocks() orBool T ==String hypRhsNoBlock()
+  rule hypRead(T) => T ==String hypAppliedBlocks() orBool T ==String hypRhsNoBlock() orBool T ==String hypCtorStated()
+  // KERR-4 (a8, 2026-11-27): kk:t396-ctor-attribute-alone's stated-laws-only, which fixes pCtor
+  // (section 8). Its other two readings are run where the parameter forks, and no hypothesis names
+  // them yet (native/READINGS.toml has no row for them).
+  syntax String ::= hypCtorStated() [function, total, symbol(hypCtorStated)]
+  rule hypCtorStated() => "kk:t396-ctor-attribute-alone#stated-laws-only"
   // The parameter a hypothesis read fixes, and its reading.
   syntax Param ::= hypParam(String) [function, symbol(hypParam)]
   syntax KItem ::= hypReading(String) [function, symbol(hypReading)]
@@ -4667,6 +4752,8 @@ module KORE-NATIVE
   rule hypParam(T) => pBlocks requires T ==String hypRhsNoBlock()
   rule hypReading(T) => true requires T ==String hypAppliedBlocks()
   rule hypReading(T) => false requires T ==String hypRhsNoBlock()
+  rule hypParam(T) => pCtor requires T ==String hypCtorStated()
+  rule hypReading(T) => ctorStatedOnly requires T ==String hypCtorStated()
 
   // The check, before the text is read: rdPass, or the ticket that refuses the input. An unread
   // hypothesis is told first, so that a clash is only looked for among readings read; either is

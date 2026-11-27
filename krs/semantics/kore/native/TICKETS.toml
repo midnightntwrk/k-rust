@@ -270,6 +270,20 @@ function = "ticketErratumParametric"
 prose = "An axiom of kk:t100-ctor-unit [ruling.kore] (4)(a)'s or (b)'s form at a symbol carrying a unit attribute, but for the axiom's sort parameters (axiom{R}, ..). (4) puts such a parametric variant outside the form, never extended to it by analogy, and makes it a point on which t100 is silent; so it is neither left out by t100's id nor read as a fact, and the theory read answers this ticket, a named silence (erratumOf, errataCheck at judge; a8's ruling of 2026-11-27). Not covered: the variant whose symbols are applied with sort arguments, which (4) also names parametric; kore.k reads it as written."
 
 [[ticket]]
+ticket = "KK-UNIT-CTOR-MODEL"
+family = "KK-UNIT"
+construct = "unit law at a constructor under no-confusion, unit no constructor"
+function = "ticketUnitCtorModel"
+prose = "A start or right side applies a constructor c that carries constructor{}() and unit{}(e()), e carrying no constructor{}(), under kk:t396-ctor-attribute-alone's reading no-confusion or constructors-for-sort (a fork of pCtor, kore.k section 8). t396 [ruling.kore] (4): there the no confusion of c with itself and the unit law leave models only where e() denotes every element of S; whether the text has one is not decided (evUnit, ctorUnit: lawUnread). Where e also carries constructor{}(), the reading has no model, nomodel(kk:t396-ctor-attribute-alone) (lawNoModel). KERR-4."
+
+[[ticket]]
+ticket = "KK-NOMODEL-UNIT-FACT"
+family = "KK-UNIT"
+construct = "no model of a written sentence against the unit law (NOT BUILT)"
+function = "evUnit"
+prose = "NOT BUILT; no answer of kore.k is this ticket. A sentence of another form than kk:t100-ctor-unit [ruling.kore] (4)'s that states the negation of the unit law stays in the theory, and the text has no model there by (3)'s principle (t100 (4)): for example (4)(b) with its inner pairs exchanged, which kore.k reads as a one-way fact. kore.k decides no model only at an application the run evaluates (section 7), never from a written fact against the law, so it gives such a text an end of its other sentences. The work that closes c106-kerr-t100-b-swapped's expectation waiver (native/FLOW.toml), whose ruled end is nomodel(kk:t100-ctor-unit). The function column names where the law is read; no kore.k function produces this ticket. KERR-4."
+
+[[ticket]]
 ticket = "KK-KOREK-FN-HARNESS"
 family = "KK-UNIT"
 construct = "kore.k function-test harness (NOT BUILT)"

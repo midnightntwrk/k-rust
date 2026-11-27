@@ -145,6 +145,19 @@ cites = "kk:t35-set-concat-overlap"
 ticket = "KK-WAVE0-S2-HOOK-EQ"
 reason = "statements (3) and (4) of the ruling: the idempotency equality under a premise is not the erratum's form and stays, and the theory has no model; kore.k answers its interim hook-equation ticket at the start's application of cat"
 
+# t100 (4)(b) with its inner pairs exchanged (KERR-4): not of the erratum's form, so it stays, and it
+# states the negation of the unit law, so the theory has no model by kk:t100-ctor-unit (3) and (4).
+# kore.k reads it as a one-way fact and decides no model only at an evaluated application; at the
+# start plus(x, x) against the left side x it answers c99's interim apart ticket (TICKETS.toml,
+# KK-NOMODEL-UNIT-FACT; a8's ruling of 2026-11-27 on KERR-3's question).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c106-kerr-t100-b-swapped/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t100-ctor-unit"
+ticket = "KK-NOMODEL-UNIT-FACT"
+reason = "statements (3) and (4) of the ruling: (4)(b) with its inner pairs exchanged is not the erratum's form and stays, and with the unit law the theory has no model; kore.k reads it as a fact and answers the interim missing-apart-fact ticket at plus(x, x) against x"
+
 # The reference leg (README.md, "The reference leg"): kore.k kompiled by reference K on the Haskell
 # backend (reference-k.pin), run by reference krun on each program's four inputs, its answer cell
 # read back through the k-rust binding. Its identity is the adapter, the pin and kore.k's two files,

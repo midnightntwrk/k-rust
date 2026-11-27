@@ -40,3 +40,12 @@ id = "kk:t03-applied-rule-blocks#undefined-rhs-does-not-block"
 entry = "t03-applied-rule-blocks"
 reading = "undefined-rhs-does-not-block"
 point = "t03-applied-rule-blocks"
+
+# KERR-4 (a8, 2026-11-27): kk:t396-ctor-attribute-alone's stated-laws-only, which fixes kore.k's
+# pCtor (section 8). Its other two readings, no-confusion and constructors-for-sort, are run where
+# pCtor forks and have no row yet.
+[[hypothesis]]
+id = "kk:t396-ctor-attribute-alone#stated-laws-only"
+entry = "t396-ctor-attribute-alone"
+reading = "stated-laws-only"
+point = "t396-ctor-attribute-alone"
