@@ -34,6 +34,8 @@ pub const FIND_START_OFF_RANGE: &str = "find-start-off-range";
 /// `STRING.findChar` from a negative start, and `STRING.rfindChar` from a start outside
 /// `[0, length]` (`findChar` past the length follows find-past-end by its equations).
 pub const FIND_CHAR_OFF_RANGE: &str = "find-char-off-range";
+/// `STRING.countAllOccurrences` and `STRING.replaceAll` at an empty needle.
+pub const EMPTY_NEEDLE: &str = "empty-needle";
 /// `STRING.string2int` of a text off `INT`'s syntax.
 pub const STRING_TO_INT_OFF_SYNTAX: &str = "string-to-int-off-syntax";
 /// `STRING.string2base` and `STRING.base2string` at a radix outside 2..36, or of a text off the
@@ -129,6 +131,10 @@ pub const PENDING_ROWS: &[PendingRow] = &[
     PendingRow {
         name: FIND_CHAR_OFF_RANGE,
         point: "findChar from a negative start, and rfindChar from a start outside [0, length]",
+    },
+    PendingRow {
+        name: EMPTY_NEEDLE,
+        point: "countAllOccurrences and replaceAll at an empty needle",
     },
     PendingRow {
         name: STRING_TO_INT_OFF_SYNTAX,
@@ -525,11 +531,6 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "follows",
         "builtin::string reads not-found at findString from a start past the length, gives -1 and records it (OpenPoint::FIND_PAST_END, string::past_end); findChar has no evaluator and reaches it through its domains.md equations",
     ),
-    row(
-        "count-empty-needle",
-        "follows",
-        "builtin::string reads rest at countAllOccurrences and replaceAll of an empty needle and records it, computing no value: the application stays unevaluated (Unspecified, defined at a total symbol), so the diverging equations never apply (OpenPoint::COUNT_EMPTY_NEEDLE, string::empty_needle)",
-    ),
     // The pending rows, in PENDING_ROWS' order.
     row(
         SUBSTR_OFF_RANGE,
@@ -545,6 +546,11 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         FIND_CHAR_OFF_RANGE,
         "weaker",
         "findChar and rfindChar have no evaluator; the definition's equations reach findString and rfindString, marked under find-start-off-range",
+    ),
+    row(
+        EMPTY_NEEDLE,
+        "weaker",
+        "withheld on every route: left unevaluated, Unspecified (string::empty_needle)",
     ),
     row(
         STRING_TO_INT_OFF_SYNTAX,

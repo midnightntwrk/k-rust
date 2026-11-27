@@ -475,13 +475,10 @@ fn leaves(result: &k_rust_backend::rewrite::ExecutionResult) -> Vec<Leaf> {
         .collect()
 }
 
-/// What a default-mode run gives at an open point: the successor's argument, no value, or the
-/// application itself left unevaluated in the successor (a reading that names no value, at a
-/// symbol declared `total`).
+/// What a default-mode run gives at an open point: the successor's argument, or no value.
 enum Pick {
     Value(String),
     NoValue,
-    Unevaluated,
 }
 
 /// The run of `go() => wrap(application)` from `go()`, `application` at the open point `point`:
@@ -522,7 +519,6 @@ fn assert_reads_beside(
     let end = match pick {
         Pick::Value(value) => printed(&format!("{wrap}{{}}({value})")),
         Pick::NoValue => start,
-        Pick::Unevaluated => printed(&format!("{wrap}{{}}({application})")),
     };
     assert_eq!(
         leaves(&run(&definition, "go{}()", ReadingMode::Default)),
@@ -913,18 +909,13 @@ fn a_conversion_off_the_code_points_is_the_point_chr_ord_off_range() {
 }
 
 /// The `STRING` hooks of the points of kk:t170-substr-invalid-indices,
-/// kk:t171-substr-empty-range, kk:t172-find-out-of-range and kk:t176-count-empty-needle,
-/// declared as `domains.md` declares them (`substrString`, `countAllOccurrences` and
-/// `replaceAll` total, the searches partial).
+/// kk:t171-substr-empty-range and kk:t172-find-out-of-range, declared as `domains.md` declares
+/// them (`substrString` total, `findString` partial).
 const STRINGS: &str = r#"
   hooked-symbol substrString{}(SortString{}, SortInt{}, SortInt{}) : SortString{}
     [function{}(), total{}(), hook{}("STRING.substr")]
   hooked-symbol findString{}(SortString{}, SortString{}, SortInt{}) : SortInt{}
     [function{}(), hook{}("STRING.find")]
-  hooked-symbol countAllOccurrences{}(SortString{}, SortString{}) : SortInt{}
-    [function{}(), total{}(), hook{}("STRING.countAllOccurrences")]
-  hooked-symbol replaceAll{}(SortString{}, SortString{}, SortString{}) : SortString{}
-    [function{}(), total{}(), hook{}("STRING.replaceAll")]
 "#;
 
 fn text(value: &str) -> String {
@@ -953,8 +944,7 @@ fn find(haystack: &str, needle: &str, start: i64) -> String {
 /// a symbol declared `total`: the step's result is defined under every reading, so the step
 /// applies; a strict run then stops at the point when it simplifies that result, the application
 /// left as written, taking no reading; a default-mode run takes `reading`, records it on its
-/// leaf, and gives `wrap(value)` ([`Pick::Value`]) or keeps the application unevaluated
-/// ([`Pick::Unevaluated`]).
+/// leaf, and gives `wrap(value)` ([`Pick::Value`]).
 fn assert_reads_total(
     wrap: &str,
     application: &str,
@@ -985,8 +975,7 @@ fn assert_reads_total(
     assert!(leaf.readings().is_empty(), "{application}: strict");
     let end = match pick {
         Pick::Value(value) => format!("{wrap}{{}}({value})"),
-        Pick::Unevaluated => written,
-        Pick::NoValue => panic!("a total symbol's point gives a value or none named"),
+        Pick::NoValue => panic!("a total symbol's point gives a value"),
     };
     assert_eq!(
         leaves(&run(&definition, "go{}()", ReadingMode::Default)),
@@ -1064,41 +1053,8 @@ fn a_search_from_past_the_end_is_the_point_find_past_end() {
     }
 }
 
-/// kk:t176-count-empty-needle: `countAllOccurrences` and `replaceAll` at the empty needle are the
-/// open point count-empty-needle, whose default `rest` names no value: a default-mode run takes
-/// it and records it, and the successor keeps the application unevaluated (the symbols are
-/// total, so it is defined and the step does not split on it); a strict run stops there.
-#[test]
-fn an_empty_needle_is_the_point_count_empty_needle() {
-    let point = OpenPoint::COUNT_EMPTY_NEEDLE;
-    assert_eq!(
-        point.parameter().reading_id("rest"),
-        "kk:t176-count-empty-needle#rest"
-    );
-    assert_reads_total(
-        "doneI",
-        &format!("countAllOccurrences{{}}({}, {})", text("ab"), text("")),
-        point,
-        "rest",
-        Pick::Unevaluated,
-    );
-    assert_reads_total(
-        "doneS",
-        &format!(
-            "replaceAll{{}}({}, {}, {})",
-            text("ab"),
-            text(""),
-            text("x")
-        ),
-        point,
-        "rest",
-        Pick::Unevaluated,
-    );
-}
-
-/// The contrasts beside the four `STRING` points take no reading in either mode: a valid range,
-/// the empty ranges at 0 and at the length (`""` in every reading), a search from the length,
-/// and a count at a non-empty needle.
+/// The contrasts beside the three `STRING` points take no reading in either mode: a valid range,
+/// the empty ranges at 0 and at the length (`""` in every reading) and a search from the length.
 #[test]
 fn the_string_applications_beside_the_points_take_no_reading() {
     for (wrap, application, value) in [
@@ -1107,11 +1063,6 @@ fn the_string_applications_beside_the_points_take_no_reading() {
         ("doneS", substr("abc", 3, 3), text("")),
         ("doneI", find("abc", "c", 3), int(-1)),
         ("doneI", find("abc", "", 3), int(3)),
-        (
-            "doneI",
-            format!("countAllOccurrences{{}}({}, {})", text("abab"), text("ab")),
-            int(2),
-        ),
     ] {
         let definition = definition(&format!("{STRINGS}\n{}", go("go{}()", wrap, &application)));
         let end = format!(

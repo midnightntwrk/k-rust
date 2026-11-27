@@ -436,11 +436,3 @@ default = "not-found"
 reason = "Common-value: not-found gives -1 at a start index past the end, and rest gives each interpretation's integer or none, -1 among them; -1 is the one outcome both allow. A search from beyond the string finds no occurrence, and the sentence (domains.md:1763-1765) gives -1 where the substring is not found. findChar takes the same answer through its equations (1891-1892)."
 status = "decided"
 lean = "A differ, weaker than the default: KStr.find gives none unless the index is a position of the string (StringDomain.lean:48-51, isPos :31), silent (Hooks.lean:978). Fix: find gives -1 at every index past the length, not silent there; findChar follows by its equations."
-
-[[parameter]]
-name = "count-empty-needle"
-entry = "kk:t176-count-empty-needle"
-default = "rest"
-reason = "The model check excludes letter: read as written, the second equation states c = 1 + c at the empty needle, so every text importing STRING has no model. rest is the remaining reading: countAllOccurrences is total, so each interpretation gives one integer, which no sentence names. replaceAll at the empty needle shares the point (domains.md:1917)."
-status = "decided"
-lean = "A differ: KStr.countAll gives none at the empty needle (StringDomain.lean:119-120), silent (Hooks.lean:982), and replaceAll with it; under the parsed default (HookParams.none) KCore gives the application no value, which no model of the text has, since countAllOccurrences is total. It follows the default when SILENTFIX-C's registry-selected quantified rest (quantifiedRestGraphs) covers this point."

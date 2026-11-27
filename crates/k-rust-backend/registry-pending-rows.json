@@ -12,6 +12,10 @@
     "point": "findChar from a negative start, and rfindChar from a start outside [0, length]"
   },
   {
+    "name": "empty-needle",
+    "point": "countAllOccurrences and replaceAll at an empty needle"
+  },
+  {
     "name": "string-to-int-off-syntax",
     "point": "String2Int of a text off INT's syntax"
   },

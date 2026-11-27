@@ -229,17 +229,16 @@ fn length(arguments: &[Term]) -> HookResult<BuiltinResult> {
 /// each search starting after the previous match: the `domains.md` equations count one at the
 /// first occurrence and continue on the rest of `S` after it. For an empty `N` those equations
 /// give `countAllOccurrences(S, "") = 1 +Int countAllOccurrences(S, "")` (the empty needle is
-/// found at 0 and nothing is consumed), which no integer satisfies: the open point
-/// count-empty-needle (kk:t176-count-empty-needle), whatever `S` is, a symbolic one included
-/// ([`empty_needle`]). The outcome there is `Unspecified`, which also keeps the simplifier from
-/// applying the diverging equations.
+/// found at 0 and nothing is consumed), which no integer satisfies, so the `total` hook has a
+/// value the definition does not determine, whatever `S` is, a symbolic one included:
+/// `Unspecified`, which also keeps the simplifier from applying the diverging equations.
 ///
 /// Matching the UTF-8 of `N` in the UTF-8 of `S` finds exactly the occurrences that start and end
 /// on code point boundaries, since no code point's encoding starts inside another's.
 fn count_all_occurrences(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("STRING.countAllOccurrences", arguments, 2)?;
-    if let Some(open) = empty_needle("countAllOccurrences", &arguments[1]) {
-        return open;
+    if let Some(unspecified) = empty_needle("countAllOccurrences", &arguments[1]) {
+        return Ok(unspecified);
     }
     let Some((haystack, needle)) = read_string(&arguments[0]).zip(read_string(&arguments[1]))
     else {
@@ -252,12 +251,12 @@ fn count_all_occurrences(arguments: &[Term]) -> HookResult<BuiltinResult> {
 
 /// `replaceAll(S, N, R)` replaces the occurrences `countAllOccurrences(S, N)` counts, found from
 /// the left without overlap, by `R` (the `domains.md` equation `replace(S, N, R,
-/// countAllOccurrences(S, N))`); for an empty `N` that count, and so this value, is the open
-/// point count-empty-needle, which replaceAll shares (`domains.md`:1917; [`empty_needle`]).
+/// countAllOccurrences(S, N))`); for an empty `N` that count, and so this value, is not
+/// determined.
 fn replace_all(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("STRING.replaceAll", arguments, 3)?;
-    if let Some(open) = empty_needle("replaceAll", &arguments[1]) {
-        return open;
+    if let Some(unspecified) = empty_needle("replaceAll", &arguments[1]) {
+        return Ok(unspecified);
     }
     let (Some(haystack), Some(needle), Some(replacement)) = (
         read_string(&arguments[0]),
@@ -289,34 +288,16 @@ fn replace_all(arguments: &[Term]) -> HookResult<BuiltinResult> {
     )))
 }
 
-/// The outcome of `countAllOccurrences` or `replaceAll` (`operation`) at an empty `needle`, the
-/// open point count-empty-needle (kk:t176-count-empty-needle); `None` at any other needle. Read
-/// as written, the counting equations give `count = 1 + count` there, so `letter` leaves the
-/// text no model, and the default `rest` names no value: each interpretation gives the `total`
-/// symbol one integer (one string), which no sentence names. krust computes none here. The
-/// reading the parameter's choice takes is read as `super::at_open_point` says: a default-mode
-/// run takes `rest` and records it, a strict run stops, and work that must hold in every reading
-/// takes none. Wherever no stop is made the application is left unevaluated (`Unspecified`),
-/// defined exactly where its symbol is declared `total` (`super::declared_total`), whatever the
-/// reading, since that declaration gives it a value in every model.
-fn empty_needle(operation: &str, needle: &Term) -> Option<HookResult<BuiltinResult>> {
+/// `Unspecified` when `needle` is the empty string, whose occurrences `domains.md`'s counting
+/// equations do not determine.
+fn empty_needle(operation: &str, needle: &Term) -> Option<BuiltinResult> {
     read_string(needle).is_some_and(str::is_empty).then(|| {
-        let point = crate::open_point::OpenPoint::COUNT_EMPTY_NEEDLE;
-        let reading = crate::open_point::chosen_reading(point, false);
-        let outcome = super::at_open_point(point, &[reading], needle, || None)?;
-        Ok(match outcome {
-            BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified { point, .. }) => {
-                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                    defined: super::declared_total(),
-                    detail: format!(
-                        "{operation} with an empty needle, the open point count-empty-needle: \
-                         the domains.md equations give count = 1 + count, and no reading taken \
-                         here names a value"
-                    ),
-                    point,
-                })
-            }
-            outcome => outcome,
+        BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+            defined: false,
+            detail: format!(
+                "{operation} with an empty needle: the domains.md equations give count = 1 + count"
+            ),
+            point: None,
         })
     })
 }

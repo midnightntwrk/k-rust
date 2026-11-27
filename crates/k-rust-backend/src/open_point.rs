@@ -211,13 +211,6 @@ impl OpenPoint {
         parameter: "find-past-end",
     };
 
-    /// kk:t176-count-empty-needle: `countAllOccurrences(S, "")`, and `replaceAll(S, "", R)`, which
-    /// shares the point (`builtin::string`). Its default `rest` names no value: a default-mode
-    /// run takes it, records it, and leaves the application unevaluated.
-    pub const COUNT_EMPTY_NEEDLE: Self = Self {
-        parameter: "count-empty-needle",
-    };
-
     /// The registry's parameter this point names.
     pub fn parameter(self) -> &'static Parameter {
         Parameter::named(self.parameter).expect("an open point names a registry parameter")
@@ -330,8 +323,8 @@ pub(crate) const INTEGER_POWER: &str = "integer-power";
 /// kk:t356-list-off-range, kk:t441-mint-division-by-zero, kk:t174-chr-off-range and
 /// kk:t442-float-nonpositive-format-field: the application has no value at the point.
 pub(crate) const NO_VALUE: &str = "no-value";
-/// The reading `rest` of an entry (kk:t176-count-empty-needle, among others): the text does not
-/// choose, each interpretation gives its own value or none, and only what holds under every
+/// The reading `rest` of an entry (kk:t170-substr-invalid-indices, among others): the text does
+/// not choose, each interpretation gives its own value or none, and only what holds under every
 /// choice is a consequence. It names no value, so no step computes an answer from it
 /// (`UNNAMED_VALUE_READINGS`).
 pub(crate) const REST: &str = "rest";
@@ -780,13 +773,6 @@ pub const PARAMETERS: &[Parameter] = &[
         point: None,
         readings: &[NOT_FOUND, REST],
         choice: Choice::Default(NOT_FOUND),
-    },
-    Parameter {
-        name: "count-empty-needle",
-        entry: "kk:t176-count-empty-needle",
-        point: None,
-        readings: &["letter", REST],
-        choice: Choice::Default(REST),
     },
 ];
 
