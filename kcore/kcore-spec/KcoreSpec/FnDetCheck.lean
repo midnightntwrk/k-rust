@@ -1,4 +1,4 @@
-import KcoreSpec.AgreeInst
+import KcoreSpec.FnClauseApart
 import KcoreSpec.Confined
 
 /-! # Function determinism from clause results
@@ -190,8 +190,9 @@ private def selfCheck (c : Semantics) (cl : Clause) : Bool :=
   resultFixed cl || instancesFixed cl ||
     (cl.exs.isEmpty && (c.clauseFixedL cl || cl.vars.any (noGroundValues c)))
 
-private def agreementCheck (c : Semantics) (fn : Fn) : Bool :=
-  (pairs fn.clauses).all (fun (a, b) => notCompeting a b) ||
+/-- Agreement of the distinct clauses of one function, independently of self-coherence. -/
+def agreementCheck (c : Semantics) (fn : Fn) : Bool :=
+  (pairs fn.clauses).all (fun (a, b) => notCompeting a b || applicationsApart c a b) ||
     (fn.clauses.all (·.exs.isEmpty) && c.fnExclusiveIO (c.fns.map Fn.sig) fn)
 
 /-- A sufficient check for single-valued function evaluation, including
@@ -199,10 +200,14 @@ undefined results. It uses uniqueness alone for existential results. -/
 def fnDetCheck (c : Semantics) : Bool :=
   c.fns.all fun fn => fn.clauses.all (selfCheck c) && agreementCheck c fn
 
-private theorem checkedAgreement {c : Semantics} (hok : c.sortedOK = true) (hmc : MatchCtxO c)
+theorem checkedAgreement {c : Semantics} (hok : c.sortedOK = true) (hmc : MatchCtxO c)
     {fn : Fn} (hf : fn ∈ c.fns) (h : agreementCheck c fn = true) : ClausesAgree c fn := by
   obtain hd | hd := Bool.or_eq_true_iff.mp h
-  · exact fun a b hp hprio => (notCompeting_iff.mp (List.all_eq_true.mp hd (a,b) hp) hprio).elim
+  · intro a b hp hprio
+    obtain hn | apart := Bool.or_eq_true_iff.mp (List.all_eq_true.mp hd (a,b) hp)
+    · exact (notCompeting_iff.mp hn hprio).elim
+    · exact ⟨fun _ _ _ ha hb => (applicationsApart_sound apart ha hb).elim,
+        fun _ _ _ hb ha => (applicationsApart_sound apart ha hb).elim⟩
   · obtain ⟨hn, hi⟩ := Bool.and_eq_true_iff.mp hd
     have hx : ∀ cl ∈ fn.clauses, cl.exs = [] := fun cl hm => List.isEmpty_iff.mp (List.all_eq_true.mp hn cl hm)
     have hs := Semantics.sortedOK_sorted hok
