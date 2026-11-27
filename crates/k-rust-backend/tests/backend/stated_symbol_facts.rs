@@ -5,6 +5,7 @@
 use k_rust_backend::{
     definition::{BackendDefinition, DefinitionError},
     rule::AxiomError,
+    term::HeadRole,
 };
 use k_rust_kore::kore::parser::parse_definition;
 
@@ -68,4 +69,76 @@ fn a_sentence_outside_the_forms_is_not_read_as_a_fact() {
             .stated_facts()
             .apart_from("d")
     );
+}
+
+/// An `anywhere{}()` head with no `function{}()` keeps the equation-head role, and it has
+/// exactly one value at every argument exactly when a sentence states it: the one-value form at
+/// the head's sorts is read into it, and its applications owe no definedness. The contrast
+/// differs only in that sentence: the head is the same equation head, and owes definedness.
+#[test]
+fn an_anywhere_head_has_one_value_exactly_when_a_sentence_states_it() {
+    let head = |sentence: &str| {
+        let definition = internalize(&text(&format!(
+            "symbol h{{}}(SortS{{}}) : SortS{{}} [anywhere{{}}(), injective{{}}()]\n        {sentence}"
+        )))
+        .expect("an anywhere head loads");
+        definition.symbols()["h"].attributes.clone()
+    };
+    let stated = head(
+        r"axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(h{}(X0:SortS{}), Val:SortS{})) []",
+    );
+    assert_eq!(stated.head_role(), HeadRole::EquationHead);
+    assert!(stated.is_plain() && stated.stated_facts().one_value());
+    assert!(stated.exactly_one_value() && stated.is_total_function());
+    let unstated = head("");
+    assert_eq!(unstated.head_role(), HeadRole::EquationHead);
+    assert!(unstated.is_plain() && !unstated.stated_facts().one_value());
+    assert!(!unstated.exactly_one_value() && unstated.owes_definedness());
+}
+
+/// The fixtures whose anywhere heads mean one value at every argument state it by the written
+/// sentence, not by an attribute: each such head is a plain equation head with exactly one value.
+#[test]
+fn the_fixtures_anywhere_heads_have_their_one_value_from_a_sentence() {
+    let cases = [
+        (
+            include_str!("../fixtures/cell-map-coverage.kore"),
+            "CELL-MAP-COVERAGE",
+            &["heat"][..],
+        ),
+        (
+            include_str!("../fixtures/cell-set-coverage.kore"),
+            "CELL-SET-COVERAGE",
+            &["heat"][..],
+        ),
+        (
+            include_str!("../fixtures/rewrite-coverage.kore"),
+            "REWRITE-COVERAGE",
+            &["box", "overloadedList"][..],
+        ),
+        (
+            include_str!("../fixtures/simplifier-growth.kore"),
+            "MAIN",
+            &["stuck"][..],
+        ),
+    ];
+    for (source, module, heads) in cases {
+        let syntax = parse_definition(source).expect("fixture should parse");
+        let definition = BackendDefinition::internalize(&syntax, module)
+            .unwrap_or_else(|error| panic!("{module} should load: {error}"));
+        for head in heads {
+            let attributes = &definition.symbols()[*head].attributes;
+            assert_eq!(
+                attributes.head_role(),
+                HeadRole::EquationHead,
+                "{module} {head}"
+            );
+            assert!(
+                attributes.is_plain()
+                    && attributes.stated_facts().one_value()
+                    && attributes.exactly_one_value(),
+                "{module} {head}"
+            );
+        }
+    }
 }
