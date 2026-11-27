@@ -66,10 +66,10 @@ private abbrev named (s : String) : P := sym (.sort s)
 private def dv (s l : String) : P := sym (.dv l) ⬝ named s
 private def R : P := .evar ⟨1⟩
 
-private def declared (k : Kore.Definition) (s : String) :=
+def declared (k : Kore.Definition) (s : String) :=
   k.sortDecls.any fun d => d.name == s && d.params.isEmpty
 
-private def hookedBool (k : Kore.Definition) (s : String) :=
+def hookedBool (k : Kore.Definition) (s : String) :=
   (Spec.hookedSorts k "BOOL.Bool").any fun t => decide (t = Spec.namedSort s)
 
 section Models
@@ -114,7 +114,7 @@ private theorem boolLaw (hI : I ⊧ᴵP Spec.specFull k) {s : String} (hb : hook
     ⟨_, (show Spec.namedSort s ∈ Spec.hookedSorts k "BOOL.Bool" by simpa [hookedBool, List.any_eq_true] using hb), List.mem_map.mpr ⟨ax, ha, rfl⟩⟩))
 
 /-- Bool coverage and apartness distinguish its literals at every inhabitant. -/
-private theorem falseEnsures {s t : String} (hI : I ⊧ᴵP Spec.specFull k)
+theorem falseEnsures {s t : String} (hI : I ⊧ᴵP Spec.specFull k)
     (hs : declared k s = true) (ht : declared k t = true) (hb : hookedBool k s = true)
     (e : Valuation M) (m : M) :
     ¬ (sEquals (named s) (named t) (dv s "false") (dv s "true")).interpret I e m := by
