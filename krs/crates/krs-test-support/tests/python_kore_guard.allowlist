@@ -49,7 +49,6 @@ benchmarks/programs/toy/growth/predicate-chains/gen.py k-rust 2c2eccf2d7d0d0d0a2
 crates/k-rust/tests/fixtures/reference/execution/branching-execution/refresh.py k-rust eda2171804427de52c9574b5e2756716dc29dcb3
 k2lean/tests/krs-imp-ill-typed.py kcore ab01f2fbf1e262e7faf86fa0d5f30c9d7d5988ef
 kcore/kcore-spec/kk/coverage.py PY.port-kcore-constructs a225546060c2045f702270f53aad1d1d4237d3ec
-kcore/kcore-spec/prelude/extract_builtin.py kcore b9d14417053df338be0838222f52262997c49774
 kcore/kcore-spec/test/carried/variants.py kcore 5c4cd0ca77822741707345d4d041563dee08b5d9
 kcore/kcore-spec/test/constructs/e4e5.py PY.port-kcore-constructs 7f956f92a40ea801e0e79d989111669d83933f9d
 kcore/kcore-spec/test/constructs/e6map.py PY.port-kcore-constructs 7e9d729765c38bce95f7971aedf5d7ca7aeda47f
