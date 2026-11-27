@@ -2944,7 +2944,8 @@ fn proof_leaf_open_point(outcome: &k_rust_backend::proof::ProofLeafOutcome) -> O
         return None;
     };
     let point = match reason {
-        ProofIndeterminateReason::Rewrite(IndeterminateReason::OpenPoint { point, .. })
+        ProofIndeterminateReason::Emptiness { point }
+        | ProofIndeterminateReason::Rewrite(IndeterminateReason::OpenPoint { point, .. })
         | ProofIndeterminateReason::Simplification(SimplificationError::OpenPoint {
             point, ..
         })

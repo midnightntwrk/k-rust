@@ -311,6 +311,10 @@ impl Display for AtSort<'_, ProofIndeterminateReason> {
         match self.reason {
             ProofIndeterminateReason::Implication => formatter
                 .write_str("whether the state implies the claim's right-hand side was not decided"),
+            ProofIndeterminateReason::Emptiness { point } => write!(
+                formatter,
+                "whether the state has an instance depends on {point}, taking no reading of it (open-point halt open({point})), so the branch ends at the state"
+            ),
             ProofIndeterminateReason::Rewrite(reason) => {
                 write!(formatter, "{}", reason.at(self.sort))
             }

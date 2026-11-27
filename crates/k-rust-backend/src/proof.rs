@@ -68,14 +68,14 @@ use crate::{
         MatchMode, MatchResult, match_terms_in_definition, solve_collection_pairs_in_definition,
     },
     rewrite::{
-        HaltReason, IndeterminateReason, Pattern, RecoveredMatch, RemainderBranch, RewriteResult,
-        Sibling, TraceEntry, TraceKind, Truth, UndecidedStep, UndefinedDecision, UndefinedGroup,
+        HaltReason, IndeterminateReason, Pattern, RecoveredMatch, Refutation, RemainderBranch,
+        RewriteResult, Sibling, TraceEntry, TraceKind, Truth, UndecidedStep, UndefinedDecision, UndefinedGroup,
         UndefinedPart, collection_unification_definedness, conjunctively_contains_alpha_equivalent,
         decide_undefined_step, entry_undefined_part, predicates_truth,
         quantify_introduced_variables, recover_indeterminate_match,
         rewrite_step_sequential_tracking_dropped, rewrite_step_sequential_with_options,
         rewrite_step_with_options, sibling_undefined_parts, simplify_leaf_pattern,
-        substitute_predicates, successor_undefinedness,
+        solver_refutation, substitute_predicates, successor_undefinedness,
     },
     simplify::{
         ContradictedTotal, DEFAULT_MAX_SIMPLIFICATION_ITERATIONS, SimplificationError,
@@ -197,6 +197,14 @@ pub enum ProofIndeterminateReason {
     /// the destination's condition was not decided. The branch ends at that state: the search
     /// does not step it or apply a circularity to it.
     Implication,
+    /// Whether the state has an instance was left undecided at a step depending on `point`'s
+    /// parameter ([`crate::open_point`]), taking no reading of it: the solver query that would
+    /// show the state empty was not posed because it needs that reading (a strict run, or work
+    /// that withholds the point). The readings may differ on whether the state is empty, so the
+    /// branch ends at the state: neither stepped as a state with instances nor graded as empty.
+    Emptiness {
+        point: crate::open_point::OpenPoint,
+    },
     Rewrite(IndeterminateReason),
     Simplification(SimplificationError),
     Claim {
@@ -802,12 +810,21 @@ fn search_claim(
                 }),
         );
 
-        let bottom = match state_is_bottom(&state, solver) {
-            Ok(bottom) => bottom,
+        match state_is_bottom(&state, solver) {
+            Ok(Refutation::Refuted) => record_bottom!(contradicted_total),
+            Ok(Refutation::NotRefuted) => {}
+            // Whether the state is empty rests on the point: the branch ends here, in every
+            // vacuity mode, since an empty state's grading (`vacuous_outcome`) holds only in
+            // the readings where it is empty.
+            Ok(Refutation::Undecided) => {
+                record_leaf!(state.leaf(ProofLeafOutcome::Indeterminate(
+                    ProofIndeterminateReason::Emptiness {
+                        point: crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL,
+                    },
+                )));
+                continue;
+            }
             Err(stop) => publish_stop!(stop.into_cause()),
-        };
-        if bottom {
-            record_bottom!(contradicted_total);
         }
 
         let mut current_target_refuted = None;
@@ -3146,14 +3163,17 @@ fn proof_undefined_step(
     })
 }
 
-/// Whether the state's constraints are shown unsatisfiable. A stop of the solver's query is
-/// returned, never read as "not bottom", which would keep the state from a missing answer.
-fn state_is_bottom(state: &ProofState, solver: &dyn SmtSolver) -> Stoppable<bool> {
-    Ok(predicates_truth(&state.pattern.constraints) == Truth::False
-        || matches!(
-            solver.is_sat(&state.pattern.constraints, &Substitution::new())?,
-            Ok(Satisfiability::Unsat)
-        ))
+/// Whether the state's constraints are shown unsatisfiable ([`Refutation`]). A stop of the
+/// solver's query is returned, never read as "not bottom", which would keep the state from a
+/// missing answer. A query not posed because it needs a reading of a hookless literal the work
+/// does not take is [`Refutation::Undecided`]: the readings that take it may refute the state,
+/// so keeping it as a state with instances would give it a step (an undefined one, a `Failed`
+/// claim) those readings do not have.
+fn state_is_bottom(state: &ProofState, solver: &dyn SmtSolver) -> Stoppable<Refutation> {
+    if predicates_truth(&state.pattern.constraints) == Truth::False {
+        return Ok(Refutation::Refuted);
+    }
+    solver_refutation(solver, &state.pattern.constraints)
 }
 
 /// The leaf of a state shown to denote no configuration, decided by what the state is
