@@ -2,6 +2,7 @@
 # Row KORE in K, read (DONE-0 C10 part 1, and the list of reading notes C9 part 1 asks of a row):
 # `kcore account` on ref-kk's text, the text test/kk-kompile.toml records (its `text`, whose SHA-256
 # test/kk-kompile.sh checks against the record), kompiled from krs/semantics/kore/kore.k.
+# 2026-11-27: the catalogue deleted that encoded source. The account reads the committed examples/ref-kk text.
 # Exit 1 when any of these does not hold of the account:
 #   - no sentence classified refused, no stage refusal, no read sentence left unaccounted, no
 #     refusal by the account;

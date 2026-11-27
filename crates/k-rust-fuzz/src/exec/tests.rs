@@ -617,6 +617,11 @@ fn data_end_is_judged_when_asked() {
 ///   `h(1)`: not decided, so refused `undecided-state` (P2);
 /// - `unapplied.k`'s `go(1)` steps from a decided configuration that exists, in a definition
 ///   without data, where no term is data: refused `end-not-data` (P3).
+///
+/// The undefined step of rule `hgo` exists only where `#Not(#Ceil(h(1)))` is satisfiable, a
+/// question k-rust asks the solver. A build without one has no answer, so that path halts
+/// `indeterminate` with the cause `halt-smt` instead of taking the step
+/// ([`hgo_halts_without_a_solver`]); the run is refused `undecided-state` all the same.
 #[test]
 fn an_undefined_step_is_comparable_when_its_configuration_is_data() {
     use super::comparable::end_conditions;
@@ -628,9 +633,12 @@ fn an_undefined_step_is_comparable_when_its_configuration_is_data() {
         data_end: true,
         ..TargetNeeds::default()
     };
-    let run = |compiled: &Compiled, text: &str| {
+    let result_of = |compiled: &Compiled, text: &str| {
         let result = compiled.run_with(text, &options, &needs, &[]);
         assert!(result.failure.is_none(), "{text}: {:?}", result.failure);
+        result
+    };
+    let all_trivial = |text: &str, result: &CaseResult| {
         assert!(
             !result.leaves.is_empty()
                 && result
@@ -639,12 +647,22 @@ fn an_undefined_step_is_comparable_when_its_configuration_is_data() {
                     .all(|leaf| leaf.halt == HaltReasonOutput::Trivial),
             "{text}: {result:#?}"
         );
+    };
+    let run = |compiled: &Compiled, text: &str| {
+        let result = result_of(compiled, text);
+        all_trivial(text, &result);
         end_conditions(&result)
     };
     assert_eq!(run(rules(), "div(10, 0)"), []);
     let undefined = support::COMPARABLE_UNDEFINED.compiled();
     assert_eq!(run(undefined, "go(1)"), [ComparableCondition::EndNotData]);
-    let partial = run(undefined, "hgo(1)");
+    let partial = result_of(undefined, "hgo(1)");
+    if cfg!(feature = "z3") {
+        all_trivial("hgo(1)", &partial);
+    } else {
+        hgo_halts_without_a_solver(&partial);
+    }
+    let partial = end_conditions(&partial);
     assert!(
         partial.contains(&ComparableCondition::UndecidedState),
         "{partial:?}"
@@ -652,6 +670,38 @@ fn an_undefined_step_is_comparable_when_its_configuration_is_data() {
     assert_eq!(
         run(support::COMPARABLE_UNAPPLIED.compiled(), "go(1)"),
         [ComparableCondition::EndNotData]
+    );
+}
+
+/// UX `hgo(1)` on all paths in a build without a solver: rule `hgo` writes the partial `h(1)`, so
+/// its undefined step is the remainder `#Not(#Ceil(h(1)))`, which no syntactic check refutes and
+/// whose satisfiability is the solver's to decide. With no solver that leaf halts
+/// `indeterminate`, its cause `halt-smt`, and is no compared end; the path past `hgo`, under the
+/// definedness of `h(1)`, still ends in `step`'s undefined step, undecided as in a build with Z3.
+fn hgo_halts_without_a_solver(result: &CaseResult) {
+    let (halted, trivial): (Vec<_>, Vec<_>) = result
+        .leaves
+        .iter()
+        .partition(|leaf| leaf.halt == HaltReasonOutput::Indeterminate);
+    assert!(
+        halted.len() == 1
+            && halted[0].halt_cause == Some(HaltCause::Unjudged(UnjudgedReason::HaltSmt))
+            && !halted[0].is_clean_compared_end(),
+        "{result:#?}"
+    );
+    assert!(
+        !trivial.is_empty()
+            && trivial
+                .iter()
+                .all(|leaf| leaf.halt == HaltReasonOutput::Trivial
+                    && leaf.is_undefined_step()
+                    && leaf.unclean.contains(&UncleanReason::Undecided)
+                    && !leaf.is_clean_compared_end()),
+        "{result:#?}"
+    );
+    assert_eq!(
+        super::reasons::incomplete(result),
+        Some(UnjudgedReason::HaltSmt)
     );
 }
 
@@ -690,11 +740,17 @@ fn an_undefined_step_completes_a_differential_side_as_an_end() {
     }
     // Point 3 on a real run: UX `hgo(1)`'s undefined steps keep the definedness of the partial
     // `h(1)` as a constraint, so they are undecided, no clean end, and the side is incomplete:
-    // no term of theirs enters a set of ends.
+    // no term of theirs enters a set of ends. Without a solver the undefined step of rule `hgo`
+    // is not taken, its path halting `halt-smt`, and no term of that path enters a set of ends
+    // either ([`hgo_halts_without_a_solver`]).
     let symbolic =
         support::COMPARABLE_UNDEFINED
             .compiled()
             .run_with("hgo(1)", &options, &needs, &[]);
+    if !cfg!(feature = "z3") {
+        hgo_halts_without_a_solver(&symbolic);
+        return;
+    }
     assert!(
         !symbolic.leaves.is_empty()
             && symbolic.leaves.iter().all(|leaf| leaf.is_undefined_step()
@@ -1715,7 +1771,22 @@ fn an_unsupported_case_names_the_reason_the_engine_decided() {
     // A leaf holding an undefined application of the partial function `find` (TAINT `get(2)`).
     let partial = taint().run("get(2)");
     let none = vec![false; partial.leaves.len()];
-    assert_eq!(reason(&partial, &none, false), UnjudgedReason::NotCeilFree);
+    assert!(
+        partial.leaves.iter().any(|leaf| leaf
+            .unclean
+            .iter()
+            .any(|unclean| matches!(unclean, UncleanReason::NotCeilFree(_)))),
+        "{partial:#?}"
+    );
+    // The run's other path takes the undefined step of rule `get` under
+    // `#Not(#Ceil(find(1 |-> 10, 2)))`, a remainder whose satisfiability is the solver's to
+    // decide: a build without one halts that path `halt-smt`, a reason ordered first.
+    let expected = if cfg!(feature = "z3") {
+        UnjudgedReason::NotCeilFree
+    } else {
+        UnjudgedReason::HaltSmt
+    };
+    assert_eq!(reason(&partial, &none, false), expected);
     // A contradicted `total` claim met in the run (TAINT `guard(0)`).
     let claim = taint().run("guard(0)");
     assert_eq!(

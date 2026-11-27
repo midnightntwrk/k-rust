@@ -13,29 +13,19 @@
 #   --warnings none                      which diagnostics are printed
 # Any other option, another backend, or module names that are not the defaults: exit 1.
 #
-# Against the source and the text: kore.k, where the checkout holds it, has the recorded SHA-256;
-# the text has its recorded SHA-256; its definition attribute names the
-# source as `Source`, and its builtin sentences name an installation of the recorded K version.
+# The committed text has its recorded SHA-256, its definition attribute names the recorded source
+# as `Source`, and its builtin sentences name an installation of the recorded K version.
 #
-# With --rerun the command is run (kompile: $K_KOMPILE, or k/result/bin/kompile of the k-rust
-# checkout) and its definition.kore compared with the committed text, the user `Source` paths made
-# relative as the committed ones are and the hash of the K installation's store path left out:
-# sentence by sentence, each byte for byte, except that an [owise] equation's axiom may differ in
-# the order of its lines and the numbering of its generated variables (`Var'Unds'GenN`). kompile
-# 7.1.337 writes the disjuncts of the negated competing left sides of an [owise] axiom in an order
-# that depends on the absolute path of the source file (two runs from one path agree; runs from
-# different checkouts do not); the disjuncts form an \or, whose meaning their order does not change.
-# The JVM under a 12 GiB memory scope. Without --rerun nothing is kompiled.
+# 2026-11-27: the encoded source is retired. --rerun exits 2.
 # Usage: test/kk-kompile.sh [--rerun]   (from anywhere)
 set -u
 K=$(cd "$(dirname "$0")/.." && pwd); cd "$K"
-rerun=0; [ "${1:-}" = --rerun ] && rerun=1
-if [ -n "${K_RUST:-}" ]; then KR=$K_RUST
-else KR=; d=$K; while [ "$d" != / ]; do d=$(dirname "$d")
-  [ -d "$d/krs/semantics/kore" ] && { KR=$d; break; }; done; fi
-out=$(mktemp -d); trap 'rm -rf "$out"' EXIT
-RERUN=$rerun KR=$KR OUT=$out KOMPILE=${K_KOMPILE:-} python3 -I - <<'PY'
-import hashlib, os, re, subprocess, sys, tomllib
+if [ "${1:-}" = --rerun ]; then
+    echo "kk-kompile: cannot rerun kompile because its source krs/semantics/kore/kore.k is retired" >&2
+    exit 2
+fi
+python3 -I - <<'PY'
+import hashlib, os, re, sys, tomllib
 
 def fail(msg):
     print("kk-kompile: " + msg); print("kk-kompile: FAIL"); sys.exit(1)
@@ -82,47 +72,5 @@ stores = set(re.findall(rb"Source\((/[^)\"]*)/include/kframework/builtin/[^/)]+\
 if not stores or any(not re.search(rb"-k-" + re.escape(rec["k_version"].encode()) + rb"-[0-9a-f]+$", s) for s in stores):
     fail(f"a builtin Source names no installation of K {rec['k_version']}: {sorted(stores)[:2]}")
 print(f"kk-kompile: the record is within the option set and {rec['text']} has its SHA-256")
-
-kr = os.environ["KR"]
-kk = os.path.join(kr, "krs/semantics/kore") if kr else ""
-have = bool(kk) and os.path.isfile(os.path.join(kk, "kore.k"))
-if not have:
-    print("kk-kompile: no krs/semantics/kore/kore.k above kcore-spec (set K_RUST): the source is not checked")
-    if os.environ["RERUN"] == "1":
-        sys.exit(2)
-elif hashlib.sha256(open(os.path.join(kk, "kore.k"), "rb").read()).hexdigest() != rec["source_sha256"]:
-    fail(f"{rec['source']} does not have the recorded SHA-256: the text is of another kore.k")
-else:
-    print(f"kk-kompile: {rec['source']} has its SHA-256")
-
-if os.environ["RERUN"] != "1":
-    print("kk-kompile: ok (not re-run)"); sys.exit(0)
-kompile = os.environ["KOMPILE"] or os.path.join(kr, "k/result/bin/kompile")
-if not os.path.isfile(kompile):
-    print(f"kk-kompile: no kompile at {kompile}"); sys.exit(2)
-ver = subprocess.run([kompile, "--version"], capture_output=True, text=True).stdout
-if rec["k_version"] not in ver:
-    fail(f"kompile is not {rec['k_version']}: {ver.strip()[:80]}")
-od = os.path.join(os.environ["OUT"], "kompiled")
-cmd = [kompile] + [a.replace("${kk}", kk).replace("${out}", od) for a in argv[1:]]
-env = dict(os.environ, K_OPTS=os.environ.get("K_OPTS", "-Xmx4g"))
-r = subprocess.run(["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=12G", "-p",
-                    "MemorySwapMax=0", "timeout", "900"] + cmd, env=env, capture_output=True, text=True)
-if r.returncode != 0:
-    fail(f"kompile exit {r.returncode}: {(r.stdout + r.stderr).strip()[-300:]}")
-new = open(os.path.join(od, "definition.kore"), "rb").read()
-store = re.compile(rb"/nix/store/[a-z0-9]{32}-")
-norm = lambda t: store.sub(b"/nix/store/-", t)
-new = new.replace(os.path.realpath(kk).encode() + b"/", b"krs/semantics/kore/").replace(kk.encode() + b"/", b"krs/semantics/kore/")
-sent = re.compile(rb"\n(?=\s*(?:axiom|symbol|hooked-symbol|sort|hooked-sort|import|alias|endmodule|module|claim)\b)")
-a, b = sent.split(norm(new)), sent.split(norm(text))
-if len(a) != len(b):
-    fail(f"the command's definition.kore has {len(a)} sentences, {rec['text']} {len(b)}")
-gen = re.compile(rb"Var'Unds'Gen[0-9]+")
-up = lambda x: sorted(gen.sub(b"Var'Unds'Gen", x).split(b"\n"))
-bad = [i for i, (x, y) in enumerate(zip(a, b)) if x != y and not (b"owise{}()" in y and up(x) == up(y))]
-if bad:
-    fail(f"the command's definition.kore differs from {rec['text']} in {len(bad)} sentences (the first: {bad[0]})")
-n = sum(1 for x, y in zip(a, b) if x != y)
-print(f"kk-kompile: ok (re-run: the command gives the committed text, Source paths relative, the store hash left out; {n} [owise] axioms equal up to the order of lines and the numbering of generated variables)")
+print("kk-kompile: ok (not re-run)")
 PY

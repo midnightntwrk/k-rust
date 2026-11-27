@@ -93,8 +93,8 @@
 #               --write regenerates them after a pin moves), and that every theorem of the tie
 #               test/constructs/rows.toml cites is declared and each e6_tie item on the text cites the
 #               sentence at its row's Location (--remap-rows renumbers them after a pin moves)
-#   kk-kompile  test/kk-kompile.sh: the same of the command recorded for ref-kk's text, kore.k's
-#               kompiled KORE, and kore.k has the recorded SHA-256 (nothing is kompiled)
+#   kk-kompile  test/kk-kompile.sh checks the recorded kompile options and the committed ref-kk
+#               text's SHA-256, Source and K version. The encoded source was retired on 2026-11-27.
 #   member      test/member.sh: why each text is or is not tied, the frozen registry table
 #               (test/Member.lean is a program run with `--run` that prints diagnostics; it states no
 #               theorem, so it has no axioms to check)
@@ -344,7 +344,7 @@ check corpus-closed required python3 -I -B test/constructs/closed.py corpus --lo
 check agree scoreboard test/agree.sh
 check imp-kompile scoreboard test/imp-kompile.sh
 check imp-tie scoreboard test/imp-tie.sh
-check kk-kompile scoreboard test/kk-kompile.sh
+check kk-kompile scoreboard test/kk-kompile.sh  # recorded command and committed ref-kk text
 check imp-account required test/imp-account.sh
 check kk-account required test/kk-account.sh
 
