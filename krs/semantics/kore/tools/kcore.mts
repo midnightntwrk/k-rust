@@ -60,12 +60,16 @@ function verdict(record: unknown, definition: string, status: number) {
   }
   if (record.oracle) return { end: "final", readings: ids };
   if (typeof record.reason !== "string" || !record.reason) throw new Error("kcore oracle gave no reason");
-  if (typeof record.refusal === "string") {
-    // The native flow distinguishes a ruled refusal from an incomplete reader.
-    let end: string | undefined;
-    if (record.refusal_kind === "invalid" || record.refusal_kind === "no-meaning") end = "answerRefused";
-    if (record.refusal_kind === "unsupported") end = "answerUnsupported";
-    if (end) return { end: "rejected", refused: { end }, message: "KCore: " + record.reason, readings: ids };
+  if (typeof record.refusal === "string" && record.refusal.trim()) {
+    const message = "KCore: " + record.reason;
+    if (record.refusal_kind === "invalid" || record.refusal_kind === "no-meaning") {
+      return { end: "rejected", refused: { end: "answerRefused" }, message, readings: ids };
+    }
+    if (record.refusal_kind === "unsupported") {
+      // An incomplete end takes its ticket as K String literal text, including the quotes.
+      const reason = JSON.stringify("kcore:" + record.refusal);
+      return { end: "rejected", refused: { end: "answerUnsupported", reason }, message, readings: ids };
+    }
   }
   return { end: "could-not-apply", reason: "KCore gave no answer: " + record.reason, readings: ids };
 }

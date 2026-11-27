@@ -53,15 +53,32 @@ test("final forwards the oracle's readings and passes all four native inputs ver
   expect(await respond(request, options)).toEqual({ end: "final", readings });
 });
 
-for (const [refusal, kind, end] of [
-  ["illSortedApplication", "no-meaning", "answerRefused"],
-  ["preludeDiffers", "unsupported", "answerUnsupported"],
+for (const [refusal, kind] of [
+  ["illSortedApplication", "no-meaning"],
+  ["duplicateDeclaration", "invalid"],
 ]) {
-  test(`reader rejection ${refusal} names the native end ${end}`, async () => {
+  test(`ruled refusal ${refusal} needs only the declared end`, async () => {
     oracle({ refusal, refusal_kind: kind });
-    expect(await respond(request, options)).toEqual({ end: "rejected", refused: { end }, message: "KCore: reader diagnostic", readings });
+    expect(await respond(request, options)).toEqual({
+      end: "rejected", refused: { end: "answerRefused" }, message: "KCore: reader diagnostic", readings,
+    });
   });
 }
+
+for (const refusal of ["preludeDiffers", "cellShape"]) {
+  test(`incomplete reader names its ${refusal} ticket as a K String`, async () => {
+    oracle({ refusal, refusal_kind: "unsupported" });
+    expect(await respond(request, options)).toEqual({
+      end: "rejected", refused: { end: "answerUnsupported", reason: `"kcore:${refusal}"` },
+      message: "KCore: reader diagnostic", readings,
+    });
+  });
+}
+
+test("an unnamed reader limit cannot supply a ticket", async () => {
+  oracle({ refusal: " ", refusal_kind: "unsupported" });
+  expect(await respond(request, options)).toMatchObject({ end: "could-not-apply", readings });
+});
 
 for (const [reason, status] of [["outOfFuel", 0], ["readiness", 4]] as const) {
   test(`oracle ${reason} retains its own readings`, async () => {
