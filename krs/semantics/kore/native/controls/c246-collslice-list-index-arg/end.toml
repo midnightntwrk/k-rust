@@ -1,0 +1,23 @@
+# The end the native kore.k must give the control c246-collslice-list-index-arg (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C246-COLLSLICE-LIST-INDEX-ARG"
+argument = '''
+Node COLLSLICE, the LIST increment's gaps: LIST.get at an index whose value is no \dv.
+The text: c245's, with z, a constructor at () : N, functional and injective, N declared with
+hook{}("INT.Int"); no axiom. The start is r(nil, get(cat(el(k(1)), el(k(2))), z), 0).
+The index. N is the integers (kk:t405-hook-attribute D), and z denotes one element of N
+(kk:t397-functional-attribute-alone's decided default functional-axiom, as at c242), but no sentence
+says which integer: z is no literal, the literal sentences of [ruling.kore] (3) state nothing of it,
+and its constructor attribute adds no equality with a literal (a constructor at a hooked sort is
+kk:t103-ctor-hooked-sort's text, which rules only that the frontend refuses it). So get's value is
+k(1) where z is 0 or -2, k(2) where z is 1 or -1, and none elsewhere (domains.md:960-968, and
+kk:t356-list-off-range's decided default no-value): the text gives no one end.
+The end: unsupported("KK-WAVE0-S2-HOOK-ARG"), the interim answer of the hook slices at an argument
+whose value is no \dv (native/HOOK-PLAN.md section 4 (a); native/TICKETS.toml). No end is stated
+for this point. The control fails where kore.k reads an index out of a value that is no literal.
+'''
+
+[[end]]
+unsupported = "KK-WAVE0-S2-HOOK-ARG"

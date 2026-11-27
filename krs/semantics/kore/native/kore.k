@@ -4586,14 +4586,14 @@ module KORE-NATIVE
   rule collRole(_, _) => roleOther [owise]
   syntax Dec ::= dec(CollSort, Ctx, Map, List, Map, KorePattern) [function, total, symbol(dec)]
                | decHead(CollSort, CollRole, Bool, Ctx, Map, List, Map, KoreSymbolId, KorePatterns) [function, total, symbol(decHead)]
-               | decVal(EvRes)                                  [function, total, symbol(decVal)]
+               | decVal(CollSort, Ctx, Map, List, Map, EvRes)   [function, total, symbol(decVal)]
                | elemDec(CollSort, EvArgs)                      [function, total, symbol(elemDec)]
                | concatDec(Facts, CollSort, Dec, Dec)           [function, total, symbol(concatDec)]
                | crossed(CollSort, KeyV, List, List)            [function, total, symbol(crossed)]
   rule dec(K, Cx, Sg, Stk, Th, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
     => decHead(K, collRole(K, hookOf(cxAt(Cx), G)), plainHook(Cx, G), Cx, Sg, Stk, Th, G, Ps)
-  rule dec(_, Cx, Sg, Stk, Th, P:KorePattern) => decVal(ev(Cx, Sg, Stk, Th, P)) [owise]
-  rule decHead(_, roleOther, _, Cx, Sg, Stk, Th, G:KoreSymbolId, Ps:KorePatterns) => decVal(ev(Cx, Sg, Stk, Th, `kore'App`(G, .KoreSorts, Ps)))
+  rule dec(K, Cx, Sg, Stk, Th, P:KorePattern) => decVal(K, Cx, Sg, Stk, Th, ev(Cx, Sg, Stk, Th, P)) [owise]
+  rule decHead(K, roleOther, _, Cx, Sg, Stk, Th, G:KoreSymbolId, Ps:KorePatterns) => decVal(K, Cx, Sg, Stk, Th, ev(Cx, Sg, Stk, Th, `kore'App`(G, .KoreSorts, Ps)))
   rule decHead(_, R:CollRole, false, Cx, _, _, _, G:KoreSymbolId, _) => decStop(evStop(unsupported(eqTicket(hookOf(cxAt(Cx), G)))))
     requires R =/=K roleOther
   rule decHead(_, roleUnit, true, _, _, _, _, _, .KorePatterns) => decItems(.List)
@@ -4601,10 +4601,22 @@ module KORE-NATIVE
   rule decHead(K, roleConcat, true, Cx, Sg, Stk, Th, G:KoreSymbolId, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)))
     => concatDec(cxFa(Cx), concatKind(K, Cx, G), dec(K, Cx, Sg, Stk, Th, A), dec(K, Cx, Sg, Stk, Th, B))
   rule decHead(_, _, _, _, _, _, _, _, _) => decStop(evStop(unsupported(ticketUnbuilt()))) [owise]   // the numbers agree: the patterns are valid
-  // ev's value at an operand that is no unit, element or concatenation term: any value answers ticketCollArg, a collection term too (standing's, an equation can pass one on), its items not read here.
-  rule decVal(vals(.List)) => decNone
-  rule decVal(vals(ListItem(_) _)) => decStop(evStop(unsupported(ticketCollArg())))
-  rule decVal(E) => decStop(E) [owise]
+  // ev's value at an operand that is no unit, element or concatenation term (a variable, a function's
+  // application). One value that is itself a term of K's unit, element or concatenation symbols at
+  // c1Sym's signature (standing's, which a match binds or an equation passes on) is read as the
+  // written term it is (dec): it denotes one element, the collection of its items, and dec's reading of
+  // a term depends on the term alone, so its items are those dec gave where it was built. Any other
+  // value (a constructor at a collection sort, kk:t103-ctor-hooked-sort's question; an unnamed value;
+  // a term of another collection's symbols) answers ticketCollArg.
+  syntax Bool ::= collTermAt(CollSort, Ctx, KorePattern) [function, total, symbol(collTermAt)]
+  rule collTermAt(K, Cx, `kore'App`(G:KoreSymbolId, .KoreSorts, _:KorePatterns))
+    => c1Sym(cxSy(Cx), cxAt(Cx), G) andBool collRole(K, hookOf(cxAt(Cx), G)) =/=K roleOther
+  rule collTermAt(_, _, _) => false [owise]
+  rule decVal(_, _, _, _, _, vals(.List)) => decNone
+  rule decVal(K, Cx, Sg, Stk, Th, vals(ListItem(V:KorePattern))) => dec(K, Cx, Sg, Stk, Th, V) requires collTermAt(K, Cx, V)
+  rule decVal(K, Cx, _, _, _, vals(ListItem(V) Vs)) => decStop(evStop(unsupported(ticketCollArg())))
+    requires notBool (Vs ==K .List andBool isKorePattern(V) andBool collTermAt(K, Cx, {V}:>KorePattern))
+  rule decVal(_, _, _, _, _, E) => decStop(E) [owise]
   rule elemDec(collMap, argVals(`kore'Patterns`(K:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns)))) => decItems(ListItem(pr(K, V)))
   rule elemDec(collSet, argVals(`kore'Patterns`(E:KorePattern, .KorePatterns))) => decItems(ListItem(E))
   rule elemDec(collList, argVals(`kore'Patterns`(E:KorePattern, .KorePatterns))) => decItems(ListItem(E))
