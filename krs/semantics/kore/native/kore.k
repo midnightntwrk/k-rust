@@ -3468,27 +3468,27 @@ module KORE-NATIVE
   rule signedIntOf(C, D) => ListItem(String2Int(D)) requires C ==String "+"
   rule signedIntOf(_, _) => .List [owise]
 
-  // The ends of the readings of one parameter Pm, in the order they ran, combined (Q3 of the
-  // design note, as KCore and k-rust-a8 settled it: open stands only where the readings give
-  // different ends). This is the one place that decides it.
-  //   - An end that is no end (a named silence met under a reading, or unsupported): whether Pm's
-  //     readings part cannot be told, and Pm's entry is not put in the set for it. Combined as
-  //     worseEv combines two operands (section 7): an unsupported reading gives its ticket;
-  //     otherwise the silences give only a lower bound on the open set, partialAnswer.
-  //   - Every reading ends (finals, or no model): the ends are compared by what they denote
-  //     (sameEnds): all the same, that end, with no open point; two different, open of Pm's entry;
-  //     neither told, unsupported(KK-EQ-ENDS-UNDECIDED).
-  //   - Readings whose end is itself open, a Set S of entries (a later fork bore under them): one
-  //     such beside readings that end gives S and Pm's entry, since S's readings give two ends
-  //     there and one of them differs from the others' end; it alone (one reading) gives S. Two or
-  //     more such: unsupported(KK-EQ-ENDS-UNDECIDED), as no entry rules how their sets compare.
+  // The ends of the runs of one parameter Pm, in the order they ran, combined. The one parameter a
+  // run forks on is t409's pNum (numNeedBy, from numOpen), and a second open number is unsupported
+  // (numNeedBy, pAnyNum), so no fork nests and no run's end is itself open: each is finals, no
+  // model, or no end (stopEnd). They combine by rule [t409-unstated-ends] below, which uses endsBy:
+  //   - An end that is no end (a named silence, or unsupported): combined as worseEv combines two
+  //     operands (section 7): an unsupported run gives its ticket; otherwise the silences give only
+  //     a lower bound on the open set, partialAnswer.
+  //   - Every run reaches no model: one no model (constEnds at cmpSame, keptEnd, NOMODEL).
+  // endsOf's [owise] rule is the combination of an open point's readings (Q3 of the design note, as
+  // KCore and k-rust-a8 settled it: open stands only where the readings give different ends); no
+  // parameter reaches it while t409 is the one fork. Before KDROWS3 two readings that ended
+  // differently gave open of Pm's entry (constEnds at cmpDiffer), and one reading whose end was
+  // open beside others gave its set and Pm's entry (endsBy at one open end); no run reached either
+  // once t409's fork became one reading's interpretations, and both were removed. The RunEnd
+  // openEnd stays: endAnswer reads it, and the mutation open-wherever-a-parameter-forks writes it.
   // No model is an end (../SCHEMA.md 2.3, nomodel), the same as another no model and different
-  // from every finals; the id a kept no model carries is the readings' common one, else none (NOMODEL).
+  // from every finals; the id a kept no model carries is the runs' common one, else none (NOMODEL).
   syntax RunEnd ::= endsOf(Facts, Param, List)              [function, total, symbol(endsOf)]
                   | constEnds(Facts, Param, List, Cmp)      [function, total, symbol(constEnds)]
   syntax Bool ::= anyStopEnd(List) [function, total, symbol(anyStopEnd)]
   syntax Int  ::= openEnds(List)   [function, total, symbol(openEnds)]
-  syntax Set  ::= openSetOf(List)  [function, total, symbol(openSetOf)]
   syntax EvRes ::= stopsOf(List)   [function, total, symbol(stopsOf)]
   syntax Answer ::= stopAnswerOf(EvRes) [function, total, symbol(stopAnswerOf)]
   rule anyStopEnd(.List) => false
@@ -3497,9 +3497,6 @@ module KORE-NATIVE
   rule openEnds(.List) => 0
   rule openEnds(ListItem(openEnd(_)) L) => 1 +Int openEnds(L)
   rule openEnds(ListItem(_) L) => openEnds(L) [owise]
-  rule openSetOf(.List) => .Set
-  rule openSetOf(ListItem(openEnd(S)) L) => S |Set openSetOf(L)
-  rule openSetOf(ListItem(_) L) => openSetOf(L) [owise]
   rule stopsOf(.List) => vals(.List)
   rule stopsOf(ListItem(stopEnd(A:Answer)) L) => worseEv(evStop(A), stopsOf(L))
   rule stopsOf(ListItem(_) L) => stopsOf(L) [owise]
@@ -3538,13 +3535,9 @@ module KORE-NATIVE
   rule unstatedBy(_, _) => stopEnd(unsupported(ticketEndsUndecided())) [owise]
   syntax RunEnd ::= endsBy(Facts, Param, List, Bool, Int) [function, total, symbol(endsBy)]
   rule endsBy(_, _, Es, true, _) => stopEnd(stopAnswerOf(stopsOf(Es)))
-  rule endsBy(_, _, _, false, N) => stopEnd(unsupported(ticketEndsUndecided())) requires N >=Int 2
-  rule endsBy(_, _, ListItem(E:RunEnd), false, 1) => E
-  rule endsBy(_, Pm, Es, false, 1) => openEnd(openSetOf(Es) |Set SetItem(entryOf(Pm))) requires size(Es) >=Int 2
   rule endsBy(Fa, Pm, Es, false, 0) => constEnds(Fa, Pm, Es, allSame(Fa, Es))
   rule endsBy(_, _, _, _, _) => stopEnd(unsupported(ticketEndsUndecided())) [owise]
   rule constEnds(_, _, ListItem(E:RunEnd) L, cmpSame) => keptEnd(E, L)   // NOMODEL, below
-  rule constEnds(_, Pm, _, cmpDiffer) => openEnd(SetItem(entryOf(Pm)))
   rule constEnds(_, _, _, _) => stopEnd(unsupported(ticketEndsUndecided())) [owise]
 
   // Two ends compared by what they denote: each final of one is an element of the other's, a
