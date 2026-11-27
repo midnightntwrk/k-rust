@@ -24,10 +24,13 @@ impl Parser<'_> {
         }
     }
 
+    /// An attribute list, `[` through `]`; its byte range is left in `last_attributes`.
     pub(super) fn attributes(&mut self) -> Result<Attributes, ParseError> {
+        let start = self.peek().map_or(self.input_len, |token| token.offset);
         let patterns = self.delimited(TokenKind::LBracket, TokenKind::RBracket, |parser| {
             parser.pattern()
         })?;
+        self.last_attributes = start..self.consumed_end();
         Ok(Attributes(patterns))
     }
 

@@ -436,7 +436,7 @@ pub fn idle(
 "#;
 
 /// An implementation that rejects every program naming `crate::idle`.
-const ELSEWHERE: &str = "#!/bin/sh\ncat >/dev/null\nprintf '{\"end\":\"rejected\",\"refused\":{\"end\":\"crate::idle\"}}\\n'\n";
+const ELSEWHERE: &str = "#!/bin/sh\ncat >/dev/null\nprintf '{\"end\":\"rejected\",\"readings\":[],\"refused\":{\"end\":\"crate::idle\"}}\\n'\n";
 
 /// On acceptance alone: `rejecting` ([`FAKE`]) names `crate::trapped` with reason 1 at `n = 1`,
 /// `wrong-reason` names it with reason 2, and `elsewhere` ([`ELSEWHERE`]) names `crate::idle`.

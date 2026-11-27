@@ -553,3 +553,6 @@ Job `20261124-045732-q-n2` checked a different kompilation (919 sentences, text 
 The C14 rows also qualify C10.1’s “tied” and C13’s whole-text review. Three other KK class checks still have a manual driver in `test/kk-tie-atvalues.sh`.
 
 The evidence for all 74 parts, including the surviving checks within mixed parts, is in `kcore-reset-2026-11-24/lanes/DONEAUDIT-out/parts.md` in draft-personal.
+
+*Amended 2026-11-27.* The catalogue deleted the encoded `kore.k` and the `MUTATIONS.toml`, `kill-matrix.json` and `kink.lock` cited in the `KK` table entry.
+For the KORE in K entry in `scoreboard_rows`, KCore pins its K copy at `kk/kk.k` (`kk/PIN.toml`) and checks the committed text in `examples/ref-kk`, kompiled from the catalogue source recorded in `test/kk-kompile.toml`.

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # A place decides nothing: two texts that differ only in their `Source` and `Location` attributes
 # have one meaning (an attribute is no axiom of Γ_D), so the reader gives them the same verdicts and
-# the same reading. Each text below is read as it is and in the variants of test/place/flip.py,
+# the same reading. Each text below is read as it is and in the variants of test/place/flip.mts,
 # which strip the user module's places, swap each for one of another kind (none, a user's file, a
 # K installation's builtin file, krust's library) with every line moved, or write a K installation's
 # `domains.md` everywhere. For each variant, `kcore account` without what names a place
@@ -58,7 +58,7 @@ fail=0
 for t in "${texts[@]}"; do
   name=${t%% *}; path=${t#* }
   if [ ${#only[@]} -gt 0 ] && ! printf '%s\n' "${only[@]}" | grep -qxF "$name"; then continue; fi
-  d="$T/v/$name"; python3 -I test/place/flip.py "$path" "$d" || { echo "$name: variants not written"; fail=1; continue; }
+  d="$T/v/$name"; bun test/place/flip.mts "$path" "$d" || { echo "$name: variants not written"; fail=1; continue; }
   line="$name"
   for v in asis strip swap kinst; do
     run account "$d/$v.kore" > "$d/$v.acc" 2>&1

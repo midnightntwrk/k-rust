@@ -83,6 +83,7 @@ fn string_to_bytes(arguments: &[Term]) -> HookResult<BuiltinResult> {
             UnsupportedHookReason::Unspecified {
                 defined: false,
                 detail: "String2Bytes of a string holding a code point above 255".into(),
+                point: None,
             },
         ));
     };
@@ -416,6 +417,7 @@ fn int_to_bytes(arguments: &[Term], allowance: &Allowance) -> HookResult<Builtin
                     "Int2Bytes with the negative length {}",
                     describe_int(&length)
                 ),
+                point: None,
             },
         ));
     }
@@ -880,12 +882,18 @@ mod tests {
                             "{case} {mode:?}"
                         );
                     }
+                    // Withheld, the application names the point it is left at, which keeps it
+                    // off the run's unsupported hooks (`path_facts::note_unevaluated_hook`).
                     assert!(
                         matches!(
                             replace(index, source),
                             Ok(BuiltinResult::Unsupported(
-                                UnsupportedHookReason::Unspecified { defined: false, .. }
-                            ))
+                                UnsupportedHookReason::Unspecified {
+                                    defined: false,
+                                    point: Some(at),
+                                    ..
+                                }
+                            )) if at == point
                         ),
                         "{case}"
                     );

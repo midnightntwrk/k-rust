@@ -6985,6 +6985,64 @@ mod tests {
         );
     }
 
+    /// rewrite-free-set-variable (decided, default `model-condition`), stopping at branches:
+    /// from `a(c())` through `a(@X) => b(@X)` the run takes the diagonal step and goes on to
+    /// `b(c())`, its last leaf, recording the reading; the open alternative, further successors
+    /// of `a(c())` the step does not name, is no branch: it is an `indeterminate` leaf at
+    /// `a(c())` whose cause is the open point and its rule, beside the path.
+    #[test]
+    fn stopping_at_branches_a_set_variable_step_goes_on_beside_its_open_leaf() {
+        let mut backend = Backend::new(
+            r#"[]
+            module MAIN
+              sort SortS{} []
+              symbol a{}(SortS{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+              symbol b{}(SortS{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+              symbol c{}() : SortS{} [constructor{}(), functional{}()]
+              axiom{} \rewrites{SortS{}}(\and{SortS{}}(a{}(@X:SortS{}), \top{SortS{}}()), \and{SortS{}}(b{}(@X:SortS{}), \top{SortS{}}())) [UNIQUE'Unds'ID{}("set-step")]
+            endmodule []"#,
+            "MAIN",
+            BackendOptions::DEFAULT,
+        )
+        .unwrap();
+        let result = backend
+            .execute_kore(ExecuteRequest {
+                stop_at_branch: true,
+                ..ExecuteRequest::new(kore("a{}(c{}())"))
+            })
+            .unwrap();
+        let value = serde_json::to_value(result).unwrap();
+        let [open, path] = value["leaves"].as_array().unwrap().as_slice() else {
+            panic!("an open leaf and the path's leaf: {value:#}");
+        };
+        let model_condition = serde_json::json!([{
+            "parameter": "rewrite-free-set-variable",
+            "reading": "model-condition"
+        }]);
+        assert_eq!(open["reason"], "indeterminate", "{value:#}");
+        assert_eq!(
+            text(kore_codec::from_value(&open["state"]).unwrap()),
+            "a{}(c{}())"
+        );
+        assert_eq!(
+            open["cause"],
+            serde_json::json!({
+                "kind": "open-point",
+                "parameter": "rewrite-free-set-variable",
+                "rule": "set-step"
+            }),
+            "{value:#}"
+        );
+        assert_eq!(open["readings"], model_condition, "{value:#}");
+        assert_eq!(path["reason"], "stuck", "{value:#}");
+        assert_eq!(
+            text(kore_codec::from_value(&path["state"]).unwrap()),
+            "b{}(c{}())"
+        );
+        assert!(path.get("candidates").is_none(), "{value:#}");
+        assert_eq!(path["readings"], model_condition, "{value:#}");
+    }
+
     #[test]
     fn branch_candidates_expose_only_their_own_diagnostics_on_the_wire() {
         let mut backend = Backend::new(

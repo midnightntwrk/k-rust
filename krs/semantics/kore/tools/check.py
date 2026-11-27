@@ -5,6 +5,11 @@
                                          (relative to the package directory, or absolute)
   check.py --ruling-sha ID...            print `ID SHA` per entry id (kk:ID or ID): the SHA-256 of
                                          its ruling (SCHEMA.md, "The ruling hash"); writes nothing
+  check.py --reading-ids ID...           print `HYPOTHESIS POINT` per reading id of each entry: the
+                                         ids its readings take, kk:<id>#<reading> at an entry of one
+                                         point, kk:<id>/<point>#<reading> per point a reading's
+                                         `points` names at an entry of several (SCHEMA.md 2.4,
+                                         "Reading ids"); writes nothing
 
 An entry is a directory with a hand-written entry.toml (SCHEMA.md) and tool-written evidence.
 This script writes neither. An entry fails for one of four causes, and for nothing else:
@@ -21,12 +26,23 @@ This script writes neither. An entry fails for one of four causes, and for nothi
            point, reading, policy or picks, the registry decides a default for the entry (or for
            one of its points) and the entry has no [default] (or no [[default]] table of that
            point), or the entry has a [default] (or a [[default]] table) and the registry decides
-           none for it; or a reading of its [ruling.kore.default_end] is not the default of a
-           decided parameter. Checked after schema.
+           none for it; or a name of a [[reading]]'s `points` is the point of no [[default]]
+           table and of no registry row of the entry; or a reading of its
+           [ruling.kore.default_end] is not the default of a decided parameter. Checked after
+           schema.
 
 The registry is $KORE_IN_K_OPEN_POINTS, else kcore/open-points.toml at the root of the checkout
 that holds the package. Where that file is absent the registry rule is skipped, and one line says
 so; a registry that does not parse, or whose rows are not of its form, fails the run.
+
+A [default] (or a [[default]] table) that no registry row pairs with passes the registry rule
+where its parameter waits on a pending row: krust's PENDING_ROWS lists the name and no registry row
+has it. Each such default is reported on a line `pending registry row <name> (krust's PENDING_ROWS)`
+and counted in the summary; a name that is neither a registry row nor pending fails. The pending
+rows are $KORE_IN_K_PENDING_ROWS, else crates/k-rust-backend/registry-pending-rows.json at the root
+of the checkout (a JSON array of {"name", "point"}, in PENDING_ROWS' order). Where that file is
+absent there is no pending state, and one line says so; a file that does not decode, or is not of
+that form, fails the run.
 
 An implementation that differs from the ruling under a disposition is not a failure, whichever
 implementation it is. The implementations are the rows of evidence.json and, for a case, kore.k
@@ -116,7 +132,7 @@ RULING_KEYS = {'status', 'reason', 'basis', 'kore', 'finals', 'finals_canonical'
 # answer carries refuses = true, and only then may its refused end name the entry itself (SCHEMA.md
 # 2.1, 2.3 and 3). The field is read as written, never inferred from the statement or the reason.
 REFUSES = 'refuses'
-READING_KEYS = {'name', 'statement', 'finals', 'finals_canonical', 'answer', 'consequence'}
+READING_KEYS = {'name', 'statement', 'finals', 'finals_canonical', 'answer', 'consequence', 'points'}
 KORE_KEYS = {'statement', 'basis', 'end', 'default_end', 'open', 'rests_on'}
 # [ruling.kore].end holds exactly one of these (SCHEMA.md, section 2.3)
 END_KEYS = ('finals', 'open', 'nomodel', 'refused', 'unsupported')
@@ -133,6 +149,10 @@ DEFAULT_KEYS = {'parameter', 'reading', 'policy', 'picks', 'decided_by', 'reason
 # carries too (SCHEMA.md, section 2.4, "Several points")
 POINT = 'point'
 POINT_DEFAULT_KEYS = DEFAULT_KEYS | {POINT}
+# a [[reading]]'s points, at an entry of several open points: the names of the points the reading is
+# a reading of, so that a point's readings are those whose points name it (SCHEMA.md, section 2.4,
+# "Several points")
+POINTS = 'points'
 DECIDED_BY = 'KCore'
 # a parameter's name is descriptive: lower-case words joined by hyphens, none a catalogue id
 PARAMETER_FORM = re.compile(r'[a-z][a-z0-9]*(?:-[a-z0-9]+)*\Z')
@@ -140,6 +160,12 @@ CATALOGUE_ID_WORD = re.compile(r'(?:\A|-)(?:kk|[tc]\d+)(?=-|\Z)')
 # KCore's open-point registry: this variable, else kcore/open-points.toml at the checkout's root
 OPEN_POINTS_ENV = 'KORE_IN_K_OPEN_POINTS'
 OPEN_POINTS = os.path.join('kcore', 'open-points.toml')
+# krust's pending registry rows (PENDING_ROWS, read as data): this variable, else this file at the
+# checkout's root, a JSON array of {"name", "point"} objects
+PENDING_ROWS_ENV = 'KORE_IN_K_PENDING_ROWS'
+PENDING_ROWS = os.path.join('crates', 'k-rust-backend', 'registry-pending-rows.json')
+# the line and the count of a default whose parameter waits on a pending row
+PENDING_SOURCE = "krust's PENDING_ROWS"
 # the status of a registry row: only a decided one has a default or a policy
 OPEN_POINT_STATUSES = ('decided', 'undecided')
 
@@ -289,6 +315,7 @@ def schema_faults(entry, directory, index, parameters=None):
             if others:
                 out.append(f'default.parameter {parameter} is also the parameter of '
                            + ', '.join(f'kk:{i}' for i in sorted(set(others))) + ': a parameter names one entry')
+    out += points_faults(entry)
 
     seen = set()
     for i, d in enumerate(dispositions):
@@ -537,6 +564,93 @@ def defaults_of(entry):
     return []
 
 
+def several_points(entry):
+    """Whether the entry is of several open points (SCHEMA.md, section 2.4, "Several points"): its
+    default is [[default]], or a [[reading]] of it has points."""
+    readings = entry.get('reading')
+    return isinstance(entry.get('default'), list) or (
+        isinstance(readings, list) and any(isinstance(r, dict) and POINTS in r for r in readings))
+
+
+def readings_of_point(entry, point):
+    """The names of the entry's readings of `point`, in the entry's order: those whose points name it
+    (SCHEMA.md, section 2.4, "Several points")."""
+    readings = entry.get('reading')
+    if not isinstance(readings, list):
+        return []
+    return [r.get('name') for r in readings
+            if isinstance(r, dict) and is_texts(r.get(POINTS)) and point in r[POINTS]]
+
+
+def reading_id(eid, reading, point=None):
+    """A reading id (SCHEMA.md, section 2.4, "Reading ids"): kk:<eid>#<reading> at an entry of one
+    point; kk:<eid>/<point>#<reading>, the reading at that point, at an entry of several."""
+    return f'kk:{eid}#{reading}' if point is None else f'kk:{eid}/{point}#{reading}'
+
+
+def reading_ids(entry):
+    """The reading ids of the entry, each with its point's whole name and its reading, in the
+    entry's order: at an entry of one point, one per reading, of the point named by the entry's id;
+    at an entry of several, one per point each reading's points names, of the point <id>/<point>.
+    A reading of an entry of several points whose points is absent is of no point yet, and has no
+    id until a point is given it."""
+    eid = entry.get('id')
+    readings = entry.get('reading')
+    if not isinstance(readings, list):
+        return []
+    several = several_points(entry)
+    out = []
+    for r in readings:
+        if not isinstance(r, dict) or not is_text(r.get('name')):
+            continue
+        if not several:
+            out.append((reading_id(eid, r['name']), eid, r['name']))
+        elif is_texts(r.get(POINTS)):
+            out += [(reading_id(eid, r['name'], p), f'{eid}/{p}', r['name']) for p in r[POINTS]]
+    return out
+
+
+def points_faults(entry):
+    """The faults of the entry's [[reading]] points against the entry alone (SCHEMA.md, section 2.4,
+    "Several points"): each points a non-empty list of descriptive names, each once; none beside a
+    [default], the form of an entry of one point; and each [[default]] table's reading, or each of
+    its picks, a reading of the table's point, one whose points name it. That each name of points
+    is a point a [[default]] table or a registry row of the entry declares is open_point_faults'."""
+    readings = entry.get('reading')
+    if not isinstance(readings, list):
+        return []
+    out = []
+    pointed = False
+    for i, r in enumerate(readings):
+        if not isinstance(r, dict) or POINTS not in r:
+            continue
+        pointed = True
+        points = r[POINTS]
+        if not is_texts(points) or not points or len(set(points)) != len(points) \
+                or not all(is_descriptive(p) for p in points):
+            out.append(f'reading[{i}].{POINTS} is a non-empty list of the names of the points the '
+                       'reading is of, each once, each a descriptive name')
+    value = entry.get('default')
+    if pointed and isinstance(value, dict):
+        out.append(f'a [[reading]] has {POINTS} beside [default], the form of an entry of one point: '
+                   'an entry of several points writes [[default]], one table per point')
+    if isinstance(value, list):
+        for i, default in enumerate(value):
+            if not isinstance(default, dict) or not is_text(default.get(POINT)):
+                continue
+            point = default[POINT]
+            own = readings_of_point(entry, point)
+            if is_text(default.get('reading')):
+                named = [default['reading']]
+            else:
+                named = default['picks'] if is_texts(default.get('picks')) else []
+            for name in named:
+                if name not in own:
+                    out.append(f'default[{i}]: {name!r} is no reading of point {point}, whose readings '
+                               f'are those whose {POINTS} name it: {own!r}')
+    return out
+
+
 def defaults_faults(value, names, status):
     """The faults of the entry's default, of either form (SCHEMA.md, section 2.4): one [default]
     table with no point, or [[default]], a non-empty array of tables, each with a point, no two of
@@ -629,6 +743,57 @@ def load_open_points(path):
     return rows, None
 
 
+def pending_rows_path(package):
+    """krust's pending registry rows: $KORE_IN_K_PENDING_ROWS, else
+    crates/k-rust-backend/registry-pending-rows.json at the root of the checkout that holds the package."""
+    return os.environ.get(PENDING_ROWS_ENV) or os.path.join(repository_of(package), PENDING_ROWS)
+
+
+def load_pending_rows(path):
+    """(the pending rows' names, None); (None, the fault) where the file does not decode, is not an
+    array of objects each with a text name and point, or names one row twice; (None, None) where
+    there is no file."""
+    if not os.path.exists(path):
+        return None, None
+    try:
+        with open(path, 'rb') as f:
+            rows = json.load(f)
+    except ValueError as err:
+        return None, f'does not decode: {err}'
+    if not isinstance(rows, list):
+        return None, 'is not an array of pending rows'
+    names = []
+    for i, row in enumerate(rows):
+        if not isinstance(row, dict) or not is_text(row.get('name')) or not is_text(row.get('point')):
+            return None, f'row {i} is not an object with a text name and point'
+        if row['name'] in names:
+            return None, f'row {i} names {row["name"]} a second time'
+        names.append(row['name'])
+    return names, None
+
+
+def pending_parameters(entry, rows, pending):
+    """The parameters of the entry's default tables that wait on a pending registry row: no row of
+    the entry pairs with the table (at [default], a row of no point; at [[default]], the row of the
+    table's point), no registry row has the parameter's name, and `pending` (krust's PENDING_ROWS)
+    lists it. A name that is a registry row is compared with that row as usual, pending or not."""
+    if not pending or rows is None:
+        return []
+    own = f'kk:{entry.get("id")}'
+    keys = {r.get(POINT) if is_text(r.get(POINT)) else None for r in rows if r.get('entry') == own}
+    names = {r.get('name') for r in rows if is_text(r.get('name'))}
+    several = isinstance(entry.get('default'), list)
+    out = []
+    for default in defaults_of(entry):
+        key = default.get(POINT) if several else None
+        parameter = default.get('parameter')
+        if several and not is_text(key):
+            continue
+        if key not in keys and is_text(parameter) and parameter in pending and parameter not in names:
+            out.append(parameter)
+    return out
+
+
 def open_point_text(row, key):
     """A registry row's text field, None where absent or empty (an undecided row may write default = "")."""
     value = row.get(key)
@@ -688,13 +853,14 @@ def registry_faults(rows, index):
     return out
 
 
-def open_point_faults(entry, rows):
+def open_point_faults(entry, rows, pending=None):
     """The disagreements of the entry's default with KCore's registry rows (SCHEMA.md, section
     2.4). A [default] is paired with the one row whose entry is this one, and neither has a point;
     a [[default]] table is paired with the row of this entry whose point is the table's. A row
     paired so gives the parameter's name, its point, its default (the reading) or its policy and
     picks; only a decided row gives a default, and every decided row of this entry is paired with
-    a table of the entry."""
+    a table of the entry. A table that no row pairs with is no fault where its parameter waits on a
+    pending row (pending_parameters; `pending` is krust's PENDING_ROWS names, None where not read)."""
     own = f'kk:{entry.get("id")}'
     mine = [r for r in rows if r.get('entry') == own]
     value = entry.get('default')
@@ -717,6 +883,8 @@ def open_point_faults(entry, rows):
         return f'[[default]] table of point {key}' if key is not None else '[default]'
 
     out = []
+    waiting = set(pending_parameters(entry, rows, pending))
+    names = {r.get('name') for r in rows if is_text(r.get('name'))}
     keys_of_tables = []
     for i, default in enumerate(tables):
         key = default.get(POINT) if several else None
@@ -724,8 +892,13 @@ def open_point_faults(entry, rows):
         where = f'default[{i}]' if several else 'default'
         row = (rows_by.get(key) or [None])[0]
         if row is None:
+            parameter = default.get('parameter')
+            if is_text(parameter) and parameter in waiting:
+                continue
             out.append(f'{form(key)} stands where no registry parameter names this entry'
-                       + (f' with {POINT} = {key!r}' if several else ' without a point'))
+                       + (f' with {POINT} = {key!r}' if several else ' without a point')
+                       + (f'; its parameter {parameter!r} is not in the registry and not pending '
+                          f'({PENDING_SOURCE})' if pending is not None and parameter not in names else ''))
             continue
         if row.get('status') != 'decided':
             out.append(f'{form(key)} stands where the registry\'s parameter {row.get("name")} is undecided')
@@ -754,12 +927,25 @@ def open_point_faults(entry, rows):
         else:
             out.append(f'the registry decides parameter {row.get("name")}{of(key)} of this entry, '
                        f'which has no [[default]] table of that point')
+    # each point a reading names is declared: by a [[default]] table, or by a registry row of the
+    # entry, decided or not (SCHEMA.md 2.4, "Several points")
+    declared = {k for k in keys_of_tables if k is not None} | {k for k in rows_by if k is not None}
+    readings = entry.get('reading')
+    for i, r in enumerate(readings if isinstance(readings, list) else []):
+        if not isinstance(r, dict) or not is_texts(r.get(POINTS)):
+            continue
+        for p in r[POINTS]:
+            if p not in declared:
+                out.append(f'reading[{i}].{POINTS} names {p!r}, the point of no [[default]] table and '
+                           'of no registry row of this entry')
     return out
 
 
-def default_end_registry_faults(entry, rows):
+def default_end_registry_faults(entry, rows, pending=None):
     """The disagreements of [ruling.kore.default_end]'s readings with KCore's registry rows: each
-    parameter is a decided row's name, and its reading the row's default or a pick of its policy."""
+    parameter is a decided row's name, and its reading the row's default or a pick of its policy.
+    A parameter that no registry row names and that `pending` (krust's PENDING_ROWS names, None
+    where not read) lists waits on its row: which [default] it restates is checked at the entry."""
     kore = (entry.get('ruling') or {}).get('kore')
     value = kore.get('default_end') if isinstance(kore, dict) else None
     readings = value.get(READINGS) if isinstance(value, dict) else None
@@ -769,8 +955,12 @@ def default_end_registry_faults(entry, rows):
     out = []
     for parameter, reading in sorted(readings.items()):
         row = named.get(parameter)
+        if row is None and pending and parameter in pending:
+            continue
         if row is None or row.get('status') != 'decided':
-            out.append(f'default_end.{READINGS}: the registry decides no parameter {parameter}')
+            out.append(f'default_end.{READINGS}: the registry decides no parameter {parameter}'
+                       + (f', which is not in the registry and not pending ({PENDING_SOURCE})'
+                          if row is None and pending is not None else ''))
             continue
         theirs = open_point_text(row, 'default')
         allowed = [theirs] if theirs is not None else (row.get('picks') if is_texts(row.get('picks')) else [])
@@ -1203,10 +1393,11 @@ def load(directory):
         return None, f'entry.toml does not parse: {err}'
 
 
-def check_entry(directory, index, live=None, open_points=None, parameters=None):
+def check_entry(directory, index, live=None, open_points=None, parameters=None, pending=None):
     """Judge one entry. Returns (passes, line, status, the implementations that differ as recorded).
     `open_points` is KCore's registry rows, None where the registry rule is skipped; `parameters`
-    gives the entries that name each parameter (parameters_of), None where not checked."""
+    gives the entries that name each parameter (parameters_of), None where not checked; `pending`
+    is the names of krust's pending registry rows, None where not read."""
     cid = os.path.basename(directory)
     entry, fault = load(directory)
     if entry is None:
@@ -1216,7 +1407,8 @@ def check_entry(directory, index, live=None, open_points=None, parameters=None):
         return False, f'{cid}: FAIL schema: ' + '; '.join(faults), None, []
     status = entry['ruling']['status']
     if open_points is not None:
-        disagreements = open_point_faults(entry, open_points) + default_end_registry_faults(entry, open_points)
+        disagreements = (open_point_faults(entry, open_points, pending)
+                         + default_end_registry_faults(entry, open_points, pending))
         if disagreements:
             return False, f'{cid}: FAIL registry: ' + '; '.join(disagreements), status, []
     ev = evidence_of(directory)
@@ -1324,11 +1516,32 @@ def print_ruling_hashes(ids, package):
     return 1 if bad else 0
 
 
+def print_reading_ids(ids, package):
+    """One line per reading id of each entry kk:ID: `HYPOTHESIS POINT`, the id and its point's whole
+    name (reading_ids); exit 1 when an id names no entry or its entry.toml does not parse."""
+    known = {os.path.basename(d): d for d in entries_of(package)}
+    bad = 0
+    for i in ids:
+        i = i[3:] if i.startswith('kk:') else i
+        entry, fault = load(known[i]) if i in known else (None, 'names no entry')
+        if entry is None:
+            print(f'{i}: {fault}', file=sys.stderr)
+            bad += 1
+        else:
+            for hypothesis, point, _ in reading_ids(entry):
+                print(f'{hypothesis} {point}')
+    return 1 if bad else 0
+
+
 def main(args, package=PACKAGE):
     if args[:1] == ['--ruling-sha']:
         if len(args) < 2:
             sys.exit(__doc__)
         return print_ruling_hashes(args[1:], package)
+    if args[:1] == ['--reading-ids']:
+        if len(args) < 2:
+            sys.exit(__doc__)
+        return print_reading_ids(args[1:], package)
     flags = {a for a in args if a.startswith('--')}
     if flags - {'--no-run'}:
         sys.exit(__doc__)
@@ -1354,6 +1567,15 @@ def main(args, package=PACKAGE):
         registry_fine = not faults
         for f in faults:
             print(f'open points: FAIL registry: {f}')
+    pending_path = pending_rows_path(package)
+    pending, fault = load_pending_rows(pending_path)
+    if pending is None and fault is None:
+        print(f'open points: no pending rows at {pending_path}; a [default] whose parameter no registry '
+              f'row names fails (set {PENDING_ROWS_ENV} to read another file)')
+    elif fault is not None:
+        print(f'open points: FAIL registry: pending rows {pending_path} {fault}')
+        registry_fine = False
+    pending = set(pending) if pending is not None else None
     exe = kc = None
     kompile_ms = 0
     if run:
@@ -1367,7 +1589,7 @@ def main(args, package=PACKAGE):
         if run and os.path.exists(os.path.join(e, 'kore.pgm')) and not is_unsupported(e):
             live, ms = run_interpreter(e, exe, kc)
             total_ms += ms
-        ok, line, status, differing = check_entry(e, index, live, open_points, parameters)
+        ok, line, status, differing = check_entry(e, index, live, open_points, parameters, pending)
         passed += ok
         if status:
             statuses[status] += 1
@@ -1378,6 +1600,12 @@ def main(args, package=PACKAGE):
     for cid in absent:
         print(f'{cid}: pending default_end: a [default] beside an open ruling.kore.end, and no '
               '[ruling.kore.default_end] (reported, not a fault)')
+    waiting = 0
+    if open_points is not None:
+        for e in entries:
+            for parameter in pending_parameters(load(e)[0] or {}, open_points, pending):
+                print(f'{os.path.basename(e)}: pending registry row {parameter} ({PENDING_SOURCE})')
+                waiting += 1
     fine = passed == len(entries) and registry_fine
     own = differences.pop(INTERPRETER, 0)
     counted = ', '.join(f'{n} {s}' for s, n in statuses.items())
@@ -1390,7 +1618,10 @@ def main(args, package=PACKAGE):
           f'recorded differences: {recorded}; {INTERPRETER} is not the ruling, or is outside the readings, '
           f'at {own}; {ran}; ' + (f'open points: {len(open_points)} parameters of {registry}'
                                    if open_points is not None else 'open points: not checked')
-          + f'; default_end pending at {len(absent)}')
+          + f'; default_end pending at {len(absent)}'
+          + f'; pending registry row at {waiting} '
+          + (f'({len(pending)} names pending at {pending_path})' if pending is not None
+             else '(no pending rows read)'))
     return 0 if fine else 1
 
 

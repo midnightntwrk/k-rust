@@ -4644,23 +4644,51 @@ module MAIN
 /// negative zero, `Infinity` the infinity. So applications K3 left unfolded, an infinite result
 /// (written `Infinityp53x11`) or an argument of those spellings, fold again, beside the finite
 /// results that always did.
+///
+/// kk:t143-float-special-operands: the operation, not the literal, is open at the entry's points,
+/// which only a run reads (a mark or a recorded reading), so the fold leaves them as written
+/// though it reads their literals: `--Float` and `absFloat` of an infinity, among them the two
+/// applications A2 folded, now replaced by determined neighbours reading the same literals.
 #[test]
 fn the_fold_reads_no_open_literal_and_folds_every_float_literal() {
     let open = ["m2s(256p8)"];
     let determined = [
         "m2s(255p8)",
         "1.0e308 *Float 10.0",
-        "--Float (1.0e308 *Float 10.0)",
+        "signFloat(1.0e308 *Float 10.0)",
         "1.0e400 *Float 0.5",
-        "absFloat(-1.0e400)",
+        "-1.0e400 <Float 0.0",
         "Infinity <Float 1.0",
         "signFloat(-1.0e-400)",
         "1.0e308 *Float 1.5",
         "--Float 0.0",
     ];
+    let t143_points = [
+        // t143 float-neg-infinity: rest, marked, so the fold leaves it as written.
+        "--Float (1.0e308 *Float 10.0)",
+        // t143 float-abs-infinity: rest, marked, so the fold leaves it as written.
+        "absFloat(-1.0e400)",
+        // t143 float-abs-zero: decided, recorded only in a default-mode run, so the fold leaves
+        // it as written.
+        "absFloat(-0.0)",
+        // t143 float-neg-zero: decided, recorded only in a default-mode run (binary64's `0.0`,
+        // whose negation `domains.md`:1554 states, folds above).
+        "--Float -0.0",
+        // t143 float-zero-divisor: rest, marked, so the fold leaves them as written.
+        "0.0 /Float 0.0",
+        "0.0f /Float 0.0f",
+        // t143 float-zero-result-sign: rest, marked, so the fold leaves it as written.
+        "-0.0 -Float 0.0",
+        // t143 float-abs-nan and float-neg-nan: rest, marked (class nan-sign).
+        "absFloat(NaN)",
+        "--Float NaN",
+        // t143 float-floor-infinity: rest, marked, so the fold leaves it as written.
+        "floorFloat(Infinity)",
+    ];
     let rules = open
         .iter()
         .chain(&determined)
+        .chain(&t143_points)
         .enumerate()
         .map(|(index, application)| format!("  rule go({index}) => res({application})\n"))
         .collect::<String>();
@@ -4683,11 +4711,17 @@ module MAIN
 {rules}endmodule
 "#
     ));
-    assert_eq!(results.len(), open.len() + determined.len(), "{results:?}");
-    let (open_results, determined_results) = results.split_at(open.len());
+    assert_eq!(
+        results.len(),
+        open.len() + determined.len() + t143_points.len(),
+        "{results:?}"
+    );
+    let (open_results, rest) = results.split_at(open.len());
+    let (determined_results, t143_results) = rest.split_at(determined.len());
     let folded = open
         .iter()
         .zip(open_results)
+        .chain(t143_points.iter().zip(t143_results))
         .filter(|(_, result)| result.starts_with("res(#token("))
         .map(|(application, result)| format!("{application} folded to {result}"))
         .collect::<Vec<_>>();

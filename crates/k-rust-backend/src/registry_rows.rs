@@ -51,8 +51,25 @@ pub const INT_TO_BYTES_NEGATIVE_LENGTH: &str = "int-to-bytes-negative-length";
 pub const FLOAT_ROOT_OFF_DOMAIN: &str = "float-root-off-domain";
 /// `FLOAT.float2int` of a NaN or an infinity.
 pub const FLOAT_TO_INT_NON_FINITE: &str = "float-to-int-non-finite";
-/// `FLOAT.abs` of `+0.0`.
+/// `FLOAT.abs` of `0.0` or `-0.0` (kk:t143-float-special-operands, point abs-zero).
 pub const FLOAT_ABS_ZERO: &str = "float-abs-zero";
+/// `FLOAT.abs` of an infinity (kk:t143-float-special-operands, point abs-infinity).
+pub const FLOAT_ABS_INFINITY: &str = "float-abs-infinity";
+/// `FLOAT.abs` of a NaN (kk:t143-float-special-operands, point abs-nan).
+pub const FLOAT_ABS_NAN: &str = "float-abs-nan";
+/// `FLOAT.neg` of a zero but binary64's `0.0` (kk:t143-float-special-operands, point neg-zero).
+pub const FLOAT_NEG_ZERO: &str = "float-neg-zero";
+/// `FLOAT.neg` of an infinity (kk:t143-float-special-operands, point neg-infinity).
+pub const FLOAT_NEG_INFINITY: &str = "float-neg-infinity";
+/// `FLOAT.neg` of a NaN (kk:t143-float-special-operands, point neg-nan).
+pub const FLOAT_NEG_NAN: &str = "float-neg-nan";
+/// The sign of `FLOAT.sub`'s zero difference of equal finite operands
+/// (kk:t143-float-special-operands, point zero-result-sign).
+pub const FLOAT_ZERO_RESULT_SIGN: &str = "float-zero-result-sign";
+/// `FLOAT.div` at a zero divisor (kk:t143-float-special-operands, point zero-divisor).
+pub const FLOAT_ZERO_DIVISOR: &str = "float-zero-divisor";
+/// `FLOAT.floor` of an infinity (kk:t143-float-special-operands, point floor-infinity).
+pub const FLOAT_FLOOR_INFINITY: &str = "float-floor-infinity";
 /// `FLOAT.rem` where the text gives no value.
 pub const FLOAT_REM_OFF_DOMAIN: &str = "float-rem-off-domain";
 /// `FLOAT.minValue` where the text gives no value.
@@ -83,10 +100,21 @@ pub const EFFECT_ORDER: &str = "effect-order";
 pub const FRESH_ASSOCIATION: &str = "fresh-association";
 /// The chosen class `float-rounding`.
 pub const FLOAT_ROUNDING: &str = "float-rounding";
+/// A symbol declared `total{}()` without `function{}()` or `functional{}()`.
+pub const TOTAL_ATTRIBUTE_MEANING: &str = "total-attribute-meaning";
+/// What `injective{}()` states of a symbol.
+pub const INJECTIVE_ATTRIBUTE_MEANING: &str = "injective-attribute-meaning";
+/// An application of a non-function production under an `anywhere` rule.
+pub const ANYWHERE_PRODUCTION_VALUE: &str = "anywhere-production-value";
 
 /// The READROWS rows KCore's registry does not carry yet. A row leaves this list in the commit
 /// that adds it to [`PARAMETERS`] (the registry mirror), and never comes back: a test fails while
 /// a name is both pending and in the registry, so the list only shrinks as KCore's batch lands.
+///
+/// `crates/k-rust-backend/registry-pending-rows.json` is this list as data, an array of
+/// `{"name", "point"}` objects in this order, for readers that do not read Rust (KRS's
+/// `check.py`). It is kept in sync by hand when the list changes; a test
+/// (`tests/backend/open_points.rs`) fails while the two differ in any name, point or position.
 pub const PENDING_ROWS: &[PendingRow] = &[
     PendingRow {
         name: SUBSTR_OFF_RANGE,
@@ -139,10 +167,6 @@ pub const PENDING_ROWS: &[PendingRow] = &[
     PendingRow {
         name: FLOAT_TO_INT_NON_FINITE,
         point: "Float2Int of a NaN or an infinity",
-    },
-    PendingRow {
-        name: FLOAT_ABS_ZERO,
-        point: "absFloat of +0.0",
     },
     PendingRow {
         name: FLOAT_REM_OFF_DOMAIN,
@@ -203,6 +227,18 @@ pub const PENDING_ROWS: &[PendingRow] = &[
     PendingRow {
         name: FLOAT_ROUNDING,
         point: "Float2Int at a tie",
+    },
+    PendingRow {
+        name: TOTAL_ATTRIBUTE_MEANING,
+        point: "a symbol declared total{}() without function{}() or functional{}() facts that give it a value",
+    },
+    PendingRow {
+        name: INJECTIVE_ATTRIBUTE_MEANING,
+        point: "what injective{}() alone states of a symbol: one value at every argument, or distinct values at distinct arguments",
+    },
+    PendingRow {
+        name: ANYWHERE_PRODUCTION_VALUE,
+        point: "an application of a non-function production under an anywhere rule, at arguments with values",
     },
 ];
 
@@ -307,21 +343,6 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "builtin::set reads hook-carries at an overlap and records it (OpenPoint::HOOK_AT_DECLARED_SORT)",
     ),
     row(
-        "constructor-attribute-meaning",
-        "follows",
-        "the matcher and rewrite::step's clash walk build constructors-for-sort's no confusion in, recording nothing (no step depends on another reading's successors)",
-    ),
-    row(
-        "functional-attribute-meaning",
-        "follows",
-        "definition.rs reads functional{}() as exactly one value per argument (functional-axiom)",
-    ),
-    row(
-        "constructor-term-value-count",
-        "follows",
-        "term.rs SymbolAttributes::exactly_one_value is true at every constructor (one-value), built in on every route and recorded nowhere",
-    ),
-    row(
         "rule-with-two-priorities",
         "follows",
         "rule_order reads priority-smaller and records it (OpenPoint::RULE_WITH_TWO_PRIORITIES)",
@@ -347,6 +368,16 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "krust answers the row wherever it builds the one-instance form and withholds elsewhere, contradicting nothing: definition::BackendDefinition::canonical_injection makes inj{C, Y}(c) YItem(c) at a Set or List cell collection and, at a Map one, the binding of the key the definition's one key equation (f(cell(X1, ..., Xn)) = Xi, found by shape) states, and inj{C, T}(c) above Y inj{Y, T} of that collection, wherever the internalizer, the matcher or the unifier builds or meets it; an instance whose key is not computed (a variable, a function application, no key equation or several) keeps its injection, which the matcher, the unifier and match_injection_equality (Withheld: simplify, KEQUAL, definedness) leave open against its collection, and which is not constructor-like (SymbolAttributes::cell_collection_instance), so the context-free truth of an equation (rewrite::predicates::predicate_truth, predicate_root_truth) leaves a ground one open against its collection too, at any depth (every term holding a ground kept injection, a configuration included, is then not constructor-like, so it is not taken as defined, as unequal to another constructor-like term, or as concrete for a rule's concrete/symbolic side condition by the syntactic readings); recording nothing",
     ),
     row(
+        PRIORITY_NOT_A_NUMERAL,
+        "refuses",
+        "rule::RuleAttributes::parse refuses at load every axiom whose priority attribute states no decimal numeral of digits only (empty, another string, sort parameters, no argument or several, no string literal), naming this row (AxiomError::PriorityNotANumeral; following unstated is ticket krust-priority-unstated-follows)",
+    ),
+    row(
+        "rewrite-free-set-variable",
+        "follows",
+        "a step through a rewrite rule whose left side holds a set variable reads model-condition and records it (OpenPoint::REWRITE_FREE_SET_VARIABLE, apply::set_variable_answer): it gives the diagonal successors beside an undecided remainder naming the point (step::with_set_variable_alternative), so stuck, final, no-path and exact-successor answers past it are withheld; a left side that matches only with a set variable at several elements gives only that open point, and one refuted with each set-variable occurrence read as its own element variable gives no step",
+    ),
+    row(
         "equation-nonexecutable-beside-owise",
         "follows",
         "undecided: simplify::scan stops at open(equation-nonexecutable-beside-owise) in every mode (OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE)",
@@ -355,11 +386,6 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "function-application-without-equation",
         "follows",
         "undecided: a partial application with no equation keeps an opaque definedness obligation the successor carries (definedness.rs, rewrite::apply), taking no reading; a cycle stops with EvaluationCycle",
-    ),
-    row(
-        "start-counter",
-        "follows",
-        "a run from a program starts at LblinitGeneratedTopCell(..) (k-rust kompile::initial_configuration::top_cell_initializer, by the symbol's spelling, which the kompiled text marks topCellInitializer), which the backend evaluates by the written equations, initGeneratedCounterCell's value included (initializer-value)",
     ),
     row(
         "int-pow-negative",
@@ -442,14 +468,54 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "builtin::bytes reads zero and records it (OpenPoint::BYTES_TO_INT_EMPTY)",
     ),
     row(
-        "hookless-token-literal",
-        "follows",
-        "the matcher and rewrite::step's clash walk build distinct-elements in, recording nothing (the t443 sites are lane krust-hookless-token-check's)",
-    ),
-    row(
         "replaceat-end-bound",
         "follows",
         "builtin::bytes reads description and records it (OpenPoint::REPLACEAT_END_BOUND)",
+    ),
+    row(
+        FLOAT_ABS_ZERO,
+        "follows",
+        "builtin::float reads abs-positive-zero at absFloat of either zero of binary32 and binary64 and records it (OpenPoint::FLOAT_ABS_ZERO); another format is the ArgumentOutOfRange refusal",
+    ),
+    row(
+        FLOAT_ABS_INFINITY,
+        "weaker",
+        "an execution takes IEEE's Infinity and marks the leaf outside-domain at FLOAT.abs, naming this row (float::special_operand_outside_domain, chosen_row); every other route leaves it unevaluated",
+    ),
+    row(
+        FLOAT_ABS_NAN,
+        "weaker",
+        "an execution takes the format's NaN and marks the leaf nan-sign at FLOAT.abs, naming this row (float::nan_sign, chosen_row); every other route leaves it unevaluated",
+    ),
+    row(
+        FLOAT_NEG_ZERO,
+        "follows",
+        "builtin::float reads neg-flip-zero at --Float of a zero but binary64's 0.0 (stated, domains.md:1554) and records it (OpenPoint::FLOAT_NEG_ZERO); another format is the ArgumentOutOfRange refusal",
+    ),
+    row(
+        FLOAT_NEG_INFINITY,
+        "weaker",
+        "an execution takes IEEE's infinity of the other sign and marks the leaf outside-domain at FLOAT.neg, naming this row (float::special_operand_outside_domain, chosen_row); every other route leaves it unevaluated",
+    ),
+    row(
+        FLOAT_NEG_NAN,
+        "weaker",
+        "an execution takes the format's NaN and marks the leaf nan-sign at FLOAT.neg, naming this row (float::nan_sign, chosen_row); every other route leaves it unevaluated",
+    ),
+    row(
+        FLOAT_ZERO_RESULT_SIGN,
+        "weaker",
+        "an execution takes IEEE's zero and marks the leaf signed-zero at FLOAT.sub, naming this row (float::zero_difference, chosen_row); every other route leaves it unevaluated; operands of two formats are marked float-destination first",
+    ),
+    row(
+        FLOAT_ZERO_DIVISOR,
+        "weaker",
+        "an execution takes IEEE's infinity or NaN and marks the leaf outside-domain at FLOAT.div, naming this row (float::special_operand_outside_domain, chosen_row); every other route leaves it unevaluated, its definedness open; operands of two formats are marked float-destination first",
+    ),
+    row(
+        FLOAT_FLOOR_INFINITY,
+        "weaker",
+        "an execution takes the infinity itself and marks the leaf outside-domain at FLOAT.floor, naming this row (float::special_operand_outside_domain, chosen_row); every other route leaves it unevaluated",
     ),
     // The pending rows, in PENDING_ROWS' order.
     row(
@@ -573,7 +639,8 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
 /// A row where krust takes, silently, a reading other than the row's decided one, or
 /// some reading of an undecided row: no disposition fits (`differs` is rejected), so the row
 /// waits here, with the code behind the verdict, until krust's behaviour is changed to conform
-/// to a ruling. This list may only shrink.
+/// to a ruling. This list never grows for new behaviour: an entry is added only to record
+/// behaviour already on main that a row newly shared exposes, naming the branch that fixes it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct BlockedRow {
     pub row: &'static str,
@@ -587,17 +654,42 @@ pub const BLOCKED: &[BlockedRow] = &[
         row: "overload-uncovered-arguments",
         problem: "overload-equal, unrecorded: Matcher::resolve_overloads lifts both sides to a common overload (covered arguments equal), and where none lifts matcher_root_policy refutes an overloaded root against a rigid one or another constructor (refutes_roots, refutes_another_symbol; Clash::OverloadFamily, open question Q2), with no open-point check",
     },
+    // The next three are removed by krust-plain-t491-recorded's land commit, together with their
+    // PENDING_ROWS lines.
     BlockedRow {
-        row: "priority-not-a-numeral",
-        problem: "rule::RuleAttributes::parse reads priority{}(\"\") as UNSTATED_NUMBER (unread-is-50) at load, recording nothing; Attributes::strings ignores sort parameters, so priority{S}(\"7\") reads 7",
+        row: TOTAL_ATTRIBUTE_MEANING,
+        problem: "states-nothing, not the default at-least-one, unrecorded: definition.rs symbol_attributes reads exactly one value only from functional{}() or from function{}() beside total{}() and makes a symbol with total{}() and no function{}() SymbolType::Plain (a macro or alias one Function(Partial)), so term.rs SymbolAttributes::owes_definedness keeps its \\ceil owed unless a written sentence states one value (StatedSymbolFacts); nothing discharges definedness from total{}() and no open point records it; fixed on krust-plain-t491-recorded",
     },
     BlockedRow {
-        row: "rewrite-free-set-variable",
-        problem: "a rewrite rule's left-side set variable loads (rule.rs refuses only an unbound one, UnboundSetVariable) and Matcher::match_variable binds it to one subterm, so a(@X) => b(@X) gives a(c) the one successor b(c): model-condition's stated successor read as the only one, not outside-step; nothing recorded",
+        row: INJECTIVE_ATTRIBUTE_MEANING,
+        problem: "injectivity-axiom, not the default unique-output, unrecorded: term.rs SymbolAttributes::head_role gives a declared function with injective{}() (no anywhere, no assoc/comm/idem) and a functional{}() injective{}() symbol without function{}() HeadRole::Function { injective: true }, so unification.rs unification_root_policy decomposes f(a) = f(b) into a = b (Decomposition::InjectiveFunction) and matching/mod.rs compares_applications compares them by arguments (is_injective_function); on a plain symbol the attribute reads nothing (SymbolType::Plain), one value is never read from it, and no open point records it; fixed on krust-plain-t491-recorded",
     },
     BlockedRow {
-        row: FLOAT_ABS_ZERO,
-        problem: "float.rs evaluates absFloat of +0.0 and -0.0 to +0.0 (KFloat::abs clears the sign bit) at binary32 and binary64, and builtin::chosen_value has no FLOAT.abs arm, so it is unmarked in every mode where the pending row has no reading; at any other format it is the ArgumentOutOfRange refusal",
+        row: ANYWHERE_PRODUCTION_VALUE,
+        problem: "is-value, the default, but silent and in every reading mode: kompile writes such a production function{}() beside value-production{}() without functional{}() (module_to_kore.rs partial_value_production), definition.rs symbol_attributes makes it partial and no declared function (term.rs head_role: HeadRole::EquationHead), and definedness.rs apply_ceil_equation discharges its \\ceil by BackendDefinition::irreducible_application_is_defined (then value_production_ceil_equations) wherever the simplifier's certificate or instance normality shows no equation reduces it (data_term.rs H2 admits it as a data head on the same marker), elsewhere keeping the \\ceil owed; no open point records it and strict mode does not halt there; fixed on krust-plain-t491-recorded",
+    },
+    // Pre-existing behaviour found on main: the default is taken but recorded nowhere, the
+    // silent-decision defect, so no disposition fits.
+    BlockedRow {
+        row: "constructor-term-value-count",
+        problem: "one-value, the default, but silent and in every reading mode: term.rs SymbolAttributes::exactly_one_value is true at every constructor, built in on every route, and no open point records it; to be recorded as a per-definition load reading with krust-plain-t491-recorded's load_readings once that lands (ticket krust-ctor-value-count-load-reading)",
+    },
+    // The follows audit: the same defect at four more rows the table listed as follows.
+    BlockedRow {
+        row: "constructor-attribute-meaning",
+        problem: "constructors-for-sort, the default, but silent and in every reading mode: two free constructors' distinct roots clash in term::head::compare_roots (RootComparison::Distinct), read by matching/mod.rs refutation (matcher_root_policy) and unification.rs unification_root_policy, and in rewrite::step clashes_at_every_instance, so every match, unification and refutation resting on such a clash (a right side's, an ensures' or a binding's definedness, a selector's domain) takes no confusion, built in on every route, and no open point records it; to be recorded as a per-definition load reading with krust-plain-t491-recorded's load_readings once that lands (ticket krust-ctor-value-count-load-reading)",
+    },
+    BlockedRow {
+        row: "functional-attribute-meaning",
+        problem: "functional-axiom, the default, but silent and in every reading mode: definition.rs symbol_attributes reads functional{}() as a total function (SymbolType::Function(Total)), so term.rs SymbolAttributes::exactly_one_value is true and owes_definedness false at every application of a functional symbol, built in on every route, and no open point records it; to be recorded as a per-definition load reading with krust-plain-t491-recorded's load_readings once that lands (ticket krust-ctor-value-count-load-reading)",
+    },
+    BlockedRow {
+        row: "start-counter",
+        problem: "initializer-value, the default, but silent and in every reading mode: a run from a program starts at LblinitGeneratedTopCell(..) (k-rust kompile::initial_configuration::top_cell_initializer), which the backend evaluates by the written equations, initGeneratedCounterCell's value included, and no open point records it, so a strict run does not stop where its end depends on the counter; the fix is not a per-definition load reading (krust-ctor-value-count-load-reading's) but a reading recorded on every run from such a start (ticket krust-start-counter-reading)",
+    },
+    BlockedRow {
+        row: "hookless-token-literal",
+        problem: "distinct-elements, the default, but silent and in every reading mode: the matcher's and the unifier's clash of two literals of a sort with no hook (term::head::compare_roots RootComparison::DomainValues), rewrite::step clashes_at_every_instance, KEQUAL, the key search of Map and Set and the definedness of their concatenation read distinct texts as distinct elements, and no open point records it; the fix is not a per-definition load reading (krust-ctor-value-count-load-reading's) but a reading recorded at each site that compares two such domain values (ticket krust-hookless-dv-reading)",
     },
 ];
 
@@ -692,9 +784,18 @@ pub fn chosen_row(hook: &str, class: ChosenClass) -> Option<&'static str> {
     Some(match class {
         ChosenClass::Order | ChosenClass::Item => "collection-member-order",
         ChosenClass::FloatDestination => FLOAT_DESTINATION,
-        ChosenClass::NanSign => NAN_SIGN,
+        // absFloat and --Float of a NaN, and -Float's zero difference, are rows of
+        // kk:t143-float-special-operands, told apart from the class's own row by hook.
+        ChosenClass::NanSign => match hook {
+            "FLOAT.abs" => FLOAT_ABS_NAN,
+            "FLOAT.neg" => FLOAT_NEG_NAN,
+            _ => NAN_SIGN,
+        },
         ChosenClass::LetterCase => LETTER_CASE,
-        ChosenClass::SignedZero => SIGNED_ZERO,
+        ChosenClass::SignedZero => match hook {
+            "FLOAT.sub" => FLOAT_ZERO_RESULT_SIGN,
+            _ => SIGNED_ZERO,
+        },
         ChosenClass::FreshName => FRESH_NAME,
         ChosenClass::EffectOrder => EFFECT_ORDER,
         ChosenClass::FreshAssociation => FRESH_ASSOCIATION,
@@ -714,6 +815,10 @@ fn outside_domain_row(hook: &str) -> Option<&'static str> {
         "STRING.string2token" => STRING_TO_TOKEN_NO_ELEMENT,
         "BYTES.decodeBytes" => DECODE_BYTES_UNDECODABLE,
         "FLOAT.root" => FLOAT_ROOT_OFF_DOMAIN,
+        "FLOAT.abs" => FLOAT_ABS_INFINITY,
+        "FLOAT.neg" => FLOAT_NEG_INFINITY,
+        "FLOAT.floor" => FLOAT_FLOOR_INFINITY,
+        "FLOAT.div" => FLOAT_ZERO_DIVISOR,
         "KRYPTO.ecdsaPubKey" | "KRYPTO.ecdsaRecover" | "SECP256K1.ecdsaRecover" => ECDSA_OFF_DOMAIN,
         "KRYPTO.bn128add" | "KRYPTO.bn128mul" | "KRYPTO.bn128ate" => BN128_OFF_DOMAIN,
         _ => return None,
@@ -749,10 +854,16 @@ const REFUSALS: &[(&str, &[&str])] = &[
 /// The registry row of an equation whose marks state `owise` beside another number.
 pub const EQUATION_OWISE_BESIDE_PRIORITY: &str = "equation-owise-beside-priority";
 
+/// The registry row of an axiom whose priority attribute states no decimal numeral of digits
+/// only.
+pub const PRIORITY_NOT_A_NUMERAL: &str = "priority-not-a-numeral";
+
 /// The rows a load refusal names, outside the hooks: an equation whose marks state `owise`
 /// beside another number is refused at load naming [`EQUATION_OWISE_BESIDE_PRIORITY`]
-/// (`rule::AxiomError::EquationSeveralNumbers`).
-const LOAD_REFUSALS: &[&str] = &[EQUATION_OWISE_BESIDE_PRIORITY];
+/// (`rule::AxiomError::EquationSeveralNumbers`), and an axiom whose priority attribute states no
+/// decimal numeral of digits only naming [`PRIORITY_NOT_A_NUMERAL`]
+/// (`rule::AxiomError::PriorityNotANumeral`).
+const LOAD_REFUSALS: &[&str] = &[EQUATION_OWISE_BESIDE_PRIORITY, PRIORITY_NOT_A_NUMERAL];
 
 /// The rows the unsupported-hook refusal of `hook` names ([`REFUSALS`]); empty for a hook whose
 /// refusal is about capability alone.
@@ -942,6 +1053,10 @@ mod tests {
             ("STRING.string2token", STRING_TO_TOKEN_NO_ELEMENT),
             ("BYTES.decodeBytes", DECODE_BYTES_UNDECODABLE),
             ("FLOAT.root", FLOAT_ROOT_OFF_DOMAIN),
+            ("FLOAT.abs", FLOAT_ABS_INFINITY),
+            ("FLOAT.neg", FLOAT_NEG_INFINITY),
+            ("FLOAT.floor", FLOAT_FLOOR_INFINITY),
+            ("FLOAT.div", FLOAT_ZERO_DIVISOR),
         ] {
             assert_eq!(
                 chosen_row(hook, ChosenClass::OutsideDomain),

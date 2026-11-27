@@ -584,7 +584,8 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// discharges a `\ceil` there. Before, a strict run's scope answered such a point `open`, an
 /// error that the walk also answers false; a default-mode scope could read it, a `\top` the
 /// walk no longer has. So no route to `\top` is added and the walks stay one-sided; under the
-/// strict scope kink asks for, their answers are the ones they were. The four pins are
+/// withholding scope the walks run in, whatever mode kink's runs read in (default since
+/// KDEFRUN), their answers are the ones they were. The four pins are
 /// re-pinned; the rest is byte-identical.
 ///
 /// Contradicted ceil equations (k-rust `72a908b0b`, ticket `krust-ceil-claim-contradicted`):
