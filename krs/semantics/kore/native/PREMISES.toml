@@ -153,6 +153,16 @@ t356-rest-taken = ["defaults"]
 c1-collection-value-operand-unread = ["collections"]
 c1-collection-value-stands-as-written = ["collections"]
 c1-list-get-counts-from-one = ["collections"]
+# BYTESSLICE's decided points (kcore/open-points.toml rows replaceat-end-bound, memset-bounds,
+# bytes-negative-start, memset-value-range, bytes-to-int-empty): each -taken mutant edits a labelled
+# default rule, so `defaults`.
+t178-letter-taken = ["defaults"]
+t178-rest-taken = ["defaults"]
+t179-rest-taken = ["defaults"]
+t447-rest-taken = ["defaults"]
+t450-description-taken = ["defaults"]
+t450-rest-taken = ["defaults"]
+t445-rest-taken = ["defaults"]
 t440-unconstrained-taken = ["defaults"]
 t440-distinct-texts-taken = ["defaults"]
 t440-every-string-one-element-taken = ["defaults"]

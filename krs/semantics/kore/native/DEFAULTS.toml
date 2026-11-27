@@ -179,8 +179,45 @@ reading = "kk:t493-injective-attribute-alone#unique-output"
 labels = ["KORE-NATIVE.t493-one-value", "KORE-NATIVE.t493-one-way"]
 
 # KD-DECIDE4's rows, t214's and t13's choice rules.
-# kk:t447-replaceat-memset-negative-start and kk:t448-replaceat-empty-off-range have no row: kore.k
-# reads no BYTES hook, so no rule of it computes their defaults (README.md, "The decided defaults").
+# kk:t447-replaceat-memset-negative-start has its row below (BYTESSLICE). kk:t448-replaceat-empty-off-range
+# has none: its decided default is rest, one value or none, which kore.k does not carry, so no labelled
+# rule computes it and kore.k answers the point's ticket KK-WAVE0-S2-REPLACEAT-EMPTY (replAtDom).
+
+# BYTESSLICE (kore.k, "BYTESSLICE: BYTES values and hooks"), replAtDom, msDom and b2iVal.
+# t178: alternatives letter, t178-letter-taken; rest, t178-rest-taken (c303).
+[[default]]
+entry = "kk:t178-replaceat-end-bound"
+parameter = "replaceat-end-bound"
+reading = "kk:t178-replaceat-end-bound#description"
+labels = ["KORE-NATIVE.t178-replaceat-end-bound"]
+
+# t179: alternative rest, t179-rest-taken (c304).
+[[default]]
+entry = "kk:t179-memset-bounds"
+parameter = "memset-bounds"
+reading = "kk:t179-memset-bounds#no-value"
+labels = ["KORE-NATIVE.t179-memset-bounds"]
+
+# t447: alternative rest, t447-rest-taken (c305).
+[[default]]
+entry = "kk:t447-replaceat-memset-negative-start"
+parameter = "bytes-negative-start"
+reading = "kk:t447-replaceat-memset-negative-start#no-value"
+labels = ["KORE-NATIVE.t447-replaceat-negative-start", "KORE-NATIVE.t447-memset-negative-start"]
+
+# t450: alternatives description, t450-description-taken; rest, t450-rest-taken (c306).
+[[default]]
+entry = "kk:t450-memset-value-range"
+parameter = "memset-value-range"
+reading = "kk:t450-memset-value-range#letter"
+labels = ["KORE-NATIVE.t450-memset-value-letter"]
+
+# t445: alternative rest, t445-rest-taken (c302).
+[[default]]
+entry = "kk:t445-bytes2int-empty"
+parameter = "bytes-to-int-empty"
+reading = "kk:t445-bytes2int-empty#zero"
+labels = ["KORE-NATIVE.t445-bytes2int-zero"]
 
 # kore.k, valued's choice nonExecInOrder. Alternative outside-order: t214-outside-order-taken
 # (c16-t214-nonexec).

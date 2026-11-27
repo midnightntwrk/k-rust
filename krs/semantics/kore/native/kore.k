@@ -37,6 +37,7 @@ module KORE-NATIVE
   imports SET
   imports LIST
   imports K-EQUAL
+  imports BYTES
 
   // ---------------------------------------------------------------- answers
 
@@ -5457,6 +5458,341 @@ module KORE-NATIVE
   rule ticketString2BaseRadix() => "KK-WAVE0-S2-STRING2BASE-RADIX"
   rule ticketString2BaseSign()  => "KK-WAVE0-S2-STRING2BASE-SIGN"
   rule ticketString2BaseDigits() => "KK-WAVE0-S2-STRING2BASE-DIGITS"
+
+  // ---------------------------------------------------------------- BYTESSLICE: BYTES values and hooks
+  //
+  // native/HOOK-PLAN.md section 6.2, slice BYTESSLICE, increment 2. A sort declared with the sort
+  // hook BYTES.Bytes (domainSort) is Bytes's domain: its values are the finite sequences of bytes,
+  // the integers 0 to 255, different sequences different elements (kk:t405-hook-attribute [ruling]
+  // D, reason (12)). kore.k imports BYTES (k-rust-a8, 2026-11-28): where K's text states a hook's
+  // value, the value is the host's BYTES hook, applied inside one application (HOOK-PLAN section 1,
+  // rule 5): the arguments read into host Bytes (hBytes), the host hook applied, the result written
+  // back. Each call sits behind its domain (rule 2), and every point a catalogue entry rules is a
+  // rule of kore.k's own, citing its entry and registry row, decided before any host call. No
+  // function of the family is computed in K: no catalogue entry shows a convention dispute inside
+  // a value kore.k computes (t461's, Bytes2String's map, is a ticket at every argument, below;
+  // kk:t177-bytes-valid-index is settled, one reading, and only guards the calls).
+  //
+  // The carrier. Between steps a value stands in the term as a \dv of its sort spelled as strDv
+  // spells the string of one character per byte, the code point b for the byte b (dvLitBytes), an
+  // internal form only kore.k's writer builds. It becomes host Bytes in one application only
+  // (litArg: textBytes, by Int2Bytes(1, b, LE) at each byte, kk:t180-int2bytes-length, and +Bytes)
+  // and a carrier again in encodeH (bytesText, by lengthBytes and the lookup at each valid index,
+  // t177). It never goes through the host's String2Bytes or Bytes2String, whose map is
+  // kk:t461-bytes-string-char-map's open point.
+  //
+  // What is not read, and why.
+  //   - A \dv of a Bytes sort written in a text: K's text states no value of a Bytes literal (t405
+  //     D, reason (12): "K's text states no value of a Bytes literal"; [ruling.kore] (3) gives no
+  //     sentence at BYTES.Bytes). So dvRead stays false at a Bytes sort, and such a \dv answers
+  //     KK-WAVE0-S2-DV at the gate, as before. A Bytes value reaches a term only from an operation
+  //     (.Bytes, Int2Bytes, and the operations over those).
+  //   - A Bytes value in an end: no written form of a Bytes value is given (gap G10, a design item
+  //     of D1's kind). The carrier (above) is kore.k's own form between steps (the gate refuses
+  //     every written one), read back by litOf. Where an end would hold one, the end is not
+  //     written: canonP stops at it with KK-WAVE0-S2-BYTES-END.
+  //   - Endianness and Signedness carry no sort hook (domains.md:2038-2054). K's text declares LE,
+  //     BE, Signed and Unsigned with the attributes symbol(littleEndianBytes), symbol(bigEndianBytes),
+  //     symbol(signedBytes), symbol(unsignedBytes), which a KORE declaration writes as the attribute
+  //     symbol'Kywd'{}("..."). kore.k reads such an argument by that attribute (kwOf), never by the
+  //     symbol's name, and accepts any sort without parameters at those two places of the signature
+  //     (domainSort's BYTES.Endianness and BYTES.Signedness rows). This reading of an unhooked
+  //     argument by its symbol attribute is not ruled by t405 (whose (2) tests hooked sorts); it is
+  //     this slice's interim reading, recorded in HOOK-PLAN 6.2 (c) for a catalogue ruling. Any
+  //     other argument at those places (a foreign constructor, kk:t357-endianness-extended and
+  //     kk:t495-bytes-foreign-enum-value, both unsettled with no default) answers KK-WAVE0-S2-BYTES-ENUM.
+  //
+  // The hooks (domains.md:2030-2216), each guarded by the domain K's text and its entries state,
+  // the host's hook applied inside it: empty, length, concat and reverse, total; substr (#Bottom
+  // off 0 <= start <= end <= length, 2136-2139); get and update (#False off a valid index, t177:
+  // 0 <= i < length; update also off a value in 0..255, 2101-2105); replaceAt (t178, t447, t448
+  // kore.k's own); int2bytes (t180: the length low-order bytes of the integer in two's complement,
+  // in the order given; a negative length is one Bytes no sentence names, a ticket); bytes2int
+  // (2059-2063: two's complement or unsigned, in the order given; .Bytes is t445's point, kore.k's
+  // own). Where no host value is applied: memset, whose points (t449 settled, t179, t447, t450,
+  // t459, t460, t478) are kore.k's own and whose value inside them is the host's BYTES.memset,
+  // which krust, kore.k's host, does not evaluate (KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-MEMSET);
+  // bytes2hex (kk:t477-bytes2hex-letter-case, settled), whose value at a Bytes with no
+  // hexadecimal letter digit is the host's BYTES.bytes2hex, which krust does not evaluate either
+  // (KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-BYTES2HEX), and at one holding a letter digit is one String
+  // no sentence names (KK-WAVE0-S2-STR-UNNAMED); padLeft and padRight (no value at a negative
+  // length or a value off 0..255, t181's settled part; elsewhere t181's open point); bytes2string
+  // and string2bytes (t461's open point at every argument). The MInt variants (getMInt, lengthMInt,
+  // padLeftMInt, padRightMInt, replaceAtMInt, substrMInt, updateMInt) are not read: their
+  // signatures need MINT's sorts, sort-parametric (MInt{Width}), which kore.k does not read.
+  syntax HVal ::= hBytes(Bytes) [symbol(hBytes)]    // a host Bytes, inside one application only
+                | hEnum(String) [symbol(hEnum)]     // an Endianness or Signedness constructor, by its symbol attribute
+  syntax DvLit ::= dvLitBytes(String) [symbol(dvLitBytes)]   // the carrier's text, one character per byte
+  syntax HDom ::= h2Bytes(Bytes) [symbol(h2Bytes)]   // a value a rule of kore.k's own states (t178's description)
+                | "h2Dest"       [symbol(h2Dest)]    // the value is dest, the first argument, as it is (t478 (2))
+  rule litArg(dvLitBytes(T), hargs(L)) => hargs(ListItem(hBytes(textBytes(T, 0))) L)
+  rule encodeH(R:KoreSort, hBytes(B)) => vals(ListItem(strDv(R, bytesText(B, 0))))
+  rule dvValue(dvLitBytes(T), S:KoreSort, _) => vals(ListItem(strDv(S, T)))
+  rule litWhy(dvLitBytes(_)) => noWhy
+  rule h2Value(h2Bytes(B), _, _) => hBytes(B)
+  rule h2Value(h2Dest, _, ListItem(hBytes(D)) _) => hBytes(D)
+  // The carrier's text into host Bytes, and back: each character's code point (at most 255, bytesLit)
+  // the one byte Int2Bytes(1, b, LE) gives; each byte at a valid index the character of its value.
+  syntax Bytes ::= textBytes(String, Int) [function, total, symbol(textBytes)]   // the text, the index
+  syntax String ::= bytesText(Bytes, Int) [function, total, symbol(bytesText)]   // the Bytes, the index
+  rule textBytes(T, I) => .Bytes requires I >=Int lengthString(T)
+  rule textBytes(T, I) => Int2Bytes(1, ordChar(substrString(T, I, I +Int 1)), LE) +Bytes textBytes(T, I +Int 1)
+    requires I <Int lengthString(T)
+  rule bytesText(B, I) => "" requires I >=Int lengthBytes(B)
+  rule bytesText(B:Bytes, I) => chrChar(B[I]) +String bytesText(B, I +Int 1) requires 0 <=Int I andBool I <Int lengthBytes(B)
+  rule bytesText(_, I) => "" requires I <Int 0
+
+  // The carrier read back (litOf): the decoded string, each character a byte. dvRead is not
+  // widened, so no \dv a text writes at a Bytes sort reaches this rule. A sort is one domain's by its
+  // one sort hook, and a token sort carries none (tokenSort), so a Bytes sort is neither STRING.String's
+  // nor a token sort; the last two conjuncts state that, making this equation, STRSLICE's litOf and
+  // t440-distinct-elements apart by complementary literals.
+  rule litOf(At, S:KoreSort, L:KoreString) => bytesLit(decodeLit(unquote(kstring(L))))
+    requires domainSort(At, S, "BYTES.Bytes") andBool notBool domainSort(At, S, "STRING.String")
+             andBool notBool tokenSort(At, S) [priority(40)]
+  syntax DvLit ::= bytesLit(DecLit) [function, total, symbol(bytesLit)]
+  rule bytesLit(decOk(T)) => dvLitBytes(T) requires allBytes(T, 0)
+  rule bytesLit(_) => dvLitNone [owise]
+  syntax Bool ::= allBytes(String, Int) [function, total, symbol(allBytes)]
+  rule allBytes(T, I) => true requires I >=Int lengthString(T)
+  rule allBytes(T, I) => ordChar(substrString(T, I, I +Int 1)) <=Int 255 andBool allBytes(T, I +Int 1)
+    requires I <Int lengthString(T)
+
+  // No end holds a Bytes value (G10).
+  rule canonP(_, At, \dv { S:KoreSort } ( _:KoreString )) => canonStop(ticketBytesEnd())
+    requires domainSort(At, S, "BYTES.Bytes")
+
+  // Endianness and Signedness arguments, by their symbol attribute.
+  rule domainSort(_, `kore'Sort'App`(_:KoreId, .KoreSorts), D) => true
+    requires D ==String "BYTES.Endianness" orBool D ==String "BYTES.Signedness" [priority(40)]
+  rule argOf(At, `kore'App`(F:KoreSymbolId, .KoreSorts, .KorePatterns), A) => enumArg(kwOf(At, F), A)
+    requires isEnumKw(kwOf(At, F)) [priority(40)]
+  syntax HArgs ::= enumArg(String, HArgs) [function, total, symbol(enumArg)]
+  rule enumArg(K, hargs(L)) => hargs(ListItem(hEnum(K)) L)
+  rule enumArg(_, A) => A [owise]
+  syntax String ::= kwOf(Map, KoreSymbolId) [function, total, symbol(kwOf)]
+                  | kwCand(List)            [function, total, symbol(kwCand)]
+  rule kwOf(At, F:KoreSymbolId) => kwCand({At[F]}:>List) requires F in_keys(At)
+  rule kwOf(At, F:KoreSymbolId) => "" requires notBool F in_keys(At)
+  rule kwCand(.List) => ""
+  rule kwCand(ListItem(`kore'App`(N:KoreSymbolId, .KoreSorts, `kore'Patterns`(S:KoreString, .KorePatterns))) _) => unquote(kstring(S))
+    requires N ==K #token("symbol'Kywd'", "KoreId")
+  rule kwCand(ListItem(_) L) => kwCand(L) [owise]
+  syntax Bool ::= isEnumKw(String) [function, total, symbol(isEnumKw)]
+                | isEndian(String) [function, total, symbol(isEndian)]
+                | isSign(String)   [function, total, symbol(isSign)]
+  rule isEnumKw(K) => isEndian(K) orBool isSign(K)
+  rule isEndian(K) => K ==String "littleEndianBytes" orBool K ==String "bigEndianBytes"
+  rule isSign(K) => K ==String "signedBytes" orBool K ==String "unsignedBytes"
+  // An argument of int2bytes or bytes2int that is no literal and no such constructor: t357's and
+  // t495's foreign value, or a value no sentence names.
+  rule hookBy(true, H, _, hargsNoDv) => evStop(unsupported(ticketBytesEnum()))
+    requires H ==String "BYTES.int2bytes" orBool H ==String "BYTES.bytes2int" [priority(40)]
+
+  // BYTESSLICE: the BYTES rows of the table (domains.md:2030-2216).
+  rule hookSig("BYTES.empty")    => hsig(.List, "BYTES.Bytes")
+  rule hookSig("BYTES.length")   => hsig(ListItem("BYTES.Bytes"), "INT.Int")
+  rule hookSig("BYTES.concat")   => hsig(ListItem("BYTES.Bytes") ListItem("BYTES.Bytes"), "BYTES.Bytes")
+  rule hookSig("BYTES.reverse")  => hsig(ListItem("BYTES.Bytes"), "BYTES.Bytes")
+  rule hookSig("BYTES.substr")   => hsig(ListItem("BYTES.Bytes") ListItem("INT.Int") ListItem("INT.Int"), "BYTES.Bytes")
+  rule hookSig("BYTES.get")      => hsig(ListItem("BYTES.Bytes") ListItem("INT.Int"), "INT.Int")
+  rule hookSig("BYTES.update")   => hsig(ListItem("BYTES.Bytes") ListItem("INT.Int") ListItem("INT.Int"), "BYTES.Bytes")
+  rule hookSig("BYTES.replaceAt") => hsig(ListItem("BYTES.Bytes") ListItem("INT.Int") ListItem("BYTES.Bytes"), "BYTES.Bytes")
+  rule hookSig("BYTES.memset")   => hsig(ListItem("BYTES.Bytes") ListItem("INT.Int") ListItem("INT.Int") ListItem("INT.Int"), "BYTES.Bytes")
+  rule hookSig("BYTES.padLeft")  => hsig(ListItem("BYTES.Bytes") ListItem("INT.Int") ListItem("INT.Int"), "BYTES.Bytes")
+  rule hookSig("BYTES.padRight") => hsig(ListItem("BYTES.Bytes") ListItem("INT.Int") ListItem("INT.Int"), "BYTES.Bytes")
+  rule hookSig("BYTES.bytes2string") => hsig(ListItem("BYTES.Bytes"), "STRING.String")
+  rule hookSig("BYTES.string2bytes") => hsig(ListItem("STRING.String"), "BYTES.Bytes")
+  rule hookSig("BYTES.bytes2hex") => hsig(ListItem("BYTES.Bytes"), "STRING.String")
+  rule hookSig("BYTES.int2bytes") => hsig(ListItem("INT.Int") ListItem("INT.Int") ListItem("BYTES.Endianness"), "BYTES.Bytes")
+  rule hookSig("BYTES.bytes2int") => hsig(ListItem("BYTES.Bytes") ListItem("BYTES.Endianness") ListItem("BYTES.Signedness"), "INT.Int")
+  rule hookValue("BYTES.empty", .List) => hBytes(.Bytes)
+  rule hookValue("BYTES.length", ListItem(hBytes(X))) => hInt(lengthBytes(X))
+  rule hookValue("BYTES.concat", ListItem(hBytes(X)) ListItem(hBytes(Y))) => hBytes(X +Bytes Y)
+  rule hookValue("BYTES.reverse", ListItem(hBytes(X))) => hBytes(reverseBytes(X))
+  rule hookValue("BYTES.substr", L)    => h2Value(bSubstrDom(L), "BYTES.substr", L)
+  rule hookValue("BYTES.get", L)       => h2Value(bGetDom(L), "BYTES.get", L)
+  rule hookValue("BYTES.update", L)    => h2Value(bUpdateDom(L), "BYTES.update", L)
+  rule hookValue("BYTES.replaceAt", L) => h2Value(replaceAtDom(L), "BYTES.replaceAt", L)
+  rule hookValue("BYTES.memset", L)    => h2Value(memsetDom(L), "BYTES.memset", L)
+  rule hookValue("BYTES.padLeft", L)   => h2Value(padDom(L), "BYTES.padLeft", L)
+  rule hookValue("BYTES.padRight", L)  => h2Value(padDom(L), "BYTES.padRight", L)
+  // kk:t461-bytes-string-char-map (unsettled, no registry row): latin1 or rest, so no string and no
+  // Bytes is every reading's at any argument.
+  rule hookValue("BYTES.bytes2string", _) => hTicket(ticketBytesStringMap())
+  rule hookValue("BYTES.string2bytes", _) => hTicket(ticketBytesStringMap())
+  // Bytes2Hex (kk:t477-bytes2hex-letter-case, settled; domains.md:2091, 2095), total: each byte in
+  // order as two hexadecimal digits, the more significant first. At a Bytes none of whose bytes
+  // writes a digit a to f (both digits of every byte 0 to 9, .Bytes included) that is the value,
+  // the host's BYTES.bytes2hex, which krust, kore.k's host, does not evaluate: the hook's host
+  // ticket, never the value computed in K. At a Bytes holding such a digit the value is one String
+  // no sentence names (t477 (4): no sentence names the letter case), which kore.k does not carry.
+  rule hookValue("BYTES.bytes2hex", ListItem(hBytes(B))) => hTicket(ticketStrUnnamed())
+    requires hexLetter(B, 0)
+  rule hookValue("BYTES.bytes2hex", ListItem(hBytes(B))) => hTicket(ticketBytes2HexHost())
+    requires notBool hexLetter(B, 0)
+  // Some byte at index I or after writes a hexadecimal digit of 10 or more, a letter.
+  syntax Bool ::= hexLetter(Bytes, Int) [function, total, symbol(hexLetter)]   // the Bytes, the index
+  rule hexLetter(B, I) => false requires I >=Int lengthBytes(B)
+  rule hexLetter(B:Bytes, I) => (B[I] /Int 16 >=Int 10 orBool B[I] %Int 16 >=Int 10) orBool hexLetter(B, I +Int 1)
+    requires 0 <=Int I andBool I <Int lengthBytes(B)
+  rule hexLetter(_, I) => false requires I <Int 0
+  // Int2Bytes (kk:t180-int2bytes-length, settled): at a length N >= 0 the N low-order bytes of I in
+  // two's complement, least significant first under LE, most significant first under BE, the
+  // host's int2bytes; at N < 0 one Bytes no sentence names (the function is total), tested before
+  // any call.
+  rule hookValue("BYTES.int2bytes", ListItem(hInt(N)) ListItem(hInt(I)) ListItem(hEnum(E))) => hBytes(Int2Bytes(N, I, endOf(E)))
+    requires N >=Int 0 andBool isEndian(E)
+  rule hookValue("BYTES.int2bytes", ListItem(hInt(N)) ListItem(hInt(_)) ListItem(hEnum(E))) => hTicket(ticketBytesUnnamed())
+    requires N <Int 0 andBool isEndian(E)
+  rule hookValue("BYTES.int2bytes", ListItem(hInt(_)) ListItem(hInt(_)) ListItem(hEnum(E))) => hTicket(ticketBytesEnum())
+    requires notBool isEndian(E)
+  rule hookValue("BYTES.bytes2int", ListItem(hBytes(B)) ListItem(hEnum(E)) ListItem(hEnum(G))) => b2iVal(B, E, G)
+  syntax HVal ::= b2iVal(Bytes, String, String) [function, total, symbol(b2iVal)]
+  rule b2iVal(_, E, G) => hTicket(ticketBytesEnum()) requires notBool (isEndian(E) andBool isSign(G))
+  // kk:t445-bytes2int-empty, decided default zero (kcore/open-points.toml bytes-to-int-empty;
+  // native/DEFAULTS.toml): Bytes2Int(.Bytes, E, S) = 0 at every order and signedness, never the
+  // host's answer there.
+  rule [t445-bytes2int-zero]: b2iVal(B, E, G) => hInt(0) requires lengthBytes(B) ==Int 0 andBool isEndian(E) andBool isSign(G)
+  rule b2iVal(B, E, G) => hInt(Bytes2Int(B, endOf(E), signOf(G)))
+    requires lengthBytes(B) >Int 0 andBool isEndian(E) andBool isSign(G)
+  // K's constructors of the two sorts (domains.md:2044, 2054), by the attribute kore.k read; each
+  // applied only behind isEndian or isSign.
+  // TODO(kk:t495-bytes-foreign-enum-value): the identification of LE, BE, Signed and Unsigned by
+  // their symbol attribute becomes a point of t495 (and of kk:t357-endianness-extended, its alias;
+  // a8's ruling on G16, 2026-11-28), added by a catalogue lane after e1's registry co-land. Once that
+  // point exists, cite it here and at kwOf; until then KK-WAVE0-S2-BYTES-ENUM stands as it is.
+  syntax Endianness ::= endOf(String) [function, symbol(endOf)]
+  syntax Signedness ::= signOf(String) [function, symbol(signOf)]
+  rule endOf(E) => LE requires E ==String "littleEndianBytes"
+  rule endOf(E) => BE requires E ==String "bigEndianBytes"
+  rule signOf(G) => Signed requires G ==String "signedBytes"
+  rule signOf(G) => Unsigned requires G ==String "unsignedBytes"
+
+  // The domains (t177: a valid index of a Bytes of length L is 0 <= i < L).
+  syntax HDom ::= bSubstrDom(List)   [function, total, symbol(bSubstrDom)]
+                | bGetDom(List)      [function, total, symbol(bGetDom)]
+                | bUpdateDom(List)   [function, total, symbol(bUpdateDom)]
+                | replaceAtDom(List) [function, total, symbol(replaceAtDom)]
+                | memsetDom(List)    [function, total, symbol(memsetDom)]
+                | padDom(List)       [function, total, symbol(padDom)]
+                | replAtDom(Int, Int, Int, Bytes, Bytes) [function, total, symbol(replAtDom)]   // L, index, N, dest, src
+                | msDom(Int, Int, Int, Int)              [function, total, symbol(msDom)]       // L, index, count, v
+  rule bSubstrDom(ListItem(hBytes(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2In
+    requires 0 <=Int B andBool B <=Int E andBool E <=Int lengthBytes(S)
+  rule bSubstrDom(ListItem(hBytes(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2None
+    requires B <Int 0 orBool E <Int B orBool lengthBytes(S) <Int E
+  rule bGetDom(ListItem(hBytes(S)) ListItem(hInt(I))) => h2In requires 0 <=Int I andBool I <Int lengthBytes(S)
+  rule bGetDom(ListItem(hBytes(S)) ListItem(hInt(I))) => h2None requires I <Int 0 orBool I >=Int lengthBytes(S)
+  rule bUpdateDom(ListItem(hBytes(S)) ListItem(hInt(I)) ListItem(hInt(V))) => h2In
+    requires 0 <=Int I andBool I <Int lengthBytes(S) andBool 0 <=Int V andBool V <=Int 255
+  rule bUpdateDom(ListItem(hBytes(S)) ListItem(hInt(I)) ListItem(hInt(V))) => h2None
+    requires I <Int 0 orBool I >=Int lengthBytes(S) orBool V <Int 0 orBool V >Int 255
+  rule replaceAtDom(ListItem(hBytes(D)) ListItem(hInt(I)) ListItem(hBytes(S))) => replAtDom(lengthBytes(D), I, lengthBytes(S), D, S)
+  // replaceAt(dest, I, src), N the length of src, L of dest (2143-2149): the run inside dest, its
+  // end I + N a valid index, is the description's value, the host's replaceAt; past the end, with
+  // N >= 1, no value.
+  rule replAtDom(L, I, N, _, _) => h2In requires 0 <=Int I andBool I +Int N <Int L
+  // kk:t178-replaceat-end-bound, decided default description (replaceat-end-bound): at I + N = L
+  // the value the description names, dest's first I bytes then src: the host's substr at
+  // 0 <= 0 <= I <= L and its concat, never the host's replaceAt there.
+  rule [t178-replaceat-end-bound]: replAtDom(L, I, N, D, S) => h2Bytes(substrBytes(D, 0, I) +Bytes S)
+    requires 0 <=Int I andBool I +Int N ==Int L
+  // Past the end, I + N > L, written as neither below L nor at it: the run inside dest's guard and
+  // t178's then meet this one at a complementary literal each.
+  rule replAtDom(L, I, N, _, _) => h2None
+    requires 0 <=Int I andBool notBool I +Int N <Int L andBool notBool I +Int N ==Int L andBool N >Int 0
+  // kk:t448-replaceat-empty-off-range: an empty src at I < 0 or I > L; its decided default is rest,
+  // one value or none, which kore.k does not carry: the point's ticket.
+  rule replAtDom(L, I, N, _, _) => h2Open(ticketReplaceAtEmpty()) requires N ==Int 0 andBool (I <Int 0 orBool I >Int L)
+  // kk:t447-replaceat-memset-negative-start, decided default no-value (bytes-negative-start): I < 0
+  // whose end I + N is a valid index.
+  rule [t447-replaceat-negative-start]: replAtDom(L, I, N, _, _) => h2None
+    requires I <Int 0 andBool N >Int 0 andBool 0 <=Int I +Int N andBool I +Int N <Int L
+  rule replAtDom(L, I, N, _, _) => h2None
+    requires I <Int 0 andBool N >Int 0 andBool (I +Int N <Int 0 orBool I +Int N >=Int L)
+  rule memsetDom(ListItem(hBytes(D)) ListItem(hInt(I)) ListItem(hInt(C)) ListItem(hInt(V))) => msDom(lengthBytes(D), I, C, V)
+  // memset(dest, I, count, v) (2158-2164): count bytes of Int2Bytes(1, v, _) from I. A run inside
+  // dest at v in -128..127 is the description's value, its end at L included (kk:t449-memset-end-bound,
+  // settled): the host's memset's, which kore.k does not apply (h2Value,
+  // KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-MEMSET).
+  rule msDom(L, I, C, V) => h2In requires C >Int 0 andBool 0 <=Int I andBool I +Int C <=Int L andBool msByte(V)
+  // kk:t450-memset-value-range, decided default letter (memset-value-range): v outside -128..127 at
+  // a run the description names has no value.
+  rule [t450-memset-value-letter]: msDom(L, I, C, V) => h2None
+    requires C >Int 0 andBool 0 <=Int I andBool I +Int C <=Int L andBool notBool msByte(V)
+  // t447, decided default no-value: I < 0 whose end I + C is a valid index.
+  rule [t447-memset-negative-start]: msDom(L, I, C, _) => h2None
+    requires C >Int 0 andBool I <Int 0 andBool 0 <=Int I +Int C andBool I +Int C <Int L
+  // kk:t179-memset-bounds, decided default no-value (memset-bounds): a run that leaves dest.
+  rule [t179-memset-bounds]: msDom(L, I, C, _) => h2None
+    requires C >Int 0 andBool (I +Int C >Int L orBool (I <Int 0 andBool (I +Int C <Int 0 orBool I +Int C >=Int L)))
+  // The empty run: inside dest at v in range, dest under every reading (kk:t478-memset-empty-in-range
+  // (2)); v outside it, t478's open point; off dest, kk:t459-memset-empty-off-range's (with v outside,
+  // t459's and t450's questions together, no entry); a negative count, kk:t460-memset-negative-count's.
+  // None of the three has a registry row. The first is kore.k's own rule, its value dest as it is.
+  rule msDom(L, I, C, V) => h2Dest requires C ==Int 0 andBool 0 <=Int I andBool I <Int L andBool msByte(V)
+  rule msDom(L, I, C, V) => h2Open(ticketMemsetEmptyValue())
+    requires C ==Int 0 andBool 0 <=Int I andBool I <Int L andBool notBool msByte(V)
+  rule msDom(L, I, C, _) => h2Open(ticketMemsetEmptyOff()) requires C ==Int 0 andBool (I <Int 0 orBool I >=Int L)
+  rule msDom(_, _, C, _) => h2Open(ticketMemsetNegCount()) requires C <Int 0
+  syntax Bool ::= msByte(Int) [function, total, symbol(msByte)]
+  rule msByte(V) => -128 <=Int V andBool V <=Int 127
+  // padLeft and padRight (2172-2177): no value at a negative length or a value off 0..255 (the
+  // #False sentence, kk:t181-pad-at-least's settled part); elsewhere how many bytes are added is
+  // t181's open point (fewest, at-least, rest; no registry row).
+  rule padDom(ListItem(hBytes(_)) ListItem(hInt(N)) ListItem(hInt(V))) => h2None
+    requires N <Int 0 orBool V <Int 0 orBool V >Int 255
+  rule padDom(ListItem(hBytes(_)) ListItem(hInt(N)) ListItem(hInt(V))) => h2Open(ticketPadAtLeast())
+    requires N >=Int 0 andBool V >=Int 0 andBool V <=Int 255
+
+  // The values inside the domains: the host's hook at h2In alone. memset's value there is the
+  // host's BYTES.memset (2158-2164), which krust, kore.k's host, does not evaluate (its run halts at
+  // the application), so kore.k answers that hook's ticket instead of applying it.
+  rule h2Value(h2In, "BYTES.substr", ListItem(hBytes(S)) ListItem(hInt(B)) ListItem(hInt(E))) => hBytes(substrBytes(S, B, E))
+  rule h2Value(h2In, "BYTES.get", ListItem(hBytes(S:Bytes)) ListItem(hInt(I))) => hInt(S[I])
+  rule h2Value(h2In, "BYTES.update", ListItem(hBytes(S:Bytes)) ListItem(hInt(I)) ListItem(hInt(V))) => hBytes(S[I <- V])
+  rule h2Value(h2In, "BYTES.replaceAt", ListItem(hBytes(D)) ListItem(hInt(I)) ListItem(hBytes(S))) => hBytes(replaceAtBytes(D, I, S))
+  rule h2Value(h2In, "BYTES.memset", _) => hTicket(ticketMemsetHost())
+
+  // The BYTES tickets (native/TICKETS.toml).
+  syntax String ::= ticketBytesEnd()         [function, total, symbol(ticketBytesEnd)]
+                  | ticketBytesEnum()        [function, total, symbol(ticketBytesEnum)]
+                  | ticketBytesUnnamed()     [function, total, symbol(ticketBytesUnnamed)]
+                  | ticketBytesStringMap()   [function, total, symbol(ticketBytesStringMap)]
+                  | ticketPadAtLeast()       [function, total, symbol(ticketPadAtLeast)]
+                  | ticketReplaceAtEmpty()   [function, total, symbol(ticketReplaceAtEmpty)]
+                  | ticketMemsetEmptyValue() [function, total, symbol(ticketMemsetEmptyValue)]
+                  | ticketMemsetEmptyOff()   [function, total, symbol(ticketMemsetEmptyOff)]
+                  | ticketMemsetNegCount()   [function, total, symbol(ticketMemsetNegCount)]
+  // The host tickets (a8's ruling, 2026-11-28): one per BYTES hook whose value K's text states but
+  // krust, kore.k's host, does not evaluate, each an implementation limit stated by its condition,
+  // open until krust evaluates that hook (native/TICKETS.toml).
+                  | ticketMemsetHost()       [function, total, symbol(ticketMemsetHost)]
+                  | ticketBytes2HexHost()    [function, total, symbol(ticketBytes2HexHost)]
+  rule ticketMemsetHost()       => "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-MEMSET"
+  rule ticketBytes2HexHost()    => "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-BYTES2HEX"
+  rule ticketBytesEnd()         => "KK-WAVE0-S2-BYTES-END"
+  rule ticketBytesEnum()        => "KK-WAVE0-S2-BYTES-ENUM"
+  rule ticketBytesUnnamed()     => "KK-WAVE0-S2-BYTES-UNNAMED"
+  rule ticketBytesStringMap()   => "KK-WAVE0-S2-BYTES-STRING-MAP"
+  rule ticketPadAtLeast()       => "KK-WAVE0-S2-PAD-AT-LEAST"
+  rule ticketReplaceAtEmpty()   => "KK-WAVE0-S2-REPLACEAT-EMPTY"
+  rule ticketMemsetEmptyValue() => "KK-WAVE0-S2-MEMSET-EMPTY-VALUE"
+  rule ticketMemsetEmptyOff()   => "KK-WAVE0-S2-MEMSET-EMPTY-OFF"
+  rule ticketMemsetNegCount()   => "KK-WAVE0-S2-MEMSET-NEG-COUNT"
+  // The rest readings of the decided points, which no unmutated rule answers: each is what its
+  // point's -taken mutation of rest answers (native/MUTATIONS.toml), the run not being run to one end.
+  syntax String ::= ticketReplaceAtEnd()     [function, total, symbol(ticketReplaceAtEnd)]
+                  | ticketMemsetBounds()     [function, total, symbol(ticketMemsetBounds)]
+                  | ticketBytesNegStart()    [function, total, symbol(ticketBytesNegStart)]
+                  | ticketMemsetValue()      [function, total, symbol(ticketMemsetValue)]
+                  | ticketBytes2IntEmpty()   [function, total, symbol(ticketBytes2IntEmpty)]
+  rule ticketReplaceAtEnd()     => "KK-WAVE0-S2-REPLACEAT-END"
+  rule ticketMemsetBounds()     => "KK-WAVE0-S2-MEMSET-BOUNDS"
+  rule ticketBytesNegStart()    => "KK-WAVE0-S2-BYTES-NEG-START"
+  rule ticketMemsetValue()      => "KK-WAVE0-S2-MEMSET-VALUE"
+  rule ticketBytes2IntEmpty()   => "KK-WAVE0-S2-BYTES2INT-EMPTY"
 
   // ================================================================ 12. collections (C1)
   //
