@@ -2481,6 +2481,32 @@ impl ProgramRow {
             .is_some_and(|record| ResultClass::can_kill(&record["class"]))
             && !crate::expect::refutes(&self.row["expectation"])
     }
+
+    /// Whether the program counts towards `coverage`'s obligations and kills ([`covers`]): it
+    /// counts ([`Self::counts`]) and no end of its run is incomplete.
+    pub fn covers(&self) -> bool {
+        self.counts() && !ends_incomplete(&self.row)
+    }
+}
+
+/// Whether the program of `row`, a document's program row, counts towards `coverage`'s
+/// obligations and its flips' kills: it counts ([`counts`]), and no end of its run is of an end
+/// the flow declares incomplete ([`ends_incomplete`]). On such a path the definition
+/// gives the program no value yet, so no value tests what its run went through: the run is open,
+/// not coverage. A run's coverage merges its paths, so a run with one such end covers nothing,
+/// whatever its other ends. Only `coverage` asks this: `run`'s kills and the witnesses of a
+/// mutant's edit read [`counts`], since a kill on such a program is a fact about the mutant.
+#[must_use]
+pub fn covers(row: &Value) -> bool {
+    counts(row) && !ends_incomplete(row)
+}
+
+/// Whether some end of the run of `row`, a program row, is of an end the flow declares
+/// incomplete (its [`crate::expect::INCOMPLETE`] member).
+#[must_use]
+pub fn ends_incomplete(row: &Value) -> bool {
+    row.get(crate::expect::INCOMPLETE)
+        .is_some_and(Value::is_object)
 }
 
 /// Whether the program of `row`, a document's program row, counts towards obligations and kills:

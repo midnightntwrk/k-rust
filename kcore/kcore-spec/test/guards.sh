@@ -2,6 +2,7 @@
 # The tables of test/Guards.lean, checked: the table of readings (DONE-0 C6), the families table (the
 # pieces of Γ, Γcl and Γstep, DONE-0 C14 part 2 "more, with its note") and the table of the tie
 # classes whose direction is not the default (C14 closure (c)). Exit 1 when:
+#   - test/closure.sh finds a KcoreSpec source outside the root imports and recorded exclusions;
 #   - the file does not elaborate: among the causes, a constructor of ReadingNote, InertReason,
 #     UnreadReason or GammaFamily with no entry (its `match` misses a case), a name literal of a guard
 #     that no longer exists, a constructor list that is not the inductive's, an entry marked guarded
@@ -23,6 +24,7 @@
 # Usage: test/guards.sh [FILE]      (FILE defaults to test/Guards.lean; another copy for a probe)
 set -u
 K=$(cd "$(dirname "$0")/.." && pwd); cd "$K"
+test/closure.sh || exit $?
 F=${1:-test/Guards.lean}
 [ -f "$F" ] || { echo "guards: no file $F"; exit 2; }
 out=$(mktemp); trap 'rm -f "$out"' EXIT
