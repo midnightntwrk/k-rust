@@ -7,6 +7,20 @@ set_option autoImplicit false
 
 namespace KCore
 
+private theorem eval_unaryGuard_iff {c : Semantics} {σ : Subst} {f : Sym} {fn : Fn}
+    {i : Nat} {v : GroundTerm} {r : Option GroundTerm} (hv : σ.lookup i = some v)
+    (hc : c.isCtor f = false) (hh : isHook f = false) (hp : c.isParam f = false)
+    (hf : c.lookupFn f = some fn) : EvalTerm c σ (.app f [.var i]) r ↔ Eval c f [v] r := by
+  constructor
+  · intro h
+    obtain ⟨rs, hts, hr⟩ := h.call_inv hc hh hp (c.isOvl_of_lookupFn hf)
+    obtain ⟨_, _, rfl, ha, hnil⟩ := hts.cons_inv
+    rw [ha.var_inv, hv, hnil.nil_inv] at hr
+    rcases hr with ⟨vs, hvs, he⟩ | ⟨hnone, _⟩
+    · cases hvs; exact he
+    · cases hnone
+  · exact fun he => .call hc hh (.cons .var .nil) (by rw [hv]; rfl) he hp
+
 /-- A value of the condition variable witnesses a unary predicate guard if the predicate at
 that value evaluates to true and every evaluation there gives true. -/
 theorem Clause.witnessed_of_unaryPredicate {c : Semantics} {cl : Clause} {f : Sym} {i : Nat}
@@ -30,15 +44,20 @@ theorem Clause.witnessed_of_unaryPredicate {c : Semantics} {cl : Clause} {f : Sy
   · intro t ht
     rw [hreq] at ht
     cases ht
-    refine ⟨.call hc hh (.cons .var .nil) (by rw [hlookup]; rfl) he hp, ?_⟩
-    intro r hr
-    obtain ⟨rs, hts, hr⟩ := hr.call_inv hc hh hp (c.isOvl_of_lookupFn hf)
-    obtain ⟨_, _, rfl, ha, hnil⟩ := hts.cons_inv
-    rw [ha.var_inv, hlookup, hnil.nil_inv] at hr
-    rcases hr with ⟨vs, hvs, h⟩ | ⟨hnone, _⟩
-    · cases hvs
-      exact hu _ h
-    · cases hnone
+    simpa only [eval_unaryGuard_iff hlookup hc hh hp hf] using And.intro he hu
+
+/-- A unary predicate guard has no ground witness if the predicate evaluates to true at
+no value of the variable's sort. Refutation still requires an entailment in every model. -/
+theorem Clause.not_witnessed_of_unaryPredicate {c : Semantics} {cl : Clause} {f : Sym} {i : Nat}
+    {s : Srt} (hreq : cl.req = some (.app f [.var i])) (hi : cl.vars[i]? = some s)
+    (hc : c.isCtor f = false) (hh : isHook f = false) (hp : c.isParam f = false)
+    {fn : Fn} (hf : c.lookupFn f = some fn)
+    (hu : ∀ v, c.sortOf v = some s → ¬ Eval c f [v] (some (bool true))) :
+    ¬ cl.Witnessed c := by
+  intro hw
+  obtain ⟨σ, hσ, hr, _⟩ := hw.conds
+  obtain ⟨v, hv, hs⟩ := hσ i (Clause.req_condVars hreq i (by simp [varOccs, varOccsList])) _ hi
+  exact hu v hs ((eval_unaryGuard_iff hv hc hh hp hf).mp (hr _ hreq).1)
 
 private def plainTrue (cl : Clause) : Bool :=
   cl.exs.isEmpty && cl.ens.isNone && cl.post.isTop && Term.beq cl.rhs (.dv Srt.bool (.bool true))
@@ -53,8 +72,8 @@ and every clause that can compete at its priority also returns true. -/
 private def constantCase (c : Semantics) (s : Srt) (fn : Fn) (arm : Clause) : Bool :=
   match arm.pats with
   | [.app k []] =>
-    c.isCtor k && c.sortOf (.ctor k []) == some s && arm.vars.isEmpty &&
-    arm.req.isNone && arm.pre.isTop && !arm.aside && plainTrue arm &&
+    (lookupSig c.ctorSigs k).any (fun sig => sig.args.isEmpty && sig.result == s) &&
+    arm.vars.isEmpty && arm.req.isNone && arm.pre.isTop && !arm.aside && plainTrue arm &&
     fn.clauses.all fun other =>
       decide (arm.prio ≤ other.prio) && (decide (arm.prio < other.prio) || plainTrue other)
   | _ => false
@@ -66,15 +85,19 @@ private theorem constantCase_sound {c : Semantics} {s : Srt} {f : Sym} {fn : Fn}
   unfold constantCase at h
   split at h <;> try contradiction
   rename_i k hpat
-  simp only [Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff, Option.isNone_iff_eq_none,
+  simp only [Bool.and_eq_true, List.isEmpty_iff, Option.isNone_iff_eq_none,
     Bool.not_eq_true', List.all_eq_true, decide_eq_true_eq, Bool.or_eq_true] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨hk, hs⟩, hvars⟩, hreq⟩, hpre⟩, ha⟩, htrue⟩, hall⟩ := h
+  obtain ⟨⟨⟨⟨⟨⟨hsig, hvars⟩, hreq⟩, hpre⟩, ha⟩, htrue⟩, hall⟩ := h
+  simp only [Option.any_eq_true, Bool.and_eq_true, List.isEmpty_iff, beq_iff_eq] at hsig
+  obtain ⟨sig, hk, hargs, hsort⟩ := hsig
+  have hs : c.sortOf (.ctor k []) = some s := c.sortOf_ctor_iff.mpr
+    (.inl ⟨sig, hk, by rw [hargs]; rfl, hsort.symm⟩)
   have ht := Cond.eq_top_of_isTop hpre
   obtain ⟨hex, hen, hpost, hrhs⟩ := plainTrue_spec htrue
   have hws : c.WellSorted arm.vars [] := by simp [Semantics.WellSorted, hvars]
   have hmatch : PatVals c [] arm.pats [.ctor k []] := by
     rw [hpat]
-    exact .cons (.ctor hk .nil) .nil
+    exact .cons (.ctor (by simp [Semantics.isCtor, hk]) .nil) .nil
   have hnf : ¬ Fails c [.ctor k []] arm := by
     rintro ⟨fails⟩
     cases fails [] (fun i _ => hws i) hmatch with
@@ -135,6 +158,14 @@ for a constructor witness. -/
 def Semantics.remainingOwedClauses (c : Semantics) : List (Nat × Nat) :=
   c.owedClauses.filter fun (i, j) =>
     !((c.fns[i]? >>= fun fn => fn.clauses[j]?).any (Clause.hasPredicateWitness c))
+
+/-- Constructor signatures and clause syntax suffice to reuse the same residual positions
+at every interpretation of the hook parameters. -/
+theorem Semantics.remainingOwedClauses_withHooks (c : Semantics) (H : HookParams) :
+    (c.withHooks H).remainingOwedClauses = c.remainingOwedClauses := by
+  unfold remainingOwedClauses
+  rw [Semantics.owedClauses_withHooks]
+  rfl
 
 /-- Supply decisions for the remaining positions to obtain the clause premise of `OpenDecided`. -/
 theorem openClauses_of_remainingOwed {c : Semantics}
