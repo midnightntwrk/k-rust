@@ -4,8 +4,8 @@ N1 is the denominator for "complete" (GOAL-DAG node N1): one row per KORE constr
 A census ties every catalogue entry to the rows its text exercises, and the uncovered list is what is left on either side.
 
 Slice 1 gave the grammar, validity and attribute-key rows, the census tie and the uncovered list.
-Slice 2, partial, adds the hook rows and the declaration rows.
-A hook row's family, and the per-family counts set beside `native/HOOK-PLAN.md` section 2, are pending (below, "Hook rows").
+Slice 2, partial, adds the hook rows and the declaration rows, each hook row with its family and dispatch from the binding's `hookParts`.
+The comparison of the per-family counts with `native/HOOK-PLAN.md` section 2 is pending (below, "Hook rows").
 
 | file | what it is |
 | --- | --- |
@@ -99,8 +99,8 @@ Both come from the universe's compile through the binding: each hooked sort's or
 | key | hook row (`h:<hook>`, group `hook`) | declaration row (`d:<sort>`, group `declaration`) |
 | --- | --- | --- |
 | `construct` | the hook name, whole | the sort's KORE name |
-| `family` | the hook's family; `unknown` today (below) | `sort` |
-| `detail.dispatched` | whether krust evaluates the hook; `unknown` today (below) | |
+| `family` | the hook's namespace from the binding's `hookParts`, or `unknown` (below) | `sort` |
+| `detail.dispatched` | whether krust's dispatch evaluates the hook, from the same answer, or `unknown` | |
 | `detail.class` | `W` where `ROWS.toml`'s `[world]` names the hook, else `P` | |
 | `detail.declarations` | each declaration carrying the hook: its `kind` (`Sort` or `Symbol`), its KORE `name`, and `total` (it carries an attribute key the binding decodes as `total`) | |
 | `detail.hook` | | its sort hook, or null |
@@ -110,12 +110,14 @@ Both come from the universe's compile through the binding: each hooked sort's or
 - **Class:** `native/HOOK-PLAN.md` names the W hooks in sections 4 (b), 6.1 and 7. Section 7 names FFI, TIMER and UNIFICATION as whole families, so their names come from their builtin files (`ROWS.toml`'s `[world]` comment). Every other name is P. n1.ts refuses a W name that is no hook name of the compile.
 - **Ties:**
   - an entry is tied to a hook row when its own sentences declare or apply the hook: the census's `hooksDeclared` and `hooksApplied`, joined by whole name;
-  - or by a hand tie: a hook-value entry (`form = "hook-value"`) whose `hook = [..]` lists the name, transcribed whole into `ROWS.toml`'s `[[hookValue]]` (14 entries);
+  - or by a hand tie: an entry whose `[ruling]` `hook = [..]` lists the name, transcribed whole into `ROWS.toml`'s `[[hookValue]]` (38 entries). A hook-value entry (`form = "hook-value"`) carries the field by its form; an entry of another form, or an unsettled one, carries it where its sentences or its ruling state the hook's value at some argument, judged by its words (a bare mention ties nothing). Nine entries carry the field and have no table yet: t172, t184, t359, t467, t470, t473, t474, t475 and t477;
   - a declaration row is tied as its sort hook's row is. A sort with no hook has no tie.
-- **Family (pending).** a8 ruled that families are keyed by **hook namespace**, given by a binding function e1 is adding, `hookParts(hook) -> { namespace, name, dispatched } | null`. It is not on main yet.
-  - The recorded compile cannot give the family otherwise. It flattens every builtin module into its main module, so no declaration states the K module that declares it. The hook name is never split.
-  - n1.ts's `hookParts()` returns `unknown` for every name today. It will become one binding call per hook name (or the batch form). Null, or the batch's `unknown: true`, stays `unknown`, and `dispatched` comes from the same answer.
-  - Until then the per-family S5 counts and their comparison with HOOK-PLAN section 2's table (316 names over all builtin files, 278 in `domains.md`) are pending. `counts.hooks.families` says so.
+- **Family.** a8 ruled that families are keyed by **hook namespace**, given by the binding's `hookParts(hook) -> { namespace, name, dispatched } | null`.
+  - The recorded compile cannot give the family otherwise. It flattens every builtin module into its main module, so no declaration states the K module that declares it. The hook name is never split here.
+  - n1.ts calls the native `hookPartsNative` once per hook name (the function the binding's `hookPartsAll` maps over; n1.ts loads only native functions). `family` is the answer's `namespace` and `dispatched` the same answer's. A null answer, `hookPartsAll`'s `unknown: true`, is `unknown` in both columns; `counts.hooks.unknownFamily` lists those names (one: `KVAR.KVar`, a namespace krust's code does not name).
+  - The tie does not depend on the family: a hook row is tied by its whole hook name, so filling the family moved no tie.
+  - `counts.hooks.families` gives, per family: its names, the names tied to an entry, and the names dispatched, not dispatched and W.
+  - Pending: the comparison of these counts with HOOK-PLAN section 2's table (316 names over all builtin files, 278 in `domains.md`).
 
 ## The census
 
@@ -168,8 +170,8 @@ At slice 1 the untied rows are the string literal as a pattern (kore-syntax.md:1
      - one declaration row per sort (37);
      - ties by the census's hook facts and by the hook-value entries' `hook = [..]`;
      - the uncovered additions.
+     - the family and `dispatched` columns, from the binding's `hookParts` (hook namespace, a8's ruling), and the per-family counts.
    - **pending:**
-     - the family and `dispatched` columns, from the binding's `hookParts` (hook namespace, a8's ruling);
-     - then the per-family counts beside HOOK-PLAN section 2;
+     - the per-family counts beside HOOK-PLAN section 2;
      - the account of names HOOK-PLAN lists that the compile lacks: the BUFFER hooks, which a haskell compile leaves out (the `[concrete]` module), and `RAT.add`.
 3. **States from ends:** once a case's expected end can be read through the binding (or kink) rather than as K text, rows tied to cases whose end is not unsupported become "case"; `kore.k`'s answers give "stated, not executed".

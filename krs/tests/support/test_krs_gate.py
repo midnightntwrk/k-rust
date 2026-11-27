@@ -242,6 +242,21 @@ class ClientTests(unittest.TestCase):
             with self.assertRaises(GateError):
                 krs_gate.chosen_values(malformed)
 
+    def test_chosen_values_add_the_readings_a_run_took(self) -> None:
+        reading = {"parameter": "collection-member-order", "reading": "value-order"}
+        label = "collection-member-order = value-order"
+        mark = {"hook": "STRING.base2string", "class": "letter-case"}
+        # An execute response lists them per leaf; a search response or krs-exec report on the whole.
+        self.assertEqual(krs_gate.chosen_values({"leaves": [{"readings": [reading]}, {}]}), {label})
+        self.assertEqual(krs_gate.chosen_values({"readings": [reading]}), {label})
+        self.assertEqual(
+            krs_gate.chosen_values({"implementationChosenValues": [mark], "readings": [reading]}),
+            {"STRING.base2string letter-case", label},
+        )
+        for malformed in ({"readings": {}}, {"readings": [{"parameter": "p"}]}, {"leaves": [{"readings": "p"}]}):
+            with self.assertRaises(GateError):
+                krs_gate.chosen_values(malformed)
+
     def test_early_exit_reports_stderr(self) -> None:
         with krs_gate.Session(self.binary, environment={"KRS_TEST_GATE_MODE": "exit"}) as session:
             with self.assertRaisesRegex(GateError, "request 1: deliberate failure"):

@@ -10,6 +10,7 @@ kompile = "not-run"
 
 [ruling]
 status = "unsettled"
+hook = ["MAP.choice", "SET.choice", "MAP.keys_list", "MAP.values", "SET.set2list"]
 reason = """
 What is stated, under every reading.
 (1) choice of a set or a map gives an arbitrarily chosen element or key of it, the same for the same collection, with no other guarantee (domains.md:799-801, 388-390). So at a collection with a member, choice is one of its elements or keys, the same at every occurrence, and the text does not say which.

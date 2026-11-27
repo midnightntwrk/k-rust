@@ -1,0 +1,18 @@
+[]
+module C443-PARAM-INJ-TRIANGLE
+  sort SortS{} []
+  sort SortT{} []
+  sort SortU{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  // the subsort pairs S < T, T < U and S < U, the chain S < T < U
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, inj{SortS{}, SortT{}} (From:SortS{}))) [subsort{SortS{}, SortT{}}()]
+  axiom{R} \exists{R} (Val:SortU{}, \equals{SortU{}, R} (Val:SortU{}, inj{SortT{}, SortU{}} (From:SortT{}))) [subsort{SortT{}, SortU{}}()]
+  axiom{R} \exists{R} (Val:SortU{}, \equals{SortU{}, R} (Val:SortU{}, inj{SortS{}, SortU{}} (From:SortS{}))) [subsort{SortS{}, SortU{}}()]
+  // r: b => a at SortU{}, each side written through T
+  axiom{} \rewrites{SortU{}} (inj{SortT{}, SortU{}} (inj{SortS{}, SortT{}} (Lblb{}())), inj{SortT{}, SortU{}} (inj{SortS{}, SortT{}} (Lbla{}()))) []
+endmodule []

@@ -15,7 +15,7 @@
 #   own is left past the length: the direction answers it. So go steps to c(2), a c-term no rule
 #   rewrites: the end is that one final (kk:t06-final-configuration). (The directory keeps the name it
 #   had when t172 was read to rule this point.)
-#   What this control tells. t245-at-or-after-taken gives {c(-1)} (no occurrence at or after 5); a
+#   What this control tells. t245-direction-at-or-after-taken gives {c(-1)} (no occurrence at or after 5); a
 #   reader that took t172's not-found here would give {c(-1)} too. Neither is {c(2)}.
 
 [inputs]

@@ -1,0 +1,26 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c322-floatslice-literal-tie.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort F declared with hook{}("FLOAT.Float"); abs declared with hook{}("FLOAT.abs") at the
+#   sorts K's text declares it (domains.md:1608); constants go and c of one argument; the one-value
+#   axioms of go and of every c-term; the apart axiom; and the one rewrite axiom go =>
+#   c(abs(9007199254740993.0)), the literal a \dv of F. No name is read (kk:t405-hook-attribute
+#   [ruling.kore] (1) to (3)).
+#   The literal is of FLOAT-SYNTAX's first production and of the prose's form alike (a point, an integer
+#   part), so both of kk:t90-float-literal-forms's readings read it, in binary64 (no suffix). Its
+#   rational value is 2^53 + 1, and the binary64 data nearest it are 2^53 and 2^53 + 2 (53 bits of
+#   precision): it lies midway. t90 (3): which value a mantissa midway between two values of the format
+#   rounds to is stated by no sentence, and no registry row decides it; an implementation's tie rule is
+#   a convention, never the text's. So the argument of abs has a value kore.k does not compute, and the
+#   run answers that point's ticket, KK-WAVE0-S2-FLOAT-ROUND, before any host call.
+
+[inputs]
+DEF = { "$file" = "c322-floatslice-literal-tie.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C322-FLOATSLICE-LITERAL-TIE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-ROUND\\\"\",\"String\"))" } }]

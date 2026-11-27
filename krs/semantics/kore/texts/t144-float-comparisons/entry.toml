@@ -11,6 +11,7 @@ kompile = "not-run"
 
 [ruling]
 status = "unsettled"
+hook = ["FLOAT.le", "FLOAT.lt", "FLOAT.ge", "FLOAT.gt", "FLOAT.eq"]
 reason = '''
 What is stated, under every reading.
 (1) The sentence computes whether a float is less than or equal to, less than, greater than or equal to, greater than, equal, or unequal to another float (domains.md:1631-1632). Its result is a Bool, the relation it names between the two values, and no sentence restricts the two floats to one format; so 1.0f <Float 1.5 is the comparison of 1 with 3/2, true.

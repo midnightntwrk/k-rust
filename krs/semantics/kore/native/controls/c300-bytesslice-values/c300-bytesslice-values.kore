@@ -1,0 +1,43 @@
+[]
+module C300-BYTESSLICE-VALUES
+  sort SortS{} []
+  // B is Bytes's domain and N Int's, by their sort hooks; E and G are plain sorts, their constructors
+  // LE, BE, Sg and Us read by their symbol attributes; no name says anything
+  hooked-sort SortB{} [hook{}("BYTES.Bytes")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  sort SortE{} []
+  sort SortG{} []
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblmid{}(SortB{}) : SortS{} []
+  symbol Lblc{}(SortN{}, SortN{}, SortN{}, SortN{}, SortN{}, SortN{}, SortN{}, SortN{}, SortN{}) : SortS{} []
+  symbol LblLE{}() : SortE{} [constructor{}(), symbol'Kywd'{}("littleEndianBytes")]
+  symbol LblBE{}() : SortE{} [constructor{}(), symbol'Kywd'{}("bigEndianBytes")]
+  symbol LblSg{}() : SortG{} [constructor{}(), symbol'Kywd'{}("signedBytes")]
+  symbol LblUs{}() : SortG{} [constructor{}(), symbol'Kywd'{}("unsignedBytes")]
+  // the BYTES hooks, total or not as K's text declares them (domains.md:2082-2216)
+  hooked-symbol Lbli2b{}(SortN{}, SortN{}, SortE{}) : SortB{} [function{}(), total{}(), hook{}("BYTES.int2bytes")]
+  hooked-symbol Lblb2i{}(SortB{}, SortE{}, SortG{}) : SortN{} [function{}(), total{}(), hook{}("BYTES.bytes2int")]
+  hooked-symbol Lbllen{}(SortB{}) : SortN{} [function{}(), total{}(), hook{}("BYTES.length")]
+  hooked-symbol Lblcat{}(SortB{}, SortB{}) : SortB{} [function{}(), total{}(), hook{}("BYTES.concat")]
+  hooked-symbol Lblrev{}(SortB{}) : SortB{} [function{}(), total{}(), hook{}("BYTES.reverse")]
+  hooked-symbol Lblsub{}(SortB{}, SortN{}, SortN{}) : SortB{} [function{}(), hook{}("BYTES.substr")]
+  hooked-symbol Lblget{}(SortB{}, SortN{}) : SortN{} [function{}(), hook{}("BYTES.get")]
+  hooked-symbol Lblupd{}(SortB{}, SortN{}, SortN{}) : SortB{} [function{}(), hook{}("BYTES.update")]
+  hooked-symbol Lblrat{}(SortB{}, SortN{}, SortB{}) : SortB{} [function{}(), hook{}("BYTES.replaceAt")]
+  hooked-symbol Lblmset{}(SortB{}, SortN{}, SortN{}, SortN{}) : SortB{} [function{}(), hook{}("BYTES.memset")]
+  // go, every mid-term, every c-term and the four constructors denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblmid{}(K0:SortB{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}, K1:SortN{}, K2:SortN{}, K3:SortN{}, K4:SortN{}, K5:SortN{}, K6:SortN{}, K7:SortN{}, K8:SortN{}))) []
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, LblLE{}())) []
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, LblBE{}())) []
+  axiom{R} \exists{R} (Val:SortG{}, \equals{SortG{}, R} (Val:SortG{}, LblSg{}())) []
+  axiom{R} \exists{R} (Val:SortG{}, \equals{SortG{}, R} (Val:SortG{}, LblUs{}())) []
+  // go, the mid-terms and the c-terms are pairwise apart
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblmid{}(X0:SortB{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}, X1:SortN{}, X2:SortN{}, X3:SortN{}, X4:SortN{}, X5:SortN{}, X6:SortN{}, X7:SortN{}, X8:SortN{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblmid{}(Y0:SortB{}), Lblc{}(X0:SortN{}, X1:SortN{}, X2:SortN{}, X3:SortN{}, X4:SortN{}, X5:SortN{}, X6:SortN{}, X7:SortN{}, X8:SortN{}))) []
+  // go steps to mid of a Bytes value built by Int2Bytes; mid of any Bytes X steps to c of nine readings of X
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblmid{}(Lbli2b{}(\dv{SortN{}}("2"), \dv{SortN{}}("-2"), LblBE{}()))) []
+  axiom{} \rewrites{SortS{}} (Lblmid{}(X:SortB{}), Lblc{}(Lbllen{}(X:SortB{}), Lblb2i{}(X:SortB{}, LblBE{}(), LblUs{}()), Lblb2i{}(X:SortB{}, LblLE{}(), LblSg{}()), Lblget{}(X:SortB{}, \dv{SortN{}}("1")), Lblb2i{}(Lblrev{}(X:SortB{}), LblBE{}(), LblUs{}()), Lblb2i{}(Lblsub{}(Lblcat{}(X:SortB{}, Lbli2b{}(\dv{SortN{}}("1"), \dv{SortN{}}("7"), LblLE{}())), \dv{SortN{}}("1"), \dv{SortN{}}("3")), LblBE{}(), LblUs{}()), Lblb2i{}(Lblupd{}(X:SortB{}, \dv{SortN{}}("0"), \dv{SortN{}}("1")), LblBE{}(), LblUs{}()), Lblb2i{}(Lblrat{}(Lbli2b{}(\dv{SortN{}}("4"), \dv{SortN{}}("0"), LblBE{}()), \dv{SortN{}}("1"), X:SortB{}), LblBE{}(), LblUs{}()), Lblb2i{}(Lblmset{}(Lbli2b{}(\dv{SortN{}}("3"), \dv{SortN{}}("7"), LblLE{}()), \dv{SortN{}}("1"), \dv{SortN{}}("0"), \dv{SortN{}}("-1")), LblBE{}(), LblUs{}()))) []
+endmodule []

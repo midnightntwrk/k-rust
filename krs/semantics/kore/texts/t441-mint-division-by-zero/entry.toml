@@ -10,6 +10,7 @@ kompile = "not-run"
 
 [ruling]
 status = "unsettled"
+hook = ["MINT.sdiv", "MINT.srem", "MINT.udiv", "MINT.urem"]
 reason = '''
 What every reading shares. A bare line number is a line of domains.md; "manual" is user_manual.md.
 (1) The four compute the quotient /sMInt and the modulus %sMInt of two MInts interpreted as signed integers, and the quotient /uMInt and the modulus %uMInt of two MInts interpreted as unsigned integers (2982-2986). An MInt has no sign: an operator reads its value as a signed or as an unsigned integer (2911-2915). A divisor of N zero bits is 0 under both readings, so each of the four at such a divisor is a quotient or a modulus by 0, of the signed or of the unsigned reading of the dividend. 0p8 is that divisor at width 8 and 7p8 the machine integer of value 7 at width 8: a literal whose integer v has 0 <= v < 2^(N-1) is one machine integer under every reading of kk:t427-mint-literal-width (its (2); 2878-2882, 2890-2891).
