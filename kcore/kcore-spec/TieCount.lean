@@ -41,6 +41,11 @@
     uncertified own item's `part`, `rule` and `label`. A complete reject whose sound part accepts
     is the closure's.
   - `accepted`: `tieCheck`, which is `complete` (`TieCheck.tieCheckComplete_eq`).
+    For each successfully read text, `hypotheses` records the discharge status and check
+    for each premise of `own_of_tieCheck` and `specSound_tieCheck`.
+    `undischarged` names the outstanding premises and `guarantee` states the accepted model claim.
+    The summary on stderr counts accepted rows by `verdict` (unconditional or conditional).
+    Rejected rows carry no guarantee. When reading failed there is no semantics to check.
   - `kitem_omitted`: `Semantics.kitemOmitted` (KcoreSpec/KItemWritten.lean), the sorts `Γ` holds
     below KItem with no written path into KItem: for each, the pair X < KItem is the reader's
     (`Parse.ReadingNote.tokKItem`), not the text's (kk:t241-kitem-nojunk-sort-left-out). Reported
@@ -77,6 +82,8 @@ import KcoreSpec.RefusalKind
 import KcoreSpec.KItemWritten
 import KcoreSpec.TieCheck
 import KcoreSpec.ReverseSchema
+import KcoreSpec.SchemaObligations
+import KcoreSpec.FnObligations
 import Lean.Data.Json
 
 open Lean KCore KCore.TieCheck
@@ -373,21 +380,73 @@ private def reverseJson (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
     ("hook_readings", toJson (Hs.map (·.key))), ("finite", coverageJson (rows ++ fixed)),
     ("parameterized_generators", coverageJson parameterized), ("dropped_axioms", toJson dropped)]
 
+/-- Sufficient checks for function determinism on the semantics of this row. -/
+private def fnDetEvidence (c : Semantics) (core : Bool) : Bool × String := Id.run do
+  if c.fns.all (·.clauses.isEmpty) then
+    return (true, "fnDet_of_agree (no user clauses)")
+  -- coreOK supplies sortedOK, srReady and MatchCtxO even in the presence of overloads
+  -- (the same construction as fnModel_noTotal in TiePairs).
+  let sortedMatch := core || (c.sortedOK && c.srReady && c.matchReady)
+  let noEx := c.fns.all fun fn => fn.clauses.all (·.exs.isEmpty)
+  let agree := c.agreeObligationsI
+  let matchDebt := c.matchObligationsL
+  if sortedMatch && noEx && agree.isEmpty && matchDebt.isEmpty then
+    return (true, "clausesAgree_of_IO + matchIndependentAll_of_L + fnDet_of_coherent")
+  if c.okM && c.srReady && c.matchReady && c.clausesFixed && c.agreeObligations.isEmpty then
+    return (true, "coherentAll_of_nil_okM + fnDet_of_coherent")
+  return (false, s!"coherence checks open (sorted match context={sortedMatch}, FnsNoExs={noEx}, agreeObligationsI={agree.map c.symName}, matchObligationsL={matchDebt})")
+
+/-- The model theorem takes schemas at this pair. The step theorem takes schemas at every
+accepted pair. A successful local fallback check supplies only the former premise. -/
+def hypothesisReport (k : Kore.Definition) (c : Semantics) (accepted : Bool) : List (String × Json) := Id.run do
+  let core := c.coreOK
+  let silent := silentHooksDetached k
+  let covered := functionsCovered c
+  let rules := c.owedRules
+  let clauses := c.owedClauses
+  let localSchemas : List (String × Bool × String) := [
+    ("SchemaDvArity", true, "schemaDvArity (all pairs)"),
+    ("SchemaDomains", false, "nothing discharges the whole schema; graph and literal certificates cover instances"),
+    ("SchemaFallback", silent && covered, s!"schemaFallback_of_checks (silentHooksDetached={silent}, functionsCovered={covered})")]
+  let checks := [("tieCheck", accepted, "tieCheck_eq_witness")] ++ localSchemas ++ [
+    ("Inhabited", false, "supplied with the model carrier M"),
+    ("modelOfTheory", false, "given an interpretation satisfying the selected theory"),
+    ("SchemaDomains_all", false, "no theorem for every accepted pair"),
+    ("SchemaFallback_all", false, "no theorem for every accepted pair"),
+    ("coreOK", core, "Semantics.coreOK"),
+    ("FnDet", fnDetEvidence c core),
+    ("StepBy", false, "stepBy_of_checkStep requires a rule and concrete configurations"),
+    ("ruleDecision", rules.isEmpty, s!"openRules_of_owed (owedRules={rules})"),
+    ("clauseDecision", clauses.isEmpty, s!"openClauses_of_owed (owedClauses={clauses})")]
+  let remaining := fun (xs : List (String × Bool × String)) => (xs.filter fun p => !p.2.1).map (·.1)
+  let openNames := remaining checks
+  let ownGoals := remaining localSchemas
+  let guarantee := (if ownGoals.isEmpty then "Γown" else "Γown under " ++ " and ".intercalate ownGoals) ++
+    "; registry part by conservativity under FnDet" ++ (if core then "" else " and coreOK")
+  return [
+    ("hypotheses", Json.mkObj (checks.map fun (name, discharged, evidence) =>
+      (name, Json.mkObj [("discharged", toJson discharged), ("check", toJson evidence)]))),
+    ("undischarged", toJson openNames),
+    ("verdict", toJson (if !accepted then "rejected" else if openNames.isEmpty then "unconditional" else "conditional")),
+    ("guarantee", if accepted then toJson guarantee else Json.null)]
+
 def run (Ks : List Key) (file : String) : IO Json := do
   let t0 ← IO.monoMsNow
   let Rs := Ks.filterMap specOf
   let Cs := Ks.filterMap convOf
   let base : List (String × Json) :=
     [("file", toJson file), ("readings", toJson (Ks.map (·.key)))]
+  let unread := [("verdict", toJson "rejected"), ("guarantee", Json.null),
+    ("hypotheses", Json.null), ("undischarged", Json.null)]
   let text ← IO.FS.readFile file
   match Kore.parseDefinition text with
   | .error e =>
-    return Json.mkObj (base ++ [("read", toJson "read-error"), ("reason", toJson (e.take 160).toString)])
+    return Json.mkObj (base ++ unread ++ [("read", toJson "read-error"), ("reason", toJson (e.take 160).toString)])
   | .ok k =>
   match Parse.parse k with
   | .error r =>
     let rs := Parse.refusals k
-    return Json.mkObj (base ++ [("read", toJson "refused"), ("reason", toJson (r.toText.take 160).toString),
+    return Json.mkObj (base ++ unread ++ [("read", toJson "refused"), ("reason", toJson (r.toText.take 160).toString),
       ("refusals", Json.arr (rs.map fun r => Json.mkObj [("reason", toJson r.reason.name),
         ("kind", toJson r.reason.kind.name), ("ticket", toJson r.reason.ticket)]).toArray)])
   | .ok d =>
@@ -443,7 +502,7 @@ def run (Ks : List Key) (file : String) : IO Json := do
     let stepOpenRunJ := Json.arr (((Spec.stepOpen k).filter atRun).map stepOpenJson).toArray
     let unformedJ := (Spec.stepUnformed k).map fun o => Json.mkObj [("ticket", toJson "param-sort-closure"),
       ("what", toJson "sentence of a rule with sort parameters, not formed"), ("sentence", stepOpenJson o)]
-    let rest : List (String × Json) := [("read", toJson "ok"), ("detachedB", toJson det),
+    let rest : List (String × Json) := hypothesisReport k c acc ++ [("read", toJson "ok"), ("detachedB", toJson det),
       ("detached", Json.mkObj [("sorts", toJson ss.length), ("syms", toJson ks.length)]),
       ("sources", Json.mkObj (gs.map fun g => (g.1, toJson g.2.length))),
       ("parts", Json.mkObj (ps.map fun p => (p.1, p.2.1))),
@@ -491,8 +550,15 @@ def main (argv : List String) : IO UInt32 := do
     match keys.mapM TieCount.keyOf? with
     | some ks => Ks := ks
     | none => IO.eprintln s!"unknown reading in {f}"; return 2
+  let mut unconditional := 0
+  let mut conditional := 0
   for f in files do
     let j ← TieCount.run Ks f
+    match j.getObjValAs? String "verdict" with
+    | .ok "unconditional" => unconditional := unconditional + 1
+    | .ok "conditional" => conditional := conditional + 1
+    | _ => pure ()
     IO.println j.compress
     (← IO.getStdout).flush
+  IO.eprintln s!"{unconditional} unconditional / {conditional} conditional"
   return 0
