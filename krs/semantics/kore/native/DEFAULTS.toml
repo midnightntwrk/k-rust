@@ -273,6 +273,17 @@ point = "neg-zero"
 reading = "kk:t143-float-special-operands/neg-zero#neg-flip-zero"
 labels = ["KORE-NATIVE.t143-neg-flip-zero"]
 
+# FLOATSLICE, increment 2 (kore.k, FLOATSLICE, fField): maxValueFloat and Int2Float at a precision or
+# an exponent width not positive have no value. Alternatives: some-value, t442-some-value-taken; rest
+# (and productions and prose-form, each "as rest leaves it"), t442-rest-taken; both killed by
+# native/controls/c325-floatslice-t442-nonpositive-field. minValueFloat and roundFloat, the point's
+# other sites, are not read yet.
+[[default]]
+entry = "kk:t442-float-nonpositive-format-field"
+parameter = "float-format-nonpositive-field"
+reading = "kk:t442-float-nonpositive-format-field#no-value"
+labels = ["KORE-NATIVE.t442-float-format-nonpositive-field"]
+
 # TOKENSLICE (kore.k, last section; HOOK-PLAN.md 6.1 (b), the token rows): litOf at a sort declared
 # with hasDomainValues{}() and no hook{}(), its \dv one element and apart from one of another decoded
 # string. Alternatives: unconstrained, t440-unconstrained-taken (c360-tokslice-hookless-value,

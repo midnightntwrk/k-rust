@@ -37,6 +37,7 @@ module KORE-NATIVE
   imports SET
   imports LIST
   imports K-EQUAL
+  imports FLOAT   // FLOATSLICE: the host's Float, applied inside one application (HOOK-PLAN rule 5)
 
   // ---------------------------------------------------------------- answers
 
@@ -6950,59 +6951,86 @@ module KORE-NATIVE
 
   // ---------------------------------------------------------------- FLOATSLICE: FLOAT values and hooks
   //
+  // Increment 2 (the owner's decision, 2026-11-28): kore.k imports FLOAT and calls its host's hooks
+  // for what K's text states, by HOOK-PLAN rule 5: a value stays a \dv; inside one application its
+  // literal is decoded to a host Float (kore.k's reader gives the datum, built on the host from
+  // integers by Int2Float and exact scaling, fBuild: kink admits no token-creating hook into a hooked
+  // sort, so STRING.string2token at Float is not called), the host hook applied, and the result
+  // written back (f2s, STRING.token2string). Every catalogue point is kore.k's own rule, guarded before any host call:
+  // the literal's form (kk:t90-float-literal-forms (1)), its format (the two the host computes), and
+  // its value where t90 (3) leaves it (a tie, a magnitude past the format's range). The host's own
+  // value at such a point is never the meaning (HOOK-PLAN rule 2).
+  //
   // A Float value is a datum of a format: N bits of precision and M bits of exponent, as the literal
   // `<value>p<N>x<M>` names them (domains.md:1484-1490). The format is part of the datum:
   // precisionFloat and exponentBitsFloat are functions (1511, 1519) with different values at 1.0f
-  // and 1.0, so the two are different elements. A finite datum is fFin(S, M, J), the number
-  // (-1)^S * M * 2^J, M odd, or fFin(S, 0, 0) a zero of sign S (signFloat, 1532-1536: the sign bit;
-  // --Float 0.0 is negative zero, 1554). The other forms are literals kore.k holds but whose datum no
-  // sentence fixes: fInf(S) the token Infinity (which value it names is kk:t144-float-comparisons's
-  // point, ends or rest), fNaN a NaN literal (which NaN, and whether two NaN literals are one value,
-  // is open, kk:t90-float-literal-forms (3)), fSome(T) a literal that has a value of its format which
-  // kore.k does not compute (its ticket T), fMaybe(T) a literal of which the readings part on whether
-  // it has a value (its ticket T).
-  syntax FDat ::= fFin(Bool, Int, Int) [symbol(fFin)]
-                | fInf(Bool)           [symbol(fInf)]
-                | "fNaN"               [symbol(fNaN)]
-                | fSome(String)        [symbol(fSome)]
-                | fMaybe(String)       [symbol(fMaybe)]
-  syntax HVal ::= hFloat(Int, Int, FDat)     [symbol(hFloat)]      // precision, exponent bits, the datum
-  syntax DvLit ::= dvLitFloat(Int, Int, FDat) [symbol(dvLitFloat)]
-  rule litArg(dvLitFloat(P, E, D), hargs(L)) => hargs(ListItem(hFloat(P, E, D)) L)
-  // A Float literal is one element where its datum is fixed (fFin); a token, a NaN literal and a
+  // and 1.0, so the two are different elements. A literal read (FDat) is fVal(F), a number whose
+  // value the text states (nonzero, or the zero of a literal with no sign - written, below), held as
+  // the host's Float F; fNaN(F) a NaN literal of its suffix's format (which NaN, and whether two NaN
+  // literals are one value, is open, t90 (3)); fInf(F) the token Infinity of its suffix's format
+  // (which value it names is kk:t144-float-comparisons's point, ends or rest); fSome(T) a literal
+  // that has a value of its format which kore.k does not compute (its ticket T); fMaybe(T) a literal
+  // of which the readings part on whether it has a value (its ticket T).
+  syntax FDat ::= fVal(Float)           [symbol(fVal)]
+                | fNaN(Int, Int)        [symbol(fNaN)]   // its format, N and M
+                | fInf(Bool, Int, Int)  [symbol(fInf)]   // negative, its format
+                | fSome(String)  [symbol(fSome)]
+                | fMaybe(String) [symbol(fMaybe)]
+  syntax HVal ::= hFl(FDat)          [symbol(hFl)]         // an argument, as read
+                | hFloat(Float)      [symbol(hFloat)]      // a result, the host's
+                | hPosZero(Int, Int) [symbol(hPosZero)]    // the positive zero of a format, written by kore.k
+  syntax DvLit ::= dvLitFloat(FDat) [symbol(dvLitFloat)]
+  rule litArg(dvLitFloat(D), hargs(L)) => hargs(ListItem(hFl(D)) L)
+  // A Float literal is one element where its value is stated (fVal); a token, a NaN literal and a
   // literal kore.k does not compute have no fact kore.k states: their tickets, never a match.
-  rule litWhy(dvLitFloat(_, _, fFin(_, _, _))) => noWhy
-  rule litWhy(dvLitFloat(_, _, D)) => why(unsupported(fTk(D))) [owise]
-  rule encodeH(R:KoreSort, hFloat(P, E, D)) => floatDv(R, P, E, D)
-  // A Float \dv as a value: a finite datum in its one spelling; any other held as written (a
-  // token's or a NaN's other spelling would assert an identity the text leaves open).
-  rule dvValue(dvLitFloat(P, E, fFin(S, M, J)), R:KoreSort, _) => floatDv(R, P, E, fFin(S, M, J))
-    requires notBool (S andBool M ==Int 0)
+  rule litWhy(dvLitFloat(fVal(_))) => noWhy
+  rule litWhy(dvLitFloat(D)) => why(unsupported(fTk(D))) [owise]
+  rule encodeH(R:KoreSort, hFloat(F)) => floatDv(R, F)
+  rule encodeH(R:KoreSort, hPosZero(N, M)) => vals(ListItem(fZeroDv(R, N, M)))
+  // A Float \dv as a value: a number in its one spelling; any other held as written (a token's or
+  // a NaN's other spelling would assert an identity the text leaves open).
+  rule dvValue(dvLitFloat(fVal(F)), R:KoreSort, _) => floatDv(R, F)
+  // Two Float literals of stated values matched: one element where they are one datum, the same
+  // format (precisionFloat, exponentBitsFloat) and the same number (==Float, t144 (1), (2): the
+  // numbers' equality, and no NaN reaches fVal); else apart, literals of different values being
+  // apart (t405 [ruling.kore] (3)). Never by host ==K, which t90 (3) leaves no ground for.
+  rule dvMatchBy(false, dvLitFloat(fVal(A)), dvLitFloat(fVal(B))) => #if fSame(A, B) #then matched(.Map) #else apart #fi [priority(40)]
+  syntax Bool ::= fSame(Float, Float) [function, total, symbol(fSame)]
+  rule fSame(A, B) => precisionFloat(A) ==Int precisionFloat(B) andBool exponentBitsFloat(A) ==Int exponentBitsFloat(B) andBool A ==Float B
 
-  // The Float case of litOf and dvRead (as STRSLICE's String case, tried first).
+  // The Float case of litOf and dvRead (as STRSLICE's String case, tried first). A sort whose hook
+  // is FLOAT.Float carries no other hook (hookIs), so it is neither String's sort nor a token sort
+  // with no hook; the two conjuncts state that, making this equation apart from STRSLICE's and
+  // TOKENSLICE's litOf by complementary literals.
   rule litOf(At, S:KoreSort, L:KoreString) => floatLit(decodeLit(unquote(kstring(L))))
-    requires domainSort(At, S, "FLOAT.Float") [priority(40)]
+    requires domainSort(At, S, "FLOAT.Float") andBool notBool domainSort(At, S, "STRING.String") andBool notBool tokenSort(At, S) [priority(40)]
   rule dvRead(At, S:KoreSort) => true requires domainSort(At, S, "FLOAT.Float") [priority(40)]
 
   // The tickets of the Float points (native/TICKETS.toml).
   syntax String ::= ticketFloatForm()     [function, total, symbol(ticketFloatForm)]      // t90's readings part
-                  | ticketFloatRound()    [function, total, symbol(ticketFloatRound)]     // a literal's value rounded
+                  | ticketFloatRound()    [function, total, symbol(ticketFloatRound)]     // t90 (3): a literal midway
+                  | ticketFloatRange()    [function, total, symbol(ticketFloatRange)]     // t90 (3): a literal past the format's range
+                  | ticketFloatInexact()  [function, total, symbol(ticketFloatInexact)]   // t142: Int2Float at no datum
+                  | ticketFloatField()    [function, total, symbol(ticketFloatField)]     // t442's rest (its -rest-taken mutant)
                   | ticketFloatNegZero()  [function, total, symbol(ticketFloatNegZero)]   // t290
                   | ticketFloatInfinity() [function, total, symbol(ticketFloatInfinity)]  // t144; t143's infinities
                   | ticketFloatNaN()      [function, total, symbol(ticketFloatNaN)]       // t90 (3); t143's NaN points
-                  | ticketFloatFormat()   [function, total, symbol(ticketFloatFormat)]    // t442, t141
+                  | ticketFloatFormat()   [function, total, symbol(ticketFloatFormat)]    // a format the host does not compute
                   | ticketFloatUnnamed()  [function, total, symbol(ticketFloatUnnamed)]   // a datum no sentence names (the -rest-taken mutants)
   rule ticketFloatUnnamed()  => "KK-WAVE0-S2-FLOAT-UNNAMED"
   rule ticketFloatForm()     => "KK-WAVE0-S2-FLOAT-FORM"
   rule ticketFloatRound()    => "KK-WAVE0-S2-FLOAT-ROUND"
+  rule ticketFloatRange()    => "KK-WAVE0-S2-FLOAT-RANGE"
+  rule ticketFloatInexact()  => "KK-WAVE0-S2-FLOAT-INEXACT"
+  rule ticketFloatField()    => "KK-WAVE0-S2-FLOAT-FIELD"
   rule ticketFloatNegZero()  => "KK-WAVE0-S2-FLOAT-NEG-ZERO"
   rule ticketFloatInfinity() => "KK-WAVE0-S2-FLOAT-INFINITY"
   rule ticketFloatNaN()      => "KK-WAVE0-S2-FLOAT-NAN"
   rule ticketFloatFormat()   => "KK-WAVE0-S2-FLOAT-FORMAT"
-  syntax String ::= fTk(FDat) [function, total, symbol(fTk)]   // the ticket of a datum kore.k does not fix; "" at one it does
-  rule fTk(fFin(_, _, _)) => ""
-  rule fTk(fNaN) => ticketFloatNaN()
-  rule fTk(fInf(_)) => ticketFloatInfinity()
+  syntax String ::= fTk(FDat) [function, total, symbol(fTk)]   // the ticket of a literal kore.k does not fix; "" at one it does
+  rule fTk(fVal(_)) => ""
+  rule fTk(fNaN(_, _)) => ticketFloatNaN()
+  rule fTk(fInf(_, _, _)) => ticketFloatInfinity()
   rule fTk(fSome(T)) => T
   rule fTk(fMaybe(T)) => T
   syntax String ::= tLess(String, String) [function, total, symbol(tLess)]   // the lesser ticket, "" none
@@ -7023,7 +7051,6 @@ module KORE-NATIVE
                  | fBody(Bool, Bool, String, Int, Int) [function, total, symbol(fBody)]        // a sign written, negative, the rest, N, M
                  | fMant(Bool, Bool, String, String, Int, Int, Int) [function, total, symbol(fMant)]   // signed, negative, the mantissa, the exponent text, N, M, the point
                  | fDec(Bool, Int, Int, Int, Int)      [function, total, symbol(fDec)]         // negative, the digits' integer, the exponent of ten, N, M
-                 | fNorm(Bool, Int, Int, Int, Int)     [function, total, symbol(fNorm)]        // negative, the integer, its exponent of two, N, M
   syntax FmtOf ::= fmt(Int, Int) [symbol(fmt)]
                  | "noFmt"       [symbol(noFmt)]
   syntax FmtOf ::= fmtOf(String) [function, total, symbol(fmtOf)]
@@ -7042,32 +7069,57 @@ module KORE-NATIVE
   rule fLit(T, I) => fFmt(substrString(T, 0, I), fmtOf(substrString(T, I, lengthString(T))))
   // The suffix: none, d or D binary64; f or F binary32; pNxM, either case, N bits of precision and
   // M of exponent (1484-1490).
-  rule fmtOf(X) => fmt(53, 11) requires X ==String "" orBool X ==String "d" orBool X ==String "D"
-  rule fmtOf(X) => fmt(24, 8) requires X ==String "f" orBool X ==String "F"
-  rule fmtOf(X) => fmt(String2Int(substrString(X, 1, fFirst(findString(X, "x", 0), findString(X, "X", 0)))),
+  // Dispatched by Bool (fmtBy), so that its three cases are apart by their patterns.
+  syntax FmtOf ::= fmtBy(Bool, Bool, String) [function, total, symbol(fmtBy)]   // binary64's, binary32's, the suffix
+                 | fmtP(String)              [function, total, symbol(fmtP)]
+  rule fmtOf(X) => fmtBy(X ==String "" orBool X ==String "d" orBool X ==String "D", X ==String "f" orBool X ==String "F", X)
+  rule fmtBy(true, _, _) => fmt(53, 11)
+  rule fmtBy(false, true, _) => fmt(24, 8)
+  rule fmtBy(false, false, X) => fmtP(X)
+  rule fmtP(X) => fmt(String2Int(substrString(X, 1, fFirst(findString(X, "x", 0), findString(X, "X", 0)))),
                        String2Int(substrString(X, fFirst(findString(X, "x", 0), findString(X, "X", 0)) +Int 1, lengthString(X))))
     requires lengthString(X) >Int 1
      andBool (substrString(X, 0, 1) ==String "p" orBool substrString(X, 0, 1) ==String "P")
      andBool fFirst(findString(X, "x", 0), findString(X, "X", 0)) >Int 1
      andBool fDigits(substrString(X, 1, fFirst(findString(X, "x", 0), findString(X, "X", 0))))
      andBool fDigits(substrString(X, fFirst(findString(X, "x", 0), findString(X, "X", 0)) +Int 1, lengthString(X)))
-  rule fmtOf(_) => noFmt [owise]
+  rule fmtP(_) => noFmt [owise]
   syntax Bool ::= fDigits(String)         [function, total, symbol(fDigits)]      // one decimal digit or more
                 | fDigitsFrom(String, Int) [function, total, symbol(fDigitsFrom)]
   rule fDigits(S) => S =/=String "" andBool fDigitsFrom(S, 0)
   rule fDigitsFrom(S, I) => true requires I >=Int lengthString(S)
   rule fDigitsFrom(S, I) => findString("0123456789", substrString(S, I, I +Int 1), 0) >=Int 0 andBool fDigitsFrom(S, I +Int 1)
     requires I <Int lengthString(S)
-  // A format field below 2 (p0x0, p1x1): kk:t442-float-nonpositive-format-field's and
-  // kk:t141-float-thin-formats's formats, not read yet.
+  // The format (1484-1490). The host computes two formats, binary32 (p24x8) and binary64 (p53x11),
+  // and kore.k calls it at no other: a literal of another format answers ticketFloatFormat, a gap of
+  // the host's (krust), not a point of the text (a field of 1 is a format like any other,
+  // kk:t141-float-thin-formats). A field of 0 is where t90's readings part (the productions admit
+  // p0x0, the prose's N and M are positive): ticketFloatForm. (kk:t442-float-nonpositive-format-field
+  // rules the Int fields of four operations, not a suffix: its "Not ruled here".)
+  syntax String ::= fFmtTk(Int, Int) [function, total, symbol(fFmtTk)]   // "" at a format the host computes
+                  | fSuf(Int, Int)   [function, total, symbol(fSuf)]     // the suffix kore.k writes
+  rule fFmtTk(N, M) => "" requires (N ==Int 24 andBool M ==Int 8) orBool (N ==Int 53 andBool M ==Int 11)
+  rule fFmtTk(N, M) => ticketFloatForm() requires N ==Int 0 orBool M ==Int 0
+  rule fFmtTk(N, M) => ticketFloatFormat()
+    requires N =/=Int 0 andBool M =/=Int 0 andBool notBool ((N ==Int 24 andBool M ==Int 8) orBool (N ==Int 53 andBool M ==Int 11))
+  rule fSuf(N, M) => "p" +String Int2String(N) +String "x" +String Int2String(M)
+  syntax FDat ::= fTkDat(String)                 [function, total, symbol(fTkDat)]
+                | fInfAt(String, Bool, Int, Int) [function, total, symbol(fInfAt)]   // the format's ticket, negative, N, M
+                | fNaNAt(String, Int, Int)       [function, total, symbol(fNaNAt)]
+  rule fTkDat(T) => fMaybe(T) requires T ==String ticketFloatForm()
+  rule fTkDat(T) => fSome(T) requires notBool T ==String ticketFloatForm()
   rule fFmt(_, noFmt) => dvLitNone
-  rule fFmt(_, fmt(N, M)) => dvLitFloat(N, M, fMaybe(ticketFloatFormat())) requires N <Int 2 orBool M <Int 2
   rule fFmt(B, fmt(N, M)) => fBody(true, substrString(B, 0, 1) ==String "-", substrString(B, 1, lengthString(B)), N, M)
-    requires N >=Int 2 andBool M >=Int 2 andBool lengthString(B) >Int 0 andBool (substrString(B, 0, 1) ==String "+" orBool substrString(B, 0, 1) ==String "-")
+    requires lengthString(B) >Int 0 andBool (substrString(B, 0, 1) ==String "+" orBool substrString(B, 0, 1) ==String "-")
   rule fFmt(B, fmt(N, M)) => fBody(false, false, B, N, M) [owise]
-  // Infinity, after an optional sign; NaN, with none (1496-1497).
-  rule fBody(_, Neg, R, N, M) => dvLitFloat(N, M, fInf(Neg)) requires R ==String "Infinity"
-  rule fBody(false, _, R, N, M) => dvLitFloat(N, M, fNaN) requires R ==String "NaN"
+  // Infinity, after an optional sign; NaN, with none (1496-1497): the host reads the token kore.k
+  // writes, with the suffix pNxM, at a format it computes.
+  rule fBody(_, Neg, R, N, M) => dvLitFloat(fInfAt(fFmtTk(N, M), Neg, N, M)) requires R ==String "Infinity"
+  rule fBody(false, _, R, N, M) => dvLitFloat(fNaNAt(fFmtTk(N, M), N, M)) requires R ==String "NaN"
+  rule fInfAt(T, Neg, N, M) => fInf(Neg, N, M) requires T ==String ""
+  rule fInfAt(T, _, _, _) => fTkDat(T) requires notBool T ==String ""
+  rule fNaNAt(T, N, M) => fNaN(N, M) requires T ==String ""
+  rule fNaNAt(T, _, _) => fTkDat(T) requires notBool T ==String ""
   rule fBody(Sg, Neg, R, N, M) => fMant(Sg, Neg, substrString(R, 0, fFirst(findString(R, "e", 0), findString(R, "E", 0))),
                                         substrString(R, fFirst(findString(R, "e", 0), findString(R, "E", 0)) +Int 1, lengthString(R)), N, M,
                                         findString(substrString(R, 0, fFirst(findString(R, "e", 0), findString(R, "E", 0))), ".", 0))
@@ -7083,7 +7135,7 @@ module KORE-NATIVE
   rule fExp(X) => 0 -Int String2Int(substrString(X, 1, lengthString(X))) requires substrString(X, 0, 1) ==String "-"
   rule fExp(X) => String2Int(X) [owise]
   // No point, digits: the productions' literal, not the prose's form.
-  rule fMant(_, _, Mn, X, N, M, Pt) => dvLitFloat(N, M, fMaybe(ticketFloatForm())) requires Pt <Int 0 andBool fDigits(Mn) andBool fExpOk(X)
+  rule fMant(_, _, Mn, X, _, _, Pt) => dvLitFloat(fMaybe(ticketFloatForm())) requires Pt <Int 0 andBool fDigits(Mn) andBool fExpOk(X)
   // A point, an integer part: both read it.
   rule fMant(_, Neg, Mn, X, N, M, Pt) => fDec(Neg, String2Int(substrString(Mn, 0, Pt) +String substrString(Mn, Pt +Int 1, lengthString(Mn))),
                                               fExp(X) -Int (lengthString(Mn) -Int Pt -Int 1), N, M)
@@ -7092,45 +7144,132 @@ module KORE-NATIVE
   // No integer part, a fractional part: unsigned both read it; signed, the prose's form only.
   rule fMant(false, Neg, Mn, X, N, M, Pt) => fDec(Neg, String2Int(substrString(Mn, 1, lengthString(Mn))), fExp(X) -Int (lengthString(Mn) -Int 1), N, M)
     requires Pt ==Int 0 andBool fDigits(substrString(Mn, 1, lengthString(Mn))) andBool fExpOk(X)
-  rule fMant(true, _, Mn, X, N, M, Pt) => dvLitFloat(N, M, fMaybe(ticketFloatForm()))
+  rule fMant(true, _, Mn, X, _, _, Pt) => dvLitFloat(fMaybe(ticketFloatForm()))
     requires Pt ==Int 0 andBool fDigits(substrString(Mn, 1, lengthString(Mn))) andBool fExpOk(X)
   rule fMant(_, _, _, _, _, _, _) => dvLitNone [owise]
-  // The value (1478-1483): the digits D times 10^X, rounded to the format. Where it is a datum of
-  // the format no rounding is needed and the value is that datum. A zero with the sign written -
-  // is kk:t290-float-literal-neg-zero's point (written-sign or rest). Where D * 10^X is no datum
-  // of the format (not a dyadic rational, or out of the format's range), the nearest is not
-  // computed yet: ticketFloatRound (ties and magnitudes past the largest are t90 (3)'s points).
-  rule fDec(Neg, D, _, N, M) => dvLitFloat(N, M, fFin(false, 0, 0)) requires D ==Int 0 andBool notBool Neg
-  rule fDec(Neg, D, _, N, M) => dvLitFloat(N, M, fSome(ticketFloatNegZero())) requires D ==Int 0 andBool Neg
-  rule fDec(Neg, D, X, N, M) => fNorm(Neg, D *Int (10 ^Int X), 0, N, M) requires D >Int 0 andBool X >=Int 0
-  rule fDec(Neg, D, X, N, M) => fNorm(Neg, D /Int (5 ^Int (0 -Int X)), X, N, M)
-    requires D >Int 0 andBool X <Int 0 andBool D %Int (5 ^Int (0 -Int X)) ==Int 0
-  rule fDec(_, D, X, N, M) => dvLitFloat(N, M, fSome(ticketFloatRound()))
-    requires D >Int 0 andBool X <Int 0 andBool D %Int (5 ^Int (0 -Int X)) =/=Int 0
-  rule fNorm(Neg, I, J, N, M) => fNorm(Neg, I /Int 2, J +Int 1, N, M) requires I >Int 0 andBool I %Int 2 ==Int 0
-  rule fNorm(Neg, I, J, N, M) => dvLitFloat(N, M, fFin(Neg, I, J)) requires I %Int 2 ==Int 1 andBool fFits(N, M, I, J)
-  rule fNorm(_, I, J, N, M) => dvLitFloat(N, M, fSome(ticketFloatRound())) requires I %Int 2 ==Int 1 andBool notBool fFits(N, M, I, J)
-  rule fNorm(_, _, _, _, _) => dvLitNone [owise]   // I = 0: none reaches it (D > 0)
-  // I * 2^J, I odd, is a datum of the format of N bits of precision and M of exponent (IEEE 754's
-  // binary formats, kk:t140-float-ieee-references): emax = 2^(M-1) - 1, emin = 1 - emax, a
-  // significand below 2^N, its least bit's exponent at least emin - N + 1 (the subnormals
-  // included), its leading bit's at most emax.
-  syntax Bool ::= fFits(Int, Int, Int, Int) [function, total, symbol(fFits)]
-  rule fFits(N, M, I, J) => I <Int 2 ^Int N
-                    andBool J >=Int 1 -Int (2 ^Int (M -Int 1) -Int 1) -Int N +Int 1
-                    andBool J +Int log2Int(I) <=Int 2 ^Int (M -Int 1) -Int 1
+  // The value (1478-1483; t90 (2)): the digits D times 10^X, the rational q, rounded to the nearest
+  // value of the suffix's format. kore.k tests q before the host reads the literal (fClass, below):
+  // where q is a datum or lies nearer one datum than any other, the text states the value, that
+  // datum (fBuild); where q is midway
+  // between two data, or above the format's largest value or below its smallest, t90 (3) states no
+  // value (and the implementations part there) and kore.k answers ticketFloatRound or
+  // ticketFloatRange. No rounding rule is kore.k's: kk:t142-float-inexact-rounding's points are of
+  // Int2Float and roundFloat. A zero: with the sign - written, kk:t290-float-literal-neg-zero's
+  // point (written-sign or rest); with none or +, read as positive zero, which is t290's reading
+  // written-sign (its registry row is staged, not yet a DEFAULTS row: HOOK-PLAN 6.2 (a)).
+  syntax FDat ::= fDecAt(String, Bool, Int, Int, Int, Int) [function, total, symbol(fDecAt)]   // the format's ticket, negative, D, X, N, M
+                | fNum(FCls, Bool, Int, Int, Int, Int)     [function, total, symbol(fNum)]
+  rule fDec(Neg, D, X, N, M) => dvLitFloat(fDecAt(fFmtTk(N, M), Neg, D, X, N, M))
+  rule fDecAt(T, _, _, _, _, _) => fTkDat(T) requires notBool T ==String ""
+  rule fDecAt(T, Neg, D, _, N, M) => fVal(Int2Float(0, N, M)) requires T ==String "" andBool D ==Int 0 andBool notBool Neg
+  rule fDecAt(T, Neg, D, _, _, _) => fSome(ticketFloatNegZero()) requires T ==String "" andBool D ==Int 0 andBool Neg
+  rule fDecAt(T, Neg, D, X, N, M) => fNum(fClass(D, X, N, M), Neg, D, X, N, M) requires T ==String "" andBool D >Int 0
+  rule fNum(fcExact, Neg, D, X, N, M) => fVal(fBuild(Neg, D, X, N, M))
+  rule fNum(fcInexact, Neg, D, X, N, M) => fVal(fBuild(Neg, D, X, N, M))
+  // The datum, built on the host from integers (kink admits no token-creating hook into a hooked
+  // sort, so STRING.string2token at Float is not called): q * 2^-U rounded to the nearest integer S
+  // (q is no tie here, so the nearest is one integer: floor(q * 2^-U + 1/2)), S * 2^U being the
+  // nearest datum (S <= 2^N; at most the largest value, q being in range). Int2Float(S) is exact (S
+  // is a datum: at most N bits), and each scaling by a power of two below is exact, every
+  // intermediate lying between the datum and S, inside the range.
+  syntax Float ::= fBuild(Bool, Int, Int, Int, Int)  [function, total, symbol(fBuild)]   // negative, D, X, N, M
+                 | fBuildQ(Bool, Int, Int, Int, Int) [function, total, symbol(fBuildQ)]  // negative, A, B, N, M
+                 | fBuildU(Bool, Int, Int, Int, Int, Int) [function, total, symbol(fBuildU)]   // negative, A, B, U, N, M
+                 | fScale(Float, Int, Int, Int)      [function, total, symbol(fScale)]   // F * 2^U, N, M
+  rule fBuild(Neg, D, X, N, M) => fBuildQ(Neg, D *Int (10 ^Int X), 1, N, M) requires X >=Int 0
+  rule fBuild(Neg, D, X, N, M) => fBuildQ(Neg, D, 10 ^Int (0 -Int X), N, M) requires X <Int 0
+  rule fBuildQ(Neg, A, B, N, M) => fBuildU(Neg, A, B, maxInt(fLog2Q(A, B) -Int N +Int 1, fMinE(N, M)), N, M)
+  rule fBuildU(Neg, A, B, U, N, M) => fScale(Int2Float(#if Neg #then 0 -Int fRound(A, B, U) #else fRound(A, B, U) #fi, N, M), U, N, M)
+  syntax Int ::= fRound(Int, Int, Int) [function, total, symbol(fRound)]   // floor(A / B * 2^-U + 1/2)
+  rule fRound(A, B, U) => (A *Int (2 ^Int (1 -Int U)) +Int B) /Int (2 *Int B) requires U <=Int 0
+  rule fRound(A, B, U) => (2 *Int A +Int B *Int (2 ^Int U)) /Int (B *Int (2 ^Int (U +Int 1))) requires U >Int 0
+  rule fScale(F, U, _, _) => F requires U ==Int 0
+  rule fScale(F, U, N, M) => fScale(F *Float Int2Float(2 ^Int minInt(U, 64), N, M), U -Int minInt(U, 64), N, M) requires U >Int 0
+  rule fScale(F, U, N, M) => fScale(F /Float Int2Float(2 ^Int minInt(0 -Int U, 64), N, M), U +Int minInt(0 -Int U, 64), N, M) requires U <Int 0
+  rule fNum(fcTie, _, _, _, _, _) => fSome(ticketFloatRound())
+  rule fNum(fcRange, _, _, _, _, _) => fSome(ticketFloatRange())
 
-  // The writer: a finite datum as its exact decimal expansion, an integer part, a point and a
-  // fractional part (a dyadic rational has a finite one), then pNxM, so that both of t90's readings
-  // read the string and read it as this datum with no rounding. A negative zero has no literal
-  // both read (t290's point): ticketFloatNegZero. Any other datum is no hook's value kore.k writes.
-  syntax EvRes ::= floatDv(KoreSort, Int, Int, FDat) [function, total, symbol(floatDv)]
-  rule floatDv(R:KoreSort, N, M, fFin(S, I, J))
-    => vals(ListItem(\dv { R } ( koreString("\"" +String #if S #then "-" #else "" #fi +String fDecText(I, J)
-                                             +String "p" +String Int2String(N) +String "x" +String Int2String(M) +String "\"") )))
-    requires notBool (S andBool I ==Int 0)
-  rule floatDv(_, _, _, fFin(S, I, _)) => evStop(unsupported(ticketFloatNegZero())) requires S andBool I ==Int 0
-  rule floatDv(_, _, _, D) => evStop(unsupported(fTk(D))) [owise]
+  // Where a positive rational A / B lies in a format of N bits of precision and M of exponent (IEEE
+  // 754's binary formats, kk:t140-float-ieee-references): emax = 2^(M-1) - 1, the largest value
+  // (2^N - 1) * 2^(emax - N + 1), the least bit's exponent minE = 2 - emax - N (the subnormals
+  // included). Past the range, fcRange; else, with U the exponent of the least bit of a datum at
+  // q's magnitude, max(floor(log2 q) - N + 1, minE), q is a datum (fcExact) where q * 2^-U is an
+  // integer, midway between two (fcTie) where q * 2^(1-U) is one and q * 2^-U is not, and else
+  // nearer one datum than any other (fcInexact). fClass reads a literal's D * 10^X, first by its
+  // digits' count: at 10^400 or more, or below 10^-400, q is past both host formats' ranges (fClass
+  // is reached at those two alone, fFmtTk), and no larger power is built.
+  syntax FCls ::= "fcExact" [symbol(fcExact)] | "fcInexact" [symbol(fcInexact)] | "fcTie" [symbol(fcTie)] | "fcRange" [symbol(fcRange)]
+  syntax FCls ::= fClass(Int, Int, Int, Int)     [function, total, symbol(fClass)]    // D > 0, X, N, M
+                | fClassQ(Int, Int, Int, Int)    [function, total, symbol(fClassQ)]   // A > 0, B > 0, N, M
+                | fUlpBy(Bool, Bool)             [function, total, symbol(fUlpBy)]    // q * 2^-U an integer, q * 2^(1-U) one
+  syntax Int ::= fMaxV(Int, Int)                 [function, total, symbol(fMaxV)]
+               | fMinE(Int, Int)                 [function, total, symbol(fMinE)]
+               | fLog2Q(Int, Int)                [function, total, symbol(fLog2Q)]
+               | fLog2By(Int, Int, Int)          [function, total, symbol(fLog2By)]
+  syntax Bool ::= fIntQ(Int, Int, Int)           [function, total, symbol(fIntQ)]     // A / B * 2^K an integer
+  rule fClass(D, X, _, _) => fcRange
+    requires X +Int lengthString(Int2String(D)) >Int 400 orBool X +Int lengthString(Int2String(D)) <Int 0 -Int 400
+  rule fClass(D, X, N, M) => fClassQ(D *Int (10 ^Int X), 1, N, M)
+    requires X +Int lengthString(Int2String(D)) <=Int 400 andBool X +Int lengthString(Int2String(D)) >=Int 0 -Int 400 andBool X >=Int 0
+  rule fClass(D, X, N, M) => fClassQ(D, 10 ^Int (0 -Int X), N, M)
+    requires X +Int lengthString(Int2String(D)) <=Int 400 andBool X +Int lengthString(Int2String(D)) >=Int 0 -Int 400 andBool X <Int 0
+  rule fMaxV(N, M) => (2 ^Int N -Int 1) *Int (2 ^Int (2 ^Int (M -Int 1) -Int N))
+  rule fMinE(N, M) => 3 -Int (2 ^Int (M -Int 1)) -Int N
+  rule fClassQ(A, B, N, M) => fcRange requires A >Int fMaxV(N, M) *Int B
+  rule fClassQ(A, B, N, M) => fcRange requires A <=Int fMaxV(N, M) *Int B andBool A *Int (2 ^Int (0 -Int fMinE(N, M))) <Int B
+  rule fClassQ(A, B, N, M) => fUlpBy(fIntQ(A, B, 0 -Int maxInt(fLog2Q(A, B) -Int N +Int 1, fMinE(N, M))),
+                                     fIntQ(A, B, 1 -Int maxInt(fLog2Q(A, B) -Int N +Int 1, fMinE(N, M))))
+    requires A <=Int fMaxV(N, M) *Int B andBool A *Int (2 ^Int (0 -Int fMinE(N, M))) >=Int B
+  rule fUlpBy(true, _) => fcExact
+  rule fUlpBy(false, true) => fcTie
+  rule fUlpBy(false, false) => fcInexact
+  rule fIntQ(A, B, K) => (A *Int (2 ^Int K)) %Int B ==Int 0 requires K >=Int 0
+  rule fIntQ(A, B, K) => A %Int (B *Int (2 ^Int (0 -Int K))) ==Int 0 requires K <Int 0
+  // floor(log2(A / B)): log2Int(A) - log2Int(B), or one less (A in [2^a, 2^(a+1)), B in [2^b, 2^(b+1))).
+  rule fLog2Q(A, B) => fLog2By(A, B, log2Int(A) -Int log2Int(B))
+  rule fLog2By(A, B, E) => E requires E >=Int 0 andBool A >=Int B *Int (2 ^Int E)
+  rule fLog2By(A, B, E) => E -Int 1 requires E >=Int 0 andBool A <Int B *Int (2 ^Int E)
+  rule fLog2By(A, B, E) => E requires E <Int 0 andBool A *Int (2 ^Int (0 -Int E)) >=Int B
+  rule fLog2By(A, B, E) => E -Int 1 requires E <Int 0 andBool A *Int (2 ^Int (0 -Int E)) <Int B
+
+  // The writer. A number is written as its datum's exact decimal expansion (a dyadic rational has a
+  // finite one): an integer part, a point, a fractional part, then pNxM, which both of t90's readings
+  // read, and read as this datum with no rounding. (The host's own spelling, STRING.token2string at
+  // Float, is not called: kink admits that hook at a token sort with no sort hook alone.) A zero is
+  // written 0.0pNxM; a negative zero has no literal both readings read as it (t290):
+  // ticketFloatNegZero. A NaN and an infinity: their tickets (which NaN, and which value the token
+  // names, are open).
+  syntax EvRes ::= floatDv(KoreSort, Float)                     [function, total, symbol(floatDv)]
+                 | floatDvBy(KoreSort, Float, Bool, Bool, Bool) [function, total, symbol(floatDvBy)]   // NaN, beyond the largest, zero
+  syntax KorePattern ::= fZeroDv(KoreSort, Int, Int) [function, total, symbol(fZeroDv)]
+                       | fTextDv(KoreSort, String)   [function, total, symbol(fTextDv)]
+  syntax Bool ::= fBeyond(Float) [function, total, symbol(fBeyond)]
+  rule fBeyond(F) => absFloat(F) >Float maxValueFloat(precisionFloat(F), exponentBitsFloat(F))
+  rule floatDv(R:KoreSort, F) => floatDvBy(R, F, isNaN(F), fBeyond(F), F ==Float 0.0)
+  rule floatDvBy(_, _, true, _, _) => evStop(unsupported(ticketFloatNaN()))
+  rule floatDvBy(_, _, false, true, _) => evStop(unsupported(ticketFloatInfinity()))
+  rule floatDvBy(R:KoreSort, F, false, false, true) => vals(ListItem(fZeroDv(R, precisionFloat(F), exponentBitsFloat(F)))) requires notBool signFloat(F)
+  rule floatDvBy(_, F, false, false, true) => evStop(unsupported(ticketFloatNegZero())) requires signFloat(F)
+  rule floatDvBy(R:KoreSort, F, false, false, false)
+    => vals(ListItem(fTextDv(R, #if signFloat(F) #then "-" #else "" #fi
+                               +String fDatText(absFloat(F), precisionFloat(F), exponentBitsFloat(F)) +String fSuf(precisionFloat(F), exponentBitsFloat(F)))))
+  // The datum of a positive finite F: its least bit's exponent U (from E = floor(log2 F), found by
+  // exact comparisons with powers of two, fE2), its significand F * 2^-U, an integer the host's
+  // Float2Int gives exactly, then I * 2^J with I odd (fOdd), written by fDecText.
+  syntax String ::= fDatText(Float, Int, Int)  [function, total, symbol(fDatText)]
+                  | fOdd(Int, Int)             [function, total, symbol(fOdd)]
+  syntax Int ::= fE2(Float, Int, Int, Int, Int) [function, total, symbol(fE2)]   // F, Lo, Hi, N, M: the greatest K in Lo..Hi with 2^K <= F
+  syntax Float ::= fPow2(Int, Int, Int)         [function, total, symbol(fPow2)]
+  rule fPow2(K, N, M) => fScale(Int2Float(1, N, M), K, N, M)
+  rule fE2(_, Lo, Hi, _, _) => Lo requires Lo >=Int Hi
+  rule fE2(F, Lo, Hi, N, M) => fE2(F, (Lo +Int Hi +Int 1) divInt 2, Hi, N, M) requires Lo <Int Hi andBool fPow2((Lo +Int Hi +Int 1) divInt 2, N, M) <=Float F
+  rule fE2(F, Lo, Hi, N, M) => fE2(F, Lo, (Lo +Int Hi +Int 1) divInt 2 -Int 1, N, M) requires Lo <Int Hi andBool notBool fPow2((Lo +Int Hi +Int 1) divInt 2, N, M) <=Float F
+  rule fDatText(F, N, M) => fOdd(Float2Int(fScale(F, 0 -Int maxInt(fE2(F, fMinE(N, M), 2 ^Int (M -Int 1) -Int 1, N, M) -Int N +Int 1, fMinE(N, M)), N, M)),
+                                 maxInt(fE2(F, fMinE(N, M), 2 ^Int (M -Int 1) -Int 1, N, M) -Int N +Int 1, fMinE(N, M)))
+  rule fOdd(I, J) => fOdd(I /Int 2, J +Int 1) requires I >Int 0 andBool I %Int 2 ==Int 0
+  rule fOdd(I, J) => fDecText(I, J) requires notBool (I >Int 0 andBool I %Int 2 ==Int 0)
+  rule fZeroDv(R:KoreSort, N, M) => fTextDv(R, "0.0" +String fSuf(N, M))
+  rule fTextDv(R:KoreSort, T) => \dv { R } ( koreString("\"" +String T +String "\"") )
   syntax String ::= fDecText(Int, Int)        [function, total, symbol(fDecText)]
                   | fFrac(Int, Int)           [function, total, symbol(fFrac)]     // N = I * 5^K, K fractional digits
                   | fPad(String, Int)         [function, total, symbol(fPad)]
@@ -7152,75 +7291,133 @@ module KORE-NATIVE
   rule hookSig("FLOAT.ge") => hsig(ListItem("FLOAT.Float") ListItem("FLOAT.Float"), "BOOL.Bool")
   rule hookSig("FLOAT.gt") => hsig(ListItem("FLOAT.Float") ListItem("FLOAT.Float"), "BOOL.Bool")
   rule hookSig("FLOAT.eq") => hsig(ListItem("FLOAT.Float") ListItem("FLOAT.Float"), "BOOL.Bool")
-  // precisionFloat and exponentBitsFloat: the format, which a token's and a NaN literal's suffix
-  // names too (t90 (3), t144 (6)).
-  rule hookValue("FLOAT.precision", ListItem(hFloat(N, _, D)))    => #if fFormatOf(D) #then hInt(N) #else hTicket(fTk(D)) #fi
-  rule hookValue("FLOAT.exponentBits", ListItem(hFloat(_, M, D))) => #if fFormatOf(D) #then hInt(M) #else hTicket(fTk(D)) #fi
-  // signFloat: the sign bit (1532-1536) of a finite datum, a zero's included.
-  rule hookValue("FLOAT.sign", ListItem(hFloat(_, _, fFin(S, _, _)))) => hBool(S)
-  rule hookValue("FLOAT.sign", ListItem(hFloat(_, _, D))) => hTicket(fTk(D)) requires notBool isFFin(D)
-  // isNaN: true at a NaN, false at a number; at a token, kk:t144-float-comparisons's rest states nothing.
-  rule hookValue("FLOAT.isNaN", ListItem(hFloat(_, _, fFin(_, _, _)))) => hBool(false)
-  rule hookValue("FLOAT.isNaN", ListItem(hFloat(_, _, fNaN))) => hBool(true)
-  rule hookValue("FLOAT.isNaN", ListItem(hFloat(_, _, D))) => hTicket(fTk(D)) requires notBool isFFin(D) andBool D =/=K fNaN
-  rule hookValue("FLOAT.neg", ListItem(hFloat(N, M, D))) => fNeg(N, M, D)
-  rule hookValue("FLOAT.abs", ListItem(hFloat(N, M, D))) => fAbs(N, M, D)
-  rule hookValue("FLOAT.le", ListItem(hFloat(_, _, A)) ListItem(hFloat(_, _, B))) => fCmp("le", A, B)
-  rule hookValue("FLOAT.lt", ListItem(hFloat(_, _, A)) ListItem(hFloat(_, _, B))) => fCmp("lt", A, B)
-  rule hookValue("FLOAT.ge", ListItem(hFloat(_, _, A)) ListItem(hFloat(_, _, B))) => fCmp("ge", A, B)
-  rule hookValue("FLOAT.gt", ListItem(hFloat(_, _, A)) ListItem(hFloat(_, _, B))) => fCmp("gt", A, B)
-  rule hookValue("FLOAT.eq", ListItem(hFloat(_, _, A)) ListItem(hFloat(_, _, B))) => fCmp("eq", A, B)
-  syntax Bool ::= isFFin(FDat)    [function, total, symbol(isFFin)]
-                | fFormatOf(FDat) [function, total, symbol(fFormatOf)]   // the suffix names the datum's format
-  rule isFFin(fFin(_, _, _)) => true
-  rule isFFin(_) => false [owise]
-  rule fFormatOf(fFin(_, _, _)) => true
-  rule fFormatOf(fNaN) => true
-  rule fFormatOf(fInf(_)) => true
-  rule fFormatOf(_) => false [owise]
+  rule hookSig("FLOAT.maxValue")  => hsig(ListItem("INT.Int") ListItem("INT.Int"), "FLOAT.Float")
+  rule hookSig("FLOAT.int2float") => hsig(ListItem("INT.Int") ListItem("INT.Int") ListItem("INT.Int"), "FLOAT.Float")
+  // The host computes each value below where K's text states it, every operand having passed
+  // kore.k's literal guards (floatLit); each catalogue point is kore.k's own rule, before the host.
+  rule hookValue("FLOAT.precision", ListItem(hFl(D)))    => fPrec(true, D)
+  rule hookValue("FLOAT.exponentBits", ListItem(hFl(D))) => fPrec(false, D)
+  rule hookValue("FLOAT.sign", ListItem(hFl(D)))         => fSign(D)
+  rule hookValue("FLOAT.isNaN", ListItem(hFl(D)))        => fIsNaN(D)
+  rule hookValue("FLOAT.neg", ListItem(hFl(D)))          => fNeg(D)
+  rule hookValue("FLOAT.abs", ListItem(hFl(D)))          => fAbs(D)
+  rule hookValue("FLOAT.le", ListItem(hFl(A)) ListItem(hFl(B))) => fCmp("le", A, B)
+  rule hookValue("FLOAT.lt", ListItem(hFl(A)) ListItem(hFl(B))) => fCmp("lt", A, B)
+  rule hookValue("FLOAT.ge", ListItem(hFl(A)) ListItem(hFl(B))) => fCmp("ge", A, B)
+  rule hookValue("FLOAT.gt", ListItem(hFl(A)) ListItem(hFl(B))) => fCmp("gt", A, B)
+  rule hookValue("FLOAT.eq", ListItem(hFl(A)) ListItem(hFl(B))) => fCmp("eq", A, B)
+  rule hookValue("FLOAT.maxValue", ListItem(hInt(P)) ListItem(hInt(E))) => fMaxAt(fField(P, E), P, E)
+  rule hookValue("FLOAT.int2float", ListItem(hInt(I)) ListItem(hInt(P)) ListItem(hInt(E))) => fI2fAt(fField(P, E), I, P, E)
+  // precisionFloat and exponentBitsFloat (1508-1519): the format, which a token's and a NaN
+  // literal's suffix names too (t90 (3), t144 (6)).
+  syntax HVal ::= fPrec(Bool, FDat) [function, total, symbol(fPrec)]   // precision, else exponent bits
+                | fSign(FDat)       [function, total, symbol(fSign)]
+                | fIsNaN(FDat)      [function, total, symbol(fIsNaN)]
+  rule fPrec(P, fVal(F)) => #if P #then hInt(precisionFloat(F)) #else hInt(exponentBitsFloat(F)) #fi
+  rule fPrec(P, fNaN(N, M)) => #if P #then hInt(N) #else hInt(M) #fi
+  rule fPrec(P, fInf(_, N, M)) => #if P #then hInt(N) #else hInt(M) #fi
+  rule fPrec(_, fSome(T)) => hTicket(T)
+  rule fPrec(_, fMaybe(T)) => hTicket(T)
+  // signFloat: the sign bit (1532-1536) of a number. At a zero literal it is which zero the literal
+  // names (signFloat(0.0) is in kk:t290-float-literal-neg-zero's list): the slice reads and writes a
+  // zero literal by t290's written-sign throughout (fDecAt, the writer), so a literal 0.0pNxM is the
+  // positive zero, sign false. At a NaN literal, which NaN; at a token, which value: their tickets.
+  rule fSign(fVal(F)) => hBool(signFloat(F))
+  rule fSign(fNaN(_, _)) => hTicket(ticketFloatNaN())
+  rule fSign(fInf(_, _, _)) => hTicket(ticketFloatInfinity())
+  rule fSign(fSome(T)) => hTicket(T)
+  rule fSign(fMaybe(T)) => hTicket(T)
+  // isNaN: false at a number, true at a NaN literal, whichever NaN (1541); at a token,
+  // kk:t144-float-comparisons's rest states nothing.
+  rule fIsNaN(fVal(F)) => hBool(isNaN(F))
+  rule fIsNaN(fNaN(_, _)) => hBool(true)
+  rule fIsNaN(fInf(_, _, _)) => hTicket(ticketFloatInfinity())
+  rule fIsNaN(fSome(T)) => hTicket(T)
+  rule fIsNaN(fMaybe(T)) => hTicket(T)
+
+  // maxValueFloat (1601-1602, 1625) and Int2Float (1653-1654, 1661) at their Int fields. A field
+  // not positive is kk:t442-float-nonpositive-format-field's point, decided no-value (registry
+  // parameter float-format-nonpositive-field): the labelled rule below, no value. Its scope is a
+  // field of 0 or less: a field of 1 is a format like any other (kk:t141-float-thin-formats), which
+  // the host does not compute (ticketFloatFormat), as at any positive format but binary32's and
+  // binary64's. minValueFloat and roundFloat, t442's other two sites, are not read yet.
+  syntax FField ::= "fldHost" [symbol(fldHost)] | "fldNone" [symbol(fldNone)] | fldTk(String) [symbol(fldTk)]
+  syntax FField ::= fField(Int, Int) [function, total, symbol(fField)]
+  rule [t442-float-format-nonpositive-field]: fField(P, E) => fldNone requires P <=Int 0 orBool E <=Int 0
+  rule fField(P, E) => fldHost requires P >Int 0 andBool E >Int 0 andBool fFmtTk(P, E) ==String ""
+  rule fField(P, E) => fldTk(ticketFloatFormat()) requires P >Int 0 andBool E >Int 0 andBool notBool fFmtTk(P, E) ==String ""
+  syntax HVal ::= fMaxAt(FField, Int, Int)      [function, total, symbol(fMaxAt)]
+                | fI2fAt(FField, Int, Int, Int) [function, total, symbol(fI2fAt)]
+                | fI2fBy(FCls, Int, Int, Int)   [function, total, symbol(fI2fBy)]
+  rule fMaxAt(fldNone, _, _) => hNoValue
+  rule fMaxAt(fldTk(T), _, _) => hTicket(T)
+  rule fMaxAt(fldHost, P, E) => hFloat(maxValueFloat(P, E))
+  // Int2Float at a nonzero integer that is a datum of the format: that datum (t142, "What is
+  // stated"); at any other nonzero integer, kk:t142-float-inexact-rounding's point (down, up, rest;
+  // no registry row): ticketFloatInexact. At 0, which zero: kk:t143-float-special-operands's question
+  // of a zero result's sign (t142), ticketFloatUnnamed.
+  rule fI2fAt(fldNone, _, _, _) => hNoValue
+  rule fI2fAt(fldTk(T), _, _, _) => hTicket(T)
+  rule fI2fAt(fldHost, I, _, _) => hTicket(ticketFloatUnnamed()) requires I ==Int 0
+  rule fI2fAt(fldHost, I, P, E) => fI2fBy(fClassQ(absInt(I), 1, P, E), I, P, E) requires I =/=Int 0
+  rule fI2fBy(fcExact, I, P, E) => hFloat(Int2Float(I, P, E))
+  rule fI2fBy(C, _, _, _) => hTicket(ticketFloatInexact()) requires C =/=K fcExact
 
   // --Float (1552-1554): the other sign at a number not zero; --Float 0.0 is negative zero, which
   // the text states at binary64's positive zero. Every other zero (-0.0 at binary64, both zeros at
   // every other format) is kk:t143-float-special-operands's point neg-zero, which the registry
   // decides (parameter float-neg-zero, default neg-flip-zero: the zero of the other sign). Its
   // infinities and NaNs are the points neg-infinity and neg-nan, decided rest: the strict tickets.
-  syntax HVal ::= fNeg(Int, Int, FDat) [function, total, symbol(fNeg)]
-                | fAbs(Int, Int, FDat) [function, total, symbol(fAbs)]
-  rule fNeg(N, M, fFin(S, I, J)) => hFloat(N, M, fFin(notBool S, I, J)) requires I >Int 0
-  rule fNeg(N, M, fFin(false, 0, 0)) => hFloat(N, M, fFin(true, 0, 0)) requires N ==Int 53 andBool M ==Int 11
-  rule [t143-neg-flip-zero]: fNeg(N, M, fFin(S, 0, 0)) => hFloat(N, M, fFin(notBool S, 0, 0)) requires S orBool N =/=Int 53 orBool M =/=Int 11
-  rule fNeg(_, _, D) => hTicket(fTk(D)) requires notBool isFFin(D)
+  // The operand here is a number (fVal): its zero is the positive zero kore.k reads (fDecAt).
+  syntax HVal ::= fNeg(FDat)               [function, total, symbol(fNeg)]
+                | fNegBy(Bool, Bool, Float) [function, total, symbol(fNegBy)]   // zero, binary64
+                | fAbs(FDat)               [function, total, symbol(fAbs)]
+                | fAbsBy(Bool, Float)      [function, total, symbol(fAbsBy)]    // zero
+  rule fNeg(fVal(F)) => fNegBy(F ==Float 0.0, precisionFloat(F) ==Int 53 andBool exponentBitsFloat(F) ==Int 11, F)
+  rule fNegBy(false, _, F) => hFloat(--Float F)
+  rule fNegBy(true, true, F) => hFloat(--Float F)
+  rule [t143-neg-flip-zero]: fNegBy(true, false, F) => hFloat(--Float F)
+  rule fNeg(fNaN(_, _)) => hTicket(ticketFloatNaN())
+  rule fNeg(fInf(_, _, _)) => hTicket(ticketFloatInfinity())
+  rule fNeg(fSome(T)) => hTicket(T)
+  rule fNeg(fMaybe(T)) => hTicket(T)
   // absFloat (1578, 1608): the number without its sign at a number not zero. At both zeros of every
   // format, kk:t143-float-special-operands's point abs-zero, which the registry decides (parameter
   // float-abs-zero, default abs-positive-zero: the positive zero of the operand's format). Its
   // infinities and NaNs, the points abs-infinity and abs-nan, decided rest: the strict tickets.
-  rule fAbs(N, M, fFin(_, I, J)) => hFloat(N, M, fFin(false, I, J)) requires I >Int 0
-  rule [t143-abs-positive-zero]: fAbs(N, M, fFin(_, 0, 0)) => hFloat(N, M, fFin(false, 0, 0))
-  rule fAbs(_, _, D) => hTicket(fTk(D)) requires notBool isFFin(D)
+  rule fAbs(fVal(F)) => fAbsBy(F ==Float 0.0, F)
+  rule fAbsBy(false, F) => hFloat(absFloat(F))
+  rule [t143-abs-positive-zero]: fAbsBy(true, F) => hPosZero(precisionFloat(F), exponentBitsFloat(F))
+  rule fAbs(fNaN(_, _)) => hTicket(ticketFloatNaN())
+  rule fAbs(fInf(_, _, _)) => hTicket(ticketFloatInfinity())
+  rule fAbs(fSome(T)) => hTicket(T)
+  rule fAbs(fMaybe(T)) => hTicket(T)
 
   // The comparisons (1631-1648; kk:t144-float-comparisons (1) to (3)): the relation between the two
   // numbers, of any formats, the zeros equal; at a NaN each is false. A literal of which the
   // readings part on whether it has a value gives its ticket before a NaN decides; a token or a
   // literal kore.k does not compute, against no NaN, its ticket (the lesser of two).
-  syntax HVal ::= fCmp(String, FDat, FDat)                 [function, total, symbol(fCmp)]
-                | fCmpBy(String, FDat, FDat, String)       [function, total, symbol(fCmpBy)]   // the lesser fMaybe ticket
+  // The host compares two numbers (fVal, of any formats: t144 (1)), and kore.k answers false at a
+  // NaN literal against any operand (t144 (2)), before the host is asked.
+  syntax HVal ::= fCmp(String, FDat, FDat)                     [function, total, symbol(fCmp)]
+                | fCmpBy(String, FDat, FDat, String, Bool)     [function, total, symbol(fCmpBy)]   // the lesser fMaybe ticket, a NaN operand
   syntax String ::= fMayTk(FDat) [function, total, symbol(fMayTk)]
   rule fMayTk(fMaybe(T)) => T
   rule fMayTk(_) => "" [owise]
-  rule fCmp(Op, A, B) => fCmpBy(Op, A, B, tLess(fMayTk(A), fMayTk(B)))
-  rule fCmpBy(_, _, _, T) => hTicket(T) requires T =/=String ""
-  rule fCmpBy(_, A, B, T) => hBool(false) requires T ==String "" andBool (A ==K fNaN orBool B ==K fNaN)
-  rule fCmpBy(Op, fFin(S1, I1, J1), fFin(S2, I2, J2), T) => hBool(fRel(Op, fScaled(S1, I1, J1 -Int minInt(J1, J2)), fScaled(S2, I2, J2 -Int minInt(J1, J2))))
-    requires T ==String ""
-  rule fCmpBy(_, A, B, _) => hTicket(tLess(fTk(A), fTk(B))) [owise]
-  syntax Int ::= fScaled(Bool, Int, Int) [function, total, symbol(fScaled)]
-  rule fScaled(S, I, K) => #if S #then 0 -Int (I *Int (2 ^Int K)) #else I *Int (2 ^Int K) #fi
-  syntax Bool ::= fRel(String, Int, Int) [function, total, symbol(fRel)]
-  rule fRel("le", X, Y) => X <=Int Y
-  rule fRel("lt", X, Y) => X <Int Y
-  rule fRel("ge", X, Y) => X >=Int Y
-  rule fRel("gt", X, Y) => X >Int Y
-  rule fRel("eq", X, Y) => X ==Int Y
+  syntax Bool ::= isFNaN(FDat) [function, total, symbol(isFNaN)]
+  rule isFNaN(fNaN(_, _)) => true
+  rule isFNaN(_) => false [owise]
+  rule fCmp(Op, A, B) => fCmpBy(Op, A, B, tLess(fMayTk(A), fMayTk(B)), isFNaN(A) orBool isFNaN(B))
+  rule fCmpBy(_, _, _, T, _) => hTicket(T) requires notBool T ==String ""
+  rule fCmpBy(_, _, _, T, true) => hBool(false) requires T ==String ""
+  rule fCmpBy(Op, fVal(X), fVal(Y), T, false) => hBool(fRel(Op, X, Y)) requires T ==String ""
+  rule fCmpBy(_, A, B, _, _) => hTicket(tLess(fTk(A), fTk(B))) [owise]
+  syntax Bool ::= fRel(String, Float, Float) [function, total, symbol(fRel)]
+  rule fRel("le", X, Y) => X <=Float Y
+  rule fRel("lt", X, Y) => X <Float Y
+  rule fRel("ge", X, Y) => X >=Float Y
+  rule fRel("gt", X, Y) => X >Float Y
+  rule fRel("eq", X, Y) => X ==Float Y
   rule fRel(_, _, _) => false [owise]
 
   // ---------------------------------------------------------------- TOKENSLICE: hookless tokens and the token hooks
