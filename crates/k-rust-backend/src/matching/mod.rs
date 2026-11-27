@@ -3022,9 +3022,8 @@ enum ComparedSubject<'t> {
     /// Its root is fixed, so its subterms are those of every value it denotes.
     Fixed(Fixed<'t>),
     /// Its root is not fixed, and an arm of [`matcher_root_policy`] compares it as written: an
-    /// application of a function declared injective (open question Q5), of a function-typed
-    /// symbol in `Evaluate` mode, whose root is the one an equation is tried on, or of a macro
-    /// or alias in `Rewrite` mode (Q3).
+    /// application of a function-typed symbol in `Evaluate` mode, whose root is the one an
+    /// equation is tried on, or of a macro or alias in `Rewrite` mode (Q3).
     AsWritten(&'t Term),
 }
 
@@ -3059,9 +3058,10 @@ impl<'t> ComparedSubject<'t> {
 /// against a concrete equation-head subject with evidence of another symbol; so whether two
 /// ground normal forms are one value does not depend on which side wrote which. `Implies` never
 /// refutes an equation-head subject by its root (Q7), and reads no evidence for a pattern. In
-/// every mode an equation-head pattern, read up to equations outside `Rewrite`, and a function
-/// declared injective are compared by arguments with an application of their own symbol (Q1,
-/// Q5), and an overloaded root is refuted against a rigid one (Q2).
+/// every mode an equation-head pattern, read up to equations outside `Rewrite`, is compared by
+/// arguments with an application of its own symbol (Q1), a function declared `injective` is
+/// compared as any other function is (kk:t493 unique-output), and an overloaded root is refuted
+/// against a rigid one (Q2).
 #[must_use]
 #[deny(clippy::wildcard_enum_match_arm)]
 fn matcher_root_policy(
@@ -3106,14 +3106,16 @@ fn compares_applications(
     {
         return false;
     }
-    // Two free-constructor applications are equal exactly when their symbols and arguments are.
+    // Two free-constructor applications are equal exactly when their symbols and arguments are
+    // (kk:t396 constructors-for-sort, kk:t400 one-value).
     (is_free_constructor(pattern) && is_free_constructor(subject))
         // An equation-head pattern against an application of its own symbol, whose root is fixed
         // (the gate), so that its arguments are those of the normal form it denotes; the pattern
         // is read as written, although its instances need not be normal forms (Q1). A function
-        // declared injective, an axiom the backend does not check against the function's
-        // equations (Q5); the role keeps `injective` only for a function without `anywhere`.
-        || ((is_injective_function(pattern) || is_equation_head(pattern)) && facts.same_name())
+        // declared `injective` is not compared by its arguments here: the attribute states one
+        // value per application (the decided unique-output reading of kk:t493), not that equal
+        // values have equal arguments.
+        || (is_equation_head(pattern) && facts.same_name())
         || match mode {
             // A rule's left-hand side is matched as written: its fixed or residual root against
             // the subject's.
@@ -3308,17 +3310,6 @@ fn is_equation_head(head: Head<'_>) -> bool {
             Open::Variable | Open::And | Open::Function { .. } | Open::Uninterpreted => false,
         },
         Head::Residual => false,
-    }
-}
-
-#[deny(clippy::wildcard_enum_match_arm)]
-fn is_injective_function(head: Head<'_>) -> bool {
-    match head {
-        Head::Open(open) => match open {
-            Open::Function { injective, .. } => injective,
-            Open::Variable | Open::And | Open::EquationHead | Open::Uninterpreted => false,
-        },
-        Head::Fixed(_) | Head::Residual => false,
     }
 }
 
@@ -3753,13 +3744,8 @@ mod tests {
     fn head_is_injective(flags: Flags, symbol: &Symbol) -> bool {
         match flags {
             Flags::Declared => symbol.attributes.declaration().injective,
-            Flags::Roles => matches!(
-                symbol.attributes.head_role(),
-                HeadRole::Function {
-                    injective: true,
-                    ..
-                }
-            ),
+            // No role carries injectivity (kk:t493 unique-output).
+            Flags::Roles => false,
         }
     }
 
@@ -4013,8 +3999,10 @@ mod tests {
 
     /// Whether the root of `term` is an application of a symbol whose role CBC-02-T2 changed
     /// (B1: `constructor` and `anywhere`; B2: a macro or alias; B3: `anywhere`, `function` and
-    /// `injective`), or FU-20-T1 changed (B4: uninterpreted), so that the declared flags and the
-    /// role disagree.
+    /// `injective`), or FU-20-T1 changed (B4: uninterpreted), or the kk:t493 ruling changed (a
+    /// declared function with `injective`, with or without `anywhere`: the attribute is the
+    /// unique-output reading, so the role no longer decomposes it), so that the declared flags
+    /// and the role disagree.
     fn changed_role(term: &Term) -> bool {
         symbol(term).is_some_and(|symbol| {
             let declared = symbol.attributes.declaration();
@@ -4025,8 +4013,7 @@ mod tests {
                 || (declared.anywhere
                     && !declared.declared_function
                     && declared.symbol_type == crate::term::SymbolType::Constructor)
-                || (declared.anywhere
-                    && declared.declared_function
+                || (declared.declared_function
                     && declared.injective
                     && symbol.attributes.is_computed())
         })

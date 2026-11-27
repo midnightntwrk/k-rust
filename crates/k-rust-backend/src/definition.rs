@@ -6259,18 +6259,14 @@ mod tests {
                 "",
                 HeadRole::Function {
                     declared: true,
-                    injective: false,
                     refutable_arguments: false,
                 },
             ),
+            // `injective` adds nothing to `functional` (kk:t493 unique-output).
             (
                 "functional{}(), injective{}()",
                 "",
-                HeadRole::Function {
-                    declared: false,
-                    injective: true,
-                    refutable_arguments: true,
-                },
+                HeadRole::Uninterpreted,
             ),
             ("functional{}()", "", HeadRole::Uninterpreted),
         ] {
@@ -7579,24 +7575,21 @@ mod tests {
     fn preserves_injective_symbol_metadata() {
         let definition = definition();
 
+        // The declaration keeps `injective` as written, and the role does not read it (kk:t493
+        // unique-output): it is that of `item`, a declared function without the attribute.
+        let injective = &definition.symbols["injectiveFunction"].attributes;
+        assert!(injective.declaration().injective);
+        assert!(!definition.symbols["item"].attributes.declaration().injective);
         assert_eq!(
-            definition.symbols["injectiveFunction"]
-                .attributes
-                .head_role(),
+            injective.head_role(),
             HeadRole::Function {
                 declared: true,
-                injective: true,
                 refutable_arguments: true
             }
         );
-        // Negative control: a declared function without `injective` stays non-injective.
         assert_eq!(
             definition.symbols["item"].attributes.head_role(),
-            HeadRole::Function {
-                declared: true,
-                injective: false,
-                refutable_arguments: true
-            }
+            injective.head_role()
         );
         assert_eq!(
             definition.symbols["wrap"].attributes.head_role(),

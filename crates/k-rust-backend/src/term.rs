@@ -354,13 +354,18 @@ pub enum HeadRole {
     /// apart from the others only where [`SymbolAttributes::has_rigid_normal_forms`] holds, never
     /// for a plain symbol.
     EquationHead,
-    /// A computed or injective symbol. `declared` is the KORE `function` attribute, as distinct from a symbol
-    /// that is total only because it is `functional`; `injective` is the declared attribute,
-    /// dropped with `anywhere` or algebraic axioms, which may identify applications
-    /// with different arguments.
+    /// A declared `function`. `declared` is the KORE `function` attribute, as distinct from a
+    /// symbol that is total only because it is `functional`; [`SymbolAttributes::head_role`]
+    /// gives this role only to declared functions, so it is `true` wherever the role arises.
+    ///
+    /// The role carries no injectivity. A declared `injective{}()` states that each application
+    /// has exactly one value (the decided unique-output reading of the registry row
+    /// `injective-attribute-meaning`, kk:t493); that two applications with different arguments
+    /// have different values is the alternative injectivity-axiom reading, which krust does not
+    /// take. So no consumer decomposes, refutes or separates two applications of a function by
+    /// their arguments on the attribute.
     Function {
         declared: bool,
-        injective: bool,
         /// A failed as-written argument match can refute the application match only when no
         /// algebraic axiom identifies applications with different arguments.
         refutable_arguments: bool,
@@ -402,8 +407,10 @@ pub struct SymbolAttributes {
     /// total only because it is `functional`. Read through [`Self::head_role`].
     declared_function: bool,
     pub binder: bool,
-    /// The source symbol carries the KORE `injective` attribute. Read through
-    /// [`Self::head_role`], which keeps it only without `anywhere` or algebraic axioms.
+    /// The source symbol carries the KORE `injective` attribute. No algorithm reads it: under
+    /// the decided unique-output reading (kk:t493) it states exactly one value per application,
+    /// which licenses no decomposition or clash. It is kept as written for
+    /// [`Self::declaration`], from which the load records `kk:t493#attribute-only`.
     injective: bool,
     algebraic: AlgebraicAxioms,
     pub macro_or_alias: bool,
@@ -701,17 +708,13 @@ impl SymbolAttributes {
         match self.symbol_type {
             SymbolType::Constructor => HeadRole::FreeConstructor,
             SymbolType::Function(_) => {
+                // `injective{}()` is not read: under the decided unique-output reading
+                // (kk:t493) it states exactly one value per application, which a function's
+                // role does not depend on and `functional` already states.
                 if self.declared_function {
                     HeadRole::Function {
                         declared: true,
-                        injective: self.injective && !self.anywhere && self.algebraic.is_empty(),
                         refutable_arguments: self.algebraic.is_empty(),
-                    }
-                } else if self.injective {
-                    HeadRole::Function {
-                        declared: false,
-                        injective: true,
-                        refutable_arguments: true,
                     }
                 } else {
                     HeadRole::Uninterpreted
@@ -5661,7 +5664,6 @@ mod tests {
             role("algebraicFunction"),
             HeadRole::Function {
                 declared: true,
-                injective: false,
                 refutable_arguments: false
             }
         );
@@ -5673,12 +5675,13 @@ mod tests {
         assert_eq!(role("constructorMacro"), HeadRole::Residual);
         assert_eq!(role("functionalMacro"), HeadRole::Residual);
         assert_eq!(role("anywhereAlias"), HeadRole::Residual);
-        // B3: `injective` counts only for a function without `anywhere`.
+        // `injective{}()` changes no role (kk:t493 unique-output): a declared function has the
+        // role of one without the attribute, with or without `anywhere`, and `functional` with
+        // `injective` has the role of `functional` alone.
         assert_eq!(
             role("anywhereFunction"),
             HeadRole::Function {
                 declared: true,
-                injective: false,
                 refutable_arguments: true
             }
         );
@@ -5686,18 +5689,11 @@ mod tests {
             role("injectiveFunction"),
             HeadRole::Function {
                 declared: true,
-                injective: true,
                 refutable_arguments: true
             }
         );
-        assert_eq!(
-            role("injectiveFunctional"),
-            HeadRole::Function {
-                declared: false,
-                injective: true,
-                refutable_arguments: true
-            }
-        );
+        assert_eq!(role("injectiveFunctional"), role("functionalOnly"));
+        assert_eq!(role("injectiveFunctional"), HeadRole::Uninterpreted);
         // `injective{}()` alone states nothing: the symbol is plain, like one with no attribute,
         // and one way would be a written sentence.
         let plain = |name: &str| definition.symbols()[name].attributes.is_plain();

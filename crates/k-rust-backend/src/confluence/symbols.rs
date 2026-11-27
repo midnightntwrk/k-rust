@@ -76,8 +76,9 @@ impl Class {
         match role {
             HeadRole::FreeConstructor | HeadRole::EquationHead => unreachable!("decided above"),
             HeadRole::Function { declared: true, .. } if !total => Self::PartialFunction,
-            HeadRole::Function { injective, .. } if total => Self::Total {
-                collapsible: !injective && attributes.algebraic_axioms().is_empty(),
+            HeadRole::Function { .. } if total => Self::Total {
+                collapsible: !attributes.declaration().injective
+                    && attributes.algebraic_axioms().is_empty(),
             },
             HeadRole::Uninterpreted | HeadRole::Plain if total => Self::Total {
                 collapsible: attributes.algebraic_axioms().is_empty(),

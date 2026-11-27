@@ -4,8 +4,8 @@
 //! A [`BackendDefinition`](crate::definition::BackendDefinition) holds a [`HookHost`]: the
 //! definition's [`HookTable`] with each constructor requirement of its entries resolved against
 //! the definition's symbols when the definition is loaded. Binding (`HookHost::bind`) refuses a
-//! definition that declares `injective` or an overload on a symbol the table serves: the
-//! provider's function is arbitrary, and those attributes state laws of it. The builtin dispatch
+//! definition that declares an overload on a symbol the table serves: the provider's function
+//! is arbitrary, and an overload states a law of it. The builtin dispatch
 //! (`builtin::evaluate_hook_with_context`) hands every application to `evaluate` after its
 //! interruption point and before its own match, and `evaluate` follows the protocol of
 //! `k_rust_hooks`' crate docs ("The host's protocol"):
@@ -218,34 +218,28 @@ static UNIDENTIFIED: Resolution = Resolution::Unidentified;
 /// A provider's function is arbitrary: the table states its signature and its outcomes, never a
 /// law relating its values at different arguments. Each of these attributes makes the backend
 /// assume such a law of a served symbol:
-/// - `injective`: the unifier and the matcher decompose two applications of an injective symbol
-///   into their arguments (`HeadRole::Function { injective: true, .. }`, read by
-///   `matching::is_application` and the unifier's decomposition), which is sound only when equal
-///   values have equal arguments;
 /// - an overload (`symbol-overload` or `overload` axiom, either side): an application of an
 ///   overloaded symbol can carry the simplifier's normal-form certificate
 ///   (`confluence::certified_root`), by which apartness and structural distinctness separate two
 ///   applications with different arguments, which is sound only when they have different values.
+///
+/// `injective` is not among them: the backend reads no law from it (the decided unique-output
+/// reading of kk:t493 states one value per application, which krust records as attribute-only
+/// and never uses to decompose), so a served symbol declaring it binds.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum LawAttribute {
-    Injective,
     Overload,
 }
 
 impl LawAttribute {
     fn name(self) -> &'static str {
         match self {
-            Self::Injective => "injective",
             Self::Overload => "overload",
         }
     }
 
     fn assumption(self) -> &'static str {
         match self {
-            Self::Injective => {
-                "unification and matching decompose its applications, assuming equal values have \
-                 equal arguments"
-            }
             Self::Overload => {
                 "its applications carry the normal-form certificate by which apartness separates \
                  them, assuming different arguments give different values"
@@ -268,19 +262,9 @@ fn served_by<'a>(table: &'a HookTable, symbol: &'a Symbol) -> Option<(&'a str, &
 /// The attributes of `symbol`'s declaration that state a law of its function
 /// ([`LawAttribute`]), in `overloads`, the definition's overload order.
 fn law_attributes(symbol: &Symbol, overloads: &OverloadGraph) -> Vec<LawAttribute> {
-    let injective = matches!(
-        symbol.attributes.head_role(),
-        HeadRole::Function {
-            injective: true,
-            ..
-        }
-    );
-    [
-        injective.then_some(LawAttribute::Injective),
-        overloads
-            .is_overloaded(&symbol.name)
-            .then_some(LawAttribute::Overload),
-    ]
+    [overloads
+        .is_overloaded(&symbol.name)
+        .then_some(LawAttribute::Overload)]
     .into_iter()
     .flatten()
     .collect()
@@ -1826,32 +1810,28 @@ mod tests {
         }
     }
 
+    /// `injective` on a served symbol states no law the backend reads (kk:t493 unique-output,
+    /// recorded as attribute-only), so binding accepts it, served or not, aliased or not.
     #[test]
-    fn binding_refuses_injective_on_a_served_symbol_and_names_symbol_hook_and_attribute() {
+    fn binding_accepts_injective_on_a_served_symbol() {
         let overloads = OverloadGraph::default();
-        let injective = [hooked_function("Lblsucc", "TOY.successor", true)];
-        let message = refusal(HookHost::bind(table(), injective.iter(), &overloads));
-        for part in ["Lblsucc", "TOY.successor", "toy", "`injective`"] {
-            assert!(message.contains(part), "{part}: {message}");
-        }
-        assert!(!message.contains("`overload`"), "{message}");
-        // An alias is a name the table serves.
-        let aliased = [hooked_function("Lblalias", "ALIAS.successor", true)];
-        assert!(refusal(HookHost::bind(table(), aliased.iter(), &overloads)).contains("Lblalias"));
-        // Not served: no `injective`, a namespace the table does not serve, a host hook, or a
-        // table that serves nothing.
         for symbol in [
+            hooked_function("Lblsucc", "TOY.successor", true),
+            hooked_function("Lblalias", "ALIAS.successor", true),
             hooked_function("Lblsucc", "TOY.successor", false),
             hooked_function("Lblother", "OTHER.successor", true),
             hooked_function("Lbladd", "INT.add", true),
         ] {
             let name = symbol.name.clone();
             assert!(
-                HookHost::bind(table(), [symbol].iter(), &overloads).is_ok(),
+                HookHost::bind(table(), [symbol.clone()].iter(), &overloads).is_ok(),
+                "{name}"
+            );
+            assert!(
+                HookHost::bind(new_table(), [symbol].iter(), &overloads).is_ok(),
                 "{name}"
             );
         }
-        assert!(HookHost::bind(new_table(), injective.iter(), &overloads).is_ok());
     }
 
     #[test]
@@ -1889,9 +1869,8 @@ mod tests {
         for part in ["Lblsucc", "TOY.successor", "toy", "`overload`"] {
             assert!(message.contains(part), "{part}: {message}");
         }
-        // The greater is overloaded too but not served, and the served symbol is not injective.
+        // The greater is overloaded too but not served.
         assert!(!message.contains("LblgasSucc"), "{message}");
-        assert!(!message.contains("`injective`"), "{message}");
         assert!(HookHost::bind(new_table(), symbols, overloads).is_ok());
         // The load binds the same way: under the serving table the definition is refused.
         match BackendDefinition::internalize_with_hook_table(&syntax, "MAIN", table()) {

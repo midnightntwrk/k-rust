@@ -495,13 +495,9 @@ impl SortReach {
 /// a builtin carrier.
 fn revision_two_reading(definition: &BackendDefinition, symbol: &Symbol) -> OnNewArguments {
     let role = symbol.attributes.head_role();
-    let injective_total = matches!(
-        role,
-        HeadRole::Function {
-            injective: true,
-            ..
-        }
-    ) && symbol.attributes.is_total_function()
+    let injective_total = matches!(role, HeadRole::Function { .. })
+        && symbol.attributes.declaration().injective
+        && symbol.attributes.is_total_function()
         && symbol.attributes.hook.is_none()
         && !definition
             .sorts()

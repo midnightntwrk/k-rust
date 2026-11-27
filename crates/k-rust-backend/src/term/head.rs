@@ -527,12 +527,11 @@ pub(crate) enum FixedRoot {
 pub(crate) enum Open {
     Variable,
     And,
-    /// A function application; `injective` is the role's declared injectivity (never set for a
-    /// symbol with `anywhere` equations).
-    Function {
-        injective: bool,
-        refutable_arguments: bool,
-    },
+    /// A function application. Equal applications need not have equal arguments: a declared
+    /// `injective{}()` states only that each application has exactly one value (the decided
+    /// unique-output reading of `injective-attribute-meaning`, kk:t493), so it never makes two
+    /// applications comparable by their arguments.
+    Function { refutable_arguments: bool },
     /// An equation head read up to equations, or read as a value without evidence.
     EquationHead,
     /// No declaration or normal-form evidence individuates the application.
@@ -604,11 +603,9 @@ fn classify(term: &Term, equation_head: impl FnOnce() -> Option<NormalEvidence>)
                 Some(_) | None => Head::Open(Open::EquationHead),
             },
             HeadRole::Function {
-                injective,
                 refutable_arguments,
                 ..
             } => Head::Open(Open::Function {
-                injective,
                 refutable_arguments,
             }),
             HeadRole::Residual => Head::Residual,
@@ -1307,7 +1304,10 @@ mod tests {
             "Fixed(Injection)",
             "Fixed(FreeConstructor)",
             "Open(Uninterpreted)",
-            "Open(Function { injective: true, refutable_arguments: true })",
+            // `functional` and `injective` without `function`: the attribute adds nothing to the
+            // one value `functional` states (kk:t493 unique-output), so the root is as open as
+            // `functional` alone.
+            "Open(Uninterpreted)",
             "Residual",
         ];
         let describe = |head: Head<'_>| match head {
