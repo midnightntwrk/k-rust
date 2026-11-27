@@ -82,9 +82,17 @@ name = "description"
 statement = 'The prose holds at the empty needle: replace(S, "", R, k) replaces the occurrences of the empty string at the first k of the indices 0 to n of S, each by R; the equation is not read there. Evidence: the sentence "`replace` replaces the first `times` occurrences" (domains.md:1845), read at the empty needle.'
 answer = 'replace("ab", "", "x", 2) = "xaxb"'
 consequence = 'R goes before each of the first k characters of S, and after the last as well where k > n: replace("ab", "", "x", 3) and every greater count give "xaxbx".'
+value = "some"
 
 [[reading]]
 name = "equation"
 statement = 'The library equations hold at the empty needle: each step finds the empty string at index 0 and puts R before the whole of S; the prose is not read there. Evidence: the equations 1911-1916, read at the empty needle ((3)).'
 answer = 'replace("ab", "", "x", 2) = "xxab"'
 consequence = 'replace(S, "", R, k) is R repeated k times, then S, at every non-empty S and every k > 0.'
+value = "some"
+
+[default]
+parameter = "replace-empty-needle"
+reading = "description"
+decided_by = "KCore"
+reason = "Two written sentences of K's text conflict at the empty needle on a nonempty haystack at a count of at least 2 (NORTH-STAR, \"Two sentences of K's text in conflict\"): the prose replaces the first k occurrences (domains.md:1845; description), and the replace equation (1911-1914) with its owise equation (1915-1916) puts R before the whole of S k times (equation). Default description, which defers to where the empty string occurs, search-at-length's point, decided rest (the text's occurrence at n against LLVM's none). At 1 <= k <= n the occurrences counted are at 0 to k - 1 under both live readings, so the value is fixed: replace(\"ab\", \"\", \"x\", 1) = \"xab\" and (..., 2) = \"xaxb\", as LLVM measures [measured]. At k > n the text adds R after the last character and LLVM does not (\"xaxbx\" against \"xaxb\" at k = 3 [measured]), so replace is rest there, the empty haystack at k >= 1 included. replaceAll is replace at the count (1917), and the count is rest (count-empty-needle), so replaceAll is rest; replaceFirst(\"ab\", \"\", \"x\") = \"xab\" under every reading and on both backends [measured]. Haskell runs the equations and gives \"xab\", \"xxab\", \"xxxab\" [measured]: equation executed. equation is the mutant, killed by replace(\"ab\", \"\", \"x\", 2) = \"xaxb\". At count 0 the readings agree (S). A default names a hypothesis; it discharges nothing."
