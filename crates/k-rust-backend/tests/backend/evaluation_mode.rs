@@ -835,8 +835,9 @@ endmodule []"#;
 /// (`chrChar(-1)` was false, the end bound true by AM-7). `replaceAtBytes` at a negative index
 /// whose end is an index is the open point bytes-negative-start
 /// (kk:t447-replaceat-memset-negative-start), no longer an `outside-domain` `\bottom`: it was
-/// refused while the entry had no registry row, and its parameter is now named and undecided,
-/// so outside a run its `\ceil` is neither true nor false in either evaluation mode too.
+/// refused while the entry had no registry row; its parameter is now named (default `no-value`,
+/// which only a default-mode run takes), so outside a run its `\ceil` is neither true nor false
+/// in either evaluation mode too.
 #[test]
 fn a_bottom_outside_a_described_domain_is_of_unknown_definedness_outside_an_execution() {
     let syntax = parse_definition(OUTSIDE_BOTTOMS).expect("the fixture parses");

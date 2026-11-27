@@ -1098,7 +1098,9 @@ fn injection_comparison(
         Some(InjectionEquality::Direct(left, right) | InjectionEquality::Split(left, right)) => {
             InjectionComparison::Compare(left, right)
         }
-        Some(InjectionEquality::Unknown) | None => InjectionComparison::Undecided,
+        Some(InjectionEquality::Unknown | InjectionEquality::Withheld) | None => {
+            InjectionComparison::Undecided
+        }
     }
 }
 

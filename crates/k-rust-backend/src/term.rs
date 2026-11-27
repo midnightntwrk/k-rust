@@ -41,7 +41,9 @@
 //! tails of a same-definition list middle with its own, so no stored list has such a middle. \
 //! Allocation synthesizes shape from the completed kind and every immediate child: a repeated \
 //! map key or set element anywhere below a term excludes constructor_like and \
-//! concrete_after_normalization; a collision root also excludes structural evaluated. \
+//! concrete_after_normalization; a collision root also excludes structural evaluated; an \
+//! injection of an application of a cell collection's instance symbol anywhere below a term \
+//! excludes constructor_like. \
 //! with_evaluated_cache rebuilds through the same allocator from its immutable source: the kind \
 //! is the source's, and an Application keeps every other stored attribute of the source, which \
 //! equals the structural and kind-derived value for that kind (checked against recomputation in \
@@ -417,9 +419,21 @@ pub struct SymbolAttributes {
     /// The facts the written sentences state of this symbol, read through
     /// [`Self::stated_facts`].
     stated: StatedSymbolFacts,
+    /// The symbol's result sort is the instance sort `C` of a cell collection `Y` (the registry
+    /// row `cell-below-its-collection`, `definition::attach_cell_collections`). Under that row
+    /// `inj{C, T}(c)` for `T` at or above `Y` is `inj{Y, T}` of the one-instance collection of
+    /// `c`, so an injection of an application of this symbol that the definition kept (it did
+    /// not build that collection, `BackendDefinition::canonical_injection`) is not a normal
+    /// form, and two different such terms may be one value: such an injection is not
+    /// constructor-like (`synthesize_attributes`). Not part of the declaration
+    /// ([`SymbolDeclaration`]): it is read from another sort's collection once every sort is
+    /// known, so it is false until then.
+    pub(crate) cell_collection_instance: bool,
 }
 
-/// Every field of [`SymbolAttributes`], all visible inside the crate: the one way to build
+/// Every field of [`SymbolAttributes`] but `cell_collection_instance` (which no declaration
+/// states: it is read from another sort's cell collection), all visible inside the crate: the
+/// one way to build
 /// attributes from a declaration with each field named (the internalizer,
 /// `definition::symbol_attributes`), and the declaration read back as written
 /// (`SymbolAttributes::declaration`, for tests and for a finding name's digest, which names
@@ -427,7 +441,7 @@ pub struct SymbolAttributes {
 ///
 /// The conversion into [`SymbolAttributes`] and `SymbolAttributes::declaration` name every field
 /// of both structs without `..`, so a new field of [`SymbolAttributes`] does not compile until it
-/// is added here.
+/// is added here, or named in both as one no declaration states.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct SymbolDeclaration {
     pub(crate) symbol_type: SymbolType,
@@ -479,6 +493,7 @@ impl From<SymbolDeclaration> for SymbolAttributes {
             collection,
             result_collection,
             stated,
+            cell_collection_instance: false,
         }
     }
 }
@@ -506,6 +521,7 @@ impl SymbolAttributes {
             collection: None,
             result_collection: None,
             stated: StatedSymbolFacts::default(),
+            cell_collection_instance: false,
         }
     }
 
@@ -738,6 +754,8 @@ impl SymbolAttributes {
             collection,
             result_collection,
             stated,
+            // Read from another sort's cell collection, not declared by this symbol.
+            cell_collection_instance: _,
         } = self.clone();
         SymbolDeclaration {
             symbol_type,
@@ -979,6 +997,9 @@ pub struct TermAttributes {
     pub evaluated: bool,
     /// See [`TermAttributes::value_claimed`]; set only by `Term::allocate`.
     value_claimed: bool,
+    /// The term is a normal form built of normal forms, so two different constructor-like
+    /// terms denote different values. Hereditary; an injection of a cell collection's instance
+    /// (`SymbolAttributes::cell_collection_instance`) is never one, nor any term above it.
     pub constructor_like: bool,
     pub concrete_after_normalization: bool,
     pub can_be_evaluated: bool,
@@ -3703,7 +3724,19 @@ fn synthesize_attributes(kind: &TermKind) -> (TermAttributes, bool) {
             variables: Variables::singleton(variable.clone()),
             ..TermAttributes::default()
         },
-        TermKind::Injection { term, .. } => term.attributes().clone(),
+        TermKind::Injection { term, .. } => {
+            let mut attributes = term.attributes().clone();
+            // A kept injection of a cell collection's instance is not a normal form: under the
+            // registry row `cell-below-its-collection` it is the one-instance collection the
+            // definition did not build, so it and that collection are two different terms of one
+            // value ([`SymbolAttributes::cell_collection_instance`]).
+            if let TermKind::Application { symbol, .. } = term.kind()
+                && symbol.attributes.cell_collection_instance
+            {
+                attributes.constructor_like = false;
+            }
+            attributes
+        }
         TermKind::Map { entries, rest, .. } => {
             // The entries' summary: the conjunctions over their keys and values, the variables
             // they mention, and whether two adjacent keys (entries are sorted by key, so a

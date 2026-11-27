@@ -107,6 +107,9 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                         | "passed_stops: [],"
                         | "short_circuit_readings: [],"
                         | "marks: [],"
+                        // `SymbolAttributes::cell_collection_instance`, added later: these pins'
+                        // definitions have no cell collection, so it is false at every symbol.
+                        | "cell_collection_instance: false,"
                 )
         })
         .collect::<Vec<_>>()

@@ -1089,29 +1089,220 @@ module MAP-KORE-SYMBOLIC
     ]
 endmodule []
 module RANGEMAP
-  hooked-sort SortRangeMap{} [concat{}(Lbl'Unds'RangeMap'Unds'{}()), element{}(Lbl'Unds'r'Pipe'-'-GT-Unds'{}()), hook{}("RANGEMAP.RangeMap"), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(493,3,493,44)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(krust-builtin://domains.md)"), unit{}(Lbl'Stop'RangeMap{}())]
-  hooked-symbol Lbl'Stop'RangeMap{}() : SortRangeMap{} [function{}(), functional{}(), hook{}("RANGEMAP.unit"), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(516,23,516,116)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(krust-builtin://domains.md)"), symbol'Kywd'{}(".RangeMap"), total{}()]
-  symbol LblRangeMap'Coln'Range{}(SortKItem{}, SortKItem{}) : SortRange{} [constructor{}(), functional{}(), injective{}(), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(491,20,491,71)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(krust-builtin://domains.md)"), symbol'Kywd'{}("RangeMap:Range")]
-  hooked-symbol LblRangeMap'Coln'choice{}(SortRangeMap{}) : SortKItem{} [function{}(), hook{}("RANGEMAP.choice"), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(682,20,682,116)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(krust-builtin://domains.md)"), symbol'Kywd'{}("RangeMap:choice")]
-  hooked-symbol LblRangeMap'Coln'find'Unds'range{}(SortRangeMap{}, SortKItem{}) : SortRange{} [function{}(), hook{}("RANGEMAP.find_range"), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(559,20,559,145)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(krust-builtin://domains.md)"), symbol'Kywd'{}("RangeMap:find_range")]
-  hooked-symbol LblRangeMap'Coln'lookup{}(SortRangeMap{}, SortKItem{}) : SortKItem{} [function{}(), hook{}("RANGEMAP.lookup"), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(538,20,538,120)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(krust-builtin://domains.md)"), symbol'Kywd'{}("RangeMap:lookup")]
-  hooked-symbol LblRangeMap'Coln'lookupOrDefault{}(SortRangeMap{}, SortKItem{}, SortKItem{}) : SortKItem{} [function{}(), functional{}(), hook{}("RANGEMAP.lookupOrDefault"), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(549,20,549,149)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(krust-builtin://domains.md)"), symbol'Kywd'{}("RangeMap:lookupOrDefault"), total{}()]
-  hooked-symbol LblRangeMap'Coln'update{}(SortRangeMap{}, SortRange{}, SortKItem{}) : SortRangeMap{} [function{}(), hook{}("RANGEMAP.updateRng"), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(569,23,569,153)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(krust-builtin://domains.md)"), symbol'Kywd'{}("RangeMap:update")]
-  hooked-symbol Lbl'Unds'-RangeMap'UndsUnds'RANGEMAP'Unds'RangeMap'Unds'RangeMap'Unds'RangeMap{}(SortRangeMap{}, SortRangeMap{}) : SortRangeMap{} [function{}(), functional{}(), hook{}("RANGEMAP.difference"), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(591,23,591,113)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(krust-builtin://domains.md)"), total{}()]
-  hooked-symbol Lbl'Unds-LT-Eqls'RangeMap'UndsUnds'RANGEMAP'Unds'Bool'Unds'RangeMap'Unds'RangeMap{}(SortRangeMap{}, SortRangeMap{}) : SortBool{} [function{}(), functional{}(), hook{}("RANGEMAP.inclusion"), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(671,19,671,107)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(krust-builtin://domains.md)"), total{}()]
-  hooked-symbol Lbl'Unds'RangeMap'Unds'{}(SortRangeMap{}, SortRangeMap{}) : SortRangeMap{} [element{}(Lbl'Unds'r'Pipe'-'-GT-Unds'{}()), function{}(), hook{}("RANGEMAP.concat"), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(508,23,508,196)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(krust-builtin://domains.md)"), symbol'Kywd'{}("_RangeMap_"), unit{}(Lbl'Stop'RangeMap{}())]
-  hooked-symbol Lbl'Unds'in'Unds'keys'LParUndsRParUnds'RANGEMAP'Unds'Bool'Unds'KItem'Unds'RangeMap{}(SortKItem{}, SortRangeMap{}) : SortBool{} [function{}(), functional{}(), hook{}("RANGEMAP.in_keys"), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(643,19,643,99)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(krust-builtin://domains.md)"), total{}()]
-  hooked-symbol Lbl'Unds'r'LSqBUnds-LT-'-undef'RSqB'{}(SortRangeMap{}, SortRange{}) : SortRangeMap{} [function{}(), hook{}("RANGEMAP.removeRng"), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(579,23,579,121)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(krust-builtin://domains.md)"), symbol'Kywd'{}("_r[_<-undef]")]
-  hooked-symbol Lbl'Unds'r'Pipe'-'-GT-Unds'{}(SortRange{}, SortKItem{}) : SortRangeMap{} [function{}(), hook{}("RANGEMAP.elementRng"), injective{}(), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(525,23,525,127)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(krust-builtin://domains.md)"), symbol'Kywd'{}("_r|->_")]
-  hooked-symbol Lblkeys'LParUndsRParUnds'RANGEMAP'Unds'Set'Unds'RangeMap{}(SortRangeMap{}) : SortSet{} [function{}(), functional{}(), hook{}("RANGEMAP.keys"), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(625,18,625,92)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(krust-builtin://domains.md)"), total{}()]
-  hooked-symbol Lblkeys'Unds'list'LParUndsRParUnds'RANGEMAP'Unds'List'Unds'RangeMap{}(SortRangeMap{}) : SortList{} [function{}(), hook{}("RANGEMAP.keys_list"), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(634,19,634,90)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(krust-builtin://domains.md)")]
-  hooked-symbol LblremoveAll'LParUndsCommUndsRParUnds'RANGEMAP'Unds'RangeMap'Unds'RangeMap'Unds'Set{}(SortRangeMap{}, SortSet{}) : SortRangeMap{} [function{}(), hook{}("RANGEMAP.removeAll"), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(616,23,616,95)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(krust-builtin://domains.md)")]
-  hooked-symbol LblsizeRangeMap{}(SortRangeMap{}) : SortInt{} [function{}(), functional{}(), hook{}("RANGEMAP.size"), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(660,18,660,114)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(krust-builtin://domains.md)"), symbol'Kywd'{}("sizeRangeMap"), total{}()]
-  hooked-symbol LblupdateRangeMap'LParUndsCommUndsRParUnds'RANGEMAP'Unds'RangeMap'Unds'RangeMap'Unds'RangeMap{}(SortRangeMap{}, SortRangeMap{}) : SortRangeMap{} [function{}(), functional{}(), hook{}("RANGEMAP.updateAll"), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(605,23,605,112)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(krust-builtin://domains.md)"), total{}()]
-  hooked-symbol Lblvalues'LParUndsRParUnds'RANGEMAP'Unds'List'Unds'RangeMap{}(SortRangeMap{}) : SortList{} [function{}(), hook{}("RANGEMAP.values"), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(652,19,652,87)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(krust-builtin://domains.md)")]
-  axiom{R} \equals{SortRangeMap{}, R} (Lbl'Unds'RangeMap'Unds'{}(Lbl'Unds'RangeMap'Unds'{}(K1:SortRangeMap{},K2:SortRangeMap{}),K3:SortRangeMap{}),Lbl'Unds'RangeMap'Unds'{}(K1:SortRangeMap{},Lbl'Unds'RangeMap'Unds'{}(K2:SortRangeMap{},K3:SortRangeMap{}))) [assoc{}()]
-  axiom{R}\equals{SortRangeMap{}, R} (Lbl'Unds'RangeMap'Unds'{}(K:SortRangeMap{},Lbl'Stop'RangeMap{}()),K:SortRangeMap{}) [unit{}()]
-  axiom{R}\equals{SortRangeMap{}, R} (Lbl'Unds'RangeMap'Unds'{}(Lbl'Stop'RangeMap{}(),K:SortRangeMap{}),K:SortRangeMap{}) [unit{}()]
+  hooked-sort SortRangeMap{}
+  [
+    concat{}(Lbl'Unds'RangeMap'Unds'{}()),
+    element{}(Lbl'Unds'r'Pipe'-'-GT-Unds'{}()),
+    hook{}("RANGEMAP.RangeMap"),
+    org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(493,3,493,44)"),
+    org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(krust-builtin://domains.md)"),
+    unit{}(Lbl'Stop'RangeMap{}())
+  ]
+  hooked-symbol Lbl'Stop'RangeMap{}() : SortRangeMap{}
+  [
+    function{}(),
+    functional{}(),
+    hook{}("RANGEMAP.unit"),
+    org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(516,23,516,116)"),
+    org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(krust-builtin://domains.md)"),
+    symbol'Kywd'{}(".RangeMap"),
+    total{}()
+  ]
+  symbol LblRangeMap'Coln'Range{}(SortKItem{}, SortKItem{}) : SortRange{}
+  [
+    constructor{}(),
+    functional{}(),
+    injective{}(),
+    org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(491,20,491,71)"),
+    org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(krust-builtin://domains.md)"),
+    symbol'Kywd'{}("RangeMap:Range")
+  ]
+  hooked-symbol LblRangeMap'Coln'choice{}(SortRangeMap{}) : SortKItem{}
+  [
+    function{}(),
+    hook{}("RANGEMAP.choice"),
+    org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(682,20,682,116)"),
+    org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(krust-builtin://domains.md)"),
+    symbol'Kywd'{}("RangeMap:choice")
+  ]
+  hooked-symbol LblRangeMap'Coln'find'Unds'range{}(SortRangeMap{}, SortKItem{}) : SortRange{}
+  [
+    function{}(),
+    hook{}("RANGEMAP.find_range"),
+    org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(559,20,559,145)"),
+    org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(krust-builtin://domains.md)"),
+    symbol'Kywd'{}("RangeMap:find_range")
+  ]
+  hooked-symbol LblRangeMap'Coln'lookup{}(SortRangeMap{}, SortKItem{}) : SortKItem{}
+  [
+    function{}(),
+    hook{}("RANGEMAP.lookup"),
+    org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(538,20,538,120)"),
+    org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(krust-builtin://domains.md)"),
+    symbol'Kywd'{}("RangeMap:lookup")
+  ]
+  hooked-symbol LblRangeMap'Coln'lookupOrDefault{}(SortRangeMap{}, SortKItem{}, SortKItem{}) : SortKItem{}
+  [
+    function{}(),
+    functional{}(),
+    hook{}("RANGEMAP.lookupOrDefault"),
+    org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(549,20,549,149)"),
+    org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(krust-builtin://domains.md)"),
+    symbol'Kywd'{}("RangeMap:lookupOrDefault"),
+    total{}()
+  ]
+  hooked-symbol LblRangeMap'Coln'update{}(SortRangeMap{}, SortRange{}, SortKItem{}) : SortRangeMap{}
+  [
+    function{}(),
+    hook{}("RANGEMAP.updateRng"),
+    org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(569,23,569,153)"),
+    org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(krust-builtin://domains.md)"),
+    symbol'Kywd'{}("RangeMap:update")
+  ]
+  hooked-symbol Lbl'Unds'-RangeMap'UndsUnds'RANGEMAP'Unds'RangeMap'Unds'RangeMap'Unds'RangeMap{}(
+    SortRangeMap{},
+    SortRangeMap{}
+  ) : SortRangeMap{}
+  [
+    function{}(),
+    functional{}(),
+    hook{}("RANGEMAP.difference"),
+    org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(591,23,591,113)"),
+    org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(krust-builtin://domains.md)"),
+    total{}()
+  ]
+  hooked-symbol Lbl'Unds-LT-Eqls'RangeMap'UndsUnds'RANGEMAP'Unds'Bool'Unds'RangeMap'Unds'RangeMap{}(
+    SortRangeMap{},
+    SortRangeMap{}
+  ) : SortBool{}
+  [
+    function{}(),
+    functional{}(),
+    hook{}("RANGEMAP.inclusion"),
+    org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(671,19,671,107)"),
+    org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(krust-builtin://domains.md)"),
+    total{}()
+  ]
+  hooked-symbol Lbl'Unds'RangeMap'Unds'{}(SortRangeMap{}, SortRangeMap{}) : SortRangeMap{}
+  [
+    element{}(Lbl'Unds'r'Pipe'-'-GT-Unds'{}()),
+    function{}(),
+    hook{}("RANGEMAP.concat"),
+    org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(508,23,508,196)"),
+    org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(krust-builtin://domains.md)"),
+    symbol'Kywd'{}("_RangeMap_"),
+    unit{}(Lbl'Stop'RangeMap{}())
+  ]
+  hooked-symbol Lbl'Unds'in'Unds'keys'LParUndsRParUnds'RANGEMAP'Unds'Bool'Unds'KItem'Unds'RangeMap{}(
+    SortKItem{},
+    SortRangeMap{}
+  ) : SortBool{}
+  [
+    function{}(),
+    functional{}(),
+    hook{}("RANGEMAP.in_keys"),
+    org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(643,19,643,99)"),
+    org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(krust-builtin://domains.md)"),
+    total{}()
+  ]
+  hooked-symbol Lbl'Unds'r'LSqBUnds-LT-'-undef'RSqB'{}(SortRangeMap{}, SortRange{}) : SortRangeMap{}
+  [
+    function{}(),
+    hook{}("RANGEMAP.removeRng"),
+    org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(579,23,579,121)"),
+    org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(krust-builtin://domains.md)"),
+    symbol'Kywd'{}("_r[_<-undef]")
+  ]
+  hooked-symbol Lbl'Unds'r'Pipe'-'-GT-Unds'{}(SortRange{}, SortKItem{}) : SortRangeMap{}
+  [
+    function{}(),
+    hook{}("RANGEMAP.elementRng"),
+    injective{}(),
+    org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(525,23,525,127)"),
+    org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(krust-builtin://domains.md)"),
+    symbol'Kywd'{}("_r|->_")
+  ]
+  hooked-symbol Lblkeys'LParUndsRParUnds'RANGEMAP'Unds'Set'Unds'RangeMap{}(SortRangeMap{}) : SortSet{}
+  [
+    function{}(),
+    functional{}(),
+    hook{}("RANGEMAP.keys"),
+    org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(625,18,625,92)"),
+    org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(krust-builtin://domains.md)"),
+    total{}()
+  ]
+  hooked-symbol Lblkeys'Unds'list'LParUndsRParUnds'RANGEMAP'Unds'List'Unds'RangeMap{}(
+    SortRangeMap{}
+  ) : SortList{}
+  [
+    function{}(),
+    hook{}("RANGEMAP.keys_list"),
+    org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(634,19,634,90)"),
+    org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(krust-builtin://domains.md)")
+  ]
+  hooked-symbol LblremoveAll'LParUndsCommUndsRParUnds'RANGEMAP'Unds'RangeMap'Unds'RangeMap'Unds'Set{}(
+    SortRangeMap{},
+    SortSet{}
+  ) : SortRangeMap{}
+  [
+    function{}(),
+    hook{}("RANGEMAP.removeAll"),
+    org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(616,23,616,95)"),
+    org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(krust-builtin://domains.md)")
+  ]
+  hooked-symbol LblsizeRangeMap{}(SortRangeMap{}) : SortInt{}
+  [
+    function{}(),
+    functional{}(),
+    hook{}("RANGEMAP.size"),
+    org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(660,18,660,114)"),
+    org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(krust-builtin://domains.md)"),
+    symbol'Kywd'{}("sizeRangeMap"),
+    total{}()
+  ]
+  hooked-symbol LblupdateRangeMap'LParUndsCommUndsRParUnds'RANGEMAP'Unds'RangeMap'Unds'RangeMap'Unds'RangeMap{}(
+    SortRangeMap{},
+    SortRangeMap{}
+  ) : SortRangeMap{}
+  [
+    function{}(),
+    functional{}(),
+    hook{}("RANGEMAP.updateAll"),
+    org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(605,23,605,112)"),
+    org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(krust-builtin://domains.md)"),
+    total{}()
+  ]
+  hooked-symbol Lblvalues'LParUndsRParUnds'RANGEMAP'Unds'List'Unds'RangeMap{}(SortRangeMap{}) : SortList{}
+  [
+    function{}(),
+    hook{}("RANGEMAP.values"),
+    org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(652,19,652,87)"),
+    org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(krust-builtin://domains.md)")
+  ]
+  axiom{R}
+    \equals{SortRangeMap{}, R}(
+      Lbl'Unds'RangeMap'Unds'{}(
+        Lbl'Unds'RangeMap'Unds'{}(K1:SortRangeMap{}, K2:SortRangeMap{}),
+        K3:SortRangeMap{}
+      ),
+      Lbl'Unds'RangeMap'Unds'{}(
+        K1:SortRangeMap{},
+        Lbl'Unds'RangeMap'Unds'{}(K2:SortRangeMap{}, K3:SortRangeMap{})
+      )
+    )
+    [assoc{}()]
+  axiom{R}
+    \equals{SortRangeMap{}, R}(
+      Lbl'Unds'RangeMap'Unds'{}(K:SortRangeMap{}, Lbl'Stop'RangeMap{}()),
+      K:SortRangeMap{}
+    )
+    [unit{}()]
+  axiom{R}
+    \equals{SortRangeMap{}, R}(
+      Lbl'Unds'RangeMap'Unds'{}(Lbl'Stop'RangeMap{}(), K:SortRangeMap{}),
+      K:SortRangeMap{}
+    )
+    [unit{}()]
 endmodule []
 module SET
   hooked-sort SortSet{}

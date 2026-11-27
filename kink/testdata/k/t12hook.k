@@ -20,13 +20,20 @@ module T12HOOK
   rule [alikeow]: alike(_, _) => 0 [owise]
   rule [square]: square(I) => done(alike(Int2Float(I *Int I, 53, 11), Int2Float(I, 53, 11) *Float Int2Float(I, 53, 11))) requires I ==Int 1
   rule [widen]: widen(I) => done(alike(Int2Float(I, 53, 11), roundFloat(Int2Float(I, 24, 8), 53, 11))) requires I ==Int 1
-  // GAP K1: `nan` and `negzero` build their zero as `1.0 -Float 1.0` (`Int2Float(I +Int 1, 53, 11)`
-  // is 1.0 at I = 0), which `fp.sub` under roundNearestTiesToEven fixes as +0.0 (domains.md 1570),
-  // where they converted `Int2Float(0, 53, 11)`, whose sign no text fixes (k-rust marks it
-  // `float-rounding`). +0.0 is the element that conversion picked, so each computation below is
-  // the element it was, in every model: `nan` compares the NaN of +0.0 over +0.0 with that of
-  // Infinity minus Infinity (one NaN per format), `negzero` the -0.0 of `fp.neg` with that of
-  // `fp.mul` of +0.0 and -1.0.
-  rule [nan]: nan(I) => done(alike((Int2Float(I +Int 1, 53, 11) -Float Int2Float(I +Int 1, 53, 11)) /Float (Int2Float(I +Int 1, 53, 11) -Float Int2Float(I +Int 1, 53, 11)), (Int2Float(I +Int 1, 53, 11) /Float (Int2Float(I +Int 1, 53, 11) -Float Int2Float(I +Int 1, 53, 11))) -Float (Int2Float(I +Int 1, 53, 11) /Float (Int2Float(I +Int 1, 53, 11) -Float Int2Float(I +Int 1, 53, 11))))) requires I ==Int 0
-  rule [negzero]: negzero(I) => done(alike(--Float (Int2Float(I +Int 1, 53, 11) -Float Int2Float(I +Int 1, 53, 11)), (Int2Float(I +Int 1, 53, 11) -Float Int2Float(I +Int 1, 53, 11)) *Float Int2Float(I -Int 1, 53, 11))) requires I ==Int 0
+  // `nan` and `negzero` compute every special value by one-format `*Float` and `-Float` on
+  // symbolic operands (`Int2Float(I +Int 1, 53, 11)` is 1.0 at I = 0), whose `smt-hook`s
+  // `fp.mul` and `fp.sub` under roundNearestTiesToEven fix them (domains.md 1565, 1570): the zero
+  // is `1.0 *Float 0.0`, +0.0, and the infinity `(1.0 *Float 1.0e200) *Float 1.0e200`, whose
+  // exact product (about 1.0e400) overflows to the positive infinity. `nan` compares the NaN of
+  // +0.0 times that infinity with that of the infinity minus itself (two invalid operations, so
+  // two NaNs, and a format has one NaN), `negzero` the -0.0 of `--Float` of binary64's +0.0
+  // (domains.md 1554: "`--Float 0.0` is negative zero") with that of `fp.mul` of +0.0 and -1.0.
+  // GAP K1 to floatrows: the zero was `1.0 -Float 1.0`, and `nan` divided by it (+0.0 over +0.0,
+  // and 1.0 over +0.0 for the infinity); since k-rust floatrows (`7d80343976`) a zero difference
+  // other than binary64's `0.0 -Float 0.0` (point zero-result-sign of
+  // `kk:t143-float-special-operands`, class `signed-zero`) and a quotient by a zero (point
+  // zero-divisor, class `outside-domain`) are marked, so both baselines were refused. Each
+  // computation below is the element it was, in every model.
+  rule [nan]: nan(I) => done(alike((Int2Float(I +Int 1, 53, 11) *Float 0.0) *Float ((Int2Float(I +Int 1, 53, 11) *Float 1.0e200) *Float 1.0e200), ((Int2Float(I +Int 1, 53, 11) *Float 1.0e200) *Float 1.0e200) -Float ((Int2Float(I +Int 1, 53, 11) *Float 1.0e200) *Float 1.0e200))) requires I ==Int 0
+  rule [negzero]: negzero(I) => done(alike(--Float (Int2Float(I +Int 1, 53, 11) *Float 0.0), (Int2Float(I +Int 1, 53, 11) *Float 0.0) *Float Int2Float(I -Int 1, 53, 11))) requires I ==Int 0
 endmodule

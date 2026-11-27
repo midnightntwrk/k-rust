@@ -299,6 +299,47 @@ impl Unifier<'_> {
                     Err(UnificationFailure::DifferentValues(left, right))
                 }
             }
+            (
+                TermKind::Injection {
+                    source: left_source,
+                    target: left_target,
+                    term: left_term,
+                },
+                TermKind::Injection {
+                    source: right_source,
+                    target: right_target,
+                    term: right_term,
+                },
+            ) if left_target == right_target
+                && (self
+                    .definition
+                    .is_cell_collection_of(right_source, left_source)
+                    || self
+                        .definition
+                        .is_cell_collection_of(left_source, right_source)) =>
+            {
+                // A cell below its collection (registry row `cell-below-its-collection`, decided
+                // `one-cell-collection`): the operand at the instance sort is the one-instance
+                // collection; where that collection is not built (a Map instance whose key no
+                // constructor shows) the equation is kept, not refuted.
+                let lifted = if self
+                    .definition
+                    .is_cell_collection_of(right_source, left_source)
+                {
+                    self.definition
+                        .one_instance_collection(right_source, left_term)
+                        .map(|lifted| (lifted, right_term.clone()))
+                } else {
+                    self.definition
+                        .one_instance_collection(left_source, right_term)
+                        .map(|lifted| (left_term.clone(), lifted))
+                };
+                match lifted {
+                    Some(pair) => self.pending.push_back(pair),
+                    None => self.equations.push((left, right)),
+                }
+                Ok(())
+            }
             (TermKind::Injection { .. }, TermKind::Injection { .. }) => {
                 match match_injection_equality(Some(self.definition.sort_graph()), &left, &right) {
                     Some(InjectionEquality::Direct(left, right))
@@ -309,7 +350,7 @@ impl Unifier<'_> {
                     Some(InjectionEquality::Distinct) | None => {
                         Err(UnificationFailure::DifferentSorts(left, right))
                     }
-                    Some(InjectionEquality::Unknown) => {
+                    Some(InjectionEquality::Unknown | InjectionEquality::Withheld) => {
                         self.equations.push((left, right));
                         Ok(())
                     }
