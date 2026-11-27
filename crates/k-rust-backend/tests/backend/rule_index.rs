@@ -750,7 +750,8 @@ fn every_rule_the_index_drops_fails_to_match_for_every_item_shape() {
 /// A `<T>` configuration whose `<k>` cells live in the values of a thread cell map, beside a
 /// second cell `KCell` slot that no rule reads, so that a subject can hold one more `<k>` cell
 /// without changing which rules match it. `on-b` rewrites a thread whose `<k>` head is `b`, at
-/// priority 40; `fallback` rewrites any state, at priority 50.
+/// priority 40; `fallback` rewrites any state, at priority 50. `SortKey` carries a hook the
+/// backend does not know: the thread keys are distinct values.
 fn thread_map_definition() -> BackendDefinition {
     let syntax = parse_definition(
         r#"[]
@@ -759,7 +760,7 @@ fn thread_map_definition() -> BackendDefinition {
           sort SortKItem{} []
           sort SortKCell{} []
           sort SortS{} []
-          sort SortKey{} [hasDomainValues{}()]
+          hooked-sort SortKey{} [hook{}("BOX.Box"), hasDomainValues{}()]
           sort SortThread{} []
           sort SortState{} []
           hooked-sort SortThreadMap{}

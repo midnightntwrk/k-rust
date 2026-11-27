@@ -6,6 +6,7 @@ module GROUND-CELL-SET
         [hook{}("SET.Set"), unit{}(setUnit{}()), element{}(setItem{}()), concat{}(setConcat{}())]
     sort SortState{} []
 
+    symbol v{}() : SortValue{} [functional{}(), no-evaluators{}()]
     symbol f{}(SortValue{}) : SortValue{}
         [anywhere{}(), functional{}(), injective{}(), no-evaluators{}()]
     symbol g{}(SortValue{}) : SortValue{}

@@ -1,11 +1,11 @@
 []
 module CELL-MAP-COVERAGE
-  sort SortInt{} [hasDomainValues{}()]
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
   sort SortExp{} []
   sort SortStmt{} []
   sort SortKItem{} []
   sort SortK{} []
-  sort SortKey{} [hasDomainValues{}()]
+  hooked-sort SortKey{} [hook{}("BOX.Box"), hasDomainValues{}()]
   sort SortThread{} []
   hooked-sort SortThreadMap{}
     [hook{}("MAP.Map"), unit{}(mapUnit{}()), element{}(mapItem{}()), concat{}(mapConcat{}())]

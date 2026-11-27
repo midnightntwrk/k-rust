@@ -67,6 +67,9 @@ use crate::support::{
 /// added later still and is left out, whatever its value: it counts the work, not the result.
 /// A rule's numbers (`RuleAttributes::numbers`, one line) were added after that and are left
 /// out: they restate the marks its rank was read from.
+/// A term node's hookless-literal mark (`hookless_literal` in its attributes, one line) was added
+/// after that. Its unmarked line is left out: no term these fixtures build holds a domain value
+/// of a sort without a hook, so it is `false` on every node; a marked node still moves the pin.
 fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
     let rendered = format!("{value:#?}")
         .lines()
@@ -75,7 +78,8 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                 && !line.trim().starts_with("numbers: RuleNumbers {")
                 && !matches!(
                     line.trim(),
-                    "state_matches: None,"
+                    "hookless_literal: false,"
+                        | "state_matches: None,"
                         | "stops: 0,"
                         | "stops: 1,"
                         | "arrivals: 0,"
@@ -123,14 +127,15 @@ impl SmtSolver for FixedSolver {
     }
 }
 
-/// `SortS` is hooked `STRING.String`: the tests read its literals of different texts as different
-/// values and each as one element, which a hookless sort's literals are only under a reading of
-/// kk:t440-hookless-token-dv.
+/// `SortS` carries a hook the backend does not know (`BOX.Box`): the tests read its literals of
+/// different texts as different values and each as one element, which a hookless sort's literals
+/// are only under a reading of kk:t440-hookless-token-dv. They are generic tokens, not strings, so
+/// no `STRING` hook applies to them and the solver sees each as an opaque constant.
 fn definition(axioms: &str) -> BackendDefinition {
     let source = format!(
         r#"[]
             module MAIN
-                hooked-sort SortS{{}} [hook{{}}("STRING.String"), hasDomainValues{{}}()]
+                hooked-sort SortS{{}} [hook{{}}("BOX.Box"), hasDomainValues{{}}()]
                 symbol wrap{{}}(SortS{{}}) : SortS{{}}
                     [function{{}}(), total{{}}(), injective{{}}(), no-evaluators{{}}()]
                 symbol injectiveFunction{{}}(SortS{{}}) : SortS{{}}
@@ -425,7 +430,10 @@ fn spawning_a_distinct_normalized_ground_cell_has_no_residual_inequality() {
 #[test]
 fn spawning_a_duplicate_ground_cell_reaches_an_open_point() {
     let definition = ground_cell_set_definition();
-    let value = r#"\dv{SortValue{}}("a")"#;
+    // A functional nullary value, not a hookless literal: the rule uses its `X` twice, which over
+    // a hookless literal rests on that literal denoting at most one element, a point met before
+    // the entry's.
+    let value = "v{}()";
     let subject = Pattern {
         term: internal_term(
             &definition,
@@ -1266,11 +1274,13 @@ fn concrete_disequality_does_not_invent_an_operand() {
     assert_eq!(fresh.next_index(), 0);
 }
 
+/// `SortS` carries a hook the backend does not know: the rule writes its literal as a value, an
+/// opaque constant to the solver.
 fn unresolved_function_rewrite_definition() -> BackendDefinition {
     let syntax = parse_definition(
         r#"[]
             module MAIN
-                sort SortS{} [hasDomainValues{}()]
+                hooked-sort SortS{} [hook{}("BOX.Box"), hasDomainValues{}()]
                 hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
                 symbol wrap{}(SortBool{}) : SortS{}
                     [function{}(), total{}(), injective{}(), no-evaluators{}()]
@@ -2332,12 +2342,14 @@ fn be08_s1_definition() -> BackendDefinition {
 /// The BE08 fixtures' definition. `dead` is declared `total` and its lemma's result is
 /// `\bottom`, so a step whose result applies it observes a contradicted claim: the captures of
 /// such steps hold its records, on the leaves that rest on them and on the result's list.
+///
+/// `SortString` is hooked `STRING.String`: its literals are the strings `IO.logString` writes.
 fn be08_portable_definition(rules: &str) -> BackendDefinition {
     let source = r#"[]
         module MAIN
             hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
             hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
-            sort SortString{} [hasDomainValues{}()]
+            hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
             sort SortIOError{} []
             sort SortIOInt{} []
             sort SortK{} []
@@ -4912,11 +4924,12 @@ fn a_request_spelled_like_a_mint_is_not_minted() {
     assert_eq!(encode_variable_name(&minted.name), "Ex-hX-b2");
 }
 
+/// `SortElement` carries a hook the backend does not know: its literals are distinct values.
 fn set_selection_definition() -> BackendDefinition {
     let syntax = parse_definition(
             r#"[]
             module MAIN
-                sort SortElement{} [hasDomainValues{}()]
+                hooked-sort SortElement{} [hook{}("BOX.Box"), hasDomainValues{}()]
                 hooked-sort SortSet{}
                     [hook{}("SET.Set"), unit{}(setUnit{}()), element{}(setItem{}()), concat{}(setConcat{}())]
                 sort SortState{} []
@@ -5035,12 +5048,14 @@ fn opaque_set_narrowing_definition() -> BackendDefinition {
         .expect("opaque Set definition should internalize")
 }
 
+/// The key and value sorts carry a hook the backend does not know: their literals are distinct
+/// values.
 fn map_selection_definition() -> BackendDefinition {
     let syntax = parse_definition(
             r#"[]
             module MAIN
-                sort SortKey{} [hasDomainValues{}()]
-                sort SortValue{} [hasDomainValues{}()]
+                hooked-sort SortKey{} [hook{}("BOX.Box"), hasDomainValues{}()]
+                hooked-sort SortValue{} [hook{}("BOX.Box"), hasDomainValues{}()]
                 hooked-sort SortMap{}
                     [hook{}("MAP.Map"), unit{}(mapUnit{}()), element{}(mapItem{}()), concat{}(mapConcat{}())]
                 sort SortState{} []
@@ -5071,12 +5086,14 @@ fn map_selection_definition() -> BackendDefinition {
 }
 
 #[cfg(feature = "z3")]
+/// The key and value sorts carry a hook the backend does not know: their literals are distinct
+/// values.
 fn closed_map_narrowing_definition() -> BackendDefinition {
     let syntax = parse_definition(
             r#"[]
             module MAIN
-                sort SortKey{} [hasDomainValues{}()]
-                sort SortValue{} [hasDomainValues{}()]
+                hooked-sort SortKey{} [hook{}("BOX.Box"), hasDomainValues{}()]
+                hooked-sort SortValue{} [hook{}("BOX.Box"), hasDomainValues{}()]
                 hooked-sort SortMap{}
                     [hook{}("MAP.Map"), unit{}(mapUnit{}()), element{}(mapItem{}()), concat{}(mapConcat{}())]
                 sort SortState{} []
@@ -5136,12 +5153,14 @@ fn closed_map_narrowing_definition() -> BackendDefinition {
 }
 
 #[cfg(feature = "z3")]
+/// The key and value sorts carry a hook the backend does not know: their literals are distinct
+/// values.
 fn symbolic_map_key_definition() -> BackendDefinition {
     let syntax = parse_definition(
             r#"[]
             module MAIN
-                sort SortKey{} [hasDomainValues{}()]
-                sort SortValue{} [hasDomainValues{}()]
+                hooked-sort SortKey{} [hook{}("BOX.Box"), hasDomainValues{}()]
+                hooked-sort SortValue{} [hook{}("BOX.Box"), hasDomainValues{}()]
                 hooked-sort SortMap{}
                     [hook{}("MAP.Map"), unit{}(mapUnit{}()), element{}(mapItem{}()), concat{}(mapConcat{}())]
                 sort SortState{} []

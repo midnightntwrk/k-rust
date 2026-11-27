@@ -25,14 +25,15 @@ use crate::support::{
     },
 };
 
-/// `SortS` is hooked `STRING.String`: the tests read its literals of different texts as different
-/// values and each as one element, which a hookless sort's literals are only under a reading of
-/// kk:t440-hookless-token-dv.
+/// `SortS` carries a hook the backend does not know (`BOX.Box`): the tests read its literals of
+/// different texts as different values and each as one element, which a hookless sort's literals
+/// are only under a reading of kk:t440-hookless-token-dv. They are generic tokens, not strings, so
+/// no `STRING` hook applies to them and the solver sees each as an opaque constant.
 fn definition(axioms: &str) -> BackendDefinition {
     let source = format!(
         r#"[]
             module MAIN
-                hooked-sort SortS{{}} [hook{{}}("STRING.String"), hasDomainValues{{}}()]
+                hooked-sort SortS{{}} [hook{{}}("BOX.Box"), hasDomainValues{{}}()]
                 hooked-sort SortBool{{}} [hook{{}}("BOOL.Bool"), hasDomainValues{{}}()]
                 symbol wrap{{}}(SortS{{}}) : SortS{{}}
                     [function{{}}(), total{{}}(), injective{{}}(), no-evaluators{{}}()]
@@ -391,11 +392,12 @@ fn separated_injection_equality_preserves_partial_definedness() {
     assert_ne!(result, Predicate::False);
 }
 
+/// `SortS` carries a hook the backend does not know: the equations write its literals as values.
 fn anywhere_cache_definition() -> BackendDefinition {
     let syntax = parse_definition(
         r#"[]
             module MAIN
-                sort SortS{} [hasDomainValues{}()]
+                hooked-sort SortS{} [hook{}("BOX.Box"), hasDomainValues{}()]
                 hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
                 symbol cached{}(SortBool{}) : SortS{}
                     [anywhere{}(), functional{}(), injective{}(), no-evaluators{}()]
@@ -2370,11 +2372,13 @@ fn hooked_symbol_whose_equations_do_not_apply_stays_unevaluated() {
     assert_eq!(result.term, input);
 }
 
+/// `SortS` carries a hook the backend does not know: the equation's literals are values, opaque
+/// constants to the solver.
 fn conditional_nullary_function() -> BackendDefinition {
     let syntax = parse_definition(
         r#"[]
             module MAIN
-                sort SortS{} [hasDomainValues{}()]
+                hooked-sort SortS{} [hook{}("BOX.Box"), hasDomainValues{}()]
                 symbol f{}() : SortS{} [function{}()]
                 axiom{R} \implies{R}(
                     \and{R}(
@@ -4534,11 +4538,12 @@ fn evaluates_function_equations_with_symbolic_map_selection() {
 /// is their disequality.
 #[test]
 fn a_map_binding_a_key_twice_simplifies_to_bottom_where_it_is_built() {
+    // The key and value sorts carry a hook the backend does not know: a literal is one value.
     let syntax = parse_definition(
             r#"[]
             module MAIN
-                sort SortKey{} [hasDomainValues{}()]
-                sort SortValue{} [hasDomainValues{}()]
+                hooked-sort SortKey{} [hook{}("BOX.Box"), hasDomainValues{}()]
+                hooked-sort SortValue{} [hook{}("BOX.Box"), hasDomainValues{}()]
                 hooked-sort SortMap{}
                     [hook{}("MAP.Map"), unit{}(mapUnit{}()), element{}(mapItem{}()), concat{}(mapConcat{}())]
                 hooked-symbol mapUnit{}() : SortMap{}
@@ -4782,9 +4787,10 @@ fn skips_equations_with_violated_concreteness_constraints() {
 
 #[test]
 fn concreteness_constraints_distinguish_parametric_sort_instances() {
+    // `SortS` carries a hook the backend does not know: the equations write its literals as values.
     let source = r#"[]
         module MAIN
-            sort SortS{} [hasDomainValues{}()]
+            hooked-sort SortS{} [hook{}("BOX.Box"), hasDomainValues{}()]
             sort SortA{} []
             sort SortB{} []
             sort SortM{W} []
@@ -4944,10 +4950,11 @@ fn applies_the_first_declared_same_priority_simplification_equation() {
 
 #[test]
 fn applies_the_first_declared_same_priority_function_equation() {
+    // `SortS` carries a hook the backend does not know: the equations write its literals as values.
     let syntax = parse_definition(
         r#"[]
             module MAIN
-                sort SortS{} [hasDomainValues{}()]
+                hooked-sort SortS{} [hook{}("BOX.Box"), hasDomainValues{}()]
                 symbol f{}() : SortS{} [function{}()]
                 axiom{R} \implies{R}(
                     \and{R}(\top{R}(), \top{R}()),
@@ -4979,10 +4986,11 @@ fn applies_the_first_declared_same_priority_function_equation() {
 
 #[test]
 fn applies_the_canonically_first_same_priority_predicate_equation() {
+    // `SortS` carries a hook the backend does not know: the equations write its literals as values.
     let syntax = parse_definition(
         r#"[]
             module MAIN
-                sort SortS{} [hasDomainValues{}()]
+                hooked-sort SortS{} [hook{}("BOX.Box"), hasDomainValues{}()]
                 symbol f{}(SortS{}) : SortS{} [function{}()]
                 axiom{R, Q} \implies{R}(
                     \top{R}(),
@@ -6945,10 +6953,11 @@ fn keep_partial_returns_the_reached_term_with_the_exhaustion_flag() {
 
 #[test]
 fn keep_partial_keeps_unsimplified_constraints_at_the_predicate_bound() {
+    // `SortS` carries a hook the backend does not know: the equations write its literals as values.
     let syntax = parse_definition(
         r#"[]
             module MAIN
-                sort SortS{} [hasDomainValues{}()]
+                hooked-sort SortS{} [hook{}("BOX.Box"), hasDomainValues{}()]
                 symbol p0{}(SortS{}) : SortS{} [function{}()]
                 symbol p1{}(SortS{}) : SortS{} [function{}()]
                 symbol p2{}(SortS{}) : SortS{} [function{}()]
@@ -9059,10 +9068,12 @@ fn ceil_and_predicate_equations_with_an_unbound_result_variable_are_not_used() {
 /// own axiom.
 #[test]
 fn a_condition_the_solver_leaves_undecided_carries_the_first_sentence_of_its_own_axiom() {
+    // `SortS` carries a hook the backend does not know: its literals are values, opaque
+    // constants to the solver.
     let syntax = parse_definition(
         r#"[]
             module MAIN
-                sort SortS{} [hasDomainValues{}()]
+                hooked-sort SortS{} [hook{}("BOX.Box"), hasDomainValues{}()]
                 sort SortP{} []
                 symbol pair{}(SortS{}, SortS{}) : SortP{}
                     [constructor{}(), functional{}(), injective{}()]
