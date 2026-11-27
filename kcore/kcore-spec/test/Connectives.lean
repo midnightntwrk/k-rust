@@ -374,12 +374,10 @@ end MlEqOrB
   `orSplit` and `andTermsCut`, both listed (`Parse.connReadings`): the steps in
   test/PredFixtures.lean (`RhsAnd.MlOrAnd`).
 - `f2-examples/mlempty` (e3-ml-lhs-empty-sort): `c(#Exists Y:Empty. a()) => b()` and
-  `e(_:Empty) #Or d() => b()`, Empty without a value: each axiom holds for every element of Empty,
-  so it states nothing where Empty has none, and a rule without the variable would step at `c(a)`
-  and `d`; read through `existsAsVariable` and `orSplit`, then refused `unheldVariable`, the
-  reader exhibiting no value of Empty (`Parse.exhibit?`).
-- `f2-examples/mlmixed` (e3-ml-lhs-mixed-sort): `e(_:Val) #Or f(_:Empty) => b()`: the rule of the
-  first disjunct does not hold the variable of Empty; refused whole, `unheldVariable`.
+  `e(_:Empty) #Or d() => b()`: Empty's declaration supplies an element in every model.
+  The rules read are c(a) => b, d => b, and e(y) => b for every y of Empty.
+- `f2-examples/mlmixed` (e3-ml-lhs-mixed-sort): `e(_:Val) #Or f(_:Empty) => b()`:
+  each disjunct gives a rule, using the other variable's declared sort to discharge its guard.
 - `f2-examples/mlrequnheld` (e3-ml-req-or-unheld): `go(X) => done requires X >Int 0 #Or Y >Int 2`:
   the rule of the first disjunct does not hold Y, of Int (a value: read without it); the rule of the
   second holds Y in its `requires` alone, a closed condition no variable of which the rest of the
@@ -411,8 +409,8 @@ mlbotf: [[bottomAsEnsures]]; []; read; unaccounted 0; uninduced 0; coreOK true
 mleqbotc: [[bottomAsEnsures]]; []; read; unaccounted 0; uninduced 0; coreOK true
 mleqbotn: [[bottomAsEnsures]]; []; read; unaccounted 0; uninduced 0; coreOK true
 mlorand: [[orSplit, andTermsCut]]; []; read; unaccounted 0; uninduced 0; coreOK true
-mlempty: [[orSplit], [existsAsVariable]]; []; unheldVariable Var'Unds'Gen0:Empty: a variable of the axiom that a rule read from it does not hold, of a sort of which the reader exhibits no value: the axiom holds for every element of the sort, so where the sort has none it states nothing while the rule would step, and Γ entails neither an element of the sort nor its emptiness (the text's sorted theory gives every sort an element, which Γ does not state)
-mlmixed: [[orSplit]]; []; unheldVariable Var'Unds'Gen1:Empty: a variable of the axiom that a rule read from it does not hold, of a sort of which the reader exhibits no value: the axiom holds for every element of the sort, so where the sort has none it states nothing while the rule would step, and Γ entails neither an element of the sort nor its emptiness (the text's sorted theory gives every sort an element, which Γ does not state)
+mlempty: [[orSplit], [existsAsVariable]]; []; read; unaccounted 0; uninduced 0; coreOK true
+mlmixed: [[orSplit]]; []; read; unaccounted 0; uninduced 0; coreOK true
 mlrequnheld: [[requiresOrSplit]]; []; read; unaccounted 0; uninduced 0; coreOK true
 mlvalue: [[orSplit], [orSplit], [existsAsVariable]]; []; read; unaccounted 0; uninduced 0; coreOK true
 mlreqor: [[requiresOrSplit]]; []; read; unaccounted 0; uninduced 0; coreOK true

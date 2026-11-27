@@ -5,7 +5,8 @@
   - `read`: `ok`, `read-error` (the KORE does not parse) or `refused` (the reader refuses it). A
     refused text carries `refusals`: each refusal's reason (`RefusalReason.name`), kind
     (`RefusalReason.kind`: `no-meaning`, `open` or `unsupported`) and ticket (`RefusalReason.ticket`),
-    as `kcore gen --refusals-json` prints them.
+    as `kcore gen --refusals-json` prints them. A proved function-bound conflict also carries
+    the specFull rejection. Its uncertified count is null because the reader produced no items.
   - `readings`: the finite readings `tieCheck` is run under, `Spec.lean`'s (`ReadingId`) and the
     conventions' (`ConvReading`). Default: `kk:t396-ctor-attribute-alone#no-confusion`, `kk:t397-functional-attribute-alone#functional-axiom`,
     `kk:t03-applied-rule-blocks#applied-blocks`, `kk:t396-ctor-attribute-alone#constructors-for-sort` (no placeholder, and one of the two t03
@@ -395,10 +396,11 @@ def run (Ks : List Key) (file : String) : IO Json := do
   match Parse.parse k with
   | .error r =>
     let rs := Parse.refusals k
-    let verdicts := if r.reason == .functionBoundConflict then
-      let reject := conflictJson .specFull
-      let verdict := Json.mkObj [("accepted", toJson false), ("uncertified", Json.null), ("reject", reject)]
-      [("accepted", toJson false), ("sound", verdict), ("complete", verdict), ("unsupported", Json.arr #[reject])]
+    let verdicts :=
+      if r.reason == .functionBoundConflict then
+        let reject := conflictJson .specFull
+        let verdict := Json.mkObj [("accepted", toJson false), ("uncertified", Json.null), ("reject", reject)]
+        [("accepted", toJson false), ("sound", verdict), ("complete", verdict), ("unsupported", Json.arr #[reject])]
       else []
     return Json.mkObj (base ++ verdicts ++ [("read", toJson "refused"), ("reason", toJson (r.toText.take 160).toString),
       ("refusals", Json.arr (rs.map fun r => Json.mkObj [("reason", toJson r.reason.name),

@@ -16,14 +16,17 @@ private abbrev varPat (i : Nat) : P := .evar ⟨i⟩
 /-- A unary equation at every integer, with top as its result and a trivial ensures. -/
 def equation (f : String) : P :=
   let pre := sAnd (sTop predSort) (sAnd (sIn intSort predSort (varPat 2) (varPat 3)) (sTop predSort))
+  let eq := sEquals intSort predSort (sym (.symbol f) ⬝ varPat 2) (sAnd (sTop intSort) (sTop intSort))
   guarded [sortGuard ⟨1⟩, (⟨2⟩ : EVar) ∈∈ inhOf intSort, (⟨3⟩ : EVar) ∈∈ inhOf intSort]
-    (sImp predSort pre (sEquals intSort predSort (sym (.symbol f) ⬝ (varPat 2)) (sAnd (sTop intSort) (sTop intSort))) ≡ inhOf predSort)
+    (sImp predSort pre eq ≡ inhOf predSort)
 
 /-- The bound on two results (variables 2 and 4) at the same integer argument (variable 3). -/
 def bound (f : String) : P :=
-  let app := sym (.symbol f) ⬝ (varPat 3)
-  guarded [sortGuard ⟨1⟩, (⟨2⟩ : EVar) ∈∈ inhOf intSort, (⟨3⟩ : EVar) ∈∈ inhOf intSort, (⟨4⟩ : EVar) ∈∈ inhOf intSort]
-    (sImp predSort (sAnd (sIn intSort predSort (varPat 2) app) (sIn intSort predSort (varPat 4) app)) (sEquals intSort predSort (varPat 2) (varPat 4)) ≡ inhOf predSort)
+  let app := sym (.symbol f) ⬝ varPat 3
+  let pre := sAnd (sIn intSort predSort (varPat 2) app) (sIn intSort predSort (varPat 4) app)
+  guarded [sortGuard ⟨1⟩, (⟨2⟩ : EVar) ∈∈ inhOf intSort,
+      (⟨3⟩ : EVar) ∈∈ inhOf intSort, (⟨4⟩ : EVar) ∈∈ inhOf intSort]
+    (sImp predSort pre (sEquals intSort predSort (varPat 2) (varPat 4)) ≡ inhOf predSort)
 
 private def topHead? (ax : Kore.Axiom) : Option String := do
   let .implies _ _ (.equals _ _ (.app f _ [_]) (.and _ [.top _, .top _])) := ax.pattern | none
@@ -33,6 +36,7 @@ private def topHead? (ax : Kore.Axiom) : Option String := do
 equation with a false premise, a symbol without the bound, or a sort merely named Int cannot
 supply this contradiction (kk:t306-eq-rhs-top-not, ruling (5)). -/
 def check (k : Kore.Definition) : Bool :=
+  (k.axiomDecls.any fun a => (topHead? a.ax).isSome) &&
   (Spec.eqSpec k).any fun row => (topHead? row.2).any fun f =>
     decide ((Spec.axiomItem k ⟨row.1, "kk:t12-eq-priority-owise", row.2⟩).pat = equation f) &&
     (Spec.symDecls k).any (fun d => d.name == f && Spec.hasFunctionBound d &&

@@ -8443,11 +8443,11 @@ def unheldRefusal (c : Semantics) (N : Names) (a : Kore.Axiom) : Option (Refusal
   match a.pattern with
   | .rewrites _ (.and _ [l, _]) _ => match l with
     | .exist .. => (unheldBinders l).findSome? fun x =>
-      let ok := N.cellText.any (declaresBinderSort · x.sort) || match N.sortOf? x.sort with
-        | some s => (exhibit? c s).isSome
+      let ok := match N.sortOf? x.sort with
+        | some s => N.cellText.any (declaresBinderSort · x.sort) || (exhibit? c s).isSome
         | none => false
       if ok then none else some (.unheldVariable,
-        s!"{x.var.ident.name}:{((sortName? x.sort).getD "?")}: the split rule drops this variable, whose sort has neither a nullary declaration nor an exhibited value")
+        s!"{x.var.ident.name}:{((sortName? x.sort).getD "?")}: the split rule drops this variable without a recognised sort and evidence that its carrier is inhabited")
     | _ => none
   | _ => none
 

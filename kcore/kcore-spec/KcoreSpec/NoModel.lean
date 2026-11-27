@@ -367,9 +367,13 @@ The declaration's bound equates them, contradicting integer literal distinctness
 theorem check_noModel {k : Kore.Definition} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
     (h : check k = true) (hI : I ⊧ᴵP Spec.specFull k) : False := by
   simp only [check, List.any_eq_true, Option.any_eq_true, Bool.and_eq_true, decide_eq_true_eq] at h
-  obtain ⟨row, hi, f, _, ⟨⟨⟨he, ⟨d, hd, ⟨_, hf⟩, hb⟩⟩, hs⟩, ⟨_, ht, rfl⟩⟩⟩ := h
-  have eqLaw : I ⊧ᴵ equation f := he ▸ ConstructorEquationConflict.eqPat_sound hI hi
-  have boundLaw : I ⊧ᴵ bound f := hb ▸ hI _ (Spec.specFull_functionBound hd hf)
+  obtain ⟨_, row, hi, f, _, ⟨⟨⟨he, ⟨d, hd, ⟨_, hf⟩, hb⟩⟩, hs⟩, ⟨_, ht, rfl⟩⟩⟩ := h
+  have eqLaw : I ⊧ᴵ equation f := by
+    rw [← he]
+    exact ConstructorEquationConflict.eqPat_sound hI hi
+  have boundLaw : I ⊧ᴵ bound f := by
+    rw [← hb]
+    exact hI _ (Spec.specFull_functionBound hd hf)
   have hD := defOK_of (sat_definedness (sat_empty hI))
   have hc := ceilLaw hI
   obtain ⟨σ, hS, hσ⟩ := carrier hI (show literalSortDeclared k "Int" = true from hs)
