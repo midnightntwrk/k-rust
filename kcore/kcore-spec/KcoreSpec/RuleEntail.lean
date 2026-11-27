@@ -1,6 +1,6 @@
 import KcoreSpec.RhsEntail
 import KcoreSpec.RuleResult
-import KcoreSpec.RulePredicate
+import KcoreSpec.RuleCompetitor
 import KcoreSpec.RuleRequirement
 import KcoreSpec.TieEXReadB
 
@@ -102,12 +102,15 @@ private def reindexed (r : Rewrite) (env : List (EVar × EVar)) (base : Nat) : R
   ⟨reindex env base r.guards, reindex env base r.sort, reindex env base r.lhs, reindex env base r.rhs⟩
 
 private def strongerLeft (k : Kore.Definition) (s t : Rewrite) :=
-  s.sort == t.sort && (s.rhs == t.rhs || (RuleResult.readCut? k t.sort t.rhs).any (fun d => s.rhs == d.written)) && (s.guards == (⊤ : P) || renLe acFuel [] [] t.guards s.guards) &&
+  s.sort == t.sort &&
+    (s.rhs == t.rhs || (RuleResult.readCut? k t.sort t.rhs).any (fun d => s.rhs == d.written)) &&
+    (s.guards == (⊤ : P) || renLe acFuel [] [] t.guards s.guards) &&
     (let gs := RuleInclusion.facts t.guards
      let fs := (t.rhs,s.rhs) :: (gs ++ RuleInclusion.facts t.lhs ++ RuleMembership.cuts k t.sort gs t.lhs ++
        RulePredicate.liftedFacts k gs t.sort t.lhs s.lhs)
      (conjOps acFuel s.lhs).all fun q =>
-       RuleInclusion.included acFuel fs t.lhs q || RuleRequirement.follows k t.lhs q)
+       RuleInclusion.included acFuel fs t.lhs q || RuleRequirement.follows k t.lhs q ||
+         RuleCompetitor.excludes k gs t.sort q)
 
 private theorem strongerLeft_sound {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
     {k : Kore.Definition} (hI : I ⊧ᴵP Spec.specFull k) {s t : Rewrite}
@@ -135,7 +138,7 @@ private theorem strongerLeft_sound {M : Type} [Inhabited M] {I : Interpretation 
   have lhs : s.lhs.interpret I e v := by
     apply (conjOps_interp v _ _).mpr
     intro q hq
-    rcases hl q hq with hinc | hreq
+    rcases hl q hq with (hinc | hreq) | hexc
     · apply RuleInclusion.included_sound (fs := _) (e := e) _ _ hinc v hleft
       intro a b hm
       rcases List.mem_cons.mp hm with hres | hm
@@ -147,6 +150,7 @@ private theorem strongerLeft_sound {M : Type} [Inhabited M] {I : Interpretation 
       · exact (List.mem_append.mp hmem).elim (gs a b ·) (RuleInclusion.facts_sound hd hleft a b ·)
       · exact RuleMembership.cuts_sound hI gs hv hleft a b hcut
     · exact RuleRequirement.follows_sound hI hreq e v hleft
+    · exact RuleCompetitor.excludes_sound hI gs hexc hv
   obtain ⟨a,b,hnext,hrhs,hab⟩ := interp_app.mp ((interp_sImp.mp ((ax v).mpr (hS ▸ hv))).2 lhs)
   exact interp_app.mpr ⟨a,b,hnext,(res b).mpr hrhs,hab⟩
 
@@ -156,6 +160,13 @@ private def sourceMatch (k : Kore.Definition) (s t : Rewrite) : Bool :=
   (assignments vs (sortedVars s)).any fun env =>
     let r := reindexed s env base
     strongerLeft k r t && renEqB s.pat r.pat
+
+private theorem sourceMatch_sound {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
+    {k : Kore.Definition} (hI : I ⊧ᴵP Spec.specFull k) {q t : Rewrite}
+    (hm : sourceMatch k q t = true) (hq : I ⊧ᴵ q.pat) : I ⊧ᴵ t.pat := by
+  simp only [sourceMatch, List.any_eq_true, Bool.and_eq_true] at hm
+  obtain ⟨_, _, ok, eq⟩ := hm
+  exact strongerLeft_sound hI ok ((renEqB_sat eq).mp hq)
 
 private def specializeTrue (r : Rewrite) (x : EVar) (b : String) : Rewrite :=
   let point := RuleRequirement.truePoint b
@@ -216,17 +227,13 @@ private theorem writtenRule_sound {M : Type} [Inhabited M] {I : Interpretation K
     exact .inl (.inl (.inl (.inl (.inl (.inl (List.mem_map.mpr ⟨_, hmem, rfl⟩))))))
   have hsrc : I ⊧ᴵ s.pat := rewrite?_pat hs ▸
     hI _ (.inl (.inl ⟨_, List.mem_append_right _ hc, rfl⟩))
-  have transfer (q : Rewrite) (hm : sourceMatch k q t = true) (hq : I ⊧ᴵ q.pat) : I ⊧ᴵ t.pat := by
-    simp only [sourceMatch, List.any_eq_true, Bool.and_eq_true] at hm
-    obtain ⟨_, _, ok, eq⟩ := hm
-    exact strongerLeft_sound hI ok ((renEqB_sat eq).mp hq)
   rcases Bool.or_eq_true_iff.mp how with hm | htrue
-  · exact transfer s hm hsrc
+  · exact sourceMatch_sound hI hm hsrc
   · obtain ⟨⟨x,S⟩, _, hm⟩ := List.any_eq_true.mp htrue
     dsimp only at hm
     split at hm <;> try contradiction
     obtain ⟨⟨hd,hb⟩, hsp⟩ := (by simpa only [Bool.and_eq_true] using hm)
-    exact transfer _ hsp (specializeTrue_sound hI hd hb s x hsrc)
+    exact sourceMatch_sound hI hsp (specializeTrue_sound hI hd hb s x hsrc)
 
 /-- Move a sorted existential conjunct to a fresh universally guarded rule variable.
 The other conjuncts and the successor must be independent of that variable. -/
@@ -278,7 +285,7 @@ private def open? : P → Option OpenWitness
 private def openedRule (k : Kore.Definition) (t : Rewrite) : Bool :=
   (conjOps acFuel t.lhs).any fun p => (open? p).any fun w => w.valid t && writtenRule k (w.rule t)
 
-/-- Certify an impossible guard or a strengthening of a settled rule’s left side. -/
+/-- Certify a rewrite from an impossible guard or a settled sentence with compatible guards, match and successor. -/
 def ruleEntailed (k : Kore.Definition) (it : Item) : Bool :=
   it.rule == "T-axiom" && (rewrite? it.pat).any fun r => impossible k r.lhs || writtenRule k r || openedRule k r
 
@@ -300,5 +307,38 @@ theorem ruleEntailed_sound {M : Type} [Inhabited M] {I : Interpretation KoreAML.
   apply (interp_equal (defOK_of fun x => hI _ (.inl (.inr ⟨x, rfl⟩)))).mpr
   intro v
   exact interp_sImp.trans ⟨And.left, fun hv => ⟨hv, fun hl => (impossible_empty hI hi e v hl).elim⟩⟩
+
+/-- Candidate restricted rule sentences. The caller must certify the premise against its
+selected readings before using it. -/
+def competingPremises (k : Kore.Definition) (it : Item) : List P :=
+  if it.rule != "T-axiom" then [] else
+  match rewrite? it.pat with
+  | none => []
+  | some t =>
+    let rs := Spec.rules k
+    rs.flatMap fun r => if Spec.noCompetitor rs r then [] else
+      [Spec.AppReading.appliedBlocks, .undefinedRhs].filterMap fun reading => do
+        let ax ← Spec.ruleAxiom? rs reading r
+        let p := (sourceItem k r.ad.index ax).pat
+        let s ← rewrite? p
+        if sourceMatch k s t then some p else none
+
+theorem competingPremises_sound {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
+    {k : Kore.Definition} (hI : I ⊧ᴵP Spec.specFull k) {it : Item} {p : P}
+    (h : p ∈ competingPremises k it) (hp : I ⊧ᴵ p) : I ⊧ᴵ it.pat := by
+  unfold competingPremises at h
+  split at h <;> try contradiction
+  split at h <;> try contradiction
+  rename_i t ht
+  obtain ⟨r,_,h⟩ := List.mem_flatMap.mp h
+  split at h <;> try contradiction
+  obtain ⟨reading,_,h⟩ := List.mem_filterMap.mp h
+  simp only [bind, Option.bind_eq_some_iff] at h
+  obtain ⟨ax, _, s, hs, h⟩ := h
+  split at h <;> try contradiction
+  rename_i ok
+  cases h
+  rw [← rewrite?_pat ht]
+  exact sourceMatch_sound hI ok (rewrite?_pat hs ▸ hp)
 
 end KCore.RuleEntail

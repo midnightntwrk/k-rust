@@ -11,7 +11,7 @@ def test (s c : String) (p : P) (b : Bool) := sEquals (named s) (named c) p (lit
 /-- The true witness restricted to its carrier. -/
 def truePoint (s : String) : P := sAnd (literal s true) (inhOf (named s))
 
-private def operands (p : P) : Option (String × String × P) := do
+def operands (p : P) : Option (String × String × P) := do
   let (.application (.application (.application (.symbol .ceil) (.symbol (.sort s))) (.symbol (.sort c))) n, _) ← notParts p | none
   let (iffPat, _) ← notParts n
   let (imp, _) ← conjParts iffPat
