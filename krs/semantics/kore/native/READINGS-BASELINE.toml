@@ -89,7 +89,6 @@ strict = false
 "kk:t172-find-out-of-range#rest" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t173-string2base-sign/string2base-radix-off-range#no-value" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t173-string2base-sign/string2base-radix-off-range#rest" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t173-string2base-sign/string2base-sign#rest" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t173-string2base-sign/string2base-sign#signed" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t174-chr-off-range#no-value" = { status = "uncovered", waits_on = "H24" }
 "kk:t174-chr-off-range#rest" = { status = "uncovered", waits_on = "H24" }
@@ -248,18 +247,12 @@ strict = false
 "kk:t461-bytes-string-char-map#rest" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t464-total-attribute-alone#at-least-one" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t464-total-attribute-alone#states-nothing" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t466-string-int-conversions-off-syntax/base2string-leading-zeros#no-leading-zeros" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t466-string-int-conversions-off-syntax/base2string-leading-zeros#rest" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t466-string-int-conversions-off-syntax/base2string-letter-case#lowercase" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t466-string-int-conversions-off-syntax/base2string-letter-case#rest" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t466-string-int-conversions-off-syntax/base2string-negative#rest" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t466-string-int-conversions-off-syntax/base2string-negative#signed" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t466-string-int-conversions-off-syntax/base2string-radix-off-range#no-value" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t466-string-int-conversions-off-syntax/base2string-radix-off-range#rest" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t466-string-int-conversions-off-syntax/int2string-leading-zeros#no-leading-zeros" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t466-string-int-conversions-off-syntax/int2string-leading-zeros#rest" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t466-string-int-conversions-off-syntax/string2base-empty#no-value" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t466-string-int-conversions-off-syntax/string2base-empty#rest" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t466-string-int-conversions-off-syntax/string2base-off-digits#no-value" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t466-string-int-conversions-off-syntax/string2base-off-digits#rest" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t466-string-int-conversions-off-syntax/string2int-off-syntax#no-value" = { status = "uncovered", waits_on = "MUTCOV" }
