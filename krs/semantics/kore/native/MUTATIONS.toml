@@ -180,8 +180,8 @@ id = "declaration-scope-unchecked"
 misunderstanding = "a symbol sentence's argument and result sorts need no declaration in its module's scope (definition condition 2b off)"
   [[mutation.edit]]
   file = "kore.k"
-  find = "=> modCheck(declsUndeclared(So, Ss), C &&C checkPatterns(names(So, Sy), patternsOf(Ss)), aliasesFail(names(So, Sy), Ss))"
-  replace = "=> modCheck(false, C &&C checkPatterns(names(So, Sy), patternsOf(Ss)), aliasesFail(names(So, Sy), Ss))"
+  find = "=> modCheck(declsUndeclared(So, Ss), C &&C checkPatterns(names(So, Sy), axiomPatternsOf(Ss)) &&C aliasBodiesCheck(names(So, Sy), Ss), aliasesFail(names(So, Sy), Ss))"
+  replace = "=> modCheck(false, C &&C checkPatterns(names(So, Sy), axiomPatternsOf(Ss)) &&C aliasBodiesCheck(names(So, Sy), Ss), aliasesFail(names(So, Sy), Ss))"
 
 [[mutation]]
 id = "undeclared-use-unchecked"
@@ -200,8 +200,8 @@ id = "alias-unchecked"
 misunderstanding = "an alias sentence's left side and right side are not checked against its declaration (definition conditions 4a to 4d off)"
   [[mutation.edit]]
   file = "kore.k"
-  find = "=> modCheck(declsUndeclared(So, Ss), C &&C checkPatterns(names(So, Sy), patternsOf(Ss)), aliasesFail(names(So, Sy), Ss))"
-  replace = "=> modCheck(declsUndeclared(So, Ss), C &&C checkPatterns(names(So, Sy), patternsOf(Ss)), false)"
+  find = "=> modCheck(declsUndeclared(So, Ss), C &&C checkPatterns(names(So, Sy), axiomPatternsOf(Ss)) &&C aliasBodiesCheck(names(So, Sy), Ss), aliasesFail(names(So, Sy), Ss))"
+  replace = "=> modCheck(declsUndeclared(So, Ss), C &&C checkPatterns(names(So, Sy), axiomPatternsOf(Ss)) &&C aliasBodiesCheck(names(So, Sy), Ss), false)"
 
 # --- the theory of a valid text (t413) -------------------------------------------------------
 

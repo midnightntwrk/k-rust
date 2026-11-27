@@ -551,7 +551,7 @@ module KORE-NATIVE
     => sig(So, Sy[F <- sym(Vs, As, R, true)], Ax, C)
   rule readSentence(alias `kore'Head`(F:KoreSymbolId, Vs:KoreSortVars) ( As:KoreSorts ) : R:KoreSort where _:KoreApp := _:KorePattern _:KoreAttrs,
                     sig(So, Sy, Ax, C))
-    => sig(So, Sy[F <- ali(Vs, As, R)], Ax, C &&C partial(ticketAlias()))
+    => sig(So, Sy[F <- ali(Vs, As, R)], Ax, C)   // KK-ALIAS: an alias sentence alone does not bear (section 15)
   rule readSentence(axiom { Vs:KoreSortVars } P:KorePattern As:KoreAttrs, sig(So, Sy, Ax, C))
     => sig(So, Sy, Ax ListItem(axiom { Vs } P As), C)
   rule readSentence(`kore'Claim`(_:KoreSortVars, _:KorePattern, _:KoreAttrs), sig(So, Sy, Ax, C))
@@ -605,7 +605,7 @@ module KORE-NATIVE
               checkModules(Mm, Ms))
   rule checkModule(Ss:KoreSentences, scope(_, _, C, L)) => checkModuleSig(Ss, readSentences(L, sig(.Map, .Map, .List, C)))
   rule checkModuleSig(Ss:KoreSentences, sig(So, Sy, _, C))
-    => modCheck(declsUndeclared(So, Ss), C &&C checkPatterns(names(So, Sy), patternsOf(Ss)), aliasesFail(names(So, Sy), Ss))
+    => modCheck(declsUndeclared(So, Ss), C &&C checkPatterns(names(So, Sy), axiomPatternsOf(Ss)) &&C aliasBodiesCheck(names(So, Sy), Ss), aliasesFail(names(So, Sy), Ss))
   rule andMod(modCheck(B1, C1, A1), modCheck(B2, C2, A2)) => modCheck(B1 orBool B2, C1 &&C C2, A1 orBool A2)
 
   // ---------------------------------------------------------------- 7. alias sentences (kk:t419)
@@ -615,8 +615,8 @@ module KORE-NATIVE
   //   4b  m is n, and each Xi is of the sort Ai;
   //   4c  P is of sort R (that P is a valid pattern is 5 and 6);
   //   4d  every variable free in P, by name and sort, is one of the Xi.
-  // An element and a set variable are both variables. Where P's sort is not read (\mu, \nu, a
-  // string, sugar), 4c is not decided; the alias is not read in slice 1 either.
+  // An element and a set variable are both variables. Where a sort in P is not read (\mu, \nu, a
+  // string, sugar), 4c is not decided: KK-VALIDITY-UNDECIDED-4C (aliasBodiesCheck, 15).
 
   syntax Bool ::= aliasesFail(Names, KoreSentences)     [function, total, symbol(aliasesFail)]
                 | aliasFails(Names, KoreSentence)        [function, total, symbol(aliasFails)]
@@ -691,7 +691,7 @@ module KORE-NATIVE
   // pattern whose sort this definition does not read is unsorted, and an operand that is unsorted
   // is compared with nothing. The parts of a failing pattern are still checked, so that an
   // undeclared name inside an ill pattern is found. A sort variable is not looked up. An alias
-  // applied is checked as a symbol is, and is not read in slice 1 (ticketAlias, section 10).
+  // applied is checked as a symbol is, and is read by its meaning (KK-ALIAS, section 15).
   //
   // sortOf(Ns, P) is sorted(S, C): P is of sort S, and C is the verdict on its parts; or
   // unsorted(C): P's sort is not read, C failing or partial. Ns holds the sorts and the symbols
@@ -766,7 +766,7 @@ module KORE-NATIVE
   rule declSort(Ns, sym(Vs:KoreSortVars, As:KoreSorts, R:KoreSort, _), Ss:KoreSorts, Ps)
     => instSort(Ns, instOf(Vs, Ss, .Map), As, R, Ps)
   rule declSort(Ns, ali(Vs:KoreSortVars, As:KoreSorts, R:KoreSort), Ss:KoreSorts, Ps)
-    => withCheck(instSort(Ns, instOf(Vs, Ss, .Map), As, R, Ps), partial(ticketAlias()))
+    => instSort(Ns, instOf(Vs, Ss, .Map), As, R, Ps)   // KK-ALIAS: read by its meaning (section 15)
   rule instSort(Ns, paramCount, _, _, Ps) => unsorted(ill &&C checkAll(Ns, Ps))              // 1a
   rule instSort(Ns, theta(Th), As:KoreSorts, R:KoreSort, Ps)
     => sorted(substSort(Th, R), argCount(As, Ps) &&C argSorts(Ns, Th, As, Ps))
@@ -881,14 +881,14 @@ module KORE-NATIVE
   // kk:t462-requested-module-absent where no construct ticket stands beside it.
 
   syntax KItem ::= read(Scope, Check)  [symbol(read)]
-                 | judge(Sig, Check)   [symbol(judge)]
+                 | judge(Sig, Check, Map) [symbol(judge)]   // KK-ALIAS: the alias definitions in scope (section 15)
                  | verdict(Check, List) [symbol(verdict)]
 
-  rule <k> read(scope(_, X, C, L), Cm) => judge(readSentences(L, sig(.Map, .Map, .List, C)), Cm) </k>
+  rule <k> read(scope(_, X, C, L), Cm) => judge(readSentences(L, sig(.Map, .Map, .List, C)), Cm, aliasDefs(L)) </k>
        <missing> _ => X </missing>
        <attrs> _ => sortAttrs(L, symAttrs(L)) </attrs>
 
-  rule <k> judge(sig(So, Sy, Ax, C), Cm) => verdict(C &&C Cm, Ax) </k>
+  rule <k> judge(sig(So, Sy, Ax, C), Cm, Ad) => aliasRead(axiomsRead(names(So, Sy), Ad, Ax), C &&C Cm, Ad) </k>
        <sorts> _ => So </sorts>
        <symbols> _ => Sy </symbols>
 
@@ -3166,7 +3166,7 @@ module KORE-NATIVE
   syntax String ::= ticketFixpoint()  [function, total, symbol(ticketFixpoint)]   // \mu, \nu
                   | ticketAssoc()     [function, total, symbol(ticketAssoc)]      // \left-assoc, \right-assoc
                   | ticketString()    [function, total, symbol(ticketString)]     // a string literal as a pattern
-                  | ticketAlias()     [function, total, symbol(ticketAlias)]      // an alias sentence, or an alias applied
+                  | ticketAlias()     [function, total, symbol(ticketAlias)]      // an alias at the head of assoc sugar (KK-ALIAS: section 15, with -REC and -CAPTURE)
                   | ticketClaim()     [function, total, symbol(ticketClaim)]      // a claim sentence
                   | ticketSortVar()   [function, total, symbol(ticketSortVar)]    // a rewrite axiom whose sort holds a sort variable
                   | ticketAttr()      [function, total, symbol(ticketAttr)]       // a rule attribute not read (unreadNum, section 1)
@@ -4426,5 +4426,361 @@ module KORE-NATIVE
   rule readingsMap(`kore'App`(_:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => hypsMap(patList(Ps), .Map)
   rule hypsMap(.List, Sg) => Sg
   rule hypsMap(ListItem(S:KoreString) L, Sg) => hypsMap(L, withParam(Sg, hypParam(unquote(kstring(S))), hypReading(unquote(kstring(S)))))
+
+  // ================================================================ 15. aliases, read by their meaning (KK-ALIAS; its section 12 on its own branch)
+  //
+  // k-rust-a8's ruling (KK-ALIAS): kore.k reads an alias application by its KORE meaning, the
+  // alias's right side with the arguments in place of the parameters, and an alias that no run
+  // reaches does not bear. The meaning is kk:t224-all-path-alias reason (2): an alias sentence
+  // defines the alias's application by := as its pattern, whose only free variables are the
+  // declared ones (kore-syntax.md:270-271, 310-314), so an application denotes that pattern with
+  // the arguments in place of the left side's variables; and kk:t480-alias-sort-instance: an
+  // application g{S1, ..., Sk}(phi1, ..., phin) of g{V1, ..., Vk} denotes the right side at the
+  // instance where each Vi is Si (every sort P writes, its variables' and binders' sorts included,
+  // replaced at once as in "sort parameters" above), with each free occurrence of each Xi replaced
+  // by phii. The arguments are not instantiated: a sort variable of the axiom stays free even
+  // where it has a parameter's name (as there).
+  //
+  // Two kinds of failure (k-rust-a8's ruling, KK-ALIAS-2):
+  //   Validity, eager: a fault anywhere refuses the whole text, in validity order, read or not
+  //     (checkModules: an alias's right side counts for kk:t417, kk:t412 and kk:t419 whether or not
+  //     it is applied). Where a sort in the right side is not read (\mu, \nu, a string, sugar), 4c
+  //     (kk:t419) is not decided and the text may be invalid: KK-VALIDITY-UNDECIDED-4C, whether
+  //     or not the alias is applied (aliasBodiesCheck). An alias sentence alone adds nothing else
+  //     to the verdict (readSentence); an alias applied is checked as a symbol is (declSort).
+  //   kore.k's expansion limits, lazy: met only in the axioms a run reads and in the start.
+  //     KK-WAVE0-S2-ALIAS-CAPTURE  a binder of the right side binds a name free in an argument, so
+  //                                the replacement could capture it; no renaming is done here, and
+  //                                the test is conservative (any binder of such a name, in the
+  //                                right side being instantiated);
+  //     KK-WAVE0-S2-ALIAS          an alias at the head of \left-assoc or \right-assoc, sugar no
+  //                                reader here expands (ticketAlias, section 10).
+  //     Where. Every axiom of $MODULE's scope is expanded (axiomsRead, before the axioms are
+  //     classified, so that an axiom written through an alias is classified by its meaning), and
+  //     the start (startExp, before stepFrom reads it). An axiom whose expansion stops has no known
+  //     meaning, so it is shown unread only by what it writes: a rewrite axiom written
+  //     \rewrites{S'}(..), S' with no sort variable, is a rule at S' (kk:t02-step-successors (2)),
+  //     and where S' is not the start's sort it is no rule and no competitor of the run; it is left
+  //     out and its ticket does not bear (lazyRead). Any other stopped axiom bears: one whose head
+  //     is an alias may be a rule at the start's sort, and a stated axiom may be an equation or a
+  //     fact the run reads (an over-approximation: an unsupported answer, never a wrong end). The
+  //     start bears always. The lazy class holds only axioms stopped by an expansion ticket
+  //     (CAPTURE, the sugar head); an axiom stopped by a validity ticket (4C, decided in
+  //     checkModules before any axiom is expanded) or by REC (axiomRead tests recReached before the
+  //     lazy case) is never lazy, whatever its sort (k-rust-a8, KK-ALIAS-2).
+  //   KK-WAVE0-S2-ALIAS-REC: an alias applied inside its own expansion, directly or through
+  //     another alias. The text is valid (kk:t417 (2): the alias is declared in scope where its
+  //     right side applies it), and what such an application denotes is kk:t481-recursive-alias's
+  //     open point. Under its reading undefined an axiom applying it gives no theory, under
+  //     least-fixpoint a theory, so it bears wherever an axiom of $MODULE's scope applies it, read
+  //     or not; a recursive alias that no axiom applies changes no axiom under either reading and
+  //     does not bear. A stopped axiom's ticket may hide its recursion (a lesser ticket met first),
+  //     so recursion is decided from the right sides alone (recReached).
+  //   Each ticket that bears is folded into the reader's verdict by &&C (the lesser ticket), so the
+  //   answer does not depend on the order of axioms or arguments.
+  //   An application with another number of sort parameters or arguments than its declaration is
+  //     refused before the theory is read (kk:t412: declSort, instSort, argCount), and at the start
+  //     answers KK-WAVE0-L2 as before (startExp leaves a start with a validity fault as written, and
+  //     sortChecked answers it). The expansion's own case for it is ticketUnbuilt, which no valid
+  //     text reaches.
+  syntax String ::= ticketAliasRec()     [function, total, symbol(ticketAliasRec)]       // a recursive alias applied
+                  | ticketAliasCapture() [function, total, symbol(ticketAliasCapture)]   // a binder of the right side over an argument's free name
+                  | ticketValidity4c()   [function, total, symbol(ticketValidity4c)]     // 4c undecided: a sort of an alias's right side not read
+  rule ticketAliasRec()     => "KK-WAVE0-S2-ALIAS-REC"
+  rule ticketAliasCapture() => "KK-WAVE0-S2-ALIAS-CAPTURE"
+  // Named outside the KK-WAVE0 family, so that by String order (&&C) it comes before every
+  // construct ticket: a text whose validity is undecided may have no theory to read constructs of.
+  rule ticketValidity4c()   => "KK-VALIDITY-UNDECIDED-4C"
+
+  // The alias definitions in scope, by name: the declared sort parameters, the left side's
+  // variables and the right side.
+  syntax AliasDef ::= aliasDef(KoreSortVars, KorePatterns, KorePattern) [symbol(aliasDef)]
+  syntax Map ::= aliasDefs(List) [function, total, symbol(aliasDefs)]   // a List of KoreSentence
+  rule aliasDefs(.List) => .Map
+  rule aliasDefs(ListItem(alias `kore'Head`(F:KoreSymbolId, Vs:KoreSortVars) ( _:KoreSorts ) : _:KoreSort where `kore'App`(_:KoreSymbolId, _:KoreSorts, Xs:KorePatterns) := P:KorePattern _:KoreAttrs) L)
+    => aliasDefs(L)[F <- aliasDef(Vs, Xs, P)]
+  rule aliasDefs(ListItem(_) L) => aliasDefs(L) [owise]
+
+  // The validity of a module's patterns (checkModuleSig): every axiom's and claim's as before, and
+  // each alias's right side for its validity alone: a fault refuses, and a sort in it not read (a
+  // construct's ticket there) leaves 4c undecided, KK-VALIDITY-UNDECIDED-4C, applied or not.
+  syntax List ::= axiomPatternsOf(KoreSentences) [function, total, symbol(axiomPatternsOf)]
+  rule axiomPatternsOf(.KoreSentences) => .List
+  rule axiomPatternsOf(axiom { _:KoreSortVars } P:KorePattern _:KoreAttrs Ss:KoreSentences)
+    => ListItem(P) axiomPatternsOf(Ss)
+  rule axiomPatternsOf(`kore'Claim`(_:KoreSortVars, P:KorePattern, _:KoreAttrs) Ss:KoreSentences)
+    => ListItem(P) axiomPatternsOf(Ss)
+  rule axiomPatternsOf(_:KoreSentence Ss:KoreSentences) => axiomPatternsOf(Ss) [owise]
+
+  syntax Check ::= aliasBodiesCheck(Names, KoreSentences) [function, total, symbol(aliasBodiesCheck)]
+                 | bodyCheck(SortOf)                      [function, total, symbol(bodyCheck)]
+                 | validity4c(Check)                      [function, total, symbol(validity4c)]
+                 | constructsOf(Check)                    [function, total, symbol(constructsOf)]
+  rule aliasBodiesCheck(_, .KoreSentences) => pass
+  rule aliasBodiesCheck(Ns, alias _:KoreHead ( _:KoreSorts ) : _:KoreSort where _:KoreApp := P:KorePattern _:KoreAttrs Ss:KoreSentences)
+    => bodyCheck(sortOf(Ns, P)) &&C aliasBodiesCheck(Ns, Ss)
+  rule aliasBodiesCheck(Ns, _:KoreSentence Ss:KoreSentences) => aliasBodiesCheck(Ns, Ss) [owise]
+  rule bodyCheck(sorted(_, C)) => validity4c(C)
+  rule bodyCheck(unsorted(C)) => validity4c(C &&C partial(ticketValidity4c()))   // P's own sort not read
+  rule validity4c(partial(_)) => partial(ticketValidity4c())
+  rule validity4c(C) => C [owise]
+  // An expanded pattern of a valid text is valid (each argument is of its parameter's sort at the
+  // instance); a fault there is no case any rule builds.
+  rule constructsOf(undeclared) => partial(ticketUnbuilt())
+  rule constructsOf(ill) => partial(ticketUnbuilt())
+  rule constructsOf(C) => C [owise]
+
+  // The axioms of $MODULE's scope with every alias application read (judge), the verdict on what
+  // the expansion met that bears whatever the run reads, and the stopped rewrite axioms whose
+  // tickets bear only where the run reads them (lazyStop); a text with no alias in scope is read as
+  // before.
+  syntax LazyStop ::= lazyStop(KoreSort, String) [symbol(lazyStop)]   // a rule's written sort, its ticket
+  syntax AxExp ::= axExp(List, Check, List) [symbol(axExp)]
+  syntax AxExp ::= axiomsRead(Names, Map, List)                      [function, total, symbol(axiomsRead)]
+                 | expandAxioms(Names, Map, List, List, Check, List) [function, total, symbol(expandAxioms)]   // .., the axioms left, those read, .., the lazy stops
+                 | axiomRead(Names, Map, KoreSentence, Exp, List, List, Check, List) [function, total, symbol(axiomRead)]
+  rule axiomsRead(_, Ad, Ax) => axExp(Ax, pass, .List) requires Ad ==K .Map
+  rule axiomsRead(Ns, Ad, Ax) => expandAxioms(Ns, Ad, Ax, .List, pass, .List) requires Ad =/=K .Map
+  rule expandAxioms(_, _, .List, D, C, Z) => axExp(D, C, Z)
+  rule expandAxioms(Ns, Ad, ListItem(axiom { Vs:KoreSortVars } P:KorePattern As:KoreAttrs) L, D, C, Z)
+    => axiomRead(Ns, Ad, axiom { Vs } P As, expand(Ad, .Set, .Map, .Map, .Set, P), L, D, C, Z)
+  rule expandAxioms(Ns, Ad, ListItem(S) L, D, C, Z) => expandAxioms(Ns, Ad, L, D ListItem(S), C, Z) [owise]
+  rule axiomRead(Ns, Ad, axiom { Vs:KoreSortVars } P:KorePattern As:KoreAttrs, expd(Q:KorePattern), L, D, C, Z)
+    => expandAxioms(Ns, Ad, L, D ListItem(axiom { Vs } Q As), C, Z)
+    requires Q ==K P
+  rule axiomRead(Ns, Ad, axiom { Vs:KoreSortVars } P:KorePattern As:KoreAttrs, expd(Q:KorePattern), L, D, C, Z)
+    => expandAxioms(Ns, Ad, L, D ListItem(axiom { Vs } Q As), C &&C constructsOf(checkAny(Ns, Q)), Z)
+    requires Q =/=K P
+  // A stopped axiom: a recursive alias reached bears (t481); else a written rewrite axiom at a sort
+  // with no sort variable is left out, its ticket lazy; else the ticket bears.
+  rule axiomRead(Ns, Ad, axiom { Vs:KoreSortVars } P:KorePattern As:KoreAttrs, expStop(_), L, D, C, Z)
+    => expandAxioms(Ns, Ad, L, D ListItem(axiom { Vs } P As), C &&C partial(ticketAliasRec()), Z)
+    requires recReached(Ad, P)
+  rule axiomRead(Ns, Ad, axiom { _:KoreSortVars } \rewrites { S:KoreSort } ( P1:KorePattern , P2:KorePattern ) _:KoreAttrs, expStop(T), L, D, C, Z)
+    => expandAxioms(Ns, Ad, L, D, C, Z ListItem(lazyStop(S, T)))
+    requires sortVarsOf(S) ==K .Set
+     andBool notBool recReached(Ad, \rewrites { S } ( P1 , P2 ))
+  rule axiomRead(Ns, Ad, axiom { Vs:KoreSortVars } P:KorePattern As:KoreAttrs, expStop(T), L, D, C, Z)
+    => expandAxioms(Ns, Ad, L, D ListItem(axiom { Vs } P As), C &&C partial(T), Z)
+    requires notBool recReached(Ad, P) andBool notBool lazyForm(P)
+  rule axiomRead(Ns, Ad, S:KoreSentence, _, L, D, C, Z) => expandAxioms(Ns, Ad, L, D ListItem(S), C, Z) [owise]
+  syntax Bool ::= lazyForm(KorePattern) [function, total, symbol(lazyForm)]
+  rule lazyForm(\rewrites { S:KoreSort } ( _:KorePattern , _:KorePattern )) => sortVarsOf(S) ==K .Set
+  rule lazyForm(_) => false [owise]
+
+  // Then the start, where it has no validity fault (one that has is answered by sortChecked, as
+  // before); then the verdict, as before KK-ALIAS, with the lazy stops the run reads.
+  syntax KItem ::= aliasRead(AxExp, Check, Map)       [symbol(aliasRead)]
+                 | startRead(Exp, Check, List, List)  [symbol(startRead)]
+  rule <k> aliasRead(axExp(Ax, Cx, Z), C, Ad) => startRead(startExp(names(So, Sy), Ad, P), C &&C Cx, Ax, Z) </k>
+       <start> P:KorePattern </start>
+       <sorts> So </sorts>
+       <symbols> Sy </symbols>
+  rule <k> startRead(expd(P:KorePattern), C, Ax, Z) => verdict(C &&C lazyRead(sortOf(names(So, Sy), P), Z), Ax) </k>
+       <start> _ => P </start>
+       <sorts> So </sorts>
+       <symbols> Sy </symbols>
+  rule <k> startRead(expStop(T), C, Ax, _) => verdict(C &&C partial(T), Ax) </k>
+
+  // The lazy stops the run reads: those at the start's sort S, the one sort of every term the step
+  // reaches, where the rules of S are read (prepare, t02 (2)). A start whose sort is not read, or
+  // that has a validity fault, leaves the rules' reading unknown here: every stop bears.
+  syntax Check ::= lazyRead(SortOf, List) [function, total, symbol(lazyRead)]
+                 | stopsAt(KoreSort, List) [function, total, symbol(stopsAt)]
+                 | stopsAll(List)          [function, total, symbol(stopsAll)]
+  rule lazyRead(sorted(S:KoreSort, C), Z) => stopsAt(S, Z) requires notBool faulty(C)
+  rule lazyRead(_, Z) => stopsAll(Z) [owise]
+  rule stopsAt(_, .List) => pass
+  rule stopsAt(S:KoreSort, ListItem(lazyStop(S2:KoreSort, T)) Z) => partial(T) &&C stopsAt(S, Z) requires S2 ==K S
+  rule stopsAt(S:KoreSort, ListItem(_) Z) => stopsAt(S, Z) [owise]
+  rule stopsAll(.List) => pass
+  rule stopsAll(ListItem(lazyStop(_, T)) Z) => partial(T) &&C stopsAll(Z)
+  rule stopsAll(ListItem(_) Z) => stopsAll(Z) [owise]
+
+  // Recursion from the right sides alone: an alias reached from P (applied in P, or in the right
+  // side of one reached; at the head of sugar too) that is reached again from its own right side.
+  // The graph is finite, so the walk ends; an expansion of P is endless exactly where this holds.
+  syntax List ::= appliedIn(Map, KorePattern)       [function, total, symbol(appliedIn)]   // KoreSymbolId items
+                | appliedAll(Map, List)             [function, total, symbol(appliedAll)]
+                | aliasHere(Map, KoreSymbolId)      [function, total, symbol(aliasHere)]
+                | rightApplied(Map, KoreSymbolId)   [function, total, symbol(rightApplied)]
+                | defApplied(Map, AliasDef)         [function, total, symbol(defApplied)]
+                | reach(Map, List, Set, List)       [function, total, symbol(reach)]       // .., to visit, seen, reached in order
+  syntax Bool ::= recReached(Map, KorePattern)      [function, total, symbol(recReached)]
+                | recAmong(Map, List)               [function, total, symbol(recAmong)]
+  rule appliedIn(Ad, `kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => aliasHere(Ad, F) appliedAll(Ad, patList(Ps))
+  rule appliedIn(Ad, \left-assoc { } ( `kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns) )) => aliasHere(Ad, F) appliedAll(Ad, patList(Ps))
+  rule appliedIn(Ad, \right-assoc { } ( `kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns) )) => aliasHere(Ad, F) appliedAll(Ad, patList(Ps))
+  rule appliedIn(Ad, P:KorePattern) => appliedAll(Ad, subPatterns(P)) [owise]
+  rule appliedAll(_, .List) => .List
+  rule appliedAll(Ad, ListItem(P:KorePattern) L) => appliedIn(Ad, P) appliedAll(Ad, L)
+  rule appliedAll(Ad, ListItem(_) L) => appliedAll(Ad, L) [owise]
+  rule aliasHere(Ad, F:KoreSymbolId) => ListItem(F) requires F in_keys(Ad)
+  rule aliasHere(Ad, F:KoreSymbolId) => .List requires notBool F in_keys(Ad)
+  rule rightApplied(Ad, F:KoreSymbolId) => defApplied(Ad, {Ad[F]}:>AliasDef) requires F in_keys(Ad)
+  rule rightApplied(Ad, F:KoreSymbolId) => .List requires notBool F in_keys(Ad)
+  rule defApplied(Ad, aliasDef(_, _, P:KorePattern)) => appliedIn(Ad, P)
+  rule reach(_, .List, _, Out) => Out
+  rule reach(Ad, ListItem(F) Ws, Sn, Out) => reach(Ad, Ws, Sn, Out) requires F in Sn
+  rule reach(Ad, ListItem(F:KoreSymbolId) Ws, Sn, Out) => reach(Ad, Ws rightApplied(Ad, F), Sn SetItem(F), Out ListItem(F))
+    requires notBool F in Sn
+  rule reach(Ad, ListItem(_) Ws, Sn, Out) => reach(Ad, Ws, Sn, Out) [owise]
+  rule recReached(Ad, P:KorePattern) => recAmong(Ad, reach(Ad, appliedIn(Ad, P), .Set, .List))
+  rule recAmong(_, .List) => false
+  rule recAmong(Ad, ListItem(F:KoreSymbolId) L) => F in listSet(reach(Ad, rightApplied(Ad, F), .Set, .List)) orBool recAmong(Ad, L)
+  rule recAmong(Ad, ListItem(_) L) => recAmong(Ad, L) [owise]
+
+  syntax Exp ::= startExp(Names, Map, KorePattern) [function, total, symbol(startExp)]
+  syntax Bool ::= faulty(Check) [function, total, symbol(faulty)]
+  rule faulty(undeclared) => true
+  rule faulty(ill) => true
+  rule faulty(_) => false [owise]
+  rule startExp(_, Ad, P:KorePattern) => expd(P) requires Ad ==K .Map
+  rule startExp(Ns, Ad, P:KorePattern) => expd(P) requires Ad =/=K .Map andBool faulty(checkAny(Ns, P))
+  rule startExp(Ns, Ad, P:KorePattern) => expand(Ad, .Set, .Map, .Map, .Set, P)
+    requires Ad =/=K .Map andBool notBool faulty(checkAny(Ns, P))
+
+  // The expansion. expand(Ad, Vi, Th, Sb, Fn, P): Ad the alias definitions; Vi the aliases whose
+  // right sides P lies in; Th the instance of the sort parameters of the innermost one (.Map
+  // outside any); Sb its parameters' names, free here, to their arguments, each already read;
+  // Fn the names free in those arguments. A pattern with no alias applied is rebuilt as written.
+  syntax Exp  ::= expd(KorePattern) [symbol(expd)]
+                | expStop(String)   [symbol(expStop)]
+  syntax Exps ::= expl(List)        [symbol(expl)]       // KorePattern items
+                | expsStop(String)  [symbol(expsStop)]
+  syntax Bind ::= binds(Map, Set)   [symbol(binds)]
+                | "bindCount"       [symbol(bindCount)]
+  syntax Exp  ::= expand(Map, Set, Map, Map, Set, KorePattern)         [function, total, symbol(expand)]
+                | expandAt(Map, Set, Map, Map, Set, VarAt, KorePattern) [function, total, symbol(expandAt)]
+                | aliasExp(Map, Set, KoreSymbolId, KoreSorts, Exps)     [function, total, symbol(aliasExp)]
+                | bodyOf(Map, Set, AliasDef, KoreSorts, List)           [function, total, symbol(bodyOf)]
+                | bodyAt(Map, Set, Inst, Bind, KorePattern)             [function, total, symbol(bodyAt)]
+                | rebuild(KorePattern, Map, Exps)                       [function, total, symbol(rebuild)]
+  syntax Exps ::= expandAll(Map, Set, Map, Map, Set, List)              [function, total, symbol(expandAll)]
+                | expCons(Exp, Exps)                                    [function, total, symbol(expCons)]
+  syntax Bind ::= paramsOf(List, List, Map, Set)                        [function, total, symbol(paramsOf)]
+                | paramAt(VarAt, KorePattern, List, List, Map, Set)     [function, total, symbol(paramAt)]
+  syntax String ::= lesserTicket(String, String)                        [function, total, symbol(lesserTicket)]
+  syntax KorePatterns ::= toPats(List)                                  [function, total, symbol(toPats)]
+
+  rule expand(Ad, Vi, Th, Sb, Fn, P:KorePattern) => expandAt(Ad, Vi, Th, Sb, Fn, varAt(P), P)
+
+  // A variable: a parameter's free occurrence is its argument; any other is kept, at its sort's
+  // instance.
+  rule expandAt(_, _, _, Sb, _, isVar(X:KItem, _), _) => expd({Sb[X]}:>KorePattern)
+    requires X in_keys(Sb)
+  rule expandAt(_, _, Th, Sb, _, isVar(X:KItem, _), `kore'ElemVar`(N:KoreId, S:KoreSort))
+    => expd(`kore'ElemVar`(N, substSort(Th, S)))
+    requires notBool X in_keys(Sb)
+  rule expandAt(_, _, Th, Sb, _, isVar(X:KItem, _), `kore'SetVar`(N:KoreSetVarId, S:KoreSort))
+    => expd(`kore'SetVar`(N, substSort(Th, S)))
+    requires notBool X in_keys(Sb)
+  // A binder: the parameter of its name is bound below it; a name free in an argument is not
+  // bound there (no capture).
+  rule expandAt(_, _, _, _, Fn, bindsVar(X:KItem, _), _) => expStop(ticketAliasCapture())
+    requires X in Fn
+  rule expandAt(Ad, Vi, Th, Sb, Fn, bindsVar(X:KItem, _), P:KorePattern)
+    => rebuild(P, Th, expandAll(Ad, Vi, Th, Sb[X <- undef], Fn, subPatterns(P)))
+    requires notBool X in Fn
+  // An alias applied: its arguments first, at the sort parameters' instance here.
+  rule expandAt(Ad, Vi, Th, Sb, Fn, notVar, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns))
+    => aliasExp(Ad, Vi, F, substSorts(Th, Ss), expandAll(Ad, Vi, Th, Sb, Fn, patList(Ps)))
+    requires F in_keys(Ad)
+  rule expandAt(Ad, _, _, _, _, notVar, \left-assoc { } ( `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns) ))
+    => expStop(ticketAlias())
+    requires F in_keys(Ad)
+  rule expandAt(Ad, _, _, _, _, notVar, \right-assoc { } ( `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns) ))
+    => expStop(ticketAlias())
+    requires F in_keys(Ad)
+  rule expandAt(Ad, Vi, Th, Sb, Fn, _, P:KorePattern)
+    => rebuild(P, Th, expandAll(Ad, Vi, Th, Sb, Fn, subPatterns(P)))
+    [owise]
+
+  // The right side at the instance, its parameters bound to the arguments; inside it the alias
+  // itself is being read (Vi), so an application of it there is recursion.
+  rule aliasExp(_, _, _, _, expsStop(T)) => expStop(T)
+  rule aliasExp(_, Vi, F:KoreSymbolId, _, expl(_)) => expStop(ticketAliasRec())
+    requires F in Vi
+  rule aliasExp(Ad, Vi, F:KoreSymbolId, Ss:KoreSorts, expl(As)) => bodyOf(Ad, Vi SetItem(F), {Ad[F]}:>AliasDef, Ss, As)
+    requires notBool F in Vi andBool F in_keys(Ad)
+  rule aliasExp(_, _, _, _, _) => expStop(ticketUnbuilt()) [owise]
+  rule bodyOf(Ad, Vi, aliasDef(Vs:KoreSortVars, Xs:KorePatterns, P:KorePattern), Ss:KoreSorts, As)
+    => bodyAt(Ad, Vi, instOf(Vs, Ss, .Map), paramsOf(patList(Xs), As, .Map, .Set), P)
+  rule bodyAt(Ad, Vi, theta(Th), binds(Sb, Fn), P:KorePattern) => expand(Ad, Vi, Th, Sb, Fn, P)
+  rule bodyAt(_, _, _, _, _) => expStop(ticketUnbuilt()) [owise]   // another number: kk:t412 refuses first
+  rule paramsOf(.List, .List, Sb, Fn) => binds(Sb, Fn)
+  rule paramsOf(ListItem(X:KorePattern) Xs, ListItem(A:KorePattern) As, Sb, Fn) => paramAt(varAt(X), A, Xs, As, Sb, Fn)
+  rule paramsOf(_, _, _, _) => bindCount [owise]
+  rule paramAt(isVar(N:KItem, _), A:KorePattern, Xs, As, Sb, Fn) => paramsOf(Xs, As, Sb[N <- A], Fn |Set freeNames(A, .Set))
+  rule paramAt(_, _, _, _, _, _) => bindCount [owise]   // a left side that is no variable: kk:t419 refuses first
+
+  rule expandAll(_, _, _, _, _, .List) => expl(.List)
+  rule expandAll(Ad, Vi, Th, Sb, Fn, ListItem(P:KorePattern) L)
+    => expCons(expand(Ad, Vi, Th, Sb, Fn, P), expandAll(Ad, Vi, Th, Sb, Fn, L))
+  rule expandAll(_, _, _, _, _, _) => expsStop(ticketUnbuilt()) [owise]
+  rule expCons(expd(P:KorePattern), expl(L)) => expl(ListItem(P) L)
+  rule expCons(expd(_), expsStop(T)) => expsStop(T)
+  rule expCons(expStop(T), expl(_)) => expsStop(T)
+  rule expCons(expStop(T1), expsStop(T2)) => expsStop(lesserTicket(T1, T2))
+  rule lesserTicket(T1, T2) => T1 requires notBool T2 <String T1
+  rule lesserTicket(T1, T2) => T2 requires T2 <String T1
+  rule toPats(.List) => .KorePatterns
+  rule toPats(ListItem(P:KorePattern) L) => `kore'Patterns`(P, toPats(L))
+  rule toPats(ListItem(_) L) => toPats(L) [owise]
+
+  // Each form rebuilt from its operands read, its sorts at the instance Th.
+  rule rebuild(_, _, expsStop(T)) => expStop(T)
+  rule rebuild(S:KoreString, _, expl(.List)) => expd(S)
+  rule rebuild(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), Th, expl(L))
+    => expd(`kore'App`(F, substSorts(Th, Ss), toPats(L)))
+  rule rebuild(\top { S:KoreSort } ( ), Th, expl(.List)) => expd(\top { substSort(Th, S) } ( ))
+  rule rebuild(\bottom { S:KoreSort } ( ), Th, expl(.List)) => expd(\bottom { substSort(Th, S) } ( ))
+  rule rebuild(\not { S:KoreSort } ( _:KorePattern ), Th, expl(ListItem(P:KorePattern)))
+    => expd(\not { substSort(Th, S) } ( P ))
+  rule rebuild(\and { S:KoreSort } ( _:KorePatterns ), Th, expl(L)) => expd(\and { substSort(Th, S) } ( toPats(L) ))
+  rule rebuild(\or { S:KoreSort } ( _:KorePatterns ), Th, expl(L)) => expd(\or { substSort(Th, S) } ( toPats(L) ))
+  rule rebuild(\implies { S:KoreSort } ( _:KorePattern , _:KorePattern ), Th, expl(ListItem(P:KorePattern) ListItem(Q:KorePattern)))
+    => expd(\implies { substSort(Th, S) } ( P , Q ))
+  rule rebuild(\iff { S:KoreSort } ( _:KorePattern , _:KorePattern ), Th, expl(ListItem(P:KorePattern) ListItem(Q:KorePattern)))
+    => expd(\iff { substSort(Th, S) } ( P , Q ))
+  rule rebuild(\exists { S:KoreSort } ( `kore'ElemVar`(X:KoreId, T:KoreSort) , _:KorePattern ), Th, expl(ListItem(P:KorePattern)))
+    => expd(\exists { substSort(Th, S) } ( `kore'ElemVar`(X, substSort(Th, T)) , P ))
+  rule rebuild(\forall { S:KoreSort } ( `kore'ElemVar`(X:KoreId, T:KoreSort) , _:KorePattern ), Th, expl(ListItem(P:KorePattern)))
+    => expd(\forall { substSort(Th, S) } ( `kore'ElemVar`(X, substSort(Th, T)) , P ))
+  rule rebuild(\mu { } ( `kore'SetVar`(X:KoreSetVarId, T:KoreSort) , _:KorePattern ), Th, expl(ListItem(P:KorePattern)))
+    => expd(\mu { } ( `kore'SetVar`(X, substSort(Th, T)) , P ))
+  rule rebuild(\nu { } ( `kore'SetVar`(X:KoreSetVarId, T:KoreSort) , _:KorePattern ), Th, expl(ListItem(P:KorePattern)))
+    => expd(\nu { } ( `kore'SetVar`(X, substSort(Th, T)) , P ))
+  rule rebuild(\ceil { S1:KoreSort , S2:KoreSort } ( _:KorePattern ), Th, expl(ListItem(P:KorePattern)))
+    => expd(\ceil { substSort(Th, S1) , substSort(Th, S2) } ( P ))
+  rule rebuild(\floor { S1:KoreSort , S2:KoreSort } ( _:KorePattern ), Th, expl(ListItem(P:KorePattern)))
+    => expd(\floor { substSort(Th, S1) , substSort(Th, S2) } ( P ))
+  rule rebuild(\equals { S1:KoreSort , S2:KoreSort } ( _:KorePattern , _:KorePattern ), Th, expl(ListItem(P:KorePattern) ListItem(Q:KorePattern)))
+    => expd(\equals { substSort(Th, S1) , substSort(Th, S2) } ( P , Q ))
+  rule rebuild(\in { S1:KoreSort , S2:KoreSort } ( _:KorePattern , _:KorePattern ), Th, expl(ListItem(P:KorePattern) ListItem(Q:KorePattern)))
+    => expd(\in { substSort(Th, S1) , substSort(Th, S2) } ( P , Q ))
+  rule rebuild(\next { S:KoreSort } ( _:KorePattern ), Th, expl(ListItem(P:KorePattern)))
+    => expd(\next { substSort(Th, S) } ( P ))
+  rule rebuild(\rewrites { S:KoreSort } ( _:KorePattern , _:KorePattern ), Th, expl(ListItem(P:KorePattern) ListItem(Q:KorePattern)))
+    => expd(\rewrites { substSort(Th, S) } ( P , Q ))
+  rule rebuild(\dv { S:KoreSort } ( V:KoreString ), Th, expl(.List)) => expd(\dv { substSort(Th, S) } ( V ))
+  rule rebuild(\left-assoc { } ( `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns) ), Th, expl(L))
+    => expd(\left-assoc { } ( `kore'App`(F, substSorts(Th, Ss), toPats(L)) ))
+  rule rebuild(\right-assoc { } ( `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns) ), Th, expl(L))
+    => expd(\right-assoc { } ( `kore'App`(F, substSorts(Th, Ss), toPats(L)) ))
+  rule rebuild(_, _, _) => expStop(ticketUnbuilt()) [owise]
+
+  // The names free in P (an element variable's KoreId, a set variable's KoreSetVarId); B, the
+  // names bound around it (freeVars's walk).
+  syntax Set ::= freeNames(KorePattern, Set)          [function, total, symbol(freeNames)]
+               | freeNamesAt(VarAt, KorePattern, Set) [function, total, symbol(freeNamesAt)]
+               | freeNamesAll(List, Set)              [function, total, symbol(freeNamesAll)]
+  rule freeNames(P:KorePattern, B) => freeNamesAt(varAt(P), P, B)
+  rule freeNamesAt(isVar(X:KItem, _), _, B) => SetItem(X) requires notBool X in B
+  rule freeNamesAt(isVar(X:KItem, _), _, B) => .Set requires X in B
+  rule freeNamesAt(bindsVar(X:KItem, _), P:KorePattern, B) => freeNamesAll(subPatterns(P), B |Set SetItem(X))
+  rule freeNamesAt(notVar, P:KorePattern, B) => freeNamesAll(subPatterns(P), B)
+  rule freeNamesAll(.List, _) => .Set
+  rule freeNamesAll(ListItem(P:KorePattern) L, B) => freeNames(P, B) |Set freeNamesAll(L, B)
 
 endmodule
