@@ -1120,6 +1120,95 @@ fn an_item_between_two_list_parts_of_an_empty_list_has_no_branch() {
     );
 }
 
+/// The lists of [`collection_definition`] over an unhooked `SortElement`, whose literals are
+/// hookless: what they denote is open (`crate::hookless`).
+fn hookless_list_definition() -> BackendDefinition {
+    let syntax = parse_definition(
+            r#"[]
+            module MAIN
+                sort SortElement{} [hasDomainValues{}()]
+                hooked-sort SortList{}
+                    [hook{}("LIST.List"), unit{}(listUnit{}()), element{}(listItem{}()), concat{}(listConcat{}())]
+                hooked-symbol listUnit{}() : SortList{} [function{}(), total{}(), hook{}("LIST.unit")]
+                hooked-symbol listItem{}(SortElement{}) : SortList{} [function{}(), total{}(), hook{}("LIST.element")]
+                hooked-symbol listConcat{}(SortList{}, SortList{}) : SortList{} [function{}(), hook{}("LIST.concat"), assoc{}()]
+            endmodule []"#,
+        )
+        .expect("hookless list definition should parse");
+    BackendDefinition::internalize(&syntax, "MAIN")
+        .expect("hookless list definition should internalize")
+}
+
+/// An empty list has no position for the item `b`, whatever the literal denotes: the expansion
+/// has no branch and asks nothing of the literal, with no reading scope and in a strict one. The
+/// contrast is the one-item list `a`, where the item has a position and only the reading that
+/// literals of different texts share no element rules it out: with no scope that position stays
+/// a branch, a strict scope stops there, and a default one records that reading.
+#[test]
+fn an_item_between_two_list_parts_of_an_empty_hookless_list_has_no_branch_and_reads_nothing() {
+    use crate::open_point::{
+        DISTINCT_ELEMENTS, OpenPoint, ParameterReading, ReadingMode, ReadingScope,
+    };
+
+    let definition = hookless_list_definition();
+    let (a, b) = (list_element("a"), list_element("b"));
+    let pattern = concat_list(&definition, &["A:SortList{}", &b, "C:SortList{}"]);
+    let empty = concat_list(&definition, &[]);
+
+    assert_eq!(crate::open_point::current(), None);
+    let mark = crate::hookless::unread_mark();
+    assert_eq!(
+        expand_list_pair(&definition, &pattern, &empty),
+        Some(Vec::new())
+    );
+    assert!(!crate::hookless::unread_since(mark));
+
+    {
+        let scope = ReadingScope::enter(ReadingMode::Strict);
+        let mark = crate::hookless::unread_mark();
+        assert_eq!(
+            expand_list_pair(&definition, &pattern, &empty),
+            Some(Vec::new())
+        );
+        assert!(!crate::hookless::unread_since(mark));
+        assert_eq!(scope.opened(), None);
+        assert_eq!(scope.readings(), Vec::new());
+    }
+
+    let one_item = concat_list(&definition, &[&a]);
+    let mark = crate::hookless::unread_mark();
+    let withheld = expand_list_pair(&definition, &pattern, &one_item);
+    assert!(crate::hookless::unread_since(mark));
+    assert_eq!(
+        withheld.map(|branches| branches.len()),
+        Some(1),
+        "with no scope the position of `b` at `a` stays a branch"
+    );
+    {
+        let scope = ReadingScope::enter(ReadingMode::Strict);
+        let mark = crate::hookless::unread_mark();
+        let expanded = expand_list_pair(&definition, &pattern, &one_item);
+        assert!(crate::hookless::unread_since(mark), "{expanded:?}");
+        assert_eq!(scope.opened(), Some(OpenPoint::HOOKLESS_TOKEN_LITERAL));
+        assert_eq!(scope.readings(), Vec::new());
+    }
+    {
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        assert_eq!(
+            expand_list_pair(&definition, &pattern, &one_item),
+            Some(Vec::new())
+        );
+        assert_eq!(scope.opened(), None);
+        assert_eq!(
+            scope.readings(),
+            vec![ParameterReading {
+                parameter: OpenPoint::HOOKLESS_TOKEN_LITERAL.parameter,
+                reading: DISTINCT_ELEMENTS,
+            }]
+        );
+    }
+}
+
 #[test]
 fn two_items_between_list_parts_keep_their_order() {
     let definition = collection_definition();
