@@ -13,7 +13,7 @@ form = "hook-value"
 hook = ["MINT.MInt2bytes", "MINT.bytes2MInt"]
 statement = '''At width 256, MInt2Bytes(m) is the 32 bytes of m's 256 bits, most significant byte first: MInt2Bytes(1p256) is 31 bytes 0x00 and then 0x01, and MInt2Bytes(258p256) is 30 bytes 0x00 and then 0x01, 0x02. The format clause "in a Big Endian format" (domains.md:2931) states the byte order, big endian being "most significant byte first" (2038-2040); the length, 32, is the step most open to reversal (reason (5)). At every other width MInt2Bytes, and at every width Bytes2MInt, being total, has exactly one value at each argument, and no sentence names it: MInt2Bytes(1p64) is one Bytes and Bytes2MInt of the one byte 0x01 at MInt{256} is one MInt{256}, neither named. The "Currently we only support" frame states no absence of a value at another width, and no round trip is stated.'''
 points = [
-  { at = "MInt2Bytes(1p256), MInt2Bytes(258p256)", value = "31 bytes 0x00 then 0x01; 30 bytes 0x00 then 0x01, 0x02 (32 bytes each)" },
+  { at = "MInt2Bytes(1p256), MInt2Bytes(258p256)", value = 'b"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x01", b"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x01\x02"' },
   { at = 'MInt2Bytes(1p64), Bytes2MInt(b"\x01") at MInt{256}', value = "unstated" },
 ]
 reason = '''
