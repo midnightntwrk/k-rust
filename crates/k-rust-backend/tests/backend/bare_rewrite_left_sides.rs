@@ -169,7 +169,9 @@ fn a_negated_configuration_names_its_sentence_once() {
         );
         let text = error.to_string();
         assert!(
-            text.contains(&format!("the left-hand side of the rewrite {axiom} negates (\\not)")),
+            text.contains(&format!(
+                "the left-hand side of the rewrite {axiom} negates (\\not)"
+            )),
             "{text}"
         );
         assert_eq!(text.matches("sentence index").count(), 1, "{text}");
