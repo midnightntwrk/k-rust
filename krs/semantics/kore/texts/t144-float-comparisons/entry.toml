@@ -73,9 +73,17 @@ name = "ends"
 statement = "The token Infinity names the value above every other Float value, of every format, and -Infinity the value below every other; each is an infinite value of the suffix's format."
 answer = "Infinity >Float 1.0 is true, -Infinity <Float 1.0 is true, -Infinity <Float Infinity is true, Infinity ==Float Infinity is true, Infinity ==Float 1.0 is false, Infinity =/=Float 1.0 is true."
 consequence = "Each comparison with an infinity and no NaN operand has the Bool value of the extended order; isInfinite is true at Infinity and -Infinity (kk:t147-float-defined-ops) and isNaN false."
+value = "some"
 
 [[reading]]
 name = "rest"
 statement = "The text does not say which value the token Infinity, or -Infinity, names: in each interpretation it names some value of its suffix's format, and the text holds of a comparison with it only what holds under every choice."
 answer = "Infinity >Float 1.0, -Infinity <Float 1.0, -Infinity <Float Infinity, Infinity ==Float Infinity, Infinity ==Float 1.0 and Infinity =/=Float 1.0: each is a Bool, the comparison (1) at the value the interpretation gives the token, and the text does not say which Bool."
 consequence = "No comparison with a token and no NaN operand is stated but < and > of a token with itself, which are false; nor are isInfinite and isNaN at the tokens (kk:t147-float-defined-ops). The comparisons with a NaN, at the zeros and across formats at finite values keep their values."
+value = "some"
+
+[default]
+parameter = "float-infinity-token-order"
+reading = "ends"
+decided_by = "KCore"
+reason = "Rule 2, the sense of the evaluating backend. LLVM gives the tokens Infinity, +Infinity and -Infinity MPFR's infinities of the suffix's precision (llvm-backend lib/codegen/CreateStaticTerm.cpp:238-240, mpfr_set_str of the token itself; String2Float the same, runtime/strings/strings.cpp:469-470) and compares by mpfr_greater_p, mpfr_less_p, mpfr_equal_p and their kin (runtime/arithmetic/float.cpp:308-330), which order an infinity above, or below, every other non-NaN value of any precision: ends at every comparison the entry lists [source]. Measured beside it (crates/k-rust/tests/fixtures/reference/hooks/evidence-probes.llvm.out, cases 11-17): absFloat(-Infinity) is Infinity and --Float Infinity is -Infinity, the tokens naming infinite values [measured]. The Haskell backend has no FLOAT evaluator [source]. rest is the reading of the text's silence alone. A default names a hypothesis; it discharges nothing."
