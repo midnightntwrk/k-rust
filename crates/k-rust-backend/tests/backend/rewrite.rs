@@ -16485,36 +16485,37 @@ fn instance_map_subject(head: &str) -> String {
     )
 }
 
-/// A collection solution by one instance (rule application's collection pairs): the rule
-/// `mapState(K |-> f(X) REST) => picked(X)` against `k1 |-> f(a) k2 |-> f(c)` applies at each
-/// entry by the instance `X = a` and `X = c`, so the run reaches `picked(a)` and `picked(c)`;
-/// without `f`'s injectivity other arguments may give `f(a)` or `f(c)` too, so they are not
-/// shown to be every successor, and beside them the run ends the subject as an `Indeterminate`
-/// leaf naming the missing fact. Contrast: through the constructor `g`, `picked(a)` and
-/// `picked(c)` are the only leaves, with nothing open.
+/// Whether `leaf` ends undecided because the solver could not decide a condition of `rule_id`.
+fn undecided_by_the_solver(leaf: &ExecutionLeaf, rule_id: &str) -> bool {
+    matches!(
+        &leaf.halt_reason,
+        HaltReason::Indeterminate(IndeterminateReason::Smt { rule_id: named, .. })
+            if named == rule_id
+    )
+}
+
+/// Rule application narrows its collection pairs, and narrowing answers a pair at a non-free
+/// head exactly, so no instance is taken: the rule `mapState(K |-> f(X) REST) => picked(X)`
+/// against `k1 |-> f(a) k2 |-> f(c)` keeps each entry's `f(X) = f(a)` and `f(X) = f(c)` as the
+/// condition of its solution, `X` unbound, a condition equivalent to the pair that decomposes
+/// nothing and so needs no injectivity. The step rests on that condition, which without a solver
+/// is undecided: the run ends the subject as one leaf undecided by the solver, reaching no
+/// `picked(a)` by an instance and naming no missing injectivity. Contrast: through the
+/// constructor `g`, `X = a` and `X = c` are forced, and `picked(a)` and `picked(c)` are the only
+/// leaves, with nothing open.
 #[test]
-fn a_collection_pair_at_a_non_free_head_steps_by_its_instances_beside_an_open_alternative() {
+fn a_collection_pair_at_a_non_free_head_keeps_its_exact_condition_under_narrowing() {
     let definition = instance_map_definition("f", None);
     let initial = instance_map_subject("f");
     let leaves = instance_step_leaves(&definition, &initial, ExecutionBranchMode::ExploreAll);
-    for successor in ["picked{}(a{}())", "picked{}(c{}())"] {
-        assert!(
-            leaves.iter().any(|leaf| {
-                leaf.pattern.term == internal_term(&definition, successor)
-                    && matches!(leaf.halt_reason, HaltReason::Stuck)
-            }),
-            "{successor}: {leaves:#?}"
-        );
-    }
-    let open = leaves
-        .iter()
-        .find(|leaf| leaf.pattern.term == internal_term(&definition, &initial))
-        .unwrap_or_else(|| panic!("the open alternative is a leaf: {leaves:#?}"));
     assert!(
-        names_missing_injectivity(open, "map-instance", "f"),
-        "{open:#?}"
+        matches!(
+            leaves.as_slice(),
+            [leaf] if leaf.pattern.term == internal_term(&definition, &initial)
+                && undecided_by_the_solver(leaf, "map-instance")
+        ),
+        "{leaves:#?}"
     );
-    assert_eq!(leaves.len(), 3, "{leaves:#?}");
 
     let definition = instance_map_definition("g", None);
     let exact = instance_step_leaves(
@@ -16535,9 +16536,10 @@ fn a_collection_pair_at_a_non_free_head_steps_by_its_instances_beside_an_open_al
 }
 
 /// `mapState(K |-> f(X) REST) => picked(X) requires X = d` against `k1 |-> f(a) k2 |-> f(c)`:
-/// both instances fail the `requires`, which refutes those instances only, so the subject is not
-/// stuck: the run ends it undecided, naming `f`'s injectivity. Contrast: through the constructor
-/// `g` no entry's value can equal `g(d)`, and the subject is stuck.
+/// narrowing keeps each entry's `f(X) = f(a)` as an exact condition with `X` unbound, and
+/// `X = d` beside it is refuted only where `f(d)` differs from `f(a)` and from `f(c)`, which
+/// nothing states, so the subject is not stuck: the run ends it undecided by the solver. Contrast:
+/// through the constructor `g` no entry's value can equal `g(d)`, and the subject is stuck.
 #[test]
 fn a_requires_false_at_every_collection_instance_refutes_nothing() {
     let requires = r"\equals{SortS{}, SortState{}}(X:SortS{}, d{}())";
@@ -16548,7 +16550,7 @@ fn a_requires_false_at_every_collection_instance_refutes_nothing() {
         matches!(
             leaves.as_slice(),
             [leaf] if leaf.pattern.term == internal_term(&definition, &initial)
-                && names_missing_injectivity(leaf, "map-instance", "f")
+                && undecided_by_the_solver(leaf, "map-instance")
         ),
         "{leaves:#?}"
     );
