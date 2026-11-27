@@ -688,8 +688,10 @@ fn the_json_report_states_the_class_of_the_end() {
 /// - the JSON report (`krs-exec/14`, a format of its own) lists each in `refusals`, its `end`
 ///   the class `refused` alone, naming no one of them;
 /// - the end document lists each in `refusals` and reads back as an expectation the run meets;
-/// - an expectation naming one refusal is met where it is among them with the stated reason,
-///   and unmet where it has another reason or is none of them (`rested`, which holds elsewhere).
+/// - an expectation is met by the list of every refusal alone, each entry's reason compared
+///   where it states one; one naming a single refusal (`end`, `reason`, or both) differs, even
+///   where that refusal is one of them, since the end's answer is the set of its refusals, and
+///   the difference names every refusal with its reason; the class alone is met.
 #[test]
 fn a_run_reports_every_refusal_where_several_hold() {
     let run_two = |name: &str, arguments: &[&str]| {
@@ -746,9 +748,21 @@ fn a_run_reports_every_refusal_where_several_hold() {
             "class = \"refused\"\nrefusals = [{ end = \"crate::trapped\", reason = 4 }, { end = \"crate::caught\", reason = 5 }]\n",
             0,
         ),
-        ("among", "end = \"crate::trapped\"\nreason = 4\n", 0),
-        ("among-end", "end = \"crate::caught\"\n", 0),
-        ("among-reason", "reason = 5\n", 0),
+        // Reasons stated for some entries alone: each compared where its entry states one.
+        (
+            "partial",
+            "refusals = [{ end = \"crate::trapped\", reason = 4 }, { end = \"crate::caught\" }]\n",
+            0,
+        ),
+        (
+            "partial-other",
+            "refusals = [{ end = \"crate::trapped\", reason = 5 }, { end = \"crate::caught\" }]\n",
+            1,
+        ),
+        // One refusal, though it is one of them: the end's answer is both.
+        ("among", "end = \"crate::trapped\"\nreason = 4\n", 1),
+        ("among-end", "end = \"crate::caught\"\n", 1),
+        ("among-reason", "reason = 5\n", 1),
         ("class", "class = \"refused\"\n", 0),
         ("other-reason", "end = \"crate::trapped\"\nreason = 5\n", 1),
         ("not-among", "end = \"crate::rested\"\n", 1),
@@ -776,8 +790,9 @@ fn a_run_reports_every_refusal_where_several_hold() {
             text(&output.stderr)
         );
     }
-    // An unmet expectation's difference is at the class, the run's side stating every refusal.
-    let case = "inputs.pgm = { \"$text\" = \"trap 4\" }\n\n[expect]\nhalt = \"stuck\"\nend = \"crate::rested\"\ncompare = [\"n\"]\ncells = { n = 0 }\n";
+    // An expectation of one of the refusals differs at the class, the run's side stating every
+    // refusal, each with its reason, though the expectation states only the end.
+    let case = "inputs.pgm = { \"$text\" = \"trap 4\" }\n\n[expect]\nhalt = \"stuck\"\nend = \"crate::trapped\"\ncompare = [\"n\"]\ncells = { n = 0 }\n";
     let output = run_case_in(
         "two-refusals",
         TWO_REFUSALS_PACKAGE,
@@ -796,7 +811,9 @@ fn a_run_reports_every_refusal_where_several_hold() {
         .find_map(|side| side.get("class")?.get("refusals").cloned())
         .unwrap_or_else(|| panic!("no side lists refusals: {document:#}"));
     assert_eq!(listed[0]["end"], "crate::caught", "{document:#}");
+    assert_eq!(listed[0]["reason"], 5, "{document:#}");
     assert_eq!(listed[1]["end"], "crate::trapped", "{document:#}");
+    assert_eq!(listed[1]["reason"], 4, "{document:#}");
     let output = run_case_in(
         "two-refusals",
         TWO_REFUSALS_PACKAGE,
@@ -805,7 +822,7 @@ fn a_run_reports_every_refusal_where_several_hold() {
         &[],
     );
     assert!(
-        text(&output.stderr).contains("refusals `crate::caught`, `crate::trapped`"),
+        text(&output.stderr).contains("refusals `crate::caught` `5`, `crate::trapped` `4`"),
         "{}",
         text(&output.stderr)
     );

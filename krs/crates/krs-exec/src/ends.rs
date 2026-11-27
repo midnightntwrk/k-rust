@@ -64,10 +64,14 @@
 //!   `refusals`, every refusal as a table of `end` and `reason`, in the order of declaring
 //!   package, module and item name ([`DeclaredEnd::refusals`]). A document that states
 //!   `refusals` lists two or more, with no `end` or `reason` beside them, and is read in that
-//!   order whatever its own; it is met by an end with exactly those refusals. A document that
-//!   names one refusal (`end`, `reason`) is met by an end of several refusals where one of them
-//!   has every part it names ([`DeclaredEnd`]'s `narrowed_against`), and differs from it where
-//!   none has.
+//!   order whatever its own; it is met by an end with exactly those refusals, compared in that
+//!   order, each entry's reason compared where the entry states one (an entry without `reason`
+//!   states nothing of that refusal's reason, as `end` without `reason` does). The end's answer
+//!   is its set of refusals, so an expectation that names one refusal (`end`, `reason`, or both)
+//!   differs from an end of several refusals, even where one of them has every part it names:
+//!   only `refusals` states such an end, and an end that gains a refusal beside the expected one
+//!   differs from it ([`DeclaredEnd`]'s `narrowed_against`). The difference names every
+//!   refusal of the end. `class = "refused"` alone states no refusal, and is met.
 //!   A document may state any of the three, and each it states narrows the ends that meet it as
 //!   an expectation ("Results", below): `halt = "stuck"` alone is met by an end of any class.
 //!   A document also states a part its class or its `end` leaves no room for, as absent: `class
@@ -330,19 +334,28 @@ impl DeclaredEnd {
     }
 
     /// [`Self::narrowed`], for a comparison with `stated`, an expectation's statement of the
-    /// class. Where several refusals hold at `actual` and `stated` names one refusal (an `end`,
-    /// a `reason`, or both, and no `refusals`), `actual` keeps the refusal among its own that
-    /// agrees with every part `stated` names, as the end's narrowed class; where none agrees,
-    /// it keeps every refusal, which no one refusal equals.
+    /// class ([module documentation](crate::ends#end-documents)).
     ///
-    /// An expectation is compared on what it states, as it is on the cells it states: stating
-    /// `end` and `reason` states that a refusal with that end and that reason holds at the end,
-    /// which is true of the end where that refusal is among those that hold. The other
-    /// refusals are parts of the end the expectation does not state, as an unstated cell is; an
-    /// expectation states every refusal by listing them (`refusals`). So such an end meets the
-    /// expectation, and an end none of whose refusals has the stated end and reason differs
-    /// from it; neither is inconclusive, since what the expectation states is decided at the
-    /// end.
+    /// Where several refusals hold at `actual`, the end's answer is the set of its refusals,
+    /// each its end and its reason; none of them is the end's alone. An expectation states an
+    /// end, so it holds there only where it states that set:
+    ///
+    /// - One that names a single refusal (an `end`, a `reason`, or both, and no `refusals`)
+    ///   states that the end is that refusal, which an end of several refusals is not: it
+    ///   differs, whichever of its refusals agrees with what is named. Were it met where the
+    ///   named refusal is among them, an end that gains a second refusal beside the expected
+    ///   one would still meet it, and an expectation would not see that regression. `actual`
+    ///   then keeps every refusal whole (end and reason), so the difference names each.
+    /// - One that lists `refusals` is compared with the end's refusals in the declared order
+    ///   (the order the reader gives both sides): the same ends, each with its reason where the
+    ///   expectation's entry for that end states one. An entry that states no reason states
+    ///   nothing of that refusal's reason, as an expectation that names one end without a
+    ///   reason does, so `actual` keeps a refusal's reason only where the entry of its end
+    ///   states one (and a refusal the expectation does not list keeps its own, the end
+    ///   differing at it anyway). An entry is a statement of its own refusal: no entry's
+    ///   reason is a statement about another's.
+    /// - One that states the class alone states no refusal: `refused` is the class of the end,
+    ///   which meets it, as an expectation is compared only on what it states.
     fn narrowed_against(
         actual: Option<&Self>,
         compared: ClassParts,
@@ -359,24 +372,24 @@ impl DeclaredEnd {
             && !several.is_empty()
             && stated.refusals.is_empty()
             && (stated.end.is_some() || stated.reason.is_some())
-            && let Some(refusal) = several.iter().find(|refusal| {
-                stated
-                    .end
-                    .as_ref()
-                    .is_none_or(|end| refusal.end.as_ref() == Some(end))
-                    && stated
-                        .reason
-                        .as_ref()
-                        .is_none_or(|reason| refusal.reason.as_ref() == Some(reason))
-            })
         {
             return Some(Self {
                 class,
-                end: refusal.end.clone().filter(|_| compared.end),
-                reason: refusal.reason.clone().filter(|_| compared.reason),
-                refusals: Vec::new(),
+                end: None,
+                reason: None,
+                refusals: several.to_vec(),
             });
         }
+        // Whether `refusal`'s reason is compared: where the expectation lists refusals, where
+        // its entry for that end states one; else where the comparison compares reasons.
+        let reason_compared = |refusal: &Refusal| match stated {
+            Some(stated) if !stated.refusals.is_empty() => stated
+                .refusals
+                .iter()
+                .find(|entry| entry.end == refusal.end)
+                .is_none_or(|entry| entry.reason.is_some()),
+            _ => compared.reason,
+        };
         Some(Self {
             class,
             end: actual
@@ -390,7 +403,7 @@ impl DeclaredEnd {
                     .iter()
                     .map(|refusal| Refusal {
                         end: refusal.end.clone().filter(|_| compared.end),
-                        reason: refusal.reason.clone().filter(|_| compared.reason),
+                        reason: refusal.reason.clone().filter(|_| reason_compared(refusal)),
                     })
                     .collect()
             } else {
@@ -3335,7 +3348,9 @@ fn k_shown((text, rendering): (String, &'static str), position: String) -> Shown
 
 #[cfg(test)]
 mod tests {
-    use super::{ClassParts, DeclaredClass, DeclaredEnd, VALUE_CAP, cut};
+    use super::{
+        ClassParts, DeclaredClass, DeclaredEnd, EndReason, Refusal, VALUE_CAP, Value, cut,
+    };
 
     fn shown(text: &str) -> String {
         text.to_owned()
@@ -3449,5 +3464,111 @@ mod tests {
                 ..DeclaredEnd::default()
             })
         );
+    }
+
+    fn reason(text: &str) -> EndReason {
+        EndReason {
+            value: Value::String(text.to_owned()),
+            document: None,
+            text: text.to_owned(),
+        }
+    }
+
+    fn refusal(end: &str, text: Option<&str>) -> Refusal {
+        Refusal {
+            end: Some(end.to_owned()),
+            reason: text.map(reason),
+        }
+    }
+
+    /// Whether an end of `actual` meets `stated` on its declared class, as an expectation's
+    /// comparison narrows it.
+    fn meets(actual: &DeclaredEnd, stated: &DeclaredEnd) -> bool {
+        DeclaredEnd::narrowed_against(Some(actual), written(stated), Some(stated)).as_ref()
+            == Some(stated)
+    }
+
+    /// An end's answer where several refusals hold is the set of its refusals: one named refusal
+    /// is met where it is the end's one refusal and differs where it is one of several, so a
+    /// refusal added beside it is seen; the difference keeps every refusal whole; the class alone
+    /// is met; and a `refusals` list compares each entry's reason only where it states one.
+    #[test]
+    fn several_refusals_are_met_by_their_list_alone() {
+        let x = DeclaredEnd {
+            class: Some(DeclaredClass::Refused),
+            end: Some("crate::x".to_owned()),
+            reason: Some(reason("1")),
+            refusals: Vec::new(),
+        };
+        let x_and_y = DeclaredEnd {
+            class: Some(DeclaredClass::Refused),
+            refusals: vec![
+                refusal("crate::x", Some("1")),
+                refusal("crate::y", Some("2")),
+            ],
+            ..DeclaredEnd::default()
+        };
+        let named = |end: Option<&str>, text: Option<&str>| DeclaredEnd {
+            end: end.map(str::to_owned),
+            reason: text.map(reason),
+            ..DeclaredEnd::default()
+        };
+        for stated in [
+            named(Some("crate::x"), Some("1")),
+            named(Some("crate::x"), None),
+            named(None, Some("1")),
+        ] {
+            assert!(meets(&x, &stated), "{stated:?}");
+            assert!(!meets(&x_and_y, &stated), "{stated:?}");
+            // The end's side keeps each refusal whole, so its difference names every one.
+            assert_eq!(
+                DeclaredEnd::narrowed_against(Some(&x_and_y), written(&stated), Some(&stated))
+                    .map(|narrowed| narrowed.refusals),
+                Some(x_and_y.refusals.clone()),
+                "{stated:?}"
+            );
+        }
+        let class = DeclaredEnd {
+            class: Some(DeclaredClass::Refused),
+            ..DeclaredEnd::default()
+        };
+        assert!(meets(&x_and_y, &class));
+
+        let list = |entries: Vec<Refusal>| DeclaredEnd {
+            refusals: entries,
+            ..DeclaredEnd::default()
+        };
+        assert!(meets(&x_and_y, &x_and_y));
+        assert!(meets(
+            &x_and_y,
+            &list(vec![refusal("crate::x", None), refusal("crate::y", None)])
+        ));
+        // Reasons stated for some entries alone: each compared where its entry states one.
+        assert!(meets(
+            &x_and_y,
+            &list(vec![
+                refusal("crate::x", Some("1")),
+                refusal("crate::y", None)
+            ])
+        ));
+        assert!(meets(
+            &x_and_y,
+            &list(vec![
+                refusal("crate::x", None),
+                refusal("crate::y", Some("2"))
+            ])
+        ));
+        assert!(!meets(
+            &x_and_y,
+            &list(vec![
+                refusal("crate::x", Some("2")),
+                refusal("crate::y", None)
+            ])
+        ));
+        assert!(!meets(
+            &x_and_y,
+            &list(vec![refusal("crate::x", None), refusal("crate::z", None)])
+        ));
+        assert!(!meets(&x, &x_and_y));
     }
 }
