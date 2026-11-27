@@ -80,7 +80,7 @@ theorem definedLaw (hI : I ⊧ᴵP Spec.specFull k) : DefOK I :=
   defOK_of fun x => hI _ (.inl (.inr ⟨x, rfl⟩))
 
 omit [Inhabited M] in
-private theorem signatureLaw (hI : I ⊧ᴵP Spec.specFull k) {it : Item}
+theorem signatureLaw (hI : I ⊧ᴵP Spec.specFull k) {it : Item}
     (h : it ∈ (Theory.ofDefinition k).signature) : I ⊧ᴵ it.pat :=
   hI _ (.inl (.inl ⟨_, List.mem_append_left _ (List.mem_append_left _ h), rfl⟩))
 

@@ -1,5 +1,6 @@
 import KcoreSpec.RhsEntail
 import KcoreSpec.RuleResult
+import KcoreSpec.RulePredicate
 import KcoreSpec.RuleRequirement
 import KcoreSpec.TieEXReadB
 
@@ -103,7 +104,8 @@ private def reindexed (r : Rewrite) (env : List (EVar × EVar)) (base : Nat) : R
 private def strongerLeft (k : Kore.Definition) (s t : Rewrite) :=
   s.sort == t.sort && (s.rhs == t.rhs || (RuleResult.readCut? k t.sort t.rhs).any (fun d => s.rhs == d.written)) && (s.guards == (⊤ : P) || renLe acFuel [] [] t.guards s.guards) &&
     (let gs := RuleInclusion.facts t.guards
-     let fs := (t.rhs,s.rhs) :: (gs ++ RuleInclusion.facts t.lhs ++ RuleMembership.cuts k t.sort gs t.lhs)
+     let fs := (t.rhs,s.rhs) :: (gs ++ RuleInclusion.facts t.lhs ++ RuleMembership.cuts k t.sort gs t.lhs ++
+       RulePredicate.liftedFacts k gs t.sort t.lhs s.lhs)
      (conjOps acFuel s.lhs).all fun q =>
        RuleInclusion.included acFuel fs t.lhs q || RuleRequirement.follows k t.lhs q)
 
@@ -139,6 +141,8 @@ private theorem strongerLeft_sound {M : Type} [Inhabited M] {I : Interpretation 
       rcases List.mem_cons.mp hm with hres | hm
       · cases hres
         exact fun u => (res u).mp
+      rcases List.mem_append.mp hm with hm | hp
+      case inr => exact RulePredicate.liftedFacts_sound hI gs hv hleft a b hp
       rcases List.mem_append.mp hm with hmem | hcut
       · exact (List.mem_append.mp hmem).elim (gs a b ·) (RuleInclusion.facts_sound hd hleft a b ·)
       · exact RuleMembership.cuts_sound hI gs hv hleft a b hcut
@@ -224,9 +228,59 @@ private theorem writtenRule_sound {M : Type} [Inhabited M] {I : Interpretation K
     obtain ⟨⟨hd,hb⟩, hsp⟩ := (by simpa only [Bool.and_eq_true] using hm)
     exact transfer _ hsp (specializeTrue_sound hI hd hb s x hsrc)
 
+/-- Move a sorted existential conjunct to a fresh universally guarded rule variable.
+The other conjuncts and the successor must be independent of that variable. -/
+private structure OpenWitness where
+  x : EVar
+  sort : String
+  cond : P
+
+private def OpenWitness.guard (w : OpenWitness) : P := w.x ∈∈ inhOf (RuleRequirement.named w.sort)
+private def OpenWitness.ex (w : OpenWitness) := sExists w.x (RuleRequirement.named w.sort) w.cond
+private def OpenWitness.rest (w : OpenWitness) (t : Rewrite) := (conjOps acFuel t.lhs).filter (· != w.ex)
+private def OpenWitness.rule (w : OpenWitness) (t : Rewrite) : Rewrite :=
+  {t with guards := sAnd t.guards w.guard, lhs := conjList (w.cond :: w.rest t)}
+
+private def OpenWitness.valid (w : OpenWitness) (t : Rewrite) :=
+  (conjOps acFuel t.lhs).contains w.ex && !(w.rest t).any (·.isFreeEvar w.x) &&
+    !t.guards.isFreeEvar w.x && !(inhOf t.sort).isFreeEvar w.x && !(sNext t.rhs).isFreeEvar w.x
+
+private theorem OpenWitness.close {M : Type} {I : Interpretation KoreAML.Sym M} (hd : DefOK I)
+    (w : OpenWitness) (t : Rewrite) (h : w.valid t = true) (hs : I ⊧ᴵ (w.rule t).pat) : I ⊧ᴵ t.pat := by
+  simp only [valid, Bool.and_eq_true, List.contains_iff_mem, Bool.not_eq_true', List.any_eq_false] at h
+  obtain ⟨⟨⟨⟨hex,hrest⟩,hg⟩,hS⟩,hr⟩ := h
+  intro e m hguards
+  apply (interp_equal hd).mpr
+  intro u
+  refine interp_sImp.trans ⟨And.left, fun hu => ⟨hu, fun hl => ?_⟩⟩
+  have hall := (conjOps_interp u acFuel _).mp hl
+  obtain ⟨a,hx,hcond⟩ := interp_sExists.mp (hall _ hex)
+  let f := TieEX.updX e w.x a
+  have hguard : w.guard.interpret I f m := (interp_member hd).mpr ((interp_member hd).mp hx)
+  have hax := (interp_equal hd).mp (hs f m (interp_sAnd.mpr
+    ⟨(TieRuleConnText.noRead_of_notFree hg e a m).mpr hguards,hguard⟩)) u
+  apply (TieRuleConnText.noRead_of_notFree hr e a u).mp
+  apply (interp_sImp.mp (hax.mpr ((TieRuleConnText.noRead_of_notFree hS e a u).mpr hu))).2
+  apply interp_conjList
+  intro p hp
+  rcases List.mem_cons.mp hp with rfl | hp
+  · exact hcond
+  · exact (TieRuleConnText.noRead_of_notFree (by simpa using hrest p hp) e a u).mpr (hall _ (List.mem_filter.mp hp).1)
+
+private def open? : P → Option OpenWitness
+  | .existential x body => do
+    guard (x != topVar)
+    let (.application _ pred, cond) ← conjParts body | none
+    let (_, .application (.symbol .inh) (.symbol (.sort s))) ← conjParts pred | none
+    return ⟨x,s,cond⟩
+  | _ => none
+
+private def openedRule (k : Kore.Definition) (t : Rewrite) : Bool :=
+  (conjOps acFuel t.lhs).any fun p => (open? p).any fun w => w.valid t && writtenRule k (w.rule t)
+
 /-- Certify an impossible guard or a strengthening of a settled rule’s left side. -/
 def ruleEntailed (k : Kore.Definition) (it : Item) : Bool :=
-  it.rule == "T-axiom" && (rewrite? it.pat).any fun r => impossible k r.lhs || writtenRule k r
+  it.rule == "T-axiom" && (rewrite? it.pat).any fun r => impossible k r.lhs || writtenRule k r || openedRule k r
 
 /-- Every rewrite certified here holds in each model of the specification. -/
 theorem ruleEntailed_sound {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
@@ -235,6 +289,11 @@ theorem ruleEntailed_sound {M : Type} [Inhabited M] {I : Interpretation KoreAML.
   simp only [ruleEntailed, Bool.and_eq_true, Option.any_eq_true] at h
   obtain ⟨_, r, hr, hi⟩ := h
   rw [← rewrite?_pat hr]
+  rcases Bool.or_eq_true_iff.mp hi with hi | ho
+  case inr =>
+    simp only [openedRule, List.any_eq_true, Option.any_eq_true, Bool.and_eq_true] at ho
+    obtain ⟨_,_,w,_,hv,hok⟩ := ho
+    exact w.close (RhsEntail.definedLaw hI) r hv (writtenRule_sound hI hok)
   rcases Bool.or_eq_true_iff.mp hi with hi | hw
   case inr => exact writtenRule_sound hI hw
   intro e m _
