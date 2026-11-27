@@ -1730,17 +1730,23 @@ module KORE-NATIVE
   // Any other sentence states no fact the step reads. A sentence carrying simplification is a claim,
   // no sentence of the theory (kk:t217-simp-ens; kk:t396 reason (7)), so it states no fact either.
 
-  syntax Facts ::= facts(Set, Set, Set, Map, Map) [symbol(facts)]  // one value, apart pairs, one way, attributes, symbols
+  // The apart pairs' Set also holds an overload family's pairs and members (ovlPair, ovlMember;
+  // section 3b, OVLSLICE), which no apart test reads as apart.
+  syntax Facts ::= facts(Set, Set, Set, Map, Map) [symbol(facts)]  // one value, apart pairs (and overload pairs), one way, attributes, symbols
   syntax Facts ::= factsOf(List, Facts)          [function, total, symbol(factsOf)]   // a List of Held
                  | factOf(Facts, KorePattern)    [function, total, symbol(factOf)]
   rule factsOf(.List, Fa) => Fa
+  rule factsOf(ListItem(stated(_, P:KorePattern, As)) L, Fa) => factsOf(L, ovlRecord(Fa, P))
+    requires ovlAxiom(Fa, P, As)
   rule factsOf(ListItem(stated(_, P:KorePattern, As)) L, Fa) => factsOf(L, factOf(Fa, P))
-    requires notBool hasNamed(As, #token("simplification", "KoreId"))
+    requires notBool hasNamed(As, #token("simplification", "KoreId")) andBool notBool ovlAxiom(Fa, P, As)
   rule factsOf(ListItem(stated(_, _, As)) L, Fa) => factsOf(L, Fa)
     requires hasNamed(As, #token("simplification", "KoreId"))
   rule factsOf(ListItem(_) L, Fa) => factsOf(L, Fa) [owise]
 
   syntax DPair ::= dpair(KoreSymbolId, KoreSymbolId) [symbol(dpair)]
+                 | ovlPair(KoreSymbolId, KoreSymbolId) [symbol(ovlPair)]   // Q, P: P a more specific overload of Q (section 3b)
+                 | ovlMember(KoreSymbolId)             [symbol(ovlMember)] // a symbol of an overload family (section 3b)
 
   rule factOf(facts(Fu, Di, In, At, Sy),
               \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, S:KoreSort) ,
@@ -1850,13 +1856,14 @@ module KORE-NATIVE
     requires notBool (oneValueStated(F in Fu, Sy, At, F) orBool injectiveOneValue(At, F)) andBool notBool symHas(At, F, #token("functional", "KoreId"))
   // Apart: a written sentence, or ctorApart (below: both symbols carry constructor{}(), under
   // kk:t396-ctor-attribute-alone's default constructors-for-sort). Two rules, one the negation of
-  // the other's guard.
+  // the other's guard, at two symbols not both of overload families; the third rule takes those
+  // (section 3b, rule [t407-family-apart-uncovered]).
   rule apartWhy(facts(_, Di, _, At, Sy), F:KoreSymbolId, G:KoreSymbolId) => noWhy
-    requires dpair(F, G) in Di orBool ctorApart(Sy, At, F, G)
+    requires notBool ovlBoth(Di, F, G) andBool (dpair(F, G) in Di orBool ctorApart(Sy, At, F, G))
   // The interim answer to kk:t423-unstated-fact-conditional-end's ruled end (a conditioned finals
   // list, which no executor emits before its normal form is ruled, ../SCHEMA.md 2.3).
   rule apartWhy(facts(_, Di, _, At, Sy), F:KoreSymbolId, G:KoreSymbolId) => why(unsupported(ticketUnstated()))
-    requires notBool (dpair(F, G) in Di orBool ctorApart(Sy, At, F, G))
+    requires notBool ovlBoth(Di, F, G) andBool notBool (dpair(F, G) in Di orBool ctorApart(Sy, At, F, G))
   // One way: a written sentence, a symbol of no argument, injectiveOneWay (below: false under
   // kk:t493-injective-attribute-alone's default unique-output), or ctorOneWay (below: the symbol
   // carries constructor{}(), under kk:t396-ctor-attribute-alone's default constructors-for-sort).
@@ -1866,6 +1873,147 @@ module KORE-NATIVE
   // proposal no entry rules.
   rule oneWayWhy(facts(_, _, In, At, Sy), F:KoreSymbolId) => why(unsupported(ticketUnstated()))
     requires notBool (F in In orBool symArity(Sy, F) ==Int 0 orBool injectiveOneWay(At, F) orBool ctorOneWay(Sy, At, F))
+
+  // ---------------------------------------------------------------- 3b. overload families (OVLSLICE, increment 1)
+  //
+  // K's overload attribute (user_manual.md:379-389, K 7.1.337): P is a more specific overload of Q
+  // where both carry one overload attribute and (S_P, S_p1, .., S_pn) lies below (S_Q, S_q1, ..,
+  // S_qn); then a term from P is a restriction of one from Q. kompile writes that restriction as
+  // the overload axiom (kk:t197-overload-ctor, kore.txt:90; kk:t407-overload-uncovered [ruling.kore]
+  // (1)):
+  //   axiom{R} \equals{S, R}(Q{}(A1, .., An), P{}(K1, .., Kn)) [symbol-overload{}(Q{}(), P{}())]
+  // each Ki an element variable, pairwise different, and Ai = Ki where P's i-th argument sort is
+  // Q's, else Ai = inj{S_pi, S_qi}(Ki), inj the symbol declared with sortInjection{}(). The
+  // members of a family are the symbols one symbol-overload{}() attribute names, and an argument
+  // position's coverage is what the axiom's left side writes there (t407 [ruling.kore] (2)), so
+  // every test below reads the written text and the declarations alone.
+  //
+  // What is read: an axiom of exactly that form, the attribute naming exactly Q and P, Q and P two
+  // symbols the step reads as constructors (ctorSym: declared without sort parameters, carrying
+  // neither function{}() nor a hook) of one result sort, the signatures different, and no
+  // simplification attribute (a claim). It records ovlPair(Q, P) and ovlMember of each in the apart
+  // pairs' Set (ovlRecord). Any other form, a family with a function production among them
+  // (kk:t330-ovl-fun-ctor, kk:t332-ovl-fun-lhs-int: t407 rules constructor families only), or a
+  // right side injected into Q's result sort, stays as it was read before: a function
+  // production's axiom is an equality of that function where it is an operand (equalitiesOf,
+  // section 6; capGas(inj(K0)) = capN(K0) of t330's text is read so), the rest no fact.
+  //
+  // What the decided default states (registry row overload-uncovered-arguments, kk:t407's policy
+  // meet-closed-family, picks overload-equal and overload-equal-covered-only; DEFAULTS.toml). Both
+  // picks state the restriction at covered arguments: Q(.., inj(t), ..) at a covered position is
+  // P(.., t, ..), one element (t407 reading overload-equal's and overload-equal-covered-only's first
+  // clause; its reason: distinct and as-written have no model wherever an overload equation
+  // applies). So a written no-confusion sentence between two members (t197's kore.txt:78) is false
+  // at covered arguments, and t396's constructors-for-sort apart, which would state the same of two
+  // members that carry constructor{}(), gives way to the restriction there too. The picks differ
+  // only at uncovered arguments: overload-equal (a meet-closed family) states the members apart
+  // there, overload-equal-covered-only states nothing. Increment 1 reads neither: two members are
+  // never apart by a fact here (rule [t407-family-apart-uncovered], ticket KK-OVL-UNCOVERED), and
+  // a Q-term none of whose positions' arguments is written as the covering injection answers that
+  // ticket against a P-pattern, never apart. A two-member family whose signatures are related by
+  // the overload axiom is meet-closed (the meet of P's and Q's argument sorts is P's), so its pick
+  // would be overload-equal; the meet test over larger families is increment 2's.
+  //
+  // kk:t197-overload-ctor's own point is decided too (registry row overload-covered-arguments,
+  // default overload-equal: the restriction holds at covered arguments), and t407's picks rest on
+  // it. A constructor overloading a function (kk:t330-ovl-fun-ctor, row
+  // constructor-overloading-function, default overload-equal) is not read in increment 1, and
+  // kk:t332-ovl-fun-lhs-int's row overloading-constructor-in-left-side is undecided.
+  // The matcher reads the restriction (section 4, rules [t197-overload-equal] and
+  // [t197-overload-equal-down]): a Q-pattern against a P-term matches as against the Q-term
+  // the restriction makes it, each covered argument t written inj{S_pi, S_qi}(t) (ovlUp); a
+  // P-pattern against a Q-term whose covered positions each hold inj{S_pi, S_qi}(t) (that injection
+  // exactly, sort arguments compared) matches as against P's term of the t's (ovlDown).
+  syntax Bool  ::= ovlAxiom(Facts, KorePattern, List)                  [function, total, symbol(ovlAxiom)]
+                 | ovlAttr(List, KoreSymbolId, KoreSymbolId)           [function, total, symbol(ovlAttr)]
+                 | ovlArgs(Map, KorePatterns, KorePatterns, KoreSorts, KoreSorts) [function, total, symbol(ovlArgs)]
+                 | ovlArg(Map, KorePattern, KorePattern, KoreSort, KoreSort)      [function, total, symbol(ovlArg)]
+                 | sameResult(Map, KoreSymbolId, KoreSymbolId)         [function, total, symbol(sameResult)]
+                 | ovlBoth(Set, KoreSymbolId, KoreSymbolId)            [function, total, symbol(ovlBoth)]
+  syntax Facts ::= ovlRecord(Facts, KorePattern)                       [function, total, symbol(ovlRecord)]
+  syntax KoreSorts ::= ovlSorts(Map, KoreSymbolId)                     [function, total, symbol(ovlSorts)]   // a symbol's argument sorts
+  rule ovlAxiom(facts(_, _, _, At, Sy), \equals { _:KoreSort , _:KoreSort } ( `kore'App`(Q:KoreSymbolId, .KoreSorts, As:KorePatterns) ,
+                  `kore'App`(P:KoreSymbolId, .KoreSorts, Ks:KorePatterns) ), L)
+    => Q =/=K P andBool notBool hasNamed(L, #token("simplification", "KoreId")) andBool ovlAttr(L, Q, P)
+       andBool ctorSym(Sy, At, Q) andBool ctorSym(Sy, At, P) andBool sameResult(Sy, Q, P)
+       andBool ovlSorts(Sy, P) =/=K ovlSorts(Sy, Q) andBool distinctVars(Ks, .Set)
+       andBool ovlArgs(At, As, Ks, ovlSorts(Sy, P), ovlSorts(Sy, Q))
+  rule ovlAxiom(_, _, _) => false [owise]
+  // The attribute naming exactly Q and P, in that order.
+  rule ovlAttr(.List, _, _) => false
+  rule ovlAttr(ListItem(A:KoreApp) L, Q:KoreSymbolId, P:KoreSymbolId)
+    => A ==K `kore'App`(#token("symbol-overload", "KoreId"), .KoreSorts, `kore'Patterns`(`kore'App`(Q, .KoreSorts, .KorePatterns),
+                          `kore'Patterns`(`kore'App`(P, .KoreSorts, .KorePatterns), .KorePatterns)))
+       orBool ovlAttr(L, Q, P)
+  rule ovlArgs(_, .KorePatterns, .KorePatterns, .KoreSorts, .KoreSorts) => true
+  rule ovlArgs(At, `kore'Patterns`(A:KorePattern, As:KorePatterns), `kore'Patterns`(K:KorePattern, Ks:KorePatterns),
+               `kore'Sorts`(PS:KoreSort, PSs:KoreSorts), `kore'Sorts`(QS:KoreSort, QSs:KoreSorts))
+    => ovlArg(At, A, K, PS, QS) andBool ovlArgs(At, As, Ks, PSs, QSs)
+  rule ovlArgs(_, _, _, _, _) => false [owise]
+  rule ovlArg(_, A:KorePattern, K:KorePattern, PS:KoreSort, QS:KoreSort) => A ==K K requires PS ==K QS
+  rule ovlArg(At, `kore'App`(I:KoreSymbolId, `kore'Sorts`(A1:KoreSort, `kore'Sorts`(A2:KoreSort, .KoreSorts)), `kore'Patterns`(X:KorePattern, .KorePatterns)),
+              K:KorePattern, PS:KoreSort, QS:KoreSort)
+    => symHasNamed(At, I, #token("sortInjection", "KoreId")) andBool X ==K K andBool A1 ==K PS andBool A2 ==K QS
+    requires PS =/=K QS
+  rule ovlArg(_, _, _, _, _) => false [owise]
+  rule sameResult(Sy, Q:KoreSymbolId, P:KoreSymbolId) => ovlResultIs({Sy[Q]}:>SymDecl, {Sy[P]}:>SymDecl)
+    requires Q in_keys(Sy) andBool P in_keys(Sy)
+  rule sameResult(_, _, _) => false [owise]
+  syntax Bool ::= ovlResultIs(SymDecl, SymDecl) [function, total, symbol(ovlResultIs)]
+  rule ovlResultIs(sym(_, _, R1:KoreSort, _), sym(_, _, R2:KoreSort, _)) => R1 ==K R2
+  rule ovlResultIs(_:SymDecl, _:SymDecl) => false [owise]
+  rule ovlSorts(Sy, F:KoreSymbolId) => declArgSorts({Sy[F]}:>SymDecl) requires F in_keys(Sy)
+  rule ovlSorts(_, _) => .KoreSorts [owise]
+  syntax KoreSorts ::= declArgSorts(SymDecl) [function, total, symbol(declArgSorts)]
+  rule declArgSorts(sym(_, Ss:KoreSorts, _, _)) => Ss
+  rule declArgSorts(ali(_, Ss:KoreSorts, _)) => Ss
+  rule ovlRecord(facts(Fu, Di, In, At, Sy), \equals { _:KoreSort , _:KoreSort } ( `kore'App`(Q:KoreSymbolId, .KoreSorts, _:KorePatterns) ,
+                  `kore'App`(P:KoreSymbolId, .KoreSorts, _:KorePatterns) ))
+    => facts(Fu, Di |Set SetItem(ovlPair(Q, P)) |Set SetItem(ovlMember(Q)) |Set SetItem(ovlMember(P)), In, At, Sy)
+  rule ovlRecord(Fa, _) => Fa [owise]
+  rule ovlBoth(Di, F:KoreSymbolId, G:KoreSymbolId) => ovlMember(F) in Di andBool ovlMember(G) in Di
+  // Two members of overload families, of one family or not: no fact states them apart here. At
+  // covered arguments the decided default denies it (both picks); at uncovered ones overload-equal
+  // states it of a meet-closed family's members, which increment 2 reads (KK-OVL-UNCOVERED). Two
+  // members of different families are read so too, which can only leave a verdict undecided.
+  rule [t407-family-apart-uncovered]: apartWhy(facts(_, Di, _, _, _), F:KoreSymbolId, G:KoreSymbolId) => why(unsupported(ticketOvlUncovered()))
+    requires ovlBoth(Di, F, G)
+  syntax String ::= ticketOvlUncovered() [function, total, symbol(ticketOvlUncovered)]
+  rule ticketOvlUncovered() => "KK-OVL-UNCOVERED"
+
+  // The terms the restriction relates (section 4's two rules). ovlUp(I, P's sorts, Q's sorts, Ts):
+  // P(Ts)'s arguments as Q's, each where the sorts differ under inj{S_pi, S_qi}, I the injection
+  // symbol. ovlDown(At, P's sorts, Q's sorts, Ts): Q(Ts)'s arguments as P's where each position whose
+  // sorts differ holds inj{S_pi, S_qi}(t) (an application of a symbol carrying sortInjection{}()),
+  // else noOvlArgs.
+  syntax OvlArgs ::= ovlArgsOf(KorePatterns) [symbol(ovlArgsOf)]
+                   | "noOvlArgs"             [symbol(noOvlArgs)]
+                   | ovlCons(KorePattern, OvlArgs) [function, total, symbol(ovlCons)]
+  rule ovlCons(T, ovlArgsOf(Ts)) => ovlArgsOf(`kore'Patterns`(T, Ts))
+  rule ovlCons(_, noOvlArgs) => noOvlArgs
+  syntax KorePatterns ::= ovlUp(KoreSymbolId, KoreSorts, KoreSorts, KorePatterns) [function, total, symbol(ovlUp)]
+  rule ovlUp(I:KoreSymbolId, `kore'Sorts`(PS:KoreSort, PSs:KoreSorts), `kore'Sorts`(QS:KoreSort, QSs:KoreSorts), `kore'Patterns`(T:KorePattern, Ts:KorePatterns))
+    => `kore'Patterns`(#if PS ==K QS #then T #else `kore'App`(I, `kore'Sorts`(PS, `kore'Sorts`(QS, .KoreSorts)), `kore'Patterns`(T, .KorePatterns)) #fi,
+                       ovlUp(I, PSs, QSs, Ts))
+  rule ovlUp(_, _, _, Ts) => Ts [owise]   // the numbers agree: the overload axiom was read at both signatures
+  syntax OvlArgs ::= ovlDown(Map, KoreSorts, KoreSorts, KorePatterns) [function, total, symbol(ovlDown)]
+  rule ovlDown(_, .KoreSorts, .KoreSorts, .KorePatterns) => ovlArgsOf(.KorePatterns)
+  rule ovlDown(At, `kore'Sorts`(PS:KoreSort, PSs:KoreSorts), `kore'Sorts`(QS:KoreSort, QSs:KoreSorts), `kore'Patterns`(T:KorePattern, Ts:KorePatterns))
+    => ovlCons(T, ovlDown(At, PSs, QSs, Ts)) requires PS ==K QS
+  rule ovlDown(At, `kore'Sorts`(PS:KoreSort, PSs:KoreSorts), `kore'Sorts`(QS:KoreSort, QSs:KoreSorts),
+               `kore'Patterns`(`kore'App`(I:KoreSymbolId, `kore'Sorts`(A1:KoreSort, `kore'Sorts`(A2:KoreSort, .KoreSorts)), `kore'Patterns`(U:KorePattern, .KorePatterns)), Ts:KorePatterns))
+    => ovlCons(U, ovlDown(At, PSs, QSs, Ts))
+    requires PS =/=K QS andBool A1 ==K PS andBool A2 ==K QS andBool symHasNamed(At, I, #token("sortInjection", "KoreId"))
+  rule ovlDown(_, _, _, _) => noOvlArgs [owise]
+  // The injection symbol: a key of the attributes that carries sortInjection{}(). Where the overload
+  // axiom was read, one exists (ovlArg); a text declaring two answers the one keys_list meets first,
+  // never reached by a valid text of one injection.
+  syntax MaybeSym ::= someSym(KoreSymbolId) [symbol(someSym)]
+                    | "noSym"               [symbol(noSym)]
+  syntax MaybeSym ::= injSymIn(Map, List) [function, total, symbol(injSymIn)]
+  rule injSymIn(_, .List) => noSym
+  rule injSymIn(At, ListItem(I:KoreSymbolId) L) => #if symHasNamed(At, I, #token("sortInjection", "KoreId")) #then someSym(I) #else injSymIn(At, L) #fi
+  rule injSymIn(At, ListItem(_) L) => injSymIn(At, L) [owise]
 
   // ---- the decided defaults kore.k reads (KDEFAULTS, k-rust-a8's ruling, 2026-11-27)
   //
@@ -2164,7 +2312,48 @@ module KORE-NATIVE
   rule match(_, `kore'ElemVar`(X:KoreId, S:KoreSort), T:KorePattern) => matched(`kore'ElemVar`(X, S) |-> T)
   rule match(Fa, `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns), `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns))
     => headsAt(unnamedSym(Fa, F), unnamedSym(Fa, G), apartWhy(Fa, F, G))
-    requires F =/=K G andBool notBool unitOpen(Fa, `kore'App`(G, Gs, Gp))
+    requires F =/=K G andBool notBool unitOpen(Fa, `kore'App`(G, Gs, Gp)) andBool ovlLink(Fa, G, F) ==K ovlNone
+  // Two heads an overload axiom relates (section 3b): kk:t197-overload-ctor's decided default
+  // overload-equal (registry row overload-covered-arguments), the restriction at covered arguments,
+  // which both picks of kk:t407-overload-uncovered's meet-closed-family also hold. A Q-pattern
+  // against a P-term: the P-term is the Q-term of its arguments, each covered one under its
+  // injection, so the match is against that term. Its alternatives are edits of this rule:
+  // distinct (the restriction dropped: apart, t197-distinct-taken), as-written (both the
+  // restriction and the written no-confusion hold: no model at the pair, t197-as-written-taken).
+  rule [t197-overload-equal]: match(Fa, `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns), `kore'App`(F:KoreSymbolId, _:KoreSorts, Ts:KorePatterns))
+    => ovlUpMatch(Fa, `kore'App`(G, Gs, Gp), G, injSymIn(cxAtOf(Fa), keys_list(cxAtOf(Fa))), ovlSorts(cxSyOf(Fa), F), ovlSorts(cxSyOf(Fa), G), Ts)
+    requires F =/=K G andBool notBool unitOpen(Fa, `kore'App`(G, Gs, Gp)) andBool ovlLink(Fa, G, F) ==K ovlUpward
+  // A P-pattern against a Q-term: the Q-term is P's term where each covered position holds its
+  // injection (ovlDown); otherwise the term may still be P's at arguments not written as the
+  // injection, and is apart from it only under overload-equal at uncovered arguments: the ticket.
+  rule [t197-overload-equal-down]: match(Fa, `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns), `kore'App`(F:KoreSymbolId, _:KoreSorts, Ts:KorePatterns))
+    => ovlDownMatch(Fa, `kore'App`(G, Gs, Gp), G, ovlDown(cxAtOf(Fa), ovlSorts(cxSyOf(Fa), G), ovlSorts(cxSyOf(Fa), F), Ts))
+    requires F =/=K G andBool notBool unitOpen(Fa, `kore'App`(G, Gs, Gp)) andBool ovlLink(Fa, G, F) ==K ovlDownward
+  // An overload axiom each way between two symbols: no restriction is read.
+  rule match(Fa, `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns), `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns))
+    => undecided(unsupported(ticketOvlUncovered()))
+    requires F =/=K G andBool notBool unitOpen(Fa, `kore'App`(G, Gs, Gp)) andBool ovlLink(Fa, G, F) ==K ovlBothWays
+  syntax OvlLink ::= "ovlNone" [symbol(ovlNone)] | "ovlUpward" [symbol(ovlUpward)]
+                   | "ovlDownward" [symbol(ovlDownward)] | "ovlBothWays" [symbol(ovlBothWays)]
+  // ovlLink(Fa, G, F): the pattern's head G against the term's head F.
+  syntax OvlLink ::= ovlLink(Facts, KoreSymbolId, KoreSymbolId) [function, total, symbol(ovlLink)]
+                   | ovlLinkBy(Bool, Bool)                      [function, total, symbol(ovlLinkBy)]
+  rule ovlLink(facts(_, Di, _, _, _), G:KoreSymbolId, F:KoreSymbolId) => ovlLinkBy(ovlPair(G, F) in Di, ovlPair(F, G) in Di)
+  rule ovlLinkBy(false, false) => ovlNone
+  rule ovlLinkBy(true, false) => ovlUpward
+  rule ovlLinkBy(false, true) => ovlDownward
+  rule ovlLinkBy(true, true) => ovlBothWays
+  syntax Map ::= cxAtOf(Facts) [function, total, symbol(cxAtOf)]
+               | cxSyOf(Facts) [function, total, symbol(cxSyOf)]
+  rule cxAtOf(facts(_, _, _, At, _)) => At
+  rule cxSyOf(facts(_, _, _, _, Sy)) => Sy
+  syntax Match ::= ovlUpMatch(Facts, KorePattern, KoreSymbolId, MaybeSym, KoreSorts, KoreSorts, KorePatterns) [function, total, symbol(ovlUpMatch)]
+                 | ovlDownMatch(Facts, KorePattern, KoreSymbolId, OvlArgs)                            [function, total, symbol(ovlDownMatch)]
+  rule ovlUpMatch(Fa, L:KorePattern, Q:KoreSymbolId, someSym(I:KoreSymbolId), PSs:KoreSorts, QSs:KoreSorts, Ts:KorePatterns)
+    => match(Fa, L, `kore'App`(Q, .KoreSorts, ovlUp(I, PSs, QSs, Ts)))
+  rule ovlUpMatch(_, _, _, noSym, _, _, _) => undecided(unsupported(ticketOvlUncovered()))
+  rule ovlDownMatch(Fa, L:KorePattern, P:KoreSymbolId, ovlArgsOf(Us:KorePatterns)) => match(Fa, L, `kore'App`(P, .KoreSorts, Us))
+  rule ovlDownMatch(_, _, _, noOvlArgs) => undecided(unsupported(ticketOvlUncovered()))
   rule match(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), `kore'App`(F, _:KoreSorts, Ts:KorePatterns))
     => sameHead(unnamedSym(Fa, F), argsDone(Fa, `kore'App`(F, Ss, Ps), matchArgs(Fa, Ps, Ts, acc(.Map, false, false, noWhy))))
     requires notBool unitOpen(Fa, `kore'App`(F, Ss, Ps))

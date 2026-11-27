@@ -242,3 +242,16 @@ entry = "kk:t356-list-off-range"
 parameter = "list-off-range"
 reading = "kk:t356-list-off-range#no-value"
 labels = ["KORE-NATIVE.t356-list-get-off-range", "KORE-NATIVE.t356-list-update-off-range", "KORE-NATIVE.t356-list-update-from-back"]
+
+# OVLSLICE increment 1 (kore.k section 3b, and section 4's two match rules): the overload
+# restriction at covered arguments of a constructor family. Alternatives: distinct,
+# t197-distinct-taken (c380-ovl-covered-lower); as-written, t197-as-written-taken (c380). The row
+# overload-covered-arguments is KCore's staged rel3-overloads row, which lands on main with e1.
+# kk:t407-overload-uncovered's policy row (overload-uncovered-arguments, meet-closed-family) has no
+# row here yet: both its picks hold this restriction, and they part only at uncovered arguments,
+# which kore.k answers by the ticket KK-OVL-UNCOVERED (c381-ovl-uncovered-ticket) until increment 2.
+[[default]]
+entry = "kk:t197-overload-ctor"
+parameter = "overload-covered-arguments"
+reading = "kk:t197-overload-ctor#overload-equal"
+labels = ["KORE-NATIVE.t197-overload-equal", "KORE-NATIVE.t197-overload-equal-down"]
