@@ -578,12 +578,12 @@ paths = ["@krust", "@krs-native", "@krs-harness", "@krs-ports", '^krs/semantics/
 
 # The native kore.k flow's document checks (krs/semantics/kore/native/check-documents.sh): every
 # case document is the one its stated end and krust's kcompile of kore.k give (tools/expect.ts,
-# under bun and node), every mutation's premises are listed and every premise is broken
-# (tools/premises.ts), and N3.json and N1.json are current (n3.ts, n1.ts). It builds krust and a
-# debug napi binding into target/kore-native-documents, so krust's sources, the binding's crates,
-# and the documents and tools the checks read owe it. n1 and n3 also read the kompiled caches
-# under /artifacts (their READMEs), which no commit holds, and the build uses the host's Nix and
-# npm stores, hence human-uid. A bun or node packaged by Nix needs K_RUST_NAPI_NIXPKGS, the nixpkgs
+# bun and node), every mutation's premises are listed and every premise broken (premises.ts),
+# N3.json and N1.json are current (n3.ts, n1.ts), and parse-cases.sh exits 0. It builds krust and
+# a debug napi binding into target/kore-native-documents, so krust's sources, the binding's crates,
+# and the documents and tools the checks read owe it. n1 and n3 read the kompiled caches under
+# /artifacts (their READMEs), which no commit holds, and the build uses the host's Nix and npm
+# stores, hence human-uid. A bun or node packaged by Nix needs K_RUST_NAPI_NIXPKGS, the nixpkgs
 # flake reference it comes from (the setup flake's nixpkgs ref, as build-native-nix.sh takes it),
 # set in the environment and in no tracked file; without it the gate exits 2 at its load probe.
 [[gate]]
@@ -597,7 +597,7 @@ paths = [
   # The binding's path dependencies outside [path-set.krust] (cargo tree -p k-rust-napi).
   '^crates/k-rust-fuzz/(src/|build\.rs$|Cargo\.toml$)',
   '^krs/crates/krs-unparse/(src/|Cargo\.toml$)',
-  '^krs/semantics/kore/native/check-documents\.sh$',
+  '^krs/semantics/kore/native/(check-documents|parse-cases)\.sh$',
   '^krs/semantics/kore/native/(controls|tools|n3)/',
   '^krs/semantics/kore/native/(MUTATIONS|PREMISES|kompiled)\.toml$',
   '^krs/semantics/kore/native/kore(-syntax)?\.k$',

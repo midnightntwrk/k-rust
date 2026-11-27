@@ -11,7 +11,7 @@
 # script exits 0 only if every accept case parses and every reject case is refused.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-krust=${KRUST:?set KRUST to a release krust}
+krust=${KRUST:?set KRUST to a krust binary}
 cd "$here"
 syn=(kore-syntax.k --module KORE-NATIVE-SYNTAX --output json)
 
