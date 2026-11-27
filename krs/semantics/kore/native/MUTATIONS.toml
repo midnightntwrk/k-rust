@@ -839,59 +839,62 @@ misunderstanding = "the axioms of $MODULE's theory are read through their aliase
 # h2-pow-negative-guard-dropped (no value at every B < 0) is removed: it is t202-no-value-taken
 # below, the reading no-value taken at the whole point, which now differs from the decided default
 # at |A| = 1 alone, so its killer is c118, no longer c52.
+# Each find starts after the rule's label (t202-pow-negative-integer-power, t202-pow-negative-no-value,
+# t208-powmod-negative-integer-power, t208-powmod-negative-no-value), so a mutant keeps the label of
+# the choice rule it edits.
 
 [[mutation]]
 id = "t202-rest-taken"
 misunderstanding = "kk:t202-int-pow-negative's reading rest is taken: the text states no value of A ^Int B at B < 0, each interpretation giving its own, so at every B < 0 the point's readings cannot all be run to an end and kore.k answers its ticket KK-WAVE0-S2-POW-NEG (against the registry's decided default, parameter int-pow-negative, policy stated-value-else-none: integer-power at |A| = 1, the power there, and no-value elsewhere). native/controls/c52-h2-int-pow-negative kills it at |A| > 1: under the default pow(2, -1) has no value and the end is open(kk:t03-applied-rule-blocks); taken, KK-WAVE0-S2-POW-NEG. native/controls/c118-kdefaults-t202-unit-base kills it at |A| = 1: the end {c(1, -1, 1, -1, 0)} under the default; taken, a ticket"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule powNeg(A, B) => h2Val(A ^Int (0 -Int B)) requires absInt(A) ==Int 1'''
-  replace = '''rule powNeg(A, _) => h2Open(ticketPowNeg()) requires absInt(A) ==Int 1'''
+  find = '''powNeg(A, B) => h2Val(A ^Int (0 -Int B)) requires absInt(A) ==Int 1'''
+  replace = '''powNeg(A, _) => h2Open(ticketPowNeg()) requires absInt(A) ==Int 1'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule powNeg(A, _) => h2None requires absInt(A) =/=Int 1'''
-  replace = '''rule powNeg(A, _) => h2Open(ticketPowNeg()) requires absInt(A) =/=Int 1'''
+  find = '''powNeg(A, _) => h2None requires absInt(A) =/=Int 1'''
+  replace = '''powNeg(A, _) => h2Open(ticketPowNeg()) requires absInt(A) =/=Int 1'''
 
 [[mutation]]
 id = "t202-integer-power-taken"
 misunderstanding = "kk:t202-int-pow-negative's reading integer-power is taken at the whole point: A ^Int B at B < 0 is the power at |A| = 1 and is not stated elsewhere, so at |A| > 1 and A = 0 kore.k answers the ticket KK-WAVE0-S2-POW-NEG, as under rest (against the registry's decided default, parameter int-pow-negative, policy stated-value-else-none, whose pick at |A| not 1 is no-value, the application having no value). native/controls/c52-h2-int-pow-negative kills it: under the default pow(2, -1) has no value and the end is open(kk:t03-applied-rule-blocks); taken, KK-WAVE0-S2-POW-NEG"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule powNeg(A, _) => h2None requires absInt(A) =/=Int 1'''
-  replace = '''rule powNeg(A, _) => h2Open(ticketPowNeg()) requires absInt(A) =/=Int 1'''
+  find = '''powNeg(A, _) => h2None requires absInt(A) =/=Int 1'''
+  replace = '''powNeg(A, _) => h2Open(ticketPowNeg()) requires absInt(A) =/=Int 1'''
 
 [[mutation]]
 id = "t202-no-value-taken"
 misunderstanding = "kk:t202-int-pow-negative's reading no-value is taken at the whole point: A ^Int B has no value at any B < 0, at |A| = 1 too (against the registry's decided default, parameter int-pow-negative, policy stated-value-else-none, whose pick at |A| = 1 is integer-power: the power there is an integer, 1 or -1, and the reading states it). It replaces h2-pow-negative-guard-dropped, the same no value at every B < 0, which killed by the default's own end at |A| > 1. native/controls/c118-kdefaults-t202-unit-base kills it: under the default go steps to c(1, -1, 1, -1, 0); taken, pow(1, -3) and the other arguments have no value, the right side is empty, and the end is open(kk:t03-applied-rule-blocks)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule powNeg(A, B) => h2Val(A ^Int (0 -Int B)) requires absInt(A) ==Int 1'''
-  replace = '''rule powNeg(A, _) => h2None requires absInt(A) ==Int 1'''
+  find = '''powNeg(A, B) => h2Val(A ^Int (0 -Int B)) requires absInt(A) ==Int 1'''
+  replace = '''powNeg(A, _) => h2None requires absInt(A) ==Int 1'''
 
 [[mutation]]
 id = "t208-rest-taken"
 misunderstanding = "kk:t208-int-powmod-negative's reading rest is taken: the text states no value of A ^Int B at B < 0, so none of A ^%Int B C at B < 0 and C not 0, and kore.k answers its ticket KK-WAVE0-S2-POWMOD-NEG there (against the registry's decided default, parameter int-powmod-negative, policy stated-value-else-none by int-pow-negative's pick at the same A and B: (A ^Int B) %Int C at |A| = 1, no value elsewhere). native/controls/c118-kdefaults-t202-unit-base kills it at |A| = 1 (the end {c(1, -1, 1, -1, 0)}; taken, KK-WAVE0-S2-POWMOD-NEG), and native/controls/c119-kdefaults-t208-no-value at |A| > 1 and A = 0 (open(kk:t03-applied-rule-blocks); taken, KK-WAVE0-S2-POWMOD-NEG)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule powmodNeg(h2Val(V), C) => h2Val(V %Int C)'''
-  replace = '''rule powmodNeg(h2Val(_), _) => h2Open(ticketPowmodNeg())'''
+  find = '''powmodNeg(h2Val(V), C) => h2Val(V %Int C)'''
+  replace = '''powmodNeg(h2Val(_), _) => h2Open(ticketPowmodNeg())'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule powmodNeg(h2None, _) => h2None'''
-  replace = '''rule powmodNeg(h2None, _) => h2Open(ticketPowmodNeg())'''
+  find = '''powmodNeg(h2None, _) => h2None'''
+  replace = '''powmodNeg(h2None, _) => h2Open(ticketPowmodNeg())'''
 
 [[mutation]]
 id = "t208-integer-power-taken"
 misunderstanding = "kk:t208-int-powmod-negative's reading integer-power is taken at the whole point: A ^%Int B C at B < 0 and C not 0 is the power's remainder by C at |A| = 1 and is not stated elsewhere, so where the power has no value kore.k answers the ticket KK-WAVE0-S2-POWMOD-NEG (against the registry's decided default, parameter int-powmod-negative, by int-pow-negative's pick: no-value at |A| > 1 and A = 0, so (A ^Int B) %Int C has none, kk:t30-hooks-strict). native/controls/c119-kdefaults-t208-no-value kills it: under the default pm(2, -1, 5) and pm(0, -1, 5) have no value and the end is open(kk:t03-applied-rule-blocks); taken, KK-WAVE0-S2-POWMOD-NEG"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule powmodNeg(h2None, _) => h2None'''
-  replace = '''rule powmodNeg(h2None, _) => h2Open(ticketPowmodNeg())'''
+  find = '''powmodNeg(h2None, _) => h2None'''
+  replace = '''powmodNeg(h2None, _) => h2Open(ticketPowmodNeg())'''
 
 [[mutation]]
 id = "t208-no-value-taken"
 misunderstanding = "kk:t208-int-powmod-negative's reading no-value is taken at the whole point: A ^%Int B C has no value at any B < 0 and C not 0, at |A| = 1 too (against the registry's decided default, parameter int-powmod-negative, by int-pow-negative's pick: integer-power at |A| = 1, so the value is the power's t-division remainder by C, t208 (1) and (2)). native/controls/c118-kdefaults-t202-unit-base kills it: under the default go steps to c(1, -1, 1, -1, 0); taken, pm(-1, -3, 5) and pm(1, -2, 1) have no value, the right side is empty, and the end is open(kk:t03-applied-rule-blocks)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule powmodNeg(h2Val(V), C) => h2Val(V %Int C)'''
-  replace = '''rule powmodNeg(h2Val(_), _) => h2None'''
+  find = '''powmodNeg(h2Val(V), C) => h2Val(V %Int C)'''
+  replace = '''powmodNeg(h2Val(_), _) => h2None'''

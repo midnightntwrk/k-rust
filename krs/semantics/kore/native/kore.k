@@ -3958,9 +3958,9 @@ module KORE-NATIVE
   // |A| = 1 too).
   syntax HDom ::= powNeg(Int, Int) [function, total, symbol(powNeg)]
   // int-pow-negative's pick at |A| = 1: kk:t202-int-pow-negative#integer-power.
-  rule powNeg(A, B) => h2Val(A ^Int (0 -Int B)) requires absInt(A) ==Int 1
+  rule [t202-pow-negative-integer-power]: powNeg(A, B) => h2Val(A ^Int (0 -Int B)) requires absInt(A) ==Int 1
   // int-pow-negative's pick at |A| > 1 and at A = 0: kk:t202-int-pow-negative#no-value.
-  rule powNeg(A, _) => h2None requires absInt(A) =/=Int 1
+  rule [t202-pow-negative-no-value]: powNeg(A, _) => h2None requires absInt(A) =/=Int 1
   //
   // kk:t208-int-powmod-negative, parameter int-powmod-negative, policy stated-value-else-none,
   // picks integer-power and no-value, by int-pow-negative's pick at the same A and B. Every
@@ -3973,10 +3973,10 @@ module KORE-NATIVE
   syntax HDom ::= powmodNeg(HDom, Int) [function, total, symbol(powmodNeg)]
   // int-powmod-negative's pick where the power V is stated (|A| = 1):
   // kk:t208-int-powmod-negative#integer-power, its remainder by C.
-  rule powmodNeg(h2Val(V), C) => h2Val(V %Int C)
+  rule [t208-powmod-negative-integer-power]: powmodNeg(h2Val(V), C) => h2Val(V %Int C)
   // int-powmod-negative's pick where the power has no value (|A| > 1, A = 0):
   // kk:t208-int-powmod-negative#no-value.
-  rule powmodNeg(h2None, _) => h2None
+  rule [t208-powmod-negative-no-value]: powmodNeg(h2None, _) => h2None
   // Another answer of powNeg, a ticket under a t202 mutation, is carried as it is.
   rule powmodNeg(D, _) => D [owise]
 
