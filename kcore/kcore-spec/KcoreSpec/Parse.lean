@@ -7365,7 +7365,7 @@ structure ScanCtx where
   pairs : List (String × String)
   macros : List String
   cellText : Option Kore.Definition := none
-  /-- The sorts declared in the whole module, including when scanning one segment. -/
+  /-- The sorts of the fixed prelude and the whole module, including when scanning one segment. -/
   declaredSorts : List String := []
 
 /-- A sentence's class with no names but the module's cell-collection pairs and macro symbols `P`
@@ -7500,11 +7500,8 @@ def scanText (l : List Kore.Sentence) : Kore.Definition :=
   ⟨[], preludeModules ++ [⟨⟨⟨""⟩⟩, l, []⟩]⟩
 
 def scanCtx (l : List Kore.Sentence) : ScanCtx :=
-  let declaredSorts := l.filterMap fun
-    | .sort s => dropPrefix? "Sort" s.sort.ident.name
-    | .hookedSort s => dropPrefix? "Sort" s.sort.ident.name
-    | _ => none
-  ⟨cellCollPairs l, l.filterMap scanMacro, some (scanText l), declaredSorts⟩
+  let k := scanText l
+  ⟨cellCollPairs l, l.filterMap scanMacro, some k, k.sortDecls.filterMap (dropPrefix? "Sort" ·.name)⟩
 
 /-- The scan of a module's sentences: at the module's context (`scanCtx`). -/
 def scan (l : List Kore.Sentence) : Scan := scanWith (scanCtx l) l

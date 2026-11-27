@@ -24,5 +24,6 @@ private def generatedNames (l : List Kore.Sentence) := (scan l).genSyms.map (·.
 -- The symbol can precede its sort declaration. Only the sort declaration changes the reading.
 #guard userNames [decl] == ["LblisWidget"] && (generatedNames [decl]).isEmpty
 #guard (userNames [decl, sortDecl]).isEmpty && generatedNames [decl, sortDecl] == ["LblisWidget"]
+#guard (scanCtx []).declaredSorts.contains "KItem"
 
 end KCore.UserPredicateName
