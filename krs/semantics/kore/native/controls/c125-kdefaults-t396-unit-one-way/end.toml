@@ -43,7 +43,10 @@ unit law equates c's terms with others of S, and the attribute states no no conf
 x = {1}, c(1, 1) = {0} and the law's values elsewhere, c(r, x) is {1} and c(x, x) is {0}, final; with
 c(1, 1) = {1} instead, c(x, x) is c(r, x)'s element and steps. The ends differ by models, and kore.k
 answers unsupported("KK-WAVE0-L3-UNSTATED"), which is not the finals c(x, x). This control kills the
-mutation's one-way half.
+mutation, whose one edit is at rule t396-one-way (stated-laws-only at the apart fact, rule
+t396-apart, is the mutation t396-stated-laws-only-apart, which no program kills yet: FLOW.toml
+waives it, ticket NOMODEL; c's apart fact against another symbol is never asked here, c being the
+one symbol of S that carries constructor{}()).
 '''
 
 [[end]]

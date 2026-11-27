@@ -1908,10 +1908,12 @@ module KORE-NATIVE
   // sort has one element (t396 [ruling.kore] (4)), and whether the theory has a model is not decided
   // here (the head of this section). No junk is read by no rule (an uncovered application stays
   // kk:t13-fn-no-equation's point). The facts were openAt(t396) before KDEFAULTS.
-  // The alternatives: stated-laws-only (mutation t396-stated-laws-only-taken: neither fact at a
-  // symbol whose terms the unit law, unitOf's unitLaw(E), equates with others of its sort) states
-  // them elsewhere; no-confusion states what the default states but no junk, which no rule here
-  // reads, so it changes no rule and has no mutation.
+  // The alternatives: stated-laws-only states neither fact at a symbol whose terms the unit law,
+  // unitOf's unitLaw(E), equates with others of its sort, and both elsewhere; it is two mutations,
+  // one per rule: t396-stated-laws-only-taken (no one-way fact there, rule t396-one-way) and
+  // t396-stated-laws-only-apart (no apart fact where either symbol is such, rule t396-apart).
+  // no-confusion states what the default states but no junk, which no rule here reads, so it
+  // changes no rule and has no mutation (native/UNMUTATED.toml).
   syntax Bool ::= ctorOneWay(Map, Map, KoreSymbolId)               [function, total, symbol(ctorOneWay)]   // symbols, attributes
                 | ctorApart(Map, Map, KoreSymbolId, KoreSymbolId)  [function, total, symbol(ctorApart)]
   rule [t396-one-way]: ctorOneWay(_, At, F:KoreSymbolId) => symHas(At, F, #token("constructor", "KoreId"))
