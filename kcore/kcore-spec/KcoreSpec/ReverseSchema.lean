@@ -156,7 +156,7 @@ theorem Schema.allChecked_sound {k : Kore.Definition} {c : Semantics} {Rs Cs Hs}
   all_goals cases a <;> simp [emit] at he
   all_goals subst φ
   · exact h
-  · simp [certifies, checkPattern, definedness_checked]
-  · simp [certifies, checkPattern, dvArity_checked]
+  · simp [certifies, prepareOccurrences, checkPattern, definedness_checked]
+  · simp [certifies, prepareOccurrences, checkPattern, dvArity_checked]
 
 end KCore.Reverse

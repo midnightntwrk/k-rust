@@ -124,16 +124,55 @@ pub(super) fn definition_side(
 }
 
 /// Whether the definition refuses a program whose baseline ends are `summaries` (a program row's
-/// `ends`) at every end, each of a declared `refused` class: its end views then compare the
+/// `ends`) at every end, each of a declared `refused` class (one refusal, or several:
+/// `several-ends`): its end views then compare the
 /// answer by acceptance ([`acceptance_row`]), since the definition states no end to compare an
 /// answer's cells with, only that it rejects the program. Where it also states another end, an
 /// answer is compared with the ends as before, since a refusal on one path does not answer for
 /// another.
 pub(super) fn refused_everywhere(summaries: &[Value]) -> bool {
     !summaries.is_empty()
-        && summaries
-            .iter()
-            .all(|summary| summary["declared"] == "refused")
+        && summaries.iter().all(|summary| {
+            matches!(
+                summary["declared"].as_str(),
+                Some("refused" | "several-ends")
+            )
+        })
+}
+
+/// The ids of the readings the definition's side of a program rests on: those its baseline's ends
+/// state (`summaries`, the program row's `ends`, each end's `readings`, the readings of the leaves
+/// that reached it, which a summary states only where there are some), each once. A view compares
+/// an answer with the definition's ends as a set, never with one of them chosen, so its side
+/// rests on the readings of every end; with one end they are that end's own. kink runs the
+/// definition in strict mode, which takes no reading, so the set is normally empty; it is read
+/// from the record all the same, so that a difference never says the definition took none where
+/// its result says otherwise.
+pub(super) fn definition_readings(summaries: &[Value]) -> BTreeSet<String> {
+    summaries
+        .iter()
+        .filter_map(|summary| summary["readings"].as_array())
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(str::to_owned)
+        .collect()
+}
+
+/// `views`, the rows of an answer judged against the definition's side, each `different` row's
+/// difference with both sides' readings where they differ ([`with_readings`]): the definition's
+/// (`definition`, [`definition_readings`]) and the answer's.
+pub(super) fn with_definition_readings(
+    views: &mut [Value],
+    definition: &BTreeSet<String>,
+    stated: &Stated,
+) {
+    for row in views.iter_mut().filter(|row| row["verdict"] == "different") {
+        with_readings(
+            &mut row["difference"],
+            ["definition", "implementation"],
+            [definition, &stated.readings],
+        );
+    }
 }
 
 /// The definition's observation record of one program, which its trace views are compared

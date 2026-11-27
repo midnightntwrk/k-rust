@@ -104,7 +104,7 @@ case $mode in
   crash) echo "fake: crashed" >&2; exit 3;;
   garbage) echo "not json"; exit 0;;
   sleep) exec sleep 30;;
-  could-not-apply) printf '{"end":"could-not-apply","reason":"the fake applies no program"}\n'; exit 0;;
+  could-not-apply) printf '{"end":"could-not-apply","readings":[],"reason":"the fake applies no program"}\n'; exit 0;;
 esac
 acc=0
 ticks=0
@@ -120,11 +120,11 @@ case $mode in
   wrong-end) if [ "$end" = final ]; then end=stopped; else end=final; fi;;
 esac
 if [ "$mode" = omit ]; then
-  printf '{"end":"%s","cells":{"n":%s}}\n' "$end" "$n"
+  printf '{"end":"%s","readings":[],"cells":{"n":%s}}\n' "$end" "$n"
 elif [ "$mode" = metered ]; then
-  printf '{"end":"%s","cells":{"n":%s,"acc":%s},"metrics":{"ticks":%s}}\n' "$end" "$n" "$acc" "$ticks"
+  printf '{"end":"%s","readings":[],"cells":{"n":%s,"acc":%s},"metrics":{"ticks":%s}}\n' "$end" "$n" "$acc" "$ticks"
 else
-  printf '{"end":"%s","cells":{"n":%s,"acc":%s}}\n' "$end" "$n" "$acc"
+  printf '{"end":"%s","readings":[],"cells":{"n":%s,"acc":%s}}\n' "$end" "$n" "$acc"
 fi
 "#;
 
@@ -417,7 +417,7 @@ fn assert_start_request(package: &Package, document: &Value) {
         .map(|line| serde_json::from_str::<Value>(line).unwrap())
         .find(|request| request["inputs"] == json!({"n": 5}))
         .unwrap();
-    assert_eq!(request["protocol"], "kink-implementation/5");
+    assert_eq!(request["protocol"], "kink-implementation/6");
     assert_eq!(request.get("program"), None, "{request:#}");
     assert_eq!(request["inputs"], json!({"n": 5}), "{request:#}");
     assert_eq!(request["stop"], json!({"count": 3}), "{request:#}");

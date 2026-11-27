@@ -63,29 +63,48 @@ pub struct Silence {
 /// (`incomplete`, by the names `declared_by` gives), from its end summaries: the ends' reason
 /// (the front end's document, else its K text), one value where they share it and the list of
 /// the distinct ones otherwise; `None` where some end is not of such an end, or there is none.
-/// This is the check's `incomplete` standing (`claims::specification_refusal`): a run with ends of
-/// other classes as well stands at several ends there, and is judged by them here.
+/// An end of several refusals (`several-ends`) is of such an end where every refusal there is,
+/// each giving its ticket. This is the check's `incomplete` standing
+/// (`claims::specification_refusal`): a run with ends of other classes as well stands at several
+/// ends there, and is judged by them here.
 #[must_use]
 pub(super) fn definition_ticket(summaries: &[Value], incomplete: &[&str]) -> Option<Value> {
     if summaries.is_empty() {
         return None;
     }
+    // A refusal of an end the flow declares incomplete, from a refused end's summary or an
+    // entry of a `several-ends` end's `declared_ends`: its ticket; `None` for any other.
+    let ticket = |refusal: &Value| {
+        refusal["declared_by"]
+            .as_str()
+            .is_some_and(|end| incomplete.contains(&end))
+            .then(|| {
+                [&refusal["reason"], &refusal["reason_text"]]
+                    .into_iter()
+                    .find(|reason| !reason.is_null())
+                    .cloned()
+                    .unwrap_or(Value::Null)
+            })
+    };
     let mut tickets = Vec::new();
     for summary in summaries {
-        let silent = summary["declared"] == "refused"
-            && summary["declared_by"]
-                .as_str()
-                .is_some_and(|end| incomplete.contains(&end));
-        if !silent {
+        // An end of several refusals is silent where every one of them is, as the check reads
+        // its refusals (`claims::specification_refusal`).
+        let refusals = match summary["declared"].as_str() {
+            Some("refused") => std::slice::from_ref(summary),
+            Some("several-ends") => summary["declared_ends"]
+                .as_array()
+                .map_or(&[][..], Vec::as_slice),
+            _ => return None,
+        };
+        if refusals.is_empty() {
             return None;
         }
-        let ticket = [&summary["reason"], &summary["reason_text"]]
-            .into_iter()
-            .find(|reason| !reason.is_null())
-            .cloned()
-            .unwrap_or(Value::Null);
-        if !tickets.contains(&ticket) {
-            tickets.push(ticket);
+        for refusal in refusals {
+            let ticket = ticket(refusal)?;
+            if !tickets.contains(&ticket) {
+                tickets.push(ticket);
+            }
         }
     }
     Some(if tickets.len() == 1 {
@@ -249,6 +268,7 @@ mod tests {
             cells: None,
             observations: None,
             metrics: None,
+            readings: BTreeSet::new(),
         }
     }
 
@@ -286,6 +306,53 @@ mod tests {
         );
         assert_eq!(definition_ticket(&[], INCOMPLETE), None);
         assert_eq!(definition_ticket(&[silent], &[]), None);
+    }
+
+    /// An end of several refusals (`several-ends`) is silent exactly where every refusal there is
+    /// of an incomplete end, as the check reads it: each gives its ticket; one refusal at another
+    /// end makes the end several refusals, judged by them.
+    #[test]
+    fn several_refusals_are_silent_where_every_one_is_incomplete() {
+        const TWO: &[&str] = &["unsupported", "unimplemented"];
+        let several = |entries: &[(&str, &str)]| {
+            json!({
+                "declared": "several-ends",
+                "declared_ends": entries
+                    .iter()
+                    .map(|(end, reason)| {
+                        json!({"declared_by": end, "reason": null, "reason_text": reason})
+                    })
+                    .collect::<Vec<_>>(),
+            })
+        };
+        assert_eq!(
+            definition_ticket(
+                &[several(&[
+                    ("unsupported", "\"KK-1\""),
+                    ("unimplemented", "\"KK-2\"")
+                ])],
+                TWO
+            ),
+            Some(json!(["\"KK-1\"", "\"KK-2\""]))
+        );
+        assert_eq!(
+            definition_ticket(
+                &[
+                    several(&[("unsupported", "\"KK-1\""), ("unimplemented", "\"KK-1\"")]),
+                    refused("unsupported", "\"KK-1\"")
+                ],
+                TWO
+            ),
+            Some(json!("\"KK-1\""))
+        );
+        assert_eq!(
+            definition_ticket(
+                &[several(&[("unsupported", "\"KK-1\""), ("failed", "\"x\"")])],
+                TWO
+            ),
+            None
+        );
+        assert_eq!(definition_ticket(&[several(&[])], TWO), None);
     }
 
     /// Each answer against each definition side: two silences agree, one silence against an

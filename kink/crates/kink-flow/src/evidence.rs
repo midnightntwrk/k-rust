@@ -95,6 +95,13 @@
 //! keeps one leaf of the two, so which halt the run reports for such an end can depend on the
 //! order the run explored them.
 //!
+//! An end some path of whose run took readings of KCore's open parameters also lists them,
+//! `readings`: the ids (`<entry>#<reading>`, kink-native `reading_id`) of the readings of every
+//! leaf whose path reached the end, sorted, each once. A run that took none, every strict-mode
+//! run kink requests, gives no end the member, so its summaries are as they were before readings
+//! existed. Evidence for a reader, never compared: `compare` states them as the definition's side
+//! of a difference whose implementation's answer lists others.
+//!
 //! # Declared ends
 //!
 //! A definition may declare ends (krs: `#[k::end(finished)]`, `#[k::end(refused)]`; a K flow:
@@ -108,11 +115,13 @@
 //! there on its own, so no rule applies there); an end reached at a stop is not known to be one,
 //! and has none.
 //! The summary of such an end of a definition that declares ends adds `declared` (`finished`,
-//! `refused`, `none` where no declared end holds, `undecided`, or `overlap` where ends of both
-//! classes hold), `declared_by` (the item of the declared end that holds), `reason` and
-//! `reason_text` (a refused end's reason, as the front end writes it; both null for an end
-//! without a reason function, which states none) and `declared_detail` (why
-//! it is undecided or of both classes).
+//! `refused`, `none` where no declared end holds, `undecided`, `overlap` where ends of both
+//! classes hold, or `several-ends` where refused ends that give different refusals hold),
+//! `declared_by` (the item of the declared end that holds), `reason` and `reason_text` (a
+//! refused end's reason, as the front end writes it; both null for an end without a reason
+//! function, which states none), `declared_ends` (each refusal of a `several-ends` end, as
+//! `{declared_by, reason, reason_text}`) and `declared_detail` (why it is undecided, of both
+//! classes, or of several refusals).
 //! The ends a front end is given are the slot's: where the slot leaves a cell out, that cell's
 //! content is not known, and a class that depends on it is undecided.
 //! The class is computed again by every command, from the ends a result record holds: it is in no
@@ -388,6 +397,12 @@ pub enum DeclaredEnd {
     Undecided(String),
     /// Ends of both classes hold, so the definition contradicts itself there: the first of each.
     Overlap { finished: String, refused: String },
+    /// Declared `refused` ends that give different refusals hold, and no `finished` one: the
+    /// definition gives several refusal answers there, each its end's item and its reason's text
+    /// (`None` where the end has no reason function), in the definition's order. The class is
+    /// `refused` (every end that holds rejects the program), but no one refusal is the
+    /// definition's: compare and checks read it as several ends (`several-ends`).
+    Several { ends: Vec<(String, Option<String>)> },
 }
 
 impl DeclaredEnd {
@@ -400,13 +415,15 @@ impl DeclaredEnd {
             Self::None => "none",
             Self::Undecided(_) => "undecided",
             Self::Overlap { .. } => "overlap",
+            Self::Several { .. } => "several-ends",
         }
     }
 
     /// Adds the class to an end summary (module documentation, "Declared ends"): `declared`,
     /// with `declared_by` for a finished or a refused end, `reason` and `reason_text` for a
-    /// refused one (each null where the end states no reason), and `declared_detail` for one
-    /// undecided or of both classes.
+    /// refused one (each null where the end states no reason), `declared_ends` for several
+    /// refusals (each `{declared_by, reason, reason_text}`, as a refused end's), and
+    /// `declared_detail` for one undecided, of both classes, or of several refusals.
     pub fn annotate(&self, summary: &mut Value) {
         summary["declared"] = json!(self.word());
         match self {
@@ -422,6 +439,22 @@ impl DeclaredEnd {
                 summary["declared_detail"] = json!(format!(
                     "the declared ends `{finished}` (finished) and `{refused}` (refused) both \
                      hold: an end is of one class, so the definition contradicts itself here"
+                ));
+            }
+            Self::Several { ends } => {
+                summary["declared_ends"] = ends
+                    .iter()
+                    .map(|(item, text)| {
+                        json!({"declared_by": item, "reason": null, "reason_text": text})
+                    })
+                    .collect();
+                summary["declared_detail"] = json!(format!(
+                    "the declared refused ends {} hold, each its own refusal (its end and its \
+                     reason): the definition gives several refusals here, not one",
+                    ends.iter()
+                        .map(|(item, _)| format!("`{item}`"))
+                        .collect::<Vec<_>>()
+                        .join(", ")
                 ));
             }
         }
@@ -766,6 +799,33 @@ impl EndReader {
                 })
                 .collect(),
         )
+    }
+
+    /// `summaries`, the summaries of `ends` in the set's order, each with `readings` where a
+    /// path that reached the end took some (module documentation, "An end's summary"): the ids
+    /// `readings` holds (kink-campaign `TestEvidence::end_readings`, by the run's ends) of every
+    /// run end the slot projects to it, as [`Self::halted_summaries`] projects the stop ends.
+    pub fn with_readings(
+        &self,
+        mut summaries: Value,
+        ends: &BTreeSet<Pattern>,
+        readings: &BTreeMap<Pattern, BTreeSet<String>>,
+    ) -> Value {
+        if readings.is_empty() {
+            return summaries;
+        }
+        let mut projected: BTreeMap<Pattern, BTreeSet<&String>> = BTreeMap::new();
+        for (end, ids) in readings {
+            projected.entry(self.compared(end)).or_default().extend(ids);
+        }
+        if let Value::Array(entries) = &mut summaries {
+            for (summary, end) in entries.iter_mut().zip(ends) {
+                if let Some(ids) = projected.get(end).filter(|ids| !ids.is_empty()) {
+                    summary["readings"] = json!(ids);
+                }
+            }
+        }
+        summaries
     }
 
     /// An end as the second slot compares it: with the cells it leaves out replaced
@@ -1435,6 +1495,45 @@ mod tests {
 
     const LOCKED: &str = "LblstepLocked{}()";
 
+    /// An end's summary states the readings the leaves that reached it took, those of every run
+    /// end the slot projects to it, each once, sorted; an end no reading led to, and every end of
+    /// a run that took none, states none.
+    #[test]
+    fn an_end_s_summary_states_the_readings_its_leaves_took() {
+        let reader = reader();
+        // Two run ends that differ only in `<generatedCounter>`, which the slot erases, and one
+        // other.
+        let (one, two, other) = (
+            config(LOCKED, &[(1, 1)], 1),
+            config(LOCKED, &[(1, 1)], 2),
+            config(LOCKED, &[(2, 2)], 1),
+        );
+        let ends = [&one, &two, &other]
+            .into_iter()
+            .map(|end| reader.compared(end))
+            .collect::<BTreeSet<_>>();
+        assert_eq!(ends.len(), 2);
+        let summaries = reader.summaries(&ends);
+        assert_eq!(
+            reader.with_readings(summaries.clone(), &ends, &BTreeMap::new()),
+            summaries
+        );
+        let ids = |ids: &[&str]| ids.iter().map(|id| (*id).to_owned()).collect();
+        let readings = BTreeMap::from([
+            (one.clone(), ids(&["kk:t2-b#y"])),
+            (two, ids(&["kk:t1-a#x", "kk:t2-b#y"])),
+        ]);
+        let read = reader.with_readings(summaries, &ends, &readings);
+        let compared = reader.compared(&one);
+        for (summary, end) in read.as_array().unwrap().iter().zip(&ends) {
+            if *end == compared {
+                assert_eq!(summary["readings"], json!(["kk:t1-a#x", "kk:t2-b#y"]));
+            } else {
+                assert!(summary.get("readings").is_none(), "{summary:#}");
+            }
+        }
+    }
+
     /// FB-51: a witness prints the cells the pattern names in full and shortens every other by
     /// its structure: a long map by its length and its first entries in printed order, a long
     /// list by its length and its last elements, any other content cut at [`HEAD_CAP`]. A binding
@@ -1665,6 +1764,7 @@ mod tests {
             undefined_steps: false,
             one_sided_ends: BTreeSet::new(),
             stop_ends: BTreeSet::new(),
+            end_readings: BTreeMap::new(),
             payloads: BTreeMap::new(),
         }
     }

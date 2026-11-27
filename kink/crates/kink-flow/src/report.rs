@@ -2762,6 +2762,7 @@ mod tests {
             undefined_steps: false,
             one_sided_ends: BTreeSet::new(),
             stop_ends: BTreeSet::new(),
+            end_readings: BTreeMap::new(),
             payloads: BTreeMap::new(),
         }
     }

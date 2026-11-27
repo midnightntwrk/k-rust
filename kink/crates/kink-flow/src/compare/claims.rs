@@ -344,22 +344,36 @@ fn specification_standing(
 
 /// The standing of a definition run that refuses the program at every end, from its end
 /// summaries: one refusal (its refused end and reason, where its summaries state them); several
-/// that the projection tells apart; or `incomplete` where every end is one the flow declares so.
+/// that the projection tells apart, at several ends or at one where the definition gives several
+/// (`several-ends`); or `incomplete` where every refusal is at an end the flow declares so.
 fn specification_refusal(summaries: &[Value], incomplete: &[&str]) -> Standing {
+    // A refusal's end and reason, from a summary of a refused end or an entry of a
+    // `several-ends` end's `declared_ends` (`refused`: whether it names a refused end).
+    let refusal = |summary: &Value, refused: bool| {
+        let end = summary["declared_by"]
+            .as_str()
+            .filter(|_| refused)
+            .map(str::to_owned);
+        // A front end that reads the definition at its own level writes the reason as a
+        // document (`reason`), kink-flow's own as K text (`reason_text`): either states it.
+        let reason = [&summary["reason"], &summary["reason_text"]]
+            .into_iter()
+            .find(|reason| !reason.is_null())
+            .cloned();
+        (end, reason)
+    };
+    // An end of several refusals gives each of them, told apart below as refusals at several
+    // ends are.
     let refusals = summaries
         .iter()
-        .map(|summary| {
-            let end = summary["declared_by"]
-                .as_str()
-                .filter(|_| summary["declared"] == "refused")
-                .map(str::to_owned);
-            // A front end that reads the definition at its own level writes the reason as a
-            // document (`reason`), kink-flow's own as K text (`reason_text`): either states it.
-            let reason = [&summary["reason"], &summary["reason_text"]]
-                .into_iter()
-                .find(|reason| !reason.is_null())
-                .cloned();
-            (end, reason)
+        .flat_map(|summary| match summary["declared"].as_str() {
+            Some("several-ends") => summary["declared_ends"]
+                .as_array()
+                .map_or(&[][..], Vec::as_slice)
+                .iter()
+                .map(|each| refusal(each, true))
+                .collect(),
+            word => vec![refusal(summary, word == Some("refused"))],
         })
         .collect::<Vec<_>>();
     let incomplete_ends = refusals
@@ -984,21 +998,16 @@ pub(super) fn program_checks(
                             common.declaration(second_implementation, view),
                         ];
                         let cut = [common.cut(one), common.cut(other)];
-                        match judge(
-                            vocabulary,
-                            view,
-                            [&declarations[0], &declarations[1]],
-                            [&cut[0], &cut[1]],
-                            not_compared,
-                        )? {
-                            Judgement::Agree => Compared::Agree,
-                            Judgement::Disagree(difference) => Compared::Differ(difference),
-                            Judgement::NoAnswer(detail) => Compared::Undecided(detail),
-                            Judgement::NotCompared(NotCompared::ComparedNothing(detail)) => {
-                                Compared::Nothing(detail)
-                            }
-                            Judgement::NotCompared(reason) => Compared::Undecided(reason.detail()),
-                        }
+                        answers_compared(
+                            judge(
+                                vocabulary,
+                                view,
+                                [&declarations[0], &declarations[1]],
+                                [&cut[0], &cut[1]],
+                                not_compared,
+                            )?,
+                            [&one.0.readings, &other.0.readings],
+                        )
                     }
                     (Subject::Specification, Subject::Specification) => continue,
                 };
@@ -1206,6 +1215,24 @@ const fn accepts(stated: &Stated) -> Option<&'static str> {
         StatedEnd::Ended(_) => Some("accepts"),
         StatedEnd::Rejected { .. } => Some("rejects"),
         StatedEnd::Horizon | StatedEnd::CouldNotApply(_) => None,
+    }
+}
+
+/// Two implementations' answers as a check compares them, from their judgement ([`judge`]): a
+/// difference carries both answers' readings (`readings`, the first's and the second's) where
+/// their lists differ, under the names the `kink-answers/1` difference gives its sides (`first`,
+/// `second`; [`super::with_readings`]). The readings are not judged: the judgement is the same
+/// whatever either answer lists, so they never move a class or a verdict.
+fn answers_compared(judgement: Judgement, readings: [&BTreeSet<String>; 2]) -> Compared {
+    match judgement {
+        Judgement::Agree => Compared::Agree,
+        Judgement::Disagree(mut difference) => {
+            super::with_readings(&mut difference, ["first", "second"], readings);
+            Compared::Differ(difference)
+        }
+        Judgement::NoAnswer(detail) => Compared::Undecided(detail),
+        Judgement::NotCompared(NotCompared::ComparedNothing(detail)) => Compared::Nothing(detail),
+        Judgement::NotCompared(reason) => Compared::Undecided(reason.detail()),
     }
 }
 
@@ -1816,8 +1843,8 @@ pub(super) fn waiver_lines(document: &Value) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::{
-        Compared, Contradiction, Judgement, Partition, check_status, judge, partition,
-        waiver_outcome,
+        Compared, Contradiction, Judgement, Partition, answers_compared, check_status, judge,
+        partition, waiver_outcome,
     };
     use crate::admit::InputFiles;
     use crate::cli::{EXIT_NO, EXIT_UNANSWERED, EXIT_UNASKED, EXIT_YES};
@@ -1827,6 +1854,51 @@ mod tests {
     use crate::manifest::{Given, ImplementationSection, Program, ViewSection, WaiverOutcome};
     use k_rust::kore::ast::Pattern;
     use serde_json::{Value, json};
+
+    /// The specification refuses at an end where the definition gives several refusals
+    /// (`several-ends`): it stands beside the classes (`several-ends`), never with the first
+    /// refusal's value; where every one of them is at an `incomplete` end, it is `incomplete`.
+    #[test]
+    fn several_refusals_at_one_end_stand_beside_the_classes() {
+        let refusal = |end: &str, reason: &str| json!({"declared_by": end, "reason": null, "reason_text": reason});
+        let several = |ends: Vec<Value>| {
+            [json!({"halt": "own", "declared": "several-ends", "declared_ends": ends})]
+        };
+        let standing = |summaries: &[Value], incomplete: &[&str]| match super::specification_refusal(
+            summaries, incomplete,
+        ) {
+            super::Standing::Beside(reason, _) => json!(["beside", reason]),
+            super::Standing::Value(reading) => json!(["value", reading.value]),
+        };
+        let other_reasons = several(vec![refusal("a", "1"), refusal("b", "2")]);
+        assert_eq!(
+            standing(&other_reasons, &[]),
+            json!(["beside", "several-ends"])
+        );
+        // One reason, two ends: the end names the refusal.
+        let one_reason = several(vec![refusal("a", "1"), refusal("b", "1")]);
+        assert_eq!(
+            standing(&one_reason, &[]),
+            json!(["beside", "several-ends"])
+        );
+        assert_eq!(
+            standing(&one_reason, &["a"]),
+            json!(["beside", "several-ends"])
+        );
+        assert_eq!(
+            standing(&one_reason, &["a", "b"]),
+            json!(["beside", "incomplete"])
+        );
+        // One refusal is its value.
+        let one = [
+            json!({"halt": "own", "declared": "refused", "declared_by": "a",
+                          "reason": null, "reason_text": "1"}),
+        ];
+        assert_eq!(
+            standing(&one, &[]),
+            json!(["value", {"rejects": {"end": "a", "reason": "1"}}])
+        );
+    }
 
     /// A front end with only what every front end has: it overrides none of the comparisons of
     /// two answers, so each is the trait's default.
@@ -1888,6 +1960,7 @@ mod tests {
                 cells: Some(cells),
                 observations: None,
                 metrics: None,
+                readings: Default::default(),
             },
             None,
         )
@@ -1903,6 +1976,7 @@ mod tests {
                 cells: None,
                 observations: None,
                 metrics: None,
+                readings: Default::default(),
             },
             Some(refused),
         )
@@ -1926,6 +2000,53 @@ mod tests {
                 json!(["not-compared", reason.reason(), reason.status()])
             }
         }
+    }
+
+    /// A check's comparison of two answers does not move with their readings, and a difference
+    /// carries both lists where they differ, sorted, by the names `kink-answers/1` gives its
+    /// sides (`first`, `second`).
+    #[test]
+    fn two_answers_ignore_readings_and_a_difference_carries_both_lists() {
+        let read = |mut side: (Stated, Option<Value>), ids: &[&str]| {
+            side.0.readings = ids.iter().map(|id| (*id).to_owned()).collect();
+            side
+        };
+        let (a, b) = (implementation("a"), implementation("b"));
+        let accepting = view(true);
+        let compared = |one: &(Stated, Option<Value>), other: &(Stated, Option<Value>)| {
+            answers_compared(
+                judge(&Defaults, &accepting, [&a, &b], [one, other], &[]).unwrap(),
+                [&one.0.readings, &other.0.readings],
+            )
+        };
+        let accepts = ended(json!({}));
+        let rejects = rejected(json!({"end": "failed"}));
+        // Agreement stays agreement whatever either side lists.
+        assert_eq!(
+            compared(&read(accepts.clone(), &["kk:t1-a#x"]), &accepts),
+            Compared::Agree
+        );
+        // Equal lists tell the answers no further apart: the difference is the judgement's.
+        assert_eq!(
+            compared(
+                &read(accepts.clone(), &["kk:t1-a#x"]),
+                &read(rejects.clone(), &["kk:t1-a#x"])
+            ),
+            Compared::Differ(json!({"format": "kink-answers/1", "at": "accepts",
+                                    "first": "accepts", "second": "rejects"}))
+        );
+        let both = compared(
+            &read(accepts, &["kk:t1-a#x"]),
+            &read(rejects, &["kk:t2-b#y", "kk:t1-a#x"]),
+        );
+        let Compared::Differ(difference) = &both else {
+            panic!("{both:?}")
+        };
+        assert_eq!(difference["at"], "accepts");
+        assert_eq!(
+            difference["readings"],
+            json!({"first": ["kk:t1-a#x"], "second": ["kk:t1-a#x", "kk:t2-b#y"]})
+        );
     }
 
     /// A front end that compares no two answers' cells (the default, as krs's is) refuses a
