@@ -3124,6 +3124,22 @@ fn state_is_bottom(state: &ProofState, solver: &dyn SmtSolver) -> Stoppable<bool
         ))
 }
 
+/// The leaf outcome of `state`, a group of an undefined step ([`ProofState::undefined_group`])
+/// whose outcome before the vacuity policy is `outcome`: the policy grades a `Trivial` one
+/// ([`vacuous_outcome`]); an undecided one is its leaf as it is, since whether its instances
+/// exist is not known.
+fn undefined_outcome(
+    state: &ProofState,
+    options: ProofOptions,
+    outcome: ProofLeafOutcome,
+) -> Option<ProofLeafOutcome> {
+    if outcome == ProofLeafOutcome::Trivial {
+        vacuous_outcome(state, options, outcome)
+    } else {
+        Some(outcome)
+    }
+}
+
 /// The leaf of a state shown to denote no configuration, decided by what the state is
 /// (`ProofState::origin`) and never by its depth or trace; `None` when the state is no leaf.
 ///
@@ -3137,21 +3153,6 @@ fn state_is_bottom(state: &ProofState, solver: &dyn SmtSolver) -> Stoppable<bool
 ///   means the other side took every configuration. No path ends here and there is nothing for
 ///   the vacuity policy to reject, whatever `allow_vacuous` says: the part is no leaf.
 #[deny(clippy::wildcard_enum_match_arm)]
-/// The leaf outcome of `state`, a group of an undefined step ([`ProofState::undefined_group`])
-/// whose outcome before the vacuity policy is `outcome`: the policy grades a `Trivial` one
-/// ([`vacuous_outcome`]); an undecided one is its leaf as it is, since whether its instances
-/// exist is not known.
-fn undefined_outcome(
-    state: &ProofState,
-    options: ProofOptions,
-    outcome: ProofLeafOutcome,
-) -> Option<ProofLeafOutcome> {
-    match outcome {
-        ProofLeafOutcome::Trivial => vacuous_outcome(state, options, outcome),
-        undecided => Some(undecided),
-    }
-}
-
 fn vacuous_outcome(
     state: &ProofState,
     options: ProofOptions,
