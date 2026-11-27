@@ -745,14 +745,19 @@ axiom_mutation!(
 );
 
 /// The axiom-instance harness's tally on the rigid contrast of the switch `name`
-/// (`generator::rigid_contrasts`) under `switches`, and the heads the load taints there.
-fn rigid_contrast_run(name: &str, switches: Switches) -> (super::axioms::AxiomTally, Vec<String>) {
+/// (`generator::rigid_contrasts`) under `switches` with the draws of `seed`, and the heads the
+/// load taints there.
+fn rigid_contrast_run(
+    name: &str,
+    switches: Switches,
+    seed: u64,
+) -> (super::axioms::AxiomTally, Vec<String>) {
     let (_, label, definition) = super::generator::rigid_contrasts()
         .into_iter()
         .find(|(switch, _, _)| *switch == name)
         .expect("the switch has a rigid contrast");
     switches::with(switches, || {
-        let tally = super::axioms::check_with_a_model(&label, &definition, &mut Rng(DEFAULT_SEED));
+        let tally = super::axioms::check_with_a_model(&label, &definition, &mut Rng(seed));
         let tainted = super::checks::backend(&definition)
             .expect("the contrast loads")
             .value_claims()
@@ -764,12 +769,17 @@ fn rigid_contrast_run(name: &str, switches: Switches) -> (super::axioms::AxiomTa
     })
 }
 
-/// The switch `$field` on its rigid contrast alone: with the switch off the harness judges the
-/// contrast inside the contract (loaded, within P0 and P2, not shown to have no model) and finds
-/// nothing; with it on it compares instances and reports a failure holding every `$text`. The
-/// load taints `$head` without the switch exactly when `$off`, and with it exactly when `$on`:
-/// a switch that keeps a claim the pair withdraws untaints the head, one that admits a tainted
-/// index leaves it tainted, and one that misreads the scan does not reach the closure.
+/// The seeds, from `DEFAULT_SEED` on, at which each rigid contrast is judged: its verdict must
+/// not rest on what one seed's draw of values and valuations happens to reach.
+const RIGID_CONTRAST_SEEDS: u64 = 8;
+
+/// The switch `$field` on its rigid contrast alone, at each of `RIGID_CONTRAST_SEEDS` seeds: with
+/// the switch off the harness judges the contrast inside the contract (loaded, within P0 and P2,
+/// not shown to have no model) and finds nothing; with it on it compares instances and reports a
+/// failure holding every `$text`. The load taints `$head` without the switch exactly when `$off`,
+/// and with it exactly when `$on`: a switch that keeps a claim the pair withdraws untaints the
+/// head, one that admits a tainted index leaves it tainted, and one that misreads the scan does
+/// not reach the closure.
 macro_rules! rigid_contrast_mutation {
     ($test:ident, $field:ident, [$($text:expr),+ $(,)?], $head:expr, $off:expr, $on:expr) => {
         #[test]
@@ -780,32 +790,38 @@ macro_rules! rigid_contrast_mutation {
                     $field: true,
                     ..Switches::default()
                 };
-                let (off, off_tainted) = rigid_contrast_run(name, Switches::default());
-                let (on, on_tainted) = rigid_contrast_run(name, switches);
-                for (state, tally) in [("off", &off), ("on", &on)] {
+                for seed in (0..RIGID_CONTRAST_SEEDS).map(|offset| DEFAULT_SEED + offset) {
+                    let (off, off_tainted) = rigid_contrast_run(name, Switches::default(), seed);
+                    let (on, on_tainted) = rigid_contrast_run(name, switches, seed);
+                    for (state, tally) in [("off", &off), ("on", &on)] {
+                        assert_eq!(
+                            (
+                                tally.rejected,
+                                tally.outside_termination,
+                                tally.outside_totality,
+                                tally.without_model
+                            ),
+                            (0, 0, 0, 0),
+                            "{name} {state} at seed {seed:#x}: the contrast is judged inside the contract"
+                        );
+                    }
+                    assert!(
+                        off.failures.is_empty(),
+                        "{name} off at seed {seed:#x}:\n{}",
+                        off.failures.join("\n")
+                    );
+                    assert!(on.compared > 0, "{name} at seed {seed:#x}: no instance compared");
+                    assert_failure(name, &on.failures, &[$($text),+]);
                     assert_eq!(
                         (
-                            tally.rejected,
-                            tally.outside_termination,
-                            tally.outside_totality,
-                            tally.without_model
+                            off_tainted.iter().any(|symbol| symbol == $head),
+                            on_tainted.iter().any(|symbol| symbol == $head)
                         ),
-                        (0, 0, 0, 0),
-                        "{name} {state}: the contrast is judged inside the contract"
+                        ($off, $on),
+                        "{name}: {} tainted without the switch {off_tainted:?}, with it {on_tainted:?}",
+                        $head
                     );
                 }
-                assert!(off.failures.is_empty(), "{}", off.failures.join("\n"));
-                assert!(on.compared > 0, "{name}: no instance compared");
-                assert_failure(name, &on.failures, &[$($text),+]);
-                assert_eq!(
-                    (
-                        off_tainted.iter().any(|symbol| symbol == $head),
-                        on_tainted.iter().any(|symbol| symbol == $head)
-                    ),
-                    ($off, $on),
-                    "{name}: {} tainted without the switch {off_tainted:?}, with it {on_tainted:?}",
-                    $head
-                );
             });
         }
     };
@@ -825,9 +841,12 @@ rigid_contrast_mutation!(
     true,
     true
 );
-// The written-meaning template whose equation disagrees with `KEQUAL.ite` has no model; without
-// the hook pairs the full check names no pair for it, so `f`, whose values the equation equates
-// with the hook's, keeps its claims.
+// `selA(B, c, c) = f(c)` equates the hook's `c` with `f(c)`, which the models with `f(c) = c`
+// allow; without the hook pairs the full check names no pair for it, so `f` keeps its claims and
+// the instances at `B := true` and `B := false` show `c` and `f(c)` claimed apart. With the hook
+// pair `f` is tainted, so the right value `f(c)` is open at every valuation and no instance is a
+// contradiction. The Bool literals are not drawn (`axioms::literal_sources`), and the at most
+// six Bool values are all enumerated, so neither run depends on the seed.
 rigid_contrast_mutation!(
     the_axiom_harness_sees_skipped_hook_pairs,
     skip_hook_pairs,

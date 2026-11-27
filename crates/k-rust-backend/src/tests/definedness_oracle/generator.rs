@@ -2274,6 +2274,20 @@ pub(super) fn written_hook_meaning(definition: Definition, agrees: bool) -> Defi
     )
 }
 
+/// An equation at `selA` (hooked to `KEQUAL.ite`) whose right-hand side differs from the hook's
+/// value by the head `f`: `selA(B, c, c) = f(c)`. The hook makes the left-hand side `c` whatever
+/// `B` is, so the equation equates `c` with `f(c)`, which a model may do while `f` is not a
+/// constructor (`f(X) = X` for every `X` is one). The two are distinct normal forms, so the pair
+/// against the hook's written meaning does not join and must withdraw `f`. The only variable is
+/// `B`: every right value is `f(c)`, so no instance rests on no claim, and the literals `true`
+/// and `false` are among the harness's Bool values whatever its draw.
+pub(super) fn written_hook_meaning_under_a_head(definition: Definition) -> Definition {
+    definition.with_table_hooks().equation(
+        app("selA", vec![var("VarB", "Bool"), cons("c"), cons("c")]),
+        app("f", vec![cons("c")]),
+    )
+}
+
 /// The definitions of the classes the oracle's engine cannot evaluate, or that the oracle's
 /// templates do not hold, for the axiom-instance harness (`axioms`): two maximal common
 /// subsorts with `requires` that differ per unifier, maps and sets with self pairs, hooked
@@ -2367,18 +2381,18 @@ pub(super) fn axiom_templates() -> Vec<(String, Definition)> {
 /// a claim, or a token, of one head that its template's pair must withdraw, and only a rigid
 /// head has one: a plain head's applications that no equation reduces are not known apart
 /// (kk:t490-anywhere-symbol-attribute), so at the plain heads of [`templates`] and
-/// [`axiom_templates`] the switches change nothing the harness judges. Each contrast but the
-/// written hook meaning's has a model with its rigid heads (a `functional` head is not a
-/// constructor, so a model may identify its applications), and none is part of any corpus: the
-/// harness's run and its counts are those of the plain heads.
+/// [`axiom_templates`] the switches change nothing the harness judges. Each contrast has a model
+/// with its rigid heads (a `functional` head is not a constructor, so a model may identify its
+/// applications), and none is part of any corpus: the harness's run and its counts are those of
+/// the plain heads.
 ///
 /// - `admit_certificates`: [`le_overlap`] with `hv` rigid. `fz(0)` is `hv(1)` and `hv(2)`, so
 ///   the named pair withdraws `hv`, and admitting the certificate keeps the two apart;
-/// - `skip_hook_pairs`: [`written_hook_meaning`] (disagreeing) with `f` rigid. It has no model
-///   (`selA(true, c, d)` is `c` by the hook and `d` by the equation), so the check must name the
-///   hook pair; without it nothing withdraws `f`, whose values the equation equates with the
-///   hook's. The harness shows the definition to have no model only on an instance of two
-///   values free of claims, which its draw at the default seed does not reach;
+/// - `skip_hook_pairs`: [`written_hook_meaning_under_a_head`] with `f` rigid. The hook pair
+///   withdraws `f`; without it `f(c)`, the hook's value, stays claimed apart from `f(d)`, the
+///   equation's. The disagreeing [`written_hook_meaning`] itself would not do: it has no model
+///   (`selA(true, c, d)` is `c` by the hook and `d` by the equation), so whether the harness
+///   judges it at all turns on whether its draw reaches that instance free of claims;
 /// - `relevance_needs_both`: [`one_relevant_equation`] with `w` rigid. `w(c)` is `mk(1)`, and the
 ///   load classifies the pair only because one of its equations is relevant;
 /// - `drop_collection_edges`: [`observed_through_a_map`] with `mv` rigid. Every model has
@@ -2405,7 +2419,7 @@ pub(super) fn rigid_contrasts() -> Vec<(&'static str, String, Definition)> {
         (
             "skip_hook_pairs",
             "rigid contrast written hook meaning".into(),
-            written_hook_meaning(base(), false).with_rigid_heads(&["f"]),
+            written_hook_meaning_under_a_head(base()).with_rigid_heads(&["f"]),
         ),
         (
             "relevance_needs_both",
