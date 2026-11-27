@@ -1761,12 +1761,14 @@ module KORE-NATIVE
                | valuesIn(Facts, KorePattern)                [function, total, symbol(valuesIn)]
                | valuesInAll(Facts, KorePatterns)            [function, total, symbol(valuesInAll)]
                | termsValuesWhy(Facts, List)                 [function, total, symbol(termsValuesWhy)]
-  rule oneValueWhy(facts(Fu, _, _, _, _), F:KoreSymbolId) => noWhy requires F in Fu
+  // One value: a written sentence, or injective{}() under kk:t493-injective-attribute-alone's
+  // default unique-output (injectiveOneValue, below). Only then functional{}()'s point.
+  rule oneValueWhy(facts(Fu, _, _, At, _), F:KoreSymbolId) => noWhy requires F in Fu orBool injectiveOneValue(At, F)
   rule oneValueWhy(facts(Fu, _, _, At, _), F:KoreSymbolId) => why(openAt(SetItem(functionalAlone())))
-    requires notBool F in Fu andBool symHas(At, F, #token("functional", "KoreId"))
+    requires notBool F in Fu andBool notBool injectiveOneValue(At, F) andBool symHas(At, F, #token("functional", "KoreId"))
   // One value unstated: outside kk:t423-unstated-fact-conditional-end's ruling (its reason (7)).
   rule oneValueWhy(facts(Fu, _, _, At, _), F:KoreSymbolId) => why(unsupported(ticketUnstated()))
-    requires notBool F in Fu andBool notBool symHas(At, F, #token("functional", "KoreId"))
+    requires notBool F in Fu andBool notBool injectiveOneValue(At, F) andBool notBool symHas(At, F, #token("functional", "KoreId"))
   rule apartWhy(facts(_, Di, _, _, _), F:KoreSymbolId, G:KoreSymbolId) => noWhy requires dpair(F, G) in Di
   rule apartWhy(facts(_, Di, _, At, _), F:KoreSymbolId, G:KoreSymbolId) => why(openAt(SetItem(ctorAlone())))
     requires notBool dpair(F, G) in Di
@@ -1776,14 +1778,69 @@ module KORE-NATIVE
   rule apartWhy(facts(_, Di, _, At, _), F:KoreSymbolId, G:KoreSymbolId) => why(unsupported(ticketUnstated()))
     requires notBool dpair(F, G) in Di
              andBool notBool (symHas(At, F, #token("constructor", "KoreId")) andBool symHas(At, G, #token("constructor", "KoreId")))
-  rule oneWayWhy(facts(_, _, In, _, Sy), F:KoreSymbolId) => noWhy
-    requires F in In orBool symArity(Sy, F) ==Int 0
+  // One way: a written sentence, a symbol of no argument, or injectiveOneWay (below: false under
+  // kk:t493-injective-attribute-alone's default unique-output). Only then constructor{}()'s point.
+  rule oneWayWhy(facts(_, _, In, At, Sy), F:KoreSymbolId) => noWhy
+    requires F in In orBool symArity(Sy, F) ==Int 0 orBool injectiveOneWay(At, F)
   rule oneWayWhy(facts(_, _, In, At, Sy), F:KoreSymbolId) => why(openAt(SetItem(ctorAlone())))
-    requires notBool F in In andBool symArity(Sy, F) =/=Int 0 andBool symHas(At, F, #token("constructor", "KoreId"))
+    requires notBool F in In andBool symArity(Sy, F) =/=Int 0 andBool notBool injectiveOneWay(At, F)
+             andBool symHas(At, F, #token("constructor", "KoreId"))
   // Injectivity unstated: t423's split into a conditioned finals list would apply here too, a
   // proposal no entry rules.
   rule oneWayWhy(facts(_, _, In, At, Sy), F:KoreSymbolId) => why(unsupported(ticketUnstated()))
-    requires notBool F in In andBool symArity(Sy, F) =/=Int 0 andBool notBool symHas(At, F, #token("constructor", "KoreId"))
+    requires notBool F in In andBool symArity(Sy, F) =/=Int 0 andBool notBool injectiveOneWay(At, F)
+             andBool notBool symHas(At, F, #token("constructor", "KoreId"))
+
+  // ---- the decided defaults kore.k reads (KDEFAULTS, k-rust-a8's ruling, 2026-11-27)
+  //
+  // Two attributes whose meaning is an open point the registry decides: kore.k computes the
+  // decided default, in the strict run too, and each choice is one rule, so that an alternative
+  // reading is an edit of that rule in place (MUTATIONS.toml, the "-taken" mutations). A
+  // hypothesis naming the default is read (section 14) and fixes nothing more; a hypothesis of an
+  // alternative reading is not read (KK-READINGS-UNREAD).
+  //
+  // kk:t493-injective-attribute-alone, parameter injective-attribute-meaning, default unique-output.
+  // The reading's statement: injective{}() "states what the manual's gloss names ..., one output
+  // for each input: the functional pattern for the symbol (introduction-to-matching-logic.tex:
+  // 960-964), and no injectivity". The functional pattern is the one-value fact of this section's
+  // head (exactly one value at every argument), so a symbol carrying injective{}() has its one value
+  // (injectiveOneValue), and the attribute states no one-way fact (injectiveOneWay false): where
+  // injectivity is needed and not written, the answer stays the missing fact's, as before.
+  // The alternatives: attribute-only (mutation t493-attribute-only-taken: injectiveOneValue false)
+  // states neither; injectivity-axiom (mutation t493-injectivity-axiom-taken: injectiveOneValue
+  // false, injectiveOneWay the attribute) states the no confusion of the symbol with itself
+  // (tex:1017-1027) and no one value.
+  syntax Bool ::= injectiveOneValue(Map, KoreSymbolId) [function, total, symbol(injectiveOneValue)]
+                | injectiveOneWay(Map, KoreSymbolId)   [function, total, symbol(injectiveOneWay)]
+  rule injectiveOneValue(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId"))
+  rule injectiveOneWay(_, _:KoreSymbolId) => false
+  //
+  // kk:t464-total-attribute-alone, parameter total-attribute-meaning, default at-least-one. The
+  // reading's statement: total{}() on a symbol that carries no function{}() "states that every
+  // application of it has at least one value: axiom{R} \ceil{S, R}(f(X1:S1, ..., Xn:Sn)) at the
+  // symbol's signature, as though written"; its consequence: "A reader may take f(x) to be defined
+  // at every x (a \ceil of it is true), but not to be one value". So it gives existence and never
+  // one value: totalAtLeastOne feeds someIn (below), which \ceil and an empty side read (ceilOf,
+  // sameSets, section 7), and never oneValueWhy, which a match and two values compared read. With
+  // function{}() the symbol is kk:t465-total-with-function's case (exactly one value), which this
+  // rule does not read (uncovered keeps KK-EQ-TOTAL-ATTR). The alternative states-nothing
+  // (mutation t464-states-nothing-taken: totalAtLeastOne false) leaves existence to one value alone.
+  syntax Bool ::= totalAtLeastOne(Map, KoreSymbolId) [function, total, symbol(totalAtLeastOne)]
+  rule totalAtLeastOne(At, F:KoreSymbolId) => symHas(At, F, #token("total", "KoreId")) andBool notBool symHas(At, F, #token("function", "KoreId"))
+  // Existence of a term's value, which \ceil and \equals against the empty set ask: the head has at
+  // least one value at every argument (totalAtLeastOne, or its one value as valuesIn asks it) and
+  // every argument is not empty. Where no symbol of P passes totalAtLeastOne, someIn(Fa, P) is
+  // valuesIn(Fa, P): the same walk, the same head Why (headValueWhy) and the same leaves.
+  syntax Why ::= someIn(Facts, KorePattern)                         [function, total, symbol(someIn)]
+               | someInAll(Facts, KorePatterns)                     [function, total, symbol(someInAll)]
+               | someHead(Bool, Facts, KoreSymbolId, KorePatterns)  [function, total, symbol(someHead)]
+  rule someIn(facts(Fu, Di, In, At, Sy), `kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns))
+    => someHead(totalAtLeastOne(At, F), facts(Fu, Di, In, At, Sy), F, Ps)
+  rule someIn(Fa, P:KorePattern) => dvValuesWhy(Fa, P) [owise]
+  rule someHead(true, Fa, _, Ps:KorePatterns) => someInAll(Fa, Ps)
+  rule someHead(false, Fa, F:KoreSymbolId, Ps:KorePatterns) => worse(headValueWhy(Fa, F, Ps), someInAll(Fa, Ps))
+  rule someInAll(_, .KorePatterns) => noWhy
+  rule someInAll(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => worse(someIn(Fa, P), someInAll(Fa, Ps))
   // The worse of oneWayWhy (oneValueWhy) over the symbols a pattern applies, in the order of a walk
   // of its applications: the symbol at the head, then its arguments from the left; a pattern that
   // is no application applies none, and its Why is noWhy. These replace oneWayAll and valuesWhy
@@ -3077,8 +3134,9 @@ module KORE-NATIVE
   rule sameSets(_, E1, E2) => jStop(E1) requires notBool isValue(E1) andBool isValue(E2)
   rule sameSets(_, E1, E2) => jStop(E2) requires isValue(E1) andBool notBool isValue(E2)
   rule sameSets(_, vals(.List), vals(.List)) => jHolds
-  rule sameSets(Fa, vals(.List), vals(ListItem(V:KorePattern))) => noneOf(valuesIn(Fa, V))
-  rule sameSets(Fa, vals(ListItem(V:KorePattern)), vals(.List)) => noneOf(valuesIn(Fa, V))
+  // Against the empty set only V's existence is read (someIn, section 3; KDEFAULTS's t464 rule).
+  rule sameSets(Fa, vals(.List), vals(ListItem(V:KorePattern))) => noneOf(someIn(Fa, V))
+  rule sameSets(Fa, vals(ListItem(V:KorePattern)), vals(.List)) => noneOf(someIn(Fa, V))
   rule sameSets(Fa, vals(ListItem(V1:KorePattern)), vals(ListItem(V2:KorePattern))) => sameTerms(Fa, V1, V2)
   rule sameSets(_, _, _) => jStop(evStop(unsupported(ticketEqS1()))) [owise]
   rule inSets(Fa, E1, E2) => sameSets(Fa, E1, E2) requires notBool isValue(E1) orBool notBool isValue(E2)
@@ -3088,7 +3146,7 @@ module KORE-NATIVE
   rule inSets(_, _, _) => jStop(evStop(unsupported(ticketEqS1()))) [owise]
   rule ceilOf(_, E) => jStop(E) requires notBool isValue(E)
   rule ceilOf(_, vals(.List)) => jFails
-  rule ceilOf(Fa, vals(ListItem(V:KorePattern))) => someOf(valuesIn(Fa, V))
+  rule ceilOf(Fa, vals(ListItem(V:KorePattern))) => someOf(someIn(Fa, V))   // existence only (someIn)
   rule ceilOf(_, _) => jStop(evStop(unsupported(ticketEqS1()))) [owise]
   rule sameTerms(_, V1:KorePattern, V2:KorePattern) => jHolds requires V1 ==K V2
   rule sameTerms(Fa, V1:KorePattern, V2:KorePattern) => gateJd(termsValuesWhy(Fa, ListItem(V1) ListItem(V2)), sameOne(match(Fa, V1, V2)))
@@ -3129,6 +3187,10 @@ module KORE-NATIVE
   // reading fixed, so that a second open number is told without reading the keys in an order
   // (keys_list's order is the implementation's).
                  | "pAnyNum"         [symbol(pAnyNum)]
+  // The decided defaults (section 3, KDEFAULTS): no fork reads these; a hypothesis naming the
+  // default fixes them (section 14), so a second reading of the point is a clash.
+                 | "pTotalAttr"      [symbol(pTotalAttr)]
+                 | "pInjectiveAttr"  [symbol(pInjectiveAttr)]
   syntax Map ::= withParam(Map, Param, KItem) [function, total, symbol(withParam)]
   rule withParam(Sg, pNum(I, Id), R) => Sg[pNum(I, Id) <- R][pAnyNum <- I]
   rule withParam(Sg, Pm, R) => Sg[Pm <- R] [owise]
@@ -3136,6 +3198,8 @@ module KORE-NATIVE
   rule entryOf(pNum(_, Id)) => Id
   rule entryOf(pNonExec) => eqNonExec()
   rule entryOf(pBlocks) => appliedBlocks()
+  rule entryOf(pTotalAttr) => "kk:t464-total-attribute-alone"
+  rule entryOf(pInjectiveAttr) => "kk:t493-injective-attribute-alone"
 
   syntax KItem ::= withReading(KItem, Param, KItem) [function, symbol(withReading)]
   rule withReading(begin(Cx, Rs, Sg, P:KorePattern), Pm, R) => begin(Cx, Rs, withParam(Sg, Pm, R), P)
@@ -4727,7 +4791,10 @@ module KORE-NATIVE
   // parameter never forks, and a parameter no hypothesis fixes forks as before. With no hypothesis
   // the readings start empty, as before $READINGS, and every answer is the one the strict run gives.
   // kore.k never holds which reading is a default (NORTH-STAR): it computes what the written text
-  // gives under the readings it is handed.
+  // gives under the readings it is handed. The exception is KDEFAULTS (k-rust-a8's ruling,
+  // 2026-11-27): at kk:t464-total-attribute-alone and kk:t493-injective-attribute-alone kore.k
+  // computes the registry's decided default in every run (section 3), and reads only the default's
+  // hypothesis.
   // Slice 1 reads kk:t03-applied-rule-blocks's two readings, which fix pBlocks:
   // applied-blocks true, undefined-rhs-does-not-block false (section 8). A hypothesis is compared
   // with these by whole-value String equality; nothing reads inside it.
@@ -4748,8 +4815,17 @@ module KORE-NATIVE
                   | hypRhsNoBlock()    [function, total, symbol(hypRhsNoBlock)]
   rule hypAppliedBlocks() => "kk:t03-applied-rule-blocks#applied-blocks"
   rule hypRhsNoBlock()    => "kk:t03-applied-rule-blocks#undefined-rhs-does-not-block"
+  // KDEFAULTS (k-rust-a8's ruling, 2026-11-27): the decided defaults kore.k computes (section 3),
+  // each read as a hypothesis that assumes what the strict run already computes. It fixes its
+  // point's parameter (pTotalAttr, pInjectiveAttr), which no fork reads. The alternatives
+  // (states-nothing; attribute-only, injectivity-axiom) are no hypotheses read here.
+  syntax String ::= hypTotalAtLeastOne()  [function, total, symbol(hypTotalAtLeastOne)]
+                  | hypInjUniqueOutput()  [function, total, symbol(hypInjUniqueOutput)]
+  rule hypTotalAtLeastOne() => "kk:t464-total-attribute-alone#at-least-one"
+  rule hypInjUniqueOutput() => "kk:t493-injective-attribute-alone#unique-output"
   syntax Bool ::= hypRead(String) [function, total, symbol(hypRead)]
   rule hypRead(T) => T ==String hypAppliedBlocks() orBool T ==String hypRhsNoBlock()
+                     orBool T ==String hypTotalAtLeastOne() orBool T ==String hypInjUniqueOutput()
   // The parameter a hypothesis read fixes, and its reading.
   syntax Param ::= hypParam(String) [function, symbol(hypParam)]
   syntax KItem ::= hypReading(String) [function, symbol(hypReading)]
@@ -4757,6 +4833,10 @@ module KORE-NATIVE
   rule hypParam(T) => pBlocks requires T ==String hypRhsNoBlock()
   rule hypReading(T) => true requires T ==String hypAppliedBlocks()
   rule hypReading(T) => false requires T ==String hypRhsNoBlock()
+  rule hypParam(T) => pTotalAttr requires T ==String hypTotalAtLeastOne()
+  rule hypParam(T) => pInjectiveAttr requires T ==String hypInjUniqueOutput()
+  rule hypReading(T) => T requires T ==String hypTotalAtLeastOne()
+  rule hypReading(T) => T requires T ==String hypInjUniqueOutput()
 
   // The check, before the text is read: rdPass, or the ticket that refuses the input. An unread
   // hypothesis is told first, so that a clash is only looked for among readings read; either is
