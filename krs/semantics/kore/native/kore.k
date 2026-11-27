@@ -1276,7 +1276,8 @@ module KORE-NATIVE
   // neither attribute is 50. Marks that state one number give that number: two priority attributes
   // of one number ("40" and "040"), owise{}() with priority{}("200") (kk:t246-owise-prio200-agree).
   // Marks that state two or more numbers leave the axiom's number open among them (t02 (1)); each
-  // stated number is a candidate, and section 2 reads where the choice changes an order.
+  // stated number is a candidate, and the registry's decided defaults choose one (section 2,
+  // ruleNum: KDEFAULTS, k-rust-a8's ruling, 2026-11-27).
   //   badNum: a priority attribute of any other form (not digits only, no argument or several, an
   //     argument that is no string literal, sort parameters): kk:t409-priority-not-numeral's point,
   //     which bears where another rewrite axiom stands at the axiom's sort (badBears, section 2).
@@ -1289,7 +1290,8 @@ module KORE-NATIVE
   //     200 wherever it stands; t424 reason (6)).
   //   withOwise(Ns, Sp): owise{}() beside priority attributes that state the one number n of Ns, n
   //     not 200: kk:t424-rewrite-owise-beside-another-priority's form, whose candidates are n and
-  //     200 (t424 reason (2): priority-attribute and priority-owise). Sp is the span of Ns.
+  //     200 (t424 reason (2): priority-attribute and priority-owise). Sp is the span of Ns, so n
+  //     alone; spanOf (below) joins 200 to it.
   // The span: span(Lo, Hi), the least and the largest of the numbers stated, under numLess, or
   // noSpan where none is stated. It is gathered with the numbers, as the attribute List is read
   // (priorityText, addNum, numOfMarks), so that no rule takes a number out of the Set: the Set
@@ -1398,18 +1400,25 @@ module KORE-NATIVE
   // have a smaller number, so the forms differ exactly where the order of two rewrite axioms of
   // the sort differs between the candidates (t410 and t424 [ruling.kore], "Where it bears"): for an
   // axiom of the form whose candidates range from N1 to N2, where another rewrite axiom of its sort
-  // has a number q with N1 <= q <= N2 (q = N1 or q = N2 moves a tie to a strict order). The run
-  // reads the sentences of the start's sort alone, so the check is made over the rules at that
-  // sort, and the end is the entry's open point exactly there. Elsewhere, the form alone at its
-  // sort or beside numbers outside [N1, N2] only, every sentence keeps the one form all candidates
-  // give, and the step runs (ruleList: the number it uses).
+  // has a number q with N1 <= q <= N2 (q = N1 or q = N2 moves a tie to a strict order). Elsewhere,
+  // the form alone at its sort or beside numbers outside [N1, N2] only, every sentence keeps the
+  // one form all candidates give.
+  //
+  // Where it bears, the registry decides each entry's point (KDEFAULTS, k-rust-a8's ruling,
+  // 2026-11-27): a run with no hypotheses computes the decided default, and an alternative reading
+  // is an in-place edit of one rule (MUTATIONS.toml, the "-taken" mutations). The axiom then has
+  // one number, the one ruleNum gives it (section 2): t410's priority-smaller, its least stated
+  // number, and t424's least-candidate policy, its priority attribute's number below 200 and owise's
+  // 200 above. So where an axiom of a form has another axiom's one number in its interval the step
+  // runs as it does where the forms keep their form (prepareAt, numbered), and neither entry's point
+  // is an end kore.k reaches.
   //
   // Both entries rule one axiom of a form at a sort. Where the interval of one axiom of a form holds
   // a candidate of another such axiom and no single number, whether the two vary together is
   // ruled by neither entry (each reading of t410 is stated of an axiom, and t410's beside t424's
-  // would be a product): that is not read here, ticketPrioPair. A single number q in an axiom's
-  // interval makes the order of that pair differ under every reading, so the point is open there
-  // whatever the other axioms of a form do.
+  // would be a product): that is not read here, ticketPrioPair, as before KDEFAULTS. Each decided
+  // default is stated of one axiom too, so this ticket is a candidate for the same move; no program
+  // of the flow reaches it.
   //   candsOf(M): the numbers an axiom may have; one for an axiom whose number is fixed. Only its
   //     size is read.
   //   spanOf(M): the least and the largest of candsOf(M), as Ints (the span above).
@@ -1418,11 +1427,12 @@ module KORE-NATIVE
   //     overlap of the two intervals); with Fixed, only an axiom of one number counts.
   //   formMeets(Seen, Rs, F, Fixed): some axiom of form F in Rs meets another axiom (of Seen or the
   //     rest of Rs).
-  //   orderVaries(Rs, F): the one predicate of t410's open (F = twoNumbers) and t424's (owisePair):
-  //     an axiom of the form has another axiom's one number in its interval.
+  //   orderVaries(Rs, F): where t410's point bears (F = twoNumbers) or t424's (owisePair): an axiom
+  //     of the form has another axiom's one number in its interval.
   //   numbersFixed(Rs): no interval of an axiom of either form holds a candidate of another axiom,
-  //     so every choice of candidates gives the one order, and the rules have the numbers ruleList
-  //     gives them.
+  //     so every choice of candidates gives the one order.
+  //   numbered(Rs): numbersFixed, or one of the two points bears; either way every axiom has the
+  //     number ruleNum gives it, and the step runs (prepareAt). Its complement is ticketPrioPair's.
   // Attributes that state one number twice ("40" and "040") are that number, of no form.
   syntax Form ::= "twoNumbers" [symbol(twoNumbers)]
                 | "owisePair"  [symbol(owisePair)]
@@ -1436,6 +1446,7 @@ module KORE-NATIVE
                 | formMeets(List, List, Form, Bool)  [function, total, symbol(formMeets)]
                 | orderVaries(List, Form)            [function, total, symbol(orderVaries)]
                 | numbersFixed(List)                 [function, total, symbol(numbersFixed)]
+                | numbered(List)                     [function, total, symbol(numbered)]
   rule candsOf(nums(N, _, _)) => N
   rule candsOf(withOwise(N, _)) => N |Set SetItem(200)
   // A priority attribute of another form (kk:t409-priority-not-numeral), reached only where the
@@ -1481,6 +1492,9 @@ module KORE-NATIVE
   rule formMeets(Seen, ListItem(_) Rs, F:Form, Fixed) => formMeets(Seen, Rs, F, Fixed) [owise]
   rule orderVaries(Rs, F:Form) => formMeets(.List, Rs, F, true)
   rule numbersFixed(Rs) => notBool formMeets(.List, Rs, twoNumbers, false) andBool notBool formMeets(.List, Rs, owisePair, false)
+  // Where t410's point or t424's bears, the decided defaults fix the number (rule-with-two-priorities,
+  // rule-owise-beside-priority; ruleNum, section 2).
+  rule numbered(Rs) => numbersFixed(Rs) orBool orderVaries(Rs, twoNumbers) orBool orderVaries(Rs, owisePair)
 
   // ---------------------------------------------------------------- 2. the rules at a sort
   //
@@ -1574,19 +1588,52 @@ module KORE-NATIVE
        andBool allFormed(Sy, At, Rs)
   rule allFormed(Sy, At, ListItem(_) Rs) => allFormed(Sy, At, Rs) [owise]
 
-  // The rules, each with one number (numbersFixed held): the least of its candidates, which is its
-  // one number where it has one. For an axiom of t410's or t424's form this is one choice among
-  // candidates that give one order: by numbersFixed no other axiom's candidate lies in its interval
-  // [N1, N2], so every other number of the sort is below N1 or above N2, and each number of
-  // [N1, N2] is smaller than, equal to and larger than the same numbers. The step reads a number
-  // only through that order (numLess, and equality in successors), so every candidate gives the
-  // same successors, the same finals and the same answer. Both forms resolve here, withOwise
-  // included: no axiom of the sort is dropped.
+  // The rules, each with one number (numbered held): ruleNum's. Where an axiom of t410's or t424's
+  // form keeps its form (numbersFixed: no other axiom's candidate lies in its interval [N1, N2], so
+  // every other number of the sort is below N1 or above N2, and each number of [N1, N2] is smaller
+  // than, equal to and larger than the same numbers), any candidate gives the same successors, the
+  // same finals and the same answer, the step reading a number only through that order (numLess,
+  // and equality in successors). Where its point bears, the number is the decided default's, and
+  // the end is the end under that default. Both forms resolve here, withOwise included: no axiom
+  // of the sort is dropped.
   syntax List ::= ruleList(List) [function, total, symbol(ruleList)]
   rule ruleList(.List) => .List
   rule ruleList(ListItem(nrule(M:Num, L:KorePattern, R:KorePattern)) Rs)
-    => ListItem(rl(leastOf(spanOf(M)), side(L), side(R))) ruleList(Rs)
+    => ListItem(rl(ruleNum(M), side(L), side(R))) ruleList(Rs)
   rule ruleList(ListItem(_) Rs) => ruleList(Rs) [owise]
+
+  // ---- the decided defaults of a rule's number (KDEFAULTS, k-rust-a8's ruling, 2026-11-27)
+  //
+  // Two open points of a rule's number the registry decides: kore.k computes the decided default,
+  // in the strict run too, and each choice is one rule below, so that an alternative reading is an
+  // edit of that rule in place (MUTATIONS.toml, the "-taken" mutations). No hypothesis of either
+  // entry is read (KK-READINGS-UNREAD).
+  //
+  // kk:t410-two-priority-attributes, parameter rule-with-two-priorities, default priority-smaller:
+  // "The smaller of the stated numbers holds, whatever the order of the attributes". The span's
+  // least is the least stated number (section 1, joinSpan), whatever the order of the attributes.
+  // owise{}() beside two or more numbers is of this form, 200 among the candidates (t424 reason
+  // (6); the row rule-owise-beside-priority: "Owise beside two or more numbers takes
+  // rule-with-two-priorities' default"). The alternative: priority-larger (mutation
+  // t410-priority-larger-taken: the span's largest).
+  //
+  // kk:t424-rewrite-owise-beside-another-priority, parameter rule-owise-beside-priority, policy
+  // least-candidate, picks priority-attribute and priority-owise: of the candidates n and 200 the
+  // least, which is the reading of one mark at each n. Below 200 it is priority-attribute ("The
+  // priority attribute's number holds, whatever owise states"); above 200, priority-owise ("owise's
+  // number holds, whatever the priority attribute states"). n = 200 is no withOwise (section 1,
+  // numOfMarks). Each pick is one rule; its alternative at its n is the other mark's number
+  // (mutations t424-priority-owise-taken below 200, t424-priority-attribute-taken above).
+  syntax Int ::= ruleNum(Num) [function, total, symbol(ruleNum)]
+  // rule-with-two-priorities: kk:t410-two-priority-attributes#priority-smaller.
+  rule ruleNum(nums(N, _, Sp)) => leastOf(Sp) requires size(N) >=Int 2
+  // rule-owise-beside-priority, n < 200: kk:t424-rewrite-owise-beside-another-priority#priority-attribute.
+  rule ruleNum(withOwise(_, Sp)) => leastOf(Sp) requires numLess(leastOf(Sp), 200)
+  // rule-owise-beside-priority, n > 200: kk:t424-rewrite-owise-beside-another-priority#priority-owise.
+  rule ruleNum(withOwise(_, Sp)) => 200 requires numLess(200, leastOf(Sp))
+  // One number, no choice: an axiom's one stated number, 50 or 200 by default, and badNum's 50
+  // (section 1, candsOf), each the least of its span.
+  rule ruleNum(M) => leastOf(spanOf(M)) [owise]
 
   // The order of the checks at the start's sort S. First which axioms are rules of the step at S
   // (unsupported: a rule with sort variables, an attribute that changes an axiom's standing, a
@@ -1599,15 +1646,18 @@ module KORE-NATIVE
   //     the closure differ (t409 [ruling.kore], "Where it bears"; t02 (1)). Alone at S its guard is
   //     \bottom under every candidate and the step runs, with the number spanOf gives it, 50;
   //   kk:t410-two-priority-attributes, a rule stating two numbers, where the order at S differs
-  //     between them (orderVaries); its form presupposes that every priority argument is digits
-  //     only (t410 [ruling.kore]), so t409 comes first;
-  //   kk:t424-rewrite-owise-beside-another-priority, owise{}() beside one other number, where the
-  //     order at S differs between the two (orderVaries); its form presupposes that the priority
-  //     attributes state one number (t424 [ruling.kore], else t410's point), so t410 comes first;
+  //     between them (orderVaries), and kk:t424-rewrite-owise-beside-another-priority, owise{}()
+  //     beside one other number, likewise: no end of their own. The registry decides both
+  //     (rule-with-two-priorities, kk:t410-two-priority-attributes#priority-smaller;
+  //     rule-owise-beside-priority, kk:t424-rewrite-owise-beside-another-priority#priority-attribute
+  //     below 200 and #priority-owise above), so the rule has the default's number (ruleNum) and
+  //     the checks below go on (numbered). Their forms presuppose that every priority argument is
+  //     digits only (t410 and t424 [ruling.kore]), so t409 comes first;
   //   two rules of those forms whose candidates order each other, with no single number in an
   //     interval: no entry rules it (numbersFixed above), unsupported (ticketPrioPair);
   //   kk:t411-rewrite-free-set-variable, a rule with a free set variable; its open guard is that
-  //     of each rule of a larger number than this one, which reads the numbers, so it comes last.
+  //     of each rule of a larger number than this one, which reads the numbers, so it comes after
+  //     every rule has one (numbered).
   // Then the forms slice 1 reads (unsupported otherwise).
   syntax Bool ::= badBears(List) [function, total, symbol(badBears)]   // a List of nrule
   rule badBears(Rs) => anyNum(Rs, badNum) andBool size(Rs) >=Int 2
@@ -1621,27 +1671,19 @@ module KORE-NATIVE
     requires anyNum(Rs, unreadNum)
   rule prepareAt(_, _, Rs) => stopWith(open(SetItem(priorityNotNumeral())))
     requires notBool anyNum(Rs, unreadNum) andBool badBears(Rs)
-  rule prepareAt(_, _, Rs) => stopWith(open(SetItem(twoPriorities())))
-    requires notBool anyNum(Rs, unreadNum) andBool notBool badBears(Rs)
-             andBool notBool numbersFixed(Rs) andBool orderVaries(Rs, twoNumbers)
-  rule prepareAt(_, _, Rs) => stopWith(open(SetItem(owiseBeside())))
-    requires notBool anyNum(Rs, unreadNum) andBool notBool badBears(Rs)
-             andBool notBool numbersFixed(Rs) andBool notBool orderVaries(Rs, twoNumbers)
-             andBool orderVaries(Rs, owisePair)
   rule prepareAt(_, _, Rs) => stopWith(unsupported(ticketPrioPair()))
     requires notBool anyNum(Rs, unreadNum) andBool notBool badBears(Rs)
-             andBool notBool numbersFixed(Rs) andBool notBool orderVaries(Rs, twoNumbers)
-             andBool notBool orderVaries(Rs, owisePair)
+             andBool notBool numbered(Rs)
   rule prepareAt(_, _, Rs) => stopWith(open(SetItem(freeSetVariable())))
     requires notBool anyNum(Rs, unreadNum) andBool notBool badBears(Rs)
-             andBool numbersFixed(Rs) andBool anySetVar(Rs)
+             andBool numbered(Rs) andBool anySetVar(Rs)
   rule prepareAt(Sy, At, Rs) => stopWith(unsupported(gateTicket(rulesGate(Sy, At, Rs))))
     requires notBool anyNum(Rs, unreadNum) andBool notBool badBears(Rs)
-             andBool numbersFixed(Rs) andBool notBool anySetVar(Rs)
+             andBool numbered(Rs) andBool notBool anySetVar(Rs)
              andBool notBool allFormed(Sy, At, Rs)
   rule prepareAt(Sy, At, Rs) => ready(ruleList(Rs))
     requires notBool anyNum(Rs, unreadNum) andBool notBool badBears(Rs)
-             andBool numbersFixed(Rs) andBool notBool anySetVar(Rs)
+             andBool numbered(Rs) andBool notBool anySetVar(Rs)
              andBool allFormed(Sy, At, Rs)
 
   // ---------------------------------------------------------------- 3. the facts the text writes
