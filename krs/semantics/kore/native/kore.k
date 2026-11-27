@@ -2720,8 +2720,8 @@ module KORE-NATIVE
   // t425-priority-owise-taken: 200).
   //
   // A number of one candidate is that candidate, the least of its span, with no choice to make
-  // (the [owise] rule, unlabelled as ruleNum's is); t409's form (badNum) is forked on before it is
-  // read here (numOpen). No hypothesis of t410 or t425 is read (section 14).
+  // (the [owise] rule, unlabelled as ruleNum's is); t409's form (badNum) is set by class before it is
+  // read here (numOpen, numNeedBy's classVals). No hypothesis of t410 or t425 is read (section 14).
   syntax Int ::= eqDecidedNum(Num) [function, total, symbol(eqDecidedNum)]
   rule [t425-least-candidate-owise-pair]: eqDecidedNum(withOwise(_, Sp)) => leastOf(joinSpan(Sp, span(200, 200)))
   rule [t410-priority-default-equation]: eqDecidedNum(nums(N, _, Sp)) => leastOf(Sp) requires size(N) >=Int 2
@@ -2999,7 +2999,7 @@ module KORE-NATIVE
   rule numNeed(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es, ListItem(E:EqAx))
     => numNeedBy(numParam(E) in_keys(Sg), (Sg[pAnyNum] orDefault placeOf(E)) =/=K placeOf(E), Cx, Sg, Stk, F, Vs, Es, E)
   rule numNeed(_, _, _, _, _, _, ListItem(_) ListItem(_) _) => evStop(unsupported(ticketEqS1()))
-  // Dispatch by rule (memberValBy): read already, another open number read, or fork.
+  // Dispatch by rule (memberValBy): read already, another open number read, or each class valued (classesAt).
   syntax EvRes ::= numNeedBy(Bool, Bool, Ctx, Map, List, KoreSymbolId, KorePatterns, List, EqAx) [function, total, symbol(numNeedBy)]
   rule numNeedBy(true, _, Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es, _) => valued(Cx, Sg, Stk, F, Vs, Es)
   rule numNeedBy(false, true, _, _, _, _, _, _, _) => evStop(unsupported(ticketEqS1()))
