@@ -66,7 +66,7 @@ text = '''Evidence for signed (the owner's ruling via a8, 2026-11-28: a reading 
 
 [[note]]
 implementation = "llvm"
-text = '''Evidence for signed (the owner's ruling via a8, 2026-11-28). Source read, not run: k/llvm-backend (v0.1.140, f02284f, the pin of K 7.1.337, per KCore's evidence table), runtime/strings/strings.cpp:214-235. The hook strips a leading + only and hands the rest, - included, to GMP's mpz_init_set_str, which reads a leading - (inferred, GMP not read), so String2Base("-10", 2) = -2. KCore's evidence table cites the unit test string2base("-10", 16) = -16 (unittests/runtime-strings/stringtest.cpp:447); not re-read here. No run is recorded.'''
+text = '''Evidence for signed (the owner's ruling via a8, 2026-11-28). Source read, not run: k/llvm-backend/src/main/native/llvm-backend (v0.1.140, f02284f, the pin of K 7.1.337, per KCore's evidence table), runtime/strings/strings.cpp:214-235. The hook strips a leading + only and hands the rest, - included, to GMP's mpz_init_set_str, which reads a leading - (inferred, GMP not read), so String2Base("-10", 2) = -2. KCore's evidence table cites the unit test string2base("-10", 16) = -16 (unittests/runtime-strings/stringtest.cpp:447); not re-read here. No run is recorded.'''
 
 [[default]]
 parameter = "string2base-with-sign"
