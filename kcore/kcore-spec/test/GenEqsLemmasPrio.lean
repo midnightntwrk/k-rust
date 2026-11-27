@@ -42,7 +42,7 @@ def unbox : String := "Lbl'Hash'unboxKConfigValue"
 def names : List String := [projB, projKCell, getter]
 
 /-- None of the three is a name the semantics numbers. -/
-theorem unnumbered : names.all (fun n => !(regSymNames ++ c.symNames).contains n) = true := by decide +kernel
+theorem unnumbered : names.all (fun n => !(Faithful.allSymNames c).contains n) = true := by decide +kernel
 
 /-- **No premise of the theory holds the three** (decided). -/
 theorem free : nameFreeB c names = true := by

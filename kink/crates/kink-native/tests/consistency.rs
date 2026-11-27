@@ -423,6 +423,16 @@ fn the_probe_head_makes_k_rust_check_every_pair() {
 /// application, and every lower-priority premise excludes it), so the verdicts kink's check
 /// reads are the same; kink judges a restriction per equation (kink-patch `concrete-equation`,
 /// kink-native `data::symbolic`, which reads a restriction on some variables already).
+///
+/// Re-pin t491 (k-rust d019438d04, `kk:t493-injective-attribute-alone`): the passage's first
+/// line no longer withdraws at a total `injective` symbol into a hooked sort, but at a total
+/// symbol with an algebraic axiom or a total residual one. Under `unique-output` a declared
+/// `injective` states only one value per application, which totality already gives, so the model
+/// above reads such a symbol as any total function with no algebraic axiom (one fixed value on new
+/// values), and there is nothing at it to withdraw. The other thirteen lines are byte-identical: one
+/// model still makes every claim on an untainted term true at once. Fewer withdrawals mean more
+/// claims, each made in that model, so the verdicts kink's check reads are the same four with the
+/// same meaning.
 const PREMISE_PASSAGES: [passage::Passage; 4] = [
     passage::Passage {
         file: "docs/compatibility.md",
@@ -441,9 +451,9 @@ const PREMISE_PASSAGES: [passage::Passage; 4] = [
     passage::Passage {
         file: "docs/compatibility.md",
         anchor: "## Anywhere rules",
-        opening: "A total `injective` symbol into a hooked sort,",
+        opening: "A total symbol with an algebraic axiom, or a total residual one,",
         lines: 14,
-        digest: "64b22da342b8e31eb42497885315d42af3fba138e6315797d46870ab2a47d202",
+        digest: "ceb51c85425535a39b9ec8feeebbc2726e22661b310ec7219cdece30a00775b6",
     },
     passage::Passage {
         file: "crates/k-rust-backend/src/definition.rs",
@@ -626,7 +636,18 @@ const PREMISE_PASSAGES: [passage::Passage; 4] = [
 /// (`AFTER_SIBLINGS_RANK`) is in its own group there as it is at the root. Outside k-rust's own
 /// tests every switch is off (`switches::active` is `Switches::default()` under `cfg(not(test))`),
 /// so the pairs the check runs, its verdicts and the counts kink reads are unchanged.
-const CONFLUENCE_RS: &str = "05c6145fe95a1cce575863e7565cd211fc9ca1c60f1c1561723a951497f63f8e";
+/// krust-confluence-complement: 05c6145f -> bf4e15ac: `conditions` also reads the conditions
+/// as written (instantiated by the pair's unifier) where the simplified conjunction would leave
+/// the pair open, and refutes it when two of them require one term `true` and `false`
+/// (`conditions.rs`, "guards as written"). No instance satisfies both, whatever the term unfolds
+/// to, so the refutation holds in every model. An open pair can only become refuted, and no
+/// refuted or joined pair moves: kink can only admit more, never a mutant with no model.
+/// t491 (kk:t493 unique-output): bf4e15ac -> 725e9a9a: only `PinnedByInjectiveTotal`'s message
+/// and doc comment change, to say a total symbol into a hooked sort that the model cannot
+/// collapse (an algebraic or residual one) pins, and a declared `injective` no longer does; the
+/// pinning itself is decided in `symbols.rs`, as the premise passage above now states. No pair,
+/// verdict or count kink reads changes in this file.
+const CONFLUENCE_RS: &str = "725e9a9a66c081ba3ede42db29b59697601eef5380a72bbdd3daa12b56d04e7c";
 
 /// The taint closure (`confluence/closure.rs`): `taintable`, which with `certified_root` decides
 /// the early return the probe head turns off (an equation head is taintable), by digest (re-pin
@@ -645,7 +666,13 @@ const CONFLUENCE_RS: &str = "05c6145fe95a1cce575863e7565cd211fc9ca1c60f1c1561723
 /// refuse more. The test-only revision-two reader (`revision_two_reading`, under the switch
 /// `collapse_every_total`) reads `is_total_function()`, reached only under `HeadRole::Function`,
 /// where it equals the old comparison, so its answer is unchanged. Beside them an import.
-const CLOSURE_RS: &str = "ef570c1c7abf84a7bfeda41aec0eed386856737b9afde73d6a021d711742ee3b";
+/// t491 (kk:t493 unique-output): ef570c1c -> bdf8589e: `SortReach`'s doc names a total
+/// algebraic or residual symbol into a hooked sort as pinned, no longer a total injective one,
+/// and the test-only `revision_two_reading` (switch `collapse_every_total`) drops its injective
+/// total case and its `definition` argument. Outside k-rust's own tests every switch is off
+/// (`switches::active` is `Switches::default()` under `cfg(not(test))`), so the edges kink's
+/// check reads come from `on_new_arguments` as before, and its verdicts are unchanged here.
+const CLOSURE_RS: &str = "bdf8589ed73314ae3ab532cd2a8092696847671dd8f0d02fb7ca8708121ea0f4";
 
 /// A re-pin that changes the premise text or the check's driver needs the consistency check
 /// (and its probe head) read again against it.

@@ -100,6 +100,24 @@ theorem symApp_noInst {c : Semantics} {f : Sym} {ps : List Kore.Pattern}
     (h : instDecode? (c.symName f) = none) : symApp c f ps = .app ⟨⟨c.symName f⟩⟩ [] ps := by
   unfold symApp; rw [h]
 
+/-- The interpreted hooks have registry names, none of which the decoder reads as an instance. -/
+theorem hookSig_registry : ∀ k ∈ hookSigs, k.name < nRegSyms ∧ instDecode? (regSymNames.getD k.name "") = none := by
+  decide +kernel
+
+theorem hookName_plain {c : Semantics} {k : CtorSig} (hk : k ∈ hookSigs) : instDecode? (c.symName k.name) = none := by
+  obtain ⟨hlt, hd⟩ := hookSig_registry k hk
+  simpa only [Semantics.symName, if_pos hlt] using registrySpelling_noInst (own := c.symNames) hd
+
+/-- The fixed hook application used by ΓDomains and ΓFallback cannot be an
+application of the name retained by a user declaration at any sort arguments. -/
+theorem hookApp_ne_own {c : Semantics} {k : CtorSig} (hk : k ∈ hookSigs) {i : Nat}
+    (hi : i < c.symNames.length) (args ps : List Kore.Pattern) (sorts : List Kore.KSort) :
+    symApp c k.name args ≠ .app ⟨⟨c.symName (nRegSyms + i)⟩⟩ sorts ps := by
+  rw [symApp_noInst (hookName_plain hk)]
+  intro h
+  injection h with he
+  exact c.hookName_ne_own hk hi (congrArg (fun (x : Kore.SymbolIdent) => x.ident.name) he)
+
 /-- A symbol whose name the decoder reads as the instance of `h` at `xs` is applied at `h` and the
 sorts of `xs`. -/
 theorem symApp_inst {c : Semantics} {f : Sym} {h : String} {xs : List String} {ps : List Kore.Pattern}
@@ -610,9 +628,9 @@ theorem eqnSentence_plain {c : Semantics} {f : Fn} (h : instDecode? (c.symName f
 /-- The premise of an equation that competes with other clauses: none of them applies, its own
 `requires` holds and its patterns match, `¬ ⋁ competitors ∧ ⌈req = true⌉ ∧ X̄ ∈ p̄`: the premise
 `clauseAx` (Emit.lean) writes for an `[owise]` equation. -/
-def competingPremise (args : List String) (competitors : List Kore.Pattern) (req : Option Kore.Pattern)
+def competingPremise (c : Semantics) (args : List String) (competitors : List Kore.Pattern) (req : Option Kore.Pattern)
     (pats : List Kore.Pattern) : Kore.Pattern :=
-  .and R [.not R (KoreAML.anyOf competitors), premise args req pats]
+  .and R [.not R (KoreAML.anyOf competitors), premise c args req pats]
 
 /-- The right side and the `ensures` part of a clause's equations. Without existential variables:
 `rhs` and `ens`, `ens` being `⌈E = true⌉` for an `ensures` E, `⊤` without one. With existential
@@ -622,15 +640,15 @@ the instances of `rhs` over ē at which `ens` and `post` hold. -/
 def clauseRhs (c : Semantics) (f : Fn) (cl : Clause) : Kore.Pattern × Kore.Pattern :=
   let vs := canonVars c cl.vars
   let S := srtOf c f.result
-  if cl.exs.isEmpty then (Term.kore c vs cl.rhs, reqPat S (cl.ens.map (Term.kore c vs)))
+  if cl.exs.isEmpty then (Term.kore c vs cl.rhs, reqPat c S (cl.ens.map (Term.kore c vs)))
   else ((cl.exs.filterMap (vs[·]?)).foldr (fun v p => .exist S v.kore p)
-      (.and S ([Term.kore c vs cl.rhs, reqPat S (cl.ens.map (Term.kore c vs))] ++ Cond.conj c vs S cl.post)),
-    reqPat S none)
+      (.and S ([Term.kore c vs cl.rhs, reqPat c S (cl.ens.map (Term.kore c vs))] ++ Cond.conj c vs S cl.post)),
+    reqPat c S none)
 
 /-- Without existential variables the pair is `rhs` and `ens`, whatever `post` is. -/
 theorem clauseRhs_nil {c : Semantics} {f : Fn} {cl : Clause} (h : cl.exs = []) :
     clauseRhs c f cl = (Term.kore c (canonVars c cl.vars) cl.rhs,
-      reqPat (srtOf c f.result) (cl.ens.map (Term.kore c (canonVars c cl.vars)))) := by
+      reqPat c (srtOf c f.result) (cl.ens.map (Term.kore c (canonVars c cl.vars)))) := by
   unfold clauseRhs; rw [h]; rfl
 
 /-- No clause of a function of a plain definition has an existential variable: the user's by
@@ -651,7 +669,7 @@ theorem _root_.KCore.Semantics.exs_of_plain_mem {c : Semantics} (hp : c.plain = 
 def clauseEquation (c : Semantics) (f : Fn) (cl : Clause) : Kore.Sentence :=
   let vs := canonVars c cl.vars
   eqnSentence c f
-    (withPre c vs cl (premise (f.args.map c.sortName) (cl.req.map (Term.kore c vs)) (Term.koreList c vs cl.pats)))
+    (withPre c vs cl (premise c (f.args.map c.sortName) (cl.req.map (Term.kore c vs)) (Term.koreList c vs cl.pats)))
     (clauseRhs c f cl).1 (clauseRhs c f cl).2
 
 /-- A clause under the negation of the clauses `others`: it applies where none of them does, its
@@ -662,17 +680,17 @@ def competingEquation (c : Semantics) (f : Fn) (others : List Clause) (cl : Clau
   let vs := canonVars c cl.vars
   eqnSentence c f
     (.and R [.not R (KoreAML.anyOf (others.map fun cl' => exclusion c f cl' (canonClausePres cl'))),
-      withPre c vs cl (premise (f.args.map c.sortName) (cl.req.map (Term.kore c vs)) (Term.koreList c vs cl.pats))])
+      withPre c vs cl (premise c (f.args.map c.sortName) (cl.req.map (Term.kore c vs)) (Term.koreList c vs cl.pats))])
     (clauseRhs c f cl).1 (clauseRhs c f cl).2
 
 /-- The equation of a clause without existential variables whose predicate is `\top` has the
 premise `⌈req = true⌉ ∧ X̄ ∈ p̄` and the right side `rhs ∧ ens`. -/
 theorem clauseEquation_top {c : Semantics} {f : Fn} {cl : Clause} (h : cl.pre = .top) (hex : cl.exs = []) :
     clauseEquation c f cl =
-      eqnSentence c f (premise (f.args.map c.sortName) (cl.req.map (Term.kore c (canonVars c cl.vars)))
+      eqnSentence c f (premise c (f.args.map c.sortName) (cl.req.map (Term.kore c (canonVars c cl.vars)))
           (Term.koreList c (canonVars c cl.vars) cl.pats))
         (Term.kore c (canonVars c cl.vars) cl.rhs)
-        (reqPat (srtOf c f.result) (cl.ens.map (Term.kore c (canonVars c cl.vars)))) := by
+        (reqPat c (srtOf c f.result) (cl.ens.map (Term.kore c (canonVars c cl.vars)))) := by
   unfold clauseEquation; simp only [withPre_top h, clauseRhs_nil hex]
 
 /-- The competing equation of a clause without existential variables whose predicate is `\top` has
@@ -682,10 +700,10 @@ theorem competingEquation_top {c : Semantics} {f : Fn} {others : List Clause} {c
     (hex : cl.exs = []) :
     competingEquation c f others cl =
       eqnSentence c f
-        (competingPremise (f.args.map c.sortName) (others.map fun cl' => exclusion c f cl' (canonClausePres cl'))
+        (competingPremise c (f.args.map c.sortName) (others.map fun cl' => exclusion c f cl' (canonClausePres cl'))
           (cl.req.map (Term.kore c (canonVars c cl.vars))) (Term.koreList c (canonVars c cl.vars) cl.pats))
         (Term.kore c (canonVars c cl.vars) cl.rhs)
-        (reqPat (srtOf c f.result) (cl.ens.map (Term.kore c (canonVars c cl.vars)))) := by
+        (reqPat c (srtOf c f.result) (cl.ens.map (Term.kore c (canonVars c cl.vars)))) := by
   unfold competingEquation competingPremise; simp only [withPre_top h, clauseRhs_nil hex]
 
 /-- The clauses of f of a smaller priority than cl's that are not `aside`: those that apply
@@ -741,8 +759,8 @@ silent. -/
 def fallbackEquation (c : Semantics) (fn : Fn) (vs : List GroundTerm) : Kore.Sentence :=
   eqnSentence c fn
     (.and R [.not R (KoreAML.anyOf (fn.clauses.map fun cl => exclusion c fn cl (canonClausePres cl))),
-      premise (fn.args.map c.sortName) none (GroundTerm.koreList c vs)])
-    (restRhs c fn vs) (reqPat (srtOf c fn.result) none)
+      premise c (fn.args.map c.sortName) none (GroundTerm.koreList c vs)])
+    (restRhs c fn vs) (reqPat c (srtOf c fn.result) none)
 
 /-- The fallback equation's items, as `fnItems` translates a function's equations. -/
 def fallbackItems (c : Semantics) (fn : Fn) (vs : List GroundTerm) : List KoreAML.Item :=
@@ -771,7 +789,7 @@ def ruleRight (c : Semantics) (r : Rule) : Kore.Pattern :=
   let C := srtOf c topCellSort
   let vs := canonVars c r.vars
   (r.exs.filterMap (vs[·]?)).foldr (fun v p => .exist C v.kore p)
-    (.and C ([Term.kore c vs r.rhs, reqPat C (r.ens.map (Term.kore c vs))] ++ Cond.conj c vs C r.post))
+    (.and C ([Term.kore c vs r.rhs, reqPat c C (r.ens.map (Term.kore c vs))] ++ Cond.conj c vs C r.post))
 
 /-- A rule's axiom with its priority read: `\rewrites(lhs ∧ ⌈req = true⌉ ∧ pre ∧ ¬ ⋁ competitors ∧
 ⌈right⌉, right)`, the competitors being the rules of a smaller priority (`applies`), none when it has
@@ -792,7 +810,7 @@ def prioRuleK (c : Semantics) (r : Rule) : Kore.Pattern :=
   let comps := (c.rules.filter (·.prio < r.prio)).map fun r' => applies c r' (canonRulePres r')
   let right := ruleRight c r
   let rightDef : Kore.Pattern := .ceil C C right
-  let left := [Term.kore c vs r.lhs, reqPat C (r.req.map (Term.kore c vs))] ++ Cond.conj c vs C r.pre
+  let left := [Term.kore c vs r.lhs, reqPat c C (r.req.map (Term.kore c vs))] ++ Cond.conj c vs C r.pre
   if comps.isEmpty then .rewrites C (.and C (left ++ [rightDef])) right
   else .rewrites C (.and C (left ++ [.not C (anyOfC C comps), rightDef])) right
 
@@ -804,11 +822,11 @@ theorem prioRuleK_top {c : Semantics} {r : Rule} (hex : r.exs = []) (hpre : r.pr
       (let C := srtOf c topCellSort
        let vs := canonVars c r.vars
        let comps := (c.rules.filter (·.prio < r.prio)).map fun r' => applies c r' (canonRulePres r')
-       let right : Kore.Pattern := .and C [Term.kore c vs r.rhs, reqPat C (r.ens.map (Term.kore c vs))]
+       let right : Kore.Pattern := .and C [Term.kore c vs r.rhs, reqPat c C (r.ens.map (Term.kore c vs))]
        let rightDef : Kore.Pattern := .ceil C C right
        if comps.isEmpty then
-         .rewrites C (.and C [Term.kore c vs r.lhs, reqPat C (r.req.map (Term.kore c vs)), rightDef]) right
-       else .rewrites C (.and C [Term.kore c vs r.lhs, reqPat C (r.req.map (Term.kore c vs)),
+         .rewrites C (.and C [Term.kore c vs r.lhs, reqPat c C (r.req.map (Term.kore c vs)), rightDef]) right
+       else .rewrites C (.and C [Term.kore c vs r.lhs, reqPat c C (r.req.map (Term.kore c vs)),
            .not C (anyOfC C comps), rightDef]) right) := by
   simp only [prioRuleK, ruleRight, hex, hpre, hpost, Cond.conj, Cond.isTop, if_true,
     List.filterMap_nil, List.foldr_nil, List.append_nil, List.cons_append, List.nil_append]
@@ -980,7 +998,7 @@ def famOpen (c : Semantics) (r : Rule) (σ : Subst) : KoreAML.P :=
   let vs := canonVars c r.vars
   let outer := (List.range r.vars.length).filter fun i => !r.exs.contains i
   KoreAML.denB (KoreAML.existsAll C ((outer.filterMap (vs[·]?)).map KoreAML.Var.kore)
-    (.and C (fixK c r σ (varOccs r.lhs) ++ [reqPat C (r.req.map (Term.kore c vs))] ++
+    (.and C (fixK c r σ (varOccs r.lhs) ++ [reqPat c C (r.req.map (Term.kore c vs))] ++
       Cond.conj c vs C r.pre ++ [ruleRight c r])))
 
 /-! ## The statements -/
@@ -1088,7 +1106,7 @@ def Rule.condK (c : Semantics) (r : Rule) : Kore.Pattern :=
   let vs := canonVars c r.vars
   KoreAML.existsAll C
     ((((List.range r.vars.length).filter r.condVars.contains).filterMap (vs[·]?)).map KoreAML.Var.kore)
-    (.and C ([reqPat C (r.req.map (Term.kore c vs))] ++ Cond.conj c vs C r.pre))
+    (.and C ([reqPat c C (r.req.map (Term.kore c vs))] ++ Cond.conj c vs C r.pre))
 /-- No element of any model satisfies the rule's conditions. -/
 def Rule.Refuted (c : Semantics) (r : Rule) : Prop := Γc c ⊧ ∼ KoreAML.denB (r.condK c)
 /-- The text decides the rule's conditions. -/
@@ -1100,7 +1118,7 @@ def Clause.condK (c : Semantics) (cl : Clause) : Kore.Pattern :=
   let vs := canonVars c cl.vars
   KoreAML.existsAll B
     ((((List.range cl.vars.length).filter cl.condVars.contains).filterMap (vs[·]?)).map KoreAML.Var.kore)
-    (.and B ([reqPat B (cl.req.map (Term.kore c vs))] ++ Cond.conj c vs B cl.pre))
+    (.and B ([reqPat c B (cl.req.map (Term.kore c vs))] ++ Cond.conj c vs B cl.pre))
 /-- No element of any model satisfies the clause's conditions. -/
 def Clause.Refuted (c : Semantics) (cl : Clause) : Prop := Γc c ⊧ ∼ KoreAML.denB (cl.condK c)
 /-- The text decides the clause's conditions. -/

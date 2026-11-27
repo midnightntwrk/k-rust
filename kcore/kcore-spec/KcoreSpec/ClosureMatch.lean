@@ -10,8 +10,8 @@
   - spec's sentence at `Y := b` puts `a` in one of spec's disjuncts (`sat_specClosure`);
   - that disjunct, its `\in{C,C}(Y, R)` read as the membership `Y ∈∈ R` (`specDisjunct`,
     `specDisjunct_of_tr`: what `⌈Y ∧ R⌉{C,C}` holds at some element gives, whatever the sorts);
-  - `Rename.renLe` puts it inside one of Γ's disjuncts, `Y` paired with `y` and the binders paired
-    by position (`topMatch`), so `a` is in Γ's disjunction (`Rename.renLe_interp`).
+  - `disjunctLe` puts it inside one of Γ's disjuncts, `Y` paired with `y`. A generated binder for
+    an application result takes its witness from the source context (`cutDisjunctLe_sound`).
   The direction is the opposite of the rule items': spec's guard `G_r` inside Γ's left side `L_r`,
   and under a negation Γ's competitors inside spec's.
 
@@ -151,6 +151,58 @@ theorem closure_in_theory {Rs : List Spec.ReadingId} {Cs : List Spec.ConvReading
     exact Or.inr (Or.inr (Or.inr ⟨.appliedRuleBlocks, hr,
       C, hC, Or.inr ⟨ax, Bool.eq_false_iff.mpr hfree, h, rfl⟩⟩))
 
+/-- Within the carrier of the sort, the two folds of a competitor list have the same
+interpretation. At a singleton the written disjunction is the operand itself. -/
+private theorem anyOfC_iff_trOrList (hD : DefOK I) {ctx : Ctx} {S : Kore.KSort}
+    (hf : (trSort ctx.vars S).isFreeEvar topVar = false) {e : Valuation M} {m : M}
+    (hm : (inhOf (trSort ctx.vars S)).interpret I e m) :
+    ∀ ps, (tr ctx (anyOfC S ps)).interpret I e m ↔
+      (trOrList ctx (trSort ctx.vars S) ps).interpret I e m
+  | [] => by simp [anyOfC, tr, trOrList]
+  | [p] => by
+    simp only [anyOfC, tr, trOrList, interp_sOr, sBot, interp_sNot, interp_sTop hD hf, hm]
+    simp
+  | p :: q :: ps => by
+    change (sOr _ (tr ctx p) (tr ctx (anyOfC S (q :: ps)))).interpret I e m ↔
+      (sOr _ (tr ctx p) (trOrList ctx _ (q :: ps))).interpret I e m
+    simp only [interp_sOr, anyOfC_iff_trOrList hD hf hm (q :: ps)]
+
+/-- A sorted negation tests its operand only within its carrier. There the competitor
+disjunction may end in sorted bottom even when some operand denotes elements outside the sort. -/
+private theorem guardWithBottom_interp (hD : DefOK I) {ctx : Ctx} {r : Spec.RuleAx}
+    {cs : List Spec.RuleAx} {g : Kore.Pattern} (hc : cs.isEmpty = false)
+    (hf : (trSort ctx.vars r.sort).isFreeEvar topVar = false)
+    (hg : Spec.guardedLhs? .appliedBlocks r cs = some g) (e : Valuation M) (m : M) :
+    (tr ctx g).interpret I e m → (tr ctx (guardWithBottom r cs)).interpret I e m := by
+  cases cs with
+  | nil => cases hc
+  | cons c cs =>
+    have apps : ∀ qs : List Spec.RuleAx, qs.mapM (Spec.app? .appliedBlocks) = some (qs.map (·.lhs)) := by
+      intro qs
+      induction qs with
+      | nil => rfl
+      | cons q qs ih => simp [List.mapM_cons, Spec.app?, ih]
+    simp only [Spec.guardedLhs?, apps, Option.map_some, Option.some.injEq, List.map_map] at hg
+    subst g
+    simp only [guardWithBottom, tr, trAndList, interp_sAnd, interp_sNot, tr_disjK]
+    rintro ⟨hl, ⟨hn, hi⟩, hd⟩
+    exact ⟨hl, ⟨fun h => hn ((anyOfC_iff_trOrList hD hf hi _).mp h), hi⟩, hd⟩
+
+/-- Inclusion of guards carries through the disjunct's binders and successor membership. -/
+private theorem specDisjunct_mono {t : VarTable} {aliases : List String} {g g' : Kore.Pattern}
+    {Y : Kore.EVar} {R : Kore.Pattern}
+    (hg : ∀ e m, (tr ⟨t, aliases⟩ g).interpret I e m → (tr ⟨t, aliases⟩ g').interpret I e m) :
+    ∀ xs e m, (specDisjunct t aliases xs g Y R).interpret I e m →
+      (specDisjunct t aliases xs g' Y R).interpret I e m
+  | [], e, m, h => by
+    simp only [specDisjunct, List.foldr_nil, interpret_conj] at h ⊢
+    exact ⟨hg e m h.1, h.2⟩
+  | x :: xs, e, m, h => by
+    change (sExists _ _ (specDisjunct t aliases xs g Y R)).interpret I e m at h
+    change (sExists _ _ (specDisjunct t aliases xs g' Y R)).interpret I e m
+    obtain ⟨a, ha, hb⟩ := interp_sExists.mp h
+    exact interp_sExists.mpr ⟨a, ha, specDisjunct_mono hg xs _ m hb⟩
+
 /-- **The match is sound** (`TopMatchSound`): inside the gates, where `topMatch` accepts, every
 model of the text's theory under the chosen readings is `TopClosed`. -/
 theorem topMatch_sound : TopMatchSound topMatch := by
@@ -203,15 +255,29 @@ theorem topMatch_sound : TopMatchSound topMatch := by
   simp only [Spec.closureDisjunct?, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
     Option.some.injEq] at hrd
   obtain ⟨cs, hcs, g, hgd, rfl⟩ := hrd
-  rw [hcs, Option.bind_some, hgd] at hmr
-  simp only [List.any_eq_true] at hmr
-  obtain ⟨D, hDmem, hle⟩ := hmr
+  simp only [hcs, hgd] at hmr
   rw [hY] at hda
   have hsd := specDisjunct_of_tr hD hda
-  exact TieUnion.interp_disjList.mpr ⟨D, hDmem,
-    Rename.renLe_interp (I := I) _ hle (e := e')
-      (e' := ⟨Function.update e.evalEvar (closureVar c) b, e.evalSvar⟩)
-      (Rename.lft_agree _ _) (Rename.agree_nil _) a hsd⟩
+  apply TieUnion.interp_disjList.mpr
+  suffices h : ∃ guard, ((closureDisjuncts c).any fun D => disjunctLe k
+      [(t.ev (evarKey Y), closureVar c)] (specDisjunct t k.aliasNames
+        (Spec.freeEVars r.ad.ax.pattern) guard Y r.rhs) D) = true ∧
+      (specDisjunct t k.aliasNames (Spec.freeEVars r.ad.ax.pattern) guard Y r.rhs).interpret I e' a by
+    obtain ⟨_, hm, hd⟩ := h
+    obtain ⟨D, hmem, hle⟩ := List.any_eq_true.mp hm
+    refine ⟨D, hmem, ?_⟩
+    rcases Bool.or_eq_true_iff.mp hle with hren | hcut
+    · exact Rename.renLe_interp (I := I) _ hren (e := e')
+        (e' := ⟨Function.update e.evalEvar (closureVar c) b, e.evalSvar⟩)
+        (Rename.lft_agree _ _) (Rename.agree_nil _) a hd
+    · exact cutDisjunctLe_sound (fun φ hφ => hI φ (Or.inl hφ)) hcut (e := e')
+        (f := ⟨Function.update e.evalEvar (closureVar c) b, e.evalSvar⟩)
+        (Rename.lft_agree _ _) rfl hd
+  simp only [Bool.or_eq_true] at hmr
+  rcases hmr with hm | hm
+  · exact ⟨g, hm, hsd⟩
+  · simp only [Bool.and_eq_true, Bool.not_eq_true'] at hm
+    exact ⟨_, hm.2, specDisjunct_mono (guardWithBottom_interp hD hm.1.1 hm.1.2 hgd) _ _ _ hsd⟩
 
 end KCore.ClosureEntail
 
@@ -283,6 +349,8 @@ theorem specSound_of_tieCheck (Rs : List Spec.ReadingId) (Cs : List Spec.ConvRea
     ∀ (x y : Config c) (r : Rule) (σ : Subst), StepBy c r σ x y →
       (theory Rs Cs Hs k ⊧ (den c x.val ⇒ KoreAML.sNext (famEx c r σ))) ∧
       (theory Rs Cs Hs k ⊧ (den c y.val ⇒ famEx c r σ)) :=
-  M1.specSound_of_tieForwardOwn' (theory Rs Cs Hs) (tieForwardOwn_of Rs Cs Hs hdv hdom hfb) ht h hf
+  fun x y r σ (hs : StepByAt c [] r σ x y) =>
+    M1.specSound_of_tieForwardOwn' (theory Rs Cs Hs)
+      (tieForwardOwn_of Rs Cs Hs hdv hdom hfb) ht h hf x y r σ hs
 
 end KCore.TieCheck

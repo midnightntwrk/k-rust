@@ -9,3 +9,9 @@ Both main runs produced empty stdout.
 
 The [LLVM exception probe](evidence-exceptions.k) runs only 33–37, each in a separate child of the same interpreter.
 Its [stderr](evidence-exceptions.llvm.err) labels each exception and its [stdout](evidence-exceptions.llvm.out) contains the corresponding raw Linux wait status.
+
+The [empty-needle probe](evidence-empty-needle.k) measures three counts and five replacements.
+[LLVM stdout](evidence-empty-needle.llvm.out) follows the order in its rule.
+[Haskell stdout](evidence-empty-needle.haskell.out) gives `replace` with limits 1, 2 and 3, then `replaceFirst`.
+The [krun adapter](evidence-empty-needle-rpc.sh) uses one plain Haskell `kore-rpc` process, captures the [branch point](evidence-empty-needle.haskell.branch.json), and submits its four successors together with a one-second step timeout per successor.
+The [raw batch response](evidence-empty-needle.haskell.cases.json) retains each timeout and its last configuration.

@@ -312,7 +312,7 @@ theorem ruleLeft_free {r : Rule} {i : Nat} (hi : i < r.vars.length)
     (tl : List Kore.Pattern) :
     canonKey c r.vars i ∈ KoreAML.freeOf [] (.and (srtOf c topCellSort)
       (([Term.kore c (canonVars c r.vars) r.lhs,
-        reqPat (srtOf c topCellSort) (r.req.map (Term.kore c (canonVars c r.vars)))] ++
+        reqPat c (srtOf c topCellSort) (r.req.map (Term.kore c (canonVars c r.vars)))] ++
         Cond.conj c (canonVars c r.vars) (srtOf c topCellSort) r.pre) ++ tl)) := by
   rcases hocc with hL | ⟨t, ht, hit⟩ | hP
   · exact Model.freeOf_and_memB (Model.kore_freeOf c _ r.lhs hL) (List.mem_cons_self ..)
