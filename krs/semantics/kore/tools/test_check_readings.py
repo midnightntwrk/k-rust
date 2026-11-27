@@ -1172,5 +1172,328 @@ class RatchetRecorded(unittest.TestCase):
         self.assertEqual(p.verdict()[1], {'strict': False, 'faults': [], 'stale': []})
 
 
+def frontend(*rows, form='control'):
+    """FRONTEND-TESTS.toml's rows of one form, each (reading, test), (reading, test, argument) or a
+    dict of its keys."""
+    out = ''
+    for r in rows:
+        if isinstance(r, dict):
+            keys = r
+        else:
+            keys = {'reading': r[0], 'test': r[1]}
+            if len(r) > 2:
+                keys['argument'] = r[2]
+        out += f'[[{form}]]\n' + ''.join(f'{k} = {json.dumps(v)}\n' for k, v in keys.items())
+    return out
+
+
+def kompile_exit(code):
+    """An entry's evidence.json recording kompile's exit code alone."""
+    return json.dumps({'kompile': {'exit': code}})
+
+
+class Frontend(unittest.TestCase):
+    """FRONTEND-TESTS.toml (a8, FRONTCOV; corrected 2026-11-28): the reading ids of an entry kompile
+    rejects every text of, kore.k unable to speak to it, counted apart from kore.k's coverage and
+    from UNMUTATED.toml: a distinguishing control covers nothing, a family's hypotheses are its
+    members (FRONTCOV-4), a reading that is a member is a relation with no status of its own, and
+    covered needs a decision no row form records yet."""
+    TEST = 'krs/crates/krs-exec/tests/frontend_readings.rs::t91_first'
+    FIRST, SECOND, THIRD = (f'kk:t91-one-point#{r}' for r in ('first', 'second', 'third'))
+    # third is a family of the members a and b; second is the member a
+    THIRD_A, THIRD_B = f'{THIRD}[a]', f'{THIRD}[b]'
+    SECOND_TEST, A_TEST, B_TEST, FAMILY_TEST, MEMBER_TEST = (
+        f'krs/crates/krs-exec/tests/frontend_readings.rs::t91_{t}'
+        for t in ('second', 'third_a', 'third_b', 'third_is_a_family', 'second_is_a'))
+    LINE_END = ('(FRONTEND-TESTS.toml); {} families of {} members, {} of them a reading; {} evidence mutants, '
+                'uncovered (no krs test compiles the text); {} faults')
+
+    def package(self, rows, exit_code=113, **kw):
+        p = Package([ONE, SEVERAL], **kw)
+        p.write(check.FRONTEND_FILE, rows)
+        if exit_code is not None:
+            p.write('texts/t91-one-point/evidence.json', kompile_exit(exit_code))
+        return p
+
+    def family(self, a=True, b=True, relation=True):
+        """third a family of a and b, second the member a (`relation`), with a control on each
+        member."""
+        rows = frontend({'reading': self.THIRD, 'members': ['a', 'b'], 'argument': 'its choice is a or b',
+                         'test': self.FAMILY_TEST}, form='family')
+        if relation:
+            rows += frontend({'reading': self.SECOND, 'family': self.THIRD, 'member': 'a', 'test': self.MEMBER_TEST,
+                              'argument': 'its one behaviour is a'}, form='not_distinguishable')
+        if a:
+            rows += frontend({'reading': self.THIRD, 'member': 'a', 'test': self.A_TEST})
+        if b:
+            rows += frontend({'reading': self.THIRD, 'member': 'b', 'test': self.B_TEST})
+        return rows
+
+    def test_statuses_are_counted_on_a_line_of_their_own(self):
+        p = self.package(frontend((self.FIRST, self.TEST), (self.SECOND, self.SECOND_TEST)))
+        report = p.report()
+        status = {r['id']: r['status'] for r in report['ids']}
+        self.assertEqual(status[self.FIRST], f'distinguishing-control({self.TEST})')
+        self.assertEqual(status[self.SECOND], f'distinguishing-control({self.SECOND_TEST})')
+        # every reading id of an entry a row names is a frontend id; one no row names is uncovered
+        self.assertEqual(status[self.THIRD], f'uncovered({check.NO_KRS_CASE})')
+        self.assertEqual(report['frontend']['ids'], [self.FIRST, self.SECOND, self.THIRD])
+        self.assertEqual(report['frontend']['tests'], {self.FIRST: self.TEST, self.SECOND: self.SECOND_TEST})
+        self.assertEqual(report['frontend']['counts'], {'covered-by-krs-case': 0, 'distinguishing-control': 2,
+                                                        'uncovered': 1})
+        self.assertEqual(report['frontend']['faults'], [])
+        # kore.k's counts and families hold SEVERAL's three ids alone
+        self.assertEqual(sum(report['counts'].values()), 3)
+        self.assertNotIn('family', {r['id']: r for r in report['ids']}[self.THIRD])
+        seen = check.ratchet(report, None)
+        lines = check.readings_lines(report, seen)
+        self.assertTrue(lines[0].startswith('readings: 3 reading ids, '), lines[0])
+        self.assertIn('frontend: 3 frontend ids: 0 covered, 2 with a distinguishing control, 1 with no control '
+                      + self.LINE_END.format(0, 0, 0, 0, 0), lines)
+        self.assertFalse(check.readings_fail(report, seen))
+
+    def test_a_family_has_its_members_as_hypotheses(self):
+        report = self.package(frontend((self.FIRST, self.TEST)) + self.family()).report()
+        self.assertEqual(report['frontend']['faults'], [])
+        rows = {r['id']: r for r in report['ids']}
+        # second is the member a: it has the member's control, and the relation gives it no status
+        self.assertEqual(rows[self.SECOND]['status'], f'distinguishing-control({self.A_TEST})')
+        self.assertEqual(rows[self.SECOND]['member_of'], self.THIRD_A)
+        # the family's status is its members'
+        self.assertEqual(rows[self.THIRD]['status'], f'distinguishing-control({self.A_TEST}, {self.B_TEST})')
+        self.assertEqual(rows[self.THIRD]['members'], {self.THIRD_A: f'distinguishing-control({self.A_TEST})',
+                                                       self.THIRD_B: f'distinguishing-control({self.B_TEST})'})
+        front = report['frontend']
+        self.assertEqual(front['families'], {self.THIRD: {'members': rows[self.THIRD]['members'],
+                                                          'test': self.FAMILY_TEST}})
+        self.assertEqual(front['relations'], {self.SECOND: {'member': self.THIRD_A, 'test': self.MEMBER_TEST}})
+        self.assertEqual(front['tests'], {self.FIRST: self.TEST})
+        self.assertEqual(front['counts'], {'covered-by-krs-case': 0, 'distinguishing-control': 3, 'uncovered': 0})
+        self.assertIn('frontend: 3 frontend ids: 0 covered, 3 with a distinguishing control, 0 with no control '
+                      + self.LINE_END.format(1, 2, 1, 0, 0), check.readings_lines(report, check.ratchet(report, None)))
+        # a member with no control leaves the family uncovered, naming it
+        rows = {r['id']: r for r in self.package(self.family(b=False)).report()['ids']}
+        self.assertEqual(rows[self.THIRD]['status'],
+                         f'uncovered(no krs control of the member {self.THIRD_B}; FRONTEND-TESTS.toml)')
+        self.assertEqual(rows[self.THIRD]['members'][self.THIRD_B], f'uncovered({check.NO_KRS_CASE})')
+        # with no control of the member, the reading that is it is uncovered: the relation is none
+        rows = {r['id']: r for r in self.package(self.family(a=False)).report()['ids']}
+        self.assertEqual(rows[self.SECOND]['status'], f'uncovered({check.NO_KRS_CASE})')
+        self.assertEqual(rows[self.THIRD]['status'],
+                         f'uncovered(no krs control of the member {self.THIRD_A}; FRONTEND-TESTS.toml)')
+
+    def test_an_entry_whose_rows_name_members_alone_is_a_frontend_entry(self):
+        # a family and a member's control, no row of a plain reading: t91 is a frontend entry still,
+        # out of kore.k's counts
+        report = self.package(self.family(a=False, relation=False)).report()
+        self.assertEqual(report['frontend']['faults'], [])
+        self.assertEqual(report['frontend']['ids'], [self.FIRST, self.SECOND, self.THIRD])
+        self.assertEqual(sum(report['counts'].values()), 3)
+        status = {r['id']: r['status'] for r in report['ids']}
+        self.assertEqual(status[self.FIRST], f'uncovered({check.NO_KRS_CASE})')
+        self.assertEqual(status[self.THIRD], f'uncovered(no krs control of the member {self.THIRD_A}; FRONTEND-TESTS.toml)')
+
+    def test_family_row_faults(self):
+        fam = {'reading': self.THIRD, 'members': ['a', 'b'], 'argument': 'x', 'test': self.TEST}
+        rel = {'reading': self.SECOND, 'family': self.THIRD, 'member': 'a', 'test': self.TEST, 'argument': 'x'}
+        p = self.package(frontend(
+            fam,
+            dict(fam, reading=self.FIRST, members=['a']),
+            dict(fam, reading=self.FIRST, members=['a', 'a']),
+            dict(fam, reading=self.FIRST, members=['a', 'x/y']),
+            dict(fam, reading=self.FIRST, members='a, b'),
+            dict(fam), form='family') + frontend(
+            rel,
+            dict(rel, reading=self.THIRD),
+            dict(rel, family=self.FIRST),
+            dict(rel, family='kk:t92-several-points#rest'),
+            dict(rel, member='c'),
+            dict(rel, member='b'),
+            dict(rel, reading=self.FIRST), form='not_distinguishable') + frontend(
+            (self.THIRD, self.TEST),
+            {'reading': self.FIRST, 'member': 'a', 'test': self.TEST},
+            {'reading': self.THIRD, 'member': 'c', 'test': self.TEST},
+            (self.SECOND, self.TEST),
+            {'reading': self.THIRD, 'member': 'b', 'test': self.TEST},
+            {'reading': self.THIRD, 'member': 'b', 'test': self.TEST},
+            {'reading': self.THIRD, 'member': '', 'test': self.TEST}))
+        f, n, c = ('FRONTEND-TESTS.toml [[family]]', 'FRONTEND-TESTS.toml [[not_distinguishable]]',
+                   'FRONTEND-TESTS.toml [[control]]')
+        members = 'members is no list of two or more distinct names (lowercase words joined by hyphens)'
+        self.assertEqual(p.report()['frontend']['faults'], [
+            f'{f} 2: {members}', f'{f} 3: {members}', f'{f} 4: {members}', f'{f} 5: {members}',
+            f'{f} 6: another row ([[family]] 1) names {self.THIRD}',
+            f'{n} 2: {self.THIRD} is a family ([[family]]): its hypotheses are its members '
+            f'({self.THIRD_A}, {self.THIRD_B})',
+            f'{n} 3: {self.FIRST} is no family ([[family]]) of kk:t91-one-point',
+            f'{n} 4: kk:t92-several-points#rest is no family ([[family]]) of kk:t91-one-point',
+            f'{n} 5: c is no member of the family {self.THIRD} (a, b)',
+            f'{n} 6: another row makes {self.SECOND} a member ({self.THIRD_A})',
+            f'{n} 7: {self.THIRD_A} is {self.SECOND} already',
+            f'{c} 1: {self.THIRD} is a family ([[family]]): its hypotheses are its members '
+            f'({self.THIRD_A}, {self.THIRD_B})',
+            f'{c} 2: {self.FIRST} has no [[family]] row, so no member a',
+            f'{c} 3: c is no member of the family {self.THIRD} (a, b)',
+            f'{c} 4: {self.SECOND} is {self.THIRD_A} ([[not_distinguishable]]): a control names the member',
+            f'{c} 6: another row ([[control]] 5) names {self.THIRD_B}',
+            f'{c} 7: member is no non-empty string'])
+
+    def test_no_file_and_header_only_file(self):
+        for rows in (None, '# a header and no rows\n'):
+            p = Package([ONE, SEVERAL]) if rows is None else self.package(rows)
+            report = p.report()
+            self.assertEqual(report['frontend']['ids'], [])
+            self.assertEqual(report['frontend']['faults'], [])
+            lines = check.readings_lines(report, check.ratchet(report, None))
+            self.assertIn('frontend: 0 frontend ids: 0 covered, 0 with a distinguishing control, 0 with no control '
+                          + self.LINE_END.format(0, 0, 0, 0, 0), lines)
+            self.assertTrue(lines[0].startswith('readings: 6 reading ids, '), lines[0])
+
+    def test_row_faults_fail_the_run(self):
+        p = self.package(frontend(
+            {'reading': self.FIRST, 'test': self.TEST, 'status': 'awaits'},
+            {'reading': self.FIRST},
+            (self.FIRST, 'frontend_readings.rs'),
+            (self.FIRST, '/abs/x.rs::t'),
+            (self.FIRST, 'krs/x.rs::not-an-ident'),
+            ('kk:t91-gone#x', self.TEST),
+            (self.SECOND, self.TEST),
+            (self.THIRD, self.TEST)) + frontend(
+            (self.SECOND, self.TEST, 'x'),
+            (self.FIRST, self.TEST), form='not_distinguishable'), mutations=mutation('t91-third-taken', 'x'))
+        report = p.report()
+        c, n = 'FRONTEND-TESTS.toml [[control]]', 'FRONTEND-TESTS.toml [[not_distinguishable]]'
+        # the relations are read before the controls (check.FRONTEND_FORMS)
+        self.assertEqual(report['frontend']['faults'], [
+            f'{n} 1: family is no non-empty string',
+            f'{n} 1: member is no non-empty string',
+            f'{n} 2: family is no non-empty string',
+            f'{n} 2: member is no non-empty string',
+            f'{n} 2: argument is no non-empty string',
+            f'{c} 1: unknown key status',
+            f'{c} 2: test is no non-empty string',
+            f"{c} 3: test 'frontend_readings.rs' is not <path>.rs::<test name>",
+            f"{c} 4: test '/abs/x.rs::t' is not <path>.rs::<test name>",
+            f"{c} 5: test 'krs/x.rs::not-an-ident' is not <path>.rs::<test name>",
+            f'{c} 6: kk:t91-gone#x is no reading id of the catalogue (check.py --reading-ids)',
+            f'{c} 8: {self.THIRD} is taken by a mutant: t91-third-taken'])
+        # the one row without a fault makes t91 a frontend entry
+        self.assertEqual(report['frontend']['tests'], {self.SECOND: self.TEST})
+        seen = check.ratchet(report, None)
+        self.assertTrue(check.readings_fail(report, seen))
+        lines = check.readings_lines(report, seen)
+        self.assertIn(f'frontend: FAIL {c} 1: unknown key status', lines)
+        self.assertIn('frontend: 3 frontend ids: 0 covered, 1 with a distinguishing control, 2 with no control '
+                      + self.LINE_END.format(0, 0, 0, 0, 12), lines)
+
+    def test_file_faults(self):
+        for text, fault in (('[[control]\n', 'FRONTEND-TESTS.toml does not parse: '),
+                            ('frontend = 1\n', 'FRONTEND-TESTS.toml: unknown key frontend'),
+                            ('control = 1\n', 'FRONTEND-TESTS.toml: control is not an array of tables'),
+                            ('not_distinguishable = 1\n',
+                             'FRONTEND-TESTS.toml: not_distinguishable is not an array of tables'),
+                            ('family = 1\n', 'FRONTEND-TESTS.toml: family is not an array of tables')):
+            faults = self.package(text).report()['frontend']['faults']
+            self.assertEqual(len(faults), 1, faults)
+            self.assertTrue(faults[0].startswith(fault), faults)
+
+    def test_the_entry_must_be_frontend_only(self):
+        # kompile's exit, from evidence.json, is the property: an accepted text, or none recorded, faults
+        for code, fault in ((0, 'FRONTEND-TESTS.toml: kk:t91-one-point: kompile accepted its text (evidence.json, '
+                                'exit 0); it is no frontend entry'),
+                            (None, "FRONTEND-TESTS.toml: kk:t91-one-point: evidence.json records no kompile exit; "
+                                   "a frontend entry needs kompile's rejection of its text")):
+            report = self.package(frontend((self.FIRST, self.TEST)), exit_code=code).report()
+            self.assertEqual(report['frontend']['faults'], [fault])
+            self.assertTrue(check.readings_fail(report, check.ratchet(report, None)))
+
+    def test_an_evidence_row_records_an_uncovered_evidence_mutant(self):
+        row = {'mutant': 't91-refused-evidence', 'kompile_exit': 113, 'test': self.TEST, 'argument': 'kompile refuses it'}
+        p = self.package(frontend(row, form='evidence'))
+        report = p.report()
+        self.assertEqual(report['frontend']['faults'], [])
+        self.assertEqual(report['frontend']['ids'], [])
+        self.assertEqual(report['frontend']['evidence'], ['t91-refused-evidence'])
+        self.assertEqual(report['evidence_mutants']['t91-refused-evidence'],
+                         {'entry': 'kk:t91-one-point', 'killed': False, 'status': 'uncovered', 'frontend': True,
+                          'kompile_exit': 113, 'test': self.TEST, 'why': check.NO_KRS_KILL})
+        seen = check.ratchet(report, {'strict': False})
+        self.assertIn('evidence mutant t91-refused-evidence: uncovered and not in the baseline', seen['faults'])
+        self.assertIn('frontend: 0 frontend ids: 0 covered, 0 with a distinguishing control, 0 with no control '
+                      + self.LINE_END.format(0, 0, 0, 1, 0), check.readings_lines(report, seen))
+
+    def test_evidence_row_faults(self):
+        good = {'mutant': 't91-refused-evidence', 'kompile_exit': 113, 'test': self.TEST, 'argument': 'x'}
+        p = self.package(frontend(
+            dict(good, kompile_exit=0),
+            dict(good, mutant='t99-refused-evidence'),
+            dict(good, mutant='t91-refused'),
+            dict(good, mutant='t91-kore-evidence'),
+            dict(good, kompile_exit=1),
+            dict(good, kompile_exit=1), form='evidence'), mutations=mutation('t91-kore-evidence', 'x'))
+        e = 'FRONTEND-TESTS.toml [[evidence]]'
+        self.assertEqual(p.report()['frontend']['faults'], [
+            f'{e} 1: kompile_exit is no nonzero integer',
+            f'{e} 2: t99-refused-evidence is no evidence mutant of one entry (<tNNN>-<what>-evidence)',
+            f'{e} 3: t91-refused is no evidence mutant of one entry (<tNNN>-<what>-evidence)',
+            f'{e} 4: t91-kore-evidence is a mutant of native/MUTATIONS.toml, an edit of kore.k',
+            f'{e} 6: another row names t91-refused-evidence',
+            'FRONTEND-TESTS.toml: kk:t91-one-point: an [[evidence]] row states kompile exit 1, evidence.json records 113'])
+
+    def test_a_record_of_a_frontend_id_is_a_fault(self):
+        p = self.package(frontend((self.FIRST, self.TEST)), unmutated=record(self.SECOND))
+        report = p.report()
+        self.assertEqual(report['unmutated'], {'records': [], 'faults': [
+            f'UNMUTATED.toml [[unmutated]] 1: {self.SECOND} is a frontend id (FRONTEND-TESTS.toml): kore.k does '
+            'not speak to its point, FRONTEND-TESTS.toml names it']})
+        self.assertEqual({r['id']: r['status'] for r in report['ids']}[self.SECOND], f'uncovered({check.NO_KRS_CASE})')
+        self.assertTrue(check.readings_fail(report, check.ratchet(report, None)))
+
+    def test_ratchet(self):
+        held = Ratchet.baseline(None, ''.join(
+            f'"{i}" = {{ status = "uncovered", waits_on = "FRONTCOV" }}\n' for i in (self.FIRST, self.SECOND, self.THIRD)))
+        p = self.package(frontend((self.FIRST, self.TEST)) + self.family(), baseline=held)
+        _, seen = p.verdict()
+        # uncovered to distinguishing-control is a stale row, never a fault, for a family and a
+        # reading that is a member as for any reading
+        for i in (self.FIRST, self.SECOND, self.THIRD):
+            self.assertIn(f'{i}: uncovered, distinguishing-control now', seen['stale'])
+        self.assertFalse([f for f in seen['faults'] if f.startswith('kk:t91')], seen['faults'])
+        p.main(['--readings-baseline'])
+        reading = check.load_baseline(p.root)['reading']
+        for i in (self.FIRST, self.SECOND, self.THIRD):
+            self.assertEqual(reading[i], {'status': 'distinguishing-control'})
+        # no member id is a reading id the baseline holds
+        self.assertNotIn(self.THIRD_A, reading)
+        self.assertEqual([f for f in p.verdict()[1]['faults'] if f.startswith('kk:t91')], [])
+        # a dropped control is uncovered now: a fault, for the family whose member it controlled too
+        p.write(check.FRONTEND_FILE, frontend((self.FIRST, self.TEST)) + self.family(b=False))
+        _, seen = p.verdict()
+        self.assertIn(f'{self.THIRD}: distinguishing-control in the baseline, uncovered now', seen['faults'])
+        p.write(check.FRONTEND_FILE, frontend((self.SECOND, self.TEST)))
+        _, seen = p.verdict()
+        self.assertIn(f'{self.FIRST}: distinguishing-control in the baseline, uncovered now', seen['faults'])
+
+    def test_a_baseline_not_distinguishable_is_held_like_any_class(self):
+        # not-distinguishable is no status since FRONTCOV-4: a baseline that holds it is stale where
+        # a control is found, and uncovered now is a fault
+        held = Ratchet.baseline(None, ''.join(
+            f'"{i}" = {{ status = "{s}" }}\n' for i, s in ((self.FIRST, 'not-distinguishable'),
+                                                          (self.SECOND, 'not-distinguishable'),
+                                                          (self.THIRD, 'uncovered'))))
+        _, seen = self.package(frontend((self.FIRST, self.TEST)), baseline=held).verdict()
+        self.assertIn(f'{self.FIRST}: not-distinguishable, distinguishing-control now', seen['stale'])
+        self.assertIn(f'{self.SECOND}: not-distinguishable in the baseline, uncovered now', seen['faults'])
+        self.assertFalse([f for f in seen['faults'] if f.startswith(self.FIRST)], seen['faults'])
+
+    def test_a_covered_id_that_becomes_a_control_is_a_fault(self):
+        held = Ratchet.baseline(None, ''.join(
+            f'"{i}" = {{ status = "covered-by-krs-case" }}\n' for i in (self.FIRST, self.SECOND, self.THIRD)))
+        p = self.package(frontend((self.FIRST, self.TEST)) + self.family(), baseline=held)
+        _, seen = p.verdict()
+        for i in (self.FIRST, self.SECOND, self.THIRD):
+            self.assertIn(f'{i}: covered-by-krs-case in the baseline, distinguishing-control now', seen['faults'])
+
+
 if __name__ == '__main__':
     unittest.main()
