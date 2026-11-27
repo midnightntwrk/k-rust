@@ -234,7 +234,8 @@ fn flow_dir(name: &str, (flow, specification, mutations): (String, String, Strin
 
 /// The leaves of the mutant `id`'s run of the program `five`, in the flow `fixture`, as kink's
 /// adapter gives them (kink-native `ExecutionAdapter::execute`, a state set in kink's reading
-/// mode) under the flow's budget: what a row's kill or verdict on that program rests on.
+/// mode) under the flow's budget: a run of its own, not the campaign's run a row reads, made
+/// alike. (A mutation row carries no readings of the mutant's ends.)
 fn mutant_leaves(
     name: &str,
     fixture: (String, String, String),
