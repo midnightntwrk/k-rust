@@ -65,7 +65,7 @@ use k_rust::backend::{
     ChosenValueOutput, ContradictedClaimOutput, ContradictedTotalOutput, CountReadingsOutput,
     EffectOutput, ExecuteRequest, ExecutionStrategy, GuardCollection, HaltReasonOutput, InProcess,
     KoreExecutionLeaf, KoreExecutionMark, KoreExecutionResult, MarkFactsOutput,
-    ObservationEventOutput, ObservedInOutput, ObservedRequest, PassedStopOutput, ReadingOutput,
+    ObservationEventOutput, ObservedInOutput, ObservedRequest, PassedStopOutput,
     ResultModalityOutput, RunCoverageOutput, SearchFailureOutput, ShortCircuitReadingOutput,
     StateMatchOutput, StateMatchesOutput, TraceEntry, TransitionClassOutput, TransitionIdOutput,
     UndecidedStateMatchesOutput, UnevaluatedHookOutput,
