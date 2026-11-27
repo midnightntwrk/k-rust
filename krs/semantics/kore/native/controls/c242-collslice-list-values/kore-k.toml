@@ -1,0 +1,42 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c242-collslice-list-values.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Node COLLSLICE, the LIST increment: LIST.unit, LIST.element, LIST.concat, LIST.get, LIST.update and
+#   LIST.size at the library's signature, each at a point K's text states its value.
+#   The text: a sort N declared with hook{}("INT.Int"); a sort L declared with hook{}("LIST.List") whose
+#   element{}() attribute names el; symbols cat, el and nil declared with hook{}("LIST.concat") at
+#   (L, L) : L, hook{}("LIST.element") at (SortKItem{}) : L and hook{}("LIST.unit") at () : L; get, upd and
+#   size declared with hook{}("LIST.get") at (L, N) : SortKItem{}, hook{}("LIST.update") at
+#   (L, N, SortKItem{}) : L and hook{}("LIST.size") at (L) : N; the constructors r at (L, SortKItem{}, N) : S
+#   and k at (N) : SortKItem{}, both functional and injective; no axiom. No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The signatures. L is LIST.List's domain by its sort hook and its element symbol is declared at
+#   (SortKItem{}); N is INT.Int's. So each hooked symbol is its hook's operation at sorts K's text states it
+#   at (t405 [ruling.kore] (2)), and L's values are the finite sequences of elements of SortKItem{}
+#   (kk:t34-collection-values).
+#   The values. "1", "2", "3" and "-1" are Int literals of 1, 2, 3 and -1 (t405 [ruling] (D)). k(1), k(2)
+#   and k(3) are one element each and pairwise different (constructor, functional and injective:
+#   kk:t397-functional-attribute-alone's decided default functional-axiom, as at c240). el, nil and cat are
+#   total (domains.md:930-946): cat(el(k(1)), cat(nil, el(k(2)))) is the sequence k(1), k(2), the unit
+#   adding no item. upd of it at 1 with k(3) is the sequence with the item at index 1 replaced, k(1), k(3)
+#   (974-975; 1 is an index of the list, 0 <= 1 < 2, so no kk:t356-list-off-range point is met). get of
+#   cat(el(k(1)), el(k(2))) at -1 is its last item, k(2): a negative index counts from the end, -1 the
+#   last (960-963), stated, and -1 is within the list's length. size of cat(el(k(1)), cat(el(k(2)), nil))
+#   is 2 (1039), the Int written \dv{SortN{}}("2"), Int2String's one spelling (domains.md:1822-1823). r of
+#   the three values is one value, and no axiom applies to it: the one state reachable is final
+#   (kk:t06-final-configuration).
+#   The written form. ../SCHEMA.md 2.3's normal form of a library collection flattens a List's nest, drops
+#   its units and keeps the written order: the first argument is cat(el(k(1)), el(k(3))). No unsettled
+#   entry bears: the end is the same in every model. The control fails where any of the six hooks is not
+#   read at this signature, or gives another value.
+
+[inputs]
+DEF = { "$file" = "c242-collslice-list-values.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C242-COLLSLICE-LIST-VALUES"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"3\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]

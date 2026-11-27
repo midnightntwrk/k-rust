@@ -188,7 +188,7 @@ abbrev vsOf (C : Semantics) : List KoreAML.Var := Faithful.canonVars C [Srt.bool
 
 /-- The last clause's right side `true ∧ (false = true)`. -/
 def BNG (C : Semantics) : P := sAnd (altPC C tblG (vsOf C) (xLit true))
-  (tr ⟨tblG, []⟩ (reqPat (srtOf C Srt.bool) (some (Term.kore C (vsOf C) (Parse.boolT false)))))
+  (tr ⟨tblG, []⟩ (reqPat C (srtOf C Srt.bool) (some (Term.kore C (vsOf C) (Parse.boolT false)))))
 
 /-- The three equations: of the alternative at `true`, of the alternative at `false`, and the
 last, over the sentence's guards and application of f. -/

@@ -2,6 +2,7 @@
 
 use std::{
     collections::{BTreeMap, BTreeSet},
+    ffi::OsString,
     fs,
     io::Write,
     path::{Path, PathBuf},
@@ -1585,6 +1586,156 @@ endmodule
         output.contains(r#"\dv{SortHidden{}}("$hidden")"#),
         "expected the macro module's private token to survive expansion: {output}"
     );
+
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// A definition run from two configuration variables alone (it declares no `$PGM`).
+const CONFIG_FILE_DEFINITION: &str = r#"
+module MAIN
+  syntax Word ::= r"[a-z]+" [token]
+  configuration <v> $V:Word </v> <w> $W:Word </w>
+endmodule
+"#;
+
+/// `krun` on `definition` with `arguments` after its fixed ones.
+fn krun_config_file_run(definition: &Path, arguments: &[OsString]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_krust"))
+        .args(["krun"])
+        .arg(definition)
+        .args(["-m", "MAIN", "-s", "Word", "--depth", "0"])
+        .args(arguments)
+        .stdin(Stdio::null())
+        .output()
+        .unwrap()
+}
+
+/// The `--config-file` argument `NAME=PATH`.
+fn config_file_assignment(name: &str, path: &Path) -> OsString {
+    let mut assignment = OsString::from(format!("{name}="));
+    assignment.push(path);
+    assignment
+}
+
+/// `--config-file NAME=PATH` binds `NAME` to the file's whole contents as `-c NAME=VALUE` binds
+/// it to `VALUE`: the same bytes give the same configuration, whichever flag carries them.
+#[test]
+fn krun_config_file_binds_the_value_a_config_var_binds() {
+    let (root, definition) = fixture();
+    fs::write(&definition, CONFIG_FILE_DEFINITION).unwrap();
+    let value = "\n  hello\n";
+    let file = root.join("v.txt");
+    fs::write(&file, value).unwrap();
+
+    let by_var = krun_config_file_run(
+        &definition,
+        &[
+            "-c".into(),
+            format!("V={value}").into(),
+            "-c".into(),
+            "W=world".into(),
+        ],
+    );
+    let by_file = krun_config_file_run(
+        &definition,
+        &[
+            "--config-file".into(),
+            config_file_assignment("V", &file),
+            "-c".into(),
+            "W=world".into(),
+        ],
+    );
+    let by_var = compact_success(&by_var);
+    assert_eq!(compact_success(&by_file), by_var);
+    assert!(by_var.contains(r#"\dv{SortWord{}}("hello")"#), "{by_var}");
+
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// A value longer than Linux's 128 KiB limit on one argument, which `-c` cannot carry, is passed
+/// through a file.
+#[test]
+fn krun_config_file_carries_a_value_longer_than_one_argument() {
+    let (root, definition) = fixture();
+    fs::write(&definition, CONFIG_FILE_DEFINITION).unwrap();
+    let value = "a".repeat(200 * 1024);
+    let file = root.join("v.txt");
+    fs::write(&file, &value).unwrap();
+
+    let output = krun_config_file_run(
+        &definition,
+        &[
+            "--config-file".into(),
+            config_file_assignment("$V", &file),
+            "-c".into(),
+            "W=world".into(),
+        ],
+    );
+    let output = compact_success(&output);
+    assert!(
+        output.contains(&format!(r#"\dv{{SortWord{{}}}}("{value}")"#)),
+        "the long value is not in the configuration"
+    );
+
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// A name set twice, by `-c` and `--config-file` or by `--config-file` twice, is refused as two
+/// `-c` of it are; a file that cannot be read or is not UTF-8 is refused by its path, before the
+/// definition is read.
+#[test]
+fn krun_config_file_refuses_a_repeated_name_and_an_unreadable_file() {
+    let (root, definition) = fixture();
+    fs::write(&definition, CONFIG_FILE_DEFINITION).unwrap();
+    let file = root.join("v.txt");
+    fs::write(&file, "hello").unwrap();
+    let from_file = config_file_assignment("V", &file);
+    let repeated = "error: configuration variable `$V` was provided more than once";
+    let cases: [[OsString; 4]; 3] = [
+        [
+            "-c".into(),
+            "V=hello".into(),
+            "--config-file".into(),
+            from_file.clone(),
+        ],
+        [
+            "--config-file".into(),
+            from_file.clone(),
+            "--config-file".into(),
+            from_file.clone(),
+        ],
+        ["-c".into(), "V=hello".into(), "-c".into(), "V=hello".into()],
+    ];
+    for case in cases {
+        let mut arguments = case.to_vec();
+        arguments.extend(["-c".into(), "W=world".into()]);
+        let output = krun_config_file_run(&definition, &arguments);
+        assert_eq!(output.status.code(), Some(1), "{arguments:?}");
+        let stderr = String::from_utf8(output.stderr).unwrap();
+        assert!(stderr.contains(repeated), "{arguments:?}: {stderr}");
+    }
+
+    let missing = root.join("missing.txt");
+    let not_utf8 = root.join("not-utf8.txt");
+    fs::write(&not_utf8, b"hel\xfflo").unwrap();
+    // The definition is unreadable too: the file is refused before it is read.
+    fs::remove_file(&definition).unwrap();
+    for (path, reason) in [
+        (&missing, "cannot read configuration file"),
+        (&not_utf8, "is not UTF-8"),
+    ] {
+        let output = krun_config_file_run(
+            &definition,
+            &["--config-file".into(), config_file_assignment("V", path)],
+        );
+        assert_eq!(output.status.code(), Some(1), "{}", path.display());
+        let stderr = String::from_utf8(output.stderr).unwrap();
+        assert!(stderr.contains(reason), "{stderr}");
+        assert!(
+            stderr.contains(&format!("`{}`", path.display())),
+            "the error does not name the path: {stderr}"
+        );
+    }
 
     fs::remove_dir_all(root).unwrap();
 }
@@ -5293,6 +5444,7 @@ module P3-SYNTAX
                | Int
                | Bag "&" Bag [left, assoc, comm, unit(bagNil), symbol(bagCat)]
   syntax Pgm ::= h(Bag) [symbol(h)] | "a" [symbol(a)] | "b" [symbol(b)]
+               | r(Bag) [symbol(r)] | w(Int) [symbol(w)]
 endmodule
 
 module P3
@@ -5301,15 +5453,39 @@ module P3
   configuration <k> $PGM:Pgm </k>
   rule <k> h(_:Int & _:Bag) => a </k>
   rule <k> h(_) => b </k> [owise]
+  rule <k> r(I:Int & _:Bag) => w(I) </k>
 endmodule
 "#,
         "P3",
         "P3-SYNTAX",
     );
-    for program in ["h(1 & 2)", "h(3)"] {
-        let output = bounded_krun(&owise, "Pgm", program, &[]);
-        assert_halts_uninstantiated(&output, 0, None);
-    }
+    // `3` is no application of `&`, so the pattern `_:Int & _:Bag` meets it undecided and the
+    // rule could apply only by narrowing: the run halts.
+    let output = bounded_krun(&owise, "Pgm", "h(3)", &[]);
+    assert_halts_uninstantiated(&output, 0, None);
+    // `h(1 & 2)` is an instance of `h(_:Int & _:Bag)`, so the rule applies by it and `owise` does
+    // not. Another instance binds only the two anonymous variables otherwise, which the rule
+    // never reads, so every instance gives `a`: the step is exact and the run ends there.
+    let output = bounded_krun(&owise, "Pgm", "h(1 & 2)", &[]);
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout)
+            .split_whitespace()
+            .collect::<String>(),
+        unconstrained_final("inj{SortPgm{},SortKItem{}}(Lbla{}())"),
+        "{output:?}"
+    );
+    // Contrast: `r(I:Int & _:Bag) => w(I)` reads `I`, which another instance may bind otherwise,
+    // so `w(1)` is not shown to be every successor and the variable-free run halts there.
+    let output = bounded_krun(&owise, "Pgm", "r(1 & 2)", &[]);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    assert!(
+        stderr.contains("error: in-process backend halted at depth 0: rule ")
+            && stderr.contains(" applies by one instance, ")
+            && stderr.contains("needs that LblbagCat is injective"),
+        "{stderr}"
+    );
 
     // A rule whose left-hand side is ground mints nothing: its match against the configuration
     // is a condition of the configuration alone, kept on each branch.
@@ -5428,13 +5604,24 @@ fn ground_terms_equal_by_unhooked_algebraic_axioms_are_not_identified() {
 
 /// `minimize_term_construction` shares the constant `1`, which the rule's right-hand side
 /// writes too, as `\and(1, _Gen)`, so the rule's pattern `g(1 & 2)` holds a variable below the
-/// algebraic application: matched only by identity, it never binds it, and the variable-free
-/// run halts instead of applying the rule to the term it spells.
+/// algebraic application. `g(1 & 2)` is the instance `_Gen = 1` of it, and every instance binds
+/// `_Gen` to `1` (another value gives the conjunction none), so the rule applies by it as by a
+/// forced match: the variable-free run ends with `1` in `<out>`. Contrast: `g(2 & 1)` is no
+/// instance as written, the pair stays undecided, and the run halts instead of narrowing it.
 #[test]
-fn a_ground_algebraic_pattern_with_a_shared_constant_halts_a_variable_free_run() {
+fn a_ground_algebraic_pattern_with_a_shared_constant_applies_to_the_term_it_spells() {
     let (root, _) = fixture();
     let compiled = compiled_for_execution(&root, "alg", ALGEBRAIC_GROUND_TERMS, "ALG", "ALG");
     let output = bounded_krun(&compiled, "Pgm", "g(1 & 2)", &[]);
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout)
+            .split_whitespace()
+            .collect::<String>(),
+        r#"Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(dotk{}()),Lbl'-LT-'out'-GT-'{}(kseq{}(inj{SortInt{},SortKItem{}}(\dv{SortInt{}}("1")),dotk{}())),Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0")))"#,
+        "{output:?}"
+    );
+    let output = bounded_krun(&compiled, "Pgm", "g(2 & 1)", &[]);
     assert_halts_uninstantiated(&output, 0, None);
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains("leaves Rule-hVar'Unds'Gen"), "{stderr}");
@@ -5461,14 +5648,19 @@ module ALG-EQ
 endmodule
 "#;
 
-/// An equation whose argument pattern holds the algebraic symbol applies only where the
-/// argument is the same term as the compiled pattern: `f(1 & 2)` is `5`, but `g(1 & 2) => 1`
-/// shares `1` and the pattern `k(I:Int & _)` holds variables below the symbol, so neither
-/// applies even to the term it spells. No argument of the sort is shown apart from the pattern,
-/// so each `owise` equation's premise is undecided on every other argument, `nil` and `3`
+/// An equation whose argument pattern holds the algebraic symbol applies where the argument is
+/// an instance of the compiled pattern: an equation holds at every instance of its sides, and
+/// an argument that applies the symbol to the pattern's arguments is one, whatever the symbol's
+/// axioms are. So `f(1 & 2)` is `5`; `g(1 & 2) => 1`, whose pattern shares `1` as
+/// `\and(1, _Gen)`, gives `1` at `_Gen = 1`; and `k(I:Int & _)` gives `1` at `k(1 & 2)` and `2` at
+/// `k(2 & 1)`, each by its own instance. An argument the pattern spells otherwise (`2 & 1` for
+/// `f` and `g`) is no instance as written and is not shown apart from one, so the application
+/// stays unevaluated. No argument of the sort is shown apart from the pattern, so each `owise`
+/// equation's premise is undecided on every argument applying no function symbol, `nil` and `3`
 /// included, and a run stops there.
 #[test]
-fn a_function_equation_over_an_unhooked_algebraic_argument_applies_only_to_its_compiled_pattern() {
+fn a_function_equation_over_an_unhooked_algebraic_argument_applies_only_at_an_instance_of_its_pattern()
+ {
     let (root, _) = fixture();
     let compiled = compiled_for_execution(&root, "alg-eq", ALGEBRAIC_EQUATIONS, "ALG-EQ", "ALG-EQ");
     let run = |program: &str| {
@@ -5479,22 +5671,28 @@ fn a_function_equation_over_an_unhooked_algebraic_argument_applies_only_to_its_c
             .split_whitespace()
             .collect::<String>()
     };
-    assert_eq!(
-        run("f(1 & 2)"),
-        unconstrained_final(r#"inj{SortInt{},SortKItem{}}(\dv{SortInt{}}("5"))"#)
-    );
+    for (program, value) in [
+        ("f(1 & 2)", "5"),
+        ("g(1 & 2)", "1"),
+        ("k(1 & 2)", "1"),
+        ("k(2 & 1)", "2"),
+    ] {
+        assert_eq!(
+            run(program),
+            unconstrained_final(&format!(
+                r#"inj{{SortInt{{}},SortKItem{{}}}}(\dv{{SortInt{{}}}}("{value}"))"#
+            )),
+            "{program}"
+        );
+    }
     // The matching of each equation over the algebraic pattern is undecided at these
     // applications, so the premise of the `owise` equation beside it is undecided too. Where the
     // argument applies no function symbol (`3`, `nil`) no evaluation of it is to come: the run
     // stops there, taking no reading of the premise, instead of reporting the unevaluated
     // application as the function's value. An argument that applies the unhooked bag operation
-    // (`2 & 1`, `1 & 2`), which the backend reads as a function symbol, is not shown a value, and
-    // the application stays unevaluated as before.
-    for (program, head) in [
-        ("f(2 & 1)", "Lblf{}("),
-        ("g(1 & 2)", "Lblg{}("),
-        ("k(1 & 2)", "Lblk{}("),
-    ] {
+    // to arguments the pattern does not spell (`2 & 1` against `1 & 2`), which the backend reads
+    // as a function symbol, is not shown a value, and the application stays unevaluated.
+    for (program, head) in [("f(2 & 1)", "Lblf{}("), ("g(2 & 1)", "Lblg{}(")] {
         let stdout = run(program);
         assert!(
             stdout.starts_with("Lbl'-LT-'generatedTop'-GT-'{}(")
@@ -5615,7 +5813,9 @@ fn algebraic_verdicts(
 /// a claim that holds on every branch is proven, one that needs two terms identified or
 /// separated by the axioms is `failed`, and none valid in every model is disproved. A claim
 /// that writes every cell over a constructor-like configuration meets the instantiation halt
-/// and is `indeterminate`; one holding an application of the symbol narrows and is proven.
+/// and is `indeterminate`; one holding an application of the symbol is an instance of the rule's
+/// `h(_:Int & _:Bag)`, whose step reads no variable another instance binds otherwise, so the
+/// step is exact and the claim is proven.
 #[test]
 fn kprove_over_an_unhooked_algebraic_operation_never_disproves_a_claim_valid_in_every_model() {
     let framed = format!("{ALGEBRAIC_PROOF}{ALGEBRAIC_FRAMED_CLAIMS}");
@@ -11866,8 +12066,119 @@ endmodule []
     fs::remove_dir_all(root).unwrap();
 }
 
+/// `--add-module` adds the rules `d -> e` and `e -> f` of module `NEW` to `MAIN`'s `a -> d`
+/// before execution, so `state("a")` runs to `state("f")`. `state` is a constructor over a
+/// domain-value sort: two of its applications at distinct values are distinct in every model, so
+/// each step is the one rule whose left side is the subject, and the run ends with no depth
+/// bound. It runs under the backend watchdog, so a run that does not end fails the test.
 #[test]
 fn kore_exec_adds_a_rule_module_before_execution() {
+    let (root, _) = fixture();
+    let definition = root.join("definition.kore");
+    let added_module = root.join("new-module.kore");
+    let program = root.join("program.kore");
+    fs::write(
+        &definition,
+        r#"[]
+module MAIN
+  sort SortValue{} [hasDomainValues{}()]
+  sort SortState{} []
+  symbol state{}(SortValue{}) : SortState{} [constructor{}(), functional{}(), injective{}()]
+  axiom{} \rewrites{SortState{}}(
+    \and{SortState{}}(state{}(\dv{SortValue{}}("a")), \top{SortState{}}()),
+    \and{SortState{}}(state{}(\dv{SortValue{}}("d")), \top{SortState{}}())
+  ) [label{}("MAIN.AD")]
+endmodule []
+"#,
+    )
+    .unwrap();
+    fs::write(
+        &added_module,
+        r#"module NEW
+  import MAIN []
+  axiom{} \rewrites{SortState{}}(
+    \and{SortState{}}(state{}(\dv{SortValue{}}("d")), \top{SortState{}}()),
+    \and{SortState{}}(state{}(\dv{SortValue{}}("e")), \top{SortState{}}())
+  ) [label{}("NEW.DE")]
+  axiom{} \rewrites{SortState{}}(
+    \and{SortState{}}(state{}(\dv{SortValue{}}("e")), \top{SortState{}}()),
+    \and{SortState{}}(state{}(\dv{SortValue{}}("f")), \top{SortState{}}())
+  ) [label{}("NEW.EF")]
+endmodule []"#,
+    )
+    .unwrap();
+    fs::write(&program, r#"state{}(\dv{SortValue{}}("a"))"#).unwrap();
+
+    let mut command = Command::new(env!("CARGO_BIN_EXE_krust"));
+    command.args([
+        "kore-exec",
+        definition.to_str().unwrap(),
+        "--module",
+        "NEW",
+        "--add-module",
+        added_module.to_str().unwrap(),
+        "--pattern",
+        program.to_str().unwrap(),
+    ]);
+    let output = watchdog::backend(command);
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(output.stdout).unwrap(),
+        "state{}(\\dv{SortValue{}}(\"f\"))\n"
+    );
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// Under the decided `unique-output` reading of the registry row `injective-attribute-meaning`
+/// (kcore/open-points.toml, entry kk:t493-injective-attribute-alone), a `state` declared
+/// `function, injective, total` has one value per application, and nothing is said of its values
+/// at two distinct arguments. So `state("l") = state("x")` has models and is neither refuted nor
+/// decomposed, and each rule applies to `state("a")` under the equation of its left side with
+/// it. One step from `state("a")` over `a -> d`, `d -> e` and `e -> f` is therefore exactly three
+/// disjuncts, compared here as a set of configurations each with its set of conditions:
+/// `state("d")` with none, `state("e")` under `state("d") = state("a")`, and `state("f")` under
+/// `state("e") = state("a")`. No disjunct is `state("a")`: `a -> d` applies to it with no
+/// condition, so no model leaves it unrewritten.
+/// With no depth bound the same run need not end: in a model where `state("a") = state("d")` the
+/// program loops. So it runs at depth 1, under the backend watchdog and a 4 GiB address-space cap.
+///
+/// It kills the mutant `kk:t493-injective-attribute-alone#injectivity-axiom`. Under that reading
+/// distinct string literals make `state("d") = state("a")` and `state("e") = state("a")` ⊥, both
+/// conditional branches drop, and the step gives 1 disjunct (`state("d")`) against the 3 here.
+/// The contrast is `kore_exec_adds_a_rule_module_before_execution`: there `state` is a
+/// constructor, so no equation between its applications at distinct values has a model, and the
+/// same rules end at `state("f")` with no depth bound.
+#[test]
+fn kore_exec_applies_each_rule_under_an_unrefuted_function_equation_at_depth_one() {
+    /// The configuration of one disjunct and its conditions, each `\equals` with its sides in
+    /// one order (equality is symmetric), `\top` conjuncts dropped and the rest sorted.
+    fn configuration_and_conditions(disjunct: Pattern) -> (Pattern, Vec<Pattern>) {
+        let mut pending = vec![disjunct];
+        let mut configurations = Vec::new();
+        let mut conditions = Vec::new();
+        while let Some(mut pattern) = pending.pop() {
+            match &mut pattern {
+                Pattern::And { arguments, .. } => pending.extend(std::mem::take(arguments)),
+                Pattern::Top { .. } => {}
+                Pattern::Equals { left, right, .. } => {
+                    if left > right {
+                        std::mem::swap(left, right);
+                    }
+                    conditions.push(pattern);
+                }
+                _ => configurations.push(pattern),
+            }
+        }
+        assert_eq!(configurations.len(), 1, "{configurations:#?}");
+        conditions.sort();
+        (configurations.pop().unwrap(), conditions)
+    }
+
     let (root, _) = fixture();
     let definition = root.join("definition.kore");
     let added_module = root.join("new-module.kore");
@@ -11903,29 +12214,68 @@ endmodule []"#,
     .unwrap();
     fs::write(&program, r#"state{}(\dv{SortState{}}("a"))"#).unwrap();
 
-    let output = Command::new(env!("CARGO_BIN_EXE_krust"))
-        .args([
-            "kore-exec",
-            definition.to_str().unwrap(),
-            "--module",
-            "NEW",
-            "--add-module",
-            added_module.to_str().unwrap(),
-            "--pattern",
-            program.to_str().unwrap(),
-        ])
-        .output()
-        .unwrap();
+    // `ulimit -v` caps the child's address space (KiB) before `exec`, so a run that grows
+    // without bound fails its allocation instead of taking the host's memory.
+    let mut command = Command::new("sh");
+    command.args([
+        "-c",
+        "ulimit -v 4194304 && exec \"$0\" \"$@\"",
+        env!("CARGO_BIN_EXE_krust"),
+        "kore-exec",
+        definition.to_str().unwrap(),
+        "--module",
+        "NEW",
+        "--add-module",
+        added_module.to_str().unwrap(),
+        "--pattern",
+        program.to_str().unwrap(),
+        "--depth",
+        "1",
+    ]);
+    let output = watchdog::backend(command);
 
     assert!(
         output.status.success(),
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    assert_eq!(
-        String::from_utf8(output.stdout).unwrap(),
-        "state{}(\\dv{SortState{}}(\"f\"))\n"
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    let mut pending = vec![parse_pattern(&stdout).unwrap()];
+    let mut actual = Vec::new();
+    while let Some(mut pattern) = pending.pop() {
+        match &mut pattern {
+            Pattern::Or { arguments, .. } => pending.extend(std::mem::take(arguments)),
+            _ => actual.push(configuration_and_conditions(pattern)),
+        }
+    }
+    actual.sort();
+
+    let state = |value: &str| {
+        parse_pattern(&format!(r#"state{{}}(\dv{{SortState{{}}}}("{value}"))"#)).unwrap()
+    };
+    let under = |value: &str, left: &str, right: &str| {
+        configuration_and_conditions(
+            parse_pattern(&format!(
+                r#"\and{{SortState{{}}}}(state{{}}(\dv{{SortState{{}}}}("{value}")), \equals{{SortState{{}}, SortState{{}}}}(state{{}}(\dv{{SortState{{}}}}("{left}")), state{{}}(\dv{{SortState{{}}}}("{right}"))))"#
+            ))
+            .unwrap(),
+        )
+    };
+    let mut expected = vec![
+        (state("d"), Vec::new()),
+        under("e", "d", "a"),
+        under("f", "e", "a"),
+    ];
+    expected.sort();
+
+    assert_eq!(actual.len(), 3, "{stdout}");
+    assert!(
+        actual
+            .iter()
+            .all(|(configuration, _)| *configuration != state("a")),
+        "{stdout}"
     );
+    assert_eq!(actual, expected, "{stdout}");
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -15172,10 +15522,11 @@ endmodule
 /// invalid sequence, a partial `String2Token` naming no element). So do the claims that hold
 /// only vacuously, from a `requires` that holds such an application, even under
 /// `--allow-vacuous`. `replaceAtBytes` at a negative index whose end is an index is the open
-/// point bytes-negative-start (kk:t447-replaceat-memset-negative-start), whose parameter is
-/// undecided: a proof stops at a step that depends on it in both modes, taking no reading, so
-/// its claims stay undecided too (moved: they stayed undecided because the application was
-/// refused as unsupported while the entry had no registry row). `L[I <- V]` past the end,
+/// point bytes-negative-start (kk:t447-replaceat-memset-negative-start), default `no-value`: a
+/// default-mode proof takes it and proves `rpl-negative` and `vac-rpl`, and a strict one leaves
+/// `rpl-negative` undecided (moved, t447 no-value: recorded; they stayed undecided
+/// while the parameter was undecided, and before that because the application was refused as
+/// unsupported while the entry had no registry row). `L[I <- V]` past the end,
 /// `range`, `updateList` past the end and
 /// at a negative index, `L[I]` past the end and `makeList` of a negative length are the open
 /// point list-off-range (kk:t356-list-off-range), and `ordChar("ab")` and `chrChar(-1)` the open
@@ -15265,11 +15616,14 @@ endmodule
     // `owise` claims on it and warns; a strict one takes no reading and proves none of them.
     // `ordChar("ab")` and `chrChar(-1)` are likewise the open point chr-ord-off-range
     // (kk:t174-chr-off-range), and `replaceAtBytes` at the end bound replaceat-end-bound
-    // (kk:t178-replaceat-end-bound), and `substrString("abc", 1, 1)` substr-empty-range-inside
+    // (kk:t178-replaceat-end-bound), and `replaceAtBytes` at a negative start whose end is an
+    // index bytes-negative-start (kk:t447-replaceat-memset-negative-start), whose `no-value` makes
+    // the `yes` rule's `requires` false, and `substrString("abc", 1, 1)` substr-empty-range-inside
     // (kk:t171-substr-empty-range), and `findString("abc", "a", 4)` find-past-end
     // (kk:t172-find-out-of-range). Moved: `ord-owise` was undecided (`outside-domain`),
     // `chr-owise` proven from a silent `\bottom` in both modes, `rpl-tail-*` decided by AM-7 in
-    // both modes; `ss-empty` and `ss-other` were undecided and are proven and disproved in the
+    // both modes, `rpl-negative` undecided while bytes-negative-start was (t447 no-value:
+    // recorded); `ss-empty` and `ss-other` were undecided and are proven and disproved in the
     // default mode (cause: KCore's row substr-empty-range-inside, default `empty-range`, `""`).
     let read_in_default_mode = [
         "upd-owise",
@@ -15280,6 +15634,7 @@ endmodule
         "ord-owise",
         "chr-owise",
         "rpl-tail-yes",
+        "rpl-negative",
         "ss-empty",
         "fnd-past",
     ];
@@ -15294,6 +15649,7 @@ endmodule
         ("list-off-range", "no-value"),
         ("chr-ord-off-range", "no-value"),
         ("replaceat-end-bound", "description"),
+        ("bytes-negative-start", "no-value"),
         ("substr-empty-range-inside", "empty-range"),
         ("find-past-end", "not-found"),
     ] {
@@ -15304,6 +15660,8 @@ endmodule
             "{parameter}: {output}"
         );
     }
+    // The open-point stop stays the strict utility: a strict proof stops at each of these steps,
+    // `rpl-negative`'s at bytes-negative-start included, and proves none of their claims.
     let (strict, strict_output) =
         claim_verdicts_with(&source, "OUTSIDE", "OUTSIDE-SPEC", &["--strict-readings"]);
     for claim in read_in_default_mode
@@ -15319,7 +15677,6 @@ endmodule
         "b2s-radix",
         "dec-owise",
         "tok-owise",
-        "rpl-negative",
         "fnd-negative",
         "rfnd-negative",
         "rfnd-past",
@@ -15378,20 +15735,23 @@ endmodule
     );
     let (verdicts, output) =
         claim_verdicts_with(&vacuous, "OUTSIDE", "VACUOUS-SPEC", &["--allow-vacuous"]);
-    for claim in ["vac-rpl", "vac-fnd", "vac-rfnd"] {
+    for claim in ["vac-fnd", "vac-rfnd"] {
         assert_undecided(&verdicts, claim, &output);
     }
     // list-off-range's `no-value`, which a default-mode proof takes, makes these `requires`
     // false, as `L[5]`'s, and so does chr-ord-off-range's at `ordChar("ab")` (moved: `vac-ord`
-    // was undecided, `outside-domain`), and substr-empty-range-inside's `empty-range` at
-    // `substrString("abc", 1, 1)`, `""` (moved: `vac-ss` was undecided; cause: KCore's row
-    // substr-empty-range-inside). `vac-fnd-end` searches from the length, which takes no reading.
+    // was undecided, `outside-domain`), bytes-negative-start's at `replaceAtBytes(.., -1, ..)`
+    // (moved, t447 no-value: recorded; `vac-rpl` was undecided while the parameter was), and
+    // substr-empty-range-inside's `empty-range` at `substrString("abc", 1, 1)`, `""` (moved:
+    // `vac-ss` was undecided; cause: KCore's row substr-empty-range-inside). `vac-fnd-end`
+    // searches from the length, which takes no reading.
     for claim in [
         "vac-upd",
         "vac-rng",
         "vac-get",
         "vac-fnd-end",
         "vac-ord",
+        "vac-rpl",
         "vac-ss",
     ] {
         assert_eq!(
@@ -17724,10 +18084,26 @@ fn unconstrained_final(item: &str) -> String {
     )
 }
 
+/// The one warning a default run over an `anywhere` production from source carries: the frontend
+/// writes no functional axiom for the production, so the definedness of its irreducible
+/// applications rests on the reading `is-value` of `anywhere-production-value`, which the run
+/// takes and names.
+const ANYWHERE_VALUE_READING: &str = "warning: the run took the reading is-value of the open parameter anywhere-production-value, its default; under another reading the results may differ (--strict-readings stops at a step depending on anywhere-production-value, taking no reading of it)";
+
+/// Whether every warning line of `stderr` is [`ANYWHERE_VALUE_READING`], and it is there.
+fn warns_only_the_anywhere_value_reading(stderr: &str) -> bool {
+    let warnings = stderr
+        .lines()
+        .filter(|line| line.starts_with("warning:"))
+        .collect::<Vec<_>>();
+    warnings == [ANYWHERE_VALUE_READING]
+}
+
 /// `(S1 ; a) ; S3 => S1 ; S3` nests `seq` on its own left-hand side, and every pair it makes
 /// joins, so `seq` keeps its claims. In the normal-form model a step matches the inner `S1 ; a`
 /// by its root, so `seq(b, a)` is a normal form there and `(b ; a) ; d` rewrites to `b ; d`,
-/// also under `wrap`, with no definedness condition left and nothing warned.
+/// also under `wrap`, with no definedness condition left. That `seq(b, d)` is defined rests on
+/// the reading `is-value` of `anywhere-production-value`, the one warning.
 #[test]
 fn an_anywhere_rule_that_nests_its_own_head_rewrites_where_its_pairs_join() {
     for (expression, item) in [
@@ -17743,14 +18119,18 @@ fn an_anywhere_rule_that_nests_its_own_head_rewrites_where_its_pairs_join() {
             unconstrained_final(&format!("inj{{SortStmt{{}},SortKItem{{}}}}({item})")),
             "{expression}: {stderr}"
         );
-        assert!(!stderr.contains("warning"), "{expression}: {stderr}");
+        assert!(
+            warns_only_the_anywhere_value_reading(&stderr),
+            "{expression}: {stderr}"
+        );
     }
 }
 
 /// `(A:Atom ; S2) ; S3 => A ; S2 ; S3` has no overlap with itself (an `Atom` is never a
 /// sequence) and joins with `a ; S => S`, so `seq` keeps its claims. Innermost evaluation
 /// right-nests an inner sequence before the outer one is tried, so every nesting of `Atom`
-/// leaves reaches the right-nested sequence, with no definedness condition left.
+/// leaves reaches the right-nested sequence, with no definedness condition left, resting on the
+/// reading `is-value` of `anywhere-production-value`, the one warning.
 #[test]
 fn a_reassociation_restricted_to_an_atom_first_leaf_reaches_the_right_nested_sequence() {
     let atom = |name: &str| format!("inj{{SortAtom{{}},SortStmt{{}}}}(Lbl{name}{{}}())");
@@ -17770,7 +18150,10 @@ fn a_reassociation_restricted_to_an_atom_first_leaf_reaches_the_right_nested_seq
             )),
             "{expression}: {stderr}"
         );
-        assert!(!stderr.contains("warning"), "{expression}: {stderr}");
+        assert!(
+            warns_only_the_anywhere_value_reading(&stderr),
+            "{expression}: {stderr}"
+        );
     }
 }
 
@@ -25638,9 +26021,12 @@ fn kcompile_accepts_the_catalogue_text_of_a_prec_on_an_ordinary_production_and_i
 /// `kk:t430-literal-two-prec`, one literal in two token productions at `prec(1)` and `prec(2)`,
 /// and `kk:t431-literal-keyword-and-token`, a keyword without `prec` beside a literal token
 /// production at `prec(1)`. Both entries are unsettled and the texts are valid under each
-/// reading, so `kcompile` compiles them (open only at the step that depends on it), and a
-/// program that writes `abc` stops at it, citing the entry, whichever sort the program expects
-/// there.
+/// reading, so `kcompile` compiles them (open only at the step that depends on it). At t431's
+/// text a program that writes `abc` stops at it, citing the entry, whichever sort the program
+/// expects there. At t430's the readings differ only in which productions may take `abc`
+/// (per-production gives it to `Bar`, the higher precedence; one-terminal to either), so
+/// `bar(abc)`, which both parse alike, runs, `abc` a `Bar`, and `foo(abc)`, where they part,
+/// stops at `abc`, citing the entry.
 #[test]
 fn kcompile_accepts_the_catalogue_texts_of_a_literal_at_two_precedences_and_krun_stops_at_it() {
     let texts = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../krs/semantics/kore/texts");
@@ -25649,20 +26035,22 @@ fn kcompile_accepts_the_catalogue_texts_of_a_literal_at_two_precedences_and_krun
          literal without prec at the largest precedence, {})",
         i32::MAX
     );
-    for (directory, module, given, entry, programs) in [
+    for (directory, module, given, entry, programs, runs) in [
         (
             "t430-literal-two-prec",
             "T430-LITERAL-TWO-PREC",
             "two productions give the literal \"abc\" two precedences, 1 and 2",
             TWO_LITERAL_TOKENS_ENTRY,
-            [("foo(abc)", 5), ("bar(abc)", 5)],
+            &[("foo(abc)", 5)][..],
+            Some(("bar(abc)", r#"\dv{SortBar{}}("abc")"#)),
         ),
         (
             "t431-literal-keyword-and-token",
             "T431-LITERAL-KEYWORD-AND-TOKEN",
             one_undeclared.as_str(),
             KEYWORD_AND_LITERAL_TOKEN_ENTRY,
-            [("exp(abc)", 5), ("foo(abc)", 5)],
+            &[("exp(abc)", 5), ("foo(abc)", 5)][..],
+            None,
         ),
     ] {
         let (root, _) = fixture();
@@ -25672,14 +26060,29 @@ fn kcompile_accepts_the_catalogue_texts_of_a_literal_at_two_precedences_and_krun
             &["--main-module", module],
             &compiled,
         );
-        for (program, column) in programs {
-            let output = Command::new(env!("CARGO_BIN_EXE_krust"))
+        let krun = |program: &str| {
+            Command::new(env!("CARGO_BIN_EXE_krust"))
                 .args(["krun", "--definition"])
                 .arg(&compiled)
                 .args(["--sort", "Pgm", "--expression", program])
                 .stdin(Stdio::null())
                 .output()
-                .unwrap();
+                .unwrap()
+        };
+        if let Some((program, token)) = runs {
+            let output = krun(program);
+            assert!(
+                output.status.success(),
+                "{directory} {program}: {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            assert!(
+                String::from_utf8_lossy(&output.stdout).contains(token),
+                "{directory} {program}"
+            );
+        }
+        for &(program, column) in programs {
+            let output = krun(program);
             let stderr = String::from_utf8_lossy(&output.stderr);
             assert!(!output.status.success(), "{directory} {program}: {stderr}");
             let headline =
@@ -25699,11 +26102,12 @@ fn kcompile_accepts_the_catalogue_texts_of_a_literal_at_two_precedences_and_krun
 
 /// The catalogue's texts of a literal token production that writes its own precedence beside a
 /// regex matching it at its whole length, `kk:t433-literal-own-prec-before-regex` (the literal
-/// at `prec(1)`, the regex at `prec(2)`) and `kk:t434-literal-equal-prec-regex` (both at
-/// `prec(2)`), both unsettled, are valid under each reading, so `kcompile` compiles them: the
-/// point is open only at the step that depends on it. A program parse that meets the token
-/// `abc`, in `kw(abc)` or `name(abc)`, stops there, citing the entry, takes no reading and does
-/// not call the text invalid; `name(cab)`, which holds no such token, is a `Name`.
+/// at `prec(1)`, the regex at `prec(2)`, unsettled) and `kk:t434-literal-equal-prec-regex`
+/// (both at `prec(2)`), are valid under each reading, so `kcompile` compiles them. At t433's
+/// text a program parse that meets the token `abc`, in `kw(abc)` or `name(abc)`, stops there,
+/// citing the entry, takes no reading and does not call the text invalid. At t434's the
+/// registry row decides literal-first: `kw(abc)` runs, `abc` a `Kw`, and `name(abc)` fails to
+/// parse, naming no entry. At both `name(cab)`, which holds no such token, is a `Name`.
 #[test]
 fn kcompile_accepts_the_catalogue_texts_of_a_literal_token_with_its_own_prec_and_krun_stops_at_it()
 {
@@ -25714,15 +26118,14 @@ fn kcompile_accepts_the_catalogue_texts_of_a_literal_token_with_its_own_prec_and
             "T433-LITERAL-OWN-PREC-BEFORE-REGEX",
             1,
             "a higher precedence",
-            "kk:t433-literal-own-prec-before-regex (unsettled)",
+            Some("kk:t433-literal-own-prec-before-regex (unsettled)"),
         ),
         (
             "t434-literal-equal-prec-regex",
             "T434-LITERAL-EQUAL-PREC-REGEX",
             2,
             "the same precedence",
-            "kk:t434-literal-equal-prec-regex (unsettled, which rests on \
-             kk:t433-literal-own-prec-before-regex)",
+            None,
         ),
     ] {
         let (root, _) = fixture();
@@ -25741,7 +26144,24 @@ fn kcompile_accepts_the_catalogue_texts_of_a_literal_token_with_its_own_prec_and
                 .output()
                 .unwrap()
         };
+        if entry.is_none() {
+            let output = krun("kw(abc)");
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            assert!(output.status.success(), "{directory}: {stderr}");
+            assert!(
+                String::from_utf8_lossy(&output.stdout).contains(r#"\dv{SortKw{}}("abc")"#),
+                "{directory}"
+            );
+            let output = krun("name(abc)");
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            assert!(!output.status.success(), "{directory}: {stderr}");
+            assert!(
+                stderr.contains("could not parse") && !stderr.contains("kk:"),
+                "{directory}: {stderr}"
+            );
+        }
         for (program, column) in [("kw(abc)", 4), ("name(abc)", 6)] {
+            let Some(entry) = entry else { break };
             let output = krun(program);
             let stderr = String::from_utf8_lossy(&output.stderr);
             assert!(!output.status.success(), "{directory} {program}: {stderr}");
@@ -25827,7 +26247,8 @@ fn the_catalogue_texts_program_view_of_a_module_reaching_id_syntax_holds_k_ident
 /// halt rests on `Id`, `#LowerId` and `#UpperId` (`kk:t438-id-syntax-program-view`): with
 /// `Kw ::= "abc" [token, prec(1)]` the module compiles, a program that writes `abc` stops there
 /// citing `kk:t433-literal-own-prec-before-regex` beside `#LowerId` at 2 with t438 as the view's
-/// basis, and at `prec(2)` `kk:t434-literal-equal-prec-regex`; a program that does not write it
+/// basis, while at `prec(2)` literal-first, `literal-equal-prec-regex`'s default
+/// (`kk:t434-literal-equal-prec-regex`), reads `kw(abc)`'s `abc` as a `Kw`; a program that does not write it
 /// parses, and so does the keyword `true`, whose production writes no prec
 /// (`kk:t432-literal-before-regex`). Reached only through a private import, the view is not
 /// ruled: krust keeps its order, `#LowerId` ahead of the literal, and `kw(abc)` fails to parse
@@ -25859,21 +26280,12 @@ fn a_literal_token_with_its_own_prec_stops_a_program_of_a_module_reaching_id_syn
             String::from_utf8_lossy(&output.stderr).into_owned(),
         )
     };
-    for (prec, entry, relation) in [
-        (
-            "1",
-            "kk:t433-literal-own-prec-before-regex (unsettled, with \
+    for (prec, entry, relation) in [(
+        "1",
+        "kk:t433-literal-own-prec-before-regex (unsettled, with \
              kk:t438-id-syntax-program-view as the view's basis)",
-            "a higher precedence",
-        ),
-        (
-            "2",
-            "kk:t434-literal-equal-prec-regex (unsettled, which rests on \
-             kk:t433-literal-own-prec-before-regex, with kk:t438-id-syntax-program-view as the \
-             view's basis)",
-            "the same precedence",
-        ),
-    ] {
+        "a higher precedence",
+    )] {
         let source = source("", prec);
         let compiled = kcompile_source(&source);
         assert!(
@@ -25898,6 +26310,15 @@ fn a_literal_token_with_its_own_prec_stops_a_program_of_a_module_reaching_id_syn
             assert!(stdout.contains(token), "{source}{program}: {stdout}");
         }
     }
+    // Level with `#LowerId` at `prec(2)`, literal-first, the registry row's default, gives the
+    // literal: `kw(abc)` is a `Kw`.
+    let source_level = source("", "2");
+    let (success, stdout, stderr) = krun(&source_level, "kw(abc)");
+    assert!(success, "{source_level}{stderr}");
+    assert!(
+        stdout.contains(r#"\dv{SortKw{}}("abc")"#),
+        "{source_level}{stdout}"
+    );
     let source = source("private ", "1");
     let (success, _, stderr) = krun(&source, "kw(abc)");
     assert!(!success, "{source}{stderr}");

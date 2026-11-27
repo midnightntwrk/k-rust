@@ -1,0 +1,47 @@
+# The end the native kore.k must give the control c116-kdefaults-t493-one-way-unstated (README.md,
+# "Controls"; KDEFAULTS, k-rust-a8's ruling of 2026-11-27): the module whose theory is read, the
+# ends, and the argument for them from the entries' rulings. Written by hand; it has no catalogue
+# entry. native/tools/expect.ts writes kore-k.toml and
+# kore-k.t493-injective-attribute-alone.unique-output.toml beside it from this file.
+module = "C116-KDEFAULTS-T493-ONE-WAY-UNSTATED"
+argument = '''
+The text: native/controls/c86-kplain-one-way-unstated's, with k carrying injective{}() alone. One
+sort S; constants a and b, which carry no attribute, and k of S to S, which carries injective{}()
+with no constructor{}(), no functional{}() and no sentence of its injectivity,
+kk:t493-injective-attribute-alone's form; the one-value axioms of a, of b and of every k-term, each
+\exists{R}(Val, \equals(Val, h(K0, ..))) with distinct variable arguments; the apart axiom
+\not(\and(a, b)); and the rewrite axiom k(a) => a.
+The step at k(b). k(b) is one element (k's and b's written axioms). Whether k(a)'s rule applies at
+that element is whether it is k(a)'s (kk:t02-step-successors [ruling.kore] (1) and (2)). a and b are
+apart, but k(a) and k(b) are apart only where k builds no common element from two different
+arguments: k's one-way fact \implies(\and(k(X0), k(Y0)), k(\and(X0, Y0))), the no confusion of k
+with itself (introduction-to-matching-logic.tex:1017-1027). No sentence writes it, and k carries no
+constructor{}(), so kk:t396-ctor-attribute-alone's point is not met; whether injective{}() states it
+is t493's open point, which the registry decides at its default unique-output (parameter
+injective-attribute-meaning).
+Under unique-output the attribute states "the functional pattern for the symbol
+(introduction-to-matching-logic.tex:960-964), and no injectivity" (the reading's statement): a
+one-value fact of k, which the text already writes, and no one-way fact. So the one-way fact stays
+unstated, as in c86: in a model where k is injective, k(b) is final and the end is the finals k(b);
+in one where k(a) and k(b) are one element (carrier {0, 1}, a = {0}, b = {1}, k(0) = k(1) = {0},
+which satisfies every written sentence and unique-output's), k(b) steps to a and is no final
+configuration, so the ends differ by models.
+The strict run. kore.k computes the decided default in every run (KDEFAULTS): k's one value holds,
+and no rule gives its one-way fact. The end is c86's: unsupported("KK-WAVE0-L3-UNSTATED"), the
+interim answer where a one-way fact is left unstated.
+Under the hypothesis kk:t493-injective-attribute-alone#unique-output the run is the same, and the end
+is unsupported("KK-WAVE0-L3-UNSTATED").
+Under injectivity-axiom (no hypothesis kore.k reads; the mutation t493-injectivity-axiom-taken) the
+attribute states k's one-way fact and no one value; k's one value is written here, so the step reads
+the one-way fact alone: k(a) and k(b) are apart, k(b) is final, and the end is the finals k(b), which
+is not the ticket. This is the mutation's one-way half; native/controls/c114-kdefaults-t493-injective-value
+kills its one-value half.
+'''
+
+[[end]]
+defaults = {injective-attribute-meaning = "unique-output"}
+unsupported = "KK-WAVE0-L3-UNSTATED"
+
+[[end]]
+readings = ["kk:t493-injective-attribute-alone#unique-output"]
+unsupported = "KK-WAVE0-L3-UNSTATED"

@@ -140,25 +140,25 @@ theorem boolBinSet_holds {c : Semantics} (hs : c.shapesOK = true) (f : Sym) (op 
 
 /-- **domains.md 1176 to 1179** are entailed at set values. -/
 theorem boolNotSet_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (b flip : Bool)
-    (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = (boolNotSet b flip).patR)
+    (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = (boolNotSet b flip).patR c.registryNames)
     (hsv : ad.ax.sortVars = [KoreAML.Rv, Q0v]) : EntailsAtSetValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  SvEqn.entailed h (boolNotSet b flip) (by cases b <;> cases flip <;> decide +kernel) (by cases b <;> cases flip <;> rfl)
+  SvEqn.entailed h (boolNotSet b flip) (by cases b <;> cases flip <;> decide_registry c) (by cases b <;> cases flip <;> rfl)
     ⟨bsEq_apart h _ _ _, bsEq_apart h _ _ _⟩ (boolNotSet_holds hs b flip) ad hp hsv
 
 /-- **domains.md 1181, 1182** (`andBool` at `true`) are entailed at set values. -/
 theorem boolAndSet_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (flip : Bool)
-    (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = (boolBinSet boolAnd true flip).patR)
+    (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = (boolBinSet boolAnd true flip).patR c.registryNames)
     (hsv : ad.ax.sortVars = [KoreAML.Rv, Q0v]) : EntailsAtSetValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  SvEqn.entailed h (boolBinSet boolAnd true flip) (by cases flip <;> decide +kernel) (by cases flip <;> rfl)
+  SvEqn.entailed h (boolBinSet boolAnd true flip) (by cases flip <;> decide_registry c) (by cases flip <;> rfl)
     ⟨bsEq_apart h _ _ _, bsEq_apart h _ _ _, bsEq_apart h _ _ _⟩
     (boolBinSet_holds hs boolAnd (· && ·) fhv_boolAnd true (fun x y => by cases x <;> cases y <;> simp) flip)
     ad hp hsv
 
 /-- **domains.md 1183, 1184** (`orBool` at `false`) are entailed at set values. -/
 theorem boolOrSet_ev {c : Semantics} (h : c.coreOK = true) (hs : c.shapesOK = true) (flip : Bool)
-    (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = (boolBinSet boolOr false flip).patR)
+    (ad : KoreAML.AxiomDecl) (hp : ad.ax.pattern = (boolBinSet boolOr false flip).patR c.registryNames)
     (hsv : ad.ax.sortVars = [KoreAML.Rv, Q0v]) : EntailsAtSetValues c ad (KoreAML.trAxiom [] [] ad).pat :=
-  SvEqn.entailed h (boolBinSet boolOr false flip) (by cases flip <;> decide +kernel) (by cases flip <;> rfl)
+  SvEqn.entailed h (boolBinSet boolOr false flip) (by cases flip <;> decide_registry c) (by cases flip <;> rfl)
     ⟨bsEq_apart h _ _ _, bsEq_apart h _ _ _, bsEq_apart h _ _ _⟩
     (boolBinSet_holds hs boolOr (· || ·) fhv_boolOr false (fun x y => by cases x <;> cases y <;> simp) flip)
     ad hp hsv

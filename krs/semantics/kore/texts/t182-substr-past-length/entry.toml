@@ -1,0 +1,83 @@
+id = "t182-substr-past-length"
+kind = "text"
+family = "strings"
+subject = 'substrString at 0 <= startIndex < endIndex with endIndex beyond the length, here substrString("abc", 0, 5) and substrString("abc", 4, 5): the interval [startIndex..endIndex) holds indices at which the string has no character, and the prose excludes the pair from the valid indices.'
+rests_on = ["kk:t296-total-silent-hook", "kk:t405-hook-attribute"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1758 (K 7.1.337)", quote = "syntax String ::= substrString ( String , startIndex: Int , endIndex: Int ) [function, total, hook(STRING.substr)]" }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+reason = '''
+(1) What is stated. substrString is declared total (domains.md:1758): it has exactly one value at every argument (user_manual.md:546-551), so substrString("abc", 0, 5) is one string, and the reading under which it has none is rejected (kk:t296-total-silent-hook (1), (4); kk:t405-hook-attribute B). The range is [startIndex..endIndex) (1751-1752). The second fact says the function is only defined where startIndex < endIndex and endIndex is at most the length (1753-1755), which excludes every pair of this entry. The pairs of this entry are those with 0 <= startIndex < endIndex and endIndex greater than the length n of the string; startIndex at or past n is among them, as (4, 5) of "abc". A negative startIndex is kk:t183-substr-negative-start's point, and startIndex >= endIndex is kk:t170-substr-invalid-indices's and kk:t171-substr-empty-range's.
+(2) No library equation reaches such a pair. Each applies substrString up to the length or up to the index of an occurrence that fits in the string, or from 0 to 1 and from 1 to the length of a non-empty search string (1891, 1893, 1898, 1901-1903, 1911-1913): its endIndex is never beyond the length where findString's value is an index at which the needle occurs. At the empty haystack findString("", T, 0) is at no index of the string, kk:t172-find-out-of-range's point; under its reading rest it may be an integer beyond the length, and replaceFirst's and replace's equations then apply substrString at such a pair to a value no sentence names. That gives this point no value either, and decides none of its readings.
+(3) Where the readings part. In the second fact's second use, the one kk:t170-substr-invalid-indices (2) gives it, "only defined on valid indices" says where the prose describes the value; whether its exclusion withdraws the range sentence's description at this pair or leaves it standing, it does not say (as at t170 (3)). Where the description stands, the range sentence names the interval [startIndex..endIndex), which at (0, 5) of "abc" holds the indices 0 to 4, and "abc" has characters at 0, 1 and 2 only. The sentence's words, "the range generated includes the character at `startIndex` but excludes the character at `endIndex`", read two ways there:
+  - as the characters of the string whose indices fall in the interval, in their order. At (0, 5) the range includes a, the character at 0, and there is no character at 5 to exclude. The indices at which the string has no character give none, so the value is "abc", and at (4, 5) it is the empty string, the interval holding no index at which "abc" has a character. This is the reading by which t170's reading empty-string gives "" at an interval that holds no index, read at an interval that holds indices past the string's end;
+  - as a substring whose characters stand at exactly the interval's indices, one at each: no substring of "abc" has a character at 3 or 4, so the sentence describes no value at (0, 5) and no other sentence names one ((2)).
+  Where the second fact withdraws the description, or the sentence is read the second way, the value is one string that no sentence names (t405 B's third kind, as Float2Int(NaN) is at kk:t296-total-silent-hook), and the reading is rest.
+(4) So the readings are characters-in-range and rest, and neither gives substrString no value. That the value is a particular string other than characters-in-range's, the empty string at (0, 5) or another, is a hypothesis under rest, of the same standing as any further axiom, and no reading (SCHEMA.md 2.2, "A value the text leaves open"). The step most open to reversal is (3)'s first way. If the range sentence is held to describe only a substring that has a character at every index of the interval, characters-in-range falls, no sentence is a candidate at these pairs, and the point is a silent one of kk:t14-total-no-equation's shape, settled: one string the text does not name.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1758 (K 7.1.337)"
+quote = "syntax String ::= substrString ( String , startIndex: Int , endIndex: Int ) [function, total, hook(STRING.substr)]"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-551 (K 7.1.337)"
+quote = '''The `total` attribute indicates that a symbol cannot be equal to matching logic
+bottom; in other words, it has *at least* one value for every possible set of
+arguments. It can be added to a production with the `function` attribute to
+indicate to the symbolic reasoning engine that a given symbol is a
+*total function*, that is it has *exactly* one return value for every possible
+input.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1751-1755 (K 7.1.337)"
+quote = "1. the range generated includes the character at `startIndex` but excludes the character at `endIndex`, i.e., the range is `[startIndex..endIndex)`. 2. this function is only defined on valid indices (i.e., it is defined when `startIndex < endIndex` and `endIndex` is less than or equal to the string length)."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1891 (K 7.1.337)"
+quote = 'rule findChar(S1:String, S2:String, I:Int) => #if findString(S1, substrString(S2, 0, 1), I) ==Int -1 #then findChar(S1, substrString(S2, 1, lengthString(S2)), I) #else #if findChar(S1, substrString(S2, 1, lengthString(S2)), I) ==Int -1 #then findString(S1, substrString(S2, 0, 1), I) #else minInt(findString(S1, substrString(S2, 0, 1), I), findChar(S1, substrString(S2, 1, lengthString(S2)), I)) #fi #fi requires S2 =/=String ""'
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1893 (K 7.1.337)"
+quote = 'rule rfindChar(S1:String, S2:String, I:Int) => maxInt(rfindString(S1, substrString(S2, 0, 1), I), rfindChar(S1, substrString(S2, 1, lengthString(S2)), I)) requires S2 =/=String ""'
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1898-1899 (K 7.1.337)"
+quote = '''  rule countAllOccurrences(Source:String, ToCount:String) => 1 +Int countAllOccurrences(substrString(Source, findString(Source, ToCount, 0) +Int lengthString(ToCount), lengthString(Source)), ToCount)
+            requires findString(Source, ToCount, 0) >=Int 0'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1901-1903 (K 7.1.337)"
+quote = '''  rule replaceFirst(Source:String, ToReplace:String, Replacement:String) => substrString(Source, 0, findString(Source, ToReplace, 0))
+                +String Replacement +String substrString(Source, findString(Source, ToReplace, 0) +Int lengthString(ToReplace), lengthString(Source))
+                requires findString(Source, ToReplace, 0) >=Int 0'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1911-1914 (K 7.1.337)"
+quote = '''  rule replace(Source:String, ToReplace:String, Replacement:String, Count:Int) =>
+       substrString(Source, 0, findString(Source, ToReplace, 0)) +String Replacement +String
+       replace(substrString(Source, findString(Source, ToReplace, 0) +Int lengthString(ToReplace), lengthString(Source)), ToReplace, Replacement, Count -Int 1)
+        requires Count >Int 0 andBool findString(Source, ToReplace, 0) >=Int 0'''
+
+[[reading]]
+name = "characters-in-range"
+statement = "The range sentence describes the value at these pairs, read as the characters of the string whose indices fall in [startIndex..endIndex), in their order: at 0 <= startIndex < endIndex beyond the length n, the characters from startIndex to the end of the string, and the empty string where startIndex >= n."
+answer = 'substrString("abc", 0, 5) = "abc"; substrString("abc", 4, 5) = ""'
+consequence = 'substrString(S, B, E) at such a pair is substrString(S, B, n), a valid pair, where B < n, and "" where B >= n: an endIndex beyond the length acts as the length.'
+
+[[reading]]
+name = "rest"
+statement = '''The range sentence describes no value at an interval that holds an index at which the string has no character, or the second fact withdraws its description there, and no other sentence names the value: substrString is total, so in each interpretation substrString("abc", 0, 5) is some string, and the text holds of it only what holds under every choice.'''
+answer = 'substrString("abc", 0, 5) is the string each interpretation gives: "abc", "" or another, not named.'
+consequence = "A consumer may compute substrString at an endIndex beyond the length only as a value no sentence names, as at the other pairs off the valid indices (kk:t170-substr-invalid-indices)."

@@ -120,7 +120,7 @@ theorem famEx_value_heldCEx (h : c.coreOKEx = true) (hft : FnTerminates c) (hI :
   unfold Model.ruleRightBodyPP at hbody
   rw [interp_and (by simp)] at hbody
   have hyR := hbody (Term.kore c vs r.rhs) (List.mem_append_left _ (List.mem_cons_self ..))
-  have hensR := hbody (reqPat (srtOf c topCellSort) (r.ens.map (Term.kore c vs)))
+  have hensR := hbody (reqPat c (srtOf c topCellSort) (r.ens.map (Term.kore c vs)))
     (List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))
   have hpostR : ∀ φ ∈ Cond.conj c vs (srtOf c topCellSort) r.post,
       (KoreAML.tr ⟨tbl, []⟩ φ).interpret I e'' (elemOf c I y.val) :=
@@ -304,7 +304,7 @@ theorem famOpen_stepPPCEx (h : c.coreOKEx = true) (hft : FnTerminates c) (hI : I
   unfold Model.ruleRightBodyPP at hbody
   rw [interp_and (by simp)] at hbody
   have hyR := hbody (Term.kore c vs r.rhs) (List.mem_append_left _ (List.mem_cons_self ..))
-  have hensR := hbody (reqPat (srtOf c topCellSort) (r.ens.map (Term.kore c vs)))
+  have hensR := hbody (reqPat c (srtOf c topCellSort) (r.ens.map (Term.kore c vs)))
     (List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))
   have hpostR : ∀ φ ∈ Cond.conj c vs (srtOf c topCellSort) r.post, (KoreAML.tr ⟨tbl, []⟩ φ).interpret I e'' m :=
     fun φ hφ => hbody φ (List.mem_append_right _ hφ)
@@ -378,7 +378,7 @@ theorem famOpen_stepPPCEx (h : c.coreOKEx = true) (hft : FnTerminates c) (hI : I
       hge
   have hmatch' : PatVal c σ' r.lhs x.val := PatVal.congr_lookup hmatch hagL
   -- the conditions hold, so they evaluate to `true`
-  have hreqR : (KoreAML.tr ⟨tbl, []⟩ (reqPat (srtOf c topCellSort)
+  have hreqR : (KoreAML.tr ⟨tbl, []⟩ (reqPat c (srtOf c topCellSort)
       (r.req.map (Term.kore c (canonVars c r.vars))))).interpret I e'' m :=
     reqPat_transferSplit hIΓ (fun t ht i hi => (hoffE i (hnxQ t ht i hi).1 (hnxQ t ht i hi).2).symm) hreqm
       (reqPat_inhSplit hIΓ hreqm tbl e'')

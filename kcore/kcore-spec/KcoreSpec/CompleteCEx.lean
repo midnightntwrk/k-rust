@@ -56,7 +56,7 @@ theorem successor_split_ppCEx (h : c.coreOKEx = true) (hrules : ∀ r ∈ c.rule
     (hin : ∀ i < r.vars.length, i ∉ r.exs → InS I (c.sortName (r.vars.getD i 0))
       (e.evalEvar (tbl.ev (keyAt (canonVars c r.vars) i))))
     (hl : (KoreAML.tr ⟨tbl, []⟩ (Term.kore c (canonVars c r.vars) r.lhs)).interpret I e (elemOf c I x.val))
-    (hreqm : (KoreAML.tr ⟨tbl, []⟩ (reqPat (srtOf c topCellSort)
+    (hreqm : (KoreAML.tr ⟨tbl, []⟩ (reqPat c (srtOf c topCellSort)
       (r.req.map (Term.kore c (canonVars c r.vars))))).interpret I e (elemOf c I x.val))
     (hprem : ∀ φ ∈ Cond.conj c (canonVars c r.vars) (srtOf c topCellSort) r.pre,
       (KoreAML.tr ⟨tbl, []⟩ φ).interpret I e (elemOf c I x.val))
@@ -88,7 +88,7 @@ theorem successor_split_ppCEx (h : c.coreOKEx = true) (hrules : ∀ r ∈ c.rule
   unfold Model.ruleRightBodyPP at hbody
   rw [interp_and (by simp)] at hbody
   have hyR := hbody (Term.kore c vs r.rhs) (List.mem_append_left _ (List.mem_cons_self ..))
-  have hensR := hbody (reqPat (srtOf c topCellSort) (r.ens.map (Term.kore c vs)))
+  have hensR := hbody (reqPat c (srtOf c topCellSort) (r.ens.map (Term.kore c vs)))
     (List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))
   have hpostR : ∀ φ ∈ Cond.conj c vs (srtOf c topCellSort) r.post, (KoreAML.tr ⟨tbl, []⟩ φ).interpret I eR b :=
     fun φ hφ => hbody φ (List.mem_append_right _ hφ)
@@ -108,7 +108,7 @@ theorem successor_split_ppCEx (h : c.coreOKEx = true) (hrules : ∀ r ∈ c.rule
       rw [hoffE i hi hx]; exact hin i hi hx
   have hlR : (KoreAML.tr ⟨tbl, []⟩ (Term.kore c vs r.lhs)).interpret I eR (elemOf c I x.val) :=
     (tr_kore_congr r.lhs (fun i hi => (hoffE i (hnxL i hi).1 (hnxL i hi).2).symm) _).mp hl
-  have hreqR : (KoreAML.tr ⟨tbl, []⟩ (reqPat (srtOf c topCellSort)
+  have hreqR : (KoreAML.tr ⟨tbl, []⟩ (reqPat c (srtOf c topCellSort)
       (r.req.map (Term.kore c vs)))).interpret I eR (elemOf c I x.val) :=
     reqPat_transferSplit hIΓ (fun t ht i hi => (hoffE i (hnxQ t ht i hi).1 (hnxQ t ht i hi).2).symm) hreqm
       (reqPat_inhSplit hIΓ hreqm tbl eR)
@@ -146,7 +146,7 @@ theorem successor_split_ppCEx (h : c.coreOKEx = true) (hrules : ∀ r ∈ c.rule
     have htrue : ∀ (q : Option Term) (m : M), (∀ t, q = some t →
         sortOfTerm (c.rhsCtx (c.fns.map Fn.sig)) r.vars t = some Srt.bool) →
         (∀ t, q = some t → ∃ v, EvalTerm c σ t v) →
-        (KoreAML.tr ⟨tbl, []⟩ (reqPat (srtOf c topCellSort) (q.map (Term.kore c vs)))).interpret I eR m →
+        (KoreAML.tr ⟨tbl, []⟩ (reqPat c (srtOf c topCellSort) (q.map (Term.kore c vs)))).interpret I eR m →
         ∀ t, q = some t → EvalTerm c σ t (some (bool true)) := by
       intro q m hqs hqv hqm t ht
       obtain ⟨v, hv⟩ := hqv t ht

@@ -1,0 +1,22 @@
+# The end the native kore.k must give the control c271-strslice-rfindchar-neg (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from
+# this file.
+module = "C271-STRSLICE-RFINDCHAR-NEG"
+argument = '''
+The text: c270-strslice-t172-rfindchar-past's, with the rewrite axiom go => c(rfch("ab", "b", -1)).
+rfch is STRING.rfindChar at a signature that passes kk:t405-hook-attribute [ruling.kore] (2)'s test,
+as in c270.
+The value of rfch("ab", "b", -1). The search string is not empty, so 1894 does not apply, and by 1893
+rfindChar applies rfindString at its own index. -1 is below 0: kk:t494-rfind-out-of-range's point,
+whose reason (4) gives rfindChar its readings. They give different ends at go's step: read as a
+bound, at-or-before's gives {c(-1)} and at-or-after's the last position of b, {c(1)}; no-value gives
+go no successor, {}; some-value and rest no one end in every interpretation. So the point is open,
+and no registry row decides it: kore.k answers the point's ticket, KK-WAVE0-S2-RFIND-RANGE (kore.k
+section 11, STRSLICE, rfindCharDom), as at c269-strslice-rfind-neg.
+What this control tells. A rfindChar that took -1 below 0, or searched from the end, would give a
+value ({c(-1)} or {c(1)}); neither is the ticket.
+'''
+
+[[end]]
+unsupported = "KK-WAVE0-S2-RFIND-RANGE"

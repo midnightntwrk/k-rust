@@ -164,7 +164,8 @@ mutual
               cases hall : allSome rs with
               | none => simp only [hall] at hk ⊢; exact hk
               | some vs =>
-                simp only [hall] at hk ⊢
+                simp only [hall, CellCollection.fnCover_nil, CellCollection.coveredArgs_nil,
+                  CellCollection.liftResult_nil, CellCollection.norm_nil] at hk ⊢
                 cases hcv : c.fnCover f vs with
                 | none => simp only [hcv] at hk ⊢; exact hk
                 | some kg =>
@@ -708,7 +709,7 @@ theorem case_param {σ : Subst} {f : Sym} {ts : List Term} {rs : List (Option Gr
   obtain ⟨n, hn⟩ := ihts vars L k.args hL hσ hargs
   refine ⟨n + 1, ?_⟩
   simp only [CExec.evalT, hn, hk, hhk, hp, Option.bind_eq_bind, Option.bind_some, Bool.false_eq_true,
-    ↓reduceIte, Option.pure_def, hr]
+    ↓reduceIte, Option.pure_def, CellCollection.valueSort_nil, hr]
 
 theorem case_ctor {σ : Subst} {f : Sym} {ts : List Term} {rs : List (Option GroundTerm)}
     (hk : c.isCtor f = true) (ihts : M5 c σ ts rs) :
@@ -761,7 +762,8 @@ theorem case_ovlFn {σ : Subst} {f : Sym} {ts : List Term} {rs : List (Option Gr
   obtain ⟨n₂, hn₂⟩ := ihf fn hlook hus
   refine ⟨max n₁ n₂ + 1, ?_⟩
   simp only [CExec.evalT, evalTs_mono_le hsc hcc hcm hfd (Nat.le_max_left _ _) hn₁ hL hσ hargs, hk, hhk, hp, ho,
-    hvs, hcov, hlo, evalF_mono_le hsc hcc hcm hfd (Nat.le_max_right _ _) hn₂ hlook hus, Option.bind_eq_bind,
+    hvs, CellCollection.fnCover_nil, CellCollection.coveredArgs_nil, CellCollection.liftResult_nil,
+    hcov, hlo, evalF_mono_le hsc hcc hcm hfd (Nat.le_max_right _ _) hn₂ hlook hus, Option.bind_eq_bind,
     Option.bind_some, Bool.false_eq_true, ↓reduceIte, Option.map_some]
 
 theorem case_inj {σ : Subst} {a b : Srt} {t : Term} {r : Option GroundTerm} (ih : M4 c σ t r) :

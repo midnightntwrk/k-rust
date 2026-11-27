@@ -1,0 +1,45 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c188-t409-rule-nomodel-one-class.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: at the one sort SortS{}, the constants a, b and c, each stated to denote exactly one
+#   element, no two sharing one; f a function symbol; e, the equation axiom f(X0) = b where X0 is a,
+#   with no priority mark; q, the bare equality \equals(f(a), c); the rewrite axioms r = a => b with
+#   priority{}("-1") and s = a => f(a) with no priority attribute. The start is a. It is
+#   c185-t409-rule-orders-differ's r beside c22-bare-equals-conflict's e and q, s stepping to f(a).
+#   The equations. q is no equation axiom (kk:t12-eq-priority-owise [ruling.kore], 2nd bullet: "neither
+#   a bare \equals{S,R}(f(T1, ..., Tn), Q) nor ..."), so it is neither restricted nor a competitor and
+#   is "a sentence of the theory as written" (3rd bullet): f(a) and c denote one set. e has no sibling
+#   and states f(a) = b. b and c are two elements, so no model makes the two values equal: "where it
+#   and an equation axiom of f, restricted, state values of one application that no model makes equal,
+#   the text has no model there" (t12, 3rd bullet, citing kk:t401-inj-ctor-distinct [ruling.kore] (7)).
+#   The numbers. s has 50 (kk:t02-step-successors [ruling.kore] (1): no attribute, 50). r's attribute
+#   states no natural number: kk:t409-priority-not-numeral's form, and s stands beside it at SortS, so
+#   its point bears ([ruling.kore], "Where it bears"). The registry decides it (parameter
+#   priority-not-a-numeral, default unstated; KDROWS3, k-rust-a8's ruling (A)): r has a natural number
+#   n no sentence names, each interpretation fixing one, and the step reads n only through its order
+#   against s's 50 (t02 (1)), so three classes:
+#   - n below 50: r restricts s at a, a's one successor is b; no left side holds b (a and b share no
+#     element), so b is final (kk:t06-final-configuration). f(a) is never reached: the end {b};
+#   - n = 50: r and s both apply at a, its successors b and f(a); the run reaches f(a), where the text
+#     has no model (t12, above);
+#   - n above 50: s restricts r at a, a's one successor is f(a): no model there, as at 50.
+#   The end. The classes differ only in r's number, and a rule's number restricts no equation (t12:
+#   only f's own equations restrict), so e and q are the same sentences in every class, and the
+#   theory they belong to is one: it has no model, whatever n is. A finals end is stated under the
+#   hypothesis that the theory has a model (../SCHEMA.md 2.3, the nomodel row), so the first class's
+#   {b} is no end of this text: the end is nomodel, of the one settled id the classes that reach it
+#   name (k-rust-a8, RULESITE review; kore.k's orderEnds): nomodel("kk:t12-eq-priority-owise").
+#   What this control tells. One class ends in finals and the others in no model; a
+#   combination that compared the classes' ends before looking for a no-model would find {b} and no
+#   model apart and refuse naming kk:t409-priority-not-numeral, as at c185-t409-rule-orders-differ.
+
+[inputs]
+DEF = { "$file" = "c188-t409-rule-nomodel-one-class.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C188-T409-RULE-NOMODEL-ONE-CLASS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(#token(\"\\\"kk:t12-eq-priority-owise\\\"\",\"String\"))" } }]

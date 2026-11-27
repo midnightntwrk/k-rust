@@ -1,5 +1,6 @@
 id = "t464-total-attribute-alone"
 kind = "text"
+family = "attributes"
 subject = "The attribute total{}() on a KORE symbol declaration with no sentence of the text behind it: a symbol that carries total{}() alone (no function{}(), no functional{}(), no axiom). Whether the attribute states that the symbol has a value at every argument."
 rests_on = ["kk:t244-eq-many-valued-no-functional", "kk:t405-hook-attribute", "kk:t465-total-with-function", "kk:t190-eq-ens-total"]
 
@@ -92,12 +93,14 @@ name = "at-least-one"
 statement = "The attribute total{}() on a symbol that carries no function{}() states that every application of it has at least one value: axiom{R} \\ceil{S, R}(f(X1:S1, ..., Xn:Sn)) at the symbol's signature, as though written. The manual's sentence on total (user_manual.md:546-552) gives the meaning, and 'not yet implemented' speaks of the tools."
 answer = "f(a) is at least one element of SortA and may be several. A sentence that gives f no value somewhere makes the text have no model."
 consequence = "A reader may take f(x) to be defined at every x (a \\ceil of it is true), but not to be one value: matching f(x) as one element, or equating two applications of f at one argument, adds a statement the text does not make."
+value = "some"
 
 [[reading]]
 name = "states-nothing"
 statement = "The attribute total{}() on a symbol that carries no function{}() states nothing: the use on multi-valued symbols is not implemented (user_manual.md:551-552), and the meaning of an attribute is the implementation's (kore-syntax.md:228)."
 answer = "f(a) is any subset of SortA's carrier, the empty set included. A sentence that gives f no value somewhere holds as written."
 consequence = "A reader may not take f(x) to be defined: a step that needs f(x) to have a value has no ground in the text."
+value = "some-or-none"
 
 [[note]]
 implementation = "krust"
@@ -105,4 +108,10 @@ text = "Ticket TOTALATTR (2026-11-27): krust reads total{}() as exactly one valu
 
 [[note]]
 implementation = "kore.k"
-text = "Ticket TOTALATTR (2026-11-27): the native kore.k reads nothing from total{}() (KK-EQ-TOTAL-ATTR). At a symbol without function{}(), this entry's text, reading nothing is the reading states-nothing. At a symbol that also carries function{}() it reads less than kk:t465-total-with-function rules (it drops the lower bound)."
+text = "KDEFAULTS (k-rust-a8's ruling, 2026-11-27): the native kore.k computes this entry's default at-least-one in every run, the strict run included (kore.k section 3, the decided defaults). The rule totalAtLeastOne holds at a symbol that carries total{}() and no function{}(), and feeds someIn and someHead: the existence of a term's value, which a \\ceil (ceilOf) and an \\equals against the empty set (sameSets, section 7) ask. At such a symbol the head has a value at every argument, so a \\ceil of its application holds where its arguments are not empty. It never feeds oneValueWhy: a match, or two values compared, still asks the symbol's one value of a written sentence, of injective{}() (kk:t493-injective-attribute-alone's default) or of functional{}()'s point, so at-least-one gives existence and never one value; such a symbol is still read as constructor-like (ctorSym). At a symbol that also carries function{}(), kk:t465-total-with-function's case, totalAtLeastOne does not hold, and an uncovered application there still answers KK-EQ-TOTAL-ATTR (uncovered, section 7): kore.k reads less than t465 rules there. The hypothesis kk:t464-total-attribute-alone#at-least-one is read (section 14) and fixes nothing more; states-nothing is no hypothesis kore.k reads, and is the mutation t464-states-nothing-taken (totalAtLeastOne false), which native/controls/c134-kd400-t464-total-unselected kills (native/controls/c115-kdefaults-t464-total-ceil's text with f also carrying anywhere{}(), which kk:t400-ctor-functional's reader's test leaves out; c115 killed it until KD-T400, after which t400's default gives c115's f its one value, so existence, under either reading): its premise \\ceil(f(a)) holds under the default, the end {b}, and taken, kore.k answers KK-WAVE0-L3-UNSTATED."
+
+[default]
+parameter = "total-attribute-meaning"
+reading = "at-least-one"
+decided_by = "KCore"
+reason = '''K's text defines total without condition: a total symbol's application "cannot be equal to bottom" (user_manual.md:546-548), and :551-552 restates that meaning in its own parenthesis while speaking of what tools implement. At-least-one is the sentence that definition states (definedness at every argument). Exactly one is not a reading of the text for total alone; with function{}() it is kk:t465-total-with-function's settled case. States-nothing is the weakest reading and stays the invariant baseline: it claims nothing the default does not.'''

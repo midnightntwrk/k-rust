@@ -216,16 +216,19 @@ fn assert_splits_on_definedness(
 ) {
     let definition = definition(&go(left, wrap, application));
     for mode in MODES {
-        assert_splits_in(&definition, start, wrap, instance, mode);
+        assert_splits_in(&definition, start, wrap, instance, mode, &[]);
     }
 }
 
+/// [`assert_splits_on_definedness`]'s split in reading mode `mode`, every leaf recording
+/// `readings` (parameter, reading).
 fn assert_splits_in(
     definition: &BackendDefinition,
     start: &str,
     wrap: &str,
     application: &str,
     mode: ReadingMode,
+    readings: &[(&'static str, &'static str)],
 ) {
     let result = run(definition, start, mode);
     let [first, second] = result.leaves.as_slice() else {
@@ -277,7 +280,11 @@ fn assert_splits_in(
         "{application}: {guarded:#?}"
     );
     assert!(
-        result.leaves.iter().all(|leaf| leaf.readings().is_empty()),
+        result.leaves.iter().all(|leaf| leaf
+            .readings()
+            .iter()
+            .map(|reading| (reading.parameter, reading.reading))
+            .eq(readings.iter().copied())),
         "{application}: {:#?}",
         result.leaves
     );
@@ -638,8 +645,12 @@ fn explored(
 /// int-pow-negative under an Explore assignment, at `2 ^Int -1` and `1 ^Int -3`: the empty
 /// assignment stops before the step as strict mode does and needs the point; `no-value` is
 /// read at both bases (no value, so `go()` is the leaf at 2, and at 1 too, unlike the policy,
-/// which picks `integer-power` there); `integer-power` gives 1 at base 1 and states nothing at
-/// base 2, a gap, as `rest` is at both, a reading that names no value.
+/// which picks `integer-power` there); `integer-power` gives 1 at base 1, and at base 2 is "as
+/// under rest" (krs/semantics/kore/texts/t202-int-pow-negative/entry.toml:96), so it is
+/// answered as `rest` is: read, recorded, no gap, the same leaves (moved: a gap, `NotComputed`,
+/// before a reading could state nothing at an instance). `rest` is read at both and no gap: the
+/// power left unevaluated, its definedness unknown, is what `rest` answers, recorded as default
+/// mode records a `rest` (moved: a gap, `NamesNoValue`, before Explore answered `rest` so).
 #[test]
 fn an_assignment_reads_int_pow_negative_or_records_a_gap() {
     let point = OpenPoint::INT_POW_NEGATIVE;
@@ -684,18 +695,40 @@ fn an_assignment_reads_int_pow_negative_or_records_a_gap() {
                 ),
                 "{base}: integer-power"
             );
-        } else {
-            assert_eq!(
-                (integer_power.1, integer_power.2),
-                (None, vec![(point, "integer-power", GapCause::NotComputed)]),
-                "{base}: integer-power"
-            );
         }
         let rest = explored(&definition, "go{}()", &[("int-pow-negative", "rest")]);
-        assert_eq!(
-            (rest.1, rest.2),
-            (None, vec![(point, "rest", GapCause::NamesNoValue)]),
-            "{base}: rest"
+        if base != 1 {
+            assert_eq!(
+                (integer_power.1, integer_power.2),
+                (None, vec![]),
+                "{base}: integer-power"
+            );
+            assert_eq!(
+                integer_power
+                    .0
+                    .iter()
+                    .map(|leaf| (&leaf.0, leaf.1.as_slice(), leaf.2))
+                    .collect::<Vec<_>>(),
+                rest.0
+                    .iter()
+                    .map(|leaf| (
+                        &leaf.0,
+                        &[("int-pow-negative", "integer-power")][..],
+                        leaf.2
+                    ))
+                    .collect::<Vec<_>>(),
+                "{base}: integer-power answers as rest does"
+            );
+        }
+        assert_eq!((rest.1, rest.2), (None, vec![]), "{base}: rest");
+        assert!(
+            !rest.0.is_empty()
+                && rest
+                    .0
+                    .iter()
+                    .all(|leaf| leaf.1 == [("int-pow-negative", "rest")]),
+            "{base}: rest: {:?}",
+            rest.0
         );
     }
 }
@@ -2996,12 +3029,12 @@ const LENGTH_BYTES: &str = r#"
     [function{}(), total{}(), hook{}("BYTES.length")]
 "#;
 
-/// The applications of `replaceAtBytes` at the points whose parameters KCore's registry leaves
-/// undecided, each with its point: a nonempty `src` at a negative index whose end is an index
-/// (kk:t447-replaceat-memset-negative-start, `replaceAtBytes(abcde, -1, XY)`), and an empty
-/// `src` past the length or below 0 (kk:t448-replaceat-empty-off-range, `replaceAtBytes(abcd, 5,
-/// "")`, `replaceAtBytes(abcd, -1, "")`).
-fn undecided_replacements() -> [(String, OpenPoint); 3] {
+/// The applications of `replaceAtBytes` at the points KCore's DECIDE4 decided, each with its
+/// point: a nonempty `src` at a negative index whose end is an index
+/// (kk:t447-replaceat-memset-negative-start, default `no-value`, `replaceAtBytes(abcde, -1,
+/// XY)`), and an empty `src` past the length or below 0 (kk:t448-replaceat-empty-off-range,
+/// default `rest`, `replaceAtBytes(abcd, 5, "")`, `replaceAtBytes(abcd, -1, "")`).
+fn open_replacements() -> [(String, OpenPoint); 3] {
     [
         (
             replace_at_of("abcde", -1, "XY"),
@@ -3018,25 +3051,58 @@ fn undecided_replacements() -> [(String, OpenPoint); 3] {
     ]
 }
 
-/// At an undecided parameter's point no reading is taken in either mode: a step whose result
-/// holds the application depends on the parameter, so a strict run and a default-mode run alike
-/// stop before it at `open(<parameter>)`, recording no reading. (These regions were refused as
-/// unsupported, `ArgumentOutOfRange`, while their entries had no registry row.)
+/// A step whose result holds the application depends on the point's parameter, so a strict run
+/// stops before it at `open(<parameter>)`. At bytes-negative-start a default-mode run takes
+/// `no-value` (`kk:t447-replaceat-memset-negative-start#no-value`), records it, and the step has
+/// no successor. At replaceat-empty-off-range a default-mode run takes `rest`
+/// (`kk:t448-replaceat-empty-off-range#rest`), which names no value, and records it: nothing is
+/// computed, so the application's definedness stays unknown and the step splits on it as at a
+/// partial hook with no evaluator ([`assert_splits_in`]), the successor keeping the application
+/// unevaluated, both leaves recording `rest`. (These regions were refused as unsupported,
+/// `ArgumentOutOfRange`, while their entries had no registry row, and stopped in both modes
+/// while their parameters were undecided; moved again: replaceat-empty-off-range's default-mode
+/// run stopped, recording nothing, when DECIDE4 first landed; rest: recorded.) The contrast,
+/// the regions beside them, is [`the_regions_beside_the_open_replacements_keep_their_answers`].
 #[test]
-fn a_replacement_at_an_undecided_point_stops_a_dependent_step_in_both_modes() {
-    for (application, point) in undecided_replacements() {
+fn a_replacement_at_a_negative_start_reads_no_value_and_an_empty_one_off_range_reads_rest() {
+    for (application, point) in open_replacements() {
+        if point == OpenPoint::BYTES_NEGATIVE_START {
+            assert_eq!(
+                point.parameter().reading_id("no-value"),
+                "kk:t447-replaceat-memset-negative-start#no-value"
+            );
+            assert_reads_beside(
+                &format!("{SCALARS}\n{REPLACE_AT}"),
+                "doneB",
+                &application,
+                point,
+                "no-value",
+                Pick::NoValue,
+            );
+            continue;
+        }
         let definition = definition(&format!(
             "{SCALARS}\n{REPLACE_AT}\n{}",
             go("go{}()", "doneB", &application)
         ));
         let start = format!("{:?}", internal_term(&definition, "go{}()"));
-        for mode in MODES {
-            assert_eq!(
-                leaves(&run(&definition, "go{}()", mode)),
-                [(start.clone(), vec![], Some(point))],
-                "{application} {mode:?}"
-            );
-        }
+        assert_eq!(
+            leaves(&run(&definition, "go{}()", ReadingMode::Strict)),
+            [(start.clone(), vec![], Some(point))],
+            "{application} strict"
+        );
+        assert_eq!(
+            point.parameter().reading_id("rest"),
+            "kk:t448-replaceat-empty-off-range#rest"
+        );
+        assert_splits_in(
+            &definition,
+            "go{}()",
+            "doneB",
+            &application,
+            ReadingMode::Default,
+            &[(point.parameter, "rest")],
+        );
     }
 }
 
@@ -3044,9 +3110,9 @@ fn a_replacement_at_an_undecided_point_stops_a_dependent_step_in_both_modes() {
 /// not stop: the application simplifies, with no error, to itself, left unevaluated, and its
 /// `\ceil` is neither `\top` nor `\bottom`, in both evaluation modes.
 #[test]
-fn a_replacement_at_an_undecided_point_is_unevaluated_outside_a_run() {
+fn a_replacement_at_an_open_point_is_unevaluated_outside_a_run() {
     let definition = definition(&format!("{SCALARS}\n{REPLACE_AT}"));
-    for (application, _) in undecided_replacements() {
+    for (application, _) in open_replacements() {
         let term = internal_term(&definition, &application);
         for evaluation in [EvaluationMode::Proof, EvaluationMode::Execution] {
             let simplified = k_rust_backend::evaluation::with_evaluation(evaluation, || {
@@ -3071,11 +3137,11 @@ fn a_replacement_at_an_undecided_point_is_unevaluated_outside_a_run() {
 /// declarations alone (`evaluate_declared`), outside any reading scope, and folds only a value:
 /// here the evaluation gives none, and no error, so the application stays as written.
 #[test]
-fn a_replacement_at_an_undecided_point_is_not_folded() {
+fn a_replacement_at_an_open_point_is_not_folded() {
     use k_rust_backend::builtin::{BuiltinResult, evaluate_declared};
     use k_rust_backend::term::TermKind;
     let definition = definition(&format!("{SCALARS}\n{REPLACE_AT}"));
-    for (application, _) in undecided_replacements() {
+    for (application, _) in open_replacements() {
         let term = internal_term(&definition, &application);
         let TermKind::Application { arguments, .. } = term.kind() else {
             panic!("{application} is no application");
@@ -3108,51 +3174,132 @@ fn a_replacement_at_an_undecided_point_is_not_folded() {
 /// operand's definedness, on which the parameter's readings differ: bytes-negative-start's
 /// `no-value` and replaceat-empty-off-range's `letter` give the application no value, `rest`
 /// leaves it to the interpretation, and replaceat-empty-off-range's `description` gives `dest`.
-/// A run reads that definedness, so it stops there in both modes, recording no reading, as at a
-/// dependent step. Outside a run the definedness is read without a stop and stays unknown
-/// ([`a_replacement_at_an_undecided_point_is_unevaluated_outside_a_run`]).
+/// A run reads that definedness, as at a dependent step: a strict run stops there; at
+/// bytes-negative-start a default-mode run takes `no-value`, records it, and the conditional,
+/// strict in the operand, has no value, so the step has no successor; at
+/// replaceat-empty-off-range a default-mode run takes `rest`, which names no value, and records
+/// it: the operand's definedness stays unknown, so the step splits on it, the successor the
+/// taken branch (moved: the default-mode run stopped, recording nothing, when DECIDE4 first
+/// landed; rest: recorded). Outside a run the definedness is read without a stop and stays
+/// unknown ([`a_replacement_at_an_open_point_is_unevaluated_outside_a_run`]).
 #[test]
-fn a_discarded_replacement_at_an_undecided_point_stops_in_both_modes() {
-    for (application, point) in undecided_replacements() {
+fn a_discarded_replacement_at_an_open_point_is_read_as_at_a_dependent_step() {
+    for (application, point) in open_replacements() {
         let conditional = format!(
             r#"ite{{}}(\dv{{SortBool{{}}}}("true"), {}, lengthBytes{{}}({application}))"#,
             int(7)
         );
+        if point == OpenPoint::BYTES_NEGATIVE_START {
+            assert_reads_beside(
+                &format!("{SCALARS}\n{REPLACE_AT}\n{LENGTH_BYTES}"),
+                "doneI",
+                &conditional,
+                point,
+                "no-value",
+                Pick::NoValue,
+            );
+            continue;
+        }
         let definition = definition(&format!(
             "{SCALARS}\n{REPLACE_AT}\n{LENGTH_BYTES}\n{}",
             go("go{}()", "doneI", &conditional)
         ));
         let start = format!("{:?}", internal_term(&definition, "go{}()"));
-        for mode in MODES {
-            assert_eq!(
-                leaves(&run(&definition, "go{}()", mode)),
-                [(start.clone(), vec![], Some(point))],
-                "{conditional} {mode:?}"
-            );
-        }
+        assert_eq!(
+            leaves(&run(&definition, "go{}()", ReadingMode::Strict)),
+            [(start.clone(), vec![], Some(point))],
+            "{conditional} strict"
+        );
+        // The successor `doneI(7)` holds no application, so it keeps the operand's definedness as
+        // its constraint; the instances where the operand has no value end `Indeterminate` for the
+        // missing solver, at the start.
+        let result = run(&definition, "go{}()", ReadingMode::Default);
+        let mut ends = result
+            .leaves
+            .iter()
+            .map(|leaf| {
+                assert_eq!(
+                    leaf.readings()
+                        .iter()
+                        .map(|reading| (reading.parameter, reading.reading))
+                        .collect::<Vec<_>>(),
+                    [(point.parameter, "rest")],
+                    "{conditional} default: {leaf:#?}"
+                );
+                match &leaf.halt_reason {
+                    HaltReason::Stuck => {
+                        assert_eq!(leaf.pattern.constraints.len(), 1, "{leaf:#?}");
+                        (format!("{:?}", leaf.pattern.term), "stuck")
+                    }
+                    HaltReason::Indeterminate(IndeterminateReason::Smt {
+                        rule_id,
+                        error: SmtError::Unavailable,
+                    }) if rule_id == "go" => (format!("{:?}", leaf.pattern.term), "undecided"),
+                    other => panic!("{conditional} default: {other:#?}"),
+                }
+            })
+            .collect::<Vec<_>>();
+        ends.sort();
+        let mut expected = vec![
+            (
+                format!(
+                    "{:?}",
+                    internal_term(&definition, &format!("doneI{{}}({})", int(7)))
+                ),
+                "stuck",
+            ),
+            (start, "undecided"),
+        ];
+        expected.sort();
+        assert_eq!(ends, expected, "{conditional} default");
     }
 }
 
-/// At a symbol declared `total`, the declaration excludes no reading of an undecided parameter
-/// (its choice takes none), so the point is answered as at a partial symbol but for the step's
-/// own definedness, which the declaration gives: the step applies, and a run, strict or
-/// default, stops at the point when it simplifies the step's result, which keeps the
-/// application as written, recording no reading. Discarded by a decided `#if`, the operand is
-/// defined by the declaration, so the conditional's value is the taken branch whatever the
-/// operand's value, and no run stops.
+/// At a symbol declared `total`, at replaceat-empty-off-range, whose default `rest` names no
+/// value, the declaration excludes no reading that is read, so the point is answered as at a
+/// partial symbol but for the step's own definedness, which the declaration gives: the step
+/// applies, and when the run simplifies the step's result, which keeps the application as
+/// written, a strict run stops at the point and a default-mode run takes `rest` and records it
+/// (moved: the default-mode run stopped too, recording nothing, when DECIDE4 first landed; rest:
+/// recorded). At bytes-negative-start the declaration excludes the default `no-value` (the
+/// `total` rule): the application is a defined value left unevaluated, and no run stops or
+/// records a reading. Discarded by a decided `#if`, only the operand's definedness is read, and
+/// a discarded operand records a reading exactly where some reading the instance admits gives it
+/// no value: the declaration excludes every such reading, so every reading left gives the
+/// operand a value, the conditional's value is the taken branch in each, and no run stops or
+/// records a reading, at either point (moved: at replaceat-empty-off-range the default-mode run
+/// recorded `rest` there before every discarded operand followed that rule). The contrasts are
+/// the same operands at the partial `replaceAtBytes`, where `letter` and `no-value` give none
+/// and the discarded operand is read
+/// (`a_discarded_replacement_at_an_open_point_is_read_as_at_a_dependent_step`), and a discarded
+/// operand at collection-member-order, every reading of which gives a value
+/// (`a_discarded_listing_is_no_step_at_collection_member_order`).
 #[test]
-fn a_total_replacement_at_an_undecided_point_stops_only_where_its_value_is_read() {
+fn a_total_replacement_at_an_open_point_stops_only_where_its_value_is_read() {
+    let point = OpenPoint::REPLACEAT_EMPTY_OFF_RANGE;
+    total_replacement_at(6, "", Some(point), &[(point.parameter, "rest")]);
+    total_replacement_at(-1, "XY", None, &[]);
+}
+
+/// [`a_total_replacement_at_an_open_point_stops_only_where_its_value_is_read`] at
+/// `totalReplaceAtBytes(abcde, index, source)`, where a strict run that reads the value stops at
+/// `stop` and a default-mode one records `readings`; discarded, no run stops or records.
+fn total_replacement_at(
+    index: i64,
+    source: &str,
+    stop: Option<OpenPoint>,
+    readings: &[(&'static str, &'static str)],
+) {
     let application = format!(
         "totalReplaceAtBytes{{}}({}, {}, {})",
         bytes("abcde"),
-        int(-1),
-        bytes("XY")
+        int(index),
+        bytes(source)
     );
     let conditional = format!(
         r#"ite{{}}(\dv{{SortBool{{}}}}("true"), {}, lengthBytes{{}}({application}))"#,
         int(7)
     );
-    let point = OpenPoint::BYTES_NEGATIVE_START;
     let read = definition(&format!(
         "{SCALARS}\n{TOTALS}\n{}",
         go("go{}()", "doneB", &application)
@@ -3162,6 +3309,11 @@ fn a_total_replacement_at_an_undecided_point_stops_only_where_its_value_is_read(
         go("go{}()", "doneI", &conditional)
     ));
     for mode in MODES {
+        let (readings, stop) = if mode == ReadingMode::Strict {
+            (vec![], stop)
+        } else {
+            (readings.to_vec(), None)
+        };
         assert_eq!(
             strict_leaves(&run(&read, "go{}()", mode)),
             [(
@@ -3169,8 +3321,8 @@ fn a_total_replacement_at_an_undecided_point_stops_only_where_its_value_is_read(
                     "{:?}",
                     internal_term(&read, &format!("doneB{{}}({application})"))
                 ),
-                vec![],
-                Some(point)
+                readings.clone(),
+                stop
             )],
             "{application} {mode:?}"
         );
@@ -3189,7 +3341,300 @@ fn a_total_replacement_at_an_undecided_point_stops_only_where_its_value_is_read(
     }
 }
 
-/// The regions beside the undecided points keep their answers: short of the end from a
+/// A partial `absFloat` (kk:t143-float-special-operands, point abs-zero) and a conditional over
+/// `Float`, beside [`SCALARS`]: no `total` declaration speaks for the operand's definedness.
+const PARTIAL_ABS: &str = r#"
+  hooked-symbol partialAbsFloat{}(SortFloat{}) : SortFloat{} [function{}(), hook{}("FLOAT.abs")]
+  hooked-symbol iteFloat{}(SortBool{}, SortFloat{}, SortFloat{}) : SortFloat{}
+    [function{}(), total{}(), hook{}("KEQUAL.ite")]
+"#;
+
+/// The one rule of every discarded operand: a run reads only its definedness, so it takes a
+/// reading (or stops) exactly where some reading of the point leaves the operand with no value.
+/// Application is pointwise, so an operand that denotes nothing makes the strict conditional
+/// denote nothing, and the conditional's definedness rests on whether the operand has a value
+/// at all, never on which. At abs-zero every reading gives `absFloat` of `-0.0` a value (a zero,
+/// or under `rest` "some value"), so the discarded operand of a partial `absFloat` neither stops
+/// a strict run nor records a reading in default mode (moved: both runs read the point there,
+/// as at a step that reads the value), while the same application read for its value is read
+/// (strict stops, default records `abs-positive-zero`). The contrast, where some reading gives
+/// none, is the discarded `replaceAtBytes` at replaceat-empty-off-range (`letter`: none, `rest`:
+/// a value or none) and at bytes-negative-start (`no-value`), which a default-mode run reads,
+/// recording `rest` or `no-value`, and a strict run stops at.
+#[test]
+fn a_discarded_operand_records_a_reading_exactly_where_some_reading_gives_it_no_value() {
+    let point = OpenPoint::FLOAT_ABS_ZERO;
+    let application = format!("partialAbsFloat{{}}({})", float("-0.0"));
+    let conditional = format!(
+        r#"iteFloat{{}}(\dv{{SortBool{{}}}}("true"), {}, {application})"#,
+        float("1.0")
+    );
+    let discarded = definition(&format!(
+        "{SCALARS}\n{PARTIAL_ABS}\n{}",
+        go("go{}()", "doneF", &conditional)
+    ));
+    let printed = |source: &str| format!("{:?}", internal_term(&discarded, source));
+    for mode in MODES {
+        assert_eq!(
+            strict_leaves(&run(&discarded, "go{}()", mode)),
+            [(
+                printed(&format!("doneF{{}}({})", float("1.0"))),
+                vec![],
+                None
+            )],
+            "{conditional} {mode:?}"
+        );
+    }
+    let read = definition(&format!(
+        "{SCALARS}\n{PARTIAL_ABS}\n{}",
+        go("go{}()", "doneF", &application)
+    ));
+    let start = format!("{:?}", internal_term(&read, "go{}()"));
+    assert_eq!(
+        strict_leaves(&run(&read, "go{}()", ReadingMode::Strict)),
+        [(start, vec![], Some(point))],
+        "{application} strict"
+    );
+    assert_eq!(
+        strict_leaves(&run(&read, "go{}()", ReadingMode::Default)),
+        [(
+            format!(
+                "{:?}",
+                internal_term(&read, &format!("doneF{{}}({})", float("0.0")))
+            ),
+            vec![(point.parameter, "abs-positive-zero")],
+            None
+        )],
+        "{application} default"
+    );
+    for (application, point) in open_replacements() {
+        let reading = if point == OpenPoint::BYTES_NEGATIVE_START {
+            "no-value"
+        } else {
+            "rest"
+        };
+        let conditional = format!(
+            r#"ite{{}}(\dv{{SortBool{{}}}}("true"), {}, lengthBytes{{}}({application}))"#,
+            int(7)
+        );
+        let definition = definition(&format!(
+            "{SCALARS}\n{REPLACE_AT}\n{LENGTH_BYTES}\n{}",
+            go("go{}()", "doneI", &conditional)
+        ));
+        let start = format!("{:?}", internal_term(&definition, "go{}()"));
+        assert_eq!(
+            leaves(&run(&definition, "go{}()", ReadingMode::Strict)),
+            [(start, vec![], Some(point))],
+            "{conditional} strict"
+        );
+        let default = leaves(&run(&definition, "go{}()", ReadingMode::Default));
+        assert!(
+            !default.is_empty()
+                && default
+                    .iter()
+                    .all(|leaf| leaf.1 == [(point.parameter, reading)] && leaf.2.is_none()),
+            "{conditional} default: {default:?}"
+        );
+    }
+}
+
+/// The assignment of each decided parameter's default ([`Choice::Default`]): what a
+/// default-mode run reads at every point but a policy's.
+fn default_assignment() -> k_rust_backend::open_point::Assignment {
+    use k_rust_backend::open_point::{Assignment, Choice, PARAMETERS};
+    PARAMETERS.iter().fold(
+        Assignment::empty(),
+        |assignment, parameter| match parameter.choice {
+            Choice::Default(reading) => assignment
+                .with(parameter.name, reading)
+                .expect("a default is a reading of the parameter's entry"),
+            _ => assignment,
+        },
+    )
+}
+
+/// The run of `definition` from `go()` in `mode` with no solver, and the gaps its scope
+/// recorded.
+fn run_with_gaps(
+    definition: &BackendDefinition,
+    mode: ReadingMode,
+) -> (
+    k_rust_backend::rewrite::ExecutionResult,
+    Vec<k_rust_backend::open_point::ExploreGap>,
+) {
+    let scope = k_rust_backend::open_point::ReadingScope::enter(mode);
+    let result = k_rust_backend::rewrite::execute_with_solver(
+        definition,
+        Pattern {
+            term: internal_term(definition, "go{}()"),
+            constraints: Vec::new(),
+        },
+        ExecutionOptions {
+            reading_mode: mode,
+            ..ExecutionOptions::default()
+        },
+        &k_rust_backend::smt::NoSolver,
+    );
+    (result, scope.gaps())
+}
+
+/// An Explore run under the default assignment gives what a default-mode run gives, the same
+/// leaves and the same recorded readings, and no gap: at replaceat-empty-off-range, where
+/// `rest` leaves the application unevaluated, its definedness unknown, which is `rest`'s
+/// answer (moved: an Explore run noted a gap there, `NamesNoValue`, for the very fact default
+/// mode records as followed); at bytes-negative-start, where `no-value` gives the application
+/// none, an answer too, `\bottom`; and at replaceat-end-bound, an ordinary default that names a
+/// value (`description`). At symbols declared `total` the same holds, one answer and one record
+/// in both modes: list-off-range's `no-value` at `totalGet(L, 2)`, which the declaration
+/// excludes, leaves a defined application unevaluated and records nothing (moved: an Explore run
+/// noted a gap there, `ExcludedByTotal`, at the answer default mode gives), and
+/// replaceat-end-bound's `description` at `totalReplaceAtBytes`, which gives a value, records
+/// it. An Explore assignment of a reading the declaration excludes is answered as the total
+/// rule answers it, as default mode would were that reading its choice: `no-value` at
+/// `totalPow(1, -3)` leaves the defined application unevaluated, with no reading and no gap
+/// (moved: an `ExcludedByTotal` gap), where the same assignment at the partial `1 ^Int -3`
+/// gives no value and records `no-value`. The contrast is an assignment under which the step's
+/// code gives no answer of its own: `letter` at replaceat-empty-off-range, which states no
+/// value there and which the evaluator does not compute, a gap (`NotComputed`).
+#[test]
+fn explore_under_the_default_assignment_answers_and_records_as_default_mode() {
+    use k_rust_backend::open_point::{Assignment, ExploreGap};
+    let declarations = format!("{SCALARS}\n{REPLACE_AT}");
+    let cases = [
+        (
+            replace_at_of("abcd", 5, ""),
+            OpenPoint::REPLACEAT_EMPTY_OFF_RANGE,
+            "rest",
+        ),
+        (
+            replace_at_of("abcde", -1, "XY"),
+            OpenPoint::BYTES_NEGATIVE_START,
+            "no-value",
+        ),
+        (
+            replace_at(1, "xy"),
+            OpenPoint::REPLACEAT_END_BOUND,
+            "description",
+        ),
+    ];
+    let explore = ReadingMode::explore(default_assignment());
+    for (application, point, reading) in cases {
+        let definition = definition(&format!(
+            "{declarations}\n{}",
+            go("go{}()", "doneB", &application)
+        ));
+        let (default, default_gaps) = run_with_gaps(&definition, ReadingMode::Default);
+        let (explored, explored_gaps) = run_with_gaps(&definition, explore);
+        let default_leaves = leaves(&default);
+        assert!(
+            !default_leaves.is_empty()
+                && default_leaves
+                    .iter()
+                    .all(|leaf| leaf.1 == [(point.parameter, reading)] && leaf.2.is_none()),
+            "{application} default: {default_leaves:?}"
+        );
+        assert_eq!(leaves(&explored), default_leaves, "{application}");
+        assert_eq!(explored, default, "{application}");
+        assert_eq!(
+            (default_gaps, explored_gaps),
+            (vec![], vec![]),
+            "{application}"
+        );
+    }
+    let pair = list(&[1, 2]);
+    // The wrapping constructor, the application, and the readings a run records.
+    type TotalCase = (&'static str, String, Vec<(&'static str, &'static str)>);
+    let totals: [TotalCase; 2] = [
+        ("doneK", format!("totalGet{{}}({pair}, {})", int(2)), vec![]),
+        (
+            "doneB",
+            format!(
+                "totalReplaceAtBytes{{}}({}, {}, {})",
+                bytes("abc"),
+                int(1),
+                bytes("xy")
+            ),
+            vec![(OpenPoint::REPLACEAT_END_BOUND.parameter, "description")],
+        ),
+    ];
+    for (wrap, application, recorded) in totals {
+        let definition = totals_definition(wrap, &application);
+        let (default, default_gaps) = run_with_gaps(&definition, ReadingMode::Default);
+        let (explored, explored_gaps) = run_with_gaps(&definition, explore);
+        let default_leaves = leaves(&default);
+        assert!(
+            !default_leaves.is_empty()
+                && default_leaves
+                    .iter()
+                    .all(|leaf| leaf.1 == recorded && leaf.2.is_none()),
+            "{application} default: {default_leaves:?}"
+        );
+        assert_eq!(explored, default, "{application}");
+        assert_eq!(
+            (default_gaps, explored_gaps),
+            (vec![], vec![]),
+            "{application}"
+        );
+    }
+    let no_value = ReadingMode::explore(
+        Assignment::empty()
+            .with(OpenPoint::INT_POW_NEGATIVE.parameter, "no-value")
+            .expect("a reading of int-pow-negative"),
+    );
+    let total = totals_definition("doneI", &format!("totalPow{{}}({}, {})", int(1), int(-3)));
+    let (excluded, gaps) = run_with_gaps(&total, no_value);
+    assert_eq!(
+        (leaves(&excluded), gaps),
+        (
+            vec![(
+                format!(
+                    "{:?}",
+                    internal_term(
+                        &total,
+                        &format!("doneI{{}}(totalPow{{}}({}, {}))", int(1), int(-3))
+                    )
+                ),
+                vec![],
+                None
+            )],
+            vec![]
+        ),
+        "no-value at a total power"
+    );
+    let partial = definition(&go("go{}()", "doneI", &pow(1, -3)));
+    let (absent, gaps) = run_with_gaps(&partial, no_value);
+    assert_eq!(
+        (leaves(&absent), gaps),
+        (
+            vec![(
+                format!("{:?}", internal_term(&partial, "go{}()")),
+                vec![(OpenPoint::INT_POW_NEGATIVE.parameter, "no-value")],
+                None
+            )],
+            vec![]
+        ),
+        "no-value at a partial power"
+    );
+    let definition = definition(&format!(
+        "{declarations}\n{}",
+        go("go{}()", "doneB", &replace_at_of("abcd", 5, ""))
+    ));
+    let point = OpenPoint::REPLACEAT_EMPTY_OFF_RANGE;
+    let letter = Assignment::empty()
+        .with(point.parameter, "letter")
+        .expect("a reading of replaceat-empty-off-range");
+    let (_, gaps) = run_with_gaps(&definition, ReadingMode::explore(letter));
+    assert_eq!(
+        gaps,
+        [ExploreGap {
+            point,
+            reading: "letter",
+            cause: GapCause::NotComputed,
+        }]
+    );
+}
+
+/// The regions beside the open points keep their answers: short of the end from a
 /// nonnegative index the replaced bytes, in both modes; up to the end from a nonnegative index
 /// the point replaceat-end-bound (a strict run stops, a default-mode run takes `description`);
 /// at `N >= 1` an end past the length, an end below 0, or a negative index whose end is the
@@ -3198,7 +3643,7 @@ fn a_total_replacement_at_an_undecided_point_stops_only_where_its_value_is_read(
 /// the step's result rests on the `\ceil` of an application whose definedness the backend does not
 /// compute (moved cause, same outcome: its simplification was the refusal at once).
 #[test]
-fn the_regions_beside_the_undecided_replacements_keep_their_answers() {
+fn the_regions_beside_the_open_replacements_keep_their_answers() {
     let declarations = format!("{SCALARS}\n{REPLACE_AT}");
     let within = definition(&format!(
         "{declarations}\n{}",
@@ -3437,6 +3882,57 @@ fn an_explore_run_reads_no_power_ceil_equation_of_k_rust_s_own() {
                 && *readings == [("int-pow-negative", "no-value")]
                 && open.is_none()),
         "{leaves:#?}"
+    );
+}
+
+/// The same symbolic power `1 ^Int V` under an Explore assignment of `rest`, which states
+/// nothing at a negative exponent ("each interpretation gives A ^Int B its own value there, an
+/// integer or none", kk:t202-int-pow-negative): the step splits on the power's `\ceil` left
+/// opaque, which states only what holds under every interpretation and so is `rest`'s answer;
+/// every leaf records `rest`, and no gap is noted (moved: a `NamesNoValue` gap, no record). The
+/// contrast is `integer-power`, which states `1 ^Int V = 1` at a negative `V`, a value the
+/// opaque `\ceil` does not say: a gap (`NotComputed`).
+#[test]
+fn an_explore_rest_leaves_a_symbolic_power_s_definedness_opaque_and_records_it() {
+    let x = "X:SortInt{}";
+    let rule = go(
+        &format!("goI{{}}({x})"),
+        "doneI",
+        &format!("pow{{}}({}, {x})", int(1)),
+    );
+    let definition = definition(&format!("{}\n{rule}", power_ceil_equation()));
+    let start = "goI{}(V:SortInt{})";
+    let successor = format!(
+        "{:?}",
+        internal_term(
+            &definition,
+            &format!("doneI{{}}(pow{{}}({}, V:SortInt{{}}))", int(1))
+        )
+    );
+    let (leaves, needed, gaps) = explored(&definition, start, &[("int-pow-negative", "rest")]);
+    assert_eq!((needed, gaps), (None, vec![]), "{leaves:#?}");
+    assert!(
+        leaves.iter().any(|(term, _, _)| *term == successor)
+            && leaves.iter().all(|(_, readings, open)| *readings
+                == [("int-pow-negative", "rest")]
+                && open.is_none()),
+        "{leaves:#?}"
+    );
+    let (_, needed, gaps) = explored(
+        &definition,
+        start,
+        &[("int-pow-negative", "integer-power")],
+    );
+    assert_eq!(
+        (needed, gaps),
+        (
+            None,
+            vec![(
+                OpenPoint::INT_POW_NEGATIVE,
+                "integer-power",
+                GapCause::NotComputed
+            )]
+        )
     );
 }
 
@@ -3797,7 +4293,7 @@ fn a_memoised_condition_that_read_an_open_point_reads_it_again_on_every_path() {
     let definition = definition(&equation);
     let subject = internal_term(&definition, &format!("f{{}}({})", int(1)));
     let request = |mode| {
-        read_request(mode, &[], || {
+        read_request(mode, &definition, &[], || {
             crate::support::unstopped::simplify(
                 &definition,
                 &subject,
@@ -4218,8 +4714,13 @@ mod set_overlap_readings {
     /// makes the pattern's set hold `1` twice. Under `hook-carries` that set is `\bottom`, so the
     /// rule does not apply and the run ends at the start, a default-mode run recording the
     /// reading; under `dedup` it is `{1}`, which the subject is. A strict run stops at the step,
-    /// naming the point; an Explore run with nothing assigned needs it, one assigning `dedup` or
-    /// `rest` records a gap, and one assigning `hook-carries` reads it. The contrast: `pick-k`,
+    /// naming the point; an Explore run with nothing assigned needs it, one assigning
+    /// `hook-carries` reads it, and one assigning `dedup`, the union krust does not compute,
+    /// stops there with a gap (`NotComputed`). One assigning `rest`, under which that set is
+    /// "an element of the declared sort the interpretation chooses, or nothing"
+    /// (kk:t207-hook-result-sort), leaves the set unevaluated and the match undecided, the
+    /// pair its remainder: what holds under every interpretation, `rest`'s answer, recorded,
+    /// with no gap and no stop (moved: a stop and a `NamesNoValue` gap). The contrast: `pick-k`,
     /// the same rule at the library's Set, does not apply in every mode, taking no reading
     /// (kk:t35-set-concat-overlap).
     #[test]
@@ -4244,25 +4745,49 @@ mod set_overlap_readings {
                 vec![]
             )
         );
-        for (reading, cause) in [
-            ("dedup", GapCause::NotComputed),
-            ("rest", GapCause::NamesNoValue),
-        ] {
-            assert_eq!(
-                explored(&definition, &initial, &[(POINT.parameter, reading)]),
-                (
-                    vec![(
-                        start.clone(),
-                        vec![],
-                        vec![(POINT.parameter, reading)],
-                        stopped()
-                    )],
-                    None,
-                    vec![(POINT, reading, cause)]
-                ),
-                "{reading}"
-            );
-        }
+        assert_eq!(
+            explored(&definition, &initial, &[(POINT.parameter, "dedup")]),
+            (
+                vec![(
+                    start.clone(),
+                    vec![],
+                    vec![(POINT.parameter, "dedup")],
+                    stopped()
+                )],
+                None,
+                vec![(POINT, "dedup", GapCause::NotComputed)]
+            ),
+            "dedup"
+        );
+        let rest = (POINT.parameter, "rest");
+        assert_eq!(
+            explored(&definition, &initial, &[rest]),
+            (vec![(start.clone(), vec![], vec![rest], None)], None, vec![]),
+            "rest"
+        );
+        let (result, _, _) = crate::support::execute_explored(
+            &definition,
+            Pattern {
+                term: internal_term(&definition, &initial),
+                constraints: Vec::new(),
+            },
+            ExecutionOptions::default(),
+            &[rest],
+        );
+        assert!(
+            result.leaves.iter().all(|leaf| matches!(
+                &leaf.halt_reason,
+                k_rust_backend::rewrite::HaltReason::Indeterminate(
+                    k_rust_backend::rewrite::IndeterminateReason::Match { rule_id, .. }
+                ) if rule_id == "pick-i"
+            )),
+            "rest leaves the match undecided: {:?}",
+            result
+                .leaves
+                .iter()
+                .map(|leaf| &leaf.halt_reason)
+                .collect::<Vec<_>>()
+        );
         assert_eq!(
             explored(&definition, &initial, &[CARRIES]),
             (vec![(start, vec![], vec![CARRIES], None)], None, vec![])
@@ -4289,7 +4814,12 @@ mod set_overlap_readings {
     /// set's definedness is one opaque `\ceil`, on which the step splits, the successor's
     /// `\ceil` implied by its term. So does an Explore run with nothing assigned (a symbolic
     /// decider's weaker statement holds in every reading, so no step depends on the point); one
-    /// assigning `dedup` or `rest` records a gap, and one assigning `hook-carries` reads it. The
+    /// assigning `dedup`, under which the set is defined at `A = B`, which the walk does not
+    /// state, splits so with a gap (`NotComputed`); one assigning `rest`, under which the set's
+    /// definedness is whatever the interpretation gives (kk:t207-hook-result-sort), splits on
+    /// the same opaque `\ceil`, which is `rest`'s answer, records `rest` on both leaves and
+    /// notes no gap (moved: a `NamesNoValue` gap, no record); one assigning `hook-carries`
+    /// reads it. The
     /// contrast: `mk-k` builds the set at the library's Set, where the split on `A = B` is K's
     /// text in every mode, with no reading (kk:t35-set-concat-overlap).
     #[test]
@@ -4326,16 +4856,28 @@ mod set_overlap_readings {
             explored(&definition, initial, &[]),
             (withheld.clone(), None, vec![])
         );
-        for (reading, cause) in [
-            ("dedup", GapCause::NotComputed),
-            ("rest", GapCause::NamesNoValue),
-        ] {
-            assert_eq!(
-                explored(&definition, initial, &[(POINT.parameter, reading)]),
-                (withheld.clone(), None, vec![(POINT, reading, cause)]),
-                "{reading}"
-            );
-        }
+        assert_eq!(
+            explored(&definition, initial, &[(POINT.parameter, "dedup")]),
+            (
+                withheld.clone(),
+                None,
+                vec![(POINT, "dedup", GapCause::NotComputed)]
+            ),
+            "dedup"
+        );
+        let rest = (POINT.parameter, "rest");
+        let split_under_rest = sorted(
+            withheld
+                .iter()
+                .cloned()
+                .map(|(term, constraints, _, stop)| (term, constraints, vec![rest], stop))
+                .collect(),
+        );
+        assert_eq!(
+            explored(&definition, initial, &[rest]),
+            (split_under_rest, None, vec![]),
+            "rest"
+        );
         assert_eq!(
             explored(&definition, initial, &[CARRIES]),
             (read, None, vec![])

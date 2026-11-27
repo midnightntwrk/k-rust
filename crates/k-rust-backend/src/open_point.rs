@@ -24,8 +24,11 @@
 //!   unassigned one stops as in strict mode and the scope records the point as needed
 //!   ([`ReadingScope::needed`]). Where the step's code computes no answer under the assigned
 //!   reading, the scope records a gap ([`ExploreGap`]) and the step goes on as work that must
-//!   hold in every reading does, taking none. Under the empty assignment a run stops exactly
-//!   where a strict run does.
+//!   hold in every reading does, taking none. An assigned `rest` that a step answers by leaving
+//!   the instance unevaluated or undecided (a hook's application, a set holding an element
+//!   twice, a match against one, an open region's condition) is an answer, recorded as default
+//!   mode records it, and no gap. Under the empty assignment a run stops exactly where a strict
+//!   run does.
 //!
 //! A run stops so at an undecided parameter in strict and default mode. The mode is the innermost
 //! open [`ReadingScope`] on the thread; with none open a step stops so too, so that no step runs
@@ -86,9 +89,9 @@ impl OpenPoint {
     /// kk:t214-eq-nonexec-owise: whether a non-executable function equation takes part in the
     /// order of its function's equations beside an `owise` one. Where an `owise` equation
     /// applies to an application that a non-executable sibling its premise does not exclude
-    /// may match, whether the `owise` equation states its value there rests on this point, and
-    /// the evaluation stops there, taking no reading of it (`rule::NonexecutableSiblings`,
-    /// `simplify::scan`).
+    /// may match, whether the `owise` equation states its value there rests on this point: a
+    /// default-mode run takes `in-order` and records it, so the `owise` equation states nothing
+    /// there, and a strict run stops (`rule::NonexecutableSiblings`, `simplify::scan`).
     pub const EQUATION_NONEXECUTABLE_BESIDE_OWISE: Self = Self {
         parameter: "equation-nonexecutable-beside-owise",
     };
@@ -161,15 +164,53 @@ impl OpenPoint {
 
     /// kk:t447-replaceat-memset-negative-start: `replaceAtBytes(DEST, INDEX, SRC)` at `N >= 1`
     /// with `INDEX < 0` and `0 <= INDEX + N < L` (`N` the length of `SRC`, `L` that of `DEST`)
-    /// (`builtin::bytes`). The entry's `memsetBytes` half has no evaluator and meets no point.
+    /// (`builtin::bytes`), where a default-mode run takes `no-value` and records it. The entry's
+    /// `memsetBytes` half has no evaluator and meets no point.
     pub const BYTES_NEGATIVE_START: Self = Self {
         parameter: "bytes-negative-start",
     };
 
     /// kk:t448-replaceat-empty-off-range: `replaceAtBytes(DEST, INDEX, SRC)` at an empty `SRC`
-    /// with `INDEX < 0` or `INDEX > L` (`L` the length of `DEST`) (`builtin::bytes`).
+    /// with `INDEX < 0` or `INDEX > L` (`L` the length of `DEST`) (`builtin::bytes`). Its default
+    /// `rest` names no value, so no run computes one there: a default-mode run takes `rest`,
+    /// records it, and leaves the application unevaluated, its definedness unknown, which holds
+    /// under every interpretation; a strict run stops.
     pub const REPLACEAT_EMPTY_OFF_RANGE: Self = Self {
         parameter: "replaceat-empty-off-range",
+    };
+
+    /// kk:t464-total-attribute-alone: what `total{}()` on a symbol without `function{}()`,
+    /// `functional{}()` or `constructor{}()` states of its applications. krust takes the weakest
+    /// reading, `states-nothing` (`definition::symbol_attributes`), which claims nothing the
+    /// default `at-least-one` does not; a definition with such a symbol records it once, at load
+    /// ([`crate::definition::BackendDefinition::load_readings`]). No step stops at it
+    /// ([`load_reading_withholds_only`]).
+    pub const TOTAL_ATTRIBUTE_MEANING: Self = Self {
+        parameter: "total-attribute-meaning",
+    };
+
+    /// kk:t493-injective-attribute-alone: what `injective{}()` on a symbol without a role that
+    /// gives one value or injectivity states of its applications. krust takes the weakest
+    /// reading, `attribute-only` (`term::SymbolAttributes::head_role`: a plain symbol's
+    /// `injective{}()` states nothing), which claims nothing the default `unique-output` does
+    /// not; a definition with such a symbol records it once, at load. No step stops at it
+    /// ([`load_reading_withholds_only`]).
+    pub const INJECTIVE_ATTRIBUTE_MEANING: Self = Self {
+        parameter: "injective-attribute-meaning",
+    };
+
+    /// kk:t491-anywhere-production-value: whether an application of a `value-production`
+    /// symbol that no equation reduces denotes a value of its sort (`is-value`) or may denote
+    /// nothing (`may-denote-nothing`). The definedness discharge of such an application at a
+    /// head whose definedness no written sentence states reads `is-value`
+    /// (`BackendDefinition::irreducible_application_is_defined`); a definition with such a head
+    /// records the reading once, at load ([`crate::definition::BackendDefinition::load_readings`]),
+    /// and every default-mode run over it carries it ([`take_load_readings`]). A strict run stops
+    /// at it, and an Explore run that does not assign it needs it, where a step rests on it: a
+    /// run-time use of the discharge, or a step by a rule whose definedness the load discharged
+    /// through it ([`rests_on_load_reading`]). `is-value` is the registry's decided default.
+    pub const ANYWHERE_PRODUCTION_VALUE: Self = Self {
+        parameter: "anywhere-production-value",
     };
 
     /// kk:t143-float-special-operands, point abs-zero: `absFloat` of `0.0` or `-0.0`, of either
@@ -398,13 +439,20 @@ pub(crate) const MODEL_CONDITION: &str = "model-condition";
 pub(crate) const INTEGER_POWER: &str = "integer-power";
 /// The reading `no-value` of kk:t202-int-pow-negative, kk:t208-int-powmod-negative,
 /// kk:t356-list-off-range, kk:t441-mint-division-by-zero, kk:t174-chr-off-range,
-/// kk:t442-float-nonpositive-format-field, kk:t184-find-negative-index and
-/// kk:t172-find-out-of-range: the application has no value at the point.
+/// kk:t442-float-nonpositive-format-field, kk:t447-replaceat-memset-negative-start,
+/// kk:t184-find-negative-index and kk:t172-find-out-of-range: the application has no value at
+/// the point.
 pub(crate) const NO_VALUE: &str = "no-value";
-/// The reading `rest` of an entry (kk:t170-substr-invalid-indices, among others): the text does
-/// not choose, each interpretation gives its own value or none, and only what holds under every
-/// choice is a consequence. It names no value, so no step computes an answer from it
-/// (`UNNAMED_VALUE_READINGS`).
+/// kk:t214-eq-nonexec-owise's reading `in-order`: a non-executable equation counts among the
+/// equations an `owise` one waits on, so where it may apply the `owise` equation states nothing.
+pub(crate) const IN_ORDER: &str = "in-order";
+/// The reading `rest` of an entry (kk:t13-fn-no-equation, kk:t448-replaceat-empty-off-range,
+/// kk:t170-substr-invalid-indices, among others): the text does not choose, each interpretation
+/// gives its own value or none, and only what holds under every choice is a consequence. It names
+/// no value, so no step computes one from it; an application a hook's evaluator leaves
+/// unevaluated under it, its definedness unknown, is its answer, in default mode and under an
+/// Explore assignment alike (`UNNAMED_VALUE_READINGS`). On a departure row it is also the
+/// decision's reserved outcome ([`RowKind::Departure`]).
 pub(crate) const REST: &str = "rest";
 /// kk:t170-substr-invalid-indices' reading `empty-string`: `substrString(S, START, END)` at
 /// `START > END` is `""`, the interval `[START..END)` holding no index.
@@ -445,6 +493,45 @@ pub(crate) const ZERO: &str = "zero";
 /// replaced position is a valid index, so a replacement that ends at the length of `DEST` is
 /// `DEST` with its last `N` bytes replaced.
 pub(crate) const DESCRIPTION: &str = "description";
+/// kk:t491-anywhere-production-value's reading `is-value`: an application of a
+/// `value-production` symbol that no equation reduces is a value of its sort, so it is defined
+/// wherever its arguments are; it need not be a value apart from the others (no freeness). It is
+/// the registry's decided default of `anywhere-production-value`.
+pub(crate) const IS_VALUE: &str = "is-value";
+/// `is-value` of `anywhere-production-value` ([`IS_VALUE`]), the reading the definedness
+/// discharge of an irreducible `value-production` application rests on at a head whose
+/// definedness no written sentence states ([`rests_on_load_reading`]).
+pub(crate) const ANYWHERE_PRODUCTION_IS_VALUE: ParameterReading = ParameterReading {
+    parameter: OpenPoint::ANYWHERE_PRODUCTION_VALUE.parameter,
+    reading: IS_VALUE,
+};
+/// kk:t464-total-attribute-alone's reading `states-nothing`: `total{}()` without `function{}()`
+/// states nothing of a symbol's applications. It is not the registry's default (`at-least-one`);
+/// krust takes it because it is the weakest reading, common to every other.
+pub(crate) const TOTAL_ALONE_STATES_NOTHING: ParameterReading = ParameterReading {
+    parameter: OpenPoint::TOTAL_ATTRIBUTE_MEANING.parameter,
+    reading: "states-nothing",
+};
+/// kk:t493-injective-attribute-alone's reading `attribute-only`: `injective{}()` states nothing
+/// of a symbol's applications, in particular not the functional pattern ∃y. σ(x̄) = y (exactly
+/// one value at every argument) that the registry's default `unique-output` states. krust takes
+/// it because it is the weakest reading, common to every other, and the load records it for every
+/// injective symbol not otherwise known to have exactly one value
+/// (`definition::load_readings`). Beside a function role krust does not read `injective{}()` as
+/// injectivity either (`term::SymbolAttributes::head_role`): that is the alternative
+/// `injectivity-axiom`, so no application of a declared function is decomposed or refuted by
+/// its arguments on the attribute (orchestrator ruling 2026-11-27).
+pub(crate) const INJECTIVE_ALONE_ATTRIBUTE_ONLY: ParameterReading = ParameterReading {
+    parameter: OpenPoint::INJECTIVE_ATTRIBUTE_MEANING.parameter,
+    reading: "attribute-only",
+};
+/// kk:t442-float-nonpositive-format-field's reading `productions`: a zero field names a format
+/// of the literal syntax, of which the value at a zero field is to be a datum; the value at a
+/// zero or a negative field is as `rest` leaves it.
+pub(crate) const PRODUCTIONS: &str = "productions";
+/// kk:t442-float-nonpositive-format-field's reading `prose-form`: a field that is not positive
+/// names no format, and the value there is as `rest` leaves it.
+pub(crate) const PROSE_FORM: &str = "prose-form";
 /// kk:t143-float-special-operands' reading `abs-positive-zero` (point abs-zero): `absFloat` of
 /// either zero is the datum without its sign, the positive zero of the operand's format.
 pub(crate) const ABS_POSITIVE_ZERO: &str = "abs-positive-zero";
@@ -494,8 +581,10 @@ fn registry_reading(point: OpenPoint, stated: bool) -> Option<&'static str> {
     }
 }
 
-/// Every parameter of KCore's registry, `kcore/open-points.toml`, in its order (as of KCore's
-/// `q-reg-open` at c4159639b).
+/// Every parameter of KCore's registry, `kcore/open-points.toml`, in its order, the last three
+/// `total-attribute-meaning` (kk:t464-total-attribute-alone), `injective-attribute-meaning`
+/// (kk:t493-injective-attribute-alone) and `anywhere-production-value`
+/// (kk:t491-anywhere-production-value), all decided.
 pub const PARAMETERS: &[Parameter] = &[
     Parameter {
         name: "rule-blocks-with-undefined-result",
@@ -619,17 +708,69 @@ pub const PARAMETERS: &[Parameter] = &[
         name: "equation-nonexecutable-beside-owise",
         entry: "kk:t214-eq-nonexec-owise",
         point: None,
-        readings: &["in-order", "outside-order"],
-        kind: RowKind::Choice,
-        choice: Choice::Undecided,
+        readings: &[IN_ORDER, "outside-order"],
+        kind: RowKind::Departure {
+            columns: &[
+                Column {
+                    source: "text",
+                    outcome: "unsettled",
+                    relation: Some("unsettled"),
+                    evidence: Some("krs/semantics/kore/texts/t214-eq-nonexec-owise/entry.toml:14"),
+                    mutant: None,
+                },
+                Column {
+                    source: "kompile",
+                    outcome: "outside-order",
+                    relation: Some("departs"),
+                    evidence: Some("krs/semantics/kore/texts/t214-eq-nonexec-owise/entry.toml:40"),
+                    mutant: Some("outside-order"),
+                },
+                Column::unmeasured("haskell"),
+                Column::unmeasured("llvm"),
+                Column::unmeasured("krust"),
+            ],
+        },
+        choice: Choice::Default(IN_ORDER),
     },
     Parameter {
         name: "function-application-without-equation",
         entry: "kk:t13-fn-no-equation",
         point: None,
-        readings: &["closure-none", "any-member", "rest"],
-        kind: RowKind::Choice,
-        choice: Choice::Undecided,
+        readings: &["closure-none", "any-member", REST],
+        kind: RowKind::Departure {
+            columns: &[
+                Column {
+                    source: "text",
+                    outcome: "unsettled",
+                    relation: Some("unsettled"),
+                    evidence: Some("krs/semantics/kore/texts/t13-fn-no-equation/entry.toml:13"),
+                    mutant: None,
+                },
+                Column {
+                    source: "kompile",
+                    outcome: "the emitted equations leave the uncovered application's value open",
+                    relation: Some("agrees"),
+                    evidence: Some("krs/semantics/kore/texts/t13-fn-no-equation/entry.toml:105"),
+                    mutant: None,
+                },
+                Column {
+                    source: "haskell",
+                    outcome: "on c11, b(half(3)) if half(3) is defined",
+                    relation: Some("agrees"),
+                    evidence: Some("krs/semantics/kore/cases/c11-fn-no-equation/entry.toml:107"),
+                    mutant: None,
+                },
+                Column {
+                    source: "llvm",
+                    outcome: "abort-on-uncovered",
+                    relation: Some("departs"),
+                    evidence: Some("krs/semantics/kore/cases/c11-fn-no-equation/entry.toml:112"),
+                    mutant: Some("abort-on-uncovered"),
+                },
+                Column::unmeasured("krust"),
+            ],
+        },
+        choice: Choice::Default(REST),
     },
     Parameter {
         name: "start-counter",
@@ -689,17 +830,17 @@ pub const PARAMETERS: &[Parameter] = &[
         name: "bytes-negative-start",
         entry: "kk:t447-replaceat-memset-negative-start",
         point: None,
-        readings: &["no-value", "rest"],
+        readings: &[NO_VALUE, REST],
         kind: RowKind::Choice,
-        choice: Choice::Undecided,
+        choice: Choice::Default(NO_VALUE),
     },
     Parameter {
         name: "replaceat-empty-off-range",
         entry: "kk:t448-replaceat-empty-off-range",
         point: None,
-        readings: &["letter", "description", "rest"],
+        readings: &["letter", "description", REST],
         kind: RowKind::Choice,
-        choice: Choice::Undecided,
+        choice: Choice::Default(REST),
     },
     Parameter {
         name: "rangemap-off-domain",
@@ -809,6 +950,34 @@ pub const PARAMETERS: &[Parameter] = &[
         readings: &["letter", "description", "rest"],
         kind: RowKind::Choice,
         choice: Choice::Default("description"),
+    },
+    Parameter {
+        name: "total-attribute-meaning",
+        entry: "kk:t464-total-attribute-alone",
+        point: None,
+        readings: &["at-least-one", TOTAL_ALONE_STATES_NOTHING.reading],
+        kind: RowKind::Choice,
+        choice: Choice::Default("at-least-one"),
+    },
+    Parameter {
+        name: "injective-attribute-meaning",
+        entry: "kk:t493-injective-attribute-alone",
+        point: None,
+        readings: &[
+            INJECTIVE_ALONE_ATTRIBUTE_ONLY.reading,
+            "injectivity-axiom",
+            "unique-output",
+        ],
+        kind: RowKind::Choice,
+        choice: Choice::Default("unique-output"),
+    },
+    Parameter {
+        name: "anywhere-production-value",
+        entry: "kk:t491-anywhere-production-value",
+        point: None,
+        readings: &[IS_VALUE, "may-denote-nothing"],
+        kind: RowKind::Choice,
+        choice: Choice::Default(IS_VALUE),
     },
     Parameter {
         name: "float-abs-zero",
@@ -1061,16 +1230,17 @@ pub struct ExploreGap {
 /// Why an assigned reading gives a step no answer ([`ExploreGap`]).
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum GapCause {
-    /// The reading names no value at the instance (`rest`, `some-value`, or a reading that
-    /// leaves the instance as `rest` does): a run cannot go on with one unnamed value as if it
-    /// were the answer. A symbolic evaluator over every value the entry admits there would
-    /// answer it; krust has none yet.
+    /// The reading states a value at the instance but names none (`some-value`,
+    /// `empty-some-value`): a run cannot go on with one unnamed value as if it were the answer.
+    /// A symbolic evaluator over every value the entry admits there would answer it; krust has
+    /// none yet. `rest` states nothing at its instances beyond what holds under every
+    /// interpretation, so work that leaves the instance unevaluated or undecided (a hook's
+    /// application left unevaluated, a set left with its `\ceil` opaque, a match left
+    /// undecided, an open region's condition left opaque) answers it and notes no gap; a
+    /// reading that states no value (`no-value`) is computed, `\bottom`, and is no gap either.
     NamesNoValue,
     /// The step's code computes another reading of the parameter, or none, at this instance.
     NotComputed,
-    /// The reading gives no value at an application whose symbol the definition declares
-    /// `total`, which excludes the reading there (`builtin::at_open_point`'s total guard).
-    ExcludedByTotal,
 }
 
 /// The readings of the innermost open [`ReadingScope`]: its mode, whether a step depending on a
@@ -1079,6 +1249,10 @@ pub enum GapCause {
 struct Record {
     mode: ReadingMode,
     answers_open: bool,
+    /// The mode of the innermost run's scope this scope is, or is opened inside: its own mode
+    /// for a run's scope, the enclosing run's for a withholding one, `None` for withholding work
+    /// no run encloses (the load). Read only by [`rests_on_load_reading`].
+    run: Option<ReadingMode>,
     used: BTreeSet<ParameterReading>,
     /// The first point at which the work inside stopped, taking no reading ([`Answer::Open`]).
     opened: Option<OpenPoint>,
@@ -1117,6 +1291,7 @@ impl ReadingScope {
         Self::open(Record {
             mode,
             answers_open: true,
+            run: Some(mode),
             used: BTreeSet::new(),
             opened: None,
             needed: None,
@@ -1130,15 +1305,31 @@ impl ReadingScope {
     /// match's work): it takes no reading, and a point it meets is withheld undecided
     /// ([`Answer::Withhold`]), as outside every scope.
     pub fn withholding() -> Self {
+        let run = SCOPE.with_borrow(|scope| scope.as_ref().and_then(|record| record.run));
         Self::open(Record {
             mode: ReadingMode::Strict,
             answers_open: false,
+            run,
             used: BTreeSet::new(),
             opened: None,
             needed: None,
             gaps: BTreeSet::new(),
             request_literals_read: false,
         })
+    }
+
+    /// A [`Self::withholding`] scope for work whose answers are facts of a definition, kept
+    /// past whatever run it happens to be computed in (the load, its critical-pair check): it
+    /// answers as with no run around it, whatever scope it is opened in, so a load reading it
+    /// rests on is answered by, and marked, as at any other load ([`rests_on_load_reading`]).
+    pub(crate) fn withholding_outside_runs() -> Self {
+        let scope = Self::withholding();
+        SCOPE.with_borrow_mut(|scope| {
+            if let Some(record) = scope {
+                record.run = None;
+            }
+        });
+        scope
     }
 
     fn open(record: Record) -> Self {
@@ -1212,20 +1403,23 @@ pub enum RequestAnswer<T> {
     Open(OpenPoint),
 }
 
-/// Run `action`, the work of a request that is no run (a simplification, an implication), in
-/// reading mode `mode`, as a run is: `request_literals` are the out-of-range machine-integer
-/// literals the request holds as written (`definition::RequestLiterals`, collected by
-/// admitting its patterns `for_execution`). In default mode the request reads them as their
-/// residue, records the reading, and its admissions inside `action` take them; equations
+/// Run `action`, the work of a request that is no run (a simplification, an implication) over
+/// `definition`, in reading mode `mode`, as a run is: `request_literals` are the out-of-range
+/// machine-integer literals the request holds as written (`definition::RequestLiterals`,
+/// collected by admitting its patterns `for_execution`). In default mode the request reads them
+/// as their residue, records the reading, and its admissions inside `action` take them; equations
 /// holding such literals are taken with the residue too. In strict mode a request holding one
 /// stops without running `action`, taking no reading of its literals, and so does one whose
-/// work stopped at a step depending on a parameter.
+/// work stopped at a step depending on a parameter. The readings `definition`'s load rests on
+/// are the request's too ([`take_load_readings`]).
 pub fn read_request<T>(
     mode: ReadingMode,
+    definition: &crate::definition::BackendDefinition,
     request_literals: &[std::sync::Arc<str>],
     action: impl FnOnce() -> T,
 ) -> RequestAnswer<T> {
     let scope = ReadingScope::enter(mode);
+    take_load_readings(definition.load_readings());
     if !crate::literal::note_request_literals(request_literals) {
         return RequestAnswer::Open(OpenPoint::MINT_LITERAL_OUT_OF_RANGE);
     }
@@ -1260,6 +1454,211 @@ pub(crate) fn request_literals_read() -> bool {
 pub(crate) fn reading_free<R>(action: impl FnOnce() -> R) -> R {
     let _withholding = ReadingScope::withholding();
     action()
+}
+
+/// Take, in the innermost scope, the readings `readings` that a definition's load rests on
+/// ([`crate::definition::BackendDefinition::load_readings`]), and give back those taken: every
+/// answer over the definition may rest on what its load decided under them, so a run takes them
+/// before its first step, on every path, as it takes its request's own out-of-range literals.
+/// It is coarse: a run that never meets an application the reading decides still records it.
+///
+/// - Default mode takes each and records it in the scope: the registry's default, or a reading
+///   weaker than the default that only withholds ([`load_reading_withholds_only`]).
+/// - An Explore scope that assigns the reading takes it as default mode does; one that assigns
+///   the parameter another reading records a gap ([`GapCause::NotComputed`]): the load computed
+///   its verdicts under the default only, so the run's ends are not the assignment's.
+/// - Strict mode, an Explore scope that does not assign the parameter, a withholding scope and
+///   no scope take none and stop nowhere here. A strict or Explore run stops instead, or needs
+///   the parameter, at each step that rests on the reading ([`rests_on_load_reading`]): a
+///   run-time use of the discharge the reading decides, or a step by a rule whose definedness
+///   the load discharged through it. A run that meets neither is not affected by the reading.
+///
+/// Neither a stop nor an answered point is counted here ([`answered`]): the readings are taken
+/// before any work of the run, so no cache of its work compares across them.
+pub(crate) fn take_load_readings(readings: &[ParameterReading]) -> Vec<ParameterReading> {
+    if readings.is_empty() {
+        return Vec::new();
+    }
+    SCOPE.with_borrow_mut(|scope| {
+        let Some(record) = scope else {
+            return Vec::new();
+        };
+        let mut taken = Vec::new();
+        for reading in readings {
+            let point = OpenPoint {
+                parameter: reading.parameter,
+            };
+            let takes = match record.mode {
+                ReadingMode::Default => {
+                    record.answers_open
+                        && (point.parameter().choice.admits(reading.reading)
+                            || load_reading_withholds_only(*reading))
+                }
+                ReadingMode::Explore(assignment) => match assignment.reading(reading.parameter) {
+                    Some(assigned) if assigned == reading.reading => true,
+                    Some(assigned) => {
+                        record.gaps.insert(ExploreGap {
+                            point,
+                            reading: assigned,
+                            cause: GapCause::NotComputed,
+                        });
+                        false
+                    }
+                    None => false,
+                },
+                ReadingMode::Strict => false,
+            };
+            if takes {
+                record.used.insert(*reading);
+                taken.push(*reading);
+            }
+        }
+        taken
+    })
+}
+
+/// Whether `reading`, a reading a definition's load records, only withholds: the weakest reading
+/// of its entry, common ground of every other, so no verdict of the load or step of a run is
+/// decided by it. These are `kk:t464-total-attribute-alone#states-nothing`
+/// ([`TOTAL_ALONE_STATES_NOTHING`]) and `kk:t493-injective-attribute-alone#attribute-only`
+/// ([`INJECTIVE_ALONE_ATTRIBUTE_ONLY`]), each weaker than its row's default.
+///
+/// This is the one place that decides how a run treats such a reading:
+///
+/// - A default-mode run takes it, though the registry's choice does not admit it, and records it
+///   on every answer ([`take_load_readings`]): krust's answers over the definition are those of
+///   the weakest reading, and the record says so.
+/// - A strict run takes none and halts nowhere for it (orchestrator ruling 2026-11-27): nothing
+///   is discharged by a reading that states nothing, so there is no site where a step rests on
+///   it, and [`rests_on_load_reading`] is never asked of it. The load still records it
+///   ([`crate::definition::BackendDefinition::load_readings`]), in every mode.
+/// - An Explore run that assigns it takes it; one that assigns another reading of the row
+///   records a gap; one that does not assign the row needs nothing, as in strict mode.
+///
+/// A stronger reading krust may take later (ticket krust-total-alone-at-least-one, which would
+/// read `total{}()` alone as `at-least-one`) discharges definedness by it, and so must bring its
+/// halts at the sites that use it, through [`rests_on_load_reading`], and leave this list.
+pub(crate) fn load_reading_withholds_only(reading: ParameterReading) -> bool {
+    reading == TOTAL_ALONE_STATES_NOTHING || reading == INJECTIVE_ALONE_ATTRIBUTE_ONLY
+}
+
+/// [`take_load_readings`], noting each reading taken as a fact of the paths
+/// ([`crate::path_facts::PathFact::ParameterReading`]): called inside the collection of a run's
+/// initial state, whose diagnostics every leaf of the state's paths inherits.
+pub(crate) fn note_load_readings(readings: &[ParameterReading]) {
+    for reading in take_load_readings(readings) {
+        crate::path_facts::note(crate::path_facts::PathFact::ParameterReading(reading));
+    }
+}
+
+thread_local! {
+    /// How often work on this thread rested on a reading of a definition's load
+    /// ([`rests_on_load_reading`]): the times it answered by the reading, and the times it
+    /// counted that as an answered point ([`answered`]) outside a run's scope.
+    static RESTED: std::cell::Cell<(u64, u64)> = const { std::cell::Cell::new((0, 0)) };
+}
+
+/// Whether work at a place that the reading `reading` of a definition's load decides
+/// ([`crate::definition::BackendDefinition::load_readings`]) answers by it, and so rests on it.
+/// The one such place today is the definedness discharge of an irreducible `value-production`
+/// application at a head whose definedness no written sentence states
+/// (`BackendDefinition::irreducible_application_is_defined`, [`ANYWHERE_PRODUCTION_IS_VALUE`]);
+/// a step by a rule whose definedness the load discharged through it asks too, since the step
+/// rests on that discharge.
+///
+/// - A default-mode run's scope answers by it and records nothing more: the run took the
+///   reading before its first step ([`take_load_readings`]), so every answer of the run already
+///   names it.
+/// - A strict or Explore run's scope answers as at any other point of the registry ([`answer`]):
+///   strict mode stops there, taking no reading (the `open(<parameter>)` halt, which a rule
+///   attempt reports as its own, `rewrite::apply`); an Explore scope that does not assign the
+///   parameter stops and records it as needed, one that assigns the reading takes it, and one
+///   that assigns another reading records a gap and does not answer by it.
+/// - A withholding scope inside a strict or Explore run answers as that run's scope does (the
+///   scope carries the run's mode, `Record::run`): inside a strict run the work does not rest
+///   on the reading, so what it concludes holds in every reading, and it stops there, naming
+///   the parameter, as the run would; inside an Explore run that does not assign the parameter
+///   it stops and records it as needed, one that assigns the reading answers by it, and one
+///   that assigns another records a gap. Each counts as an answered point ([`answered`]), so
+///   that no cache serves work done inside one run's mode to another's.
+/// - No scope, the load's, and a withholding scope no run encloses or a default-mode run
+///   encloses answer by it. The load computes its verdicts under the default reading and marks
+///   each rule whose discharge rested on it ([`RestedMark`]), which a run reads at each step by
+///   that rule.
+///
+/// Outside a run's scope the answer counts as an answered point ([`answered`]), so that no
+/// cache keeps work that rested on it and serves it to work the load would then not see rest
+/// on it; [`RestedMark::answered_otherwise`] tells those counts apart from other points'.
+pub(crate) fn rests_on_load_reading(reading: ParameterReading) -> bool {
+    debug_assert!(
+        !load_reading_withholds_only(reading),
+        "{reading:?} withholds only: no work rests on it"
+    );
+    let point = OpenPoint {
+        parameter: reading.parameter,
+    };
+    let scope = SCOPE.with_borrow(|scope| {
+        scope
+            .as_ref()
+            .map(|record| (record.answers_open, record.run))
+    });
+    let rests = match scope {
+        Some((true, Some(ReadingMode::Default))) => true,
+        Some((true, _)) => answer(point, &[reading]) == Answer::Read,
+        // A withholding scope inside a strict or Explore run answers as the run does: what it
+        // concludes holds in every reading only if it does not rest on this one.
+        Some((false, Some(run @ (ReadingMode::Strict | ReadingMode::Explore(_))))) => {
+            ANSWERED.set(ANSWERED.get().wrapping_add(1));
+            let answer = SCOPE.with_borrow_mut(|scope| {
+                let record = scope.as_mut().expect("the scope just read");
+                answer_in(record, run, true, point, true, &[reading])
+            });
+            answer == Answer::Read
+        }
+        Some((false, Some(ReadingMode::Default) | None)) | None => {
+            ANSWERED.set(ANSWERED.get().wrapping_add(1));
+            let (rested, answered) = RESTED.get();
+            RESTED.set((rested, answered.wrapping_add(1)));
+            true
+        }
+    };
+    if rests {
+        let (rested, answered) = RESTED.get();
+        RESTED.set((rested.wrapping_add(1), answered));
+    }
+    rests
+}
+
+/// A mark of the answers on this thread so far, and of how many of them rested on a reading of
+/// a definition's load ([`rested_mark`], [`rests_on_load_reading`]): the load's discharge of a
+/// rule's definedness reads one around each rule.
+pub(crate) struct RestedMark {
+    rested: (u64, u64),
+    answered: u64,
+}
+
+/// A mark of the answers on this thread so far ([`RestedMark`]).
+pub(crate) fn rested_mark() -> RestedMark {
+    RestedMark {
+        rested: RESTED.get(),
+        answered: ANSWERED.get(),
+    }
+}
+
+impl RestedMark {
+    /// Whether work since the mark answered by a reading of a definition's load.
+    pub(crate) fn rested(&self) -> bool {
+        RESTED.get().0 != self.rested.0
+    }
+
+    /// Whether work since the mark answered a point other than by resting on a reading of a
+    /// definition's load ([`answered`]): the load withholds a rule's discharge during which
+    /// one was, and not one that only rested on its own reading, which it marks instead.
+    pub(crate) fn answered_otherwise(&self) -> bool {
+        let answered = ANSWERED.get().wrapping_sub(self.answered);
+        let rested = RESTED.get().1.wrapping_sub(self.rested.1);
+        answered != rested
+    }
 }
 
 /// The mode of the innermost open [`ReadingScope`] on this thread, `None` when none is open.
@@ -1303,7 +1702,12 @@ pub(crate) fn note_gap(point: OpenPoint, cause: GapCause) {
 
 /// The readings of the registry's entries whose statement names no value where they speak, but
 /// each interpretation's own one: work cannot go on with one unnamed value as if it were the
-/// answer ([`GapCause::NamesNoValue`]).
+/// answer ([`GapCause::NamesNoValue`]). Work that takes `rest` and leaves the instance
+/// unevaluated or undecided notes no gap, and calls nothing here: that residual is `rest`'s
+/// answer (`builtin`'s `answered_at_open_point`, `definedness`'s `repeat_reading_stated`,
+/// `matching`'s `repeat_matches_nothing`, `simplify`'s repeated set and open region). `rest`
+/// stays listed for work that meets it and cannot leave it so. `some-value` and
+/// `empty-some-value` state a value, which such a residual, of unknown definedness, does not.
 const UNNAMED_VALUE_READINGS: &[&str] = &[REST, "some-value", "empty-some-value"];
 
 /// Note that work at `point` that takes the reading the innermost scope's Explore assignment
@@ -1505,26 +1909,77 @@ pub(crate) fn decides_symbolically(point: OpenPoint, readings: &[Option<&'static
 }
 
 /// Note that work met a point whose answer there holds in every reading of its parameter, so it
-/// neither takes a reading nor stops (an evaluation that reads only an application's
-/// definedness, where every reading gives it a value: `builtin`'s `member_order`). It still
+/// neither takes a reading nor stops: an evaluation that reads only an application's
+/// definedness where every reading the instance admits gives it a value
+/// (`builtin`'s `definedness_holds_in_every_reading`: [`some_reading_gives_no_value`] is false,
+/// or the symbol is declared `total`), or a symbolic decider's weaker statement that holds in
+/// every reading (`definedness`'s `repeat_reading_stated` under `dedup`). It still
 /// counts as an answered point ([`answered`]), so that no cache keeps the work's result and
 /// serves it to work that reads the value, which must take a reading or stop there.
 pub(crate) fn holds_in_every_reading() {
     ANSWERED.set(ANSWERED.get().wrapping_add(1));
 }
 
+/// The points of an application at which every reading of the parameter's entry gives the
+/// application a value, as each reading's statement says ([`some_reading_gives_no_value`]).
+/// Each entry cites the readings of its point in the catalogue
+/// (`krs/semantics/kore/texts/<entry>/entry.toml`) and the sentence that makes each valued.
+///
+/// The list is kept by hand. Its replacement is the catalogue's closed `value` field on each
+/// reading at a hook's point (node READVALUE), one of `some`, `none`, `some-or-none` and
+/// `not-a-value`, stating the reading's own claim (a written `total` is not folded in). A mirror
+/// test will then check this list against that field for each krust [`OpenPoint`]: a point
+/// belongs here exactly where none of its parameter's readings is `none` or `some-or-none`; a
+/// parameter whose readings are all `not-a-value` is outside the rule.
+const VALUED_IN_EVERY_READING: &[OpenPoint] = &[
+    // t451-collection-member-order/entry.toml: `value-order` (:60-62) gives the least member
+    // and the increasing listing; `least-first` and `greatest-first` (:66-68, :72-74) and
+    // `values-per-key` and `values-once` (:78-80, :84-86) name a member, an order or a
+    // multiplicity and leave the rest "as rest leaves them"; `rest` (:90-92): "in each
+    // interpretation choice of a collection with two or more members is one of its members,
+    // the same at every occurrence; Set2List, keys_list and values list in an order the
+    // interpretation gives". A collection of two or more items has a member and a listing in
+    // every reading; they differ only in which.
+    OpenPoint::COLLECTION_MEMBER_ORDER,
+    // t143-float-special-operands/entry.toml, point abs-zero: `abs-positive-zero` (:121-124)
+    // gives "the positive zero of the operand's format", `keeps-zero` (:128-131) "each zero
+    // itself", and `rest` (:114-117, points abs-zero among them): "in each interpretation each
+    // such point takes some value, or for /Float none" (no point of absFloat is /Float's).
+    OpenPoint::FLOAT_ABS_ZERO,
+    // t143-float-special-operands/entry.toml, point neg-zero: `neg-flip-zero` (:149-152) gives
+    // "the zero of the other sign", `neg-keeps-zero` (:156-159) "the zero itself", and `rest`
+    // (:114-117, points neg-zero among them): "in each interpretation each such point takes
+    // some value, or for /Float none".
+    OpenPoint::FLOAT_NEG_ZERO,
+    // t445-bytes2int-empty/entry.toml: `zero` (:69-71) "an array of no byte represents 0", and
+    // `rest` (:75-77): "Bytes2Int is total, so in each interpretation Bytes2Int(.Bytes, E, S)
+    // is some integer".
+    OpenPoint::BYTES_TO_INT_EMPTY,
+];
+
+/// Whether some reading of `point`'s entry leaves the application at the point with no value:
+/// a reading that states none (`no-value`, `letter` at kk:t448-replaceat-empty-off-range,
+/// `empty-no-value`, `hook-carries`), or a `rest` under which an interpretation may give none
+/// ("some value or none"). This decides whether work that reads only the application's
+/// definedness (an operand a decided `#if` discards) depends on the parameter: application is
+/// pointwise, so an argument that denotes nothing makes every strict application over it
+/// denote nothing, and the result's definedness rests on whether the operand has a value at
+/// all, which differs between the readings exactly where one of them gives none. True at every
+/// point but those of [`VALUED_IN_EVERY_READING`], so that a point not examined is read as one
+/// whose definedness the parameter decides: it records a reading (or stops) rather than
+/// conclude silently.
+pub(crate) fn some_reading_gives_no_value(point: OpenPoint) -> bool {
+    !VALUED_IN_EVERY_READING.contains(&point)
+}
+
 fn answer_decided(point: OpenPoint, decided: bool, readings: &[ParameterReading]) -> Answer {
     ANSWERED.set(ANSWERED.get().wrapping_add(1));
     let answer = SCOPE.with_borrow_mut(|scope| match scope {
-        Some(record) if matches!(record.mode, ReadingMode::Explore(_)) => {
-            explore_answer(record, point, readings)
+        Some(record) => {
+            let (mode, answers_open) = (record.mode, record.answers_open);
+            answer_in(record, mode, answers_open, point, decided, readings)
         }
-        Some(record) if decided && record.mode == ReadingMode::Default => {
-            record.used.extend(readings.iter().copied());
-            Answer::Read
-        }
-        Some(record) if record.answers_open => stop(record, point),
-        _ => Answer::Withhold,
+        None => Answer::Withhold,
     });
     if answer == Answer::Read {
         for reading in readings {
@@ -1534,6 +1989,28 @@ fn answer_decided(point: OpenPoint, decided: bool, readings: &[ParameterReading]
     answer
 }
 
+/// How work recorded in `record` answers `point` as a scope of `mode` that stops at a point
+/// (`answers_open`) or withholds it would ([`answer_decided`]): `record`'s own mode, or, for a
+/// withholding scope inside a run, the run's ([`rests_on_load_reading`]).
+fn answer_in(
+    record: &mut Record,
+    mode: ReadingMode,
+    answers_open: bool,
+    point: OpenPoint,
+    decided: bool,
+    readings: &[ParameterReading],
+) -> Answer {
+    match mode {
+        ReadingMode::Explore(assignment) => explore_answer(record, assignment, point, readings),
+        ReadingMode::Default if decided => {
+            record.used.extend(readings.iter().copied());
+            Answer::Read
+        }
+        ReadingMode::Default | ReadingMode::Strict if answers_open => stop(record, point),
+        ReadingMode::Default | ReadingMode::Strict => Answer::Withhold,
+    }
+}
+
 /// A stop of the work in `record` at `point`, taking no reading ([`Answer::Open`]).
 fn stop(record: &mut Record, point: OpenPoint) -> Answer {
     record.opened = record.opened.or(Some(point));
@@ -1541,7 +2018,8 @@ fn stop(record: &mut Record, point: OpenPoint) -> Answer {
     Answer::Open
 }
 
-/// How work in the Explore scope `record` answers `point`, where it would take `readings`: the
+/// How work recorded in `record`, read under the Explore assignment `assignment` (`record`'s
+/// own, or its enclosing run's), answers `point`, where it would take `readings`: the
 /// parameters it depends on are `point`'s and those of `readings`.
 ///
 /// - One of them unassigned: the work stops there as in strict mode, and the first such is
@@ -1552,10 +2030,12 @@ fn stop(record: &mut Record, point: OpenPoint) -> Answer {
 ///   work's code computes another reading there, or none): a gap, and the work takes none and
 ///   leaves the point undecided ([`Answer::Withhold`]), as work that must hold in every reading
 ///   does.
-fn explore_answer(record: &mut Record, point: OpenPoint, readings: &[ParameterReading]) -> Answer {
-    let ReadingMode::Explore(assignment) = record.mode else {
-        unreachable!("an Explore scope's record");
-    };
+fn explore_answer(
+    record: &mut Record,
+    assignment: &Assignment,
+    point: OpenPoint,
+    readings: &[ParameterReading],
+) -> Answer {
     let parameters = std::iter::once(point.parameter)
         .chain(readings.iter().map(|reading| reading.parameter))
         .collect::<Vec<_>>();
@@ -1618,6 +2098,44 @@ mod tests {
         reading: SMALLER_PRIORITY,
     };
 
+    /// `Choice::admits`, over choices built here (no shipped row): a default admits its one
+    /// reading and no other reading of the entry nor any non-reading; a policy admits exactly
+    /// its picks, not an entry reading it does not pick; an undecided parameter admits none of
+    /// its own readings and no other string.
+    #[test]
+    fn a_choice_admits_exactly_the_readings_it_chooses() {
+        let default = Choice::Default("first");
+        assert!(default.admits("first"));
+        assert!(!default.admits("second"));
+        assert!(!default.admits("no-such-reading"));
+        assert!(!default.admits(""));
+
+        let policy = Choice::Policy {
+            name: "some-policy",
+            picks: &["first", "second"],
+        };
+        assert!(policy.admits("first"));
+        assert!(policy.admits("second"));
+        assert!(!policy.admits("third"));
+        assert!(!policy.admits("some-policy"));
+        assert!(!policy.admits(""));
+
+        let undecided = Parameter {
+            name: "some-parameter",
+            entry: "kk:some-entry",
+            point: None,
+            readings: &["first", "second", "third"],
+            kind: RowKind::Choice,
+            choice: Choice::Undecided,
+        };
+        for reading in undecided.readings {
+            assert!(!undecided.choice.admits(reading), "{reading}");
+        }
+        for other in ["no-such-reading", "some-parameter", ""] {
+            assert!(!undecided.choice.admits(other), "{other}");
+        }
+    }
+
     #[test]
     fn a_step_takes_a_reading_in_default_mode_only_and_the_scope_records_it() {
         assert!(!takes_readings(
@@ -1644,13 +2162,22 @@ mod tests {
         assert_eq!(current(), None);
     }
 
+    /// A point where the step names no reading (`None`, a reading no choice gives) is open in
+    /// both modes and records nothing: the stop that strict mode and hypothesis runs rely on.
+    /// The contrast is the parameter's default read as a reading, as `builtin::bytes` gives it at
+    /// replaceat-empty-off-range, where a default-mode run records `rest` (moved: `builtin::bytes`
+    /// gave `None` there, so a default-mode run stopped; rest: recorded).
     #[test]
-    fn an_undecided_parameter_is_open_in_both_modes() {
-        let _scope = ReadingScope::enter(ReadingMode::Default);
-        let point = OpenPoint {
-            parameter: "function-application-without-equation",
-        };
-        assert!(!takes_readings(point, &[]));
+    fn a_point_read_by_no_reading_is_open_in_both_modes() {
+        let point = OpenPoint::REPLACEAT_EMPTY_OFF_RANGE;
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let scope = ReadingScope::enter(mode);
+            assert_eq!(answer_readings(point, &[None]), Answer::Open, "{mode:?}");
+            assert_eq!(scope.readings(), [], "{mode:?}");
+        }
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        assert_eq!(answer_readings(point, &[Some(REST)]), Answer::Read);
+        assert_eq!(scope.readings(), [ParameterReading::of(point, REST)]);
     }
 
     fn explore(assignment: &[(&str, &str)]) -> ReadingMode {
@@ -1810,14 +2337,15 @@ mod tests {
         assert_eq!((scope.needed(), scope.readings()), (None, vec![]));
     }
 
-    /// An undecided parameter is read under an assignment where the step computes its reading,
-    /// and a step that computes none (no readings) is a gap there.
+    /// A parameter is read under an assignment where the step computes its reading, and a step
+    /// that computes none (no readings) is a gap there; unassigned, it is needed, whatever its
+    /// registry choice gives.
     #[test]
-    fn an_undecided_parameter_is_read_or_a_gap_under_an_assignment() {
+    fn a_parameter_is_read_or_a_gap_under_an_assignment() {
         let point = OpenPoint::BYTES_NEGATIVE_START;
         let empty = ReadingScope::enter(explore(&[]));
-        assert_eq!(chosen_reading(point, false), None);
-        assert_eq!(answer_readings(point, &[None]), Answer::Open);
+        assert_eq!(chosen_reading(point, false), Some(NO_VALUE));
+        assert_eq!(answer_readings(point, &[Some(NO_VALUE)]), Answer::Open);
         assert_eq!(empty.needed(), Some(point));
         drop(empty);
         let scope = ReadingScope::enter(explore(&[("bytes-negative-start", NO_VALUE)]));
@@ -1881,6 +2409,129 @@ mod tests {
                 (OpenPoint::LIST_OFF_RANGE, GapCause::NotComputed),
             ]
         );
+    }
+
+    /// Work resting on a reading of a definition's load answers by it outside a run (the load),
+    /// where it is marked apart from other answered points, and in a default run, which took it
+    /// before its first step and records nothing more. A strict run stops there; an Explore run
+    /// needs it unassigned, takes it assigned, and records a gap under the mutant.
+    #[test]
+    fn work_resting_on_a_load_reading_answers_by_the_scope_it_runs_in() {
+        let point = OpenPoint::ANYWHERE_PRODUCTION_VALUE;
+        let reading = ANYWHERE_PRODUCTION_IS_VALUE;
+
+        let mark = rested_mark();
+        assert!(rests_on_load_reading(reading));
+        assert!(mark.rested());
+        assert!(
+            !mark.answered_otherwise(),
+            "the load's mark is no other point"
+        );
+        let other = rested_mark();
+        let _ = answer(OpenPoint::INT_POW_NEGATIVE, &[]);
+        assert!(!other.rested());
+        assert!(
+            other.answered_otherwise(),
+            "another point withholds the discharge"
+        );
+        {
+            let _withholding = ReadingScope::withholding();
+            let mark = rested_mark();
+            assert!(rests_on_load_reading(reading));
+            assert!(mark.rested() && !mark.answered_otherwise());
+        }
+
+        {
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            assert!(rests_on_load_reading(reading));
+            assert_eq!((scope.opened(), scope.readings()), (None, vec![]));
+        }
+        {
+            let scope = ReadingScope::enter(ReadingMode::Strict);
+            let before = stops();
+            assert!(!rests_on_load_reading(reading));
+            assert_eq!(scope.opened(), Some(point));
+            assert_eq!(stopped_since(&before), Some(point));
+        }
+        {
+            let scope = ReadingScope::enter(explore(&[]));
+            assert!(!rests_on_load_reading(reading));
+            assert_eq!((scope.opened(), scope.needed()), (Some(point), Some(point)));
+        }
+        {
+            let scope = ReadingScope::enter(explore(&[(point.parameter, IS_VALUE)]));
+            assert!(rests_on_load_reading(reading));
+            assert_eq!((scope.needed(), scope.readings()), (None, vec![reading]));
+        }
+        {
+            let scope = ReadingScope::enter(explore(&[(point.parameter, "may-denote-nothing")]));
+            assert!(!rests_on_load_reading(reading));
+            assert_eq!(
+                (scope.opened(), scope.needed(), scope.readings()),
+                (None, None, vec![])
+            );
+            assert_eq!(
+                scope.gaps(),
+                [ExploreGap {
+                    point,
+                    reading: "may-denote-nothing",
+                    cause: GapCause::NotComputed,
+                }]
+            );
+        }
+    }
+
+    /// A withholding scope answers as the run around it does: inside a strict run it does not
+    /// rest on the reading and stops, naming the parameter on the run's record once dropped;
+    /// inside an Explore run without the parameter it needs it; inside a default run, nested
+    /// twice, it rests on it and counts as the load's mark does, as it does with no run around
+    /// it. Each answer counts as an answered point.
+    #[test]
+    fn a_withholding_scope_answers_a_load_reading_as_the_run_around_it() {
+        let point = OpenPoint::ANYWHERE_PRODUCTION_VALUE;
+        let reading = ANYWHERE_PRODUCTION_IS_VALUE;
+        {
+            let scope = ReadingScope::enter(ReadingMode::Strict);
+            let before = stops();
+            let answered_before = answered();
+            {
+                let _withholding = ReadingScope::withholding();
+                let _inner = ReadingScope::withholding();
+                assert!(!rests_on_load_reading(reading));
+            }
+            assert_ne!(answered(), answered_before);
+            assert_eq!(stopped_since(&before), Some(point));
+            assert_eq!((scope.opened(), scope.readings()), (Some(point), vec![]));
+        }
+        {
+            let scope = ReadingScope::enter(explore(&[]));
+            {
+                let _withholding = ReadingScope::withholding();
+                assert!(!rests_on_load_reading(reading));
+            }
+            assert_eq!(scope.needed(), Some(point));
+        }
+        {
+            let scope = ReadingScope::enter(explore(&[(point.parameter, IS_VALUE)]));
+            {
+                let _withholding = ReadingScope::withholding();
+                assert!(rests_on_load_reading(reading));
+            }
+            assert_eq!((scope.opened(), scope.needed()), (None, None));
+        }
+        {
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            let before = stops();
+            {
+                let _withholding = ReadingScope::withholding();
+                let _inner = ReadingScope::withholding();
+                let mark = rested_mark();
+                assert!(rests_on_load_reading(reading));
+                assert!(mark.rested() && !mark.answered_otherwise());
+            }
+            assert_eq!(stopped_since(&before), None);
+            assert_eq!(scope.opened(), None);
+        }
     }
 
     /// A reading of a parameter of an entry of one point is cited `kk:<dir>#<reading>`; one of

@@ -1,5 +1,6 @@
 id = "t399-inj-coherence-convention"
 kind = "text"
+family = "sorts"
 subject = "What grounds injection coherence along subsort chains, inj{B,C}(inj{A,B}(x)) = inj{A,C}(x) for A < B < C, in a KORE text: the prelude's triangle axiom (module INJ), which carries simplification{}(), the attribute kk:t217-simp-ens reads as making a sentence a claim; or the K text's account of subsorts. Whether the prelude's axiom is a sentence because it is the prelude's and not an author's, a claim, or neither (an open point); and the class of what grounds coherence."
 rests_on = ["kk:t298-inj-triangle-chains", "kk:t217-simp-ens"]
 

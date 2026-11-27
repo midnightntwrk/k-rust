@@ -31,8 +31,8 @@ theorem notPatternHook_of_collPat {f : Sym} (h : c.isCollPat f = true) :
 
 mutual
   /-- A pattern that denotes v under σ reads as v under σ. -/
-  theorem patEval_complete (hc : MatchCtxO c) {σ : Subst} : ∀ {p : Term} {v : GroundTerm},
-      PatVal c σ p v → patEval c σ p = some v
+  theorem patEval_complete (hc : MatchCtxO c) {σ : Subst} {rows : List CellCollection.Row} : ∀ {p : Term} {v : GroundTerm},
+      PatValAt c rows σ p v → patEval c σ p rows = some v
     | _, _, .var h => by simpa [patEval] using h
     | _, _, .dv => rfl
     | _, _, .ctor hk hs => by
@@ -57,8 +57,8 @@ mutual
         | false => rfl
         | true => rw [c.isOvl_of_collPat h] at ho; cases ho
       simp only [patEval, patEvals_complete hc hs, hct, hph, hcp, ho, hv, Bool.false_eq_true, ↓reduceIte]
-  theorem patEvals_complete (hc : MatchCtxO c) {σ : Subst} : ∀ {ps : List Term} {vs : List GroundTerm},
-      PatVals c σ ps vs → patEvals c σ ps = some vs
+  theorem patEvals_complete (hc : MatchCtxO c) {σ : Subst} {rows : List CellCollection.Row} : ∀ {ps : List Term} {vs : List GroundTerm},
+      PatValsAt c rows σ ps vs → patEvals c σ ps rows = some vs
     | _, _, .nil => rfl
     | _, _, .cons h hs => by simp only [patEvals, patEval_complete hc h, patEvals_complete hc hs]
 end

@@ -136,7 +136,7 @@ abbrev xBG : EVar := tblG.ev (evarKey (binderB c vsC).kore)
 
 /-- The last clause's right side `true ∧ (false = true)`. -/
 def BNG : P := sAnd (altPC c tblG vsC (litT true, [.equals Srt.bool (litT true) notX]))
-  (tr ⟨tblG, []⟩ (reqPat (srtOf c Srt.bool) (some (Term.kore c vsC (Parse.boolT false)))))
+  (tr ⟨tblG, []⟩ (reqPat c (srtOf c Srt.bool) (some (Term.kore c vsC (Parse.boolT false)))))
 
 /-- `Γ`'s items for f: the three clauses' equations, over the sentence's guards, variable of R and
 application of f, with the premises `clauseQC` and `lastBQC`. -/

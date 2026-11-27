@@ -149,10 +149,10 @@ example (c : Semantics) (z a0 a1 : KoreAML.Var) (r : Rule) (s : Srt) (hex : r.ex
     (hpre : r.pre = .top) (hpost : r.post = .or (.mem s (.var 0) (.var 1)) (.mem s (.var 0) (.var 2))) :
     rulePattern c [z, a0, a1] r =
       .rewrites (srtOf c topCellSort)
-        (.and (srtOf c topCellSort) [Term.kore c [z, a0, a1] r.lhs, reqPat (srtOf c topCellSort) (r.req.map (Term.kore c [z, a0, a1]))])
+        (.and (srtOf c topCellSort) [Term.kore c [z, a0, a1] r.lhs, reqPat c (srtOf c topCellSort) (r.req.map (Term.kore c [z, a0, a1]))])
         (.exist (srtOf c topCellSort) z.kore
           (.and (srtOf c topCellSort) [Term.kore c [z, a0, a1] r.rhs,
-            .and (srtOf c topCellSort) [reqPat (srtOf c topCellSort) (r.ens.map (Term.kore c [z, a0, a1])),
+            .and (srtOf c topCellSort) [reqPat c (srtOf c topCellSort) (r.ens.map (Term.kore c [z, a0, a1])),
               .or (srtOf c topCellSort)
                 [.in (srtOf c s) (srtOf c topCellSort) (.var (.evar z.kore)) (.var (.evar a0.kore)),
                  .in (srtOf c s) (srtOf c topCellSort) (.var (.evar z.kore)) (.var (.evar a1.kore))]]])) := by

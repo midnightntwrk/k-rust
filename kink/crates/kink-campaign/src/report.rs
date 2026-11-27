@@ -22,7 +22,7 @@ use serde_json::{Value, json};
 /// The campaign report's format version. A report is read across builds (replay, kink-corpus
 /// resume and its summary refuse one of another version), so bump it whenever the report's
 /// shape or what a member means changes. Its history is in git.
-pub const CAMPAIGN_REPORT_VERSION: u64 = 6;
+pub const CAMPAIGN_REPORT_VERSION: u64 = 7;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CampaignReport {

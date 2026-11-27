@@ -1,0 +1,34 @@
+# The end the native kore.k must give the control c262-strslice-replace-values (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C262-STRSLICE-REPLACE-VALUES"
+argument = '''
+The text: a sort T declared with hook{}("STRING.String"); rpf and rpa declared with
+hook{}("STRING.replaceFirst") and hook{}("STRING.replaceAll") at (T, T, T) : T, each function{}()
+and total{}(); constants go and c of four arguments at T; the one-value axioms of go and of every
+c-term; the apart axiom \not(\and(go, c(X0, X1, X2, X3))); and the one rewrite axiom
+go => c(rpf("abab", "ab", "x"), rpa("abab", "ab", "x"), rpa("aaa", "aa", "b"), rpf("abc", "d",
+"x")). The run starts at go. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)): T is
+String's domain by its sort hook, and each symbol passes t405 (2)'s test at the sorts K's text
+states its hook at, (String, String, String) : String (domains.md:1852, 1854).
+The values. Each needle is not empty, and each findString the equations apply is at index 0 of a
+non-empty haystack, inside kk:t172-find-out-of-range's stated domain (1763-1765).
+- rpf("abab", "ab", "x") = "xab". replaceFirst replaces exactly one occurrence, the first
+  (1843-1845); by its equation (1901-1903) it is substrString("abab", 0, 0) +String "x" +String
+  substrString("abab", 2, 4): the empty range at (0, 0) of a non-empty string is "" under every
+  reading of kk:t171-substr-empty-range (its edge empty ranges), and (2, 4) is a valid range, "ab".
+- rpa("abab", "ab", "x") = "xx". replaceAll is replace at countAllOccurrences's count (1917), which
+  is 2 by its equations (1896-1899: the occurrence at 0, then one in "ab", then none in ""); replace
+  at 2 (1911-1916) replaces the occurrence at 0 and, in the rest "ab", the one at 0 again, the rest
+  after it being "": "x" +String "x" +String "".
+- rpa("aaa", "aa", "b") = "ba". The count is 1 (the equations count left to right without overlap:
+  the occurrence at 0, then none in "a"), and replace at 1 gives "b" +String "a".
+- rpf("abc", "d", "x") = "abc": "d" occurs in "abc" nowhere, findString("abc", "d", 0) = -1, and the
+  second equation (1904-1905) gives the haystack.
+So go steps to c("xab", "xx", "ba", "abc"), a c-term, which no rule rewrites: the end is that one
+final (kk:t06-final-configuration).
+'''
+
+[[end]]
+finals = ['Lblc{}(\dv{SortT{}}("xab"), \dv{SortT{}}("xx"), \dv{SortT{}}("ba"), \dv{SortT{}}("abc"))']

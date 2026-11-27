@@ -65,4 +65,11 @@ bad_column absolute-path reg-evidence "{ $agree, evidence = \"$PWD/test/kkids.py
 bad_column bad-line reg-evidence "{ $agree, evidence = \"kcore/open-points.toml:zero\" }"
 bad_column missing-mutant reg-mutant "{ source = \"text\", outcome = \"abort\", relation = \"departs\", $evidence }"
 
+# rest is the decision's reserved outcome (a8, 2026-11-28): a departure may decide it with no [[reading]] of
+# that name, by default or as a pick; any other row may not.
+row rest-depart 'status = "decided"' 'default = "rest"' 'kind = "depart"' "columns = [$departure]"
+row rest-pick 'status = "decided"' 'policy = "by-instance"' 'picks = ["chosen", "rest"]' 'kind = "depart"' "columns = [$departure]"
+row rest-plain 'status = "decided"' 'default = "rest"'
+printf 'reg-default\tkk:sample#rest\tregistry.toml:rest-plain\n' >> "$expected"
+
 python3 -I test/kkids.py "$scratch" "$registry" /dev/null "$expected"

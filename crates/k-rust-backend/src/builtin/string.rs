@@ -9,8 +9,8 @@ use k_rust_kore::kore::string::LiteralEncoding;
 use k_rust_kore::names::BuiltinSort;
 
 use super::{
-    BuiltinResult, DeclarationFacts, HookResult, UnsupportedHookReason, bool_term, expect_arity,
-    int_term, read_int,
+    BuiltinResult, DeclarationFacts, HookResult, Stated, UnsupportedHookReason, bool_term,
+    expect_arity, int_term, read_int,
 };
 use crate::{
     choice_sampling,
@@ -212,7 +212,11 @@ fn characters_in_range(
     let reading = crate::open_point::chosen_reading(point, false);
     super::at_open_point(point, &[reading], at, || {
         (reading? == crate::open_point::CHARACTERS_IN_RANGE)
-            .then(|| BuiltinResult::Value(string_term(code_points(value, start, end))))
+            .then(|| {
+                Stated::Answer(BuiltinResult::Value(string_term(code_points(
+                    value, start, end,
+                ))))
+            })
     })
 }
 
@@ -252,7 +256,7 @@ fn empty_at_open_point(
 ) -> HookResult<BuiltinResult> {
     let reading = crate::open_point::chosen_reading(point, false);
     super::at_open_point(point, &[reading], at, || {
-        (reading? == empty).then(|| BuiltinResult::Value(string_term("")))
+        (reading? == empty).then(|| Stated::Answer(BuiltinResult::Value(string_term(""))))
     })
 }
 
@@ -335,6 +339,7 @@ fn empty_needle(operation: &str, needle: &Term) -> Option<BuiltinResult> {
     read_string(needle).is_some_and(str::is_empty).then(|| {
         BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
             defined: false,
+            defined_at_defined_arguments: false,
             detail: format!(
                 "{operation} with an empty needle: the domains.md equations give count = 1 + count"
             ),
@@ -458,7 +463,9 @@ fn past_end(at: &Term) -> HookResult<BuiltinResult> {
     let point = OpenPoint::FIND_PAST_END;
     let reading = crate::open_point::chosen_reading(point, false);
     super::at_open_point(point, &[reading], at, || match reading? {
-        NOT_FOUND => Some(BuiltinResult::Value(int_term(BigInt::from(-1)))),
+        NOT_FOUND => Some(Stated::Answer(BuiltinResult::Value(int_term(BigInt::from(
+            -1,
+        ))))),
         _ => None,
     })
 }
@@ -479,8 +486,9 @@ fn negative_index(haystack: &str, needle: &str, at: &Term) -> HookResult<Builtin
         _ => None,
     };
     super::at_open_point(point, &[reading], at, || match reading? {
-        FROM_START => from_start.map(|found| BuiltinResult::Value(int_term(BigInt::from(found)))),
-        NO_VALUE => Some(BuiltinResult::Bottom(Undefinedness::Stated)),
+        FROM_START => from_start
+            .map(|found| Stated::Answer(BuiltinResult::Value(int_term(BigInt::from(found))))),
+        NO_VALUE => Some(Stated::Answer(BuiltinResult::Bottom(Undefinedness::Stated))),
         _ => None,
     })
 }
@@ -609,9 +617,12 @@ fn int_to_string(arguments: &[Term]) -> HookResult<BuiltinResult> {
 /// excludes `no-value`, and the application is a defined value left unevaluated, taking no
 /// reading (`super::at_open_point`).
 fn off_the_characters(at: &Term) -> HookResult<BuiltinResult> {
+    // `some-value` states a value it does not name (t174-chr-off-range/entry.toml:39), a gap
+    // under Explore; no reading states nothing here.
     super::absent_at_open_point(
         crate::open_point::OpenPoint::CHR_ORD_OFF_RANGE,
         crate::open_point::NO_VALUE,
+        &[],
         at,
     )
 }
@@ -637,6 +648,7 @@ fn chr(arguments: &[Term]) -> HookResult<BuiltinResult> {
         || {
             BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
                 defined: false,
+                defined_at_defined_arguments: false,
                 detail: format!(
                     "chrChar({value}): a surrogate code point, which K's string syntax writes \
                      and KORE's string literals cannot"
@@ -720,8 +732,10 @@ fn string_to_token(arguments: &[Term], declaration: Declaration<'_>) -> HookResu
                 ),
                 // The declaration is `total`: the application has a value of the result sort in
                 // every model of the definition, which only leaves open which one, so its
-                // `\ceil` holds.
+                // `\ceil` holds. Its one argument is a literal here (`read_string` above), so
+                // every argument is defined: no residual argument reaches this site.
                 defined: true,
+                defined_at_defined_arguments: true,
                 point: None,
             })
         } else {
@@ -1131,7 +1145,10 @@ mod tests {
                 assert!(
                     matches!(
                         in_mode(mode, || {
-                            let _application = crate::builtin::Application::enter(true);
+                            let _application = crate::builtin::Application::enter(
+                                true,
+                                std::slice::from_ref(&argument),
+                            );
                             super::evaluate(hook, std::slice::from_ref(&argument), total)
                         }),
                         Ok((
@@ -1360,9 +1377,11 @@ mod tests {
                     REST,
                     &BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
                         detail: format!(
-                            "the application is at the open point {point}, read by no reading"
+                            "the application is at the open point {point}, whose value no \
+                             reading taken here gives"
                         ),
                         defined: false,
+                        defined_at_defined_arguments: false,
                         point: Some(point),
                     }),
                     find("STRING.find", start),

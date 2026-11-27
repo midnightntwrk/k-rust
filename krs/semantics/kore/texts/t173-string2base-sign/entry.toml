@@ -1,6 +1,7 @@
 id = "t173-string2base-sign"
 kind = "text"
-subject = 'String2Base of a string with a sign, here String2Base("-10", 2), and String2Base at a radix outside 2 to 36.'
+family = "strings"
+subject = 'String2Base of a string with a sign, here String2Base("-10", 2), and String2Base at a radix outside 2 to 36, here String2Base("1", 1) and String2Base("1", 37).'
 retro = ["ST4"]
 
 [text]
@@ -8,10 +9,20 @@ declaration = { source = "builtin-module", locator = "k-distribution/include/kfr
 kompile = "not-run"
 
 [ruling]
-status = "unsettled"
+status = "settled"
+form = "hook-value"
+hook = "STRING.string2base"
+statement = '''On the reach premise, that the parenthetical of domains.md:1820-1822 ("a nonempty sequence of digits optionally prefixed by a sign") reaches the radix conversions with the radix's digits in place of base ten's, String2Base reads an optional sign before the digits: String2Base("-10", 2) = -2. At a radix outside 2 to 36 String2Base has no value: String2Base("1", 1) and String2Base("1", 37) denote nothing.'''
+points = [
+  { at = "String2Base(\"-10\", 2)", value = "-2" },
+  { at = "String2Base(\"1\", 1)", value = "no value" },
+  { at = "String2Base(\"1\", 37)", value = "no value" },
+]
 reason = '''
-What is stated. The radix can be anywhere between 2 and 36, with the digits 0 to N-1 for a radix up to 10 and the first N-10 letters beyond, of either case (domains.md:1825-1829). String2Int reads the syntax of INT, a nonempty sequence of digits optionally prefixed by a sign (1820-1822). String2Base is not total (1837). At a radix outside 2 to 36 nothing is stated.
-Where the readings part. The radix sentence names the digits and does not mention a sign; the sentence before it gives String2Int a sign. Whether String2Base reads a sign is not said.'''
+(1) What is stated. The radix can be anywhere between 2 and 36, with the digits 0 to N-1 for a radix up to 10 and the first N-10 letters beyond, of either case (domains.md:1825-1829). String2Int reads the syntax of INT, a nonempty sequence of digits optionally prefixed by a sign (1820-1822). String2Base is not total (1837). The prelude's note on the functions that are not total says that they "are not defined on all possible input values. When you invoke such a function on an undefined input, the behavior is undefined" (14-16), and the sentence after it says that an interpreter generated from the text "may crash" there (16-17). Where a sentence places an input outside a function's domain, by saying the function is undefined there or by stating a domain the input falls outside, 14-15 say the function is "not defined" there, which reads as no value; a value at an undefined input contradicts "not defined". 16-17, "the behavior is undefined" and an interpreter generated from the text "may crash", loosen what an implementation must do: they promise no outcome, so they read as a value no more than as the application staying unevaluated, and they ground no reading of their own. The choice left to each interpretation is so no reading of the text at such an input; it is only what a decision gives where readings disagree (a8, 2026-11-28). Where no sentence places the input inside or outside the domain, the text is silent, and silence grounds no reading (the owner's ruling, through a8, 2026-11-28): a reading needs a sentence that reads that way. An alternative no sentence reads is no reading of the entry: it is a probe.
+(2) The point string2base-sign, String2Base("-10", 2). The radix sentences name the digits that "will be used" at each radix (1826-1828) and do not mention a sign; the sentence before them gives String2Int a sign (1820-1822). A sign is no digit, and the sentence of 1820-1822 itself tells the two apart: INT's syntax is "a nonempty sequence of digits optionally prefixed by a sign", the sign standing beside the digits and not among them. So a sentence that names the digits of a radix places a digit or a letter outside the radix's set outside the domain (kk:t466-string-int-conversions-off-syntax, the point string2base-off-digits), and states nothing of a sign before the digits: it does not place "-10" outside String2Base's domain. The first paragraph speaks of "a `String` and an `Int`" (1820), and the radix paragraph opens "You can also convert between a `String` and an `Int` in a particular radix" (1825); neither says whether the first paragraph's syntax, with its sign, reaches the conversions the second introduces with "also". Read as reaching them, "-10" is the sign followed by the digits of 2 in radix 2, inside the domain, and String2Base("-10", 2) = -2. Read as the paragraph of the conversion in base ten alone, no sentence places "-10" inside or outside String2Base's domain: there the text is silent, and silence grounds no reading. No sentence reads as no value at a signed string, or as an integer other than the signed one, so neither is a reading; no sentence places "-10" outside String2Base's domain, so the note of 14-17 does not speak there. So the signed value is the point's one text reading, and the point is settled on the reach premise: the parenthetical of 1820-1822 carried into the radix paragraph, with the radix's digits (1826-1828) in place of the digits of base ten. kk:t466-string-int-conversions-off-syntax's points base2string-negative and string2base-empty are settled on the same premise. It mirrors that entry's point base2string-negative, whether Base2String writes a sign.
+(3) The point string2base-radix-off-range, String2Base("1", 1) and String2Base("1", 37). "This radix can be anywhere between 2 and 36" (1826) is said of both conversions (1825): it states the radix domain, and the radixes 1 and 37 fall outside it. The digit sentences are said of 2 <= N <= 10 and 11 <= N <= 36 (1826-1828), and no sentence names digits elsewhere. No #False is written. So 14-15's "not defined" speaks there and reads as no value, and 16-17 ground no other reading ((1)): String2Base has no value at the two radixes, the point's one text reading, as at kk:t466-string-int-conversions-off-syntax's point base2string-radix-off-range, Base2String at the same radixes under the same sentence.
+(4) So both points are settled in the text column: the signed value at string2base-sign, on the reach premise of (2), and no value at string2base-radix-off-range. The alternatives no sentence reads are no readings, and are probes: no value and an unnamed integer at string2base-sign, and some value at string2base-radix-off-range.'''
 
 [[ruling.basis]]
 source = "domains"
@@ -28,14 +39,15 @@ source = "builtin-module"
 locator = "k-distribution/include/kframework/builtin/domains.md:1837 (K 7.1.337)"
 quote = "syntax Int ::= String2Base ( String , base: Int ) [function, hook(STRING.string2base)]"
 
-[[reading]]
-name = "signed"
-statement = "String2Base reads an optional sign before the digits, as String2Int does."
-answer = 'String2Base("-10", 2) = -2'
-consequence = "Base2String and String2Base are inverse on negative numbers too."
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:14-17 (K 7.1.337)"
+quote = "Note that some functions in the K prelude functions are not total, that is, they are not defined on all possible input values. When you invoke such a function on an undefined input, the behavior is undefined. In particular, when this happens, interpreters generated by the K LLVM backend may crash."
 
-[[reading]]
-name = "rest"
-statement = "String2Base reads the digits of the radix only, a sign being no digit: at a string with a sign nothing is stated, and in each interpretation String2Base takes some value there or none (it is not total)."
-answer = 'String2Base("-10", 2) is what each interpretation gives: -2, another integer, or none'
-consequence = "A consumer may compute String2Base only on strings of digits."
+[[note]]
+implementation = "haskell"
+text = '''Behaviour at string2base-sign (an observation, outside the reason: the owner's ruling via a8, 2026-11-28). Source read: haskell-backend/kore/src/Kore/Builtin/String.hs (the copy at ad54c7a5, release 0.1.155-1). readWithBase (:319-333) reads a leading - and negates, or skips a leading +, before the digits, so String2Base("-10", 2) = -2. At a radix outside 2 to 36 the evaluator gives no result and leaves the application unreduced (:313), which is no evidence for any reading. KCore's evidence table (2026-11-28) also cites tests in kore/test/Test/Kore/Builtin/String.hs ("-42" in bases 10, 8 and 16); not re-read here. Run (KCore's HOOKPROBE batch, 2026-11-28, q-hookprobe 63e52f7ad4, kore-exec 0.1.155 under K 7.1.337): String2Base("-10", 2) = -2 (case 06).'''
+
+[[note]]
+implementation = "llvm"
+text = '''Behaviour at string2base-sign (an observation, outside the reason: the owner's ruling via a8, 2026-11-28). Source read: k/llvm-backend/src/main/native/llvm-backend (v0.1.140, f02284f, the pin of K 7.1.337, per KCore's evidence table), runtime/strings/strings.cpp:214-235. The hook strips a leading + only and hands the rest, - included, to GMP's mpz_init_set_str, which reads a leading - (inferred, GMP not read), so String2Base("-10", 2) = -2. KCore's evidence table cites the unit test string2base("-10", 16) = -16 (unittests/runtime-strings/stringtest.cpp:447); not re-read here. Run (KCore's HOOKPROBE batch, 2026-11-28, q-hookprobe 63e52f7ad4, llvm-backend 0.1.140 under K 7.1.337): String2Base("-10", 2) = -2 (case 06).'''

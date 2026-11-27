@@ -1,0 +1,11 @@
+[]
+module C172-NOMODEL-T409-PAIR
+  sort SortS{} []
+  // e and c carry constructor{}(); c also carries unit{}(e()): the two symbols of S (c170's text)
+  symbol Lble{}() : SortS{} [constructor{}()]
+  symbol Lblc{}(SortS{}, SortS{}) : SortS{} [constructor{}(), unit{}(Lble{}())]
+  // r1: e steps to e with priority{}("-1"), a priority attribute that is no non-negative numeral
+  axiom{} \rewrites{SortS{}} (Lble{}(), Lble{}()) [priority{}("-1")]
+  // r2: e steps to e with no priority mark (50): the pair at S where t409's point bears
+  axiom{} \rewrites{SortS{}} (Lble{}(), Lble{}()) []
+endmodule []

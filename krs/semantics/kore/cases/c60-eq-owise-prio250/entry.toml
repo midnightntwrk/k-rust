@@ -1,5 +1,6 @@
 id = "c60-eq-owise-prio250"
 kind = "case"
+family = "priority"
 subject = "An equation of priority 250 beside an [owise] equation: which of the two gives f(3)."
 rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t11-eq-applies", "kk:t12-eq-priority-owise", "kk:t211-eq-owise-prio250", "kk:t244-eq-many-valued-no-functional", "kk:t397-functional-attribute-alone", "kk:t405-hook-attribute", "kk:t439-kompiled-start"]
 

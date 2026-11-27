@@ -8967,7 +8967,19 @@ mod kink_tier {
     /// `1.0 -Float 1.0` (+0.0 by `fp.sub`) where they converted `Int2Float(0, 53, 11)`, whose sign
     /// k-rust marked `float-rounding` until `docs/amendments.md` AM-5 fixed it as +0.0; +0.0 is
     /// the element that conversion picked, so both computations of each row are the elements they
-    /// were, in every model (`t12hook.k`).
+    /// were, in every model (`t12hook.k`). k-rust floatrows (`7d80343976`): that zero, and `nan`'s
+    /// quotients by it (+0.0 over +0.0, and 1.0 over +0.0 for the infinity), read two marked
+    /// points of `kk:t143-float-special-operands`, zero-result-sign (`1.0 -Float 1.0`, class
+    /// `signed-zero`: a zero difference has the value 0, which both zeros have, and only binary64's
+    /// `0.0 -Float 0.0` is given a sign) and zero-divisor (class `outside-domain`), so the `nan`
+    /// and `negzero` baselines were refused (`BaselineOracleFailed`, `implementation-chosen-value`).
+    /// Neither point is the one these rows are named for, which needs only two computations of one
+    /// element, so both now compute by one-format `*Float` and `-Float`, which `fp.mul` and
+    /// `fp.sub` fix: the zero is `1.0 *Float 0.0` (+0.0), the infinity the overflow
+    /// `(1.0 *Float 1.0e200) *Float 1.0e200`, `nan` compares the zero times the infinity with the
+    /// infinity minus itself (one NaN per format), and `negzero` `--Float` of binary64's +0.0,
+    /// which `domains.md` 1554 states is `-0.0` (not the recorded point neg-zero), with
+    /// `+0.0 *Float -1.0`. Each computation is the element it was, in every model.
     #[test]
     #[ignore = "kink"]
     fn audit_vi_t12_hook_only_computations_agree() {
@@ -9629,8 +9641,9 @@ mod kink_tier {
 
     /// R3-ADMIT-FLOAT: k-rust stores every Float domain value as the canonical text of its value,
     /// so a respelled literal is the same element in every rule k-rust applies. On `floatzero.k`
-    /// from `start(1)` (the binary64 +0.0, `1.0 -Float 1.0`), a respelling of `point`'s `0.0` that names the same
-    /// element (`0.00e5`, `0e+00p53x11`) Survives, and one that names another element is killed,
+    /// from `start(1)` (the binary64 +0.0, `1.0 *Float 0.0`), a respelling of `point`'s `0.0`
+    /// that names the same element (`0.00e5`, `0e+00p53x11`) Survives, and one that names another
+    /// element is killed,
     /// because the test's zero takes `pointow` instead. The `0.0f` kill is determined by K's text:
     /// the suffix fixes the format, and `precisionFloat` is a function. The `-0.0` kill rests on
     /// k-rust's reading that a zero literal keeps the sign written (kink's `trust.md`, premise P-F2): K's
@@ -9638,9 +9651,15 @@ mod kink_tier {
     /// GAP K1: the test's zero was `Int2Float(0, 53, 11)` from `start(0)`; no text fixed that
     /// conversion's sign then (both zeros hold the integer 0), so k-rust marked it `float-rounding`
     /// and the baseline was refused, until `docs/amendments.md` AM-5 fixed it as +0.0.
-    /// `start(1)` reaches it as `1.0 -Float 1.0`, which `fp.sub` under
-    /// roundNearestTiesToEven fixes as +0.0 (domains.md 1570), the element k-rust's conversion
-    /// picked: every row compares the same element as before, in every model, so keeps its status.
+    /// `start(1)` then reached it as `1.0 -Float 1.0`, which k-rust floatrows (`7d80343976`)
+    /// marks: point zero-result-sign of `kk:t143-float-special-operands` (class `signed-zero`; a
+    /// zero difference has the value 0, which both zeros have, and only binary64's
+    /// `0.0 -Float 0.0` is given a sign, domains.md 1553), so every baseline was refused again
+    /// (`BaselineOracleFailed`, `implementation-chosen-value`). The point is the comparison of
+    /// spellings by value, which needs only some determined +0.0, so `start(1)` now reaches it as
+    /// `1.0 *Float 0.0`, which `fp.mul` under roundNearestTiesToEven fixes as +0.0 (domains.md
+    /// 1565), the element both earlier routes reached: every row compares the same element as
+    /// before, in every model, so keeps its status.
     /// Every row is measured before the first assertion.
     #[test]
     #[ignore = "kink"]
@@ -9700,7 +9719,7 @@ mod kink_tier {
 
     /// R3-ADMIT-FLOAT fix round 1: the TB-03 routes whose `t12probe.k` rows the census refuses
     /// (that fixture applies `String2Bytes`), on census-free rows of `floatzero.k` that reach their
-    /// values through `Int2Float` of 1 and one-format `/Float` and `-Float`.
+    /// values through `Int2Float` of 1 and one-format `*Float` (since k-rust floatrows).
     /// Each mutant respells a literal to another spelling of the element it names, or writes `==K`
     /// for `==Float` where both sides are one element, so each row runs and Survives, with the
     /// baseline's one comparison agreeing: the signed-zero respelling (F6), the NaN (F8; one NaN
@@ -9709,7 +9728,7 @@ mod kink_tier {
     /// `==K` in a function (V5b). Each route has a control that names another element (`NaNf`, the
     /// binary32 NaN; `-Infinity`; `2.0`) and is killed, so the baseline's test does reach the
     /// literal's rule (F6's control is `float_literal_spellings_are_compared_by_value`'s `0.0f`).
-    /// kink27 GK-0: F8 reaches the NaN as `(1.0 -Float 1.0) /Float (1.0 -Float 1.0)` from
+    /// kink27 GK-0: F8 reached the NaN as `(1.0 -Float 1.0) /Float (1.0 -Float 1.0)` from
     /// `nans(1)` and F9 the infinity as `1.0 /Float (1.0 -Float 1.0)` from `infs(1)`: `Int2Float`
     /// of 1 is the one binary64 element of value 1, and the `smt-hook`s of `-Float` and `/Float`
     /// fix the rest (domains.md 1570, 1566), where the routes went through `rootFloat` of a
@@ -9718,10 +9737,23 @@ mod kink_tier {
     /// rests on one NaN per format (P-F3, which domains.md fixes: the quotient is the NaN `NaN`
     /// names); the F9 control's on the `Infinity` lexeme naming the positive infinity, which
     /// `docs/amendments.md` AM-8 determines (from GAP K3 to A2 it was an open literal, class
-    /// `literal`), not premise P-F1's rounding. GAP K1: F6 reaches its zero as `1.0 -Float 1.0`
+    /// `literal`), not premise P-F1's rounding. GAP K1: F6 reached its zero as `1.0 -Float 1.0`
     /// from `start(1)` (`fp.sub`, +0.0 in every model), where it went through
     /// `Int2Float(0, 53, 11)`, whose sign k-rust marked `float-rounding` until AM-5 fixed it as
-    /// +0.0; +0.0 is the element that conversion picked, so the row keeps its verdict. Every row is
+    /// +0.0; +0.0 is the element that conversion picked, so the row keeps its verdict.
+    /// k-rust floatrows (`7d80343976`) marks two points of `kk:t143-float-special-operands` those
+    /// routes read: zero-result-sign, `1.0 -Float 1.0` (class `signed-zero`: a zero difference has
+    /// the value 0, which both zeros have, and only binary64's `0.0 -Float 0.0` is given a sign),
+    /// and zero-divisor, every quotient by a zero (class `outside-domain`). So the F6, F8 and F9
+    /// baselines, and their controls', read marked values and were refused (`BaselineOracleFailed`,
+    /// `implementation-chosen-value`). None of these rows is named for those points: each needs
+    /// only some determined element, so each now reaches it by one-format `*Float`, which
+    /// `fp.mul` under roundNearestTiesToEven fixes (domains.md 1565): F6's zero as
+    /// `1.0 *Float 0.0` (+0.0), F9's infinity as `(1.0 *Float 1.0e200) *Float 1.0e200` (an
+    /// overflow to the positive infinity, whatever element near 1.0e200 the literal names), and
+    /// F8's NaN as that zero times that infinity (an invalid product). Each is the element the old
+    /// route reached, so every row keeps its verdict, and the F9 control's kill still rests on the
+    /// `Infinity` lexeme (and on `fp.mul`'s overflow, not on P-F1's tie rule). Every row is
     /// measured before the first assertion.
     #[test]
     #[ignore = "kink"]

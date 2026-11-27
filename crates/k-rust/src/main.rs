@@ -920,6 +920,14 @@ struct KrunArgs {
     #[arg(short = 'c', long = "config-var", value_name = "NAME=VALUE")]
     config_vars: Vec<String>,
 
+    /// Set a configuration variable to the contents of a file (for example
+    /// `--config-file INIT=init.txt`), for a value too long for one command-line argument. The
+    /// file's whole contents are the value: its bytes, which must be UTF-8, with nothing trimmed
+    /// or added. The value is parsed as a `-c NAME=VALUE` value is. May be repeated; a name set
+    /// more than once, by this flag or by `-c`, is an error.
+    #[arg(long = "config-file", value_name = "NAME=PATH", value_parser = parse_config_file)]
+    config_files: Vec<ConfigFile>,
+
     /// Match results against this K surface rule-content pattern.
     #[arg(
         long = "pattern",
@@ -1652,6 +1660,7 @@ struct KrunOptions {
     program_file: Option<PathBuf>,
     extra_input: Option<PathBuf>,
     config_vars: Vec<String>,
+    config_files: Vec<ConfigFile>,
     surface_pattern: Option<String>,
     io: Option<bool>,
     output: KrunOutputArg,
@@ -2147,6 +2156,7 @@ impl From<KrunArgs> for KrunOptions {
             program_file,
             extra_input,
             config_vars: arguments.config_vars,
+            config_files: arguments.config_files,
             surface_pattern: arguments.surface_pattern,
             io: arguments.io.map(|io| io == IoArg::On),
             output: arguments.output,
@@ -2933,17 +2943,21 @@ fn krun(options: KrunOptions) -> Result<ExitCode, Box<dyn Error>> {
         if options.surface_pattern.is_some() {
             return Err("--output captured cannot be combined with --pattern".into());
         }
+        let names_io = |name: &str| name.strip_prefix('$').unwrap_or(name) == "IO";
         if options.config_vars.iter().any(|assignment| {
             assignment
                 .split_once('=')
-                .is_some_and(|(name, _)| name.strip_prefix('$').unwrap_or(name) == "IO")
-        }) {
+                .is_some_and(|(name, _)| names_io(name))
+        }) || options.config_files.iter().any(|file| names_io(&file.name))
+        {
             return Err(
-                "--output captured owns the buffered $IO setting and cannot be combined with -c IO=VALUE"
+                "--output captured owns the buffered $IO setting and cannot be combined with -c IO=VALUE or --config-file IO=PATH"
                     .into(),
             );
         }
     }
+    // Read before the definition is loaded, so an unreadable file ends the run first.
+    let config_file_values = read_config_files(&options.config_files)?;
     if io && options.strategy != ExecutionMode::Any {
         return Err(
             "--io on requires --strategy any; console output from alternatives is not combined"
@@ -3150,6 +3164,13 @@ fn krun(options: KrunOptions) -> Result<ExitCode, Box<dyn Error>> {
             .bind(name, source)
             .map_err(krun_configuration_error)?;
     }
+    // A `--config-file` value is bound as a `-c` value is, after every `-c`; a name bound twice,
+    // by either flag, is the assembler's `Duplicate` error whatever the order.
+    for (name, source) in &config_file_values {
+        assembler
+            .bind(name, source)
+            .map_err(krun_configuration_error)?;
+    }
     assembler
         .bind_stream_defaults(io, || {
             if std::io::stdin().is_terminal() {
@@ -3349,12 +3370,58 @@ fn release_at_exit<T>(value: T) {
     std::mem::forget(value);
 }
 
+/// A `--config-file NAME=PATH` argument: the variable `NAME` (with or without its `$`) takes the
+/// contents of the file at `PATH`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct ConfigFile {
+    name: String,
+    path: PathBuf,
+}
+
+/// Split a `--config-file` argument at its first `=`: a name has no `=`, a path may.
+fn parse_config_file(argument: &str) -> Result<ConfigFile, String> {
+    let (name, path) = argument
+        .split_once('=')
+        .ok_or_else(|| format!("expected NAME=PATH, not `{argument}`"))?;
+    Ok(ConfigFile {
+        name: name.to_owned(),
+        path: PathBuf::from(path),
+    })
+}
+
+/// Each `--config-file` variable's name and value: the file's whole contents, which must be
+/// UTF-8, unchanged.
+fn read_config_files(files: &[ConfigFile]) -> Result<Vec<(String, String)>, Box<dyn Error>> {
+    files
+        .iter()
+        .map(|file| {
+            let bytes = fs::read(&file.path).map_err(|error| {
+                format!(
+                    "cannot read configuration file `{}` for `{}`: {error}",
+                    file.path.display(),
+                    file.name
+                )
+            })?;
+            let value = String::from_utf8(bytes).map_err(|error| {
+                format!(
+                    "configuration file `{}` for `{}` is not UTF-8: {}",
+                    file.path.display(),
+                    file.name,
+                    error.utf8_error()
+                )
+            })?;
+            Ok((file.name.clone(), value))
+        })
+        .collect()
+}
+
 /// Phrase a configuration error in terms of krun's arguments: the program argument binds
-/// `$PGM`, and `-c NAME=VALUE` binds every other variable.
+/// `$PGM`, and `-c NAME=VALUE` (or `--config-file NAME=PATH`) binds every other variable.
 fn krun_configuration_error(error: ConfigurationError) -> Box<dyn Error> {
     match error {
         ConfigurationError::ProgramVariable => {
-            "$PGM is supplied by the program argument and cannot be set with -c".into()
+            "$PGM is supplied by the program argument and cannot be set with -c or --config-file"
+                .into()
         }
         ConfigurationError::Missing { names } => format!(
             "{}; pass {}",
@@ -6021,6 +6088,8 @@ mod tests {
             "1 + 2",
             "-c",
             "ENV=.Map",
+            "--config-file",
+            "$STATE=dir/a=b.txt",
             "--io",
             "off",
             "--depth",
@@ -6051,6 +6120,13 @@ mod tests {
         assert_eq!(options.sort, "Exp");
         assert_eq!(options.expression.as_deref(), Some("1 + 2"));
         assert_eq!(options.config_vars, ["ENV=.Map"]);
+        assert_eq!(
+            options.config_files,
+            [ConfigFile {
+                name: "$STATE".to_owned(),
+                path: PathBuf::from("dir/a=b.txt"),
+            }]
+        );
         assert_eq!(options.io, Some(false));
         assert_eq!(options.depth, 42);
         assert_eq!(options.breadth_limit, Some(7));

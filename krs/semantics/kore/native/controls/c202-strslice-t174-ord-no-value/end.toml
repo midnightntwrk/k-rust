@@ -1,0 +1,33 @@
+# The end the native kore.k must give the control c202-strslice-t174-ord-no-value (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C202-STRSLICE-T174-ORD-NO-VALUE"
+argument = '''
+The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); ord
+declared with hook{}("STRING.ord") at (T) : N, function{}() and no total{}(); constants go and c of
+one argument at N; the one-value axioms of go and of every c-term; the apart axiom
+\not(\and(go, c(X0))); and the one rewrite axiom go => c(ord(\dv{T}("ab"))). The run starts at go.
+No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)): T is String's domain and N Int's
+by their sort hooks, and ord passes t405 (2)'s test at the sorts K's text states STRING.ord at,
+(String) : Int (domains.md:1743).
+The value of ord("ab"). The literal decodes to the string of the code points 97 and 98 (t405 (12);
+kore-syntax.md:17-77), two code points, so no character in the sense of domains.md:1738-1739.
+kk:t174-chr-off-range leaves ordChar there open in the text: neither a value nor its absence is
+stated (its reason). The registry decides the point, parameter chr-ord-off-range, default no-value
+(the entry's [default]): ordChar has no value at a string that is not one code point. kore.k
+computes the decided default in every run (rule t174-ord-no-value). So ord("ab") has no value, and
+c(ord("ab")) denotes nothing (kk:t10-fn-innermost; kk:t07-undefined-initial-term reason (2)).
+The step at go. The rule's left side holds go and its right side has no value:
+kk:t03-applied-rule-blocks's point, which the registry decides (parameter
+rule-blocks-with-undefined-result, default applied-blocks, which kore.k computes in the strict run).
+So the rule applies at go and gives it no successor, go is no final configuration
+(kk:t06-final-configuration; ../SCHEMA.md 2.3), and the end is {}, as at c52-h2-int-pow-negative.
+What this control tells. c201-strslice-t174-chr-no-value pins t174's default at chrChar; this one at
+ordChar, the other rule of the same parameter. Under some-value ord("ab") is an integer no sentence
+names (KK-WAVE0-S2-STR-UNNAMED); under rest the run cannot be run to an end under every
+interpretation (KK-WAVE0-S2-CHR-ORD). Neither is {}.
+'''
+
+[[end]]
+finals = []

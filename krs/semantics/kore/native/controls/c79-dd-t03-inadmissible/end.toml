@@ -6,8 +6,8 @@
 # its readings become admissible or if its end is another.
 module = "C12-T03-FALSE-ENSURES"
 argument = '''
-The strict block: c12's end, open("kk:t03-applied-rule-blocks"), argued in c12's end.toml (the
-text is c12's, byte for byte). The second block:
+The strict block: c12's end, {} (t03's decided default applied-blocks, KDEFAULTS), argued in
+c12's end.toml (the text is c12's, byte for byte). The second block:
 The text is c12-t03-false-ensures's, byte for byte, with its start d. Its `readings` name both of
 kk:t03-applied-rule-blocks's [[reading]]s, which native/READINGS.toml gives the one open point
 t03-applied-rule-blocks. An assignment holds at most one reading per open point (a8 with KCore,
@@ -19,7 +19,8 @@ An id of no row of native/READINGS.toml is refused with the same ticket (READING
 '''
 
 [[end]]
-open = "kk:t03-applied-rule-blocks"
+defaults = {rule-blocks-with-undefined-result = "applied-blocks"}
+finals = []
 
 [[end]]
 readings = ["kk:t03-applied-rule-blocks#applied-blocks", "kk:t03-applied-rule-blocks#undefined-rhs-does-not-block"]

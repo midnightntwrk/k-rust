@@ -100,12 +100,6 @@ pub const EFFECT_ORDER: &str = "effect-order";
 pub const FRESH_ASSOCIATION: &str = "fresh-association";
 /// The chosen class `float-rounding`.
 pub const FLOAT_ROUNDING: &str = "float-rounding";
-/// A symbol declared `total{}()` without `function{}()` or `functional{}()`.
-pub const TOTAL_ATTRIBUTE_MEANING: &str = "total-attribute-meaning";
-/// What `injective{}()` states of a symbol.
-pub const INJECTIVE_ATTRIBUTE_MEANING: &str = "injective-attribute-meaning";
-/// An application of a non-function production under an `anywhere` rule.
-pub const ANYWHERE_PRODUCTION_VALUE: &str = "anywhere-production-value";
 
 /// The READROWS rows KCore's registry does not carry yet. A row leaves this list in the commit
 /// that adds it to [`PARAMETERS`] (the registry mirror), and never comes back: a test fails while
@@ -224,18 +218,6 @@ pub const PENDING_ROWS: &[PendingRow] = &[
         name: FLOAT_ROUNDING,
         point: "Float2Int at a tie",
     },
-    PendingRow {
-        name: TOTAL_ATTRIBUTE_MEANING,
-        point: "a symbol declared total{}() without function{}() or functional{}() facts that give it a value",
-    },
-    PendingRow {
-        name: INJECTIVE_ATTRIBUTE_MEANING,
-        point: "what injective{}() alone states of a symbol: one value at every argument, or distinct values at distinct arguments",
-    },
-    PendingRow {
-        name: ANYWHERE_PRODUCTION_VALUE,
-        point: "an application of a non-function production under an anywhere rule, at arguments with values",
-    },
 ];
 
 /// The pending row named `name`.
@@ -243,12 +225,50 @@ pub fn pending(name: &str) -> Option<&'static PendingRow> {
     PENDING_ROWS.iter().find(|row| row.name == name)
 }
 
-/// Every row of the shared set: the registry's ([`PARAMETERS`]), in its order, then the
-/// pending ones ([`PENDING_ROWS`]).
+/// A registry row whose point is met in krust's K frontend (`crates/k-rust`: the loader, the
+/// token grammar, kompile) and nowhere in the backend's steps, so it is no
+/// [`Parameter`]: no step reads it, no [`crate::open_point::ReadingScope`] records it, and
+/// [`PARAMETERS`], the mirror of what the backend reads, leaves it out. It has a disposition
+/// like every other row of the shared set ([`DISPOSITIONS`]).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct FrontendRow {
+    /// The row's registry name.
+    pub name: &'static str,
+    /// The row's catalogue entry, `kk:<dir>`, as the registry states it.
+    pub entry: &'static str,
+}
+
+/// The registry row of `kk:t434-literal-equal-prec-regex`: a literal token production and a
+/// regex matching it at its whole length, both at one written precedence.
+pub const LITERAL_EQUAL_PREC_REGEX: &str = "literal-equal-prec-regex";
+
+/// The registry rows krust's frontend answers ([`FrontendRow`]), in the registry's order: an
+/// explicit list, never a name pattern. Its source is KRS's frontend index,
+/// `krs/semantics/kore/FRONTEND-TESTS.toml` (branch `kdfrontcov`, not on main yet), whose
+/// entries are the lexer points kompile rejects the texts of, which have no KORE; the
+/// cross-check of this list against that index waits until the index is on main. Until then
+/// `tests/backend/open_points.rs` checks each row here against the registry file and the
+/// catalogue: a registry row with this entry, whose text kompile rejects (`[text] kompile =
+/// "rejects"`, so no KORE of kompile's reaches a backend at the point), and no parameter of
+/// [`PARAMETERS`] shares its entry.
+pub const FRONTEND_ROWS: &[FrontendRow] = &[FrontendRow {
+    name: LITERAL_EQUAL_PREC_REGEX,
+    entry: "kk:t434-literal-equal-prec-regex",
+}];
+
+/// Whether `name` is a frontend row ([`FRONTEND_ROWS`]).
+pub fn is_frontend_row(name: &str) -> bool {
+    FRONTEND_ROWS.iter().any(|row| row.name == name)
+}
+
+/// Every row of the shared set: the registry's that the backend reads ([`PARAMETERS`]), in its
+/// order, then the registry's frontend ones ([`FRONTEND_ROWS`]), then the pending ones
+/// ([`PENDING_ROWS`]).
 pub fn known_rows() -> impl Iterator<Item = &'static str> {
     PARAMETERS
         .iter()
         .map(|parameter| parameter.name)
+        .chain(FRONTEND_ROWS.iter().map(|row| row.name))
         .chain(PENDING_ROWS.iter().map(|row| row.name))
 }
 
@@ -260,8 +280,12 @@ pub fn is_known_row(name: &str) -> bool {
 /// krust's disposition at a row, in the form of the registry's typed `krust` field.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Disposition {
-    /// krust answers the row's point as its decided reading (or its policy's pick), or, at an
-    /// undecided row, takes no reading there in any mode.
+    /// krust answers the row's point as its decided reading (or its policy's pick); at a row
+    /// whose default is `rest`, which names no value, it concludes only what holds under every
+    /// interpretation, recording `rest` where a step reads the point
+    /// (replaceat-empty-off-range) and nothing where no step does
+    /// (function-application-without-equation); at an undecided row, it takes no reading there
+    /// in any mode.
     Follows,
     /// krust refuses the step at the row's point, and the refusal names the row
     /// ([`refusal_rows`]).
@@ -359,6 +383,11 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "literal.rs reads residue and records it (OpenPoint::MINT_LITERAL_OUT_OF_RANGE)",
     ),
     row(
+        "cell-below-its-collection",
+        "weaker",
+        "krust answers the row wherever it builds the one-instance form and withholds elsewhere, contradicting nothing: definition::BackendDefinition::canonical_injection makes inj{C, Y}(c) YItem(c) at a Set or List cell collection and, at a Map one, the binding of the key the definition's one key equation (f(cell(X1, ..., Xn)) = Xi, found by shape) states, and inj{C, T}(c) above Y inj{Y, T} of that collection, wherever the internalizer, the matcher or the unifier builds or meets it; an instance whose key is not computed (a variable, a function application, no key equation or several) keeps its injection, which the matcher, the unifier and match_injection_equality (Withheld: simplify, KEQUAL, definedness) leave open against its collection, and which is not constructor-like (SymbolAttributes::cell_collection_instance), so the context-free truth of an equation (rewrite::predicates::predicate_truth, predicate_root_truth) leaves a ground one open against its collection too, at any depth (every term holding a ground kept injection, a configuration included, is then not constructor-like, so it is not taken as defined, as unequal to another constructor-like term, or as concrete for a rule's concrete/symbolic side condition by the syntactic readings); recording nothing",
+    ),
+    row(
         PRIORITY_NOT_A_NUMERAL,
         "refuses",
         "rule::RuleAttributes::parse refuses at load every axiom whose priority attribute states no decimal numeral of digits only (empty, another string, sort parameters, no argument or several, no string literal), naming this row (AxiomError::PriorityNotANumeral; following unstated is ticket krust-priority-unstated-follows)",
@@ -370,13 +399,13 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     ),
     row(
         "equation-nonexecutable-beside-owise",
-        "follows",
-        "undecided: simplify::scan stops at open(equation-nonexecutable-beside-owise) in every mode (OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE)",
+        "weaker",
+        "simplify::scan reads in-order where an owise equation applies and a non-executable sibling may, records it, and blocks the owise equation, keeping the application unevaluated (OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE); strict mode stops there; the sibling's own value, which in-order gives, is not computed",
     ),
     row(
         "function-application-without-equation",
         "follows",
-        "undecided: a partial application with no equation keeps an opaque definedness obligation the successor carries (definedness.rs, rewrite::apply), taking no reading; a cycle stops with EvaluationCycle",
+        "rest names no value and no answer rests on it: a partial application no equation fixes keeps an opaque definedness obligation the successor carries (definedness.rs, rewrite::apply), which holds under every interpretation, so no reading is taken or recorded and strict mode has no step to stop at; a cycle stops with EvaluationCycle",
     ),
     row(
         "int-pow-negative",
@@ -405,13 +434,13 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     ),
     row(
         "bytes-negative-start",
-        "follows",
-        "undecided: builtin::bytes stops at open(bytes-negative-start) at replaceAtBytes in every mode; memsetBytes is the unsupported-hook refusal naming this row, which takes no reading either",
+        "weaker",
+        "builtin::bytes reads no-value at replaceAtBytes and records it (OpenPoint::BYTES_NEGATIVE_START, absent_at_open_point); memsetBytes has no evaluator and is the unsupported-hook refusal naming this row",
     ),
     row(
         "replaceat-empty-off-range",
         "follows",
-        "undecided: builtin::bytes stops at open(replaceat-empty-off-range) in every mode (OpenPoint::REPLACEAT_EMPTY_OFF_RANGE)",
+        "builtin::bytes reads rest at replaceAtBytes of an empty src off range and records it (OpenPoint::REPLACEAT_EMPTY_OFF_RANGE, empty_off_range): rest names no value, so nothing is computed and the application stays unevaluated with its definedness unknown, which holds under every interpretation; strict mode stops there",
     ),
     row(
         "rangemap-off-domain",
@@ -462,6 +491,21 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "replaceat-end-bound",
         "follows",
         "builtin::bytes reads description and records it (OpenPoint::REPLACEAT_END_BOUND)",
+    ),
+    row(
+        "total-attribute-meaning",
+        "weaker",
+        "definition.rs symbol_attributes reads nothing from total{}() without function{}() (the symbol is SymbolType::Plain, a macro or alias Function(Partial), its definedness owed): states-nothing, weaker than the default at-least-one (ticket krust-total-alone-at-least-one), recorded by BackendDefinition::load_readings wherever such a symbol owes definedness (open_point::TOTAL_ALONE_STATES_NOTHING)",
+    ),
+    row(
+        "injective-attribute-meaning",
+        "weaker",
+        "term.rs SymbolAttributes::head_role reads neither injectivity nor one value from injective{}(): attribute-only, weaker than the default unique-output, recorded by BackendDefinition::load_readings wherever an injective symbol has no exactly-one-value fact (open_point::INJECTIVE_ALONE_ATTRIBUTE_ONLY); no application is decomposed or refuted by its arguments on the attribute, and a match at a non-free head is one instance whose exactness a step withholds (MissingFact::Injectivity)",
+    ),
+    row(
+        "anywhere-production-value",
+        "follows",
+        "BackendDefinition::irreducible_application_is_defined reads is-value, load_readings records it, and a strict run halts where a step rests on it (OpenPoint::ANYWHERE_PRODUCTION_VALUE)",
     ),
     row(
         FLOAT_ABS_ZERO,
@@ -537,6 +581,12 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "find-negative-index",
         "follows",
         "builtin::string reads rest at findString from a negative start, records it and computes nothing: the application stays unevaluated, its definedness unknown (OpenPoint::FIND_NEGATIVE_INDEX, string::negative_index); findChar has no evaluator and reaches it through its domains.md equation",
+    ),
+    // The frontend rows, in FRONTEND_ROWS' order: the site is in crates/k-rust.
+    row(
+        LITERAL_EQUAL_PREC_REGEX,
+        "weaker",
+        "a program parse lexes the token as the literal by literal-first and records the reading on its answer, success or failure (k-rust inner::ProgramParser: ParsedProgram::readings, ProgramParseError::readings); the rule and configuration views, a literal at prec(0) beside the layout (Scanner::halt_at_layout) and the Bison exporter's halting rule still stop lexing at the token, citing kk:t434-literal-equal-prec-regex, and the CLI and the configuration assembler carry no record (ticket krust-frontend-reading-record; tests/frontend_registry_rows.rs)",
     ),
     // The pending rows, in PENDING_ROWS' order.
     row(
@@ -670,38 +720,20 @@ pub const BLOCKED: &[BlockedRow] = &[
         row: "overload-uncovered-arguments",
         problem: "overload-equal, unrecorded: Matcher::resolve_overloads lifts both sides to a common overload (covered arguments equal), and where none lifts matcher_root_policy refutes an overloaded root against a rigid one or another constructor (refutes_roots, refutes_another_symbol; Clash::OverloadFamily, open question Q2), with no open-point check",
     },
-    BlockedRow {
-        row: "cell-below-its-collection",
-        problem: "apart, not the default one-cell-collection, unrecorded: inj{XCell, XCellSet}(c) stays an injection; a rule's collection pattern is refuted against it by term::head::compare_roots (DifferentSymbols) and, under inj into KItem, by Matcher::may_be_injected_from (DifferentSorts)",
-    },
-    // The next three are removed by krust-plain-t491-recorded's land commit, together with their
-    // PENDING_ROWS lines.
-    BlockedRow {
-        row: TOTAL_ATTRIBUTE_MEANING,
-        problem: "states-nothing, not the default at-least-one, unrecorded: definition.rs symbol_attributes reads exactly one value only from functional{}() or from function{}() beside total{}() and makes a symbol with total{}() and no function{}() SymbolType::Plain (a macro or alias one Function(Partial)), so term.rs SymbolAttributes::owes_definedness keeps its \\ceil owed unless a written sentence states one value (StatedSymbolFacts); nothing discharges definedness from total{}() and no open point records it; fixed on krust-plain-t491-recorded",
-    },
-    BlockedRow {
-        row: INJECTIVE_ATTRIBUTE_MEANING,
-        problem: "injectivity-axiom, not the default unique-output, unrecorded: term.rs SymbolAttributes::head_role gives a declared function with injective{}() (no anywhere, no assoc/comm/idem) and a functional{}() injective{}() symbol without function{}() HeadRole::Function { injective: true }, so unification.rs unification_root_policy decomposes f(a) = f(b) into a = b (Decomposition::InjectiveFunction) and matching/mod.rs compares_applications compares them by arguments (is_injective_function); on a plain symbol the attribute reads nothing (SymbolType::Plain), one value is never read from it, and no open point records it; fixed on krust-plain-t491-recorded",
-    },
-    BlockedRow {
-        row: ANYWHERE_PRODUCTION_VALUE,
-        problem: "is-value, the default, but silent and in every reading mode: kompile writes such a production function{}() beside value-production{}() without functional{}() (module_to_kore.rs partial_value_production), definition.rs symbol_attributes makes it partial and no declared function (term.rs head_role: HeadRole::EquationHead), and definedness.rs apply_ceil_equation discharges its \\ceil by BackendDefinition::irreducible_application_is_defined (then value_production_ceil_equations) wherever the simplifier's certificate or instance normality shows no equation reduces it (data_term.rs H2 admits it as a data head on the same marker), elsewhere keeping the \\ceil owed; no open point records it and strict mode does not halt there; fixed on krust-plain-t491-recorded",
-    },
     // Pre-existing behaviour found on main: the default is taken but recorded nowhere, the
     // silent-decision defect, so no disposition fits.
     BlockedRow {
         row: "constructor-term-value-count",
-        problem: "one-value, the default, but silent and in every reading mode: term.rs SymbolAttributes::exactly_one_value is true at every constructor, built in on every route, and no open point records it; to be recorded as a per-definition load reading with krust-plain-t491-recorded's load_readings once that lands (ticket krust-ctor-value-count-load-reading)",
+        problem: "one-value, the default, but silent and in every reading mode: term.rs SymbolAttributes::exactly_one_value is true at every constructor, built in on every route, and no open point records it; to be recorded as a per-definition load reading through the load's recorded readings (definition::load_readings; ticket krust-ctor-value-count-load-reading)",
     },
     // The follows audit: the same defect at four more rows the table listed as follows.
     BlockedRow {
         row: "constructor-attribute-meaning",
-        problem: "constructors-for-sort, the default, but silent and in every reading mode: two free constructors' distinct roots clash in term::head::compare_roots (RootComparison::Distinct), read by matching/mod.rs refutation (matcher_root_policy) and unification.rs unification_root_policy, and in rewrite::step clashes_at_every_instance, so every match, unification and refutation resting on such a clash (a right side's, an ensures' or a binding's definedness, a selector's domain) takes no confusion, built in on every route, and no open point records it; to be recorded as a per-definition load reading with krust-plain-t491-recorded's load_readings once that lands (ticket krust-ctor-value-count-load-reading)",
+        problem: "constructors-for-sort, the default, but silent and in every reading mode: two free constructors' distinct roots clash in term::head::compare_roots (RootComparison::Distinct), read by matching/mod.rs refutation (matcher_root_policy) and unification.rs unification_root_policy, and in rewrite::step clashes_at_every_instance, so every match, unification and refutation resting on such a clash (a right side's, an ensures' or a binding's definedness, a selector's domain) takes no confusion, built in on every route, and no open point records it; to be recorded as a per-definition load reading through the load's recorded readings (definition::load_readings; ticket krust-ctor-value-count-load-reading)",
     },
     BlockedRow {
         row: "functional-attribute-meaning",
-        problem: "functional-axiom, the default, but silent and in every reading mode: definition.rs symbol_attributes reads functional{}() as a total function (SymbolType::Function(Total)), so term.rs SymbolAttributes::exactly_one_value is true and owes_definedness false at every application of a functional symbol, built in on every route, and no open point records it; to be recorded as a per-definition load reading with krust-plain-t491-recorded's load_readings once that lands (ticket krust-ctor-value-count-load-reading)",
+        problem: "functional-axiom, the default, but silent and in every reading mode: definition.rs symbol_attributes reads functional{}() as a total function (SymbolType::Function(Total)), so term.rs SymbolAttributes::exactly_one_value is true and owes_definedness false at every application of a functional symbol, built in on every route, and no open point records it; to be recorded as a per-definition load reading through the load's recorded readings (definition::load_readings; ticket krust-ctor-value-count-load-reading)",
     },
     BlockedRow {
         row: "start-counter",

@@ -1,0 +1,30 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c171-nomodel-t396-unit-near-miss.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c170-nomodel-t396-unit-ctor's, with e carrying no attribute. One sort S; e of no argument;
+#   c of (S, S) to S, which carries constructor{}() and unit{}(e()), the one symbol of S that carries
+#   constructor{}(). No axiom. The start is c(e, e).
+#   The unit law. kk:t100-ctor-unit [ruling.kore] (2)'s convention adds c(K, e()) = K and
+#   c(e(), K) = K, as at c170.
+#   The decided defaults. Under kk:t396-ctor-attribute-alone's constructors-for-sort c is one way (its
+#   no confusion with itself); no other symbol of S carries constructor{}(), so no apart fact is
+#   stated. Under kk:t400-ctor-functional's one-value (parameter constructor-term-value-count) e and c
+#   each have one value at every argument, both being selected by its reader's test.
+#   A model. With c one way and the law, every element of S is e()'s (t396 [ruling.kore] (4), "Where e
+#   does not carry constructor{}()"), and e is one element, so S has one element. S = {0}, e = {0},
+#   c(0, 0) = {0} satisfies the law, c's injectivity and the one values: the theory has a model, and no
+#   fact states a second element of S, so kore.k section 3's no-model check finds none of its three
+#   cases. This is the near miss of c170: one attribute less on e, and a model.
+#   The end. c(e, e) is e by the law (kore.k's unitVal), and no rewrite axiom applies to e, which is
+#   final (kk:t06-final-configuration): the finals e, in every model of the theory under the defaults.
+
+[inputs]
+DEF = { "$file" = "c171-nomodel-t396-unit-near-miss.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C171-NOMODEL-T396-UNIT-NEAR-MISS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lble\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

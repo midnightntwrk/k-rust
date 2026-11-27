@@ -40,7 +40,8 @@
 //! A section is the lines from its `[run]`, `[coverage]`, `[compare]` or `[query]` line to the next such line
 //! (or the end of the file), trailing blank lines aside: it is the command's verdicts rendering
 //! after the record's header ([`crate::verdicts::lock_section`]), so a file only one command has
-//! written is that command's `--output verdicts` (for `run`, without `killed_by`).
+//! written is that command's `--output verdicts` (for a first-kill `run`; a full run's section
+//! states `killed_by` sorted, with its legend, where the rendering lists it in corpus order).
 //!
 //! A command writes its section by a read-modify-write under an exclusive lock of the file's
 //! directory: it reads the file again, keeps the other sections' text, writes the whole file to a
@@ -60,16 +61,51 @@
 //!
 //! The record is also an output: after a run that judged every mutation of its list its section
 //! is rewritten ([`Lock::settle`]), so it states the verdicts of the current inputs. Its text is
-//! the run's verdicts rendering without `killed_by`, so a first-kill run and a full run write the
-//! same bytes, and each killed mutation's `killer` is a function of the record before the run and
+//! the run's verdicts rendering, with each killed row's `killed_by` where the run attests it
+//! (below), and each killed mutation's `killer` is a function of the record before the run and
 //! of the inputs (the corpus, the definition, the mutation list, the budget, the solver profile
 //! and kink's build), never of the cache, the host's clock (while no `budget.time_ms` bound
-//! fires) or the order work was done in.
+//! fires) or the order work was done in. A first-kill run and a full run write the same bytes
+//! apart from the `killed_by` lines and their legend.
+//!
+//! # Every killer
+//!
+//! A killed `[[run.mutation]]` row may state `killed_by`, the set, sorted and without a repeat, of
+//! every program whose comparison distinguished the mutant (an executed entry `distinguish`,
+//! never `timeout` or `unknown`) in a run that compared every program of O on it: `run --full`,
+//! whose row is a complete row of the kill matrix (its `killed_by` an array). The row's `killer`
+//! stays the next run's first try, and is one of the set (a lock where it is not does not decode).
+//! A row without `killed_by` is not attested: the run that wrote it did not complete the row (the
+//! first-kill schedule establishes one killer), which says nothing of the other programs. A write
+//! never carries a set over from the file: a first-kill run without `--locked` writes none, so a
+//! lock keeps its sets only while full runs write it ([`Lock::attest`]).
+//!
+//! Each kill is an ended run that distinguished, a function of the inputs; the set also depends
+//! on every program whose run on the mutant, or whose baseline, the clock stopped, since each
+//! could have distinguished on a faster host. That is the clock rule of `killer` ([`crate::clock`])
+//! applied to the set: where such a run exists, the recorded set is kept, and named as kept
+//! (`lock.kept`) where it differs from this run's, when it holds every program that distinguished
+//! here and each of its others is one the clock stopped here; the stopped runs are named
+//! (`lock.clock_stopped`), so `--locked` finds the section `undecided`, not `unchanged`. Where no
+//! set is recorded, or a run that ended contradicts it, the row states none. A program whose run
+//! is `unknown` for a reason of the host (a native stack stop, a memory allowance refusal) is
+//! treated as it is for `killer` and the status: as an `unknown`, not as a stopped run.
+//!
+//! Under `--locked` a full run compares each row's set like every other value, and a set that
+//! differs is a change named on its row (`kink.lock: m: killed_by [a, b] -> [a, c]`). A run that
+//! did not complete a row cannot know its set, so the set is not compared there; but where the
+//! lock states one, the run's killer must be one of it, and where it is not the lock is stale on
+//! that row (`kink.lock: m: killed_by [a, b] -> none (the killer c is not one of the recorded
+//! set...)`). Entries under a projection keep only their `killer`: a run computes no set per
+//! projection.
 //!
 //! Reading: `schema` must be `kink-flow-verdicts`, the command's section, where there is one, must
 //! be a table and begin with its own `[run]`, `[coverage]`, `[compare]` or `[query]` line, and each
 //! row (`[[run.mutation]]`, `[[coverage.flip]]`) must have a string `id` and may have a string
-//! `killer`, a run row's `projections` being, where it has one, an array of tables each with a
+//! `killer`, a run row may have a `killed_by` that is an array of strings holding its `killer`
+//! where it has one (read as a set; a lock written before the field has none, which reads as not
+//! attested, so the `schema` is unchanged), a run row's `projections` being, where it has one, an
+//! array of tables each with a
 //! string `name` (no name twice) and strings `status` and `killer` where it has them, each
 //! `[[query.pattern]]` a string `id` and may have a string `witness`, and each
 //! `[[compare.verdict]]` a string `implementation`, `program` and `view`; its `status` (`verdict`),
@@ -85,7 +121,9 @@
 //! its waived obligations as `argued` rather than `waived` is read as `waived`, so `--locked`
 //! names what a rewrite would change.
 
-use crate::verdicts::{ASSUMED_TOTALS, VERDICTS_SCHEMA, lock_section_with, record_header};
+use crate::verdicts::{
+    ASSUMED_TOTALS, VERDICTS_SCHEMA, lock_section_with, record_header, rendered_killed_by,
+};
 use kink_corpus::Store;
 use serde_json::{Map, Value, json};
 use std::{
@@ -197,7 +235,8 @@ impl LockKind {
     }
 
     /// What the rendering writes of a row of `document` that a lock compares: `{status, killer,
-    /// reason}`, with a run row's `projections` (`[{name, status, killer}]`) where it has them (a
+    /// reason}`, with a run row's `killed_by` where the section states one ([`rendered_killed_by`])
+    /// and its `projections` (`[{name, status, killer}]`) where it has them (a
     /// horizon is rendered, and compared only as the rendering's text); for a
     /// compare row `{verdict, reason, difference}`, with `horizon` where the row has one (its
     /// digests are compared as the rendering's text); for a query row `{status, witness}`.
@@ -209,6 +248,9 @@ impl LockKind {
                     "killer": row["killer"],
                     "reason": crate::verdicts::rendered_reason(row),
                 });
+                if let Some(set) = rendered_killed_by(row) {
+                    now["killed_by"] = json!(set);
+                }
                 if let Some(projections) = row["projections"].as_array() {
                     now["projections"] = projections
                         .iter()
@@ -353,6 +395,14 @@ pub struct LockRow {
     /// The recorded killer of a run or coverage row, the one fact a run reads; none in a compare
     /// or a query row.
     pub killer: Option<String>,
+    /// A run row's recorded `killed_by`, sorted and without a repeat: every program whose
+    /// comparison distinguished the mutant in a run that compared every program of O on it
+    /// (`run --full`, [`Lock::killed_by`]). `None` where the row has none, which says only that
+    /// the run that wrote it did not attest the set (a first-kill run, or a full run some run of
+    /// which the clock stopped with nothing recorded to keep), never that no other program kills;
+    /// none in every other section. Where it and `killer` are both present the killer is one of
+    /// it (a lock where it is not does not decode).
+    pub killed_by: Option<Vec<String>>,
     /// The recorded witness of a query row, the one fact a query reads; none in every other row.
     pub witness: Option<String>,
     /// The recorded status (a compare row's `verdict`) and reason, read only to report what
@@ -399,6 +449,9 @@ impl LockRow {
             LockKind::Run | LockKind::Coverage => {
                 let mut recorded =
                     json!({"status": self.status, "killer": self.killer, "reason": self.reason});
+                if let Some(set) = &self.killed_by {
+                    recorded["killed_by"] = json!(set);
+                }
                 if let Some(projections) = &self.projections {
                     recorded["projections"] =
                         projections.iter().map(LockedProjection::value).collect();
@@ -635,6 +688,22 @@ impl Lock {
                 _ => Ok(None),
             };
             let killer = fact("killer", matches!(kind, LockKind::Run | LockKind::Coverage))?;
+            let killed_by = match row.get("killed_by") {
+                Some(set) if kind == LockKind::Run => {
+                    let set = killer_set(set).ok_or_else(|| {
+                        refused(format!(
+                            "the killed_by of {id:?} is not an array of strings"
+                        ))
+                    })?;
+                    if killer.as_ref().is_some_and(|killer| !set.contains(killer)) {
+                        return Err(refused(format!(
+                            "the killer of {id:?} is not one of its killed_by"
+                        )));
+                    }
+                    Some(set)
+                }
+                _ => None,
+            };
             let witness = fact("witness", kind == LockKind::Query)?;
             let projections = match row.get("projections") {
                 Some(entries) if kind == LockKind::Run => Some(
@@ -651,6 +720,7 @@ impl Lock {
             rows.push(LockRow {
                 id: id.to_owned(),
                 killer,
+                killed_by,
                 witness,
                 status: string(if kind == LockKind::Compare {
                     "verdict"
@@ -750,6 +820,17 @@ impl Lock {
             .collect()
     }
 
+    /// Each mutation id of a run section with its recorded `killed_by`, the set of every program
+    /// that kills it as a run that compared every program on it attested ([`LockRow::killed_by`]);
+    /// a row with none is left out: its set is not attested. Empty for every other section.
+    #[must_use]
+    pub fn killed_by(&self) -> BTreeMap<String, Vec<String>> {
+        self.rows
+            .iter()
+            .filter_map(|row| Some((row.id.clone(), row.killed_by.clone()?)))
+            .collect()
+    }
+
     /// Each mutation id of a run section with its recorded killer under each projection, by
     /// projection name (a row's `projections` entries that name one): the killer a run tries
     /// first under that projection while it kills there (decision U2, per projection); empty for
@@ -826,7 +907,8 @@ impl Lock {
         // An entry of the command's section that a run the clock stopped decided keeps its
         // recorded value: the section compared and written is the rendering of the document with
         // those values ([`crate::clock`]).
-        let clock = crate::clock::keep(self, document);
+        let mut clock = crate::clock::keep(self, document);
+        self.attest(run.locked, &mut clock);
         let document = &clock.document;
         let section = match lock_section_with(document, &self.assumed_totals, &self.hook_modules) {
             Ok(section) if LockKind::of(document) == self.kind => section,
@@ -949,6 +1031,115 @@ impl Lock {
                 failed["detail"] = json!(format!("cannot write {path}: {e}"));
                 (failed, false)
             }
+        }
+    }
+
+    /// Give each row of a run's kept document (`clock.document`, [`crate::clock::keep`]) the
+    /// `killed_by` its section states (module documentation, "Every killer"): a killed row's set
+    /// where this run attests it, the recorded set where the clock rule keeps it, and, under
+    /// `--locked` (`locked`), the recorded set where this run did not compare every program on
+    /// the row but its killer is one of it, so that the set is not compared there; none otherwise.
+    /// A row whose set depends on a run the clock stopped and that keeps the recorded set names
+    /// the stopped runs (`clock.stopped`) and, where the set differs, the kept set
+    /// (`clock.kept`). A set that does not hold the row's killer is stated nowhere: the search's
+    /// killer of a full row is one of its `killed_by`, and the record is read back after a write.
+    fn attest(&self, locked: bool, clock: &mut crate::clock::Kept) {
+        if self.kind != LockKind::Run {
+            return;
+        }
+        let baseline = clock.document["programs"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|row| crate::clock::baseline_stopped(row))
+            .filter_map(|row| row["id"].as_str().map(str::to_owned))
+            .collect::<Vec<_>>();
+        let Some(rows) = clock
+            .document
+            .get_mut("mutations")
+            .and_then(Value::as_array_mut)
+        else {
+            return;
+        };
+        let mut on_baseline = false;
+        for row in rows {
+            let Some(id) = row["id"].as_str().map(str::to_owned) else {
+                continue;
+            };
+            let recorded = self
+                .rows
+                .iter()
+                .find(|recorded| recorded.id == id)
+                .and_then(|recorded| recorded.killed_by.clone());
+            let killer = row["killer"].as_str().map(str::to_owned);
+            let set = if row["status"] != "killed" {
+                None
+            } else if let Some(computed) = row["killed_by"].as_array() {
+                // A full row: every program of O was a cell. The set is this run's unless a run
+                // it depends on was stopped by the clock: each program whose run on the mutant
+                // timed out, and each whose baseline did (it would be comparable on a faster
+                // host), could have distinguished.
+                let now = computed
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .map(str::to_owned)
+                    .collect::<BTreeSet<_>>();
+                let mutant = crate::clock::mutant_timeouts(row);
+                let stops = mutant
+                    .iter()
+                    .chain(&baseline)
+                    .cloned()
+                    .collect::<BTreeSet<_>>();
+                if stops.is_empty() {
+                    Some(now.into_iter().collect())
+                } else {
+                    // The recorded set is kept where it holds every program that distinguished
+                    // here, and each of its others is one whose run here the clock stopped;
+                    // otherwise a run that ended contradicts it, and no set is attested.
+                    let kept = recorded.filter(|set| {
+                        now.iter().all(|program| set.contains(program))
+                            && set
+                                .iter()
+                                .all(|program| now.contains(program) || stops.contains(program))
+                    });
+                    if let Some(set) = &kept {
+                        on_baseline |= !baseline.is_empty();
+                        for program in &mutant {
+                            let stop = json!({"program": program, "run": "mutant", "mutation": id});
+                            if !clock.stopped.contains(&stop) {
+                                clock.stopped.push(stop);
+                            }
+                        }
+                        let now = now.into_iter().collect::<Vec<_>>();
+                        if *set != now {
+                            let side = |set: &[String]| {
+                                json!({"status": row["status"], "killer": row["killer"],
+                                       "killed_by": set})
+                            };
+                            clock
+                                .kept
+                                .push(json!({"mutation": id, "recorded": side(set),
+                                             "now": side(&now)}));
+                        }
+                    }
+                    kept
+                }
+            } else if locked {
+                // Not compared: a run that did not compare every program on the row cannot know
+                // its set, only that its killer is one of it.
+                recorded.filter(|set| killer.as_ref().is_some_and(|killer| set.contains(killer)))
+            } else {
+                None
+            };
+            let set = set.filter(|set| killer.as_ref().is_some_and(|killer| set.contains(killer)));
+            row["killed_by"] = set.map_or(Value::Null, |set| json!(set));
+        }
+        let listed = clock.stopped.iter().any(|stop| stop["run"] == "baseline");
+        if on_baseline && !listed {
+            let stops = baseline
+                .iter()
+                .map(|program| json!({"program": program, "run": "baseline"}));
+            clock.stopped.splice(0..0, stops);
         }
     }
 
@@ -1273,6 +1464,17 @@ impl Lock {
         }
         changes
     }
+}
+
+/// A run row's `killed_by` as TOML, an array of strings, as the set it states: sorted, without a
+/// repeat; `None` where it is not an array of strings.
+fn killer_set(set: &toml::Value) -> Option<Vec<String>> {
+    let set = set
+        .as_array()?
+        .iter()
+        .map(|program| program.as_str().map(str::to_owned))
+        .collect::<Option<BTreeSet<_>>>()?;
+    Some(set.into_iter().collect())
 }
 
 /// A run row's `projections` as TOML (an array of tables, each with a string `name`, no name
@@ -1756,6 +1958,17 @@ pub fn stale_lines(document: &Value) -> Vec<String> {
         if !line.is_empty() {
             lines.push(format!("{path}: {id}: {line}"));
         }
+        if kind == LockKind::Run
+            && !recorded.is_null()
+            && !now.is_null()
+            && recorded["status"] == now["status"]
+            && recorded["killed_by"] != now["killed_by"]
+        {
+            lines.push(format!(
+                "{path}: {id}: {}",
+                killed_by_change(&recorded["killed_by"], &now["killed_by"], &now["killer"])
+            ));
+        }
         if kind == LockKind::Run && !recorded.is_null() && !now.is_null() {
             let moved = projection_changes(&recorded["projections"], &now["projections"]);
             if moved.is_empty()
@@ -1794,6 +2007,34 @@ pub fn stale_lines(document: &Value) -> Vec<String> {
         ));
     }
     lines
+}
+
+/// How a run row's `killed_by` moved between `recorded` and `now`, each an array of program ids or
+/// null where that side states none, with `killer` the row's killer now: `killed_by [a, b] -> [a,
+/// c]`, `killed_by none -> [a]`, and, where this run states none over a recorded set, why: its
+/// killer is not one of the set (a run that does not compare every program on the row checks
+/// only that), or a run that ended contradicts the set where the clock stopped others.
+fn killed_by_change(recorded: &Value, now: &Value, killer: &Value) -> String {
+    let set = |side: &Value| {
+        side.as_array().map_or_else(
+            || "none".to_owned(),
+            |set| {
+                let ids = set.iter().map(|id| id.as_str().unwrap_or("?"));
+                format!("[{}]", ids.collect::<Vec<_>>().join(", "))
+            },
+        )
+    };
+    let why = match (recorded.as_array(), now.is_null(), killer.as_str()) {
+        (Some(listed), true, Some(killer)) if !listed.iter().any(|id| id == killer) => {
+            format!(" (the killer {killer} is not one of the recorded set: the lock is stale)")
+        }
+        (Some(_), true, _) => " (a run that ended contradicts the recorded set, and the clock \
+                               (budget.time_ms) stopped a run the set depends on, so this host \
+                               attests none)"
+            .to_owned(),
+        _ => String::new(),
+    };
+    format!("killed_by {} -> {}{why}", set(recorded), set(now))
 }
 
 /// Each entry of a run row's `projections` (`[{name, status, killer}]`, either side null where
@@ -4336,5 +4577,265 @@ identity_sha256 = "aa"
         let bare = decoded(&bare, LockKind::Coverage);
         assert!(!bare.waived.contains_key("rules"), "{:?}", bare.waived);
         assert!(bare.standings.is_empty(), "{:?}", bare.standings);
+    }
+
+    /// A row of [`sets_document`]: `(id, status, killer, killed_by)`.
+    type SetsRow<'a> = (&'a str, &'a str, Option<&'a str>, Option<&'a [&'a str]>);
+
+    /// A run document judging `rows` (`(id, status, killer, killed_by)`), admitted: a full run's
+    /// where a row's `killed_by` is given (corpus order, as the search lists it), a first-kill
+    /// run's where none is.
+    fn sets_document(rows: &[SetsRow<'_>]) -> Value {
+        let mut document = run_document(
+            &rows
+                .iter()
+                .map(|(id, status, killer, _)| (*id, *status, *killer))
+                .collect::<Vec<_>>(),
+        );
+        for (row, (_, _, _, set)) in document["mutations"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .zip(rows)
+        {
+            row["killed_by"] = json!(set);
+        }
+        document
+    }
+
+    /// A full run writes each killed row's `killed_by`, sorted and without a repeat, with its
+    /// legend, and the killer stays the row's; the lock reads the set back, and the same run
+    /// under `--locked` finds the section unchanged.
+    #[test]
+    fn a_full_run_writes_every_killer_sorted() {
+        let dir = scratch("killed-by-full");
+        let path = dir.join(LOCK_FILE);
+        let store = Store::new(&dir);
+        let full = sets_document(&[
+            ("m1", "killed", Some("t2"), Some(&["t2", "t1", "t2"])),
+            ("m2", "survived", None, Some(&[])),
+        ]);
+        let (value, ok) = Lock::read(&path).unwrap().settle(&store, &full, WRITE);
+        assert!(ok && value["status"] == "created", "{value:#}");
+        let text = fs::read_to_string(&path).unwrap();
+        assert!(
+            text.contains(
+                "id = \"m1\"\nstatus = \"killed\"\nkiller = \"t2\"\nkilled_by = [\n  \"t1\",\n  \
+                 \"t2\",\n]\n"
+            ),
+            "{text}"
+        );
+        for line in crate::verdicts::KILLED_BY_LEGEND {
+            assert!(text.contains(&format!("# {line}\n")), "{text}");
+        }
+        assert_eq!(text.matches("killed_by").count(), 2 + 1, "{text}");
+        let lock = Lock::read(&path).unwrap();
+        assert_eq!(
+            lock.killed_by(),
+            BTreeMap::from([("m1".to_owned(), vec!["t1".to_owned(), "t2".to_owned()])])
+        );
+        assert_eq!(lock.killers()["m1"], "t2");
+        let (value, _) = lock.settle(&store, &full, LOCKED);
+        assert_eq!(value["status"], "unchanged", "{value:#}");
+    }
+
+    /// A first-kill run states no `killed_by`, and its write carries no set over from the file:
+    /// the section is the first-kill rendering, the bytes a lock without the field had.
+    #[test]
+    fn a_first_kill_run_writes_no_killed_by() {
+        let dir = scratch("killed-by-first-kill");
+        let path = dir.join(LOCK_FILE);
+        let store = Store::new(&dir);
+        let full = sets_document(&[("m1", "killed", Some("t1"), Some(&["t1", "t2"]))]);
+        let (value, ok) = Lock::read(&path).unwrap().settle(&store, &full, WRITE);
+        assert!(ok && value["status"] == "created", "{value:#}");
+        let first = sets_document(&[("m1", "killed", Some("t1"), None)]);
+        let (value, ok) = Lock::read(&path).unwrap().settle(&store, &first, WRITE);
+        assert!(ok && value["status"] == "written", "{value:#}");
+        let text = fs::read_to_string(&path).unwrap();
+        assert!(!text.contains("killed_by"), "{text}");
+        assert_eq!(text, lock_text(&first).unwrap());
+        assert_eq!(text, crate::verdicts::verdicts(&first).unwrap());
+        assert!(Lock::read(&path).unwrap().killed_by().is_empty());
+    }
+
+    /// Under `--locked` a full run compares each row's set: a set that differs is stale, and
+    /// named on its row.
+    #[test]
+    fn a_locked_full_run_names_a_changed_set() {
+        let dir = scratch("killed-by-changed");
+        let path = dir.join(LOCK_FILE);
+        let store = Store::new(&dir);
+        let full = sets_document(&[("m1", "killed", Some("t1"), Some(&["t1", "t2"]))]);
+        let (value, ok) = Lock::read(&path).unwrap().settle(&store, &full, WRITE);
+        assert!(ok, "{value:#}");
+        let moved = sets_document(&[("m1", "killed", Some("t1"), Some(&["t3", "t1"]))]);
+        let (value, _) = Lock::read(&path).unwrap().settle(&store, &moved, LOCKED);
+        assert_eq!(value["status"], "stale", "{value:#}");
+        let mut document = moved.clone();
+        document["lock"] = value;
+        assert_eq!(
+            stale_lines(&document),
+            [format!(
+                "{}: m1: killed_by [t1, t2] -> [t1, t3]",
+                path.display()
+            )]
+        );
+        // A full run over a lock a first-kill run wrote attests a set the lock lacks. The
+        // `killed_by` legend comes with the first attested set, so the header's comments differ
+        // too: the legend is written only where some row has a set, which keeps a lock that
+        // attests none (an old one, or a first-kill run's) unchanged under `--locked`.
+        let first = sets_document(&[("m1", "killed", Some("t1"), None)]);
+        let (value, _) = Lock::read(&path).unwrap().settle(&store, &first, WRITE);
+        assert_eq!(value["status"], "written", "{value:#}");
+        let (value, _) = Lock::read(&path).unwrap().settle(&store, &full, LOCKED);
+        assert_eq!(value["status"], "stale", "{value:#}");
+        let mut document = full.clone();
+        document["lock"] = value;
+        assert_eq!(
+            stale_lines(&document),
+            [
+                format!(
+                    "{}: the [run] section's header differs (the file has no [run] section, or \
+                     the record's header, or a comment or spacing before its first mutation, \
+                     differs)",
+                    path.display()
+                ),
+                format!("{}: m1: killed_by none -> [t1, t2]", path.display()),
+            ]
+        );
+    }
+
+    /// Under `--locked` a run that did not compare every program on a row does not compare its
+    /// set, but its killer must be one of the recorded set: a killer outside it is stale, named.
+    #[test]
+    fn a_locked_first_kill_run_checks_its_killer_against_the_set() {
+        let dir = scratch("killed-by-membership");
+        let path = dir.join(LOCK_FILE);
+        let store = Store::new(&dir);
+        let full = sets_document(&[("m1", "killed", Some("t1"), Some(&["t1", "t2"]))]);
+        let (value, ok) = Lock::read(&path).unwrap().settle(&store, &full, WRITE);
+        assert!(ok, "{value:#}");
+        let lock = Lock::read(&path).unwrap();
+        // The recorded killer, and another killer of the set (a stale `killer` line, but no set).
+        let same = sets_document(&[("m1", "killed", Some("t1"), None)]);
+        let (value, _) = lock.settle(&store, &same, LOCKED);
+        assert_eq!(value["status"], "unchanged", "{value:#}");
+        let other = sets_document(&[("m1", "killed", Some("t2"), None)]);
+        let (value, _) = lock.settle(&store, &other, LOCKED);
+        let mut document = other.clone();
+        document["lock"] = value;
+        let lines = stale_lines(&document);
+        assert!(
+            lines.iter().all(|line| !line.contains("killed_by")),
+            "{lines:?}"
+        );
+        let outside = sets_document(&[("m1", "killed", Some("t3"), None)]);
+        let (value, _) = lock.settle(&store, &outside, LOCKED);
+        assert_eq!(value["status"], "stale", "{value:#}");
+        let mut document = outside.clone();
+        document["lock"] = value;
+        let lines = stale_lines(&document);
+        assert!(
+            lines.contains(&format!(
+                "{}: m1: killed_by [t1, t2] -> none (the killer t3 is not one of the recorded \
+                 set: the lock is stale)",
+                path.display()
+            )),
+            "{lines:?}"
+        );
+        assert_eq!(fs::read_to_string(&path).unwrap(), lock.text.unwrap());
+    }
+
+    /// A lock written before `killed_by` reads, each row's set not attested; a set that is not an
+    /// array of strings, or that does not hold the row's killer, does not decode.
+    #[test]
+    fn a_lock_without_killed_by_reads_and_a_bad_set_is_refused() {
+        let first = sets_document(&[
+            ("m1", "killed", Some("t1"), None),
+            ("m2", "survived", None, None),
+        ]);
+        let text = lock_text(&first).unwrap();
+        let lock = decoded(&text, LockKind::Run);
+        assert!(lock.killed_by().is_empty());
+        assert_eq!(lock.rows[0].killed_by, None);
+        assert_eq!(lock.killers()["m1"], "t1");
+        let with = |set: &str| {
+            text.replace(
+                "killer = \"t1\"\n",
+                &format!("killer = \"t1\"\nkilled_by = {set}\n"),
+            )
+        };
+        let read = decoded(&with("[\"t2\", \"t1\", \"t1\"]"), LockKind::Run);
+        assert_eq!(
+            read.rows[0].killed_by,
+            Some(vec!["t1".to_owned(), "t2".to_owned()])
+        );
+        for (set, why) in [
+            (
+                "[\"t2\"]",
+                "the killer of \"m1\" is not one of its killed_by",
+            ),
+            ("[1]", "the killed_by of \"m1\" is not an array of strings"),
+            (
+                "\"t1\"",
+                "the killed_by of \"m1\" is not an array of strings",
+            ),
+        ] {
+            let error = Lock::decode(Path::new(LOCK_FILE), with(set), LockKind::Run).unwrap_err();
+            assert!(error.contains(why), "{error}");
+        }
+    }
+
+    /// A full row's set depends on every run on its mutant the clock stopped: the recorded set is
+    /// kept where every program that distinguished here is in it and each of its others timed
+    /// out here, and `--locked` is undecided; a set that a run that ended contradicts is not
+    /// attested, and the row states none.
+    #[test]
+    fn a_set_a_stopped_run_could_change_keeps_the_recorded_one() {
+        let dir = scratch("killed-by-clock");
+        let path = dir.join(LOCK_FILE);
+        let store = Store::new(&dir);
+        let full = sets_document(&[("m1", "killed", Some("t1"), Some(&["t1", "t3"]))]);
+        let (value, ok) = Lock::read(&path).unwrap().settle(&store, &full, WRITE);
+        assert!(ok, "{value:#}");
+        let mut slow = sets_document(&[("m1", "killed", Some("t1"), Some(&["t1"]))]);
+        slow["mutations"][0]["executed"] = json!([
+            {"program": "t1", "outcome": "distinguish"},
+            {"program": "t2", "outcome": "agree"},
+            {"program": "t3", "outcome": "timeout"},
+        ]);
+        let lock = Lock::read(&path).unwrap();
+        let (value, _) = lock.settle(&store, &slow, LOCKED);
+        assert_eq!(value["status"], "undecided", "{value:#}");
+        assert_eq!(
+            value["clock_stopped"],
+            json!([{"program": "t3", "run": "mutant", "mutation": "m1"}])
+        );
+        assert_eq!(
+            value["kept"][0]["recorded"]["killed_by"],
+            json!(["t1", "t3"])
+        );
+        let mut document = slow.clone();
+        document["lock"] = value;
+        assert!(
+            crate::clock::clock_lines(&document).contains(&format!(
+                "{}: m1: kept killed (killer t1) killed_by [t1, t3] unverified: this host gives \
+                 killed (killer t1) killed_by [t1]",
+                path.display()
+            )),
+            "{:?}",
+            crate::clock::clock_lines(&document)
+        );
+        let (value, _) = lock.settle(&store, &slow, WRITE);
+        assert_eq!(value["status"], "unchanged", "{value:#}");
+        // t2 ended and did not distinguish: a recorded set that holds it is contradicted.
+        let contradicted = sets_document(&[("m1", "killed", Some("t1"), Some(&["t1", "t2"]))]);
+        fs::write(&path, lock_text(&contradicted).unwrap()).unwrap();
+        let (value, _) = Lock::read(&path).unwrap().settle(&store, &slow, LOCKED);
+        assert_eq!(value["status"], "stale", "{value:#}");
+        let (value, _) = Lock::read(&path).unwrap().settle(&store, &slow, WRITE);
+        assert_eq!(value["status"], "written", "{value:#}");
+        assert!(Lock::read(&path).unwrap().killed_by().is_empty());
     }
 }
