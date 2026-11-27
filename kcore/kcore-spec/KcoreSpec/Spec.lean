@@ -759,8 +759,7 @@ def emptyMapSizePairs (k : Kore.Definition) : List (SymDecl × SymDecl) :=
 /-- The integer returned by the frozen hook table on the result of the nullary map unit. -/
 def emptyMapSize? : Option Int := do
   let empty ← (hook mapUnit []).join
-  let .dv Srt.int (.int n) ← (hook mapSize [empty]).join | none
-  return n
+  asInt (← (hook mapSize [empty]).join)
 
 /-- The closed graph at the two declared heads, with the literal at the declared result sort. -/
 def emptyMapSizeItem (size unit : SymDecl) (n : Int) : Item :=
@@ -771,7 +770,7 @@ def emptyMapSizeItem (size unit : SymDecl) (n : Int) : Item :=
 The MAP unit has zero bindings (domains.md:245) and MAP.size counts them (domains.md:370–373). -/
 def emptyMapSizeItems (k : Kore.Definition) : List Item :=
   match emptyMapSize? with
-  | some n => (emptyMapSizePairs k).map fun (size, unit) => emptyMapSizeItem size unit n
+  | some n => (emptyMapSizePairs k).map fun p => emptyMapSizeItem p.1 p.2 n
   | none => []
 
 def domainSentences (k : Kore.Definition) : List Item :=

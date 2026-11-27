@@ -14,7 +14,7 @@ C denotes a sufficient decidable condition, E an unconditional case, and N a mis
 | Kind | Class | Sentence or obstruction |
 | --- | --- | --- |
 | Literal arity (Kore/Gamma.lean:176) | E | The encoding in `specFull` contains G-dv-arity at every spelling. |
-| Hook graph (Faithful.lean:353–359) | C on scalar literal tuples | See the per-head classification below. |
+| Hook graph (Faithful.lean:353–359) | C on scalar literal tuples and at MAP.size of the empty map | See the per-head classification below. |
 | Parameter graph (`Faithful.parameterGraphs`) | N in general | The arity of the declaration (Kore/Translate.lean:359) bounds the result. A free parameter reads its supplied interpretation through `paramVal` (Evaluation.lean:237). The model quantifier in `own_of_tieCheck` pairs the model with that interpretation on its own free graphs. Implemented graphs remain in `SchemaNonFreeDomains`. |
 | Value item (Faithful.lean:366–367) | C | At every Int, String and Bool spelling for which t405 states singleton denotation. Bytes alone need not have any literal singleton. |
 | Distinctness (Faithful.lean:368–371) | C | At every pair distinguished by the Int, Bool or String sentences (Spec.lean:621,655,771). Bytes alone need not distinguish even two different byte strings. |
@@ -673,22 +673,23 @@ theorem graph_of_emptyMapSize {size unit : Spec.SymDecl} (hp : (size, unit) ∈ 
     (hresult : srtOf c Srt.int = size.result)
     {M : Type} {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP theory Rs Cs Hs k) :
     I ⊧ᴵ (KoreAML.den (symApp c mapSize (GroundTerm.koreList c [.map Srt.map []])) ≡ KCore.den c (int 0)) := by
-  have hit : Spec.emptyMapSizeItem size unit 0 ∈ Spec.emptyMapSizeItems k :=
-    List.mem_map_of_mem (f := fun p : Spec.SymDecl × Spec.SymDecl => Spec.emptyMapSizeItem p.1 p.2 0) hp
+  have hit : Spec.emptyMapSizeItem size unit 0 ∈ Spec.emptyMapSizeItems k := by
+    simp only [Spec.emptyMapSizeItems, show Spec.emptyMapSize? = some 0 from rfl]
+    exact List.mem_map_of_mem (f := fun p : Spec.SymDecl × Spec.SymDecl => Spec.emptyMapSizeItem p.1 p.2 0) hp
   have hs : Spec.specFull k (Spec.emptyMapSizeItem size unit 0).pat := by
-    apply specFull_of_mem (List.mem_append_right _ ?_)
+    apply specFull_of_mem (ψ := Spec.emptyMapSizeItem size unit 0) (List.mem_append_right _ ?_)
     apply List.mem_append_left
     apply List.mem_append_right
     exact List.mem_append_right _ hit
   have hplain : instDecode? (c.symName mapSize) = none :=
-    hook_noInst_irs (k := ⟨mapSize, [Srt.map], Srt.int⟩) (by decide)
+    hook_noInst_irs (c := c) (k := ⟨mapSize, [Srt.map], Srt.int⟩) (by decide)
+  have hu : c.symName (c.collSig .map Srt.map).unit = unit.name := by
+    rw [collSig_map]
+    exact hunit
   rw [symApp_noInst hplain]
   change I ⊧ᴵ (KoreAML.den (Spec.app0 (c.symName mapSize) [Spec.app0 (c.symName (c.collSig .map Srt.map).unit) []]) ≡
     KoreAML.den (.dv (srtOf c Srt.int) (intRepr 0)))
-  rw [collSig_map]
-  change I ⊧ᴵ (KoreAML.den (Spec.app0 (c.symName mapSize) [Spec.app0 (c.symName mapUnit) []]) ≡
-    KoreAML.den (.dv (srtOf c Srt.int) (intRepr 0)))
-  rw [hsize, hunit, hresult]
+  rw [hsize, hu, hresult]
   exact hI _ (.inl hs)
 
 private def literalApp (c : Semantics) (f : KCore.Sym) (xs : List (Srt × Lit)) : P :=
