@@ -12,7 +12,8 @@
 #               "attributes" ties an entry any of whose sentences carries an attribute;
 #   conditions  the binding's validity condition names (validity()'s `condition`) of this row;
 #   entries     hand ties, by entry id, where no computed fact ties the row. No entry.toml is edited.
-# A validity row's `state` is "ruled refusal": its entries rule that a text failing it is refused.
+# A validity row's `state` is "ruled refusal": its entries rule that a text failing it is refused;
+# so is the state of a grammar row that carries `conditions` (g-string-literal-raw-character).
 # Every other row's state is computed by n1.ts (README.md, "State").
 
 # Pattern forms, kore-syntax.md:161-213.
@@ -397,9 +398,23 @@ construct = "block comment (non-nested)"
 locator = "kore-syntax.md:12"
 entries = ["t106-kore-comments"]
 
+# A string literal's characters, kore-syntax.md:17-29: a character outside printable ASCII is written
+# only as an escape. The binding's validity() names its failure RawCharacterInLiteral, a condition of
+# the grammar, not of the Validity section: its entry ranks first, before every validity entry, and
+# the text it refuses would have a definite theory (t492 (2), (5)). Hand tie: t492's text.
+[[row]]
+id = "g-string-literal-raw-character"
+group = "grammar"
+family = "lexical"
+construct = "a string literal holds no character outside printable ASCII written as itself"
+locator = "kore-syntax.md:17-29"
+conditions = ["RawCharacterInLiteral"]
+entries = ["t492-raw-non-ascii-literal"]
+state = "ruled refusal"
+
 # Validity, kore-syntax.md:299-331: 13 definition conditions (condition 3 as two: one name per
 # declaration, and no name shared between categories) and 6 pattern conditions. The hand ties are
-# native/README.md:72-87's map.
+# native/README.md:235-250's map.
 [[row]]
 id = "v-definition-1a"
 group = "validity"
