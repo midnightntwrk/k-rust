@@ -5,24 +5,6 @@ import KcoreSpec.Collections
 set_option autoImplicit false
 namespace KCore.CellCollection
 
-/-- The instance itself supplies the Map key. Admission checks every possible
-head at its sort. A Set singleton accepts any instance of its entry sort. -/
-def one (e : Row) (x : GroundTerm) : Option GroundTerm :=
-  match e.mapKey with
-  | none => some (.set e.coll [x])
-  | some _ => match x with
-    | .ctor _ (k :: _) => some (.map e.coll [(k,x)])
-    | _ => none
-
-private def entry? : GroundTerm → Option GroundTerm
-  | .set _ [x] | .map _ [(_,x)] => some x
-  | _ => none
-
-/-- Recognize exactly the image, comparing the stored key as well as the cell. -/
-def member? (e : Row) (v : GroundTerm) : Option GroundTerm := do
-  let x ← entry? v
-  if one e x = some v then some x else none
-
 private theorem entry_one {e x v} (h : one e x = some v) : entry? v = some x := by
   unfold one at h
   split at h
@@ -35,121 +17,24 @@ private theorem member_iff {e v x} : member? e v = some x ↔ one e x = some v :
   · intro h
     simp only [member?, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
     obtain ⟨u, _, hu⟩ := h
+    simp only [Option.any_eq_true, beq_iff_eq, cmp_eq_iff, exists_eq_right] at hu
     split at hu <;> cases hu
     assumption
   · intro h
-    simp [member?, entry_one h, h]
-
-/-- A collection image exposes its entry and that entry's sort. -/
-def image (es : List Row) (s : Srt) (v : GroundTerm) : Option (Srt × GroundTerm) := do
-  let e ← rowAt es s
-  let x ← member? e v
-  return (e.cell,x)
-
-private def untag (s : Srt) : GroundTerm → Srt × GroundTerm
-  | .inj a _ w => (a,w)
-  | w => (s,w)
-
-/-- An instance sort has no collection row. Its value can itself be an ordinary
-injection, so unwrap that tag when recovering a singleton's origin. -/
-def origin (es : List Row) (s : Srt) (v : GroundTerm) : Srt × GroundTerm :=
-  match image es s v with
-  | some (a,x) => untag a x
-  | none => untag s v
-
-private def ordinary (p : Srt × GroundTerm) (s : Srt) :=
-  if p.1 = s then p.2 else GroundTerm.inj p.1 s p.2
-
-/-- Present a least origin at a target. Every strict edge into a witnessed
-collection factors through its instance sort. -/
-def present (c : Semantics) (es : List Row) (p : Srt × GroundTerm) (s : Srt) : Option GroundTerm :=
-  if p.1 = s then some p.2 else if c.le p.1 s then
-    match rowAt es s with
-    | some e => if c.le p.1 e.cell then one e (ordinary p e.cell) else none
-    | none => some (.inj p.1 s p.2)
-  else none
-
-def embed? (c : Semantics) (es : List Row) (a b : Srt) (x : GroundTerm) :=
-  if c.le a b then
-    if es.isEmpty then some (lift a b x) else present c es (origin es a x) b
-  else none
-
-def embed (c : Semantics) (es : List Row) (a b : Srt) (x : GroundTerm) :=
-  (embed? c es a b x).getD (.inj a b x)
-
-/-- On already sorted overload arguments, membership is presentation of the
-origin at the overload's argument sort. -/
-def uncovered (c : Semantics) (es : List Row) (f : Sym) (vs : List GroundTerm) :=
-  if es.isEmpty then c.uncovered f vs else
-  match c.lookupOvl f with
-  | none => true
-  | some o => (c.ovlOver o).all fun g => !(g.args.length == o.sig.args.length &&
-      vs.length == g.args.length && ((g.args.zip o.sig.args).zip vs).all
-        (fun ((a,b),v) => c.le a b && (present c es (origin es b v) a).isSome))
-
-section
-variable (c : Semantics) (es : List Row)
-mutual
-  /-- Recursively check the existing collection, literal and constructor forms.
-  An ordinary tag can only carry an untagged value outside the singleton image,
-  and cannot itself target an admitted collection. -/
-  def sortOf : GroundTerm → Option Srt
-    | .ctor f ts => match lookupSig c.ctorSigs f with
-      | some k => if sortsOf ts == some k.args then some k.result else none
-      | none => match c.lookupOvl f with
-        | some o => if sortsOf ts == some o.sig.args && uncovered c es f ts then some o.sig.result
-                    else none
-        | none => match c.lookupOpen f with
-          | some k => if sortsOf ts == some k.sig.args && c.keepsRaw f ts then some k.sig.result
-                      else none
-          | none => none
-    | .inj a b t => if c.subsorts.contains (a, b) && !t.isInj && sortOf t == some a &&
-        (rowAt es b).isNone && (image es a t).isNone then some b
-                    else none
-    | .dv s lit => if dvOK c.lib s lit then some s else none
-    | .map s es => match c.collOf s with
-      | some k => match k.val with
-        | some vs => if (match k.kind with | .map => keysSorted es | .rangeMap => rangesOK es | _ => false)
-                        && entriesOK k.key vs es then some s
-                     else none
-        | none => none
-      | none => none
-    | .set s es => match c.collOf s, sortsOf es with
-      | some k, some ss => if k.kind == .set && elemsSorted es && ss.all (· == k.key) then some s
-                           else none
-      | _, _ => none
-    | .list s es => match c.collOf s, sortsOf es with
-      | some k, some ss => if k.kind == .list && ss.all (· == k.key) then some s else none
-      | _, _ => none
-    termination_by structural t => t
-  def sortsOf : List GroundTerm → Option (List Srt)
-    | [] => some []
-    | t :: ts => match sortOf t, sortsOf ts with
-      | some s, some ss => some (s :: ss)
-      | _, _ => none
-    termination_by structural ts => ts
-  def entriesOK (ks vs : Srt) : List (GroundTerm × GroundTerm) → Bool
-    | [] => true
-    | e :: es => entryOK ks vs e && entriesOK ks vs es
-    termination_by structural es => es
-  def entryOK (ks vs : Srt) : GroundTerm × GroundTerm → Bool
-    | (k, v) => sortOf k == some ks && sortOf v == some vs
-    termination_by structural e => e
-end
-end
+    simp [member?, entry_one h, h, GroundTerm.cmp_refl]
 
 /-! With no rows, keep the existing overload test and every recursive sorting check. -/
 mutual
   theorem sortOf_nil (c : Semantics) : ∀ v, sortOf c [] v = c.sortOf v
-    | .ctor f ts => by simp only [sortOf, Semantics.sortOf, sortsOf_nil c ts, uncovered, List.isEmpty_nil, ite_true]; rfl
+    | .ctor f ts => by simp only [sortOf, Semantics.sortOf, sortsOf_nil c ts, uncovered, List.isEmpty_nil, ite_true]
     | .dv .. => by rw [sortOf, Semantics.sortOf]
     | .inj a b x => by simp [sortOf, Semantics.sortOf, sortOf_nil c x, rowAt, image]
-    | .set s ts | .list s ts => by simp only [sortOf, Semantics.sortOf, sortsOf_nil c ts]; rfl
-    | .map s xs => by simp only [sortOf, Semantics.sortOf, entriesOK_nil c xs]; rfl
+    | .set s ts | .list s ts => by simp only [sortOf, Semantics.sortOf, sortsOf_nil c ts]
+    | .map s xs => by simp only [sortOf, Semantics.sortOf, entriesOK_nil c xs]
     termination_by structural v => v
   theorem sortsOf_nil (c : Semantics) : ∀ ts, sortsOf c [] ts = c.sortsOf ts
     | [] => by rw [sortsOf, Semantics.sortsOf]
-    | x :: xs => by simp only [sortsOf, Semantics.sortsOf, sortOf_nil c x, sortsOf_nil c xs]; rfl
+    | x :: xs => by simp only [sortsOf, Semantics.sortsOf, sortOf_nil c x, sortsOf_nil c xs]
     termination_by structural ts => ts
   theorem entriesOK_nil (c : Semantics) : ∀ xs k v, entriesOK c [] k v xs = c.entriesOK k v xs
     | [], _, _ => by rw [entriesOK, Semantics.entriesOK]
@@ -159,13 +44,6 @@ mutual
     | (x,y), k, v => by simp only [entryOK, Semantics.entryOK, sortOf_nil c x, sortOf_nil c y]
     termination_by structural p => p
 end
-
-/-- Project a subject already known to have sort `b`, using the pattern's source
-sort and the subject's origin. This path performs no recursive sort or signature check. -/
-def projectSorted (c : Semantics) (es : List Row) (a b : Srt) (v : GroundTerm) : Option GroundTerm :=
-  if es.isEmpty then
-    if c.lies a b v then some (strip a b v) else none
-  else present c es (origin es b v) a
 
 /-- The candidate must be sorted and must re-embed to the subject. -/
 def project (c : Semantics) (es : List Row) (a b : Srt) (v : GroundTerm) : Option GroundTerm := do
