@@ -12,10 +12,8 @@ kompile = "not-run"
 status = "unsettled"
 reason = '''
 (1) What is stated. findString finds the first occurrence of a substring, starting at a certain index, and returns -1 if the substring is not found (domains.md:1763-1765). At an index within the string that is stated: findString("abc", "c", 0) = 2. findString is not declared total (1768), so no sentence gives it a value at every argument. The pairs of this entry are every haystack and needle at an index I > n, n the length of the haystack.
-(2) The index n itself is the point of kk:t245-rfind-direction (4), for findString as for rfindString. Under its reading length-an-index, findString at n is the first occurrence at or after n: n at the empty needle and -1 at any other. Under its reading length-past-the-end, n stands as an index past the haystack and takes this entry's readings. No occurrence of a nonempty needle starts at n, so at a nonempty needle length-an-index and this entry's not-found give -1, this entry's no-value gives none, and its some-value an integer no sentence names. At the empty needle length-an-index gives n, not-found -1, no-value none, and some-value an unnamed integer. So at n no value is common to every reading, at any needle. At the empty haystack, n = 0, kk:t245-rfind-direction (6) states what the library's equations, which apply findString at 0, hold under each.
-(3) Where the readings part. At index 5, past the string, the sentence speaks of a search "starting at a certain `index`", and 5 names no position of the string. Its words read two ways there:
-  - as a bound: the search covers the indices at or after the index, and past n there is none, so it finds no occurrence, and the sentence says -1 where the substring is not found (not-found);
-  - as a search from a position of the string only: past n the sentence states nothing. findString is not total (1768), and the prelude's note on the functions that are not total says that where one is invoked on an input it is not defined on, the behaviour is undefined (domains.md:14-16), which names no value and no absence of one. So the text states neither a value nor that there is none, and both are consistent with it, as at kk:t184-find-negative-index and kk:t494-rfind-out-of-range. Fixed one way, findString has no value past n (no-value); fixed the other, it has some integer value there that no sentence names (some-value); and rest keeps the choice open per interpretation, a value or none (SCHEMA.md 2.2, "A value the text leaves open"). some-value adds no value common to the readings: no-value already gives none, so no value is common to them past n.
+(2) The index n itself is the point of kk:t245-rfind-direction (4), for findString as for rfindString, ruled per case there. At a nonempty needle no occurrence starts at n, and its readings agree on -1. At the empty needle with n > 0 its reading is length-past-the-end, under which n stands as an index past the haystack and takes this entry's not-found: -1. At the empty haystack and the empty needle, findString("", "", 0), its reading is length-an-index, 0, since -1 there has no model beside kk:t176-count-empty-needle's description (kk:t245-rfind-direction (6)).
+(3) The reading, and what is not one (a8's ruling, 2026-11-28: a reading needs a sentence that reads that way or an implementation that behaves that way; silence is not evidence). At index 5, past the string, the sentence speaks of a search "starting at a certain `index`", and 5 names no position of the string. Read as a bound, the search covers the indices at or after the index, and past n there is none, so it finds no occurrence, and the sentence says -1 where the substring is not found (not-found). That sentence reads so, and an implementation behaves so at every needle (the note below); not-found is this entry's reading at every needle. The other alternatives once listed here, a search from a position of the string only with no value past n, or with some integer value no sentence names there, rest on the silence of the sentence and of the prelude's note on the functions that are not total (domains.md:14-16), which names no input of findString; no sentence reads that way and no implementation behaves that way, so they are no readings: each is a probe mutant, kore.k's to state. rest keeps the choice open per interpretation (SCHEMA.md 2.2, "A value the text leaves open").
 (4) A negative index is the point of kk:t184-find-negative-index, with readings of its own, and the empty needle at an index of the string is ruled at kk:t185-find-empty-needle. findChar is its equations over findString (1891-1892) and applies it at its own index, through findString(S1, substrString(S2, 0, 1), I) (1891), so findChar past n takes this entry's readings and decides none of them; with an empty search string it gives -1 (1892). rfindChar is its equations over rfindString (1893-1894), and past n is the point of kk:t494-rfind-out-of-range, not of this entry.'''
 
 [[ruling.basis]]
@@ -40,24 +38,20 @@ quote = 'rule findChar(S1:String, S2:String, I:Int) => #if findString(S1, substr
 
 [[reading]]
 name = "not-found"
-statement = "The index bounds the search from below: past the length of the haystack (I > n) the search covers no index of it and finds nothing, and the sentence gives -1."
-answer = 'findString("abc", "c", 5) = -1'
-consequence = "Every index past the length gives -1; at the length itself the value is that of kk:t245-rfind-direction (4)."
-
-[[reading]]
-name = "no-value"
-statement = "The sentence describes a search from a position of the string only, and findString, which is not total, has no value at an index past the length of the haystack."
-answer = 'findString("abc", "c", 5) denotes nothing'
-consequence = "A rule whose right side holds findString at an index past the length has no successor there."
-
-[[reading]]
-name = "some-value"
-statement = "The sentence describes a search from a position of the string only, and findString has some integer value at an index past the length of the haystack, not named."
-answer = 'findString("abc", "c", 5) is some integer, not named'
-consequence = "No sentence excludes a value past the length; a consumer may not assume a particular one."
+statement = "The index bounds the search from below: past the length of the haystack (I > n) the search covers no index of it and finds nothing, and the sentence gives -1, at every needle. Evidence: the sentence, \"Returns `-1` if the substring is not found\" (domains.md:1763-1765), read with the index as a bound; and LLVM's hook_STRING_find, which gives -1 at every index at or past the length, whatever the needle (llvm-backend runtime/strings/strings.cpp:105-111, v0.1.140, read in source)."
+answer = 'findString("abc", "c", 5) = -1; findString("abc", "", 5) = -1'
+consequence = "Every index past the length gives -1, at every needle; at the length itself the value is that of kk:t245-rfind-direction (4)."
 
 [[reading]]
 name = "rest"
-statement = "The sentence describes a search from a position of the string only: past the length of the haystack nothing is stated, and in each interpretation findString takes some value there or none."
-answer = 'findString("abc", "c", 5) is what each interpretation gives: -1, another integer, or none'
-consequence = "A consumer may compute findString only at an index of the string; at the length itself that is the point of kk:t245-rfind-direction (4)."
+statement = "The text does not fix by a sentence of its own how the search reads past the length of the haystack: in each interpretation findString takes some value there or none, and the text holds of it only what holds under every choice."
+answer = 'findString("abc", "c", 5) is what each interpretation gives, -1 under not-found'
+consequence = "A consumer may compute findString past the length only under not-found; at the length itself that is the point of kk:t245-rfind-direction (4)."
+
+[[note]]
+implementation = "llvm"
+text = "LLVM's hook_STRING_find (llvm-backend runtime/strings/strings.cpp:105-111 at v0.1.140, the backend K 7.1.337 pins; read in source, not run here) gives -1 wherever the index, read as unsigned, is at or past the haystack's length, before any search: so -1 at every I > n and every needle, the empty needle included. Evidence for not-found, not basis."
+
+[[note]]
+implementation = "haskell"
+text = "Haskell's evalFind (kore/src/Kore/Builtin/String.hs:285-302, read in source, not run here) gives -1 at a nonempty needle past the length. At the empty needle it gives 0, the offset of the match in the dropped suffix, not rebased to the haystack: a recorded divergence, docs/compatibility.md:2110 (the STRING.find bullet), not a reading of this entry."

@@ -85,10 +85,8 @@ strict = false
 "kk:t170-substr-invalid-indices#rest" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t171-substr-empty-range#empty-range" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t171-substr-empty-range#rest" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t172-find-out-of-range#no-value" = { status = "uncovered", waits_on = "STRSLICE" }
 "kk:t172-find-out-of-range#not-found" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t172-find-out-of-range#rest" = { status = "recorded-no-mutation" }
-"kk:t172-find-out-of-range#some-value" = { status = "uncovered", waits_on = "STRSLICE" }
 "kk:t173-string2base-sign#rest" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t173-string2base-sign#signed" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t174-chr-off-range#no-value" = { status = "uncovered", waits_on = "H24" }
@@ -97,9 +95,8 @@ strict = false
 "kk:t175-replace-negative-count#no-value" = { status = "uncovered", waits_on = "H24" }
 "kk:t175-replace-negative-count#rest" = { status = "uncovered", waits_on = "H24" }
 "kk:t175-replace-negative-count#some-value" = { status = "uncovered", waits_on = "H24" }
+"kk:t176-count-empty-needle#1898-holds" = { status = "uncovered", waits_on = "STRSLICE" }
 "kk:t176-count-empty-needle#description" = { status = "uncovered", waits_on = "STRSLICE" }
-"kk:t176-count-empty-needle#letter" = { status = "uncovered", waits_on = "STRSLICE" }
-"kk:t176-count-empty-needle#no-value" = { status = "uncovered", waits_on = "STRSLICE" }
 "kk:t176-count-empty-needle#rest" = { status = "uncovered", waits_on = "STRSLICE" }
 "kk:t178-replaceat-end-bound#description" = { status = "uncovered", waits_on = "H24" }
 "kk:t178-replaceat-end-bound#letter" = { status = "uncovered", waits_on = "H24" }
@@ -145,7 +142,6 @@ strict = false
 "kk:t230-claim-reading#claim-one-path" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t230-claim-reading#counter-any" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t230-claim-reading#counter-unchanged" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t245-rfind-direction#at-or-after" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t245-rfind-direction#at-or-before" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t245-rfind-direction#length-an-index" = { status = "uncovered", waits_on = "STRSLICE" }
 "kk:t245-rfind-direction#length-past-the-end" = { status = "uncovered", waits_on = "STRSLICE" }
@@ -309,11 +305,9 @@ strict = false
 "kk:t493-injective-attribute-alone#attribute-only" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t493-injective-attribute-alone#injectivity-axiom" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t493-injective-attribute-alone#unique-output" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t494-rfind-out-of-range#bound-at-or-after" = { status = "uncovered", waits_on = "STRSLICE" }
 "kk:t494-rfind-out-of-range#bound-at-or-before" = { status = "uncovered", waits_on = "STRSLICE" }
 "kk:t494-rfind-out-of-range#no-value" = { status = "uncovered", waits_on = "STRSLICE" }
 "kk:t494-rfind-out-of-range#rest" = { status = "uncovered", waits_on = "STRSLICE" }
-"kk:t494-rfind-out-of-range#some-value" = { status = "uncovered", waits_on = "STRSLICE" }
 "kk:t495-bytes-foreign-enum-value#closed-sort" = { status = "uncovered", waits_on = "BYTESSLICE" }
 "kk:t495-bytes-foreign-enum-value#described" = { status = "uncovered", waits_on = "BYTESSLICE" }
 "kk:t495-bytes-foreign-enum-value#rest" = { status = "uncovered", waits_on = "BYTESSLICE" }
