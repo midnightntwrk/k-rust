@@ -4,9 +4,7 @@
 
 use k_rust::k_rust_backend::{
     definition::BackendDefinition,
-    term::{
-        CollectionMetadata, Sort as BackendSort, SortNode, Symbol as BackendSymbol, SymbolType,
-    },
+    term::{CollectionMetadata, Sort as BackendSort, SortNode, Symbol as BackendSymbol},
 };
 use k_rust::{
     definition::{AttributeKey, Attributes, Definition, Sentence},
@@ -1059,7 +1057,8 @@ impl<'d> InstanceTerms<'d> {
             .values()
             .find(|symbol| {
                 symbol.argument_sorts.is_empty()
-                    && symbol.attributes.symbol_type == SymbolType::Constructor
+                    // With no argument this is a nullary constructor: a sortInjection takes one.
+                    && symbol.attributes.is_constructed()
                     && sort_name(symbol.result_sort).as_deref() == Some(&cell)
             })
             .map(|symbol| application(&symbol.name, Vec::new()))

@@ -24,7 +24,7 @@ use k_rust::{
         data_term::DataHeads,
         definition::BackendDefinition,
         matching::SortGraph,
-        term::{FunctionType, HeadRole, Sort as BackendSort, SymbolType},
+        term::{HeadRole, Sort as BackendSort},
     },
     kast::{Label, Sort as KastSort, Term as KastTerm, convert::Converter},
     kompile::{encode_kore_label, encode_kore_sort},
@@ -724,15 +724,17 @@ impl BackendSymbols {
                     equation_heads.insert(name.clone());
                 }
                 HeadRole::Function { declared: true, .. }
-                    if symbol.attributes.symbol_type
-                        == SymbolType::Function(FunctionType::Partial)
+                    if symbol.attributes.is_partial_function()
                         && symbol.attributes.hook.is_none()
                         && symbol.attributes.smt.is_none()
                         && symbol.attributes.has_evaluators =>
                 {
                     equational_partial.insert(name.clone());
                 }
-                HeadRole::Function { .. } | HeadRole::Uninterpreted | HeadRole::Residual => {}
+                HeadRole::Function { .. }
+                | HeadRole::Uninterpreted
+                | HeadRole::Residual
+                | HeadRole::Plain => {}
             }
             if matches!(
                 symbol.attributes.head_role(),
