@@ -43,9 +43,12 @@
 //! mutant (`unsupported`, status `unknown`, reason `unsupported-claims`).
 //!
 //! Re-pin R0c-fix-3 (version 5): every resolved mutation's row carries `inconsistent_pairs`,
-//! each `{first, second, position, reason}`: the pairs of equations k-rust's critical-pair check
-//! does not show to join, which refuse a mutant that is not a theory with models (status
-//! `not-admitted`, reason `inconsistent-mutant`, kink-native `consistency`); empty otherwise.
+//! each `{first, second, position, reason, differs}`: the pairs of equations k-rust's
+//! critical-pair check does not show to join, which refuse a mutant that is not a theory with
+//! models (status `not-admitted`, kink-native `consistency`); empty otherwise. `differs` says
+//! whether the check shows the pair to differ: the reason is `inconsistent-mutant` when some pair
+//! does, and `consistency-open` when the check decided none (not shown to be a slip, nor shown
+//! not to be one: a pair whose conditions the check could not decide may still give two values). Neither has a verdict.
 //!
 //! Re-pin L2-2-fix-1 (version 6): every row whose patch applies carries `typing_diagnostics`
 //! ([`typing_diagnostics_value`]): the edited rules' errors in compilation's typing view, which
@@ -725,14 +728,34 @@ pub fn action(status: &str, reason: Option<&str>) -> Option<&'static str> {
              covers, or change a right-hand side or a rewrite rule, or drop the mutation"
         }
         "not-admitted" if reason == Some("inconsistent-mutant") => {
-            "fix the mutation: two equations of one function are not shown to agree where both \
-             apply, so the mutant may have no model (inconsistent_pairs). If the edit widened a \
-             guard, make the guards exclusive or the results equal; if it only narrowed one (the \
+            "fix the mutation: k-rust's check shows two equations of one function to differ \
+             where both apply (inconsistent_pairs, a pair with differs: true), so the mutant may \
+             have no model. If the edit widened a guard, make the guards exclusive or the \
+             results equal; if it only narrowed one (the \
              equation gives every input it still covers the value the baseline gives) and \
              no equation of that function ranks after it (priority, owise), no program can kill \
              it whatever the check says, since the specification is one of its models: change a \
              right-hand side or a rewrite rule instead; a narrowing ranked before another \
              equation of its function widens that one, and the mutant may have no model"
+        }
+        "not-admitted" if reason == Some("consistency-open") => {
+            "rewrite the mutation, or wait for k-rust: k-rust's check could not decide whether \
+             two equations of one function agree where both apply (inconsistent_pairs, each \
+             with differs: false), so the mutant is not shown to have a model and no verdict is \
+             drawn; the mutation is not shown to be a slip, nor shown not to be one. A pair whose \
+             reason is that the conditions are neither refuted nor enough to join gives two \
+             different results, and the check could not decide whether both conditions can hold \
+             at once: if they can (as after a widened guard), the mutant has no model and the \
+             edit is a slip to fix; if they cannot (as with `C` against `notBool C`), it is a \
+             limit of the check. Any other reason is a limit of the check alone. Rewrite the \
+             guards or equations so the check can refute or join the pair. If the \
+             edit widened a guard, make the guards exclusive or the results equal; if it only \
+             narrowed one (the equation gives every input it still covers the value the \
+             baseline gives) and no equation of that function ranks after it (priority, owise), \
+             no program can kill it whatever the check says, since the specification is one of \
+             its models: change a right-hand side or a rewrite rule instead; a narrowing ranked \
+             before another equation of its function widens that one, and the mutant may have \
+             no model"
         }
         "not-admitted" if reason == Some(kink_native::plain::PLAIN_ONE_VALUE_REASON) => {
             "change the mutation, or wait for k-rust: the mutant declares a plain symbol (one with \

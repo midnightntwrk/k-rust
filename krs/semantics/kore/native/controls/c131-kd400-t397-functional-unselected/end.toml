@@ -29,4 +29,5 @@ two apart.
 '''
 
 [[end]]
+defaults = {functional-attribute-meaning = "functional-axiom"}
 finals = ["Lblk{}(Lblb{}())"]

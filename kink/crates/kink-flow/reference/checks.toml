@@ -79,7 +79,7 @@ stake = { run = "asked" }
 rename = false
 words = { killed = "does-not-hold", survived = "holds", equivalent = "holds", unkillable = "holds", timeout = "inconclusive", unknown = "inconclusive" }
 not_run = { not-admitted = 2, invalid-mutation = 2, error = 2 }
-note = "survived holds on the corpus, equivalent for every input (the mutant's theory is the specification's), unkillable because the edit only weakens. An error that reports a stored record --verify found different (`outcome-mismatch:`, `resolution-mismatch`) exits 1: it is the verify check's finding."
+note = "survived holds on the corpus, equivalent for every input (the mutant's theory is the specification's), unkillable because the edit only weakens. An error that reports a stored record --verify found different (`outcome-mismatch:`, `resolution-mismatch`) exits 1: it is the verify check's finding. A not-admitted row with reason `consistency-open` exits 3: k-rust's consistency check could not decide a pair of the mutant's equations, which is not shown to be the author's error; a mutation waiver of any not-admitted row exits 2, since there is no verdict to waive."
 
 [[check]]
 name = "mutation-expectation"

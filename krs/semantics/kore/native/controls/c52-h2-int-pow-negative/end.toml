@@ -41,4 +41,5 @@ which is not this end.
 '''
 
 [[end]]
+defaults = {int-pow-negative = "no-value", rule-blocks-with-undefined-result = "applied-blocks"}
 finals = []

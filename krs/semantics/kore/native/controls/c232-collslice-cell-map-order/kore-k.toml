@@ -1,0 +1,49 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c232-collslice-cell-map-order.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   HOOK-PLAN.md section 5 (e), slice C3 (node COLLSLICE): a Map cell collection's value stands in a
+#   done end in ../SCHEMA.md 2.3's normal form, as a library Map's does, and as c231's Set cell
+#   collection does.
+#   The text: I declared with hook{}("INT.Int"); XM with hook{}("MAP.Map"), its element{}() attribute
+#   naming xbind; x at (I) : XCell and xs at (XM) : S, each declared with cell{}(), constructor{}(),
+#   functional{}() and injective{}(); xunit, xbind and xconcat with hook{}("MAP.unit"), ("MAP.element")
+#   and ("MAP.concat") at () : XM, (I, XCell) : XM and (XM, XM) : XM; no axiom. The start is
+#   xs(xconcat(xbind(2, x(2)), xbind(1, x(1)))).
+#   The signatures. XM fails kk:t405-hook-attribute [ruling.kore] (2)'s test, its element xbind being
+#   declared at (I, XCell), not (SortKItem{}, SortKItem{}). It passes (5)'s reader's test, its one
+#   statement: (a) XM is the argument sort of xs, declared with cell{}(); (b) xbind is declared at
+#   (K, C) = (I, XCell), XCell the result sort of x, declared with cell{}(), and I x's first argument
+#   sort. So XM is a cell collection's sort, and xunit, xbind and xconcat are its unit, element and
+#   concatenation ((5), "The convention at a sort S that passes"): the values of XM are the finite maps
+#   from keys of I to instances of XCell (kk:t34-collection-values at XM).
+#   The keys and values. \dv{I}("2") and \dv{I}("1") are literals of two integers, apart
+#   (kk:t405-hook-attribute [ruling.kore] (3) and D; reason (11)). x(2) and x(1) are one element each by
+#   functional{}() (kk:t397-functional-attribute-alone's decided default functional-axiom, as at c230).
+#   The value. xbind(2, x(2)) and xbind(1, x(1)) are the maps of one pair each; their keys are apart, so
+#   (5) states their concatenation as the map of both pairs, {1 |-> x(1), 2 |-> x(2)}, as MAP.concat's
+#   value at maps with no key in common (kk:t36-map-concat's point, a key in common, is not met). No
+#   unsettled entry's point is met: kk:t207-hook-result-sort's points are a List cell collection, two Set
+#   collections sharing an instance, and a hook of the other domain or another signature, none of which
+#   the text has. xs, a constructor, applied to that value is one value, and no axiom applies to it: the
+#   one state reachable is final (kk:t06-final-configuration), and the end is one final, the start's
+#   value.
+#   The written form. Two terms of the same pairs denote one map, whatever their order
+#   (kk:t34-collection-values [ruling.kore] (2)(b)), so the final is written in ../SCHEMA.md 2.3's normal
+#   form of a collection, which applies at XM by (5)'s reader's test, the one statement of that test that
+#   SCHEMA 2.3 cites: xconcat's operands flattened and right-nested, in the order of 2.3, units dropped.
+#   The two operands are applications of one symbol, xbind, with no sort parameter, so they compare by
+#   their children, left to right: the first, a \dv of one sort, I, at each, so by the string's code
+#   points, and "1" is before "2". The final is xs(xconcat(xbind(1, x(1)), xbind(2, x(2)))), its pairs
+#   in the other order than the start writes them: the control fails where the writer leaves a Map cell
+#   collection unordered.
+
+[inputs]
+DEF = { "$file" = "c232-collslice-cell-map-order.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C232-COLLSLICE-CELL-MAP-ORDER"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblxs\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblxconcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblxbind\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortI\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`kore'Patterns`(`kore'App`(#token(\"Lblx\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortI\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"Lblxbind\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortI\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`kore'Patterns`(`kore'App`(#token(\"Lblx\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortI\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

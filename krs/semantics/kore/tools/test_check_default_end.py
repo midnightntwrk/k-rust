@@ -128,6 +128,65 @@ class Restates(unittest.TestCase):
         self.assertTrue(any('beside an open ruling.kore.end only' in f for f in faults), faults)
 
 
+# The default-mode refused case (SCHEMA.md 2.3, the refused row's last case; k-rust-a8's ruling,
+# KDRULESITE): an entry whose decided default leaves the request with no end the same in every
+# model, its interpretations' classes ending apart, is refused naming that entry, which is unsettled.
+# UNSTATED is such an entry, its own strict end open, its default-mode end refused naming itself
+# under its default; OTHER is an unsettled entry with no default (its entry.toml is read from the
+# package and is absent here, so it has none).
+OTHER = 't97-undecided'
+INDEX_OTHER = dict(INDEX, **{OTHER: 'unsettled'})
+UNSTATED = entry(OPEN, {'refused': f'kk:{OWN}', 'readings': {'two-numbers': 'smaller'}}, SINGLE)
+
+
+class RefusedByDefault(unittest.TestCase):
+    """Whether a default-mode refused end may name an unsettled entry (end_form_faults, refuse_at):
+    exactly an id of the open strict end whose entry has a default the end is read under."""
+
+    def faults(self, e, index=INDEX):
+        return check.default_end_faults(e, '/nonexistent/texts/' + OWN, index)
+
+    def test_the_fixture_names_its_own_decided_entry(self):
+        # the case: unsettled, in the open end, its default read; no self-naming fault either
+        self.assertEqual(self.faults(UNSTATED), [])
+
+    def test_the_rule_runs_on_default_end(self):
+        # the settledness rule of refused is applied to default_end: an unsettled entry that is no
+        # id of the open end is refused as at the strict end
+        e = entry(OPEN, {'refused': f'kk:{OTHER}', 'readings': {'two-numbers': 'smaller'}}, SINGLE)
+        faults = self.faults(e, INDEX_OTHER)
+        self.assertTrue(any(f'kk:{OTHER} is not settled, nor an id of ruling.kore.end' in f
+                            for f in faults), faults)
+
+    def test_an_id_of_the_open_end_with_no_default(self):
+        e = entry({'open': [f'kk:{OWN}', f'kk:{OTHER}']},
+                  {'refused': f'kk:{OTHER}', 'readings': {'two-numbers': 'smaller'}}, SINGLE)
+        e['rests_on'].append(f'kk:{OTHER}')
+        faults = self.faults(e, INDEX_OTHER)
+        self.assertTrue(any(f'kk:{OTHER} is not settled' in f for f in faults), faults)
+
+    def test_a_decided_entry_outside_the_open_end(self):
+        # the entry decides a default, but the strict end is open on another id only: its point
+        # parts no end here, so the default-mode end may not be refused naming it
+        e = entry({'open': f'kk:{OTHER}'},
+                  {'refused': f'kk:{OWN}', 'readings': {'two-numbers': 'smaller'}}, SINGLE)
+        e['rests_on'].append(f'kk:{OTHER}')
+        faults = self.faults(e, INDEX_OTHER)
+        self.assertTrue(any(f'kk:{OWN} is not settled' in f for f in faults), faults)
+
+    def test_the_fixture_needs_its_default_decided_by_the_registry(self):
+        # the registry half: the parameter the end is read under is a decided registry row
+        faults = check.default_end_registry_faults(UNSTATED, [])
+        self.assertTrue(any('the registry decides no parameter two-numbers' in f for f in faults), faults)
+        row = {'name': 'two-numbers', 'entry': f'kk:{OWN}', 'default': 'smaller', 'status': 'decided'}
+        self.assertEqual(check.default_end_registry_faults(UNSTATED, [row]), [])
+
+    def test_never_at_the_strict_end(self):
+        e = entry({'refused': f'kk:{OWN}'}, dflt=SINGLE)
+        faults = check.end_faults(e, '/nonexistent/texts/' + OWN, INDEX)
+        self.assertEqual(faults, [f'ruling.kore.end.refused: kk:{OWN} is not settled'])
+
+
 REFUSED = {'refused': f'kk:{SETTLED}'}
 
 

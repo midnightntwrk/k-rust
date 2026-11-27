@@ -1005,9 +1005,14 @@ note = "right-hand side"
     }
 
     /// Re-pin R0c-fix-3 deliverable 1 (`testdata/flow/overlap`): a mutation that makes two equations
-    /// of one function apply to one input with different values is `invalid` with reason
-    /// `inconsistent-mutant`, runs no program and writes no outcome record, and its row names the
-    /// pair; a rewrite-rule edit changes no equation and runs (killed by `minus-one`: `0` against
+    /// of one function apply to one input with different values is `invalid`, runs no program and
+    /// writes no outcome record, and its row names the pair. Its reason is `consistency-open`, not
+    /// `inconsistent-mutant`: the guards `I >=Int -5` and `I <Int 0` both hold at -1, where the
+    /// values are 1 and -1, but k-rust's check neither refutes their conjunction nor shows it to
+    /// hold on every instance, so it reports the pair as `ConditionOpen`, not shown to differ
+    /// (`differs: false`; kink-native `consistency`,
+    /// `a_widened_guard_whose_overlap_the_check_leaves_open_is_not_shown_to_differ`); a
+    /// rewrite-rule edit changes no equation and runs (killed by `minus-one`: `0` against
     /// `-1`). A second cold run of the same list gives the same rows: the refusal is a function of
     /// the mutant, and no record of the refused mutation exists for tier 1 to read.
     #[test]
@@ -1055,7 +1060,7 @@ note = "right-hand side"
             ])
         );
         let refused = mutation(&document, "pos-widened");
-        assert_eq!(refused["reason"], "inconsistent-mutant");
+        assert_eq!(refused["reason"], "consistency-open");
         assert_eq!(
             refused["calls"],
             json!([{"programs": ["minus-one"], "status": "not-admitted"}])
@@ -1069,6 +1074,7 @@ note = "right-hand side"
         ];
         names.sort_unstable();
         assert_eq!(names, ["OVERLAP.neg", "OVERLAP.pos"]);
+        assert_eq!(pairs[0]["differs"], false, "{pairs:?}");
         assert!(
             refused["action"]
                 .as_str()
