@@ -2559,6 +2559,7 @@ exit = 0
 definition_kore_sha256 = "e1aa98d2b26f7eed05da68d27421a3de2081b6b47a362d8361dcccb190d1de7a"
 wall_s = 6.2
 peak_kib = 383812
+excerpt = "tools/excerpt.ts"
 
 [[entry]]
 id = "t409-priority-not-numeral"
