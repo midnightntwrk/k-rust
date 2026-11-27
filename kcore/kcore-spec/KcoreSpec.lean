@@ -68,6 +68,7 @@ import KcoreSpec.FaithfulCollPat
 import KcoreSpec.FaithfulSound
 import KcoreSpec.FaithfulComplete
 import KcoreSpec.FaithfulFamilies
+import KcoreSpec.EquationGuard
 import KcoreSpec.ModelNamesWitness
 import KcoreSpec.ModelCarrier
 import KcoreSpec.ModelDen
@@ -126,6 +127,7 @@ import KcoreSpec.OvlLawsFn
 import KcoreSpec.PatCtxNF
 import KcoreSpec.Params
 import KcoreSpec.Parse
+import KcoreSpec.EquationExclusion
 import KcoreSpec.ParseHash
 import KcoreSpec.Prelude
 import KcoreSpec.Reachability
