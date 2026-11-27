@@ -4255,8 +4255,7 @@ all defaults, all possible per-instance policy picks, and the reader and fixed-g
 below. In particular the input convention for --pgm is the registry's initializer-value.
 Listing an unused hypothesis only restricts the claim. The adapter can also retain this output
 for failures before an oracle result exists. -/
-private def readOracleRegistry (path : String) : IO (List String) := do
-  let registry ← IO.FS.readFile path
+private def readOracleRegistry (registry path : String) : IO (List String) := do
   let .ok table ← (Lake.Toml.loadToml (Lean.Parser.mkInputContext registry path)).toBaseIO
     | throw (IO.userError "invalid oracle reading registry")
   let some (.array _ rows) := table.find? `parameter | throw (IO.userError "missing registry parameters")
@@ -4275,20 +4274,43 @@ private def readOracleRegistry (path : String) : IO (List String) := do
   for row in rows do
     let .table _ t := row | throw (IO.userError "invalid registry parameter")
     let some (.string _ entry) := t.find? `entry | throw (IO.userError "missing registry entry")
+    let idPrefix ← match t.find? `point with
+      | none => pure entry
+      | some (.string _ point) => pure (entry ++ "/" ++ point)
+      | _ => throw (IO.userError s!"invalid registry point for {entry}")
     match t.find? `default, t.find? `picks, t.find? `status with
-    | some (.string _ r), none, some (.string _ "decided") => keys := (entry ++ "#" ++ r) :: keys
+    | some (.string _ r), none, some (.string _ "decided") => keys := (idPrefix ++ "#" ++ r) :: keys
     | none, some (.array _ rs), some (.string _ "decided") =>
       for pick in rs do
         let .string _ r := pick | throw (IO.userError s!"invalid policy reading for {entry}")
-        keys := (entry ++ "#" ++ r) :: keys
+        keys := (idPrefix ++ "#" ++ r) :: keys
     | none, none, some (.string _ "undecided") => pure ()
     | _, _, _ => throw (IO.userError s!"invalid default or policy for {entry}")
   return keys.eraseDups.mergeSort
 
+-- Deduplicating readings must preserve "rest" at both of these points.
+#eval show IO Unit from do
+  let ids ← readOracleRegistry r#"
+[[parameter]]
+entry = "kk:t143-float-special-operands"
+point = "abs-nan"
+status = "decided"
+default = "rest"
+[[parameter]]
+entry = "kk:t143-float-special-operands"
+point = "neg-nan"
+status = "decided"
+default = "rest"
+"# "two-point registry"
+  let idPrefix := "kk:t143-float-special-operands/"
+  unless ids.contains (idPrefix ++ "abs-nan#rest") && ids.contains (idPrefix ++ "neg-nan#rest") do
+    throw (IO.userError "expected distinct rest IDs for abs-nan and neg-nan")
+
 open Lean Elab in
 elab "oracle_readings%" : term => do
   let dir := (System.FilePath.mk (← readThe Core.Context).fileName).parent.getD "."
-  return toExpr (← readOracleRegistry (dir / ".." / "open-points.toml").toString)
+  let path := dir / ".." / "open-points.toml"
+  return toExpr (← readOracleRegistry (← IO.FS.readFile path) path.toString)
 
 private def oracleReadings : List String := oracle_readings%
 

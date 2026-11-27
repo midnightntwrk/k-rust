@@ -32,8 +32,8 @@ function isObject(value: unknown): value is Record<string, unknown> {
 
 function readings(value: unknown): string[] {
   if (!Array.isArray(value) || value.length === 0 || new Set(value).size !== value.length ||
-      !value.every(r => typeof r === "string" && /^kk:[ct][0-9]+-[a-z0-9]+(?:-[a-z0-9]+)*#[^#\s]+$/.test(r))) {
-    throw new Error("KCore must supply distinct, nonempty kk:<entry>#<reading> IDs");
+      !value.every(r => typeof r === "string" && /^kk:[ct][0-9]+-[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)?#[^#\s]+$/.test(r))) {
+    throw new Error("KCore must supply distinct, nonempty kk:<entry>[/<point>]#<reading> IDs");
   }
   return value;
 }
