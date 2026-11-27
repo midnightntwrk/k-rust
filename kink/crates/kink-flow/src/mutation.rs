@@ -132,6 +132,30 @@ pub struct MutationList {
     /// mutations. They are not among [`Self::mutations`], which holds the mutations written as
     /// edits: every reader of those is unchanged.
     pub grammar_sets: Vec<GrammarSet>,
+    /// The `pending` markers of the written mutations ([`PendingMarker`]), in list order, each
+    /// naming its mutation by the id [`Self::mutations`] gives it. They are kept beside the
+    /// mutations, not in [`Mutation`], so that nothing that resolves, digests, memoizes or
+    /// searches a mutation can read one: a marker changes no verdict, by construction.
+    pub pending: Vec<PendingMarker>,
+}
+
+/// A mutation's `pending = { ticket = "...", reason = "..." }`: the author's statement that
+/// k-rust's consistency check cannot decide the mutant yet (`not-admitted`, reason
+/// `consistency-open`), and the named work (`ticket`) that would let it decide. It accounts for a
+/// row that has no answer, as a ticketed incomplete end accounts for a silence in `coverage`:
+/// such a row is no finding and is no longer unanswered, and it stays visible as pending
+/// (`crate::report::pending_expectation`). A row with a verdict makes it lapse, a finding: the
+/// ticket appears to have landed. Every other status keeps its own exit status. It enters no
+/// digest, key, memo, outcome record or lock, as `expect` enters none.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PendingMarker {
+    /// The id of the mutation it marks, qualified as [`Mutation::id`] is.
+    pub mutation: String,
+    /// The whole name of the work that would let the check decide the mutant (a tracker's
+    /// ticket), nonblank; kink never parses it.
+    pub ticket: String,
+    /// Why the check cannot decide the mutant yet, nonblank prose.
+    pub reason: String,
 }
 
 /// One `[[mutation]]` that names a generated set of grammar mutations (`grammar = "default"` or
@@ -346,6 +370,7 @@ impl MutationList {
         files.sort();
         let mut mutations = Vec::new();
         let mut grammar_sets = Vec::new();
+        let mut pending = Vec::new();
         for (name, stem) in files {
             let in_file = |error: ManifestError| {
                 ManifestError::new(
@@ -364,6 +389,10 @@ impl MutationList {
                 mutation.id = format!("{stem}/{}", mutation.id);
                 mutation
             }));
+            pending.extend(list.pending.into_iter().map(|mut marker| {
+                marker.mutation = format!("{stem}/{}", marker.mutation);
+                marker
+            }));
             grammar_sets.extend(list.grammar_sets.into_iter().map(|mut set| {
                 set.id = format!("{stem}/{}", set.id);
                 set
@@ -372,19 +401,22 @@ impl MutationList {
         Ok(Self {
             mutations,
             grammar_sets,
+            pending,
         })
     }
 
     /// Decode one mutation list. Unknown keys, values of the wrong type, duplicate or empty
     /// ids, a mutation without edits or without its misunderstanding, and an edit that is not
-    /// exactly one of find/replace or `delete = true` are errors naming the key. A `[[mutation]]`
-    /// with `grammar` is a generated set ([`GrammarSet`]): it writes no edit and no `expect`.
+    /// exactly one of find/replace or `delete = true` are errors naming the key, and so is a
+    /// `pending` marker that is not one ([`pending_marker`]). A `[[mutation]]` with `grammar` is
+    /// a generated set ([`GrammarSet`]): it writes no edit, no `expect` and no `pending`.
     pub fn decode(text: &str) -> Result<Self, ManifestError> {
         let top: Table = toml::from_str(text)
             .map_err(|e| ManifestError::new("", format!("invalid TOML: {e}")))?;
         known_keys(&top, "", &["mutation"])?;
         let mut mutations = Vec::new();
         let mut grammar_sets = Vec::new();
+        let mut pending = Vec::new();
         match top.get("mutation") {
             None => {}
             Some(Value::Array(entries)) => {
@@ -395,7 +427,9 @@ impl MutationList {
                     {
                         grammar_sets.push(grammar_set(index, entry)?);
                     } else {
-                        mutations.push(mutation(index, entry)?);
+                        let (decoded, marker) = mutation(index, entry)?;
+                        mutations.push(decoded);
+                        pending.extend(marker);
                     }
                 }
             }
@@ -422,7 +456,14 @@ impl MutationList {
         Ok(Self {
             mutations,
             grammar_sets,
+            pending,
         })
+    }
+
+    /// The `pending` marker of the mutation `id`, if it states one.
+    #[must_use]
+    pub fn pending_of(&self, id: &str) -> Option<&PendingMarker> {
+        self.pending.iter().find(|marker| marker.mutation == id)
     }
 
     /// Whether `id` names a mutation `run --only` can select before the specification is
@@ -509,7 +550,10 @@ impl MutationList {
     }
 
     /// Whether every `[[waiver]] check = "mutation"` of `manifest`
-    /// ([`FlowManifest::mutation_waivers`]) names a mutation it can accept: a written mutation of
+    /// ([`FlowManifest::mutation_waivers`]) names a mutation it can accept, and none a mutation
+    /// of the list that is `pending` ([`PendingMarker`]: a waiver accepts a survival, a verdict,
+    /// and a pending row has none, so the two claims cannot both be about one row; refused at
+    /// `mutation "ID".pending`): a written mutation of
     /// the list that states no `expect`, or a row of one of its generated grammar sets
     /// (`<set id>/...`, which the expansion decides), or a mutation of another list the flow
     /// names (`[mutations] lists`), which this run does not judge. A waiver of a mutation that
@@ -522,6 +566,17 @@ impl MutationList {
         for waiver in &manifest.mutation_waivers {
             let id = waiver.mutation.as_str();
             let key = || format!("waiver of mutation {id:?}");
+            if self.pending_of(id).is_some() {
+                return Err(ManifestError::new(
+                    join(&mutation_key(id), "pending"),
+                    format!(
+                        "`{id}` is pending on a ticket and a [[waiver]] check = \"mutation\" \
+                         names it: a pending marker accounts for a mutant the consistency check \
+                         cannot decide, which has no verdict, and a waiver accepts a survivor, a \
+                         verdict; one row cannot be both, so keep one of them"
+                    ),
+                ));
+            }
             if let Some(mutation) = self.mutations.iter().find(|mutation| mutation.id == id) {
                 match &mutation.expect {
                     None => {}
@@ -624,8 +679,8 @@ fn optional_non_empty(
 
 /// A `[[mutation]]` with `grammar` at `index` ([`GrammarSet`]): `id`, `grammar = "default"` or
 /// `grammar = { forms = [...] }` ([`grammar_forms`]) and an optional `misunderstanding` (or
-/// `note`); `edit` and `expect` are errors, since a set writes no edit and one claim cannot hold
-/// for every row it gives.
+/// `note`); `edit`, `expect` and `pending` are errors, since a set writes no edit and one claim
+/// cannot hold for every row it gives.
 fn grammar_set(index: usize, value: &Value) -> Result<GrammarSet, ManifestError> {
     let position = format!("mutation[{index}]");
     let entry = value
@@ -646,6 +701,11 @@ fn grammar_set(index: usize, value: &Value) -> Result<GrammarSet, ManifestError>
         (
             "expect",
             "a generated set's rows are judged one by one: no one expectation holds for every              row",
+        ),
+        (
+            "pending",
+            "a generated set's rows are judged one by one: a pending marker names the ticket of \
+             one mutant the consistency check cannot decide, not of every row a set gives",
         ),
     ] {
         if entry.contains_key(name) {
@@ -727,7 +787,12 @@ fn grammar_forms(value: &Value, position: &str) -> Result<GrammarSetName, Manife
     Ok(GrammarSetName::Forms(forms))
 }
 
-fn mutation(index: usize, value: &Value) -> Result<Mutation, ManifestError> {
+/// A `[[mutation]]` at `index` that writes edits, and its `pending` marker where it states one
+/// ([`pending_marker`]).
+fn mutation(
+    index: usize,
+    value: &Value,
+) -> Result<(Mutation, Option<PendingMarker>), ManifestError> {
     let position = format!("mutation[{index}]");
     let entry = value
         .as_table()
@@ -742,8 +807,12 @@ fn mutation(index: usize, value: &Value) -> Result<Mutation, ManifestError> {
     known_keys(
         entry,
         &key,
-        &["id", "misunderstanding", "note", "expect", "edit"],
+        &["id", "misunderstanding", "note", "expect", "pending", "edit"],
     )?;
+    let marker = entry
+        .get("pending")
+        .map(|value| pending_marker(&id, &join(&key, "pending"), value, entry))
+        .transpose()?;
     let expect = match entry.get("expect") {
         None => None,
         Some(value) => Some(expected(&join(&key, "expect"), value)?),
@@ -784,11 +853,60 @@ fn mutation(index: usize, value: &Value) -> Result<Mutation, ManifestError> {
             ));
         }
     };
-    Ok(Mutation {
-        id,
-        misunderstanding,
-        expect,
-        edits,
+    Ok((
+        Mutation {
+            id,
+            misunderstanding,
+            expect,
+            edits,
+        },
+        marker,
+    ))
+}
+
+/// A mutation's `pending` at `key` ([`PendingMarker`]): an inline table of exactly `ticket` and
+/// `reason`, each a nonblank string, on a mutation (`entry`) that states no `expect`. A marker
+/// beside `expect` is refused: `expect` claims a verdict the corpus gives the mutant, and a
+/// pending marker claims the mutant has none yet, so the two contradict each other. A blank
+/// ticket names no work that would let the check decide, and a blank reason says nothing a
+/// reviewer can judge, so neither accounts for anything.
+fn pending_marker(
+    id: &str,
+    key: &str,
+    value: &Value,
+    entry: &Table,
+) -> Result<PendingMarker, ManifestError> {
+    let table = value.as_table().ok_or_else(|| {
+        ManifestError::new(
+            key,
+            "expected a table: pending = { ticket = \"...\", reason = \"...\" }",
+        )
+    })?;
+    known_keys(table, key, &["ticket", "reason"])?;
+    if entry.contains_key("expect") {
+        return Err(ManifestError::new(
+            key,
+            "`expect` claims the verdict the corpus gives the mutant, and `pending` that the \
+             consistency check cannot decide it yet, so it has none: keep one of them",
+        ));
+    }
+    let field = |name: &str| {
+        let at = join(key, name);
+        match table.get(name) {
+            None => Err(ManifestError::new(at, "missing required key")),
+            Some(Value::String(text)) if !text.trim().is_empty() => Ok(text.clone()),
+            Some(Value::String(_)) => Err(ManifestError::new(
+                at,
+                "must not be blank: a pending marker names the work that would let the \
+                 consistency check decide the mutant, and why it cannot yet",
+            )),
+            Some(_) => Err(ManifestError::new(at, "expected a string")),
+        }
+    };
+    Ok(PendingMarker {
+        mutation: id.to_owned(),
+        ticket: field("ticket")?,
+        reason: field("reason")?,
     })
 }
 

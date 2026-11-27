@@ -2196,6 +2196,7 @@ pub fn fuzz_derived(
             let list = MutationList {
                 mutations: entry.mutation().into_iter().collect(),
                 grammar_sets: Vec::new(),
+                pending: Vec::new(),
             };
             fuzz_front(
                 manifest,
@@ -4157,6 +4158,12 @@ fn confirm(
                     .cloned()
                     .collect(),
                 grammar_sets: Vec::new(),
+                pending: list
+                    .pending
+                    .iter()
+                    .filter(|marker| marker.mutation == mutation)
+                    .cloned()
+                    .collect(),
             };
             let (run, _) = crate::search::run_with(
                 &overlay,

@@ -1104,6 +1104,68 @@ note = "right-hand side"
         );
     }
 
+    /// A `pending` marker on the overlap fixture (`testdata/flow/overlap`), whose widened mutant
+    /// is `not-admitted`, `consistency-open`: on that row the marker holds, and the run, whose
+    /// other mutation is killed, exits 0 in place of 3, listing the row and its ticket under
+    /// `pending`. On the killed row the marker has lapsed: exit 1. In both, the rows' statuses,
+    /// reasons and killers, and the lock, are those of the run without markers, which exits 3.
+    #[test]
+    #[ignore = "kink"]
+    fn a_pending_marker_accounts_for_the_open_mutant_and_lapses_on_a_kill() {
+        let list = |pos: &str, sgn: &str| {
+            format!(
+                "[[mutation]]\nid = \"pos-widened\"\nnote = \"pos also applies to -5 .. -1\"\n{pos}\n\
+                 \n  [[mutation.edit]]\n  rule = \"pos\"\n  find = \"I >=Int 0\"\n  replace = \"I >=Int -5\"\n\n\
+                 [[mutation]]\nid = \"sgn-plus-one\"\nnote = \"the rewrite rule adds one\"\n{sgn}\n\
+                 \n  [[mutation.edit]]\n  rule = \"sgn\"\n  find = \"=> sign(I)\"\n  replace = \"=> sign(I) +Int 1\"\n"
+            )
+        };
+        let marker = "pending = { ticket = \"krust-confluence-complement-as-written\", reason = \
+                      \"the check does not refute C against notBool C\" }";
+        let run_list = |test: &str, text: String| {
+            let dir = fixture("overlap", test);
+            fs::write(dir.join("MUTATIONS.toml"), text).unwrap();
+            let manifest = dir.join("FLOW.toml");
+            let (document, _) = search(&manifest, &dir.join("MUTATIONS.toml"), &[]);
+            let lock = fs::read_to_string(killers_file(&manifest)).unwrap();
+            (document, lock)
+        };
+        let (plain, plain_lock) = run_list("pending-none", list("", ""));
+        assert_eq!(
+            kink_flow::cli::run_status(&plain),
+            kink_flow::cli::EXIT_UNANSWERED
+        );
+        assert_eq!(plain.get("pending"), None);
+
+        let (held, held_lock) = run_list("pending-held", list(marker, ""));
+        assert_eq!(verdicts(&held), verdicts(&plain));
+        assert_eq!(mutation(&held, "pos-widened")["reason"], "consistency-open");
+        assert_eq!(kink_flow::cli::run_status(&held), EXIT_YES, "{held:#}");
+        assert_eq!(
+            held["pending"],
+            json!({"count": 1, "lapsed": [],
+                   "rows": [{"id": "pos-widened", "ticket": "krust-confluence-complement-as-written"}]})
+        );
+        assert_eq!(
+            mutation(&held, "pos-widened")["expectation"]["verdict"],
+            "pending"
+        );
+        assert_eq!(held["counts"], plain["counts"]);
+        assert_eq!(held_lock, plain_lock);
+
+        let (lapsed, lapsed_lock) = run_list("pending-lapsed", list("", marker));
+        assert_eq!(verdicts(&lapsed), verdicts(&plain));
+        assert_eq!(
+            kink_flow::cli::run_status(&lapsed),
+            kink_flow::cli::EXIT_NO
+        );
+        assert_eq!(
+            mutation(&lapsed, "sgn-plus-one")["expectation"]["pending"]["outcome"],
+            "lapsed"
+        );
+        assert_eq!(lapsed_lock, plain_lock);
+    }
+
     /// Re-pin L2-2-fix-1 (review L2-2-review-1, major defect; probes lub, lubbase and lubmain): no
     /// typing error makes a mutation `patch-rejected`. k-rust's typing view gives a `Sort` error (no
     /// unique least upper bound of `A` and `B`, since the main module adds a second common supersort

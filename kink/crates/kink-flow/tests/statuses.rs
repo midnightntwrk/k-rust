@@ -191,6 +191,67 @@ fn the_two_consistency_reasons_give_their_exit_statuses() {
     }
 }
 
+/// A `pending` marker moves the run's status for two rows only: a `not-admitted` row with reason
+/// `consistency-open`, which it accounts for (0 in place of 3), and a row with a verdict, on which
+/// it has lapsed (a finding, 1, joined with what the row gives without it). Every other status
+/// and reason gives exactly what it gives without the marker: `inconsistent-mutant` and every
+/// other author's error stay 2, `timeout` and `unknown` stay 3, a `--verify` mismatch stays 1.
+#[test]
+fn a_pending_marker_moves_only_a_consistency_open_row_and_a_verdict() {
+    use kink_flow::report::{check_expectations, check_pending};
+    let marker = kink_flow::PendingMarker {
+        mutation: "m".to_owned(),
+        ticket: "T-1".to_owned(),
+        reason: "the check does not refute C against notBool C".to_owned(),
+    };
+    let run = |rows: Vec<serde_json::Value>| {
+        json!({"spec": {"outcome": "admitted"}, "programs": [], "mutations": rows, "mismatches": []})
+    };
+    let reasons = [
+        None,
+        Some(CONSISTENCY_OPEN),
+        Some("inconsistent-mutant"),
+        Some("plain-one-value"),
+        Some("outcome-mismatch:p"),
+        Some("no-comparable-program"),
+    ];
+    for status in STATUSES {
+        for reason in reasons {
+            let mut rows =
+                vec![json!({"id": "m", "status": status, "reason": reason, "expect": null})];
+            check_expectations(&mut rows, &[], &[], &[]);
+            let without = run_status(&run(rows.clone()));
+            let summary = check_pending(&mut rows, std::slice::from_ref(&marker))
+                .expect("the marker names the row");
+            let outcome = rows[0]["expectation"]["pending"]["outcome"].clone();
+            let with = run_status(&run(rows));
+            let open = status == "not-admitted" && reason == Some(CONSISTENCY_OPEN);
+            let verdict = matches!(status, "killed" | "survived" | "equivalent" | UNKILLABLE);
+            let (expected, word) = if open {
+                (EXIT_YES, "pending")
+            } else if verdict {
+                (exit_join(without, EXIT_NO), "lapsed")
+            } else {
+                (without, "not-pending")
+            };
+            assert_eq!(with, expected, "{status} {reason:?}");
+            assert_eq!(outcome, word, "{status} {reason:?}");
+            assert_eq!(summary["count"], u64::from(open), "{status} {reason:?}");
+            if open {
+                assert_eq!(without, EXIT_UNANSWERED);
+            }
+        }
+    }
+    // A row that only says it is pending, without the status and reason the marker accounts
+    // for, is excused nothing: the run reads the row again.
+    let forged = json!({
+        "id": "m", "status": "not-admitted", "reason": "inconsistent-mutant",
+        "expectation": {"verdict": "pending", "implied": true,
+                        "pending": {"ticket": "T", "reason": "r", "outcome": "pending"}},
+    });
+    assert_eq!(run_status(&run(vec![forged])), EXIT_UNASKED);
+}
+
 /// Parts join as 2 > 1 > 3 > 0, and a status that is none of the four counts as 2.
 #[test]
 fn exit_statuses_join_unasked_then_no_then_unanswered_then_yes() {

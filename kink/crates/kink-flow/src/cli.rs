@@ -2325,11 +2325,25 @@ fn waived_without_verdict(row: &Value) -> bool {
     row["status"] == "not-admitted" && row["expectation"]["waiver"].is_object()
 }
 
+/// Whether a run document's row is a `not-admitted` mutation with reason [`CONSISTENCY_OPEN`]
+/// whose `pending` marker holds (`crate::report::pending_expectation`): the row has no answer, and
+/// the marker names the ticket whose work would let the check decide the mutant, so the row is
+/// accounted for ([`EXIT_YES`]) where it would otherwise be unanswered ([`EXIT_UNANSWERED`]). The
+/// row's status and reason are read again here, not only the marker's outcome, so that no other
+/// row is ever excused by a member that says it is pending.
+fn pending_accounted(row: &Value) -> bool {
+    row["status"] == "not-admitted"
+        && row["reason"] == CONSISTENCY_OPEN
+        && crate::report::pending_holds(&row["expectation"])
+}
+
 /// The exit status of a run document, which `run` prints and `report` prints again: the join of
 /// every mutation's ([`mutation_exit_status`]) and its expectation's ([`expectation_status`]: an
 /// unmet one [`EXIT_NO`], an inconclusive one [`EXIT_UNANSWERED`], checked from the row on every
 /// run, with or without `--locked`; [`EXIT_UNASKED`] for a waiver of a `not-admitted` row,
-/// [`waived_without_verdict`]) and each program's baseline row's ([`baseline_status`]),
+/// [`waived_without_verdict`]; [`EXIT_YES`] in place of the row's own [`EXIT_UNANSWERED`] for a
+/// consistency-open row whose `pending` marker holds, [`pending_accounted`], and [`EXIT_NO`] for
+/// a marker that has lapsed) and each program's baseline row's ([`baseline_status`]),
 /// [`EXIT_NO`] for a `--verify` mismatch and for a lock `--locked` found the run would change
 /// (`lock.status` `stale`: a stored record that differs from the live value, as `--verify`
 /// reports one), and [`EXIT_UNASKED`] for a refused specification or lock, or a record, report or
@@ -2352,19 +2366,26 @@ pub fn run_status(document: &Value) -> u8 {
         .map(|row| {
             let status = if waived_without_verdict(row) {
                 EXIT_UNASKED
+            } else if pending_accounted(row) {
+                EXIT_YES
             } else {
                 mutation_exit_status(
                     row["status"].as_str().unwrap_or_default(),
                     row["reason"].as_str(),
                 )
             };
-            exit_join(
-                exit_join(
-                    status,
-                    expectation_status("mutation-expectation", "run", row),
-                ),
+            let lapsed = if crate::report::pending_lapsed(&row["expectation"]) {
+                EXIT_NO
+            } else {
+                EXIT_YES
+            };
+            [
+                expectation_status("mutation-expectation", "run", row),
+                lapsed,
                 record_status(row),
-            )
+            ]
+            .into_iter()
+            .fold(status, exit_join)
         })
         .fold(EXIT_YES, exit_join);
     exit_join(

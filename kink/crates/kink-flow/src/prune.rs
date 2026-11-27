@@ -1747,10 +1747,12 @@ fn declared_list(manifest: &FlowManifest) -> Result<MutationList, String> {
     }
     let mut mutations = Vec::<crate::mutation::Mutation>::new();
     let mut grammar_sets = Vec::<crate::mutation::GrammarSet>::new();
+    let mut pending = Vec::<crate::mutation::PendingMarker>::new();
     let mut from = BTreeMap::<String, &str>::new();
     for path in &manifest.mutation_lists {
         let list = MutationList::read(&manifest.directory.join(path))
             .map_err(|error| format!("{path}: {error}"))?;
+        pending.extend(list.pending);
         for mutation in list.mutations {
             if let Some(first) = from.get(&mutation.id) {
                 return Err(format!(
@@ -1777,6 +1779,7 @@ fn declared_list(manifest: &FlowManifest) -> Result<MutationList, String> {
     Ok(MutationList {
         mutations,
         grammar_sets,
+        pending,
     })
 }
 

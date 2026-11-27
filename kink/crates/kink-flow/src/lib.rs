@@ -136,7 +136,7 @@ pub use manifest::{
 };
 pub use mutation::{
     EditAction, EditSpec, EditedKind, EditedRule, Expect, Expected, GrammarSet, GrammarSetName,
-    InvalidMutation, InvalidReason, LabelMatch, Mutation, MutationList, ResolvedEdit,
+    InvalidMutation, InvalidReason, LabelMatch, Mutation, MutationList, PendingMarker, ResolvedEdit,
     ResolvedMutation, RuleText, addressed_item, addressed_rule, label_match, resolve, rule_texts,
 };
 pub use names::{RuleRef, visit_rules};
