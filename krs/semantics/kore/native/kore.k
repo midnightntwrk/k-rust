@@ -1925,7 +1925,7 @@ module KORE-NATIVE
   // At a symbol c : S, S -> S whose declaration gives the unit law with e (unitOf's unitLaw(E);
   // kk:t100-ctor-unit [ruling.kore] (2): c(K, e()) = K and c(e(), K) = K), the law meets the facts
   // above, whatever source each fact has (a written sentence, or a decided default of this
-  // section). Three meetings leave the theory no model, each by t100 [ruling.kore] (3)'s steps (a
+  // section). Four meetings leave the theory no model, each by t100 [ruling.kore] (3)'s steps (a
   // conjunction of two different elements is empty, and a symbol applied to the empty set is empty):
   //   (a) c apart from a symbol d of S (apartWhy), where d's term has a value (valuedAt) or d is e.
   //       Every element x of S is in c(x, e()), so e() is not empty (S's carrier is not), and x is
@@ -1941,6 +1941,16 @@ module KORE-NATIVE
   //       constructor{}()"). d's element is then e()'s, which the apart fact denies.
   //   (c) c one way and e one value (oneValueWhy): by (b)'s steps S is e(), one element; two
   //       symbols of S apart from each other whose terms have values give it two.
+  //   (d) c one way and c's term with a value at every argument (valuedAt), and two apart symbols
+  //       of S whose terms have values. By (b)'s steps every element of S is e()'s. For elements a
+  //       and b of S, b is e()'s, so c(a, b) is within c(a, e()), which is a; a is e()'s, so c(a, b)
+  //       is within c(e(), b), which is b. c(a, b) has an element, so a is b: S has one element,
+  //       and the two apart symbols give it two. The one way fact alone does not give one element:
+  //       S = {0, 1}, e() = S, c(a, a) = a and c(a, b) empty for a not b meets the law and the one
+  //       way fact, so c's value is read. (c) and (d) differ where e has no one-value fact but c has
+  //       a value: e excluded from t400's reader's test, or t400's at-least-one reading, where c is
+  //       valued by its existence and e is not one value (k-rust-a8's ruling (2), 2026-11-28, at
+  //       native/controls/c125's text).
   // Where one holds the run answers nomodel(kk:t100-ctor-unit), a settled entry (its (3) rules the
   // no model of the law against such facts, and its (4) a written sentence of another form than
   // its errata that states the law's negation), before any step: the theory has no model, so no
@@ -1968,7 +1978,8 @@ module KORE-NATIVE
        orBool apartValued(facts(Fu, Di, In, At, Sy), C, E, keys_list(Sy))
        orBool (oneWayWhy(facts(Fu, Di, In, At, Sy), C) ==K noWhy
                andBool (apartValued(facts(Fu, Di, In, At, Sy), E, E, keys_list(Sy))
-                        orBool (oneValueWhy(facts(Fu, Di, In, At, Sy), E) ==K noWhy
+                        orBool ((oneValueWhy(facts(Fu, Di, In, At, Sy), E) ==K noWhy
+                                 orBool valuedAt(facts(Fu, Di, In, At, Sy), C))
                                 andBool twoApartValued(facts(Fu, Di, In, At, Sy), E, keys_list(Sy), keys_list(Sy)))))
   rule unitClash(_, _, _) => false [owise]
   // apartValued(Fa, F, E, Ds): some D of Ds, of E's result sort and not F, whose term has a value,
@@ -2308,7 +2319,7 @@ module KORE-NATIVE
   syntax KItem ::= "stepFrom"                                        [symbol(stepFrom)]
                  | sortChecked(SortOf, KorePattern)                  [symbol(sortChecked)]
                  | groundChecked(Bool, KoreSort, KorePattern)        [symbol(groundChecked)]
-                 | prepared(Prep, KorePattern)                       [symbol(prepared)]
+                 | prepared(Prep, Ctx, KorePattern)                  [symbol(prepared)]
                  | begin(Ctx, List, Map, KorePattern)                [symbol(begin)]     // context, rules, readings, the start
                  | begun(Ctx, List, Map, KorePattern, EvRes)         [symbol(begun)]
                  | explore(Ctx, List, Map, List, Set, Set, List)     [symbol(explore)]   // context, rules, readings, to visit, seen, finals (Set, List)
@@ -2340,25 +2351,33 @@ module KORE-NATIVE
 
   rule <k> groundChecked(false, _, P:KorePattern) => .K </k> <symbols> Sy </symbols> <attrs> At </attrs>
        <answer> _ => unsupported(gateTicket(rhsGate(Sy, At, P, false))) </answer>
-  rule <k> groundChecked(true, S:KoreSort, P:KorePattern) => prepared(prepare(Sy, At, Hs, S), P) </k>
+  // A theory the unit law leaves no model (section 3, "no model under the unit law") has no end
+  // in a model: nomodel, before the rules of S are read (prepare) and before the start is. The check
+  // reads the facts, which come from <stated> and the attributes alone, never from <rules>; a rule
+  // more or less, or one read or not, adds a sentence to the theory or leaves one out of what is
+  // read, and a sentence added gives no model to a theory that has none. So no exit of prepare (an
+  // open point of t02's conventions at S, a rule this definition does not read) stands before it:
+  // a theory with no model answers nomodel whatever its rules (NOMODEL, k-rust-a8's ruling (3),
+  // 2026-11-28; before it prepare ran first, and a t409 rule pair at S answered open(t409) at a theory
+  // with no model). Dispatch by rule.
+  rule <k> groundChecked(true, S:KoreSort, P:KorePattern) => modelOf(ctxOf(St, At, Sy), S, P) </k>
+       <symbols> Sy </symbols>
+       <attrs> At </attrs>
+       <stated> St </stated>
+  syntax KItem ::= modelOf(Ctx, KoreSort, KorePattern)       [symbol(modelOf)]
+                 | modelBy(Bool, Ctx, KoreSort, KorePattern) [symbol(modelBy)]
+  rule <k> modelOf(Cx, S:KoreSort, P:KorePattern) => modelBy(unitNoModel(cxFa(Cx)), Cx, S, P) </k>
+  rule <k> modelBy(true, _, _, _) => .K </k>
+       <answer> _ => nomodel(unitLawEntry()) </answer>
+  rule <k> modelBy(false, Cx, S:KoreSort, P:KorePattern) => prepared(prepare(Sy, At, Hs, S), Cx, P) </k>
        <symbols> Sy </symbols>
        <attrs> At </attrs>
        <rules> Hs </rules>
 
-  rule <k> prepared(stopWith(A:Answer), _) => .K </k>
+  rule <k> prepared(stopWith(A:Answer), _, _) => .K </k>
        <answer> _ => A </answer>
-  rule <k> prepared(ready(Rs), P:KorePattern) => modelOf(ctxOf(St, At, Sy), Rs, readingsMap(H), P) ... </k>
-       <symbols> Sy </symbols>
-       <attrs> At </attrs>
-       <stated> St </stated> <readings> H:KorePattern </readings>
-  // A theory the unit law leaves no model (section 3, "no model under the unit law") has no end
-  // in a model: nomodel, before the start is read. Dispatch by rule.
-  syntax KItem ::= modelOf(Ctx, List, Map, KorePattern)       [symbol(modelOf)]
-                 | modelBy(Bool, Ctx, List, Map, KorePattern) [symbol(modelBy)]
-  rule <k> modelOf(Cx, Rs, Sg, P:KorePattern) => modelBy(unitNoModel(cxFa(Cx)), Cx, Rs, Sg, P) ... </k>
-  rule <k> modelBy(false, Cx, Rs, Sg, P:KorePattern) => begin(Cx, Rs, Sg, P) ... </k>
-  rule <k> modelBy(true, _, _, _, _) => .K </k>
-       <answer> _ => nomodel(unitLawEntry()) </answer>
+  rule <k> prepared(ready(Rs), Cx, P:KorePattern) => begin(Cx, Rs, readingsMap(H), P) ... </k>
+       <readings> H:KorePattern </readings>
 
   // The start is evaluated (kk:t10-fn-innermost); one element is where the search starts. A start
   // that denotes nothing has no element, so no configuration is reached from it and the finals are
