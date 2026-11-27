@@ -1,5 +1,6 @@
 id = "t142-float-inexact-rounding"
 kind = "text"
+family = "float"
 subject = "Int2Float and roundFloat at a value that is no datum of the target format, here Int2Float(5, 2, 3), halfway between the two data 4 and 6 of the format p2x3."
 retro = ["FL3"]
 rests_on = ["kk:t140-float-ieee-references"]

@@ -1,5 +1,6 @@
 id = "t362-eq-arg-not-rejected"
 kind = "text"
+family = "validity"
 subject = "#Not in a function equation's argument, f(#Not(0)) => 1 beside f(0) => 0: whether the K text has a KORE text."
 origin = "kcore-spec fixture e3-ml-eq-arg-not"
 

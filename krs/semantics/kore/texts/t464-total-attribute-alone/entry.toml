@@ -1,5 +1,6 @@
 id = "t464-total-attribute-alone"
 kind = "text"
+family = "attributes"
 subject = "The attribute total{}() on a KORE symbol declaration with no sentence of the text behind it: a symbol that carries total{}() alone (no function{}(), no functional{}(), no axiom). Whether the attribute states that the symbol has a value at every argument."
 rests_on = ["kk:t244-eq-many-valued-no-functional", "kk:t405-hook-attribute", "kk:t465-total-with-function", "kk:t190-eq-ens-total"]
 

@@ -1,0 +1,13 @@
+# Readings of the catalogue that no in-place edit of kore.k can express (a8): each is recorded here
+# with its argument, in place of a mutant of native/MUTATIONS.toml. A file of its own, since
+# kink-flow refuses any top-level key of MUTATIONS.toml but `mutation`. check.py's readings report
+# gives each recorded id the status recorded-no-mutation, neither covered nor uncovered, and the
+# ratchet (READINGS-BASELINE.toml) holds it as a class of its own (tools/check.py, docstring).
+#
+# One [[unmutated]] row per reading, with exactly these keys, each a non-empty string:
+#   reading     the full reading id (check.py --reading-ids), e.g. "kk:<entry>#<reading>"
+#   argument    why no in-place edit of kore.k expresses the reading
+#   reopens_if  what would make such an edit possible, and so call for a mutant
+# A row whose reading is no reading id of the catalogue, is recorded twice, is its point's default
+# or a policy pick, or is taken by a mutant (its -taken mutant, or one whose misunderstanding claims
+# it) is a fault, and fails check.py's run.

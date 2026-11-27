@@ -1,5 +1,6 @@
 id = "t425-eq-owise-beside-another-priority"
 kind = "text"
+family = "priority"
 subject = "An equation axiom whose attributes hold owise{}() and priority{}(\"40\"), two marks stating two numbers, beside an equation axiom of the same function with priority{}(\"50\"), each premise its argument pattern alone: which number the first has at the KORE level, and so the end of the run from d. kk:t424-rewrite-owise-beside-another-priority's form on equation axioms, and the KORE-level side of kk:t212-eq-owise-prio40; it covers equations whose marks state two numbers in any way, and simplification axioms. The text is hand-written KORE."
 rests_on = ["kk:t02-step-successors", "kk:t12-eq-priority-owise", "kk:t212-eq-owise-prio40", "kk:t217-simp-ens", "kk:t410-two-priority-attributes", "kk:t424-rewrite-owise-beside-another-priority", "kk:t426-eq-owise-beside-numbered-sibling"]
 

@@ -1,5 +1,6 @@
 id = "t208-int-powmod-negative"
 kind = "text"
+family = "integers"
 subject = "^%Int at a negative exponent and a modulus that is not 0: what the INT module states of A ^%Int B C for B < 0 and C not 0."
 retro = ["H4"]
 rests_on = ["kk:t202-int-pow-negative", "kk:t203-int-powmod", "kk:t31-int-division", "kk:t30-hooks-strict"]

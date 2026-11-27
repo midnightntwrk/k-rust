@@ -1,5 +1,6 @@
 id = "t03-applied-rule-blocks"
 kind = "text"
+family = "steps"
 subject = "A rule that applies (its left side matches, its requires is true) with a result that has no value, beside a rule of a larger priority number: whether it blocks that rule."
 retro = ["R1", "P6"]
 rests_on = ["kk:t05-rule-ensures-result"]

@@ -1,5 +1,6 @@
 id = "t491-anywhere-production-value"
 kind = "text"
+family = "attributes"
 subject = "A K production with no function attribute over which an anywhere rule stands (an indexing expression E [ Es ], the rule E [ .Exps ] => E [anywhere]), and an application of it that no rule or equation reduces, a() [ 1 , .Exps ], on the right side of the run's one step: whether that application is a value of its sort, or may denote nothing. And what kompile writes for the production's symbol."
 rests_on = ["kk:t490-anywhere-symbol-attribute", "kk:t396-ctor-attribute-alone", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t14-total-no-equation", "kk:t108-kompile-options", "kk:t05-rule-ensures-result", "kk:t03-applied-rule-blocks", "kk:t493-injective-attribute-alone"]
 

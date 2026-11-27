@@ -1,5 +1,6 @@
 id = "t202-int-pow-negative"
 kind = "text"
+family = "integers"
 subject = "^Int at a negative exponent: what the INT module states of A ^Int B for B < 0."
 retro = ["H4"]
 rests_on = ["kk:t405-hook-attribute"]

@@ -1,5 +1,6 @@
 id = "t357-endianness-extended"
 kind = "text"
+family = "strings"
 subject = "Constructors added by the text to BYTES' Endianness and Signedness (ME and Biased), and Bytes2Int, declared total, applied at each: atME() => Bytes2Int(b\"ab\", ME, Unsigned) and atBiased() => Bytes2Int(b\"a\", BE, Biased). Whether kompile accepts the extension, and what the text states of the two values."
 rests_on = ["kk:t296-total-silent-hook", "kk:t11-eq-applies", "kk:t228-ctor-distinct"]
 

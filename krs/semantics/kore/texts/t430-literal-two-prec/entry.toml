@@ -1,5 +1,6 @@
 id = "t430-literal-two-prec"
 kind = "text"
+family = "tokens"
 subject = '''Two token productions that write one literal, Foo ::= "abc" [token, prec(1)] and Bar ::= "abc" [token, prec(2)], in a module whose program sort Pgm ::= foo(Foo) | bar(Bar) observes the sort "abc" lexes as: whether the two precedences order the two productions, as they order two regular expressions at kk:t429-token-two-prec-int-syntax, or the literal is one terminal of the grammar.'''
 rests_on = ["kk:t428-token-two-prec", "kk:t429-token-two-prec-int-syntax", "kk:t432-literal-before-regex", "kk:t433-literal-own-prec-before-regex", "kk:t434-literal-equal-prec-regex"]
 

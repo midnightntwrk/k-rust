@@ -1,5 +1,6 @@
 id = "t437-lexemes-in-rule-view"
 kind = "text"
+family = "tokens"
 subject = '''Which of K's own token productions, with their precedences, are in view at a string written in a rule, a context, a claim or a configuration of any module, beside the module's own syntax, and which are in view in its program parser: a token sort of capitalized names at the default prec 0, Name ::= r"[A-Z][a-z]*" [token], in a module that imports nothing and whose program sort Pgm ::= name(Name) observes how Abc lexes in a program, and the rule <k> name(Abc) => .K </k> how it lexes in a rule, where no literal spells it. A literal that writes its own prec attribute, written in a rule, is kk:t435-literal-rule-view's case.'''
 rests_on = ["kk:t428-token-two-prec", "kk:t432-literal-before-regex"]
 

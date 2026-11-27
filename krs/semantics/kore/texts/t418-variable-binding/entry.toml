@@ -1,5 +1,6 @@
 id = "t418-variable-binding"
 kind = "text"
+family = "validity"
 subject = "A hand-written KORE text whose axiom's pattern uses the sort variable R where the axiom's sort variable list is empty: whether the text is a valid KORE definition, and whether it would have a meaning. The class of validity conditions on how a variable's uses stand to what binds it (a sort variable used in a sentence and not in its list; a binder's variable and its free occurrences in the body at different sorts), which of its cases would have a definite theory, and what an implementation does with such a text."
 rests_on = ["kk:t412-ill-sorted-application", "kk:t414-duplicate-declaration"]
 

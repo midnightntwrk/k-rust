@@ -1,5 +1,6 @@
 id = "t120-rule-rhs-exists"
 kind = "text"
+family = "connectives"
 subject = "A rewrite rule whose right side holds an existential variable ?Y, constrained by its ensures: what the existential right side states, and the scope of its binder."
 retro = ["M1"]
 rests_on = ["kk:t02-step-successors"]

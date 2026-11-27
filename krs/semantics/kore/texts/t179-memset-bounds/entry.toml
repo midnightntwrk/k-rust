@@ -1,5 +1,6 @@
 id = "t179-memset-bounds"
 kind = "text"
+family = "strings"
 subject = 'memsetBytes(dest, index, count, v) with count >= 1 where index + count is not a valid index and the run of count bytes starting at index leaves dest: past its end (0 <= index, index + count > L, L the length of dest) or from below zero (index < 0), at any v: here memsetBytes(b"abcd", 3, 2, 0) and memsetBytes(b"abcd", -1, 5, 0). The description names no value there.'
 retro = ["BY3"]
 rests_on = ["kk:t177-bytes-valid-index", "kk:t405-hook-attribute"]

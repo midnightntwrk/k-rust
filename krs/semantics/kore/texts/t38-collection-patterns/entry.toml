@@ -1,5 +1,6 @@
 id = "t38-collection-patterns"
 kind = "text"
+family = "collections"
 subject = "A rule whose left side holds a Map pattern of one element and a frame, or a List pattern of a first element and a frame: at which substitutions it matches, and the successors it gives."
 rests_on = ["kk:t34-collection-values", "kk:t35-set-concat-overlap", "kk:t36-map-concat"]
 

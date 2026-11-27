@@ -1,5 +1,6 @@
 id = "t478-memset-empty-in-range"
 kind = "text"
+family = "strings"
 subject = '''memsetBytes(dest, index, count, v) with count = 0 at an index inside dest, 0 <= index < L, L the length of dest: with v within -128 to 127, here memsetBytes(b"abcd", 2, 0, 0); and with v outside -128 to 127, here memsetBytes(b"abcd", 2, 0, 200) and memsetBytes(b"abcd", 2, 0, -129), where the description names dest and the range sentence, read by its letter, contests it (kk:t450-memset-value-range's question, there at count >= 1). memsetBytes is not total.'''
 rests_on = ["kk:t177-bytes-valid-index", "kk:t405-hook-attribute", "kk:t450-memset-value-range"]
 

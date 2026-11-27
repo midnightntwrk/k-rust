@@ -1,5 +1,6 @@
 id = "t397-functional-attribute-alone"
 kind = "text"
+family = "attributes"
 subject = "The attribute functional on a KORE symbol of which no sentence of the text states a value, as kseq, dotk and append in every kompiled text: whether the attribute by itself states that the symbol has exactly one value at every argument (for all x there is y with f(x) = y); how it stands to K's total; and what a text means where a sentence leaves such a symbol without a value somewhere, or gives it two."
 rests_on = ["kk:t14-total-no-equation", "kk:t190-eq-ens-total", "kk:t244-eq-many-valued-no-functional", "kk:t217-simp-ens", "kk:t396-ctor-attribute-alone"]
 

@@ -1,5 +1,6 @@
 id = "t424-rewrite-owise-beside-another-priority"
 kind = "text"
+family = "priority"
 subject = "A rewrite axiom whose attributes hold owise{}() and priority{}(\"40\"), two marks stating two numbers, beside an axiom of priority{}(\"50\"), a number between them: which number the axiom has, and so the end of the run from a. The point kk:t02-step-successors [ruling.kore] (1) leaves open for owise beside a priority of another number, ruled here for a rewrite axiom at the KORE level; the entry's text is hand-written KORE in kk:t410-two-priority-attributes's form."
 rests_on = ["kk:t02-step-successors"]
 

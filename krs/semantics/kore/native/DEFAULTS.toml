@@ -1,0 +1,46 @@
+# The decided defaults the native kore.k implements (PREMCHECK, k-rust-a8, graph v75): one row per
+# decided point, naming the kore.k choice rule(s) that compute the registry's default.
+#
+#   [[default]]
+#   entry     = "kk:<id>"              the catalogue entry, as the registry row writes it
+#   parameter = "<name>"               the registry row (kcore/open-points.toml [[parameter]] name)
+#   point     = "<point>"              only at an entry of several points
+#   reading   = "kk:<id>#<reading>"    the reading id the rule implements (kk:<id>/<point>#<reading>
+#                                      at an entry of several points)
+#   labels    = ["KORE-NATIVE.<label>", ...]
+#                                      the KORE `label` attribute of each choice rule, as kore.k's
+#                                      `rule [<label>]: ...` compiles in module KORE-NATIVE
+#
+# A policy default (a8, graph v79; registry rows of `policy` and `picks`: t424, t425, t202, t208,
+# t441 today) mirrors the registry, `policy` and `picks` in place of `reading`, with a table of
+# the controls that exercise each pick:
+#
+#   [[default]]
+#   entry     = "kk:<id>"
+#   parameter = "<name>"
+#   policy    = "<the registry row's policy>"
+#   picks     = ["<reading>", ...]     the registry row's picks, compared as a set
+#   labels    = ["KORE-NATIVE.<label>", ...]
+#   [default.controls]                 pick -> the control dirs (native/controls/<c>) where the
+#   <reading> = ["<c>", ...]           policy's condition for that pick holds
+#
+# A pick's condition is stated only in the prose of the registry row's and the entry's `reason`,
+# and a control's [[end]] `readings` names a hypothesis assumed, not a pick the policy makes, so no
+# field ties a control to a pick structurally: the row states the tie. check.py checks that every
+# key of `controls` is a pick and every named directory exists; the slice lane that writes a
+# control fills its pick in. A pick with no control (absent, or an empty list) is no fault of the
+# row, and leaves the policy default uncovered(pick-without-control).
+#
+# tools/check.py reads this file as TOML alone (PREMCHECK): the reading must be the reading id the
+# entry, the point and the registry row's default compose, and the entry's [default] there (for a
+# policy row, the policy and picks the registry row's and the entry's [default]'s); a row of the
+# wrong form, or one that disagrees, fails the run. A row cites its default for condition (i) of
+# the coverage rule (check.py, "the readings"); a decided registry row (of a default or a policy)
+# that no row cites is reported, and its default stays uncovered.
+# native/tools/defaults.ts checks, through the napi binding, that every label is the label of a
+# sentence of kore.k as compiled; labels are compared whole, never read apart.
+#
+# No row yet: at this commit no choice rule of kore.k carries a label. Each KDEFAULTS slice that
+# writes a decided default into kore.k labels its choice rule(s) (`rule [<label>]: ...`) and adds
+# its row here in the same commit (kdefaults1's injectiveOneValue and totalAtLeastOne, section 3,
+# are the design example: they cite their rows in comments only).

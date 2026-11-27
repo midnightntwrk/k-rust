@@ -1,5 +1,6 @@
 id = "t441-mint-division-by-zero"
 kind = "text"
+family = "integers"
 subject = "/sMInt, %sMInt, /uMInt and %uMInt at a zero divisor, here 7p8 /sMInt 0p8, 7p8 %sMInt 0p8, 7p8 /uMInt 0p8 and 7p8 %uMInt 0p8: what the MINT module states. None of the four is total."
 rests_on = ["kk:t405-hook-attribute", "kk:t31-int-division", "kk:t140-float-ieee-references"]
 

@@ -1,5 +1,6 @@
 id = "t367-simp-anywhere-rejected"
 kind = "text"
+family = "validity"
 subject = "A simplification carrying the anywhere attribute, f(f(X)) => f(X) [simplification, anywhere]: whether the K text has a KORE text."
 origin = "kcore-spec fixture e2-anywhere-simp"
 rests_on = ["kk:t221-anywhere-rule-rejected"]

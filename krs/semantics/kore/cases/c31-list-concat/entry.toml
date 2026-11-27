@@ -1,5 +1,6 @@
 id = "c31-list-concat"
 kind = "case"
+family = "collections"
 subject = "List concatenation is associative and not commutative: A B and B A differ, so p(L, L) does not match them; (A B) A and A (B A) are one list, which q(L, L) matches; a list may hold an element twice; size counts every element."
 rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t17-nonlinear", "kk:t34-collection-values"]
 

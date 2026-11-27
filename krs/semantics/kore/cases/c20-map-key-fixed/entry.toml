@@ -1,5 +1,6 @@
 id = "c20-map-key-fixed"
 kind = "case"
+family = "collections"
 subject = "Element patterns whose key is fixed: by a domain value (2 |-> V M), by a variable bound earlier in the left side (b(K, K |-> V M)); an element chosen under a requires on its value; and a pattern without a frame, which matches only a map of exactly its entries."
 rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t06-final-configuration", "kk:t17-nonlinear", "kk:t34-collection-values", "kk:t38-collection-patterns"]
 
