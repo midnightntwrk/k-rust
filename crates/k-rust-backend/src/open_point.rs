@@ -956,27 +956,6 @@ pub(crate) fn note_unanswered(point: OpenPoint) {
     }
 }
 
-/// Note that a step stops at `point` whatever the reading mode, taking no reading of it, at a
-/// place krust computes no reading of (`hook-at-declared-sort` at a repeated element of a
-/// `SET.Set` sort other than the library's, `term::SetSortKind`). In an Explore scope it is a
-/// stop at the point: needed where the assignment does not assign it, a gap
-/// ([`GapCause::NotComputed`]) where it does. Elsewhere nothing is recorded, as before.
-pub(crate) fn stops_unread(point: OpenPoint) {
-    if assigned(point).is_some() {
-        note_gap(point, GapCause::NotComputed);
-        return;
-    }
-    SCOPE.with_borrow_mut(|scope| {
-        if let Some(record) = scope
-            && matches!(record.mode, ReadingMode::Explore(_))
-        {
-            ANSWERED.set(ANSWERED.get().wrapping_add(1));
-            record.needed = record.needed.or(Some(point));
-            record.opened = record.opened.or(Some(point));
-        }
-    });
-}
-
 /// What a cache of evaluations keys on to serve an entry only to work that answers the
 /// parameters alike: the innermost scope's mode and whether it stops at them (a run's) or
 /// withholds, `None` with no scope open.
@@ -1510,37 +1489,6 @@ mod tests {
             [ExploreGap {
                 point: OpenPoint::RULE_WITH_TWO_PRIORITIES,
                 reading: SMALLER_PRIORITY,
-                cause: GapCause::NotComputed,
-            }]
-        );
-    }
-
-    /// A step that stops at a point krust computes no reading of records nothing outside
-    /// Explore, as before; under Explore it is needed where unassigned, a gap where assigned.
-    #[test]
-    fn a_stop_without_a_reading_is_needed_or_a_gap_only_under_explore() {
-        let point = OpenPoint::HOOK_AT_DECLARED_SORT;
-        for mode in [ReadingMode::Default, ReadingMode::Strict] {
-            let scope = ReadingScope::enter(mode);
-            stops_unread(point);
-            assert_eq!(
-                (scope.opened(), scope.needed(), scope.gaps()),
-                (None, None, vec![]),
-                "{mode:?}"
-            );
-        }
-        let empty = ReadingScope::enter(explore(&[]));
-        stops_unread(point);
-        assert_eq!((empty.needed(), empty.gaps()), (Some(point), vec![]));
-        drop(empty);
-        let assigned = ReadingScope::enter(explore(&[("hook-at-declared-sort", "rest")]));
-        stops_unread(point);
-        assert_eq!(assigned.needed(), None);
-        assert_eq!(
-            assigned.gaps(),
-            [ExploreGap {
-                point,
-                reading: "rest",
                 cause: GapCause::NotComputed,
             }]
         );

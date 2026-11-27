@@ -452,10 +452,11 @@ fn spawning_a_duplicate_ground_cell_reaches_an_open_point() {
 }
 
 /// The step of [`spawning_a_duplicate_ground_cell_reaches_an_open_point`] under an Explore
-/// assignment: it stops at hook-at-declared-sort whatever is assigned, since krust computes no
-/// reading of the concatenation there; with nothing assigned the run needs the point, and with
-/// a reading assigned it records a gap. Outside Explore (the strict contrast) neither is
-/// recorded.
+/// assignment. With nothing assigned it stops at hook-at-declared-sort and the run needs the
+/// point. With `dedup` assigned it stops too and records a gap: krust computes no value of the
+/// repeated cell under `dedup` (only `hook-carries`, under which the set has none). With
+/// `hook-carries` assigned the step takes that reading and does not stop there. Outside Explore
+/// (the strict contrast) the step stops and records neither.
 #[test]
 fn a_duplicate_ground_cell_is_needed_or_a_gap_under_explore() {
     use k_rust_backend::open_point::{
@@ -507,6 +508,33 @@ fn a_duplicate_ground_cell_is_needed_or_a_gap_under_explore() {
                 point,
                 reading: "dedup",
                 cause: GapCause::NotComputed,
+            }]
+        )
+    );
+    let carries = Assignment::empty()
+        .with(point.parameter, "hook-carries")
+        .expect("a reading of kk:t207-hook-result-sort");
+    let scope = ReadingScope::enter(ReadingMode::explore(carries));
+    let result =
+        rewrite_step_with_solver(&definition, &subject, &mut FreshCounter::default(), &solver);
+    assert!(
+        !matches!(
+            &result,
+            RewriteResult::Indeterminate {
+                reason: IndeterminateReason::OpenPoint { .. },
+                ..
+            }
+        ),
+        "hook-carries: {result:#?}"
+    );
+    assert_eq!(
+        (scope.needed(), scope.gaps(), scope.readings()),
+        (
+            None,
+            vec![],
+            vec![k_rust_backend::open_point::ParameterReading {
+                parameter: point.parameter,
+                reading: "hook-carries",
             }]
         )
     );

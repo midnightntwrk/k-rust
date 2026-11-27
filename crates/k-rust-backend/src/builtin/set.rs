@@ -885,6 +885,86 @@ mod tests {
         }
     }
 
+    /// The two applications of the test above under an Explore assignment, recorded as the
+    /// point's every answer is: unassigned, the hook stops there and the run needs the point;
+    /// `hook-carries` assigned, the hook takes it and has no value; `dedup` assigned, krust
+    /// computes no value there, so the application is left unevaluated with its definedness
+    /// unknown and the run records a gap.
+    #[test]
+    fn an_overlap_at_a_cell_collection_sort_is_needed_read_or_a_gap_under_explore() {
+        use crate::open_point::{
+            Assignment, ExploreGap, GapCause, HOOK_CARRIES, OpenPoint, ReadingMode, ReadingScope,
+        };
+        let point = OpenPoint::HOOK_AT_DECLARED_SORT;
+        let cells = CollectionMetadata::Set(cell_set_definition());
+        let repeated = Term::set(cell_set_definition(), vec![item("a"), item("a")], None);
+        let applications: [&dyn Fn() -> HookResult<BuiltinResult>; 2] = [
+            &|| {
+                concat(
+                    &[cell_set(&["a", "b"]), cell_set(&["b", "c"])],
+                    into(&cells),
+                )
+            },
+            &|| {
+                evaluate(
+                    "SET.size",
+                    std::slice::from_ref(&repeated),
+                    None,
+                    into(&lists()),
+                )
+            },
+        ];
+        let assigned = |reading| {
+            ReadingMode::explore(
+                Assignment::empty()
+                    .with(point.parameter, reading)
+                    .expect("a reading of hook-at-declared-sort"),
+            )
+        };
+        for application in applications {
+            {
+                let scope = ReadingScope::enter(ReadingMode::explore(Assignment::empty()));
+                assert!(matches!(
+                    application(),
+                    Err(crate::stop::Unwind::Fail(failure)) if matches!(
+                        *failure,
+                        crate::builtin::BuiltinError::OpenPoint { point: stopped, .. }
+                            if stopped == point
+                    )
+                ));
+                assert_eq!((scope.needed(), scope.gaps()), (Some(point), vec![]));
+            }
+            {
+                let scope = ReadingScope::enter(assigned(HOOK_CARRIES));
+                assert_eq!(
+                    application().ok(),
+                    Some(BuiltinResult::Bottom(Undefinedness::Stated))
+                );
+                assert_eq!((scope.needed(), scope.gaps()), (None, vec![]));
+            }
+            {
+                let scope = ReadingScope::enter(assigned("dedup"));
+                assert!(matches!(
+                    application(),
+                    Ok(BuiltinResult::Unsupported(
+                        UnsupportedHookReason::Unspecified { defined: false, .. }
+                    ))
+                ));
+                assert_eq!(
+                    (scope.needed(), scope.gaps()),
+                    (
+                        None,
+                        vec![ExploreGap {
+                            point,
+                            reading: "dedup",
+                            cause: GapCause::NotComputed,
+                        }]
+                    )
+                );
+            }
+        }
+    }
+
     /// `SET.in` decided by comparing the element with each element of the set: syntactic
     /// membership, else absence when there is no rest and the element is apart from each.
     fn membership_by_scan(element: &Term, set: &Term) -> Option<bool> {

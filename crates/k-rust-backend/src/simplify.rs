@@ -9656,15 +9656,22 @@ fn root_builtin(
         // (`open_point::answer_readings`). A default-mode run takes the parameter's reading;
         // under `hook-carries` the hook is the library's operation at this sort too, so the
         // set is `\bottom` as below, and the reading is recorded. Elsewhere the evaluation
-        // stops there, naming the point: a strict run's halt, or work that takes no reading,
-        // which reads the stop as an undecided outcome.
+        // stops there, naming the point: a strict run's halt (an Explore run's where the point
+        // is unassigned, which records it as needed), or work that takes no reading, which
+        // reads the stop as an undecided outcome. An Explore assignment of another reading
+        // (`dedup`, `rest`) is one krust computes nothing of here: a gap
+        // (`open_point::note_unanswered`).
         if let TermKind::Set { definition, .. } = term.kind()
             && let Some(point) = definition.set_kind.repeat_open_point()
         {
             let reading = crate::open_point::chosen_reading(point, false);
             let read = crate::open_point::answer_readings(point, &[reading])
                 == crate::open_point::Answer::Read;
-            if !(read && reading == Some(crate::open_point::HOOK_CARRIES)) {
+            let carries = reading == Some(crate::open_point::HOOK_CARRIES);
+            if read && !carries {
+                crate::open_point::note_unanswered(point);
+            }
+            if !(read && carries) {
                 return Err(SimplificationError::OpenPoint {
                     point,
                     term: term.clone(),
