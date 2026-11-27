@@ -570,7 +570,7 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     row(
         "rfind-direction",
         "follows",
-        "builtin::string reads at-or-before at rfindString wherever the last occurrence at or before the index and the last at or after it differ, past the length included, gives the former and records it (OpenPoint::RFIND_DIRECTION, string::directed); where they agree, and at the empty needle below the length (the index itself), no reading; rfindChar reaches it through its domains.md equations",
+        "builtin::string reads at-or-before at rfindString wherever the last occurrence at or before the index and the last at or after it differ, past the length included, gives the former and records it (OpenPoint::RFIND_DIRECTION, string::directed), the empty needle below the length included (the index itself); where they agree, no reading; rfindChar reaches it through its domains.md equations",
     ),
     row(
         "search-at-length",

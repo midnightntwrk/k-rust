@@ -400,8 +400,9 @@ fn empty_needle(
 /// - `rfindString` takes rfind-direction's `at-or-before` wherever the last occurrence at or
 ///   before `I` and the last at or after it differ, past the length included, and records it
 ///   ([`directed`]); where the two agree it takes no reading. `rfindString(S, "", I)` at
-///   `0 <= I < n` is `I`, with no reading: KCore's search-at-length row gives it as the text's
-///   settled value (the at-or-after direction would give the last occurrence of `""` instead).
+///   `0 <= I < n` is such a place: `at-or-before` gives `I`, whether or not `""` occurs at the
+///   length, and `at-or-after` the last occurrence of `""` at or after `I` (`n` where `""`
+///   occurs at the length), so the reading is recorded there too.
 /// `findChar` and `rfindChar` have no evaluator: their `domains.md` equations pass `I` to these
 /// two hooks, so their points are read through them.
 fn find(arguments: &[Term], reverse: bool) -> HookResult<BuiltinResult> {
@@ -449,11 +450,10 @@ fn find(arguments: &[Term], reverse: bool) -> HookResult<BuiltinResult> {
         return found(search(haystack, needle, &start, false)?);
     }
     let before = search(haystack, needle, &start, true)?;
-    if needle.is_empty() {
-        // `0 <= I < n`: `""` occurs at `I`, the search-at-length row's settled value.
-        return found(before);
-    }
-    if before == last_at_or_after(haystack, needle, &start)? {
+    // `0 <= I < n` at the empty needle: `at-or-before` gives `I`, and `at-or-after` the last
+    // occurrence of `""`, which rests on whether it occurs at the length; the directions are
+    // read there whatever that choice is (KCore's search-at-length row).
+    if !needle.is_empty() && before == last_at_or_after(haystack, needle, &start)? {
         return found(before);
     }
     directed(before, at)
@@ -1309,20 +1309,6 @@ mod tests {
         }
     }
 
-    /// The open points of `substrString` and `findString`, each read as `super::at_open_point`
-    /// says: a strict run stops there, and a default-mode run takes the default, records it and
-    /// gives its value. `substrString` at every `start > end` (below 0 and past the length
-    /// included) reads `empty-string` of substr-start-after-end; at an empty range strictly
-    /// inside or off the string, and at `(0, 0)` of `""`, `empty-range` of
-    /// substr-empty-range-inside; at `start < end`
-    /// with a negative start or an end past the length, `characters-in-range` of
-    /// substr-negative-start or substr-end-past-length; `findString` past the length is -1 with
-    /// no reading, and from a negative start, as `rfindString` there, reads `rest` of
-    /// find-negative-index (rfind-below-zero), which computes nothing; `rfindString` reads
-    /// `at-or-before` of rfind-direction where its directions differ. The contrasts take no
-    /// reading: a valid range, the empty ranges at the edges of a non-empty string, and
-    /// `rfindString` where the directions agree.
-    #[test]
     /// The at-length group is one shared choice, search-at-length (whether `""` occurs at the
     /// length), decided rest: in default mode every site of the group records it and computes
     /// no value, `findString(S, "", n)` (the empty haystack's `(0)` included), `rfindString(S,
@@ -1330,7 +1316,10 @@ mod tests {
     /// count-empty-needle) and `replaceAll(S, "", R)` (with replace-empty-needle and
     /// count-empty-needle, being `replace` at the count); a strict run stops at each, at the
     /// site's own row. Mixing their answers would break equations 1896, 1904 and 1915. The
-    /// contrast: the empty needle below the length, and a nonempty needle, take no reading.
+    /// contrast: `findString` at the empty needle below the length, and a nonempty needle, take
+    /// no reading; `rfindString` at the empty needle below the length reads rfind-direction
+    /// alone.
+    #[test]
     fn the_at_length_group_reads_one_shared_choice() {
         use crate::builtin::open_point_scopes::in_mode;
         use crate::open_point::{
@@ -1404,7 +1393,6 @@ mod tests {
         }
         for (site, evaluation, value) in [
             ("findString(abc, \"\", 1)", at("STRING.find", vec![s("abc"), s(""), i(1)]), 1),
-            ("rfindString(abc, \"\", 2)", at("STRING.rfind", vec![s("abc"), s(""), i(2)]), 2),
             (
                 "countAllOccurrences(abab, b)",
                 at("STRING.countAllOccurrences", vec![s("abab"), s("b")]),
@@ -1419,8 +1407,32 @@ mod tests {
                 );
             }
         }
+        // `rfindString(S, "", I)` below the length reads rfind-direction alone: `at-or-before`
+        // gives `I` whatever search-at-length is, so that choice is not taken. Moved: it was a
+        // contrast above, `I` with no reading (cause: KCore's corrected search-at-length row,
+        // which gives it as rfind-direction's pick, recorded).
+        for start in [0, 2] {
+            crate::builtin::open_point_scopes::assert_reads(
+                OpenPoint::RFIND_DIRECTION,
+                AT_OR_BEFORE,
+                &BuiltinResult::Value(int_term(start.into())),
+                at("STRING.rfind", vec![s("abc"), s(""), i(start)]),
+            );
+        }
     }
 
+    /// The open points of `substrString` and `findString`, each read as `super::at_open_point`
+    /// says: a strict run stops there, and a default-mode run takes the default, records it and
+    /// gives its value. `substrString` at every `start > end` (below 0 and past the length
+    /// included) reads `empty-string` of substr-start-after-end; at an empty range strictly
+    /// inside or off the string, and at `(0, 0)` of `""`, `empty-range` of
+    /// substr-empty-range-inside; at `start < end` with a negative start or an end past the
+    /// length, `characters-in-range` of substr-negative-start or substr-end-past-length;
+    /// `findString` past the length is -1 with no reading, and from a negative start, as
+    /// `rfindString` there, reads `rest` of find-negative-index (rfind-below-zero), which
+    /// computes nothing; `rfindString` reads `at-or-before` of rfind-direction where its
+    /// directions differ. The contrasts take no reading: a valid range, the empty ranges at the
+    /// edges of a non-empty string, and `rfindString` where the directions agree.
     #[test]
     fn substr_and_find_read_their_open_points() {
         use crate::builtin::open_point_scopes::{assert_reads, in_mode};
@@ -1795,12 +1807,13 @@ mod tests {
     /// `rfindString` outside a run's scope: a value where its two directions agree, and an
     /// unevaluated application naming the point elsewhere: rfind-direction where the last
     /// occurrence at or before the index and the last at or after it differ, past the length
-    /// included, search-at-length at the empty needle at or past the length, rfind-below-zero
-    /// below 0. The empty needle below the length is the index, with no reading.
+    /// included, and at the empty needle below the length, search-at-length at the empty needle
+    /// at or past the length, rfind-below-zero below 0.
     ///
     /// Moved (cause: KCore's rows rfind-direction, search-at-length and rfind-below-zero): these
     /// were all values here, k-rust's at-or-before search, -1 below 0, marked `outside-domain`
-    /// off the haystack in an execution.
+    /// off the haystack in an execution. The empty needle below the length was the index with
+    /// no reading (cause: KCore's corrected search-at-length row, rfind-direction's pick there).
     #[test]
     fn rfind_searches_back_from_any_index() {
         use crate::open_point::OpenPoint;
@@ -1817,8 +1830,9 @@ mod tests {
             ("", "", BigInt::from(0), Err(OpenPoint::SEARCH_AT_LENGTH)),
             ("hello", "h", BigInt::from(-1), Err(OpenPoint::RFIND_BELOW_ZERO)),
             ("hello", "", -beyond_i64.clone(), Err(OpenPoint::RFIND_BELOW_ZERO)),
-            // The contrast: where the directions agree, and the empty needle below the length.
-            ("hello", "", BigInt::from(3), Ok(3)),
+            ("hello", "", BigInt::from(3), Err(OpenPoint::RFIND_DIRECTION)),
+            ("hello", "", BigInt::from(0), Err(OpenPoint::RFIND_DIRECTION)),
+            // The contrast: where the directions agree.
             ("a🦀é🦀", "🦀", BigInt::from(3), Ok(3)),
             ("hello", "o", BigInt::from(4), Ok(4)),
             ("hello", "z", BigInt::from(2), Ok(-1)),
