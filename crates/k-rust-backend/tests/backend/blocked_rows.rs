@@ -440,10 +440,16 @@ fn open_at_overload_row(leaves: &[ExecutionLeaf], term: &k_rust_backend::term::T
 /// which states nothing there: the rule's match neither refutes nor matches and names the point
 /// in both modes, taking no reading. (The run itself is not asserted there: `l` and `r` are then
 /// free constructors, which readers of constructor freeness outside the matcher and the unifier
-/// still separate.) Contrast: at `r(inj(one()), one())`, the uncovered tuple `(Int, Int)` of the family
-/// without `m`, the lift matches (`X = one()`, `E = inj(one())`): the overload equations equate
-/// `l(one(), inj(one()))` with `r(inj(one()), one())` through `q` in every reading, so both
-/// modes step to `done()`, recording nothing.
+/// still separate.) Contrast: at `r(inj(one()), one())`, at `(Int, Int)`, which no production
+/// more specific than both `l` and `r` covers in the family without `m`, the lift matches
+/// (`X = one()`, `E = inj(one())`). The step uses two written sentences of the text and nothing
+/// else: the overload axiom of `q` over `l` at `(one(), inj(one()))`,
+/// `q(inj(one()), inj(one())) = l(one(), inj(one()))`, and that of `q` over `r` at
+/// `(inj(one()), one())`, `q(inj(one()), inj(one())) = r(inj(one()), one())`. Each side's lift
+/// is at a tuple its own production covers, so `l(one(), inj(one())) = r(inj(one()), one())`
+/// holds in every model of the text, under both picks. `done()` holds no variable, so the
+/// successor does not depend on the binding being the only one. Both modes step to `done()`,
+/// recording nothing.
 #[test]
 fn a_lift_refuted_at_uncovered_arguments_follows_the_family_closure() {
     const UNCOVERED: &str = "go{}(r{}(c{}(), one{}()))";
@@ -549,6 +555,31 @@ fn an_overload_family_refutation_follows_the_family_closure() {
             "{result:?}"
         );
         assert_eq!(recorded, None);
+    }
+}
+
+/// The run at an uncovered tuple of KCore's family without `m`, the family that is not closed
+/// under meets: `go(l(X, E)) => done()` at `go(r(c(), one()))`. `l(X, E)` is `r(c(), one())`
+/// only where `l` and `r` meet at arguments no production more specific than both covers, and
+/// overload-equal-covered-only states nothing there, so no reading refutes the rule or applies
+/// it: the run ends open(overload-uncovered-arguments) at the subject in both modes, taking no
+/// reading. Contrast: with `m` the family is closed, and the default run refutes the rule and
+/// records overload-equal ([`a_lift_refuted_at_uncovered_arguments_follows_the_family_closure`]).
+///
+/// Not yet so: the run ends `Stuck` naming nothing. The rule's initial match is Indeterminate
+/// (the matcher's gate defers the lifted pair), recovery by simplification does not refute it,
+/// and the unifier leaves one solution with the constraint `l(X, E) = r(c(), one())` (its gate
+/// keeps the clash as an equation); a later phase of the attempt refutes that constraint
+/// without a reading, reading `l` and `r` as free constructors.
+#[test]
+#[ignore = "overload-uncovered-arguments: a later phase of the rewrite attempt refutes l(X, E) = r(c(), one()) as two free-constructor roots"]
+fn a_run_at_uncovered_arguments_of_an_open_family_is_open() {
+    const UNCOVERED: &str = "go{}(r{}(c{}(), one{}()))";
+    let open = overload_family_text(false);
+    let subject = internal_term(&open, UNCOVERED);
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        let leaves = run(&open, UNCOVERED, mode);
+        assert!(open_at_overload_row(&leaves, &subject), "{mode:?}: {leaves:#?}");
     }
 }
 
