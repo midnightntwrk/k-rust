@@ -528,6 +528,26 @@ fn the_blocked_rows_are_exactly_the_known_ones() {
             "functional-attribute-meaning",
             "start-counter",
             "hookless-token-literal",
+            // Recorded nowhere on main, exposed by KK-REG releases 1-3 and 5.
+            // Ticket krust-float-infinity-order.
+            "float-infinity-token-order",
+            "float-isinfinite-at-infinity-tokens",
+            // Ticket krust-float-zero-literal-sign.
+            "float-zero-literal-sign",
+            // Ticket krust-bytes-latin1-map.
+            "bytes-string-char-map",
+            // Ticket krust-ctor-value-count-load-reading.
+            "k-sequence-freeness",
+            // Ticket krust-hookless-dv-reading.
+            "hookless-token-beyond-regex",
+            // Ticket krust-overload-resolve; the last row is undecided.
+            "overload-covered-arguments",
+            "constructor-overloading-function",
+            "overloading-constructor-in-left-side",
+            // Ticket krust-ctor-value-count-load-reading.
+            "sequence-functional-under-user-predicate-equation",
+            // Ticket krust-bytes-pad-fewest.
+            "bytes-pad-added-length",
         ]
     );
 }

@@ -243,6 +243,22 @@ pub struct FrontendRow {
 /// regex matching it at its whole length, both at one written precedence.
 pub const LITERAL_EQUAL_PREC_REGEX: &str = "literal-equal-prec-regex";
 
+/// The registry row of `kk:t430-literal-two-prec`: one literal in two token productions at two
+/// precedences.
+pub const LITERAL_TWO_TOKEN_PRODUCTIONS: &str = "literal-two-token-productions";
+
+/// The registry row of `kk:t431-literal-keyword-and-token`: one literal as a keyword and in a
+/// token production.
+pub const LITERAL_KEYWORD_AND_TOKEN_PRODUCTION: &str = "literal-keyword-and-token-production";
+
+/// The registry row of `kk:t433-literal-own-prec-before-regex`: a literal token production and
+/// a regex matching it at its whole length at a higher precedence.
+pub const LITERAL_OWN_PREC_BELOW_REGEX: &str = "literal-own-prec-below-regex";
+
+/// The registry row of `kk:t435-literal-rule-view`: a literal token production beside a regex
+/// matching it, in the view of a rule, a context, a claim or a configuration.
+pub const LITERAL_OWN_PREC_IN_RULE_VIEW: &str = "literal-own-prec-in-rule-view";
+
 /// The registry rows krust's frontend answers ([`FrontendRow`]), in the registry's order: an
 /// explicit list, never a name pattern. Its source is KRS's frontend index,
 /// `krs/semantics/kore/FRONTEND-TESTS.toml` (branch `kdfrontcov`, not on main yet), whose
@@ -252,10 +268,28 @@ pub const LITERAL_EQUAL_PREC_REGEX: &str = "literal-equal-prec-regex";
 /// catalogue: a registry row with this entry, whose text kompile rejects (`[text] kompile =
 /// "rejects"`, so no KORE of kompile's reaches a backend at the point), and no parameter of
 /// [`PARAMETERS`] shares its entry.
-pub const FRONTEND_ROWS: &[FrontendRow] = &[FrontendRow {
-    name: LITERAL_EQUAL_PREC_REGEX,
-    entry: "kk:t434-literal-equal-prec-regex",
-}];
+pub const FRONTEND_ROWS: &[FrontendRow] = &[
+    FrontendRow {
+        name: LITERAL_EQUAL_PREC_REGEX,
+        entry: "kk:t434-literal-equal-prec-regex",
+    },
+    FrontendRow {
+        name: LITERAL_TWO_TOKEN_PRODUCTIONS,
+        entry: "kk:t430-literal-two-prec",
+    },
+    FrontendRow {
+        name: LITERAL_KEYWORD_AND_TOKEN_PRODUCTION,
+        entry: "kk:t431-literal-keyword-and-token",
+    },
+    FrontendRow {
+        name: LITERAL_OWN_PREC_BELOW_REGEX,
+        entry: "kk:t433-literal-own-prec-before-regex",
+    },
+    FrontendRow {
+        name: LITERAL_OWN_PREC_IN_RULE_VIEW,
+        entry: "kk:t435-literal-rule-view",
+    },
+];
 
 /// Whether `name` is a frontend row ([`FRONTEND_ROWS`]).
 pub fn is_frontend_row(name: &str) -> bool {
@@ -558,11 +592,76 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "weaker",
         "an execution takes the infinity itself and marks the leaf outside-domain at FLOAT.floor, naming this row (float::special_operand_outside_domain, chosen_row); every other route leaves it unevaluated",
     ),
+    row(
+        "float-arith-mixed-formats",
+        "weaker",
+        "at operands of two formats an execution takes a value (some-value's answer) at +Float, -Float, *Float and /Float and marks the leaf ImplementationChosenValue of class float-destination (builtin::chosen_value, float::mixed_destination; float.rs:592-593), whose row chosen_row names is the pending row float-destination, not this one; every other route leaves the application unevaluated",
+    ),
+    row(
+        "float-rem-quotient-tie",
+        "weaker",
+        "FLOAT.rem has no evaluator (builtin::evaluated NOT_EVALUATED): on values the step is the unsupported-hook refusal, which names float-rem-off-domain, not this row, so no value is taken at a tie",
+    ),
+    row(
+        "list-mint-variants-off-range",
+        "weaker",
+        "LIST.getMInt, LIST.updateMInt and LIST.sizeMInt have no evaluator (builtin::evaluated NOT_EVALUATED): on values the step is the unsupported-hook refusal, naming no row, so no value is taken at the point",
+    ),
+    row(
+        "memset-empty-off-range",
+        "weaker",
+        "BYTES.memset has no evaluator (builtin::evaluated NOT_EVALUATED): on values the step is the unsupported-hook refusal, which names memset-bounds, memset-value-range and bytes-negative-start, not this row, so no value is taken at the point",
+    ),
+    row(
+        "memset-negative-count",
+        "weaker",
+        "BYTES.memset has no evaluator (builtin::evaluated NOT_EVALUATED): on values the step is the unsupported-hook refusal, which names memset-bounds, memset-value-range and bytes-negative-start, not this row, so no value is taken at a negative count",
+    ),
+    row(
+        "memset-empty-value-range",
+        "weaker",
+        "BYTES.memset has no evaluator (builtin::evaluated NOT_EVALUATED): on values the step is the unsupported-hook refusal, which names memset-bounds, memset-value-range and bytes-negative-start, not this row, so no value is taken at the point",
+    ),
+    row(
+        "string2float-off-syntax",
+        "weaker",
+        "STRING.string2float has no evaluator (builtin::evaluated NOT_EVALUATED): on values the step is the unsupported-hook refusal, naming no row, so no value is taken at any string",
+    ),
+    row(
+        "bytes2int-added-enum-constructor",
+        "weaker",
+        "builtin::bytes bytes_to_int reads only littleEndianBytes, bigEndianBytes, signedBytes and unsignedBytes (read_endianness, read_signedness; bytes.rs:618-647), so at a foreign constructor the application is NotApplicable and left unevaluated on every route",
+    ),
+    row(
+        "bytes-conversion-added-enum-constructor",
+        "weaker",
+        "builtin::bytes bytes_to_int and int_to_bytes read only BYTES' own Endianness and Signedness constructors (read_endianness, read_signedness; bytes.rs:618-647), so at a foreign value the application is NotApplicable and left unevaluated on every route, and Int2BytesNoLen, held only by BYTES' equations, is left as no equation fixes it",
+    ),
     // The frontend rows, in FRONTEND_ROWS' order: the site is in crates/k-rust.
     row(
         LITERAL_EQUAL_PREC_REGEX,
         "weaker",
         "a program parse lexes the token as the literal by literal-first and records the reading on its answer, success or failure (k-rust inner::ProgramParser: ParsedProgram::readings, ProgramParseError::readings); the rule and configuration views, a literal at prec(0) beside the layout (Scanner::halt_at_layout) and the Bison exporter's halting rule still stop lexing at the token, citing kk:t434-literal-equal-prec-regex, and the CLI and the configuration assembler carry no record (ticket krust-frontend-reading-record; tests/frontend_registry_rows.rs)",
+    ),
+    row(
+        LITERAL_TWO_TOKEN_PRODUCTIONS,
+        "weaker",
+        "a program parse parses where the entry's readings agree (bar(abc) at the catalogue's text) recording no reading, and elsewhere stops lexing at the token, citing kk:t430-literal-two-prec as unsettled (k-rust inner/parser.rs:1009-1016); it records no rest (tests/frontend_registry_rows.rs)",
+    ),
+    row(
+        LITERAL_KEYWORD_AND_TOKEN_PRODUCTION,
+        "weaker",
+        "a program parse stops lexing at the literal, citing kk:t431-literal-keyword-and-token as unsettled (k-rust inner/parser.rs:1009-1016; exp(abc) and foo(abc) at the catalogue's text); it records no rest (tests/frontend_registry_rows.rs)",
+    ),
+    row(
+        LITERAL_OWN_PREC_BELOW_REGEX,
+        "weaker",
+        "a program parse stops lexing at the token a regex of a higher precedence matches at its whole length, citing kk:t433-literal-own-prec-before-regex as unsettled (k-rust inner/parser.rs:1195-1208; kw(abc) and name(abc) at the catalogue's text); it records no rest (tests/frontend_registry_rows.rs)",
+    ),
+    row(
+        LITERAL_OWN_PREC_IN_RULE_VIEW,
+        "weaker",
+        "a rule, context, claim or configuration stops lexing at the token with the t433 or t434 halt, citing the entry as unsettled with kk:t437-lexemes-in-rule-view as the view's basis, by kk:t435-literal-rule-view (k-rust inner/parser.rs:1195-1208); it records no rest",
     ),
     // The pending rows, in PENDING_ROWS' order.
     row(
@@ -722,6 +821,52 @@ pub const BLOCKED: &[BlockedRow] = &[
     BlockedRow {
         row: "hookless-token-literal",
         problem: "distinct-elements, the default, but silent and in every reading mode: the matcher's and the unifier's clash of two literals of a sort with no hook (term::head::compare_roots RootComparison::DomainValues), rewrite::step clashes_at_every_instance, KEQUAL, the key search of Map and Set and the definedness of their concatenation read distinct texts as distinct elements, and no open point records it; the fix is not a per-definition load reading (krust-ctor-value-count-load-reading's) but a reading recorded at each site that compares two such domain values (ticket krust-hookless-dv-reading)",
+    },
+    // KK-REG releases 1-3 and 5: rows newly shared that expose behaviour already on main, a
+    // reading taken silently, in the registry's order.
+    BlockedRow {
+        row: "float-infinity-token-order",
+        problem: "ends, the default, but silent and in every reading mode: KFloat::parse reads the tokens Infinity and -Infinity as the IEEE infinities and KFloat::compare orders them below and above every other value by f64's order (builtin/float.rs:437-454, 608-618), and no open point records it (ticket krust-float-infinity-order)",
+    },
+    BlockedRow {
+        row: "float-isinfinite-at-infinity-tokens",
+        problem: "ends, the default, but silent and in every reading mode: isInfinite's equations reach FLOAT's comparisons, which KFloat::compare answers at the IEEE infinities the tokens parse to (builtin/float.rs:437-454, 608-618), and no open point records it (ticket krust-float-infinity-order)",
+    },
+    BlockedRow {
+        row: "float-zero-literal-sign",
+        problem: "written-sign, the default, but silent and in every reading mode: KFloat::parse keeps a literal's written sign, so -0.0 is negative zero (builtin/float.rs:437-454, parse_f32 and parse_f64), and no open point records it (ticket krust-float-zero-literal-sign)",
+    },
+    BlockedRow {
+        row: "bytes-string-char-map",
+        problem: "latin1, the default, but silent and in every reading mode: Bytes2String maps each byte to the code point of its value (builtin/bytes.rs:661-663 decode_8_bit, char::from(byte)) and String2Bytes each code point at most 255 to its byte (bytes.rs:72-81), and no open point records it (ticket krust-bytes-latin1-map)",
+    },
+    BlockedRow {
+        row: "k-sequence-freeness",
+        problem: "free-sequences, the default, but silent and in every reading mode: kseq and dotk are read as free constructors of SortK, their roots clashing in term::head::compare_roots and their arguments compared componentwise by the matcher and the unifier, and no open point records it; to be recorded as a per-definition load reading through the load's recorded readings (definition::load_readings; ticket krust-ctor-value-count-load-reading)",
+    },
+    BlockedRow {
+        row: "hookless-token-beyond-regex",
+        problem: "element, the default, but silent and in every reading mode: a domain value of a sort with no hook is read as an element at any text, one the sort's token regex does not match included, and compared as such (term::head::compare_roots RootComparison::DomainValues), and no open point records it (ticket krust-hookless-dv-reading)",
+    },
+    BlockedRow {
+        row: "overload-covered-arguments",
+        problem: "overload-equal, unrecorded: Matcher::resolve_overloads (matching/mod.rs:2486) lifts both sides to a common overload, the covered arguments equal, with no open-point check (ticket krust-overload-resolve)",
+    },
+    BlockedRow {
+        row: "constructor-overloading-function",
+        problem: "overload-equal, unrecorded: Matcher::resolve_overloads (matching/mod.rs:2486) lifts a constructor and the function it overloads to a common overload, with no open-point check (ticket krust-overload-resolve)",
+    },
+    BlockedRow {
+        row: "overloading-constructor-in-left-side",
+        problem: "undecided, but no open point stops a run: krust's resolve_overloads answer at run(dblExp(V)) is not yet established (Matcher::resolve_overloads, matching/mod.rs:2486), and whatever it takes is unrecorded (ticket krust-overload-resolve)",
+    },
+    BlockedRow {
+        row: "sequence-functional-under-user-predicate-equation",
+        problem: "functional-axiom, the default, but silent and in every reading mode: definition.rs symbol_attributes reads functional{}() as a total function whatever the user's predicate equations state, so term.rs SymbolAttributes::exactly_one_value holds at every application, and no open point records it; to be recorded as a per-definition load reading through the load's recorded readings (definition::load_readings; ticket krust-ctor-value-count-load-reading)",
+    },
+    BlockedRow {
+        row: "bytes-pad-added-length",
+        problem: "fewest, the default, but silent and in every reading mode: builtin::bytes pad returns the input where the length is at most its own and otherwise adds the missing bytes only (bytes.rs:350-375), and no open point records it (ticket krust-bytes-pad-fewest)",
     },
 ];
 

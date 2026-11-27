@@ -10,9 +10,13 @@
 //!   answers (`ParsedProgram::readings`, `ProgramParseError::readings`); views that carry no
 //!   record still stop at the tie, so krust answers fewer texts than literal-first does
 //!   (`weaker`).
-//! - `kk:t430-literal-two-prec`, unsettled and with no registry row: one literal in two token
-//!   productions at two precedences. A program every reading parses alike parses with no
-//!   reading recorded, and one where they part stops at the literal, citing the entry.
+//! - `literal-two-token-productions` (`kk:t430-literal-two-prec`, default rest, the text
+//!   unsettled): one literal in two token productions at two precedences. A program every
+//!   reading parses alike parses with no reading recorded, and one where they part stops at the
+//!   literal, citing the entry as unsettled; krust records no `rest` (`weaker`), as at
+//!   `literal-keyword-and-token-production` (`kk:t431-literal-keyword-and-token`) and
+//!   `literal-own-prec-below-regex` (`kk:t433-literal-own-prec-before-regex`), whose texts
+//!   keep their stops.
 //! - `kk:t112-prio-owise-written-rejected`, settled at sentences-as-written, so no registry row:
 //!   krust loads and compiles the text kompile rejects (the control that kills the evidence
 //!   mutant `t112-not-a-definition-evidence`), and its run reads the rule's two marks as
@@ -26,7 +30,11 @@ use k_rust::{
     inner::{LITERAL_FIRST, ParseError, ProgramParser},
     k_rust_backend::{
         open_point::{Parameter, ParameterReading},
-        registry_rows::{Disposition, FRONTEND_ROWS, LITERAL_EQUAL_PREC_REGEX, disposition},
+        registry_rows::{
+            Disposition, FRONTEND_ROWS, LITERAL_EQUAL_PREC_REGEX,
+            LITERAL_KEYWORD_AND_TOKEN_PRODUCTION, LITERAL_OWN_PREC_BELOW_REGEX,
+            LITERAL_TWO_TOKEN_PRODUCTIONS, disposition,
+        },
     },
     kast::Sort,
     kompile::{
@@ -263,7 +271,12 @@ fn a_literal_at_two_precedences_parses_where_every_reading_parses_alike() {
 
     let (bar, pgm) = ("token, prec(2)", "foo(Foo) | bar(Bar)");
     assert_eq!(
-        outcomes(&t430_with(bar, "", pgm), T430_MODULE, &["bar(abc)"], T430_ENTRY),
+        outcomes(
+            &t430_with(bar, "", pgm),
+            T430_MODULE,
+            &["bar(abc)"],
+            T430_ENTRY
+        ),
         [Outcome::Parses(
             applied_in(T430_MODULE, "bar", "Bar", "abc"),
             Vec::new()
@@ -299,13 +312,31 @@ fn a_literal_at_two_precedences_parses_where_every_reading_parses_alike() {
     }
 
     assert_eq!(
-        outcomes(T431_TEXT, T431_MODULE, &["exp(abc)", "foo(abc)"], T431_ENTRY),
+        outcomes(
+            T431_TEXT,
+            T431_MODULE,
+            &["exp(abc)", "foo(abc)"],
+            T431_ENTRY
+        ),
         [Outcome::Halt(T431_ENTRY), Outcome::Halt(T431_ENTRY)]
     );
     assert_eq!(
-        outcomes(T433_TEXT, T433_MODULE, &["kw(abc)", "name(abc)"], T433_ENTRY),
+        outcomes(
+            T433_TEXT,
+            T433_MODULE,
+            &["kw(abc)", "name(abc)"],
+            T433_ENTRY
+        ),
         [Outcome::Halt(T433_ENTRY), Outcome::Halt(T433_ENTRY)]
     );
+
+    for row in [
+        LITERAL_TWO_TOKEN_PRODUCTIONS,
+        LITERAL_KEYWORD_AND_TOKEN_PRODUCTION,
+        LITERAL_OWN_PREC_BELOW_REGEX,
+    ] {
+        assert_eq!(frontend_disposition(row), Disposition::Weaker, "{row}");
+    }
 }
 
 /// `source` compiled for the Rust backend and run from the program `a(1)` at `Cmd`, in the
