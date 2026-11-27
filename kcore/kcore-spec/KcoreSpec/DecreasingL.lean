@@ -40,6 +40,7 @@
 -/
 import KcoreSpec.CallRank
 import KcoreSpec.UniqLists
+import KcoreSpec.CanonValue
 
 set_option autoImplicit false
 
@@ -77,6 +78,17 @@ theorem weight_injNormal_leInjL (a b : Srt) (w : GroundTerm) : (injNormal a b w)
 /-- An injection of a constructor value adds exactly one node. -/
 theorem weight_injNormal_ctorInjL (a b : Srt) (g : Sym) (vs : List GroundTerm) :
     (injNormal a b (.ctor g vs)).weight = (GroundTerm.ctor g vs).weight + 1 := rfl
+
+/-- When neither endpoint has a collection row, embedding a sorted value preserves
+the lower and upper weight bounds of an ordinary injection. -/
+theorem weight_embed_ordinary {c : Semantics} {es : List CellCollection.Row} {a b w}
+    (H : CellCollection.Admitted c es) (tr : CellCollection.Trans c)
+    (hw : CellCollection.sortOf c es w = some a) (ab : (a,b) ∈ c.subsorts)
+    (ha : CellCollection.rowAt es a = none) (hb : CellCollection.rowAt es b = none) :
+    w.weight ≤ (CellCollection.embed c es a b w).weight ∧
+    (CellCollection.embed c es a b w).weight ≤ w.weight + 1 := by
+  rw [CellCollection.embed_eq_injNormal H tr hw ab hb (by simp [CellCollection.image, ha])]
+  exact ⟨weight_injNormal a b w, weight_injNormal_leInjL a b w⟩
 
 namespace Semantics
 variable (c : Semantics)
@@ -193,15 +205,30 @@ def _root_.KCore.selfCallsL (f : Fn) : List (List Term × List Term) :=
     ((if cl.ensFalse then [] else callsOf f.label cl.rhs) ++ (cl.req.map (callsOf f.label)).getD [] ++
       (cl.ens.map (callsOf f.label)).getD []).map (cl.pats, ·)
 
-/-- Self calls (`selfCallsL`) decrease at `dec` in weight: the argument there is strictly lighter
-than the clause's pattern there (`argLt`). -/
-def decreasingOKL (f : Fn) (dec : Option Nat) : Bool :=
+mutual
+  /-- Every injection in the term targets a sort without a witnessed collection row. -/
+  def _root_.KCore.Term.ordinaryInjTargets (rows : List CellCollection.Row) : Term → Bool
+    | .inj _ b t => (CellCollection.rowAt rows b).isNone && t.ordinaryInjTargets rows
+    | .app _ ts => ordinaryInjTargetsList rows ts
+    | .as t _ => t.ordinaryInjTargets rows
+    | .var _ | .dv .. => true
+  def _root_.KCore.ordinaryInjTargetsList (rows : List CellCollection.Row) : List Term → Bool
+    | [] => true
+    | t :: ts => t.ordinaryInjTargets rows && ordinaryInjTargetsList rows ts
+end
+
+/-- Check `argLt` at `dec` in each reachable self call. With collection rows,
+also check the injection targets in every pattern and recursive argument.
+The weight proof below applies at the production table `[]`. -/
+def decreasingOKL (f : Fn) (dec : Option Nat) (rows : List CellCollection.Row := []) : Bool :=
   let calls := selfCallsL f
   calls.isEmpty || match dec with
     | none => false
-    | some i => calls.all fun (pats, args) => match args[i]?, pats[i]? with
-      | some a, some p => c.argLt a p
-      | _, _ => false
+    | some i => calls.all fun (pats, args) =>
+      (rows.isEmpty || (ordinaryInjTargetsList rows pats && ordinaryInjTargetsList rows args)) &&
+      match args[i]?, pats[i]? with
+        | some a, some p => c.argLt a p
+        | _, _ => false
 
 /-- The first argument at which f's self calls decrease in weight, if any. -/
 def decArgL (f : Fn) : Option Nat :=
@@ -775,7 +802,7 @@ theorem decreasingOKL_clause {f : Fn} {dec : Option Nat} (h : c.decreasingOKL f 
     cases hs : selfCallsL f with
     | nil => rw [hs] at hmem; cases hmem
     | cons _ _ => rfl
-  simp only [hne, Bool.false_or] at h
+  simp only [hne, Bool.false_or, List.isEmpty_nil, Bool.true_or, Bool.true_and] at h
   cases dec with
   | none => cases h
   | some i =>
