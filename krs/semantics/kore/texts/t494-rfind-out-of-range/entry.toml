@@ -2,7 +2,7 @@ id = "t494-rfind-out-of-range"
 kind = "text"
 family = "strings"
 subject = 'rfindString and rfindChar at an index past the length of the haystack or below 0, here rfindString("abc", "b", 5) and rfindString("abc", "b", -1): the search is described as starting at an index, and such an index is no position of the haystack.'
-rests_on = ["kk:t245-rfind-direction"]
+rests_on = ["kk:t245-rfind-direction", "kk:t172-find-out-of-range", "kk:t185-find-empty-needle"]
 
 [text]
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1769 (K 7.1.337)", quote = "syntax Int ::= rfindString ( haystack: String , needle: String , index: Int ) [function, hook(STRING.rfind)]" }

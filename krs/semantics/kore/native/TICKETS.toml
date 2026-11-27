@@ -483,18 +483,11 @@ function = "ticketSubstrNeg"
 prose = "substrString at a negative startIndex below endIndex, which no entry rules (kore.k section 11, STRSLICE; HOOK-PLAN 6.1 (c))."
 
 [[ticket]]
-ticket = "KK-WAVE0-S2-FIND-PAST"
-family = "KK-WAVE0-S2"
-construct = "STRING point"
-function = "ticketFindPast"
-prose = "findString and findChar at an index at or past the haystack's length, kk:t172-find-out-of-range's point (undecided: not-found, rest), its reason giving findChar its readings (kore.k section 11, STRSLICE, findDom; HOOK-PLAN 6.1 (c)). rfindString and rfindChar off their indices are kk:t494-rfind-out-of-range's (KK-WAVE0-S2-RFIND-RANGE) and at the length kk:t245-rfind-direction (4)'s (KK-WAVE0-S2-RFIND-LENGTH)."
-
-[[ticket]]
 ticket = "KK-WAVE0-S2-FIND-NEG"
 family = "KK-WAVE0-S2"
 construct = "STRING point"
 function = "ticketFindNeg"
-prose = "findString, and findChar at a search string not empty, at a negative index, where neither of kk:t172-find-out-of-range's readings has a sentence (kore.k section 11, STRSLICE, findDom; HOOK-PLAN 6.1 (c)). rfindString and rfindChar at a negative index are kk:t494-rfind-out-of-range's (KK-WAVE0-S2-RFIND-RANGE)."
+prose = "findString, and findChar at a search string not empty, at a negative index: kk:t184-find-negative-index's point, settled from-start (the first occurrence of the needle, as at 0), which kore.k does not compute yet; answered when findDom computes from-start there (kore.k section 11, STRSLICE, findDom; HOOK-PLAN 6.1 (c)). At or past the length findDom gives values: -1, and the length at the empty needle at the length (kk:t172-find-out-of-range, kk:t245-rfind-direction (4)). rfindString and rfindChar at a negative index are kk:t494-rfind-out-of-range's (KK-WAVE0-S2-RFIND-RANGE)."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-STR-EMPTY-NEEDLE"

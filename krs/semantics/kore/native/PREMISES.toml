@@ -127,7 +127,6 @@ t170-empty-string-taken = ["hooks"]
 t170-rest-taken = ["hooks"]
 t171-empty-range-taken = ["hooks"]
 t171-rest-taken = ["hooks"]
-t172-not-found-taken = ["hooks"]
 # kk:t172-find-out-of-range's rest has no mutation and so no entry: it answers the point's ticket,
 # the strict answer (native/UNMUTATED.toml).
 t176-letter-taken = ["hooks"]

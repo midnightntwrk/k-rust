@@ -2,20 +2,27 @@ id = "t184-find-negative-index"
 kind = "text"
 family = "strings"
 subject = 'findString with a negative start index, here findString("abc", "c", -1): the search is described as starting at an index, and a negative one names no position of the string.'
+rests_on = ["kk:t172-find-out-of-range", "kk:t185-find-empty-needle"]
 
 [text]
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1768 (K 7.1.337)", quote = "syntax Int ::= findString ( haystack: String , needle: String , index: Int ) [function, hook(STRING.find)]" }
 kompile = "not-run"
 
 [ruling]
-status = "unsettled"
+status = "settled"
+form = "hook-value"
+hook = ["STRING.find"]
+statement = 'For strings S and T and an index I < 0, findString(S, T, I) is the first occurrence of T in S, the least index at which T occurs, or -1 where T occurs in S nowhere: findString(S, T, I) = findString(S, T, 0).'
+points = [
+  { at = 'findString("abc", "c", -1)', value = "2" },
+  { at = 'findString("abc", "d", -1)', value = "-1" },
+  { at = 'findString("abc", "", -1)', value = "0" },
+]
 reason = '''
-(1) What is stated. findString finds the first occurrence of a substring, starting at a certain index, and returns -1 if the substring is not found (domains.md:1763-1765). It is not declared total (1768), so no sentence gives it a value at every argument. The premise, occurrence: T occurs in S at i exactly when the characters of S from i on begin with T (S is u T v, u of length i); the occurrences of T in S are so at indices from 0 to the length of S. At an index of S the sentence gives the least index at or after it at which T occurs, or -1 where there is none: findString("abc", "c", 0) = 2 (kk:t172-find-out-of-range, what is stated). The pairs of this entry are every haystack and needle at an index below 0. An index at or past the length is kk:t172-find-out-of-range's point.
-(2) Where the readings part. At -1 the index names no position of "abc", and the sentence speaks of a search "starting at a certain `index`". Its words read two ways there:
-  - as a bound: the search covers the indices at or after the index, which at a negative one are all the indices of the string. The first occurrence of "c" at an index at or after -1 is the one at 2, so findString("abc", "c", -1) = 2; where T occurs nowhere in S it is not found, and the value is -1;
-  - as a search from a position of the string only: at a negative index the sentence states nothing. findString is not total (1768), and the prelude's note on the functions that are not total says that where one is invoked on an input it is not defined on, the behaviour is undefined (domains.md:14-16), which names no value and no absence of one. So the text states neither a value nor that there is none, and both are consistent with it, as at kk:t174-chr-off-range. Fixed one way, findString has no value at a negative index (no-value); fixed the other, it has some integer value there that no sentence names (some-value); and rest keeps the choice open per interpretation (SCHEMA.md 2.2, "A value the text leaves open").
-  -1 at findString("abc", "c", -1) is no reading of its own. Under the first way the substring is found, its occurrence at 2 being at an index at or after -1, and the sentence gives -1 only where it is not found; under the second, -1 is one value some-value and rest admit among others, and no sentence names it. The replace function's note of an undefined value (1908-1910) is of replace at a negative count, and states nothing of findString.
-(3) No library equation decides the point. countAllOccurrences, replaceFirst and replace apply findString at 0 (1896-1914). findChar applies it at its own index, through findString(S1, substrString(S2, 0, 1), I) (1891), so findChar at a negative index takes this entry's readings and decides none of them.'''
+(1) What is stated. findString finds the first occurrence of a substring, starting at a certain index, and returns -1 if the substring is not found (domains.md:1763-1765). It is not declared total (1768), so no sentence gives it a value at every argument; the sentence 1763-1765 gives it one wherever it speaks. The premise, occurrence: T occurs in S at i exactly when the characters of S from i on begin with T (S is u T v, u of length i), so the occurrences of T in S are at indices from 0 to the length of S and at no other (kk:t185-find-empty-needle (2)). The pairs of this entry are every haystack and needle at an index below 0. An index past the length is kk:t172-find-out-of-range's.
+(2) The sentence speaks at every index, the index bounding the search (kk:t172-find-out-of-range (2)). Its words, "starting at a certain `index`", name no domain of the index, and where K's text restricts the indices of a string operation it says so, as substrString is "only defined on valid indices" (1753-1755), which the search section does not. The first occurrence starting at I is the least index at or after I at which the substring occurs. At I < 0 every index of S is at or after I, so that is the least index at which T occurs in S at all, and the sentence gives -1 only where the substring is not found: findString("abc", "c", -1) = 2, findString("abc", "d", -1) = -1, and findString("abc", "", -1) = 0, the empty string occurring at 0 (kk:t185-find-empty-needle (2)). The value is findString(S, T, 0) at every S and T.
+(3) What is not a reading. A search from a position of the string only, with no value at a negative index or with some integer value there that no sentence names, rests on no sentence: the sentence names no domain of the index ((2)), and the prelude's note on the functions that are not total (domains.md:14-16) names no input of findString. -1 where T occurs in S is no value of the sentence either: the substring is then found, at an index at or after I. The text column holds one value, and the entry is settled on it.
+(4) No library equation decides otherwise. countAllOccurrences, replaceFirst and replace apply findString at 0 (1896-1905). findChar applies it at its own index, through findString(S1, substrString(S2, 0, 1), I) (1891), so findChar at a negative index is, by (2), its value at 0. rfindString and rfindChar below 0 are kk:t494-rfind-out-of-range's point, not this entry's.'''
 
 [[ruling.basis]]
 source = "domains"
@@ -26,6 +33,11 @@ quote = "You can find the first (respectively, last) occurrence of a substring, 
 source = "builtin-module"
 locator = "k-distribution/include/kframework/builtin/domains.md:1768 (K 7.1.337)"
 quote = "syntax Int ::= findString ( haystack: String , needle: String , index: Int ) [function, hook(STRING.find)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1753-1755 (K 7.1.337)"
+quote = "2.  this function is only defined on valid indices (i.e., it is defined when `startIndex < endIndex` and `endIndex` is less than or equal to the string length)."
 
 [[ruling.basis]]
 source = "domains"
@@ -54,37 +66,10 @@ quote = '''  rule replaceFirst(Source:String, ToReplace:String, Replacement:Stri
   rule replaceFirst(Source:String, ToReplace:String, _:String) => Source
         requires findString(Source, ToReplace, 0) <Int 0'''
 
-[[ruling.basis]]
-source = "builtin-module"
-locator = "k-distribution/include/kframework/builtin/domains.md:1908-1914 (K 7.1.337)"
-quote = '''  // Note that the replace function is undefined when Count < 0. This allows different backends to
-  // implement their own behavior without contradicting these semantics. For instance, a symbolic
-  // backend can return #Bottom for that case, while a concrete backend can throw an exception.
-  rule replace(Source:String, ToReplace:String, Replacement:String, Count:Int) =>
-       substrString(Source, 0, findString(Source, ToReplace, 0)) +String Replacement +String
-       replace(substrString(Source, findString(Source, ToReplace, 0) +Int lengthString(ToReplace), lengthString(Source)), ToReplace, Replacement, Count -Int 1)
-        requires Count >Int 0 andBool findString(Source, ToReplace, 0) >=Int 0'''
+[[note]]
+implementation = "llvm"
+text = "LLVM's hook_STRING_find (llvm-backend runtime/strings/strings.cpp:105-111 at v0.1.140, the backend K 7.1.337 pins) gives no value at a negative index: findString(\"abc\", \"c\", -1) throws std::invalid_argument (\"Arg too large for int64_t\"), measured on K 7.1.337 (/artifacts/kcore-rows/evidence-measured.md case 33). A divergence from the ruling's 2."
 
-[[reading]]
-name = "from-start"
-statement = "The index bounds the search from below: at a negative index the search covers every index of the string, and the value is the first occurrence of the needle in the haystack, or -1 where it occurs nowhere."
-answer = 'findString("abc", "c", -1) = 2; findString("abc", "d", -1) = -1'
-consequence = "findString(S, T, I) at I < 0 is findString(S, T, 0), wherever that value is stated: a negative index acts as 0."
-
-[[reading]]
-name = "no-value"
-statement = "The sentence describes a search from a position of the string only, and findString, which is not total, has no value at a negative index."
-answer = 'findString("abc", "c", -1) denotes nothing'
-consequence = "A rule whose right side holds findString at a negative index has no successor there."
-
-[[reading]]
-name = "some-value"
-statement = "The sentence describes a search from a position of the string only, and findString has some integer value at a negative index, not named."
-answer = 'findString("abc", "c", -1) is some integer, not named'
-consequence = "No sentence excludes a value at a negative index; a consumer may not assume a particular one."
-
-[[reading]]
-name = "rest"
-statement = "The sentence describes a search from a position of the string only: at a negative index nothing is stated, and in each interpretation findString takes some value there or none."
-answer = 'findString("abc", "c", -1) is what each interpretation gives: 2, -1, another integer, or none'
-consequence = "A consumer may compute findString only at an index of the string, as at kk:t172-find-out-of-range's rest."
+[[note]]
+implementation = "haskell"
+text = "Haskell's evalFind (kore/src/Kore/Builtin/String.hs:285-302) gives 2 at findString(\"abc\", \"c\", -1), measured on K 7.1.337 (/artifacts/kcore-rows/evidence-measured.md case 33): it agrees with the ruling there."

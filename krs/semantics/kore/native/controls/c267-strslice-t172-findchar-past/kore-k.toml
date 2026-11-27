@@ -12,16 +12,16 @@
 #   (String, String, Int) : Int (domains.md:1779).
 #   The value of fch("ab", "b", 2). The search string is not empty, so 1892 (-1 at the empty one) does
 #   not apply, and findChar's equation (1891) is findString("ab", "b", 2) and findChar("ab", "", 2)
-#   combined. 2 is the length of "ab", no index of it: kk:t172-find-out-of-range's point, whose reason
-#   names findChar's as its own ("findChar and rfindChar ... take the same readings"). Its readings are
-#   not-found (every index at or past the end gives -1, so the value is -1) and rest (in each
-#   interpretation some value or none). They give different ends at go's step: {c(-1)}, and under rest
-#   no one end in every interpretation. So the point is open, and no registry row decides it: kore.k
-#   answers the point's ticket, KK-WAVE0-S2-FIND-PAST, as at c206-strslice-t172-find-past (kore.k section
-#   11, STRSLICE, findCharDom through findDom).
-#   What this control tells. Under not-found (t172-not-found-taken) the end is {c(-1)}, which is not the
-#   point's ticket. Under rest kore.k answers the ticket too (native/UNMUTATED.toml,
-#   kk:t172-find-out-of-range#rest).
+#   combined. 2 is the length of "ab", and the length is no point of its own
+#   (kk:t245-rfind-direction (4)): findString(S, T, n) is the first occurrence of T at or after n, and a
+#   needle that is not empty occurs at no index at or after n (its occurrences are at indices from 0 to
+#   n, kk:t185-find-empty-needle (2), and one at n would need characters past the end), so
+#   findString("ab", "b", 2) = -1 (domains.md:1763-1765). findChar("ab", "", 2) = -1 by 1892. Both are
+#   -1, so 1891 gives -1. So go steps to c(-1), a c-term, which no rule rewrites: the end is that one
+#   final (kk:t06-final-configuration).
+#   What this control tells. A reader that answers a ticket at the length, as kore.k did while the length
+#   was read as kk:t172-find-out-of-range's point (KK-WAVE0-S2-FIND-PAST, now retired), does not end at
+#   {c(-1)}.
 
 [inputs]
 DEF = { "$file" = "c267-strslice-t172-findchar-past.kore" }
@@ -30,4 +30,4 @@ MODULE = "C267-STRSLICE-T172-FINDCHAR-PAST"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FIND-PAST\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

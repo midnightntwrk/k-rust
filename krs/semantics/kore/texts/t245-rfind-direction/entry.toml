@@ -1,7 +1,8 @@
 id = "t245-rfind-direction"
 kind = "text"
 family = "strings"
-subject = 'rfindString and rfindChar at an index of the haystack: whether "the last occurrence, starting at" the index is the last at or before it or the last at or after it, here rfindString("abab", "ab", 3) and rfindString("abcd", "b", 3); and whether the length of the haystack is an index of it, here rfindString("abc", "b", 3).'
+subject = 'rfindString and rfindChar at an index of the haystack: whether "the last occurrence, starting at" the index is the last at or before it or the last at or after it, here rfindString("abab", "ab", 3) and rfindString("abcd", "b", 3); at the length of the haystack, an index like any other, the value turns on the direction alone, here rfindString("abc", "b", 3).'
+rests_on = ["kk:t172-find-out-of-range", "kk:t185-find-empty-needle"]
 
 [text]
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1769 (K 7.1.337)", quote = "syntax Int ::= rfindString ( haystack: String , needle: String , index: Int ) [function, hook(STRING.rfind)]" }
