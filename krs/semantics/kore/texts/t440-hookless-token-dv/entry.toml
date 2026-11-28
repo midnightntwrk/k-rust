@@ -36,7 +36,7 @@ quote = '''    // Domain values
     | "\dv" "{" <sort> "}" "(" <string-literal> ")"'''
 
 [[ruling.basis]]
-source = "kore-syntax"
+source = "kore-implicits"
 locator = "haskell-backend/docs/kore-implicits.md:59-62 (K 7.1.337)"
 quote = '''## Domain values ... \dv{S}(#String) : S'''
 
