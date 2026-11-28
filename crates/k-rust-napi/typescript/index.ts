@@ -39,6 +39,9 @@ import {
   runFuzzCampaignNative,
   wrapRewriteSidesNative,
   addHasDomainValuesNative,
+  addKPreludeNative,
+  statedFactAxiomsNative,
+  normalizeLlvmEndNative,
   type NativeBackend,
   type NativeDiagnostic,
   type NativeCompileDefinitionOptions,
@@ -3898,6 +3901,91 @@ export function wrapRewriteSides(definitionText: string): KoreFormRewrite<KoreRe
  */
 export function addHasDomainValues(definitionText: string): KoreFormRewrite<KoreDomainValuesAdded> {
   return JSON.parse(addHasDomainValuesNative(definitionText)) as KoreFormRewrite<KoreDomainValuesAdded>
+}
+
+/** One sentence `addKPrelude` wrote. */
+export interface KoreSentenceAdded {
+  module: string
+  /** Its index among the module's sentences in the text written, from 0, every kind counted. */
+  sentence: number
+  kind: 'sort' | 'symbol' | 'axiom'
+  /** The name it declares; `null` for the axiom. */
+  name: string | null
+}
+
+/**
+ * The one-module KORE definition `definitionText` with the declarations of `SortK`, `SortKItem`
+ * and `inj` (with `sortInjection{}()`) and `inj`'s axiom written at the start of its module, each
+ * exactly as the KORE prelude krust emits has it, in that prelude's order. The names are new and
+ * the axiom carries `simplification{}()` (a claim, no sentence of the theory, kk:t217-simp-ens), so
+ * every model of the case extends to one of the text. Every sentence of the case moves four places
+ * later: take sentence positions from the text written. Only the inserted bytes are new. Throws
+ * where the text does not parse, has other than one module, or declares `inj`, `kseq`, `dotk`,
+ * `SortK` or `SortKItem` (naming each with its sentence).
+ */
+export function addKPrelude(definitionText: string): KoreFormRewrite<KoreSentenceAdded> {
+  return JSON.parse(addKPreludeNative(definitionText)) as KoreFormRewrite<KoreSentenceAdded>
+}
+
+/** A fact k-rust-kore's stated-fact reader recognises an axiom as (`statedFactAxioms`). */
+export interface KoreStatedFact {
+  /**
+   * `one-value`: the symbol has one value at every argument; `apart`: the two symbols share no
+   * element; `one-way`: the symbol is injective ("no confusion, same constructor").
+   */
+  form: 'one-value' | 'apart' | 'one-way'
+  /** The one symbol, or for `apart` the two in the order the axiom writes them. */
+  symbols: string[]
+}
+
+/** One axiom of `statedFactAxioms`. */
+export interface KoreStatedFactAxiom {
+  module: string
+  /** Its index among the module's sentences, from 0, every kind counted. */
+  sentence: number
+  /** What the stated-fact reader recognises it as; `null` where none. */
+  fact: KoreStatedFact | null
+  /** The catalogue entry ruling it a compiler erratum (no fact then); `null` where none. */
+  erratum: string | null
+  /** The named silence it stands at (no fact then); `null` where none. */
+  silence: { entry: string; point: string } | null
+}
+
+/**
+ * Each axiom of the KORE definition `definitionText` that holds no `\rewrites` (so not a rule's),
+ * in module and sentence order, with what k-rust-kore's stated-fact reader
+ * (`kore::stated_facts::stated_fact`, the one the backend's load reads facts with) recognises it
+ * as, read in the whole text. An axiom carrying `simplification{}()` states no fact. Throws where
+ * the text does not parse.
+ */
+export function statedFactAxioms(definitionText: string): KoreStatedFactAxiom[] {
+  return JSON.parse(statedFactAxiomsNative(definitionText)) as KoreStatedFactAxiom[]
+}
+
+/** An end the LLVM backend wrote, read by `normalizeLlvmEnd`. */
+export interface LlvmEnd {
+  /**
+   * The finals the end denotes the union of, each a KORE JSON v1 document, each once, in one order
+   * (k-rust's pattern order), as krust's own answer gives its `finals`.
+   */
+  finals: string[]
+  /** Each Float domain value written in another text than its canonical one, once per sort and text. */
+  floats: { sort: string; written: string; canonical: string }[]
+}
+
+/**
+ * The end `endText`, one KORE pattern as the LLVM backend writes a search's end (nothing before
+ * or after it), of the case whose KORE definition is `definitionText`, as the set of finals it
+ * denotes: the operands of an `\or{SortGeneratedTopCell{}}` (nested ones too), else the end itself,
+ * each once in one order; each `\dv` at a sort the definition declares with
+ * `hook{}("FLOAT.Float")` written in its value's canonical text (`0.15000000000000000e4` and
+ * `1500.0p53x11` are one), every other `\dv` as written. The finals are not put in the normal form
+ * of a conditioned end: `KoreDefinition.normalizeEnd` takes that on both sides of a comparison.
+ * Throws, naming why, where the definition or the end does not parse, a `\dv` is at a sort the
+ * definition does not declare, or a Float `\dv` has no canonical text.
+ */
+export function normalizeLlvmEnd(definitionText: string, endText: string): LlvmEnd {
+  return JSON.parse(normalizeLlvmEndNative(definitionText, endText)) as LlvmEnd
 }
 
 /** A term in canonical form (`RunnableDefinition.canonicalTerm`). */

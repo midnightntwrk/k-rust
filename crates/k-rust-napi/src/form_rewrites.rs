@@ -1,17 +1,19 @@
-//! The two form rewrites of a KORE definition's text (`kore::form_rewrites`), as the JSON the
+//! The form rewrites of a KORE definition's text (`kore::form_rewrites`), as the JSON the
 //! binding returns: `{ text, applied }`.
 //!
 //! - `wrapRewriteSides`: each side `φ` of each rewrite axiom becomes `\and{S}(\top{S}(), φ)`, `S`
 //!   the rewrite's sort, which denotes what `φ` denotes in every model.
 //! - `addHasDomainValues`: `hasDomainValues{}()` is added to each sort declaration that carries a
 //!   `hook` attribute and lacks it; a hookless sort is never touched.
+//! - `addKPrelude`: the emitted prelude's `SortK`, `SortKItem` and `inj` declarations and `inj`'s
+//!   `simplification` axiom open a one-module case (`k_rust::llvm_wrap::add_k_prelude`).
 //!
 //! Every byte outside the change is kept, and the text written is parsed again and checked.
 //!
 //! The module uses no Node-API item, so `tests/form_rewrites.rs` compiles it on its own: this
 //! crate's library has no test harness (its code links against Node's symbols).
 
-use k_rust::kore::form_rewrites::{self, DomainValuesAdded, RewriteWrap};
+use k_rust::kore::form_rewrites::{self, DomainValuesAdded, RewriteWrap, SentenceAdded};
 use serde_json::{Value, json};
 
 /// [`form_rewrites::wrap_rewrite_sides`] as JSON: `text`, and `applied`, one object per rewrite
@@ -42,6 +44,31 @@ pub fn add_has_domain_values(text: &str) -> Result<String, String> {
         form_rewrites::add_has_domain_values(text).map_err(|error| error.to_string())?;
     let applied: Vec<Value> = rewritten.applied.iter().map(added_json).collect();
     Ok(json!({ "text": rewritten.text, "applied": applied }).to_string())
+}
+
+/// [`k_rust::llvm_wrap::add_k_prelude`] as JSON: `text`, and `applied`, one object per sentence
+/// written, in the order written: `module`, `sentence` (its index among the module's sentences in
+/// the text written), `kind` (`sort`, `symbol` or `axiom`) and `name` (the name it declares, or
+/// `null` for the axiom).
+///
+/// # Errors
+///
+/// A text that does not parse; one with other than one module; one declaring `inj`, `kseq`,
+/// `dotk`, `SortK` or `SortKItem`, refused naming each with its sentence; and a text written that
+/// does not read back as asked.
+pub fn add_k_prelude(text: &str) -> Result<String, String> {
+    let rewritten = k_rust::llvm_wrap::add_k_prelude(text).map_err(|error| error.to_string())?;
+    let applied: Vec<Value> = rewritten.applied.iter().map(sentence_json).collect();
+    Ok(json!({ "text": rewritten.text, "applied": applied }).to_string())
+}
+
+fn sentence_json(added: &SentenceAdded) -> Value {
+    json!({
+        "module": added.module,
+        "sentence": added.sentence,
+        "kind": added.kind,
+        "name": added.name,
+    })
 }
 
 fn wrap_json(wrap: &RewriteWrap) -> Value {

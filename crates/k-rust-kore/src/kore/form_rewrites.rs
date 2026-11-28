@@ -15,7 +15,12 @@
 //!   sentence there. A sort with no `hook` attribute is never touched: there t440 leaves open what
 //!   the attribute states.
 //!
-//! Both edit the text by inserting bytes at offsets the crate's parser and lexer give, and never
+//! [`prepend_sentences`] is the mechanics of a third: it writes given sentences at the start of a
+//! one-module text, refusing a text that already declares a name they would declare. Whether the
+//! sentences keep the text's meaning is its caller's argument (`k_rust::llvm_wrap::add_k_prelude`
+//! adds only new names and a `simplification` axiom).
+//!
+//! Each edits the text by inserting bytes at offsets the crate's parser and lexer give, and never
 //! reprint a sentence. The text written is checked rather than assumed: it is parsed again and
 //! must be the definition read from the input with exactly the reported changes made.
 
@@ -88,11 +93,27 @@ pub struct DomainValuesAdded {
     pub sort: String,
 }
 
+/// One sentence [`prepend_sentences`] wrote.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SentenceAdded {
+    /// The module it was written into.
+    pub module: String,
+    /// Its position among the module's sentences in the text written, from 0, every kind counted.
+    pub sentence: usize,
+    /// `sort`, `symbol`, `alias`, `axiom`, `claim` or `import`.
+    pub kind: &'static str,
+    /// The name it declares (a sort's, a symbol's, an alias's, an import's module), `None` for an
+    /// axiom or a claim.
+    pub name: Option<String>,
+}
+
 /// Why a rewrite was refused.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum FormRewriteError {
     /// The text is not a KORE definition.
     Parse(ParseError),
+    /// The text as a whole is not one the rewrite applies to, for the reason given.
+    RefusedText { reason: String },
     /// An axiom the rewrite cannot read as rules: `\rewrites` where no rule's sides are, so which
     /// patterns are its sides is not determined.
     Refused {
@@ -109,6 +130,7 @@ impl fmt::Display for FormRewriteError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Parse(error) => write!(formatter, "not a KORE definition: {error}"),
+            Self::RefusedText { reason } => write!(formatter, "the text is refused: {reason}"),
             Self::Refused {
                 module,
                 sentence,
@@ -275,6 +297,121 @@ pub fn add_has_domain_values(text: &str) -> Result<Rewritten<DomainValuesAdded>,
         }
     }
     let text = write_checked(text, insertions, &expected)?;
+    Ok(Rewritten { text, applied })
+}
+
+/// `text`, a KORE definition of exactly one module, with `sentences` written at the start of that
+/// module, in the order given, each on a line of its own right after the module's name, and every
+/// other byte unchanged. Each sentence is written as the crate's printer writes it on one line.
+///
+/// The sentences are refused where the text already declares, in a sort, symbol or alias
+/// declaration, a name of `reserved`: the reason names each such name with the module and the
+/// sentence that declares it. A caller passes at least the names `sentences` declare, so that no
+/// name is declared twice.
+///
+/// Every sentence written earlier in the module moves `sentences.len()` places later; positions
+/// of the module's sentences are to be taken from the text written.
+///
+/// # Errors
+///
+/// A text that does not parse; [`FormRewriteError::RefusedText`] for a text with no module or more
+/// than one, or one declaring a name of `reserved`; and [`FormRewriteError::Unfaithful`].
+pub fn prepend_sentences(
+    text: &str,
+    sentences: &[Sentence],
+    reserved: &[&str],
+) -> Result<Rewritten<SentenceAdded>, FormRewriteError> {
+    let (definition, spans) = parse_definition_with_spans(text).map_err(FormRewriteError::Parse)?;
+    let [module] = definition.modules.as_slice() else {
+        return Err(FormRewriteError::RefusedText {
+            reason: format!(
+                "it has {} modules, not one, so which module the sentences belong to is not \
+                 determined",
+                definition.modules.len()
+            ),
+        });
+    };
+    let clashes: Vec<String> = module
+        .sentences
+        .iter()
+        .enumerate()
+        .filter_map(|(index, sentence)| {
+            let name = match sentence {
+                Sentence::SortDeclaration { name, .. } => name,
+                Sentence::SymbolDeclaration { symbol, .. } => &symbol.name,
+                Sentence::AliasDeclaration { alias, .. } => &alias.name,
+                _ => return None,
+            };
+            reserved
+                .contains(&name.as_str())
+                .then(|| format!("{name} (sentence {index} of module {:?})", module.name))
+        })
+        .collect();
+    if !clashes.is_empty() {
+        return Err(FormRewriteError::RefusedText {
+            reason: format!("it already declares {}", clashes.join(", ")),
+        });
+    }
+    // Before the module's first sentence, each new one followed by a line break and the first
+    // sentence's own indentation; in an empty module, after its name, each on a new line.
+    let insertion = if let Some(first) = spans.get(0, 0) {
+        let line_start = text[..first.start]
+            .rfind('\n')
+            .map_or(0, |offset| offset + 1);
+        let indentation = &text[line_start..first.start];
+        let indentation = if indentation.trim().is_empty() {
+            indentation
+        } else {
+            "  "
+        };
+        let written: String = sentences
+            .iter()
+            .map(|sentence| format!("{sentence}\n{indentation}"))
+            .collect();
+        (first.start, written)
+    } else {
+        let tokens = lex(text).map_err(|error| FormRewriteError::Unfaithful {
+            message: format!("the text parses but does not lex: {error}"),
+        })?;
+        let keyword = tokens
+            .iter()
+            .position(|token| token.kind == TokenKind::Module)
+            .ok_or_else(|| unfaithful("no 'module' token in a text with a module"))?;
+        let name = tokens
+            .get(keyword + 1)
+            .filter(|token| token.kind == TokenKind::Id && token.text == module.name)
+            .ok_or_else(|| unfaithful("the 'module' token is not followed by its name"))?;
+        let written: String = sentences
+            .iter()
+            .map(|sentence| format!("\n  {sentence}"))
+            .collect();
+        (name.offset + name.text.len(), written)
+    };
+    let mut expected = definition.clone();
+    expected.modules[0]
+        .sentences
+        .splice(0..0, sentences.iter().cloned());
+    let applied = sentences
+        .iter()
+        .enumerate()
+        .map(|(index, sentence)| {
+            let (kind, name) = match sentence {
+                Sentence::Import { module, .. } => ("import", Some(module.clone())),
+                Sentence::SortDeclaration { name, .. } => ("sort", Some(name.clone())),
+                Sentence::SymbolDeclaration { symbol, .. } => ("symbol", Some(symbol.name.clone())),
+                Sentence::AliasDeclaration { alias, .. } => ("alias", Some(alias.name.clone())),
+                Sentence::Axiom { .. } => ("axiom", None),
+                Sentence::Claim { .. } => ("claim", None),
+            };
+            SentenceAdded {
+                module: module.name.clone(),
+                sentence: index,
+                kind,
+                name,
+            }
+        })
+        .collect();
+    let text = write_checked(text, vec![insertion], &expected)?;
     Ok(Rewritten { text, applied })
 }
 
@@ -726,6 +863,52 @@ mod tests {
         let again = add_has_domain_values(&result.text).unwrap();
         assert_eq!(again.text, result.text);
         assert!(again.applied.is_empty());
+    }
+
+    #[test]
+    fn prepended_sentences_open_the_module_and_every_other_byte_is_kept() {
+        let text = "[]\nmodule M // the case\n  sort S{} []\nendmodule []\n";
+        let added = [
+            super::super::parser::parse_sentence("sort T{} []").unwrap(),
+            super::super::parser::parse_sentence("axiom {R} \\top{R}() []").unwrap(),
+        ];
+        let result = prepend_sentences(text, &added, &["T"]).unwrap();
+        assert_eq!(
+            result.text,
+            "[]\nmodule M // the case\n  sort T{} []\n  axiom{R} \\top{R}() []\n  sort S{} []\nendmodule []\n"
+        );
+        let empty = prepend_sentences("[]\nmodule M\nendmodule []\n", &added, &[]).unwrap();
+        assert_eq!(
+            empty.text,
+            "[]\nmodule M\n  sort T{} []\n  axiom{R} \\top{R}() []\nendmodule []\n"
+        );
+        let applied: Vec<(usize, &str, Option<&str>)> = result
+            .applied
+            .iter()
+            .map(|added| (added.sentence, added.kind, added.name.as_deref()))
+            .collect();
+        assert_eq!(applied, [(0, "sort", Some("T")), (1, "axiom", None)]);
+        assert_eq!(result.applied[0].module, "M");
+    }
+
+    #[test]
+    fn prepending_is_refused_at_a_reserved_name_and_off_one_module() {
+        let added = [super::super::parser::parse_sentence("sort T{} []").unwrap()];
+        let clash = module(
+            "  sort S{} []\n  symbol T{}() : S{} []\n  alias U{}() : S{} where U{}() := T{}() []\n",
+        );
+        match prepend_sentences(&clash, &added, &["T", "U", "V"]) {
+            Err(FormRewriteError::RefusedText { reason }) => assert_eq!(
+                reason,
+                "it already declares T (sentence 1 of module \"M\"), U (sentence 2 of module \"M\")"
+            ),
+            other => panic!("expected a refusal, got {other:?}"),
+        }
+        let two = "[]\nmodule A\nendmodule []\nmodule B\nendmodule []\n";
+        assert!(matches!(
+            prepend_sentences(two, &added, &[]),
+            Err(FormRewriteError::RefusedText { .. })
+        ));
     }
 
     #[test]

@@ -351,6 +351,23 @@ appends `hasDomainValues{}()` to the attribute list of each sort declaration tha
 attribute and lacks it, and reports the `sort`. A hookless sort is never touched. Both parse the
 text written again, which must read as the definition with exactly the reported changes.
 
+Three exports serve running a native case on the LLVM backend (`k_rust::llvm_wrap`).
+`addKPrelude(definitionText)` returns `{ text, applied }` with the declarations of `SortK`,
+`SortKItem` and `inj` (`sortInjection{}()`) and `inj`'s `simplification` axiom, taken from the KORE
+prelude krust emits, written at the start of the case's one module; each report gives the
+`sentence` index in the text written, its `kind` and the `name` it declares (`null` for the axiom).
+Only new names are added, so every later sentence moves four places. A text with other than one
+module, or declaring `inj`, `kseq`, `dotk`, `SortK` or `SortKItem`, throws, naming each.
+`statedFactAxioms(definitionText)` lists each axiom holding no `\rewrites` as
+`{module, sentence, fact, erratum, silence}`: `fact` is what `kore::stated_facts::stated_fact`
+recognises it as (`{form, symbols}`, `form` one of `one-value`, `apart`, `one-way`) or `null`;
+`erratum` and `silence` name a reason it states none. `normalizeLlvmEnd(definitionText, endText)`
+reads one end pattern LLVM wrote as `{ finals, floats }`: the operands of an
+`\or{SortGeneratedTopCell{}}` (else the pattern itself) as a set of KORE JSON v1 documents, each
+once in one order, with each `\dv` at a sort hooked to `FLOAT.Float` in its canonical text, and
+`floats` listing each value respelled. A `\dv` at an undeclared sort, or a Float text with no
+canonical text, throws, naming it.
+
 `erratumSentences(definitionText, moduleName)` reports the sentences of the module `moduleName`
 and of every module it imports, transitively, that k-rust-kore's errata matcher
 (`kore::errata::matching`, each sentence read in the whole text) names: one
