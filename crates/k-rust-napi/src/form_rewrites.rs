@@ -8,10 +8,15 @@
 //! - `addKPrelude`: the emitted prelude's `SortK`, `SortKItem` and `inj` declarations and `inj`'s
 //!   `simplification` axiom open a one-module case (`k_rust::llvm_wrap::add_k_prelude`), except
 //!   those the case already holds identically, which are reported `reused`.
-//! - `markFreeConstructors`: `constructor{}()` is added to each symbol declaration marked neither
-//!   function nor constructor whose own marks show no evaluation. This one takes a named
-//!   hypothesis, "every non-function symbol is a free constructor", and reports it
+//! - `markFreeConstructors`: those of `constructor{}()`, `functional{}()` and `injective{}()` it
+//!   lacks are added to each symbol declaration marked neither function nor constructor whose own
+//!   marks show no evaluation. This one takes a named hypothesis, "every non-function symbol is a
+//!   free constructor", of which all three marks are statements, and reports it
 //!   (`{ text, hypothesis, applied, left }`).
+//! - `kompileShape`: a conversion, not a rewrite: it writes the control kompile writes for the
+//!   same declarations as far as their constructors go (marks, functional, injectivity,
+//!   no-confusion and no-junk axioms), which states them itself and takes no hypothesis
+//!   (`{ text, applied, skipped }`).
 //!
 //! Every byte outside the change is kept, and the text written is parsed again and checked.
 //!
@@ -19,7 +24,8 @@
 //! crate's library has no test harness (its code links against Node's symbols).
 
 use k_rust::kore::form_rewrites::{
-    self, ConstructorMarked, DomainValuesAdded, RewriteWrap, SentenceAdded, SymbolLeft,
+    self, ConstructorMarked, DomainValuesAdded, NoJunkSkipped, RewriteWrap, SentenceAdded,
+    ShapeAdded, SymbolLeft,
 };
 use serde_json::{Value, json};
 
@@ -77,9 +83,10 @@ pub fn add_k_prelude(text: &str) -> Result<String, String> {
 /// - `text`;
 /// - `hypothesis`: that hypothesis's name exactly when `applied` is not empty, so an answer on
 ///   `text` holds under it, and `null` where nothing was marked and `text` is the input;
-/// - `applied`: one object per symbol declaration given `constructor{}()`, in module and sentence
-///   order: `module`, `sentence` (its index among the module's sentences, every kind counted),
-///   `symbol` (its name) and `hypothesis` (the name above);
+/// - `applied`: one object per symbol declaration marked a free constructor, in module and
+///   sentence order: `module`, `sentence` (its index among the module's sentences, every kind
+///   counted), `symbol` (its name), `marks` (the attributes added, in the order written: those of
+///   `constructor`, `functional` and `injective` it lacked) and `hypothesis` (the name above);
 /// - `left`: one object per declaration marked neither function nor constructor and left so,
 ///   because a mark of its own shows it evaluated: `module`, `sentence`, `symbol`, and `mark`
 ///   (`hooked-symbol`, or the attribute's name: `hook`, `sortInjection`, `anywhere`, ...).
@@ -104,11 +111,61 @@ pub fn mark_free_constructors(text: &str) -> Result<String, String> {
     .to_string())
 }
 
+/// [`form_rewrites::kompile_shape`] as JSON. A conversion, not a rewrite of the input: the text
+/// written is a new control, the one kompile writes for the same declarations as far as their
+/// constructors go, and it states the marks and axioms added itself, so no hypothesis is taken.
+/// The object holds:
+///
+/// - `text`;
+/// - `applied`: one object per mark or axiom added, marks and attributes in sentence order, then
+///   the new axioms in the order written: `module`, `sentence` (its index among the module's
+///   sentences in the text written), `symbol` (the constructor, `null` for a no-junk axiom),
+///   `other` (the other constructor of a no-confusion axiom, else `null`), `sort`, and `added`:
+///   `constructor-mark`, `functional-mark`, `injective-mark`, `functional-axiom`,
+///   `injectivity-axiom`, `no-confusion-axiom`, `no-junk-axiom`, or `functional-attribute` /
+///   `constructor-attribute` for an axiom the text already stated, given kompile's attribute;
+/// - `skipped`: one object per sort with constructors given no no-junk axiom: `module`, `sort`,
+///   and `reason` (`domain-values`, `dv-in-text` or `not-declared`).
+///
+/// # Errors
+///
+/// A text that does not parse; one with other than one module; a symbol of another class than
+/// function or constructor, one with an attribute the classification does not know, a
+/// constructor with sort parameters, or an axiom equating a constructor's applications, refused
+/// with a reason naming the module and sentence; and a text written that does not read back as
+/// asked.
+pub fn kompile_shape(text: &str) -> Result<String, String> {
+    let shaped = form_rewrites::kompile_shape(text).map_err(|error| error.to_string())?;
+    let applied: Vec<Value> = shaped.applied.iter().map(shape_json).collect();
+    let skipped: Vec<Value> = shaped.skipped.iter().map(skipped_json).collect();
+    Ok(json!({ "text": shaped.text, "applied": applied, "skipped": skipped }).to_string())
+}
+
+fn shape_json(added: &ShapeAdded) -> Value {
+    json!({
+        "module": added.module,
+        "sentence": added.sentence,
+        "symbol": added.symbol,
+        "other": added.other,
+        "sort": added.sort,
+        "added": added.added.as_str(),
+    })
+}
+
+fn skipped_json(skipped: &NoJunkSkipped) -> Value {
+    json!({
+        "module": skipped.module,
+        "sort": skipped.sort,
+        "reason": skipped.reason,
+    })
+}
+
 fn marked_json(marked: &ConstructorMarked) -> Value {
     json!({
         "module": marked.module,
         "sentence": marked.sentence,
         "symbol": marked.symbol,
+        "marks": marked.marks,
         "hypothesis": marked.hypothesis,
     })
 }

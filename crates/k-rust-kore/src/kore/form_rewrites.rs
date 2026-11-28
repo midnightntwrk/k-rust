@@ -20,13 +20,23 @@
 //! sentences keep the text's meaning is its caller's argument (`k_rust::llvm_wrap::add_k_prelude`
 //! writes only declarations of names the text does not declare and a `simplification` axiom).
 //!
-//! [`mark_free_constructors`] is of another kind: it does NOT keep the text's meaning. It adds
-//! `constructor{}()` to each symbol declaration the text leaves unmarked, and so takes the named
+//! [`mark_free_constructors`] is of another kind: it does NOT keep the text's meaning. It marks
+//! each symbol declaration the text leaves unmarked as a free constructor, and so takes the named
 //! hypothesis [`FREE_CONSTRUCTOR_HYPOTHESIS`], "every non-function symbol is a free constructor":
 //! the text written states what the input states and, besides, that each symbol it marked is a
 //! free constructor (distinct applications of it, and its applications and those of every other
-//! constructor, denote disjoint sets). An answer on the text it writes holds under that hypothesis
-//! wherever it reports a symbol marked, and its report names the hypothesis for that reason.
+//! constructor, denote disjoint sets). A free constructor's application denotes exactly one
+//! element, and distinct argument tuples give distinct elements, so the marks are `constructor{}()`,
+//! `functional{}()` and `injective{}()`, each added where the declaration lacks it: all three
+//! state the one hypothesis, and the last two are no assumption beyond it. An answer on the text it
+//! writes holds under that hypothesis wherever it reports a symbol marked, and its report names
+//! the hypothesis for that reason.
+//!
+//! [`kompile_shape`] is a conversion: it writes a new control, the one kompile writes for the
+//! same declarations as far as their constructors go (each constructor's marks, and its
+//! functional, injectivity, no-confusion and no-junk axioms). The text written states these
+//! itself, so answers on it rest on no hypothesis; they are answers about the new control, and
+//! its report lists every mark and axiom added, so the change from the input is visible.
 //!
 //! Each edits the text by inserting bytes at offsets the crate's parser and lexer give, and never
 //! reprint a sentence. The text written is checked rather than assumed: it is parsed again and
@@ -35,13 +45,13 @@
 use std::fmt;
 use std::ops::Range;
 
-use super::ast::{Attributes, Definition, Pattern, Sentence, Sort, Symbol};
+use super::ast::{Attributes, Definition, Pattern, Sentence, Sort, Symbol, Variable, VariableKind};
 use super::lexer::{Token, TokenKind, lex};
 use super::parser::{
     ParseError, parse_definition, parse_definition_with_attribute_spans,
     parse_definition_with_spans,
 };
-use super::query::attribute;
+use super::query::{attribute, sentence_patterns};
 use super::walk::children;
 
 /// The text a rewrite wrote and what it changed.
@@ -427,10 +437,12 @@ pub fn prepend_sentences(
 
 /// The name of the hypothesis [`mark_free_constructors`] takes: every symbol the text marks
 /// neither `function{}()` nor `constructor{}()`, and that no mark of its own shows to be evaluated,
-/// is a free constructor.
+/// is a free constructor. A free constructor is a constructor (`constructor{}()`), each of its
+/// applications denotes exactly one element (`functional{}()`), and distinct argument tuples give
+/// distinct elements (`injective{}()`): the three marks state this one hypothesis.
 pub const FREE_CONSTRUCTOR_HYPOTHESIS: &str = "every-non-function-symbol-is-a-free-constructor";
 
-/// One symbol declaration [`mark_free_constructors`] gave `constructor{}()`.
+/// One symbol declaration [`mark_free_constructors`] marked a free constructor.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ConstructorMarked {
     /// The module holding the declaration.
@@ -439,7 +451,11 @@ pub struct ConstructorMarked {
     pub sentence: usize,
     /// The symbol's name.
     pub symbol: String,
-    /// The hypothesis the mark takes: always [`FREE_CONSTRUCTOR_HYPOTHESIS`].
+    /// The attributes added, in the order written: those of `constructor`, `functional` and
+    /// `injective` the declaration lacked, always `constructor` first. Each follows from the
+    /// hypothesis alone (see [`FREE_CONSTRUCTOR_HYPOTHESIS`]).
+    pub marks: Vec<&'static str>,
+    /// The hypothesis the marks take: always [`FREE_CONSTRUCTOR_HYPOTHESIS`].
     pub hypothesis: &'static str,
 }
 
@@ -467,7 +483,7 @@ pub struct HypothesisRewritten {
     /// [`FREE_CONSTRUCTOR_HYPOTHESIS`] exactly when `applied` is not empty: an answer on `text`
     /// holds under this hypothesis, and `None` means `text` is the input and takes none.
     pub hypothesis: Option<&'static str>,
-    /// Each declaration given `constructor{}()`, in module and sentence order.
+    /// Each declaration marked a free constructor, in module and sentence order.
     pub applied: Vec<ConstructorMarked>,
     /// Each declaration marked neither function nor constructor and left so, in module and
     /// sentence order. A backend that runs only marked symbols may still refuse the text there.
@@ -518,10 +534,14 @@ const CONSTRUCTOR_CONSISTENT_MARKS: [&str; 17] = [
     "org'Stop'kframework'Stop'attributes'Stop'Location",
 ];
 
-/// `text`, a KORE definition, with `constructor{}()` added at the end of the attribute list of
-/// each symbol declaration that carries neither `function{}()` nor `constructor{}()` and that no
-/// mark of its own shows to be evaluated, and every other byte unchanged. This takes the hypothesis
+/// `text`, a KORE definition, with `constructor{}()`, `functional{}()` and `injective{}()`, those
+/// of them it lacks and in that order, added at the end of the attribute list of each symbol
+/// declaration that carries neither `function{}()` nor `constructor{}()` and that no mark of its
+/// own shows to be evaluated, and every other byte unchanged. This takes the hypothesis
 /// [`FREE_CONSTRUCTOR_HYPOTHESIS`]; it does not keep the text's meaning (module documentation).
+/// The three marks state that one hypothesis: a free constructor's application denotes exactly
+/// one element, and distinct argument tuples give distinct elements. A declaration already marked
+/// `constructor{}()` or `function{}()` is not touched, so a second call changes nothing.
 ///
 /// A declaration marked neither way is classified by its own keyword and attributes alone:
 ///
@@ -561,53 +581,26 @@ pub fn mark_free_constructors(text: &str) -> Result<HypothesisRewritten, FormRew
             else {
                 continue;
             };
-            if attribute(attributes, FUNCTION).is_some() {
-                evaluated_symbols.push(symbol.name.as_str());
-                continue;
-            }
-            if attribute(attributes, CONSTRUCTOR).is_some() {
-                continue;
-            }
-            let evaluated = if *hooked {
-                Some("hooked-symbol".to_owned())
-            } else {
-                attribute_names(attributes)
-                    .find(|name| EVALUATED_MARKS.contains(name))
-                    .map(str::to_owned)
-            };
-            if let Some(mark) = evaluated {
-                evaluated_symbols.push(symbol.name.as_str());
-                left.push(SymbolLeft {
-                    module: module.name.clone(),
-                    sentence: index,
-                    symbol: symbol.name.clone(),
-                    mark,
-                });
-                continue;
-            }
-            let unknown: Vec<String> = attributes
-                .0
-                .iter()
-                .filter(|pattern| match pattern {
-                    Pattern::Application { symbol, .. } => {
-                        !CONSTRUCTOR_CONSISTENT_MARKS.contains(&symbol.name.as_str())
-                    }
-                    _ => true,
-                })
-                .map(ToString::to_string)
-                .collect();
-            if !unknown.is_empty() {
-                return Err(FormRewriteError::Refused {
-                    module: module.name.clone(),
-                    sentence: index,
-                    reason: format!(
-                        "symbol {} is marked neither function nor constructor and carries {}, \
-                         which this classification does not know, so whether it is evaluated or \
-                         a free constructor is not determined",
-                        symbol.name,
-                        unknown.join(", ")
-                    ),
-                });
+            match symbol_class(*hooked, attributes) {
+                SymbolClass::Function => {
+                    evaluated_symbols.push(symbol.name.as_str());
+                    continue;
+                }
+                SymbolClass::Constructor { marked: true } => continue,
+                SymbolClass::Evaluated(mark) => {
+                    evaluated_symbols.push(symbol.name.as_str());
+                    left.push(SymbolLeft {
+                        module: module.name.clone(),
+                        sentence: index,
+                        symbol: symbol.name.clone(),
+                        mark,
+                    });
+                    continue;
+                }
+                SymbolClass::Unknown(unknown) => {
+                    return Err(unknown_marks(&module.name, index, &symbol.name, &unknown));
+                }
+                SymbolClass::Constructor { marked: false } => {}
             }
             let list = spans
                 .modules
@@ -617,8 +610,13 @@ pub fn mark_free_constructors(text: &str) -> Result<HypothesisRewritten, FormRew
             if list.is_empty() || !text[list.clone()].ends_with(']') {
                 return Err(unfaithful("an attribute span does not end with ']'"));
             }
+            let marks: Vec<&'static str> = FREE_CONSTRUCTOR_MARKS
+                .into_iter()
+                .filter(|mark| attribute(attributes, mark).is_none())
+                .collect();
+            let written: Vec<String> = marks.iter().map(|mark| format!("{mark}{{}}()")).collect();
             let separator = if attributes.0.is_empty() { "" } else { ", " };
-            insertions.push((list.end - 1, format!("{separator}{CONSTRUCTOR}{{}}()")));
+            insertions.push((list.end - 1, format!("{separator}{}", written.join(", "))));
             let Sentence::SymbolDeclaration {
                 attributes: expected_attributes,
                 ..
@@ -626,22 +624,35 @@ pub fn mark_free_constructors(text: &str) -> Result<HypothesisRewritten, FormRew
             else {
                 return Err(unfaithful("the copied definition has another sentence"));
             };
-            expected_attributes.0.push(Pattern::Application {
-                symbol: Symbol {
-                    name: CONSTRUCTOR.to_owned(),
-                    sort_parameters: Vec::new(),
-                },
-                arguments: Vec::new(),
-            });
+            expected_attributes
+                .0
+                .extend(marks.iter().map(|mark| Pattern::Application {
+                    symbol: Symbol {
+                        name: (*mark).to_owned(),
+                        sort_parameters: Vec::new(),
+                    },
+                    arguments: Vec::new(),
+                }));
             applied.push(ConstructorMarked {
                 module: module.name.clone(),
                 sentence: index,
                 symbol: symbol.name.clone(),
+                marks,
                 hypothesis: FREE_CONSTRUCTOR_HYPOTHESIS,
             });
         }
     }
-    refuse_equated(&definition, &applied, &evaluated_symbols)?;
+    let marked: Vec<(&str, usize, &str)> = applied
+        .iter()
+        .map(|mark| (mark.module.as_str(), mark.sentence, mark.symbol.as_str()))
+        .collect();
+    refuse_equated(
+        &definition,
+        &marked,
+        &evaluated_symbols,
+        "marked neither function nor constructor",
+        "marking it a free constructor would contradict the text",
+    )?;
     let text = write_checked(text, insertions, &expected)?;
     let hypothesis = (!applied.is_empty()).then_some(FREE_CONSTRUCTOR_HYPOTHESIS);
     Ok(HypothesisRewritten {
@@ -652,8 +663,628 @@ pub fn mark_free_constructors(text: &str) -> Result<HypothesisRewritten, FormRew
     })
 }
 
+/// What [`kompile_shape`] added at one place.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ShapeAddition {
+    /// `constructor{}()` at the end of a constructor's declaration.
+    ConstructorMark,
+    /// `functional{}()` at the end of a constructor's declaration.
+    FunctionalMark,
+    /// `injective{}()` at the end of a constructor's declaration.
+    InjectiveMark,
+    /// A new axiom: the constructor's applications each denote one element.
+    FunctionalAxiom,
+    /// A new axiom: equal applications of the constructor have equal arguments.
+    InjectivityAxiom,
+    /// A new axiom: applications of two constructors of one sort denote different elements.
+    NoConfusionAxiom,
+    /// A new axiom: every element of the sort is an application of one of its constructors.
+    NoJunkAxiom,
+    /// `functional{}()` at the end of an axiom of the text that states a functional axiom.
+    FunctionalAttribute,
+    /// `constructor{}()` at the end of an axiom of the text that states an injectivity,
+    /// no-confusion or no-junk axiom.
+    ConstructorAttribute,
+}
+
+impl ShapeAddition {
+    /// The addition's name in reports.
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::ConstructorMark => "constructor-mark",
+            Self::FunctionalMark => "functional-mark",
+            Self::InjectiveMark => "injective-mark",
+            Self::FunctionalAxiom => "functional-axiom",
+            Self::InjectivityAxiom => "injectivity-axiom",
+            Self::NoConfusionAxiom => "no-confusion-axiom",
+            Self::NoJunkAxiom => "no-junk-axiom",
+            Self::FunctionalAttribute => "functional-attribute",
+            Self::ConstructorAttribute => "constructor-attribute",
+        }
+    }
+}
+
+/// One mark or axiom [`kompile_shape`] added.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ShapeAdded {
+    /// The module holding it.
+    pub module: String,
+    /// The position, from 0 and every kind counted, of the sentence it is in or is, in the text
+    /// written. Marks and attributes are added to sentences of the input, which keep their
+    /// positions; new axioms follow the module's last sentence.
+    pub sentence: usize,
+    /// The constructor it is about; `None` for a no-junk axiom, which is about a sort.
+    pub symbol: Option<String>,
+    /// For a no-confusion axiom, the other constructor; otherwise `None`.
+    pub other: Option<String>,
+    /// The constructor's sort, or the no-junk axiom's.
+    pub sort: String,
+    pub added: ShapeAddition,
+}
+
+/// A sort with constructors that [`kompile_shape`] gave no no-junk axiom, and why.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct NoJunkSkipped {
+    pub module: String,
+    pub sort: String,
+    /// `domain-values`: the sort is declared `hooked-sort` or carries `hook`, `hasDomainValues`
+    /// or `token`, so its elements need not be constructor applications; `dv-in-text`: the text
+    /// writes a domain value of the sort; `not-declared`: the module does not declare the sort.
+    pub reason: &'static str,
+}
+
+/// What [`kompile_shape`] wrote and added.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct KompileShaped {
+    /// The control written; the input's own bytes where nothing was added.
+    pub text: String,
+    /// Each mark and axiom added: marks and attributes in sentence order, then new axioms in the
+    /// order written.
+    pub applied: Vec<ShapeAdded>,
+    /// Each sort with constructors left without a no-junk axiom, in sort-name order.
+    pub skipped: Vec<NoJunkSkipped>,
+}
+
+const FUNCTIONAL: &str = "functional";
+const INJECTIVE: &str = "injective";
+
+/// `text`, a one-module KORE definition, converted into the control kompile writes for the same
+/// declarations, as far as its constructors go: every byte of the input kept, and added
+///
+/// - to each constructor's declaration, the marks of kompile's constructor declarations it
+///   lacks, `constructor{}()`, `functional{}()` and `injective{}()`, at the end of its list;
+/// - after the module's last sentence, the axioms kompile writes for constructors, in its order:
+///   per constructor in declaration order, its functional axiom
+///   `axiom{R} \exists{R}(Val:S, \equals{S, R}(Val:S, c(K0:S0, …))) [functional{}()]`, for one of
+///   arity > 0 its injectivity axiom
+///   `axiom{} \implies{S}(\and{S}(c(X0, …), c(Y0, …)), c(\and{S0}(X0, Y0), …)) [constructor{}()]`,
+///   and with each constructor `d` of its sort declared after it the no-confusion axiom
+///   `axiom{} \not{S}(\and{S}(c(X0, …), d(Y0, …))) [constructor{}()]`; then per sort with
+///   constructors, in sort-name order, the no-junk axiom
+///   `axiom{} \or{S}(c(), \exists{S}(X0:S0, d(X0:S0)), …, \bottom{S}()) [constructor{}()]`,
+///   its constructors in declaration order.
+///
+/// A constructor is a symbol marked `constructor{}()`, or marked neither function nor constructor
+/// and carrying only attributes a free constructor is consistent with (as for
+/// [`mark_free_constructors`]). Each axiom states what `constructor{}()` means of a sort with no
+/// domain values: each application denotes one element (functional), distinct arguments give
+/// distinct elements (injectivity), two constructors' applications are disjoint (no confusion),
+/// and the sort's elements are its constructors' applications (no junk). A sort that may have
+/// other elements, domain values or elements the module does not describe, gets no no-junk axiom
+/// and is reported in `skipped`.
+///
+/// This is a conversion, not a meaning-preserving rewrite: the text written is a new control that
+/// states these marks and axioms itself, whether or not the input did. Every one it adds is
+/// listed in `applied`. An axiom of the text equal to one it would add (same parameters and
+/// pattern, whatever its attributes and spacing) is not written again; it is given the attribute
+/// kompile writes on it, `functional{}()` or `constructor{}()`, where it lacks it. A text already
+/// in this shape, as the function's own output is, is returned unchanged with nothing applied.
+///
+/// # Errors
+///
+/// A text that does not parse; [`FormRewriteError::RefusedText`] for one with other than one
+/// module; and [`FormRewriteError::Refused`], naming the declaration or axiom, where the text
+/// declares a symbol of another class than function or constructor (`hooked-symbol`, or a mark
+/// of [`EVALUATED_MARKS`]: its class's kompile shape is not built here), a symbol carrying an
+/// attribute the classification does not know, a constructor with sort parameters or a sort
+/// holding a sort variable, or an axiom with an `\equals` on its spine
+/// an operand of which is headed by a constructor, neither being headed by a function or an
+/// evaluated symbol: the text equates constructor applications, which the injectivity or
+/// no-confusion axioms would contradict. And [`FormRewriteError::Unfaithful`].
+pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
+    let (definition, attribute_spans) =
+        parse_definition_with_attribute_spans(text).map_err(FormRewriteError::Parse)?;
+    let (_, sentence_spans) = parse_definition_with_spans(text).map_err(FormRewriteError::Parse)?;
+    let [module] = definition.modules.as_slice() else {
+        return Err(FormRewriteError::RefusedText {
+            reason: format!(
+                "it has {} modules, not one, so which module's constructors make up a sort is \
+                 not determined",
+                definition.modules.len()
+            ),
+        });
+    };
+    let list_of = |index: usize| -> Result<Range<usize>, FormRewriteError> {
+        let list = attribute_spans
+            .modules
+            .first()
+            .and_then(|module| module.sentences.get(index))
+            .ok_or_else(|| unfaithful("no attribute span for a parsed sentence"))?;
+        if list.is_empty() || !text[list.clone()].ends_with(']') {
+            return Err(unfaithful("an attribute span does not end with ']'"));
+        }
+        Ok(list.clone())
+    };
+    let mut expected = definition.clone();
+    let mut insertions = Vec::new();
+    let mut applied = Vec::new();
+    let mut evaluated: Vec<&str> = Vec::new();
+    // Each constructor: its declaration's position, name, argument sorts and sort.
+    let mut constructors: Vec<(usize, &str, &[Sort], &Sort)> = Vec::new();
+    for (index, sentence) in module.sentences.iter().enumerate() {
+        let Sentence::SymbolDeclaration {
+            hooked,
+            symbol,
+            argument_sorts,
+            result_sort,
+            attributes,
+        } = sentence
+        else {
+            continue;
+        };
+        // A symbol marked `constructor{}()` that also carries a mark of evaluation is refused as
+        // well: the axioms written here would contradict that mark.
+        let evaluated_mark = match symbol_class(*hooked, attributes) {
+            SymbolClass::Function => {
+                evaluated.push(symbol.name.as_str());
+                continue;
+            }
+            SymbolClass::Evaluated(mark) => Some(mark),
+            SymbolClass::Unknown(unknown) => {
+                return Err(unknown_marks(&module.name, index, &symbol.name, &unknown));
+            }
+            SymbolClass::Constructor { .. } if *hooked => Some("hooked-symbol".to_owned()),
+            SymbolClass::Constructor { .. } => attribute_names(attributes)
+                .find(|name| EVALUATED_MARKS.contains(name))
+                .map(str::to_owned),
+        };
+        if let Some(mark) = evaluated_mark {
+            return Err(FormRewriteError::Refused {
+                module: module.name.clone(),
+                sentence: index,
+                reason: format!(
+                    "symbol {} is not marked function and carries {mark}, which shows its \
+                     applications evaluated, so it is no free constructor, and kompile's shape \
+                     for its class is not written here",
+                    symbol.name
+                ),
+            });
+        }
+        if !symbol.sort_parameters.is_empty()
+            || !is_ground(result_sort)
+            || !argument_sorts.iter().all(is_ground)
+        {
+            return Err(FormRewriteError::Refused {
+                module: module.name.clone(),
+                sentence: index,
+                reason: format!(
+                    "constructor {} has sort parameters or a sort holding a sort variable, and \
+                     its axioms are written here only for sorts with no variable",
+                    symbol.name
+                ),
+            });
+        }
+        constructors.push((index, symbol.name.as_str(), argument_sorts, result_sort));
+        let missing: Vec<(&str, ShapeAddition)> = [
+            (CONSTRUCTOR, ShapeAddition::ConstructorMark),
+            (FUNCTIONAL, ShapeAddition::FunctionalMark),
+            (INJECTIVE, ShapeAddition::InjectiveMark),
+        ]
+        .into_iter()
+        .filter(|(name, _)| attribute(attributes, name).is_none())
+        .collect();
+        if missing.is_empty() {
+            continue;
+        }
+        let list = list_of(index)?;
+        let mut written = String::new();
+        let Sentence::SymbolDeclaration {
+            attributes: expected_attributes,
+            ..
+        } = &mut expected.modules[0].sentences[index]
+        else {
+            return Err(unfaithful("the copied definition has another sentence"));
+        };
+        for (name, added) in missing {
+            if !(attributes.0.is_empty() && written.is_empty()) {
+                written.push_str(", ");
+            }
+            written.push_str(&format!("{name}{{}}()"));
+            expected_attributes.0.push(mark(name));
+            applied.push(ShapeAdded {
+                module: module.name.clone(),
+                sentence: index,
+                symbol: Some(symbol.name.clone()),
+                other: None,
+                sort: result_sort.to_string(),
+                added,
+            });
+        }
+        insertions.push((list.end - 1, written));
+    }
+    let marked: Vec<(&str, usize, &str)> = constructors
+        .iter()
+        .map(|(index, name, _, _)| (module.name.as_str(), *index, *name))
+        .collect();
+    refuse_equated(
+        &definition,
+        &marked,
+        &evaluated,
+        "a constructor",
+        "the injectivity and no-confusion axioms kompile writes for a constructor would \
+         contradict the text",
+    )?;
+
+    // The axioms, in kompile's order, each with what it adds and the attribute it carries.
+    let mut axioms: Vec<(Sentence, ShapeAdded, &str)> = Vec::new();
+    let entry = |symbol: Option<&str>, other: Option<&str>, sort: &Sort, added| ShapeAdded {
+        module: module.name.clone(),
+        sentence: 0,
+        symbol: symbol.map(str::to_owned),
+        other: other.map(str::to_owned),
+        sort: sort.to_string(),
+        added,
+    };
+    for (position, &(_, name, arguments, sort)) in constructors.iter().enumerate() {
+        axioms.push((
+            functional_axiom(name, arguments, sort),
+            entry(Some(name), None, sort, ShapeAddition::FunctionalAxiom),
+            FUNCTIONAL,
+        ));
+        if !arguments.is_empty() {
+            axioms.push((
+                injectivity_axiom(name, arguments, sort),
+                entry(Some(name), None, sort, ShapeAddition::InjectivityAxiom),
+                CONSTRUCTOR,
+            ));
+        }
+        for &(_, other, other_arguments, other_sort) in &constructors[position + 1..] {
+            if other_sort == sort {
+                axioms.push((
+                    no_confusion_axiom((name, arguments), (other, other_arguments), sort),
+                    entry(
+                        Some(name),
+                        Some(other),
+                        sort,
+                        ShapeAddition::NoConfusionAxiom,
+                    ),
+                    CONSTRUCTOR,
+                ));
+            }
+        }
+    }
+    let mut sorts: Vec<&Sort> = constructors.iter().map(|(_, _, _, sort)| *sort).collect();
+    sorts.sort_by_key(|sort| sort.to_string());
+    sorts.dedup();
+    let domain_values = domain_value_sorts(&definition);
+    let mut skipped = Vec::new();
+    for sort in sorts {
+        let Sort::Application {
+            name: sort_name, ..
+        } = sort
+        else {
+            continue;
+        };
+        let declaration = module.sentences.iter().find_map(|sentence| match sentence {
+            Sentence::SortDeclaration {
+                hooked,
+                name,
+                attributes,
+                ..
+            } if name == sort_name => Some((*hooked, attributes)),
+            _ => None,
+        });
+        let reason = match declaration {
+            None => Some("not-declared"),
+            Some((hooked, attributes))
+                if hooked
+                    || ["hook", HAS_DOMAIN_VALUES, "token"]
+                        .iter()
+                        .any(|name| attribute(attributes, name).is_some()) =>
+            {
+                Some("domain-values")
+            }
+            Some(_) if domain_values.contains(&sort_name.as_str()) => Some("dv-in-text"),
+            Some(_) => None,
+        };
+        if let Some(reason) = reason {
+            skipped.push(NoJunkSkipped {
+                module: module.name.clone(),
+                sort: sort_name.clone(),
+                reason,
+            });
+            continue;
+        }
+        let of_sort: Vec<(&str, &[Sort])> = constructors
+            .iter()
+            .filter(|(_, _, _, other)| *other == sort)
+            .map(|(_, name, arguments, _)| (*name, *arguments))
+            .collect();
+        axioms.push((
+            no_junk_axiom(&of_sort, sort),
+            entry(None, None, sort, ShapeAddition::NoJunkAxiom),
+            CONSTRUCTOR,
+        ));
+    }
+
+    // Each axiom the module already states is given its attribute; the others follow the
+    // module's last sentence.
+    let mut written = String::new();
+    let mut appended = Vec::new();
+    let count = module.sentences.len();
+    let indentation = match sentence_spans.get(0, 0) {
+        Some(first) => {
+            let line_start = text[..first.start]
+                .rfind('\n')
+                .map_or(0, |offset| offset + 1);
+            let indentation = &text[line_start..first.start];
+            if indentation.trim().is_empty() {
+                indentation
+            } else {
+                "  "
+            }
+        }
+        None => "  ",
+    };
+    for (axiom, mut added, attribute_name) in axioms {
+        let Sentence::Axiom {
+            parameters,
+            pattern,
+            ..
+        } = &axiom
+        else {
+            return Err(unfaithful("a written axiom is another sentence"));
+        };
+        let present = module.sentences.iter().position(|sentence| {
+            matches!(sentence, Sentence::Axiom { parameters: p, pattern: q, .. }
+                if p == parameters && q == pattern)
+        });
+        if let Some(index) = present {
+            let Sentence::Axiom { attributes, .. } = &module.sentences[index] else {
+                return Err(unfaithful("a found axiom is another sentence"));
+            };
+            if attribute(attributes, attribute_name).is_some() {
+                continue;
+            }
+            let list = list_of(index)?;
+            let separator = if attributes.0.is_empty() { "" } else { ", " };
+            insertions.push((list.end - 1, format!("{separator}{attribute_name}{{}}()")));
+            let Sentence::Axiom {
+                attributes: expected_attributes,
+                ..
+            } = &mut expected.modules[0].sentences[index]
+            else {
+                return Err(unfaithful("the copied definition has another sentence"));
+            };
+            expected_attributes.0.push(mark(attribute_name));
+            added.sentence = index;
+            added.added = if attribute_name == FUNCTIONAL {
+                ShapeAddition::FunctionalAttribute
+            } else {
+                ShapeAddition::ConstructorAttribute
+            };
+            applied.push(added);
+            continue;
+        }
+        added.sentence = count + appended.len();
+        written.push_str(&format!("\n{indentation}{axiom}"));
+        expected.modules[0].sentences.push(axiom.clone());
+        appended.push(added);
+    }
+    if !appended.is_empty() {
+        let last = sentence_spans
+            .get(0, count.wrapping_sub(1))
+            .ok_or_else(|| unfaithful("axioms to write after a module with no sentence"))?;
+        insertions.push((last.end, written));
+    }
+    applied.sort_by_key(|added| added.sentence);
+    applied.extend(appended);
+    let text = write_checked(text, insertions, &expected)?;
+    Ok(KompileShaped {
+        text,
+        applied,
+        skipped,
+    })
+}
+
+/// Whether `sort` holds no sort variable.
+fn is_ground(sort: &Sort) -> bool {
+    let mut work = vec![sort];
+    while let Some(sort) = work.pop() {
+        match sort {
+            Sort::Variable(_) => return false,
+            Sort::Application { arguments, .. } => work.extend(arguments),
+        }
+    }
+    true
+}
+
+/// The attribute `name{}()`.
+fn mark(name: &str) -> Pattern {
+    application(name, Vec::new())
+}
+
+fn application(name: &str, arguments: Vec<Pattern>) -> Pattern {
+    Pattern::Application {
+        symbol: Symbol {
+            name: name.to_owned(),
+            sort_parameters: Vec::new(),
+        },
+        arguments,
+    }
+}
+
+fn element(name: String, sort: &Sort) -> Pattern {
+    Pattern::Variable(Variable {
+        kind: VariableKind::Element,
+        name,
+        sort: sort.clone(),
+    })
+}
+
+/// `name(P0:S0, P1:S1, …)` over `arguments`, `P` the prefix.
+fn applied_to(name: &str, arguments: &[Sort], prefix: &str) -> Pattern {
+    application(
+        name,
+        arguments
+            .iter()
+            .enumerate()
+            .map(|(position, sort)| element(format!("{prefix}{position}"), sort))
+            .collect(),
+    )
+}
+
+fn axiom(parameters: &[&str], pattern: Pattern, attribute_name: &str) -> Sentence {
+    Sentence::Axiom {
+        parameters: parameters.iter().map(|name| (*name).to_owned()).collect(),
+        pattern: Box::new(pattern),
+        attributes: Attributes(vec![mark(attribute_name)]),
+    }
+}
+
+/// `axiom{R} \exists{R}(Val:S, \equals{S, R}(Val:S, c(K0:S0, …))) [functional{}()]`.
+fn functional_axiom(name: &str, arguments: &[Sort], sort: &Sort) -> Sentence {
+    let r = Sort::Variable("R".to_owned());
+    let value = Variable {
+        kind: VariableKind::Element,
+        name: "Val".to_owned(),
+        sort: sort.clone(),
+    };
+    axiom(
+        &["R"],
+        Pattern::Exists {
+            sort: r.clone(),
+            variable: Box::new(value.clone()),
+            body: Box::new(Pattern::Equals {
+                operand_sort: Box::new(sort.clone()),
+                result_sort: r,
+                left: Box::new(Pattern::Variable(value)),
+                right: Box::new(applied_to(name, arguments, "K")),
+            }),
+        },
+        FUNCTIONAL,
+    )
+}
+
+/// `axiom{} \implies{S}(\and{S}(c(X0, …), c(Y0, …)), c(\and{S0}(X0, Y0), …)) [constructor{}()]`.
+fn injectivity_axiom(name: &str, arguments: &[Sort], sort: &Sort) -> Sentence {
+    let meets = arguments
+        .iter()
+        .enumerate()
+        .map(|(position, argument)| Pattern::And {
+            sort: argument.clone(),
+            arguments: vec![
+                element(format!("X{position}"), argument),
+                element(format!("Y{position}"), argument),
+            ],
+        })
+        .collect();
+    axiom(
+        &[],
+        Pattern::Implies {
+            sort: sort.clone(),
+            left: Box::new(Pattern::And {
+                sort: sort.clone(),
+                arguments: vec![
+                    applied_to(name, arguments, "X"),
+                    applied_to(name, arguments, "Y"),
+                ],
+            }),
+            right: Box::new(application(name, meets)),
+        },
+        CONSTRUCTOR,
+    )
+}
+
+/// `axiom{} \not{S}(\and{S}(c(X0, …), d(Y0, …))) [constructor{}()]`.
+fn no_confusion_axiom(first: (&str, &[Sort]), second: (&str, &[Sort]), sort: &Sort) -> Sentence {
+    axiom(
+        &[],
+        Pattern::Not {
+            sort: sort.clone(),
+            argument: Box::new(Pattern::And {
+                sort: sort.clone(),
+                arguments: vec![
+                    applied_to(first.0, first.1, "X"),
+                    applied_to(second.0, second.1, "Y"),
+                ],
+            }),
+        },
+        CONSTRUCTOR,
+    )
+}
+
+/// `axiom{} \or{S}(c(), \exists{S}(X0:S0, \exists{S}(X1:S1, d(X0, X1))), …, \bottom{S}())
+/// [constructor{}()]`.
+fn no_junk_axiom(constructors: &[(&str, &[Sort])], sort: &Sort) -> Sentence {
+    let mut disjuncts: Vec<Pattern> = constructors
+        .iter()
+        .map(|(name, arguments)| {
+            let mut body = applied_to(name, arguments, "X");
+            for (position, argument) in arguments.iter().enumerate().rev() {
+                body = Pattern::Exists {
+                    sort: sort.clone(),
+                    variable: Box::new(Variable {
+                        kind: VariableKind::Element,
+                        name: format!("X{position}"),
+                        sort: argument.clone(),
+                    }),
+                    body: Box::new(body),
+                };
+            }
+            body
+        })
+        .collect();
+    disjuncts.push(Pattern::Bottom { sort: sort.clone() });
+    axiom(
+        &[],
+        Pattern::Or {
+            sort: sort.clone(),
+            arguments: disjuncts,
+        },
+        CONSTRUCTOR,
+    )
+}
+
+/// The names of the sorts of the domain values `\dv{S}(…)` the definition writes anywhere.
+fn domain_value_sorts(definition: &Definition) -> Vec<&str> {
+    let mut found = Vec::new();
+    for module in &definition.modules {
+        for sentence in &module.sentences {
+            let mut work = sentence_patterns(sentence);
+            while let Some(node) = work.pop() {
+                if let Pattern::DomainValue {
+                    sort: Sort::Application { name, .. },
+                    ..
+                } = node
+                {
+                    found.push(name.as_str());
+                }
+                work.extend(children(node));
+            }
+        }
+    }
+    found
+}
+
 const FUNCTION: &str = "function";
 const CONSTRUCTOR: &str = "constructor";
+
+/// The attributes stating that a symbol is a free constructor, in the order
+/// [`mark_free_constructors`] writes those a declaration lacks: a constructor, whose application
+/// denotes exactly one element, and whose distinct argument tuples give distinct elements.
+const FREE_CONSTRUCTOR_MARKS: [&str; 3] = [CONSTRUCTOR, "functional", "injective"];
 
 /// The names of the attributes of `attributes` written as applications.
 fn attribute_names(attributes: &Attributes) -> impl Iterator<Item = &str> {
@@ -663,14 +1294,87 @@ fn attribute_names(attributes: &Attributes) -> impl Iterator<Item = &str> {
     })
 }
 
-/// Refuses the text where a symbol of `marked` heads an operand of an `\equals` on the spine of
-/// one of its axioms, naming the axiom and the declaration. An equation one operand of which is
-/// headed by a symbol of `evaluated` (marked `function`, or left for a mark of evaluation) is
-/// about that symbol's value, which a constructor application may be, and is not refused.
+/// How a symbol declaration's own keyword and attributes classify it.
+enum SymbolClass {
+    /// Marked `function{}()`.
+    Function,
+    /// Marked `constructor{}()` (`marked`), or carrying only attributes a free constructor is
+    /// consistent with.
+    Constructor { marked: bool },
+    /// Neither, and a mark of its own (named) shows its applications are evaluated.
+    Evaluated(String),
+    /// Neither, and carrying the attributes listed, which the classification does not know.
+    Unknown(Vec<String>),
+}
+
+/// The class of a symbol declaration with keyword `hooked-symbol` (when `hooked`) and
+/// `attributes`, as [`mark_free_constructors`] documents it.
+fn symbol_class(hooked: bool, attributes: &Attributes) -> SymbolClass {
+    if attribute(attributes, FUNCTION).is_some() {
+        return SymbolClass::Function;
+    }
+    if attribute(attributes, CONSTRUCTOR).is_some() {
+        return SymbolClass::Constructor { marked: true };
+    }
+    let evaluated = if hooked {
+        Some("hooked-symbol".to_owned())
+    } else {
+        attribute_names(attributes)
+            .find(|name| EVALUATED_MARKS.contains(name))
+            .map(str::to_owned)
+    };
+    if let Some(mark) = evaluated {
+        return SymbolClass::Evaluated(mark);
+    }
+    let unknown: Vec<String> = attributes
+        .0
+        .iter()
+        .filter(|pattern| match pattern {
+            Pattern::Application { symbol, .. } => {
+                !CONSTRUCTOR_CONSISTENT_MARKS.contains(&symbol.name.as_str())
+            }
+            _ => true,
+        })
+        .map(ToString::to_string)
+        .collect();
+    if unknown.is_empty() {
+        SymbolClass::Constructor { marked: false }
+    } else {
+        SymbolClass::Unknown(unknown)
+    }
+}
+
+/// The refusal of a declaration marked neither function nor constructor that carries `unknown`.
+fn unknown_marks(
+    module: &str,
+    sentence: usize,
+    symbol: &str,
+    unknown: &[String],
+) -> FormRewriteError {
+    FormRewriteError::Refused {
+        module: module.to_owned(),
+        sentence,
+        reason: format!(
+            "symbol {symbol} is marked neither function nor constructor and carries {}, which \
+             this classification does not know, so whether it is evaluated or a free constructor \
+             is not determined",
+            unknown.join(", ")
+        ),
+    }
+}
+
+/// Refuses the text where a symbol of `marked` (each with its declaration's module and position)
+/// heads an operand of an `\equals` on the spine of one of its axioms, naming the axiom and the
+/// declaration; the reason describes the symbol as `class` and ends with `consequence`. An
+/// equation one operand of which is headed by a symbol of `evaluated` (marked `function`, or left
+/// for a mark of evaluation) is about that symbol's value, which a constructor application may
+/// be, and is not refused.
 fn refuse_equated(
     definition: &Definition,
-    marked: &[ConstructorMarked],
+    marked: &[(&str, usize, &str)],
     evaluated: &[&str],
+    class: &str,
+    consequence: &str,
 ) -> Result<(), FormRewriteError> {
     if marked.is_empty() {
         return Ok(());
@@ -697,19 +1401,18 @@ fn refuse_equated(
                             let Pattern::Application { symbol, .. } = &**operand else {
                                 continue;
                             };
-                            if let Some(declared) =
-                                marked.iter().find(|mark| mark.symbol == symbol.name)
+                            if let Some((declared_module, declared_sentence, _)) =
+                                marked.iter().find(|(_, _, name)| *name == symbol.name)
                             {
                                 return Err(FormRewriteError::Refused {
                                     module: module.name.clone(),
                                     sentence: index,
                                     reason: format!(
-                                        "it equates applications of {} (declared at sentence {} \
-                                         of module {:?}, marked neither function nor \
-                                         constructor) with another pattern, so the text treats \
-                                         the symbol as evaluated, and marking it a free \
-                                         constructor would contradict the text",
-                                        symbol.name, declared.sentence, declared.module
+                                        "it equates applications of {} (declared at sentence \
+                                         {declared_sentence} of module {declared_module:?}, \
+                                         {class}) with another pattern, so the text treats the \
+                                         symbol as evaluated, and {consequence}",
+                                        symbol.name
                                     ),
                                 });
                             }
@@ -1251,8 +1954,8 @@ mod tests {
             result.text,
             module(concat!(
                 "  sort S{} []\n",
-                "  symbol a{}() : S{} [constructor{}()]\n",
-                "  symbol b{}(S{}) : S{} [ constructor{}()]\n",
+                "  symbol a{}() : S{} [constructor{}(), functional{}(), injective{}()]\n",
+                "  symbol b{}(S{}) : S{} [ constructor{}(), functional{}(), injective{}()]\n",
                 "  symbol c{}() : S{} [functional{}(), injective{}(), constructor{}()]\n",
                 "  symbol f{}(S{}) : S{} [function{}()]\n",
                 "  symbol k{}() : S{} [constructor{}()]\n",
@@ -1268,19 +1971,70 @@ mod tests {
                     mark.module.as_str(),
                     mark.sentence,
                     mark.symbol.as_str(),
+                    mark.marks.clone(),
                     mark.hypothesis,
                 )
             })
             .collect();
+        let all = vec!["constructor", "functional", "injective"];
         assert_eq!(
             applied,
             [
-                ("M", 1, "a", FREE_CONSTRUCTOR_HYPOTHESIS),
-                ("M", 2, "b", FREE_CONSTRUCTOR_HYPOTHESIS),
-                ("M", 3, "c", FREE_CONSTRUCTOR_HYPOTHESIS),
+                ("M", 1, "a", all.clone(), FREE_CONSTRUCTOR_HYPOTHESIS),
+                ("M", 2, "b", all, FREE_CONSTRUCTOR_HYPOTHESIS),
+                (
+                    "M",
+                    3,
+                    "c",
+                    vec!["constructor"],
+                    FREE_CONSTRUCTOR_HYPOTHESIS
+                ),
             ]
         );
         assert!(result.left.is_empty());
+    }
+
+    #[test]
+    fn only_the_free_constructor_marks_a_declaration_lacks_are_added_and_a_second_call_adds_none() {
+        let text = module(concat!(
+            "  sort S{} []\n",
+            "  symbol a{}(S{}) : S{} [functional{}()]\n",
+            "  symbol b{}() : S{} [injective{}(), format{}(\"b\")]\n",
+            "  symbol c{}() : S{} [total{}()]\n",
+            "  symbol k{}() : S{} [constructor{}()]\n",
+            "  symbol f{}(S{}) : S{} [function{}()]\n",
+        ));
+        let first = marked(&text);
+        assert_eq!(
+            first.text,
+            module(concat!(
+                "  sort S{} []\n",
+                "  symbol a{}(S{}) : S{} [functional{}(), constructor{}(), injective{}()]\n",
+                "  symbol b{}() : S{} [injective{}(), format{}(\"b\"), constructor{}(), functional{}()]\n",
+                "  symbol c{}() : S{} [total{}(), constructor{}(), functional{}(), injective{}()]\n",
+                "  symbol k{}() : S{} [constructor{}()]\n",
+                "  symbol f{}(S{}) : S{} [function{}()]\n",
+            ))
+        );
+        let marks: Vec<_> = first
+            .applied
+            .iter()
+            .map(|mark| (mark.symbol.as_str(), mark.marks.clone()))
+            .collect();
+        assert_eq!(
+            marks,
+            [
+                ("a", vec!["constructor", "injective"]),
+                ("b", vec!["constructor", "functional"]),
+                ("c", vec!["constructor", "functional", "injective"]),
+            ]
+        );
+        assert_eq!(first.hypothesis, Some(FREE_CONSTRUCTOR_HYPOTHESIS));
+        let second = marked(&first.text);
+        assert_eq!(second.text, first.text);
+        assert!(second.applied.is_empty());
+        assert_eq!(second.hypothesis, None);
+        assert!(second.left.is_empty());
     }
 
     #[test]
@@ -1369,5 +2123,209 @@ mod tests {
             }
             other => panic!("expected a refusal, got {other:?}"),
         }
+    }
+
+    fn shaped(text: &str) -> KompileShaped {
+        kompile_shape(text).unwrap_or_else(|error| panic!("{error}"))
+    }
+
+    fn sentences(text: &str) -> Vec<Sentence> {
+        parse_definition(text)
+            .unwrap_or_else(|error| panic!("{error}"))
+            .modules
+            .remove(0)
+            .sentences
+    }
+
+    fn kinds(result: &KompileShaped) -> Vec<(usize, Option<&str>, Option<&str>, &str)> {
+        result
+            .applied
+            .iter()
+            .map(|added| {
+                (
+                    added.sentence,
+                    added.symbol.as_deref(),
+                    added.other.as_deref(),
+                    added.added.as_str(),
+                )
+            })
+            .collect()
+    }
+
+    /// The peano fixture's `Nat` and `Pgm` sorts (k2lean/tests/fixtures/peano/peano.k), written
+    /// by hand with no marks and no axioms, plus a function.
+    const PEANO: &str = "  sort SortNat{} []\n  sort SortPgm{} []\n  \
+        symbol Lblz{}() : SortNat{} []\n  symbol Lbls{}(SortNat{}) : SortNat{} []\n  \
+        symbol Lblrun{}(SortNat{}) : SortPgm{} []\n  \
+        symbol Lbldone{}(SortNat{}) : SortPgm{} []\n  \
+        symbol Lblplus{}(SortNat{}, SortNat{}) : SortNat{} [function{}()]";
+
+    /// The axioms kompile wrote for those constructors (k2lean/tests/fixtures/peano/
+    /// definition.kore, module PEANO, sentences 167-175, 226 and 227), the labels shortened.
+    const PEANO_KOMPILED: &str = r"[]
+module M
+  axiom{R} \exists{R}(Val:SortNat{}, \equals{SortNat{}, R}(Val:SortNat{}, Lblz{}())) [functional{}()]
+  axiom{} \not{SortNat{}}(\and{SortNat{}}(Lblz{}(), Lbls{}(Y0:SortNat{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortNat{}, \equals{SortNat{}, R}(Val:SortNat{}, Lbls{}(K0:SortNat{}))) [functional{}()]
+  axiom{} \implies{SortNat{}}(\and{SortNat{}}(Lbls{}(X0:SortNat{}), Lbls{}(Y0:SortNat{})), Lbls{}(\and{SortNat{}}(X0:SortNat{}, Y0:SortNat{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortPgm{}, \equals{SortPgm{}, R}(Val:SortPgm{}, Lblrun{}(K0:SortNat{}))) [functional{}()]
+  axiom{} \implies{SortPgm{}}(\and{SortPgm{}}(Lblrun{}(X0:SortNat{}), Lblrun{}(Y0:SortNat{})), Lblrun{}(\and{SortNat{}}(X0:SortNat{}, Y0:SortNat{}))) [constructor{}()]
+  axiom{} \not{SortPgm{}}(\and{SortPgm{}}(Lblrun{}(X0:SortNat{}), Lbldone{}(Y0:SortNat{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortPgm{}, \equals{SortPgm{}, R}(Val:SortPgm{}, Lbldone{}(K0:SortNat{}))) [functional{}()]
+  axiom{} \implies{SortPgm{}}(\and{SortPgm{}}(Lbldone{}(X0:SortNat{}), Lbldone{}(Y0:SortNat{})), Lbldone{}(\and{SortNat{}}(X0:SortNat{}, Y0:SortNat{}))) [constructor{}()]
+  axiom{} \or{SortNat{}}(Lblz{}(), \exists{SortNat{}}(X0:SortNat{}, Lbls{}(X0:SortNat{})), \bottom{SortNat{}}()) [constructor{}()]
+  axiom{} \or{SortPgm{}}(\exists{SortPgm{}}(X0:SortNat{}, Lblrun{}(X0:SortNat{})), \exists{SortPgm{}}(X0:SortNat{}, Lbldone{}(X0:SortNat{})), \bottom{SortPgm{}}()) [constructor{}()]
+endmodule []
+";
+
+    #[test]
+    fn constructors_get_kompiles_marks_and_axioms_in_its_order_and_the_input_bytes_stay() {
+        let text = module(PEANO);
+        let result = shaped(&text);
+        let written = sentences(&result.text);
+        let input = sentences(&text);
+        // The input's sentences keep their positions; only the constructors' lists grow.
+        let marks = [mark(CONSTRUCTOR), mark(FUNCTIONAL), mark(INJECTIVE)];
+        for (index, (was, now)) in input.iter().zip(&written).enumerate() {
+            let mut expected = was.clone();
+            if (2..6).contains(&index) {
+                let Sentence::SymbolDeclaration { attributes, .. } = &mut expected else {
+                    panic!("sentence {index} is no symbol");
+                };
+                attributes.0.extend(marks.iter().cloned());
+            }
+            assert_eq!(now, &expected, "sentence {index}");
+        }
+        // The axioms after them are those kompile wrote for peano, in its order.
+        assert_eq!(written[input.len()..], sentences(PEANO_KOMPILED)[..]);
+        // Every input byte is kept: the text written starts with the input's up to the first mark.
+        assert!(
+            result
+                .text
+                .starts_with("[]\nmodule M\n  sort SortNat{} []\n")
+        );
+        assert!(result.text.contains(
+            "  symbol Lblz{}() : SortNat{} [constructor{}(), functional{}(), injective{}()]\n"
+        ));
+        assert!(result.text.ends_with("\nendmodule []\n"));
+        let mut expected_kinds = Vec::new();
+        for (index, name) in [(2, "Lblz"), (3, "Lbls"), (4, "Lblrun"), (5, "Lbldone")] {
+            for kind in ["constructor-mark", "functional-mark", "injective-mark"] {
+                expected_kinds.push((index, Some(name), None, kind));
+            }
+        }
+        expected_kinds.extend([
+            (7, Some("Lblz"), None, "functional-axiom"),
+            (8, Some("Lblz"), Some("Lbls"), "no-confusion-axiom"),
+            (9, Some("Lbls"), None, "functional-axiom"),
+            (10, Some("Lbls"), None, "injectivity-axiom"),
+            (11, Some("Lblrun"), None, "functional-axiom"),
+            (12, Some("Lblrun"), None, "injectivity-axiom"),
+            (13, Some("Lblrun"), Some("Lbldone"), "no-confusion-axiom"),
+            (14, Some("Lbldone"), None, "functional-axiom"),
+            (15, Some("Lbldone"), None, "injectivity-axiom"),
+            (16, None, None, "no-junk-axiom"),
+            (17, None, None, "no-junk-axiom"),
+        ]);
+        assert_eq!(kinds(&result), expected_kinds);
+        assert!(result.skipped.is_empty());
+    }
+
+    #[test]
+    fn a_second_conversion_changes_nothing() {
+        let first = shaped(&module(PEANO));
+        let second = shaped(&first.text);
+        assert_eq!(second.text, first.text);
+        assert!(second.applied.is_empty(), "{:?}", second.applied);
+    }
+
+    /// As c707-req-true-applies writes them: kompile's functional and no-confusion axioms by
+    /// hand, with no attributes, spaced otherwise.
+    #[test]
+    fn an_axiom_the_text_states_is_given_its_attribute_and_not_written_again() {
+        let text = module(
+            "  sort S{} []\n  symbol b{}() : S{} [constructor{}(), functional{}(), injective{}()]\n  \
+             symbol c{}() : S{} []\n  \
+             axiom{R} \\exists{R} (Val:S{}, \\equals{S{}, R} (Val:S{}, b{}())) []\n  \
+             axiom{} \\not{S{}} (\\and{S{}} (b{}(), c{}())) [constructor{}()]",
+        );
+        let result = shaped(&text);
+        assert_eq!(
+            kinds(&result),
+            [
+                (2, Some("c"), None, "constructor-mark"),
+                (2, Some("c"), None, "functional-mark"),
+                (2, Some("c"), None, "injective-mark"),
+                (3, Some("b"), None, "functional-attribute"),
+                (5, Some("c"), None, "functional-axiom"),
+                (6, None, None, "no-junk-axiom"),
+            ]
+        );
+        assert!(result.text.contains(
+            "axiom{R} \\exists{R} (Val:S{}, \\equals{S{}, R} (Val:S{}, b{}())) [functional{}()]\n"
+        ));
+        assert_eq!(shaped(&result.text).text, result.text);
+    }
+
+    #[test]
+    fn sorts_that_may_hold_other_elements_get_no_no_junk_axiom() {
+        let text = module(
+            "  hooked-sort H{} [hook{}(\"INT.Int\")]\n  sort T{} []\n  sort U{} []\n  \
+             symbol h{}() : H{} []\n  symbol t{}() : T{} []\n  symbol u{}() : U{} []\n  \
+             axiom{} \\rewrites{T{}} (t{}(), \\dv{T{}}(\"1\")) []",
+        );
+        let result = shaped(&text);
+        let skipped: Vec<(&str, &str)> = result
+            .skipped
+            .iter()
+            .map(|skip| (skip.sort.as_str(), skip.reason))
+            .collect();
+        assert_eq!(skipped, [("H", "domain-values"), ("T", "dv-in-text")]);
+        let no_junk: Vec<&str> = result
+            .applied
+            .iter()
+            .filter(|added| added.added == ShapeAddition::NoJunkAxiom)
+            .map(|added| added.sort.as_str())
+            .collect();
+        assert_eq!(no_junk, ["U{}"]);
+    }
+
+    #[test]
+    fn what_this_class_cannot_shape_is_refused_naming_the_reason() {
+        let refusal = |body: &str| match kompile_shape(&module(body)) {
+            Err(FormRewriteError::Refused {
+                sentence, reason, ..
+            }) => (sentence, reason),
+            other => panic!("expected a refusal, got {other:?}"),
+        };
+        // c113's shape: an axiom equates applications of a constructor.
+        let (sentence, reason) = refusal(
+            "  sort S{} []\n  symbol q{}(S{}) : S{} [constructor{}()]\n  symbol a{}() : S{} []\n  \
+             axiom{R} \\equals{S{}, R} (q{}(a{}()), a{}()) []",
+        );
+        assert_eq!(sentence, 3);
+        assert!(reason.contains("equates applications of q"), "{reason}");
+        let (sentence, reason) =
+            refusal("  sort S{} []\n  symbol inj{A, B}(A) : B [sortInjection{}()]");
+        assert_eq!(sentence, 1);
+        assert!(reason.contains("carries sortInjection"), "{reason}");
+        let (sentence, reason) =
+            refusal("  sort S{} []\n  symbol p{}(S{}, S{}) : S{} [constructor{}(), assoc{}()]");
+        assert_eq!(sentence, 1);
+        assert!(reason.contains("carries assoc"), "{reason}");
+        let (_, reason) = refusal("  sort S{} []\n  symbol g{}(S{}) : S{} [anywhere{}()]");
+        assert!(reason.contains("carries anywhere"), "{reason}");
+        let (_, reason) = refusal("  sort L{X} []\n  symbol n{X}() : L{X} []");
+        assert!(reason.contains("sort parameters"), "{reason}");
+        assert!(matches!(
+            kompile_shape("[]\nmodule A\nendmodule []\nmodule B\nendmodule []\n"),
+            Err(FormRewriteError::RefusedText { .. })
+        ));
+        // A function's equation whose right side is a constructor application is not refused.
+        let fine = module(
+            "  sort S{} []\n  symbol a{}() : S{} []\n  symbol f{}() : S{} [function{}()]\n  \
+             axiom{R} \\equals{S{}, R} (f{}(), a{}()) []",
+        );
+        assert!(kompile_shape(&fine).is_ok());
     }
 }

@@ -12,7 +12,9 @@
 //! reads and a difference of two subjects whose lists differ carries ([`with_readings`]), and
 //! may list the registry rows at which its run picked a value where the definition names none
 //! (`picks`, [`read_picks`]), which no comparison reads either and a gap the definition leaves
-//! or a difference carries ([`with_registry`]). The definition's side is the program's baseline run as every command observes it (`[stop]`,
+//! or a difference carries ([`with_registry`]), and the hypotheses its adapter adopted to make
+//! the run possible (`assumes`, [`read_assumes`]), evidence the row and the lock's verdict rows
+//! record and no comparison reads. The definition's side is the program's baseline run as every command observes it (`[stop]`,
 //! `[budget]`, the cells the projections keep, the result cache), its ends named by the same
 //! words: an end some path reached at its last stop is `stopped`, one every path reached on its
 //! own is `final`. Neither side names a rule or the computation: the words are the corpus's

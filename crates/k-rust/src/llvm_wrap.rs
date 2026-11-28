@@ -8,12 +8,13 @@
 //!   keeps its own and that sentence is not written again; one that declares such a name otherwise
 //!   is refused.
 //! - [`normalize_llvm_end`]: an end pattern LLVM writes, read as the set of finals it denotes, with
-//!   each Float domain value in its canonical text.
+//!   each Float domain value in its canonical text ([`normalize_llvm_end_spelled`]: or in kore.k's
+//!   spelling of its value).
 
 use std::collections::BTreeSet;
 use std::fmt;
 
-use k_rust_domain::canonical_float_text;
+use k_rust_domain::{KoreKFloatRefusal, canonical_float_text, kore_k_float_text};
 
 use crate::kompile::standard_kore_prelude;
 use crate::kore::ast::{Definition, Pattern, Sentence, Sort};
@@ -235,21 +236,68 @@ pub fn normalize_llvm_end(
     definition_text: &str,
     end_text: &str,
 ) -> Result<LlvmEnd, LlvmEndRefusal> {
+    normalize_llvm_end_spelled(definition_text, end_text, FloatSpelling::Canonical)
+}
+
+/// The text a Float `\dv` of an end is written in by [`normalize_llvm_end_spelled`].
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum FloatSpelling {
+    /// The value's canonical text (`k_rust_domain::canonical_float_text`), as
+    /// [`normalize_llvm_end`] writes it.
+    Canonical,
+    /// kore.k's spelling of the value (`k_rust_domain::kore_k_float_text`): `1500.0p53x11`. A
+    /// NaN or an infinity has none and is kept as written (one NaN text would erase a computed
+    /// NaN's sign, the open point `float-nan-sign-after-negation`, decided `rest`); an above-range
+    /// or unreadable literal refuses the end.
+    KoreK,
+}
+
+/// [`normalize_llvm_end`], each Float `\dv` written in `spelling`; a respelled value's
+/// [`FloatRespelled::canonical`] holds the text it is written in.
+///
+/// # Errors
+///
+/// As [`normalize_llvm_end`]; with [`FloatSpelling::KoreK`], a Float `\dv` that
+/// `kore_k_float_text` refuses other than at a NaN or an infinity.
+pub fn normalize_llvm_end_spelled(
+    definition_text: &str,
+    end_text: &str,
+    spelling: FloatSpelling,
+) -> Result<LlvmEnd, LlvmEndRefusal> {
     let definition = parse_definition(definition_text)
         .map_err(|error| LlvmEndRefusal(format!("the definition is not KORE: {error}")))?;
     let end = parse_pattern(end_text)
         .map_err(|error| LlvmEndRefusal(format!("the end is not a KORE pattern: {error}")))?;
-    let sorts = SortHooks::of(&definition);
     let mut written = Vec::new();
     disjuncts(&end, &mut written);
-    let mut floats = Vec::new();
-    let mut finals = written
-        .into_iter()
-        .map(|pattern| respell_floats(pattern, &sorts, &mut floats))
-        .collect::<Result<Vec<_>, _>>()?;
+    let (mut finals, floats) = respell_float_dvs(&definition, written, spelling)?;
     finals.sort();
     finals.dedup();
     Ok(LlvmEnd { finals, floats })
+}
+
+/// Each of `patterns` with every `\dv` at a sort `definition` declares with
+/// `hook{}("FLOAT.Float")` written in `spelling` ([`normalize_llvm_end`]'s step 2), in the given
+/// order, and each Float value written in another text than that one, once per sort and text, in
+/// the order the patterns first write it. Every other `\dv` is kept as written, as is a NaN or an
+/// infinity under [`FloatSpelling::KoreK`].
+///
+/// # Errors
+///
+/// A `\dv` at a sort `definition` does not declare, or at a sort variable; a Float `\dv` whose
+/// text is not UTF-8 or that `spelling` refuses. The refusal's text names the `\dv` and why.
+pub fn respell_float_dvs<'p>(
+    definition: &Definition,
+    patterns: impl IntoIterator<Item = &'p Pattern>,
+    spelling: FloatSpelling,
+) -> Result<(Vec<Pattern>, Vec<FloatRespelled>), LlvmEndRefusal> {
+    let sorts = SortHooks::of(definition);
+    let mut floats = Vec::new();
+    let respelled = patterns
+        .into_iter()
+        .map(|pattern| respell_floats(pattern, &sorts, spelling, &mut floats))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok((respelled, floats))
 }
 
 /// The sorts a definition declares, and which of them carry `hook{}("FLOAT.Float")`.
@@ -296,11 +344,11 @@ fn disjuncts<'p>(pattern: &'p Pattern, finals: &mut Vec<&'p Pattern>) {
     }
 }
 
-/// `pattern` with each Float `\dv` in its canonical text, each one respelled recorded in
-/// `floats` once.
+/// `pattern` with each Float `\dv` in `spelling`, each one respelled recorded in `floats` once.
 fn respell_floats(
     pattern: &Pattern,
     sorts: &SortHooks,
+    spelling: FloatSpelling,
     floats: &mut Vec<FloatRespelled>,
 ) -> Result<Pattern, LlvmEndRefusal> {
     let mut refusal = None;
@@ -308,7 +356,7 @@ fn respell_floats(
         let Pattern::DomainValue { sort, value } = node else {
             return clone_node(node, children);
         };
-        match canonical_dv(sort, value.as_bytes(), sorts) {
+        match canonical_dv(sort, value.as_bytes(), sorts, spelling) {
             Ok(None) => node.clone(),
             Ok(Some(respelled)) => {
                 let canonical = Pattern::DomainValue {
@@ -329,12 +377,14 @@ fn respell_floats(
     refusal.map_or(Ok(rebuilt), Err)
 }
 
-/// The canonical text of the `\dv` of `sort` and text `value` when `sort` is a Float sort,
-/// `None` when it is another sort the definition declares, or why it is refused.
+/// The text in `spelling` of the `\dv` of `sort` and text `value` when `sort` is a Float sort,
+/// `None` when it is another sort the definition declares or a NaN or an infinity kore.k's
+/// spelling keeps as written, or why it is refused.
 fn canonical_dv(
     sort: &Sort,
     value: &[u8],
     sorts: &SortHooks,
+    spelling: FloatSpelling,
 ) -> Result<Option<FloatRespelled>, String> {
     let Sort::Application { name, arguments } = sort else {
         return Err("a domain value at a sort variable".to_owned());
@@ -350,8 +400,15 @@ fn canonical_dv(
     }
     let written = std::str::from_utf8(value)
         .map_err(|_| "a Float domain value whose text is not UTF-8".to_owned())?;
-    let canonical = canonical_float_text(written)
-        .map_err(|refusal| format!("no canonical Float text: {refusal:?}"))?;
+    let canonical = match spelling {
+        FloatSpelling::Canonical => canonical_float_text(written)
+            .map_err(|refusal| format!("no canonical Float text: {refusal:?}"))?,
+        FloatSpelling::KoreK => match kore_k_float_text(written) {
+            Ok(text) => text,
+            Err(KoreKFloatRefusal::NaN | KoreKFloatRefusal::Infinity) => return Ok(None),
+            Err(refusal) => return Err(format!("no kore.k spelling: {refusal}")),
+        },
+    };
     Ok(Some(FloatRespelled {
         sort: name.clone(),
         written: written.to_owned(),
@@ -704,6 +761,54 @@ mod tests {
                 .unwrap_err()
                 .to_string()
                 .contains("the definition is not KORE")
+        );
+    }
+
+    #[test]
+    fn kore_k_spelling_writes_finite_values_and_keeps_nan_and_infinities_as_written() {
+        let spelled = |written: &str| {
+            normalize_llvm_end_spelled(
+                CASE,
+                &format!("c{{}}(\\dv{{F{{}}}}(\"{written}\"), \\dv{{N{{}}}}(\"1\"))"),
+                FloatSpelling::KoreK,
+            )
+        };
+        let final_of = |text: &str| format!("c{{}}(\\dv{{F{{}}}}(\"{text}\"), \\dv{{N{{}}}}(\"1\"))");
+        for (written, text) in [
+            ("1.5000000000000000e+03p53x11", "1500.0p53x11"),
+            ("0.15000000000000000e4", "1500.0p53x11"),
+            ("-0.0f", "-0.0p24x8"),
+            ("0.500000000e0f", "0.5p24x8"),
+            ("NaN", "NaN"),
+            ("NaNf", "NaNf"),
+            ("-Infinity", "-Infinity"),
+            ("Infinityp24x8", "Infinityp24x8"),
+        ] {
+            let read = spelled(written).unwrap_or_else(|error| panic!("{written}: {error}"));
+            assert_eq!(final_texts(&read), [final_of(text)], "{written}");
+            let respelled: Vec<(&str, &str)> = read
+                .floats
+                .iter()
+                .map(|float| (float.written.as_str(), float.canonical.as_str()))
+                .collect();
+            let expected: &[(&str, &str)] = if written == text {
+                &[]
+            } else {
+                &[(written, text)]
+            };
+            assert_eq!(respelled, expected, "{written}");
+        }
+        assert!(
+            spelled("1.0e400")
+                .unwrap_err()
+                .to_string()
+                .contains("no kore.k spelling: the literal is above range")
+        );
+        assert!(
+            spelled("1.0x")
+                .unwrap_err()
+                .to_string()
+                .contains("no kore.k spelling: the literal has no canonical Float text")
         );
     }
 }

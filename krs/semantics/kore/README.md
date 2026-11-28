@@ -161,7 +161,7 @@ The last column gives, for a settled case, the implementations whose result is n
 | c21-map-concat | `_Map_` is undefined on a common key, the union on disjoint keys; `M .Map` is `M` | settled | `r(2, 1 \|-> 2 2 \|-> 3 7 \|-> 8)`, `r(3, 1 \|-> 2 7 \|-> 8)` | llvm differs |
 | c22-map-hooks | `Map:lookup`, `lookupOrDefault`, update of a present and of a new key, removal, `in_keys`, `size` | settled | `r(2, 2, 0, 1 \|-> 7 3 \|-> 4, 1 \|-> 2 2 \|-> 9 3 \|-> 4, 3 \|-> 4, 1 \|-> 2 3 \|-> 4, true, false, 2)` | none |
 | c23-map-lookup-missing | a lookup of a missing key is undefined | settled | `b(2)` | llvm differs |
-| c24-map-fn-pattern | equations whose argument pattern is `K \|-> V M`; the substitution whose `requires` holds is not the first | settled | `r(30, 2)` | none |
+| c24-map-fn-pattern | equations whose argument pattern is `K \|-> V M`; the substitution whose `requires` holds is not the first | settled | `r(30, true)` | none |
 | c25-map-equal | `A B` and `B A` are one map: a variable seen twice matches them | settled | `same(1 \|-> 2 3 \|-> 4)` | none |
 | c26-map-strict | a map with an undefined entry is undefined | settled | `r(2, 1 \|-> 2 5 \|-> 1)` | llvm differs |
 | c27-set-choice | `SetItem(X) S` matches every element, and only where `S` does not hold `X` (the settled entry `kk:t35-set-concat-overlap`) | settled | `out(1, SetItem(2) SetItem(3) SetItem(11))`, `out(2, SetItem(1) SetItem(3) SetItem(12))`, `out(3, SetItem(1) SetItem(2) SetItem(13))` | none |

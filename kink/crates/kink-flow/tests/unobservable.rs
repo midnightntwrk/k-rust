@@ -2830,7 +2830,8 @@ fn a_metric_view_measures_the_answer_against_its_baseline() {
     let section = fs::read_to_string(&lock).unwrap();
     assert!(
         section.contains(
-            "view = \"alloc\"\nrequired = true\nverdict = \"regressed\"\nrequest_sha256 = "
+            "view = \"alloc\"\nrequired = true\nverdict = \"regressed\"\noutcome = \"final\"\n\
+             request_sha256 = "
         ),
         "{section}"
     );
