@@ -124,8 +124,8 @@ fn an_untaken_match_cuts_the_state_by_the_left_side() {
 /// W1 and W2, t423: the start b beside the one rule a => c, the theory deciding neither that a and
 /// b denote one element nor that they denote two. The untaken match leaves b cut by a; the taken
 /// one gives c under `\ceil(\and(a, b))`, that the start meets a, never `\equals(a, b)`. c's own
-/// step meets a again, which only the stated apartness of a and c decides (a later change), so
-/// here c's final also carries that step's W1 cut, `\not(a)`.
+/// step meets a again, which the stated apartness of a and c refutes, so c's final carries no
+/// cut by a: the ruled end of entry.toml.
 #[test]
 fn a_taken_match_holds_where_the_start_meets_the_left_side() {
     let directory = catalogue().join("texts/t423-unstated-fact-conditional-end");
@@ -137,7 +137,7 @@ fn a_taken_match_holds_where_the_start_meets_the_left_side() {
         &start,
         &[
             r"\and{SortS{}}(Lblb{}(), \not{SortS{}}(Lbla{}()))",
-            r"\and{SortS{}}(Lblc{}(), \not{SortS{}}(Lbla{}()), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lbla{}(), Lblb{}())))",
+            r"\and{SortS{}}(Lblc{}(), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lbla{}(), Lblb{}())))",
         ],
     );
     assert_eq!(krust, written);
