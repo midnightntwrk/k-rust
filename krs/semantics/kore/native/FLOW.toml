@@ -201,11 +201,15 @@ reason = "depends on c80-h1-unhooked-sortint's waived expectation (ticket KK-WAV
 # t01-requires-judged-eagerly judges the requires of a rule above the least applying number, which
 # kore.k leaves unjudged. Every verdict it adds stands above that number, where relevantWhy and
 # reqStopsAt (kore.k section 5) read nothing, and a judgment is a function of no state, so wherever
-# the extra judgments end, the mutant's end is kore.k's: measured on c711 ({b}, an undecided and an
-# unsupported requires above r1) and c712 (the stepEmpty re-entry). It differs only where a judgment
+# the extra judgments end, the mutant's end is kore.k's: measured on c711 ({b}, two requires above
+# r1 whose judgments are undecided verdicts, KK-EQ-S1 and KK-WAVE0-L3-UNSTATED) and c712 (the
+# stepEmpty re-entry). The resStop path (a fork or no model) is argued, not measured: relevantAt
+# drops it above the least number as it drops an undecided verdict. It differs only where a judgment
 # does not end: c710-req-larger-not-judged, {b} under kore.k, where the mutant evaluates loop(z) and
 # reaches no end, a run at the bound, which is no answer and so no kill. No ticket: no work makes a
-# terminating killer possible.
+# terminating killer possible. The loop is inside one step, so only time_ms stops the mutant's c710
+# run: if kink's row is timeout rather than survived, this waiver is not-waived (kink-flow README,
+# "Every survivor is accounted for"), an open question for the batch run.
 [[waiver]]
 check = "mutation"
 mutation = "t01-requires-judged-eagerly"
