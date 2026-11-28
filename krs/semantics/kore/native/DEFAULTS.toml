@@ -438,6 +438,19 @@ parameter = "hookless-token-literal"
 reading = "kk:t440-hookless-token-dv#distinct-elements"
 labels = ["KORE-NATIVE.t440-distinct-elements"]
 
+# TOKENSLICE: kk:t443-hookless-token-beyond-regex, parameter hookless-token-beyond-regex, default
+# element. t443 adds no sentence to a written KORE text (its (6)): at the KORE level its token is a
+# \dv of a sort declared with hasDomainValues{}() and no hook{}(), and the one rule that says what
+# such a \dv denotes is t440-distinct-elements, which states one element at every string literal of
+# the sort, those its productions parse and the others alike: element's answer. Its alternatives
+# no-value and rest are recorded in UNMUTATED.toml: the written text holds no regular expression of
+# the sort, so no edit of kore.k can key on whether the sort's productions parse the text.
+[[default]]
+entry = "kk:t443-hookless-token-beyond-regex"
+parameter = "hookless-token-beyond-regex"
+reading = "kk:t443-hookless-token-beyond-regex#element"
+labels = ["KORE-NATIVE.t440-distinct-elements"]
+
 # NDHOOKS, increment 1 (kore.k section 12b, choiceOf): SET.choice and MAP.choice at an empty
 # collection have no value. Alternative rest: t206-rest-taken (c421-nd-t206-choice-empty);
 # empty-some-value's mutant (the unnamed application as the value) is owed: choiceOf does not hold

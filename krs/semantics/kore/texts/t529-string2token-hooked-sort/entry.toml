@@ -1,0 +1,88 @@
+id = "t529-string2token-hooked-sort"
+kind = "text"
+family = "tokens"
+subject = "STRING.string2token declared into a token sort with a hook, as StringToInt(String) [function, total, hook(STRING.string2token)] at Int (hook INT.Int): what K's text states of its value at a string that is a literal of the sort, as \"07\", and at one that is not, as \"abc\"."
+rests_on = ["kk:t405-hook-attribute", "kk:t528-string2token", "kk:t296-total-silent-hook"]
+
+[text]
+declaration = { source = "manual", locator = "docs/user_manual.md:631 (K 7.1.337)", quote = "syntax Bar ::= StringToBar(String) [function, total, hook(STRING.string2token)]" }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+reason = '''
+A bare line number is a line of domains.md.
+What every reading shares.
+(1) The declaration. A production StringToInt(String) of sort Int, declared function and total with the hook STRING.string2token, has exactly one value at every argument (user_manual.md:546-551; kk:t296-total-silent-hook (1)). Int is a token sort with a hook: syntax Int [hook(INT.Int)] and its token production r"[0-9]+" [prefer, token, prec(2)] (1209-1210), and r"[\\+\\-]?[0-9]+" in INT-SYNTAX (1215).
+(2) The reach. The manual states the hook at any token sort ("we can create arbitary tokens of any sort", user_manual.md:634-635), and by kk:t405-hook-attribute (A) the hook gives the production the operation K's text states, at any token sort: the token of the sort whose text is the string, with no parsing or validation (kk:t528-string2token (2), (3)). No sentence read sets a sort with a hook apart.
+(3) At a literal of the sort. "07" is a string of Int's token syntax; the token of Int whose text is 07 is a literal, and a literal of Int denotes the integer it writes, leading zeros changing nothing (kk:t405-hook-attribute D). So StringToInt("07") is 7 under every reading, and so is StringToInt("7"): two strings give one element here, which kk:t528-string2token (4) states of a sort with no hook only.
+What the text does not determine.
+(4) At a string that is no literal of the sort, as "abc". Three sentences meet there and the text does not say how they combine. The conversion gives "arbitary tokens of any sort", the token of Int whose text is abc ((2)); Int is the integers, with no other element, and a literal is a string of its token syntax (kk:t405-hook-attribute D), which abc is not; and the production is total ((1)).
+  - Read with D as the description of the sort's elements, the token of text abc is no element of Int, and the "no validation" sentence says only that the conversion does not check its argument: the value is then one integer, which total requires and no sentence names, as at a total function no sentence covers (kk:t296-total-silent-hook (3)).
+  - Read as a statement that such a token exists in the sort, the sentence gives Int an element that D says it lacks, and total forbids the way out of no value: the three sentences then have no model at the point.
+  - No sentence read prefers one of these: the manual's warning is stated of the conversion at any sort, with an instance at a sort of the text's own (user_manual.md:637-638), and D is stated of the sort, not of the conversions into it.
+(5) Sentences read: user_manual.md 608-649 (the token attribute, the conversions between token sorts); domains.md 1194-1217 (Int's sort and token syntax), 2262-2302 (program identifiers). STRING.token2string at a sort with a hook, the converse, is not ruled here: at the element 7 the texts 7 and 07 write one element (kk:t405-hook-attribute D), and which String the conversion gives is another point (kk:t527-token2string (4)).
+(6) So per SCHEMA.md 2.2 the readings that fix the value off the literals, unnamed-element and no-model, are joined by rest.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:628-631 (K 7.1.337)"
+quote = '''Similarly, the hook `STRING.string2Token` allows the inverse:
+
+```k
+syntax Bar ::= StringToBar(String) [function, total, hook(STRING.string2token)]'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:634-638 (K 7.1.337)"
+quote = '''WARNING: This sort of conversion does *NOT* do any sort of parsing or validation.
+Thus, we can create arbitary tokens of any sort:
+
+```
+StringToBar("The sun rises in the west.")'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1208-1211 (K 7.1.337)"
+quote = '''module UNSIGNED-INT-SYNTAX
+  syntax Int [hook(INT.Int)]
+  syntax Int ::= r"[0-9]+" [prefer, token, prec(2)]
+endmodule'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1196-1198 (K 7.1.337)"
+quote = '''Provided here is the syntax of an implementation of arbitrary-precision
+integer arithmetic in K. This type is hooked to an implementation of integers
+provided by the backend.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-551 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments. It can be added to a production with the `function` attribute to indicate to the symbolic reasoning engine that a given symbol is a *total function*, that is it has *exactly* one return value for every possible input."
+
+[[reading]]
+name = "unnamed-element"
+statement = "At a string that is no literal of the sort, the value is one element of the sort that no sentence names: the conversion does not validate its argument, the sort has no element but its literals' values, and the production is total."
+answer = "StringToInt(\"07\") is 7; StringToInt(\"abc\") is one integer no sentence names."
+consequence = "A term that holds StringToInt(\"abc\") has a value, conditioned on an integer the text does not name; no rule may assume which."
+
+[[reading]]
+name = "no-model"
+statement = "At a string that is no literal of the sort, the conversion gives the token of that text, which the sort's description says is no element, and the production is total: the text's sentences have no model at the point."
+answer = "StringToInt(\"07\") is 7; at StringToInt(\"abc\") the text has no model."
+consequence = "A run that reaches StringToInt(\"abc\") reaches a point where the text's theory has no model."
+
+[[reading]]
+name = "rest"
+statement = "The text does not choose: per interpretation of the sentences of reason (4), the value at a string that is no literal is one unnamed element of the sort, or the text has no model there."
+answer = "StringToInt(\"07\") is 7; StringToInt(\"abc\") is one unnamed integer, or the point has no model, per interpretation."
+consequence = "Only what holds under both is a consequence: at a literal string the integer it writes, and nothing off the literals."
+
+[[note]]
+implementation = "kink"
+text = "kink-flow refuses a definition that declares a token-creating hook into a builtin or hooked sort, at its representation gate (stage representation, clause G-T), with the reason \"kink does not admit a token-creating hook into a builtin or hooked sort\" (kink/crates/kink-native/src/representation.rs:4, 54, 66-67). It runs no such text, so it gives no value at either point of this entry: a refusal of the text, no reading. For that reason kore.k reads no Float or MInt literal through STRING.string2token (native/HOOK-PLAN.md 6.2, \"Why not string2token/token2string at Float\")."
+
+[[note]]
+implementation = "kore.k"
+text = "kore.k at b5121336b4 (krust krun of its kcompile, a hand-written module declaring a hooked-symbol of (SortString{}) : SortInt{} with hook{}(\"STRING.string2token\"), SortInt{} hooked INT.Int, and the rewrite d{}() => s2i{}(\\dv{SortString{}}(\"07\")) from d{}()) answers unsupported(\"KK-WAVE0-S2-HOOK\"): its token hooks' signature names a token sort with no hook (TOKENSLICE, sigSort at tokenDomain), so the application fails the signature test at Int and the gate answers its hook ticket, at a literal string as at any other."

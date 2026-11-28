@@ -1780,6 +1780,108 @@ fn a_stopped_no_needs_every_count_of_undecided_solver_answers_zero() {
     }
 }
 
+/// A stopped run is a baseline result run of its program, so `[budget] baseline_max_polls`
+/// bounds it as it bounds the baseline. The inner-work fixture's `heavy` (`sum(400)`) and `light`
+/// (`sum(2)`) each take one step, stopped after it, and `heavy` applies its function's equations
+/// hundreds of times inside that step, which no count of states sees. Unbounded, `done` (heavy's
+/// value after the step) hits on `heavy` and `never` is not hit on either program; under a bound
+/// of polls between the two baselines' counts the stopped run of `heavy` is cut inside its step,
+/// so both its answers are `unknown` (never a `no`), the cause naming the bound and its value,
+/// while `light`, which the bound does not stop, answers as without it. The answer key carries
+/// the bound exactly when it is set.
+#[test]
+fn a_stopped_run_is_bounded_by_baseline_max_polls() {
+    let dir = fixture("inner-work", "stopped-baseline-polls");
+    let spec = "[spec]\nentry = \"inner.k\"\nmain_module = \"INNER\"\nsyntax_module = \
+                \"INNER-SYNTAX\"\n\n[stop]\nafter = [\"INNER.sum\"]\n\n\
+                [[program]]\nid = \"heavy\"\nfile = \"programs/heavy.inner\"\n\n\
+                [[program]]\nid = \"light\"\nfile = \"programs/light.inner\"\n";
+    let unbounded = dir.join("FLOW.toml");
+    write(
+        &unbounded,
+        &format!("{spec}\n[budget]\ntime_ms = {NO_CLOCK_MS}\n"),
+    );
+    // sum(400) = 400 × 401 / 2.
+    write(
+        &dir.join("PATTERNS.toml"),
+        "[[pattern]]\nid = \"done\"\npattern = \"<k> 80200 </k>\"\n\n\
+         [[pattern]]\nid = \"never\"\npattern = \"<k> 7 </k>\"\n",
+    );
+    let patterns = dir.join("PATTERNS.toml");
+    let (first, _) = full(&unbounded, &patterns);
+    for (pattern, program) in [
+        ("done", "heavy"),
+        ("done", "light"),
+        ("never", "heavy"),
+        ("never", "light"),
+    ] {
+        assert_eq!(row(&first, pattern, program)["route"], "stopped-run");
+    }
+    assert_eq!(row(&first, "done", "heavy")["answer"], "hit", "{first:#}");
+    for (pattern, program) in [("never", "heavy"), ("never", "light"), ("done", "light")] {
+        let unbounded_row = row(&first, pattern, program);
+        assert_ne!(unbounded_row["answer"], "hit", "{unbounded_row:#}");
+        assert!(
+            !unbounded_row["cause"]
+                .as_str()
+                .unwrap_or_default()
+                .contains("baseline_max_polls"),
+            "{unbounded_row:#}"
+        );
+        if SolverProfile::BUILD == SolverProfile::Z3 {
+            assert_eq!(unbounded_row["answer"], "no", "{unbounded_row:#}");
+        }
+    }
+    // Under Z3 `never` is a `no` on light, which the cache holds.
+    let light_key = |document: &Value| {
+        read_json(&pattern_record(&dir, document, "never", "light"))["key"]["budget"].clone()
+    };
+    let unbounded_key = (SolverProfile::BUILD == SolverProfile::Z3).then(|| light_key(&first));
+    let polls = |program: &str| {
+        read_json(&result_record(&dir, &first, program))["polls"]
+            .as_u64()
+            .unwrap()
+    };
+    let (heavy, light) = (polls("heavy"), polls("light"));
+    assert!(heavy > 2 * light, "heavy {heavy} light {light}");
+    // Far above light's count, so light's run is the run without the bound, and far below
+    // heavy's.
+    let bound = light + (heavy - light) / 2;
+    let bounded = dir.join("FLOW-polls.toml");
+    write(
+        &bounded,
+        &format!("{spec}\n[budget]\ntime_ms = {NO_CLOCK_MS}\nbaseline_max_polls = {bound}\n"),
+    );
+    let (cut, status) = full(&bounded, &patterns);
+    assert_eq!(status, EXIT_UNANSWERED, "{cut:#}");
+    for pattern in ["done", "never"] {
+        let heavy_row = row(&cut, pattern, "heavy");
+        assert_eq!(heavy_row["answer"], "unknown", "{heavy_row:#}");
+        let cause = heavy_row["cause"].as_str().unwrap();
+        assert!(
+            cause.contains(&format!("[budget] baseline_max_polls = {bound}"))
+                && cause.contains("poll-bound"),
+            "{cause}"
+        );
+        let light_row = row(&cut, pattern, "light");
+        let unbounded_row = row(&first, pattern, "light");
+        assert_eq!(
+            (&light_row["answer"], &light_row["cause"]),
+            (&unbounded_row["answer"], &unbounded_row["cause"]),
+            "{light_row:#}"
+        );
+    }
+    // The key names the bound where it is set, and has no such member where it is not (the
+    // unbounded record was read before the bounded query replaced it at the same path).
+    if let Some(unbounded_key) = unbounded_key {
+        assert!(
+            unbounded_key.get("baseline_max_polls").is_none(),
+            "{unbounded_key:#}"
+        );
+        assert_eq!(light_key(&cut)["baseline_max_polls"], bound);
+    }
+}
+
 fn execute_request(state: Pattern, max_depth: u64) -> ExecuteRequest {
     ExecuteRequest {
         state,
