@@ -1018,3 +1018,7 @@ hooks = ["LIST.getMInt", "LIST.updateMInt", "LIST.sizeMInt"]
 [[hookValue]]
 entry = "t469-rangemap-element-choice-writings"
 hooks = ["RANGEMAP.choice"]
+
+[[hookValue]]
+entry = "t712-chrchar-surrogate"
+hooks = ["STRING.chr"]

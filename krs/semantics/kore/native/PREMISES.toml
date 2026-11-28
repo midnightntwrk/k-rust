@@ -69,6 +69,7 @@ int-literal-leading-zero-unread = ["hooks"]
 int-literal-kept-as-written = ["hooks"]
 bool-non-literal-read-false = ["hooks"]
 int-not-read-as-negation = ["hooks"]
+hook-in-equation-unread = ["hooks"]
 h2-tdiv-read-as-floor = ["hooks"]
 h2-zero-divisor-guard-dropped = ["hooks"]
 h2-emod-read-as-tmod = ["hooks"]
@@ -120,15 +121,18 @@ t174-some-value-taken = ["defaults"]
 t174-rest-taken = ["defaults"]
 t175-some-value-taken = ["defaults"]
 t175-rest-taken = ["defaults"]
+# The substr points KCore's rows decide (KDSTR3): their -taken mutants edit a labelled rule of a
+# decided default, as t174's and t175's do, and are `defaults`.
+t170-rest-taken = ["defaults"]
+t171-prose-holds-taken = ["defaults"]
+t171-rest-taken = ["defaults"]
+t182-rest-taken = ["defaults"]
+t183-rest-taken = ["defaults"]
 # The undecided STRING points have no registry row: their -taken mutants break the hooks premise's
 # "its point's ticket where an unsettled entry leaves the point open". Each is classed by what the
 # mutated rule computes (k-rust-a8's ruling, 2026-11-28): every one edits a hook's domain rule, so
 # a hook's value, and is `hooks`; t176-letter-taken too, though its taken answer is the no-model
 # interim, since the rule it edits is countDom's.
-t170-empty-string-taken = ["hooks"]
-t170-rest-taken = ["hooks"]
-t171-empty-range-taken = ["hooks"]
-t171-rest-taken = ["hooks"]
 # kk:t172-find-out-of-range's rest has no mutation and so no entry: it answers the point's ticket,
 # the strict answer (native/UNMUTATED.toml).
 t176-letter-taken = ["hooks"]
@@ -153,6 +157,9 @@ t356-rest-taken = ["defaults"]
 c1-collection-value-operand-unread = ["collections"]
 c1-collection-value-stands-as-written = ["collections"]
 c1-list-get-counts-from-one = ["collections"]
+t356-range-rest-taken = ["defaults"]
+c1-list-push-at-back = ["collections"]
+c1-list-range-sum-only = ["collections"]
 # MINTSLICE: the decided MINT points (registry rows mint-literal-out-of-range and
 # mint-division-by-zero), each -taken mutant against its default.
 t427-no-value-taken = ["defaults"]
@@ -177,7 +184,10 @@ t442-some-value-taken = ["defaults"]
 t442-rest-taken = ["defaults"]
 float-literal-tie-host-read = ["hooks"]
 float-literal-range-host-read = ["hooks"]
-float-int2float-inexact-host-read = ["hooks"]
+t142-rest-taken = ["defaults"]
+t90-literal-forms-prose-form-taken = ["defaults"]
+t90-literal-forms-productions-taken = ["defaults"]
+float-literal-underflow-range-taken = ["hooks"]
 t440-unconstrained-taken = ["defaults"]
 t440-distinct-texts-taken = ["defaults"]
 t440-every-string-one-element-taken = ["defaults"]
@@ -194,3 +204,5 @@ t401-overload-unread = ["conventions"]
 t401-idem-unit-in-scope = ["conventions"]
 lhs-and-second-operand-unread = ["final"]
 inj-same-sort-identity = ["t413"]
+sortvar-rule-no-instance = ["final"]
+sortvar-rule-every-sort = ["final"]

@@ -245,6 +245,134 @@ fn a_bare_left_side_answers_the_finals_of_its_conjunction_with_top() {
     assert_eq!(bare, answer(WRAPPED_LEFT, "M", "Lbla{}()"));
 }
 
+// A plain constant, whose definedness no sentence states: it may denote no element, one or
+// several.
+const PLAIN_START: &str = r"
+[]
+module M
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} [constructor{}()]
+endmodule []
+";
+
+const PLAIN_START_STEPS: &str = r"
+[]
+module M
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} [constructor{}()]
+  axiom{} \rewrites{SortS{}} (Lbla{}(), Lblb{}()) []
+endmodule []
+";
+
+// A plain constant of `SortB` and a rule that matches an injection along no stated subsort, which
+// the load does not take: whether `Lblb{}()` is in the image of `inj{SortA{}, SortB{}}` no sentence
+// states (kk:t413-inj-no-subsort-pair [ruling] (2), (3)).
+const PLAIN_START_UNTAKEN_RULE: &str = r"
+[]
+module M
+  sort SortA{} []
+  sort SortB{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lblb{}() : SortB{} []
+  symbol Lblc{}() : SortB{} [constructor{}()]
+  axiom{} \rewrites{SortB{}}(inj{SortA{}, SortB{}}(X:SortA{}), Lblc{}()) []
+endmodule []
+";
+
+/// In a theory that states no rewrite axiom a start is final, whatever it denotes: no state has
+/// a successor (kk:t02-step-successors), so the final states reached from `Lbla{}()` are exactly
+/// the states it denotes, none, one or several, and the end is `{Lbla{}()}` in every model,
+/// although no sentence decides `Lbla{}()`'s definedness. Strict and default runs answer it, and
+/// take no reading. The contrasts still answer that the definedness is undecided: the same start
+/// stepped to `Lblb{}()`, which denotes one element where `Lbla{}()` may denote none; and a start
+/// at no step under a rule the load does not take, where that no rule rewrites it is more than
+/// the theory states.
+#[test]
+fn a_start_of_a_theory_with_no_rewrite_is_its_own_end_whatever_it_denotes() {
+    for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+        let record = direct_record(PLAIN_START, "M", "Lbla{}()", BUDGET, mode).unwrap();
+        match &record.answer {
+            DirectAnswer::Finals(finals) => assert_eq!(printed(finals), [compact("Lbla{}()")]),
+            other => panic!("{other:?}"),
+        }
+        assert!(record.readings.is_empty(), "{:?}", record.readings);
+    }
+    for (text, start) in [
+        (PLAIN_START_STEPS, "Lbla{}()"),
+        (PLAIN_START_UNTAKEN_RULE, "Lblb{}()"),
+    ] {
+        match answer(text, "M", start) {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(ticket, tickets::UNDECIDED, "{cause}");
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+}
+
+/// kk:t413-inj-no-subsort-pair: `inj` applied at `SortA{}, SortB{}` and at `SortA{}, SortA{}`
+/// with no subsort sentence, in two unattributed `\equals` axioms, and no rewrite axiom. The text
+/// is valid and has a meaning, so krust may not refuse it as having none ([ruling] (4)); its
+/// ruled end is `finals {Lbla{}()}` ([ruling.kore.end]), which is krust's target. Today the load
+/// reads neither axiom (no rewrite, no equation under an implication, no sentence its attributes
+/// give a role), so the run answers that it does not read that axiom's form. The same text
+/// without the two axioms answers the ruled end: the start's undecided definedness is no reason
+/// in a theory with no rewrite axiom.
+#[test]
+fn t413s_text_is_unsupported_at_its_unread_axioms_never_refused() {
+    let document = catalogue().join("texts/t413-inj-no-subsort-pair/kore-k.toml");
+    let (text, start, module) = case_inputs(&document);
+    for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+        let record = direct_record(&text, &module, &start, BUDGET, mode).unwrap();
+        match &record.answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(*ticket, tickets::AXIOM, "{cause}");
+                assert!(cause.contains("no form the backend reads"), "{cause}");
+            }
+            other => panic!("{other:?}"),
+        }
+        assert!(record.readings.is_empty(), "{:?}", record.readings);
+    }
+    let without_axioms = r"
+[]
+module T413-INJ-NO-SUBSORT-PAIR
+  sort SortA{} []
+  sort SortB{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lbla{}() : SortA{} []
+  symbol Lblb{}() : SortB{} []
+endmodule []
+";
+    match answer(without_axioms, &module, &start) {
+        DirectAnswer::Finals(finals) => assert_eq!(printed(&finals), [compact("Lbla{}()")]),
+        other => panic!("{other:?}"),
+    }
+}
+
+/// A start holding a constructor with a `unit{}()` attribute keeps its undecided definedness as a
+/// reason even in a theory with no rewrite axiom: krust does not yet read the unit law, so its
+/// final would be the start spelled outside the theory's normal form (`c(e(), e())` for `e()`;
+/// a8 ruling 2026-11-28, ticket krust-constructor-attribute-sites). The controls c171 and c173.
+#[test]
+fn a_start_holding_a_unit_constructor_stays_undecided_without_rewrite_axioms() {
+    for control in [
+        "native/controls/c171-nomodel-t396-unit-near-miss/kore-k.toml",
+        "native/controls/c173-nomodel-unit-c-unvalued/kore-k.toml",
+    ] {
+        let (text, start, module) = case_inputs(&catalogue().join(control));
+        for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+            let record = direct_record(&text, &module, &start, BUDGET, mode).unwrap();
+            assert!(
+                !matches!(record.answer, DirectAnswer::Finals(_)),
+                "{control} {mode:?}: {:?}",
+                record.answer
+            );
+        }
+    }
+}
+
 /// A valid text whose `$MODULE` names none of its modules denotes no theory, so the request is
 /// refused naming kk:t462-requested-module-absent. The contrast, the text's own module, answers
 /// finals.
@@ -497,9 +625,16 @@ fn state(term: &str) -> Value {
 }
 
 /// The answer of `response` in a strict search, its end taken as it is: the stage of the end is
-/// [`normal_end`]'s, tested on KORE patterns below.
+/// [`normal_end`]'s, tested on KORE patterns below. The theory states a rewrite axiom.
 fn classify(response: &SearchResponse) -> Result<DirectAnswer<Value>, DirectFailure> {
-    search_answer(response, ReadingModeArg::Strict, Ok)
+    search_answer(response, ReadingModeArg::Strict, true, Ok)
+}
+
+/// [`classify`] of a search in a theory that states no rewrite axiom.
+fn classify_with_no_rewrite(
+    response: &SearchResponse,
+) -> Result<DirectAnswer<Value>, DirectFailure> {
+    search_answer(response, ReadingModeArg::Strict, false, Ok)
 }
 
 fn open_point(parameter: &str) -> Value {
@@ -529,6 +664,46 @@ fn a_start_with_no_instance_has_no_finals() {
         json!({"initialBottom": true}),
     );
     assert!(classify(&marked).is_err());
+}
+
+/// In a theory that states no rewrite axiom, the start's undecided definedness is no reason on a
+/// final: no state has a successor, so the final is the start and denotes exactly its states,
+/// however many the start denotes. The contrasts keep the row: the same final where the theory
+/// states a rewrite axiom (no rule was found to rewrite the start, a finding that may read more
+/// than the theory states), and the same mark on a state the search left incomplete.
+#[test]
+fn the_starts_open_definedness_bears_on_no_final_of_a_theory_with_no_rewrite() {
+    let marked = |depth: u64| {
+        json!({"state": "a", "depth": depth, "trace": [],
+            "diagnostics": [{"kind": "undefined-initial-instances", "definedness": ["d"]}]})
+    };
+    assert_eq!(
+        classify_with_no_rewrite(&response(json!([marked(0)]), json!([]), json!({}))),
+        Ok(DirectAnswer::Finals(vec![json!("a")]))
+    );
+    let ticket = |answer: Result<DirectAnswer<Value>, DirectFailure>| match answer.unwrap() {
+        DirectAnswer::Unsupported { ticket, .. } => ticket,
+        other => panic!("{other:?}"),
+    };
+    for depth in [0, 1] {
+        assert_eq!(
+            ticket(classify(&response(
+                json!([marked(depth)]),
+                json!([]),
+                json!({})
+            ))),
+            tickets::UNDECIDED
+        );
+    }
+    // Without the mark the entry alone is a spent budget, `exhausted`.
+    assert_eq!(
+        ticket(classify_with_no_rewrite(&response(
+            json!([]),
+            json!([{"kind": "depth-bound", "state": marked(0)}]),
+            json!({})
+        ))),
+        tickets::UNDECIDED
+    );
 }
 
 /// The answer of several reasons does not depend on their order: an unsupported reason beats a
@@ -588,7 +763,7 @@ fn every_mark_of_the_response_has_its_answer() {
     );
     assert!(classify(&read).is_err());
     assert_eq!(
-        search_answer(&read, ReadingModeArg::Default, Ok),
+        search_answer(&read, ReadingModeArg::Default, true, Ok),
         Ok(DirectAnswer::Finals(vec![json!("a")])),
         "a default search's readings are its record's, no reason"
     );
@@ -618,16 +793,18 @@ fn the_stage_of_the_end_decides_only_an_answer_of_finals() {
     let plain = response(json!([state("a")]), json!([]), json!({}));
     let defect = |_: Vec<Value>| Err(DirectFailure("an end the search may not report".to_owned()));
     assert_eq!(
-        search_answer(&plain, ReadingModeArg::Strict, defect),
+        search_answer(&plain, ReadingModeArg::Strict, true, defect),
         Err(DirectFailure("an end the search may not report".to_owned()))
     );
     assert_eq!(
-        search_answer(&plain, ReadingModeArg::Strict, |_| Ok(vec![json!("b")])),
+        search_answer(&plain, ReadingModeArg::Strict, true, |_| Ok(vec![json!(
+            "b"
+        )])),
         Ok(DirectAnswer::Finals(vec![json!("b")]))
     );
     let spent = response(json!([state("a")]), json!([depth_bound()]), json!({}));
     assert!(matches!(
-        search_answer(&spent, ReadingModeArg::Strict, defect),
+        search_answer(&spent, ReadingModeArg::Strict, true, defect),
         Ok(DirectAnswer::Exhausted { .. })
     ));
 }

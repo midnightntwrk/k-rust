@@ -273,6 +273,32 @@ parameter = "replace-negative-count"
 reading = "kk:t175-replace-negative-count#no-value"
 labels = ["KORE-NATIVE.t175-replace-no-value"]
 
+# STRSLICE (KDSTR3): substrString off the valid pairs, one registry row per region (kore.k section
+# 11, substrDom). Controls: c204 (t170), c205 (t171), c560 (t182), c561 (t183).
+[[default]]
+entry = "kk:t170-substr-invalid-indices"
+parameter = "substr-start-after-end"
+reading = "kk:t170-substr-invalid-indices#empty-string"
+labels = ["KORE-NATIVE.t170-substr-empty-string"]
+
+[[default]]
+entry = "kk:t171-substr-empty-range"
+parameter = "substr-empty-range-inside"
+reading = "kk:t171-substr-empty-range#empty-range"
+labels = ["KORE-NATIVE.t171-substr-empty-range"]
+
+[[default]]
+entry = "kk:t182-substr-past-length"
+parameter = "substr-end-past-length"
+reading = "kk:t182-substr-past-length#characters-in-range"
+labels = ["KORE-NATIVE.t182-substr-past-length"]
+
+[[default]]
+entry = "kk:t183-substr-negative-start"
+parameter = "substr-negative-start"
+reading = "kk:t183-substr-negative-start#characters-in-range"
+labels = ["KORE-NATIVE.t183-substr-negative-start"]
+
 # COLLSLICE (HOOK-PLAN.md 5 (e), slice C3): two Set cell collections with an instance in common
 # have no concatenation, the Set sort's nilpotence carried to the collection's sort (kore.k
 # section 12, crossed at collCellSet). Controls: native/controls/c230-collslice-t207-cell-set-shared.
@@ -290,7 +316,7 @@ labels = ["KORE-NATIVE.t207-hook-at-declared-sort"]
 entry = "kk:t356-list-off-range"
 parameter = "list-off-range"
 reading = "kk:t356-list-off-range#no-value"
-labels = ["KORE-NATIVE.t356-list-get-off-range", "KORE-NATIVE.t356-list-update-off-range", "KORE-NATIVE.t356-list-update-from-back"]
+labels = ["KORE-NATIVE.t356-list-get-off-range", "KORE-NATIVE.t356-list-update-off-range", "KORE-NATIVE.t356-list-update-from-back", "KORE-NATIVE.t356-list-range-off-range"]
 
 # MINTSLICE (HOOK-PLAN.md 6.2): an MInt literal out of range under some reading of "value" is the
 # machine integer of its residue modulo 2^N (kore.k section 11, MINTSLICE, mintIn). Alternatives:
@@ -333,6 +359,33 @@ parameter = "float-neg-zero"
 point = "neg-zero"
 reading = "kk:t143-float-special-operands/neg-zero#neg-flip-zero"
 labels = ["KORE-NATIVE.t143-neg-flip-zero"]
+
+# FLOAT4 (kore.k, FLOATSLICE, fI2fBy): Int2Float at an integer that is no datum of the format is the
+# host's, nearest with ties to even, a departure on an implementation's alternative (the entry holds
+# it as a [[note]]). Alternative: the text's rest, t142-rest-taken (the residual), killed by
+# native/controls/c327-floatslice-t142-int2float-inexact. down and up are probe mutants, not written.
+[[default]]
+entry = "kk:t142-float-inexact-rounding"
+parameter = "float-inexact-conversion"
+reading = "kk:t142-float-inexact-rounding#nearest-even"
+labels = ["KORE-NATIVE.t142-inexact-conversion-nearest-even"]
+
+# FLOAT4 (kore.k, FLOATSLICE, fNoPoint and fPointFrac): t90's point literal-forms by its policy
+# either-form-value: productions at a mantissa with no decimal point (1e3 is 1000), prose-form at a
+# sign before a mantissa with no integer part (-.5 is -1/2). prose-form's third pick, no value at a
+# field of 0, is not computed: kore.k carries no \dv that denotes nothing, so a field of 0 answers
+# KK-WAVE0-S2-FLOAT-FORM. Alternatives, each one reading alone: prose-form,
+# t90-literal-forms-prose-form-taken (c502); productions, t90-literal-forms-productions-taken (c503).
+[[default]]
+entry = "kk:t90-float-literal-forms"
+parameter = "float-literal-forms"
+point = "literal-forms"
+policy = "either-form-value"
+picks = ["productions", "prose-form"]
+labels = ["KORE-NATIVE.t90-literal-forms-productions", "KORE-NATIVE.t90-literal-forms-prose-form"]
+[default.controls]
+productions = ["c502-floatslice-t90-no-point"]
+prose-form = ["c503-floatslice-t90-signed-fraction"]
 
 # FLOATSLICE, increment 2 (kore.k, FLOATSLICE, fField): maxValueFloat and Int2Float at a precision or
 # an exponent width not positive have no value. Alternatives: some-value, t442-some-value-taken; rest

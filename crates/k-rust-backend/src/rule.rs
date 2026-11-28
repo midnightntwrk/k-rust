@@ -456,6 +456,15 @@ pub struct ComputedRuleAttributes {
     /// the reading, so a strict run stops there and an Explore run that does not assign it needs
     /// it (`open_point::rests_on_load_reading`, `rewrite::apply`). False for every other rule.
     pub discharge_rests_on_production_value: bool,
+    /// For a rewrite rule whose definedness the definition's load discharged
+    /// ([`Self::definedness_discharged`]), whether that discharge rested on the reading
+    /// `kk:t397-functional-attribute-alone#functional-axiom`: it showed an application of a
+    /// symbol whose one value rests on `functional{}()` alone defined by that reading
+    /// (`definedness::apply_ceil_equation`). A step by such a rule rests on the reading, so a
+    /// default-mode run records it on the step's results, a strict run stops there and an
+    /// Explore run that does not assign it needs it (`open_point::rests_on_functional_axiom`,
+    /// `rewrite::apply`). False for every other rule.
+    pub discharge_rests_on_functional_axiom: bool,
     /// The rule's shared identity, built at its first use (`path_facts::RuleIdentity::of`).
     pub identity: crate::path_facts::RuleIdentityCell,
     /// For a rewrite rule, whether it is association-open ([`association_open`]): its
@@ -1482,8 +1491,13 @@ impl std::fmt::Display for AxiomError {
                 "the equation's argument condition is not \\top or \\in memberships of \
                  variables joined by \\and",
             ),
-            Self::Unexpected => formatter
-                .write_str("the axiom is an implication whose conclusion is not an equation"),
+            // Every form no arm of the classification reads: an implication whose conclusion is
+            // no equation, and as well a bare `\equals`, `\or` or other pattern whose attributes
+            // give it no role the backend reads (kk:t413-inj-no-subsort-pair's two axioms).
+            Self::Unexpected => formatter.write_str(
+                "the axiom has no form the backend reads: no rewrite, no equation under an \
+                 implication, and no sentence its attributes give a role",
+            ),
             Self::ConflictingPriorities(attributes) => write!(
                 formatter,
                 "unsupported: the attributes {} each state an equation's number, and no catalogue \
@@ -5310,6 +5324,7 @@ where
             discharged_by: computed.discharged_by.clone(),
             definedness_discharged: computed.definedness_discharged,
             discharge_rests_on_production_value: computed.discharge_rests_on_production_value,
+            discharge_rests_on_functional_axiom: computed.discharge_rests_on_functional_axiom,
             // A renaming of variables keeps the rule's id, label, origin and claim.
             identity: computed.identity.sharing(),
             association_open: computed.association_open,
@@ -7799,6 +7814,10 @@ mod tests {
     /// is `Anything`; the same head with no equation reaching any instance keys `Overloaded`.
     #[test]
     fn an_uncertified_redex_of_an_overloaded_equation_head_keys_anything() {
+        // The fixture's anywhere heads state their one value by `functional{}()` alone: their
+        // rigidity is read in a default run, which takes `functional-axiom` (outside every run
+        // it withholds, ticket krust-load-claims-carry-readings).
+        let _run = crate::open_point::default_run_taking_functional_axiom();
         let definition = selection_definition();
         let in_k = |head: &str| {
             selection_term(
@@ -7851,6 +7870,8 @@ mod tests {
     /// remainder's key changes, does not hand one the groups selected for the other.
     #[test]
     fn subject_keys_differ_in_top_rigidity_alone() {
+        // As in `an_uncertified_redex_of_an_overloaded_equation_head_keys_anything`.
+        let _run = crate::open_point::default_run_taking_functional_axiom();
         let definition = selection_definition();
         let open = selection_term(&definition, "wrap{}(s{}(z{}()))");
         let fixed = selection_term(&definition, "wrap{}(s{}(s{}(z{}())))");

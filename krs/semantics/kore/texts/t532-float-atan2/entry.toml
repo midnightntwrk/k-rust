@@ -72,9 +72,17 @@ name = "ordinate-first"
 statement = "The first float is the ordinate and the second the abscissa: atan2Float(Y, X) is the angle of the point (X, Y), at operands not negative ((6)). A reading of 1597's \"the arctangent `atan2Float` of two floats\", the two floats taken as coordinates with the ordinate first ((2), (4))."
 answer = "atan2Float(0.0, 1.0) is a zero of binary64, its sign unstated; atan2Float(1.0, 0.0), the angle pi/2, has no stated value; atan2Float(1.0, 1.0) and atan2Float(0.0, 0.0) have no stated value ((3))."
 consequence = "At (0.0, X), X a positive finite float of binary64, the value is a zero of binary64, its sign unstated; at (X, 0.0) the angle is pi/2 and no value is stated."
+value = "some-or-none"
 
 [[reading]]
 name = "abscissa-first"
 statement = "The first float is the abscissa and the second the ordinate: atan2Float(X, Y) is the angle of the point (X, Y), at operands not negative ((6)). A reading of the same words of 1597, the two floats taken as coordinates with the abscissa first ((2), (4))."
 answer = "atan2Float(1.0, 0.0) is a zero of binary64, its sign unstated; atan2Float(0.0, 1.0), the angle pi/2, has no stated value; atan2Float(1.0, 1.0) and atan2Float(0.0, 0.0) have no stated value ((3))."
 consequence = "At (X, 0.0), X a positive finite float of binary64, the value is a zero of binary64, its sign unstated; at (0.0, X) the angle is pi/2 and no value is stated."
+value = "some-or-none"
+
+[default]
+parameter = "atan2-argument-order"
+reading = "ordinate-first"
+decided_by = "KCore"
+reason = '''The text leaves a choice (a8, 2026-11-28: where the text itself leaves a choice, take the sense the evaluating backend takes and make the other a mutant, as at base2string-letter-case and rfind-direction). 1597's "the arctangent `atan2Float` of two floats" names the angle of the point the two floats give as coordinates, and neither the sentence, the name nor the declaration (1621) says which float is the ordinate: ordinate-first and abscissa-first are its two text readings (kk:t532-float-atan2 (4)). LLVM's hook_FLOAT_atan2 calls mpfr_atan2(result, a, b, MPFR_RNDN), whose first operand is the ordinate (llvm-backend runtime/arithmetic/float.cpp:208) [source], and LLVM gives atan2Float(0.0, 1.0) = 0 (==Float 0.0 true) and atan2Float(1.0, 0.0) = 1.5707963267948966 [measured: PROBE7 cases 01-06, crates/k-rust/tests/fixtures/reference/hooks/evidence-order7-cases.llvm.out:3, :15], with atan2Float(1.0, 2.0) < atan2Float(2.0, 1.0) as ordinate-first orders them. Haskell registers no FLOAT evaluator [source: PROBE7], and krust refuses FLOAT.atan2 as unsupported, so neither is evidence. Default ordinate-first; abscissa-first is the text-reading mutant, killed by atan2Float(0.0, 1.0) ==Float 0.0 = true. The row decides the order only: where ordinate-first states no value (an irrational angle, the origin), the reading's silence stands. A default names a hypothesis; it discharges nothing.'''

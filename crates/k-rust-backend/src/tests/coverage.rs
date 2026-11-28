@@ -1968,8 +1968,9 @@ fn every_priority_group_selection_offers_what_it_never_tries() {
         // stuck, and applies nothing.
         ("data_term/instance.rs", "stuck"),
         // The data heads' H3 (`data_term`): whether a ceil equation is offered at a head's index
-        // at all, read once per definition; it tries none.
-        ("data_term.rs", "data_head_names"),
+        // at all, read once per definition; it tries none. The check sits in the body
+        // `data_head_names` runs under `open_point::marking_functional_axiom`.
+        ("data_term.rs", "data_head_names_marked"),
         // Source-summary admission reads every offered equation to derive a query
         // interpretation. It executes none and must not fabricate rule coverage.
         ("smt/summary.rs", "compile"),

@@ -4650,7 +4650,9 @@ module MAIN
 /// kk:t143-float-special-operands: the operation, not the literal, is open at the entry's points,
 /// which only a run reads (a mark or a recorded reading), so the fold leaves them as written
 /// though it reads their literals: `--Float` and `absFloat` of an infinity, among them the two
-/// applications A2 folded, now replaced by determined neighbours reading the same literals.
+/// applications A2 folded, now replaced by determined neighbours reading the same literals. So
+/// too kk:t144-float-comparisons: a comparison at an infinity token reads which value the token
+/// names, and the two A2 folded are replaced by products of the same literals.
 #[test]
 fn the_fold_reads_no_open_literal_and_folds_every_float_literal() {
     let open = ["m2s(256p8)"];
@@ -4659,8 +4661,8 @@ fn the_fold_reads_no_open_literal_and_folds_every_float_literal() {
         "1.0e308 *Float 10.0",
         "signFloat(1.0e308 *Float 10.0)",
         "1.0e400 *Float 0.5",
-        "-1.0e400 <Float 0.0",
-        "Infinity <Float 1.0",
+        "-1.0e400 *Float 0.5",
+        "Infinity *Float 0.5",
         "signFloat(-1.0e-400)",
         "1.0e308 *Float 1.5",
         "--Float 0.0",
@@ -4686,6 +4688,10 @@ fn the_fold_reads_no_open_literal_and_folds_every_float_literal() {
         "--Float NaN",
         // t143 float-floor-infinity: rest, marked, so the fold leaves it as written.
         "floorFloat(Infinity)",
+        // t144 float-infinity-token-order: decided, recorded only in a default-mode run, so the
+        // fold leaves the comparisons at an infinity token as written.
+        "-1.0e400 <Float 0.0",
+        "Infinity <Float 1.0",
     ];
     let rules = open
         .iter()

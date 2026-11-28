@@ -436,10 +436,12 @@ compare_simplified_implication() {
         '{format: "KORE", version: 1, term: .result.implication.term[$part]}' \
         "$input" >"$stem-$side-$part.json"
       # In the gates' reading mode, as every krust the gate compares: a step depending on a
-      # decided parameter takes its default or its policy's pick, and krust warns which reading
-      # the simplification took; one depending on an undecided parameter stops (exit 1).
+      # decided parameter takes its default or its policy's pick, and krust lists the readings
+      # the simplification took in its readings report; one depending on an undecided parameter
+      # stops (exit 1).
       if ! (
         ulimit -v "$rust_memory_kib"
+        export KRUST_REPORT_READINGS="$stem-$side-$part.readings.json"
         "$krust_gate_binary" kore-simplify \
           "$work/kompiled/definition.kore" \
           --module "$main_module" \
@@ -451,7 +453,7 @@ compare_simplified_implication() {
         echo "error: krust kore-simplify of the $side implication $part failed" >&2
         exit 1
       fi
-      reference_krust_readings "$stem-$side-$part.simplify.stderr" >"$stem-$side-$part.readings"
+      reference_krust_readings "$stem-$side-$part.readings.json" >"$stem-$side-$part.readings"
       if [[ -s "$stem-$side-$part.readings" ]]; then
         echo "[$name:rpc] krust kore-simplify of the $side implication $part took the readings:"
         sed 's/^/  /' "$stem-$side-$part.readings"

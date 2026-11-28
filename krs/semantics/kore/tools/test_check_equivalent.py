@@ -84,7 +84,7 @@ class PointTicket(unittest.TestCase):
         report = check.reading_coverage(PACKAGE)
         pt = report['point_ticket']
         self.assertEqual(pt['faults'], [])
-        self.assertIn('kk:t182-substr-past-length#rest', pt['ids'])
+        self.assertIn('kk:t176-count-empty-needle#rest', pt['ids'])
         by_id = {r['id']: r for r in report['ids']}
         for h in pt['ids']:
             self.assertEqual(check.status_class(by_id[h]['status']), check.UNCOVERED)

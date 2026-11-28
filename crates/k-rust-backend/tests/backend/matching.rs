@@ -598,6 +598,9 @@ fn keeps_matching_injective_functions_undecomposed_during_rewriting() {
 
 #[test]
 fn anywhere_heads_are_rigid_only_for_rewrite_matching() {
+    // The anywhere head's rigid normal forms rest on `functional{}()` alone: outside a run they
+    // withhold (krust-load-claims-carry-readings); a default run takes `functional-axiom`.
+    let _run = crate::support::default_run_taking_functional_axiom();
     let syntax = parse_definition(
         r#"[]
             module MAIN
@@ -1033,6 +1036,8 @@ fn lowers_a_normalized_ground_overload_for_sort_membership() {
 
 #[test]
 fn refutes_sort_membership_when_a_ground_overload_cannot_lower() {
+    // As in `anywhere_heads_are_rigid_only_for_rewrite_matching`.
+    let _run = crate::support::default_run_taking_functional_axiom();
     let definition = ground_overload_definition();
     let pattern = internal_term(
         &definition,

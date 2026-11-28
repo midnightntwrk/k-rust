@@ -1,0 +1,20 @@
+[]
+module C581-COLLSLICE-T356-RANGE-OFF-RANGE
+  sort SortS{} []
+  sort SortKItem{} []
+  // N is Int's domain by its sort hook; L is List's domain by its sort hook, its element el at KItem
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortL{} [concat{}(Lblcat{}()), element{}(Lblel{}()), hook{}("LIST.List"), unit{}(Lblnil{}())]
+  // q and k are constructors; each k-term is one element, k(m) and k(n) apart at apart m and n
+  symbol Lblq{}(SortL{}, SortL{}, SortL{}, SortKItem{}, SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblk{}(SortN{}) : SortKItem{} [constructor{}(), functional{}(), injective{}()]
+  // cat, el, nil, get, size, rng and push are LIST.concat, LIST.element, LIST.unit, LIST.get,
+  // LIST.size, LIST.range and LIST.push by their hooks; their names say nothing
+  hooked-symbol Lblcat{}(SortL{}, SortL{}) : SortL{} [function{}(), functional{}(), hook{}("LIST.concat"), total{}()]
+  hooked-symbol Lblel{}(SortKItem{}) : SortL{} [function{}(), functional{}(), hook{}("LIST.element"), total{}()]
+  hooked-symbol Lblnil{}() : SortL{} [function{}(), functional{}(), hook{}("LIST.unit"), total{}()]
+  hooked-symbol Lblget{}(SortL{}, SortN{}) : SortKItem{} [function{}(), hook{}("LIST.get")]
+  hooked-symbol Lblsize{}(SortL{}) : SortN{} [function{}(), functional{}(), hook{}("LIST.size"), total{}()]
+  hooked-symbol Lblrng{}(SortL{}, SortN{}, SortN{}) : SortL{} [function{}(), hook{}("LIST.range")]
+  hooked-symbol Lblpush{}(SortKItem{}, SortL{}) : SortL{} [function{}(), functional{}(), hook{}("LIST.push"), total{}()]
+endmodule []
