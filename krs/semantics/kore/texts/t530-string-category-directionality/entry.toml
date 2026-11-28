@@ -1,0 +1,53 @@
+id = "t530-string-category-directionality"
+kind = "text"
+family = "strings"
+subject = '''categoryChar(String) and directionalityChar(String) (STRING.category, STRING.directionality, function and not total, String results): what K's text states of their values. Here categoryChar("A") and directionalityChar("A"), the argument one character, and categoryChar(""), the argument none.'''
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1882-1883 (K 7.1.337)", quote = "syntax String ::= categoryChar(String) [function, hook(STRING.category)] | directionalityChar(String) [function, hook(STRING.directionality)]" }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["STRING.category", "STRING.directionality"]
+statement = '''K's text states no value of categoryChar or of directionalityChar at any argument. It states that they are String-valued functions of a String (1882-1883), that their hooks are deprecated and supported only on certain outdated evaluators of K (1877-1879); it names no string that either returns for any character, no set of strings among which the value lies, and no argument at which either has no value. So categoryChar("A"), directionalityChar("A") and categoryChar("") have no stated value. That the two have no value at some argument is not stated either: neither is total.'''
+points = [
+  { at = 'categoryChar("A"), directionalityChar("A")', value = "unstated" },
+  { at = 'categoryChar("")', value = "unstated" },
+]
+reason = '''
+A bare line number is a line of domains.md.
+(1) The sentences. The only prose that speaks of the two is the opening of the section "Implementation of Strings" (1877-1879, quoted whole in the basis): it calls the String hooks that follow deprecated, supported only on certain outdated implementations of K. The declarations carry the hooks STRING.category and STRING.directionality, function, with no total attribute (1882-1883): at most one value at each argument (user_manual.md:540-544), and no sentence asks for one at every argument. Neither declaration has an equation, and none of the equations of the module (1887-1917) mentions either symbol.
+(2) What the sentences give of the value. A String argument and a String result are the whole of what the declarations state. The names say "category" and "directionality" of a "Char", and the argument is a String, but no sentence of K's text names a classification of characters (no list of categories, no list of directionality classes, no standard), no spelling of a result, nor a relation between the argument and the result. The section's opening says that the module's implementation of Unicode strings "is currently incomplete and does not fully support encodings and code points beyond the initial 256 code points" (1681-1686), which limits the characters the implementation supports and names no value. A value is stated by an operation's own sentence, and here the operation has no sentence of its own beyond its declaration.
+(3) Why there is no reading. A reading is a sense K's sentences carry. Whether categoryChar("A") is "Lu", "L", "Letter" or another spelling is not a choice between two senses of any sentence: no sentence speaks of the spelling, so the point has no sense to choose among and is a silence, recorded as such, with no reading. The names do carry a sense, a category and a directionality of a character, but that sense names no classification and no String that spells a class; a standard of character properties that K's text does not cite is no sentence of it.
+(4) The step most open to reversal is that (1)'s deprecation sentence states no value and no absence of one. "deprecated" and the support only on certain outdated evaluators of K (1877-1878, paraphrased) speak of which implementations evaluate the hooks, not of what they return. If the sentence were held to say that the hooks have no value at a current implementation, the text would state absence of a value there; it does not say so, and a function that is not total is not stated to have a value nowhere.
+(5) Not ruled here: whether the hooks have a value at any argument, of which the text states nothing either way. A KORE text: the entry has no [ruling.kore]. Coverage: domains.md 1678-1689 (the opening of STRING), 1875-1919 (Implementation of Strings).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1877-1879 (K 7.1.337)"
+quote = '''What follows is a few String hooks which are deprecated and only are supported
+on certain outdated backends of K, as well as an implementation of several
+of the above operations in K.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1882-1883 (K 7.1.337)"
+quote = '''  syntax String ::= categoryChar(String)       [function, hook(STRING.category)]
+                  | directionalityChar(String) [function, hook(STRING.directionality)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1681-1686 (K 7.1.337)"
+quote = '''Provided here is the syntax of an implementation of Unicode strings in K. This
+type is hooked to an implementation of strings provided by the backend. The
+implementation is currently incomplete and does not fully support encodings
+and code points beyond the initial 256 code points of the Basic Latin and
+Latin-1 Supplement blocks. In the future, there may be breaking changes to
+the semantics of this module in order to support this functionality.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
