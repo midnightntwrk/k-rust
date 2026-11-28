@@ -86,5 +86,11 @@ answer = 'JSON2String(Infinity), JSON2String(-Infinity), JSON2String(NaN) and JS
 consequence = "Strict mode answers open here. A consumer may compute JSON2String only at a term that has a counterpart in JSON's syntax (kk:t475-json-string-conversions); any value it computes at these terms is one interpretation's."
 value = "some-or-none"
 
+[default]
+parameter = "json2string-non-json-term"
+reading = "converted"
+decided_by = "KCore"
+reason = '''json.md:35-37 states that any term of the unextended JSON sort can be converted to a String; json.md:8-12 says the hooks convert to and from the actual syntax of JSON. At Infinity, -Infinity, NaN and an entry standing alone, which have no counterpart in JSON's syntax, the two contest each other only where both of kk:t795-json2string-non-json-term (4)(a) and (4)(b) are read in their plain sense. Its weakest step, whether json.md:8-12 states anything at a given term ((4)(b), (5)), is one sentence that reads two ways, a choice the text leaves, so the evaluating backend's measured sense is taken. LLVM gives a String at every such term, self-consistently and with exit 0: JSON2String(Infinity) is "Infinity", JSON2String(-Infinity) is "-Infinity", JSON2String(NaN) is "NaN", JSON2String(Infinityf) is "Infinity", and JSON2String("k" : true) is "k"true, seven characters [measured: PROBE19, crates/k-rust/tests/fixtures/reference/hooks/README.md, section PROBE19, Part A, cases 01-05]. That is converted's answer: one string at each term, which no sentence names. Haskell reports a missing hook and krust an unsupported hook at every case, the controls included (cases 06-10). Both are missing evaluators and no evidence. Default converted. syntax (no value) is the text-reading mutant, killed by cases 01-05, where LLVM gives a String. rest is not taken, since a measured sense exists. The row does not name LLVM's strings: a consumer computes some string, which it records. A default names a hypothesis; it discharges nothing.'''
+
 [rules]
 hook = ["JSON.json2string"]

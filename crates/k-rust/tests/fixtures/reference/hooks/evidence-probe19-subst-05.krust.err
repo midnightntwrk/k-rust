@@ -1,0 +1,1 @@
+warning: a path to a result read a value of SUBSTITUTION.substOne the definition leaves open (fresh-name); in another model of the definition such a result may differ or be absent

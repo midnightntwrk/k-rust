@@ -1410,3 +1410,90 @@ Use the supplied initial pattern as `init.kore` and run `kore-exec "$variant.kor
 The original Haskell result is also captured from `krun -d haskell --output kore pgm`. The dry run shows the corresponding `kore-exec` invocation. [Program](evidence-probe18-pgm) · [krun output](evidence-probe18-hs-orig-krun.out) · [Dry run](evidence-probe18-hs-dry.out)
 
 The empty captures omitted were `hs-{orig,ids,swapid,swapkw,sswapid,sswapkw}.err`, `hsll-{orig,ids}.err`, `ll-ids.out`, and `r-{orig,kywd,swapid,swapkw,sswapid,sswapkw}.err`. All seven `c-*.log` and seven `m-*.log` files were also empty.
+
+## PROBE19 · JSON2String off JSON's syntax; substitution position and binder middle nonterminals
+
+Each program supplies its operands to a rewrite that calls the hook. Each run starts a fresh interpreter.
+The reference install is K 7.1.337 (K `4a46d12314`, LLVM `f02284f098`, Haskell `38afc81fc9`).
+The krust runs used the prebuilt 0.8.0 gate binary in default mode (SHA-256 `dc0a4068f4d3cba7d44adc0175424d239d0a56c0f2f74a0f0a784499a7ce7c77`).
+
+**Part A.** The LLVM column gives the exact contents of the String returned by `JSON2String`. In 05 the String has seven characters, including the two quotes around `k`. Cases 06–10 are controls. [JSON fixture](evidence-probe19-json.k) · [JSON catalogue entry](../../../../../../krs/semantics/kore/texts/t795-json2string-non-json-term/entry.toml)
+
+| Program | Argument to `JSON2String` | LLVM | Haskell | krust |
+|---|---|---|---|---|
+| [01](evidence-probe19-json-01.pgm) | `Infinity` | [`Infinity`](evidence-probe19-json-01.llvm.out) | [missing hook](evidence-probe19-json-01.haskell.err) | [unsupported hook](evidence-probe19-json-01.krust.err) |
+| [02](evidence-probe19-json-02.pgm) | `-Infinity` | [`-Infinity`](evidence-probe19-json-02.llvm.out) | [missing hook](evidence-probe19-json-02.haskell.err) | [unsupported hook](evidence-probe19-json-02.krust.err) |
+| [03](evidence-probe19-json-03.pgm) | `NaN` | [`NaN`](evidence-probe19-json-03.llvm.out) | [missing hook](evidence-probe19-json-03.haskell.err) | [unsupported hook](evidence-probe19-json-03.krust.err) |
+| [04](evidence-probe19-json-04.pgm) | `Infinityf` | [`Infinity`](evidence-probe19-json-04.llvm.out) | [missing hook](evidence-probe19-json-04.haskell.err) | [unsupported hook](evidence-probe19-json-04.krust.err) |
+| [05](evidence-probe19-json-05.pgm) | `"k" : true` | [`"k"true`](evidence-probe19-json-05.llvm.out) | [missing hook](evidence-probe19-json-05.haskell.err) | [unsupported hook](evidence-probe19-json-05.krust.err) |
+| [06](evidence-probe19-json-06.pgm) | `1.5` | [`0.15000000000000000e1`](evidence-probe19-json-06.llvm.out) | [missing hook](evidence-probe19-json-06.haskell.err) | [unsupported hook](evidence-probe19-json-06.krust.err) |
+| [07](evidence-probe19-json-07.pgm) | `null` | [`null`](evidence-probe19-json-07.llvm.out) | [missing hook](evidence-probe19-json-07.haskell.err) | [unsupported hook](evidence-probe19-json-07.krust.err) |
+| [08](evidence-probe19-json-08.pgm) | `{ "k" : true }` | [`{"k":true}`](evidence-probe19-json-08.llvm.out) | [missing hook](evidence-probe19-json-08.haskell.err) | [unsupported hook](evidence-probe19-json-08.krust.err) |
+| [09](evidence-probe19-json-09.pgm) | `[ 1, 2 ]` | [`[1,2]`](evidence-probe19-json-09.llvm.out) | [missing hook](evidence-probe19-json-09.haskell.err) | [unsupported hook](evidence-probe19-json-09.krust.err) |
+| [10](evidence-probe19-json-10.pgm) | `-0.0` | [`-0.00000000000000000e0`](evidence-probe19-json-10.llvm.out) | [missing hook](evidence-probe19-json-10.haskell.err) | [unsupported hook](evidence-probe19-json-10.krust.err) |
+
+LLVM exited 0 in all ten runs. Haskell exited 1 with `Error: missing hook` for `JSON.json2string`. krust exited 1 with `unsupported hook 'JSON.json2string'` on each concrete argument. The two missing evaluators give no String result, including for the controls.
+
+**Part B.** `one(T,A,B)` evaluates `T[A / B]` at sort `Exp`. `many(T,X,Y)` evaluates `T[X |-> Y]` at that sort with a singleton map. The table preserves each printed variable name. [Substitution fixture](evidence-probe19-subst.k) · [Variable position](../../../../../../krs/semantics/kore/texts/t476-substitution-capture-aware/entry.toml) · [Binder middle nonterminals](../../../../../../krs/semantics/kore/texts/t796-binder-middle-nonterminals/entry.toml)
+
+| Program | Call | LLVM | Haskell | krust |
+|---|---|---|---|---|
+| [01](evidence-probe19-subst-01.pgm) | `x[y / x]` | [`y`](evidence-probe19-subst-01.llvm.out) | [missing hook](evidence-probe19-subst-01.haskell.err) | [`y`](evidence-probe19-subst-01.krust.out) |
+| [02](evidence-probe19-subst-02.pgm) | `(lam x . x)[y / x]` | [`lam x . x`](evidence-probe19-subst-02.llvm.out) | [missing hook](evidence-probe19-subst-02.haskell.err) | [`lam x . x`](evidence-probe19-subst-02.krust.out) |
+| [03](evidence-probe19-subst-03.pgm) | `(lam z . x)[y / x]` | [`lam z . y`](evidence-probe19-subst-03.llvm.out) | [missing hook](evidence-probe19-subst-03.haskell.err) | [`lam z . y`](evidence-probe19-subst-03.krust.out) |
+| [04](evidence-probe19-subst-04.pgm) | `(let x = x in x)[y / x]` | [`let x = y in x`](evidence-probe19-subst-04.llvm.out) | [missing hook](evidence-probe19-subst-04.haskell.err) | [`let x = y in x`](evidence-probe19-subst-04.krust.out) |
+| [05](evidence-probe19-subst-05.pgm) | `(let y = x in y)[y / x]` | [`let y = y0 in y`](evidence-probe19-subst-05.llvm.out) | [missing hook](evidence-probe19-subst-05.haskell.err) | [`let y = y in y`](evidence-probe19-subst-05.krust.out) |
+| [06](evidence-probe19-subst-06.pgm) | `(let x = x in x)[x \|-> y]` | [link failure](evidence-probe19-subst-06.llvm.kompile.err) | [missing hook](evidence-probe19-subst-06.haskell.err) | [unsupported hook](evidence-probe19-subst-06.krust.err) |
+
+In 01 LLVM and krust returned the argument before the slash in place of the free `x` named after it. In 04 both replaced the middle `x` and retained the final `x`. In 05 LLVM printed `y0` in the middle position, while krust printed `y` there. Both exited 0 in 01–05. krust also wrote a `fresh-name` warning on the four binder runs. [02 stderr](evidence-probe19-subst-02.krust.err) · [03 stderr](evidence-probe19-subst-03.krust.err) · [04 stderr](evidence-probe19-subst-04.krust.err) · [05 stderr](evidence-probe19-subst-05.krust.err)
+
+In 06 the LLVM link failed with `undefined symbol: hook_SUBSTITUTION_substMany`. `llvm-kompile` returned 1 and `kompile` exited 113 before an interpreter could run. The fixture places the map rule in a separate module so 01–05 can run. Haskell exited 1 with `Error: missing hook` for `SUBSTITUTION.substOne` in 01–05 and `SUBSTITUTION.substMany` in 06. krust exited 1 on the unsupported `SUBSTITUTION.substMany` in 06. None of the three produced a map-substitution result.
+
+**Reproduction.** Set `R` to the checkout containing the pinned install and `KRUST` to the krust binary. From the worktree root, prepare a scratch directory as below and create the Bash `guard` from PROBE16 in it. The guard checks available memory before each compilation. The reference legs use the parser and initializer from the pinned install, then run the backend directly to capture its exit status.
+
+```bash
+export R KRUST K_KOMPILE="$R/k/result/bin/kompile" PATH="$R/k/result/bin:$PATH"
+export KRUST_READING_MODE=default
+scratch=$(mktemp -d)
+cp crates/k-rust/tests/fixtures/reference/hooks/evidence-probe19-*.{k,pgm} "$scratch/"
+cd "$scratch"
+# Create guard here as in PROBE16.
+measure() {
+  local part=$1 backend=$2 suffix=${3:-} dir="$1-$2${3:-}"
+  local syntax="EVIDENCE-PROBE19-${part^^}" module="EVIDENCE-PROBE19-${part^^}${suffix^^}"
+  local args=("evidence-probe19-$part.k" --main-module "$module" --syntax-module "$syntax-SYNTAX" -o "$dir")
+  local pgm stem rc cmd
+  if [[ $backend == krust ]]; then
+    cmd=("$KRUST" kcompile "${args[@]}")
+  else
+    cmd=("$K_KOMPILE" "${args[@]}" --backend "$backend")
+  fi
+  bash guard "${cmd[@]}" || return $?
+  for pgm in evidence-probe19-"$part"-*.pgm; do
+    if [[ $part-$backend == subst-llvm && $pgm == *-06.pgm && -z $suffix ]]; then continue; fi
+    if [[ $part-$backend == subst-llvm && -n $suffix && $pgm != *-06.pgm ]]; then continue; fi
+    stem="${pgm%.pgm}.$backend"
+    if [[ $backend == krust ]]; then
+      cmd=("$KRUST" krun --definition "$dir" --sort Pgm "$pgm")
+    else
+      bash guard kparse --definition "$dir" "$pgm" > "$stem.parsed" || return $?
+      bash guard llvm-krun -d "$dir" -c PGM "$stem.parsed" Pgm korefile --dry-run -o "$stem.init" || return $?
+      if [[ $backend == llvm ]]; then
+        cmd=("$dir/interpreter" "$stem.init" -1 /dev/stdout)
+      else
+        cmd=(kore-exec "$dir/haskellDefinition.bin" --module "$module" --pattern "$stem.init")
+      fi
+    fi
+    rc=0
+    bash guard "${cmd[@]}" > "$stem.out" 2> "$stem.err" || rc=$?
+    printf '%s exit %d\n' "$stem" "$rc"
+  done
+}
+for backend in llvm haskell krust; do measure json "$backend"; done
+measure subst llvm
+measure subst haskell -many
+measure subst krust -many
+measure subst llvm -many 2> evidence-probe19-subst-06.llvm.kompile.err
+```
+
+The omitted empty streams were LLVM stderr for every execution, Haskell stdout for every execution, krust stdout for JSON 01–10 and substitution 06, and krust stderr for substitution 01. All successful compilations had empty stdout and stderr. The failed LLVM compilation had empty stdout.
