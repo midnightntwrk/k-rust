@@ -6537,7 +6537,6 @@ mod tests {
             ),
             ("FLOAT.int2float", vec![int(1), int(11), int(5)], "p11x5"),
             ("FLOAT.maxValue", vec![int(113), int(15)], "p113x15"),
-            ("FLOAT.maxValue", vec![int(1), int(1)], "p1x1"),
             ("FLOAT.minValue", vec![int(113), int(15)], "p113x15"),
             ("FLOAT.minValue", vec![int(1), int(8)], "p1x8"),
         ];

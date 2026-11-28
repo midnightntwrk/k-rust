@@ -2435,9 +2435,9 @@ fn min_value_float_at_p1x1_is_the_point_float_min_value_off_domain() {
 /// `minValueFloat` and `maxValueFloat` at positive fields off that point, in both modes and
 /// taking no reading: binary32 and binary64 step (`minValueFloat` to the least subnormal, the
 /// smallest positive finite value); `minValueFloat(113, 15)`, which has a value the backend does
-/// not compute, is the refusal naming no row; and so is `maxValueFloat(1, 1)`, whose value is 0
-/// of a sign the text leaves open (point max-zero-sign, which no registry row carries), since
-/// krust computes no datum of `p1x1`.
+/// not compute, is the refusal naming no row. `maxValueFloat(1, 1)` is a zero of `p1x1`, the
+/// value 0, the datum unnamed (kk:t525-float-bounds-no-positive-datum (5)): no open point and no
+/// refusal, the step taken and the application left as the end's datum.
 #[test]
 fn float_bounds_off_the_point_name_no_row() {
     let refusal = |symbol: &str, precision: i64, exponent_bits: i64| {
@@ -2483,10 +2483,11 @@ fn float_bounds_off_the_point_name_no_row() {
             }
         }
     }
-    for (symbol, precision, exponent_bits, format) in [
-        ("minValueFloat", 113, 15, "p113x15"),
-        ("maxValueFloat", 1, 1, "p1x1"),
-    ] {
+    // maxValueFloat(1, 1): one datum stated, none named; the end holds the application itself.
+    for outcome in refusal("maxValueFloat", 1, 1) {
+        assert_eq!(outcome, (1, None), "maxValueFloat(1, 1)");
+    }
+    for (symbol, precision, exponent_bits, format) in [("minValueFloat", 113, 15, "p113x15")] {
         for (depth, detail) in refusal(symbol, precision, exponent_bits) {
             let detail = detail.expect("refused");
             assert_eq!(depth, 0, "{detail}");
