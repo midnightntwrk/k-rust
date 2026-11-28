@@ -1445,6 +1445,21 @@ mod tests {
         }
     }
 
+    /// The byte sense of string-code-point-above-255 gives the row's measured values at the KORE
+    /// strings `[256]` and `[97, 256, 98]`: lengths 2 and 4, `substrString(S, 1, 2)` the byte
+    /// `[128]` and `[196]`, `findString(S, "b", 0)` -1 and 3, and `"Ā"` one string with
+    /// `"\xc4\x80"`.
+    #[test]
+    fn the_byte_sense_gives_the_rows_measured_values() {
+        let (one, three) = (byte_spelling("Ā"), byte_spelling("aĀb"));
+        assert_eq!(one, [0xc4, 0x80]);
+        assert_eq!((one.len(), three.len()), (2, 4));
+        assert_eq!((&one[1..2], &three[1..2]), (&[128][..], &[196][..]));
+        let search = |haystack: &[u8]| byte_search(haystack, b"b", &BigInt::from(0), false);
+        assert_eq!((search(&one).ok(), search(&three).ok()), (Some(Some(-1)), Some(Some(3))));
+        assert_eq!(one, byte_spelling("\u{c4}\u{80}"));
+    }
+
     /// Where the answer is the same under the code-point sense and the byte sense of
     /// string-code-point-above-255, nothing rests on the row: at a String of code points all at
     /// most U+00FF (`"\xc4\x80"` is two of them, `"é"` one), and at one holding U+0100 where the

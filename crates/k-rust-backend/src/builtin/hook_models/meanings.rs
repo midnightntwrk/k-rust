@@ -606,9 +606,12 @@ fn every_builtin_step_on_variables_is_an_instance_of_a_written_meaning() {
 /// `replace` read by domains.md's two equations. The left side is evaluated by the builtin, the
 /// right side through the prelude's `replace` equations (domains.md's rows, priority 50 and
 /// `owise`), on the edge values of `replaceAll`'s tests: multibyte strings and self-overlapping
-/// patterns (`"aaa"` with `"aa"`).
+/// patterns (`"aaa"` with `"aa"`). In a default-mode run's scope (moved, as at
+/// [`the_meaning_of_string_count_all_occurrences_counts_from_the_left`]: the rows' `findString`
+/// rests on string-code-point-above-255 at a multibyte source).
 #[test]
 fn the_replace_all_lemma_agrees_with_the_builtin_through_the_replace_rows() {
+    let _scope = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
     let definition = prelude();
     let named = |hook: &str| {
         definition
