@@ -923,7 +923,7 @@ theorem stringHook_sorted {f : Sym} {g : List GroundTerm → Option GroundTerm} 
     (hk : lookupSig hookSigs f = some k) (hws : c.sortsOf ws = some k.args)
     (hev : g ws = some v) : c.sortOf v = some k.result := by
   simp only [stringHooks, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hmem
-  rcases hmem with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+  rcases hmem with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
   · rw [show lookupSig hookSigs stringConcat = some ⟨stringConcat, [Srt.string, Srt.string], Srt.string⟩ by decide] at hk
     cases hk
     dsimp only at hws hev ⊢
@@ -1122,6 +1122,7 @@ theorem stringHook_sorted {f : Sym} {g : List GroundTerm → Option GroundTerm} 
       | rw [show lookupSig hookSigs stringChr = some ⟨stringChr, [Srt.int], Srt.string⟩ by decide] at hk
       | rw [show lookupSig hookSigs int2String = some ⟨int2String, [Srt.int], Srt.string⟩ by decide] at hk
       | rw [show lookupSig hookSigs bool2String = some ⟨bool2String, [Srt.bool], Srt.string⟩ by decide] at hk
+      | rw [show lookupSig hookSigs base2String = some ⟨base2String, [Srt.int, Srt.int], Srt.string⟩ by decide] at hk
     cases hk
     dsimp only at hws hev ⊢
     split at hev

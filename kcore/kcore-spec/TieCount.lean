@@ -285,6 +285,7 @@ private def partJsonWithOwn (isOwn : KoreAML.P → Bool) (w : KoreAML.Item → O
     ("renLe", toJson (ok.filter (·.2 == .renLe)).length),
     ("owiseEntailed", toJson (ok.filter (·.2 == .owiseEntailed)).length),
     ("iteArity", toJson (ok.filter (·.2 == .iteArity)).length),
+    ("functionInstArity", toJson (ok.filter (·.2 == .functionInstArity)).length),
     ("consEntailed", toJson (ok.filter (·.2 == .consEntailed)).length),
     ("closureEntailed", toJson (ok.filter (·.2 == .closureEntailed)).length),
     ("closureMatched", toJson (ok.filter (·.2 == .closureMatched)).length),
