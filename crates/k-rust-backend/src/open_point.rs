@@ -80,6 +80,23 @@ impl OpenPoint {
         parameter: "rule-owise-beside-priority",
     };
 
+    /// kk:t125-req-or: whether a rewrite rule's `requires` that denotes two values, `true` and
+    /// `false`, holds. Met where the condition slot's encoding `\equals{Bool, S}(P, true)` holds
+    /// a connective `P` with a term in a predicate position that may denote several values
+    /// (`\or(X >Int 0, X <Int -5)`), which krust reads as "`P` holds", `true` among its values
+    /// (`rule::RequiresReads`, `rewrite::apply`).
+    pub const REQUIRES_OF_SEVERAL_VALUES_OR: Self = Self {
+        parameter: "requires-of-several-values-or",
+    };
+
+    /// kk:t307-req-predicate-at-bool: whether a rewrite rule's `requires` that is a predicate at
+    /// Bool, denoting nothing or both Booleans, holds where it denotes both. Met where the
+    /// condition slot's encoding `\equals{Bool, S}(P, true)` holds such a `P` (`#Ceil`, `#Top`,
+    /// an equality), which krust reads as "`P` holds" (`rule::RequiresReads`, `rewrite::apply`).
+    pub const REQUIRES_PREDICATE_AT_BOOL: Self = Self {
+        parameter: "requires-predicate-at-bool",
+    };
+
     /// kk:t425-eq-owise-beside-another-priority: the number of a function equation marked
     /// `owise{}()` beside a priority of another number N, where at an application it and an
     /// equation of its function whose number lies between N and 200 both may apply
@@ -555,6 +572,9 @@ pub const START_COUNTER_INITIALIZER_VALUE: ParameterReading = ParameterReading {
 /// to the matched element gives a successor, and the closure admits others the text does not
 /// name.
 pub(crate) const MODEL_CONDITION: &str = "model-condition";
+/// kk:t125-req-or's reading `can-evaluate-to-true`, which kk:t307-req-predicate-at-bool's names
+/// alike: a `requires` holds where `true` is among the values it denotes.
+pub(crate) const CAN_EVALUATE_TO_TRUE: &str = "can-evaluate-to-true";
 /// kk:t202-int-pow-negative's and kk:t208-int-powmod-negative's reading `integer-power`: at
 /// `B < 0` the power is stated where it is an integer, at `|A| = 1`.
 pub(crate) const INTEGER_POWER: &str = "integer-power";
