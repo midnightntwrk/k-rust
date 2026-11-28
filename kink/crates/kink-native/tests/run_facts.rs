@@ -570,7 +570,7 @@ const RECORDING_PATH_PASSAGES: [passage::Passage; 4] = [
         anchor: "fn answer_in(",
         opening: "/// How work recorded in `record` answers `point` as a scope of `mode` that stops at a point",
         lines: 21,
-        digest: "8d19da9ba7e9cae836206ad692c269456b1820a92daa0b094e94a59b9296d8e3",
+        digest: "1f1fd029f3d0c58d4c14b8ff969ac8a15c118480f9d54413e37696bac8be6dfd",
     },
     passage::Passage {
         file: "crates/k-rust-backend/src/path_facts.rs",
