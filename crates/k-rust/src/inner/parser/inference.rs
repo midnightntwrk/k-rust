@@ -353,7 +353,11 @@ impl Grammar {
                 // tree's own inference decides where its instances are determined.
                 if !self.packed_z3_reasons(&term).ambiguity {
                     let unpacked = term.unpack();
-                    return lower.lower(self.infer_sorts(unpacked, top_sort, explicitly_anywhere)?);
+                    return lower.lower(self.infer_sorts(
+                        unpacked,
+                        top_sort,
+                        explicitly_anywhere,
+                    )?);
                 }
                 return self.infer_ambiguous_sorts_portable(
                     &term,
@@ -1213,7 +1217,7 @@ impl Grammar {
     /// scaffolding placeholder (`Placeholder::Scaffolding`) in its signature, a sort that
     /// denotes no set of terms. A production with a parametric origin is read through its
     /// formal signature (`Solver::infer`), so its parse-time instance does not matter.
-    #[cfg(any(test, not(feature = "z3-inference")))]
+    #[cfg(not(feature = "z3-inference"))]
     fn parametric_tree_supported(&self, term: &ParsedTerm) -> bool {
         fn supported<'g>(
             grammar: &'g Grammar,
@@ -1958,11 +1962,15 @@ impl<'a> Solver<'a> {
                 let instance = &self.instances[index];
                 let mut candidates = declared.iter().filter_map(|value| {
                     let mut arguments = BTreeMap::new();
-                    (match_formal(&instance.formal, value, &instance.parameters, &mut arguments)
-                        && admits(instance.slot, value)
-                        && arguments
-                            .iter()
-                            .all(|(parameter, argument)| admits(instance.parameters[parameter], argument)))
+                    (match_formal(
+                        &instance.formal,
+                        value,
+                        &instance.parameters,
+                        &mut arguments,
+                    ) && admits(instance.slot, value)
+                        && arguments.iter().all(|(parameter, argument)| {
+                            admits(instance.parameters[parameter], argument)
+                        }))
                     .then(|| ((*value).clone(), arguments))
                 });
                 match (candidates.next(), candidates.next()) {
@@ -3286,22 +3294,23 @@ mod tests {
         mi8: usize,
         mi16: usize,
         rewrite: usize,
+        rule_content: usize,
     }
 
     /// The shape MINT gives its conversions, over the two declared instances `MInt{8}` and
     /// `MInt{16}`: `{W} MInt{W} ::= Int2MInt(Int)`, whose parameter only its result writes,
     /// `{W} Int ::= MInt2Unsigned(MInt{W})`, whose parameter only its argument writes, the
     /// functions `MInt{8} ::= mi8(Int)` and `MInt{16} ::= mi16(Int)`, the rule grammar's
-    /// `{S} S ::= S "=>" S`, and the semantic casts that record a variable's inferred sort. Each
-    /// parametric production is added at one parse-time instance; inference reads its formal
-    /// signature.
+    /// `{S} S ::= S "=>" S` and `#RuleContent ::= K`, the node a rule's body is parsed at, and
+    /// the semantic casts that record a variable's inferred sort. Each parametric production
+    /// is added at one parse-time instance; inference reads its formal signature.
     fn mint_grammar() -> (Grammar, MintProductions) {
         let mut grammar = Grammar::default();
         let add = |grammar: &mut Grammar,
-                       result: Sort,
-                       items: Vec<Sort>,
-                       label: Label,
-                       origin: Option<(Vec<Sort>, Sort, Vec<Sort>)>| {
+                   result: Sort,
+                   items: Vec<Sort>,
+                   label: Label,
+                   origin: Option<(Vec<Sort>, Sort, Vec<Sort>)>| {
             let index = grammar.productions.len();
             grammar
                 .add(
@@ -3385,7 +3394,20 @@ mod tests {
             Label::new("#KRewrite"),
             Some((vec![s.clone()], s.clone(), vec![s.clone(), s])),
         );
-        for sort in [int, mint("8"), mint("16"), Sort::new("KItem"), Sort::new("K")] {
+        let rule_content = add(
+            &mut grammar,
+            Sort::frontend(FrontendSort::RuleContent),
+            vec![Sort::new("K")],
+            Label::new("#ruleNoConditions"),
+            None,
+        );
+        for sort in [
+            int,
+            mint("8"),
+            mint("16"),
+            Sort::new("KItem"),
+            Sort::new("K"),
+        ] {
             add(
                 &mut grammar,
                 sort.clone(),
@@ -3406,6 +3428,7 @@ mod tests {
             mi8,
             mi16,
             rewrite,
+            rule_content,
         };
         (grammar, productions)
     }
@@ -3423,22 +3446,112 @@ mod tests {
             .collect()
     }
 
-    /// The portable engine's inference of a parametric tree, and, in the z3 build, the check
-    /// that Z3 infers the same tree.
-    fn infer_parametric(grammar: &Grammar, term: ParsedTerm, top: &str) -> ParsedTerm {
-        let top = Sort::new(top);
+    /// The body `lhs => rhs` of a rule, at the node the rule grammar parses a body at.
+    fn rule_body(p: &MintProductions, lhs: ParsedTerm, rhs: ParsedTerm) -> ParsedTerm {
+        production(p.rule_content, vec![production(p.rewrite, vec![lhs, rhs])])
+    }
+
+    /// `term` without the semantic casts whose operand is an instance of a parametric
+    /// production at exactly the cast's sort. Such a cast states the sort its operand has by
+    /// its instantiation, so it bounds nothing: the instance's parameters already record the
+    /// sort, and compilation gives a cast of a non-variable operand no side condition, only
+    /// the sort injection from the operand's sort to the cast's, none when they are equal
+    /// (`resolve_semantic_casts`). The Z3 engine's read-back writes one around every such
+    /// instance outside a cast (`declares_parametric_sort`), the portable engine none.
+    #[cfg(feature = "z3-inference")]
+    fn without_restating_casts(grammar: &Grammar, term: ParsedTerm) -> ParsedTerm {
+        fn instance(sort: &Sort, substitution: &BTreeMap<&Sort, &Sort>) -> Sort {
+            match substitution.get(sort) {
+                Some(value) => (*value).clone(),
+                None => Sort {
+                    name: sort.name.clone(),
+                    parameters: sort
+                        .parameters
+                        .iter()
+                        .map(|parameter| instance(parameter, substitution))
+                        .collect(),
+                },
+            }
+        }
+        match term.into_parts() {
+            ParsedParts::Production {
+                production,
+                children,
+                metadata,
+            } => {
+                let mut children = children
+                    .into_iter()
+                    .map(|child| without_restating_casts(grammar, child))
+                    .collect::<Vec<_>>();
+                let descriptor = &grammar.productions[production];
+                let cast = descriptor.label.as_ref().is_some_and(|label| {
+                    matches!(label.generated(), Some(GeneratedLabel::SemanticCast { .. }))
+                });
+                if cast
+                    && let [
+                        ParsedTerm::InstantiatedProduction {
+                            production: operand,
+                            parameters,
+                            ..
+                        },
+                    ] = children.as_slice()
+                    && let Some(origin) = &grammar.productions[*operand].parametric_origin
+                    && instance(
+                        &origin.result,
+                        &origin.parameters.iter().zip(parameters).collect(),
+                    ) == descriptor.result
+                {
+                    return children.pop().expect("one operand");
+                }
+                ParsedTerm::Production {
+                    production,
+                    children,
+                    metadata,
+                }
+            }
+            ParsedParts::InstantiatedProduction {
+                production,
+                parameters,
+                children,
+                metadata,
+            } => ParsedTerm::InstantiatedProduction {
+                production,
+                parameters,
+                children: children
+                    .into_iter()
+                    .map(|child| without_restating_casts(grammar, child))
+                    .collect(),
+                metadata,
+            },
+            ParsedParts::Term(leaf) => ParsedTerm::Term(leaf),
+            ParsedParts::Ambiguity(alternatives) => ParsedTerm::Ambiguity(
+                alternatives
+                    .into_iter()
+                    .map(|alternative| without_restating_casts(grammar, alternative))
+                    .collect(),
+            ),
+        }
+    }
+
+    /// The portable engine's inference of a parametric tree at `top`, and, in the z3 build,
+    /// the check that Z3 infers the same tree up to casts that restate an instance's sort
+    /// (`without_restating_casts`).
+    fn infer_parametric(grammar: &Grammar, term: ParsedTerm, top: &Sort) -> ParsedTerm {
         let portable = grammar
-            .infer_parametric_sorts_portable(term.clone(), &top, false)
+            .infer_parametric_sorts_portable(term.clone(), top, false)
             .unwrap_or_else(|error| panic!("the portable engine decides {term:?}: {error}"));
         #[cfg(feature = "z3-inference")]
         assert_eq!(
-            grammar.infer_sorts_z3(term.clone(), &top, false).as_ref(),
+            grammar
+                .infer_sorts_z3(term.clone(), top, false)
+                .map(|z3| without_restating_casts(grammar, z3))
+                .as_ref(),
             Ok(&portable),
             "Z3 infers {term:?} as the portable engine does"
         );
         #[cfg(not(feature = "z3-inference"))]
         assert_eq!(
-            grammar.infer_sorts(term, &top, false).as_ref(),
+            grammar.infer_sorts(term, top, false).as_ref(),
             Ok(&portable),
             "the build without Z3 takes the portable decision"
         );
@@ -3447,21 +3560,23 @@ mod tests {
 
     /// `rule mi8(U) => Int2MInt(U)`: the function's declared result `MInt{8}` bounds the
     /// right-hand side, and of the declared instances only `MInt{8}` is at or below it, so
-    /// `Int2MInt`'s width is 8, which only its result sort writes.
+    /// `Int2MInt`'s width is 8, which only its result sort writes. The rewrite is at the sort
+    /// of the term it rewrites, `MInt{8}`.
     #[test]
     fn a_parameter_written_only_in_the_result_takes_the_width_its_context_fixes() {
         let (grammar, p) = mint_grammar();
-        let rule = production(
-            p.rewrite,
-            vec![
-                production(p.mi8, vec![variable("U")]),
-                production(p.int2mint, vec![variable("U")]),
-            ],
+        let rule = rule_body(
+            &p,
+            production(p.mi8, vec![variable("U")]),
+            production(p.int2mint, vec![variable("U")]),
         );
-        let inferred = infer_parametric(&grammar, rule, "K");
+        let inferred = infer_parametric(&grammar, rule, &Sort::frontend(FrontendSort::RuleContent));
         assert_eq!(
             instantiations(&inferred),
-            [(p.int2mint, vec![Sort::new("8")]), (p.rewrite, vec![mint("8")])]
+            [
+                (p.int2mint, vec![Sort::new("8")]),
+                (p.rewrite, vec![mint("8")])
+            ]
         );
     }
 
@@ -3471,17 +3586,19 @@ mod tests {
     fn one_parametric_production_takes_two_widths_in_two_rules() {
         let (grammar, p) = mint_grammar();
         for (function, width) in [(p.mi8, "8"), (p.mi16, "16")] {
-            let rule = production(
-                p.rewrite,
-                vec![
-                    production(function, vec![variable("U")]),
-                    production(p.int2mint, vec![variable("U")]),
-                ],
+            let rule = rule_body(
+                &p,
+                production(function, vec![variable("U")]),
+                production(p.int2mint, vec![variable("U")]),
             );
-            let inferred = infer_parametric(&grammar, rule, "K");
+            let inferred =
+                infer_parametric(&grammar, rule, &Sort::frontend(FrontendSort::RuleContent));
             assert_eq!(
                 instantiations(&inferred),
-                [(p.int2mint, vec![Sort::new(width)]), (p.rewrite, vec![mint(width)])]
+                [
+                    (p.int2mint, vec![Sort::new(width)]),
+                    (p.rewrite, vec![mint(width)])
+                ]
             );
         }
     }
@@ -3497,19 +3614,17 @@ mod tests {
             p.mint2unsigned,
             vec![production(p.mi16, vec![variable("U")])],
         );
-        let inferred = infer_parametric(&grammar, unsigned.clone(), "Int");
+        let inferred = infer_parametric(&grammar, unsigned.clone(), &Sort::new("Int"));
         assert_eq!(
             instantiations(&inferred),
             [(p.mint2unsigned, vec![Sort::new("16")])]
         );
-        let rule = production(
-            p.rewrite,
-            vec![
-                production(p.mi8, vec![variable("U")]),
-                production(p.int2mint, vec![unsigned]),
-            ],
+        let rule = rule_body(
+            &p,
+            production(p.mi8, vec![variable("U")]),
+            production(p.int2mint, vec![unsigned]),
         );
-        let inferred = infer_parametric(&grammar, rule, "K");
+        let inferred = infer_parametric(&grammar, rule, &Sort::frontend(FrontendSort::RuleContent));
         assert_eq!(
             instantiations(&inferred),
             [
