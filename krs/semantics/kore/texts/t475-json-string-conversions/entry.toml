@@ -156,3 +156,6 @@ text = '''Measured (an observation, outside the reason; KCore's kkreg-meas batch
 [[note]]
 implementation = "kcore"
 text = '''KCore's registry (release 7, kkreg-meas, 2026-11-28; row string2json-invalid-json, not yet in kcore/open-points.toml on this branch) departs from the text: kind = "depart", default rest, its text column no-value citing this entry.toml, its llvm column departing with mutant nul-terminated-parse; its differs names a narrower policy (rest only where the part before the first NUL is valid JSON). At a settled entry a departure row stands with no [default] (SCHEMA.md 2.4, "A departure"). KCore's Lean keeps JSON2String and String2JSON library parameters whose value is the interpretation's (BuiltinNames.lean:210-211; Hooks.lean:19-20).'''
+
+[rules]
+sort = ["SortJSON", "SortJSONs"]

@@ -88,9 +88,15 @@ pub(crate) enum FloatPair {
     /// `float-zero-literal-sign`, and possibly one zero under its `rest`.
     ZeroSigns,
     /// One side is an above-range literal, which names no value under `rest`, the decided
-    /// reading of `float-literal-above-range`: no reading separates it from, or identifies it
-    /// with, a value of another stored text.
+    /// reading of `float-literal-above-range`, and the two sides are different values under
+    /// krust's pick `overflow-to-infinity`, which reads such a literal as the infinity of its
+    /// format and sign: only that pick separates them.
     AboveRange,
+    /// One side is an above-range literal, and the two sides are one infinity under
+    /// `overflow-to-infinity`: two above-range literals of one format and sign (`1.0e400` and
+    /// `2.0e400`), or one and the infinity of its format and sign. No reading separates them;
+    /// the pick identifies them.
+    AboveRangeOneInfinity,
 }
 
 impl FloatPair {
@@ -108,7 +114,18 @@ impl FloatPair {
     fn of_classes(left: (FloatLiteralClass, &str), right: (FloatLiteralClass, &str)) -> Self {
         match (left.0, right.0) {
             (FloatLiteralClass::AboveRange { .. }, _) | (_, FloatLiteralClass::AboveRange { .. }) => {
-                Self::AboveRange
+                // The value each side names under `overflow-to-infinity`, as its canonical text:
+                // an above-range side's infinity, and any other side its own value.
+                let overflowed = |(class, text): (FloatLiteralClass, &str)| match class {
+                    FloatLiteralClass::AboveRange { .. } => {
+                        k_rust_domain::float::above_range_overflow_text(text)
+                    }
+                    _ => Some(text.to_owned()),
+                };
+                match (overflowed(left), overflowed(right)) {
+                    (Some(left), Some(right)) if left == right => Self::AboveRangeOneInfinity,
+                    _ => Self::AboveRange,
+                }
             }
             // Two zero tokens of different texts and one format differ only in their sign; the
             // format is the text after the sign.
@@ -126,7 +143,9 @@ impl FloatPair {
         match self {
             Self::Apart => None,
             Self::ZeroSigns => FloatLiteralClass::Zero { negative: false }.point(),
-            Self::AboveRange => FloatLiteralClass::AboveRange { negative: false }.point(),
+            Self::AboveRange | Self::AboveRangeOneInfinity => {
+                FloatLiteralClass::AboveRange { negative: false }.point()
+            }
         }
     }
 }
@@ -208,5 +227,45 @@ mod tests {
         }
         assert_eq!(FloatPair::AboveRange.point(), Some(OpenPoint::FLOAT_LITERAL_ABOVE_RANGE));
         assert_eq!(FloatPair::Apart.point(), None);
+        // Under `overflow-to-infinity` an above-range literal is the infinity of its format and
+        // sign: one value with that infinity and with another such literal of its format and
+        // sign, a different one from every other value.
+        for (left, right) in [
+            ("1.0e400", "2.0e400"),
+            ("1.0e400", "Infinity"),
+            ("-1.0e400", "-Infinity"),
+            ("1.0e39f", "Infinityf"),
+            ("1.0e400p11x5", "Infinityp11x5"),
+        ] {
+            for (left, right) in [(left, right), (right, left)] {
+                assert_eq!(
+                    FloatPair::of_canonical(&canonical(left), &canonical(right)),
+                    FloatPair::AboveRangeOneInfinity,
+                    "{left} {right}"
+                );
+            }
+        }
+        for (left, right) in [
+            ("1.0e400", "-1.0e400"),
+            ("1.0e400", "-Infinity"),
+            ("1.0e400", "Infinityf"),
+            ("1.0e400", "1.0e400f"),
+            ("1.0e400", "1.7976931348623157e308"),
+            ("1.0e400", "2.0"),
+            ("1.0e400", "NaN"),
+            ("-1.0e400", "0.0"),
+        ] {
+            for (left, right) in [(left, right), (right, left)] {
+                assert_eq!(
+                    FloatPair::of_canonical(&canonical(left), &canonical(right)),
+                    FloatPair::AboveRange,
+                    "{left} {right}"
+                );
+            }
+        }
+        assert_eq!(
+            FloatPair::AboveRangeOneInfinity.point(),
+            Some(OpenPoint::FLOAT_LITERAL_ABOVE_RANGE)
+        );
     }
 }

@@ -1,0 +1,13 @@
+[]
+module C652-SETVAR-LHS-NEGATIVE
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  // each constant denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  // no two constants denote one element
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  // r: a /\ not @X => b, the set variable @X free in its left side, under \not
+  axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lbla{}(), \not{SortS{}} (@X:SortS{})), Lblb{}()) []
+endmodule []

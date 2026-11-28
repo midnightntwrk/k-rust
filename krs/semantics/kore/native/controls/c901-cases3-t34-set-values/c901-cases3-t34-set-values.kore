@@ -1,0 +1,32 @@
+[]
+module C901-CASES3-T34-SET-VALUES
+  sort SortS{} []
+  sort SortKItem{} []
+  // C is a Set sort by its sort hook, its element el at KItem; the unit, element and concat keys as kompile writes them
+  hooked-sort SortC{} [concat{}(Lblcat{}()), element{}(Lblel{}()), hook{}("SET.Set"), unit{}(Lblnil{}())]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblr{}(SortC{}) : SortS{} []
+  symbol Lbla{}() : SortKItem{} []
+  symbol Lblb{}() : SortKItem{} []
+  // cat, el and nil are SET.concat, SET.element and SET.unit by their hooks; their names say nothing.
+  // cat carries element{}() as kompile writes it on the library's concatenation
+  hooked-symbol Lblcat{}(SortC{}, SortC{}) : SortC{} [element{}(Lblel{}()), function{}(), hook{}("SET.concat")]
+  hooked-symbol Lblel{}(SortKItem{}) : SortC{} [function{}(), functional{}(), hook{}("SET.element"), total{}()]
+  hooked-symbol Lblnil{}() : SortC{} [function{}(), functional{}(), hook{}("SET.unit"), total{}()]
+  // every el-term, nil, go, every r-term, a and b denote exactly one element; cat has no written
+  // one-value sentence (SET.concat has none where its operands share an item)
+  axiom{R} \exists{R} (Val:SortC{}, \equals{SortC{}, R} (Val:SortC{}, Lblel{}(K0:SortKItem{}))) []
+  axiom{R} \exists{R} (Val:SortC{}, \equals{SortC{}, R} (Val:SortC{}, Lblnil{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblr{}(K0:SortC{}))) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lblb{}())) []
+  // no element is both go and an r-term; a and b are apart
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblr{}(X0:SortC{}))) []
+  axiom{} \not{SortKItem{}} (\and{SortKItem{}} (Lbla{}(), Lblb{}())) []
+  // go steps to r of: b then a; a then b with a unit inside; b alone; the empty set
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblr{}(Lblcat{}(Lblel{}(Lblb{}()), Lblel{}(Lbla{}())))) []
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblr{}(Lblcat{}(Lblel{}(Lbla{}()), Lblcat{}(Lblnil{}(), Lblel{}(Lblb{}()))))) []
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblr{}(Lblel{}(Lblb{}()))) []
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblr{}(Lblnil{}())) []
+endmodule []

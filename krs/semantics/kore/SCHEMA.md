@@ -60,7 +60,7 @@ interpreter = "applied-blocks"     # unsettled case only: the reading kore.k com
 separates = ["undefined-result-does-not-block", "ensures-false-not-applied"]
 
 [[ruling.basis]]                   # at least one; each is a sentence of a text
-source = "manual"                  # manual | tutorial | domains | builtin-module | kore-syntax | prelude | kompiled | matching-logic
+source = "manual"                  # manual | tutorial | domains | builtin-module | kore-syntax | kore-implicits | prelude | kompiled | matching-logic
 locator = "docs/user_manual.md:LINE (K 7.1.337)"
 quote = "the sentence, verbatim"
 
@@ -93,7 +93,7 @@ reason = "Why the result is not the ruling, or no reading."
 | `retro` | top | no | row ids of the retrospective |
 | `rests_on` | top | no | the entries (`kk:<id>`) whose readings the reason uses |
 | `origin` | top | no | text entry: the fixture its K text was copied from |
-| `hook`, `grammar`, `attribute`, `sort` | `[rules]` | no | the constructs the entry rules, each a list of strings spelled as section 2.5 states. Outside the ruling hash (section 6) |
+| `hook`, `grammar`, `validity`, `attribute`, `sort` | `[rules]` | no | the constructs the entry rules, each a list of strings spelled as section 2.5 states. Outside the ruling hash (section 6) |
 | `files` or `declaration` | `[text]` | exactly one | the entry's K text, or a quoted declaration with `source`, `locator`, `quote` |
 | `kompile` | `[text]` | yes | `accepts`, `rejects`, or `not-run` |
 | `frontend`, `frontend_difference` | `[text]` | no | `as-ruled`, `differs` or `manual-silent`: how the sentences kompile writes stand against the manual; `differs` needs `frontend_difference`, a sentence saying where |
@@ -147,8 +147,8 @@ The family is the point the subject asks about, not the construct the text uses 
 
 ### 2.2 Rules on the fields
 
-- **`reason` and `ruling.basis`.** The reason is a derivation from the sentences in `ruling.basis` and from the entries in `rests_on`. It names no backend, no krust, no KCore and no document of an implementation. A `quote` is verbatim, with the file and line in the pinned K release. The sources are K's manual (`manual`), K's tutorial, `k-distribution/k-tutorial/` (`tutorial`), `domains.md` (`domains` for its prose, `builtin-module` for the K text of the builtin modules), the other files of `k-distribution/include/kframework/builtin/` (`builtin-module`, for their prose as for their K text, as `kk:t358-private-makerat` quotes rat.md:85-87; a8, 2026-11-27), `kore-syntax.md` (`kore-syntax`), the KORE prelude (`prelude`), and matching logic where the text defines it (`matching-logic`).
-- **`source = "kompiled"`** names a sentence by its place in `kore.txt`. It supports a statement about what the written KORE sentences mean (`[ruling.kore]`, with `matching-logic` or `kore-syntax` beside it), never a statement about what the K text means: kompile is an implementation, and its output is an observation of one release.
+- **`reason` and `ruling.basis`.** The reason is a derivation from the sentences in `ruling.basis` and from the entries in `rests_on`. It names no backend, no krust, no KCore and no document of an implementation. A `quote` is verbatim, with the file and line in the pinned K release. The sources are K's manual (`manual`), K's tutorial, `k-distribution/k-tutorial/` (`tutorial`), `domains.md` (`domains` for its prose, `builtin-module` for the K text of the builtin modules), the other files of `k-distribution/include/kframework/builtin/` (`builtin-module`, for their prose as for their K text, as `kk:t358-private-makerat` quotes rat.md:85-87; a8, 2026-11-27), `kore-syntax.md` (`kore-syntax`), `kore-implicits.md`, beside it in the same docs directory, which states the sort signatures of KORE's connectives (`kore-implicits`; KRS and a8), the KORE prelude (`prelude`), and matching logic where the text defines it (`matching-logic`).
+- **`source = "kompiled"`** names a sentence by its place in `kore.txt`. It supports a statement about what the written KORE sentences mean (`[ruling.kore]`, with `matching-logic`, `kore-syntax` or `kore-implicits` beside it; the last states the sort signatures of the connectives a written sentence uses), never a statement about what the K text means: kompile is an implementation, and its output is an observation of one release.
 - **`rests_on`.** A case rests on several readings at once (strict evaluation, when a rule applies, what a priority does). Those readings are text entries, and a case cites them instead of restating them. A `settled` entry rests only on `settled` entries. An entry that rests on an `unsettled` entry is `unsettled`, and its readings are named after that entry's. The one exception is a settled entry whose written KORE turns on an unsettled entry's open point (section 2.3, "Which end" and "The open set of a text with no end"): the entry rests on that entry at the KORE level only, its open set names it (its open `[ruling.kore].end`, or at a text with no end its `[ruling.kore].open`), and `[ruling]`, K's text's ruling, does not rest on it.
 - **`[ruling.kore].rests_on`.** The same test at the KORE level: where the entry states it, it lists the entries whose readings `[ruling.kore]`'s statement and end use, each once, by full id, among those of `rests_on`, which also holds the entries `[ruling]` uses. It is what "Which end" (section 2.3) reads to tell whether the KORE derivation uses an unsettled reading; where it is absent, `rests_on` stands in for it. It is part of `[ruling]`, so inside the ruling hash (section 6).
 - **`unsettled`.** Where the text is silent, the entry has no answer of its own and at least two readings. Each reading has a name, a statement, an answer and a consequence; a reading alias has them through its target (section 2.4, "A reading alias"). A reading without a single ground answer carries `answer` in prose instead of `finals`. Implementation-only alternatives live in the registry (`kcore/open-points.toml` rows, KCore's) and in `kore.k` mutants, not in the catalogue's readings (DECISIONS.md, `draft-personal/k-semantics-core-2026-11/`, "Readings need evidence (owner, 2026-11-28)").
@@ -328,12 +328,13 @@ reason     = "<KCore's reason>"
 ### 2.5 What an entry rules, `[rules]`
 
 The universe ledger (`n1/README.md`) counts a KORE construct as covered only when an entry rules it: a sentence of the entry's ruling states what the construct means, or what a text holding it is (owner and k-rust-a8, 2026-11-28).
-An entry names those constructs in a top-level `[rules]` table, one list of strings per kind of construct; a kind the entry rules none of is left out.
+An entry names those constructs in a top-level `[rules]` table, one list of strings per kind of construct; a kind the entry rules none of is left out. The table is the last of `entry.toml`, after every other table, so adding or changing a claim moves no line that another file cites by number (`kcore/open-points.toml` and k-rust's sources cite entry lines).
 
 ```toml
 [rules]
 hook = ["INT.Int", "STRING.String"]
 grammar = ['\iff', '\t', '<string-literal>']
+validity = ['definition 3 unique', 'pattern 1b']
 attribute = ["priority"]
 sort = ["SortK"]
 ```
@@ -341,6 +342,7 @@ sort = ["SortK"]
 Each value is spelled exactly as the ledger row's key is, so the ledger joins it by whole-value equality and translates nothing. The spelling is KORE's throughout:
 - `hook`: the hook's name as a `hook{}("H")` attribute writes it, `"INT.add"`.
 - `grammar`: the construct as `kore-syntax.md` (K 7.1.337) spells it. That is the keyword of a form that has one (`'\iff'`, `'\dv'`, `'claim'`, `'hooked-sort'`, an escape sequence as its table writes it, `'\xhh'`, a comment's opening, `'//'` or `'/*'`), else the nonterminal the form is (`'<element-variable>'`, `'<application-pattern>'`, `'<string-literal>'`, `'<attributes>'`, `'<definition>'`, `'<module>'`, `'<char>'` for the class of a string literal's characters), and `'sort constructor'` for a sort constructor applied to its parameters (`kore-syntax.md:142`). Each grammar row's `name` in `n1/ROWS.toml` is the list of values. A literal string (single quotes) keeps a backslash as written.
+- `validity`: a condition of a valid definition or pattern (`kore-syntax.md:303-331`), by the validity row's `name` in `n1/ROWS.toml`: `definition` or `pattern` (the list the condition is in, `kore-syntax.md:303-318` or `:325-331`), a space, and the condition's list number with its letter where it has one, `'definition 1a'`, `'definition 5'`, `'pattern 4'`. Definition condition 3 has no letters and the ledger splits it in two, so its parts add a word after a space: `'definition 3 unique'` (no sort, symbol or alias declared twice) and `'definition 3 categories'` (no name shared between categories).
 - `attribute`: the attribute key as the compiled KORE writes it, `"priority"`, `"freshGenerator"`.
 - `sort`: the sort's KORE name, `"SortInt"`, `"SortKItem"`.
 

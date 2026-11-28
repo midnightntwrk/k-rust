@@ -73,8 +73,6 @@ pub const BN128_OFF_DOMAIN: &str = "bn128-off-domain";
 pub const MINT_SORT_WITHOUT_WIDTH: &str = "mint-sort-without-width";
 /// The chosen class `float-destination`.
 pub const FLOAT_DESTINATION: &str = "float-destination";
-/// The chosen class `nan-sign`.
-pub const NAN_SIGN: &str = "nan-sign";
 /// The case of `STRING.base2string`'s letter digits, the row of the chosen class `letter-case`
 /// (kk:t466-string-int-conversions-off-syntax, point base2string-letter-case).
 pub const BASE2STRING_LETTER_CASE: &str = "base2string-letter-case";
@@ -154,10 +152,6 @@ pub const PENDING_ROWS: &[PendingRow] = &[
     PendingRow {
         name: FLOAT_DESTINATION,
         point: "the result format of a Float operation over a binary32 and a binary64 operand",
-    },
-    PendingRow {
-        name: NAN_SIGN,
-        point: "the sign bit signFloat gives of a NaN",
     },
     PendingRow {
         name: SIGNED_ZERO,
@@ -277,13 +271,13 @@ pub fn is_frontend_row(name: &str) -> bool {
 
 /// The row a recorded implementation-chosen value of class `class` at `hook` names: a class
 /// names its own row, except `order` and `item` (collection-member-order), `letter-case`
-/// (base2string-letter-case) and `outside-domain`, whose row is the hook's. `None` for an `outside-domain` value of a hook the shared set has no
-/// row for: a hook a definition's own table serves outside krust's default table.
+/// (base2string-letter-case) and `outside-domain`, whose row is the hook's. `None` for an
+/// `outside-domain` value of a hook the shared set has no row for: a hook a definition's own
+/// table serves outside krust's default table.
 pub fn chosen_row(hook: &str, class: ChosenClass) -> Option<&'static str> {
     Some(match class {
         ChosenClass::Order | ChosenClass::Item => "collection-member-order",
         ChosenClass::FloatDestination => FLOAT_DESTINATION,
-        ChosenClass::NanSign => NAN_SIGN,
         ChosenClass::LetterCase => BASE2STRING_LETTER_CASE,
         ChosenClass::SignedZero => SIGNED_ZERO,
         ChosenClass::FreshName => FRESH_NAME,
@@ -427,7 +421,6 @@ mod tests {
             ChosenClass::Order,
             ChosenClass::Item,
             ChosenClass::FloatDestination,
-            ChosenClass::NanSign,
             ChosenClass::LetterCase,
             ChosenClass::SignedZero,
             ChosenClass::FreshName,
@@ -483,17 +476,11 @@ mod tests {
             );
         }
         // The points of kk:t143-float-special-operands are registry readings, no class: no
-        // site classifies these hooks outside-domain, and nan-sign and signed-zero name their
-        // own rows at every hook.
-        for hook in ["FLOAT.abs", "FLOAT.neg", "FLOAT.floor", "FLOAT.div"] {
+        // site classifies these hooks outside-domain, and signed-zero names its own row at
+        // every hook. (`signFloat` of a NaN is no class either: the registry reading
+        // float-nan-literal-identity.)
+        for hook in ["FLOAT.abs", "FLOAT.neg", "FLOAT.floor", "FLOAT.div", "FLOAT.sign"] {
             assert_eq!(chosen_row(hook, ChosenClass::OutsideDomain), None, "{hook}");
-        }
-        for hook in ["FLOAT.abs", "FLOAT.neg"] {
-            assert_eq!(
-                chosen_row(hook, ChosenClass::NanSign),
-                Some(NAN_SIGN),
-                "{hook}"
-            );
         }
         assert_eq!(
             chosen_row("FLOAT.sub", ChosenClass::SignedZero),
@@ -579,6 +566,20 @@ mod tests {
             readings_tsv_problems("x\tfloat-to-int-non-finite\tunspecified\n"),
             Vec::<String>::new()
         );
+        // krust's own pick sign-kept at float-nan-sign-after-negation; a name that is neither a
+        // reading of the entry nor one of krust's own picks there is no recordable name.
+        assert_eq!(
+            readings_tsv_problems("x\tfloat-nan-sign-after-negation\tsign-kept\n"),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            readings_tsv_problems("x\tfloat-nan-sign-after-negation\tsign-flips\n"),
+            vec![
+                "line 1: sign-flips is no reading of float-nan-sign-after-negation \
+                 (kk:t143-float-special-operands)"
+                    .to_owned()
+            ]
+        );
         assert_eq!(
             readings_tsv_problems("x\tlist-off-range\tunspecified\n"),
             vec![
@@ -591,8 +592,8 @@ mod tests {
             vec!["line 1: no-such-row names no registry row".to_owned()]
         );
         assert_eq!(
-            readings_tsv_problems("x\tnan-sign\tsome-value\n"),
-            vec!["line 1: nan-sign is a pending row, which no run reads".to_owned()]
+            readings_tsv_problems("x\tsigned-zero\tsome-value\n"),
+            vec!["line 1: signed-zero is a pending row, which no run reads".to_owned()]
         );
         assert_eq!(
             readings_tsv_problems("x\tlist-off-range\tresidue\n"),

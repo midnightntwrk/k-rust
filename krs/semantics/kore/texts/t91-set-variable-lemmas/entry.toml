@@ -123,3 +123,6 @@ contains = "Lbl'Unds'in'Unds'keys'LParUndsRParUnds'MAP'Unds'Bool'Unds'KItem'Unds
 [[observe]]
 file = "kore.txt"
 contains = "simplification{}(\"\")"
+
+[rules]
+grammar = ['<set-variable>']

@@ -1,0 +1,29 @@
+[]
+module C625-KEQ-K-SORT-HOOK
+  sort SortS{} []
+  // K and KItem, by the names t405 [ruling.kore] (2) gives them, here written with K's sort hooks
+  hooked-sort SortK{} [hook{}("K.K")]
+  hooked-sort SortKItem{} [hook{}("K.KItem")]
+  // N is Int's domain and B Bool's, by their sort hooks; their names say nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortB{}) : SortS{} []
+  // a K sequence: an item before a sequence, and the empty one
+  symbol kseq{}(SortKItem{}, SortK{}) : SortK{} []
+  symbol dotk{}() : SortK{} []
+  // k makes an item of an Int, a constructor of the text's own at KItem
+  symbol Lblk{}(SortN{}) : SortKItem{} []
+  // eqk is KEQUAL.eq by its hook, at (K, K) : B
+  hooked-symbol Lbleqk{}(SortK{}, SortK{}) : SortB{} [function{}(), total{}(), hook{}("KEQUAL.eq")]
+  // go, every c-term, every kseq-term, dotk and every k-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortB{}))) []
+  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, kseq{}(K0:SortKItem{}, K1:SortK{}))) []
+  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, dotk{}())) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lblk{}(K0:SortN{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortB{}))) []
+  // go steps to c(eqk([k(7)], [k(07)])), two spellings of one integer under k
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbleqk{}(kseq{}(Lblk{}(\dv{SortN{}}("7")), dotk{}()), kseq{}(Lblk{}(\dv{SortN{}}("07")), dotk{}())))) []
+endmodule []

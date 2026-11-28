@@ -1,0 +1,29 @@
+# The end the native kore.k must give the control c800-minthooks-getmint-host (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from
+# this file.
+module = "C800-MINTHOOKS-GETMINT-HOST"
+argument = '''
+The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), M{W} with
+hook{}("MINT.MInt") at one parameter and a plain sort 64; a plain sort E with BE declared with the
+symbol attribute of K's BE; i2b and gm declared with the hooks BYTES.int2bytes and getMInt, gm at
+(B, M{64}) : M{64}, an instance of K's {Width} declaration (domains.md:2119;
+kk:t454-sort-parametric-hook-signature, per instance); the one-value axioms of go, every c-term and
+BE; go and c apart; and the one rewrite axiom go => c(gm(i2b(3, 6382179, BE), 1p64)). The run
+starts at go.
+The values. 6382179 is 97 * 2^16 + 98 * 2^8 + 99, so i2b(3, 6382179, BE) is the three bytes 97, 98,
+99, most significant first (kk:t180-int2bytes-length (2)). 1p64 is in range under both readings of
+a literal's value (kk:t427-mint-literal-width (2)): the machine integer of 64 bits whose unsigned
+and signed values are 1.
+- gm at index 1p64: its top bit is 0, so the unsigned and the signed reading of the index agree
+  (kk:t538-bytes-mint-signedness (3)): getMInt is the Int lookup at 1, a valid index of 3 bytes
+  (kk:t177-bytes-valid-index), and its value is the byte there, 98, as the MInt{64} the
+  declaration gives (2119, t538 (3)): 98p64, the host's getMInt.
+So go steps to c(98p64), which no rule rewrites (kk:t06-final-configuration).
+What this control tells. kore.k applies the host's BYTES.getMInt inside the Int lookup's domain
+(bMIntCall) and reads its MInt back at the argument's width; before KDMINTHOOKS the same run answered
+KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-GETMINT.
+'''
+
+[[end]]
+finals = ['Lblc{}(\dv{SortM{Sort64{}}}("98p64"))']

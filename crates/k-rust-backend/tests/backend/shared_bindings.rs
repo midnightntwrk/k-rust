@@ -272,7 +272,7 @@ fn a_binding_used_twice_at_a_constructor_without_a_one_value_sentence_reads_one_
 
     let scope = ReadingScope::enter(ReadingMode::Default);
     let (step, reached) = step_from(&definition, "f{}(c{}())");
-    assert_eq!(reached, [both.clone()], "{step:#?}");
+    assert_eq!(reached, std::slice::from_ref(&both), "{step:#?}");
     let result = simplify(&definition, &input, SimplificationOptions::default())
         .expect("the equation applies");
     assert_eq!(result.term, both, "{result:#?}");
@@ -326,7 +326,7 @@ fn a_binding_used_twice_at_a_constructor_without_a_one_value_sentence_reads_one_
     let both = internal_term(&definition, "pair{}(c{}(), c{}())");
     let scope = ReadingScope::enter(ReadingMode::Strict);
     let (step, reached) = step_from(&definition, "f{}(c{}())");
-    assert_eq!(reached, [both.clone()], "{step:#?}");
+    assert_eq!(reached, std::slice::from_ref(&both), "{step:#?}");
     let result = simplify(
         &definition,
         &internal_term(&definition, "hc{}(c{}())"),

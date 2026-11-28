@@ -1,0 +1,203 @@
+id = "t771-io-world-hooks"
+kind = "text"
+family = "kequal"
+subject = "The seventeen I/O operations of K-IO whose results depend on the world they act on: #open, #tell, #seek, #seekEnd, #getc, #read, #putc, #write, #close, #lock, #unlock, #accept, #shutdownWrite, #time, #system, #mkstemp and #remove, each function and impure, #remove alone also total. What K's text states of their values (the sort, the cases of success and failure, the error forms, .K on success where stated, #EOF and the empty string at end of file, the bound on #read's length) and what it leaves to the world (the file system, the offset and contents of a file, the clock, the shell, the network); at a zero or negative length, a character that is no character, two names of one errno, and two occurrences of one application. #remove alone is total and is ruled here as a hook; whether the other sixteen have a value at an argument is kk:t787-io-world-results's."
+rests_on = ["kk:t770-io-result-error-sorts", "kk:t296-total-silent-hook", "kk:t14-total-no-equation", "kk:t524-io-log-string", "kk:t140-float-ieee-references", "kk:t30-hooks-strict"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:2554 (K 7.1.337)", quote = '''  syntax IOString ::= "#read" "(" fd: Int "," length: Int ")"    [function, hook(IO.read), impure]''' }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["IO.remove"]
+statement = """(1) What holds of all seventeen. Each is declared function, so in each model an application has at most one value, and every occurrence of one application at one argument denotes the same: two occurrences of #getc(F), or of #time(), are one value or both none. No sentence names the element an application is, so it may differ from one model to another; it never differs between occurrences in one model. A model is not a run, and a run's reading of the world fixes no element of the theory. K's text states each operation's result in terms of the world it acts on and names no element of the theory that an application is: at every argument of every one of them, which case of its sentence holds (success or failure, end of file or not) and the value in that case where the world gives it (a descriptor, an offset, the characters read, the time, a command's output) are unstated. Only #remove is declared total, and of the seventeen hooks this entry rules #remove's alone. Whether an application of one of the other sixteen has a value at all is kk:t468-rand-uuid-results's point (a value or none at each application) at those hooks, which kk:t787-io-world-results states with t468's readings; what is stated of them below (the sort, and the values their sentences state under the case each names) holds under each of those readings, where the application has a value.
+(2) Failure. Where an operation whose result sort admits an IOError (IOInt, IOString, IOFile, K, KItem) fails, its result is an IOError for the errno the underlying call returns: the constructor named after that errno where K names it, #unknownIOError(n) with the errno's integer n where it does not. Which constructor is returned where one errno has two of K's names (EAGAIN and EWOULDBLOCK) is unstated. #time is declared at Int, which has no IOError, and no sentence names its result where the clock cannot be read.
+(3) Per operation, what the sentences fix.
+  - #open(P, M) is an IOInt: the file descriptor opened, or an error; M is an fopen mode. #open(P) is #open(P, "r+").
+  - #tell(F) is an IOInt: the current offset in the file.
+  - #seek(F, I) and #seekEnd(F, I) are of sort K and set the file's offset, from its start and from its end; no value on success is stated.
+  - #getc(F) is an IOInt: a single character read from the file, or #EOF at end of file. Which integer stands for a character is unstated.
+  - #read(F, N) is an IOString: the characters read, at most N of them and possibly fewer, the empty string at end of file. At N = 0 a String result is the empty string. At a negative N no string has at most N characters, and the value is unstated.
+  - #putc(F, C), #write(F, S) and #close(F) are of sort K, and each is .K where it succeeds. Which integers C are characters is unstated.
+  - #lock(F, E), #unlock(F, E) and #shutdownWrite(F) are of sort K; no value is stated.
+  - #accept(F) is an IOInt; no value is stated beyond its sort.
+  - #time() is an Int: the current time in seconds since midnight UTC on January 1, 1970, a reading of the clock. Whether it has a value is kk:t787-io-world-results's point.
+  - #system(C) is a KItem; no value is stated. #systemResult is declared beside it, and no sentence says that #system's value is one.
+  - #mkstemp(T) is an IOFile: a temporary file, opened; no value is stated beyond its sort, and no sentence says that it is a #tempFile.
+  - #remove(P) is total: at every string P it has exactly one value, which is .K (success) or an IOError (failure), and no sentence names which: one unnamed value of those."""
+points = [
+  { at = "#open(\"f\")", value = "the value of #open(\"f\", \"r+\"), by the library rule" },
+  { at = "#open(\"f\", \"r\"), #tell(3)", value = "where each has a value (kk:t787-io-world-results), unstated: an Int (a descriptor, an offset) or an IOError, as the world gives" },
+  { at = "#accept(3)", value = "where it has a value, unstated: an IOInt" },
+  { at = "#seek(3, 0), #seekEnd(3, 0), #lock(3, 10), #unlock(3, 10), #shutdownWrite(3)", value = "where each has a value, unstated: no value is stated" },
+  { at = "#getc(3) at end of file", value = "#EOF" },
+  { at = "#getc(3) elsewhere", value = "where it has a value, unstated: an Int that stands for the character read, or an IOError" },
+  { at = "#read(3, 4)", value = "where it has a value, unstated: a String of at most 4 characters (\"\" at end of file), or an IOError" },
+  { at = "#read(3, 0)", value = "where it has a value, unstated whether a String or an IOError; where a String, \"\"" },
+  { at = "#read(3, -1)", value = "unstated" },
+  { at = "#putc(3, 97), #write(3, \"a\"), #close(3)", value = ".K where the operation succeeds; whether it does is unstated" },
+  { at = "#putc(3, -1), #putc(3, 1114112)", value = "unstated" },
+  { at = "#time()", value = "where it has a value, unstated: an Int, the clock's" },
+  { at = "#time() ==Int #time()", value = "true where #time() has a value; never false" },
+  { at = "#system(\"true\"), #mkstemp(\"kXXXXXX\")", value = "where each has a value, unstated: a KItem, an IOFile" },
+  { at = "#remove(\"f\"), #remove(\"\")", value = "unstated: exactly one value each, .K or an IOError, not named" },
+  { at = "a failing operation whose errno K does not name, of integer n", value = "#unknownIOError(n)" },
+  { at = "a failing operation whose errno is named both EAGAIN and EWOULDBLOCK", value = "#EAGAIN or #EWOULDBLOCK, which one unstated" },
+]
+reason = '''
+A bare line number is a line of domains.md; "manual" is user_manual.md.
+(1) The declarations. Each of the seventeen carries function, impure and its hook (2524, 2538-2540, 2553-2554, 2563-2564, 2572, 2584-2585, 2598-2599, 2608, 2635, 2646, 2657); #remove alone also carries total (2657). function means that "evaluation of that symbol will result in at most one return value" (manual:540-544). A symbol is interpreted in a model as a function of its arguments (introduction-to-matching-logic.tex:704-713), so every occurrence of one application at one argument denotes the one set the interpretation gives there: #time() ==Int #time() is true where #time() has a value and, an application at an argument with no value having none (kk:t30-hooks-strict), has none otherwise; it is never false. impure is described by no sentence read (kk:t524-io-log-string (4)) and states no value.
+(2) The world. "Concrete execution in K supports I/O operations. This functionality is not supported during symbolic execution, because symbolic execution must exist completely free of side-effects, and I/O is an irreducible type of side effect" (2402-2404). Each operation's sentence says what it does to, or reads from, something outside the text: a file and its offset (2518-2520, 2531-2535, 2545-2550, 2559-2560, 2569, 2577-2581), a socket (2590-2595), the clock (2604-2605), the shell, "logic that happens outside its process" (2628-2632), the file system (2641-2643, 2653-2654). None names the element an application is. So what the sentences fix is the result's sort and its cases; which case holds at an application, and a value the world supplies, are no sentence's (kk:t140-float-ieee-references (7): a value is stated by an operation's own sentence). A run in which successive applications of #getc at one descriptor read successive characters, as the library's own stdinGetc rule uses #getc (2725-2733), describes the side effect 2402-2404 sets outside what is reasoned about; by (1) it lifts no bound: in a model, those occurrences denote one set. No sentence names the element, so it may differ from one model to another, never between occurrences in one model; a model is not a run.
+(3) Failure. "I/O operations generally return either their result, or an `IOError` term corresponding to the `errno` returned by the underlying system call" (2413-2414). Of the errors: the constructors "correspond to possible values for `errno`", and "If the `errno` returned is not one of the below errnos known to K, `#unknownIOError` is returned along with the integer errno value" (2425-2428; kk:t770-io-result-error-sorts (2), (3)). So a failing operation's result is the IOError of its errno, #unknownIOError(n) for an errno n K does not name. "generally" is read as making room for the exceptions the operations' own declarations and sentences state: #EOF and #read's empty string at end of file, which are no errno, and #time, declared at Int (2608), whose result cannot be an IOError; it is the step of (3) most open to reversal, and read as leaving some unnamed operations out, those operations' failure results would be unstated, which changes no point above but (2)'s IOError form. K declares #EAGAIN and #EWOULDBLOCK as two constructors (2435, 2470), two elements (kk:t770-io-result-error-sorts (2)); no sentence says which is returned for an errno that has both names.
+(4) #open. "An optional mode indicates the file open mode, which can have any value allowed by the `fopen` function in C. The returned value is the file descriptor that was opened, or an error" (2518-2520); #open is declared at IOInt (2523-2524). The library rule #open(S:String) => #open(S:String, "r+") (2526) states the one-argument form's value as the two-argument form's; #open(path) carries no hook and is not one of this entry's seventeen.
+(5) #tell, #seek and #seekEnd. "You can get the current offset in a file using `#tell`" (2531): an IOInt (2538). #seek and #seekEnd "seek to a particular offset" and are implemented with lseek's SEEK_SET and SEEK_END whence (2531-2535): an effect on the offset. They are of sort K (2539-2540), and no sentence names a value of either.
+(6) #getc and #read. "You can read a single character from a file using `#getc`. `#EOF` is returned if you are at end-of-fie" (2545-2546), at IOInt (2553). So at end of file #getc(F) is #EOF; elsewhere it is the character read, as an Int, or an error ((3)), and no sentence says which integer stands for a character. "You can also read up to `length` characters in a file using `#read`. The resulting read characters are returned, which may be fewer characters than requested. A string of zero length being returned indicates end-of-file" (2548-2550), at IOString (2554). So a String result has at most N characters, and at end of file it is the empty string. At N = 0 the only string of at most 0 characters is the empty string; the next sentence says what an empty result indicates, and names no other value, so a String result at N = 0 is the empty string. At a negative N no string has at most N characters; no sentence names a value, and the text is silent there.
+(7) .K on success. "You can write a single character to a file using `#putc`. You can also write a string to a file using `#write`. The returned value on success is `.K`" (2559-2560), and of #close "The returned value on success is `.K`" (2569): each at sort K (2563-2564, 2572). Success is the world's ((2)). Which integers #putc's value argument may be as characters is not said.
+(8) No value stated. #lock and #unlock lock or unlock "parts of a file", from its start for endIndex bytes (2577-2581); #accept accepts a connection on a socket and #shutdownWrite shuts down a socket's write end (2590-2591). Their paragraphs state what they do and no value, on success or failure, beyond the sorts K and IOInt (2584-2585, 2598-2599) and (3)'s error form. An operation's value is stated only by its own sentence ((2)), so the .K stated for #putc, #write, #close and #remove does not reach them.
+(9) #time. "You can get the current time in seconds since midnight UTC on January 1, 1970 using `#time`" (2604-2605), at Int (2608). The sentence names a reading of the clock, a quantity of the world, and no integer. Nor does it state that #time() has a value as an element of the theory: it says what a run can obtain from the clock, and names no element. With function and no total, #time() has at most one value ((1)); whether it has one is kk:t787-io-world-results's point.
+(10) #system and #mkstemp. "You can execute a command using the shell using the `#system` operator" (2628), at KItem (2635). The next production, #systemResult with an Int and two Strings commented as exit code, stdout and stderr (2636), stands in the same syntax block; no sentence says that #system's value is a #systemResult, and a comment beside a production is no sentence of what another production gives. "You can get a temporary file and open it atomically using the `#mkstemp` operator. The resulting file will be closed and deleted when K rewriting ends" (2641-2642), at IOFile (2646), whose constructors are #tempFile(path, fd) and the IOErrors (2647-2648; kk:t770-io-result-error-sorts (3)); no sentence says which element of IOFile the value is. This is the step of the entry most open to reversal: read as stating them, #system's value on success would be #systemResult(code, out, err) and #mkstemp's #tempFile(path, fd), with the parts the world's.
+(11) #remove. "You can delete a file using its absolute or relative path using the `#remove` operator. It returns `.K` on success or an `IOError` on failure" (2653-2654); #remove is function and total, at sort K (2657), so it has exactly one value at every string (manual:546-551; kk:t296-total-silent-hook (1), (3)). Success and failure are the two cases an application has, so that value is .K or an IOError; which one is the world's, and the sentence does not name it. #remove(P) is one value of those two kinds that no sentence names (kk:t296-total-silent-hook (3), kk:t14-total-no-equation's shape): settled, with no reading.
+(12) The references. Four sentences name things outside K's text: the design "is based on the POSIX standard, for the most part. For example, the `#read` K function maps to the `read` POSIX function" (2408-2409); #seek and #seekEnd are "implemented via a call to `lseek`" (2532-2534); #open's mode can have "any value allowed by the `fopen` function in C" (2518-2519); "see `man mkstemp`" for #mkstemp's argument (2643). None states an operation's value as an external function's result (SCHEMA.md 2.2, "A value stated by reference"). The first names a standard as the basis of the design, "for the most part", and #read's correspondence to read: read's result is a count of bytes, #read's a string, so it says which call #read is built on, not that its value is that call's result. The second says how #seek moves the offset, an effect; lseek's result, an offset, is not said to be #seek's value, which is of sort K. The third and fourth say which arguments are admitted or where they are described; at every argument the value is the world's ((2)). So no point above rests on POSIX, C or a manual page. Read as a reference, the first would make #read's value by reference to POSIX's read, which this entry has not read; it is reversible on that ground.
+(13) What is not ruled here. Whether an application of one of the sixteen operations that are not total has a value at all, where the world gives it none or at an argument no sentence describes, is kk:t468-rand-uuid-results's point, which it rules for randInt, srandInt and newUUID and kk:t787-io-world-results states for these sixteen with t468's readings; this entry takes no reading of it and of the seventeen hooks rules #remove's alone. #open(path), #stdin, #stdout, #stderr and the IOError constructors are no hooks. IO.log, IO.logString and IO.traceTerm are kk:t740-io-logtofile-trace-unit's and kk:t524-io-log-string's. An application at an argument that has no value is kk:t30-hooks-strict's point. Read: domains.md 2399-2706 and 2715-2866 (the stream modules); user_manual.md 536-551.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2402-2404 (K 7.1.337)"
+quote = "Concrete execution in K supports I/O operations. This functionality is not supported during symbolic execution, because symbolic execution must exist completely free of side-effects, and I/O is an irreducible type of side effect."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2408-2414 (K 7.1.337)"
+quote = "The design of these I/O operations is based on the POSIX standard, for the most part. For example, the `#read` K function maps to the `read` POSIX function. We do not at this time have a higher-level API for I/O, but this may be implemented at some point in the future. I/O operations generally return either their result, or an `IOError` term corresponding to the `errno` returned by the underlying system call."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2425-2428 (K 7.1.337)"
+quote = "Aside from EOF, which is returned by `#getc` if the file is at end-of-file, all of the below I/O errors correspond to possible values for `errno` after calling a library function. If the `errno` returned is not one of the below errnos known to K, `#unknownIOError` is returned along with the integer errno value."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2518-2520 (K 7.1.337)"
+quote = "You can open a file in K using `#open`. An optional mode indicates the file open mode, which can have any value allowed by the `fopen` function in C. The returned value is the file descriptor that was opened, or an error."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2523-2526 (K 7.1.337)"
+quote = '''syntax IOInt ::= "#open" "(" path: String ")" [function] | "#open" "(" path: String "," mode: String ")" [function, hook(IO.open), impure] rule #open(S:String) => #open(S:String, "r+")'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2531-2535 (K 7.1.337)"
+quote = "You can get the current offset in a file using `#tell`. You can also seek to a particular offset using `#seek` or `#seekEnd`. `#seek` is implemented via a call to `lseek` with the `SEEK_SET` whence. `#seekEnd` is implemented via a call to `lseek` with the `SEEK_END` whence. You can emulate the `SEEK_CUR` whence by means of `#seek(FD, #tell(FD) +Int Offset)`."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2538-2540 (K 7.1.337)"
+quote = '''syntax IOInt ::= "#tell" "(" fd: Int ")" [function, hook(IO.tell), impure] syntax K ::= "#seek" "(" fd: Int "," index: Int ")" [function, hook(IO.seek), impure] | "#seekEnd" "(" fd: Int "," fromEnd: Int ")" [function, hook(IO.seekEnd), impure]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2545-2550 (K 7.1.337)"
+quote = "You can read a single character from a file using `#getc`. `#EOF` is returned if you are at end-of-fie. You can also read up to `length` characters in a file using `#read`. The resulting read characters are returned, which may be fewer characters than requested. A string of zero length being returned indicates end-of-file."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2553-2554 (K 7.1.337)"
+quote = '''syntax IOInt ::= "#getc" "(" fd: Int ")" [function, hook(IO.getc), impure] syntax IOString ::= "#read" "(" fd: Int "," length: Int ")" [function, hook(IO.read), impure]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2559-2560 (K 7.1.337)"
+quote = "You can write a single character to a file using `#putc`. You can also write a string to a file using `#write`. The returned value on success is `.K`."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2563-2564 (K 7.1.337)"
+quote = '''syntax K ::= "#putc" "(" fd: Int "," value: Int ")" [function, hook(IO.putc), impure] | "#write" "(" fd: Int "," value: String ")" [function, hook(IO.write), impure]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2569 (K 7.1.337)"
+quote = "You can close a file using `#close`. The returned value on success is `.K`."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2572 (K 7.1.337)"
+quote = '''syntax K ::= "#close" "(" fd: Int ")" [function, hook(IO.close), impure]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2577-2581 (K 7.1.337)"
+quote = "You can lock or unlock parts of a file using the `#lock` and `#unlock` functions. The lock starts at the beginning of the file and continues for `endIndex` bytes. Note that Unix systems do not actually prevent locked files from being read and modified; you will have to lock both sides of a concurrent access to guarantee exclusivity."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2584-2585 (K 7.1.337)"
+quote = '''syntax K ::= "#lock" "(" fd: Int "," endIndex: Int ")" [function, hook(IO.lock), impure] | "#unlock" "(" fd: Int "," endIndex: Int ")" [function, hook(IO.unlock), impure]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2590-2595 (K 7.1.337)"
+quote = "You can accept a connection on a socket using `#accept`, or shut down the write end of a socket with `#shutdownWrite`. Note that facility is not provided for opening, binding, and listening on sockets. These functions are implemented in order to support creating stateful request/response servers where the request loop is implemented using rewriting in K, but the connection initialization is written in native code and linked into the LLVM backend."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2598-2599 (K 7.1.337)"
+quote = '''syntax IOInt ::= "#accept" "(" fd: Int ")" [function, hook(IO.accept), impure] syntax K ::= "#shutdownWrite" "(" fd: Int ")" [function, hook(IO.shutdownWrite), impure]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2604-2605 (K 7.1.337)"
+quote = "You can get the current time in seconds since midnight UTC on January 1, 1970 using `#time`."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2608 (K 7.1.337)"
+quote = '''syntax Int ::= "#time" "(" ")" [function, hook(IO.time), impure]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2628-2632 (K 7.1.337)"
+quote = "You can execute a command using the shell using the `#system` operator. Care must be taken to sanitize inputs to this function or security issues may result. Note that K has no facility for reasoning about logic that happens outside its process, so any functionality that you wish to be able to formally reason about in K should not be implemented via the `#system` operator."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2635-2636 (K 7.1.337)"
+quote = '''syntax KItem ::= #system ( String ) [function, hook(IO.system), impure] | "#systemResult" "(" Int /* exit code */ "," String /* stdout */ "," String /* stderr */ ")" [symbol(#systemResult)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2641-2643 (K 7.1.337)"
+quote = "You can get a temporary file and open it atomically using the `#mkstemp` operator. The resulting file will be closed and deleted when K rewriting ends. For more info on the argument to `#mkstemp`, see `man mkstemp`."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2646-2648 (K 7.1.337)"
+quote = '''syntax IOFile ::= #mkstemp(template: String) [function, hook(IO.mkstemp), impure] syntax IOFile ::= IOError | "#tempFile" "(" path: String "," fd: Int ")" [symbol(#tempFile)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2653-2654 (K 7.1.337)"
+quote = "You can delete a file using its absolute or relative path using the `#remove` operator. It returns `.K` on success or an `IOError` on failure."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2657 (K 7.1.337)"
+quote = "syntax K ::= #remove(path: String) [function, total, hook(IO.remove), impure]"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2725-2733 (K 7.1.337)"
+quote = '''rule [stdinGetc]: <stdin> ListItem(#parseInput(_:String, Delimiters:String)) ListItem(#buffer(S:String => S +String chrChar({#getc(N)}:>Int))) ListItem("on") ListItem(#istream(N:Int)) </stdin> requires findChar(S, Delimiters, 0) ==Int -1 // [stdin] [stream, priority(200)]'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-551 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*). The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments. It can be added to a production with the `function` attribute to indicate to the symbolic reasoning engine that a given symbol is a *total function*, that is it has *exactly* one return value for every possible input."
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:704-713 (K 7.1.337)"
+quote = '''and a function $\sigma_M:M_{s_1}\times\cdots\times M_{s_n} \rightarrow {\cal P}(M_s)$ for each symbol $\sigma\in\Sigma_{s_1\ldots s_n,s}$, called the \emph{interpretation} of $\sigma$ in $M$.'''

@@ -101,3 +101,6 @@ text = "A project hook. kompile accepts syntax Int ::= add(Int, Int) [function, 
 [[note]]
 implementation = "kcore"
 text = "Reading the proj-hook sentence 227 as inert drops a sentence of the text (reason (6)); KCore's FnLaws hypothesis on the hook's interpretation is the sentence itself, reason (7), so READER.hooked-assoc-not-inert is right that inertness is a defect, and the hypothesis form is the text's meaning, not a reading."
+
+[rules]
+attribute = ["assoc", "idem", "unit"]

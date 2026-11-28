@@ -17,7 +17,7 @@
     `ev-int`, `ev-bool`, `ev-tok` give back; an injection's is `ij`, and `mkInj` at the encoding of
     the argument's result is the encoding of the injected result; an application's is read as
     `encTerm` reads it (`readApp`): a constructor or a function is `ap`, evaluated by `apply` at
-    the results of `evalTs`, an interpreted symbol with an operation code is `hk`, evaluated by
+    the results of `evalTs`, a fixed operation or a parameter implementing sorted ite is `hk`, evaluated by
     `strictHook`, and `=/=Bool` is `hk 22 [hk 23 As]`, whose inner term is the instance of the
     application of `==Bool` to the same arguments; an application of a collection symbol (`cb`) is
     the case `CbStep_kst`, which the step case at `eval` takes as its hypothesis.
@@ -32,6 +32,7 @@
   (`EvalTerm.sorted_at`), and a sort of a signature `encodable` admits is not `Float`, so the values'
   literals have kore.k forms (`litsV_of_sorted`).
 -/
+import User.HookArgs
 import User.SpecMotive
 import User.EvalValue
 import User.HooksScalar
@@ -546,21 +547,6 @@ theorem litsV_kst (hr : CExec.execReady d = true) (hc : encodable d = true) {v :
     (hv : (d₀ d).sortOf v = some s) (hs : s ≠ Srt.float) : litsV v = true :=
   litsV_of_sorted (d₀_facts_kkv hr hc).2.2.2 hv hs
 
-/-- The argument sorts of the interpreted symbols with an operation code, and of `=/=Bool`, are not
-`Float`. -/
-theorem hookArgs_float_kst : ((boolNe :: hookCodes.map (·.1)).all fun f =>
-    match lookupSig hookSigs f with
-    | some k => !k.args.contains Srt.float
-    | none => false) = true := by decide +kernel
-
-theorem hookArgs_ne_float_kst {f : Sym} (hf : f ∈ boolNe :: hookCodes.map (·.1)) {k : CtorSig}
-    (hk : lookupSig hookSigs f = some k) {s : Srt} (hs : s ∈ k.args) : s ≠ Srt.float := by
-  have h := List.all_eq_true.mp hookArgs_float_kst f hf
-  simp only [hk] at h
-  intro e
-  subst e
-  simp [hs] at h
-
 /-- C4 at the interpreted symbols kore.k reads as operations: none is a constructor. -/
 theorem hookHeads_kst (hc : encodable d = true) {f : Sym} (hf : f ∈ boolNe :: hookCodes.map (·.1)) :
     d.isCtor f = false := by
@@ -636,7 +622,7 @@ theorem hook_isSome_kst {f : Sym} (h : isHook f = true) (vs : List GroundTerm) :
     (hook f vs).isSome = true := by
   unfold isHook hook at *
   cases hf : hookTrie.find f with
-  | none => rw [hf] at h; cases h
+  | none => simp [hf] at h
   | some g => rfl
 
 /-- `hookRes` at `d₀ d` and an interpreted symbol is the value of its result. -/
@@ -813,7 +799,7 @@ theorem eval_term_kst (hr : CExec.execReady d = true) (hE : encDef d = some E) (
     rw [hcs] at hp
     dsimp only at hp
     by_cases hh : isHook f = true
-    · rw [if_pos hh] at hp
+    · simp only [appHook, hh, ite_true] at hp
       have hkh := rhs_lookup_hook_kst hct' hh hk
       cases ho : opOf f with
       | some o =>
@@ -829,7 +815,7 @@ theorem eval_term_kst (hr : CExec.execReady d = true) (hE : encDef d = some E) (
         · cases hy
           have hlv := args_litsV_kst hr hc hL hos hargs hw' fun s hs =>
             hookArgs_ne_float_kst (opOf_heads_kst ho) hkh hs
-          have hres := (Spec_strictHook d E _ _).mp hR.2 f o os ho rfl hlv fun ws hws =>
+          have hres := (Spec_strictHook d E _ _).mp hR.2 f o os ho rfl hlv fun _ ws hws =>
             ⟨k, hkh, Faithful.EvalTerms.sorted_at hsc hos hL hw' hargs hws⟩
           refine ⟨_, hres, .hook hct' hh hos (fun ws hws => ?_) (fun hn => by rw [hn]; rfl)⟩
           simp only [hws, Option.bind_some]
@@ -875,7 +861,7 @@ theorem eval_term_kst (hr : CExec.execReady d = true) (hE : encDef d = some E) (
             rw [encTerm_app_kmf]
             unfold readApp
             rw [if_neg (by simp [hctE]), collSymOf_boolEq_kst]
-            simp [hqs, show isHook boolEq = true by decide, show opOf boolEq = some 23 by decide]
+            simp [appHook, hqs, show isHook boolEq = true by decide, show opOf boolEq = some 23 by decide]
           obtain ⟨rs, hrs, hcase⟩ := eval_hk_inv_kst hb
           obtain ⟨us, hus, hg⟩ := (Spec_evalTs d E _ _).mp hrs.2 σ [.term (.app boolEq ts)]
             [.hk 23 ts'] rfl (.cons ⟨hokE, ⟨_, hencE, by rw [instF, hts']; rfl⟩⟩ .nil)
@@ -889,7 +875,7 @@ theorem eval_term_kst (hr : CExec.execReady d = true) (hE : encDef d = some E) (
               rw [List.mem_singleton] at hv
               exact litsV_kst hr hc (hs1 v hv.symm) (by decide)
             have hres := (Spec_strictHook d E _ _).mp hR.2 boolNot 22 [o1] (by decide) rfl hlv1
-              (fun ws hws => by
+              (fun _ ws hws => by
                 cases o1 with
                 | none => simp [allSome] at hws
                 | some v =>
@@ -913,8 +899,30 @@ theorem eval_term_kst (hr : CExec.execReady d = true) (hE : encDef d = some E) (
               exact hookRes_join_kst hh ws
           · rw [hus] at hn; cases hn
         · cases hd
-    · rw [if_neg hh] at hp
-      have hh' : isHook f = false := by simpa using hh
+    · have hh' : isHook f = false := by simpa using hh
+      by_cases hite : (d.lookupParam f).any iteParam = true
+      · obtain ⟨p, hlookup, hi⟩ := (Option.any_eq_true _ _).mp hite
+        have hop : opOf kIte = some 30 := rfl
+        simp only [appHook, hh', hite, Bool.false_eq_true, ite_false, ite_true, hop] at hp
+        obtain ⟨qs, hqs, rfl⟩ := Option.map_eq_some_iff.mp hp
+        rw [instF] at ht
+        obtain ⟨ts', hts', rfl⟩ := Option.map_eq_some_iff.mp ht
+        obtain ⟨rs, hrs, hcase⟩ := eval_hk_inv_kst hb
+        obtain ⟨os, rfl, hos⟩ := evalTs_args_kst hrs hL hargs hw' hl' (inst_args_kst hqs hts')
+        rcases hcase with ⟨y, hy, hR⟩ | ⟨hn, -⟩
+        · cases hy
+          have hsig := rhs_param_signature (c := d₀ d) hct' hh' hlookup hk
+          subst k
+          have hlv := args_litsV_kst hr hc hL hos hargs hw' fun s hs =>
+            paramArg_ne_float hc (Faithful.lookupParam_mem hlookup) hs
+          have hres := (Spec_strictHook d E _ _).mp hR.2 kIte 30 os hop rfl hlv
+            (fun hn => (hn rfl).elim)
+          simp only [iteParam, Bool.and_eq_true, beq_iff_eq] at hi
+          exact ⟨_, hres, evalTerm_iteParam (d₀_facts_kkv hr hc).2.2.2 hct' hh' hlookup
+            hi.1 hi.2 hos (fun ws hws =>
+              Faithful.EvalTerms.sorted_at hsc hos hL hw' hargs hws)⟩
+        · cases hn
+      simp only [appHook, hh', Bool.false_eq_true, ite_false, hite] at hp
       by_cases hpar : d.isParam f = true
       · rw [if_pos hpar] at hp; cases hp
       rw [if_neg hpar] at hp
@@ -1028,13 +1036,12 @@ theorem stepCase_strictHook_kst : StepCase d E 529 := fun _ _ vs r hb =>
         rw [List.map_map, encTs_eq_map]; rfl
       rw [henc] at he
       have hl' : ∀ v ∈ ws, litsV v = true := fun v hv => hl v (List.mem_map_of_mem hv)
-      obtain ⟨k, hk, hsk⟩ := hs ws hws
-      have hsa : SortedArgs_khs (d₀ d) f ws := ⟨k, hk, hsk⟩
+      have hsa : o ≠ 30 → SortedArgs_khs (d₀ d) f ws := fun hn => hs hn ws hws
       have hev : Eval (K₀ sig) 529 [.dv 3 (.int o), embTs (encTs ws)]
           (some (emb (encR ((d₀ d).hookRes f ws).join))) := by
         by_cases hco : o < 40 ∨ 70 ≤ o
-        · exact hooks_scalar hfo hco ws (fun _ => hsa) (fun _ => hl')
-        · exact hooks_coll hfo (by omega) ws hsa hl'
+        · exact hooks_scalar hfo hco ws hsa (fun _ => hl')
+        · exact hooks_coll hfo (by omega) ws (hsa (by omega)) hl'
       rw [(evalF_iff hev).mp he]; rfl
 
 /-- **The step cases of the terms**: `eval`, `evalTs`, `ensure` and `strictHook`, given the case of a

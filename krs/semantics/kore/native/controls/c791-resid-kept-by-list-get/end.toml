@@ -1,0 +1,35 @@
+# The ends the native kore.k must give the control c791-resid-kept-by-list-get (README.md,
+# "Controls"): the module whose theory is read, one [[end]] block per assignment of readings (the
+# strict one, and t03's undefined-rhs-does-not-block), and the argument for them from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes one document per
+# block beside it from this file (kore-k.toml for the strict block).
+module = "C791-RESID-KEPT-BY-LIST-GET"
+argument = '''
+The text: c790's sorts and symbols, with get declared with hook{}("LIST.get") at (L, N) : KItem
+(t405 [ruling.kore] (2); domains.md:960-963) in place of size, and q of one KItem argument in place
+of r; f's one equation f(X0) = b where X0 is a; the rewrite axiom
+go => q(get(cat(el(f(c)), el(a)), 0)). The start is go. No name is read.
+The symbols' facts and f(c), as in native/controls/c790-resid-dropped-by-list-size: go and every
+q-term are apart; f(c) is kk:t13-fn-no-equation's residual under its decided default rest, none or
+one element per interpretation.
+Strict (t03's decided default applied-blocks). Where f(c) is one element v, the list is v, a (cat,
+el and nil are total, domains.md:930-946), its item at 0 is v, and go steps to q(v), which is final
+(go is apart from every q-term). Where f(c) is none, the list and get of it are none, go's rule
+applies and gives no successor, and go is no final configuration. The pattern q(f(c)) denotes
+nothing exactly where f(c) does, so it denotes the final states in every model, the definedness
+condition carried by the pattern itself (as c182's e(f(c)) does): {q(f(c))}. get's value holds the
+residual its list holds, so it is no conditioned value.
+Under kk:t03-applied-rule-blocks#undefined-rhs-does-not-block: where f(c) is none, go's rule fails
+and go is final; elsewhere the run ends in the q-term. The end is conditioned on f(c)'s
+definedness, KK-EQ-SILENT (residStepBy, at go's step).
+What this control tells. Read get's value f(c) as a value that drops the list's residual (mutation
+step-kept-residual-unread, whose heldIn keptOf reads too), the strict end is KK-EQ-SILENT, though
+no state is reached where the residual has no value.
+'''
+
+[[end]]
+finals = ["Lblq{}(Lblf{}(Lblc{}()))"]
+
+[[end]]
+readings = ["kk:t03-applied-rule-blocks#undefined-rhs-does-not-block"]
+unsupported = "KK-EQ-SILENT"

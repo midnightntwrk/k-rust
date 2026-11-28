@@ -17,13 +17,17 @@ taking its own element. At V = {a's element, b's element} it holds c(a, b), and 
 b's element at every valuation: c(a, b) steps to b, and b is final (r's left side holds only
 applications of c, none of them b's element; kk:t06-final-configuration). The end the default gives is
 {b}, where a reading of @X as one element variable would require the two arguments to be one
-element, and leave c(a, b), a and b apart, final.
-What kore.k computes. Its reading of set variables (kore.k section 2a) takes a set variable that
-only passes beside the left side; one under a symbol needs a pattern that matches any term at each
-occurrence, which kore.k's matcher, shared with the equations, does not have. The answer is the
-construct ticket unsupported("KK-SETVAR-LHS") (prepareAt, setVarTicket; native/TICKETS.toml), until
-that reading is built (SETVARSLICE, increment 2), when this control's end becomes {b}.
+element, and leave c(a, b), a and b apart, outside r's left side.
+What kore.k computes. Since KDALSET (kore.k section 2a, rule [t411-model-condition-positive]) a
+left side whose set variable occurrences are reached through symbol applications and \and alone is
+read as the rule with each occurrence a fresh element variable, c(x1, x2) => b, which the matcher
+reads as any rule. Before it the answer was the construct ticket KK-SETVAR-LHS. Taken outside the
+step (t411's outside-step, mutation t411-outside-step-taken-positive) r gives no step and c(a, b)
+is final; with the occurrences linked (mutation t411-set-variable-occurrences-linked) r's left side
+is c(x, x), which binds one variable to the apart a and b, and r gives c(a, b) no step to b.
+The end: {b}.
 '''
 
 [[end]]
-unsupported = "KK-SETVAR-LHS"
+defaults = {rewrite-free-set-variable = "model-condition"}
+finals = ["Lblb{}()"]

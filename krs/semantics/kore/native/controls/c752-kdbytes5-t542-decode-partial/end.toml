@@ -1,0 +1,20 @@
+# The end the native kore.k must give the control c752-kdbytes5-t542-decode-partial (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from
+# this file.
+module = "C752-KDBYTES5-T542-DECODE-PARTIAL"
+argument = '''
+The text: as c751-kdbytes5-t541-decode-ill-formed's, with the one rewrite axiom
+go => c(slen(dec("UTF-16LE", i2b(1, 65, BE)))). The run starts at go.
+The values. i2b(1, 65, BE) is the one byte 41 (kk:t180-int2bytes-length (2)). "UTF-16LE" is a listed
+name (kk:t540-bytes-encoding-unlisted-name), whose code unit is two bytes: one byte is half a code
+unit, the serialization of no code unit sequence (kk:t542-decodebytes-partial-code-unit (2)). That is
+t542's point, which the registry decides (decodebytes-partial-code-unit, default no-value, a departure
+from the text's rest; kore.k rule t542-decodebytes-partial-no-value): dec has no value, and neither has
+the right side. So go has no successor and the end is {} (kk:t06-final-configuration).
+What this control tells. Under rest the application stays, lengthString's argument (t542-rest-taken
+answers KK-WAVE0-S2-HOOK-ARG).
+'''
+
+[[end]]
+finals = []

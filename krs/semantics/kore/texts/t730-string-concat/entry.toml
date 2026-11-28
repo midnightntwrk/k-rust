@@ -1,0 +1,52 @@
+id = "t730-string-concat"
+kind = "text"
+family = "strings"
+subject = "The value of +String on two strings: what the STRING module states of it, with the empty string on either side or both, and with three strings chained."
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1725 (K 7.1.337)", quote = '''  syntax String ::= String "+String" String    [function, total, left, hook(STRING.concat)]''' }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["STRING.concat"]
+statement = '''S1 +String S2 is the concatenation of the two strings: the characters of S1, in their order, followed by the characters of S2, in their order. It is total, so it has that value at every pair of strings, the empty string on either side included: "" +String S and S +String "" are S, and "" +String "" is "". Three strings chained, S1 +String S2 +String S3, are grouped to the left, and the value is the characters of S1, then of S2, then of S3.'''
+points = [
+  { at = '"ab" +String "cd"', value = '"abcd"' },
+  { at = '"" +String "ab", "ab" +String ""', value = '"ab", "ab"' },
+  { at = '"" +String ""', value = '""' },
+  { at = '"a" +String "b" +String "c"', value = '"abc"' },
+]
+reason = """
+A bare line number is a line of domains.md.
+(1) The strings. A String is a Unicode string (1681-1682): a sequence of characters, written between double quotes (1688-1690). The empty string, "", is the sequence of no characters.
+(2) The operation. "You can concatenate two strings in O(N) time" (1721), and the production beside the sentence is +String, hooked STRING.concat (1725). The concatenation of two sequences is the first followed by the second: the characters of S1 in their order, then those of S2 in their order. So "ab" +String "cd" is "abcd". The time bound, O(N), states a cost, not a value, and the advice to use STRING-BUFFER for successive concatenations (1721-1722) names another module and no value of this one.
+(3) Totality. The production is declared total (1725), so +String has a value at every pair of strings (user_manual.md:546-548), and the sentence of (2) says which. No argument is set apart: the sentence names no exception, and the empty string is a string (1). Followed by or following no characters, a sequence is itself: "" +String "ab" and "ab" +String "" are "ab", and "" +String "" is "".
+(4) Chaining. The production is marked left (1725), so "a" +String "b" +String "c" is ("a" +String "b") +String "c", which is "ab" +String "c", "abc". Concatenation of sequences is associative, so the grouping changes no value: "a" +String ("b" +String "c") is "abc" too.
+(5) What the derivation does not use. It names no particular characters: the value at strings holding characters beyond the first 256 code points, which the module's implementation does not fully support (1682-1685), is the concatenation of those sequences as well, and which code points a String can hold is not ruled here (kk:t405-hook-attribute reason (12)). The points use characters of the Basic Latin block only. The other STRING entries that use +String as a premise (kk:t171-substr-empty-range, kk:t186-replace-empty-needle, kk:t534-replace-ordinary) state the same value from 1721 and 1725. Read: domains.md 1676-1726."""
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1681-1685 (K 7.1.337)"
+quote = "Provided here is the syntax of an implementation of Unicode strings in K. This type is hooked to an implementation of strings provided by the backend. The implementation is currently incomplete and does not fully support encodings and code points beyond the initial 256 code points of the Basic Latin and Latin-1 Supplement blocks."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1688-1690 (K 7.1.337)"
+quote = "The syntax of strings in K is delineated by double quotes. Inside the double quotes, any character can appear verbatim except double quotes, backslash, newline, and carriage return."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1721-1722 (K 7.1.337)"
+quote = "You can concatenate two strings in O(N) time. For successive concatenation operations, it may be better to use the `STRING-BUFFER` module."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1725 (K 7.1.337)"
+quote = '''  syntax String ::= String "+String" String    [function, total, left, hook(STRING.concat)]'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-548 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments."

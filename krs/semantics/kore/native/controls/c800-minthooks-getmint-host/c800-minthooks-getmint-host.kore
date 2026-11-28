@@ -1,0 +1,21 @@
+[]
+module C800-MINTHOOKS-GETMINT-HOST
+  sort SortS{} []
+  hooked-sort SortB{} [hook{}("BYTES.Bytes")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  // M is MInt by its sort hook, at one parameter; the names say nothing
+  hooked-sort SortM{W} [hook{}("MINT.MInt")]
+  sort Sort64{} []
+  sort SortE{} []
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortM{Sort64{}}) : SortS{} []
+  symbol LblBE{}() : SortE{} [constructor{}(), symbol'Kywd'{}("bigEndianBytes")]
+  hooked-symbol Lbli2b{}(SortN{}, SortN{}, SortE{}) : SortB{} [function{}(), total{}(), hook{}("BYTES.int2bytes")]
+  hooked-symbol Lblgm{}(SortB{}, SortM{Sort64{}}) : SortM{Sort64{}} [function{}(), hook{}("BYTES.getMInt")]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortM{Sort64{}}))) []
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, LblBE{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortM{Sort64{}}))) []
+  // getMInt at a 64-bit index whose top bit is 0: the byte at 1 of the three bytes 97, 98, 99
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblgm{}(Lbli2b{}(\dv{SortN{}}("3"), \dv{SortN{}}("6382179"), LblBE{}()), \dv{SortM{Sort64{}}}("1p64")))) []
+endmodule []

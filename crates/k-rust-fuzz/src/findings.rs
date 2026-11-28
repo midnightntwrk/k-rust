@@ -759,8 +759,12 @@ endmodule{tail}",
             None,
         );
         assert_eq!(report.verdict, FindingVerdict::Undecided);
+        // The row's text: since kk:t493 a declared `injective` no longer pins, so the row names a
+        // total symbol into a hooked sort that no model collapses.
         assert!(
-            report.reason.contains("total and injective"),
+            report
+                .reason
+                .contains("is total into a hooked sort and no model collapses it"),
             "{}",
             report.reason
         );

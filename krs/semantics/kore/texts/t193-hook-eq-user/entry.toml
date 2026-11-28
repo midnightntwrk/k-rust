@@ -42,3 +42,6 @@ quote = '''hooked-symbol Lblplus{}(SortInt{}, SortInt{}) : SortInt{} [function{}
 source = "kompiled"
 locator = "kore.txt:79-83"
 quote = '''\equals{SortInt{},R} ( Lblplus{}(X0:SortInt{},X1:SortInt{}), \and{SortInt{}} ( VarX:SortInt{}, \top{SortInt{}}())))'''
+
+[rules]
+hook = ["INT.add"]

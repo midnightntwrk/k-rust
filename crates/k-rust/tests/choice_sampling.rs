@@ -230,7 +230,6 @@ const CONSOLE: &[u8] = b"ABC";
 /// Programs whose run reads a value of the class.
 const POWER: &[Program] = &[
     program("float-destination", PROBES, "mixed(0.1f)"),
-    program("nan-sign", PROBES, "nan(0.0)"),
     program("letter-case", PROBES, "b2s(255)"),
     program("signed-zero", PROBES, "mz(0.0)"),
     program("fresh-name", PROBES, "sub(lam(y, app(x, y)), 1, x)"),
@@ -267,7 +266,11 @@ const CONTROLS: &[Program] = &[
     program("collection-member-order", PROBES, "keysOne(1)"),
     program("collection-member-order", PROBES, "choiceOne(1)"),
     program("float-destination", PROBES, "mixed(0.5)"),
-    program("nan-sign", PROBES, "sg(-0.0)"),
+    // Moved from the probes, where it was the mark `nan-sign`: `signFloat` of a NaN is the
+    // decided point nan-literal-identity, whose default `one-positive-nan` a default-mode run
+    // records, no class, which no seed changes.
+    program("float-nan-literal-identity", PROBES, "nan(0.0)"),
+    program("float-zero-literal-sign", PROBES, "sg(-0.0)"),
     program("letter-case", PROBES, "b2s(9)"),
     program("signed-zero", PROBES, "mz(1.0)"),
     program("fresh-name", PROBES, "sub(app(x, x), 1, x)"),

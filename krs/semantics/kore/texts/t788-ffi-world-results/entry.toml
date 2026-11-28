@@ -1,0 +1,98 @@
+id = "t788-ffi-world-results"
+kind = "text"
+family = "kequal"
+subject = "Whether the seven hooked operations of the FFI module (ffi.md) whose values depend on native code and native memory have a value at an argument: #ffiCall (FFI.call, FFI.call_variadic), #functionAddress (FFI.address), #alloc (FFI.alloc), #address (FFI.bytes_address), #nativeRead (FFI.read) and #nativeWrite (FFI.write), each declared function and not total, and no sentence naming a value of any. Here #functionAddress(\"abs\"), #alloc(1, 8, 8), #address(b\"abc\") and #address(b\"abc\") ==Int #address(b\"abc\"). What the sentences state of them beside, and #free, are kk:t778-ffi-hooks-ffitype's."
+rests_on = ["kk:t405-hook-attribute", "kk:t468-rand-uuid-results", "kk:t778-ffi-hooks-ffitype"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/ffi.md:129 (K 7.1.337)", quote = '''syntax Int ::= "#functionAddress" "(" String ")" [function, hook(FFI.address)]''' }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+reason = '''
+What is stated, under every reading. A bare line number is a line of ffi.md; "manual" is user_manual.md.
+(1) The declarations. #ffiCall at four and at five arguments, of sort Bytes (85, 100), #functionAddress(String), of sort Int (129), #alloc(KItem, Int, Int), of sort Bytes (156), #address(Bytes), of sort Int (168), and #nativeRead(Int, Bytes) and #nativeWrite(Int, Bytes), of sort K (192, 206), each carry function and their hook, and none carries total. function bounds each application to at most one value (manual:540-544), and nothing bounds it from below: total, which would (manual:546-551), is absent. A symbol is interpreted in a model as one function of its arguments (introduction-to-matching-logic.tex:704-713), so within one model every occurrence of one application at one argument denotes one set: every occurrence of #address(b"abc") one integer, or every one nothing. So #address(b"abc") ==Int #address(b"abc") is true or has no value (kk:t30-hooks-strict), never false.
+(2) The world. The sentences say what each operation does with native code and native memory, outside the text (8-18; kk:t778-ffi-hooks-ffitype (5) to (9)). No sentence names the element an application is, so it may differ from one model to another; it never differs between occurrences in one model. The sentence that #address's value "may not be the same across multipl invocations on the same byte buffer" unless #alloc made it (161-165) describes invocations in a run, as kk:t778-ffi-hooks-ffitype (8) finds, an effect outside what is reasoned about: it lifts no bound of (1), and in a model those occurrences are one set. A model is not a run, and a run's reading of native memory fixes no element of the theory. The undefined behavior the sentences name (187-189, 200-203) concerns the running interpreter and states no value (kk:t778-ffi-hooks-ffitype (4)).
+(3) Where a value exists. kk:t778-ffi-hooks-ffitype states, under every reading here, each operation's sort, and that #ffiCall's value is the native function's return value as a Bytes, #functionAddress's a function's address, #alloc's the allocated bytes, #address's the address of the first byte. None of them names the element of the theory an application is at an argument, or states that it is one at all.
+What the text does not determine.
+(4) So at every argument each of the seven is an application of a function, not total, at which no sentence states a value, a hooked symbol whose hook states no value (kk:t405-hook-attribute A gives a hook only what K's text states of it; its B, the third kind of argument, for "unspecified" and "undefined behavior"): a value or none at each application. That is kk:t468-rand-uuid-results's point, which it rules for randInt, srandInt and newUUID (its (5)); here it is the same point at seven further hooks, not one of its own, and is decided with t468's. Its readings are taken over: closure-none, no value at any argument; any-member, one value of the sort at each argument, the same at every occurrence, unnamed (the sentences that say what a call returns are candidates for it); rest, either per interpretation. Under none of them is a value named, and under none do two occurrences of one application part (1).
+(5) Not ruled here: #free, whose value .K a sentence states (178), and the sort FFIType, both kk:t778-ffi-hooks-ffitype's; the six-argument #ffiCall, which has no hook and whose library rules give it the value of FFI.call or FFI.call_variadic (116-119); what an application with no value does to a term that holds it (kk:t30-hooks-strict). Read: ffi.md whole; user_manual.md 536-551.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/ffi.md:8-18 (K 7.1.337)"
+quote = "The K Foreign Function Interface (FFI) module provides a way to call native functions directly from a K semantics using the C ABI. It also provides utilities for allocating and deallocating byte buffers with static addresses that are suitable for being passed to native code. It is built off of the underlying libffi library (https://sourceware.org/libffi/) and is subject to some of the same limitations as that library. Bear in mind, because this library exposes a number of unsafe C APIs directly, misuse of the library is likely to lead to memory corruption in your interpreter and can cause segmentation faults or corrupted term representations that lead to undefined behavior at runtime."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/ffi.md:77-85 (K 7.1.337)"
+quote = '''In the first variant, `#ffiCall(Address, Args, ArgTypes, ReturnType)` takes an integer address of a function (which can be obtained from `#functionAddress`), a `List` of `Bytes` containing the arguments of the function, a `List` of `FFIType`s containing the types of the parameters of the function, and an `FFIType` containing the return type of the function, and returns the return value of the function as a `Bytes`. ```k syntax Bytes ::= "#ffiCall" "(" Int "," List "," List "," FFIType ")" [function, hook(FFI.call)]'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/ffi.md:90-100 (K 7.1.337)"
+quote = '''`#ffiCall(Address, Args, FixedTypes, VariadicTypes, ReturnType` takes an integer address of a function, a `List` of `Bytes` containing the arguments of the call, a `List` of `FFIType`s containing the types of the fixed parameters of the function, a `List` of `FFIType`s containing the types of the variadic parameters of the function, and an `FFIType` containing the return type of the function, and returns the return value of the function as a `Bytes`. ```k syntax Bytes ::= "#ffiCall" "(" Int "," List "," List "," List "," FFIType ")" [function, hook(FFI.call_variadic)]'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/ffi.md:125-129 (K 7.1.337)"
+quote = '''The FFI module provides a mechanism to look up any function symbol and return that function's address. ```k syntax Int ::= "#functionAddress" "(" String ")" [function, hook(FFI.address)]'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/ffi.md:148-156 (K 7.1.337)"
+quote = '''`#alloc(Key, Size, Align)` will allocate `Size` bytes with an alignment requirement of `Align` (which must be a power of two), and return it as a `Bytes` term. The memory is uniquely identified by its key and that key will be used later to free the memory. The memory is not implicitly freed by garbage collection; failure to call `#free` on the memory at a later date can lead to memory leaks. ```k syntax Bytes ::= "#alloc" "(" KItem "," Int "," Int ")" [function, hook(FFI.alloc)]'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/ffi.md:161-168 (K 7.1.337)"
+quote = '''`#addess(B)` will return an `Int` representing the address of the first byte of B, which must be a `Bytes`. Unless the `Bytes` term was allocated by `#alloc`, the return value is unspecified and may not be the same across multipl invocations on the same byte buffer. However, it is guaranteed that memory allocated by `#alloc` will have the same address throughout its lifetime. ```k syntax Int ::= "#address" "(" Bytes ")" [function, hook(FFI.bytes_address)]'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/ffi.md:186-192 (K 7.1.337)"
+quote = '''`#nativeRead(Addr, Mem)` will read native memory at address `Addr` into `Mem`, reading exactly `lengthBytes(Mem)` bytes. This will generate undefined behavior if `Addr` does not point to a readable segment of memory at least `lengthBytes(Mem)` bytes long. ```k syntax K ::= "#nativeRead" "(" Int "," Bytes ")" [function, hook(FFI.read)]'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/ffi.md:197-206 (K 7.1.337)"
+quote = '''`#nativeWrite(Addr, Mem)` will write the contents of `Mem` to native memory at address `Addr`. The memory will be read prior to being written, and a write will only happen if the memory has a different value than the current value of `Mem`. This will generate undefined behavior if `Addr` does not point to a readable segment of memory at least `lengthBytes(Mem)` bytes long, or if the memory at address `Addr` has a different value than currently contained in `Mem`, and the memory in question is not writeable. ```k syntax K ::= "#nativeWrite" "(" Int "," Bytes ")" [function, hook(FFI.write)]'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-551 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*). The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments. It can be added to a production with the `function` attribute to indicate to the symbolic reasoning engine that a given symbol is a *total function*, that is it has *exactly* one return value for every possible input."
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:704-713 (K 7.1.337)"
+quote = '''and a function $\sigma_M:M_{s_1}\times\cdots\times M_{s_n} \rightarrow {\cal P}(M_s)$ for each symbol $\sigma\in\Sigma_{s_1\ldots s_n,s}$, called the \emph{interpretation} of $\sigma$ in $M$.'''
+
+[[reading]]
+name = "closure-none"
+statement = "None of the seven has a value at any argument, as kk:t468-rand-uuid-results's closure-none takes of randInt, srandInt and newUUID."
+answer = "#functionAddress(\"abs\"), #alloc(1, 8, 8), #address(b\"abc\") and #address(b\"abc\") ==Int #address(b\"abc\") denote nothing."
+consequence = "A rule whose right side applies one of the seven gives no successor there."
+value = "none"
+
+[[reading]]
+name = "any-member"
+statement = "Each application has one value of its sort at each argument, the same at every occurrence, which the text does not name: #ffiCall and #alloc a Bytes, #functionAddress and #address an Int, #nativeRead and #nativeWrite a K."
+answer = "#functionAddress(\"abs\") is some integer, #alloc(1, 8, 8) some Bytes, #address(b\"abc\") some integer n, the same at every occurrence, and #address(b\"abc\") ==Int #address(b\"abc\") is true."
+consequence = "A rule whose right side applies one of them has a successor holding a value the text does not determine; a consumer that obtains a new value at each call, different at two occurrences of #address(b\"abc\"), computes no reading."
+value = "some"
+
+[[reading]]
+name = "rest"
+statement = "The text does not choose: in each interpretation each application has no value or one value of its sort, the same at every occurrence at one argument, as that interpretation gives."
+answer = "#functionAddress(\"abs\") is, per interpretation, nothing or one integer; #address(b\"abc\") ==Int #address(b\"abc\") is nothing or true; #alloc(1, 8, 8) nothing or one Bytes."
+consequence = "Only what holds under closure-none and every choice of any-member is a consequence of the text: #address(b\"abc\") ==Int #address(b\"abc\") is never false, and no value of the seven is ever named."
+value = "some-or-none"
+
+[[note]]
+implementation = "kcore"
+text = "This entry's point is kk:t468-rand-uuid-results's at further hooks, so it is decided by t468's registry row, random-and-uuid-results, and adds no row of its own; that row is to cover the class of world hooks that are not total, with no stated value and no one-value fact."
+
+[rules]
+hook = ["FFI.call", "FFI.call_variadic", "FFI.address", "FFI.alloc", "FFI.bytes_address", "FFI.read", "FFI.write"]

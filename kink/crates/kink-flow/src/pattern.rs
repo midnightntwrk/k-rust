@@ -65,7 +65,8 @@
 //! the completion's last step at the top level (`depth`, `state`), `bindings` every variable of
 //! the chain's steps that the author wrote, once each (the steps' own bindings, which the run
 //! reports), `rules` null, and `steps`, each step's `{step, depth, state, bindings}`
-//! ([`chain_witness`]).
+//! ([`chain_witness`]), with the readings the completion's path took and the start's
+//! (`readings`, "A witness").
 //!
 //! **Lowering** ([`Lowering`]). A pattern is K text, parsed by the specification's own grammar: it
 //! is compiled by k-rust's public `kompile::compile_search_pattern` (the compiler `krun --pattern`
@@ -185,11 +186,20 @@
 //! reach's path and match took (kink-campaign `MatchUnknown::UndecidedReading`). A hit's witness is the reached state and
 //! its depth, the bindings of an unconditional match of the pattern against that state (a search
 //! of depth 0 from it, bounded work under no clock), or `{absent: reason}`, and `rules` null: the
-//! run reports no path to the state. A witness lists no reading, on any route.
+//! run reports no path to the state.
 //!
-//! **A witness** is kept as facts, `{depth, state, bindings, rules}`, the state and every
-//! binding's variable and value as whole KORE text: what the cache record stores and `--verify`
-//! compares. A document prints it for a reader when it is written ([`rendered_witness`]): the
+//! **A witness** is kept as facts, `{depth, state, bindings, rules, readings?}`, the state and
+//! every binding's variable and value as whole KORE text: what the cache record stores and
+//! `--verify` compares. A hit is an existential claim, "the program's run reaches a state matching
+//! the pattern", and it holds under the decided readings of KCore's registry its computation took
+//! (each route answers a hit only where every one of them is decided), so the witness lists them:
+//! `readings`, the ids (`<entry>#<reading>`, kink-native `reading_id`) sorted by id, each once, of
+//! the readings of the program's start ("The start") and those the matched state's path and
+//! match took (a search's matched state and match, a stopped run's reach, a chain completion's
+//! path; a chain's match takes none). It is left out where the hit took no reading, so such a
+//! witness has the bytes it had before the member existed ([`resting_on`]). A search's hit also
+//! rests on its check that the matched state is defined ([`defined_state`]), which answers only
+//! under decided readings but lists none, so those are not on the witness. A document prints it for a reader when it is written ([`rendered_witness`]): the
 //! state listed by its cells, those the pattern names printed in full as K text and every other
 //! shortened by its structure, and each binding printed likewise (`crate::evidence`, "A query
 //! witness"), so a cached hit is printed as a live one is, and how a witness is printed is in no
@@ -401,7 +411,7 @@ use kink_native::{
     execution::{
         DefinitionTables, ExecutionAdapter, HaltClass, MatchedState, READING_MODE, ReadingOutput,
         ResultRun, RunFacts, SolverProfile, StateMatchRequest, UndecidedMatchReasonOutput,
-        admitted_start, start_readings, undecided_reading,
+        admitted_start, reading_id, start_readings, undecided_reading,
     },
 };
 use kink_patch::{Sha256Digest, canonical_json, payload_digest};
@@ -1494,8 +1504,9 @@ fn pattern_attributes(contents: &str) -> Attributes {
 /// What one search found, before the answer rules ([`judge`]).
 #[derive(Clone, Debug, PartialEq)]
 pub enum SearchOutcome {
-    /// A decided match: the witness's facts (`{depth, state, bindings, rules}`, the state and
-    /// the bindings as whole KORE text, [`witness`]), which a document prints through
+    /// A decided match: the witness's facts (`{depth, state, bindings, rules, readings?}`, the
+    /// state and the bindings as whole KORE text, [`witness`], [`resting_on`]), which a document
+    /// prints through
     /// [`rendered_witness`].
     Hit(Value),
     /// The exploration completed and no state matched: with the undecided solver answers the
@@ -2154,8 +2165,10 @@ impl Searcher {
                     exclusions.state_exclusion(&self.definition, initial, execution.facts())
                 });
                 let outcome = match &matched.answer {
+                    // The reach rests on the readings its path and match took; the start's are
+                    // added with the start's verdict ([`run_rests_on_start`]).
                     MatchAnswer::Hit(reach) => {
-                        SearchOutcome::Hit(self.stopped_witness(reach, lowered))
+                        resting_on(self.stopped_witness(reach, lowered), &reach.readings)
                     }
                     MatchAnswer::No => SearchOutcome::Complete { smt_unknowns: 0 },
                     MatchAnswer::Unknown(unknown) => {
@@ -2253,8 +2266,10 @@ impl Searcher {
                     exclusions.state_exclusion(&self.definition, initial, execution.facts())
                 });
                 let outcome = match &matched.answer {
+                    // The completion rests on the readings its path's steps took (a chain's
+                    // match takes none); the start's are added with the start's verdict.
                     MatchAnswer::Hit(completion) => {
-                        SearchOutcome::Hit(chain_witness(completion, chain))
+                        resting_on(chain_witness(completion, chain), &completion.readings)
                     }
                     MatchAnswer::No => SearchOutcome::Complete { smt_unknowns: 0 },
                     MatchAnswer::Unknown(unknown) => {
@@ -2383,7 +2398,8 @@ const CHAIN_WITNESS_NOTE: &str = "the witness is a completion of the chain on on
 /// `{step, depth, state, bindings}` in step order, and `bindings` every binding of the steps'
 /// in step order, once per variable. A step's bindings are those the run reports for the step's
 /// own variables, without those the compiler minted for its part ([`generated`]); the states
-/// and values are whole KORE text, as a single pattern's witness keeps them.
+/// and values are whole KORE text, as a single pattern's witness keeps them. A hit adds the
+/// readings it rests on ([`resting_on`]).
 fn chain_witness(
     completion: &kink_native::execution::ChainCompletion,
     chain: &LoweredChain,
@@ -3009,11 +3025,15 @@ fn rest_on_start(
 /// not the start's (kink-native `MatchedState`), so without this a hit would stand on its start
 /// unread; a `no` is open there already, since every leaf lists the start's readings
 /// (kink-native `rest_on_start`) and a leaf that lists an undecided one is no end. Every other
-/// outcome is no answer and keeps its own cause, and a decided start reading leaves the
-/// outcome as it is.
+/// outcome is no answer and keeps its own cause. Where every start reading is decided a `no`
+/// stays as it is and a hit's witness lists the start's readings beside its reach's
+/// ([`resting_on`]), since the hit holds under both.
 fn run_rests_on_start(outcome: SearchOutcome, start: &[ReadingOutput]) -> SearchOutcome {
     let Some(reading) = undecided_reading(start) else {
-        return outcome;
+        return match outcome {
+            SearchOutcome::Hit(facts) => resting_on(facts, start),
+            other => other,
+        };
     };
     match outcome {
         SearchOutcome::Hit(facts) => SearchOutcome::Incomplete(format!(
@@ -3081,7 +3101,10 @@ fn outcome(
             ));
         }
         return match decided(found).and_then(|()| defined(&found.state.state)) {
-            Ok(()) => SearchOutcome::Hit(witness(found, lowered, rule_names)),
+            Ok(()) => resting_on(
+                witness(found, lowered, rule_names),
+                found.state.readings.iter().chain(&found.readings),
+            ),
             Err(why) => SearchOutcome::Incomplete(format!(
                 "the first matching state the search found (depth {}) is not a decided match: \
                  {why}; the search stops at its first match, so no other state was asked{}",
@@ -3221,7 +3244,12 @@ fn end_outcome(
                 }
             });
         match checked {
-            Ok(()) => return SearchOutcome::Hit(witness(found, lowered, &BTreeMap::new())),
+            Ok(()) => {
+                return resting_on(
+                    witness(found, lowered, &BTreeMap::new()),
+                    found.state.readings.iter().chain(&found.readings),
+                );
+            }
             Err(why) => {
                 undecided.get_or_insert(why);
             }
@@ -3465,7 +3493,8 @@ pub(crate) fn generated(lowered: &LoweredPattern, name: &str) -> bool {
 
 /// A hit's witness as facts (module docs): `{depth, state, bindings, rules}`, the state and each
 /// binding's variable and value as whole KORE text, which the cache record keeps and `--verify`
-/// compares; [`rendered_witness`] prints it for the reader.
+/// compares, and to which a hit adds the readings it rests on ([`resting_on`]);
+/// [`rendered_witness`] prints it for the reader.
 fn witness(
     found: &SearchMatchOutput<Pattern>,
     lowered: &LoweredPattern,
@@ -3507,27 +3536,71 @@ fn witness(
     })
 }
 
+/// `facts`, the witness of a hit that rests on `taken` (module docs, "A witness"): its `readings`
+/// lists the ids (`<entry>#<reading>`, kink-native `reading_id`) of the readings it already
+/// lists and of `taken`, sorted by id and each once, and is left out where both are empty, so
+/// the witness of a hit that took no reading keeps its bytes. Each reading of a hit is decided
+/// (every route gates a hit on that), so a registry row holds it and it has an id; one without
+/// (a result not of this build's backend) leaves no hit with part of its readings listed, but
+/// the `error` it names.
+fn resting_on<'a>(
+    mut facts: Value,
+    taken: impl IntoIterator<Item = &'a ReadingOutput>,
+) -> SearchOutcome {
+    let mut ids = facts
+        .get("readings")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(str::to_owned)
+        .collect::<BTreeSet<_>>();
+    for reading in taken {
+        match reading_id(reading) {
+            Ok(id) => ids.insert(id),
+            Err(error) => return SearchOutcome::Failed(format!("a hit's witness: {error}")),
+        };
+    }
+    if !ids.is_empty() {
+        facts["readings"] = json!(ids);
+    }
+    SearchOutcome::Hit(facts)
+}
+
 /// A hit's witness for the reader (module docs), derived from its facts `facts` (the form a
 /// search gives and the cache record keeps, [`witness`]) when a document is written, so a cached
-/// hit is printed as a live one is: `{depth, state, bindings, rules, rendering, note}`, the state
+/// hit is printed as a live one is: `{depth, state, bindings, rules, rendering, note, readings?}`,
+/// `readings` the facts' as they are ([`with_readings_of`]), the state
 /// listed by its cells and each binding printed (`crate::evidence`, "A query witness"), the cells
 /// `lowered` names printed in full. A KORE text of the facts that does not parse (a forged
 /// record) is shown as KORE, cut at [`VALUE_CAP`], with the parser's error.
 pub fn rendered_witness(facts: &Value, lowered: &LoweredPattern, reader: &EndReader) -> Value {
     let named = reader.named_cells(&lowered.target, &|name| generated(lowered, name));
-    json!({
-        "depth": facts["depth"],
-        "state": rendered_state(&facts["state"], &named, reader),
-        "bindings": rendered_bindings(&facts["bindings"], reader),
-        "rules": facts["rules"],
-        "rendering": "k",
-        "note": if facts["rules"].is_null() { STOPPED_WITNESS_NOTE } else { SEARCH_WITNESS_NOTE },
-    })
+    with_readings_of(
+        facts,
+        json!({
+            "depth": facts["depth"],
+            "state": rendered_state(&facts["state"], &named, reader),
+            "bindings": rendered_bindings(&facts["bindings"], reader),
+            "rules": facts["rules"],
+            "rendering": "k",
+            "note": if facts["rules"].is_null() { STOPPED_WITNESS_NOTE } else { SEARCH_WITNESS_NOTE },
+        }),
+    )
+}
+
+/// `rendered`, a witness printed for the reader, with the `readings` of its facts `facts` as they
+/// are, where the facts list some ([`resting_on`]): ids are printed as kept.
+fn with_readings_of(facts: &Value, mut rendered: Value) -> Value {
+    if let Some(readings) = facts.get("readings") {
+        rendered["readings"] = readings.clone();
+    }
+    rendered
 }
 
 /// A chain's witness for the reader (module docs), derived from its facts `facts`
 /// ([`chain_witness`]) as [`rendered_witness`] derives a single pattern's: `{depth, state,
-/// bindings, rules, rendering, note, steps}`, each step `{step, depth, state, bindings,
+/// bindings, rules, rendering, note, steps, readings?}`, each step `{step, depth, state, bindings,
 /// rendering}`. Each step's state is printed with the cells that step of `chain` names in full,
 /// and the top level, the last step's state, with the cells the last step names.
 pub fn rendered_chain_witness(facts: &Value, chain: &LoweredChain, reader: &EndReader) -> Value {
@@ -3558,15 +3631,18 @@ pub fn rendered_chain_witness(facts: &Value, chain: &LoweredChain, reader: &EndR
         ),
         other => other.clone(),
     };
-    json!({
-        "depth": facts["depth"],
-        "state": rendered_state(&facts["state"], &named(chain.steps.last()), reader),
-        "bindings": rendered_bindings(&facts["bindings"], reader),
-        "rules": facts["rules"],
-        "rendering": "k",
-        "note": CHAIN_WITNESS_NOTE,
-        "steps": steps,
-    })
+    with_readings_of(
+        facts,
+        json!({
+            "depth": facts["depth"],
+            "state": rendered_state(&facts["state"], &named(chain.steps.last()), reader),
+            "bindings": rendered_bindings(&facts["bindings"], reader),
+            "rules": facts["rules"],
+            "rendering": "k",
+            "note": CHAIN_WITNESS_NOTE,
+            "steps": steps,
+        }),
+    )
 }
 
 /// A witness's KORE text `text` parsed, or, where it does not parse (a forged record), the text
@@ -3830,9 +3906,10 @@ mod tests {
     }
 
     /// A stopped or chain run's answer rests on the readings of its start as a search's does
-    /// (`run_rests_on_start`): a decided one leaves a hit (either route's witness) and a `no`
-    /// as they are, one no registry choice takes makes both open, never a hit or a `no`, and
-    /// an outcome that is no answer keeps its own cause.
+    /// (`run_rests_on_start`): a decided one leaves a `no` as it is and a hit (either route's
+    /// witness) a hit whose witness lists it, no start reading leaves the hit's bytes as they
+    /// are, one no registry choice takes makes both open, never a hit or a `no`, and an outcome
+    /// that is no answer keeps its own cause.
     #[test]
     fn every_run_answer_rests_on_the_readings_of_its_start() {
         let reading = |parameter: &str, reading: &str| ReadingOutput {
@@ -3855,7 +3932,12 @@ mod tests {
         let complete = SearchOutcome::Complete { smt_unknowns: 0 };
         for witness in [&stopped, &chain] {
             let hit = SearchOutcome::Hit(witness.clone());
-            assert_eq!(run_rests_on_start(hit.clone(), &decided), hit);
+            let mut listed = witness.clone();
+            listed["readings"] = json!(["kk:t439-kompiled-start#initializer-value"]);
+            assert_eq!(
+                run_rests_on_start(hit.clone(), &decided),
+                SearchOutcome::Hit(listed)
+            );
             assert_eq!(run_rests_on_start(hit.clone(), &[]), hit);
             let opened = run_rests_on_start(hit, &open);
             incomplete(&opened, "counter-unstated");
@@ -3993,6 +4075,13 @@ mod tests {
             "rules": ["M.labelled"],
         });
         let rendered = rendered_witness(&facts, &lowered(), &reader);
+        assert_eq!(rendered.get("readings"), None, "{rendered:#}");
+        let mut resting = facts.clone();
+        resting["readings"] = json!(["kk:t439-kompiled-start#initializer-value"]);
+        assert_eq!(
+            rendered_witness(&resting, &lowered(), &reader)["readings"],
+            resting["readings"]
+        );
         assert_eq!(rendered["depth"], 2);
         assert_eq!(rendered["rules"], json!(["M.labelled"]));
         assert_eq!(rendered["rendering"], "k");
@@ -4015,6 +4104,85 @@ mod tests {
         );
         assert_eq!(stopped["bindings"], absent);
         assert_eq!(stopped["note"], STOPPED_WITNESS_NOTE);
+    }
+
+    /// A hit's witness lists the decided readings the hit rests on, by id, sorted by id and each
+    /// once, and leaves `readings` out where it took none, so such a witness keeps its bytes: on
+    /// the search route the matched state's (its path's, the start's merged in) and the match's
+    /// own; on the stopped and chain routes the reach's or the completion's and the start's.
+    #[test]
+    fn a_hit_witness_lists_the_readings_it_rests_on() {
+        let reading = |parameter: &str, reading: &str| ReadingOutput {
+            parameter: parameter.to_owned(),
+            reading: reading.to_owned(),
+        };
+        // Sorted as readings, `hookless-token-literal` comes first; by id, kk:t439 does.
+        let token = reading("hookless-token-literal", "distinct-elements");
+        let counter = reading("start-counter", "initializer-value");
+        let both = json!([
+            "kk:t439-kompiled-start#initializer-value",
+            "kk:t440-hookless-token-dv#distinct-elements",
+        ]);
+        let hit = |outcome: SearchOutcome| match outcome {
+            SearchOutcome::Hit(facts) => facts,
+            other => panic!("not a hit: {other:?}"),
+        };
+
+        // The search route.
+        let bare = hit(run(response(vec![decided_match()], vec![]), &always));
+        assert_eq!(bare.get("readings"), None, "{bare:#}");
+        assert_eq!(
+            bare,
+            witness(&decided_match(), &lowered(), &BTreeMap::new()),
+            "a hit that took no reading keeps its witness's bytes"
+        );
+        let mut found = decided_match();
+        found.state.readings = vec![token.clone()];
+        found.readings = vec![counter.clone(), token.clone()];
+        let facts = hit(run(response(vec![found], vec![]), &always));
+        assert_eq!(facts["readings"], both, "{facts:#}");
+        let mut matched_only = decided_match();
+        matched_only.readings = vec![token.clone()];
+        let facts = hit(run(response(vec![matched_only], vec![]), &always));
+        assert_eq!(
+            facts["readings"],
+            json!(["kk:t440-hookless-token-dv#distinct-elements"])
+        );
+        let mut started = decided_match();
+        started.state.readings = vec![token.clone()];
+        let merged = rest_on_start(
+            response(vec![started], vec![]),
+            std::slice::from_ref(&counter),
+        );
+        assert_eq!(hit(run(merged, &always))["readings"], both);
+
+        // The stopped and chain routes: the reach's, or the completion's, then the start's.
+        let stopped = json!({"depth": 3, "state": "s", "bindings": [], "rules": null});
+        let chain = json!({
+            "depth": 5,
+            "state": "s",
+            "bindings": [],
+            "rules": null,
+            "steps": [{"step": 1, "depth": 5, "state": "s", "bindings": []}],
+        });
+        for facts in [&stopped, &chain] {
+            let reached = resting_on(facts.clone(), std::slice::from_ref(&token));
+            let started = hit(run_rests_on_start(
+                reached,
+                &[counter.clone(), token.clone()],
+            ));
+            assert_eq!(started["readings"], both, "{started:#}");
+            let start_only = hit(run_rests_on_start(
+                resting_on(facts.clone(), &[]),
+                std::slice::from_ref(&counter),
+            ));
+            assert_eq!(
+                start_only["readings"],
+                json!(["kk:t439-kompiled-start#initializer-value"])
+            );
+            let none = hit(run_rests_on_start(resting_on(facts.clone(), &[]), &[]));
+            assert_eq!(&none, facts, "no reading leaves the witness's bytes");
+        }
     }
 
     #[test]

@@ -1,0 +1,19 @@
+# The end the native kore.k must give the control c709-req-undefined-next (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C709-REQ-UNDEFINED-NEXT"
+argument = '''
+The text is c707-req-true-applies's, with tdiv the hook INT.tdiv (function, not total) and r1's
+requires 10 /Int X >Int 0: r1 = go(X) => b requires gt(tdiv(10, X), 0) (50) and r2 = go(X) => c
+[priority(60)], as kompile writes them; kk:t01-rule-applies's text. The start is go(0).
+Division by zero has no value (domains.md:1233-1234), and an application of a hooked symbol to an
+argument that denotes nothing denotes nothing (kk:t30-hooks-strict; kk:t10-fn-innermost (2)), so
+r1's requires under X = 0 has no value. It does not evaluate to true, so r1 does not apply and r2 is
+tried (kk:t01-rule-applies [ruling], reason (3)): go(0) steps to c alone, which is final
+(kk:t06-final-configuration).
+The end: {c}. The mutation t01-requires-ignored-taken ends {b}.
+'''
+
+[[end]]
+finals = ["Lblc{}()"]

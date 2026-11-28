@@ -8,8 +8,7 @@
 //!
 //! Every choice is a function of the seed and of the application's arguments (the collection's
 //! value, whose stored order is canonical; the substitution's terms; the rule), so one seed is
-//! one model: one listing order per collection value, one item, one letter case, one NaN sign,
-//! one zero, one destination format for operands of two formats, one renaming of the binders of
+//! one model: one listing order per collection value, one item, one letter case, one zero, one destination format for operands of two formats, one renaming of the binders of
 //! each substitution, one association of each rule's fresh names, one integer per `Float2Int`
 //! tie, one value per hook application outside its described domain, and a value of the sort
 //! for each `\bottom` k-rust takes there where the hook's arguments give one.
@@ -165,7 +164,7 @@ pub(crate) fn item(seed: u64, n: usize) -> usize {
     (seed % n as u64) as usize
 }
 
-/// One binary choice: the other letter case, NaN sign or zero.
+/// One binary choice: the other letter case or zero.
 pub(crate) fn bit(seed: u64) -> bool {
     seed & 1 == 1
 }

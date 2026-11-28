@@ -1,0 +1,71 @@
+id = "t731-string-ne-le-gt-ge"
+kind = "text"
+family = "strings"
+subject = "The values of =/=String, <=String, >String and >=String on two strings: what the STRING module's prose and its own rules state, at equal strings, at a proper prefix and at the empty string."
+rests_on = ["kk:t33-string-bool-compare"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1866 (K 7.1.337)", quote = '''                | String "=/=String" String [function, total, comm, hook(STRING.ne)]''' }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["STRING.ne", "STRING.le", "STRING.gt", "STRING.ge"]
+statement = '''The four operations are total, and each is given by ==String or <String, whose values are kk:t33-string-bool-compare's. S1 =/=String S2 is true where the two strings are not the same sequence of characters and false where they are. S1 <=String S2 is true where S1 <String S2 or the two are the same string, and false otherwise. S1 >String S2 is S2 <String S1. S1 >=String S2 is true where S2 <String S1 or the two are the same string, and false otherwise. So at a string and itself =/=String and >String are false and <=String and >=String are true; the empty string is <=String every string and >String none.'''
+points = [
+  { at = '"a" =/=String "a", "a" =/=String "b", "" =/=String "a"', value = "false, true, true" },
+  { at = '"a" <=String "b", "b" <=String "a", "a" <=String "a", "a" <=String "ab", "" <=String "a", "" <=String ""', value = "true, false, true, true, true, true" },
+  { at = '"b" >String "a", "a" >String "b", "a" >String "a", "ab" >String "a", "" >String "a", "a" >String ""', value = "true, false, false, true, false, true" },
+  { at = '"b" >=String "a", "a" >=String "b", "a" >=String "a", "a" >=String "ab", "a" >=String "", "" >=String ""', value = "true, false, true, false, true, true" },
+]
+reason = """
+A bare line number is a line of domains.md.
+(1) What is stated. One can compare "whether two strings are equal or unequal, or whether one string is less than, less than or equal to, greater than, or greater than or equal to another according to the natural lexicographic ordering of strings" (1860-1862). The six productions follow, each total (1865-1872): =/=String hooked STRING.ne, <=String STRING.le, >String STRING.gt and >=String STRING.ge, beside ==String and <String, whose values kk:t33-string-bool-compare rules. So each of the four has a value at every pair of strings (user_manual.md:546-548).
+(2) The module's own rules. 1867 states S1 =/=String S2 => notBool (S1 ==String S2), and 1887-1889 state S1 <=String S2 => notBool (S2 <String S1), S1 >String S2 => S2 <String S1 and S1 >=String S2 => notBool (S1 <String S2). They are the module's K text (1877-1879: "an implementation of several of the above operations in K"), plain rules with no requires and no simplification mark, over every pair of strings. notBool exchanges true and false (1138-1139). So each value is ==String's or <String's at the stated pair, or its negation, and those values are kk:t33-string-bool-compare's: ==String is true exactly where the two strings are the same sequence of characters, and <String is the strict lexicographic order, a proper prefix coming first.
+(3) The values. =/=String is the negation of ==String: true where the strings differ. >String at (S1, S2) is <String at (S2, S1). <=String at (S1, S2) is the negation of S2 <String S1, and >=String at (S1, S2) the negation of S1 <String S2. The strict lexicographic order of t33 compares two strings at their first differing position, a proper prefix coming first, and so of two different strings exactly one is below the other; of a string and itself neither is. So notBool (S2 <String S1) is true exactly where S1 <String S2 or S1 and S2 are the same string, and notBool (S1 <String S2) exactly where S2 <String S1 or they are the same.
+(4) The prose gives the same. "Less than or equal to" in a lexicographic ordering is less than or equal, "greater than" is the converse of less than, and "greater than or equal to" its converse or equal (1860-1862): the values of (3), with no point at which prose and rules part. The rules give each value and the prose agrees, so neither is a premise the other needs.
+(5) The empty string. "" is a proper prefix of every non-empty string, so "" <String "a" (kk:t33-string-bool-compare's proper-prefix clause), and "" <String "" is false, a strict order being false of a string and itself. Hence "" <=String "a", "" >String "a" is false, "a" >String "" and "a" >=String "", and "" <=String "" and "" >=String "" are true. "" =/=String "a" is true, the two sequences having different lengths.
+(6) What is not ruled. The order of characters beyond the Basic Latin block is <String's, kk:t33-string-bool-compare's; the four operations take it as it is, so this entry adds nothing at such characters, and its points use Basic Latin only. The hooks STRING.eq and STRING.lt are t33's. Read: domains.md 1858-1873 and 1875-1890."""
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1860-1862 (K 7.1.337)"
+quote = "You can compare whether two strings are equal or unequal, or whether one string is less than, less than or equal to, greater than, or greater than or equal to another according to the natural lexicographic ordering of strings."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1865-1867 (K 7.1.337)"
+quote = '''  syntax Bool ::= String "==String" String  [function, total, comm, hook(STRING.eq)]
+                | String "=/=String" String [function, total, comm, hook(STRING.ne)]
+  rule S1:String =/=String S2:String => notBool (S1 ==String S2)'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1869-1872 (K 7.1.337)"
+quote = '''  syntax Bool ::= String  "<String" String [function, total, hook(STRING.lt)]
+                | String "<=String" String [function, total, hook(STRING.le)]
+                | String  ">String" String [function, total, hook(STRING.gt)]
+                | String ">=String" String [function, total, hook(STRING.ge)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1877-1879 (K 7.1.337)"
+quote = "What follows is a few String hooks which are deprecated and only are supported on certain outdated backends of K, as well as an implementation of several of the above operations in K."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1887-1889 (K 7.1.337)"
+quote = '''  rule S1:String <=String S2:String => notBool (S2 <String S1)
+  rule S1:String >String S2:String => S2 <String S1
+  rule S1:String >=String S2:String => notBool (S1 <String S2)'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1138-1139 (K 7.1.337)"
+quote = "rule notBool true => false rule notBool false => true"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-548 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments."

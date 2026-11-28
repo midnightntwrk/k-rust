@@ -1,0 +1,38 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c933-kdnank-t143-nan-neg-rest.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort F declared with hook{}("FLOAT.Float"); neg declared with hook{}("FLOAT.neg"), a
+#   function and total, at the sorts K's text declares --Float (domains.md:1562); constants go and c of
+#   one argument; the one-value axioms of go and of every c-term; the apart axiom; and the one rewrite
+#   axiom go => c(neg(NaN)), the literal a \dv of F. No name is read (kk:t405-hook-attribute
+#   [ruling.kore] (1) to (3)).
+#   The literal. NaN is a NaN literal of binary64 (domains.md:1497, 1484-1490), one element by
+#   kk:t90-float-literal-forms's point nan-literal-identity, decided one-positive-nan (registry parameter
+#   float-nan-literal-identity).
+#   neg(NaN). kk:t143-float-special-operands's point neg-nan, decided neg-nan (parameter float-neg-nan):
+#   the value is a NaN of the operand's format, which NaN datum not said. Which one, its sign as signFloat
+#   observes it and whether it is the literal's element as ==K observes it, is the refinement
+#   nan-sign-after-negation (t143 (c)), which the registry decides rest (parameter
+#   float-nan-sign-after-negation, a departure: PROBE14, crates/k-rust/tests/fixtures/reference/hooks/README.md:1163,
+#   gives no usable sense). The reading's value is some: --Float is declared total and its operand is
+#   one element, so the application has one value in each interpretation, a datum no sentence names. So
+#   the application stands unnamed in the c-term (rule t143-nan-sign-after-negation-rest), which denotes
+#   one element, and c's one-value axiom gives the c-term one value; nothing applies to c-terms, so the
+#   end is {c(neg(NaN))}.
+#   What this control tells. Under the probe alternative sign-kept (--Float of the literal is the
+#   literal's element; mutation t143-nan-sign-after-negation-sign-kept-taken) the value is written as that
+#   element, {c(NaNp53x11)}. Before KDNANK kore.k answered KK-WAVE0-S2-FLOAT-NAN here. PROBE14's cases
+#   012 and 017 (signFloat(--Float NaN), (--Float NaN) ==K NaN) are not read here: kore.k answers
+#   KK-WAVE0-S2-HOOK-ARG at a FLOAT hook over an unnamed value and KK-WAVE0-S2-DV-MATCH at a match of one
+#   against a literal, where rest's answer would be the unnamed application of each.
+
+[inputs]
+DEF = { "$file" = "c933-kdnank-t143-nan-neg-rest.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C933-KDNANK-T143-NAN-NEG-REST"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblneg\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"NaN\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

@@ -283,41 +283,6 @@ pub(crate) fn evident_format(
     }
 }
 
-/// Why `signFloat` applied to `arguments` reads a value the definition leaves open, when its
-/// argument is a NaN of any format; `None` otherwise.
-///
-/// `signFloat` is "the value of the sign bit" of a `Float`, a value of an IEEE-like format, in
-/// which every value, a NaN included, has a sign bit. A format has one NaN, which every spelling
-/// of `NaN` in that format names, as the canonical text stores it (payloads are not modelled):
-/// the literal syntax writes one unsigned `NaN` lexeme per format beside signed zeros and
-/// infinities, and `Float2String` round-trips every `Float` through that syntax, so every NaN of
-/// a format is that lexeme's value (determined; `docs/compatibility.md`, "Backend scope"). The
-/// description does not say which sign bit that NaN has, so only the sign bit is open: it gives
-/// the application a Bool value in every model, whatever its declaration says, but which one the
-/// definition does not determine (class `nan-sign`): the evaluator's `false` is k-rust's pick,
-/// applied only in an execution, which marks it (`super::implementation_chosen`). The argument
-/// is read exactly as the evaluator reads it. (`absFloat` and `--Float` of a NaN are the points
-/// abs-nan and neg-nan of kk:t143-float-special-operands, registry readings, not this class:
-/// [`negation_or_absolute_value`].)
-pub(crate) fn nan_sign(hook: &str, arguments: &[Term]) -> Option<String> {
-    if hook != "FLOAT.sign" {
-        return None;
-    }
-    let [argument] = arguments else {
-        return None;
-    };
-    let nan = match read_float(hook, argument) {
-        Ok(Some(Operand::Computed(value))) => value.is_nan(),
-        Ok(Some(Operand::Uncomputed { body, .. })) => body == "NaN",
-        Ok(None) | Err(_) => false,
-    };
-    nan.then(|| {
-        "FLOAT.sign of a NaN reads a sign bit the NaN literal is not given; k-rust's pick, \
-         false, applies only in an execution"
-            .into()
-    })
-}
-
 /// Whether `minFloat` or `maxFloat` (`hook`) is applied to `+0.0` and `-0.0`, in either order,
 /// of one format the backend computes. Their `smt-hook`s `fp.min` and `fp.max` leave the result
 /// on the two zeros unspecified, so the value is one the definition leaves open
@@ -680,17 +645,28 @@ impl KFloat {
 
 /// A `FLOAT` hook applied to `arguments`.
 ///
-/// An argument that is a Float literal above range names no value of its format
+/// An argument that is a Float literal above range names no value the text states
 /// (float-literal-above-range, kk:t90-float-literal-forms `out-of-range-literal`, decided
-/// `rest`: a consumer computes no value for it), so no hook has a value there, its format's
-/// fields and its NaN-ness included: the open point is read as `super::at_open_point` says, and
-/// `rest` states nothing, so a default-mode run records the reading and leaves the application
-/// unevaluated, work that holds in every reading leaves it so too, and a strict run stops. Such
-/// a literal is no infinite operand, so float-infinity-token-order is not read at it.
+/// `rest`: a consumer computes no value for it), so what a hook gives there, its format's fields
+/// and its NaN-ness included, rests on the row. A default-mode run takes krust's own pick,
+/// `overflow-to-infinity` (`crate::open_point::chosen_or_picked`), records it, and evaluates the
+/// hook with each such argument read as the infinity of its format and sign
+/// ([`overflowed_arguments`]), whose own points are then read as at that infinity. Elsewhere the
+/// open point is read as `super::at_open_point` says under the row's `rest`, which states
+/// nothing: work that holds in every reading leaves the application unevaluated, and a strict
+/// run stops. Under `rest` such a literal is no infinite operand, so float-infinity-token-order
+/// is not read at it.
 pub(super) fn evaluate(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     if let Some(at) = above_range_operand(arguments) {
-        let point = crate::open_point::OpenPoint::FLOAT_LITERAL_ABOVE_RANGE;
-        let reading = crate::open_point::chosen_reading(point, false);
+        use crate::open_point::{Answer, OVERFLOW_TO_INFINITY, answer_readings, chosen_or_picked};
+        let point = OpenPoint::FLOAT_LITERAL_ABOVE_RANGE;
+        let reading = chosen_or_picked(point, false, OVERFLOW_TO_INFINITY);
+        if reading == Some(OVERFLOW_TO_INFINITY)
+            && let Some(overflowed) = overflowed_arguments(arguments)
+            && answer_readings(point, &[reading]) == Answer::Read
+        {
+            return evaluate(hook, &overflowed);
+        }
         return super::at_open_point(point, &[reading], at, || None);
     }
     match hook {
@@ -707,9 +683,8 @@ pub(super) fn evaluate(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResu
             |_, format| int_term(format.exponent_bits.clone().into()),
         ),
         // Rounding to nearest never changes a sign (a negative literal that underflows is -0),
-        // and the only NaN literal is `NaN`, without a sign.
-        // Under a `choice_sampling` seed, a NaN's sign bit, which the definition leaves open
-        // (`nan_sign`), is the one the seed chooses.
+        // and the only NaN literal is `NaN`, without a sign: its sign bit is the point
+        // nan-literal-identity (`float_sign`).
         "FLOAT.sign" => float_sign(hook, arguments),
         "FLOAT.isNaN" => is_nan(hook, arguments),
         "FLOAT.neg" | "FLOAT.abs" => negation_or_absolute_value(hook, arguments),
@@ -741,9 +716,21 @@ pub(super) fn evaluate(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResu
 }
 
 /// `signFloat(F)`, read from the token. Rounding to nearest never changes a sign (a negative
-/// literal that underflows is -0), and the only NaN literal is `NaN`, without a sign. Under a
-/// `choice_sampling` seed, a NaN's sign bit, which the definition leaves open (`nan_sign`), is
-/// the one the seed chooses.
+/// literal that underflows is -0), and the only NaN literal is `NaN`, without a sign.
+///
+/// `signFloat` is "the value of the sign bit" of a `Float`, a value of an IEEE-like format, in
+/// which every value, a NaN included, has a sign bit. A format has one NaN, which every spelling
+/// of `NaN` in that format names, as the canonical text stores it (payloads are not modelled):
+/// the literal syntax writes one unsigned `NaN` lexeme per format beside signed zeros and
+/// infinities, and `Float2String` round-trips every `Float` through that syntax, so every NaN of
+/// a format is that lexeme's value (determined; `docs/compatibility.md`, "Backend scope"), the
+/// NaN `0.0 /Float 0.0` gives included. The description does not say which sign bit that NaN
+/// has: at a NaN of any format the sign is the point nan-literal-identity
+/// (kk:t90-float-literal-forms), read as `super::at_open_point` says. Its decided default
+/// `one-positive-nan` gives a positive sign, so `false`: a default-mode run takes it and records
+/// it, a strict run stops there, and work in no scope withholds. (`absFloat` and `--Float` of a
+/// NaN are the points abs-nan, neg-nan and nan-sign-after-negation of
+/// kk:t143-float-special-operands: [`negation_or_absolute_value`].)
 ///
 /// At a token of value 0 the sign bit is that of the zero the token names, which
 /// kk:t290-float-literal-neg-zero leaves open: the open point float-zero-literal-sign, read as
@@ -751,32 +738,33 @@ pub(super) fn evaluate(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResu
 /// the application is left unevaluated. A hook writes the zero it computes as the same token, so
 /// that zero is read in the same way.
 fn float_sign(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
-    use crate::open_point::{OpenPoint, WRITTEN_SIGN};
+    use crate::open_point::{ONE_POSITIVE_NAN, OpenPoint, WRITTEN_SIGN};
     let sign = from_token(
         hook,
         arguments,
-        |value| {
-            if let Some(seed) = choice_sampling::seed()
-                && value.is_nan()
-            {
-                choice_sampling::taken(super::ChosenClass::NanSign);
-                bool_term(choice_sampling::bit(seed))
-            } else {
-                bool_term(value.is_sign_negative())
-            }
-        },
-        |body, _| {
-            if let Some(seed) = choice_sampling::seed()
-                && body == "NaN"
-            {
-                choice_sampling::taken(super::ChosenClass::NanSign);
-                bool_term(choice_sampling::bit(seed))
-            } else {
-                bool_term(body.starts_with('-'))
-            }
-        },
+        |value| bool_term(value.is_sign_negative()),
+        |body, _| bool_term(body.starts_with('-')),
     )?;
-    let zero = match read_float(hook, &arguments[0])? {
+    let operand = read_float(hook, &arguments[0])?;
+    // A format with a field of 1 is refused by `from_token`, its NaN included.
+    let nan = match &operand {
+        Some(Operand::Computed(value)) => value.is_nan(),
+        Some(Operand::Uncomputed { body, format }) => {
+            !format.has_a_field_of_one() && *body == "NaN"
+        }
+        None => false,
+    };
+    if nan {
+        let point = OpenPoint::FLOAT_NAN_LITERAL_IDENTITY;
+        let reading = crate::open_point::chosen_reading(point, false);
+        return super::at_open_point(point, &[reading], &arguments[0], || match reading? {
+            ONE_POSITIVE_NAN => Some(super::Stated::Answer(BuiltinResult::Value(bool_term(
+                false,
+            )))),
+            _ => None,
+        });
+    }
+    let zero = match operand {
         Some(Operand::Computed(_)) => zero_token(&arguments[0]),
         Some(Operand::Uncomputed { body, format }) => {
             !format.has_a_field_of_one() && zero_body(body)
@@ -919,11 +907,13 @@ fn resting_zero<'t>(
 /// `abs-positive-zero` (`neg-flip-zero`) and records it; a strict run stops there. An infinity
 /// and a NaN are the points abs-infinity and abs-nan (neg-infinity and neg-nan), read alike:
 /// `abs-infinity` gives the positive infinity of the operand's format, `neg-infinity` the
-/// infinity of the other sign, and `abs-nan` and `neg-nan` the format's NaN.
+/// infinity of the other sign, and `abs-nan` and `neg-nan` the format's NaN. `--Float` of a NaN
+/// also reads nan-sign-after-negation, which NaN that is: krust's pick `sign-kept`, the format's
+/// one NaN, is taken and recorded only in default mode (`crate::open_point::chosen_or_picked`).
 fn negation_or_absolute_value(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     use crate::open_point::{
         ABS_INFINITY, ABS_NAN, ABS_POSITIVE_ZERO, KEEPS_ZERO, NEG_FLIP_ZERO, NEG_INFINITY,
-        NEG_KEEPS_ZERO, NEG_NAN, OpenPoint, WRITTEN_SIGN,
+        NEG_KEEPS_ZERO, NEG_NAN, OpenPoint, SIGN_KEPT, WRITTEN_SIGN,
     };
     let absolute = hook == "FLOAT.abs";
     let operation = |value: KFloat| if absolute { value.abs() } else { value.neg() };
@@ -943,11 +933,28 @@ fn negation_or_absolute_value(hook: &str, arguments: &[Term]) -> HookResult<Buil
     let sign = (zero_token(&arguments[0])
         && matches!(reading, Some(NEG_FLIP_ZERO | KEEPS_ZERO | NEG_KEEPS_ZERO)))
     .then(|| crate::open_point::chosen_reading(sign_point, false));
+    // neg-nan states only that `--Float` of a NaN is a NaN of the operand's format; which one,
+    // its sign and whether it is the element the format's NaN literal names, is
+    // nan-sign-after-negation's point, read with it. krust computes one NaN per format, so the
+    // NaN it gives is that element: krust's own pick sign-kept at the row's `rest`, which a
+    // default-mode run takes and records. Under `rest` itself (a strict run's, an Explore
+    // assignment's) the result is a NaN the text does not name: the application is left
+    // unevaluated.
+    let negated_nan_point = OpenPoint::FLOAT_NAN_SIGN_AFTER_NEGATION;
+    let negated_nan = (point == OpenPoint::FLOAT_NEG_NAN).then(|| {
+        crate::open_point::chosen_or_picked(negated_nan_point, false, SIGN_KEPT)
+    });
     let mut readings = vec![(point, reading)];
     readings.extend(sign.map(|sign| (sign_point, sign)));
+    readings.extend(negated_nan.map(|negated| (negated_nan_point, negated)));
     super::at_open_points(point, &readings, &arguments[0], || {
         if let Some(sign) = sign
             && sign? != WRITTEN_SIGN
+        {
+            return Some(super::Stated::Nothing);
+        }
+        if let Some(negated) = negated_nan
+            && negated? != SIGN_KEPT
         {
             return Some(super::Stated::Nothing);
         }
@@ -1680,9 +1687,30 @@ fn above_range(token: &str) -> bool {
 
 /// The first argument of `arguments` that is a Float literal above range, if any.
 fn above_range_operand(arguments: &[Term]) -> Option<&Term> {
-    arguments.iter().find(|argument| {
-        float_text(argument).is_some_and(|text| matches!(KFloat::parse("", text), Ok(None)))
-    })
+    arguments.iter().find(|argument| is_above_range_operand(argument))
+}
+
+fn is_above_range_operand(argument: &Term) -> bool {
+    float_text(argument).is_some_and(|text| matches!(KFloat::parse("", text), Ok(None)))
+}
+
+/// `arguments` with each Float literal above range read as the infinity of its format and sign
+/// (krust's pick `overflow-to-infinity` at float-literal-above-range), at the literal's sort;
+/// `None` where some such literal has no infinity text, which the canonicalizer always gives.
+fn overflowed_arguments(arguments: &[Term]) -> Option<Vec<Term>> {
+    arguments
+        .iter()
+        .map(|argument| {
+            if !is_above_range_operand(argument) {
+                return Some(argument.clone());
+            }
+            // `float_text` holds only at `SortFloat`, so the infinity, of any format, is a value
+            // of the `FLOAT` hooks' own sort, built by their one route, `canonical_float_term`.
+            let text = canonical_float_text(float_text(argument)?).ok()?;
+            let infinity = k_rust_domain::float::above_range_overflow_text(&text)?;
+            Some(canonical_float_term(infinity))
+        })
+        .collect()
 }
 
 /// A `Float` value of the hooks, at `SortFloat`, with the `Float` kind of the `FLOAT` hooks'
@@ -1691,11 +1719,14 @@ fn above_range_operand(arguments: &[Term]) -> Option<&Term> {
 /// `canonical_f64`, is the canonical text of its value by construction, so the canonicalizer is
 /// not run again.
 fn float_term(value: KFloat) -> Term {
-    Term::domain_value_of_canonical(
-        DomainKind::Float,
-        Sort::builtin(BuiltinSort::Float),
-        value.token(),
-    )
+    canonical_float_term(value.token())
+}
+
+/// The `Float` value of the hooks whose text `canonical` is canonical already (a `KFloat`'s
+/// token, or the canonicalizer's infinity of an above-range literal of any format), at
+/// `SortFloat` with the `Float` kind, as at [`float_term`].
+fn canonical_float_term(canonical: String) -> Term {
+    Term::domain_value_of_canonical(DomainKind::Float, Sort::builtin(BuiltinSort::Float), canonical)
 }
 
 fn invalid_token(hook: &str, token: &str) -> BuiltinError {
@@ -2024,6 +2055,14 @@ mod tests {
                     crate::open_point::WRITTEN_SIGN,
                 ));
             }
+            // `--Float` of a NaN also reads which NaN it gives: krust's pick sign-kept at the
+            // rest row float-nan-sign-after-negation, recorded by name.
+            if point == OpenPoint::FLOAT_NEG_NAN {
+                expected_readings.push(ParameterReading::of(
+                    OpenPoint::FLOAT_NAN_SIGN_AFTER_NEGATION,
+                    crate::open_point::SIGN_KEPT,
+                ));
+            }
             // A scope lists its readings by parameter.
             expected_readings.sort_by_key(|reading| reading.parameter);
             match in_mode(ReadingMode::Default, evaluation) {
@@ -2157,7 +2196,7 @@ mod tests {
                 OpenPoint::FLOAT_INFINITY_TOKEN_ORDER,
                 ENDS,
                 &BuiltinResult::Value(bool_term(holds)),
-                &evaluation,
+                evaluation,
             );
             assert!(
                 matches!(
@@ -2200,7 +2239,7 @@ mod tests {
                 OpenPoint::FLOAT_INFINITY_TOKEN_ORDER,
                 ENDS,
                 &BuiltinResult::Value(bool_term(false)),
-                &evaluation,
+                evaluation,
             );
             assert!(
                 matches!(
@@ -2392,16 +2431,18 @@ mod tests {
     }
 
     /// float-literal-above-range (kk:t90-float-literal-forms, decided `rest`): a literal above
-    /// its format's range names no value, so every hook applied to one is at the open point,
-    /// whose `rest` states nothing: a strict run stops there, a default-mode run records `rest`
-    /// and leaves the application unevaluated, and so does work in no scope. It is no infinite
-    /// operand: float-infinity-token-order is not read at it. The literal is read in its stored
-    /// above-range text and as written; MAX and a spelling between MAX and the overflow
-    /// threshold are values.
+    /// its format's range names no value the text states, so every hook applied to one is at
+    /// the open point. A strict run stops there, and work in no scope leaves the application
+    /// unevaluated: under `rest` the literal is no infinite operand, so
+    /// float-infinity-token-order is not read at it. A default-mode run takes krust's pick
+    /// `overflow-to-infinity`, records it, and gives what the hook gives with each such literal
+    /// written as the infinity of its format and sign, with that infinity's own readings beside
+    /// the pick. The literal is read in its stored above-range text and as written; MAX and a
+    /// spelling between MAX and the overflow threshold are values.
     #[test]
-    fn every_hook_at_an_above_range_literal_withholds_at_float_literal_above_range() {
+    fn every_hook_at_an_above_range_literal_reads_float_literal_above_range() {
         use crate::builtin::open_point_scopes::in_mode;
-        use crate::open_point::{OpenPoint, ParameterReading, REST, ReadingMode};
+        use crate::open_point::{OVERFLOW_TO_INFINITY, OpenPoint, ParameterReading, ReadingMode};
         const POINT: OpenPoint = OpenPoint::FLOAT_LITERAL_ABOVE_RANGE;
         let unevaluated = |result: &BuiltinResult| {
             matches!(
@@ -2413,24 +2454,62 @@ mod tests {
             )
         };
         let int = |value: i64| int_term(BigInt::from(value));
-        let cases: Vec<(&str, Vec<Term>)> = vec![
-            ("FLOAT.eq", vec![float("1.0e400"), float("1.7976931348623157e308")]),
-            ("FLOAT.eq", vec![float("1.e400p53x11"), float("1.e400p53x11")]),
-            ("FLOAT.lt", vec![float("-1.0e400"), float("0.0")]),
-            ("FLOAT.gt", vec![float("Infinity"), float("1.0e400")]),
-            ("FLOAT.mul", vec![float("1.0e400"), float("0.5")]),
-            ("FLOAT.add", vec![float("1.0"), float("1.0e39f")]),
-            ("FLOAT.abs", vec![float("-1.0e400")]),
-            ("FLOAT.neg", vec![float("1.0e400")]),
-            ("FLOAT.sign", vec![float("-1.0e400")]),
-            ("FLOAT.isNaN", vec![float("1.0e400")]),
-            ("FLOAT.precision", vec![float("1.0e400")]),
-            ("FLOAT.precision", vec![float("1.e400p11x5")]),
-            ("FLOAT.float2int", vec![float("1.0e400")]),
-            ("FLOAT.round", vec![float("1.0e400"), int(24), int(8)]),
-            ("FLOAT.root", vec![float("1.0e400"), int(2)]),
+        // Each case, and the same application with every above-range literal written as the
+        // infinity of its format and sign.
+        let cases: Vec<(&str, Vec<Term>, Vec<Term>)> = vec![
+            (
+                "FLOAT.eq",
+                vec![float("1.0e400"), float("1.7976931348623157e308")],
+                vec![float("Infinity"), float("1.7976931348623157e308")],
+            ),
+            (
+                "FLOAT.eq",
+                vec![float("1.e400p53x11"), float("1.e400p53x11")],
+                vec![float("Infinity"), float("Infinity")],
+            ),
+            (
+                "FLOAT.lt",
+                vec![float("-1.0e400"), float("0.0")],
+                vec![float("-Infinity"), float("0.0")],
+            ),
+            (
+                "FLOAT.gt",
+                vec![float("Infinity"), float("1.0e400")],
+                vec![float("Infinity"), float("Infinity")],
+            ),
+            (
+                "FLOAT.mul",
+                vec![float("1.0e400"), float("0.5")],
+                vec![float("Infinity"), float("0.5")],
+            ),
+            (
+                "FLOAT.add",
+                vec![float("1.0f"), float("1.0e39f")],
+                vec![float("1.0f"), float("Infinityf")],
+            ),
+            ("FLOAT.abs", vec![float("-1.0e400")], vec![float("-Infinity")]),
+            ("FLOAT.neg", vec![float("1.0e400")], vec![float("Infinity")]),
+            ("FLOAT.sign", vec![float("-1.0e400")], vec![float("-Infinity")]),
+            ("FLOAT.isNaN", vec![float("1.0e400")], vec![float("Infinity")]),
+            ("FLOAT.precision", vec![float("1.0e400")], vec![float("Infinity")]),
+            (
+                "FLOAT.precision",
+                vec![float("1.e400p11x5")],
+                vec![float("Infinityp11x5")],
+            ),
+            ("FLOAT.float2int", vec![float("1.0e400")], vec![float("Infinity")]),
+            (
+                "FLOAT.round",
+                vec![float("1.0e400"), int(24), int(8)],
+                vec![float("Infinity"), int(24), int(8)],
+            ),
+            (
+                "FLOAT.root",
+                vec![float("1.0e400"), int(2)],
+                vec![float("Infinity"), int(2)],
+            ),
         ];
-        for (hook, arguments) in &cases {
+        for (hook, arguments, overflowed) in &cases {
             let evaluation = || evaluate(hook, arguments);
             assert_eq!(
                 in_mode(ReadingMode::Strict, evaluation),
@@ -2439,14 +2518,31 @@ mod tests {
             );
             let (result, readings) =
                 in_mode(ReadingMode::Default, evaluation).expect("a default-mode run");
-            assert!(unevaluated(&result), "{hook}{arguments:?}: {result:?}");
-            assert_eq!(readings, vec![ParameterReading::of(POINT, REST)], "{hook}");
+            let (expected, infinity_readings) =
+                in_mode(ReadingMode::Default, || evaluate(hook, overflowed))
+                    .expect("a default-mode run at the infinity");
+            assert_eq!(result, expected, "{hook}{arguments:?}");
+            let mut expected_readings = vec![ParameterReading::of(POINT, OVERFLOW_TO_INFINITY)];
+            expected_readings.extend(infinity_readings);
+            let mut readings = readings;
+            for list in [&mut readings, &mut expected_readings] {
+                list.sort_by_key(|reading| (reading.parameter, reading.reading));
+            }
+            assert_eq!(readings, expected_readings, "{hook}{arguments:?}");
             let result = evaluation().expect("work in no scope");
             assert!(unevaluated(&result), "{hook}{arguments:?} in no scope: {result:?}");
         }
+        // The pick computes: `1.0e400 *Float 0.5` is the infinity.
+        assert_eq!(
+            in_mode(ReadingMode::Default, || evaluate(
+                "FLOAT.mul",
+                &[float("1.0e400"), float("0.5")]
+            ))
+            .map(|(result, _)| result),
+            Ok(BuiltinResult::Value(float_term(KFloat::Binary64(f64::INFINITY))))
+        );
         // The side classifiers read no value of it.
         let above = [float("1.0e400"), float("-1.0e400")];
-        assert!(nan_sign("FLOAT.sign", &above[..1]).is_none());
         assert!(!float2int_tie(&above[..1]));
         assert!(!signed_zeros("FLOAT.min", &above));
         assert!(mixed_destination("FLOAT.add", &[float("1.0e400"), float("1.0f")]).is_none());

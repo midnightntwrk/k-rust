@@ -31,3 +31,6 @@ quote = "For this, K will still generate a fresh `Int`, but can use a converter 
 source = "manual"
 locator = "docs/user_manual.md:546-551 (K 7.1.337)"
 quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments."
+
+[rules]
+attribute = ["freshGenerator"]

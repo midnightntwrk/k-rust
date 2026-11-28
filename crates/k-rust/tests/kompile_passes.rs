@@ -4652,7 +4652,8 @@ module MAIN
 /// `Infinity` the infinity. So applications K3 left unfolded, an infinite result (written
 /// `Infinityp53x11`) or an argument of those spellings, fold again, beside the finite results
 /// that always did. A literal above range, `1.0e400`, names none (float-literal-above-range,
-/// decided `rest`): every hook withholds at it, so the fold leaves its applications as written.
+/// decided `rest`): the fold takes no reading, so every hook withholds at it and the fold leaves
+/// its applications as written; a default-mode run reads them under krust's pick.
 ///
 /// kk:t143-float-special-operands: the operation, not the literal, is open at the entry's points,
 /// which only a run reads (a recorded reading), so the fold leaves them as written
@@ -4702,8 +4703,10 @@ fn the_fold_reads_no_open_literal_and_folds_every_float_literal() {
         // fold leaves the comparisons at an infinity token as written.
         "(-1.0e308 *Float 10.0) <Float 0.0",
         "Infinity <Float 1.0",
-        // float-literal-above-range: rest, so every hook withholds at the literal, in every
-        // mode, and the fold leaves it as written; it is no infinity, so t144 is not read.
+        // float-literal-above-range: decided rest. Only a default-mode run takes krust's pick
+        // there (the infinity of the sign); the fold takes no reading, so every hook withholds
+        // at the literal and the fold leaves it as written; under rest it is no infinity, so
+        // t144 is not read.
         "1.0e400 *Float 0.5",
         "-1.0e400 *Float 0.5",
         "absFloat(-1.0e400)",
@@ -5051,7 +5054,8 @@ fn folds_string_chr_only_for_unicode_scalar_values() {
     // KCore's row string-code-point-above-255, decided rest: the byte sense holds no string of one
     // such character, so outside a run the value is withheld and the fold writes none; they stay
     // as written below).
-    for (codepoint, token, scalar) in [("65", r#""A""#, "A")] {
+    {
+        let (codepoint, token, scalar) = ("65", r#""A""#, "A");
         let (transformed, right) = folded(codepoint);
         assert_eq!(
             right,

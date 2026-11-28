@@ -15,12 +15,19 @@ kk:t481-recursive-alias's open point. Under its reading undefined the axiom c =>
 pattern and the module has no theory, so the run from a has no end; under least-fixpoint loop(d)
 denotes nothing, the axiom is a rule at SortT{}, no rule or competitor of the run from a (kk:t02-step-successors
 [ruling.kore] (2)), and the end is {b}. The readings part the end though the run never reads
-c => loop(d), so the point bears (../SCHEMA.md 2.3, "Where a point bears"). An axiom stopped by
-recursion is never in the lazy class, whatever its sort (k-rust-a8, KK-ALIAS-2): the rewrite axiom
-at another sort that c93 leaves out for its capture is not left out here. kore.k computes neither
-reading's end and answers the alias's ticket.
-The end: unsupported("KK-WAVE0-S2-ALIAS-REC"). Strict mode's ruled end is open on t481.
+c => loop(d), so the point bears (../SCHEMA.md 2.3, "Where a point bears"), and the strict end is
+open on t481. An axiom stopped by recursion is never in the lazy class, whatever its sort
+(k-rust-a8, KK-ALIAS-2): the rewrite axiom at another sort that c93 leaves out for its capture is
+not left out here.
+KCore's registry decides the point (parameter recursive-alias-application, default undefined).
+Under it the module has no theory, the run from a no end, though the run never reads c => loop(d):
+the request is refused naming kk:t481-recursive-alias (../SCHEMA.md 2.3, the refused row's
+default-mode case; kore.k section 15, rule t481-undefined).
+The end: refused("kk:t481-recursive-alias"). Before KDALSET kore.k answered the ticket
+KK-WAVE0-S2-ALIAS-REC here; the mutation t481-least-fixpoint-taken gives it back, and an edit that
+let the unread axiom not bear would end {b}.
 '''
 
 [[end]]
-unsupported = "KK-WAVE0-S2-ALIAS-REC"
+defaults = {recursive-alias-application = "undefined"}
+refused = "kk:t481-recursive-alias"

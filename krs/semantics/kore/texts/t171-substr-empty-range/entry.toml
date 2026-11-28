@@ -100,3 +100,6 @@ parameter = "substr-empty-range-inside"
 reading = "empty-range"
 decided_by = "KCore"
 reason = "Two written sentences of K's text conflict at an empty range (NORTH-STAR, \"Two sentences of K's text in conflict\", as at kk:t178-replaceat-end-bound): the prose excludes startIndex = endIndex from the valid indices (domains.md:1753-1755: \"only defined on valid indices (i.e., it is defined when `startIndex < endIndex` ...)\"), which gives no value, and substrString is declared total (its syntax line), which gives one. The point is open between them, with readings \"the prose holds\" (no value) and \"total holds\" (a value); each is that sentence holding by itself, and neither is dropped by the model check. Evidence (owner's evidence ruling via a8, 2026-11-28): both backends compute \"\" at every empty range 0 <= a = b <= n, the empty string's (0, 0) included: LLVM's hook_STRING_substr through hook_BYTES_substr (llvm-backend runtime/strings/bytes.cpp:184-200) and Haskell's evalSubstr (kore/src/Kore/Builtin/String.hs:258-272) [source]. The prose-holds reading has no implementation behind it and is the row's mutant. Default empty-range: \"\" at every empty range. A default names a hypothesis; it discharges nothing."
+
+[rules]
+hook = ["STRING.substr"]

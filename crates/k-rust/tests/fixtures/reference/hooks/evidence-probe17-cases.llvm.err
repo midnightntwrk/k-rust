@@ -1,0 +1,13 @@
+001 exit 113 | [Error] krun: llvm/interpreter <scratch>/tmp.in -1 <scratch>/result.kore
+002 exit 113 | [Error] krun: llvm/interpreter <scratch>/tmp.in -1 <scratch>/result.kore
+003 exit 113 | [Error] krun: llvm/interpreter <scratch>/tmp.in -1 <scratch>/result.kore
+008 exit 113 | terminate called after throwing an instance of 'std::invalid_argument'
+008 exit 113 |   what():  [gs]: Arg too large for int64_t
+008 exit 113 | <k-install>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 2134291 Aborted                 (core dumped) "$@"
+008 exit 113 | [Error] krun: llvm/interpreter <scratch>/tmp.in -1 <scratch>/result.kore
+008 exit 113 | [Error] Critical: Parse error
+008 exit 113 |  (ParseError: ERROR: Unexpected end of file while parsing)
+008 exit 113 | [Error] kore-print:
+008 exit 113 | <k-install>/bin-unwrapped/kast --input kore --definition llvm --output kast
+008 exit 113 | <scratch>/result.kore --color off
+008 exit 113 | [Error] krun: kore-print --definition llvm --output kast <scratch>/result.kore --color off

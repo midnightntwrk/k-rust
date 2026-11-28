@@ -2169,7 +2169,10 @@ impl<'a> Matcher<'a> {
                     // apart only under it, unless their sorts already are: hookless literals
                     // of different texts under sentence (a) of kk:t440-hookless-token-dv, the
                     // two zero tokens of a Float format under `written-sign`, and a pair with
-                    // an above-range Float side under none.
+                    // an above-range Float side under krust's pick `overflow-to-infinity` where
+                    // it reads the two as different values (an above-range left-hand side
+                    // against another subject), and under none where it reads them as one
+                    // infinity.
                     let route = ReadingPair::of_domain_values(&pattern, &subject).filter(|_| {
                         sort_relation(pattern_sort, subject_sort) != SortRelation::Distinct
                     });

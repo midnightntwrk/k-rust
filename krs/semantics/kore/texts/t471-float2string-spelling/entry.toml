@@ -81,3 +81,6 @@ quote = "Compute the unary negation `--Float` of a float. `--Float X` is distinc
 source = "domains"
 locator = "k-distribution/include/kframework/builtin/domains.md:1631-1638 (K 7.1.337)"
 quote = "Compute whether a float is less than or equasl to, less than, greater than or equal to, greater than, equal, or unequal to another float. Note that `X ==Float Y` and `X ==K Y` might yield different values. The latter should be used in cases where you want to compare whether two values of sort `Float` contain the same term. The former should be used when you want to implement the `==` operator of a programming language. In particular, `NaN =/=Float NaN` is true, because `NaN` compares unequal to all values, including itself, in IEEE 754 arithmetic. `0.0 ==Float -0.0` is also true."
+
+[rules]
+hook = ["STRING.float2string"]

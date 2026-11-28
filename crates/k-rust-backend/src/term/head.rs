@@ -908,8 +908,12 @@ pub(crate) enum ReadingPair {
     FloatZeroSigns,
     /// A Float pair with an above-range side (`float_class::FloatPair::AboveRange`): such a
     /// literal names no value under `rest`, the decided reading of `float-literal-above-range`
-    /// (kk:t90-float-literal-forms, `out-of-range-literal`), so no reading separates the pair.
+    /// (kk:t90-float-literal-forms, `out-of-range-literal`), and the pair is two values under
+    /// krust's pick `overflow-to-infinity`, which alone separates it.
     FloatAboveRange,
+    /// A Float pair with an above-range side that `overflow-to-infinity` reads as one infinity
+    /// (`float_class::FloatPair::AboveRangeOneInfinity`): no reading separates it.
+    FloatAboveRangeOneInfinity,
 }
 
 /// The routes of [`ReadingPair`] an answer rests on together: it holds where the work takes
@@ -936,10 +940,11 @@ impl ReadingPairs {
         self.0 == 0
     }
 
-    /// Whether no above-range pair is among them, which no reading separates.
+    /// Whether no pair that no reading separates is among them (an above-range pair that
+    /// `overflow-to-infinity` reads as one infinity).
     #[must_use]
     pub(crate) fn without_above_range(self) -> bool {
-        self.0 & Self::of(ReadingPair::FloatAboveRange).0 == 0
+        self.0 & Self::of(ReadingPair::FloatAboveRangeOneInfinity).0 == 0
     }
 
     /// Whether the work takes the reading of every route the answer rests on, asked in
@@ -949,6 +954,7 @@ impl ReadingPairs {
             ReadingPair::HooklessTexts,
             ReadingPair::FloatZeroSigns,
             ReadingPair::FloatAboveRange,
+            ReadingPair::FloatAboveRangeOneInfinity,
         ]
         .into_iter()
         .filter(|pair| self.0 & Self::of(*pair).0 != 0)
@@ -1015,6 +1021,9 @@ impl ReadingPair {
             super::float_class::FloatPair::Apart => None,
             super::float_class::FloatPair::ZeroSigns => Some(Self::FloatZeroSigns),
             super::float_class::FloatPair::AboveRange => Some(Self::FloatAboveRange),
+            super::float_class::FloatPair::AboveRangeOneInfinity => {
+                Some(Self::FloatAboveRangeOneInfinity)
+            }
         }
     }
 
@@ -1025,7 +1034,9 @@ impl ReadingPair {
         match self {
             Self::HooklessTexts => OpenPoint::HOOKLESS_TOKEN_LITERAL,
             Self::FloatZeroSigns => OpenPoint::FLOAT_ZERO_LITERAL_SIGN,
-            Self::FloatAboveRange => OpenPoint::FLOAT_LITERAL_ABOVE_RANGE,
+            Self::FloatAboveRange | Self::FloatAboveRangeOneInfinity => {
+                OpenPoint::FLOAT_LITERAL_ABOVE_RANGE
+            }
         }
     }
 
@@ -1036,10 +1047,13 @@ impl ReadingPair {
     ///
     /// - Hookless literals: `distinct-elements` separates them (`crate::hookless::decides`).
     /// - Two zero tokens: `written-sign` names two zeros, so they are apart where it is taken.
-    /// - An above-range side: `rest`, the only reading, names no value for it, so the pair is
-    ///   undecided in every mode. A default run records `rest`, the reason its answer is
-    ///   withheld, as the open-point route records a `rest` whose application it leaves
-    ///   unevaluated; a strict run stops there.
+    /// - An above-range side: `rest`, the row's choice, names no value for it. A default-mode run
+    ///   takes krust's own pick `overflow-to-infinity` (`open_point::chosen_or_picked`), which
+    ///   reads the literal as the infinity of its format and sign, and records it: the pair is
+    ///   apart there where the two infinities or values differ ([`Self::FloatAboveRange`]), and
+    ///   undecided where they are one infinity ([`Self::FloatAboveRangeOneInfinity`]), which the
+    ///   term layer does not identify. A strict run stops there, and work in no scope withholds.
+    ///   Two literals of one stored text are one term and ask no reading.
     pub(crate) fn separates(self) -> Option<PairRead> {
         let read = self.read();
         if read.is_none() {
@@ -1050,7 +1064,7 @@ impl ReadingPair {
 
     /// [`Self::separates`] before it notes an unread answer.
     fn read(self) -> Option<PairRead> {
-        use crate::open_point::{self, Answer, ParameterReading, REST, WRITTEN_SIGN};
+        use crate::open_point::{self, Answer, OVERFLOW_TO_INFINITY, ParameterReading, WRITTEN_SIGN};
         match self {
             Self::HooklessTexts => crate::hookless::decides().map(|_| PairRead(())),
             Self::FloatZeroSigns => {
@@ -1059,9 +1073,12 @@ impl ReadingPair {
                     == Answer::Read)
                     .then_some(PairRead(()))
             }
-            Self::FloatAboveRange => {
-                let _ = open_point::answer_readings(self.point(), &[Some(REST)]);
-                None
+            Self::FloatAboveRange | Self::FloatAboveRangeOneInfinity => {
+                let point = self.point();
+                let reading = open_point::chosen_or_picked(point, false, OVERFLOW_TO_INFINITY);
+                let read = open_point::answer_readings(point, &[reading]) == Answer::Read;
+                (self == Self::FloatAboveRange && read && reading == Some(OVERFLOW_TO_INFINITY))
+                    .then_some(PairRead(()))
             }
         }
     }
