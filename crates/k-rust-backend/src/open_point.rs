@@ -702,8 +702,9 @@ const fn names_reading(row: &Parameter, reading: &str) -> bool {
 
 /// The policies this build's steps know how to apply: [`chosen_reading`]'s and
 /// [`per_case_reading`]'s, and `least-candidate`, whose pick `rule_order` takes per instance from
-/// the priorities it compares. A row an [`OpenPoint`] names whose policy is none of these fails
-/// the build ([`OpenPoint::at`]).
+/// the priorities it compares. A point defined through [`OpenPoint::at`] whose row's policy is
+/// none of these fails the build; the point constants written as `Self { parameter }` are not
+/// converted yet, and a missing row there fails at run time ([`OpenPoint::parameter`]).
 pub(crate) const KNOWN_POLICIES: &[&str] = &[
     PER_CASE,
     STATED_VALUE_ELSE_NONE,
@@ -2471,10 +2472,10 @@ mod tests {
         }
     }
 
-    /// The rows whose policy this build does not know ([`KNOWN_POLICIES`]): none of them is a
-    /// row an [`OpenPoint`] names, which [`OpenPoint::at`] refuses at compile time, so no step
-    /// reads them. A registry release that gives a row a policy krust has no rule for is
-    /// reported here, and the list moves only by a deliberate edit.
+    /// The rows whose policy this build does not know ([`KNOWN_POLICIES`]): today none of them
+    /// is a row an [`OpenPoint`] constant names, so no step reads them. A registry release that
+    /// gives a row a policy krust has no rule for is reported here, and the list moves only by a
+    /// deliberate edit.
     #[test]
     fn rows_with_a_policy_this_build_does_not_know_are_reported() {
         let unknown: Vec<(&str, &str)> = PARAMETERS

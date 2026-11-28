@@ -5,8 +5,9 @@
 //! but the frontend rows, in its order; every default and policy pick is one of its entry's
 //! readings at its point, but a departure's, which may name `rest` or an implementation's value;
 //! the frontend and pending rows are what their lists say; and no name is a catalogue id. That
-//! every point, reading and policy krust's code names is a row's is checked where the code names
-//! it (`open_point::OpenPoint::at`, `open_point::ParameterReading::at` and the module's tests).
+//! the readings and policies krust's code names are a row's is checked in `open_point`
+//! (`ParameterReading::at` at compile time, `OpenPoint::at` where a point is defined through it,
+//! and the module's tests).
 //! The files are read as plain TOML.
 
 use std::collections::BTreeMap;
