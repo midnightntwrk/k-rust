@@ -324,12 +324,20 @@ impl MissingFact {
 /// ([`crate::term::SymbolAttributes::has_one_value`] at [`crate::term::OneValue::AtMost`]): the
 /// fact a decision that needs `term` to denote at most one element is missing. That is a plain
 /// symbol with no stated bound, and a symbol whose bound rests on `functional{}()` alone where
-/// the work takes no reading of it (the accessor records the reading where a run takes it). A
-/// term whose definedness owes nothing ([`crate::term::TermAttributes::ceil_free`]) holds none,
-/// since every application in it has exactly one value.
+/// the work takes no reading of it (the accessor records the reading where a run takes it), and
+/// a constructor no written sentence states one value of (form F1), whose at most one value is
+/// kk:t400-ctor-functional's `one-value` alone where the work takes no reading of it.
+///
+/// A term whose definedness owes nothing ([`crate::term::TermAttributes::ceil_free`]) has a
+/// value at every application, and at most one at each but such a constructor: its value is
+/// given in both readings of kk:t400, its count only under `one-value`. So of a ceil-free term
+/// only those constructors are asked ([`Term::constructor_resting_on_one_value`]).
 fn missing_one_value(term: &Term) -> Option<MissingFact> {
     if term.attributes().ceil_free() {
-        return None;
+        return term
+            .constructor_resting_on_one_value()
+            .filter(|symbol| !symbol.attributes.constructor_one_value_read())
+            .map(|symbol| MissingFact::OneValue(symbol.name.clone()));
     }
     let mut pending = vec![term];
     while let Some(term) = pending.pop() {
@@ -372,7 +380,6 @@ pub(crate) fn instance_missing_one_value(
         .iter()
         .filter(|(variable, value)| {
             variable.kind == crate::term::VariableKind::Element
-                && !value.attributes().ceil_free()
                 && !matches!(value.kind(), TermKind::Variable(_))
         })
         .filter(|(variable, _)| {

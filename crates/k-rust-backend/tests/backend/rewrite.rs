@@ -7734,6 +7734,9 @@ fn equation_requires_budget_definition(size: SizeEquations) -> BackendDefinition
             symbol size{}(SortStack{}) : SortInt{} [function{}(), total{}()]
             symbol prepare{}(SortStack{}) : SortC{} [function{}()]
             symbol stackState{}(SortStack{}) : SortC{} [constructor{}(), functional{}(), injective{}()]
+            axiom{R} \exists{R}(Val:SortStack{}, \equals{SortStack{}, R}(Val:SortStack{}, nil{}())) []
+            axiom{R} \exists{R}(Val:SortStack{}, \equals{SortStack{}, R}(Val:SortStack{}, cons{}(K0:SortInt{}, K1:SortStack{}))) []
+            axiom{R} \exists{R}(Val:SortC{}, \equals{SortC{}, R}(Val:SortC{}, stackState{}(K0:SortStack{}))) []
             SIZE_EQUATIONS
             axiom{R} \implies{R}(
                 \and{R}(
