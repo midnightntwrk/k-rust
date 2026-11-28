@@ -303,7 +303,8 @@ pub enum Disposition {
     /// in any mode.
     Follows,
     /// krust refuses the step at the row's point, and the refusal names the row
-    /// ([`refusal_rows`]).
+    /// ([`refusal_rows`], a load refusal, or a frontend lexing halt at a row decided `rest`
+    /// where the frontend's choice is to refuse).
     Refuses,
     /// krust answers the point in fewer cases than a reading would, contradicting none: it
     /// leaves the application unevaluated, withholds it outside an execution, or takes one
@@ -815,23 +816,23 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     ),
     row(
         LITERAL_TWO_TOKEN_PRODUCTIONS,
-        "weaker",
-        "a program parse parses where the entry's readings agree (bar(abc) at the catalogue's text) recording no reading, and elsewhere stops lexing at the token, citing kk:t430-literal-two-prec as unsettled (k-rust inner/parser.rs:1009-1016); it records no rest (tests/frontend_registry_rows.rs)",
+        "refuses",
+        "refuses as kompile does; frontend's choice at a rest row: lexing stops at the token where the entry's readings part, the halt naming this row (k-rust inner/parser.rs two_precedences_halt_message), and a program parse where every reading parses alike (bar(abc) at the catalogue's text) parses with no reading recorded (tests/frontend_registry_rows.rs)",
     ),
     row(
         LITERAL_KEYWORD_AND_TOKEN_PRODUCTION,
-        "weaker",
-        "a program parse stops lexing at the literal, citing kk:t431-literal-keyword-and-token as unsettled (k-rust inner/parser.rs:1009-1016; exp(abc) and foo(abc) at the catalogue's text); it records no rest (tests/frontend_registry_rows.rs)",
+        "refuses",
+        "refuses as kompile does; frontend's choice at a rest row: lexing stops at the literal, the halt naming this row (k-rust inner/parser.rs two_precedences_halt_message; exp(abc) and foo(abc) at the catalogue's text; tests/frontend_registry_rows.rs)",
     ),
     row(
         LITERAL_OWN_PREC_BELOW_REGEX,
-        "weaker",
-        "a program parse stops lexing at the token a regex of a higher precedence matches at its whole length, citing kk:t433-literal-own-prec-before-regex as unsettled (k-rust inner/parser.rs:1195-1208; kw(abc) and name(abc) at the catalogue's text); it records no rest (tests/frontend_registry_rows.rs)",
+        "refuses",
+        "refuses as kompile does; frontend's choice at a rest row: a program parse stops lexing at the token a regex of a higher precedence matches at its whole length, the halt naming this row (k-rust inner/parser.rs beside_regex_halt_message; kw(abc) and name(abc) at the catalogue's text; tests/frontend_registry_rows.rs)",
     ),
     row(
         LITERAL_OWN_PREC_IN_RULE_VIEW,
         "weaker",
-        "a rule, context, claim or configuration stops lexing at the token with the t433 or t434 halt, citing the entry as unsettled with kk:t437-lexemes-in-rule-view as the view's basis, by kk:t435-literal-rule-view (k-rust inner/parser.rs:1195-1208); it records no rest",
+        "a rule, context, claim or configuration stops lexing at the token with the t433 or t434 halt, citing the entry as unsettled with kk:t437-lexemes-in-rule-view as the view's basis, by kk:t435-literal-rule-view (k-rust inner/parser.rs beside_regex_halt_message); it records no rest",
     ),
     // The pending rows, in PENDING_ROWS' order.
     row(
@@ -1041,14 +1042,16 @@ pub enum DispositionProblem {
     UnknownToken { row: String, token: String },
     /// A disposition whose reason is empty or longer than one line.
     Reason(String),
-    /// A `refuses` row that no refusal names ([`refusal_rows`]).
+    /// A `refuses` row that no refusal names: no hook's ([`refusal_rows`]), no load refusal's
+    /// and no frontend lexing halt's.
     RefusalNamesNoRow(String),
 }
 
 /// The problems of `table` against the row set `rows`: every row of `rows` has exactly one
 /// disposition, every disposition names a row of `rows`, its token is one of `follows`,
 /// `refuses`, `weaker`, `n/a` (never `differs`), its reason is one non-empty line, and a
-/// `refuses` row is named by some refusal ([`refusal_rows`]).
+/// `refuses` row is named by some refusal: a hook's ([`refusal_rows`]), a load refusal's or a
+/// frontend lexing halt's.
 ///
 /// A row of `blocked` stands in for a disposition: it counts as the row's one entry, must name a
 /// row of `rows`, and must state its problem in one line.
@@ -1082,7 +1085,8 @@ pub fn disposition_problems(
         match Disposition::parse(entry.krust) {
             Ok(Disposition::Refuses)
                 if !REFUSALS.iter().any(|(_, named)| named.contains(&entry.row))
-                    && !LOAD_REFUSALS.contains(&entry.row) =>
+                    && !LOAD_REFUSALS.contains(&entry.row)
+                    && !FRONTEND_REFUSALS.contains(&entry.row) =>
             {
                 problems.push(DispositionProblem::RefusalNamesNoRow(entry.row.to_owned()));
             }
@@ -1190,6 +1194,15 @@ pub const PRIORITY_NOT_A_NUMERAL: &str = "priority-not-a-numeral";
 /// decimal numeral of digits only is refused at load naming [`PRIORITY_NOT_A_NUMERAL`]
 /// (`rule::AxiomError::PriorityNotANumeral`).
 const LOAD_REFUSALS: &[&str] = &[PRIORITY_NOT_A_NUMERAL];
+
+/// The frontend rows a lexing halt of krust's K frontend names (k-rust `inner::HaltReason`):
+/// rows decided `rest` where the frontend's choice is to refuse, halting at the token, its
+/// headline naming the row.
+const FRONTEND_REFUSALS: &[&str] = &[
+    LITERAL_TWO_TOKEN_PRODUCTIONS,
+    LITERAL_KEYWORD_AND_TOKEN_PRODUCTION,
+    LITERAL_OWN_PREC_BELOW_REGEX,
+];
 
 /// The rows the unsupported-hook refusal of `hook` names ([`REFUSALS`]); empty for a hook whose
 /// refusal is about capability alone.

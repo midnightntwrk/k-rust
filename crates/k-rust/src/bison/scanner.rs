@@ -975,8 +975,10 @@ mod tests {
             Ok(i32::MAX)
         );
 
-        let two_tokens = "kk:t430-literal-two-prec (unsettled)";
-        let keyword_and_token = "kk:t431-literal-keyword-and-token (unsettled, which rests on kk:t430-literal-two-prec)";
+        let two_tokens = "literal-two-token-productions (kk:t430-literal-two-prec, decided rest)";
+        let keyword_and_token = "literal-keyword-and-token-production \
+                                 (kk:t431-literal-keyword-and-token, decided rest, which rests on \
+                                 kk:t430-literal-two-prec)";
         let one_undeclared = format!(
             "one production gives the literal \"ab\" precedence -1 and another none (krust reads a \
              literal without prec at the largest precedence, {})",
@@ -1011,8 +1013,8 @@ mod tests {
             ),
         ] {
             let expected = format!(
-                "stopped at the token \"ab\", whose lexing may depend on {entry}: {given}; krust \
-                 takes no reading of it"
+                "stopped at the token \"ab\", whose lexing may depend on {entry}: {given}; the \
+                 frontend's choice there is to refuse, as kompile refuses the row's text"
             );
             let halt_rule = format!(
                 "\"ab\" {{\n  KRUST_LOCATE;\n  yyerror(yylloc, yyscanner, {});\n  exit(1);\n }}\n",
@@ -1123,7 +1125,11 @@ mod tests {
         };
 
         for (literal_prec, regex_prec, entry) in [
-            (1, "2", "kk:t433-literal-own-prec-before-regex (unsettled)"),
+            (
+                1,
+                "2",
+                "literal-own-prec-below-regex (kk:t433-literal-own-prec-before-regex, decided rest)",
+            ),
             (2, "2", "kk:t434-literal-equal-prec-regex (unsettled"),
         ] {
             let message = crate::inner::beside_regex_halt_message(

@@ -127,6 +127,10 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock};
 
+use k_rust_backend::registry_rows::{
+    LITERAL_KEYWORD_AND_TOKEN_PRODUCTION, LITERAL_OWN_PREC_BELOW_REGEX,
+    LITERAL_TWO_TOKEN_PRODUCTIONS,
+};
 use k_rust_kore::measure::{self, Algorithm, Counter};
 
 #[cfg(test)]
@@ -978,11 +982,14 @@ pub(crate) struct LiteralMention {
 /// mentions.
 ///
 /// A production that writes no `prec` is not reported as if it declared krust's default: the
-/// headline says it gives none and how krust would read the literal then. The halt is krust's
-/// strict one: it does not say that the readings differ at this token, only that its lexing may
-/// depend on the open point, which the catalogue entry names, both unsettled: two literal token
-/// productions at two precedences (`kk:t430-literal-two-prec`), and a keyword beside a literal
-/// token production (`kk:t431-literal-keyword-and-token`, which rests on the first).
+/// headline says it gives none and how krust would read the literal then. The halt does not say
+/// that the readings differ at this token, only that its lexing may depend on the point, and it
+/// names the registry row that decides the point and the row's catalogue entry: two literal
+/// token productions at two precedences (`literal-two-token-productions`,
+/// `kk:t430-literal-two-prec`), and a keyword beside a literal token production
+/// (`literal-keyword-and-token-production`, `kk:t431-literal-keyword-and-token`, which rests on
+/// the first). Both rows are decided `rest`, and the frontend's choice there is to refuse: it
+/// halts at the token, the same answer for every program that reaches it.
 pub(crate) fn two_precedences_halt_message(
     token: &str,
     location: Option<(u32, u32)>,
@@ -1006,22 +1013,32 @@ pub(crate) fn two_precedences_halt_message(
         (None, None) => format!("two productions give the literal {literal} no precedence"),
     };
     let entry = match (first.token, second.token) {
-        (true, true) => "kk:t430-literal-two-prec (unsettled)",
-        (true, false) | (false, true) => {
-            "kk:t431-literal-keyword-and-token (unsettled, which rests on kk:t430-literal-two-prec)"
+        (true, true) => {
+            format!("{LITERAL_TWO_TOKEN_PRODUCTIONS} (kk:t430-literal-two-prec, decided rest)")
         }
+        (true, false) | (false, true) => format!(
+            "{LITERAL_KEYWORD_AND_TOKEN_PRODUCTION} (kk:t431-literal-keyword-and-token, decided \
+             rest, which rests on kk:t430-literal-two-prec)"
+        ),
         // A `prec` on an ordinary production is ignored (`kk:t436-nontoken-prec`), so two
         // keywords give a literal one precedence and never meet here.
-        (false, false) => {
-            "kk:t430-literal-two-prec and kk:t431-literal-keyword-and-token (both unsettled)"
-        }
+        (false, false) => format!(
+            "{LITERAL_TWO_TOKEN_PRODUCTIONS} and {LITERAL_KEYWORD_AND_TOKEN_PRODUCTION} \
+             (kk:t430-literal-two-prec and kk:t431-literal-keyword-and-token, both decided rest)"
+        ),
     };
     let at = location.map_or_else(String::new, |(line, column)| format!(" ({line}:{column})"));
     format!(
-        "stopped at the token {token:?}{at}, whose lexing may depend on {entry}: {given}; krust \
-         takes no reading of it"
+        "stopped at the token {token:?}{at}, whose lexing may depend on {entry}: {given}; \
+         {REFUSE_AS_KOMPILE}"
     )
 }
+
+/// The close of a halt at a registry row decided `rest` whose answer the frontend gives as a
+/// refusal ([`two_precedences_halt_message`], and [`beside_regex_halt_message`] in a program
+/// view where the regex's precedence is the higher): the frontend's choice at that row.
+const REFUSE_AS_KOMPILE: &str =
+    "the frontend's choice there is to refuse, as kompile refuses the row's text";
 
 /// The parser whose view a [`LexingHalt`] is judged in, which names the basis of the open
 /// point's reach.
@@ -1165,14 +1182,17 @@ pub enum HaltReason {
 /// at its whole length at `regex_precedence` (`None` when its production writes no `prec`, the
 /// default zero), at least the literal's.
 ///
-/// The halt is krust's strict one: it does not say that the readings differ at this token (the
-/// sort the parse expects there might make both lex it alike), only that its lexing may depend
-/// on the open point, which the catalogue entry names: a regex at a higher precedence is
+/// The halt does not say that the readings differ at this token (the sort the parse expects
+/// there might make both lex it alike), only that its lexing may depend on the point, which the
+/// catalogue entry names: a regex at a higher precedence is
 /// `kk:t433-literal-own-prec-before-regex`, one at the same precedence
-/// `kk:t434-literal-equal-prec-regex`, both unsettled; in a rule, a context, a claim or a
-/// configuration the view that holds K's lexemes is `kk:t437-lexemes-in-rule-view`'s (settled),
-/// and `kk:t435-literal-rule-view` carries the point there; in the program parser of a module
-/// whose imports reach `ID-SYNTAX` the view is `kk:t438-id-syntax-program-view`'s.
+/// `kk:t434-literal-equal-prec-regex`; in a rule, a context, a claim or a configuration the view
+/// that holds K's lexemes is `kk:t437-lexemes-in-rule-view`'s (settled), and
+/// `kk:t435-literal-rule-view` carries the point there; in the program parser of a module whose
+/// imports reach `ID-SYNTAX` the view is `kk:t438-id-syntax-program-view`'s. In a program view a
+/// regex at a higher precedence is the point of the registry row `literal-own-prec-below-regex`,
+/// decided `rest`, where the frontend's choice is to refuse, and the headline names the row; the
+/// rule view's halt and the equal-precedence halt cite their entries as krust's strict stops.
 pub(crate) fn beside_regex_halt_message(
     token: &str,
     location: Option<(u32, u32)>,
@@ -1195,25 +1215,36 @@ pub(crate) fn beside_regex_halt_message(
             ", with kk:t437-lexemes-in-rule-view as the view's basis, by kk:t435-literal-rule-view"
         }
     };
-    let (relation, entry) = if effective > literal_precedence {
-        (
-            "a higher precedence",
-            format!("kk:t433-literal-own-prec-before-regex (unsettled{basis})"),
-        )
-    } else {
+    let (relation, entry, close) = if effective <= literal_precedence {
         (
             "the same precedence",
             format!(
                 "kk:t434-literal-equal-prec-regex (unsettled, which rests on \
                  kk:t433-literal-own-prec-before-regex{basis})"
             ),
+            "krust takes no reading of it",
+        )
+    } else if view == LexingView::RuleOrConfiguration {
+        (
+            "a higher precedence",
+            format!("kk:t433-literal-own-prec-before-regex (unsettled{basis})"),
+            "krust takes no reading of it",
+        )
+    } else {
+        (
+            "a higher precedence",
+            format!(
+                "{LITERAL_OWN_PREC_BELOW_REGEX} (kk:t433-literal-own-prec-before-regex, decided \
+                 rest{basis})"
+            ),
+            REFUSE_AS_KOMPILE,
         )
     };
     let at = location.map_or_else(String::new, |(line, column)| format!(" ({line}:{column})"));
     format!(
         "stopped at the token {token:?}{at}, whose lexing may depend on {entry}: a literal token \
          production writes it at prec({literal_precedence}), and the regex {regex} at \
-         {regex_at}, {relation}, matches it at its whole length; krust takes no reading of it"
+         {regex_at}, {relation}, matches it at its whole length; {close}"
     )
 }
 
