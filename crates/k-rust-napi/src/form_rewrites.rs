@@ -119,21 +119,25 @@ pub fn mark_free_constructors(text: &str) -> Result<String, String> {
 /// - `text`;
 /// - `applied`: one object per mark or axiom added, marks and attributes in sentence order, then
 ///   the new axioms in the order written: `module`, `sentence` (its index among the module's
-///   sentences in the text written), `symbol` (the constructor, `null` for a no-junk axiom),
-///   `other` (the other constructor of a no-confusion axiom, else `null`), `sort`, and `added`:
-///   `constructor-mark`, `functional-mark`, `injective-mark`, `functional-axiom`,
-///   `injectivity-axiom`, `no-confusion-axiom`, `no-junk-axiom`, or `functional-attribute` /
-///   `constructor-attribute` for an axiom the text already stated, given kompile's attribute;
-/// - `skipped`: one object per sort with constructors given no no-junk axiom: `module`, `sort`,
-///   and `reason` (`domain-values`, `dv-in-text` or `not-declared`).
+///   sentences in the text written), `symbol` (the constructor, `inj` for the injection
+///   composition axiom, `null` for a no-junk axiom), `other` (the other constructor of a
+///   no-confusion axiom, else `null`), `sort`, and `added`: `constructor-mark`,
+///   `functional-mark`, `injective-mark`, `functional-axiom`, `injectivity-axiom`,
+///   `no-confusion-axiom`, `no-junk-axiom`, `injection-composition-axiom`, or
+///   `functional-attribute` / `constructor-attribute` / `simplification-attribute` for an axiom
+///   the text already stated, given kompile's attribute;
+/// - `skipped`: one object per sort with constructors or subsorts given no no-junk axiom:
+///   `module`, `sort`, and `reason` (`domain-values`, `dv-in-text` or `not-declared`).
 ///
 /// # Errors
 ///
 /// A text that does not parse; one with other than one module; a symbol of another class than
-/// function or constructor, one with an attribute the classification does not know, a
-/// constructor with sort parameters, or an axiom equating a constructor's applications, refused
-/// with a reason naming the module and sentence; and a text written that does not read back as
-/// asked.
+/// function, constructor or kompile's sort injection, one with an attribute the classification
+/// does not know, a constructor with sort parameters, an axiom equating a constructor's
+/// applications, or a subsort relation kompile's axioms would not state (a `subsort` attribute
+/// off kompile's subsort axiom, a cycle, `inj` applied outside the closure, a constructor named
+/// as an overloading symbol), refused with a reason naming the module and sentence; and a text
+/// written that does not read back as asked.
 pub fn kompile_shape(text: &str) -> Result<String, String> {
     let shaped = form_rewrites::kompile_shape(text).map_err(|error| error.to_string())?;
     let applied: Vec<Value> = shaped.applied.iter().map(shape_json).collect();

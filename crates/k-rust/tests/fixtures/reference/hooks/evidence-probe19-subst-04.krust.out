@@ -1,0 +1,15 @@
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      inj{SortExp{}, SortKItem{}}(
+        Lbllet'UndsEqlsUnds'in'UndsUnds'EVIDENCE-PROBE19-SUBST-SYNTAX'Unds'Exp'Unds'KVar'Unds'Exp'Unds'Exp{}(
+          \dv{SortKVar{}}("x"),
+          inj{SortKVar{}, SortExp{}}(\dv{SortKVar{}}("y")),
+          inj{SortKVar{}, SortExp{}}(\dv{SortKVar{}}("x"))
+        )
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)

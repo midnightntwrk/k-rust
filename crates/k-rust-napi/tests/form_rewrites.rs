@@ -459,6 +459,19 @@ fn every_native_control_is_shaped_to_a_fixed_point_or_refused_for_a_known_reason
                     "parametric"
                 } else if error.contains("modules, not one") {
                     "module-count"
+                } else if error.contains("carries sortInjection but") {
+                    "injection-declaration"
+                } else if error.contains("outside the subsort relation") {
+                    "injection-outside-relation"
+                } else if error.contains("cycle through") {
+                    "subsort-cycle"
+                } else if error.contains("not the subsort axiom")
+                    || error.contains("does not declare the sort injection")
+                    || error.contains("does not name two")
+                {
+                    "subsort-form"
+                } else if error.contains("overloading symbol") {
+                    "overloaded-constructor"
                 } else {
                     panic!("{id}: {error}")
                 };

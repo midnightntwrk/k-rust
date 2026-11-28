@@ -1,0 +1,95 @@
+id = "t796-binder-middle-nonterminals"
+kind = "text"
+family = "kequal"
+subject = '''T[A / B] and T[M] (hook(SUBSTITUTION.substOne), hook(SUBSTITUTION.substMany)) at a production with the attribute binder and more than two nonterminals, here, in a text declaring syntax Exp ::= "let" KVar "=" Exp "in" Exp [binder] with KVar a subsort of Exp, at (let x = x in x)[y / x], (let y = x in y)[y / x] and (let x = x in x)[x |-> y]: whether an occurrence of the bound variable in a nonterminal between the first and the last is bound or free.'''
+rests_on = ["kk:t476-substitution-capture-aware", "kk:t405-hook-attribute"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/substitution.md:95-96 (K 7.1.337)", quote = '''syntax {Sort} Sort ::= Sort "[" KItem "/" KItem "]"  [function, hook(SUBSTITUTION.substOne), impure] syntax {Sort} Sort ::= Sort "[" Map "]"      [function, hook(SUBSTITUTION.substMany), impure]''' }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+reason = '''
+A bare line number is a line of substitution.md.
+What is stated, under every reading.
+(1) The production. A production with the attribute binder "must have at least two nonterminals. The first nonterminal from left to right must be of sort `KVar`, and contains the bound variable. The last nonterminal from left to right contains the term that is bound" (65-68). So a binder production may have more than two, and the sentences give a part to the first and to the last. syntax Exp ::= "let" KVar "=" Exp "in" Exp [binder] has three nonterminals: the first, of sort KVar, contains the bound variable; the last, the second Exp, contains the term that is bound; the middle one, the first Exp, is neither the first nor the last.
+(2) The bound term is the last nonterminal. "The last nonterminal ... contains the term that is bound" (67-68) names the one nonterminal that holds the term the binder binds, and no sentence names another. kk:t476-substitution-capture-aware (2) reads which occurrences the operations replace from the free/bound distinction of 13-15 with binder's account: an occurrence of X inside the bound term of a binder whose bound variable is X is bound and stays, and the others are free and are replaced. A middle nonterminal is not the last, so an occurrence of the bound variable inside it is not inside the term that is bound: it is free there, and it is replaced; an occurrence inside the last nonterminal is bound and stays; the bound variable itself, in the first, stays, as at kk:t476-substitution-capture-aware's (lambda x . x)[y / x]. A capture threatens where a free KVar of the replacement would be bound at a replaced occurrence (kk:t476-substitution-capture-aware (2)); a replaced occurrence in a middle nonterminal is outside the binder's bound term, so this binder captures nothing there. The same holds of a middle nonterminal of sort KVar: 66-67 gives the part of the bound variable to the first nonterminal alone, so a KVar in a middle one is an occurrence like any other there, free.
+(3) Under every reading of kk:t476-substitution-capture-aware (6), T[M] at a map whose keys are KVars: (let x = x in x)[x |-> y] is let x = y in x, the middle x free and replaced, the last bound and kept. No position question arises at T[M], whose keys are its KVars (76-78).
+(4) The step most open to reversal is (2)'s reading of 67-68 as fixing the binder's scope at the last nonterminal, so that the middle ones are outside it. Considered: a binder whose bound variable is bound in a middle nonterminal too, as a recursive binding would be. No sentence names that scope, and silence gives no reading, so it is no reading here. Reversed, an occurrence in a middle nonterminal would be neither stated bound nor stated free, and (2) and (3) would be unstated at such an occurrence.
+What the text does not determine.
+(5) Which argument of T[A / B] is the KVar: kk:t476-substitution-capture-aware (6), on which this entry rests, an unsettled entry, so this entry is unsettled and its readings are named after that entry's (SCHEMA.md 2.2, rests_on): variable-last, variable-first, position-rest. Under variable-last, (let x = x in x)[y / x] is let x = y in x, and (let y = x in y)[y / x] is let y = y in y, a named term, the replaced x being in the middle and outside the binder's bound term ((2)). Under variable-first, y is the KVar replaced: it occurs in neither middle nor last of let x = x in x, so (let x = x in x)[y / x] is let x = x in x; in let y = x in y it occurs as the bound variable and in the bound term only, so (let y = x in y)[y / x] is let y = x in y. kk:t476-substitution-capture-aware (7), an argument the description does not cover, does not arise at these arguments.
+(6) The two points. The entry has two, named for the registry (SCHEMA.md 2.4, "Several points"). kvar-position: which argument of T[A / B] is the KVar, kk:t476-substitution-capture-aware's point of that name at a binder of more than two nonterminals; its readings are (5)'s, and they are the only readings of this entry. middle-scope: that an occurrence of the bound variable in a middle nonterminal is free and replaced, and one in the last bound and kept, settled by (1) and (2) under every reading of kvar-position, with no reading of its own. Its values at the capture case, the replaced variable's replacement being the bound variable itself: under variable-last, (let y = x in y)[y / x] is let y = y in y, the inserted y in the middle, outside the bound term, and so not captured, no renaming arising (a renaming of the bound variable, or of the inserted one, would answer another term than the one (2) names, and no sentence asks for one: renaming is what prevents a capture, 13-15, and there is none to prevent); under variable-first it is let y = x in y unchanged, y occurring only as the bound variable and in the bound term. At T[M], (let x = x in x)[x |-> y] is let x = y in x ((3)).
+(7) Not ruled. A binder production whose first nonterminal is not of sort KVar, against 66-67's "must be of sort `KVar`". Whether terms differing only in a bound name are one element, and the KORE level: as kk:t476-substitution-capture-aware (8) leaves them.
+Coverage: read substitution.md whole (1-98); kk:t476-substitution-capture-aware whole.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/substitution.md:65-70 (K 7.1.337)"
+quote = '''A production can be given the attribute `binder`. Such a production must have
+at least two nonterminals. The first nonterminal from left to right must be of
+sort `KVar`, and contains the bound variable. The last nonterminal from left
+to right contains the term that is bound. For example, I could describe lambdas
+in the lambda calculus with the production
+`syntax Val ::= "lambda" KVar "." Exp [binder]`.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/substitution.md:13-15 (K 7.1.337)"
+quote = '''lambda calculus) by means of a substitution operator which is aware of the
+difference between free variables and bound variables and prevents variable
+capture.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/substitution.md:76-78 (K 7.1.337)"
+quote = '''on the Java and LLVM backends. Two variants exist: the first substitutes
+a single `KVar` for a single `KItem`. The second takes a `Map` with `KVar`
+keys and `KItem` values, and substitutes each element in the map atomically.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/substitution.md:95-96 (K 7.1.337)"
+quote = '''  syntax {Sort} Sort ::= Sort "[" KItem "/" KItem "]"  [function, hook(SUBSTITUTION.substOne), impure]
+  syntax {Sort} Sort ::= Sort "[" Map "]"      [function, hook(SUBSTITUTION.substMany), impure]'''
+
+[[reading]]
+name = "variable-last"
+points = ["kvar-position"]
+statement = "As kk:t476-substitution-capture-aware's variable-last: in T[A / B] the argument after the slash, B, is the KVar replaced, and A the KItem put in its place; an occurrence of B in a middle nonterminal of a binder is free and replaced ((2))."
+answer = "(let x = x in x)[y / x] is let x = y in x; (let y = x in y)[y / x] is let y = y in y; (let x = x in x)[x |-> y] is let x = y in x, as under every reading."
+consequence = "Strict mode answers open here. Under this reading, a consumer replaces B's occurrences in the middle nonterminals of a binder and keeps those in its last, naming this reading."
+value = {kvar-position = "some"}
+
+[[reading]]
+name = "variable-first"
+points = ["kvar-position"]
+statement = "As kk:t476-substitution-capture-aware's variable-first: in T[A / B] the argument before the slash, A, is the KVar replaced, and B the KItem put in its place; an occurrence of A in a middle nonterminal of a binder is free and replaced ((2))."
+answer = "(let x = x in x)[y / x] is let x = x in x (no y occurs); (let y = x in y)[y / x] is let y = x in y (y occurs only as the bound variable and in the bound term); (let x = x in x)[x |-> y] is let x = y in x, as under every reading."
+consequence = "Strict mode answers open here. Under this reading, a consumer replaces A's occurrences in the middle nonterminals of a binder and keeps those in its last, naming this reading."
+value = {kvar-position = "some"}
+
+[[reading]]
+name = "position-rest"
+points = ["kvar-position"]
+statement = "As kk:t476-substitution-capture-aware's position-rest: each interpretation takes one of the two arguments of T[A / B] as the KVar and the other as the KItem, as it gives; whichever it takes, an occurrence of that KVar in a middle nonterminal of a binder is free and replaced ((2)). The text holds of these only what holds under every choice."
+answer = "(let x = x in x)[y / x] and (let y = x in y)[y / x] are what each interpretation gives; (let x = x in x)[x |-> y] is let x = y in x, as under every reading."
+consequence = "Strict mode answers open here. A consumer may compute T[M] at a binder of more than two nonterminals, replacing the middle occurrences of a key; any value it computes for T[A / B] is one interpretation's."
+value = {kvar-position = "some"}
+
+[[default]]
+parameter = "binder-middle-variable-position"
+point = "kvar-position"
+reading = "variable-last"
+decided_by = "KCore"
+reason = '''The same point as substitution-variable-position (kk:t476-substitution-capture-aware's kvar-position), at a binder of more than two nonterminals (kk:t796-binder-middle-nonterminals (5), (6)), so it follows that row's measured sense. The text leaves the choice. LLVM measures variable-last, x[y / x] being y, and at this entry's own case gives (let x = x in x)[y / x] = let x = y in x, variable-last's answer [measured: PROBE19, crates/k-rust/tests/fixtures/reference/hooks/README.md, section PROBE19, Part B, cases 01 and 04]. Haskell has no SUBSTITUTION hook, which is no evidence. krust gives the same answers as its own pick, also no evidence. variable-first is the mutant, killed by case 01. The capture case is the middle-scope row's. A default names a hypothesis; it discharges nothing.'''
+
+[[default]]
+parameter = "binder-middle-capture"
+point = "middle-scope"
+reading = "rest"
+decided_by = "KCore"
+reason = '''Text against an implementation (a8, 2026-11-28: where the text gives a value and a backend contradicts it, the decision is rest). The text is settled: an occurrence of the bound variable in a middle nonterminal of a binder lies outside the bound term, so it is free and replaced, and one in the last nonterminal is bound and kept (kk:t796-binder-middle-nonterminals (1), (2), (6)). At the capture case, where the replacement is the binder's own bound variable, the inserted variable lands outside the binder's scope, so no capture arises and no renaming is called for. Under variable-last (the kvar-position default), (let y = x in y)[y / x] is let y = y in y; under variable-first it is let y = x in y, unchanged. LLVM gives let y = y0 in y [measured: PROBE19, crates/k-rust/tests/fixtures/reference/hooks/README.md, section PROBE19, Part B, case 05]. It renames the inserted free variable while keeping the binder, as if the middle were under the binder. That term has other free variables than the text's under either reading, so it is not an alpha-variant of either, and alpha-equivalence is outside kk:t476-substitution-capture-aware's point in any case (kk:t476-substitution-capture-aware (8)). The text and LLVM share no value at that term, so the decision is rest: a consumer computes no value for a middle-nonterminal substitution whose inserted term holds the binder's bound variable free, and records the point. Away from the capture case, LLVM agrees with the text: (let x = x in x)[y / x] is let x = y in x (case 04). Haskell has no SUBSTITUTION hook ("missing hook"), no evidence. krust gives let y = y in y, the text's value, which is its own pick and no evidence. Mutants: middle-free (the text's, and krust's) and rename-inserted (LLVM's). T[M] is not reached: LLVM's interpreter does not link (undefined hook_SUBSTITUTION_substMany, case 06), a stub. A default names a hypothesis; it discharges nothing.'''
+
+[rules]
+hook = ["SUBSTITUTION.substOne", "SUBSTITUTION.substMany"]

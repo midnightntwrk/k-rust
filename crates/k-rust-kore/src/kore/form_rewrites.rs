@@ -33,10 +33,11 @@
 //! the hypothesis for that reason.
 //!
 //! [`kompile_shape`] is a conversion: it writes a new control, the one kompile writes for the
-//! same declarations as far as their constructors go (each constructor's marks, and its
-//! functional, injectivity, no-confusion and no-junk axioms). The text written states these
-//! itself, so answers on it rest on no hypothesis; they are answers about the new control, and
-//! its report lists every mark and axiom added, so the change from the input is visible.
+//! same declarations as far as their constructors and sort injections go (each constructor's
+//! marks, and its functional, injectivity, no-confusion and no-junk axioms; the injection
+//! composition axiom, and no-junk disjuncts over the subsort relation). The text written states
+//! these itself, so answers on it rest on no hypothesis; they are answers about the new control,
+//! and its report lists every mark and axiom added, so the change from the input is visible.
 //!
 //! Each edits the text by inserting bytes at offsets the crate's parser and lexer give, and never
 //! reprint a sentence. The text written is checked rather than assumed: it is parsed again and
@@ -45,7 +46,9 @@
 use std::fmt;
 use std::ops::Range;
 
-use super::ast::{Attributes, Definition, Pattern, Sentence, Sort, Symbol, Variable, VariableKind};
+use super::ast::{
+    Attributes, Definition, Module, Pattern, Sentence, Sort, Symbol, Variable, VariableKind,
+};
 use super::lexer::{Token, TokenKind, lex};
 use super::parser::{
     ParseError, parse_definition, parse_definition_with_attribute_spans,
@@ -685,6 +688,12 @@ pub enum ShapeAddition {
     /// `constructor{}()` at the end of an axiom of the text that states an injectivity,
     /// no-confusion or no-junk axiom.
     ConstructorAttribute,
+    /// A new axiom: an injection into a sort of an injection into its subsort is the injection
+    /// into the sort, `inj{S2, S3}(inj{S1, S2}(T)) = inj{S1, S3}(T)`.
+    InjectionCompositionAxiom,
+    /// `simplification{}()` at the end of an axiom of the text that states the injection
+    /// composition axiom.
+    SimplificationAttribute,
 }
 
 impl ShapeAddition {
@@ -701,6 +710,8 @@ impl ShapeAddition {
             Self::NoJunkAxiom => "no-junk-axiom",
             Self::FunctionalAttribute => "functional-attribute",
             Self::ConstructorAttribute => "constructor-attribute",
+            Self::InjectionCompositionAxiom => "injection-composition-axiom",
+            Self::SimplificationAttribute => "simplification-attribute",
         }
     }
 }
@@ -714,16 +725,18 @@ pub struct ShapeAdded {
     /// written. Marks and attributes are added to sentences of the input, which keep their
     /// positions; new axioms follow the module's last sentence.
     pub sentence: usize,
-    /// The constructor it is about; `None` for a no-junk axiom, which is about a sort.
+    /// The constructor it is about, `inj` for the injection composition axiom; `None` for a
+    /// no-junk axiom, which is about a sort.
     pub symbol: Option<String>,
     /// For a no-confusion axiom, the other constructor; otherwise `None`.
     pub other: Option<String>,
-    /// The constructor's sort, or the no-junk axiom's.
+    /// The constructor's sort, or the no-junk axiom's; `S3`, its result sort, for the injection
+    /// composition axiom.
     pub sort: String,
     pub added: ShapeAddition,
 }
 
-/// A sort with constructors that [`kompile_shape`] gave no no-junk axiom, and why.
+/// A sort with constructors or subsorts that [`kompile_shape`] gave no no-junk axiom, and why.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct NoJunkSkipped {
     pub module: String,
@@ -742,12 +755,17 @@ pub struct KompileShaped {
     /// Each mark and axiom added: marks and attributes in sentence order, then new axioms in the
     /// order written.
     pub applied: Vec<ShapeAdded>,
-    /// Each sort with constructors left without a no-junk axiom, in sort-name order.
+    /// Each sort with constructors or subsorts left without a no-junk axiom, in sort-name order.
     pub skipped: Vec<NoJunkSkipped>,
 }
 
 const FUNCTIONAL: &str = "functional";
 const INJECTIVE: &str = "injective";
+const INJ: &str = "inj";
+const SORT_INJECTION: &str = "sortInjection";
+const SUBSORT: &str = "subsort";
+const SIMPLIFICATION: &str = "simplification";
+const SYMBOL_OVERLOAD: &str = "symbol-overload";
 
 /// `text`, a one-module KORE definition, converted into the control kompile writes for the same
 /// declarations, as far as its constructors go: every byte of the input kept, and added
@@ -761,37 +779,68 @@ const INJECTIVE: &str = "injective";
 ///   `axiom{} \implies{S}(\and{S}(c(X0, …), c(Y0, …)), c(\and{S0}(X0, Y0), …)) [constructor{}()]`,
 ///   and with each constructor `d` of its sort declared after it the no-confusion axiom
 ///   `axiom{} \not{S}(\and{S}(c(X0, …), d(Y0, …))) [constructor{}()]`; then per sort with
-///   constructors, in sort-name order, the no-junk axiom
-///   `axiom{} \or{S}(c(), \exists{S}(X0:S0, d(X0:S0)), …, \bottom{S}()) [constructor{}()]`,
-///   its constructors in declaration order.
+///   constructors or subsorts, in sort-name order, the no-junk axiom
+///   `axiom{} \or{S}(c(), \exists{S}(X0:S0, d(X0:S0)), …, \exists{S}(Val:A, inj{A, S}(Val:A)),
+///   …, \bottom{S}()) [constructor{}()]`, its constructors in declaration order, then its
+///   subsorts, those of the transitive closure of the subsort relation, in sort-name order;
+/// - where the text declares the sort injection, before them the injection composition axiom
+///   `axiom{S1, S2, S3, R} \equals{S3, R}(inj{S2, S3}(inj{S1, S2}(T:S1)), inj{S1, S3}(T:S1))
+///   [simplification{}()]`.
+///
+/// In a no-junk axiom a bound variable's name is its base name (`X0`, `X1`, `Val`) the first time
+/// the base is bound at a sort and `{base}V2`, `{base}V3`, … at each further sort, the name and
+/// sort pair reused where it recurs: kompile's names (k2lean/tests/fixtures/contract, module
+/// CONTRACT: `X0:SortId{}` then `X0V2:SortExpr{}` in `SortExpr`'s, `Val`, `ValV2`, … over its
+/// subsorts). The names change nothing a no-junk axiom states: each binder binds its own variable.
 ///
 /// A constructor is a symbol marked `constructor{}()`, or marked neither function nor constructor
 /// and carrying only attributes a free constructor is consistent with (as for
 /// [`mark_free_constructors`]). Each axiom states what `constructor{}()` means of a sort with no
 /// domain values: each application denotes one element (functional), distinct arguments give
 /// distinct elements (injectivity), two constructors' applications are disjoint (no confusion),
-/// and the sort's elements are its constructors' applications (no junk). A sort that may have
-/// other elements, domain values or elements the module does not describe, gets no no-junk axiom
-/// and is reported in `skipped`.
+/// and the sort's elements are its constructors' applications and its subsorts' elements (no
+/// junk). A sort that may have other elements, domain values or elements the module does not
+/// describe, gets no no-junk axiom and is reported in `skipped`.
+///
+/// The sort injection is the declaration `symbol inj{From, To}(From) : To [sortInjection{}()]`,
+/// which kompile writes. The subsort relation is the one the text states, as kompile states it: an
+/// axiom `axiom{R} \exists{R}(Val:B, \equals{B, R}(Val:B, inj{A, B}(From:A))) [subsort{A, B}()]`
+/// makes `A` a subsort of `B` (kompile writes one per declared subsort, none for the pairs of the
+/// closure: contract states `SortInt{}` below `SortValue{}` below `SortExpr{}` and no axiom of
+/// `SortInt{}` below `SortExpr{}`). Its marks mean that `inj{A, B}` takes `A`'s elements into
+/// `B`'s, each to one element, so `A` is read as part of `B`; a composite of injections along a
+/// chain is then the injection along it (composition axiom), and the elements of a sort include
+/// those of every sort below it in the closure (no-junk disjuncts). Kompile writes no other axiom
+/// for injections: no injectivity axiom for `inj`, and no no-confusion axiom between a constructor
+/// and an injection (contract's axioms applying `inj` are the composition axiom, the subsort
+/// axioms, no-junk axioms and rules), so none is written here.
 ///
 /// This is a conversion, not a meaning-preserving rewrite: the text written is a new control that
 /// states these marks and axioms itself, whether or not the input did. Every one it adds is
 /// listed in `applied`. An axiom of the text equal to one it would add (same parameters and
 /// pattern, whatever its attributes and spacing) is not written again; it is given the attribute
-/// kompile writes on it, `functional{}()` or `constructor{}()`, where it lacks it. A text already
-/// in this shape, as the function's own output is, is returned unchanged with nothing applied.
+/// kompile writes on it, `functional{}()`, `constructor{}()` or `simplification{}()`, where it
+/// lacks it. A text already in this shape, as the function's own output is, is returned unchanged
+/// with nothing applied.
 ///
 /// # Errors
 ///
 /// A text that does not parse; [`FormRewriteError::RefusedText`] for one with other than one
 /// module; and [`FormRewriteError::Refused`], naming the declaration or axiom, where the text
-/// declares a symbol of another class than function or constructor (`hooked-symbol`, or a mark
-/// of [`EVALUATED_MARKS`]: its class's kompile shape is not built here), a symbol carrying an
-/// attribute the classification does not know, a constructor with sort parameters or a sort
-/// holding a sort variable, or an axiom with an `\equals` on its spine
+/// declares a symbol of another class than function, constructor or the sort injection
+/// (`hooked-symbol`, or a mark of [`EVALUATED_MARKS`]: its class's kompile shape is not built
+/// here), a symbol carrying `sortInjection` declared otherwise than kompile declares the sort
+/// injection, a symbol carrying an attribute the classification does not know, a constructor with
+/// sort parameters or a sort holding a sort variable, or an axiom with an `\equals` on its spine
 /// an operand of which is headed by a constructor, neither being headed by a function or an
 /// evaluated symbol: the text equates constructor applications, which the injectivity or
-/// no-confusion axioms would contradict. And [`FormRewriteError::Unfaithful`].
+/// no-confusion axioms would contradict. Refused as well, for the subsort relation is then not
+/// the one kompile's axioms would state: a `subsort{A, B}()` attribute on another axiom than the
+/// subsort axiom for `A` and `B`, or with no sort injection declared; a relation with a cycle; an
+/// application of `inj` at a pair of sorts not in the relation's transitive closure (`inj{S, S}`
+/// among them); and a `symbol-overload` attribute naming a constructor as the overloading symbol,
+/// whose applications kompile equates with the overloaded symbol's (it marks that symbol
+/// `anywhere`, not `constructor`). And [`FormRewriteError::Unfaithful`].
 pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
     let (definition, attribute_spans) =
         parse_definition_with_attribute_spans(text).map_err(FormRewriteError::Parse)?;
@@ -822,6 +871,8 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
     let mut evaluated: Vec<&str> = Vec::new();
     // Each constructor: its declaration's position, name, argument sorts and sort.
     let mut constructors: Vec<(usize, &str, &[Sort], &Sort)> = Vec::new();
+    // Whether the text declares the sort injection as kompile does.
+    let mut injection = false;
     for (index, sentence) in module.sentences.iter().enumerate() {
         let Sentence::SymbolDeclaration {
             hooked,
@@ -833,6 +884,22 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
         else {
             continue;
         };
+        if attribute(attributes, SORT_INJECTION).is_some() {
+            if is_kompile_injection(*hooked, symbol, argument_sorts, result_sort, attributes) {
+                injection = true;
+                continue;
+            }
+            return Err(FormRewriteError::Refused {
+                module: module.name.clone(),
+                sentence: index,
+                reason: format!(
+                    "symbol {} carries sortInjection but is not declared as kompile declares the \
+                     sort injection, `symbol inj{{From, To}}(From) : To [sortInjection{{}}()]`, \
+                     so what its applications denote is not determined",
+                    symbol.name
+                ),
+            });
+        }
         // A symbol marked `constructor{}()` that also carries a mark of evaluation is refused as
         // well: the axioms written here would contradict that mark.
         let evaluated_mark = match symbol_class(*hooked, attributes) {
@@ -925,6 +992,8 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
         "the injectivity and no-confusion axioms kompile writes for a constructor would \
          contradict the text",
     )?;
+    refuse_overloading_constructor(module, &constructors)?;
+    let below = subsort_closure(module, injection)?;
 
     // The axioms, in kompile's order, each with what it adds and the attribute it carries.
     let mut axioms: Vec<(Sentence, ShapeAdded, &str)> = Vec::new();
@@ -936,6 +1005,18 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
         sort: sort.to_string(),
         added,
     };
+    if injection {
+        axioms.push((
+            composition_axiom(),
+            entry(
+                Some(INJ),
+                None,
+                &Sort::Variable("S3".to_owned()),
+                ShapeAddition::InjectionCompositionAxiom,
+            ),
+            SIMPLIFICATION,
+        ));
+    }
     for (position, &(_, name, arguments, sort)) in constructors.iter().enumerate() {
         axioms.push((
             functional_axiom(name, arguments, sort),
@@ -965,7 +1046,8 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
         }
     }
     let mut sorts: Vec<&Sort> = constructors.iter().map(|(_, _, _, sort)| *sort).collect();
-    sorts.sort_by_key(|sort| sort.to_string());
+    sorts.extend(below.iter().map(|(_, sort)| sort));
+    sorts.sort_by_key(|sort| sort_key(sort));
     sorts.dedup();
     let domain_values = domain_value_sorts(&definition);
     let mut skipped = Vec::new();
@@ -1011,8 +1093,14 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
             .filter(|(_, _, _, other)| *other == sort)
             .map(|(_, name, arguments, _)| (*name, *arguments))
             .collect();
+        let mut subsorts: Vec<&Sort> = below
+            .iter()
+            .filter(|(_, above)| above == sort)
+            .map(|(subsort, _)| subsort)
+            .collect();
+        subsorts.sort_by_key(|sort| sort_key(sort));
         axioms.push((
-            no_junk_axiom(&of_sort, sort),
+            no_junk_axiom(&of_sort, &subsorts, sort),
             entry(None, None, sort, ShapeAddition::NoJunkAxiom),
             CONSTRUCTOR,
         ));
@@ -1069,10 +1157,10 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
             };
             expected_attributes.0.push(mark(attribute_name));
             added.sentence = index;
-            added.added = if attribute_name == FUNCTIONAL {
-                ShapeAddition::FunctionalAttribute
-            } else {
-                ShapeAddition::ConstructorAttribute
+            added.added = match attribute_name {
+                FUNCTIONAL => ShapeAddition::FunctionalAttribute,
+                SIMPLIFICATION => ShapeAddition::SimplificationAttribute,
+                _ => ShapeAddition::ConstructorAttribute,
             };
             applied.push(added);
             continue;
@@ -1225,27 +1313,79 @@ fn no_confusion_axiom(first: (&str, &[Sort]), second: (&str, &[Sort]), sort: &So
     )
 }
 
-/// `axiom{} \or{S}(c(), \exists{S}(X0:S0, \exists{S}(X1:S1, d(X0, X1))), …, \bottom{S}())
-/// [constructor{}()]`.
-fn no_junk_axiom(constructors: &[(&str, &[Sort])], sort: &Sort) -> Sentence {
-    let mut disjuncts: Vec<Pattern> = constructors
-        .iter()
-        .map(|(name, arguments)| {
-            let mut body = applied_to(name, arguments, "X");
-            for (position, argument) in arguments.iter().enumerate().rev() {
-                body = Pattern::Exists {
-                    sort: sort.clone(),
-                    variable: Box::new(Variable {
-                        kind: VariableKind::Element,
-                        name: format!("X{position}"),
-                        sort: argument.clone(),
-                    }),
-                    body: Box::new(body),
+/// The names of one axiom's bound variables, as kompile gives them: a base name the first time it
+/// is bound at a sort, `{base}V2`, `{base}V3`, … at each further sort, and the same name where a
+/// base recurs at a sort it was bound at.
+#[derive(Default)]
+struct BoundNames {
+    given: Vec<(String, Sort, String)>,
+}
+
+impl BoundNames {
+    fn variable(&mut self, base: &str, sort: &Sort) -> Variable {
+        let name = match self
+            .given
+            .iter()
+            .find(|(given_base, given_sort, _)| given_base == base && given_sort == sort)
+        {
+            Some((_, _, name)) => name.clone(),
+            None => {
+                let earlier = self
+                    .given
+                    .iter()
+                    .filter(|(given_base, _, _)| given_base == base)
+                    .count();
+                let name = if earlier == 0 {
+                    base.to_owned()
+                } else {
+                    format!("{base}V{}", earlier + 1)
                 };
+                self.given
+                    .push((base.to_owned(), sort.clone(), name.clone()));
+                name
             }
-            body
-        })
-        .collect();
+        };
+        Variable {
+            kind: VariableKind::Element,
+            name,
+            sort: sort.clone(),
+        }
+    }
+}
+
+/// `axiom{} \or{S}(c(), \exists{S}(X0:S0, \exists{S}(X1:S1, d(X0, X1))), …,
+/// \exists{S}(Val:A, inj{A, S}(Val:A)), …, \bottom{S}()) [constructor{}()]`, the variables named
+/// by [`BoundNames`].
+fn no_junk_axiom(constructors: &[(&str, &[Sort])], subsorts: &[&Sort], sort: &Sort) -> Sentence {
+    let mut names = BoundNames::default();
+    let mut disjuncts: Vec<Pattern> = Vec::new();
+    for (name, arguments) in constructors {
+        let variables: Vec<Variable> = arguments
+            .iter()
+            .enumerate()
+            .map(|(position, argument)| names.variable(&format!("X{position}"), argument))
+            .collect();
+        let mut body = application(
+            name,
+            variables.iter().cloned().map(Pattern::Variable).collect(),
+        );
+        for variable in variables.into_iter().rev() {
+            body = Pattern::Exists {
+                sort: sort.clone(),
+                variable: Box::new(variable),
+                body: Box::new(body),
+            };
+        }
+        disjuncts.push(body);
+    }
+    for subsort in subsorts {
+        let variable = names.variable("Val", subsort);
+        disjuncts.push(Pattern::Exists {
+            sort: sort.clone(),
+            variable: Box::new(variable.clone()),
+            body: Box::new(injection(subsort, sort, Pattern::Variable(variable))),
+        });
+    }
     disjuncts.push(Pattern::Bottom { sort: sort.clone() });
     axiom(
         &[],
@@ -1255,6 +1395,300 @@ fn no_junk_axiom(constructors: &[(&str, &[Sort])], sort: &Sort) -> Sentence {
         },
         CONSTRUCTOR,
     )
+}
+
+/// The order kompile writes sorts in: by name (`SortB` before `SortBool`), then by arguments.
+fn sort_key(sort: &Sort) -> (String, String) {
+    let name = match sort {
+        Sort::Application { name, .. } | Sort::Variable(name) => name.clone(),
+    };
+    (name, sort.to_string())
+}
+
+/// `inj{from, to}(argument)`.
+fn injection(from: &Sort, to: &Sort, argument: Pattern) -> Pattern {
+    Pattern::Application {
+        symbol: Symbol {
+            name: INJ.to_owned(),
+            sort_parameters: vec![from.clone(), to.clone()],
+        },
+        arguments: vec![argument],
+    }
+}
+
+/// Whether a declaration is kompile's sort injection, `symbol inj{From, To}(From) : To
+/// [sortInjection{}()]` (its two sort parameters named as the text names them).
+fn is_kompile_injection(
+    hooked: bool,
+    symbol: &Symbol,
+    argument_sorts: &[Sort],
+    result_sort: &Sort,
+    attributes: &Attributes,
+) -> bool {
+    let [from @ Sort::Variable(first), to @ Sort::Variable(second)] =
+        symbol.sort_parameters.as_slice()
+    else {
+        return false;
+    };
+    !hooked
+        && symbol.name == INJ
+        && first != second
+        && argument_sorts == std::slice::from_ref(from)
+        && result_sort == to
+        && attributes.0 == [mark(SORT_INJECTION)]
+}
+
+/// `axiom{R} \exists{R}(Val:B, \equals{B, R}(Val:B, inj{A, B}(From:A))) [subsort{A, B}()]`.
+fn subsort_axiom(subsort: &Sort, sort: &Sort) -> Sentence {
+    let r = Sort::Variable("R".to_owned());
+    let value = Variable {
+        kind: VariableKind::Element,
+        name: "Val".to_owned(),
+        sort: sort.clone(),
+    };
+    Sentence::Axiom {
+        parameters: vec!["R".to_owned()],
+        pattern: Box::new(Pattern::Exists {
+            sort: r.clone(),
+            variable: Box::new(value.clone()),
+            body: Box::new(Pattern::Equals {
+                operand_sort: Box::new(sort.clone()),
+                result_sort: r,
+                left: Box::new(Pattern::Variable(value)),
+                right: Box::new(injection(
+                    subsort,
+                    sort,
+                    element("From".to_owned(), subsort),
+                )),
+            }),
+        }),
+        attributes: Attributes(vec![Pattern::Application {
+            symbol: Symbol {
+                name: SUBSORT.to_owned(),
+                sort_parameters: vec![subsort.clone(), sort.clone()],
+            },
+            arguments: Vec::new(),
+        }]),
+    }
+}
+
+/// `axiom{S1, S2, S3, R} \equals{S3, R}(inj{S2, S3}(inj{S1, S2}(T:S1)), inj{S1, S3}(T:S1))
+/// [simplification{}()]`, as kompile writes it in its module `INJ`
+/// (k2lean/tests/fixtures/peano/definition.kore).
+fn composition_axiom() -> Sentence {
+    let [s1, s2, s3] = ["S1", "S2", "S3"].map(|name| Sort::Variable(name.to_owned()));
+    let t = || element("T".to_owned(), &s1);
+    axiom(
+        &["S1", "S2", "S3", "R"],
+        Pattern::Equals {
+            operand_sort: Box::new(s3.clone()),
+            result_sort: Sort::Variable("R".to_owned()),
+            left: Box::new(injection(&s2, &s3, injection(&s1, &s2, t()))),
+            right: Box::new(injection(&s1, &s3, t())),
+        },
+        SIMPLIFICATION,
+    )
+}
+
+/// The strict subsort relation `module` states, closed under transitivity: each pair (subsort,
+/// sort). `injection` is whether the module declares the sort injection as kompile does.
+///
+/// # Errors
+///
+/// [`FormRewriteError::Refused`], naming the axiom, where a `subsort{A, B}()` attribute is written
+/// with no sort injection declared, on another axiom than the subsort axiom for `A` and `B`, or
+/// with `A` and `B` not two sorts with no variable; where the relation has a cycle; or, with the
+/// sort injection declared, where an axiom other than the composition axiom applies `inj` at a
+/// pair of sorts not in the closure.
+fn subsort_closure(
+    module: &Module,
+    injection: bool,
+) -> Result<Vec<(Sort, Sort)>, FormRewriteError> {
+    let refused = |sentence: usize, reason: String| FormRewriteError::Refused {
+        module: module.name.clone(),
+        sentence,
+        reason,
+    };
+    let mut stated: Vec<(usize, Sort, Sort)> = Vec::new();
+    for (index, sentence) in module.sentences.iter().enumerate() {
+        let Sentence::Axiom {
+            parameters,
+            pattern,
+            attributes,
+        } = sentence
+        else {
+            continue;
+        };
+        for written in &attributes.0 {
+            let Pattern::Application { symbol, arguments } = written else {
+                continue;
+            };
+            if symbol.name != SUBSORT {
+                continue;
+            }
+            let [subsort, sort] = symbol.sort_parameters.as_slice() else {
+                return Err(refused(
+                    index,
+                    format!("its attribute {written} does not name two sorts"),
+                ));
+            };
+            if !injection {
+                return Err(refused(
+                    index,
+                    format!(
+                        "it carries {written} but the text does not declare the sort injection \
+                         as kompile does, so the subsort relation is not determined"
+                    ),
+                ));
+            }
+            if !arguments.is_empty() || !is_ground(subsort) || !is_ground(sort) || subsort == sort {
+                return Err(refused(
+                    index,
+                    format!(
+                        "its attribute {written} does not name two distinct sorts with no \
+                         variable, so the subsort relation is not determined"
+                    ),
+                ));
+            }
+            let Sentence::Axiom {
+                parameters: expected_parameters,
+                pattern: expected_pattern,
+                ..
+            } = subsort_axiom(subsort, sort)
+            else {
+                return Err(unfaithful("a subsort axiom is another sentence"));
+            };
+            if *parameters != expected_parameters || *pattern != expected_pattern {
+                return Err(refused(
+                    index,
+                    format!(
+                        "it carries {written} but is not the subsort axiom kompile writes for \
+                         it, `axiom{{R}} \\exists{{R}}(Val:B, \\equals{{B, R}}(Val:B, inj{{A, \
+                         B}}(From:A)))`, so the subsort relation is not determined"
+                    ),
+                ));
+            }
+            stated.push((index, subsort.clone(), sort.clone()));
+        }
+    }
+    let mut below: Vec<(Sort, Sort)> = Vec::new();
+    for (_, subsort, sort) in &stated {
+        if !below.contains(&(subsort.clone(), sort.clone())) {
+            below.push((subsort.clone(), sort.clone()));
+        }
+    }
+    loop {
+        let mut through: Vec<(Sort, Sort)> = Vec::new();
+        for (lower, middle) in &below {
+            for (other, upper) in &below {
+                let pair = (lower.clone(), upper.clone());
+                if middle == other && !below.contains(&pair) && !through.contains(&pair) {
+                    through.push(pair);
+                }
+            }
+        }
+        if through.is_empty() {
+            break;
+        }
+        below.extend(through);
+    }
+    if let Some((index, subsort, _)) = stated
+        .iter()
+        .find(|(_, subsort, _)| below.contains(&(subsort.clone(), subsort.clone())))
+    {
+        return Err(refused(
+            *index,
+            format!(
+                "the subsort axioms state a cycle through {subsort}, which no subsort relation \
+                 kompile writes has"
+            ),
+        ));
+    }
+    if !injection {
+        return Ok(below);
+    }
+    let Sentence::Axiom {
+        parameters: composition_parameters,
+        pattern: composition_pattern,
+        ..
+    } = composition_axiom()
+    else {
+        return Err(unfaithful("the composition axiom is another sentence"));
+    };
+    for (index, sentence) in module.sentences.iter().enumerate() {
+        if matches!(sentence, Sentence::Axiom { parameters, pattern, .. }
+            if *parameters == composition_parameters && *pattern == composition_pattern)
+        {
+            continue;
+        }
+        let mut work = sentence_patterns(sentence);
+        while let Some(node) = work.pop() {
+            if let Pattern::Application { symbol, .. } = node
+                && symbol.name == INJ
+            {
+                let in_closure = match symbol.sort_parameters.as_slice() {
+                    [subsort, sort] => below.contains(&(subsort.clone(), sort.clone())),
+                    _ => false,
+                };
+                if !in_closure {
+                    return Err(refused(
+                        index,
+                        format!(
+                            "it applies {INJ}{{{}}} at a pair of sorts outside the subsort \
+                             relation the text's subsort axioms state (closed under \
+                             transitivity), so what the application denotes is not determined",
+                            symbol
+                                .sort_parameters
+                                .iter()
+                                .map(ToString::to_string)
+                                .collect::<Vec<_>>()
+                                .join(", ")
+                        ),
+                    ));
+                }
+            }
+            work.extend(children(node));
+        }
+    }
+    Ok(below)
+}
+
+/// Refuses `module` where an axiom's `symbol-overload{}(f(), g())` attribute names a constructor
+/// of `constructors` as `f`, the overloading symbol: the overload equates `f`'s applications at
+/// arguments of subsorts with `g`'s, so `f` is evaluated (kompile marks it `anywhere`), and the
+/// constructor axioms written for it would contradict the overload.
+fn refuse_overloading_constructor(
+    module: &Module,
+    constructors: &[(usize, &str, &[Sort], &Sort)],
+) -> Result<(), FormRewriteError> {
+    for (index, sentence) in module.sentences.iter().enumerate() {
+        let Sentence::Axiom { attributes, .. } = sentence else {
+            continue;
+        };
+        let Some(Pattern::Application { arguments, .. }) = attribute(attributes, SYMBOL_OVERLOAD)
+        else {
+            continue;
+        };
+        let Some(Pattern::Application { symbol, .. }) = arguments.first() else {
+            continue;
+        };
+        if constructors
+            .iter()
+            .any(|(_, name, _, _)| *name == symbol.name)
+        {
+            return Err(FormRewriteError::Refused {
+                module: module.name.clone(),
+                sentence: index,
+                reason: format!(
+                    "its symbol-overload attribute names constructor {} as the overloading \
+                     symbol, whose applications an overload equates with another symbol's, \
+                     which the constructor axioms kompile writes would contradict",
+                    symbol.name
+                ),
+            });
+        }
+    }
+    Ok(())
 }
 
 /// The names of the sorts of the domain values `\dv{S}(…)` the definition writes anywhere.
@@ -2306,9 +2740,9 @@ endmodule []
         assert_eq!(sentence, 3);
         assert!(reason.contains("equates applications of q"), "{reason}");
         let (sentence, reason) =
-            refusal("  sort S{} []\n  symbol inj{A, B}(A) : B [sortInjection{}()]");
+            refusal("  sort S{} []\n  symbol inj{A}(A) : A [sortInjection{}()]");
         assert_eq!(sentence, 1);
-        assert!(reason.contains("carries sortInjection"), "{reason}");
+        assert!(reason.contains("carries sortInjection but"), "{reason}");
         let (sentence, reason) =
             refusal("  sort S{} []\n  symbol p{}(S{}, S{}) : S{} [constructor{}(), assoc{}()]");
         assert_eq!(sentence, 1);
@@ -2327,5 +2761,191 @@ endmodule []
              axiom{R} \\equals{S{}, R} (f{}(), a{}()) []",
         );
         assert!(kompile_shape(&fine).is_ok());
+    }
+
+    /// The contract fixture's `Expr`, `Value` and `KResult` sorts
+    /// (k2lean/tests/fixtures/contract/contract.k), written by hand with kompile's sort
+    /// injection and subsort axioms and no other mark or axiom, the labels shortened.
+    const CONTRACT: &str = "  hooked-sort SortBool{} [hasDomainValues{}(), hook{}(\"BOOL.Bool\")]\n  \
+        sort SortExpr{} []\n  sort SortId{} [hasDomainValues{}(), token{}()]\n  \
+        hooked-sort SortInt{} [hasDomainValues{}(), hook{}(\"INT.Int\")]\n  \
+        sort SortKResult{} []\n  sort SortValue{} []\n  \
+        symbol inj{From, To}(From) : To [sortInjection{}()]\n  \
+        symbol Lblwitness{}() : SortExpr{} []\n  symbol Lblread{}(SortId{}) : SortExpr{} []\n  \
+        symbol Lbldisclose{}(SortExpr{}) : SortExpr{} []\n  \
+        symbol Lblplus{}(SortExpr{}, SortExpr{}) : SortExpr{} []\n  \
+        symbol Lbllt{}(SortExpr{}, SortExpr{}) : SortExpr{} []\n  \
+        axiom{R} \\exists{R}(Val:SortValue{}, \\equals{SortValue{}, R}(Val:SortValue{}, inj{SortInt{}, SortValue{}}(From:SortInt{}))) [subsort{SortInt{}, SortValue{}}()]\n  \
+        axiom{R} \\exists{R}(Val:SortValue{}, \\equals{SortValue{}, R}(Val:SortValue{}, inj{SortBool{}, SortValue{}}(From:SortBool{}))) [subsort{SortBool{}, SortValue{}}()]\n  \
+        axiom{R} \\exists{R}(Val:SortKResult{}, \\equals{SortKResult{}, R}(Val:SortKResult{}, inj{SortValue{}, SortKResult{}}(From:SortValue{}))) [subsort{SortValue{}, SortKResult{}}()]\n  \
+        axiom{R} \\exists{R}(Val:SortExpr{}, \\equals{SortExpr{}, R}(Val:SortExpr{}, inj{SortValue{}, SortExpr{}}(From:SortValue{}))) [subsort{SortValue{}, SortExpr{}}()]\n  \
+        axiom{R} \\exists{R}(Val:SortExpr{}, \\equals{SortExpr{}, R}(Val:SortExpr{}, inj{SortId{}, SortExpr{}}(From:SortId{}))) [subsort{SortId{}, SortExpr{}}()]";
+
+    /// What kompile wrote for them: the composition axiom of its module INJ
+    /// (k2lean/tests/fixtures/contract/definition.kore, as in peano's), and the no-junk axioms of
+    /// module CONTRACT, sentences 524, 534 and 540, the labels shortened.
+    const CONTRACT_KOMPILED: &str = r"[]
+module M
+  axiom{S1, S2, S3, R} \equals{S3, R}(inj{S2, S3}(inj{S1, S2}(T:S1)), inj{S1, S3}(T:S1)) [simplification{}()]
+  axiom{} \or{SortExpr{}}(Lblwitness{}(), \exists{SortExpr{}}(X0:SortId{}, Lblread{}(X0:SortId{})), \exists{SortExpr{}}(X0V2:SortExpr{}, Lbldisclose{}(X0V2:SortExpr{})), \exists{SortExpr{}}(X0V2:SortExpr{}, \exists{SortExpr{}}(X1:SortExpr{}, Lblplus{}(X0V2:SortExpr{}, X1:SortExpr{}))), \exists{SortExpr{}}(X0V2:SortExpr{}, \exists{SortExpr{}}(X1:SortExpr{}, Lbllt{}(X0V2:SortExpr{}, X1:SortExpr{}))), \exists{SortExpr{}}(Val:SortBool{}, inj{SortBool{}, SortExpr{}}(Val:SortBool{})), \exists{SortExpr{}}(ValV2:SortId{}, inj{SortId{}, SortExpr{}}(ValV2:SortId{})), \exists{SortExpr{}}(ValV3:SortInt{}, inj{SortInt{}, SortExpr{}}(ValV3:SortInt{})), \exists{SortExpr{}}(ValV4:SortValue{}, inj{SortValue{}, SortExpr{}}(ValV4:SortValue{})), \bottom{SortExpr{}}()) [constructor{}()]
+  axiom{} \or{SortKResult{}}(\exists{SortKResult{}}(Val:SortBool{}, inj{SortBool{}, SortKResult{}}(Val:SortBool{})), \exists{SortKResult{}}(ValV2:SortInt{}, inj{SortInt{}, SortKResult{}}(ValV2:SortInt{})), \exists{SortKResult{}}(ValV3:SortValue{}, inj{SortValue{}, SortKResult{}}(ValV3:SortValue{})), \bottom{SortKResult{}}()) [constructor{}()]
+  axiom{} \or{SortValue{}}(\exists{SortValue{}}(Val:SortBool{}, inj{SortBool{}, SortValue{}}(Val:SortBool{})), \exists{SortValue{}}(ValV2:SortInt{}, inj{SortInt{}, SortValue{}}(ValV2:SortInt{})), \bottom{SortValue{}}()) [constructor{}()]
+endmodule []
+";
+
+    #[test]
+    fn subsorts_get_kompiles_composition_axiom_and_no_junk_disjuncts_over_the_closure() {
+        let text = module(CONTRACT);
+        let result = shaped(&text);
+        let written = sentences(&result.text);
+        let input = sentences(&text);
+        // The injection's declaration and the subsort axioms are kept as they are.
+        assert_eq!(written[6], input[6]);
+        assert_eq!(written[12..17], input[12..17]);
+        let picked: Vec<Sentence> = result
+            .applied
+            .iter()
+            .filter(|added| {
+                matches!(
+                    added.added,
+                    ShapeAddition::InjectionCompositionAxiom | ShapeAddition::NoJunkAxiom
+                )
+            })
+            .map(|added| written[added.sentence].clone())
+            .collect();
+        assert_eq!(picked, sentences(CONTRACT_KOMPILED));
+        // The composition axiom is the first written, as kompile's module INJ precedes the others.
+        let composition = result
+            .applied
+            .iter()
+            .find(|added| added.added == ShapeAddition::InjectionCompositionAxiom)
+            .unwrap();
+        assert_eq!(
+            (
+                composition.sentence,
+                composition.symbol.as_deref(),
+                composition.sort.as_str()
+            ),
+            (input.len(), Some("inj"), "S3")
+        );
+        assert!(result.skipped.is_empty(), "{:?}", result.skipped);
+        // Kompile writes no axiom of an injection besides these: no marks on `inj`, no
+        // injectivity or no-confusion axiom naming it.
+        assert!(result.applied.iter().all(|added| {
+            added.symbol.as_deref() != Some("inj")
+                || added.added == ShapeAddition::InjectionCompositionAxiom
+        }));
+        assert!(
+            result
+                .applied
+                .iter()
+                .all(|added| added.other.as_deref() != Some("inj"))
+        );
+        let again = shaped(&result.text);
+        assert_eq!(again.text, result.text);
+        assert!(again.applied.is_empty(), "{:?}", again.applied);
+    }
+
+    /// As c448-inj-ctor-chain writes them: a chain of two subsort axioms, and a rule applying the
+    /// injection along the chain, a pair of the closure kompile states no axiom for.
+    #[test]
+    fn an_injection_along_a_chain_is_in_the_closure_and_a_stated_composition_axiom_stays() {
+        let text = module(
+            "  sort SortA{} []\n  sort SortB{} []\n  sort SortM{} []\n  \
+             symbol inj{From, To}(From) : To [sortInjection{}()]\n  \
+             symbol Lbla{}() : SortA{} []\n  symbol Lblc{}() : SortM{} []\n  \
+             axiom{R} \\exists{R}(Val:SortB{}, \\equals{SortB{}, R}(Val:SortB{}, inj{SortA{}, SortB{}}(From:SortA{}))) [subsort{SortA{}, SortB{}}()]\n  \
+             axiom{R} \\exists{R}(Val:SortM{}, \\equals{SortM{}, R}(Val:SortM{}, inj{SortB{}, SortM{}}(From:SortB{}))) [subsort{SortB{}, SortM{}}()]\n  \
+             axiom{S1, S2, S3, R} \\equals{S3, R}(inj{S2, S3}(inj{S1, S2}(T:S1)), inj{S1, S3}(T:S1)) []\n  \
+             axiom{} \\rewrites{SortM{}}(inj{SortA{}, SortM{}}(Lbla{}()), Lblc{}()) []",
+        );
+        let result = shaped(&text);
+        let kinds = kinds(&result);
+        assert!(kinds.contains(&(8, Some("inj"), None, "simplification-attribute")));
+        let no_junk: Vec<&str> = result
+            .applied
+            .iter()
+            .filter(|added| added.added == ShapeAddition::NoJunkAxiom)
+            .map(|added| added.sort.as_str())
+            .collect();
+        assert_eq!(no_junk, ["SortA{}", "SortB{}", "SortM{}"]);
+        let written = sentences(&result.text);
+        let m = result
+            .applied
+            .iter()
+            .find(|added| added.added == ShapeAddition::NoJunkAxiom && added.sort == "SortM{}")
+            .map(|added| &written[added.sentence])
+            .unwrap();
+        assert_eq!(
+            m,
+            &sentences(
+                "[]\nmodule M\n  axiom{} \\or{SortM{}}(Lblc{}(), \\exists{SortM{}}(Val:SortA{}, \
+                 inj{SortA{}, SortM{}}(Val:SortA{})), \\exists{SortM{}}(ValV2:SortB{}, \
+                 inj{SortB{}, SortM{}}(ValV2:SortB{})), \\bottom{SortM{}}()) [constructor{}()]\n\
+                 endmodule []\n"
+            )[0]
+        );
+        assert_eq!(shaped(&result.text).text, result.text);
+    }
+
+    #[test]
+    fn a_subsort_relation_kompile_would_not_state_is_refused_naming_the_reason() {
+        let refusal = |body: &str| match kompile_shape(&module(body)) {
+            Err(FormRewriteError::Refused {
+                sentence, reason, ..
+            }) => (sentence, reason),
+            other => panic!("expected a refusal, got {other:?}"),
+        };
+        let head = "  sort SortS{} []\n  sort SortT{} []\n  \
+                    symbol inj{From, To}(From) : To [sortInjection{}()]\n  \
+                    symbol Lbla{}() : SortS{} []\n";
+        let subsort = |a: &str, b: &str| {
+            format!(
+                "  axiom{{R}} \\exists{{R}}(Val:{b}, \\equals{{{b}, R}}(Val:{b}, \
+                 inj{{{a}, {b}}}(From:{a}))) [subsort{{{a}, {b}}}()]\n"
+            )
+        };
+        // c442's shape: an injection at a pair no subsort axiom states.
+        let (sentence, reason) = refusal(&format!(
+            "{head}  axiom{{}} \\rewrites{{SortT{{}}}}(inj{{SortS{{}}, SortT{{}}}}(Lbla{{}}()), inj{{SortS{{}}, SortT{{}}}}(Lbla{{}}())) []"
+        ));
+        assert_eq!(sentence, 4);
+        assert!(reason.contains("outside the subsort relation"), "{reason}");
+        // c470's shape: an injection of a sort into itself.
+        let (_, reason) = refusal(&format!(
+            "{head}  axiom{{R}} \\exists{{R}}(Val:SortS{{}}, \\equals{{SortS{{}}, R}}(Val:SortS{{}}, inj{{SortS{{}}, SortS{{}}}}(From:SortS{{}}))) []"
+        ));
+        assert!(reason.contains("outside the subsort relation"), "{reason}");
+        // c445's shape: a cycle.
+        let (sentence, reason) = refusal(&format!(
+            "{head}{}{}",
+            subsort("SortS{}", "SortT{}"),
+            subsort("SortT{}", "SortS{}")
+        ));
+        assert_eq!(sentence, 4);
+        assert!(reason.contains("cycle"), "{reason}");
+        // A subsort attribute on another pattern.
+        let (sentence, reason) = refusal(&format!(
+            "{head}  axiom{{R}} \\top{{R}}() [subsort{{SortS{{}}, SortT{{}}}}()]"
+        ));
+        assert_eq!(sentence, 4);
+        assert!(reason.contains("not the subsort axiom"), "{reason}");
+        // A subsort attribute with no sort injection declared.
+        let (_, reason) = refusal(&format!(
+            "  sort SortS{{}} []\n  sort SortT{{}} []\n{}",
+            subsort("SortS{}", "SortT{}")
+        ));
+        assert!(
+            reason.contains("does not declare the sort injection"),
+            "{reason}"
+        );
+        // c446's shape: a constructor named as the overloading symbol.
+        let (sentence, reason) = refusal(&format!(
+            "{head}  symbol Lblc{{}}() : SortT{{}} []\n  symbol Lble{{}}() : SortT{{}} []\n{}  \
+             axiom{{R}} \\top{{R}}() [symbol-overload{{}}(Lblc{{}}(), Lble{{}}())]",
+            subsort("SortS{}", "SortT{}")
+        ));
+        assert_eq!(sentence, 7);
+        assert!(reason.contains("overloading symbol"), "{reason}");
     }
 }

@@ -20,6 +20,11 @@
 //!   krust-bytes-pad-fewest.
 //! - `substitution-variable-position`: variable-last in `substOne`; ticket
 //!   krust-substitution-variable-position.
+//! - `binder-middle-variable-position` and `binder-middle-capture` (kk:t796, KCore rel30): the
+//!   same substitution reads a binder's middle nonterminals as variable-last, and at the capture
+//!   case gives the text's own value (`let y = y in y` for `(let y = x in y)[y / x]`) where
+//!   binder-middle-capture's default `rest` names none, so no pick is recorded and a strict run
+//!   does not stop; ticket krust-binder-middle-substitution.
 //! - `claim-without-path-attribute`: claim-all-path in the frontend's claim KORE; ticket
 //!   krust-claim-without-path-attribute.
 //! - `claim-unmentioned-counter`: counter-any in the frontend's claim KORE; ticket

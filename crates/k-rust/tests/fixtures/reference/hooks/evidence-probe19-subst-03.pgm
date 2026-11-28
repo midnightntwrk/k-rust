@@ -1,0 +1,1 @@
+one(lam z . x, y, x)

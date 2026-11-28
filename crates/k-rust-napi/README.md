@@ -386,9 +386,16 @@ states these itself, so it takes no hypothesis; `applied` lists every mark and a
 (`module`, `sentence`, `symbol`, `other`, `sort`, `added`). An axiom the text already states is
 given kompile's attribute (`functional-attribute`, `constructor-attribute`) instead of being
 written twice, so a second run adds nothing. A sort that may hold other elements (domain values,
-a `\dv` of it in the text) gets no no-junk axiom and is listed in `skipped`. It throws, naming the
-sentence, for a text of other than one module, a symbol of another class (hooked, injection,
-collection laws, `anywhere`, macros), and an axiom equating a constructor's applications.
+a `\dv` of it in the text) gets no no-junk axiom and is listed in `skipped`. Kompile's sort
+injection `inj{From, To}(From) : To [sortInjection{}()]` is shaped too: the subsort relation is
+the one the text's subsort axioms (`[subsort{A, B}()]`) state, the injection composition axiom is
+written (`injection-composition-axiom`), and a sort's no-junk axiom takes a disjunct
+`\exists{S}(Val:A, inj{A, S}(Val:A))` per sort below it in the transitive closure. It throws,
+naming the sentence, for a text of other than one module, a symbol of another class (hooked,
+collection laws, `anywhere`, macros, an injection declared otherwise), an axiom equating a
+constructor's applications, and a subsort relation kompile would not state (a `subsort` attribute
+off kompile's subsort axiom, a cycle, `inj` applied outside the closure, a constructor named as an
+overloading symbol).
 
 Three exports serve running a native case on the LLVM backend (`k_rust::llvm_wrap`).
 `addKPrelude(definitionText)` returns `{ text, applied }` with the declarations of `SortK`,
