@@ -7,6 +7,11 @@
    "key": "ee0af92df5fd5706f60b0208c2d700127a612fc0026507fd9cdca0f2e081ce51",
    "definition_kore_sha256": "3a4008b014375fda14995f0919f96554a8dc4014d5e85e6a8a9b7cf9f69b36b9"
   },
+  "universeConcrete": {
+   "pin": "k-7.1.337-4a46d1231473",
+   "key": "b43a176c3dfb839502520bddc8fcf5fc68a56dc35ec7a23ef11d8b8e378dabfa",
+   "definition_kore_sha256": "30a44bb08ba7e68b36bea1c3ed0c9dd76409516c8c2151f19178622057f467f7"
+  },
   "emptyModule": {
    "key": "1896074343cad4ce25ab92f95c660e9cdc87d733243efc3413457df129fd4521",
    "definition_kore_sha256": "a2324f4d34cb86137c7d47a342bf5b7d94ebf257ebbe7639504d74ce82cc7c07"
@@ -23,7 +28,7 @@
    "grammar": 49,
    "validity": 19,
    "attribute-key": 42,
-   "hook": 296,
+   "hook": 300,
    "declaration": 37
   },
   "rowStates": {
@@ -31,25 +36,25 @@
    "grammar: ruled refusal": 1,
    "validity: ruled refusal": 19,
    "attribute-key: open": 42,
-   "hook: open": 296,
+   "hook: open": 300,
    "declaration: open": 37
   },
-  "rowsRuled": 258,
-  "rowsNotRuled": 185,
+  "rowsRuled": 263,
+  "rowsNotRuled": 184,
   "rowsRuledByGroup": {
    "grammar": 17,
    "validity": 19,
-   "hook": 213,
-   "declaration": 9
+   "hook": 217,
+   "declaration": 10
   },
   "rowsNotRuledByGroup": {
    "grammar": 32,
    "attribute-key": 42,
    "hook": 83,
-   "declaration": 28
+   "declaration": 27
   },
   "rowsExercisedOnly": 102,
-  "rowsWithNoTie": 83,
+  "rowsWithNoTie": 82,
   "entries": 399,
   "entryClasses": {
    "case kompiled": 68,
@@ -59,13 +64,13 @@
    "text kore-text": 28,
    "text no-row": 4
   },
-  "entriesRuling": 120,
-  "entriesWithNoRow": 65,
+  "entriesRuling": 121,
+  "entriesWithNoRow": 64,
   "claims": {
    "hook": 249,
    "grammar": 11
   },
-  "claimsWithNoRow": 4,
+  "claimsWithNoRow": 0,
   "claimsNotExercised": 9,
   "manualAttributesInNoText": 43,
   "notSeparated": 0,
@@ -77,23 +82,41 @@
     "Axiom": 3592,
     "Alias": 3
    },
-   "hooks": 296,
    "attributeKeys": 32
   },
-  "hooks": {
-   "names": 296,
-   "declarations": 298,
-   "declarationsByKind": {
-    "Sort": 11,
-    "Symbol": 287
+  "universeConcrete": {
+   "sentences": {
+    "Sort": 21,
+    "Import": 4,
+    "Symbol": 200,
+    "Axiom": 295,
+    "Alias": 3
    },
-   "totalDeclarations": 142,
+   "attributeKeys": 30,
+   "hooksOnlyHere": [
+    "BUFFER.StringBuffer",
+    "BUFFER.concat",
+    "BUFFER.empty",
+    "BUFFER.toString"
+   ],
+   "sortsOnlyHere": [
+    "SortStringBuffer"
+   ]
+  },
+  "hooks": {
+   "names": 300,
+   "declarations": 302,
+   "declarationsByKind": {
+    "Sort": 12,
+    "Symbol": 290
+   },
+   "totalDeclarations": 145,
    "namesWithMoreThanOneDeclaration": [
     "IO.traceTerm",
     "STRING.string2token"
    ],
    "classes": {
-    "P": 254,
+    "P": 258,
     "W": 42
    },
    "families": {
@@ -103,6 +126,14 @@
      "exercised": 9,
      "dispatched": 9,
      "notDispatched": 1,
+     "W": 0
+    },
+    "BUFFER": {
+     "names": 4,
+     "ruled": 4,
+     "exercised": 0,
+     "dispatched": 0,
+     "notDispatched": 4,
      "W": 0
     },
     "BYTES": {
@@ -256,7 +287,7 @@
   },
   "sortDeclarations": {
    "sorts": 37,
-   "hooked": 11
+   "hooked": 12
   },
   "censusHooksWithNoRow": 0
  },
@@ -422,7 +453,6 @@
    "d:SortK",
    "d:SortKItem",
    "d:SortIOInt",
-   "d:SortStringBuffer",
    "d:SortJSONs",
    "d:SortKCell",
    "d:SortKConfigVar",
@@ -507,7 +537,6 @@
    "d:SortK",
    "d:SortKItem",
    "d:SortIOInt",
-   "d:SortStringBuffer",
    "d:SortJSONs",
    "d:SortKCell",
    "d:SortKConfigVar",
@@ -767,10 +796,6 @@
     "class": "declaration"
    },
    {
-    "id": "t474-stringbuffer-modules",
-    "class": "declaration"
-   },
-   {
     "id": "t478-memset-empty-in-range",
     "class": "declaration"
    },
@@ -795,28 +820,7 @@
     "class": "rejected"
    }
   ],
-  "claimsWithNoRow": [
-   {
-    "entry": "t474-stringbuffer-modules",
-    "field": "hook",
-    "name": "BUFFER.StringBuffer"
-   },
-   {
-    "entry": "t474-stringbuffer-modules",
-    "field": "hook",
-    "name": "BUFFER.concat"
-   },
-   {
-    "entry": "t474-stringbuffer-modules",
-    "field": "hook",
-    "name": "BUFFER.empty"
-   },
-   {
-    "entry": "t474-stringbuffer-modules",
-    "field": "hook",
-    "name": "BUFFER.toString"
-   }
-  ],
+  "claimsWithNoRow": [],
   "claimsNotExercised": [
    {
     "entry": "t34-collection-values",
@@ -1042,6 +1046,10 @@
   {"id":"h:BOOL.or","group":"hook","family":"BOOL","construct":"BOOL.or","locator":"the universe compile","entries":["c05-hooks"],"byTie":{"claim":1},"exercisedBy":["c01-fn-prio","c02-rule-prio","c03-nondet","c04-subsort","c05-hooks","c06-nonlinear","c07-strict-args","c08-undef-rhs-blocks","c09-undef-requires","c10-strict-ite","c11-fn-no-equation","c12-undef-init","c13-inj-bool","c130-simplification-false","c131-set-overlap-library-and-cell","c132-key-admitted","c14-fn-undef-requires","c15-nonlinear-rule","c16-bool-pattern","c17-init-function","c18-div-signs","c19-map-choice","c20-map-key-fixed","c21-map-concat","c22-map-hooks","c23-map-lookup-missing","c24-map-fn-pattern","c25-map-equal","c26-map-strict","c27-set-choice","c28-set-overlap","c29-set-hooks","c30-list-positions","c31-list-concat","c32-elem-strict","c33-list-middle-frame","c34-cells-several","c35-cell-map","c36-cell-key-twice","c37-keq","c38-keq-strict","c39-tokens-preds","c40-as-patterns","c41-total-requires","c42-total-no-equation","c43-ensures","c44-ensures-priority","c45-fn-owise-recursion","c46-prio-nonterm-requires","c47-undef-rhs-same-prio","c48-fn-undef-requires-larger","c49-string-bool-eq","c50-fn-ensures","c51-fn-ensures-owise","c52-subsort-one-entry","c53-eq-several-owise","c54-eq-owise-prio200","c55-eq-prio200-no-owise","c56-rule-owise-prio200-only","c57-string-lt-prefix","c59-eq-owise-prio40","c60-eq-owise-prio250","c61-rule-owise-prio40-only","c62-rule-owise-beside-prio200","c85-simplification-inert","t01-rule-applies","t02-step-successors","t03-applied-rule-blocks","t04-rule-priority-owise","t05-rule-ensures-result","t06-final-configuration","t07-undefined-initial-term","t08-priority-order","t10-fn-innermost","t102-fn-comm","t107-generated-names","t108-kompile-options","t11-eq-applies","t12-eq-priority-owise","t120-rule-rhs-exists","t121-eq-rhs-exists-ml","t123-req-and","t125-req-or","t127-rule-rhs-bottom","t128-eq-rhs-bottom","t13-fn-no-equation","t14-total-no-equation","t15-eq-ensures","t16-match-inj","t160-strict-hybrid","t161-strict-base","t162-seqstrict-order","t163-strict-result","t164-context-alias","t165-heat-req","t166-macro","t17-nonlinear","t18-as-pattern","t19-token-sort-pred","t190-eq-ens-total","t191-eq-rhs-unbound-var","t193-hook-eq-user","t195-ite-other-sort","t196-overload-fn","t197-overload-ctor","t210-eq-several-owise","t211-eq-owise-prio250","t212-eq-owise-prio40","t213-rule-owise-prio40","t215-simp-req-prio","t216-simp-owise","t217-simp-ens","t223-map-key-fn","t225-pgm-outside-k","t226-preserves-definedness","t228-ctor-distinct","t231-generated-symbol-definition","t234-lhs-and-pred","t235-req-not-term","t236-cond-and-under-app","t237-hook-eq-owed","t238-hooked-lhs-cut","t239-rat-makerat-overlap","t240-rat-ceil-div","t242-rat-minmax-overlap","t243-ceil-lemma-fn-undecided","t244-eq-many-valued-no-functional","t246-owise-prio200-agree","t248-owise-beside-prio200","t260-cell-collection-subsort","t265-config-variable-input","t30-hooks-strict","t305-floor-forall-in-rules","t306-eq-rhs-top-not","t307-req-predicate-at-bool","t308-rule-rhs-bottom-inside","t310-rhs-open-under-fn","t311-rhs-open-under-collection","t312-eq-exists-unconfined","t313-eq-exists-determined","t315-eq-rhs-not-ceil-and","t316-eq-rhs-and-terms","t317-eq-rhs-term-and-pred","t320-req-open-linked","t321-req-genless","t322-req-closed-unbound","t323-req-unbound-nokey","t324-req-genless-rule","t330-ovl-fun-ctor","t331-ovl-fun-lhs","t332-ovl-fun-lhs-int","t333-ovl-fn-fn-owise","t335-ite-own-symbol","t336-ite-own-hook","t337-ite-pick-hook","t338-ite-own-two-sort","t34-collection-values","t340-hook-eq-values","t341-hook-eq-owise","t342-hybrid-registry-sort","t343-pred-user-equation","t344-pred-user-equation-false","t350-eq-rhs-or-total","t352-keq-syntax-only-and","t353-unbound-empty-owise","t357-endianness-extended","t38-collection-patterns","t39-cell-collection-map","t396-ctor-attribute-alone","t397-functional-attribute-alone","t398-hooked-algebraic-attribute","t406-ctor-algebraic-attribute","t408-syntactic-list","t409-priority-not-numeral","t411-rewrite-free-set-variable","t440-hookless-token-dv","t491-anywhere-production-value","t90-float-literal-forms","t91-set-variable-lemmas","t92-rule-ensures-axiom"],"detail":{"dispatched":true,"class":"P","declarations":[{"kind":"Symbol","name":"Lbl'Unds'orBool'Unds'","total":true}]},"cases":1,"texts":0,"state":"open","done":{"ruled":"ruled by 1 entries (1 cases, 0 texts)","mutations":"unknown","kcore":"unknown","compare":"unknown"}},
   {"id":"h:BOOL.orElse","group":"hook","family":"BOOL","construct":"BOOL.orElse","locator":"the universe compile","entries":[],"byTie":{},"exercisedBy":["c01-fn-prio","c02-rule-prio","c03-nondet","c04-subsort","c05-hooks","c06-nonlinear","c07-strict-args","c08-undef-rhs-blocks","c09-undef-requires","c10-strict-ite","c11-fn-no-equation","c12-undef-init","c13-inj-bool","c130-simplification-false","c131-set-overlap-library-and-cell","c132-key-admitted","c14-fn-undef-requires","c15-nonlinear-rule","c16-bool-pattern","c17-init-function","c18-div-signs","c19-map-choice","c20-map-key-fixed","c21-map-concat","c22-map-hooks","c23-map-lookup-missing","c24-map-fn-pattern","c25-map-equal","c26-map-strict","c27-set-choice","c28-set-overlap","c29-set-hooks","c30-list-positions","c31-list-concat","c32-elem-strict","c33-list-middle-frame","c34-cells-several","c35-cell-map","c36-cell-key-twice","c37-keq","c38-keq-strict","c39-tokens-preds","c40-as-patterns","c41-total-requires","c42-total-no-equation","c43-ensures","c44-ensures-priority","c45-fn-owise-recursion","c46-prio-nonterm-requires","c47-undef-rhs-same-prio","c48-fn-undef-requires-larger","c49-string-bool-eq","c50-fn-ensures","c51-fn-ensures-owise","c52-subsort-one-entry","c53-eq-several-owise","c54-eq-owise-prio200","c55-eq-prio200-no-owise","c56-rule-owise-prio200-only","c57-string-lt-prefix","c59-eq-owise-prio40","c60-eq-owise-prio250","c61-rule-owise-prio40-only","c62-rule-owise-beside-prio200","c85-simplification-inert","t01-rule-applies","t02-step-successors","t03-applied-rule-blocks","t04-rule-priority-owise","t05-rule-ensures-result","t06-final-configuration","t07-undefined-initial-term","t08-priority-order","t10-fn-innermost","t102-fn-comm","t107-generated-names","t108-kompile-options","t11-eq-applies","t12-eq-priority-owise","t120-rule-rhs-exists","t121-eq-rhs-exists-ml","t123-req-and","t125-req-or","t127-rule-rhs-bottom","t128-eq-rhs-bottom","t13-fn-no-equation","t14-total-no-equation","t15-eq-ensures","t16-match-inj","t160-strict-hybrid","t161-strict-base","t162-seqstrict-order","t163-strict-result","t164-context-alias","t165-heat-req","t166-macro","t17-nonlinear","t18-as-pattern","t19-token-sort-pred","t190-eq-ens-total","t191-eq-rhs-unbound-var","t193-hook-eq-user","t195-ite-other-sort","t196-overload-fn","t197-overload-ctor","t210-eq-several-owise","t211-eq-owise-prio250","t212-eq-owise-prio40","t213-rule-owise-prio40","t215-simp-req-prio","t216-simp-owise","t217-simp-ens","t223-map-key-fn","t225-pgm-outside-k","t226-preserves-definedness","t228-ctor-distinct","t231-generated-symbol-definition","t234-lhs-and-pred","t235-req-not-term","t236-cond-and-under-app","t237-hook-eq-owed","t238-hooked-lhs-cut","t239-rat-makerat-overlap","t240-rat-ceil-div","t242-rat-minmax-overlap","t243-ceil-lemma-fn-undecided","t244-eq-many-valued-no-functional","t246-owise-prio200-agree","t248-owise-beside-prio200","t260-cell-collection-subsort","t265-config-variable-input","t30-hooks-strict","t305-floor-forall-in-rules","t306-eq-rhs-top-not","t307-req-predicate-at-bool","t308-rule-rhs-bottom-inside","t310-rhs-open-under-fn","t311-rhs-open-under-collection","t312-eq-exists-unconfined","t313-eq-exists-determined","t315-eq-rhs-not-ceil-and","t316-eq-rhs-and-terms","t317-eq-rhs-term-and-pred","t320-req-open-linked","t321-req-genless","t322-req-closed-unbound","t323-req-unbound-nokey","t324-req-genless-rule","t330-ovl-fun-ctor","t331-ovl-fun-lhs","t332-ovl-fun-lhs-int","t333-ovl-fn-fn-owise","t335-ite-own-symbol","t336-ite-own-hook","t337-ite-pick-hook","t338-ite-own-two-sort","t34-collection-values","t340-hook-eq-values","t341-hook-eq-owise","t342-hybrid-registry-sort","t343-pred-user-equation","t344-pred-user-equation-false","t350-eq-rhs-or-total","t352-keq-syntax-only-and","t353-unbound-empty-owise","t357-endianness-extended","t38-collection-patterns","t39-cell-collection-map","t396-ctor-attribute-alone","t397-functional-attribute-alone","t398-hooked-algebraic-attribute","t406-ctor-algebraic-attribute","t408-syntactic-list","t409-priority-not-numeral","t411-rewrite-free-set-variable","t440-hookless-token-dv","t491-anywhere-production-value","t90-float-literal-forms","t91-set-variable-lemmas","t92-rule-ensures-axiom"],"detail":{"dispatched":true,"class":"P","declarations":[{"kind":"Symbol","name":"Lbl'Unds'orElseBool'Unds'","total":true}]},"cases":0,"texts":0,"state":"open","done":{"ruled":"no entry","mutations":"unknown","kcore":"unknown","compare":"unknown"}},
   {"id":"h:BOOL.xor","group":"hook","family":"BOOL","construct":"BOOL.xor","locator":"the universe compile","entries":[],"byTie":{},"exercisedBy":["c01-fn-prio","c02-rule-prio","c03-nondet","c04-subsort","c05-hooks","c06-nonlinear","c07-strict-args","c08-undef-rhs-blocks","c09-undef-requires","c10-strict-ite","c11-fn-no-equation","c12-undef-init","c13-inj-bool","c130-simplification-false","c131-set-overlap-library-and-cell","c132-key-admitted","c14-fn-undef-requires","c15-nonlinear-rule","c16-bool-pattern","c17-init-function","c18-div-signs","c19-map-choice","c20-map-key-fixed","c21-map-concat","c22-map-hooks","c23-map-lookup-missing","c24-map-fn-pattern","c25-map-equal","c26-map-strict","c27-set-choice","c28-set-overlap","c29-set-hooks","c30-list-positions","c31-list-concat","c32-elem-strict","c33-list-middle-frame","c34-cells-several","c35-cell-map","c36-cell-key-twice","c37-keq","c38-keq-strict","c39-tokens-preds","c40-as-patterns","c41-total-requires","c42-total-no-equation","c43-ensures","c44-ensures-priority","c45-fn-owise-recursion","c46-prio-nonterm-requires","c47-undef-rhs-same-prio","c48-fn-undef-requires-larger","c49-string-bool-eq","c50-fn-ensures","c51-fn-ensures-owise","c52-subsort-one-entry","c53-eq-several-owise","c54-eq-owise-prio200","c55-eq-prio200-no-owise","c56-rule-owise-prio200-only","c57-string-lt-prefix","c59-eq-owise-prio40","c60-eq-owise-prio250","c61-rule-owise-prio40-only","c62-rule-owise-beside-prio200","c85-simplification-inert","t01-rule-applies","t02-step-successors","t03-applied-rule-blocks","t04-rule-priority-owise","t05-rule-ensures-result","t06-final-configuration","t07-undefined-initial-term","t08-priority-order","t10-fn-innermost","t102-fn-comm","t107-generated-names","t108-kompile-options","t11-eq-applies","t12-eq-priority-owise","t120-rule-rhs-exists","t121-eq-rhs-exists-ml","t123-req-and","t125-req-or","t127-rule-rhs-bottom","t128-eq-rhs-bottom","t13-fn-no-equation","t14-total-no-equation","t15-eq-ensures","t16-match-inj","t160-strict-hybrid","t161-strict-base","t162-seqstrict-order","t163-strict-result","t164-context-alias","t165-heat-req","t166-macro","t17-nonlinear","t18-as-pattern","t19-token-sort-pred","t190-eq-ens-total","t191-eq-rhs-unbound-var","t193-hook-eq-user","t195-ite-other-sort","t196-overload-fn","t197-overload-ctor","t210-eq-several-owise","t211-eq-owise-prio250","t212-eq-owise-prio40","t213-rule-owise-prio40","t215-simp-req-prio","t216-simp-owise","t217-simp-ens","t223-map-key-fn","t225-pgm-outside-k","t226-preserves-definedness","t228-ctor-distinct","t231-generated-symbol-definition","t234-lhs-and-pred","t235-req-not-term","t236-cond-and-under-app","t237-hook-eq-owed","t238-hooked-lhs-cut","t239-rat-makerat-overlap","t240-rat-ceil-div","t242-rat-minmax-overlap","t243-ceil-lemma-fn-undecided","t244-eq-many-valued-no-functional","t246-owise-prio200-agree","t248-owise-beside-prio200","t260-cell-collection-subsort","t265-config-variable-input","t30-hooks-strict","t305-floor-forall-in-rules","t306-eq-rhs-top-not","t307-req-predicate-at-bool","t308-rule-rhs-bottom-inside","t310-rhs-open-under-fn","t311-rhs-open-under-collection","t312-eq-exists-unconfined","t313-eq-exists-determined","t315-eq-rhs-not-ceil-and","t316-eq-rhs-and-terms","t317-eq-rhs-term-and-pred","t320-req-open-linked","t321-req-genless","t322-req-closed-unbound","t323-req-unbound-nokey","t324-req-genless-rule","t330-ovl-fun-ctor","t331-ovl-fun-lhs","t332-ovl-fun-lhs-int","t333-ovl-fn-fn-owise","t335-ite-own-symbol","t336-ite-own-hook","t337-ite-pick-hook","t338-ite-own-two-sort","t34-collection-values","t340-hook-eq-values","t341-hook-eq-owise","t342-hybrid-registry-sort","t343-pred-user-equation","t344-pred-user-equation-false","t350-eq-rhs-or-total","t352-keq-syntax-only-and","t353-unbound-empty-owise","t357-endianness-extended","t38-collection-patterns","t39-cell-collection-map","t396-ctor-attribute-alone","t397-functional-attribute-alone","t398-hooked-algebraic-attribute","t406-ctor-algebraic-attribute","t408-syntactic-list","t409-priority-not-numeral","t411-rewrite-free-set-variable","t440-hookless-token-dv","t491-anywhere-production-value","t90-float-literal-forms","t91-set-variable-lemmas","t92-rule-ensures-axiom"],"detail":{"dispatched":true,"class":"P","declarations":[{"kind":"Symbol","name":"Lbl'Unds'xorBool'Unds'","total":true}]},"cases":0,"texts":0,"state":"open","done":{"ruled":"no entry","mutations":"unknown","kcore":"unknown","compare":"unknown"}},
+  {"id":"h:BUFFER.StringBuffer","group":"hook","family":"BUFFER","construct":"BUFFER.StringBuffer","locator":"the concrete universe compile","entries":["t474-stringbuffer-modules"],"byTie":{"claim":1},"exercisedBy":[],"detail":{"dispatched":false,"class":"P","declarations":[{"kind":"Sort","name":"SortStringBuffer","total":false}]},"cases":0,"texts":1,"state":"open","done":{"ruled":"ruled by 1 entries (0 cases, 1 texts)","mutations":"unknown","kcore":"unknown","compare":"unknown"}},
+  {"id":"h:BUFFER.concat","group":"hook","family":"BUFFER","construct":"BUFFER.concat","locator":"the concrete universe compile","entries":["t474-stringbuffer-modules"],"byTie":{"claim":1},"exercisedBy":[],"detail":{"dispatched":false,"class":"P","declarations":[{"kind":"Symbol","name":"Lbl'UndsPlus'String'UndsUnds'STRING-BUFFER-HOOKED'Unds'StringBuffer'Unds'StringBuffer'Unds'String","total":true}]},"cases":0,"texts":1,"state":"open","done":{"ruled":"ruled by 1 entries (0 cases, 1 texts)","mutations":"unknown","kcore":"unknown","compare":"unknown"}},
+  {"id":"h:BUFFER.empty","group":"hook","family":"BUFFER","construct":"BUFFER.empty","locator":"the concrete universe compile","entries":["t474-stringbuffer-modules"],"byTie":{"claim":1},"exercisedBy":[],"detail":{"dispatched":false,"class":"P","declarations":[{"kind":"Symbol","name":"Lbl'Stop'StringBuffer'Unds'STRING-BUFFER-HOOKED'Unds'StringBuffer","total":true}]},"cases":0,"texts":1,"state":"open","done":{"ruled":"ruled by 1 entries (0 cases, 1 texts)","mutations":"unknown","kcore":"unknown","compare":"unknown"}},
+  {"id":"h:BUFFER.toString","group":"hook","family":"BUFFER","construct":"BUFFER.toString","locator":"the concrete universe compile","entries":["t474-stringbuffer-modules"],"byTie":{"claim":1},"exercisedBy":[],"detail":{"dispatched":false,"class":"P","declarations":[{"kind":"Symbol","name":"LblStringBuffer2String'LParUndsRParUnds'STRING-BUFFER-HOOKED'Unds'String'Unds'StringBuffer","total":true}]},"cases":0,"texts":1,"state":"open","done":{"ruled":"ruled by 1 entries (0 cases, 1 texts)","mutations":"unknown","kcore":"unknown","compare":"unknown"}},
   {"id":"h:BYTES.Bytes","group":"hook","family":"BYTES","construct":"BYTES.Bytes","locator":"the universe compile","entries":["t405-hook-attribute"],"byTie":{"claim":1},"exercisedBy":[],"detail":{"dispatched":false,"class":"P","declarations":[{"kind":"Sort","name":"SortBytes","total":false}]},"cases":0,"texts":1,"state":"open","done":{"ruled":"ruled by 1 entries (0 cases, 1 texts)","mutations":"unknown","kcore":"unknown","compare":"unknown"}},
   {"id":"h:BYTES.bytes2hex","group":"hook","family":"BYTES","construct":"BYTES.bytes2hex","locator":"the universe compile","entries":["t477-bytes2hex-letter-case"],"byTie":{"claim":1},"exercisedBy":["t357-endianness-extended"],"detail":{"dispatched":false,"class":"P","declarations":[{"kind":"Symbol","name":"LblBytes2Hex'LParUndsRParUnds'BYTES-HOOKED'Unds'String'Unds'Bytes","total":true}]},"cases":0,"texts":1,"state":"open","done":{"ruled":"ruled by 1 entries (0 cases, 1 texts)","mutations":"unknown","kcore":"unknown","compare":"unknown"}},
   {"id":"h:BYTES.bytes2int","group":"hook","family":"BYTES","construct":"BYTES.bytes2int","locator":"the universe compile","entries":[],"byTie":{},"exercisedBy":["t357-endianness-extended"],"detail":{"dispatched":true,"class":"P","declarations":[{"kind":"Symbol","name":"LblBytes2Int'LParUndsCommUndsCommUndsRParUnds'BYTES-HOOKED'Unds'Int'Unds'Bytes'Unds'Endianness'Unds'Signedness","total":true}]},"cases":0,"texts":0,"state":"open","done":{"ruled":"no entry","mutations":"unknown","kcore":"unknown","compare":"unknown"}},
@@ -1331,7 +1339,7 @@
   {"id":"d:SortK","group":"declaration","family":"sort","construct":"SortK","locator":"the universe compile, module BASIC-K","entries":[],"byTie":{},"exercisedBy":[],"detail":{"hook":null},"cases":0,"texts":0,"state":"open","done":{"ruled":"no entry","mutations":"unknown","kcore":"unknown","compare":"unknown"}},
   {"id":"d:SortKItem","group":"declaration","family":"sort","construct":"SortKItem","locator":"the universe compile, module BASIC-K","entries":[],"byTie":{},"exercisedBy":[],"detail":{"hook":null},"cases":0,"texts":0,"state":"open","done":{"ruled":"no entry","mutations":"unknown","kcore":"unknown","compare":"unknown"}},
   {"id":"d:SortIOInt","group":"declaration","family":"sort","construct":"SortIOInt","locator":"the universe compile, module UNIVERSE","entries":[],"byTie":{},"exercisedBy":[],"detail":{"hook":null},"cases":0,"texts":0,"state":"open","done":{"ruled":"no entry","mutations":"unknown","kcore":"unknown","compare":"unknown"}},
-  {"id":"d:SortStringBuffer","group":"declaration","family":"sort","construct":"SortStringBuffer","locator":"the universe compile, module UNIVERSE","entries":[],"byTie":{},"exercisedBy":[],"detail":{"hook":null},"cases":0,"texts":0,"state":"open","done":{"ruled":"no entry","mutations":"unknown","kcore":"unknown","compare":"unknown"}},
+  {"id":"d:SortStringBuffer","group":"declaration","family":"sort","construct":"SortStringBuffer","locator":"the concrete universe compile, module UNIVERSE-CONCRETE","entries":["t474-stringbuffer-modules"],"byTie":{"hook":1},"exercisedBy":[],"detail":{"hook":"BUFFER.StringBuffer"},"cases":0,"texts":1,"state":"open","done":{"ruled":"ruled by 1 entries (0 cases, 1 texts)","mutations":"unknown","kcore":"unknown","compare":"unknown"}},
   {"id":"d:SortJSONs","group":"declaration","family":"sort","construct":"SortJSONs","locator":"the universe compile, module UNIVERSE","entries":[],"byTie":{},"exercisedBy":[],"detail":{"hook":null},"cases":0,"texts":0,"state":"open","done":{"ruled":"no entry","mutations":"unknown","kcore":"unknown","compare":"unknown"}},
   {"id":"d:SortKCell","group":"declaration","family":"sort","construct":"SortKCell","locator":"the universe compile, module UNIVERSE","entries":[],"byTie":{},"exercisedBy":[],"detail":{"hook":null},"cases":0,"texts":0,"state":"open","done":{"ruled":"no entry","mutations":"unknown","kcore":"unknown","compare":"unknown"}},
   {"id":"d:SortKConfigVar","group":"declaration","family":"sort","construct":"SortKConfigVar","locator":"the universe compile, module UNIVERSE","entries":[],"byTie":{},"exercisedBy":[],"detail":{"hook":null},"cases":0,"texts":0,"state":"open","done":{"ruled":"no entry","mutations":"unknown","kcore":"unknown","compare":"unknown"}},
@@ -1367,48 +1375,48 @@
   {"id":"d:SortKVar","group":"declaration","family":"sort","construct":"SortKVar","locator":"the universe compile, module UNIVERSE","entries":[],"byTie":{},"exercisedBy":[],"detail":{"hook":"KVAR.KVar"},"cases":0,"texts":0,"state":"open","done":{"ruled":"no entry","mutations":"unknown","kcore":"unknown","compare":"unknown"}}
  ],
  "attributeKeys": [
-  {"key":"UNIQUE'Unds'ID","decoded":"UNIQUE_ID","seenIn":{"universe":353,"koreK":2425,"entryTexts":202,"koreTexts":0},"entries":0,"exercisedBy":202},
-  {"key":"alias'Kywd'","decoded":"alias","seenIn":{"universe":0,"koreK":0,"entryTexts":1,"koreTexts":0},"entries":0,"exercisedBy":1},
-  {"key":"alias-rec","decoded":"alias-rec","seenIn":{"universe":0,"koreK":0,"entryTexts":1,"koreTexts":0},"entries":0,"exercisedBy":1},
-  {"key":"anywhere","decoded":"anywhere","seenIn":{"universe":0,"koreK":0,"entryTexts":7,"koreTexts":1},"entries":0,"exercisedBy":8},
-  {"key":"assoc","decoded":"assoc","seenIn":{"universe":4,"koreK":3,"entryTexts":202,"koreTexts":0},"entries":0,"exercisedBy":11},
-  {"key":"cell","decoded":"cell","seenIn":{"universe":3,"koreK":13,"entryTexts":202,"koreTexts":0},"entries":0,"exercisedBy":14},
-  {"key":"concat","decoded":"concat","seenIn":{"universe":4,"koreK":3,"entryTexts":202,"koreTexts":0},"entries":0,"exercisedBy":8},
-  {"key":"concrete","decoded":"concrete","seenIn":{"universe":14,"koreK":14,"entryTexts":202,"koreTexts":0},"entries":0,"exercisedBy":1},
-  {"key":"constructor","decoded":"constructor","seenIn":{"universe":2973,"koreK":1279,"entryTexts":202,"koreTexts":2},"entries":0,"exercisedBy":173},
-  {"key":"cool","decoded":"cool","seenIn":{"universe":0,"koreK":0,"entryTexts":6,"koreTexts":0},"entries":0,"exercisedBy":6},
-  {"key":"cool-like","decoded":"cool-like","seenIn":{"universe":0,"koreK":0,"entryTexts":6,"koreTexts":0},"entries":0,"exercisedBy":6},
-  {"key":"element","decoded":"element","seenIn":{"universe":8,"koreK":6,"entryTexts":202,"koreTexts":0},"entries":0,"exercisedBy":8},
-  {"key":"freshGenerator","decoded":"freshGenerator","seenIn":{"universe":3,"koreK":1,"entryTexts":167,"koreTexts":0},"entries":0,"exercisedBy":0},
-  {"key":"function","decoded":"function","seenIn":{"universe":416,"koreK":1058,"entryTexts":202,"koreTexts":3},"entries":0,"exercisedBy":203},
-  {"key":"functional","decoded":"functional","seenIn":{"universe":653,"koreK":2277,"entryTexts":202,"koreTexts":2},"entries":0,"exercisedBy":204},
-  {"key":"hasDomainValues","decoded":"hasDomainValues","seenIn":{"universe":9,"koreK":10,"entryTexts":202,"koreTexts":1},"entries":0,"exercisedBy":9},
-  {"key":"hook","decoded":"hook","seenIn":{"universe":298,"koreK":124,"entryTexts":202,"koreTexts":1},"entries":0,"exercisedBy":14},
-  {"key":"idem","decoded":"idem","seenIn":{"universe":2,"koreK":2,"entryTexts":202,"koreTexts":0},"entries":0,"exercisedBy":6},
-  {"key":"impure","decoded":"impure","seenIn":{"universe":37,"koreK":3,"entryTexts":167,"koreTexts":0},"entries":0,"exercisedBy":0},
-  {"key":"injective","decoded":"injective","seenIn":{"universe":126,"koreK":283,"entryTexts":202,"koreTexts":1},"entries":0,"exercisedBy":168},
-  {"key":"label","decoded":"label","seenIn":{"universe":9,"koreK":9,"entryTexts":169,"koreTexts":0},"entries":0,"exercisedBy":11},
-  {"key":"macro","decoded":"macro","seenIn":{"universe":0,"koreK":0,"entryTexts":4,"koreTexts":0},"entries":0,"exercisedBy":4},
-  {"key":"macro-rec","decoded":"macro-rec","seenIn":{"universe":0,"koreK":0,"entryTexts":1,"koreTexts":0},"entries":0,"exercisedBy":1},
-  {"key":"non-executable","decoded":"non-executable","seenIn":{"universe":0,"koreK":0,"entryTexts":1,"koreTexts":0},"entries":0,"exercisedBy":1},
-  {"key":"org'Stop'kframework'Stop'attributes'Stop'Location","decoded":"org.kframework.attributes.Location","seenIn":{"universe":709,"koreK":3046,"entryTexts":202,"koreTexts":0},"entries":0,"exercisedBy":198},
-  {"key":"org'Stop'kframework'Stop'attributes'Stop'Source","decoded":"org.kframework.attributes.Source","seenIn":{"universe":710,"koreK":3047,"entryTexts":202,"koreTexts":0},"entries":0,"exercisedBy":198},
-  {"key":"owise","decoded":"owise","seenIn":{"universe":37,"koreK":388,"entryTexts":202,"koreTexts":3},"entries":0,"exercisedBy":182},
-  {"key":"preserves-definedness","decoded":"preserves-definedness","seenIn":{"universe":8,"koreK":4,"entryTexts":166,"koreTexts":0},"entries":0,"exercisedBy":1},
-  {"key":"priority","decoded":"priority","seenIn":{"universe":0,"koreK":0,"entryTexts":37,"koreTexts":6},"entries":0,"exercisedBy":43},
-  {"key":"simplification","decoded":"simplification","seenIn":{"universe":116,"koreK":66,"entryTexts":202,"koreTexts":0},"entries":0,"exercisedBy":166},
-  {"key":"smt-hook","decoded":"smt-hook","seenIn":{"universe":77,"koreK":30,"entryTexts":180,"koreTexts":0},"entries":0,"exercisedBy":0},
-  {"key":"smtlib","decoded":"smtlib","seenIn":{"universe":24,"koreK":10,"entryTexts":202,"koreTexts":0},"entries":0,"exercisedBy":0},
-  {"key":"sortInjection","decoded":"sortInjection","seenIn":{"universe":1,"koreK":1,"entryTexts":202,"koreTexts":2},"entries":0,"exercisedBy":2},
-  {"key":"subsort","decoded":"subsort","seenIn":{"universe":48,"koreK":153,"entryTexts":202,"koreTexts":0},"entries":0,"exercisedBy":170},
-  {"key":"symbol'Kywd'","decoded":"symbol","seenIn":{"universe":202,"koreK":967,"entryTexts":202,"koreTexts":0},"entries":0,"exercisedBy":110},
-  {"key":"symbol-overload","decoded":"symbol-overload","seenIn":{"universe":0,"koreK":0,"entryTexts":6,"koreTexts":0},"entries":0,"exercisedBy":6},
-  {"key":"symbolic","decoded":"symbolic","seenIn":{"universe":12,"koreK":12,"entryTexts":166,"koreTexts":0},"entries":0,"exercisedBy":0},
-  {"key":"token","decoded":"token","seenIn":{"universe":3,"koreK":1,"entryTexts":202,"koreTexts":0},"entries":0,"exercisedBy":1},
-  {"key":"topCellInitializer","decoded":"topCellInitializer","seenIn":{"universe":1,"koreK":1,"entryTexts":202,"koreTexts":0},"entries":0,"exercisedBy":0},
-  {"key":"total","decoded":"total","seenIn":{"universe":204,"koreK":858,"entryTexts":202,"koreTexts":3},"entries":0,"exercisedBy":183},
-  {"key":"unit","decoded":"unit","seenIn":{"universe":16,"koreK":12,"entryTexts":202,"koreTexts":0},"entries":0,"exercisedBy":12},
-  {"key":"update","decoded":"update","seenIn":{"universe":2,"koreK":2,"entryTexts":202,"koreTexts":0},"entries":0,"exercisedBy":0}
+  {"key":"UNIQUE'Unds'ID","decoded":"UNIQUE_ID","seenIn":{"universe":353,"universeConcrete":126,"koreK":2425,"entryTexts":202,"koreTexts":0},"entries":0,"exercisedBy":202},
+  {"key":"alias'Kywd'","decoded":"alias","seenIn":{"universe":0,"universeConcrete":0,"koreK":0,"entryTexts":1,"koreTexts":0},"entries":0,"exercisedBy":1},
+  {"key":"alias-rec","decoded":"alias-rec","seenIn":{"universe":0,"universeConcrete":0,"koreK":0,"entryTexts":1,"koreTexts":0},"entries":0,"exercisedBy":1},
+  {"key":"anywhere","decoded":"anywhere","seenIn":{"universe":0,"universeConcrete":0,"koreK":0,"entryTexts":7,"koreTexts":1},"entries":0,"exercisedBy":8},
+  {"key":"assoc","decoded":"assoc","seenIn":{"universe":4,"universeConcrete":3,"koreK":3,"entryTexts":202,"koreTexts":0},"entries":0,"exercisedBy":11},
+  {"key":"cell","decoded":"cell","seenIn":{"universe":3,"universeConcrete":3,"koreK":13,"entryTexts":202,"koreTexts":0},"entries":0,"exercisedBy":14},
+  {"key":"concat","decoded":"concat","seenIn":{"universe":4,"universeConcrete":3,"koreK":3,"entryTexts":202,"koreTexts":0},"entries":0,"exercisedBy":8},
+  {"key":"concrete","decoded":"concrete","seenIn":{"universe":14,"universeConcrete":2,"koreK":14,"entryTexts":202,"koreTexts":0},"entries":0,"exercisedBy":1},
+  {"key":"constructor","decoded":"constructor","seenIn":{"universe":2973,"universeConcrete":33,"koreK":1279,"entryTexts":202,"koreTexts":2},"entries":0,"exercisedBy":173},
+  {"key":"cool","decoded":"cool","seenIn":{"universe":0,"universeConcrete":0,"koreK":0,"entryTexts":6,"koreTexts":0},"entries":0,"exercisedBy":6},
+  {"key":"cool-like","decoded":"cool-like","seenIn":{"universe":0,"universeConcrete":0,"koreK":0,"entryTexts":6,"koreTexts":0},"entries":0,"exercisedBy":6},
+  {"key":"element","decoded":"element","seenIn":{"universe":8,"universeConcrete":6,"koreK":6,"entryTexts":202,"koreTexts":0},"entries":0,"exercisedBy":8},
+  {"key":"freshGenerator","decoded":"freshGenerator","seenIn":{"universe":3,"universeConcrete":1,"koreK":1,"entryTexts":167,"koreTexts":0},"entries":0,"exercisedBy":0},
+  {"key":"function","decoded":"function","seenIn":{"universe":416,"universeConcrete":187,"koreK":1058,"entryTexts":202,"koreTexts":3},"entries":0,"exercisedBy":203},
+  {"key":"functional","decoded":"functional","seenIn":{"universe":653,"universeConcrete":233,"koreK":2277,"entryTexts":202,"koreTexts":2},"entries":0,"exercisedBy":204},
+  {"key":"hasDomainValues","decoded":"hasDomainValues","seenIn":{"universe":9,"universeConcrete":7,"koreK":10,"entryTexts":202,"koreTexts":1},"entries":0,"exercisedBy":9},
+  {"key":"hook","decoded":"hook","seenIn":{"universe":298,"universeConcrete":148,"koreK":124,"entryTexts":202,"koreTexts":1},"entries":0,"exercisedBy":14},
+  {"key":"idem","decoded":"idem","seenIn":{"universe":2,"universeConcrete":2,"koreK":2,"entryTexts":202,"koreTexts":0},"entries":0,"exercisedBy":6},
+  {"key":"impure","decoded":"impure","seenIn":{"universe":37,"universeConcrete":4,"koreK":3,"entryTexts":167,"koreTexts":0},"entries":0,"exercisedBy":0},
+  {"key":"injective","decoded":"injective","seenIn":{"universe":126,"universeConcrete":14,"koreK":283,"entryTexts":202,"koreTexts":1},"entries":0,"exercisedBy":168},
+  {"key":"label","decoded":"label","seenIn":{"universe":9,"universeConcrete":0,"koreK":9,"entryTexts":169,"koreTexts":0},"entries":0,"exercisedBy":11},
+  {"key":"macro","decoded":"macro","seenIn":{"universe":0,"universeConcrete":0,"koreK":0,"entryTexts":4,"koreTexts":0},"entries":0,"exercisedBy":4},
+  {"key":"macro-rec","decoded":"macro-rec","seenIn":{"universe":0,"universeConcrete":0,"koreK":0,"entryTexts":1,"koreTexts":0},"entries":0,"exercisedBy":1},
+  {"key":"non-executable","decoded":"non-executable","seenIn":{"universe":0,"universeConcrete":0,"koreK":0,"entryTexts":1,"koreTexts":0},"entries":0,"exercisedBy":1},
+  {"key":"org'Stop'kframework'Stop'attributes'Stop'Location","decoded":"org.kframework.attributes.Location","seenIn":{"universe":709,"universeConcrete":224,"koreK":3046,"entryTexts":202,"koreTexts":0},"entries":0,"exercisedBy":198},
+  {"key":"org'Stop'kframework'Stop'attributes'Stop'Source","decoded":"org.kframework.attributes.Source","seenIn":{"universe":710,"universeConcrete":225,"koreK":3047,"entryTexts":202,"koreTexts":0},"entries":0,"exercisedBy":198},
+  {"key":"owise","decoded":"owise","seenIn":{"universe":37,"universeConcrete":20,"koreK":388,"entryTexts":202,"koreTexts":3},"entries":0,"exercisedBy":182},
+  {"key":"preserves-definedness","decoded":"preserves-definedness","seenIn":{"universe":8,"universeConcrete":4,"koreK":4,"entryTexts":166,"koreTexts":0},"entries":0,"exercisedBy":1},
+  {"key":"priority","decoded":"priority","seenIn":{"universe":0,"universeConcrete":0,"koreK":0,"entryTexts":37,"koreTexts":6},"entries":0,"exercisedBy":43},
+  {"key":"simplification","decoded":"simplification","seenIn":{"universe":116,"universeConcrete":13,"koreK":66,"entryTexts":202,"koreTexts":0},"entries":0,"exercisedBy":166},
+  {"key":"smt-hook","decoded":"smt-hook","seenIn":{"universe":77,"universeConcrete":30,"koreK":30,"entryTexts":180,"koreTexts":0},"entries":0,"exercisedBy":0},
+  {"key":"smtlib","decoded":"smtlib","seenIn":{"universe":24,"universeConcrete":11,"koreK":10,"entryTexts":202,"koreTexts":0},"entries":0,"exercisedBy":0},
+  {"key":"sortInjection","decoded":"sortInjection","seenIn":{"universe":1,"universeConcrete":1,"koreK":1,"entryTexts":202,"koreTexts":2},"entries":0,"exercisedBy":2},
+  {"key":"subsort","decoded":"subsort","seenIn":{"universe":48,"universeConcrete":20,"koreK":153,"entryTexts":202,"koreTexts":0},"entries":0,"exercisedBy":170},
+  {"key":"symbol'Kywd'","decoded":"symbol","seenIn":{"universe":202,"universeConcrete":66,"koreK":967,"entryTexts":202,"koreTexts":0},"entries":0,"exercisedBy":110},
+  {"key":"symbol-overload","decoded":"symbol-overload","seenIn":{"universe":0,"universeConcrete":0,"koreK":0,"entryTexts":6,"koreTexts":0},"entries":0,"exercisedBy":6},
+  {"key":"symbolic","decoded":"symbolic","seenIn":{"universe":12,"universeConcrete":0,"koreK":12,"entryTexts":166,"koreTexts":0},"entries":0,"exercisedBy":0},
+  {"key":"token","decoded":"token","seenIn":{"universe":3,"universeConcrete":1,"koreK":1,"entryTexts":202,"koreTexts":0},"entries":0,"exercisedBy":1},
+  {"key":"topCellInitializer","decoded":"topCellInitializer","seenIn":{"universe":1,"universeConcrete":1,"koreK":1,"entryTexts":202,"koreTexts":0},"entries":0,"exercisedBy":0},
+  {"key":"total","decoded":"total","seenIn":{"universe":204,"universeConcrete":105,"koreK":858,"entryTexts":202,"koreTexts":3},"entries":0,"exercisedBy":183},
+  {"key":"unit","decoded":"unit","seenIn":{"universe":16,"universeConcrete":12,"koreK":12,"entryTexts":202,"koreTexts":0},"entries":0,"exercisedBy":12},
+  {"key":"update","decoded":"update","seenIn":{"universe":2,"universeConcrete":2,"koreK":2,"entryTexts":202,"koreTexts":0},"entries":0,"exercisedBy":0}
  ],
  "census": [
   {"id":"c01-fn-prio","kind":"case","class":"kompiled","sentences":54,"separated":true,"kinds":["Axiom","Sort","Symbol"],"tags":["And","App","Bottom","Ceil","DV","EVar","Equals","Exists","Implies","In","Not","Or","Rewrites","SVar","SortApp","SortVar","Top"],"attributeTags":["App","SortApp","String"],"attributeKeys":["UNIQUE'Unds'ID","constructor","function","functional","injective","org'Stop'kframework'Stop'attributes'Stop'Location","org'Stop'kframework'Stop'attributes'Stop'Source","owise","priority","simplification","subsort","total"],"hooksDeclared":[],"hooksApplied":["BOOL.and","BOOL.andThen","BOOL.eq","BOOL.implies","BOOL.ne","BOOL.not","BOOL.or","BOOL.orElse","BOOL.xor","INT.abs","INT.add","INT.and","INT.eq","INT.ge","INT.gt","INT.le","INT.lt","INT.max","INT.min","INT.mul","INT.ne","INT.not","INT.or","INT.sub","INT.xor","KEQUAL.eq","KEQUAL.ite","KEQUAL.ne","MAP.concat","MAP.element","MAP.in_keys","MAP.lookup"],"rules":[],"exercises":["g-pattern-element-variable","g-pattern-set-variable","g-pattern-application","g-pattern-top","g-pattern-bottom","g-pattern-not","g-pattern-and","g-pattern-or","g-pattern-implies","g-pattern-exists","g-pattern-ceil","g-pattern-equals","g-pattern-in","g-pattern-rewrites","g-pattern-dv","g-sort-variable","g-sort-application","g-sentence-sort","g-sentence-symbol","g-sentence-axiom","g-attributes","a:UNIQUE'Unds'ID","a:constructor","a:function","a:functional","a:injective","a:org'Stop'kframework'Stop'attributes'Stop'Location","a:org'Stop'kframework'Stop'attributes'Stop'Source","a:owise","a:priority","a:simplification","a:subsort","a:total","h:BOOL.and","h:BOOL.andThen","h:BOOL.eq","h:BOOL.implies","h:BOOL.ne","h:BOOL.not","h:BOOL.or","h:BOOL.orElse","h:BOOL.xor","h:INT.abs","h:INT.add","h:INT.and","h:INT.eq","h:INT.ge","h:INT.gt","h:INT.le","h:INT.lt","h:INT.max","h:INT.min","h:INT.mul","h:INT.ne","h:INT.not","h:INT.or","h:INT.sub","h:INT.xor","h:KEQUAL.eq","h:KEQUAL.ite","h:KEQUAL.ne","h:MAP.concat","h:MAP.element","h:MAP.in_keys","h:MAP.lookup"]},
@@ -1746,7 +1754,7 @@
   {"id":"t471-float2string-spelling","kind":"text","class":"declaration","claims":{"hook":["STRING.float2string"]},"rules":["h:STRING.float2string"],"exercises":[]},
   {"id":"t472-floatformat-mpfr-precision","kind":"text","class":"declaration","claims":{"hook":["STRING.floatFormat"]},"rules":["h:STRING.floatFormat"],"exercises":[]},
   {"id":"t473-mint-bytes-conversion","kind":"text","class":"declaration","claims":{"hook":["MINT.MInt2bytes","MINT.bytes2MInt"]},"rules":["h:MINT.MInt2bytes","h:MINT.bytes2MInt"],"exercises":[]},
-  {"id":"t474-stringbuffer-modules","kind":"text","class":"declaration","claims":{"hook":["BUFFER.StringBuffer","BUFFER.concat","BUFFER.empty","BUFFER.toString"]},"rules":[],"exercises":[]},
+  {"id":"t474-stringbuffer-modules","kind":"text","class":"declaration","claims":{"hook":["BUFFER.StringBuffer","BUFFER.concat","BUFFER.empty","BUFFER.toString"]},"rules":["h:BUFFER.StringBuffer","h:BUFFER.concat","h:BUFFER.empty","h:BUFFER.toString","d:SortStringBuffer"],"exercises":[]},
   {"id":"t475-json-string-conversions","kind":"text","class":"declaration","claims":{"hook":["JSON.json2string","JSON.string2json"]},"rules":["h:JSON.json2string","h:JSON.string2json"],"exercises":[]},
   {"id":"t476-substitution-capture-aware","kind":"text","class":"declaration","claims":{"hook":["SUBSTITUTION.substMany","SUBSTITUTION.substOne"]},"rules":["h:SUBSTITUTION.substMany","h:SUBSTITUTION.substOne"],"exercises":[]},
   {"id":"t477-bytes2hex-letter-case","kind":"text","class":"declaration","claims":{"hook":["BYTES.bytes2hex"]},"rules":["h:BYTES.bytes2hex"],"exercises":[]},
