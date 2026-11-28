@@ -366,7 +366,10 @@ reads one end pattern LLVM wrote as `{ finals, floats }`: the operands of an
 `\or{SortGeneratedTopCell{}}` (else the pattern itself) as a set of KORE JSON v1 documents, each
 once in one order, with each `\dv` at a sort hooked to `FLOAT.Float` in its canonical text, and
 `floats` listing each value respelled. A `\dv` at an undeclared sort, or a Float text with no
-canonical text, throws, naming it.
+canonical text, throws, naming it. `koreKFloatText(literal)` gives kore.k's spelling of the value
+a Float literal names (`k_rust_domain::kore_k_float_text`: its exact decimal expansion and the
+suffix `pNxM`, `1.5e3` giving `1500.0p53x11`) as `{ text }`, or `{ refused, reason }` with
+`refused` one of `nan`, `infinity`, `above-range` and `unreadable`; it never throws.
 
 `erratumSentences(definitionText, moduleName)` reports the sentences of the module `moduleName`
 and of every module it imports, transitively, that k-rust-kore's errata matcher

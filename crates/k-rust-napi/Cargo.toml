@@ -15,6 +15,8 @@ test = false
 
 [dependencies]
 k-rust = { path = "../k-rust", default-features = false }
+# `koreKFloatText`: kore.k's spelling of a Float literal's value.
+k-rust-domain.workspace = true
 # `runFuzzCampaignNative`: one campaign per call. Its `z3` feature (the solve proposer, not yet
 # provided) stays off: enabling it would change the fuzz crate's features in workspace builds.
 k-rust-fuzz = { path = "../k-rust-fuzz" }

@@ -8,6 +8,7 @@ pub mod direct_answer;
 pub mod end_form;
 mod erratum_sentences;
 mod expected_ends;
+mod float_text;
 mod form_rewrites;
 pub mod fuzz;
 mod kompiled_start;
@@ -1562,4 +1563,12 @@ pub fn stated_fact_axioms_native(definition_text: String) -> Result<String> {
 #[napi]
 pub fn normalize_llvm_end_native(definition_text: String, end_text: String) -> Result<String> {
     llvm_end::normalize_llvm_end(&definition_text, &end_text).map_err(napi_error)
+}
+
+/// kore.k's spelling of the value of the Float literal `literal` (a `\dv`'s string, suffix
+/// included), as JSON `{ text }`, or `{ refused, reason }` with `refused` one of `nan`,
+/// `infinity`, `above-range` and `unreadable` (`float_text::kore_k_float_text`). It never throws.
+#[napi]
+pub fn kore_k_float_text_native(literal: String) -> String {
+    float_text::kore_k_float_text(&literal)
 }

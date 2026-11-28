@@ -1,7 +1,7 @@
 //! ```toml algorithm
 //! id = "backend.float.canonical"
 //! name = "exact Float literal rounding and canonical decimal encoding"
-//! sites = ["canonical_float_text", "float_canonical_bits_estimate", "binary_above_range_text", "Literal::parse", "Magnitude::parse", "Other::plan", "Other::remote", "Other::range", "Plan::text", "dyadic", "round", "exact_decimal"]
+//! sites = ["canonical_float_text", "float_canonical_bits_estimate", "binary_above_range_text", "Literal::parse", "Magnitude::parse", "Other::plan", "Other::remote", "Other::range", "Plan::text", "Plan::named", "dyadic", "round", "exact_decimal", "kore_k_float_text", "kore_k_text"]
 //! variable = "B = input bytes; O = output bytes; e = decimal input exponent; q = rounded binary quantum; w = largest bigint operand size in bits; A(w) = cost bound for a bigint arithmetic operation at that size; D(w) = bigint decimal parsing/formatting cost"
 //! counters = []
 //! no_counter = "This procedure has no dedicated counter; its callees retain their own measurements."
@@ -132,6 +132,194 @@ pub fn canonical_float_text(token: &str) -> Result<String, FloatTextRefusal> {
         },
         Literal::Other(other) => other.plan()?.text(),
     }
+}
+
+/// Why [`kore_k_float_text`] writes no text for a literal.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum KoreKFloatRefusal {
+    /// The literal names a NaN. No text is written: one NaN text for every NaN would erase the
+    /// sign a computed NaN carries, which is an open point (the registry row
+    /// `float-nan-sign-after-negation`, decided `rest`), so a final holding a NaN is left raw.
+    NaN,
+    /// The literal names an infinity: which value an infinity token names is open in kore.k
+    /// (its writer, `floatDv`, answers a ticket there), so a final holding one is left raw.
+    Infinity,
+    /// The literal is above range (the row `float-literal-above-range`, the module
+    /// documentation): it names no value of its format, so there is no value to write.
+    AboveRange,
+    /// The literal has no canonical text ([`canonical_float_text`]): it is outside FLOAT-SYNTAX,
+    /// its suffix names no format, or k-rust declines its format or its size.
+    Unreadable(FloatTextRefusal),
+}
+
+impl KoreKFloatRefusal {
+    /// The refusal's kind, one word: `nan`, `infinity`, `above-range` or `unreadable`.
+    pub fn kind(self) -> &'static str {
+        match self {
+            Self::NaN => "nan",
+            Self::Infinity => "infinity",
+            Self::AboveRange => "above-range",
+            Self::Unreadable(_) => "unreadable",
+        }
+    }
+}
+
+impl std::fmt::Display for KoreKFloatRefusal {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::NaN => write!(
+                formatter,
+                "the literal names a NaN, whose sign one text would erase (float-nan-sign-after-negation, rest)"
+            ),
+            Self::Infinity => write!(
+                formatter,
+                "the literal names an infinity, which kore.k's writer leaves open"
+            ),
+            Self::AboveRange => write!(
+                formatter,
+                "the literal is above range and names no value of its format (float-literal-above-range)"
+            ),
+            Self::Unreadable(refusal) => {
+                write!(formatter, "the literal has no canonical Float text: {refusal:?}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for KoreKFloatRefusal {}
+
+/// kore.k's spelling of the Float value the literal `token` (a `\dv`'s string, suffix included)
+/// names, or why it has none.
+///
+/// Every finite binary value is a dyadic rational `I * 2^J`, and every dyadic rational has a
+/// finite decimal expansion: for `J >= 0` it is the integer `I * 2^J`, and for `J < 0` it is
+/// `I * 5^-J / 10^-J`, with exactly `-J` fractional digits when `I` is odd (the last one is 5's).
+/// The spelling writes that exact expansion, so it is unique per value and reads back as the
+/// value with no rounding:
+/// - a nonzero value: `-` when it is negative, the integer part in decimal (`0` below one), `.`,
+///   then the fractional digits, left-padded with zeros to the value's `-J` places and without
+///   trailing zeros, or the single digit `0` for an integer;
+/// - the zeros: `0.0` and `-0.0`, two values kept apart;
+/// - then the suffix `pNxM` of the value's format, `N` and `M` in canonical decimal, in every
+///   format: binary32 is `p24x8` and binary64 `p53x11`, never `f`, `d` or none.
+///
+/// So `1500.0`, `1.5e3` and `1.5000000000000000e+03p53x11` all give `1500.0p53x11`, and `0.1f`
+/// gives `0.100000001490116119384765625p24x8`. This is the form kore.k's writer (`floatDv`)
+/// writes; the value is read as [`canonical_float_text`] reads it, which differs from kore.k's
+/// reader at a literal midway between two values (rounded to the even one here; kore.k's reader
+/// gives no value) and at formats other than binary32 and binary64 (computed here; kore.k's reader
+/// gives no value).
+///
+/// # Errors
+///
+/// A NaN and an infinity, which are written by no spelling here ([`KoreKFloatRefusal::NaN`] and
+/// [`KoreKFloatRefusal::Infinity`] say why); an above-range literal, which names no value; and a
+/// literal [`canonical_float_text`] refuses.
+pub fn kore_k_float_text(token: &str) -> Result<String, KoreKFloatRefusal> {
+    use KoreKFloatRefusal as Refused;
+    let unreadable = Refused::Unreadable;
+    let binary = |value: Option<(bool, bool, bool, BigUint, i64)>,
+                  body: &str,
+                  precision: u32,
+                  exponent_bits: u32| {
+        let Some((nan, infinite, negative, significand, quantum)) = value else {
+            return Err(
+                match binary_above_range_text(body, precision, exponent_bits).map_err(unreadable)? {
+                    Some(_) => Refused::AboveRange,
+                    None => unreadable(FloatTextRefusal::NotALiteral),
+                },
+            );
+        };
+        if nan {
+            return Err(Refused::NaN);
+        }
+        if infinite {
+            return Err(Refused::Infinity);
+        }
+        let suffix = format!("p{precision}x{exponent_bits}");
+        if significand.is_zero() {
+            return Ok(kore_k_text(negative, None, &suffix));
+        }
+        let (digits, exponent) = exact_decimal(significand, BigInt::from(quantum));
+        Ok(kore_k_text(negative, Some((&digits, &exponent)), &suffix))
+    };
+    match Literal::parse(token).map_err(unreadable)? {
+        Literal::Binary32(body) => binary(parse_f32(body).map(binary32_parts), body, 24, 8),
+        Literal::Binary64(body) => binary(parse_f64(body).map(binary64_parts), body, 53, 11),
+        Literal::Other(other) => {
+            let suffix = other.suffix();
+            match other.plan().map_err(unreadable)?.named() {
+                Named::NaN => Err(Refused::NaN),
+                Named::Infinity => Err(Refused::Infinity),
+                Named::AboveRange => Err(Refused::AboveRange),
+                Named::Zero => Ok(kore_k_text(other.negative, None, &suffix)),
+                Named::Decimal { digits, exponent } => Ok(kore_k_text(
+                    other.negative,
+                    Some((&digits, &exponent)),
+                    &suffix,
+                )),
+            }
+        }
+    }
+}
+
+/// A binary32 value as `(nan, infinite, negative, significand, quantum)`, its magnitude
+/// `significand * 2^quantum` when finite: the IEEE 754 encoding's fields (a biased exponent field
+/// of 0 is a subnormal or zero, `significand * 2^-149`; else the implicit bit is set).
+fn binary32_parts(value: f32) -> (bool, bool, bool, BigUint, i64) {
+    let bits = value.to_bits();
+    let field = i64::from((bits >> 23) & 0xff);
+    let fraction = bits & 0x7f_ffff;
+    let (significand, quantum) = if field == 0 {
+        (fraction, -149)
+    } else {
+        (fraction | (1 << 23), field - 150)
+    };
+    (
+        value.is_nan(),
+        value.is_infinite(),
+        value.is_sign_negative(),
+        BigUint::from(significand),
+        quantum,
+    )
+}
+
+/// A binary64 value as [`binary32_parts`] gives a binary32 one (a field of 0 is
+/// `significand * 2^-1074`).
+fn binary64_parts(value: f64) -> (bool, bool, bool, BigUint, i64) {
+    let bits = value.to_bits();
+    let field = i64::try_from((bits >> 52) & 0x7ff).expect("11 bits");
+    let fraction = bits & 0xf_ffff_ffff_ffff;
+    let (significand, quantum) = if field == 0 {
+        (fraction, -1074)
+    } else {
+        (fraction | (1 << 52), field - 1075)
+    };
+    (
+        value.is_nan(),
+        value.is_infinite(),
+        value.is_sign_negative(),
+        BigUint::from(significand),
+        quantum,
+    )
+}
+
+/// kore.k's spelling ([`kore_k_float_text`]) of the value of sign `negative` whose magnitude is
+/// `digits * 10^exponent` (`digits` without leading or trailing zeros), or zero for `None`,
+/// followed by `suffix`.
+fn kore_k_text(negative: bool, decimal: Option<(&str, &BigInt)>, suffix: &str) -> String {
+    let sign = if negative { "-" } else { "" };
+    let Some((digits, exponent)) = decimal else {
+        return format!("{sign}0.0{suffix}");
+    };
+    if !exponent.is_negative() {
+        let zeros = exponent.to_usize().expect("within the bound");
+        return format!("{sign}{digits}{}.0{suffix}", "0".repeat(zeros));
+    }
+    let places = exponent.magnitude().to_usize().expect("within the bound");
+    let padded = format!("{digits:0>width$}", width = places + 1);
+    let (whole, fraction) = padded.split_at(padded.len() - places);
+    format!("{sign}{whole}.{fraction}{suffix}")
 }
 
 /// The sign of the Float domain value whose canonical text is `text` when that text is an
@@ -408,8 +596,13 @@ struct Plan<'a> {
 }
 
 enum Outcome {
-    /// The text is final: a special, a zero, or an underflow decided by exponent bounds alone.
-    Text(String),
+    /// The format's NaN.
+    NaN,
+    /// The infinity of the literal's sign.
+    Infinity,
+    /// The zero of the literal's sign: a zero literal, or an underflow decided by exponent bounds
+    /// alone.
+    Zero,
     /// The literal is above range, decided by exponent bounds alone: its above-range text.
     AboveRange,
     /// The value is exactly representable: its exact decimal is the literal's own digits and
@@ -452,21 +645,16 @@ impl Other<'_> {
             })
         };
         let (digits, exponent) = match &self.magnitude {
-            Magnitude::NaN => return small(Outcome::Text(format!("NaN{}", self.suffix()))),
-            Magnitude::Infinity => return small(Outcome::Text(self.signed("Infinity"))),
-            Magnitude::Zero => return small(Outcome::Text(self.signed("0e0"))),
+            Magnitude::NaN => return small(Outcome::NaN),
+            Magnitude::Infinity => return small(Outcome::Infinity),
+            Magnitude::Zero => return small(Outcome::Zero),
             Magnitude::Remote {
                 tiny,
                 exponent_digits,
                 mantissa_length,
             } => {
-                return self
-                    .remote(*tiny, *exponent_digits, *mantissa_length)
-                    .map(|text| Plan {
-                        other: self,
-                        estimate_bits: 1,
-                        outcome: Outcome::Text(text),
-                    });
+                self.remote(*tiny, *exponent_digits, *mantissa_length)?;
+                return small(Outcome::Zero);
             }
             Magnitude::Finite { digits, exponent } => (digits, exponent),
         };
@@ -480,7 +668,7 @@ impl Other<'_> {
         if let Range::Bounded { emin, .. } = &range
             && e2_high < emin - &precision
         {
-            return small(Outcome::Text(self.signed("0e0")));
+            return small(Outcome::Zero);
         }
         let bound = BigInt::from(MAX_FLOAT_CANONICAL_BITS);
         let refuse = |estimate: &BigInt| FloatTextRefusal::BeyondBound {
@@ -587,8 +775,9 @@ impl Other<'_> {
         })
     }
 
-    /// The text of a value whose decimal exponent has more than `REMOTE_EXPONENT_DIGITS` digits,
-    /// decided from the exponent's length and sign. Its binary exponent `e2` is beyond
+    /// Whether a value whose decimal exponent has more than `REMOTE_EXPONENT_DIGITS` digits is
+    /// the zero of its sign (`Ok`), decided from the exponent's length and sign, or refused. Its
+    /// binary exponent `e2` is beyond
     /// `3 * 10^19` in magnitude, so its exact decimal, or the arithmetic that would find it, has
     /// more bits than the bound unless the value underflows. With an exponent field `M <= 64`
     /// (`emax < 2^63`), a small one underflows when `e2` is below `emin - N`, decided with the
@@ -600,7 +789,7 @@ impl Other<'_> {
         tiny: bool,
         exponent_digits: usize,
         mantissa_length: usize,
-    ) -> Result<String, FloatTextRefusal> {
+    ) -> Result<(), FloatTextRefusal> {
         let refused = Err(FloatTextRefusal::BeyondBound {
             estimate_bits: u64::MAX,
         });
@@ -618,7 +807,7 @@ impl Other<'_> {
         let d10_next = BigInt::from(mantissa_length) - BigInt::from(10_u8).pow(power as u32);
         let e2_high = scale_ceil(&d10_next, LOG2_10);
         if e2_high < emin - precision {
-            Ok(self.signed("0e0"))
+            Ok(())
         } else {
             refused
         }
@@ -635,17 +824,35 @@ impl Other<'_> {
     }
 }
 
+/// The value a literal of a format other than binary32 and binary64 names, its sign aside.
+enum Named {
+    NaN,
+    Infinity,
+    Zero,
+    /// No value: the literal is above range.
+    AboveRange,
+    /// The nonzero finite value `digits * 10^exponent`, exactly: `digits` a decimal integer
+    /// without leading or trailing zeros.
+    Decimal { digits: String, exponent: BigInt },
+}
+
 impl Plan<'_> {
-    fn text(self) -> Result<String, FloatTextRefusal> {
+    /// The value the literal names: the plan carried out.
+    fn named(self) -> Named {
         let other = self.other;
-        Ok(match self.outcome {
-            Outcome::Text(text) => text,
-            Outcome::AboveRange => other.above_range_text(),
+        match self.outcome {
+            Outcome::NaN => Named::NaN,
+            Outcome::Infinity => Named::Infinity,
+            Outcome::Zero => Named::Zero,
+            Outcome::AboveRange => Named::AboveRange,
             Outcome::Exact => {
                 let Magnitude::Finite { digits, exponent } = &other.magnitude else {
                     unreachable!("an exact plan is of a finite literal")
                 };
-                other.signed(&format!("{digits}e{exponent}"))
+                Named::Decimal {
+                    digits: digits.clone(),
+                    exponent: exponent.clone(),
+                }
             }
             Outcome::Round {
                 significand,
@@ -653,12 +860,24 @@ impl Plan<'_> {
                 precision,
                 range,
             } => match round(significand, &exponent, precision, &range) {
-                Rounded::Zero => other.signed("0e0"),
-                Rounded::AboveRange => other.above_range_text(),
+                Rounded::Zero => Named::Zero,
+                Rounded::AboveRange => Named::AboveRange,
                 Rounded::Finite(significand, quantum) => {
-                    other.signed(&exact_decimal(significand, quantum))
+                    let (digits, exponent) = exact_decimal(significand, quantum);
+                    Named::Decimal { digits, exponent }
                 }
             },
+        }
+    }
+
+    fn text(self) -> Result<String, FloatTextRefusal> {
+        let other = self.other;
+        Ok(match self.named() {
+            Named::NaN => format!("NaN{}", other.suffix()),
+            Named::Infinity => other.signed("Infinity"),
+            Named::Zero => other.signed("0e0"),
+            Named::AboveRange => other.above_range_text(),
+            Named::Decimal { digits, exponent } => other.signed(&format!("{digits}e{exponent}")),
         })
     }
 }
@@ -771,20 +990,23 @@ fn exceeds_largest_finite(significand: &BigUint, quantum: i64, emax: &BigInt) ->
     BigInt::from(quantum + significand.bits() as i64 - 1) > *emax
 }
 
-/// The exact decimal `D e Q` of `significand * 2^quantum`, `D` without trailing zeros.
-fn exact_decimal(significand: BigUint, quantum: BigInt) -> String {
+/// The exact decimal `D * 10^Q` of the nonzero `significand * 2^quantum`: `D`'s digits, without
+/// leading or trailing zeros, and `Q`. For `quantum < 0` with `significand = odd * 2^z`, the value
+/// is `odd * 5^k / 10^k` with `k = -(quantum + z)`, whose last digit is 5's.
+fn exact_decimal(significand: BigUint, quantum: BigInt) -> (String, BigInt) {
     let zeros = significand.trailing_zeros().expect("a nonzero significand");
     let odd = significand >> zeros;
     let quantum = quantum + zeros;
     if quantum.is_negative() {
         let power = quantum.magnitude().to_u32().expect("within the bound");
         let digits = odd * BigUint::from(5_u8).pow(power);
-        format!("{digits}e{quantum}")
+        (digits.to_string(), quantum)
     } else {
         let shift = quantum.to_u64().expect("within the bound");
         let integer = (odd << shift).to_string();
         let trimmed = integer.trim_end_matches('0');
-        format!("{trimmed}e{}", integer.len() - trimmed.len())
+        let exponent = BigInt::from(integer.len() - trimmed.len());
+        (trimmed.to_owned(), exponent)
     }
 }
 
