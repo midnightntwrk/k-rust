@@ -10,6 +10,7 @@ kompile = "not-run"
 
 [ruling]
 status = "unsettled"
+hook = ["RANGEMAP.choice"]
 reason = '''
 What is stated, under every reading. A bare line number is a line of domains.md.
 (1) Ranges and range maps. A Range [A, B) is "bounded inclusively below and exclusively above" (488), and a range map is "a map whose keys are stored as ranges" (498-499): at Int keys, [A, B) holds the keys K with A <= K < B, so [0, 2) holds 0 and 1. An element "is constructed via the `r|->` operator. The range of keys is on the left, and the value is on the right" (521-522): at A < B, [A, B) r|-> V binds each key of [A, B) to V. A range map binds keys, each to one value (kk:t467-rangemap-inclusion (2)). The hooks give each production the operation as K's text states it (kk:t405-hook-attribute A).

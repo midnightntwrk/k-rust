@@ -25,7 +25,7 @@
 //!
 //! [[cost]]
 //! mode = "state and solution keys (RequestNames::state_key, RequestNames::solution_key)"
-//! bound = "per refinement pass O(n + v log v) for an object of n nodes and v variables, plus labelling and sorting each map, set, conjunction or disjunction of k elements holding a variable not yet numbered, O(size + k log k); at most v + 1 passes, usually one or two; where passes leave tied elements, a search that numbers one more variable and refines again, at most v times along a path, completing at most 32 numberings (LEAF_BUDGET) with an O(n) key each, and checking at most 1024 exchanges of two variables (EXCHANGE_CHECKS), O(n) each"
+//! bound = "a state key and a shape hash first read the state's redundant equations (RequestNames::without_redundant_equations): O(c) to find none among c constraints, otherwise O(size) to collect each conjunct's variables, O(c x v log v) for each candidate equation's occurrence test, and O(c) term comparisons for its witness; then per refinement pass O(n + v log v) for an object of n nodes and v variables, plus labelling and sorting each map, set, conjunction or disjunction of k elements holding a variable not yet numbered, O(size + k log k); at most v + 1 passes, usually one or two; where passes leave tied elements, a search that numbers one more variable and refines again, at most v times along a path, completing at most 32 numberings (LEAF_BUDGET) with an O(n) key each, and checking at most 1024 exchanges of two variables (EXCHANGE_CHECKS), O(n) each"
 //!
 //! [[cost]]
 //! mode = "freshen_existentials"
@@ -68,7 +68,7 @@ use crate::{
     rule::{Predicate, collect_all_variables, rename_predicates},
     substitution::{Substitution, substitute},
     term::{
-        Name, Term, TermKind, Variable,
+        Name, Term, TermKind, Variable, VariableKind,
         names::{FreshMarker, encode_variable_name, with_fresh_marker},
     },
 };
@@ -163,28 +163,135 @@ impl RequestNames {
     /// narrowed frame) or is bound inside it. Either way it is quantified over that state
     /// alone (docs/compatibility.md#result-variables), so an injective renaming of such
     /// variables that fixes the request's names gives a state that denotes the same
-    /// configurations and whose successors are the renamed successors. Two states with equal
-    /// keys are such renamings of each other, up to the order of conjuncts and of the sides of
-    /// an equality: each key is its
-    /// state under an injective renaming that fixes the request's names, so the second state
-    /// is the first under the first key's renaming followed by the inverse of the second's.
+    /// configurations and whose successors are the renamed successors. The key is built
+    /// without the state's redundant equations ([`RequestNames::without_redundant_equations`]),
+    /// each of which the rest of the state implies once its own variable is quantified: the
+    /// state without them denotes the same configurations. Two states with equal keys are
+    /// such renamings of each other, up to the order of conjuncts, the sides of an equality and
+    /// their redundant equations: each key is its state without those equations under an
+    /// injective renaming that fixes the request's names, so the second state is, up to them,
+    /// the first under the first key's renaming followed by the inverse of the second's.
     /// Conversely, two such renamings of one state have equal keys, except where
     /// [`RequestNames::canonical`] gives up its search.
     pub(crate) fn state_key(&self, pattern: &Pattern) -> Pattern {
         #[cfg(test)]
         STATE_KEYS.with(|keys| keys.set(keys.get() + 1));
+        let predicates = self.without_redundant_equations(&pattern.term, &pattern.constraints);
         let object = Object {
             variables: &[],
             terms: &[&pattern.term],
-            predicates: &pattern.constraints,
+            predicates: &predicates,
         };
         let (term, constraints) = self.canonical(&object, |renaming| {
             (
                 renaming.term(&pattern.term),
-                renaming.constraints(&pattern.constraints),
+                renaming.constraints(&predicates),
             )
         });
         Pattern { term, constraints }
+    }
+
+    /// `constraints`, the conjunction of a state of term `term`, without its redundant
+    /// equations. An equation `W = t` (either side written first) is redundant when `W` is an
+    /// element variable the key renames that occurs nowhere else in the state (not in `t`, not
+    /// in `term`, not in another conjunct, free or bound), and `t` is an element variable or
+    /// another conjunct still kept equates `t` to an element variable.
+    ///
+    /// Such a `W` is quantified over the state alone ([`RequestNames::state_key`]), so the
+    /// state with the equation is `∃W. (rest ∧ W = t)`, which is `rest ∧ ∃W. W = t` since `W`
+    /// is free in nothing else. Where `t` is an element variable, `∃W. W = t` holds: `t`
+    /// denotes one element, which `W` takes. Where `rest` states `V = t` for an element
+    /// variable `V`, `t` denotes one element wherever `rest` holds, so `rest ∧ ∃W. W = t` is
+    /// `rest`. Dropping the equation leaves the configurations the state denotes unchanged.
+    /// An equation is dropped only with its witness among the conjuncts still kept, so every
+    /// `V = t` a dropped equation relies on is in the result.
+    ///
+    /// The equations are visited in their stored order. Of equations `W1 = t, ..., Wn = t`
+    /// whose variables occur nowhere else, where no other conjunct equates `t` to an element
+    /// variable, all but the last are dropped: another order keeps another of them, which a
+    /// renaming of the key's variables maps to this one. Such an equation is what a step leaves
+    /// behind when it narrows a variable subject to a rule's left side `t` and its successor
+    /// no longer mentions that subject; without this, a cycle through such states adds one such
+    /// equation per step and never meets an equal key.
+    fn without_redundant_equations<'p>(
+        &self,
+        term: &Term,
+        constraints: &'p [Predicate],
+    ) -> std::borrow::Cow<'p, [Predicate]> {
+        fn element(term: &Term) -> Option<&Variable> {
+            match term.kind() {
+                TermKind::Variable(variable) if variable.kind == VariableKind::Element => {
+                    Some(variable)
+                }
+                _ => None,
+            }
+        }
+        // The pairs `(W, t)` of an equation `W = t` for a side `W` that the key renames and
+        // that neither `t` nor `term` holds.
+        let candidates = |predicate: &'p Predicate| -> Vec<(&'p Variable, &'p Term)> {
+            let Predicate::Equals(left, right) = predicate else {
+                return Vec::new();
+            };
+            [(left, right), (right, left)]
+                .into_iter()
+                .filter_map(|(side, other)| {
+                    element(side)
+                        .filter(|variable| {
+                            self.renames(variable)
+                                && !other.attributes().variables.contains(variable)
+                                && !term.attributes().variables.contains(variable)
+                        })
+                        .map(|variable| (variable, other))
+                })
+                .collect()
+        };
+        if constraints
+            .iter()
+            .all(|predicate| candidates(predicate).is_empty())
+        {
+            return std::borrow::Cow::Borrowed(constraints);
+        }
+        let variables = constraints
+            .iter()
+            .map(|predicate| {
+                let mut variables = BTreeSet::new();
+                collect_all_variables(std::iter::once(predicate), &mut variables);
+                variables
+            })
+            .collect::<Vec<_>>();
+        // Whether `predicate` equates `value` to an element variable.
+        let equates_to_element = |predicate: &Predicate, value: &Term| match predicate {
+            Predicate::Equals(left, right) => {
+                (right == value && element(left).is_some())
+                    || (left == value && element(right).is_some())
+            }
+            _ => false,
+        };
+        let mut dropped = vec![false; constraints.len()];
+        for (index, predicate) in constraints.iter().enumerate() {
+            let redundant = candidates(predicate).into_iter().any(|(variable, value)| {
+                variables
+                    .iter()
+                    .enumerate()
+                    .all(|(other, variables)| other == index || !variables.contains(variable))
+                    && (element(value).is_some()
+                        || constraints.iter().enumerate().any(|(other, witness)| {
+                            other != index && !dropped[other] && equates_to_element(witness, value)
+                        }))
+            });
+            dropped[index] = redundant;
+        }
+        if !dropped.contains(&true) {
+            return std::borrow::Cow::Borrowed(constraints);
+        }
+        std::borrow::Cow::Owned(
+            constraints
+                .iter()
+                .zip(dropped)
+                .filter(|(_, dropped)| !dropped)
+                .map(|(predicate, _)| predicate.clone())
+                .collect(),
+        )
     }
 
     /// A hash of `pattern` that every pattern with the same [`RequestNames::state_key`] shares,
@@ -200,7 +307,9 @@ impl RequestNames {
     /// are stored in an order their variables' names decide, as the sum of their hashes. A
     /// subterm without variables hashes as the hash it already carries. A variable whose
     /// spelling must be escaped to print is taken for a placeholder, which still agrees on equal
-    /// keys and only lets more patterns share a hash.
+    /// keys and only lets more patterns share a hash. The constraints are read without their
+    /// redundant equations, as the key reads them
+    /// ([`RequestNames::without_redundant_equations`]).
     ///
     /// The term is walked once with an explicit stack; the predicates recurse as deep as they
     /// nest, as the key's own sort does.
@@ -209,8 +318,8 @@ impl RequestNames {
         SHAPE_HASHES.with(|hashes| hashes.set(hashes.get() + 1));
         let mut hasher = rustc_hash::FxHasher::default();
         self.write_term_shape(&pattern.term, &mut hasher);
-        let mut constraints = pattern
-            .constraints
+        let mut constraints = self
+            .without_redundant_equations(&pattern.term, &pattern.constraints)
             .iter()
             .map(|predicate| self.predicate_shape(predicate))
             .collect::<Vec<_>>();
@@ -1595,6 +1704,76 @@ mod tests {
         }
     }
 
+    /// A step that narrows a fresh variable subject `Ex#Y!k` to a rule's left side `c` and
+    /// mints a fresh `Ex#Y!(k+2)` as its successor leaves `Ex#Y!k = c` behind, which the
+    /// successor no longer mentions: a cycle through such steps reaches `Y4 ∧ Y0 = c ∧ Y2 = c`
+    /// from `Y2 ∧ Y0 = c`. Both say there is one element `c` denotes and nothing more of `Y0`
+    /// or `Y2`, so they share a key. A lone such equation is no redundancy (it states that `c`
+    /// denotes one element), nor is one whose variable the request names or another conjunct
+    /// mentions; an equation of two variables, one of them occurring nowhere else, is.
+    #[test]
+    fn a_state_key_drops_an_equation_its_own_variable_and_the_rest_of_the_state_imply() {
+        let request = RequestNames::of(&[&pattern("N", "B")]);
+        let c = Term::application(
+            Arc::new(Symbol::constructor("c", Vec::new(), Sort::simple("SortS"))),
+            Vec::new(),
+            Vec::new(),
+        );
+        let var = |name: &str| Term::variable(variable(name));
+        let equals = |name: &str, value: &Term| Predicate::Equals(var(name), value.clone());
+        let state = |term: &str, constraints: Vec<Predicate>| Pattern {
+            term: var(term),
+            constraints,
+        };
+        let key = |pattern: &Pattern| keyed(&request, pattern);
+        let two = state("Ex#Y!2", vec![equals("Ex#Y!0", &c)]);
+        let three = state(
+            "Ex#Y!4",
+            vec![equals("Ex#Y!0", &c), Predicate::Equals(c.clone(), var("Ex#Y!2"))],
+        );
+        assert_eq!(key(&two), key(&three), "the cycle's states share a key");
+        assert_ne!(
+            key(&two),
+            key(&state("Ex#Y!2", Vec::new())),
+            "a lone equation states that c denotes one element"
+        );
+        assert_ne!(
+            key(&state("Ex#Y!4", vec![equals("Ex#Y!0", &c), equals("N", &c)])),
+            key(&state("Ex#Y!4", vec![equals("Ex#Y!0", &c)])),
+            "an equation of a variable the request names is the request's"
+        );
+        assert_eq!(
+            key(&state("Ex#Y!4", vec![equals("Ex#Y!0", &c), equals("N", &c)])),
+            key(&state("Ex#Y!4", vec![equals("N", &c)])),
+            "the request's variable is the witness of the other"
+        );
+        let apart = Predicate::Not(Arc::new(equals("Ex#Y!2", &var("Ex#Y!4"))));
+        let mentioned = state(
+            "Ex#Y!4",
+            vec![equals("Ex#Y!0", &c), equals("Ex#Y!2", &c), apart.clone()],
+        );
+        assert_eq!(
+            key(&mentioned),
+            key(&state("Ex#Y!4", vec![equals("Ex#Y!2", &c), apart.clone()])),
+            "the equation of the variable no other conjunct mentions goes"
+        );
+        assert_ne!(
+            key(&mentioned),
+            key(&state("Ex#Y!4", vec![equals("Ex#Y!0", &c), apart])),
+            "a variable another conjunct mentions keeps its equation"
+        );
+        assert_eq!(
+            key(&state("Ex#Y!4", vec![equals("Ex#Y!0", &var("Ex#Y!4"))])),
+            key(&state("Ex#Y!4", Vec::new())),
+            "a variable equal to an element variable and nothing more is any element"
+        );
+        assert_ne!(
+            key(&state("Ex#Y!0", vec![equals("Ex#Y!0", &c)])),
+            key(&state("Ex#Y!0", Vec::new())),
+            "the term's own variable keeps its equation"
+        );
+    }
+
     /// `go(arguments)`, a constructor application.
     fn go(arguments: Vec<Term>) -> Term {
         let symbol = Arc::new(Symbol::constructor(
@@ -1800,11 +1979,15 @@ mod tests {
             keyed(&request, &numbered("Ex#K!3", "Ex#K!9", false)),
             keyed(&request, &numbered("Ex#K!3", "Ex#K!10", true))
         );
+        // Set variables: an equation of two element variables, one of which occurs nowhere
+        // else, is redundant and leaves the key ([`RequestNames::without_redundant_equations`]),
+        // which would give every state below one key.
+        let set = |name: &str| Term::variable(Variable::set(name, Sort::simple("SortS")));
         let unnumbered = |left: &str, right: &str, defined: &str| Pattern {
             term: go(Vec::new()),
             constraints: vec![
-                Predicate::Equals(element(left), element(right)),
-                Predicate::Ceil(element(defined)),
+                Predicate::Equals(set(left), set(right)),
+                Predicate::Ceil(set(defined)),
             ],
         };
         assert_eq!(
@@ -1822,8 +2005,8 @@ mod tests {
                 &Pattern {
                     term: go(Vec::new()),
                     constraints: vec![
-                        Predicate::Equals(element("Ex#X!1"), element("Ex#Y!2")),
-                        Predicate::Ceil(element("Ex#Z!3")),
+                        Predicate::Equals(set("Ex#X!1"), set("Ex#Y!2")),
+                        Predicate::Ceil(set("Ex#Z!3")),
                     ],
                 }
             )

@@ -2219,8 +2219,8 @@ fn kprove_proves_nothing_through_two_spellings_of_one_mint_element() {
 }
 
 /// `FP-A2`'s "failed" rests on the default reading of mint-literal-out-of-range: the default-mode
-/// proof says it took the reading `residue`, and under `--strict-readings` the claim is
-/// indeterminate, not failed.
+/// proof reports that it took the reading `residue`, a decided one it does not warn of, and under
+/// `--strict-readings` the claim is indeterminate, not failed, and takes no reading.
 #[test]
 fn a_failed_proof_resting_on_the_residue_names_the_reading_and_strict_stops() {
     let claim = "claim <k> step(X) => done() ... </k> requires X ==K 511p8";
@@ -2228,19 +2228,19 @@ fn a_failed_proof_resting_on_the_residue_names_the_reading_and_strict_stops() {
     let run = |extra: &[&str]| {
         let (root, definition) = fixture();
         fs::write(&definition, &source).unwrap();
-        let output = Command::new(env!("CARGO_BIN_EXE_krust"))
-            .args([
-                "kprove",
-                definition.to_str().unwrap(),
-                "--main-module",
-                "FP-A2",
-                "--definition-module",
-                "FP",
-            ])
-            .args(extra)
-            .stdin(Stdio::null())
-            .output()
-            .unwrap();
+        let (output, readings) = output_with_readings(
+            Command::new(env!("CARGO_BIN_EXE_krust"))
+                .args([
+                    "kprove",
+                    definition.to_str().unwrap(),
+                    "--main-module",
+                    "FP-A2",
+                    "--definition-module",
+                    "FP",
+                ])
+                .args(extra)
+                .stdin(Stdio::null()),
+        );
         fs::remove_dir_all(root).unwrap();
         let stdout = String::from_utf8(output.stdout).unwrap();
         let stderr = String::from_utf8(output.stderr).unwrap();
@@ -2252,17 +2252,16 @@ fn a_failed_proof_resting_on_the_residue_names_the_reading_and_strict_stops() {
             .next()
             .unwrap()
             .to_owned();
-        (verdict, format!("{stdout}\n{stderr}"))
+        (verdict, format!("{stdout}\n{stderr}"), readings)
     };
-    let (verdict, output) = run(&[]);
+    let (verdict, output, readings) = run(&[]);
     assert_eq!(verdict, "failed", "{output}");
-    assert!(
-        output.contains("took the reading residue of the open parameter mint-literal-out-of-range"),
-        "{output}"
-    );
-    let (verdict, output) = run(&["--strict-readings"]);
+    assert_eq!(readings, ["mint-literal-out-of-range=residue"], "{output}");
+    assert!(!output.contains("took the reading"), "{output}");
+    let (verdict, output, readings) = run(&["--strict-readings"]);
     assert_eq!(verdict, "indeterminate", "{output}");
     assert!(!output.contains("took the reading"), "{output}");
+    assert!(readings.is_empty(), "{readings:?}");
 }
 
 /// The load-time literals of a sort hooked `INT.Int` under its own name are read by the hook:
@@ -3272,7 +3271,8 @@ fn krun_evaluates_mint_division_remainder_and_shifts_on_literals() {
 /// K's text states neither a value nor its absence at a zero divisor. The parameter is decided by
 /// the policy `stated-value-else-none`, whose pick at a quotient, which no pick states, is
 /// `no-value`. `kore-simplify` reads it as a run does: in default mode it takes that pick, the
-/// application has no value (`\bottom`), and it warns which reading it took; with
+/// application has no value (`\bottom`), and its readings report names the reading, a decided
+/// one, so nothing is warned of; with
 /// `--strict-readings` it takes no reading and stops naming the point, writing no pattern.
 /// (Moved twice: a silent `\bottom`, then the application as written while kore-simplify took
 /// no reading in either mode.)
@@ -3289,20 +3289,20 @@ fn kore_simplify_of_a_mint_division_by_zero_takes_the_pick_and_strict_stops() {
     )
     .unwrap();
     let definition = compiled.join("definition.kore");
-    let output = kore_simplify_in_mode(&definition, "MINTLIT", &pattern, false);
+    let (output, readings) = kore_simplify_readings(&definition, "MINTLIT", &pattern, false);
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(output.status.success(), "{stderr}");
     assert_eq!(
         String::from_utf8(output.stdout).unwrap().trim(),
         r"\bottom{SortMInt{Sort8{}}}()"
     );
-    assert_eq!(
-        reading_warnings(&stderr),
-        ["warning: the simplification took the reading no-value of the open parameter mint-division-by-zero, its default; under another reading the result may differ (--strict-readings stops at a step depending on mint-division-by-zero, taking no reading of it)"],
-        "{stderr}"
-    );
-    let strict = kore_simplify_in_mode(&definition, "MINTLIT", &pattern, true);
+    // The pick is decided: the semantics' answer, reported and not warned of.
+    assert!(reading_warnings(&stderr).is_empty(), "{stderr}");
+    assert_eq!(readings, ["mint-division-by-zero=no-value"], "{stderr}");
+    let (strict, readings) = kore_simplify_readings(&definition, "MINTLIT", &pattern, true);
     assert_open_point_halt(&strict, "mint-division-by-zero");
+    // A strict halt still writes the report, of no reading.
+    assert!(readings.is_empty(), "{readings:?}");
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -3310,6 +3310,16 @@ fn kore_simplify_of_a_mint_division_by_zero_takes_the_pick_and_strict_stops() {
 /// reading mode or, where `strict`, with `--strict-readings`; the environment's
 /// `KRUST_READING_MODE` is removed, so the mode is the command line's alone.
 fn kore_simplify_in_mode(definition: &Path, module: &str, pattern: &Path, strict: bool) -> Output {
+    kore_simplify_readings(definition, module, pattern, strict).0
+}
+
+/// [`kore_simplify_in_mode`], with the readings report it wrote ([`output_with_readings`]).
+fn kore_simplify_readings(
+    definition: &Path,
+    module: &str,
+    pattern: &Path,
+    strict: bool,
+) -> (Output, Vec<String>) {
     let mut command = Command::new(env!("CARGO_BIN_EXE_krust"));
     command
         .arg("kore-simplify")
@@ -3321,7 +3331,53 @@ fn kore_simplify_in_mode(definition: &Path, module: &str, pattern: &Path, strict
     if strict {
         command.arg("--strict-readings");
     }
-    command.output().unwrap()
+    output_with_readings(&mut command)
+}
+
+/// Run `command` with `KRUST_REPORT_READINGS` naming a fresh file, and give back its output and
+/// the readings report the command wrote there (`k_rust::backend::readings`), each row as
+/// `parameter=reading`, in the report's order. Every row's `entry` must be its parameter's
+/// registry entry. Panics when the command wrote no report.
+fn output_with_readings(command: &mut Command) -> (Output, Vec<String>) {
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let report = std::env::temp_dir().join(format!(
+        "k-rust-cli-readings-{}-{}.json",
+        std::process::id(),
+        NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    ));
+    let _ = fs::remove_file(&report);
+    let output = command
+        .env("KRUST_REPORT_READINGS", &report)
+        .output()
+        .unwrap();
+    let text = fs::read_to_string(&report).unwrap_or_else(|error| {
+        panic!(
+            "no readings report at {} ({error}): {}",
+            report.display(),
+            String::from_utf8_lossy(&output.stderr)
+        )
+    });
+    fs::remove_file(&report).unwrap();
+    (output, readings_of_report(&text))
+}
+
+/// The rows of a readings report (`--report-readings`) as `parameter=reading`, checking that
+/// each names its parameter's registry entry.
+fn readings_of_report(text: &str) -> Vec<String> {
+    let rows: Vec<serde_json::Value> = serde_json::from_str(text)
+        .unwrap_or_else(|error| panic!("the readings report is no JSON array ({error}): {text}"));
+    rows.iter()
+        .map(|row| {
+            let parameter = row["parameter"].as_str().expect("a parameter");
+            let reading = row["reading"].as_str().expect("a reading");
+            assert_eq!(
+                row["entry"].as_str(),
+                k_rust_backend::open_point::Parameter::named(parameter).map(|named| named.entry),
+                "{text}"
+            );
+            format!("{parameter}={reading}")
+        })
+        .collect()
 }
 
 /// The reading warnings of a kore-simplify's standard error, in order.
@@ -3379,9 +3435,9 @@ fn int_item(value: &str) -> String {
 /// Whether two distinct domain values of a hookless token sort are distinct elements is the
 /// parameter hookless-token-literal (K's text gives such a sort no interpretation of its
 /// literals), decided with the default `distinct-elements`. `kore-simplify` in default mode takes
-/// it: `a ==K b` is `false`, with one warning naming the reading. The cause is the token sort:
-/// the contrast `1 ==K 2`, of the hooked `Int`, whose literals are its integers, is `false` with
-/// no reading taken.
+/// it: `a ==K b` is `false`, and its readings report names the reading, a decided one, which is
+/// warned of nowhere. The cause is the token sort: the contrast `1 ==K 2`, of the hooked `Int`,
+/// whose literals are its integers, is `false` with no reading taken.
 #[test]
 fn kore_simplify_of_distinct_hookless_tokens_takes_the_default_reading() {
     let (root, definition) = fixture();
@@ -3391,22 +3447,7 @@ fn kore_simplify_of_distinct_hookless_tokens_takes_the_default_reading() {
     let definition = compiled.join("definition.kore");
     let tokens = root.join("tokens.kore");
     fs::write(&tokens, equal_k_items(&tok_item("a"), &tok_item("b"))).unwrap();
-    let output = kore_simplify_in_mode(&definition, "TOK", &tokens, false);
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(output.status.success(), "{stderr}");
-    assert_eq!(
-        String::from_utf8(output.stdout).unwrap().trim(),
-        r#"\dv{SortBool{}}("false")"#
-    );
-    assert_eq!(
-        reading_warnings(&stderr),
-        ["warning: the simplification took the reading distinct-elements of the open parameter hookless-token-literal, its default; under another reading the result may differ (--strict-readings stops at a step depending on hookless-token-literal, taking no reading of it)"],
-        "{stderr}"
-    );
-
-    let integers = root.join("integers.kore");
-    fs::write(&integers, equal_k_items(&int_item("1"), &int_item("2"))).unwrap();
-    let output = kore_simplify_in_mode(&definition, "TOK", &integers, false);
+    let (output, readings) = kore_simplify_readings(&definition, "TOK", &tokens, false);
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(output.status.success(), "{stderr}");
     assert_eq!(
@@ -3414,6 +3455,23 @@ fn kore_simplify_of_distinct_hookless_tokens_takes_the_default_reading() {
         r#"\dv{SortBool{}}("false")"#
     );
     assert!(reading_warnings(&stderr).is_empty(), "{stderr}");
+    assert_eq!(
+        readings,
+        ["hookless-token-literal=distinct-elements"],
+        "{stderr}"
+    );
+
+    let integers = root.join("integers.kore");
+    fs::write(&integers, equal_k_items(&int_item("1"), &int_item("2"))).unwrap();
+    let (output, readings) = kore_simplify_readings(&definition, "TOK", &integers, false);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{stderr}");
+    assert_eq!(
+        String::from_utf8(output.stdout).unwrap().trim(),
+        r#"\dv{SortBool{}}("false")"#
+    );
+    assert!(reading_warnings(&stderr).is_empty(), "{stderr}");
+    assert!(readings.is_empty(), "{readings:?}");
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -8895,8 +8953,8 @@ fn krun_reports_bottom_when_the_only_matching_rule_has_a_false_ensures() {
 fn reference_hook_string_index_boundaries_follow_domains_md() {
     let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures/reference/hooks/string-index-boundaries");
-    let output = Command::new(env!("CARGO_BIN_EXE_krust"))
-        .args([
+    let (output, readings) = output_with_readings(
+        Command::new(env!("CARGO_BIN_EXE_krust")).args([
             "krun",
             fixtures.join("string-index-boundaries.k").to_str().unwrap(),
             "--main-module",
@@ -8911,9 +8969,8 @@ fn reference_hook_string_index_boundaries_follow_domains_md() {
                 .unwrap(),
             "--depth",
             "10",
-        ])
-        .output()
-        .unwrap();
+        ]),
+    );
     assert!(
         output.status.success(),
         "{}",
@@ -8945,15 +9002,15 @@ fn reference_hook_string_index_boundaries_follow_domains_md() {
     // `""` occurs at the length (cause: KCore's row search-at-length, decided `rest`), and
     // `findString("hello", "h", -1)` searches from a negative start (cause: KCore's row
     // find-negative-index, a departure decided `rest`): both name no value, so krust records
-    // the reading and leaves the two applications unevaluated.
+    // the reading, a decided one it does not warn of, and leaves the two applications
+    // unevaluated.
     assert_eq!(actual, vec![2, 3, -1], "{stdout}");
     let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!stderr.contains("took the reading"), "{stderr}");
     for parameter in ["search-at-length", "find-negative-index"] {
         assert!(
-            stderr.contains(&format!(
-                "took the reading rest of the open parameter {parameter}"
-            )),
-            "{parameter}: {stderr}"
+            readings.contains(&format!("{parameter}=rest")),
+            "{parameter}: {readings:?}"
         );
     }
 
@@ -8980,7 +9037,12 @@ fn reference_hook_string_index_boundaries_follow_domains_md() {
         "substr-end-past-length",
         "substr-start-after-end",
     ] {
-        assert!(stderr.contains(parameter), "{parameter}: {stderr}");
+        assert!(
+            readings
+                .iter()
+                .any(|taken| taken.starts_with(&format!("{parameter}="))),
+            "{parameter}: {readings:?}"
+        );
     }
 }
 
@@ -9171,59 +9233,60 @@ endmodule
     let run = |program: &str| {
         let input = root.join(format!("{program}.needle"));
         fs::write(&input, program).unwrap();
-        let output = Command::new(env!("CARGO_BIN_EXE_krust"))
-            .args([
-                "krun",
-                definition.to_str().unwrap(),
-                "--main-module",
-                "NEEDLE",
-                "--syntax-module",
-                "NEEDLE",
-                "--sort",
-                "Pgm",
-                input.to_str().unwrap(),
-                "--depth",
-                "10",
-            ])
-            .stdin(Stdio::null())
-            .output()
-            .unwrap();
+        let (output, readings) = output_with_readings(
+            Command::new(env!("CARGO_BIN_EXE_krust"))
+                .args([
+                    "krun",
+                    definition.to_str().unwrap(),
+                    "--main-module",
+                    "NEEDLE",
+                    "--syntax-module",
+                    "NEEDLE",
+                    "--sort",
+                    "Pgm",
+                    input.to_str().unwrap(),
+                    "--depth",
+                    "10",
+                ])
+                .stdin(Stdio::null()),
+        );
         (
             output.status.success(),
             String::from_utf8(output.stdout).unwrap(),
             String::from_utf8(output.stderr).unwrap(),
+            readings,
         )
     };
+    // Each `rest` is the decided reading of its row: reported, and warned of nowhere.
     for program in ["count", "replace"] {
-        let (success, stdout, stderr) = run(program);
+        let (success, stdout, stderr, readings) = run(program);
         assert!(success, "{program}: {stdout}{stderr}");
         assert!(stdout.contains(COUNT), "{program}: {stdout}");
+        assert!(!stderr.contains("took the reading"), "{program}: {stderr}");
         for parameter in ["count-empty-needle", "search-at-length"] {
             assert!(
-                stderr.contains(&format!(
-                    "took the reading rest of the open parameter {parameter}"
-                )),
-                "{program}: {stderr}"
+                readings.contains(&format!("{parameter}=rest")),
+                "{program}: {readings:?}"
             );
         }
     }
-    let (_, _, stderr) = run("replace");
+    let (_, _, _, readings) = run("replace");
     assert!(
-        stderr.contains("took the reading rest of the open parameter replace-empty-needle"),
-        "replace: {stderr}"
+        readings.contains(&"replace-empty-needle=rest".to_owned()),
+        "replace: {readings:?}"
     );
-    let (_, stdout, _) = run("replace");
+    let (_, stdout, _, _) = run("replace");
     assert!(
         stdout.contains(REPLACE) && !stdout.contains(REPLACE_ALL),
         "replace: {stdout}"
     );
-    let (success, stdout, stderr) = run("given");
+    let (success, stdout, stderr, _) = run("given");
     assert!(success, "given: {stdout}{stderr}");
     assert!(
         stdout.contains(r#"inj{SortString{}, SortKItem{}}(\dv{SortString{}}(""))"#),
         "given: {stdout}"
     );
-    let (success, stdout, stderr) = run("nonempty");
+    let (success, stdout, stderr, _) = run("nonempty");
     assert!(success, "nonempty: {stdout}{stderr}");
     assert!(
         stdout.contains(r#"inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("6"))"#),
@@ -13575,6 +13638,21 @@ fn kprove_compiled(compiled: &Path, module: &str, extra: &[&str]) -> std::proces
         .unwrap()
 }
 
+/// [`kprove_compiled`], with the readings report of its proofs ([`output_with_readings`]).
+fn kprove_compiled_readings(
+    compiled: &Path,
+    module: &str,
+    extra: &[&str],
+) -> (std::process::Output, Vec<String>) {
+    output_with_readings(
+        Command::new(env!("CARGO_BIN_EXE_krust"))
+            .args(["kprove", "--compiled-definition"])
+            .arg(compiled)
+            .args(["--main-module", module])
+            .args(extra),
+    )
+}
+
 fn claim_lines(output: &std::process::Output) -> Vec<String> {
     String::from_utf8_lossy(&output.stdout)
         .lines()
@@ -15009,21 +15087,33 @@ fn claim_verdicts_with(
     spec: &str,
     options: &[&str],
 ) -> (BTreeMap<String, String>, String) {
+    let (verdicts, output, _) =
+        claim_verdicts_and_readings(source, definition_module, spec, options);
+    (verdicts, output)
+}
+
+/// [`claim_verdicts_with`], with the readings report of the proofs ([`output_with_readings`]).
+fn claim_verdicts_and_readings(
+    source: &str,
+    definition_module: &str,
+    spec: &str,
+    options: &[&str],
+) -> (BTreeMap<String, String>, String, Vec<String>) {
     let (root, definition) = fixture();
     fs::write(&definition, source).unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_krust"))
-        .args([
-            "kprove",
-            definition.to_str().unwrap(),
-            "--main-module",
-            spec,
-            "--definition-module",
-            definition_module,
-        ])
-        .args(options)
-        .stdin(Stdio::null())
-        .output()
-        .unwrap();
+    let (output, readings) = output_with_readings(
+        Command::new(env!("CARGO_BIN_EXE_krust"))
+            .args([
+                "kprove",
+                definition.to_str().unwrap(),
+                "--main-module",
+                spec,
+                "--definition-module",
+                definition_module,
+            ])
+            .args(options)
+            .stdin(Stdio::null()),
+    );
     fs::remove_dir_all(root).unwrap();
     let stdout = String::from_utf8(output.stdout).unwrap();
     let stderr = String::from_utf8(output.stderr).unwrap();
@@ -15036,7 +15126,7 @@ fn claim_verdicts_with(
             Some((name.to_owned(), rest.split_whitespace().next()?.to_owned()))
         })
         .collect();
-    (verdicts, format!("{stdout}\n{stderr}"))
+    (verdicts, format!("{stdout}\n{stderr}"), readings)
 }
 
 /// The verdict of `claim` among `verdicts`, which must have one.
@@ -15725,7 +15815,8 @@ module NAMED-SPEC
   claim [f2i-symbolic]: <k> f2i(F) => r(2) </k>
 endmodule
 "#;
-    let (verdicts, output) = order_claim_verdicts(source, "NAMED", "NAMED-SPEC");
+    let (verdicts, output, readings) =
+        claim_verdicts_and_readings(source, "NAMED", "NAMED-SPEC", &[]);
     let open_lines = |claim: &str| {
         let report = claim_report(&output, "NAMED-SPEC", claim);
         assert!(!report.is_empty(), "no report of {claim}: {output}");
@@ -15785,10 +15876,12 @@ endmodule
             "{claim}: {output}"
         );
     }
+    // A decided reading: reported, and warned of nowhere.
     assert!(
-        output.contains("took the reading at-or-before of the open parameter rfind-direction"),
-        "{output}"
+        readings.contains(&"rfind-direction=at-or-before".to_owned()),
+        "{readings:?}"
     );
+    assert!(!output.contains("took the reading"), "{output}");
     assert!(!output.contains("find-past-end"), "{output}");
     assert_eq!(
         claim_verdict(&verdicts, "f2i-wrong", &output),
@@ -15918,7 +16011,8 @@ endmodule
 "#,
         include_str!("fixtures/outside-domain.k")
     );
-    let (verdicts, output) = order_claim_verdicts(&source, "OUTSIDE", "OUTSIDE-SPEC");
+    let (verdicts, output, readings) =
+        claim_verdicts_and_readings(&source, "OUTSIDE", "OUTSIDE-SPEC", &[]);
     // The `LIST` updates and ranges off the list are the open point list-off-range
     // (kk:t356-list-off-range), no class: a default-mode proof takes its `no-value`, proves the
     // `owise` claims on it and warns; a strict one takes no reading and proves none of them.
@@ -15963,12 +16057,12 @@ endmodule
         ("rfind-direction", "at-or-before"),
     ] {
         assert!(
-            output.contains(&format!(
-                "took the reading {reading} of the open parameter {parameter}"
-            )),
-            "{parameter}: {output}"
+            readings.contains(&format!("{parameter}={reading}")),
+            "{parameter}: {readings:?}"
         );
     }
+    // Each is decided: warned of nowhere.
+    assert!(!output.contains("took the reading"), "{output}");
     // The open-point stop stays the strict utility: a strict proof stops at each of these steps,
     // `rpl-negative`'s at bytes-negative-start included, and proves none of their claims.
     let (strict, strict_output) =
@@ -16199,11 +16293,12 @@ endmodule
 }
 
 /// kk:t427-mint-literal-width: a default-mode proof takes the reading `residue` (`256p8` is
-/// `0p8`), proves the claim that rests on it and warns which reading it took, a decided one, which
-/// a saved proof of it lists (`kprove_saves_a_proof_resting_on_decided_readings_listing_them`);
-/// under `--strict-readings` the claim is undecided and nothing is warned.
+/// `0p8`), proves the claim that rests on it and reports which reading it took, a decided one,
+/// which a saved proof of it lists (`kprove_saves_a_proof_resting_on_decided_readings_listing_them`)
+/// and which is warned of nowhere; under `--strict-readings` the claim is undecided and no
+/// reading is taken.
 #[test]
-fn kprove_takes_the_residue_in_default_mode_and_warns() {
+fn kprove_takes_the_residue_in_default_mode_and_reports_it() {
     let source = format!(
         "{OPEN_LITERALS}
 module LIT-SPEC
@@ -16214,7 +16309,7 @@ module LIT-SPEC
 endmodule
 "
     );
-    let (verdicts, output) = order_claim_verdicts(&source, "LIT", "LIT-SPEC");
+    let (verdicts, output, readings) = claim_verdicts_and_readings(&source, "LIT", "LIT-SPEC", &[]);
     // A claim holding the literal itself takes the residue too, and is proven, not refused.
     for claim in ["big-zero", "id-lit", "plain"] {
         assert_eq!(
@@ -16223,20 +16318,14 @@ endmodule
             "{claim}: {output}"
         );
     }
-    assert!(
-        output.contains("took the reading residue of the open parameter mint-literal-out-of-range"),
-        "{output}"
-    );
-    // `plain`'s own proof takes no reading, but it may apply the other claims as
-    // circularities, whose proofs took one.
-    assert!(
-        output.contains(
-            "plain is proven through circularities whose proofs took the reading residue of the open parameter mint-literal-out-of-range, a decided reading; a saved proof of it lists the reading"
-        ),
-        "{output}"
-    );
-    let (verdicts, output) =
-        claim_verdicts_with(&source, "LIT", "LIT-SPEC", &["--strict-readings"]);
+    assert_eq!(readings, ["mint-literal-out-of-range=residue"], "{output}");
+    // Decided: neither the proofs nor `plain`, which may apply the other claims as
+    // circularities, warn of it.
+    assert!(!output.contains("took the reading"), "{output}");
+    assert!(!output.contains("through circularities"), "{output}");
+    let (verdicts, output, readings) =
+        claim_verdicts_and_readings(&source, "LIT", "LIT-SPEC", &["--strict-readings"]);
+    assert!(readings.is_empty(), "{readings:?}");
     for claim in ["big-zero", "id-lit"] {
         assert_eq!(
             claim_verdict(&verdicts, claim, &output),
@@ -16279,9 +16368,10 @@ endmodule
 /// a8 ruling 2026-11-28: a decided reading is the semantics' answer at its point, and the
 /// saved-proof digest keys the reading mode and the registry, so a proof resting only on decided
 /// readings is saved, listing them. `big-zero`'s proof takes `residue` and is saved listing it; a
-/// later run reuses it, warns of the reading again, and proves `plain`, which may apply the saved
-/// claim as a circularity, so `plain` is saved listing the reading too, although its own proof
-/// takes none; a run reusing both keeps both lists, so no reuse launders the reading away.
+/// later run reuses it, reports the reading again (`--report-readings`, warning of nothing, since
+/// it is decided), and proves `plain`, which may apply the saved claim as a circularity, so
+/// `plain` is saved listing the reading too, although its own proof takes none; a run reusing
+/// both keeps both lists and reports the reading they rest on, so no reuse launders it away.
 #[test]
 fn kprove_saves_a_proof_resting_on_decided_readings_listing_them() {
     let (root, definition) = fixture();
@@ -16297,14 +16387,15 @@ fn kprove_saves_a_proof_resting_on_decided_readings_listing_them() {
     let residue =
         k_rust::backend::proving::decided_reading("mint-literal-out-of-range", "residue").unwrap();
     let listed = Some(std::collections::BTreeSet::from([residue]));
-    let reading_warning = "rests on the reading residue of the open parameter mint-literal-out-of-range, a decided reading";
+    let reported = ["mint-literal-out-of-range=residue"];
 
-    let first = kprove_compiled(
+    let (first, readings) = kprove_compiled_readings(
         &compiled,
         "LIT-SPEC",
         &["--claim", "big-zero", "--save-proofs", save],
     );
     assert!(first.status.success(), "{:?}", claim_lines(&first));
+    assert_eq!(readings, reported);
     assert_eq!(saved_claim_readings(&saved), std::slice::from_ref(&listed));
 
     let both = [
@@ -16315,7 +16406,7 @@ fn kprove_saves_a_proof_resting_on_decided_readings_listing_them() {
         "--save-proofs",
         save,
     ];
-    let second = kprove_compiled(&compiled, "LIT-SPEC", &both);
+    let (second, readings) = kprove_compiled_readings(&compiled, "LIT-SPEC", &both);
     let lines = claim_lines(&second);
     assert!(second.status.success(), "{lines:?}");
     assert_eq!(
@@ -16326,15 +16417,11 @@ fn kprove_saves_a_proof_resting_on_decided_readings_listing_them() {
         lines[1].starts_with("claim LIT-SPEC.plain: proven ("),
         "{lines:?}"
     );
+    // The saved proof's reading is reported, and neither it nor the circularities' warn.
     let stderr = String::from_utf8_lossy(&second.stderr);
+    assert_eq!(readings, reported, "{stderr}");
     assert!(
-        stderr.contains(&format!(
-            "the saved proof of claim LIT-SPEC.big-zero {reading_warning}"
-        )),
-        "{stderr}"
-    );
-    assert!(
-        stderr.contains("claim LIT-SPEC.plain is proven through circularities whose proofs took the reading residue of the open parameter mint-literal-out-of-range, a decided reading"),
+        !stderr.contains("residue of the open parameter"),
         "{stderr}"
     );
     assert_eq!(
@@ -16342,7 +16429,7 @@ fn kprove_saves_a_proof_resting_on_decided_readings_listing_them() {
         [listed.clone(), listed.clone()]
     );
 
-    let third = kprove_compiled(&compiled, "LIT-SPEC", &both);
+    let (third, readings) = kprove_compiled_readings(&compiled, "LIT-SPEC", &both);
     assert_eq!(
         claim_lines(&third),
         [
@@ -16350,15 +16437,13 @@ fn kprove_saves_a_proof_resting_on_decided_readings_listing_them() {
             "claim LIT-SPEC.plain: proven (saved)"
         ]
     );
+    // Both claims are proven from saved proofs alone, which rest on the reading: it is reported.
     let stderr = String::from_utf8_lossy(&third.stderr);
-    for claim in ["big-zero", "plain"] {
-        assert!(
-            stderr.contains(&format!(
-                "the saved proof of claim LIT-SPEC.{claim} {reading_warning}"
-            )),
-            "{stderr}"
-        );
-    }
+    assert_eq!(readings, reported, "{stderr}");
+    assert!(
+        !stderr.contains("residue of the open parameter"),
+        "{stderr}"
+    );
     assert_eq!(saved_claim_readings(&saved), [listed.clone(), listed]);
 
     fs::remove_dir_all(root).unwrap();
@@ -16402,7 +16487,7 @@ fn kprove_saves_no_proof_resting_on_a_reading_no_registry_choice_admits() {
     )
     .unwrap();
     let saved = root.join("proofs.kore");
-    let output = kprove_compiled(
+    let (output, readings) = kprove_compiled_readings(
         &compiled,
         "LIT-SPEC",
         &["--save-proofs", saved.to_str().unwrap()],
@@ -16417,10 +16502,24 @@ fn kprove_saves_no_proof_resting_on_a_reading_no_registry_choice_admits() {
                 .all(|line| line.contains(": proven (") && !line.contains("(saved)")),
         "{lines:?}"
     );
+    // The reading no registry choice admits is still warned of; the decided `residue` is only
+    // reported.
     assert!(
         stderr.contains(
             "took the reading states-nothing of the open parameter total-attribute-meaning"
         ),
+        "{stderr}"
+    );
+    assert!(
+        !stderr.contains("residue of the open parameter"),
+        "{stderr}"
+    );
+    assert_eq!(
+        readings,
+        [
+            "mint-literal-out-of-range=residue",
+            "total-attribute-meaning=states-nothing"
+        ],
         "{stderr}"
     );
     assert!(
@@ -16497,7 +16596,10 @@ endmodule
     );
     let initial = root.join("initial.kore");
     fs::write(&initial, &pattern).unwrap();
+    // The report is asked for by the flag, which takes precedence over the variable.
+    let report = root.join("readings.json");
     let run = |options: &[&str]| {
+        let _ = fs::remove_file(&report);
         let output = Command::new(env!("CARGO_BIN_EXE_krust"))
             .args([
                 "kore-exec",
@@ -16508,8 +16610,11 @@ endmodule
                 initial.to_str().unwrap(),
                 "--depth",
                 "1",
+                "--report-readings",
+                report.to_str().unwrap(),
             ])
             .args(options)
+            .env("KRUST_REPORT_READINGS", root.join("not-this.json"))
             .stdin(Stdio::null())
             .output()
             .unwrap();
@@ -16517,18 +16622,19 @@ endmodule
             output.status.success(),
             String::from_utf8(output.stdout).unwrap(),
             String::from_utf8(output.stderr).unwrap(),
+            readings_of_report(&fs::read_to_string(&report).unwrap()),
         )
     };
-    let (success, stdout, stderr) = run(&[]);
+    let (success, stdout, stderr, readings) = run(&[]);
     assert!(success, "{stdout}\n{stderr}");
-    assert!(
-        stderr.contains(
-            "the run took the reading residue of the open parameter mint-literal-out-of-range"
-        ),
-        "{stderr}"
-    );
-    let (success, stdout, stderr) = run(&["--strict-readings"]);
+    // Decided: reported, not warned of.
+    assert!(!stderr.contains("took the reading"), "{stderr}");
+    assert_eq!(readings, ["mint-literal-out-of-range=residue"], "{stderr}");
+    assert!(!root.join("not-this.json").exists());
+    // A strict halt fails the run and still writes the report, of no reading.
+    let (success, stdout, stderr, readings) = run(&["--strict-readings"]);
     assert!(!success && stdout.is_empty(), "{stdout}\n{stderr}");
+    assert!(readings.is_empty(), "{readings:?}");
     assert!(
         stderr.contains(
             "stopped at a step depending on mint-literal-out-of-range, taking no reading of it (open-point halt open(mint-literal-out-of-range)): an equation holding a machine-integer literal"
@@ -16541,7 +16647,8 @@ endmodule
 /// A proof whose step needs the definedness of an application that only a ceil equation holding
 /// an out-of-range literal states (`#Ceil(h(X))`, whose element of `256p8` decides where `h` is
 /// defined): `--strict-readings` answers indeterminate at open(mint-literal-out-of-range), never
-/// `failed`, and default mode takes the residue and warns that the proof took it.
+/// `failed`, and default mode takes the residue, a decided reading each proof's readings report
+/// names and nothing warns of.
 #[test]
 fn kprove_through_a_ceil_equation_holding_an_open_literal_is_open_under_strict_readings() {
     let source = r#"
@@ -16578,14 +16685,16 @@ endmodule
         ),
         "{output}"
     );
-    let (_, output) = claim_verdicts_with(source, "CEIL", "CEIL-SPEC", &[]);
+    // Each proof takes the residue: run alone, each reports it, and warns of nothing.
     for claim in ["one", "any"] {
-        assert!(
-            output.contains(&format!(
-                "warning: the proof of claim CEIL-SPEC.{claim} took the reading residue of the open parameter mint-literal-out-of-range"
-            )),
+        let (_, output, readings) =
+            claim_verdicts_and_readings(source, "CEIL", "CEIL-SPEC", &["--claim", claim]);
+        assert_eq!(
+            readings,
+            ["mint-literal-out-of-range=residue"],
             "{claim}: {output}"
         );
+        assert!(!output.contains("took the reading"), "{claim}: {output}");
     }
 }
 
@@ -18551,17 +18660,29 @@ fn krun_compact(
     expression: &str,
     extra: &[&str],
 ) -> (String, String) {
+    let (stdout, stderr, _) = krun_compact_readings(source, module, sort, expression, extra);
+    (stdout, stderr)
+}
+
+/// [`krun_compact`], with the readings report of the run ([`output_with_readings`]).
+fn krun_compact_readings(
+    source: &str,
+    module: &str,
+    sort: &str,
+    expression: &str,
+    extra: &[&str],
+) -> (String, String, Vec<String>) {
     let (root, definition) = fixture();
     fs::write(&definition, source).unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_krust"))
-        .arg("krun")
-        .arg(&definition)
-        .args(["--main-module", module, "--syntax-module", module])
-        .args(["--sort", sort, "-e", expression])
-        .args(extra)
-        .stdin(Stdio::null())
-        .output()
-        .unwrap();
+    let (output, readings) = output_with_readings(
+        Command::new(env!("CARGO_BIN_EXE_krust"))
+            .arg("krun")
+            .arg(&definition)
+            .args(["--main-module", module, "--syntax-module", module])
+            .args(["--sort", sort, "-e", expression])
+            .args(extra)
+            .stdin(Stdio::null()),
+    );
     let stderr = String::from_utf8(output.stderr).unwrap();
     assert!(output.status.success(), "{expression}: {stderr}");
     fs::remove_dir_all(root).unwrap();
@@ -18571,6 +18692,7 @@ fn krun_compact(
             .split_whitespace()
             .collect(),
         stderr,
+        readings,
     )
 }
 
@@ -18582,26 +18704,23 @@ fn unconstrained_final(item: &str) -> String {
     )
 }
 
-/// The one warning a default run over an `anywhere` production from source carries: the frontend
+/// The one reading a default run over an `anywhere` production from source takes: the frontend
 /// writes no functional axiom for the production, so the definedness of its irreducible
 /// applications rests on the reading `is-value` of `anywhere-production-value`, which the run
-/// takes and names.
-const ANYWHERE_VALUE_READING: &str = "warning: the run took the reading is-value of the open parameter anywhere-production-value, its default; under another reading the results may differ (--strict-readings stops at a step depending on anywhere-production-value, taking no reading of it)";
+/// takes and reports. It is the parameter's default, a decided reading, so nothing warns of it.
+const ANYWHERE_VALUE_READING: &str = "anywhere-production-value=is-value";
 
-/// Whether every warning line of `stderr` is [`ANYWHERE_VALUE_READING`], and it is there.
-fn warns_only_the_anywhere_value_reading(stderr: &str) -> bool {
-    let warnings = stderr
-        .lines()
-        .filter(|line| line.starts_with("warning:"))
-        .collect::<Vec<_>>();
-    warnings == [ANYWHERE_VALUE_READING]
+/// Whether `stderr` holds no warning and `readings`, the run's report, is
+/// [`ANYWHERE_VALUE_READING`] alone.
+fn takes_only_the_anywhere_value_reading(stderr: &str, readings: &[String]) -> bool {
+    !stderr.lines().any(|line| line.starts_with("warning:")) && readings == [ANYWHERE_VALUE_READING]
 }
 
 /// `(S1 ; a) ; S3 => S1 ; S3` nests `seq` on its own left-hand side, and every pair it makes
 /// joins, so `seq` keeps its claims. In the normal-form model a step matches the inner `S1 ; a`
 /// by its root, so `seq(b, a)` is a normal form there and `(b ; a) ; d` rewrites to `b ; d`,
 /// also under `wrap`, with no definedness condition left. That `seq(b, d)` is defined rests on
-/// the reading `is-value` of `anywhere-production-value`, the one warning.
+/// the reading `is-value` of `anywhere-production-value`, the one reading, which warns nothing.
 #[test]
 fn an_anywhere_rule_that_nests_its_own_head_rewrites_where_its_pairs_join() {
     for (expression, item) in [
@@ -18611,15 +18730,16 @@ fn an_anywhere_rule_that_nests_its_own_head_rewrites_where_its_pairs_join() {
             "Lblwrap{}(Lblseq{}(Lblb{}(),Lbld{}()))",
         ),
     ] {
-        let (stdout, stderr) = krun_compact(ABSORB, "ABSORB", "Stmt", expression, &[]);
+        let (stdout, stderr, readings) =
+            krun_compact_readings(ABSORB, "ABSORB", "Stmt", expression, &[]);
         assert_eq!(
             stdout,
             unconstrained_final(&format!("inj{{SortStmt{{}},SortKItem{{}}}}({item})")),
             "{expression}: {stderr}"
         );
         assert!(
-            warns_only_the_anywhere_value_reading(&stderr),
-            "{expression}: {stderr}"
+            takes_only_the_anywhere_value_reading(&stderr, &readings),
+            "{expression}: {stderr} {readings:?}"
         );
     }
 }
@@ -18628,7 +18748,7 @@ fn an_anywhere_rule_that_nests_its_own_head_rewrites_where_its_pairs_join() {
 /// sequence) and joins with `a ; S => S`, so `seq` keeps its claims. Innermost evaluation
 /// right-nests an inner sequence before the outer one is tried, so every nesting of `Atom`
 /// leaves reaches the right-nested sequence, with no definedness condition left, resting on the
-/// reading `is-value` of `anywhere-production-value`, the one warning.
+/// reading `is-value` of `anywhere-production-value`, the one reading, which warns nothing.
 #[test]
 fn a_reassociation_restricted_to_an_atom_first_leaf_reaches_the_right_nested_sequence() {
     let atom = |name: &str| format!("inj{{SortAtom{{}},SortStmt{{}}}}(Lbl{name}{{}}())");
@@ -18640,7 +18760,8 @@ fn a_reassociation_restricted_to_an_atom_first_leaf_reaches_the_right_nested_seq
         atom("e")
     );
     for expression in ["((b ; c) ; d) ; e", "((a ; b) ; (c ; d)) ; e"] {
-        let (stdout, stderr) = krun_compact(ATOM_REASSOCIATION, "ATOM", "Stmt", expression, &[]);
+        let (stdout, stderr, readings) =
+            krun_compact_readings(ATOM_REASSOCIATION, "ATOM", "Stmt", expression, &[]);
         assert_eq!(
             stdout,
             unconstrained_final(&format!(
@@ -18649,8 +18770,8 @@ fn a_reassociation_restricted_to_an_atom_first_leaf_reaches_the_right_nested_seq
             "{expression}: {stderr}"
         );
         assert!(
-            warns_only_the_anywhere_value_reading(&stderr),
-            "{expression}: {stderr}"
+            takes_only_the_anywhere_value_reading(&stderr, &readings),
+            "{expression}: {stderr} {readings:?}"
         );
     }
 }
@@ -24880,25 +25001,26 @@ fn krun_completes_star_cell_heating_with_one_or_two_cells() {
     }
 
     let set_cell_run = |extra: &[&str]| {
-        let output = Command::new(env!("CARGO_BIN_EXE_krust"))
-            .args([
-                "krun",
-                definition.to_str().unwrap(),
-                fixtures.join("two.pgm").to_str().unwrap(),
-                "--main-module",
-                "STAR-CELL-HEATING-SET",
-                "--syntax-module",
-                "STAR-CELL-HEATING-SYNTAX",
-                "--sort",
-                "Stmt",
-            ])
-            .args(extra)
-            .output()
-            .unwrap();
+        let (output, readings) = output_with_readings(
+            Command::new(env!("CARGO_BIN_EXE_krust"))
+                .args([
+                    "krun",
+                    definition.to_str().unwrap(),
+                    fixtures.join("two.pgm").to_str().unwrap(),
+                    "--main-module",
+                    "STAR-CELL-HEATING-SET",
+                    "--syntax-module",
+                    "STAR-CELL-HEATING-SYNTAX",
+                    "--sort",
+                    "Stmt",
+                ])
+                .args(extra),
+        );
         (
             output.status.success(),
             String::from_utf8(output.stdout).unwrap(),
             String::from_utf8(output.stderr).unwrap(),
+            readings,
         )
     };
     // When the spawned task completes it equals the first one, so the step that completes it
@@ -24906,25 +25028,19 @@ fn krun_completes_star_cell_heating_with_one_or_two_cells() {
     // open point hook-at-declared-sort (kk:t207-hook-result-sort (5)). The default run takes its
     // default reading `hook-carries`: the `SET.Set` hook is the library's operation at the cell
     // sort too, whose concatenation is nilpotent (t35), so the collection has no value, the step
-    // applies with an undefined result, and the run prints `\bottom`, warning that it took the
-    // reading (docs/compatibility.md#at-other-set-sorts-an-overlap-is-open).
-    let (success, stdout, stderr) = set_cell_run(&[]);
+    // applies with an undefined result, and the run prints `\bottom`, reporting that it took the
+    // reading, a decided one it does not warn of
+    // (docs/compatibility.md#at-other-set-sorts-an-overlap-is-open).
+    let (success, stdout, stderr, readings) = set_cell_run(&[]);
     assert!(success, "Set-cell variant: {stderr}");
     assert_eq!(
         stdout.trim(),
         r"\bottom{SortGeneratedTopCell{}}()",
         "{stderr}"
     );
-    // The run takes the reading at many steps; the warning is printed once per run per point.
-    assert_eq!(
-        stderr
-            .matches(
-                "the run took the reading hook-carries of the open parameter hook-at-declared-sort"
-            )
-            .count(),
-        1,
-        "{stderr}"
-    );
+    // The run takes the reading at many steps; the report lists it once.
+    assert_eq!(readings, [SET_CELL_READING], "{stderr}");
+    assert!(!stderr.contains("took the reading"), "{stderr}");
     // The contrast: a strict run takes no reading of the point, so it halts at the first step
     // that depends on it, naming the parameter, and gives no configuration: strict's contract of
     // withholding at every open point, here hook-at-declared-sort. That is the first step: the
@@ -24933,24 +25049,24 @@ fn krun_completes_star_cell_heating_with_one_or_two_cells() {
     // matched task again). A rule whose `<task>` matches no task of the collection reads the
     // point too, since its frame may hold that task again, an overlap whose value the reading
     // `rest` leaves to the interpretation.
-    let (success, stdout, stderr) = set_cell_run(&["--strict-readings"]);
+    let (success, stdout, stderr, readings) = set_cell_run(&["--strict-readings"]);
     assert!(!success, "strict Set-cell variant: {stdout}");
     assert!(
         stderr.contains("halted at depth 0")
             && stderr.contains(
                 "stopped at a step depending on hook-at-declared-sort, taking no reading of it"
-            )
-            && !stderr.contains("took the reading"),
+            ),
         "{stderr}"
     );
+    // The halted run still writes its report, of no reading.
+    assert!(readings.is_empty(), "{readings:?}");
     assert_eq!(stdout.trim(), "", "{stdout}");
     fs::remove_dir_all(root).unwrap();
 }
 
-/// The warning a default run prints once when it took the default reading of
-/// hook-at-declared-sort.
-const SET_CELL_READING: &str =
-    "the run took the reading hook-carries of the open parameter hook-at-declared-sort";
+/// The readings report's row of the default reading of hook-at-declared-sort, which a default run
+/// takes over an overlapping Set-cell collection.
+const SET_CELL_READING: &str = "hook-at-declared-sort=hook-carries";
 
 #[test]
 fn krun_surface_pattern_projects_set_typed_star_cell() {
@@ -24980,29 +25096,29 @@ fn krun_surface_pattern_projects_set_typed_star_cell() {
             ("<k> .K </k>", None),
             ("<k> KK:K </k>", Some(parse_pattern("dotk{}()").unwrap())),
         ] {
-            let output = Command::new(env!("CARGO_BIN_EXE_krust"))
-                .args(["krun", "--definition"])
-                .arg(&compiled)
-                .arg(fixtures.join(program))
-                .args([
-                    "--sort",
-                    "Stmt",
-                    "--io",
-                    "off",
-                    "--pattern",
-                    surface_pattern,
-                ])
-                .output()
-                .unwrap();
+            let (output, readings) = output_with_readings(
+                Command::new(env!("CARGO_BIN_EXE_krust"))
+                    .args(["krun", "--definition"])
+                    .arg(&compiled)
+                    .arg(fixtures.join(program))
+                    .args([
+                        "--sort",
+                        "Stmt",
+                        "--io",
+                        "off",
+                        "--pattern",
+                        surface_pattern,
+                    ]),
+            );
             let stderr = String::from_utf8_lossy(&output.stderr);
             assert!(
                 output.status.success(),
                 "{program}, {surface_pattern}: {stderr}"
             );
-            // The run's readings, the match's among them, are printed once per point.
+            // The run's readings, the match's among them, are reported once per point.
             assert_eq!(
-                stderr.matches(SET_CELL_READING).count(),
-                1,
+                readings,
+                [SET_CELL_READING],
                 "{program}, {surface_pattern}: {stderr}"
             );
             let actual = parse_pattern(&String::from_utf8(output.stdout).unwrap()).unwrap();
@@ -25026,44 +25142,47 @@ fn krun_surface_pattern_projects_set_typed_star_cell() {
     // collection's other tasks only under `hook-carries` (under `dedup` it may hold the matched
     // task again). The match is part of the run's answer and reads the point in the run's mode.
     let depth_zero = |extra: &[&str]| {
-        let output = Command::new(env!("CARGO_BIN_EXE_krust"))
-            .args(["krun", "--definition"])
-            .arg(&compiled)
-            .arg(fixtures.join("two.pgm"))
-            .args([
-                "--sort",
-                "Stmt",
-                "--io",
-                "off",
-                "--depth",
-                "0",
-                "--pattern",
-                "<k> KK:K </k>",
-            ])
-            .args(extra)
-            .output()
-            .unwrap();
+        let (output, readings) = output_with_readings(
+            Command::new(env!("CARGO_BIN_EXE_krust"))
+                .args(["krun", "--definition"])
+                .arg(&compiled)
+                .arg(fixtures.join("two.pgm"))
+                .args([
+                    "--sort",
+                    "Stmt",
+                    "--io",
+                    "off",
+                    "--depth",
+                    "0",
+                    "--pattern",
+                    "<k> KK:K </k>",
+                ])
+                .args(extra),
+        );
         (
             output.status.success(),
             String::from_utf8(output.stdout).unwrap(),
             String::from_utf8(output.stderr).unwrap(),
+            readings,
         )
     };
     // The contrast: a strict run's match withholds, taking no reading, so the match is
     // undecided and the run fails naming the point, printing no match.
-    let (success, stdout, stderr) = depth_zero(&["--strict-readings"]);
+    let (success, stdout, stderr, readings) = depth_zero(&["--strict-readings"]);
     assert!(!success, "strict --pattern match: {stdout}");
     assert!(
         stderr.contains(
             "the --pattern match of the final states stopped at a match depending on hook-at-declared-sort, taking no reading of it"
-        ) && !stderr.contains("took the reading"),
+        ),
         "{stderr}"
     );
+    assert!(readings.is_empty(), "{readings:?}");
     assert_eq!(stdout.trim(), "", "{stdout}");
     // A default run's match takes `hook-carries` and reports it with the run's readings.
-    let (success, stdout, stderr) = depth_zero(&[]);
+    let (success, stdout, stderr, readings) = depth_zero(&[]);
     assert!(success, "{stderr}");
-    assert_eq!(stderr.matches(SET_CELL_READING).count(), 1, "{stderr}");
+    assert_eq!(readings, [SET_CELL_READING], "{stderr}");
+    assert!(!stderr.contains("took the reading"), "{stderr}");
     let actual = parse_pattern(&stdout).unwrap();
     let binding = pattern_binding(&actual, "VarKK").expect("KK binding");
     let Pattern::Application { symbol, arguments } = binding else {
@@ -25107,17 +25226,17 @@ fn krun_solves_map_keys_bound_by_a_star_set_cell_before_nested_sets() {
         ],
         &compiled,
     );
-    let run_with = |program: &str, extra: &[&str]| {
-        Command::new(env!("CARGO_BIN_EXE_krust"))
-            .args(["krun", "--definition"])
-            .arg(&compiled)
-            .arg(fixtures.join(program))
-            .args(["--sort", "Stmt"])
-            .args(extra)
-            .output()
-            .unwrap()
+    let run_readings = |program: &str, extra: &[&str]| {
+        output_with_readings(
+            Command::new(env!("CARGO_BIN_EXE_krust"))
+                .args(["krun", "--definition"])
+                .arg(&compiled)
+                .arg(fixtures.join(program))
+                .args(["--sort", "Stmt"])
+                .args(extra),
+        )
     };
-    let run = |program: &str| run_with(program, &[]);
+    let run = |program: &str| run_readings(program, &[]).0;
     // The cast whose base is not declared stays: the run ends with the main task stuck on it.
     let output = run("neg-two.pgm");
     assert!(
@@ -25134,7 +25253,7 @@ fn krun_solves_map_keys_bound_by_a_star_set_cell_before_nested_sets() {
     // reading `hook-carries`: the `SET.Set` hook is the library's operation at the cell sort too,
     // whose concatenation is nilpotent (t35), so the collection has no value; the step that
     // builds it applies with an undefined result (its `\ceil` is refuted), and the run ends with
-    // no successor, warning that it took the reading
+    // no successor, reporting that it took the reading, a decided one it does not warn of
     // (docs/compatibility.md#at-other-set-sorts-an-overlap-is-open). The undefined step is
     // reported at the depth it would reach. Before that, the map's keys are domain values of a
     // sort with no hook, and a step that tells two of them apart answers the open point
@@ -25151,33 +25270,39 @@ fn krun_solves_map_keys_bound_by_a_star_set_cell_before_nested_sets() {
         ("pos2-two.pgm", 11, 0),
         ("two.pgm", 12, 0),
     ] {
-        let output = run(program);
+        let (output, readings) = run_readings(program, &[]);
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(output.status.success(), "{program}: {stderr}");
+        assert_eq!(
+            readings,
+            [
+                "hook-at-declared-sort=hook-carries",
+                "hookless-token-literal=distinct-elements"
+            ],
+            "{program}: {stderr}"
+        );
         assert!(
-            stderr.contains(
-                "the run took the reading distinct-elements of the open parameter hookless-token-literal"
-            ) && stderr.contains(
-                "the run took the reading hook-carries of the open parameter hook-at-declared-sort"
-            ) && stderr.contains(&format!(
-                "execution ended with no successor at depth {depth}"
-            )) && stderr.contains("applied with an undefined result")
+            !stderr.contains("took the reading")
+                && stderr.contains(&format!(
+                    "execution ended with no successor at depth {depth}"
+                ))
+                && stderr.contains("applied with an undefined result")
                 && stderr.contains(r"\ceil{SortTaskCellSet{}"),
             "{program}: {stderr}"
         );
         // The contrast: a strict run takes no reading, so it halts at the first step that
         // depends on a point, naming the parameter, and gives no configuration.
-        let output = run_with(program, &["--strict-readings"]);
+        let (output, readings) = run_readings(program, &["--strict-readings"]);
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(!output.status.success(), "strict {program}: {stderr}");
         assert!(
             stderr.contains(&format!("halted at depth {strict_depth}"))
                 && stderr.contains(
                     "stopped at a step depending on hook-at-declared-sort, taking no reading of it"
-                )
-                && !stderr.contains("took the reading"),
+                ),
             "strict {program}: {stderr}"
         );
+        assert!(readings.is_empty(), "strict {program}: {readings:?}");
         assert_eq!(
             String::from_utf8_lossy(&output.stdout).trim(),
             "",
@@ -29624,7 +29749,8 @@ endmodule []
 /// library's, two equal `<x> 1 </x>` instances: whether the hook's concatenation is the
 /// operation there is the open point hook-at-declared-sort. Default mode takes its default
 /// `hook-carries`, under which the join has no value, so `b(1)` reaches `doneB` with the
-/// collection empty and warns of the reading; `--strict-readings` stops at the step.
+/// collection empty and reports the reading, a decided one it does not warn of;
+/// `--strict-readings` stops at the step.
 #[test]
 fn a_set_overlap_at_a_cell_collection_reads_hook_at_declared_sort_and_at_the_library_set_does_not()
 {
@@ -29647,28 +29773,30 @@ fn a_set_overlap_at_a_cell_collection_reads_hook_at_declared_sort_and_at_the_lib
         if strict {
             command.arg("--strict-readings");
         }
-        let output = command.output().unwrap();
+        let (output, readings) = output_with_readings(&mut command);
         (
             output.status.success(),
             output.stdout,
             String::from_utf8(output.stderr).unwrap(),
+            readings,
         )
     };
-    let reading =
-        "the run took the reading hook-carries of the open parameter hook-at-declared-sort";
     // The configurations `doneA` and `doneB` start from: each with the collection empty.
-    let (_, done_a, _) = run("doneA", true);
-    let (_, done_b, _) = run("doneB", true);
+    let (_, done_a, _, _) = run("doneA", true);
+    let (_, done_b, _, _) = run("doneB", true);
     for strict in [false, true] {
-        let (success, stdout, stderr) = run("a(SetItem(1))", strict);
+        let (success, stdout, stderr, readings) = run("a(SetItem(1))", strict);
         assert!(success && stdout == done_a, "{stderr}");
         assert!(!stderr.contains("hook-at-declared-sort"), "{stderr}");
+        assert!(readings.is_empty(), "{readings:?}");
     }
-    let (success, stdout, stderr) = run("b(1)", false);
+    let (success, stdout, stderr, readings) = run("b(1)", false);
     assert!(success && stdout == done_b, "{stderr}");
-    assert!(stderr.contains(reading), "{stderr}");
-    let (success, stdout, stderr) = run("b(1)", true);
+    assert_eq!(readings, ["hook-at-declared-sort=hook-carries"], "{stderr}");
+    assert!(!stderr.contains("took the reading"), "{stderr}");
+    let (success, stdout, stderr, readings) = run("b(1)", true);
     assert!(!success && stdout.is_empty(), "{stderr}");
+    assert!(readings.is_empty(), "{readings:?}");
     assert!(
         stderr.contains(
             "stopped at a step depending on hook-at-declared-sort, taking no reading of it \

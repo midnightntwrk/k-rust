@@ -1,0 +1,29 @@
+=== cycle: kprove (exit 1) ===
+<k>
+  check ( Y , s ( Y ) ) ~> .K
+</k>
+=== requires: kprove (exit 0) ===
+#Top
+=== control: kprove (exit 1) ===
+  #Not ( {
+    Y
+  #Equals
+    z
+  } )
+#And
+  <k>
+    check ( Y , z ) ~> .K
+  </k>
+=== enabled: kprove (exit 0) ===
+#Top
+=== inhabited: kprove (exit 1) ===
+<k>
+  hold ( z ) ~> .K
+</k>
+=== cycle: kore-exec --searchType ONE, target found (exit 0) ===
+\bottom{SortGeneratedTopCell{}}()
+=== control: kore-exec --searchType ONE, target found (exit 0) ===
+\equals{SortInt{}, SortGeneratedTopCell{}}(
+    Count:SortInt{},
+    Var'Unds'Gen0:SortInt{}
+)

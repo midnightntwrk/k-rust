@@ -11,7 +11,11 @@ use k_rust::{
     backend::{
         Backend, BackendOptions, KoreSearchResponse, ReadingModeArg, SearchRequest, SearchTypeArg,
     },
-    k_rust_backend::{definition::BackendDefinition, session::BackendSession},
+    k_rust_backend::{
+        definition::{BackendDefinition, DefinitionError},
+        rule::{AxiomError, NextNotEntailed},
+        session::BackendSession,
+    },
     kore::{
         ast::{Pattern, Sort},
         canonical::CollectionLaws,
@@ -141,6 +145,59 @@ fn a_taken_match_holds_where_the_start_meets_the_left_side() {
         ],
     );
     assert_eq!(krust, written);
+}
+
+/// t421: the axiom `\implies(a, \next(b))` beside the rewrite axiom a => b, a and b stated to
+/// denote one element each and to share none. The `\implies` axiom is no rule; it states what
+/// a => b states, which gives a its one step, so the theory has the models it has without it,
+/// and the run from a ends in b alone: the ruled end of entry.toml.
+#[test]
+fn a_next_axiom_a_rewrite_axiom_states_adds_no_step() {
+    let directory = catalogue().join("texts/t421-next-control");
+    let text = file(&directory.join("t421-next-control.kore"));
+    let start = file(&directory.join("start.kore"));
+    let (krust, written) = ends(&text, "T421-NEXT-CONTROL", &start, &[r"Lblb{}()"]);
+    assert_eq!(krust, written);
+}
+
+/// t421's control and a variant: a next axiom no rewrite axiom states for every element of its
+/// left side may leave the theory with fewer models, or none, so the load refuses it. Without
+/// the rewrite axiom the closure denies a every successor; beside a rewrite axiom of a smaller
+/// number at the sort, a => b's guard may cut a.
+const NEXT_CONTROL: &str = r"
+[]
+module M
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{} \implies{SortS{}} (Lbla{}(), \next{SortS{}} (Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+";
+
+#[test]
+fn a_next_axiom_no_rewrite_axiom_states_is_refused() {
+    let competitor = r#"
+  axiom{} \rewrites{SortS{}} (Lbla{}(), Lblb{}()) []
+  axiom{} \rewrites{SortS{}} (Lbla{}(), Lbla{}()) [priority{}("10")]
+"#;
+    for (rules, why) in [
+        ("", NextNotEntailed::NoRewriteAxiom),
+        (competitor, NextNotEntailed::Competitor),
+    ] {
+        let text = format!("{NEXT_CONTROL}{rules}endmodule []\n");
+        let definition = parse_definition(&text).expect("the text parses");
+        let refusal = BackendDefinition::internalize(&definition, "M")
+            .expect_err("the load refuses the next axiom");
+        assert!(
+            matches!(
+                refusal,
+                DefinitionError::Axiom(AxiomError::NextNotEntailed(found)) if found == why
+            ),
+            "{why:?}: {refusal}"
+        );
+    }
 }
 
 /// W1 and W2 where the left side has a variable: the untaken match cuts the state by every
