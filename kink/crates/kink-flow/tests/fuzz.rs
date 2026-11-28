@@ -3394,6 +3394,32 @@ endmodule
             detail.contains(&format!("added {gained}; changed {changed}")),
             "{detail}"
         );
+        // A run restricted to named programs judged the mutants on those alone, so its statuses
+        // say nothing of the corpus's other programs, though it lists every program's baseline.
+        let mut selected = stored.clone();
+        selected["programs_selected"] = serde_json::json!({"programs": [gained], "from": null});
+        fs::write(&path, serde_json::to_string(&selected).unwrap()).unwrap();
+        let (document, _) = fuzz_kill(
+            &dir,
+            "MUTATIONS.toml",
+            None,
+            "straight-holes",
+            "div-becomes-mul",
+            options(1),
+        );
+        assert_eq!(
+            document["template"]["last_run"],
+            serde_json::json!({"found": true, "current": false}),
+            "{document:#}"
+        );
+        assert_eq!(warning_kinds(&document), ["stale-run-document"]);
+        assert!(
+            document["warnings"][0]["detail"]
+                .as_str()
+                .unwrap()
+                .contains("restricted to named programs"),
+            "{document:#}"
+        );
         // primes reaches the rule; read as a timeout, its template is warned as unusable.
         for program in stored["programs"].as_array_mut().unwrap() {
             if program["id"] == "primes" {

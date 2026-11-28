@@ -698,6 +698,58 @@ pub fn command(path: &Path) -> (Value, u8) {
     }
 }
 
+/// The programs a saved summary document at `path` names under its unexplained and open
+/// differences (`differences.unexplained[].program`, then `differences.open[].program`), each
+/// once: the programs whose cells `compare --explain` lacks, which `run --full --programs-from`
+/// runs the mutants on. A program with only explained differences, or none, is not named.
+///
+/// # Errors
+///
+/// The refusal's detail where the file is unreadable or not JSON, holds no summary document of
+/// [`SUMMARY_FORMAT`], holds a summary's refusal, or holds a summary of a compare document made
+/// without `--explain` (it has no `differences`, so no difference is unexplained or open).
+pub fn selected_programs(path: &Path) -> Result<Vec<String>, String> {
+    let shown = path.display();
+    let text = std::fs::read_to_string(path)
+        .map_err(|error| format!("--programs-from {shown}: cannot read it: {error}"))?;
+    let summary = serde_json::from_str::<Value>(&text)
+        .map_err(|error| format!("--programs-from {shown}: not JSON: {error}"))?;
+    if summary["schema"] != SUMMARY_SCHEMA || summary["format"] != SUMMARY_FORMAT {
+        return Err(format!(
+            "--programs-from {shown}: no compare summary: its schema is {} and its format {}, \
+             not {SUMMARY_SCHEMA:?} and {SUMMARY_FORMAT:?} (write one with compare --summary)",
+            summary["schema"], summary["format"]
+        ));
+    }
+    if !summary["refusal"].is_null() {
+        return Err(format!(
+            "--programs-from {shown}: the summary is a refusal: {}",
+            summary["refusal"]["detail"]
+        ));
+    }
+    let differences = &summary["differences"];
+    if !differences.is_object() {
+        return Err(format!(
+            "--programs-from {shown}: the summary lists no differences: its compare document was \
+             made without --explain, so no difference is unexplained or open"
+        ));
+    }
+    let mut programs = Vec::new();
+    for outcome in [UNEXPLAINED, OPEN] {
+        for group in array(&differences[outcome]) {
+            let program = group["program"].as_str().ok_or_else(|| {
+                format!(
+                    "--programs-from {shown}: an entry of differences.{outcome} names no program"
+                )
+            })?;
+            if !programs.iter().any(|known| known == program) {
+                programs.push(program.to_owned());
+            }
+        }
+    }
+    Ok(programs)
+}
+
 /// The `--output text` rendering of a summary document.
 ///
 /// # Errors

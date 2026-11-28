@@ -636,6 +636,7 @@ impl Search<'_, '_> {
 
     /// The programs O of a mutation (README 5.6 step 2), as candidate indices, before its mutant
     /// compiles: every candidate in corpus order (the candidates are built in manifest order), or
+    /// those of a selection of programs ([`Search::selection`]), or
     /// the one candidate a cell is asked of ([`Search::within`], [`KillCells::cell`]), less the
     /// programs a grammar mutation's reparse leaves out ([`Search::excluded`], empty for a rule
     /// mutation). A
@@ -649,6 +650,11 @@ impl Search<'_, '_> {
             (None, Some(_)) => Vec::new(),
             (None, None) => (0..self.candidates.len())
                 .filter(|c| !self.excluded.contains(c))
+                .filter(|c| {
+                    self.selection
+                        .as_ref()
+                        .is_none_or(|selection| selection.candidates.contains(c))
+                })
                 .collect(),
         }
     }
@@ -668,6 +674,19 @@ impl Search<'_, '_> {
             .get(id)
             .and_then(|program| self.position(program))
             .filter(|c| !self.excluded.contains(c))
+            .filter(|c| {
+                self.selection
+                    .as_ref()
+                    .is_none_or(|selection| selection.candidates.contains(c))
+            })
+    }
+
+    /// Whether the program `id` may be judged: every program, or under a selection of programs
+    /// ([`Search::selection`]) a selected one.
+    pub(super) fn selects(&self, id: &str) -> bool {
+        self.selection
+            .as_ref()
+            .is_none_or(|selection| selection.ids.iter().any(|selected| selected == id))
     }
 
     /// What tier 1 decides for the mutation `id` from its valid `records` ([`tier1_decision`]),

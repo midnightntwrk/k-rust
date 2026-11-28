@@ -553,7 +553,7 @@ impl Display for ConditionIndeterminacy {
                 write!(formatter, "the solver's encoding cannot pose it: {error}")
             }
             Self::NonFunctionalBinding => formatter.write_str(
-                "the match binds an element variable to a pattern containing a set variable, which is not known to denote a single value",
+                "the match binds an element variable to a pattern not known to denote a single value (one containing a set variable, or one the instance uses twice or in a predicate)",
             ),
             Self::UnboundResultVariables(variables) => write!(
                 formatter,

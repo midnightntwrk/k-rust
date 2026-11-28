@@ -73,6 +73,8 @@ mod plain_heads;
 mod properties;
 #[path = "backend/provided_hooks.rs"]
 mod provided_hooks;
+#[path = "backend/requires_readings.rs"]
+mod requires_readings;
 #[path = "backend/rewrite.rs"]
 mod rewrite;
 #[path = "backend/rule_blocks.rs"]
@@ -85,6 +87,8 @@ mod rule_order;
 mod search;
 #[path = "backend/set_aside_equations.rs"]
 mod set_aside_equations;
+#[path = "backend/shared_bindings.rs"]
+mod shared_bindings;
 #[path = "backend/simplify.rs"]
 mod simplify;
 #[path = "backend/smt_unknowns.rs"]
