@@ -324,6 +324,10 @@ impl Display for AtSort<'_, ProofIndeterminateReason> {
         match self.reason {
             ProofIndeterminateReason::Implication => formatter
                 .write_str("whether the state implies the claim's right-hand side was not decided"),
+            ProofIndeterminateReason::EmptinessOpenPoint { point } => write!(
+                formatter,
+                "whether the state has an instance depends on {point}, taking no reading of it (open-point halt open({point})), so the branch ends at the state"
+            ),
             ProofIndeterminateReason::Emptiness(error) => write!(
                 formatter,
                 "whether the state has an instance was not decided: {error}"
@@ -592,6 +596,10 @@ impl Display for UndecidedReason {
                 "the sorts of {} and {} are one sort only on some instances of their sort variables",
                 compact_term(pattern),
                 compact_term(subject)
+            ),
+            Self::HooklessLiteral => formatter.write_str(
+                "the match rests on what a domain value of a sort with no hook denotes \
+                 (hookless-token-literal), and no reading of it was taken",
             ),
             Self::UnstatedFact(fact) => write!(
                 formatter,

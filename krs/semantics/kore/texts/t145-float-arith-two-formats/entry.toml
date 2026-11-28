@@ -36,15 +36,24 @@ name = "some-value"
 statement = "The operation has a value at two formats, of a format the text does not name."
 answer = "1.0f +Float 1.0 is a Float of some format; which, and its value, are not stated."
 consequence = "A consumer that gives it a value must name the format it chose."
+value = "some"
 
 [[reading]]
 name = "no-value"
 statement = "The operation has no value at two formats."
 answer = "1.0f +Float 1.0 denotes nothing."
 consequence = "A rule whose right side holds such a sum has no successor there."
+value = "none"
 
 [[reading]]
 name = "rest"
 statement = "The text does not choose: in each interpretation 1.0f +Float 1.0 is some Float, of a format the interpretation gives, or has no value (+Float is not total), and the text holds of it only what holds under every choice."
 answer = "1.0f +Float 1.0 is what each interpretation gives: a Float of some format, or none."
 consequence = "A consumer may compute the arithmetic only at two operands of one format; at two formats a value it computes is one interpretation's, not the text's."
+value = "some-or-none"
+
+[default]
+parameter = "float-arith-mixed-formats"
+reading = "some-value"
+decided_by = "KCore"
+reason = "Rule 2, the sense of the evaluating backend. LLVM's +Float, -Float, *Float, /Float and %Float compute at two formats: each takes the result's precision and exponent width from its first operand (mpfr_enter(a, result), llvm-backend runtime/arithmetic/float.cpp:39-42) and rounds the exact result into it (386-424), so 1.0f +Float 1.0 is 2.0f [source]. That is some-value: a value exists, of a format the text does not name. The Haskell backend has no FLOAT evaluator [source]. no-value has no evidence: no sentence states the absence and no implementation gives none. Under some-value a consumer that computes a value names the format it chose; the text names none, so LLVM's left-operand format is one choice, not the text's. A default names a hypothesis; it discharges nothing."

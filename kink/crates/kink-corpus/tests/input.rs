@@ -387,7 +387,7 @@ fn kink_reads_variables_as_krun_reads_them() {
             || Ok::<_, ConfigurationError>(Vec::new()),
         )
         .unwrap();
-    assert_eq!(kink, krun);
+    assert_eq!(kink, krun.pattern);
 }
 
 /// A program text on a definition that declares no configuration variable binds nothing, and so

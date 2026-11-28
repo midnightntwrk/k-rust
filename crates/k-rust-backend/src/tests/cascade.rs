@@ -418,7 +418,7 @@ fn portable_definition(rules: &str) -> BackendDefinition {
         module MAIN
             hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
             hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
-            sort SortString{} [hasDomainValues{}()]
+            hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
             sort SortIOInt{} []
             sort SortK{} []
             symbol state{}(SortInt{}) : SortK{} [constructor{}(), total{}(), injective{}()]

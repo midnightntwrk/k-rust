@@ -42,8 +42,6 @@
 
 use std::{cell::RefCell, collections::VecDeque, marker::PhantomData, sync::Arc};
 
-use k_rust_kore::names::BuiltinSort;
-
 use crate::{
     builtin::{
         BuiltinError, BuiltinResult, UnsupportedHookReason, evaluate_in_definition,
@@ -56,7 +54,7 @@ use crate::{
     simplify::{EquationInstances, Instance, SimplificationError, equation_instances},
     stop::{self, Stoppable},
     substitution::{Substitution, substitute},
-    term::{NodeIdentity, Sorts, Symbol, Term, TermKind, VariableKind},
+    term::{DomainKind, NodeIdentity, Sorts, Symbol, Term, TermKind, VariableKind},
 };
 
 /// The three hooked symbols whose deciding operand selects the operand that is evaluated.
@@ -101,12 +99,15 @@ impl ShortCircuit {
     }
 }
 
-/// The literal value of a Boolean domain value.
-pub(crate) fn bool_literal(term: &Term) -> Option<bool> {
+/// The literal value of a Boolean domain value: `true` or `false` of a sort the definition gives
+/// the Booleans' kind by its hook ([`BackendDefinition::reads_as`]). The same text at a sort
+/// without the hook `BOOL.Bool`, whatever its name, is no Boolean (kk:t405-hook-attribute D),
+/// so it decides no short circuit: every other operand stays deferred.
+pub(crate) fn bool_literal(definition: &BackendDefinition, term: &Term) -> Option<bool> {
     let TermKind::DomainValue { sort, value } = term.kind() else {
         return None;
     };
-    if !sort.is_builtin(BuiltinSort::Bool) {
+    if !definition.reads_as(sort, DomainKind::Bool) {
         return None;
     }
     match value.as_utf8().ok()? {
@@ -119,11 +120,11 @@ pub(crate) fn bool_literal(term: &Term) -> Option<bool> {
 /// The argument positions of `term` whose definedness is deferred: when `term` is a short-circuit
 /// application, the operand a literal deciding operand discards, or every operand but the
 /// deciding one while that is not a literal. Empty for any other term.
-pub(crate) fn deferred_positions(term: &Term) -> Vec<usize> {
+pub(crate) fn deferred_positions(definition: &BackendDefinition, term: &Term) -> Vec<usize> {
     let Some((kind, arguments)) = ShortCircuit::of(term) else {
         return Vec::new();
     };
-    match bool_literal(&arguments[0]) {
+    match bool_literal(definition, &arguments[0]) {
         Some(value) => kind.select(value).1.into_iter().collect(),
         None => (1..arguments.len()).collect(),
     }
@@ -448,7 +449,7 @@ pub(crate) fn holds_console_effect(definition: &BackendDefinition, term: &Term) 
 /// its result or an `IOError`): `#write`/`#putc` on descriptor 1 or 2 with code points in
 /// 0..=255, `#getc` on descriptor 0, `#read` on descriptor 0 with a non-negative length. `None`
 /// for a hook that is not a console hook.
-fn console_domain(application: &Term) -> Option<bool> {
+fn console_domain(definition: &BackendDefinition, application: &Term) -> Option<bool> {
     let TermKind::Application {
         symbol, arguments, ..
     } = application.kind()
@@ -457,13 +458,13 @@ fn console_domain(application: &Term) -> Option<bool> {
     };
     let hook = symbol.attributes.hook.as_deref()?;
     let int = |term: &Term| match term.kind() {
-        TermKind::DomainValue { sort, value } if sort.is_builtin(BuiltinSort::Int) => {
+        TermKind::DomainValue { sort, value } if definition.reads_as(sort, DomainKind::Int) => {
             value.as_utf8().ok()?.parse::<i128>().ok()
         }
         _ => None,
     };
     let string = |term: &Term| match term.kind() {
-        TermKind::DomainValue { sort, value } if sort.is_builtin(BuiltinSort::String) => {
+        TermKind::DomainValue { sort, value } if definition.reads_as(sort, DomainKind::String) => {
             value.as_utf8().ok().map(str::to_owned)
         }
         _ => None,
@@ -588,7 +589,7 @@ pub(crate) fn deferred_obligations(
             } => {
                 children.extend(arguments);
                 if symbol.attributes.owes_definedness() {
-                    match console_domain(term) {
+                    match console_domain(definition, term) {
                         Some(true) => {}
                         Some(false) => {
                             return Err(DeferredOutcome::new(term, CONSOLE_OUTSIDE_DOMAIN));
@@ -1173,8 +1174,9 @@ pub(crate) fn hooks_establish(
 }
 
 /// The truth of `predicate`, an instantiated condition, when [`fold_hooks`] of its terms decides
-/// it; `None` otherwise. Only Boolean literals, and domain values of the builtin Bool, Int and
-/// String sorts (which have one text per value), are compared. The `\ceil` of a `ceil_free`
+/// it; `None` otherwise. Only Boolean literals, and domain values of the Bool, Int and String
+/// sorts the definition hooks (which have one text per value; [`BackendDefinition::reads_as`]),
+/// are compared. The `\ceil` of a `ceil_free`
 /// term holds, and so does that of one of `siblings`, the arguments of the atom's subject, whose
 /// definedness the atom's sibling atoms state ([`deferred_obligations`] states every argument's).
 fn fold_predicate(
@@ -1190,16 +1192,18 @@ fn fold_predicate(
     };
     let comparable = |term: &Term| match term.kind() {
         TermKind::DomainValue { sort, .. } => {
-            sort.is_builtin(BuiltinSort::Bool)
-                || sort.is_builtin(BuiltinSort::Int)
-                || sort.is_builtin(BuiltinSort::String)
+            definition.reads_as(sort, DomainKind::Bool)
+                || definition.reads_as(sort, DomainKind::Int)
+                || definition.reads_as(sort, DomainKind::String)
         }
         _ => false,
     };
     Ok(match predicate {
         Predicate::True => Some(true),
         Predicate::False => Some(false),
-        Predicate::Term(term) => fold(term)?.as_ref().and_then(bool_literal),
+        Predicate::Term(term) => fold(term)?
+            .as_ref()
+            .and_then(|term| bool_literal(definition, term)),
         Predicate::Equals(left, right) => match (fold(left)?, fold(right)?) {
             (Some(left), Some(right)) if comparable(&left) && comparable(&right) => {
                 (left.sort() == right.sort()).then_some(left == right)
@@ -1321,6 +1325,11 @@ fn literal_collection(
         match fold_hooks(definition, key)? {
             Folded::Term(key) if matches!(key.kind(), TermKind::DomainValue { .. }) => {
                 if folded.contains(&key) {
+                    // A repeated hookless literal makes the collection `\bottom` only where it
+                    // denotes at most one element (kk:t440-hookless-token-dv, sentence (b)).
+                    if key.holds_hookless_literal() && crate::hookless::decides().is_none() {
+                        return Ok(None);
+                    }
                     return Ok(Some(DeferredDecision::Refuted));
                 }
                 folded.push(key);
@@ -1329,6 +1338,17 @@ fn literal_collection(
             // leaves the condition undecided.
             Folded::Term(_) | Folded::Bottom(_) => return Ok(None),
         }
+    }
+    // Pairwise different literals are pairwise apart, except hookless literals, which are apart
+    // only under kk:t440-hookless-token-dv's sentence (a) (and have an element under (b)).
+    if folded
+        .iter()
+        .filter(|key| key.holds_hookless_literal())
+        .nth(1)
+        .is_some()
+        && crate::hookless::decides().is_none()
+    {
+        return Ok(None);
     }
     Ok(Some(DeferredDecision::Established))
 }
@@ -1362,7 +1382,7 @@ fn ceil_equation(
             }
             // k-rust's own ceil equation of a power states an open point's reading, read only
             // where the scope takes it (`builtin::ceil_equation_may_state`).
-            if !crate::builtin::ceil_equation_may_state(rule, term) {
+            if !crate::builtin::ceil_equation_may_state(definition, rule, term) {
                 continue;
             }
             if let Some(decision) = ceil_equation_decision(definition, term, arguments, rule)? {

@@ -72,6 +72,11 @@ pub enum TextRejection {
     /// format with a field of 1, or one whose canonical text is beyond
     /// `MAX_FLOAT_CANONICAL_BITS`.
     BeyondBound(DomainValueBound),
+    /// The sort is declared with domain values and no hook, and has sort arguments: what a domain
+    /// value of it denotes is outside kk:t440-hookless-token-dv's scope ([ruling.kore] (3)), and
+    /// krust takes no reading of it, so it builds no value there rather than one it would compare
+    /// by text.
+    HooklessParametricSort,
 }
 
 /// Whether the payload `value` is a domain value of `kind` at `sort`: the validator every
@@ -87,7 +92,8 @@ pub enum TextRejection {
 /// - `Float`: a text in FLOAT-SYNTAX whose suffix names a format (no field of 0). A format with a
 ///   field of 1, which k-rust does not compute, and a literal whose canonical text is estimated
 ///   beyond `MAX_FLOAT_CANONICAL_BITS` name values k-rust declines to build.
-/// - `String` and `Token`: every text.
+/// - `String` and `UnknownHook`: every text; `Token`: every text at a sort with no sort
+///   argument, none at a sort with one.
 pub fn validate_text<S: DomainSort>(
     kind: DomainKind,
     sort: &S,
@@ -145,11 +151,19 @@ pub fn validate_text<S: DomainSort>(
         {
             no_element(InvalidDomainValueReason::NotALiteral)
         }
+        DomainKind::Token
+            if sort
+                .as_application()
+                .is_none_or(|(_, arguments)| !arguments.is_empty()) =>
+        {
+            Err(TextRejection::HooklessParametricSort)
+        }
         DomainKind::Int
         | DomainKind::Bool
         | DomainKind::Bytes
         | DomainKind::String
-        | DomainKind::Token => Ok(()),
+        | DomainKind::Token
+        | DomainKind::UnknownHook => Ok(()),
     }
 }
 
@@ -271,7 +285,11 @@ pub fn canonical_text<S: DomainSort>(kind: DomainKind, sort: &S, value: &[u8]) -
             canonical_mint_text(width, sort, std::str::from_utf8(value).ok()?)
         }
         DomainKind::Float => canonical_float_value(std::str::from_utf8(value).ok()?),
-        DomainKind::Bool | DomainKind::String | DomainKind::Bytes | DomainKind::Token => None,
+        DomainKind::Bool
+        | DomainKind::String
+        | DomainKind::Bytes
+        | DomainKind::Token
+        | DomainKind::UnknownHook => None,
     }
 }
 

@@ -364,7 +364,9 @@ fn compile(source: &str, program: &str) -> (String, String) {
     let mut assembler =
         ConfigurationAssembler::new(&grammar, "MAIN", "MAIN", &artifacts.configuration_variables);
     assembler.program(&Sort::new("Pgm"), program).unwrap();
-    let start = Printer::compact().print_pattern(&assembler.finish().unwrap());
+    // The assembled application, a request pattern of the theory, as the direct answer reads
+    // a request's start.
+    let start = Printer::compact().print_pattern(&assembler.finish().unwrap().pattern);
     (artifacts.definition_kore, start)
 }
 

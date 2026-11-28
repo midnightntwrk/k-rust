@@ -272,6 +272,29 @@ identity = { files = ["adapters/reference-k-direct.mts", "adapters/finals-answer
 answers = "answers-l2/"
 views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
 
+# L3, krust run directly (adapters/krust-direct.mts): a case's own KORE text read, checked and run
+# by krust's KORE parser and backend through the binding (KORE_K_BINDING), no kore.k in between, its
+# finals written as kore.k's answer cell (adapters/finals-answer.mts, through
+# KORE_K_KRUST_DEFINITION) and krust's refusals answered by k-rust's refusal-reason table. It runs in
+# krust's default reading mode, the command's one argument (kink's manifest has no key for a mode):
+# gates compare decided answers, so at a decided open point (two priority attributes on one rule,
+# owise beside a priority) the run takes the registry's default or policy and lists the readings it
+# took in the answer's `readings`, which no comparison reads; at an undecided one it stops, and the
+# adapter answers krust's open-set ticket. Its identity names krust's build as the reference legs'
+# names theirs through reference-k.pin (k-rust-a8's ruling, 2026-11-28): krust-direct.pin states the
+# binding's SHA-256, its features and its Z3 build, and the adapter answers `unavailable` on a
+# binding of another digest, so a cached answer is always the pinned build's. With the two adapter
+# files and kore-syntax.k, whose grammar reads each final at KorePattern (as L2's identity has it).
+# No committed answers: krust answers a case in about a second (measured 2026-11-28). time_ms
+# defaults to [budget] time_ms; krust's own depth and breadth bounds (the adapter's DEPTH and
+# BREADTH) stop a run that keeps stepping. Its pair claim with reference-k-kore-k is the [[check]] l3-agrees-with-l1 below.
+[[implementation]]
+name = "krust-direct"
+command = ["bun", "adapters/krust-direct.mts", "default"]
+given = "inputs"
+identity = { files = ["adapters/krust-direct.mts", "adapters/finals-answer.mts", "krust-direct.pin", "kore-syntax.k"] }
+views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
+
 # KCore reports acceptance under its own reading IDs. Run the configured oracle
 # for each request since its build and mode can vary between hosts.
 [[implementation]]
@@ -289,3 +312,13 @@ views = [{ projection = "kore-text", required = true }]
 name = "l2-agrees-with-l1"
 projection = "answer"
 subjects = ["reference-k-kore-k", "reference-k-direct"]
+
+# L3 against L1, as L2 against L1 above: krust run directly on a case's text and reference K
+# running kore.k on it give one answer cell. A leg that gives no value of the projection, or ends
+# at the declared incomplete end (an unsupported answer, krust's tickets among them), stands beside
+# the classes and splits nothing, so the check bears only where both legs answer; there a split is
+# a finding.
+[[check]]
+name = "l3-agrees-with-l1"
+projection = "answer"
+subjects = ["reference-k-kore-k", "krust-direct"]

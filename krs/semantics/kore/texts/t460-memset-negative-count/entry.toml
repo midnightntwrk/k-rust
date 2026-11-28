@@ -63,9 +63,17 @@ name = "no-value"
 statement = "memsetBytes has no value at a negative count, at any index and any v. No sentence settles it: a candidate the text leaves open."
 answer = 'memsetBytes(b"abcd", 2, -1, 0), memsetBytes(b"abcd", 0, -1, 0) and memsetBytes(b"abcd", 2, -1, 200) denote nothing'
 consequence = "A rule whose right side holds such an application has no successor there."
+value = "none"
 
 [[reading]]
 name = "rest"
 statement = "In each interpretation the application at a negative count takes some value or none, as the interpretation gives, and the text holds of it only what holds under every choice."
 answer = 'memsetBytes(b"abcd", 2, -1, 0), memsetBytes(b"abcd", 0, -1, 0) and memsetBytes(b"abcd", 2, -1, 200) are what each interpretation gives: b"abcd", another Bytes, or none'
 consequence = "A consumer may compute memsetBytes only at a count of at least 0; at a negative count a value it computes is one interpretation's, not the text's."
+value = "some-or-none"
+
+[default]
+parameter = "memset-negative-count"
+reading = "no-value"
+decided_by = "KCore"
+reason = "Rule 2, the sense of the evaluating backend. LLVM's memsetBytes converts count to an unsigned 64-bit integer and throws, a no-value, at a negative one (llvm-backend runtime/strings/bytes.cpp:115-121, 289), at every index and every v: the conversions come before the bound and value tests (290-308) [source]. The Haskell backend has no memset evaluator [source]. no-value is also the one outcome rest allows that no sentence contests. A default names a hypothesis; it discharges nothing."
