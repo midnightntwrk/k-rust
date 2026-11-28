@@ -1631,6 +1631,9 @@ module KORE-NATIVE
   // kk:t234-lhs-and-pred (2) and (3), kompile's form of a left side's term reuse and of #as.
   rule [t234-lhs-and-read]: ctorTerm(Sy, At, \and { _:KoreSort } ( `kore'Patterns`(P1:KorePattern, `kore'Patterns`(P2:KorePattern, .KorePatterns)) ), B)
     => ctorTerm(Sy, At, P1, B) andBool ctorTerm(Sy, At, P2, B)
+  // \top in a left side, under a symbol or as a conjunction's operand (section 4, rule
+  // t124-lhs-top-match): the whole carrier of its sort (kk:t124-rule-lhs-top (2)).
+  rule [t124-lhs-top-read]: ctorTerm(_, _, \top { _:KoreSort } ( ), _) => true
   rule ctorTerm(Sy, At, P:KorePattern, B) => ctorOther(Sy, At, P, B) [owise]   // an injection (section 16), a \dv of a domain the hooks read (H3, section 11), else false
   rule ctorTerms(_, _, .KorePatterns, _) => true
   rule ctorTerms(Sy, At, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), B)
@@ -2443,6 +2446,12 @@ module KORE-NATIVE
   rule [t234-lhs-and-match]: match(Fa, \and { S:KoreSort } ( `kore'Patterns`(P1:KorePattern, `kore'Patterns`(P2:KorePattern, .KorePatterns)) ), T:KorePattern)
     => andDone(Fa, \and { S } ( `kore'Patterns`(P1, `kore'Patterns`(P2, .KorePatterns)) ),
                addMatch(Fa, addMatch(Fa, acc(.Map, false, false, noWhy), match(Fa, P1, T)), match(Fa, P2, T)))
+  // \top (KDSIDE): it denotes the whole carrier of its sort (kk:t124-rule-lhs-top [ruling] and reason
+  // (2): \top is \exists x. x, introduction-to-matching-logic.tex:679, 737-741), so every element of T
+  // is in it, at every valuation, and it binds no variable. Under a symbol, c(\top) holds c(x) for
+  // every x of the argument's sort (t124 (2), kk:t10-fn-innermost (2)); as a conjunction's operand,
+  // \and(P, \top) is P. The matcher is the equations' too: an argument pattern \top holds every value.
+  rule [t124-lhs-top-match]: match(_, \top { _:KoreSort } ( ), _) => matched(.Map)
   rule match(Fa, P:KorePattern, T:KorePattern) => matchOther(Fa, P, T) [owise]   // two injections at different sorts (section 16), two \dv values (section 11), else ticketDvMatch
   syntax Bool ::= unitOpen(Facts, KorePattern) [function, total, symbol(unitOpen)]
   rule unitOpen(facts(_, _, _, At, _), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns))
@@ -3226,6 +3235,16 @@ module KORE-NATIVE
   rule fnTerm(_, _, `kore'ElemVar`(_:KoreId, _:KoreSort), B) => B
   rule fnTerm(Sy, At, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns), B)
     => ((ctorSym(Sy, At, F) orBool fnSym(Sy, At, F)) andBool fnTerms(Sy, At, Ps, B)) orBool hookTerm(Sy, At, F, Ps, B)
+  // \bottom in a rule's right side, at its top or under applications (KDSIDE): it denotes nothing
+  // (kk:t127-rule-rhs-bottom [ruling] (1); kk:t308-rule-rhs-bottom-inside [ruling] (1), an
+  // application to an argument that denotes nothing denoting nothing, kk:t10-fn-innermost (2)). ev
+  // gives it no value (section 7), and an application holding it none either, whatever its other
+  // arguments answer; so the rule matches, applies and gives the configuration no successor, which
+  // still exists (t127 (2), t308 (2) and (3): the result restriction, kk:t02-step-successors
+  // [ruling.kore] (3)). Whether such a rule blocks a larger one is kk:t03-applied-rule-blocks's
+  // point, which the step reads at stepEmpty (section 5) by its decided default. Read on a rule's
+  // side alone (B true): a start holding \bottom is no rule's right side, and stays on its ticket.
+  rule [t127-rhs-bottom-read]: fnTerm(_, _, \bottom { _:KoreSort } ( ), B) => B
   rule fnTerm(Sy, At, P:KorePattern, B) => fnOther(Sy, At, P, B) [owise]   // an injection (section 16), a \dv of a domain the hooks read (section 11)
   rule fnTerms(_, _, .KorePatterns, _) => true
   rule fnTerms(Sy, At, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), B)
@@ -4562,6 +4581,7 @@ module KORE-NATIVE
   // A conjunction of two patterns, as ctorTerm reads it (rule t234-lhs-and-read): both operands walked.
   rule lhsGate(Sy, At, \and { _:KoreSort } ( `kore'Patterns`(P1:KorePattern, `kore'Patterns`(P2:KorePattern, .KorePatterns)) ))
     => lhsGate(Sy, At, P1) &&G lhsGate(Sy, At, P2)
+  rule lhsGate(_, _, \top { _:KoreSort } ( )) => formed   // as ctorTerm reads it (rule t124-lhs-top-read)
   rule lhsGate(_, _, _) => notRead(ticketSide()) [owise]
   rule lhsGates(_, _, .KorePatterns) => formed
   rule lhsGates(Sy, At, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => lhsGate(Sy, At, P) &&G lhsGates(Sy, At, Ps)
@@ -4576,6 +4596,7 @@ module KORE-NATIVE
     => rhsAppGate(h1Sym(Sy, At, F), ctorSym(Sy, At, F), fnSym(Sy, At, F), Sy, At, F, Ps, B)
   rule rhsGate(Sy, At, `kore'App`(F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts), Ps:KorePatterns), B) => rhsParamGate(Sy, At, `kore'App`(F, `kore'Sorts`(S, Ss), Ps), B)
   rule rhsGate(_, At, \dv { S:KoreSort } ( _:KoreString ), _) => dvGate(dvRead(At, S))
+  rule rhsGate(_, _, \bottom { _:KoreSort } ( ), true) => formed   // a rule's right side, as fnTerm reads it (rule t127-rhs-bottom-read)
   rule rhsGate(_, _, _, _) => notRead(ticketSide()) [owise]
   rule rhsGates(_, _, .KorePatterns, _) => formed
   rule rhsGates(Sy, At, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), B) => rhsGate(Sy, At, P, B) &&G rhsGates(Sy, At, Ps, B)
