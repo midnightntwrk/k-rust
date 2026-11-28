@@ -829,3 +829,50 @@ mod jobs {
         let _ = fs::remove_dir_all(manifest.parent().unwrap());
     }
 }
+
+/// Under a selection of programs, a `timeout` or `unknown` that rests on the mutant's runs of the
+/// selected programs is `undecided-on-selection`, with the status those runs gave as
+/// `selected_status` and its reason kept, in its own status and under each projection; one
+/// decided before any program ran (empty `executed`) is the mutation's and stays; `killed` stays.
+#[test]
+fn an_undecided_cell_of_a_selection_is_no_status_of_the_corpus() {
+    let restated = |row: Value| {
+        let mut row = row;
+        session::on_selection(&mut row, true);
+        row
+    };
+    let ran = json!([{"program": "p", "outcome": "unknown", "cause": "stack-stop"}]);
+    for status in ["unknown", "timeout"] {
+        let row = restated(json!({
+            "status": status,
+            "reason": "work-budget",
+            "executed": ran,
+            "projections": [
+                {"name": "a", "status": status},
+                {"name": "b", "status": "survived"},
+                {"name": "c", "status": "killed"},
+            ],
+        }));
+        assert_eq!(row["status"], UNDECIDED_ON_SELECTION, "{row:#}");
+        assert_eq!(row["selected_status"], status);
+        assert_eq!(row["reason"], "work-budget");
+        assert_eq!(row["projections"][0]["status"], UNDECIDED_ON_SELECTION);
+        assert_eq!(row["projections"][0]["selected_status"], status);
+        assert_eq!(row["projections"][1]["status"], NOT_KILLED_ON_SELECTION);
+        assert_eq!(row["projections"][2]["status"], "killed");
+        assert!(row["projections"][2].get("selected_status").is_none());
+    }
+    // A mutant-scope failure runs no program: its unknown is of the mutation, under a selection
+    // or not.
+    let row = restated(json!({
+        "status": "unknown",
+        "reason": "baseline-findings",
+        "executed": [],
+        "projections": [{"name": "a", "status": "unknown"}],
+    }));
+    assert_eq!(row["status"], "unknown");
+    assert!(row.get("selected_status").is_none());
+    assert_eq!(row["projections"][0]["status"], "unknown");
+    let row = restated(json!({"status": "killed", "executed": ran}));
+    assert_eq!(row["status"], "killed");
+}
