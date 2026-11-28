@@ -39,6 +39,23 @@ impl NativeKoreDefinition {
             .collect()
     }
 
+    /// [`Self::normalize_end`] after each `\dv` at a sort this definition declares with
+    /// `hook{}("FLOAT.Float")` is written in kore.k's spelling of its value, a NaN or an infinity
+    /// kept as written (`llvm_end::normalize_end_kore_spelling`), as the JSON `{finals, floats}`:
+    /// `finals` KORE JSON v1 documents (strings), `floats` each value respelled, `{sort, written,
+    /// canonical}`, as `normalizeLlvmEndKoreSpelling` gives them. Throws where a document is no
+    /// pattern, `sort_json` no sort, a `\dv` is at an undeclared sort or a sort variable, or a
+    /// Float `\dv` is above range or unreadable.
+    #[napi(js_name = "normalizeEndKoreSpelling")]
+    pub fn normalize_end_kore_spelling(
+        &self,
+        sort_json: String,
+        finals_json: Vec<String>,
+    ) -> Result<String> {
+        crate::llvm_end::normalize_end_kore_spelling(&self.definition, &sort_json, &finals_json)
+            .map_err(napi_error)
+    }
+
     /// Whether the written end `finals_json` at the end's sort `sort_json` is in normal form up
     /// to the names of its variables (`kore::end_form::is_normal_end`): its normal form is the
     /// written finals each with its variables renamed on its own and no law applied, the list's

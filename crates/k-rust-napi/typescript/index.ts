@@ -3193,6 +3193,32 @@ export class KoreDefinition {
   }
 
   /**
+   * `normalizeEnd(sort, finals)` after each Float `\dv` is written in kore.k's spelling of its
+   * value (`koreKFloatText`, `1500.0p53x11`), as `normalizeLlvmEndKoreSpelling` writes the LLVM
+   * leg's finals, so both legs' finals are read alike. Only a `\dv` at a sort this definition
+   * declares with `hook{}("FLOAT.Float")` changes; every other `\dv` is kept as written, and so is
+   * a NaN or an infinity (one NaN text would erase a computed NaN's sign, the open point
+   * float-nan-sign-after-negation, decided rest). The respelling comes first, so finals told apart
+   * only by two spellings of one Float value are merged by the normal form. `floats` lists each
+   * value respelled, `{sort, written, canonical}` with `canonical` kore.k's spelling, once per sort
+   * and text, as `LlvmEnd.floats` does. Throws, naming why, where a final is no pattern or `sort`
+   * no sort, a `\dv` is at a sort the definition does not declare or at a sort variable, or a Float
+   * `\dv` is above range or unreadable (naming the literal).
+   */
+  normalizeEndKoreSpelling(
+    sort: KoreSort,
+    finals: Kore[],
+  ): { finals: Kore[]; floats: LlvmEnd['floats'] } {
+    const end = JSON.parse(
+      this.native.normalizeEndKoreSpelling(
+        JSON.stringify(sort),
+        finals.map((pattern) => JSON.stringify(pattern)),
+      ),
+    ) as { finals: string[]; floats: LlvmEnd['floats'] }
+    return { finals: end.finals.map((json) => JSON.parse(json) as Kore), floats: end.floats }
+  }
+
+  /**
    * Whether the written end `finals` at the end's sort `sort` is in normal form up to the names of
    * its variables (a8, 2026-11-28): `normalizeEnd(sort, finals)` is the written finals each with
    * its variables renamed on its own (the canonical form's alpha-normalisation, no law), the

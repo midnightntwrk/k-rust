@@ -245,6 +245,12 @@ definition and taken apart, each as KORE JSON v1:
   E1 and absorption, bottom-up; then an `\or` at `sort` is split into finals, `\bottom` at `sort`
   dropped, each final's variables renamed on its own (`VarAlpha0`, ...), duplicate finals merged
   and the list put in one order. Two ends agree where their normal forms are equal lists.
+- `definition.normalizeEndKoreSpelling(sort, finals)` gives `{ finals, floats }`: `normalizeEnd`
+  of the finals after each `\dv` at a sort hooked to `FLOAT.Float` is written in kore.k's
+  spelling of its value, as `normalizeLlvmEndKoreSpelling` writes the LLVM leg's (below), a NaN
+  or an infinity kept as written and every other `\dv` untouched; `floats` lists each value
+  respelled as `normalizeLlvmEndKoreSpelling`'s does. An above-range or unreadable Float, or a
+  `\dv` at an undeclared sort, throws, naming it.
 - `definition.isNormalEnd(sort, finals)` tests that a written end is in normal form up to the
   names of its variables (a8, 2026-11-28): `normalizeEnd` of it is the written finals each
   renamed on its own with no law applied, the list's order not counted. A final written with `X`
