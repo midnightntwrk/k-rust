@@ -1209,6 +1209,12 @@ fn the_empty_strings_one_empty_range_is_empty_by_empty_range() {
 /// Moved: Explore assigned `from-start`, `no-value`, `rest` and `some-value` here, with `rest` a
 /// gap (cause: KCore's row find-negative-index, a departure decided `rest`, whose entry has no
 /// readings; `rest` states nothing at the point, so it is answered with no gap).
+///
+/// Moved: a default-mode run took `rest` and split on the unknown definedness, as the Explore
+/// assignment of `rest` still does; it takes krust's pick `from-start` (a column mutant id,
+/// recordable at this `rest` row though no assignment takes it), records it and gives 2 (cause:
+/// the owner's ruling, relayed by a8 2026-11-28, that krust picks its own value at a `rest` row
+/// in default mode).
 #[test]
 fn a_search_from_a_negative_index_is_the_point_find_negative_index() {
     use k_rust_backend::open_point::Assignment;
@@ -1218,14 +1224,22 @@ fn a_search_from_a_negative_index_is_the_point_find_negative_index() {
         "kk:t184-find-negative-index#rest"
     );
     let application = find("abc", "c", -1);
-    assert_residual_beside(STRINGS, "doneI", &application, point, "rest");
+    assert_reads_beside(
+        STRINGS,
+        "doneI",
+        &application,
+        point,
+        "from-start",
+        Pick::Value(int(2)),
+    );
     let definition = definition(&format!("{STRINGS}\n{}", go("go{}()", "doneI", &application)));
     let parameter = point.parameter;
-    assert_eq!(
-        explored(&definition, "go{}()", &[(parameter, "rest")]),
-        (leaves(&run(&definition, "go{}()", ReadingMode::Default)), None, vec![]),
-        "rest"
-    );
+    let (rest_leaves, needed, gaps) = explored(&definition, "go{}()", &[(parameter, "rest")]);
+    assert_eq!((needed, gaps), (None, vec![]), "rest");
+    assert_eq!(rest_leaves.len(), 2, "rest: the step splits on the definedness");
+    for leaf in &rest_leaves {
+        assert_eq!(leaf.1, vec![(parameter, "rest")], "rest");
+    }
     for mutant in ["from-start", "no-value"] {
         assert!(
             Assignment::empty().with(parameter, mutant).is_none(),

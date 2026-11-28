@@ -984,14 +984,15 @@ fn float_to_int(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
         return Ok(BuiltinResult::NotApplicable);
     };
     // `Float2Int` is total; NaN and the infinities have no nearest integer, in any format, so
-    // the definition does not give its value there. In a format the backend does not compute
-    // they are named by the token's body alone, as `isNaN` reads it.
+    // the definition does not give its value there: the open point float-to-int-non-finite,
+    // whose leaf names it. In a format the backend does not compute they are named by the
+    // token's body alone, as `isNaN` reads it.
     let no_nearest_integer = || {
         BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
             defined: false,
             defined_at_defined_arguments: false,
             detail: "Float2Int of NaN or an infinity, which has no nearest integer".into(),
-            point: None,
+            point: Some(crate::open_point::OpenPoint::FLOAT_TO_INT_NON_FINITE),
         })
     };
     let value = match value {

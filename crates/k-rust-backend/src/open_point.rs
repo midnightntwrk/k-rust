@@ -303,6 +303,14 @@ impl OpenPoint {
         parameter: "float-neg-zero",
     };
 
+    /// kk:t143-float-special-operands, point float2int-non-finite: `Float2Int` of a NaN or an
+    /// infinity (`builtin::float`). A name only: `FLOAT.float2int` is `total` (the row cites
+    /// kk:t296, a total hooked symbol having exactly one value), so the application there is an
+    /// integer the definition does not name, left unevaluated and named by this point.
+    pub const FLOAT_TO_INT_NON_FINITE: Self = Self {
+        parameter: "float-to-int-non-finite",
+    };
+
     /// kk:t411-rewrite-free-set-variable: a step through a rewrite axiom whose left side holds a
     /// set variable. Every model has the diagonal step, the set variable bound to the matched
     /// singleton; under `model-condition` a model may add cross edges, witnessed by a larger set,
@@ -379,6 +387,13 @@ impl OpenPoint {
     /// `rfindChar` reaches it through its equations (`builtin::string`).
     pub const RFIND_BELOW_ZERO: Self = Self {
         parameter: "rfind-below-zero",
+    };
+
+    /// kk:t712-chrchar-surrogate: `chrChar(N)` at a surrogate's number, `0xD800 <= N <= 0xDFFF`
+    /// (`builtin::string`). Decided `rest`; `STRING.chr` is not `total`, so a default-mode run
+    /// takes krust's pick `no-value` and records it.
+    pub const CHRCHAR_SURROGATE_NUMBER: Self = Self {
+        parameter: "chrchar-surrogate-number",
     };
 
     /// kk:t407-overload-uncovered: whether an application of a production of an overload family
@@ -546,8 +561,44 @@ impl Parameter {
     /// that a measured implementation column shows and agrees with ([`Column::shows_and_agrees`]),
     /// either of which the row may name with no `[[reading]]` of that name
     /// ([`RowKind::Departure`]).
+    ///
+    /// At a row whose choice gives `rest` ([`Self::gives_rest`]), a departure row's own column
+    /// mutant ids are recordable too: they are the names of the values krust picks for itself
+    /// there ([`Self::krust_pick`]), each naming an existing mutant and claiming no reading of the
+    /// entry (find-negative-index's `from-start`, search-at-length's `occurs-at-length`).
     pub fn records(&self, reading: &str) -> bool {
-        self.readings.contains(&reading) || self.departure_value(reading).is_some()
+        self.readings.contains(&reading)
+            || self.departure_value(reading).is_some()
+            || self.column_mutant(reading)
+    }
+
+    /// Whether this row's choice gives `rest` at some instance: a default of `rest`, or a policy
+    /// with `rest` among its picks.
+    pub fn gives_rest(&self) -> bool {
+        match &self.choice {
+            Choice::Default(default) => *default == REST,
+            Choice::Policy { picks, .. } => picks.contains(&REST),
+            Choice::Undecided => false,
+        }
+    }
+
+    /// Whether `reading` names a value krust picks for itself where this row's choice gives
+    /// `rest` (owner ruling, relayed by a8, 2026-11-28): a name the row records
+    /// ([`Self::records`]) that its choice does not admit, at a row whose choice gives `rest`.
+    /// A default-mode run takes such a pick and records it ([`answer`]); being no registry
+    /// decision, it is not decided (`k_rust::backend::proving::is_decided`). A strict run stops
+    /// there, and work that must hold in every reading withholds, as at any `rest`.
+    pub fn krust_pick(&self, reading: &str) -> bool {
+        self.gives_rest() && !self.choice.admits(reading) && self.records(reading)
+    }
+
+    /// Whether `reading` is the mutant id of one of this departure row's own columns, at a row
+    /// whose choice gives `rest`.
+    fn column_mutant(&self, reading: &str) -> bool {
+        let RowKind::Departure { columns } = self.kind else {
+            return false;
+        };
+        self.gives_rest() && columns.iter().any(|column| column.mutant == Some(reading))
     }
 
     /// `reading` as a value of this departure row that is no reading of its entry: `rest`, or
@@ -785,6 +836,33 @@ pub(crate) fn chosen_reading(point: OpenPoint, stated: bool) -> Option<&'static 
         return Some(reading);
     }
     registry_reading(point, stated)
+}
+
+/// The reading a step at `point` passes to its open point where krust's own value there is the
+/// one `pick` names ([`Parameter::krust_pick`]): `pick` where the choice gives `rest` at the
+/// instance (`stated`, as at [`chosen_reading`]) and the innermost scope is a default-mode one,
+/// which takes it and records it ([`answer`]); [`chosen_reading`] everywhere else, so that a
+/// strict run stops there, an Explore run reads its assignment, and work that must hold in every
+/// reading withholds, as at any `rest`.
+pub(crate) fn chosen_or_picked(
+    point: OpenPoint,
+    stated: bool,
+    pick: &'static str,
+) -> Option<&'static str> {
+    let chosen = chosen_reading(point, stated);
+    if chosen == Some(REST) && current() == Some(ReadingMode::Default) {
+        debug_assert!(point.parameter().krust_pick(pick), "{pick} is no pick of {point}");
+        return Some(pick);
+    }
+    chosen
+}
+
+/// Whether `reading`, given at `point` by [`chosen_or_picked`], is krust's own pick there rather
+/// than a reading the registry's choice or an Explore assignment gives.
+pub(crate) fn is_krust_pick(point: OpenPoint, reading: Option<&'static str>) -> bool {
+    reading.is_some_and(|reading| {
+        assigned(point) != Some(reading) && point.parameter().krust_pick(reading)
+    })
 }
 
 /// The reading the choice of `point`'s parameter takes at an instance, in every mode
@@ -2434,8 +2512,10 @@ impl ParameterReading {
     /// `reading` of the parameter `point` names.
     pub(crate) fn of(point: OpenPoint, reading: &'static str) -> Self {
         debug_assert!(
-            point.parameter().choice.admits(reading) || assigned(point) == Some(reading),
-            "{reading} is no reading {point}'s choice takes or the scope assigns"
+            point.parameter().choice.admits(reading)
+                || point.parameter().krust_pick(reading)
+                || assigned(point) == Some(reading),
+            "{reading} is no reading {point}'s choice takes, krust picks or the scope assigns"
         );
         Self {
             parameter: point.parameter,
@@ -3166,12 +3246,14 @@ pub(crate) enum Answer {
 
 /// How work answers `point`, where what it decides depends on the parameter `point` names and on
 /// the parameters of `readings`, what their choices give there ([`Answer`]). An undecided
-/// parameter is never read.
+/// parameter is never read. In default mode a reading is taken where its choice admits it or
+/// it names krust's own pick at a row whose choice gives `rest` ([`Parameter::krust_pick`]).
 pub(crate) fn answer(point: OpenPoint, readings: &[ParameterReading]) -> Answer {
     let decided = point.parameter().choice != Choice::Undecided
         && readings.iter().all(|reading| {
-            Parameter::named(reading.parameter)
-                .is_some_and(|parameter| parameter.choice.admits(reading.reading))
+            Parameter::named(reading.parameter).is_some_and(|parameter| {
+                parameter.choice.admits(reading.reading) || parameter.krust_pick(reading.reading)
+            })
         });
     answer_decided(point, decided, readings)
 }
@@ -4178,8 +4260,13 @@ mod tests {
     }
 
     /// A departure row whose entry has no `rest` reading records `rest`, its reserved outcome,
-    /// and still records no other name outside its readings; a row of the same shape without
-    /// `kind` records no `rest`, which is then no reading of its entry.
+    /// and, its default being `rest`, its own columns' mutant ids, the names of krust's picks
+    /// there, and no other name outside its readings; a row of the same shape without `kind`
+    /// records no `rest` and no mutant id, which are then no readings of its entry.
+    ///
+    /// Moved: `no-value`, the llvm column's mutant, was not recorded (cause: the owner's ruling,
+    /// relayed by a8, 2026-11-28, that a row's own column mutant ids name krust's picks at a
+    /// `rest` row).
     #[test]
     fn only_a_departure_records_rest_beyond_its_readings() {
         const COLUMNS: &[Column] = &[Column {
@@ -4199,12 +4286,46 @@ mod tests {
         };
         assert!(departure.records(REST));
         assert!(departure.records("from-start"));
-        assert!(!departure.records("no-value"));
+        assert!(departure.records("no-value"));
+        assert!(!departure.records("not-a-mutant"));
+        let decided = Parameter {
+            choice: Choice::Default("from-start"),
+            ..departure
+        };
+        assert!(!decided.records("no-value"));
         let choice = Parameter {
             kind: RowKind::Choice,
             ..departure
         };
         assert!(!choice.records(REST));
         assert!(choice.records("from-start"));
+        assert!(!choice.records("no-value"));
+    }
+
+    /// krust's picks at the rows the owner ruled (a8, 2026-11-28): each is recorded, not
+    /// admitted by the row's choice, and so taken in default mode as krust's own value, not the
+    /// registry's; `rest` itself and a decided default are no pick.
+    #[test]
+    fn krust_picks_at_rest_rows_are_recorded_and_not_admitted() {
+        for (parameter, pick) in [
+            ("find-negative-index", "from-start"),
+            ("rfind-below-zero", "bound-at-or-before"),
+            ("search-at-length", "occurs-at-length"),
+            ("count-empty-needle", DESCRIPTION),
+            ("replaceat-empty-off-range", "letter"),
+            ("chrchar-surrogate-number", NO_VALUE),
+            ("replace-empty-needle", "description-past-length"),
+        ] {
+            let row = Parameter::named(parameter).expect("a registry row");
+            assert!(row.krust_pick(pick), "{parameter} {pick}");
+            assert!(row.records(pick), "{parameter} {pick}");
+            assert!(!row.choice.admits(pick), "{parameter} {pick}");
+            assert!(!row.krust_pick(REST), "{parameter}");
+        }
+        let decided = Parameter::named("rfind-direction").expect("a registry row");
+        assert!(!decided.krust_pick(AT_OR_BEFORE));
+        assert!(!decided.krust_pick("at-or-after"));
+        let policy = Parameter::named("replace-empty-needle").expect("a registry row");
+        assert!(!policy.krust_pick(DESCRIPTION));
     }
 }

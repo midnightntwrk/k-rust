@@ -3064,6 +3064,7 @@ fn answered_at_the_application(point: crate::open_point::OpenPoint) -> bool {
         OpenPoint::LIST_OFF_RANGE,
         OpenPoint::MINT_DIVISION_BY_ZERO,
         OpenPoint::CHR_ORD_OFF_RANGE,
+        OpenPoint::CHRCHAR_SURROGATE_NUMBER,
         OpenPoint::COLLECTION_ORDER_AND_CHOICE,
         OpenPoint::COLLECTION_MEMBER_ORDER,
         OpenPoint::FLOAT_FORMAT_NONPOSITIVE_FIELD,
