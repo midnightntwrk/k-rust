@@ -218,3 +218,6 @@ parameter = "start-counter"
 reading = "initializer-value"
 decided_by = "KCore"
 reason = "A run starts from one configuration, and the counter's value there is what the written initGeneratedCounterCell equation states; the one reading is that the topCellInitializer attribute, the marker the compiler writes for exactly this role, names the start's initializer. Under counter-unstated the start is a set of states, and every end with a final differs from every executor's for a counter no text constrains."
+
+[rules]
+attribute = ["topCellInitializer"]

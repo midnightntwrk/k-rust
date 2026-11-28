@@ -47,3 +47,6 @@ quote = "A definition is a non-empty sequence of modules."
 [[note]]
 implementation = "kompile"
 text = "Census of the 193 cached kompiled texts (K 7.1.337, each text's definition.kore in the kompiled cache's k-7.1.337-4a46d1231473 directory, KK_KOMPILED), read through the napi binding's KORE definition JSON by native/evidence/validity-census/census-definition.ts (772 import sentences): no text imports a module it does not define (6a, 0 of 193), none imports a module it defines later (6a, 0), and none has an import after another sentence of its module (6b, 0). Each of the three control texts in native/evidence/validity-census/controls is counted once."
+
+[rules]
+grammar = ['import']

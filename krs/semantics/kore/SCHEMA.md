@@ -328,7 +328,7 @@ reason     = "<KCore's reason>"
 ### 2.5 What an entry rules, `[rules]`
 
 The universe ledger (`n1/README.md`) counts a KORE construct as covered only when an entry rules it: a sentence of the entry's ruling states what the construct means, or what a text holding it is (owner and k-rust-a8, 2026-11-28).
-An entry names those constructs in a top-level `[rules]` table, one list of strings per kind of construct; a kind the entry rules none of is left out.
+An entry names those constructs in a top-level `[rules]` table, one list of strings per kind of construct; a kind the entry rules none of is left out. The table is the last of `entry.toml`, after every other table, so adding or changing a claim moves no line that another file cites by number (`kcore/open-points.toml` and k-rust's sources cite entry lines).
 
 ```toml
 [rules]

@@ -8,10 +8,6 @@ rests_on = ["kk:t02-step-successors", "kk:t31-int-division", "kk:t34-collection-
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1266 (K 7.1.337)", quote = '''                 Int "+Int" Int                 [function, total, symbol(_+Int_), left, comm, smt-hook(+), hook(INT.add)]''' }
 kompile = "not-run"
 
-[rules]
-hook = ["INT.Int", "BOOL.Bool", "STRING.String", "FLOAT.Float", "BYTES.Bytes"]
-grammar = ['\t', '\n', '\f', '\r', '\"', '\\', '\xhh', '\uhhhh', '\Uhhhhhhhh']
-
 [ruling]
 status = "settled"
 form = "means"
@@ -522,3 +518,8 @@ text = "PROBE10 (crates/k-rust/tests/fixtures/reference/hooks/README.md, \"PROBE
 [[note]]
 implementation = "kcore"
 text = "Reason (12)'s point on String, whether the surrogate code points are characters, is decided by KCore's registry row string-surrogate-code-points."
+
+[rules]
+hook = ["INT.Int", "BOOL.Bool", "STRING.String", "FLOAT.Float", "BYTES.Bytes"]
+grammar = ['\t', '\n', '\f', '\r', '\"', '\\', '\xhh', '\uhhhh', '\Uhhhhhhhh']
+attribute = ["hook"]

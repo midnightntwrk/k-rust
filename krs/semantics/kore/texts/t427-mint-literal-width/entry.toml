@@ -8,9 +8,6 @@ rests_on = ["kk:t405-hook-attribute", "kk:t140-float-ieee-references", "kk:t02-s
 files = ["t427-mint-literal-width.kore"]
 kompile = "not-run"
 
-[rules]
-hook = ["MINT.MInt"]
-
 [ruling]
 status = "unsettled"
 reason = '''
@@ -163,3 +160,6 @@ parameter = "mint-literal-out-of-range"
 reading = "residue"
 decided_by = "KCore"
 reason = "Every \\dv then denotes exactly one element, as a value must (constructor-term-value-count). The literal map is the ring map from the integers onto N-bit machine integers, which MInt's wrapping arithmetic already is, so a literal means its numeral mod 2^N whatever its magnitude or sign. That also settles the half-range literals (-1p64, 2^63 to 2^64-1) uniformly. no-value would make a value denote nothing and a literal's meaning depend on its magnitude."
+
+[rules]
+hook = ["MINT.MInt"]

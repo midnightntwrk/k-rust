@@ -243,3 +243,6 @@ quote = '''Let us first note that, in matching logic, giving a binary relation $
 source = "matching-logic"
 locator = "haskell-backend/docs/introduction-to-matching-logic.tex:1975-1976 (K 7.1.337)"
 quote = '''\parametric{\snext}{s} \in \Sigma_{s,s} & \textrm{\doubleslash a ``next'' symbol schema}'''
+
+[rules]
+grammar = ['\rewrites']

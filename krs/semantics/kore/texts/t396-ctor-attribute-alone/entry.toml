@@ -252,3 +252,6 @@ parameter = "constructor-attribute-meaning"
 reading = "constructors-for-sort"
 decided_by = "KCore"
 reason = "No confusion and no junk make the ground constructor terms the model at that sort up to isomorphism, so a ground run answers for every model. The soundness chain already uses no-junk with no sentence behind it, and this default names that dependence (L13)."
+
+[rules]
+attribute = ["constructor"]
