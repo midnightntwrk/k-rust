@@ -315,8 +315,8 @@ zz_unknown = 1
 [[table]]
 file = "FLOW.toml"
 path = "implementation[].identity"
-meaning = "The files whose bytes are the implementation's build identity."
-keys = ["file", "files"]
+meaning = "The files whose bytes are the implementation's build identity: the flow's own, and those environment variables name."
+keys = ["file", "files", "env"]
 refused_at = "implementation[0].identity.zz_unknown"
 probe = '''
 [spec]
