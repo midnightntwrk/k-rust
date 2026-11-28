@@ -41,6 +41,8 @@ fn only_cause(manifest: &Path, mutations: &Path) -> String {
         &manifest,
         &list,
         &RunOptions {
+            jobs: None,
+            memory_reserve_kib: None,
             only: Vec::new(),
             cache: None,
             compile_workers: None,
