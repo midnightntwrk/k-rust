@@ -2236,6 +2236,62 @@ pub const PARAMETERS: &[Parameter] = &[
         kind: RowKind::Choice,
         choice: Choice::Default("rest"),
     },
+    Parameter {
+        name: "string-surrogate-code-points",
+        entry: "kk:t405-hook-attribute",
+        point: Some("string-surrogate-code-points"),
+        // The entry is settled and has no reading at this point: scalar-values-only, the
+        // default, is the departure's value, the haskell and llvm columns' outcome.
+        readings: &[],
+        kind: RowKind::Departure {
+            columns: &[
+                Column {
+                    source: "text",
+                    outcome: "surrogates-are-characters: the escapes reach every code point to 0x10ffff (domains.md:1700-1703); the other sense, scalar-values-only, rests on kore-syntax.md:33",
+                    relation: Some("departs"),
+                    evidence: Some("krs/semantics/kore/texts/t405-hook-attribute/entry.toml:63"),
+                    mutant: Some("surrogates-are-characters"),
+                },
+                Column {
+                    source: "haskell",
+                    outcome: "scalar-values-only",
+                    relation: Some("agrees"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-bytes10-cases.haskell.out:122",
+                    ),
+                    mutant: None,
+                },
+                Column {
+                    source: "llvm",
+                    outcome: "scalar-values-only",
+                    relation: Some("agrees"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-bytes10-cases.llvm.err:103",
+                    ),
+                    mutant: None,
+                },
+                Column {
+                    source: "krust",
+                    outcome: "scalar-values-only, its own pick (rejects the literal; chrChar at a surrogate left unevaluated)",
+                    relation: Some("agrees"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-bytes10-cases.krust.err:253",
+                    ),
+                    mutant: None,
+                },
+                Column::unmeasured("kompile"),
+            ],
+        },
+        choice: Choice::Default("scalar-values-only"),
+    },
+    Parameter {
+        name: "chrchar-surrogate-number",
+        entry: "kk:t712-chrchar-surrogate",
+        point: None,
+        readings: &["surrogate-string", "no-value", "rest"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("rest"),
+    },
 ];
 
 /// How a run reads the parameters it meets (module documentation).
