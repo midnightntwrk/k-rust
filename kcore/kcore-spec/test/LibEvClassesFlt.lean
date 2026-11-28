@@ -25,22 +25,23 @@
   refuted (test/LibEvRefutedFlt.lean `idem_refuted`).
 
   Hooked functional, `LibEv.functional_ev` (one kernel decision per list):
-  - `fun_entailed`: the 63 sentences of symbols that are not partial, for every H;
+  - `fun_entailed`: the 64 sentences of symbols that are not partial, for every H;
   - `funInt_entailed`: `--Float` (25), `exponentBitsFloat` (117), `isNaN` (143), `precisionFloat` (159), of
     `floatLitTotal`, for every H (`floatShapeOK`, from `coreOK`);
-  - `funSilent_entailed`: the nine sentences of symbols of `totalSilentKeys` (44, 103, 108, 113, 119, 134, 162, 172, 173), for
+  - `funSilent_entailed`: the eight sentences of symbols of `totalSilentKeys` (44, 103, 108, 113, 119, 134, 162, 173), for
     every H meeting `silentTotal`. test/LibEvFloatFlt.lean states the nine FLOAT ones one by one too.
   Collection law: `laws_entailed`, for every H (LibEvLaw.lean).
 
   Library (`lib_partition`, the class's 108 in five lists):
   - `libHere` (82): test/LibEvLibFlt.lean `lib_entailed`, `set_entailed`, `lib_indices`, for every H;
-  - `libStr` (17): test/LibEvStrFlt.lean, `evN` for each N, for every H;
+  - `libStr` (16): test/LibEvStrFlt.lean, `evN` for each N, for every H;
   - `libCond` (4): 254 (domains.md 1648), test/LibEvFloatFlt.lean `ev254`, for every H; and, under
     a condition on H that `HookParams.lib` meets, 321 (1673, `isInfiniteEq`), test/LibEvFloatFlt.lean
     `ev321`; 374 (1917, `replaceAllEq`) and 377 (1893, `rfindCharEq`), test/LibEvStrFlt.lean `ev374`,
     `ev377`, under `Semantics.libAdmitted`;
   - `libOwise` (1): 373 (1915), test/LibEvFnOwiseFlt.lean `ev373`, for every H;
-  - `libLeft` (4): 296, 345 and 346 apply the sorted conditional at Int or K and have no entailment proof in this fixture.
+  - `libLeft` (5): 296, 345 and 346 apply the sorted conditional at Int or K and have no entailment proof in this fixture.
+    Sentence 372 (1911) is refuted at ("ab", "", "x", 2).
     For 294 (`countAllOccurrences`' second equation, 1898), at the empty needle
     its sides agree exactly where the interpretation gives the count no value
     (test/LibEvStrFlt.lean `count294_none`, `count294_not_holds`), so it holds under no interpretation
@@ -76,14 +77,14 @@ theorem floatShapeOKH (H : HookParams) : (cH H).floatShapeOK = true := floatShap
 def funIdx : List Nat :=
   [26, 27, 28, 29, 38, 40, 46, 47, 48, 49, 50, 51, 52, 55, 56, 57, 58, 59, 61, 63, 64, 65, 66, 67,
    68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 82, 90, 91, 92, 93, 94, 95, 96, 97, 98, 100, 102,
-   104, 120, 124, 149, 150, 152, 154, 155, 158, 160, 161, 163, 164, 169, 170, 171]
+   104, 120, 124, 149, 150, 152, 154, 155, 158, 160, 161, 163, 164, 169, 170, 171, 172]
 
 /-- Hooked functional: the sentences of symbols of `floatLitTotal`. -/
 def funIntIdx : List Nat := [25, 117, 143, 159]
 
 /-- Hooked functional: the sentences of symbols of `totalSilentKeys`. -/
 def funSilentIdx : List Nat :=
-  [44, 103, 108, 113, 119, 134, 162, 172, 173]
+  [44, 103, 108, 113, 119, 134, 162, 173]
 
 /-- Collection law. -/
 def lawIdx : List Nat := [79, 80, 81, 83, 84, 85, 86, 88, 89]
@@ -96,10 +97,10 @@ def libHere : List Nat :=
    284, 285, 286, 287, 288, 289, 290, 291, 292, 293, 298, 347, 348, 349, 350, 371, 379, 209, 210,
    211, 212, 217, 218, 223, 224]
 def libStr : List Nat :=
-  [194, 195, 226, 227, 233, 234, 252, 257, 260, 261, 264, 295, 297, 372, 375, 376, 378]
+  [194, 195, 226, 227, 233, 234, 252, 257, 260, 261, 264, 295, 297, 375, 376, 378]
 def libCond : List Nat := [254, 321, 374, 377]
 def libOwise : List Nat := [373]
-def libLeft : List Nat := [294, 296, 345, 346]
+def libLeft : List Nat := [294, 296, 345, 346, 372]
 
 /-- Library. -/
 def libIdx : List Nat :=
@@ -282,6 +283,7 @@ def gHeads : List (String × List Kore.KSort) :=
    ("LblchrChar'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Int", []),
    ("LblInt2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Int", []),
    ("LblBool2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Bool", []),
+   ("LblBase2String'LParUndsCommUndsRParUnds'STRING-COMMON'Unds'String'Unds'Int'Unds'Int", []),
    ("LblBytes2Int'LParUndsCommUndsCommUndsRParUnds'BYTES-HOOKED'Unds'Int'Unds'Bytes'Unds'Endianness'Unds'Signedness", []),
    ("Lbl'UndsLSqBUnds-LT-'-'UndsRSqBUnds'BYTES-HOOKED'Unds'Bytes'Unds'Bytes'Unds'Int'Unds'Int", []),
    ("Lbl'UndsLSqBUndsRSqBUnds'BYTES-HOOKED'Unds'Int'Unds'Bytes'Unds'Int", []),

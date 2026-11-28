@@ -1,4 +1,4 @@
-import KcoreSpec.CutIdentity
+import KcoreSpec.ClosureBinder
 import KcoreSpec.RhsEntail
 
 /-! Closure disjuncts in which a sorted variable names one result of a unary application.
@@ -37,28 +37,12 @@ private def ApplicationCut.expanded (d : ApplicationCut) : P :=
   sExists d.witness (named d.range)
     ((d.ctx.fill (.evar d.witness) ⋀ (d.requiresPat ⋀ (mem ⋀ d.definedRhs))) ⋀ d.successor)
 
-private def bindAll (bs : List (EVar × P)) (body : P) : P :=
-  bs.foldr (fun (x, s) p => sExists x s p) body
-
-private def splitBinders : Nat → P → List (EVar × P) × P
-  | 0, p => ([], p)
-  | n+1, p =>
-    match Print.asSExists? p with
-    | some (x, s, b) =>
-      let (bs, body) := splitBinders n b
-      ((x,s) :: bs, body)
-    | none => ([], p)
-
 private def contextAt (x : EVar) : P → Option CutCtx
   | .evar y => if x == y then some .hole else none
   | .application f a =>
     if f.isFreeEvar x then (contextAt x f).map (.fn · a)
     else (contextAt x a).map (.arg f ·)
   | _ => none
-
-private def contextFresh (x : EVar) : CutCtx → Bool
-  | .hole => true
-  | .fn c p | .arg p c => !p.isFreeEvar x && contextFresh x c
 
 /-- Read the candidate from the generated source and target. The two branch comparisons below
 check the full disjuncts, including binders and the successor membership. -/
@@ -93,25 +77,6 @@ def cutDisjunctLe (k : Kore.Definition) (ee : List (EVar × EVar)) (p q : P) : B
 
 section
 variable {M : Type} {I : Interpretation KoreAML.Sym M}
-
-private theorem contextFresh_sound (x : EVar) : ∀ c, contextFresh x c = true → c.Fresh I x
-  | .hole, _ => trivial
-  | .fn c p, h => by
-    simp only [contextFresh, Bool.and_eq_true, Bool.not_eq_true'] at h
-    exact ⟨contextFresh_sound x c h.2, EquationBinders.fresh h.1⟩
-  | .arg p c, h => by
-    simp only [contextFresh, Bool.and_eq_true, Bool.not_eq_true'] at h
-    exact ⟨EquationBinders.fresh h.1, contextFresh_sound x c h.2⟩
-
-private theorem bindAll_mono {p q : P}
-    (sub : ∀ (e : Valuation M) m, p.interpret I e m → q.interpret I e m) :
-    ∀ bs (e : Valuation M) m, (bindAll bs p).interpret I e m → (bindAll bs q).interpret I e m
-  | [], e, m, h => sub e m h
-  | (x,s) :: bs, e, m, h => by
-    change (sExists x s (bindAll bs p)).interpret I e m at h
-    change (sExists x s (bindAll bs q)).interpret I e m
-    obtain ⟨w, hw, hb⟩ := interp_sExists.mp h
-    exact interp_sExists.mpr ⟨w, hw, bindAll_mono sub bs _ m hb⟩
 
 /-- Choose the result that the application context actually used.
 The declaration's arity puts this result in the carrier of the new binder.

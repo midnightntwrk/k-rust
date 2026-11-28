@@ -660,23 +660,23 @@ def floatResInt : List Sym := [floatPrecision, floatExponentBits]
 /-- STRING's and BYTES' interpreted symbols that are partial: `hook` gives no value off valid indices or digits,
 at an invalid radix, at a negative count or length, at a byte outside 0–255, at an integer that is no code point.
 At the points in `silentTable` the interpretation supplies the result. The integer/string conversions have no silent points.
-`substrString` and `Int2Bytes`, declared `total` by the library's text, are among them
+`Int2Bytes`, declared `total` by the library's text, is among them
 (findings/KN-4-string-bytes.md §1.4, §3), and so are `countAllOccurrences` and `replaceAll`, declared
 `total` and without a `hook` value at the empty needle. `Bytes2Int` is not: `hook` gives it no value only at an Endianness
 or Signedness value that is no constructor of BYTES (a silent point: the interpretation's value), and the deciders count on its totality where
 those sorts have only BYTES' constructors (`enumShapesOK`). -/
 def stringPartial : List Sym :=
-  [stringOrd, stringSubstr, stringFind, stringRfind, stringFindChar, stringRfindChar, string2Bool, string2Int,
+  [stringOrd, stringFind, stringRfind, stringFindChar, stringRfindChar, string2Bool, string2Int,
    base2String, string2Base, stringReplace, stringChr, stringCountAll, stringReplaceAll]
 def bytesPartial : List Sym :=
   [bytesUpdate, bytesGet, bytesSubstr, bytesReplaceAt, bytesMemset, bytesPadRight, bytesPadLeft, int2Bytes]
 
 /-- The interpreted symbols not known total here (`hook` gives no value somewhere: at a silent point, `silent`, the value is the interpretation's, and elsewhere there is none, which "undefined" says below): division and modulo,
 the two shifts (undefined at a negative amount) and `log2Int` (undefined at a number not above 0),
-`^%Int` (no value at a zero modulus, the interpretation's at a negative exponent, and elsewhere
+`^%Int` (no value at a zero modulus, the interpretation's at a negative exponent of a nonunit base, and elsewhere
 the truncating remainder of the power), `bitRangeInt` and
 `signExtendBitRangeInt` (undefined at a negative index or length, the second also at length 0),
-`^Int` (the interpretation's at a negative exponent), `L[I <- V]`, `makeList`, `updateList` and
+`^Int` (the interpretation's at a negative exponent of a nonunit base), `L[I <- V]`, `makeList`, `updateList` and
 `fillList` (the interpretation's off the ranges the text describes),
 `_Map_` and `_Set_` (undefined where the two collections share a key or a member), `Map:lookup` (undefined off the keys),
 `List:get` and `List:range` (the interpretation's off the list), and FLOAT's (the interpretation's on two formats, off the region the text states, or at a format without a model

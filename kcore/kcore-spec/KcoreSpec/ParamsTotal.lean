@@ -105,8 +105,8 @@ theorem paramVal_of_total {f : Sym} {k : ParamSig} (hk : c.lookupParam f = some 
 /-! ## The interpreted symbols declared total that have silent points -/
 
 /-- The interpreted symbols the text declares `total` whose value it leaves open somewhere
-(`silentTable`): `substrString` (domains.md 1758), `Bytes2Int` (2082), `Int2Bytes` (2083). -/
-def totalSilent : List Sym := [stringSubstr, bytes2Int, int2Bytes]
+(`silentTable`): `Bytes2Int` (domains.md 2082), `Int2Bytes` (2083). -/
+def totalSilent : List Sym := [bytes2Int, int2Bytes]
 
 /-- **H gives the symbols declared total a value where the text gives none**: at every silent point
 of a symbol of `totalSilent` whose arguments have its argument sorts, H has a value of its result
@@ -124,7 +124,7 @@ theorem hook_isSome_args (f : Sym) (vs : List GroundTerm) : (hook f vs).isSome =
 theorem totalSilent_silent : ∀ f ∈ totalSilent, ∀ vs, silent f vs = true := by
   intro f hf vs
   simp only [totalSilent, List.mem_cons, List.not_mem_nil, or_false] at hf
-  rcases hf with rfl | rfl | rfl <;> rfl
+  rcases hf with rfl | rfl <;> rfl
 
 theorem totalSilent_hook : ∀ f ∈ totalSilent, (hook f []).isSome = true := by decide +kernel
 
@@ -202,12 +202,12 @@ theorem total_of_restTotal_nil {c : Semantics} {H : HookParams} (h : RestTotal c
 
 /-- The interpreted symbols with silent points that the builtin text declares `total`: at a silent
 point of one, the text states that a value of the result sort exists and not which. domains.md
-(K 7.1.337): `substrString` 1758, `Bytes2Int` 2082, `Int2Bytes` 2083, `isInfinite`
+(K 7.1.337): `Bytes2Int` 2082, `Int2Bytes` 2083, `isInfinite`
 1545, `absFloat` 1608, `floorFloat` 1610, `ceilFloat` 1611, `truncFloat` 1612,
 `replaceAll` 1852, `countAllOccurrences` 1855
 (checked against the builtin text by test/SilentTotal.lean). -/
 def totalSilentKeys : List Sym :=
-  [stringSubstr, bytes2Int, int2Bytes, floatIsInfinite, floatAbs,
+  [bytes2Int, int2Bytes, floatIsInfinite, floatAbs,
    floatFloor, floatCeil, floatTrunc, stringCountAll, stringReplaceAll]
 
 theorem totalSilentKeys_silent : ∀ f ∈ totalSilentKeys, silentKey f = true := by decide +kernel
@@ -218,7 +218,7 @@ theorem totalSilentKeys_hook : ∀ f ∈ totalSilentKeys, (hook f []).isSome = t
 theorem totalSilentKeys_everywhere : ∀ f ∈ totalSilentKeys, ∀ vs, silent f vs = true := by
   intro f hf vs
   simp only [totalSilentKeys, List.mem_cons, List.not_mem_nil, or_false] at hf
-  rcases hf with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
+  rcases hf with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
 
 /-- `totalSilent`'s symbols are among them. -/
 theorem totalSilent_sub : ∀ f ∈ totalSilent, f ∈ totalSilentKeys := by decide
