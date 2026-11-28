@@ -273,6 +273,32 @@ parameter = "replace-negative-count"
 reading = "kk:t175-replace-negative-count#no-value"
 labels = ["KORE-NATIVE.t175-replace-no-value"]
 
+# STRSLICE (KDSTR3): substrString off the valid pairs, one registry row per region (kore.k section
+# 11, substrDom). Controls: c204 (t170), c205 (t171), c560 (t182), c561 (t183).
+[[default]]
+entry = "kk:t170-substr-invalid-indices"
+parameter = "substr-start-after-end"
+reading = "kk:t170-substr-invalid-indices#empty-string"
+labels = ["KORE-NATIVE.t170-substr-empty-string"]
+
+[[default]]
+entry = "kk:t171-substr-empty-range"
+parameter = "substr-empty-range-inside"
+reading = "kk:t171-substr-empty-range#empty-range"
+labels = ["KORE-NATIVE.t171-substr-empty-range"]
+
+[[default]]
+entry = "kk:t182-substr-past-length"
+parameter = "substr-end-past-length"
+reading = "kk:t182-substr-past-length#characters-in-range"
+labels = ["KORE-NATIVE.t182-substr-past-length"]
+
+[[default]]
+entry = "kk:t183-substr-negative-start"
+parameter = "substr-negative-start"
+reading = "kk:t183-substr-negative-start#characters-in-range"
+labels = ["KORE-NATIVE.t183-substr-negative-start"]
+
 # COLLSLICE (HOOK-PLAN.md 5 (e), slice C3): two Set cell collections with an instance in common
 # have no concatenation, the Set sort's nilpotence carried to the collection's sort (kore.k
 # section 12, crossed at collCellSet). Controls: native/controls/c230-collslice-t207-cell-set-shared.

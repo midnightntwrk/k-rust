@@ -1134,46 +1134,53 @@ misunderstanding = "kk:t175-replace-negative-count's reading rest is taken: the 
   find = '''replaceDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(N))) => h2None'''
   replace = '''replaceDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(N))) => h2Open(ticketReplaceNeg())'''
 
-# --- the undecided points at STRING.substr, STRING.find and STRING.countAllOccurrences (STRSLICE;
-# HOOK-PLAN 6.1 (c)). No registry row decides t170, t171, t172 or t176, so kore.k answers each
-# point's ticket, the interim of its open end, and every reading is a -taken mutant (no labelled
-# rule: a8's ruling, 2026-11-28). Each find is a whole rule line, its left side included, so that
-# it matches once. Where the operation is total (substr, countAllOccurrences), rest states one value
-# no sentence names, which kore.k does not carry: KK-WAVE0-S2-STR-UNNAMED, as t174-some-value-taken
-# answers. find is not total, and t172's rest, some value or none, runs to no one end and answers the
-# point's ticket, the strict answer itself: native/UNMUTATED.toml.
-
-[[mutation]]
-id = "t170-empty-string-taken"
-misunderstanding = "kk:t170-substr-invalid-indices's reading empty-string is taken: the second fact of substrString's prose leaves the range sentence's description standing at startIndex > endIndex, the interval [startIndex..endIndex) holds no index, and the value is \"\" (against the point being open: rest leaves a value no sentence names, the two readings give different ends, and no registry row decides the point, so kore.k answers its ticket KK-WAVE0-S2-SUBSTR-REVERSED). native/controls/c204-strslice-t170-substr-reversed kills it: go => c(sub(\"abc\", 2, 1)) ends unsupported(KK-WAVE0-S2-SUBSTR-REVERSED); taken, {c(\"\")}"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''rule substrDom(ListItem(hStr(_)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Open(ticketSubstrReversed()) requires B >Int E'''
-  replace = '''rule substrDom(ListItem(hStr(_)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Str("") requires B >Int E'''
+# --- the decided points at STRING.substr (KDSTR3; HOOK-PLAN 6.1 (c)): KCore's rows
+# substr-start-after-end (t170, empty-string), substr-empty-range-inside (t171, empty-range),
+# substr-end-past-length (t182) and substr-negative-start (t183), both characters-in-range. Each
+# decided answer is one labelled rule of substrDom, and each alternative reading a -taken mutant of
+# that rule; each find starts after the label, so a mutant keeps the label of the rule it edits.
+# substrString is total, so rest states one value no sentence names, which kore.k does not carry:
+# KK-WAVE0-S2-STR-UNNAMED, as t174-some-value-taken answers.
 
 [[mutation]]
 id = "t170-rest-taken"
-misunderstanding = "kk:t170-substr-invalid-indices's reading rest is taken: the second fact withdraws the range sentence's description at startIndex > endIndex, and substrString, total, has there one string no sentence names; kore.k carries no such value, so it answers KK-WAVE0-S2-STR-UNNAMED (against the point being open: empty-string gives \"\", the two readings give different ends, and no registry row decides the point, so kore.k answers its ticket KK-WAVE0-S2-SUBSTR-REVERSED). native/controls/c204-strslice-t170-substr-reversed kills it: the end is unsupported(KK-WAVE0-S2-SUBSTR-REVERSED); taken, unsupported(KK-WAVE0-S2-STR-UNNAMED)"
+misunderstanding = "kk:t170-substr-invalid-indices's reading rest is taken: the second fact withdraws the range sentence's description at startIndex > endIndex, and substrString, total, has there one string no sentence names; kore.k carries no such value, so it answers KK-WAVE0-S2-STR-UNNAMED (against the registry's decided default, parameter substr-start-after-end, default empty-string: \"\"). native/controls/c204-strslice-t170-substr-reversed kills it: go => c(sub(\"abc\", 2, 1)) ends {c(\"\")}; taken, unsupported(KK-WAVE0-S2-STR-UNNAMED)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule substrDom(ListItem(hStr(_)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Open(ticketSubstrReversed()) requires B >Int E'''
-  replace = '''rule substrDom(ListItem(hStr(_)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Open(ticketStrUnnamed()) requires B >Int E'''
+  find = '''substrDom(ListItem(hStr(_)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Str("") requires B >Int E'''
+  replace = '''substrDom(ListItem(hStr(_)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Open(ticketStrUnnamed()) requires B >Int E'''
 
 [[mutation]]
-id = "t171-empty-range-taken"
-misunderstanding = "kk:t171-substr-empty-range's reading empty-range is taken: the range sentence gives the value at every empty range, \"\" (against the point being open inside the string: under rest an empty range at 0 < k < n, as (1, 1) of \"abc\", is one string no sentence names, the two readings give different ends there, and no registry row decides the point, so kore.k answers its ticket KK-WAVE0-S2-SUBSTR-EMPTY; at the edges (0, 0) and (n, n) of a non-empty string both readings give \"\", which kore.k computes, substrEdge, and the edit leaves). native/controls/c205-strslice-t171-substr-empty kills it: go => c(sub(\"abc\", 1, 1)) ends unsupported(KK-WAVE0-S2-SUBSTR-EMPTY); taken, {c(\"\")}. native/controls/c208-strslice-t171-substr-edges does not: its end {c(\"\", \"\")} is every reading's"
+id = "t171-prose-holds-taken"
+misunderstanding = "kk:t171-substr-empty-range's reading prose-holds is taken: the prose's second fact holds by itself at an empty range inside the string, 0 < k < n, and substrString has no value there (against the registry's decided default, parameter substr-empty-range-inside, default empty-range: \"\" at every empty range). The edit gives no value at (k, k) with 0 < k < n and keeps \"\" at the other empty ranges the rule reads. native/controls/c205-strslice-t171-substr-empty kills it: go => c(sub(\"abc\", 1, 1)) ends {c(\"\")}; taken, go's rule applies and gives no successor (t03's decided default applied-blocks), {}"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Open(ticketSubstrEmpty()) requires B ==Int E andBool notBool substrEdge(S, B)'''
-  replace = '''rule substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Str("") requires B ==Int E andBool notBool substrEdge(S, B)'''
+  find = '''substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Str("") requires B ==Int E andBool notBool substrEdge(S, B)'''
+  replace = '''substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => #if B >Int 0 andBool B <Int lengthString(S) #then h2None #else h2Str("") #fi requires B ==Int E andBool notBool substrEdge(S, B)'''
 
 [[mutation]]
 id = "t171-rest-taken"
-misunderstanding = "kk:t171-substr-empty-range's reading rest is taken: only the valid indices are described, and at an empty range inside the string substrString, total, has one string no sentence names; kore.k carries no such value, so it answers KK-WAVE0-S2-STR-UNNAMED (against the point being open: empty-range gives \"\", the two readings give different ends, and no registry row decides the point, so kore.k answers its ticket KK-WAVE0-S2-SUBSTR-EMPTY). native/controls/c205-strslice-t171-substr-empty kills it: the end is unsupported(KK-WAVE0-S2-SUBSTR-EMPTY); taken, unsupported(KK-WAVE0-S2-STR-UNNAMED)"
+misunderstanding = "kk:t171-substr-empty-range's reading rest is taken: only the valid indices are described, and at an empty range substrString, total, has one string no sentence names; kore.k carries no such value, so it answers KK-WAVE0-S2-STR-UNNAMED (against the registry's decided default, parameter substr-empty-range-inside, default empty-range: \"\"). native/controls/c205-strslice-t171-substr-empty kills it: the end is {c(\"\")}; taken, unsupported(KK-WAVE0-S2-STR-UNNAMED)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Open(ticketSubstrEmpty()) requires B ==Int E andBool notBool substrEdge(S, B)'''
-  replace = '''rule substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Open(ticketStrUnnamed()) requires B ==Int E andBool notBool substrEdge(S, B)'''
+  find = '''substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Str("") requires B ==Int E andBool notBool substrEdge(S, B)'''
+  replace = '''substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Open(ticketStrUnnamed()) requires B ==Int E andBool notBool substrEdge(S, B)'''
+
+[[mutation]]
+id = "t182-rest-taken"
+misunderstanding = "kk:t182-substr-past-length's reading rest is taken: the range sentence describes no value at an interval holding an index past the string's end, and substrString, total, has there one string no sentence names; kore.k carries no such value, so it answers KK-WAVE0-S2-STR-UNNAMED (against the registry's decided default, parameter substr-end-past-length, default characters-in-range: an endIndex past the length acts as the length). native/controls/c560-strslice-t182-substr-past-length kills it: go => c(sub(\"abc\", 0, 5), sub(\"abc\", 4, 5)) ends {c(\"abc\", \"\")}; taken, unsupported(KK-WAVE0-S2-STR-UNNAMED)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Str(suffixFrom(S, B))'''
+  replace = '''substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Open(ticketStrUnnamed())'''
+
+[[mutation]]
+id = "t183-rest-taken"
+misunderstanding = "kk:t183-substr-negative-start's reading rest is taken: the range sentence describes no value at an interval holding a negative index, and substrString, total, has there one string no sentence names; kore.k carries no such value, so it answers KK-WAVE0-S2-STR-UNNAMED (against the registry's decided default, parameter substr-negative-start, default characters-in-range: a negative startIndex acts as 0). native/controls/c561-strslice-t183-substr-negative-start kills it: go => c(sub(\"abc\", -1, 2), sub(\"abc\", -3, -1), sub(\"abc\", -1, 5)) ends {c(\"ab\", \"\", \"abc\")}; taken, unsupported(KK-WAVE0-S2-STR-UNNAMED)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Str(prefixOf(S, minInt(E, lengthString(S))))'''
+  replace = '''substrDom(ListItem(hStr(_)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Open(ticketStrUnnamed())'''
 
 [[mutation]]
 id = "t176-letter-taken"
