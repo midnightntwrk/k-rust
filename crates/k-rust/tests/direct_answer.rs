@@ -351,6 +351,28 @@ endmodule []
     }
 }
 
+/// A start holding a constructor with a `unit{}()` attribute keeps its undecided definedness as a
+/// reason even in a theory with no rewrite axiom: krust does not yet read the unit law, so its
+/// final would be the start spelled outside the theory's normal form (`c(e(), e())` for `e()`;
+/// a8 ruling 2026-11-28, ticket krust-constructor-attribute-sites). The controls c171 and c173.
+#[test]
+fn a_start_holding_a_unit_constructor_stays_undecided_without_rewrite_axioms() {
+    for control in [
+        "native/controls/c171-nomodel-t396-unit-near-miss/kore-k.toml",
+        "native/controls/c173-nomodel-unit-c-unvalued/kore-k.toml",
+    ] {
+        let (text, start, module) = case_inputs(&catalogue().join(control));
+        for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+            let record = direct_record(&text, &module, &start, BUDGET, mode).unwrap();
+            assert!(
+                !matches!(record.answer, DirectAnswer::Finals(_)),
+                "{control} {mode:?}: {:?}",
+                record.answer
+            );
+        }
+    }
+}
+
 /// A valid text whose `$MODULE` names none of its modules denotes no theory, so the request is
 /// refused naming kk:t462-requested-module-absent. The contrast, the text's own module, answers
 /// finals.

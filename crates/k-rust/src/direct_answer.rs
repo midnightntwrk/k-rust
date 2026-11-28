@@ -1146,10 +1146,16 @@ pub fn direct_record(
     };
     // Whether the theory states a rewrite axiom, of the axioms as classified, before the load
     // drops any rule it does not take ([`search_answer`]).
+    // A start that holds a constructor with a `unit{}()` attribute is answered as if a rewrite
+    // axiom were stated: krust does not yet read the unit law (ticket
+    // krust-constructor-attribute-sites), so its final would be the start spelled outside the
+    // normal form the theory gives (`c(e(), e())` for `e()`), and the open definedness stays the
+    // honest answer (a8 ruling 2026-11-28 on kk:t413-inj-no-subsort-pair; controls c171, c173).
     let rewrites_stated = loaded
         .classified_axioms()
         .iter()
-        .any(|axiom| matches!(axiom, ClassifiedAxiom::Rewrite { .. }));
+        .any(|axiom| matches!(axiom, ClassifiedAxiom::Rewrite { .. }))
+        || holds_unit_constructor(&definition, &start);
     let mut backend = match Backend::from_session(
         BackendSession::with_definition(loaded),
         BackendOptions::DEFAULT,
@@ -1188,6 +1194,42 @@ pub fn direct_record(
         })?,
         readings: reading_ids(&response)?,
     })
+}
+
+/// Whether `start` applies a symbol `definition` declares with both `constructor{}()` and a
+/// `unit{}(..)` attribute: a unit law the theory states and krust does not yet read.
+fn holds_unit_constructor(definition: &Definition, start: &Pattern) -> bool {
+    let has = |attributes: &k_rust_kore::kore::ast::Attributes, name: &str| {
+        attributes.0.iter().any(|attribute| {
+            matches!(attribute, Pattern::Application { symbol, .. } if symbol.name == name)
+        })
+    };
+    let unit_constructors: std::collections::BTreeSet<&str> = definition
+        .modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| match sentence {
+            k_rust_kore::kore::ast::Sentence::SymbolDeclaration {
+                symbol, attributes, ..
+            } if has(attributes, "constructor") && has(attributes, "unit") => {
+                Some(symbol.name.as_str())
+            }
+            _ => None,
+        })
+        .collect();
+    if unit_constructors.is_empty() {
+        return false;
+    }
+    let mut stack = vec![start];
+    while let Some(pattern) = stack.pop() {
+        if let Pattern::Application { symbol, .. } = pattern
+            && unit_constructors.contains(symbol.name.as_str())
+        {
+            return true;
+        }
+        stack.extend(k_rust_kore::kore::walk::children(pattern));
+    }
+    false
 }
 
 #[cfg(test)]
