@@ -3588,11 +3588,12 @@ impl<'a> Matcher<'a> {
         let term = substitute(&term, &self.substitution);
         if term.attributes().variables.contains(&variable) {
             // `variable = term` has no solution when `variable` occurs in `term` below free
-            // constructors and injections only. Below any other root the occurrence may vanish
-            // when that root is evaluated, and `variable` itself is no cycle, so the pair is left
-            // to the caller. The two sides share variables in `Implies` mode, and in the other
-            // modes once a pattern variable bound to a subject variable is substituted into a
-            // map key or set element. A cycle through `kseq` refutes only where the step reads
+            // constructors only. Below any other root the occurrence may vanish when that root is
+            // evaluated, and `variable` itself is no cycle, so the pair is left to the caller; an
+            // occurrence below an injection is left so too, withheld pending KRS's entry on it
+            // (`rigid_occurrence`). The two sides share variables in `Implies` mode, and in the
+            // other modes once a pattern variable bound to a subject variable is substituted into
+            // a map key or set element. A cycle through `kseq` refutes only where the step reads
             // `k-sequence-freeness` (`RigidCycle::refutes`); otherwise the pair is left so.
             return match rigid_occurrence(&variable, &term) {
                 Some(cycle) if cycle.refutes() => Err(FailReason::VariableRecursion(cycle)),

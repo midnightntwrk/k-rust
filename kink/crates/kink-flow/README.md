@@ -2227,7 +2227,7 @@ Each text is quoted as Rust's `{:?}` prints it, which a TOML basic string holds 
 A search longer than 16 million cells (characters of `find` times characters searched) is not made, and the detail says so.
 The detail is the document's free text: a lock and the `verdicts` rendering keep the reason alone, so neither changes with it.
 
-## `kink-flow run FLOW.toml MUTATIONS [--only ID]... [--verify] [--full] [--lock FILE [--locked]] [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] [--no-memo] [--progress] [--cache DIR] [--output json|verdicts]`
+## `kink-flow run FLOW.toml MUTATIONS [--only ID]... [--verify] [--full [--program ID]... [--programs-from SUMMARY]] [--lock FILE [--locked]] [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] [--no-memo] [--progress] [--cache DIR] [--output json|verdicts]`
 
 Runs the kill search: for each mutation of the list (in file order; with `--only`, only the named ones),
 is there a program of the corpus whose result the mutation changes?
@@ -2320,6 +2320,14 @@ The killer is a function of the lock and of the same inputs under both schedules
 A first-kill row's `killed_by` is null, not a one-element list, because first-kill establishes one killer, not every one.
 A grammar mutation's full row has the first-kill row's status and killer by construction, its reparse deciding first, and its cells are its cases' (`killed_by` every case whose cell kills, "Grammar edits").
 `run --verify --full` runs the cold call over every comparable program under the full schedule, so every cached outcome is compared with a live cell, and the status the cache would have given is the fold of every cached outcome with the live outcomes of the others (no killed-outcome shortcut).
+
+**A selection of programs (`--full --program ID`, `--programs-from SUMMARY`).** On a corpus whose runs take minutes per program, the whole matrix takes far longer than the cells a reader needs, such as those `compare --explain` lacks ("Explaining a difference").
+`--program ID` (repeatable) runs the mutants on the named programs only, and `--programs-from SUMMARY` on every program a saved `compare --summary` document (format `kink-compare-summary/1`) lists under its `unexplained` and `open` differences; given together they select the union.
+Both need `--full` (they select cells of the kill matrix), and neither takes `--verify` (it re-proves every record, of every program) or `--locked`; an id that names no program of the corpus refuses the run before anything runs, as does a summary that does not read, is no summary, or was made from a document without `--explain` (exit 2).
+- Every program's baseline still runs or is read from the result cache, and every comparable program stays one: the floor of the bound of polls (`poll_floor`, the corpus's largest baseline polls), the stop sets and every key are the unfiltered run's. O holds the selected comparable programs, in corpus order, and a live call is the full call restricted to them, through the same `--jobs` pools. A program's outcome does not depend on which programs ran before it in the call (step 3), so every outcome record and mutant ends record the run writes is, byte for byte and under the same key, the one an unfiltered `run --full` writes for that cell, and no other cell is written: a later unfiltered run reads them as its own.
+- A mutation some selected program kills is `killed`, `killed_by` naming the selected killers. One none of them kills is `not-killed-on-selection`, never `survived`, since a program left out may kill it, in its status and under each listed projection; its kill check is not run (exit 0) and its expectation is not checked. Where no selected program is comparable but the corpus has comparable programs, a row is `not-killed-on-selection` with reason `no-selected-comparable-program`. `timeout` and `unknown` keep their meaning, of the selected cells.
+- The lock is read (each row's `recorded_killer`, and the killer where that program is selected and kills) and left unwritten, uncompared: its verdicts are of the whole corpus (`lock: {status: "not-written", reason: "programs"}`). `--lock` itself is accepted, since a front end names it by default (`krs kink run`).
+- The document names the selection (`programs_selected: {programs, from}`, the ids in corpus order and the summary read), counts `not-killed-on-selection` in `counts`, and its `matrix` lists the selected programs alone, each member of the selection.
 
 ### Kills under each projection
 
@@ -2454,13 +2462,15 @@ A mutant compiled ahead is the mutant its call would compile (k-rust documents r
 A guess that a mutation would call costs a compile when it does not, and the call compiles as usual when it does not guess, so no row, outcome, lock or report depends on N (`tests/compile_workers.rs`, cold and warm, 1, 2 and 4 workers).
 On `examples/imp`, cold, mutant compiles are about 28 % of the run's wall time; a warm run, which tier 1 decides, compiles nothing.
 
-**Jobs.** `--jobs N` (`auto`: the host's available parallelism; 1 by default) runs the programs' live baseline result runs, the slowest part of a cold run, on up to N worker threads, before any row is judged; the mutations still run one at a time on the calling thread, as above, and the compile workers compose with it.
+**Jobs.** `--jobs N` (`auto`: the host's available parallelism; 1 by default) runs the programs' live baseline result runs, the slowest part of a cold run, on up to N worker threads, before any row is judged, and the mutant's runs of each campaign call over several programs (below); the mutations still run one at a time, every call still on the calling thread, and the compile workers compose with it.
 A run waiting for a thread starts only when the host's memory (`MemAvailable`) holds `[budget] memory_mb`, the declared peak of one job, beside every run in flight and the reserve (`--memory-reserve GIB`, a tenth of the host's total by default), exactly as `compare --jobs` admits an implementation's run; with no `memory_mb` every run is admitted on the reserve alone, and the document says so (`admitted_on_reserve: true`, only with N above 1).
 Each worker thread has the calling thread's stack (kink-corpus `DEFINITION_STACK_BYTES`, 256 MiB) and its own runner and backend.
 k-rust promises that an execute result is the same on any thread and on a fresh or a used backend, except for a run that reports stack stops, a request refused for a stack segment, and a definition whose load met stack stops (k-rust `docs/compatibility.md`, "Determinism and concurrency"); a stack stop depends on the thread's stack and on the stack the other threads hold.
 So the calling thread reads every worker's answer in corpus order and uses it only inside that promise: an answer whose result is not a function of its key for a reason other than the clock (a stack stop of the run, its load or its diagnostic run, an allowance refusal, a failure, which can be a refused stack segment, an undecided stop condition), or whose run a judgement left unjudged, is discarded, and that program runs again on the calling thread after every job has ended, alone, as one run after another makes it.
 Each answer used is taken into the command's baseline session in corpus order, so the kill search reuses it as it reuses a serial run's, and `baseline_runs` counts it.
 Every row is judged, and every result record written, on the calling thread in corpus order, so two jobs never write a record: the document (but its wall-clock members and `admitted_on_reserve`), every record and the lock are those of `--jobs 1`; progress lines of the jobs come in the order they end.
+The mutants' runs follow the same rule. Before a campaign call over more than one program of a rule mutant, with tier 1 on, the mutant's run of each program is made on a worker thread, on a runner whose session is a fork of the command's (its stored baseline runs of the job's programs, so no baseline runs again), and the call, made on the calling thread as without `--jobs` (its load, consistency check, judgements, drift check, records, memos, ends and rows), takes the worker's run in place of making it where the run is a function of its key there: the worker's load and the call's met no stack stop and no definition-level exclusion, and the run is inside the promise as above; otherwise the call makes that run itself, at its turn.
+The jobs of a call are a lead and the rest: the lead runs the first program of the call's own order alone (the witness order under first-kill, corpus order under `--full`), and the other programs are queued, one job each, only once the lead did not kill (under `--full`, once the mutant was not refused). Under first-kill a queued job whose program comes after one a worker found killing is not started, so what runs past the call's first kill is at most what was in flight when that kill was found, and the call, which stops at its first kill, never takes it: a run past a kill leaves no record, row or count. A killed mutant whose recorded killer runs alone first (a call over one program) is not spread; a surviving mutant's call over every program is.
 
 **Memos (re-pin L1-4).** A run does once, or not at all, what is a function of inputs that did not change (kink-flow `memo`):
 - The specification's baseline compiles once per command: program inputs are assembled with the admission's compile (kink-corpus `assemble_input_with`), where each program bound a fresh validator and compiled the baseline again (49 of the 81 baseline compiles of the flow lists cold).
@@ -4434,7 +4444,7 @@ The entry's `explain` is `{outcome, matching, unread: [{mutation, reason}], read
 | --- | --- |
 | `explained` | Some mutant matches; `matching` names each, in the list's order. |
 | `unexplained` | Every mutant of the list was read and differs. |
-| `open` | No mutant read matches, and some are not read: run `run --full` to record them. |
+| `open` | No mutant read matches, and some are not read: run `run --full` to record them, or `run --full --programs-from` on its summary to record only the programs it lacks (below). |
 | `not-recorded` | A trace view: the store keeps no channel values. |
 | `no-answer` | The difference rests on no answer (a crash). |
 
@@ -4442,6 +4452,17 @@ A check row's `explain` holds one such object per class without the specificatio
 A waived difference keeps its waiver and is explained beside it: the ruling is the decision, and the matching mutant the reading it accepts.
 The document's `explanations` is `{mutations, mutation_count, store, records_read, summary}` (`store`: why the store is off, else null), and `--output text` prints an entry's explanation on its verdict line.
 An explanation is derived evidence, a function of the cache: it changes no verdict, status, waiver outcome, lock row or answer record, and without `--explain` the document is as before.
+
+Where the whole kill matrix is too costly to run, the cells an explanation lacks are recorded for its programs alone:
+
+```sh
+kink-flow compare FLOW.toml --explain --output json > compare.json   # some differences are open
+kink-flow compare FLOW.toml --summary compare.json > summary.json    # the programs they are of
+kink-flow run FLOW.toml MUTATIONS --full --programs-from summary.json # their cells, no others
+kink-flow compare FLOW.toml --explain                                 # reads the cells recorded
+```
+
+`run --full --programs-from` runs the mutants on the summary's unexplained and open programs only ("A selection of programs", under `run`), and records each of their cells exactly as an unfiltered `run --full` records it, so the second `--explain` reads them as it would read a full run's.
 
 ### Summarizing a compare document: `kink-flow compare FLOW.toml --summary DOCUMENT [--output json|text]`
 
@@ -4513,6 +4534,21 @@ A failure or a cancelled run is never cached: it is no answer, and a host on whi
 Neither is a host-dependent metric ("Metrics"): an implementation one of whose views names one is never answered from the cache and never written to it, on every program; the key and the stored answer of every other implementation are as before.
 Without `identity` nothing names the build that answered, so the implementation runs on every command.
 The lock is not the cache: a lock row states a verdict, which also depends on the definition's ends, and a cache in the lock would make `--locked` compare a row with itself.
+
+### Filling the answers: `kink-flow compare FLOW.toml --fill [--only NAME]... [--jobs N|auto [--memory-reserve GIB]] [--cache DIR] [--output json|text]`
+
+`--fill` runs each selected implementation's requests and keeps its answers, its committed records ("Committed answer records") and the answer cache, so that a later `compare` reads every answer as if it had made the run itself; it computes none of the definition's baselines and judges nothing.
+It is for an implementation whose runs take minutes each (a reference K leg): its runs are made at once under `--jobs` admission ("Runs at once") without first running the definition on every program.
+
+An answer is kept under its key, the request's digest, the implementation's identity and command, and the protocol, and the request of an implementation given `inputs` with no trace view is the program's typed inputs (and the corpus's `[stop]` count): it rests on no run of the definition.
+What may rest on one is whether compare asks at all: compare asks an implementation where the definition's baseline gives no end only as a subject of a `[[check]]` with two implementation subjects, whose classes it can still split.
+So a fill takes each selected implementation whose every request a compare of the whole flow makes whatever the definition's runs give: given `inputs`, with no trace view, a subject of such a check (of the whole flow, whatever `--only` selects), with an identity and no host-dependent metric, so that its answers are kept.
+Any other is refused before anything runs (stage `fill`, exit 2): reason `rests-on-definition` for one given `start` (its start is a run of the definition), one with a trace view (its request asks as many positions as the definition's baseline holds) or one in no such check (whether it is asked rests on the baseline's end), and `unkeyed` for one with no identity or a host-dependent metric; `compare --only NAME` fills those as it compares.
+
+For each program the fill builds the request a compare of the whole flow builds (under the views whose domain holds the program), reads its record and then the cache, and runs the implementation where neither answers; each answer is read by compare's own reading, cached and recorded where compare caches and records it, so every file is the one a compare that made the same run writes, and `--jobs N` keeps what `--jobs 1` keeps.
+The document is `{schema: "kink-flow-compare-fill", format: "kink-compare-fill/1", implementations, records, refusal}` (and `admitted_on_reserve` as compare's), each entry of `implementations` `{implementation, counts: {ran, present, refused, failed}, ran, present, refused, failed}`: `ran` the programs a run of this fill answered, `present` those its record or the cache answered (`{program, source}`), `refused` those compare asks nothing of it (`{program, reason, detail}`: its inputs have no document, or no view's domain holds the program), and `failed` those whose answer failed (`{program, source, failure}`); `records` is compare's.
+It exits 0 where every request was answered or already kept, and otherwise joins each failure's status as compare does (`timeout` 3, any other failure 2) with the records' (an unwritten or unreadable record 2).
+`--explain`, `--mutations`, `--summary`, `--locked` and `--output verdicts` are usage errors; a `--lock`, which a front end names by default (`krs kink compare`), is read for nothing; `--output text` prints one line per implementation with its counts, one per failed or unasked program, and the records written.
 
 ### Committed answer records
 

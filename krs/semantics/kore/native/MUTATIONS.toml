@@ -273,8 +273,8 @@ id = "inj-subsort-required"
 misunderstanding = "an injection inj{From, To}(..) is well sorted only along a subsort From < To the text states, so a text that applies inj at a pair with no stated subsort is refused (the retired kore.k's injSubsort reading). Slice 1 reads no subsort axiom, and none of its texts states one, so the mutant refuses every application of inj; on these texts the two coincide"
   [[mutation.edit]]
   file = "kore.k"
-  find = "=> withCheck(declSort(names(So, Sy), {Sy[F]}:>SymDecl, Ss, Ps), sortsKnown(names(So, Sy), Ss))"
-  replace = "=> withCheck(declSort(names(So, Sy), {Sy[F]}:>SymDecl, Ss, Ps), sortsKnown(names(So, Sy), Ss) &&C #if F ==K #token(\"inj\", \"KoreId\") #then ill #else pass #fi)"
+  find = "=> withCheck(declSort(names(So, Sy), {Sy:Map [ F ]}:>SymDecl, Ss, Ps), sortsKnown(names(So, Sy), Ss))"
+  replace = "=> withCheck(declSort(names(So, Sy), {Sy:Map [ F ]}:>SymDecl, Ss, Ps), sortsKnown(names(So, Sy), Ss) &&C #if F ==K #token(\"inj\", \"KoreId\") #then ill #else pass #fi)"
 
 [[mutation]]
 id = "equals-axiom-refused"
@@ -527,10 +527,10 @@ id = "eq-simplification-read"
 misunderstanding = "a simplification axiom of the equation form is an equation axiom of its function (against kk:t217-simp-ens and kk:t12-eq-priority-owise [ruling.kore]: a claim, neither restricted nor a competitor). native/controls/c15-simplification-claim kills it"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''    => eqsOf(L, I +Int 1, At, E[F <- eqsAt(E, F) ListItem(eqn(I, F, Ts, P, Q, As))])
+  find = '''    => eqsOf(L, I +Int 1, At, E:Map [ F <- eqsAt(E, F) ListItem(eqn(I, F, Ts, P, Q, As)) ])
     requires symHasNamed(At, F, #token("function", "KoreId"))
              andBool notBool hasNamed(As, #token("simplification", "KoreId"))'''
-  replace = '''    => eqsOf(L, I +Int 1, At, E[F <- eqsAt(E, F) ListItem(eqn(I, F, Ts, P, Q, As))])
+  replace = '''    => eqsOf(L, I +Int 1, At, E:Map [ F <- eqsAt(E, F) ListItem(eqn(I, F, Ts, P, Q, As)) ])
     requires symHasNamed(At, F, #token("function", "KoreId"))'''
 
 [[mutation]]
@@ -578,9 +578,9 @@ id = "eq-equality-not-read"
 misunderstanding = "an equality that is no equation axiom (a bare or mirrored \\equals) states nothing (against kk:t12-eq-priority-owise [ruling.kore], 3rd bullet: it is a sentence of the theory as written). native/controls/c22-bare-equals-conflict and c23-bare-equals-value kill it"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''    => E[F <- eqsAt(E, F) ListItem(eqn(I, F, Ts, P, Q, As))]
+  find = '''    => E:Map [ F <- eqsAt(E, F) ListItem(eqn(I, F, Ts, P, Q, As)) ]
     requires symHasNamed(At, F, #token("function", "KoreId"))'''
-  replace = '''    => E[F <- eqsAt(E, F) ListItem(eqn(I, F, Ts, P, Q, As))]
+  replace = '''    => E:Map [ F <- eqsAt(E, F) ListItem(eqn(I, F, Ts, P, Q, As)) ]
     requires symHasNamed(At, F, #token("function", "KoreId")) andBool false'''
 
 # --- the silent point and commuting operands (KK-EQ-SILENT) --------------------------------------
@@ -1146,46 +1146,53 @@ misunderstanding = "kk:t175-replace-negative-count's reading rest is taken: the 
   find = '''replaceDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(N))) => h2None'''
   replace = '''replaceDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(N))) => h2Open(ticketReplaceNeg())'''
 
-# --- the undecided points at STRING.substr, STRING.find and STRING.countAllOccurrences (STRSLICE;
-# HOOK-PLAN 6.1 (c)). No registry row decides t170, t171, t172 or t176, so kore.k answers each
-# point's ticket, the interim of its open end, and every reading is a -taken mutant (no labelled
-# rule: a8's ruling, 2026-11-28). Each find is a whole rule line, its left side included, so that
-# it matches once. Where the operation is total (substr, countAllOccurrences), rest states one value
-# no sentence names, which kore.k does not carry: KK-WAVE0-S2-STR-UNNAMED, as t174-some-value-taken
-# answers. find is not total, and t172's rest, some value or none, runs to no one end and answers the
-# point's ticket, the strict answer itself: native/UNMUTATED.toml.
-
-[[mutation]]
-id = "t170-empty-string-taken"
-misunderstanding = "kk:t170-substr-invalid-indices's reading empty-string is taken: the second fact of substrString's prose leaves the range sentence's description standing at startIndex > endIndex, the interval [startIndex..endIndex) holds no index, and the value is \"\" (against the point being open: rest leaves a value no sentence names, the two readings give different ends, and no registry row decides the point, so kore.k answers its ticket KK-WAVE0-S2-SUBSTR-REVERSED). native/controls/c204-strslice-t170-substr-reversed kills it: go => c(sub(\"abc\", 2, 1)) ends unsupported(KK-WAVE0-S2-SUBSTR-REVERSED); taken, {c(\"\")}"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''rule substrDom(ListItem(hStr(_)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Open(ticketSubstrReversed()) requires B >Int E'''
-  replace = '''rule substrDom(ListItem(hStr(_)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Str("") requires B >Int E'''
+# --- the decided points at STRING.substr (KDSTR3; HOOK-PLAN 6.1 (c)): KCore's rows
+# substr-start-after-end (t170, empty-string), substr-empty-range-inside (t171, empty-range),
+# substr-end-past-length (t182) and substr-negative-start (t183), both characters-in-range. Each
+# decided answer is one labelled rule of substrDom, and each alternative reading a -taken mutant of
+# that rule; each find starts after the label, so a mutant keeps the label of the rule it edits.
+# substrString is total, so rest states one value no sentence names, which kore.k does not carry:
+# KK-WAVE0-S2-STR-UNNAMED, as t174-some-value-taken answers.
 
 [[mutation]]
 id = "t170-rest-taken"
-misunderstanding = "kk:t170-substr-invalid-indices's reading rest is taken: the second fact withdraws the range sentence's description at startIndex > endIndex, and substrString, total, has there one string no sentence names; kore.k carries no such value, so it answers KK-WAVE0-S2-STR-UNNAMED (against the point being open: empty-string gives \"\", the two readings give different ends, and no registry row decides the point, so kore.k answers its ticket KK-WAVE0-S2-SUBSTR-REVERSED). native/controls/c204-strslice-t170-substr-reversed kills it: the end is unsupported(KK-WAVE0-S2-SUBSTR-REVERSED); taken, unsupported(KK-WAVE0-S2-STR-UNNAMED)"
+misunderstanding = "kk:t170-substr-invalid-indices's reading rest is taken: the second fact withdraws the range sentence's description at startIndex > endIndex, and substrString, total, has there one string no sentence names; kore.k carries no such value, so it answers KK-WAVE0-S2-STR-UNNAMED (against the registry's decided default, parameter substr-start-after-end, default empty-string: \"\"). native/controls/c204-strslice-t170-substr-reversed kills it: go => c(sub(\"abc\", 2, 1)) ends {c(\"\")}; taken, unsupported(KK-WAVE0-S2-STR-UNNAMED)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule substrDom(ListItem(hStr(_)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Open(ticketSubstrReversed()) requires B >Int E'''
-  replace = '''rule substrDom(ListItem(hStr(_)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Open(ticketStrUnnamed()) requires B >Int E'''
+  find = '''substrDom(ListItem(hStr(_)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Str("") requires B >Int E'''
+  replace = '''substrDom(ListItem(hStr(_)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Open(ticketStrUnnamed()) requires B >Int E'''
 
 [[mutation]]
-id = "t171-empty-range-taken"
-misunderstanding = "kk:t171-substr-empty-range's reading empty-range is taken: the range sentence gives the value at every empty range, \"\" (against the point being open inside the string: under rest an empty range at 0 < k < n, as (1, 1) of \"abc\", is one string no sentence names, the two readings give different ends there, and no registry row decides the point, so kore.k answers its ticket KK-WAVE0-S2-SUBSTR-EMPTY; at the edges (0, 0) and (n, n) of a non-empty string both readings give \"\", which kore.k computes, substrEdge, and the edit leaves). native/controls/c205-strslice-t171-substr-empty kills it: go => c(sub(\"abc\", 1, 1)) ends unsupported(KK-WAVE0-S2-SUBSTR-EMPTY); taken, {c(\"\")}. native/controls/c208-strslice-t171-substr-edges does not: its end {c(\"\", \"\")} is every reading's"
+id = "t171-prose-holds-taken"
+misunderstanding = "kk:t171-substr-empty-range's reading prose-holds is taken: the prose's second fact holds by itself at an empty range inside the string, 0 < k < n, and substrString has no value there (against the registry's decided default, parameter substr-empty-range-inside, default empty-range: \"\" at every empty range). The edit gives no value at (k, k) with 0 < k < n and keeps \"\" at the other empty ranges the rule reads. native/controls/c205-strslice-t171-substr-empty kills it: go => c(sub(\"abc\", 1, 1)) ends {c(\"\")}; taken, go's rule applies and gives no successor (t03's decided default applied-blocks), {}"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Open(ticketSubstrEmpty()) requires B ==Int E andBool notBool substrEdge(S, B)'''
-  replace = '''rule substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Str("") requires B ==Int E andBool notBool substrEdge(S, B)'''
+  find = '''substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Str("") requires B ==Int E andBool notBool substrEdge(S, B)'''
+  replace = '''substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => #if B >Int 0 andBool B <Int lengthString(S) #then h2None #else h2Str("") #fi requires B ==Int E andBool notBool substrEdge(S, B)'''
 
 [[mutation]]
 id = "t171-rest-taken"
-misunderstanding = "kk:t171-substr-empty-range's reading rest is taken: only the valid indices are described, and at an empty range inside the string substrString, total, has one string no sentence names; kore.k carries no such value, so it answers KK-WAVE0-S2-STR-UNNAMED (against the point being open: empty-range gives \"\", the two readings give different ends, and no registry row decides the point, so kore.k answers its ticket KK-WAVE0-S2-SUBSTR-EMPTY). native/controls/c205-strslice-t171-substr-empty kills it: the end is unsupported(KK-WAVE0-S2-SUBSTR-EMPTY); taken, unsupported(KK-WAVE0-S2-STR-UNNAMED)"
+misunderstanding = "kk:t171-substr-empty-range's reading rest is taken: only the valid indices are described, and at an empty range substrString, total, has one string no sentence names; kore.k carries no such value, so it answers KK-WAVE0-S2-STR-UNNAMED (against the registry's decided default, parameter substr-empty-range-inside, default empty-range: \"\"). native/controls/c205-strslice-t171-substr-empty kills it: the end is {c(\"\")}; taken, unsupported(KK-WAVE0-S2-STR-UNNAMED)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Open(ticketSubstrEmpty()) requires B ==Int E andBool notBool substrEdge(S, B)'''
-  replace = '''rule substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Open(ticketStrUnnamed()) requires B ==Int E andBool notBool substrEdge(S, B)'''
+  find = '''substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Str("") requires B ==Int E andBool notBool substrEdge(S, B)'''
+  replace = '''substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Open(ticketStrUnnamed()) requires B ==Int E andBool notBool substrEdge(S, B)'''
+
+[[mutation]]
+id = "t182-rest-taken"
+misunderstanding = "kk:t182-substr-past-length's reading rest is taken: the range sentence describes no value at an interval holding an index past the string's end, and substrString, total, has there one string no sentence names; kore.k carries no such value, so it answers KK-WAVE0-S2-STR-UNNAMED (against the registry's decided default, parameter substr-end-past-length, default characters-in-range: an endIndex past the length acts as the length). native/controls/c560-strslice-t182-substr-past-length kills it: go => c(sub(\"abc\", 0, 5), sub(\"abc\", 4, 5)) ends {c(\"abc\", \"\")}; taken, unsupported(KK-WAVE0-S2-STR-UNNAMED)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Str(suffixFrom(S, B))'''
+  replace = '''substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Open(ticketStrUnnamed())'''
+
+[[mutation]]
+id = "t183-rest-taken"
+misunderstanding = "kk:t183-substr-negative-start's reading rest is taken: the range sentence describes no value at an interval holding a negative index, and substrString, total, has there one string no sentence names; kore.k carries no such value, so it answers KK-WAVE0-S2-STR-UNNAMED (against the registry's decided default, parameter substr-negative-start, default characters-in-range: a negative startIndex acts as 0). native/controls/c561-strslice-t183-substr-negative-start kills it: go => c(sub(\"abc\", -1, 2), sub(\"abc\", -3, -1), sub(\"abc\", -1, 5)) ends {c(\"ab\", \"\", \"abc\")}; taken, unsupported(KK-WAVE0-S2-STR-UNNAMED)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Str(prefixOf(S, minInt(E, lengthString(S))))'''
+  replace = '''substrDom(ListItem(hStr(_)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Open(ticketStrUnnamed())'''
 
 [[mutation]]
 id = "t176-letter-taken"
@@ -1348,8 +1355,8 @@ id = "c1-list-get-counts-from-one"
 misunderstanding = "L[I] at a non-negative index counts from 1, the first item at index 1, against domains.md:960-963 (0 the first item). The edit is at getAt's rule for 0 <= I < size(L) (kore.k section 12). native/controls/c247-collslice-list-get-front kills it: get of the sequence k(1), k(2), k(3) at 1 is k(2); counted from 1, k(1)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule getAt(idx(I), Es) => vals(ListItem(Es[I])) requires 0 <=Int I andBool I <Int size(Es)'''
-  replace = '''rule getAt(idx(I), Es) => vals(ListItem(Es[I -Int 1])) requires 0 <=Int I andBool I <Int size(Es)'''
+  find = '''rule getAt(idx(I), Es) => vals(ListItem(Es:List [ I:Int ])) requires 0 <=Int I andBool I <Int size(Es)'''
+  replace = '''rule getAt(idx(I), Es) => vals(ListItem(Es:List [ I -Int 1 ])) requires 0 <=Int I andBool I <Int size(Es)'''
 
 [[mutation]]
 id = "t427-no-value-taken"
@@ -1477,11 +1484,11 @@ misunderstanding = "kk:t143-float-special-operands's point abs-zero is taken at 
 
 [[mutation]]
 id = "float-literal-exponent-unread"
-misunderstanding = "A Float literal's exponent is not read: the value is the mantissa alone, against domains.md:1478-1483 (the mantissa times 10 to the exponent). The edit is at fMant's rule for a mantissa with an integer part (kore.k, FLOATSLICE). native/controls/c320-floatslice-values kills it: 1.5E+3 is 1500 in binary64, written 1500.0p53x11; unread, 1.5p53x11"
+misunderstanding = "A Float literal's exponent is not read: the value is the mantissa alone, against domains.md:1478-1483 (the mantissa times 10 to the exponent). The edit is at fPointInt's rule for a mantissa with an integer part (kore.k, FLOATSLICE), whose exponent text X is then unread. native/controls/c320-floatslice-values kills it: 1.5E+3 is 1500 in binary64, written 1500.0p53x11; unread, 1.5p53x11"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''fExp(X) -Int (lengthString(Mn) -Int Pt -Int 1), N, M)'''
-  replace = '''0 -Int (lengthString(Mn) -Int Pt -Int 1), N, M)'''
+  find = '''rule fPointInt(true, Neg, I, F, X, N, M) => fDec(Neg, String2Int(I +String F), fExp(X) -Int lengthString(F), N, M)'''
+  replace = '''rule fPointInt(true, Neg, I, F, _, N, M) => fDec(Neg, String2Int(I +String F), 0 -Int lengthString(F), N, M)'''
 
 [[mutation]]
 id = "t442-some-value-taken"
@@ -1509,19 +1516,43 @@ misunderstanding = "A Float literal midway between two data of its format is giv
 
 [[mutation]]
 id = "float-literal-range-host-read"
-misunderstanding = "A Float literal past its format's range is built on the host as if in range (above the largest value the scaling overflows to an infinity), one implementation's reading taken as the literal's value, against kk:t90-float-literal-forms (3): what a magnitude past the range rounds to is stated by no sentence, and the implementations part there. The edit is at fNum's rule for a magnitude past the range (kore.k, FLOATSLICE). native/controls/c324-floatslice-literal-range kills it: abs(1.0e39f) answers KK-WAVE0-S2-FLOAT-RANGE as due; taken, the host's infinity, which kore.k writes in no term (KK-WAVE0-S2-FLOAT-INFINITY)"
+misunderstanding = "A Float literal past its format's range is built on the host as if in range (above the largest value the scaling overflows to an infinity), one implementation's reading taken as the literal's value, against kk:t90-float-literal-forms (3): what a magnitude at or above the format's rounding threshold T (the largest finite value MAX plus half a unit in its last place, T included) rounds to is stated by no sentence, and the implementations part there (in (MAX, T) every sense gives MAX, t90 (3)). The edit is at fNum's rule for a magnitude past the range (kore.k, FLOATSLICE). native/controls/c324-floatslice-literal-range kills it: abs(1.0e39f) answers KK-WAVE0-S2-FLOAT-RANGE as due; taken, the host's infinity, which kore.k writes in no term (KK-WAVE0-S2-FLOAT-INFINITY)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule fNum(fcRange, _, _, _, _, _) => fSome(ticketFloatRange())'''
   replace = '''rule fNum(fcRange, Neg, D, X, N, M) => fVal(fBuild(Neg, D, X, N, M))'''
 
 [[mutation]]
-id = "float-int2float-inexact-host-read"
-misunderstanding = "Int2Float at an integer that is no datum of the format is handed to the host, whose rounding (nearest-even) is taken as the value, against kk:t142-float-inexact-rounding: no sentence names a direction of rounding (readings down, up, rest). The edit is at fI2fBy's rule for an integer that is no datum (kore.k, FLOATSLICE). native/controls/c327-floatslice-t142-int2float-inexact kills it: i2f(16777217, 24, 8) answers KK-WAVE0-S2-FLOAT-INEXACT as due; taken, the c-term of the host's 2^24"
+id = "t142-rest-taken"
+misunderstanding = "kk:t142-float-inexact-rounding's reading rest is taken, the text's own column: Int2Float at an integer that is no datum of the format is some Float or none per interpretation, so the application stays a residual of unknown definedness, against the registry's decided departure (parameter float-inexact-conversion, default nearest-even, an implementation's alternative). The edit is at the rule t142-inexact-conversion-nearest-even (kore.k, FLOATSLICE, fI2fBy). native/controls/c327-floatslice-t142-int2float-inexact kills it: i2f(16777217, 24, 8) is 2^24 under the default, the even of the tie 2^24 and 2^24 + 2; taken, the residual i2f(16777217, 24, 8). down and up, which no implementation shows, are probe mutants not written yet"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule fI2fBy(C, _, _, _) => hTicket(ticketFloatInexact()) requires C =/=K fcExact'''
-  replace = '''rule fI2fBy(C, I, P, E) => hFloat(Int2Float(I, P, E)) requires C =/=K fcExact'''
+  find = '''rule [t142-inexact-conversion-nearest-even]: fI2fBy(C, I, P, E) => hFloat(Int2Float(I, P, E)) requires C =/=K fcExact'''
+  replace = '''rule [t142-inexact-conversion-nearest-even]: fI2fBy(C, _, _, _) => hRest requires C =/=K fcExact'''
+
+[[mutation]]
+id = "t90-literal-forms-prose-form-taken"
+misunderstanding = "kk:t90-float-literal-forms's reading prose-form is taken alone at its point literal-forms: a mantissa with no decimal point (1e3, digits alone), which only the productions admit, is no literal, against the registry's decided policy (parameter float-literal-forms, either-form-value, picks productions and prose-form: at a string of one form only, the reading under which it has a stated value). The edit is at the rule t90-literal-forms-productions (kore.k, FLOATSLICE, fNoPoint). native/controls/c502-floatslice-t90-no-point kills it: abs(1e3) is 1000 in binary64 under the policy; taken, KK-WAVE0-S2-HOOK-LIT"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t90-literal-forms-productions]: fNoPoint(true, Neg, Mn, X, N, M) => fDec(Neg, String2Int(Mn), fExp(X), N, M)'''
+  replace = '''rule [t90-literal-forms-productions]: fNoPoint(true, _, _, _, _, _) => dvLitNone'''
+
+[[mutation]]
+id = "t90-literal-forms-productions-taken"
+misunderstanding = "kk:t90-float-literal-forms's reading productions is taken alone at its point literal-forms: a sign before a mantissa with no integer part (+.5, -.5), which only the prose's form admits, is no literal, against the registry's decided policy (parameter float-literal-forms, either-form-value, picks productions and prose-form). The edit is at the rule t90-literal-forms-prose-form (kore.k, FLOATSLICE, fPointFrac). native/controls/c503-floatslice-t90-signed-fraction kills it: abs(-.5) is 1/2 in binary64 under the policy; taken, KK-WAVE0-S2-HOOK-LIT"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t90-literal-forms-prose-form]: fPointFrac(true, true, Neg, F, X, N, M) => fDec(Neg, String2Int(F), fExp(X) -Int lengthString(F), N, M)'''
+  replace = '''rule [t90-literal-forms-prose-form]: fPointFrac(true, true, _, _, _, _, _) => dvLitNone'''
+
+[[mutation]]
+id = "float-literal-underflow-range-taken"
+misunderstanding = "A Float literal whose rational is below half its format's least datum is answered as past the range (KK-WAVE0-S2-FLOAT-RANGE), against kk:t90-float-literal-forms (2): the literal sentence rounds it to the nearest value of the format (domains.md:1481-1483), which is 0, and t90's out-of-range point is at or above the rounding threshold T only (MAX plus half a unit in its last place, T included; registry row float-literal-above-range: below the smallest subnormal the text gives 0). The edit is at fClassBelow's rule for such a rational (kore.k, FLOATSLICE). native/controls/c504-floatslice-literal-underflow kills it: abs(1.0e-50f) is binary32's positive zero, 0.0p24x8; taken, KK-WAVE0-S2-FLOAT-RANGE"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fClassBelow(true, _, _, _, _) => fcZero'''
+  replace = '''rule fClassBelow(true, _, _, _, _) => fcRange'''
 
 [[mutation]]
 id = "t440-unconstrained-taken"
@@ -1560,9 +1591,9 @@ id = "t451-rest-taken"
 misunderstanding = "kk:t451-collection-member-order's reading rest is taken at (2): K's text names no member choice gives at a Set or Map of two or more, each interpretation giving its own, so the point's readings cannot all be run to an end and kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default value-order, parameter collection-member-order: the least member under the order kore.k names). The edit is at choiceOf's rule for two or more members (rule t451-choice-value-order, kore.k section 12b). native/controls/c422-nd-t451-choice-numerals kills it (choice of k(9), k(10) is k(10) under the default; taken, unsupported(KK-WAVE0-S2-HOOK)), and so do c423-nd-t451-choice-written-order and c424-nd-t451-map-choice"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''  rule [t451-choice-value-order]: choiceOf(Cx, ListItem(M:KorePattern) ListItem(N:KorePattern) Ms)
+  find = '''rule [t451-choice-value-order]: choiceOf(Cx, ListItem(M:KorePattern) ListItem(N:KorePattern) Ms)
     => choiceLeast(nvAll(cxSy(Cx), cxAt(Cx), ListItem(M) ListItem(N) Ms), ListItem(M) ListItem(N) Ms)'''
-  replace = '''  rule [t451-choice-value-order]: choiceOf(_, ListItem(_:KorePattern) ListItem(_:KorePattern) _)
+  replace = '''rule [t451-choice-value-order]: choiceOf(_, ListItem(_:KorePattern) ListItem(_:KorePattern) _)
     => evStop(unsupported(ticketHook()))'''
 
 [[mutation]]
@@ -1582,9 +1613,9 @@ id = "nd-choice-first-written"
 misunderstanding = "choice at a Set or Map of two or more members gives the member (key) written first, as if a collection's written order were an order of its members. A Set's or a Map's members have no order of their own: two terms of the same items denote one collection (kk:t34-collection-values), and choice gives the same member for the same collection (domains.md:388-390, 799-801), so a choice by written order gives one collection two members. The edit is at choiceOf's rule for two or more members (rule t451-choice-value-order, kore.k section 12b). native/controls/c423-nd-t451-choice-written-order kills it (k(1) under the default; taken, k(2)), and so do c422-nd-t451-choice-numerals (k(9)) and c424-nd-t451-map-choice (k(2))"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''  rule [t451-choice-value-order]: choiceOf(Cx, ListItem(M:KorePattern) ListItem(N:KorePattern) Ms)
+  find = '''rule [t451-choice-value-order]: choiceOf(Cx, ListItem(M:KorePattern) ListItem(N:KorePattern) Ms)
     => choiceLeast(nvAll(cxSy(Cx), cxAt(Cx), ListItem(M) ListItem(N) Ms), ListItem(M) ListItem(N) Ms)'''
-  replace = '''  rule [t451-choice-value-order]: choiceOf(_, ListItem(M:KorePattern) ListItem(_:KorePattern) _)
+  replace = '''rule [t451-choice-value-order]: choiceOf(_, ListItem(M:KorePattern) ListItem(_:KorePattern) _)
     => vals(ListItem(M))'''
 
 [[mutation]]
@@ -1655,9 +1686,56 @@ misunderstanding = "A left side's conjunction \\and{S}(P1, P2) of two patterns i
   replace = '''addMatch(Fa, addMatch(Fa, acc(.Map, false, false, noWhy), match(Fa, P1, T)), matched(.Map))'''
 
 [[mutation]]
-id = "inj-same-sort-identity"
-misunderstanding = "A probe, no reading: inj{S,S}(x), an injection of a sort into itself, is read as x. No sentence of a text states it and no implementation reads it (under \"Readings need evidence\" it is no reading of an entry): kk:t413-inj-no-subsort-pair rules inj applied at any sort parameters, S and S among them, a well-sorted application of a declared symbol whose theory is the written sentences, and kk:t399-inj-coherence-convention's conventions hold along the written subsort relation only. The edit is at the one site where kore.k gives an injection application its value (injWrap, kore.k section 16, reached by evParam for the start and every right side): at sort arguments S, S the argument's value is returned in place of inj{S,S} of it. Matching a left side inj{S,S}(P) is not edited, so the probe is the value reading alone. native/controls/c470-inj-same-sort-not-identity kills it (the start inj{SortS{}, SortS{}}(a) with no rewrite axiom is final, {inj{SortS{}, SortS{}}(a)}; taken, {a})"
+id = "t356-range-rest-taken"
+misunderstanding = "kk:t356-list-off-range's reading rest is taken at range's points: K's text states no value of LIST.range where fromFront or fromBack is negative or their sum exceeds the list's size, each interpretation giving its own value or none, so kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default no-value, parameter list-off-range). The edit is at the labelled rule t356-list-range-off-range (kore.k section 12, rangeAt). native/controls/c581-collslice-t356-range-off-range kills it (range(k(1), k(2), 1, 2): done of the empty set under the default; taken, unsupported(KK-WAVE0-S2-HOOK)), and so does c582-collslice-t356-range-negative (range(k(1), k(2), -1, 0))"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''  rule injWrap(_, V:KorePattern) => V [owise]   // evParam passes an injection application only'''
-  replace = '''  rule injWrap(`kore'App`(_:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(A, .KoreSorts)), _:KorePatterns), V:KorePattern) => V [priority(40)]  rule injWrap(_, V:KorePattern) => V [owise]   // evParam passes an injection application only'''
+  find = '''rule [t356-list-range-off-range]: rangeAt(idx(A), idx(B), N, _, _, _) => vals(.List)'''
+  replace = '''rule [t356-list-range-off-range]: rangeAt(idx(A), idx(B), N, _, _, _) => evStop(unsupported(ticketHook()))'''
+
+[[mutation]]
+id = "c1-list-push-at-back"
+misunderstanding = "pushList(K, L) adds K at the back of L, against domains.md:951 (\"added to the front\") and the rule at 955 (ListItem(K) L1). The edit is at pushOut (kore.k section 12): the concatenation's operands are written L's term first, then the element at K. native/controls/c580-collslice-list-range-push kills it: push(k(7), k(1), k(2)) is k(7), k(1), k(2) and get of push(k(7), k(1)) at 0 is k(7); taken, k(1), k(2), k(7) and k(1)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => vals(ListItem(`kore'App`(C, .KoreSorts, `kore'Patterns`(`kore'App`(E, .KoreSorts, `kore'Patterns`(V, .KorePatterns)), `kore'Patterns`(T, .KorePatterns)))))'''
+  replace = '''    => vals(ListItem(`kore'App`(C, .KoreSorts, `kore'Patterns`(T, `kore'Patterns`(`kore'App`(E, .KoreSorts, `kore'Patterns`(V, .KorePatterns)), .KorePatterns)))))'''
+
+[[mutation]]
+id = "c1-list-range-sum-only"
+misunderstanding = "range(L, A, B) is read wherever A + B <= size(L), a negative count included, against domains.md:1012-1014 (it removes A items from the front and B from the back, no negative number of them; t356 (3)). The edits are at rangeAt's two rules (kore.k section 12): the in-range condition keeps only the sum, and the off-range rule takes the sum's complement, so a negative count gives the items its cut keeps. native/controls/c582-collslice-t356-range-negative kills it: range(k(1), k(2), -1, 0) has no value under the default, done of the empty set; taken, the cut keeps every item and the run ends with a final"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    requires 0 <=Int A andBool 0 <=Int B andBool A +Int B <=Int N'''
+  replace = '''    requires A +Int B <=Int N'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''=> vals(.List) requires A <Int 0 orBool B <Int 0 orBool N <Int A +Int B'''
+  replace = '''=> vals(.List) requires N <Int A +Int B'''
+
+[[mutation]]
+id = "inj-same-sort-identity"
+misunderstanding = "A probe, no reading: inj{S,S}(x), an injection of a sort into itself, is read as x. No sentence of a text states it and no implementation reads it (under \"Readings need evidence\" it is no reading of an entry): kk:t413-inj-no-subsort-pair rules inj applied at any sort parameters, S and S among them, a well-sorted application of a declared symbol whose theory is the written sentences, and kk:t399-inj-coherence-convention's conventions hold along the written subsort relation only. The edit is at the one site where kore.k gives an injection application its value (injWrap, kore.k section 16, reached by evParam for the start and every right side): at sort arguments S, S the argument's value is returned in place of inj{S,S} of it. It is one rule, injWrap's rule that wraps the value, its left side written at two sort arguments: evParam reaches injWrap only through injApp, which holds at an application of two sort arguments and one argument alone, so at every other pair the rule wraps as before. Matching a left side inj{S,S}(P) is not edited, so the probe is the value reading alone. native/controls/c470-inj-same-sort-not-identity kills it (the start inj{SortS{}, SortS{}}(a) with no rewrite axiom is final, {inj{SortS{}, SortS{}}(a)}; taken, {a})"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule injWrap(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), V:KorePattern) => `kore'App`(F, Ss, `kore'Patterns`(V, .KorePatterns))'''
+  replace = '''rule injWrap(`kore'App`(F:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)), _:KorePatterns), V:KorePattern)
+    => #if A ==K B #then V #else `kore'App`(F, `kore'Sorts`(A, `kore'Sorts`(B, .KoreSorts)), `kore'Patterns`(V, .KorePatterns)) #fi'''
+
+# --- a rewrite axiom whose sort holds a sort variable, by its instances (KDCOREA; kore.k section 2)
+
+[[mutation]]
+id = "sortvar-rule-no-instance"
+misunderstanding = "A rewrite axiom whose sort holds a sort variable has no instance at the start's sort, even where its sort is the start's at some replacement of the variables: it is read as a rule of another sort, no competitor (against kk:t02-step-successors [ruling], the closure at two sorts: such an axiom stands for its instances and enters the closure instance by instance, at the sort of each). The edit makes rule t02-sort-instance (rulesAt) pass noSortMatch in place of matchSort's answer. native/controls/c680-sortvar-rule-instance kills it: axiom{X} \\rewrites{X}(V:X, V:X), the start a of SortS{}; under the ruling its instance at SortS{} steps a to a and no final is reachable, the empty finals list; taken, no rule stands at SortS{} and the end is {a}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''=> instRule(matchSort(S, T, .Map), As, L, R) rulesAt(Hs, T)'''
+  replace = '''=> instRule(noSortMatch, As, L, R) rulesAt(Hs, T)'''
+
+[[mutation]]
+id = "sortvar-rule-every-sort"
+misunderstanding = "A rewrite axiom whose sort holds a sort variable competes at the start's sort whatever its sort, read as written where no replacement of its variables makes its sort the start's (against kk:t02-step-successors [ruling]: it enters the closure instance by instance, at the sort of each, and (2): a rule of another sort is no competitor and steps no element of the start's sort). The edit makes rule t02-sort-no-instance (instRule at noSortMatch) give the axiom's own left and right sides as a rule. native/controls/c681-sortvar-rule-no-instance kills it: axiom{X} \\rewrites{SortBox{X}}(V:SortBox{X}, V:SortBox{X}), the start a of SortS{}; under the ruling no instance is of sort SortS{}, a is final and the end is {a}; taken, the variable left side matches a and a steps to itself, the empty finals list"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t02-sort-no-instance]: instRule(noSortMatch, _, _, _) => .List'''
+  replace = '''rule [t02-sort-no-instance]: instRule(noSortMatch, As, L:KorePattern, R:KorePattern) => ListItem(nrule(numOf(As), L, R))'''

@@ -274,6 +274,7 @@ impl Search<'_, '_> {
                     .within_case
                     .as_ref()
                     .is_some_and(|within| *within != program.id)
+                || !self.selects(&program.id)
             {
                 continue;
             }
@@ -1087,6 +1088,7 @@ impl Search<'_, '_> {
                     .within_case
                     .as_ref()
                     .is_none_or(|within| *within == program.id)
+                && self.selects(&program.id)
             {
                 let outcome = parse_again(self.inputs, program, None);
                 cases.push(reparse::stated(&program.id, outcome));

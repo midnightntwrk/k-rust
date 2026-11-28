@@ -1,0 +1,4 @@
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(inj{SortPgm{}, SortKItem{}}(LblsliceOf{}(\dv{SortString{}}("\u0100"))), dotk{}())),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0")))

@@ -1,0 +1,323 @@
+=== 001 string literal("\u0100") (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblresult'LParUndsCommUndsCommUndsRParUnds'EVIDENCE-STR11-CASES'Unds'KItem'Unds'String'Unds'Int'Unds'Points{}(
+        \dv{SortString{}}("\u0100"),
+        \dv{SortInt{}}("1"),
+        Lblpoint'LParUndsCommUndsRParUnds'BYTES10-OBSERVE'Unds'Points'Unds'Int'Unds'Points{}(
+          \dv{SortInt{}}("256"),
+          LblendPoints'Unds'BYTES10-OBSERVE'Unds'Points{}()
+        )
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 002 string literal("Ā") (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblresult'LParUndsCommUndsCommUndsRParUnds'EVIDENCE-STR11-CASES'Unds'KItem'Unds'String'Unds'Int'Unds'Points{}(
+        \dv{SortString{}}("\u0100"),
+        \dv{SortInt{}}("1"),
+        Lblpoint'LParUndsCommUndsRParUnds'BYTES10-OBSERVE'Unds'Points'Unds'Int'Unds'Points{}(
+          \dv{SortInt{}}("256"),
+          LblendPoints'Unds'BYTES10-OBSERVE'Unds'Points{}()
+        )
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 003 string literal("\u00FF") (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblresult'LParUndsCommUndsCommUndsRParUnds'EVIDENCE-STR11-CASES'Unds'KItem'Unds'String'Unds'Int'Unds'Points{}(
+        \dv{SortString{}}("\xff"),
+        \dv{SortInt{}}("1"),
+        Lblpoint'LParUndsCommUndsRParUnds'BYTES10-OBSERVE'Unds'Points'Unds'Int'Unds'Points{}(
+          \dv{SortInt{}}("255"),
+          LblendPoints'Unds'BYTES10-OBSERVE'Unds'Points{}()
+        )
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 004 string literal("ÿ") (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblresult'LParUndsCommUndsCommUndsRParUnds'EVIDENCE-STR11-CASES'Unds'KItem'Unds'String'Unds'Int'Unds'Points{}(
+        \dv{SortString{}}("\xff"),
+        \dv{SortInt{}}("1"),
+        Lblpoint'LParUndsCommUndsRParUnds'BYTES10-OBSERVE'Unds'Points'Unds'Int'Unds'Points{}(
+          \dv{SortInt{}}("255"),
+          LblendPoints'Unds'BYTES10-OBSERVE'Unds'Points{}()
+        )
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 005 string literal("\u4E2D") (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblresult'LParUndsCommUndsCommUndsRParUnds'EVIDENCE-STR11-CASES'Unds'KItem'Unds'String'Unds'Int'Unds'Points{}(
+        \dv{SortString{}}("\u4e2d"),
+        \dv{SortInt{}}("1"),
+        Lblpoint'LParUndsCommUndsRParUnds'BYTES10-OBSERVE'Unds'Points'Unds'Int'Unds'Points{}(
+          \dv{SortInt{}}("20013"),
+          LblendPoints'Unds'BYTES10-OBSERVE'Unds'Points{}()
+        )
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 006 string literal("中") (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblresult'LParUndsCommUndsCommUndsRParUnds'EVIDENCE-STR11-CASES'Unds'KItem'Unds'String'Unds'Int'Unds'Points{}(
+        \dv{SortString{}}("\u4e2d"),
+        \dv{SortInt{}}("1"),
+        Lblpoint'LParUndsCommUndsRParUnds'BYTES10-OBSERVE'Unds'Points'Unds'Int'Unds'Points{}(
+          \dv{SortInt{}}("20013"),
+          LblendPoints'Unds'BYTES10-OBSERVE'Unds'Points{}()
+        )
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 007 string literal("\U0001F600") (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblresult'LParUndsCommUndsCommUndsRParUnds'EVIDENCE-STR11-CASES'Unds'KItem'Unds'String'Unds'Int'Unds'Points{}(
+        \dv{SortString{}}("\U0001f600"),
+        \dv{SortInt{}}("1"),
+        Lblpoint'LParUndsCommUndsRParUnds'BYTES10-OBSERVE'Unds'Points'Unds'Int'Unds'Points{}(
+          \dv{SortInt{}}("128512"),
+          LblendPoints'Unds'BYTES10-OBSERVE'Unds'Points{}()
+        )
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 008 string literal("😀") (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblresult'LParUndsCommUndsCommUndsRParUnds'EVIDENCE-STR11-CASES'Unds'KItem'Unds'String'Unds'Int'Unds'Points{}(
+        \dv{SortString{}}("\U0001f600"),
+        \dv{SortInt{}}("1"),
+        Lblpoint'LParUndsCommUndsRParUnds'BYTES10-OBSERVE'Unds'Points'Unds'Int'Unds'Points{}(
+          \dv{SortInt{}}("128512"),
+          LblendPoints'Unds'BYTES10-OBSERVE'Unds'Points{}()
+        )
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 009 string ordinal("Ā") (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("256")), dotk{}())),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 010 string ordinal("\U0001F600") (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("128512")), dotk{}())),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 011 string character(255) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblresult'LParUndsCommUndsCommUndsRParUnds'EVIDENCE-STR11-CASES'Unds'KItem'Unds'String'Unds'Int'Unds'Points{}(
+        \dv{SortString{}}("\xff"),
+        \dv{SortInt{}}("1"),
+        Lblpoint'LParUndsCommUndsRParUnds'BYTES10-OBSERVE'Unds'Points'Unds'Int'Unds'Points{}(
+          \dv{SortInt{}}("255"),
+          LblendPoints'Unds'BYTES10-OBSERVE'Unds'Points{}()
+        )
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 012 string character(256) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblresult'LParUndsCommUndsCommUndsRParUnds'EVIDENCE-STR11-CASES'Unds'KItem'Unds'String'Unds'Int'Unds'Points{}(
+        \dv{SortString{}}("\u0100"),
+        \dv{SortInt{}}("1"),
+        Lblpoint'LParUndsCommUndsRParUnds'BYTES10-OBSERVE'Unds'Points'Unds'Int'Unds'Points{}(
+          \dv{SortInt{}}("256"),
+          LblendPoints'Unds'BYTES10-OBSERVE'Unds'Points{}()
+        )
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 013 string character(19968) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblresult'LParUndsCommUndsCommUndsRParUnds'EVIDENCE-STR11-CASES'Unds'KItem'Unds'String'Unds'Int'Unds'Points{}(
+        \dv{SortString{}}("\u4e00"),
+        \dv{SortInt{}}("1"),
+        Lblpoint'LParUndsCommUndsRParUnds'BYTES10-OBSERVE'Unds'Points'Unds'Int'Unds'Points{}(
+          \dv{SortInt{}}("19968"),
+          LblendPoints'Unds'BYTES10-OBSERVE'Unds'Points{}()
+        )
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 014 string character(128512) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblresult'LParUndsCommUndsCommUndsRParUnds'EVIDENCE-STR11-CASES'Unds'KItem'Unds'String'Unds'Int'Unds'Points{}(
+        \dv{SortString{}}("\U0001f600"),
+        \dv{SortInt{}}("1"),
+        Lblpoint'LParUndsCommUndsRParUnds'BYTES10-OBSERVE'Unds'Points'Unds'Int'Unds'Points{}(
+          \dv{SortInt{}}("128512"),
+          LblendPoints'Unds'BYTES10-OBSERVE'Unds'Points{}()
+        )
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 015 string character(1114111) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblresult'LParUndsCommUndsCommUndsRParUnds'EVIDENCE-STR11-CASES'Unds'KItem'Unds'String'Unds'Int'Unds'Points{}(
+        \dv{SortString{}}("\U0010ffff"),
+        \dv{SortInt{}}("1"),
+        Lblpoint'LParUndsCommUndsRParUnds'BYTES10-OBSERVE'Unds'Points'Unds'Int'Unds'Points{}(
+          \dv{SortInt{}}("1114111"),
+          LblendPoints'Unds'BYTES10-OBSERVE'Unds'Points{}()
+        )
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 016 string character(1114112) (exit 0) ===
+\bottom{SortGeneratedTopCell{}}()
+=== 017 string roundTrip("Ā") (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblresult'LParUndsCommUndsCommUndsRParUnds'EVIDENCE-STR11-CASES'Unds'KItem'Unds'String'Unds'Int'Unds'Points{}(
+        \dv{SortString{}}("\u0100"),
+        \dv{SortInt{}}("1"),
+        Lblpoint'LParUndsCommUndsRParUnds'BYTES10-OBSERVE'Unds'Points'Unds'Int'Unds'Points{}(
+          \dv{SortInt{}}("256"),
+          LblendPoints'Unds'BYTES10-OBSERVE'Unds'Points{}()
+        )
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 018 string joined("Ā","a") (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblresult'LParUndsCommUndsCommUndsRParUnds'EVIDENCE-STR11-CASES'Unds'KItem'Unds'String'Unds'Int'Unds'Points{}(
+        \dv{SortString{}}("\u0100a"),
+        \dv{SortInt{}}("2"),
+        Lblpoint'LParUndsCommUndsRParUnds'BYTES10-OBSERVE'Unds'Points'Unds'Int'Unds'Points{}(
+          \dv{SortInt{}}("256"),
+          Lblpoint'LParUndsCommUndsRParUnds'BYTES10-OBSERVE'Unds'Points'Unds'Int'Unds'Points{}(
+            \dv{SortInt{}}("97"),
+            LblendPoints'Unds'BYTES10-OBSERVE'Unds'Points{}()
+          )
+        )
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 019 string slice("aĀb",1,2) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblresult'LParUndsCommUndsCommUndsRParUnds'EVIDENCE-STR11-CASES'Unds'KItem'Unds'String'Unds'Int'Unds'Points{}(
+        \dv{SortString{}}("\u0100"),
+        \dv{SortInt{}}("1"),
+        Lblpoint'LParUndsCommUndsRParUnds'BYTES10-OBSERVE'Unds'Points'Unds'Int'Unds'Points{}(
+          \dv{SortInt{}}("256"),
+          LblendPoints'Unds'BYTES10-OBSERVE'Unds'Points{}()
+        )
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 020 string search("aĀb","b",0) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("2")), dotk{}())),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 021 string asBytes("Ā") (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      inj{SortBytes{}, SortKItem{}}(
+        LblString2Bytes'LParUndsRParUnds'BYTES-HOOKED'Unds'Bytes'Unds'String{}(
+          \dv{SortString{}}("\u0100")
+        )
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 022 string literal("\xFF") (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblresult'LParUndsCommUndsCommUndsRParUnds'EVIDENCE-STR11-CASES'Unds'KItem'Unds'String'Unds'Int'Unds'Points{}(
+        \dv{SortString{}}("\xff"),
+        \dv{SortInt{}}("1"),
+        Lblpoint'LParUndsCommUndsRParUnds'BYTES10-OBSERVE'Unds'Points'Unds'Int'Unds'Points{}(
+          \dv{SortInt{}}("255"),
+          LblendPoints'Unds'BYTES10-OBSERVE'Unds'Points{}()
+        )
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)

@@ -1,0 +1,56 @@
+=== 009 string ordinal("Ā") (exit 255) ===
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_ord]: Input must be a string of length 1: Ā
+<k-install>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: <pid> Aborted                 (core dumped) "$@"
+[Error] krun: string-llvm/interpreter <scratch>/<run>/tmp.in -1 <scratch>/<run>/result.kore
+Syntax error at <scratch>/<run>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition string-llvm --output pretty <scratch>/<run>/result.kore --color off
+=== 010 string ordinal("\U0001F600") (exit 255) ===
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_ord]: Input must be a string of length 1: 😀
+<k-install>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: <pid> Aborted                 (core dumped) "$@"
+[Error] krun: string-llvm/interpreter <scratch>/<run>/tmp.in -1 <scratch>/<run>/result.kore
+Syntax error at <scratch>/<run>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition string-llvm --output pretty <scratch>/<run>/result.kore --color off
+=== 012 string character(256) (exit 255) ===
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_chr]: Ord must be <= 255: 256
+<k-install>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: <pid> Aborted                 (core dumped) "$@"
+[Error] krun: string-llvm/interpreter <scratch>/<run>/tmp.in -1 <scratch>/<run>/result.kore
+Syntax error at <scratch>/<run>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition string-llvm --output pretty <scratch>/<run>/result.kore --color off
+=== 013 string character(19968) (exit 255) ===
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_chr]: Ord must be <= 255: 19968
+<k-install>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: <pid> Aborted                 (core dumped) "$@"
+[Error] krun: string-llvm/interpreter <scratch>/<run>/tmp.in -1 <scratch>/<run>/result.kore
+Syntax error at <scratch>/<run>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition string-llvm --output pretty <scratch>/<run>/result.kore --color off
+=== 014 string character(128512) (exit 255) ===
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_chr]: Ord must be <= 255: 128512
+<k-install>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: <pid> Aborted                 (core dumped) "$@"
+[Error] krun: string-llvm/interpreter <scratch>/<run>/tmp.in -1 <scratch>/<run>/result.kore
+Syntax error at <scratch>/<run>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition string-llvm --output pretty <scratch>/<run>/result.kore --color off
+=== 015 string character(1114111) (exit 255) ===
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_chr]: Ord must be <= 255: 1114111
+<k-install>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: <pid> Aborted                 (core dumped) "$@"
+[Error] krun: string-llvm/interpreter <scratch>/<run>/tmp.in -1 <scratch>/<run>/result.kore
+Syntax error at <scratch>/<run>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition string-llvm --output pretty <scratch>/<run>/result.kore --color off
+=== 016 string character(1114112) (exit 255) ===
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_chr]: Ord must be <= 255: 1114112
+<k-install>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: <pid> Aborted                 (core dumped) "$@"
+[Error] krun: string-llvm/interpreter <scratch>/<run>/tmp.in -1 <scratch>/<run>/result.kore
+Syntax error at <scratch>/<run>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition string-llvm --output pretty <scratch>/<run>/result.kore --color off
+=== 017 string roundTrip("Ā") (exit 255) ===
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_ord]: Input must be a string of length 1: Ā
+<k-install>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: <pid> Aborted                 (core dumped) "$@"
+[Error] krun: string-llvm/interpreter <scratch>/<run>/tmp.in -1 <scratch>/<run>/result.kore
+Syntax error at <scratch>/<run>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition string-llvm --output pretty <scratch>/<run>/result.kore --color off

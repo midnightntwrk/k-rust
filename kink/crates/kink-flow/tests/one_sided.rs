@@ -590,6 +590,8 @@ fn search(manifest: &Path) -> Value {
         &FlowManifest::read(manifest).unwrap(),
         &MutationList::read(&manifest.with_file_name("MUTATIONS.toml")).unwrap(),
         &SearchOptions {
+            programs: Vec::new(),
+            programs_from: None,
             jobs: None,
             memory_reserve_kib: None,
             only: Vec::new(),

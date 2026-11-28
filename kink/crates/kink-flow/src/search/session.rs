@@ -120,6 +120,52 @@ pub(crate) fn run_session(
         }
         document
     };
+    // A selection of programs (`--program`, `--programs-from`) is read before anything runs: a
+    // summary that does not read, or an id that names no program of the corpus, refuses the run.
+    let selection = match program_selection(manifest, options, mode) {
+        Ok(selection) => selection,
+        Err(detail) => {
+            return (
+                annotated(selection_refused(&detail, options.schedule)),
+                false,
+            );
+        }
+    };
+    // The selection the document's head names (absent without one).
+    let selected = selection.as_ref().map(|ids| {
+        json!({
+            "programs": ids,
+            "from": options.programs_from.as_ref().map(|path| path.display().to_string()),
+        })
+    });
+    // A document of a run on a selection names it, counts its rows not killed on it, and its
+    // kill matrix holds the selected programs alone, each of whose members is of the selection.
+    let annotated = |mut document: Value| {
+        if let Some(selected) = &selected {
+            document[PROGRAMS_SELECTED] = selected.clone();
+            let unkilled = document["mutations"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|row| row["status"] == NOT_KILLED_ON_SELECTION)
+                .count();
+            if let Some(counts) = document.get_mut("counts").and_then(Value::as_object_mut) {
+                counts.insert(NOT_KILLED_ON_SELECTION.to_owned(), json!(unkilled));
+            }
+            if let Some(programs) = document
+                .get_mut("matrix")
+                .and_then(|matrix| matrix.get_mut("programs"))
+                .and_then(Value::as_array_mut)
+            {
+                programs.retain(|program| {
+                    selected["programs"]
+                        .as_array()
+                        .is_some_and(|ids| ids.contains(&program["id"]))
+                });
+            }
+        }
+        annotated(document)
+    };
     // The killer record is an input: read after the manifest and the list decode, before
     // admission; one that does not decode refuses the run, as a list that does not decode does,
     // with or without `--locked`.
@@ -294,6 +340,17 @@ pub(crate) fn run_session(
         &update.rows,
         &finished,
     );
+    // The selected programs' candidates: O holds them alone; every candidate stays a candidate,
+    // so the floor of polls, the stop sets and the tests are the full run's.
+    let chosen = selection.as_ref().map(|ids| Selection {
+        candidates: candidates
+            .iter()
+            .enumerate()
+            .filter(|(_, candidate)| ids.iter().any(|id| id == candidate.id))
+            .map(|(c, _)| c)
+            .collect(),
+        ids: ids.clone(),
+    });
     let mut search = Search {
         spec: &spec,
         manifest,
@@ -317,8 +374,10 @@ pub(crate) fn run_session(
         stats: Stats::default(),
         mismatches: Vec::new(),
         schedule: options.schedule,
+        jobs,
         within: None,
         within_case: None,
+        selection: chosen,
         support: ClaimSupport::new(spec.validator.baseline()),
         spelling: front.spelling,
         finished,
@@ -522,6 +581,9 @@ pub(crate) fn run_session(
             row["generated"] = value.clone();
         }
         search.fill_projections(&mut row);
+        if search.selection.is_some() {
+            on_selection(&mut row, !search.candidates.is_empty());
+        }
         row["action"] = json!(
             front
                 .refused
@@ -679,7 +741,11 @@ pub(crate) fn run_session(
     // The lock, compared and written once the run's rows are final (README, "The killer
     // record"): its text is the rendering of this document, which neither the `lock` member nor
     // a front end's annotation is part of.
-    if let Some(lock) = &lock {
+    if let Some(lock) = lock.as_ref().filter(|_| selection.is_some()) {
+        // A run on a selection of programs decides no whole-corpus verdict, so the lock is read
+        // (its killers name each row's `recorded_killer`) and neither compared nor written.
+        document["lock"] = lock.not_written(PROGRAMS_REASON);
+    } else if let Some(lock) = &lock {
         let (value, written) = lock.settle(
             &store,
             &document,
@@ -1022,9 +1088,11 @@ pub(crate) fn search_derived(
         schedule: ScheduleMode::FirstKill,
         within: None,
         within_case: None,
+        selection: None,
         support: ClaimSupport::new(spec.validator.baseline()),
         spelling,
         projected: None,
+        jobs: None,
         finished: Finished::new(vocabulary, manifest),
         // A derived search judges under no projection, so every request is cut at its first
         // decided difference, as without projections.
@@ -1161,4 +1229,125 @@ fn candidates<'r>(manifest: &'r FlowManifest, rows: &'r [ProgramRow]) -> Vec<Can
 /// `count` and `noun`, plural when `count` is not 1 (`1 mutation`, `3 programs`).
 pub(crate) fn plural(count: usize, noun: &str) -> String {
     format!("{count} {noun}{}", if count == 1 { "" } else { "s" })
+}
+
+/// The document member that names a run's selection of programs (`run --full --program`,
+/// [`RunOptions::programs`]): `{programs, from}`, the selected ids in corpus order and the summary
+/// `--programs-from` read (null without it). Absent from a run of every program.
+pub const PROGRAMS_SELECTED: &str = "programs_selected";
+
+/// The `lock.reason` of a run on a selection of programs: the lock is read and left unwritten.
+pub const PROGRAMS_REASON: &str = "programs";
+
+/// The programs `options` selects ([`RunOptions::programs`], [`RunOptions::programs_from`]), in
+/// corpus order, each once; `None` where it selects none (every program runs). The error is the
+/// refusal's detail: a selection without `--full`, under `--verify` or `--locked`, a summary that
+/// does not read, or an id that names no program of the corpus.
+pub(crate) fn program_selection(
+    manifest: &FlowManifest,
+    options: &RunOptions,
+    mode: RunMode,
+) -> Result<Option<Vec<String>>, String> {
+    if !options.selects_programs() {
+        return Ok(None);
+    }
+    if let Some(conflict) = selection_conflict(options.schedule, mode, options.locked) {
+        return Err(conflict.to_owned());
+    }
+    let named = |id: &str| manifest.programs.iter().any(|program| program.id == id);
+    let mut selected = BTreeSet::new();
+    for id in &options.programs {
+        if !named(id) {
+            return Err(format!(
+                "--program {id}: no program of the corpus has this id"
+            ));
+        }
+        selected.insert(id.clone());
+    }
+    if let Some(path) = &options.programs_from {
+        for id in crate::compare::summary::selected_programs(path)? {
+            if !named(&id) {
+                return Err(format!(
+                    "--programs-from {}: the summary names the program {id}, which no program of \
+                     the corpus has as its id",
+                    path.display()
+                ));
+            }
+            selected.insert(id);
+        }
+    }
+    Ok(Some(
+        manifest
+            .programs
+            .iter()
+            .filter(|program| selected.contains(&program.id))
+            .map(|program| program.id.clone())
+            .collect(),
+    ))
+}
+
+/// Why a selection of programs cannot be asked with `schedule`, `mode` and `--locked`: it selects
+/// the cells of `run --full`; `--verify` re-proves every valid record, of every program; and
+/// `--locked` compares the lock with a run of the whole corpus, which a selection does not make.
+#[must_use]
+pub fn selection_conflict(
+    schedule: ScheduleMode,
+    mode: RunMode,
+    locked: bool,
+) -> Option<&'static str> {
+    if schedule != ScheduleMode::Full {
+        return Some(
+            "--program and --programs-from select the programs of run --full, the cells of its \
+             kill matrix: give --full",
+        );
+    }
+    if mode == RunMode::Verify {
+        return Some(
+            "--verify re-proves every valid record, on every program: drop --program and \
+             --programs-from",
+        );
+    }
+    if locked {
+        return Some(
+            "--locked compares the lock with a run of the whole corpus, and a run on a selection \
+             of programs decides no whole-corpus verdict: drop --locked or the selection",
+        );
+    }
+    None
+}
+
+/// The run document of a run whose selection of programs is refused
+/// ([`program_selection`]): it names the schedule and the refusal (`programs_selected: {outcome:
+/// "refused", detail}`), and has no specification and no mutation row, since the selection is
+/// read before admission.
+fn selection_refused(detail: &str, schedule: ScheduleMode) -> Value {
+    let mut document = mutation_list_refused(detail, schedule);
+    if let Some(object) = document.as_object_mut() {
+        object.remove("mutation_list");
+    }
+    document[PROGRAMS_SELECTED] = json!({"outcome": "refused", "detail": detail});
+    document
+}
+
+/// A row of a run on a selection of programs, restated as of the selection: a mutation no selected
+/// program kills is [`NOT_KILLED_ON_SELECTION`], never `survived`, in its own status and under
+/// each listed projection, since a program left out might kill it; an empty O, where the corpus
+/// has comparable programs (`corpus_comparable`) but none is selected, is not the corpus error
+/// `no-comparable-program` but such a row, with reason [`NO_SELECTED_PROGRAM`].
+fn on_selection(row: &mut Value, corpus_comparable: bool) {
+    if row["status"] == "survived" {
+        row["status"] = json!(NOT_KILLED_ON_SELECTION);
+    } else if corpus_comparable
+        && row["status"] == "error"
+        && row["reason"] == "no-comparable-program"
+    {
+        row["status"] = json!(NOT_KILLED_ON_SELECTION);
+        row["reason"] = json!(NO_SELECTED_PROGRAM);
+        row["detail"] = json!("no selected program has a comparable result");
+    }
+    for entry in row["projections"].as_array_mut().into_iter().flatten() {
+        if entry["status"] == "survived" {
+            entry["status"] = json!(NOT_KILLED_ON_SELECTION);
+        }
+    }
 }
