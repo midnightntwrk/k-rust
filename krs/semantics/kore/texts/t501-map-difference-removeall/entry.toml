@@ -1,0 +1,76 @@
+id = "t501-map-difference-removeall"
+kind = "text"
+family = "collections"
+subject = "-Map (MAP.difference), removeAll(Map, Set) (MAP.removeAll) and keys(Map) (MAP.keys), all three total, whose section of the MAP module ties them (\"To remove all the keys in one map from another map, you can say removeAll(M1, keys(M2))\"): what K's text states of their values, here at a key the second map binds to another value, at a key of the set the map does not bind, and at the empty map and set."
+rests_on = ["kk:t405-hook-attribute", "kk:t34-collection-values", "kk:t32-keq-ite"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:311 (K 7.1.337)", quote = '''syntax Map ::= Map "-Map" Map                 [function, total, hook(MAP.difference)]''' }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["MAP.difference", "MAP.removeAll", "MAP.keys"]
+statement = "keys(M) is the set of the keys M binds: keys((1 |-> 2) (3 |-> 4)) = SetItem(1) SetItem(3) and keys(.Map) = .Set. removeAll(M, S) is the map of the pairs of M whose key is no member of S: a member of S that M does not bind removes nothing, so removeAll((1 |-> 2) (3 |-> 4), SetItem(1) SetItem(6)) = 3 |-> 4 and removeAll(M, .Set) = M. M1 -Map M2 is the map of the pairs of M1 that are not pairs of M2: a key M2 binds to another value keeps its pair of M1, so (1 |-> 2) (3 |-> 4) -Map (1 |-> 2) (3 |-> 5) (6 |-> 7) = 3 |-> 4, and removeAll(M1, keys(M2)) removes every key of M2 from M1, whatever value M2 binds it to. Each has a value at every argument."
+points = [
+  { at = "(1 |-> 2) (3 |-> 4) -Map (1 |-> 2) (3 |-> 5) (6 |-> 7)", value = "3 |-> 4" },
+  { at = "M -Map .Map, .Map -Map M, M -Map M, for any map M", value = "M, .Map, .Map" },
+  { at = "removeAll((1 |-> 2) (3 |-> 4), SetItem(1) SetItem(6))", value = "3 |-> 4" },
+  { at = "removeAll(1 |-> 2, SetItem(6)), removeAll(M, .Set) for any map M", value = "1 |-> 2, M" },
+  { at = "keys((1 |-> 2) (3 |-> 4)), keys(.Map)", value = "SetItem(1) SetItem(3), .Set" },
+  { at = "removeAll((1 |-> 2) (3 |-> 4), keys((3 |-> 5) (6 |-> 7)))", value = "1 |-> 2" },
+]
+reason = '''
+A bare line number is a line of domains.md.
+(1) What the module says of the three symbols. The section Map difference: its heading, the operator -Map, and "You can remove the key/value pairs in a map that are present in another map ... Note that only keys whose value is the same in both maps are removed. To remove all the keys in one map from another map, you can say `removeAll(M1, keys(M2))`." (302-308); the section Multiple map removal, "You can remove a `Set` of keys from a map" (327-330); the section Map keys (as `Set`), "You can get a `Set` of all the keys in a Map" (336-338). The declarations carry the hooks MAP.difference, MAP.removeAll and MAP.keys and are function and total (311, 333, 341): exactly one value at every argument (user_manual.md:546-551). The hook gives the production the operation as K's text states it (kk:t405-hook-attribute A). The time clauses speak of time. A map is a finite set of key and value pairs with at most one pair for each key, and a set a finite set of items (kk:t34-collection-values (1), (2); 223-225); the same key, value or item is the same element, however written, since an operation receives the elements its arguments denote (kk:t32-keq-ite (2)).
+(2) keys. "a `Set` of all the keys in a Map" is the set whose members are the keys the map binds, each once, a set holding no item twice: keys((1 |-> 2) (3 |-> 4)) = SetItem(1) SetItem(3), and keys(.Map) = .Set, the map with zero elements having no key (245).
+(3) removeAll. "remove a `Set` of keys from a map" describes the map that is left: the pairs of M at a key of S are gone and every other pair stays, which is the map of the pairs of M whose key is no member of S. The description names one map at every M and S. A member of S that M does not bind has no pair of M to remove, and the description is met by M's pairs as they are: removeAll(1 |-> 2, SetItem(6)) = 1 |-> 2, and removeAll(M, .Set) = M. The sentence puts no condition on the keys being bound, and 306-308 uses removeAll at the keys of a second map, "all the keys in one map", which the first map need not bind. total says there is one value; the description says which. No sentence of the module states that removeAll has no value, or another value, at a key the map does not bind.
+(4) -Map. "remove the key/value pairs in a map that are present in another map", with "only keys whose value is the same in both maps are removed": a pair is removed where the other map holds the same pair, the same key bound to the same value, and a key the other map binds to another value keeps its pair. Which operand is the map removed from: the paragraph says "a map" and "another map" and names no position, and the section states the order three ways. The heading Map difference and the operator name M1 -Map M2 as a difference of M1 and M2, what M1 holds that M2 does not. The paragraph's next sentence offers removeAll(M1, keys(M2)) for removing "all the keys in one map from another map", the first argument M1 being the map removed from (it is the Map argument of removeAll, (3)) and the keys those of M2: the note contrasts two ways of removing from M1 what M2 has, all of M2's keys against only the keys M2 binds to the same value, which is a contrast only where M1 -Map M2 removes from M1 too. So M1 -Map M2 is the map of the pairs of M1 that are not pairs of M2: (1 |-> 2) (3 |-> 4) -Map (1 |-> 2) (3 |-> 5) (6 |-> 7) = 3 |-> 4, the pair 1 |-> 2 being in both, 3 bound to 4 and to 5, and 6 |-> 7 no pair of M1. M -Map .Map = M, .Map -Map M = .Map, and M -Map M = .Map.
+(5) The step most open to reversal. (4) takes the order from the heading, the operator and 306-308's contrast. Read without them, the paragraph's words alone would carry two senses, one per order (the pairs of the first map removed, or of the second), and the point would be unsettled with one reading per sense, not silent: each sense names one map. Against that reading stand the three, each of the section's own text. -Set's sentence, "the set of elements in the first set that are not present in the second set" (764-766), states the order of another operation and is not used here.
+(6) Coverage. Read: domains.md 200-466 (MAP whole, MAP-KORE-SYMBOLIC, MAP-SYMBOLIC). MAP-KORE-SYMBOLIC (406-461) holds no rule of -Map, removeAll or keys. Among the builtin files, docs/ and the tutorial only domains.md names -Map, removeAll or keys( (located by file name only); RANGEMAP's removeAll and keys (616, 625) are other operations (kk:t359-rangemap-remove-absent rules its removeAll). This entry states the operations at K's text and has no [ruling.kore].'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:302-308 (K 7.1.337)"
+quote = "### Map difference You can remove the key/value pairs in a map that are present in another map in O(N*log(M)) time (where M is the size of the first map and N is the size of the second), or effectively linear. Note that only keys whose value is the same in both maps are removed. To remove all the keys in one map from another map, you can say `removeAll(M1, keys(M2))`."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:311 (K 7.1.337)"
+quote = '''syntax Map ::= Map "-Map" Map                 [function, total, hook(MAP.difference)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:327-330 (K 7.1.337)"
+quote = "### Multiple map removal You can remove a `Set` of keys from a map in O(N*log(M)) time (where M is the size of the `Map` and `N` is the size of the `Set`), or effectively linear."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:333 (K 7.1.337)"
+quote = '''syntax Map ::= removeAll(Map, Set)            [function, total, hook(MAP.removeAll)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:336-338 (K 7.1.337)"
+quote = "### Map keys (as `Set`) You can get a `Set` of all the keys in a Map in O(N) time."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:341 (K 7.1.337)"
+quote = '''syntax Set ::= keys(Map)                      [function, total, hook(MAP.keys)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:223-225 (K 7.1.337)"
+quote = "The `Map` sort represents a generalized associative array. Each key can be paired with an arbitrary value, and can be used to reference its associated value. Multiple bindings for the same key are not allowed."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:245 (K 7.1.337)"
+quote = "The map with zero elements is represented by `.Map`."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-551 (K 7.1.337)"
+quote = "It can be added to a production with the `function` attribute to indicate to the symbolic reasoning engine that a given symbol is a *total function*, that is it has *exactly* one return value for every possible input."
