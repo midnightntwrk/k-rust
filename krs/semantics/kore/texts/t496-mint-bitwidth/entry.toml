@@ -1,0 +1,72 @@
+id = "t496-mint-bitwidth"
+kind = "text"
+family = "integers"
+subject = "bitwidthMInt(MInt{Width}) (MINT.bitwidth, total, Int result): what K's text states of its value. Here bitwidthMInt(0p8), bitwidthMInt(7p8), bitwidthMInt(1p64) and bitwidthMInt(1p256)."
+rests_on = ["kk:t296-total-silent-hook", "kk:t454-sort-parametric-hook-signature"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:2906 (K 7.1.337)", quote = "syntax {Width} Int ::= bitwidthMInt(MInt{Width})   [function, total, hook(MINT.bitwidth)]" }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["MINT.bitwidth"]
+statement = "For every width N and every machine integer m of MInt{N}, bitwidthMInt(m) is the integer N, the number of bits of width of the sort's values, whatever m's bits are: bitwidthMInt(0p8) and bitwidthMInt(7p8) are 8, bitwidthMInt(1p64) is 64 and bitwidthMInt(1p256) is 256. It has a value at every argument."
+points = [
+  { at = "bitwidthMInt(0p8), bitwidthMInt(7p8)", value = "8, 8" },
+  { at = "bitwidthMInt(1p64)", value = "64" },
+  { at = "bitwidthMInt(1p256)", value = "256" },
+]
+reason = '''
+A bare line number is a line of domains.md.
+(1) The sentence. "You can get the number of bits of width in an MInt using `bitwidthMInt`" (2903). The declaration carries the hook MINT.bitwidth and the attributes function and total, at {Width}, with result sort Int (2906): exactly one value at every argument (user_manual.md:546-551; kk:t296-total-silent-hook (1)), at every width the parameter ranges over (kk:t454-sort-parametric-hook-signature).
+(2) The width of an MInt. The MInt sort is parametric in the width, "and this is reflected in the literals": a literal ends in a suffix pN, N "an integer indicating the width in bits of the integer", and the sort of 0p8 is MInt{8} (2878-2882). The sort's values are "machine integers of arbitrary bit width" (2886-2887), each of the width its sort names. So every value of MInt{N} has N bits of width, and the sentence's "number of bits of width in an MInt" is N: an integer, as the result sort Int is. Nothing in the sentence turns on which bits are set, or on a signed or unsigned reading of the value (2911-2915): the width is the sort's.
+(3) The points. 0p8 and 7p8 are of sort MInt{8} by the suffix (2878-2882), 1p64 of MInt{64} and 1p256 of MInt{256}; each is a machine integer of its width, its v lying in 0 <= v < 2^(N-1), where the signed and the unsigned reading of one machine integer agree on v (2890-2891, 2911-2915; restated so, as kk:t473-mint-bytes-conversion (6) restates it, so that this settled entry rests on no unsettled entry). Their widths are 8, 8, 64 and 256.
+(4) A KORE text. Which KORE sort writes a width no sentence of K's text says (kk:t454-sort-parametric-hook-signature [ruling.kore] (4)), so this entry states the operation at the K sorts MInt{N} and has no [ruling.kore].
+(5) Coverage. Read: domains.md 2869-3073 (MINT whole). No other sentence of it speaks of bitwidthMInt.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2903 (K 7.1.337)"
+quote = "You can get the number of bits of width in an MInt using `bitwidthMInt`."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2906 (K 7.1.337)"
+quote = "syntax {Width} Int ::= bitwidthMInt(MInt{Width})   [function, total, hook(MINT.bitwidth)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2878-2882 (K 7.1.337)"
+quote = '''The syntax of machine integers in K is the same as arbitrary-precision integers
+(i.e., an optional sign followed by a sequence of digits) except that machine
+integers always end in a suffix `pN` where `N` is an integer indicating the
+width in bits of the integer. The `MInt` sort is parametric, and this is
+reflected in the literals. For example, the sort of `0p8` is `MInt{8}`.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2886-2888 (K 7.1.337)"
+quote = '''/*@\section{Description} The MInt implements machine integers of arbitrary
+   * bit width represented in 2's complement. */
+  syntax {Width} MInt{Width} [hook(MINT.MInt)]'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2890-2891 (K 7.1.337)"
+quote = '''/*@ Machine integer of bit width and value. */
+  syntax {Width} MInt{Width} ::= r"[\\+\\-]?[0-9]+[pP][0-9]+" [token, prec(2), hook(MINT.literal)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2911-2915 (K 7.1.337)"
+quote = '''You can convert from an `MInt` to an `Int` using the `MInt2Signed` and
+`MInt2Unsigned` functions. an `MInt` does not have a sign; its sign is instead
+reflected in how operators interpret its value either as a signed integer or as
+an unsigned integer.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-551 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments. It can be added to a production with the `function` attribute to indicate to the symbolic reasoning engine that a given symbol is a *total function*, that is it has *exactly* one return value for every possible input."

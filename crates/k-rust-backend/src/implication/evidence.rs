@@ -16,7 +16,7 @@ use crate::{
     rewrite::{Pattern, Truth, predicates_truth},
     rule::Predicate,
     simplify::normalize_predicate,
-    smt::{Exactness, Satisfiability, SmtSolver, Validity, translation_exactness},
+    smt::{Exactness, Satisfiability, SmtSolver, Validity, translation_exactness_in},
     stop::Stoppable,
     substitution::Substitution,
     term::{Term, TermKind},
@@ -38,7 +38,7 @@ impl Instance {
     /// The exception is a conjunction of terms, which denotes a value only where both sides
     /// agree; such a term is not shown to have an instance. The remaining predicates must be
     /// true syntactically, or satisfiable by a solver `Sat` on a query whose translation is exact
-    /// (`smt::translation_exactness`): an approximate `Sat` may come from an SMT model that is no
+    /// (`smt::translation_exactness_in`, over the solver's definition): an approximate `Sat` may come from an SMT model that is no
     /// K valuation.
     ///
     /// A pattern with a free variable denotes the union, over every value of the variable's
@@ -84,7 +84,7 @@ impl Instance {
             return Ok(None);
         }
         let shown = predicates_truth(&query) == Truth::True
-            || (translation_exactness(&query) == Exactness::Exact
+            || (translation_exactness_in(definition, &query) == Exactness::Exact
                 && matches!(
                     solver.is_sat(&query, &Substitution::new())?,
                     Ok(Satisfiability::Sat)

@@ -223,7 +223,10 @@ endmodule
         let mut assembler =
             ConfigurationAssembler::new(&grammar, main, main, &artifacts.configuration_variables);
         assembler.program(&Sort::new("Pgm"), program).unwrap();
-        (artifacts.definition_kore, assembler.finish().unwrap())
+        (
+            artifacts.definition_kore,
+            assembler.finish().unwrap().pattern,
+        )
     }
 
     pub(super) fn backend(kore: &str) -> Backend {

@@ -361,7 +361,7 @@ impl Compiled {
         }
         assembler
             .bind_stream_defaults(false, false, || Ok::<_, ConfigurationError>(b"\n".to_vec()))?;
-        assembler.finish()
+        assembler.finish().map(|start| start.pattern)
     }
 
     /// The initial configuration of the fixture's program `file`, unchanged.

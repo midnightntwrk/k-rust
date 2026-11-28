@@ -277,6 +277,11 @@ pub enum UndecidedReason {
     /// two injections from sorts neither of which is below the other, whose having a common
     /// subsort depends on a sort variable.
     OpenSorts(Term, Term),
+    /// The match rests on what a hookless literal denotes (kk:t440-hookless-token-dv), and the
+    /// work took no reading of it: it fails only at two literals of different texts (sentence
+    /// (a)), or it binds a variable twice to one term holding such a literal (at most one
+    /// element), and the scope stopped there or withholds the point (`crate::hookless`).
+    HooklessLiteral,
     /// The match needs a fact of a symbol that no sentence of the definition states: the named
     /// silence [`Silence::UNSTATED_SYMBOL_FACT`] ([`MissingFact::silence`]). The theory decides
     /// neither the fact nor its negation, so the match is neither established nor refuted.
@@ -478,6 +483,11 @@ pub struct SortGraph {
     heads_below: BTreeMap<Name, BTreeSet<Name>>,
     /// `below` as bit rows over dense indices, rebuilt whenever `below` changes.
     dense: DenseBelow,
+    /// The builtin-named sorts (`SortInt`, `SortBool`, `SortString`, `SortBytes`, `SortFloat`)
+    /// the definition gives their builtins' kinds by their hooks, each with that kind
+    /// (`BackendDefinition::reads_as`); empty for a graph built without a definition, which
+    /// hooks nothing.
+    builtin_readings: Vec<(Sort, crate::term::DomainKind)>,
     /// The pairs `(C, Y)` of a cell collection's instance sort and its sort, at which the
     /// registry row `cell-below-its-collection` (decided `one-cell-collection`) makes `inj{C, Y}(c)`
     /// the collection of the one instance `c` ([`SortGraph::meets_cell_collection`]).
@@ -602,8 +612,28 @@ impl SortGraph {
             constructors,
             heads_below,
             dense,
+            builtin_readings: Vec::new(),
             cell_collections: BTreeSet::new(),
         }
+    }
+
+    /// This graph, with `readings` the builtin-named sorts its definition hooks
+    /// ([`Self::reads_as`]).
+    pub(crate) fn with_builtin_readings(
+        mut self,
+        readings: impl IntoIterator<Item = (Sort, crate::term::DomainKind)>,
+    ) -> Self {
+        self.builtin_readings = readings.into_iter().collect();
+        self
+    }
+
+    /// `BackendDefinition::reads_as` of the graph's definition: whether the builtin readers may
+    /// read the domain values of `sort` as values of `kind`, which holds only of the sort named
+    /// for that builtin declared with its hook (kk:t405-hook-attribute D).
+    pub(crate) fn reads_as(&self, sort: &Sort, kind: crate::term::DomainKind) -> bool {
+        self.builtin_readings
+            .iter()
+            .any(|(read, read_kind)| read == sort && *read_kind == kind)
     }
 
     /// Records that `collection` is the sort of a cell collection whose instance sort is
@@ -1499,6 +1529,14 @@ struct Matcher<'a> {
     /// Algebraic function decomposition gives a sufficient instance only. Its bindings must
     /// not justify refutation elsewhere in this problem or escape an unresolved match.
     tentative_arguments: bool,
+    /// The first pair the matcher refuted only at hookless literals of different texts, which
+    /// refutes the problem under kk:t440-hookless-token-dv's sentence (a) alone. Matching goes on
+    /// past it, as a refutation of another pair refutes the problem in every reading
+    /// ([`crate::hookless`]).
+    hookless_clash: Option<FailReason>,
+    /// Whether a variable was bound twice to one term holding a hookless literal: both bindings
+    /// name one element only where the literal denotes at most one.
+    hookless_shared: bool,
     /// Whether a pair of applications of one non-free symbol ([`Matcher::instance_application`])
     /// is compared by its arguments as an instance only, its bindings sufficient
     /// ([`Bindings::Sufficient`]): set on the second run of [`match_terms_reporting_bindings`].
@@ -1644,6 +1682,8 @@ impl<'a> Matcher<'a> {
             map_queue: VecDeque::new(),
             indeterminate: Vec::new(),
             undecided: None,
+            hookless_clash: None,
+            hookless_shared: false,
             tentative_arguments: false,
             instance_arm: false,
             instance_candidate: false,
@@ -1724,6 +1764,28 @@ impl<'a> Matcher<'a> {
                 return tentative();
             }
             return (MatchResult::Failed(reason), Bindings::Forced);
+        }
+        // A refutation only at hookless literals, or a success that binds a variable twice to a
+        // term holding one, rests on kk:t440-hookless-token-dv: answered here, after every other
+        // pair had its chance to refute the problem in every reading.
+        if let Some(reason) = self.hookless_clash.take() {
+            if self.tentative_arguments {
+                return tentative();
+            }
+            return match crate::hookless::decides() {
+                Some(_) => (MatchResult::Failed(reason), Bindings::Forced),
+                None => (
+                    MatchResult::Undecided(UndecidedReason::HooklessLiteral),
+                    Bindings::Forced,
+                ),
+            };
+        }
+        if self.hookless_shared && self.undecided.is_none() && crate::hookless::decides().is_none()
+        {
+            return (
+                MatchResult::Undecided(UndecidedReason::HooklessLiteral),
+                Bindings::Forced,
+            );
         }
         if let Some(reason) = self.undecided {
             return (MatchResult::Undecided(reason), Bindings::Forced);
@@ -1847,8 +1909,26 @@ impl<'a> Matcher<'a> {
             self.enqueue(pattern, right.clone());
             return Ok(());
         }
-        if let Some((pattern, subject)) = self.resolve_overloads(&pattern, &subject) {
-            self.enqueue(pattern, subject);
+        if let Some((lifted_pattern, lifted_subject)) = self.resolve_overloads(&pattern, &subject) {
+            // The lift is the overload equations' own statement, so a match of the lifted pair is
+            // one in every reading. Its refutation separates two productions of the family at the
+            // arguments the subject reduces to, which the more specific side does not cover
+            // (kk:t407-overload-uncovered): it is made only where the family's reading separates
+            // them, and the pair is left undecided elsewhere. Past a tentative decomposition a
+            // refutation refutes nothing ([`Matcher::tentative_arguments`]), so no answer rests
+            // on the separation and the reading is not consulted.
+            if let Some(meet_closed) = ruled_overload_family(&[&pattern, &subject])
+                && let Some(reason) = self.refutes_lifted(&lifted_pattern, &lifted_subject)
+            {
+                return if !self.tentative_arguments
+                    && crate::open_point::separates_overload_family(meet_closed)
+                {
+                    Err(reason)
+                } else {
+                    self.defer(pattern, subject)
+                };
+            }
+            self.enqueue(lifted_pattern, lifted_subject);
             return Ok(());
         }
         if let TermKind::Variable(variable) = pattern.kind() {
@@ -1903,7 +1983,17 @@ impl<'a> Matcher<'a> {
                 },
             ) => {
                 if pattern_value != subject_value {
-                    Err(FailReason::DifferentValues(pattern, subject))
+                    // Hookless literals of different texts are apart only under sentence (a)
+                    // of kk:t440-hookless-token-dv, unless their sorts already are.
+                    if (pattern.holds_hookless_literal() || subject.holds_hookless_literal())
+                        && sort_relation(pattern_sort, subject_sort) != SortRelation::Distinct
+                    {
+                        self.hookless_clash
+                            .get_or_insert(FailReason::DifferentValues(pattern, subject));
+                        Ok(())
+                    } else {
+                        Err(FailReason::DifferentValues(pattern, subject))
+                    }
                 } else {
                     match sort_relation(pattern_sort, subject_sort) {
                         SortRelation::Equal => Ok(()),
@@ -2071,6 +2161,12 @@ impl<'a> Matcher<'a> {
             }
             (_, _) if self.can_narrow_overload(&pattern, &subject) => self.defer(pattern, subject),
             _ => match policy {
+                // Separating an application of an overloaded production from another root is
+                // `overload-equal`'s distinctness at uncovered arguments
+                // (kk:t407-overload-uncovered), made only where the family's reading separates them.
+                RootPolicy::Refute(_) if !self.separates_overloaded_roots(&pattern, &subject) => {
+                    self.defer(pattern, subject)
+                }
                 RootPolicy::Refute(clash) => Err(FailReason::DifferentSymbols(
                     clash.between(pattern, subject),
                 )),
@@ -2584,6 +2680,42 @@ impl<'a> Matcher<'a> {
         Some((pattern, subject))
     }
 
+    /// [`crate::open_point::separates_overloaded`] for a pair this matcher meets: past a
+    /// tentative decomposition a refutation refutes nothing ([`Matcher::tentative_arguments`]),
+    /// so no answer rests on separating an overloaded production there, and the reading is not
+    /// consulted: the pair is left undecided, and nothing is recorded or stopped at.
+    fn separates_overloaded_roots(&self, left: &Term, right: &Term) -> bool {
+        match ruled_overload_family(&[left, right]) {
+            None => true,
+            Some(_) if self.tentative_arguments => false,
+            Some(meet_closed) => crate::open_point::separates_overload_family(meet_closed),
+        }
+    }
+
+    /// The refutation of the lifted pair ([`Matcher::resolve_overloads`]) taken on its own, with
+    /// this matcher's mode and evidence and none of its bindings; `None` where it matches, is
+    /// undecided, or fails only past a tentative decomposition. A refutation the lifted pair meets
+    /// once the other pairs' bindings apply is not this one.
+    fn refutes_lifted(&self, pattern: &Term, subject: &Term) -> Option<FailReason> {
+        let mut nested = Matcher::new(
+            self.mode,
+            self.sorts,
+            self.definition,
+            [(pattern.clone(), subject.clone())],
+        );
+        nested.normal_forms.settled = self.normal_forms.settled;
+        nested
+            .normal_forms
+            .given
+            .0
+            .clone_from(&self.normal_forms.given.0);
+        nested.unread_frames = self.unread_frames;
+        match nested.run() {
+            Err(reason) if !nested.tentative_arguments => Some(reason),
+            Err(_) | Ok(()) => None,
+        }
+    }
+
     /// Whether some production of the overload family of `pattern`'s head may build a value of
     /// the sort of the variable `subject` injects, so that the pair is left to narrowing rather
     /// than refuted by its roots. A subsort question that depends on a sort variable may have a
@@ -2787,10 +2919,15 @@ impl<'a> Matcher<'a> {
         for (key, value) in pattern_entries_written.iter() {
             pattern_entries.push((self.unalias(key, true)?, value.clone()));
         }
-        check_duplicate_keys(&definition, &pattern_entries, &pattern_rest)?;
+        if let Err(reason) = check_duplicate_keys(&definition, &pattern_entries, &pattern_rest) {
+            return self.repeated_key(reason);
+        }
         let subject_binds_each_key_once = binds_each_key_once(subject);
-        if !subject_binds_each_key_once {
-            check_stored_duplicate_keys(&definition, subject_entries, &subject_rest)?;
+        if !subject_binds_each_key_once
+            && let Err(reason) =
+                check_stored_duplicate_keys(&definition, subject_entries, &subject_rest)
+        {
+            return self.repeated_key(reason);
         }
 
         // More pattern entries than subject entries, against a subject without a rest that binds
@@ -2867,6 +3004,11 @@ impl<'a> Matcher<'a> {
             && (subject.attributes().constructor_like
                 || found.others_constructor_like(subject_entries))
         {
+            if self.absent_only_by_hookless(key, subject_entries.iter().map(|(key, _)| key)) {
+                self.hookless_clash
+                    .get_or_insert(FailReason::KeyNotFound(key.clone()));
+                return Ok(());
+            }
             return Err(FailReason::KeyNotFound(key.clone()));
         }
         let CommonKeys {
@@ -2929,8 +3071,12 @@ impl<'a> Matcher<'a> {
                 check_stored_duplicate_elements(&definition, subject_elements, &subject_rest)
             })
         {
+            // The repeat refutes the match where the set's sort makes a repeated element
+            // `\bottom` ([`elements_read_distinct`]), and there only where the repeated element
+            // is one element: at a hookless literal, that rests on sentence (b)
+            // ([`Self::repeated_key`]).
             if elements_read_distinct(&definition) {
-                return Err(repeat);
+                return self.repeated_key(repeat);
             }
             // The collection solver claims no solution for a set holding an element twice
             // (`collections::solve_set_pair`): the pair stays undecided.
@@ -3037,6 +3183,11 @@ impl<'a> Matcher<'a> {
             .find(|element| element.attributes().constructor_like)
         {
             if subject_rest.is_none() && found.others_constructor_like(subject_elements) {
+                if self.absent_only_by_hookless(element, subject_elements.iter()) {
+                    self.hookless_clash
+                        .get_or_insert(FailReason::KeyNotFound(element.clone()));
+                    return Ok(());
+                }
                 return Err(FailReason::KeyNotFound(element.clone()));
             }
             let subject_only = found.subject_only(subject_elements);
@@ -3305,11 +3456,44 @@ impl<'a> Matcher<'a> {
         }
     }
 
+    /// The refutation `reason` of a collection pair by a repeated key or element
+    /// (`FailReason::DuplicateKeys`). A repeated key holding a hookless literal makes the
+    /// collection `\bottom` only where the literal denotes at most one element
+    /// (kk:t440-hookless-token-dv, sentence (b)): the refutation is kept for the end of the match,
+    /// which reads the point, and the pair is not matched further.
+    fn repeated_key(&mut self, reason: FailReason) -> Result<(), FailReason> {
+        if let FailReason::DuplicateKeys(key, _) = &reason
+            && key.holds_hookless_literal()
+        {
+            self.hookless_clash.get_or_insert(reason);
+            return Ok(());
+        }
+        Err(reason)
+    }
+
+    /// Whether the constructor-like `key`, which none of the constructor-like `keys` is
+    /// syntactically, is apart from some of them only at hookless literals: its absence then
+    /// rests on sentence (a) of kk:t440-hookless-token-dv.
+    fn absent_only_by_hookless<'k>(
+        &self,
+        key: &Term,
+        mut keys: impl Iterator<Item = &'k Term>,
+    ) -> bool {
+        key.holds_hookless_literal()
+            && keys.any(|other| {
+                other.holds_hookless_literal()
+                    && crate::definedness::terms_apart_reading_free(Some(self.sorts), key, other)
+                        .is_none()
+            })
+    }
+
     fn bind(&mut self, variable: Variable, term: Term) -> Result<(), FailReason> {
         if let Some(old) = self.substitution.get(&variable) {
             if *old == term {
                 // The variable binds one element at both places only where the term denotes at
-                // most one ([`MissingFact::OneValue`]).
+                // most one: where its literals do ([`crate::hookless`]), and where each plain
+                // application in it has at most one value ([`MissingFact::OneValue`]).
+                self.hookless_shared |= term.holds_hookless_literal();
                 return match missing_one_value(&term) {
                     Some(fact) => self.undecided(UndecidedReason::UnstatedFact(fact)),
                     None => Ok(()),
@@ -3317,6 +3501,14 @@ impl<'a> Matcher<'a> {
             }
             let old = old.clone();
             if old.attributes().constructor_like && term.attributes().constructor_like {
+                if (old.holds_hookless_literal() || term.holds_hookless_literal())
+                    && crate::definedness::terms_apart_reading_free(Some(self.sorts), &old, &term)
+                        .is_none()
+                {
+                    self.hookless_clash
+                        .get_or_insert(FailReason::VariableConflict(variable, old, term));
+                    return Ok(());
+                }
                 return Err(FailReason::VariableConflict(variable, old, term));
             }
             return self.defer(old, term);
@@ -4188,6 +4380,11 @@ fn is_collection(kind: &TermKind) -> bool {
         kind,
         TermKind::Map { .. } | TermKind::List { .. } | TermKind::Set { .. }
     )
+}
+
+/// [`crate::open_point::ruled_overload_family`], the one structural test of the row's scope.
+fn ruled_overload_family(terms: &[&Term]) -> Option<bool> {
+    crate::open_point::ruled_overload_family(terms)
 }
 
 fn is_overload_head(definition: Option<&BackendDefinition>, kind: &TermKind) -> bool {

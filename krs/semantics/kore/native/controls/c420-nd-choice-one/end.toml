@@ -1,0 +1,23 @@
+# The end the native kore.k must give the control c420-nd-choice-one (README.md, "Controls"): the
+# module whose theory is read, the end, and the argument for it from the entries' rulings. Written by
+# hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C420-ND-CHOICE-ONE"
+argument = '''
+Node NDHOOKS, increment 1: SET.choice at a set of one member, where every reading agrees.
+The text: N is Int's domain and T Set's, by their sort hooks; cat, it, nil and ch are SET.concat,
+SET.element, SET.unit and SET.choice by their hooks, at the library's signature (t405 [ruling.kore]
+(2): ch at (T) : SortKItem{}, T's element it declared at (SortKItem{})); r and k are constructors.
+No axiom. The start is r(ch(it(k(5)))).
+The values. k(5) is one element (constructor, functional: kk:t397-functional-attribute-alone's
+decided default functional-axiom). it(k(5)) is the set of that one item (domains.md:737).
+The point. choice of a set gives an arbitrarily chosen element of it, the same for the same set
+(domains.md:799-801; kk:t206-collection-order-choice (1), kk:t451-collection-member-order (1)). At
+a set of one member that element is the member: no reading of t206 or t451 bears, since t206's
+open point is the empty set (its (4)) and t451's is a set of two or more (its (2)). So ch(it(k(5)))
+is k(5), and r of it is one value, to which no axiom applies: final (kk:t06-final-configuration).
+The end is the same in every model. The control fails where kore.k does not read SET.choice at
+this signature, or gives a set of one no value or another element.
+'''
+
+[[end]]
+finals = ['''Lblr{}(Lblk{}(\dv{SortN{}}("5")))''']
