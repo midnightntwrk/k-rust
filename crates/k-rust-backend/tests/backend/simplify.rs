@@ -688,6 +688,9 @@ fn path_refuted_anywhere_equation_is_rechecked_under_opposing_assumptions() {
 
 #[test]
 fn ceil_of_distinct_normalized_ground_cells_in_a_set_is_true() {
+    // The cells' values rest on `functional{}()` alone: outside a run the claims withhold
+    // (krust-load-claims-carry-readings); a default run keeps them and records `functional-axiom`.
+    let _run = crate::support::default_run_taking_functional_axiom();
     let definition = ground_cell_set_definition();
     let set = term(
         &definition,
@@ -795,6 +798,8 @@ fn structural_equality_runs_after_anywhere_normalization() {
 
 #[test]
 fn is_k_result_decides_ground_overloads_and_preserves_symbolic_cases() {
+    // As in `ceil_of_distinct_normalized_ground_cells_in_a_set_is_true`.
+    let _run = crate::support::default_run_taking_functional_axiom();
     let definition = ground_overload_definition();
     let true_term = term(&definition, r#"\dv{SortBool{}}("true")"#);
     let false_term = term(&definition, r#"\dv{SortBool{}}("false")"#);

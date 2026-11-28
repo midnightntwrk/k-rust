@@ -15,7 +15,7 @@ use k_rust_backend::substitution::Substitution;
 use k_rust_backend::unification::{UnificationResult, unify_term_pairs};
 use k_rust_kore::kore::parser::parse_definition;
 
-use crate::support::internal_term;
+use crate::support::{FUNCTIONAL_AXIOM, internal_term};
 
 fn load(sentences: &str) -> BackendDefinition {
     let source = format!("[]\nmodule MAIN\n{sentences}\nendmodule []\n");
@@ -453,17 +453,30 @@ fn a_lift_refuted_at_uncovered_arguments_follows_the_family_closure() {
     let closed = overload_family_text(true);
     let subject = internal_term(&closed, UNCOVERED);
     let refuted = run(&closed, UNCOVERED, ReadingMode::Default);
+    // `l`, `r` and `q` are rigid by `functional{}()` alone (kk:t397's `functional-axiom`): the
+    // refutation rests on their roots being values' roots as well as on overload-equal.
     assert!(
         matches!(
             refuted.as_slice(),
             [leaf] if leaf.pattern.term == subject
                 && matches!(leaf.halt_reason, HaltReason::Stuck)
-                && leaf.readings() == [OVERLOAD_EQUAL]
+                && leaf.readings() == [FUNCTIONAL_AXIOM, OVERLOAD_EQUAL]
         ),
         "{refuted:#?}"
     );
+    // The strict run stops at the first point the refutation rests on, `functional-attribute-
+    // meaning`, taking no reading (moved from the overload row, which it no longer reaches).
     let strict = run(&closed, UNCOVERED, ReadingMode::Strict);
-    assert!(open_at_overload_row(&strict, &subject), "{strict:#?}");
+    assert!(
+        matches!(
+            strict.as_slice(),
+            [leaf] if leaf.pattern.term == subject
+                && matches!(&leaf.halt_reason, HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. })
+                    if *point == OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING)
+                && leaf.readings().is_empty()
+        ),
+        "{strict:#?}"
+    );
 
     let open = overload_family_text(false);
     let subject = internal_term(&open, UNCOVERED);
@@ -475,26 +488,48 @@ fn a_lift_refuted_at_uncovered_arguments_follows_the_family_closure() {
             matches!(result, MatchResult::Indeterminate { .. }),
             "{mode:?}: {result:?}"
         );
+        // As in `a_run_at_uncovered_arguments_of_an_open_family_is_open`: the default scope
+        // takes `functional-axiom` to read the roots of `l` and `r` as values' roots, which leaves
+        // the clash to the overload row (moved from no reading); the strict scope's first stop is
+        // that reading's point, taking none (moved from the overload row).
+        let (taken, opened) = match mode {
+            ReadingMode::Default => (
+                vec![FUNCTIONAL_AXIOM],
+                OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS,
+            ),
+            _ => (Vec::new(), OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING),
+        };
         assert_eq!(
             (scope.readings(), scope.opened()),
-            (Vec::new(), Some(OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS)),
+            (taken, Some(opened)),
             "{mode:?}"
         );
     }
 
     let done = internal_term(&open, "done{}()");
-    for mode in [ReadingMode::Default, ReadingMode::Strict] {
-        let lifted = run(&open, MEET, mode);
-        assert!(
-            matches!(
-                lifted.as_slice(),
-                [leaf] if leaf.pattern.term == done
-                    && matches!(leaf.halt_reason, HaltReason::Stuck)
-                    && leaf.readings().is_empty()
-            ),
-            "{mode:?}: {lifted:#?}"
-        );
-    }
+    // The rule's root `l(X, E)` is read as a value's root against `r(...)` only because `l` is
+    // rigid, by `functional{}()` alone: the default run takes `functional-axiom` for it (moved
+    // from no reading), and the strict run stops there, taking none.
+    let lifted = run(&open, MEET, ReadingMode::Default);
+    assert!(
+        matches!(
+            lifted.as_slice(),
+            [leaf] if leaf.pattern.term == done
+                && matches!(leaf.halt_reason, HaltReason::Stuck)
+                && leaf.readings() == [FUNCTIONAL_AXIOM]
+        ),
+        "Default: {lifted:#?}"
+    );
+    let lifted = run(&open, MEET, ReadingMode::Strict);
+    assert!(
+        matches!(
+            lifted.as_slice(),
+            [leaf] if matches!(&leaf.halt_reason, HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. })
+                    if *point == OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING)
+                && leaf.readings().is_empty()
+        ),
+        "Strict: {lifted:#?}"
+    );
 }
 
 /// The matcher's `Clash::OverloadFamily` refutation follows the same split: the left side
@@ -589,12 +624,14 @@ fn an_overload_separation_under_an_instance_of_a_non_free_head_takes_no_reading(
     let closed = overload_family_text_with(true, WRAPPED);
     let subject = internal_term(&closed, "go{}(r{}(c{}(), one{}()))");
     let refuted = run(&closed, "go{}(r{}(c{}(), one{}()))", ReadingMode::Default);
+    // As in `a_lift_refuted_at_uncovered_arguments_follows_the_family_closure`: the refutation
+    // rests on `functional-axiom` too.
     assert!(
         matches!(
             refuted.as_slice(),
             [leaf] if leaf.pattern.term == subject
                 && matches!(leaf.halt_reason, HaltReason::Stuck)
-                && leaf.readings() == [OVERLOAD_EQUAL]
+                && leaf.readings() == [FUNCTIONAL_AXIOM, OVERLOAD_EQUAL]
         ),
         "{refuted:#?}"
     );
@@ -616,13 +653,21 @@ fn a_run_at_uncovered_arguments_of_an_open_family_is_open() {
     const UNCOVERED: &str = "go{}(r{}(c{}(), one{}()))";
     let open = overload_family_text(false);
     let subject = internal_term(&open, UNCOVERED);
-    for mode in [ReadingMode::Default, ReadingMode::Strict] {
-        let leaves = run(&open, UNCOVERED, mode);
-        assert!(
-            open_at_overload_row(&leaves, &subject),
-            "{mode:?}: {leaves:#?}"
-        );
-    }
+    // `l` and `r` are rigid by `functional{}()` alone: the default run takes kk:t397's
+    // `functional-axiom` to read their roots as values' roots, which is what leaves the clash to
+    // the overload row, so the open leaf records it (moved from no reading).
+    let leaves = run(&open, UNCOVERED, ReadingMode::Default);
+    assert!(
+        matches!(
+            leaves.as_slice(),
+            [leaf] if leaf.pattern.term == subject
+                && matches!(&leaf.halt_reason, HaltReason::Indeterminate(reason) if names_overload_row(reason))
+                && leaf.readings() == [FUNCTIONAL_AXIOM]
+        ),
+        "Default: {leaves:#?}"
+    );
+    let leaves = run(&open, UNCOVERED, ReadingMode::Strict);
+    assert!(open_at_overload_row(&leaves, &subject), "Strict: {leaves:#?}");
 }
 
 /// A `Set` cell collection `<xs>` of `<x>` instances (`x()` and `y()`), with the written subsort
