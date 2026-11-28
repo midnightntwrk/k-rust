@@ -78,7 +78,7 @@ quote = "Attributes are hints to the backend, often collected by the frontend. S
 
 [ruling.kore]
 statement = '''(1) The written sentences. Read in the kompiled text of cases/c16-bool-pattern (its definition.kore in the cache kompiled.toml names; module CASE, each sentence by its 0-based index there, as the binding's KoreDefinition.sentences lists it, which that case's kore.txt numbers one higher, //@ N+1):
- - the definition attribute topCellInitializer{}(LblinitGeneratedTopCell{}()) (line 1), which names a symbol and states nothing else;
+ - the definition attribute topCellInitializer{}(LblinitGeneratedTopCell{}()) (line 1), which names the symbol initGeneratedTopCell and writes nothing else. What it states of the start is the entry's open point ([ruling] (4)): initializer-value reads it as stating that the start is what that symbol's equation writes, counter-unstated as stating nothing. The equations below state the symbols' values under both readings, and none of them names the start;
  - initGeneratedTopCell, from Map to GeneratedTopCell, declared function only (index 59, line 131), with one equation (index 244, lines 824-839): at every map Init, initGeneratedTopCell(Init) = <generatedTop>(initKCell(Init), initGeneratedCounterCell());
  - initKCell's one equation (index 245, lines 842-857): initKCell(Init) = <k>(kseq(inj{S,KItem}(project:S(kseq(Map:lookup(Init, inj{KConfigVar,KItem}(\dv{KConfigVar}("$PGM"))), dotk))), dotk));
  - initGeneratedCounterCell, declared function, functional and total (index 58, line 130), with one equation (index 243, lines 810-821): initGeneratedCounterCell() = <generatedCounter>(\dv{SortInt{}}("0"));
