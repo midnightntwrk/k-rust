@@ -1,0 +1,651 @@
+//! `kore::end_form`: the normal form of a conditioned end and the shape of one (SCHEMA.md 2.3,
+//! "The normal form of a conditioned end", k-rust-a8's CONDNF). Each law has a case it rewrites
+//! and a case it leaves alone; every pattern a test normalises is also checked to be a fixed
+//! point of the form (nf ∘ nf = nf), and so is a generated set.
+//!
+//! Patterns are KORE text written here and read with the crate's own parser; the collection laws
+//! are those of `fixtures/canonical-collections.kore`.
+
+use k_rust_kore::kore::ast::{Pattern, Sort, Symbol, Variable, VariableKind};
+use k_rust_kore::kore::canonical::CollectionLaws;
+use k_rust_kore::kore::end_form::{
+    ShapeViolation, ShapeViolationKind, end_shape_violation, normalize_end, normalize_end_pattern,
+};
+use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
+
+fn parsed(text: &str) -> Pattern {
+    parse_pattern(text).unwrap_or_else(|error| panic!("{text}: {error}"))
+}
+
+fn sort(name: &str) -> Sort {
+    Sort::Application {
+        name: name.to_owned(),
+        arguments: Vec::new(),
+    }
+}
+
+fn no_laws() -> CollectionLaws {
+    CollectionLaws::default()
+}
+
+fn collection_laws() -> CollectionLaws {
+    let definition = parse_definition(include_str!("fixtures/canonical-collections.kore")).unwrap();
+    CollectionLaws::of(&definition)
+}
+
+/// `pattern`'s normal form under `laws`, after checking that the normal form is its own.
+fn nf_with(laws: &CollectionLaws, pattern: &Pattern) -> Pattern {
+    let normal = normalize_end_pattern(pattern, laws);
+    assert_eq!(
+        normalize_end_pattern(&normal, laws),
+        normal,
+        "the normal form of {pattern:?} is no fixed point"
+    );
+    normal
+}
+
+fn nf(text: &str) -> Pattern {
+    nf_with(&no_laws(), &parsed(text))
+}
+
+/// `input`'s normal form is `expected`, which is its own normal form.
+fn rewrites(input: &str, expected: &str) {
+    assert_eq!(nf(input), parsed(expected), "{input}");
+    assert_eq!(nf(expected), parsed(expected), "{expected}");
+    assert_ne!(
+        parsed(input),
+        parsed(expected),
+        "{input} is already its normal form"
+    );
+}
+
+/// `input` is its own normal form.
+fn stays(input: &str) {
+    assert_eq!(nf(input), parsed(input), "{input}");
+}
+
+// A1, associativity.
+
+#[test]
+fn a1_flattens_a_nest_of_one_connective_at_its_sort() {
+    rewrites(
+        r"\and{SortS{}}(\and{SortS{}}(Lbla{}(), \not{SortS{}}(Lblb{}())), \not{SortS{}}(Lblc{}()))",
+        r"\and{SortS{}}(Lbla{}(), \not{SortS{}}(Lblb{}()), \not{SortS{}}(Lblc{}()))",
+    );
+    rewrites(
+        r"\or{SortS{}}(Lbla{}(), \or{SortS{}}(Lblb{}(), Lblc{}()))",
+        r"\or{SortS{}}(Lbla{}(), Lblb{}(), Lblc{}())",
+    );
+}
+
+#[test]
+fn a1_does_not_flatten_a_connective_of_another_sort() {
+    stays(r"\and{SortS{}}(Lbla{}(), \and{SortT{}}(Lblb{}(), Lblc{}()))");
+    stays(r"\or{SortS{}}(Lbla{}(), \and{SortS{}}(Lblb{}(), Lblc{}()))");
+}
+
+// N1, negation.
+
+#[test]
+fn n1_removes_a_double_negation_and_negates_top_and_bottom() {
+    rewrites(
+        r"\not{SortS{}}(\not{SortS{}}(\not{SortS{}}(Lbld{}())))",
+        r"\not{SortS{}}(Lbld{}())",
+    );
+    rewrites(r"\not{SortS{}}(\top{SortS{}}())", r"\bottom{SortS{}}()");
+    rewrites(r"\not{SortS{}}(\bottom{SortS{}}())", r"\top{SortS{}}()");
+}
+
+#[test]
+fn n1_needs_one_sort_and_states_no_de_morgan() {
+    stays(r"\not{SortS{}}(\not{SortT{}}(Lbld{}()))");
+    stays(r"\not{SortS{}}(\top{SortT{}}())");
+    stays(r"\not{SortS{}}(\and{SortS{}}(Lbla{}(), Lblb{}()))");
+    stays(r"\not{SortS{}}(\or{SortS{}}(Lbla{}(), Lblb{}()))");
+    // `\not` of a term stays as written.
+    stays(r"\not{SortS{}}(Lbld{}())");
+}
+
+// E1, equality.
+
+#[test]
+fn e1_orders_the_sides_and_makes_a_reflexive_equality_top() {
+    rewrites(
+        r"\equals{SortS{}, SortS{}}(Lblb{}(), Lbla{}())",
+        r"\equals{SortS{}, SortS{}}(Lbla{}(), Lblb{}())",
+    );
+    rewrites(
+        r"\equals{SortS{}, SortT{}}(Lbla{}(), Lbla{}())",
+        r"\top{SortT{}}()",
+    );
+    // c42's first final's condition with its sides swapped (CONDNF-PROPOSAL.md section 10).
+    rewrites(
+        r#"\equals{SortBool{}, SortGeneratedTopCell{}}(\dv{SortBool{}}("true"), Lbleven{}(\dv{SortInt{}}("3")))"#,
+        r#"\equals{SortBool{}, SortGeneratedTopCell{}}(Lbleven{}(\dv{SortInt{}}("3")), \dv{SortBool{}}("true"))"#,
+    );
+}
+
+#[test]
+fn e1_keeps_sides_apart_that_differ_and_reads_no_ceil_for_equals() {
+    stays(r"\equals{SortS{}, SortS{}}(Lbla{}(), Lblb{}())");
+    // Equal keys keep the written order, and `P(X)` against `P(Y)` is no reflexivity.
+    stays(r"\equals{SortS{}, SortS{}}(Lblp{}(Y:SortS{}), Lblp{}(X:SortS{}))");
+    stays(r"\equals{SortS{}, SortS{}}(Lblp{}(X:SortS{}), Lblp{}(Y:SortS{}))");
+    // `\ceil(t)` and `\equals(t, t)` stay apart: no `\ceil` is made `\top`.
+    stays(r"\ceil{SortS{}, SortS{}}(Lbla{}())");
+}
+
+// A2, unit, and A3, annihilator.
+
+#[test]
+fn a2_drops_units_at_the_connectives_sort() {
+    rewrites(
+        r"\and{SortS{}}(Lbla{}(), \top{SortS{}}(), \not{SortS{}}(Lblb{}()))",
+        r"\and{SortS{}}(Lbla{}(), \not{SortS{}}(Lblb{}()))",
+    );
+    rewrites(r"\or{SortS{}}(\bottom{SortS{}}(), Lbla{}())", "Lbla{}()");
+}
+
+#[test]
+fn a2_keeps_a_unit_of_another_sort() {
+    stays(r"\and{SortS{}}(Lbla{}(), \top{SortT{}}())");
+    stays(r"\or{SortS{}}(Lbla{}(), \bottom{SortT{}}())");
+    // `\bottom` is no unit of `\and`, nor `\top` of `\or`: they annihilate (A3).
+}
+
+#[test]
+fn a3_annihilates_at_the_connectives_sort() {
+    rewrites(
+        r"\and{SortS{}}(Lbla{}(), \bottom{SortS{}}())",
+        r"\bottom{SortS{}}()",
+    );
+    rewrites(
+        r"\or{SortS{}}(Lbla{}(), \not{SortS{}}(Lblb{}()), \top{SortS{}}())",
+        r"\top{SortS{}}()",
+    );
+}
+
+#[test]
+fn a3_does_not_annihilate_at_another_sort() {
+    stays(r"\and{SortS{}}(Lbla{}(), \bottom{SortT{}}())");
+    stays(r"\or{SortS{}}(Lbla{}(), \top{SortT{}}())");
+}
+
+// Absorption.
+
+#[test]
+fn absorption_drops_the_ceil_of_a_subterm_of_the_state() {
+    // Depth 0: the state itself.
+    rewrites(
+        r"\and{SortS{}}(Lblf{}(Lblc{}()), \ceil{SortS{}, SortS{}}(Lblf{}(Lblc{}())))",
+        "Lblf{}(Lblc{}())",
+    );
+    // Below depth 0, through applications alone.
+    rewrites(
+        r"\and{SortS{}}(Lblg{}(Lblf{}(Lblc{}()), Lbla{}()), \ceil{SortS{}, SortS{}}(Lblc{}()), \not{SortS{}}(Lbld{}()))",
+        r"\and{SortS{}}(Lblg{}(Lblf{}(Lblc{}()), Lbla{}()), \not{SortS{}}(Lbld{}()))",
+    );
+    // c11's end, shortened (CONDNF-PROPOSAL.md section 10): absorption was ruled in, so the
+    // residual's written definedness goes and the end is its bare state.
+    rewrites(
+        r#"\and{SortGeneratedTopCell{}}(Lbltop{}(Lblb{}(Lblhalf{}(\dv{SortInt{}}("3")))), \ceil{SortInt{}, SortGeneratedTopCell{}}(Lblhalf{}(\dv{SortInt{}}("3"))))"#,
+        r#"Lbltop{}(Lblb{}(Lblhalf{}(\dv{SortInt{}}("3"))))"#,
+    );
+}
+
+#[test]
+fn absorption_reads_only_the_ceil_of_a_subterm_under_applications() {
+    // Not a subterm of the state.
+    stays(r"\and{SortS{}}(Lblg{}(Lblc{}()), \ceil{SortS{}, SortS{}}(Lbld{}()))");
+    // `\not` of the `\ceil` is not read.
+    stays(r"\and{SortS{}}(Lblg{}(Lblc{}()), \not{SortS{}}(\ceil{SortS{}, SortS{}}(Lblc{}())))");
+    // A `\ceil` of a pattern that contains the state.
+    stays(r"\and{SortS{}}(Lblc{}(), \ceil{SortS{}, SortS{}}(Lblg{}(Lblc{}())))");
+    // t found under a connective: the operand is no term.
+    stays(
+        r"\and{SortS{}}(Lblg{}(\or{SortS{}}(Lblc{}(), Lbld{}())), \ceil{SortS{}, SortS{}}(Lblc{}()))",
+    );
+    // A `\ceil` whose result sort is not the `\and`'s.
+    stays(r"\and{SortS{}}(Lblc{}(), \ceil{SortS{}, SortT{}}(Lblc{}()))");
+}
+
+// A4, order.
+
+#[test]
+fn a4_orders_operands_state_first_then_not_ceil_equals_and_a_dv_last() {
+    rewrites(
+        r"\and{SortS{}}(\not{SortS{}}(Lbld{}()), Lblf{}(Lblc{}()))",
+        r"\and{SortS{}}(Lblf{}(Lblc{}()), \not{SortS{}}(Lbld{}()))",
+    );
+    rewrites(
+        r#"\and{SortInt{}}(\equals{SortS{}, SortInt{}}(Lbla{}(), Lblb{}()), \dv{SortInt{}}("1"), \ceil{SortS{}, SortInt{}}(Lblc{}()), \not{SortInt{}}(Lbld{}()))"#,
+        r#"\and{SortInt{}}(\not{SortInt{}}(Lbld{}()), \ceil{SortS{}, SortInt{}}(Lblc{}()), \equals{SortS{}, SortInt{}}(Lbla{}(), Lblb{}()), \dv{SortInt{}}("1"))"#,
+    );
+}
+
+#[test]
+fn a4_keys_on_variables_renamed_by_first_occurrence() {
+    // By name `g(X, b)` sorts first; renamed, the keys are `g(V0, a)` and `g(V0, b)`.
+    rewrites(
+        r"\or{SortS{}}(Lblg{}(X:SortS{}, Lblb{}()), Lblg{}(Y:SortS{}, Lbla{}()))",
+        r"\or{SortS{}}(Lblg{}(Y:SortS{}, Lbla{}()), Lblg{}(X:SortS{}, Lblb{}()))",
+    );
+    // One key: the written order stays, either way round.
+    stays(r"\or{SortS{}}(Lblp{}(Y:SortS{}), Lblp{}(X:SortS{}))");
+    stays(r"\or{SortS{}}(Lblp{}(X:SortS{}), Lblp{}(Y:SortS{}))");
+}
+
+// A5, idempotence.
+
+#[test]
+fn a5_drops_an_exact_repeat_of_an_earlier_operand() {
+    rewrites(
+        r"\and{SortS{}}(Lblf{}(Lblc{}()), \not{SortS{}}(Lbld{}()), \not{SortS{}}(Lbld{}()))",
+        r"\and{SortS{}}(Lblf{}(Lblc{}()), \not{SortS{}}(Lbld{}()))",
+    );
+    // Not adjacent: `P(X)` and `P(Y)` share a key and keep their order.
+    rewrites(
+        r"\or{SortS{}}(Lblp{}(X:SortS{}), Lblp{}(Y:SortS{}), Lblp{}(X:SortS{}))",
+        r"\or{SortS{}}(Lblp{}(X:SortS{}), Lblp{}(Y:SortS{}))",
+    );
+}
+
+#[test]
+fn a5_keeps_operands_that_differ_in_variable_names() {
+    stays(r"\and{SortS{}}(Lblp{}(X:SortS{}), Lblp{}(Y:SortS{}))");
+}
+
+#[test]
+fn a5_never_merges_collection_operands() {
+    let laws = collection_laws();
+    let item = r#"LblSetItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1")))"#;
+    let twice = parsed(&format!("Lbl'Unds'Set'Unds'{{}}({item}, {item})"));
+    assert_eq!(nf_with(&laws, &twice), twice);
+}
+
+// A6, arity.
+
+#[test]
+fn a6_collapses_empty_and_single_connectives() {
+    rewrites(r"\and{SortS{}}()", r"\top{SortS{}}()");
+    rewrites(r"\or{SortS{}}()", r"\bottom{SortS{}}()");
+    rewrites(r"\and{SortS{}}(Lbla{}())", "Lbla{}()");
+    rewrites(
+        r"\or{SortS{}}(\not{SortS{}}(Lbla{}()))",
+        r"\not{SortS{}}(Lbla{}())",
+    );
+    // A connective emptied by A2 is its unit.
+    rewrites(
+        r"\and{SortS{}}(\top{SortS{}}(), \top{SortS{}}())",
+        r"\top{SortS{}}()",
+    );
+}
+
+#[test]
+fn a6_keeps_connectives_of_two_operands() {
+    stays(r"\and{SortS{}}(Lbla{}(), \not{SortS{}}(Lblb{}()))");
+}
+
+// C, the collection laws, read before every other law.
+
+fn set_item(n: u32) -> String {
+    format!(r#"LblSetItem{{}}(inj{{SortInt{{}}, SortKItem{{}}}}(\dv{{SortInt{{}}}}("{n}")))"#)
+}
+
+fn set(first: u32, second: u32) -> String {
+    format!(
+        "Lbl'Unds'Set'Unds'{{}}({}, {})",
+        set_item(first),
+        set_item(second)
+    )
+}
+
+#[test]
+fn c_orders_a_set_and_the_other_laws_read_its_form() {
+    let laws = collection_laws();
+    let nf = |text: &str| nf_with(&laws, &parsed(text));
+    assert_eq!(nf(&set(2, 1)), nf(&set(1, 2)));
+    assert_eq!(nf(&set(1, 2)), parsed(&set(1, 2)));
+    // Without the definition's hooks the concatenation is a plain symbol, and has no law.
+    let no_set = no_laws();
+    assert_eq!(nf_with(&no_set, &parsed(&set(2, 1))), parsed(&set(2, 1)));
+    // E1 on two spellings of one set.
+    assert_eq!(
+        nf(&format!(
+            r"\equals{{SortSet{{}}, SortS{{}}}}({}, {})",
+            set(2, 1),
+            set(1, 2)
+        )),
+        parsed(r"\top{SortS{}}()")
+    );
+    // Absorption of a `\ceil` of the state, spelled in another order.
+    assert_eq!(
+        nf(&format!(
+            r"\and{{SortSet{{}}}}({}, \ceil{{SortSet{{}}, SortSet{{}}}}({}))",
+            set(2, 1),
+            set(1, 2)
+        )),
+        parsed(&set(1, 2))
+    );
+    // A5 merges two spellings of one set as operands of `\and`.
+    assert_eq!(
+        nf(&format!(
+            r"\and{{SortSet{{}}}}({}, {})",
+            set(2, 1),
+            set(1, 2)
+        )),
+        parsed(&set(1, 2))
+    );
+    // A nest exposed by A6 is flattened and ordered with the nest around it.
+    let exposed = format!(
+        r"Lbl'Unds'Set'Unds'{{}}(\and{{SortSet{{}}}}({}), {})",
+        set(3, 2),
+        set_item(1)
+    );
+    let expected = format!("Lbl'Unds'Set'Unds'{{}}({}, {})", set_item(1), set(2, 3));
+    assert_eq!(nf(&exposed), parsed(&expected));
+}
+
+// The examples of SCHEMA.md 2.3 and CONDNF-PROPOSAL.md section 10.
+
+const T423_FIRST: &str = r"\and{SortS{}}(Lblb{}(), \not{SortS{}}(Lbla{}()))";
+const T423_SECOND: &str =
+    r"\and{SortS{}}(Lblc{}(), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lbla{}(), Lblb{}())))";
+const C13: &str = r"\and{SortS{}}(Lblf{}(Lblc{}()), \not{SortS{}}(Lbld{}()))";
+
+#[test]
+fn the_written_ends_are_fixed_points() {
+    for end in [T423_FIRST, T423_SECOND, C13] {
+        stays(end);
+    }
+    let finals = [parsed(T423_FIRST), parsed(T423_SECOND)];
+    assert_eq!(end_shape_violation(&sort("SortS"), &finals), None);
+}
+
+#[test]
+fn spellings_the_laws_identify() {
+    // t423's second final with its inner `\and` in the other order (A4 inside `\ceil`).
+    rewrites(
+        r"\and{SortS{}}(Lblc{}(), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblb{}(), Lbla{}())))",
+        T423_SECOND,
+    );
+    rewrites(
+        r"\and{SortS{}}(\and{SortS{}}(Lblf{}(Lblc{}()), \top{SortS{}}()), \not{SortS{}}(Lbld{}()))",
+        C13,
+    );
+    rewrites(
+        r"\and{SortS{}}(Lblf{}(Lblc{}()), \not{SortS{}}(\not{SortS{}}(\not{SortS{}}(Lbld{}()))))",
+        C13,
+    );
+    rewrites(
+        r"\and{SortS{}}(Lblb{}(), \equals{SortS{}, SortS{}}(Lbla{}(), Lbla{}()))",
+        "Lblb{}()",
+    );
+}
+
+#[test]
+fn spellings_that_stay_apart() {
+    // Equal only under t423's one-element axioms.
+    assert_ne!(
+        nf(r"\and{SortS{}}(Lblc{}(), \equals{SortS{}, SortS{}}(Lbla{}(), Lblb{}()))"),
+        nf(T423_SECOND)
+    );
+    // Equal only where f(c) has at most one element and d exactly one.
+    assert_ne!(
+        nf(
+            r"\and{SortS{}}(Lblf{}(Lblc{}()), \not{SortS{}}(\equals{SortS{}, SortS{}}(Lblf{}(Lblc{}()), Lbld{}())))"
+        ),
+        nf(C13)
+    );
+    // No distribution of a condition over `\or`.
+    stays(
+        r"\and{SortS{}}(Lblt{}(), \or{SortS{}}(\ceil{SortS{}, SortS{}}(Lbla{}()), \ceil{SortS{}, SortS{}}(Lblb{}())))",
+    );
+}
+
+// The list stage.
+
+fn end(texts: &[&str]) -> Vec<Pattern> {
+    let finals: Vec<Pattern> = texts.iter().map(|text| parsed(text)).collect();
+    let normal = normalize_end(&sort("SortS"), &finals, &no_laws());
+    assert_eq!(
+        normalize_end(&sort("SortS"), &normal, &no_laws()),
+        normal,
+        "the normal form of {texts:?} is no fixed point"
+    );
+    normal
+}
+
+#[test]
+fn the_list_splits_a_disjunction_into_finals() {
+    assert_eq!(
+        end(&[r"\or{SortS{}}(Lblp{}(), Lblq{}())"]),
+        end(&["Lblp{}()", "Lblq{}()"])
+    );
+    // An `\or` at another sort is not split.
+    assert_eq!(end(&[r"\or{SortT{}}(Lblp{}(), Lblq{}())"]).len(), 1);
+}
+
+#[test]
+fn the_list_drops_bottom_and_merges_duplicates() {
+    assert_eq!(
+        end(&["Lblp{}()", r"\bottom{SortS{}}()"]),
+        end(&["Lblp{}()"])
+    );
+    assert_eq!(end(&["Lblp{}()", "Lblp{}()"]), end(&["Lblp{}()"]));
+    // Duplicates after their normal form.
+    assert_eq!(
+        end(&[
+            C13,
+            r"\and{SortS{}}(\not{SortS{}}(Lbld{}()), Lblf{}(Lblc{}()))"
+        ]),
+        end(&[C13])
+    );
+    // A `\bottom` of another sort is kept.
+    assert_eq!(end(&["Lblp{}()", r"\bottom{SortT{}}()"]).len(), 2);
+    assert_eq!(end(&[r"\bottom{SortS{}}()"]), Vec::<Pattern>::new());
+}
+
+#[test]
+fn the_list_order_does_not_count() {
+    assert_eq!(
+        end(&["Lblq{}()", "Lblp{}()"]),
+        end(&["Lblp{}()", "Lblq{}()"])
+    );
+    assert_eq!(
+        end(&["Lblp{}(Y:SortS{})", "Lblp{}(X:SortS{})"]),
+        end(&["Lblp{}(X:SortS{})", "Lblp{}(Y:SortS{})"])
+    );
+}
+
+// The shape check.
+
+fn shape(texts: &[&str]) -> Option<ShapeViolation> {
+    let finals: Vec<Pattern> = texts.iter().map(|text| parsed(text)).collect();
+    end_shape_violation(&sort("SortS"), &finals)
+}
+
+fn kind(texts: &[&str]) -> Option<ShapeViolationKind> {
+    shape(texts).map(|violation| violation.kind)
+}
+
+#[test]
+fn shapes_that_hold() {
+    assert_eq!(
+        kind(&["Lblp{}()", "X:SortS{}", r#"\dv{SortS{}}("1")"#]),
+        None
+    );
+    assert_eq!(kind(&[T423_FIRST, T423_SECOND, C13]), None);
+    // A `\dv` state after its conditions: classified by kind, not position.
+    assert_eq!(
+        kind(&[r#"\and{SortS{}}(\not{SortS{}}(Lbld{}()), \dv{SortS{}}("1"))"#]),
+        None
+    );
+    // An `\or` of predicates is a condition.
+    assert_eq!(
+        kind(&[
+            r"\and{SortS{}}(Lblt{}(), \or{SortS{}}(\ceil{SortS{}, SortS{}}(Lbla{}()), \not{SortS{}}(\equals{SortS{}, SortS{}}(Lbla{}(), Lblb{}()))))"
+        ]),
+        None
+    );
+}
+
+#[test]
+fn shapes_that_fail() {
+    assert_eq!(
+        shape(&["Lblp{}()", r"\bottom{SortS{}}()"]),
+        Some(ShapeViolation {
+            index: 1,
+            kind: ShapeViolationKind::Bottom
+        })
+    );
+    assert_eq!(
+        kind(&[r"\or{SortS{}}(Lblp{}(), Lblq{}())"]),
+        Some(ShapeViolationKind::Disjunction)
+    );
+    assert_eq!(
+        kind(&[r"\exists{SortS{}}(X:SortS{}, Lblp{}(X:SortS{}))"]),
+        Some(ShapeViolationKind::NotTermOrConjunction)
+    );
+    assert_eq!(
+        kind(&[r"\ceil{SortS{}, SortS{}}(Lbla{}())"]),
+        Some(ShapeViolationKind::NotTermOrConjunction)
+    );
+    assert_eq!(
+        kind(&[r"\and{SortT{}}(Lblp{}(), \not{SortT{}}(Lbla{}()))"]),
+        Some(ShapeViolationKind::ConjunctionSort {
+            found: sort("SortT")
+        })
+    );
+    assert_eq!(
+        kind(&[r"\and{SortS{}}(\not{SortS{}}(Lbla{}()), \ceil{SortS{}, SortS{}}(Lblb{}()))"]),
+        Some(ShapeViolationKind::NoState)
+    );
+    assert_eq!(
+        kind(&[r"\and{SortS{}}(Lblp{}(), \not{SortS{}}(Lbla{}()), Lblq{}())"]),
+        Some(ShapeViolationKind::SeveralStates {
+            first: 0,
+            operand: 2
+        })
+    );
+    // An `\or` that holds a term, where the state would stand.
+    assert_eq!(
+        kind(&[
+            r"\and{SortS{}}(Lblp{}(), \or{SortS{}}(Lblq{}(), \ceil{SortS{}, SortS{}}(Lbla{}())))"
+        ]),
+        Some(ShapeViolationKind::NotCondition { operand: 1 })
+    );
+    // `\not` of a pattern that is neither a term nor a predicate.
+    assert_eq!(
+        kind(&[
+            r"\and{SortS{}}(Lblp{}(), \not{SortS{}}(\and{SortS{}}(Lbla{}(), \ceil{SortS{}, SortS{}}(Lblb{}()))))"
+        ]),
+        Some(ShapeViolationKind::NotCondition { operand: 1 })
+    );
+    // The literal reading of "\not{S}(L) of a term L": W1's `\exists` inside the `\not` is no
+    // term (reported as an open point of the ruling's text).
+    assert_eq!(
+        kind(&[
+            r"\and{SortS{}}(Lblp{}(), \not{SortS{}}(\exists{SortS{}}(X:SortS{}, Lblf{}(X:SortS{}))))"
+        ]),
+        Some(ShapeViolationKind::NotCondition { operand: 1 })
+    );
+    // Ill-sorted conditions.
+    assert_eq!(
+        kind(&[r"\and{SortS{}}(Lblp{}(), \ceil{SortS{}, SortT{}}(Lbla{}()))"]),
+        Some(ShapeViolationKind::ConditionSort { operand: 1 })
+    );
+    assert_eq!(
+        kind(&[r"\and{SortS{}}(Lblp{}(), \not{SortT{}}(Lbla{}()))"]),
+        Some(ShapeViolationKind::ConditionSort { operand: 1 })
+    );
+    assert_eq!(
+        kind(&[r"\and{SortS{}}(Lblp{}(), \not{SortS{}}(\ceil{SortS{}, SortT{}}(Lbla{}())))"]),
+        Some(ShapeViolationKind::ConditionSort { operand: 1 })
+    );
+}
+
+// nf ∘ nf = nf over a generated set.
+
+/// A pattern of depth at most `depth` drawn from `seed`, over the sorts S and T, the constants
+/// a and b, the unary g, the variables X and Y, and every connective the laws read.
+fn generated(seed: &mut u64, depth: u32) -> Pattern {
+    *seed = seed
+        .wrapping_mul(6_364_136_223_846_793_005)
+        .wrapping_add(1_442_695_040_888_963_407);
+    let pick = (*seed >> 33) % if depth == 0 { 6 } else { 14 };
+    let other = (*seed >> 20).is_multiple_of(5);
+    let s = || {
+        if other { sort("SortT") } else { sort("SortS") }
+    };
+    let constant = |name: &str| Pattern::Application {
+        symbol: Symbol {
+            name: name.to_owned(),
+            sort_parameters: Vec::new(),
+        },
+        arguments: Vec::new(),
+    };
+    let variable = |name: &str| {
+        Pattern::Variable(Variable {
+            kind: VariableKind::Element,
+            name: name.to_owned(),
+            sort: sort("SortS"),
+        })
+    };
+    match pick {
+        0 => constant("Lbla"),
+        1 => constant("Lblb"),
+        2 => variable("X"),
+        3 => variable("Y"),
+        4 => Pattern::Top { sort: s() },
+        5 => Pattern::Bottom { sort: s() },
+        6 => Pattern::Application {
+            symbol: Symbol {
+                name: "Lblg".to_owned(),
+                sort_parameters: Vec::new(),
+            },
+            arguments: vec![generated(seed, depth - 1)],
+        },
+        7..=10 => {
+            let sort = s();
+            let count = (*seed >> 40) % 4;
+            let arguments = (0..count).map(|_| generated(seed, depth - 1)).collect();
+            if pick % 2 == 1 {
+                Pattern::And { sort, arguments }
+            } else {
+                Pattern::Or { sort, arguments }
+            }
+        }
+        11 => Pattern::Not {
+            sort: s(),
+            argument: Box::new(generated(seed, depth - 1)),
+        },
+        12 => Pattern::Ceil {
+            operand_sort: Box::new(sort("SortS")),
+            result_sort: s(),
+            argument: Box::new(generated(seed, depth - 1)),
+        },
+        _ => Pattern::Equals {
+            operand_sort: Box::new(sort("SortS")),
+            result_sort: s(),
+            left: Box::new(generated(seed, depth - 1)),
+            right: Box::new(generated(seed, depth - 1)),
+        },
+    }
+}
+
+#[test]
+fn the_normal_form_is_a_fixed_point_of_generated_patterns() {
+    let laws = no_laws();
+    let mut seed = 0x00c0_ffee;
+    let mut finals = Vec::new();
+    for _ in 0..4000 {
+        let pattern = generated(&mut seed, 4);
+        nf_with(&laws, &pattern);
+        finals.push(pattern);
+    }
+    for chunk in finals.chunks(5) {
+        let normal = normalize_end(&sort("SortS"), chunk, &laws);
+        assert_eq!(normalize_end(&sort("SortS"), &normal, &laws), normal);
+    }
+}

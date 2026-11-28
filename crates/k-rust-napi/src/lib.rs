@@ -5,6 +5,7 @@
 #[path = "../../k-rust-wasm/src/campaign.rs"]
 mod campaign;
 pub mod direct_answer;
+pub mod end_form;
 mod erratum_sentences;
 mod expected_ends;
 pub mod fuzz;

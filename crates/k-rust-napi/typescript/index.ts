@@ -7,6 +7,7 @@ import {
   controlExpectedEndNative,
   createBackendNative,
   decodeKoreLabelNative,
+  endShapeViolationNative,
   entryExpectedEndsNative,
   entryRulingStatusNative,
   erratumSentencesNative,
@@ -3098,6 +3099,66 @@ export class KoreDefinition {
       ),
     ) as KorePatternReading
   }
+
+  /**
+   * The normal form of the end `finals` at the end's sort `sort` (SCHEMA.md 2.3, "The normal form
+   * of a conditioned end", CONDNF), under this definition's collection laws: each final in its
+   * normal form (the collection laws, then A1 to A6, N1, E1 and absorption, bottom-up), then the
+   * list stage, which splits an `\or` at `sort` into finals, drops `\bottom` at `sort`, merges
+   * finals that are one pattern and puts the list in one order. Two ends agree where their normal
+   * forms are equal lists. A written end must already be its own normal form. Throws where a
+   * final is no pattern or `sort` no sort.
+   */
+  normalizeEnd(sort: KoreSort, finals: Kore[]): Kore[] {
+    return this.native
+      .normalizeEnd(
+        JSON.stringify(sort),
+        finals.map((pattern) => JSON.stringify(pattern)),
+      )
+      .map((json) => JSON.parse(json) as Kore)
+  }
+}
+
+/**
+ * How a final of an end fails the shape of SCHEMA.md 2.3 ("The shape (checked)",
+ * `endShapeViolation`). `index` is the final's position in the end, from 0. `kind` is one of
+ * `bottom` (`\bottom` at the end's sort), `disjunction` (an `\or` at the end's sort),
+ * `notTermOrConjunction`, `conjunctionSort` (an `\and` at another sort, given as `found`),
+ * `noState`, `severalStates` (term operands at `first` and `operand`), `notCondition` (an
+ * operand neither a term nor a condition) and `conditionSort` (a condition at another sort).
+ * `operand` is the operand's position in the final's `\and`, from 0, where the kind names one.
+ */
+export interface KoreEndShapeViolation {
+  index: number
+  kind:
+    | 'bottom'
+    | 'disjunction'
+    | 'notTermOrConjunction'
+    | 'conjunctionSort'
+    | 'noState'
+    | 'severalStates'
+    | 'notCondition'
+    | 'conditionSort'
+  operand: number | null
+  first: number | null
+  found: KoreSort | null
+  message: string
+}
+
+/**
+ * The first final of the end `finals` at the end's sort `sort` that fails the shape of a final,
+ * or `null` where every final has it: a term, or `\and{sort}` of exactly one term (the state) and
+ * conditions, each a predicate at `sort` or `\not{sort}` of a term, classified by kind, never by
+ * position. Only the sorts a connective or predicate writes are compared; whether the end is
+ * well-sorted throughout is `KoreDefinition.patternViolation`'s question. Nothing is repaired.
+ * Throws where a final is no pattern or `sort` no sort.
+ */
+export function endShapeViolation(sort: KoreSort, finals: Kore[]): KoreEndShapeViolation | null {
+  const json = endShapeViolationNative(
+    JSON.stringify(sort),
+    finals.map((pattern) => JSON.stringify(pattern)),
+  )
+  return json == null ? null : (JSON.parse(json) as KoreEndShapeViolation)
 }
 
 // Reading a reference start and a reference search result.

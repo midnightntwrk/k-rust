@@ -107,9 +107,11 @@ pub mod tickets {
     pub const SHORT_CIRCUIT: &str = "KK-KRUST-L3-SHORT-CIRCUIT";
     /// The run performed console or other effects, which no KORE text of the catalogue states.
     pub const EFFECTS: &str = "KK-KRUST-L3-EFFECTS";
-    /// A final that is no term: it carries a condition or is a connective. No normal form of a
-    /// conditioned end is ruled yet, so every executor answers `unsupported` where one is due
-    /// (native/README.md, "The interface", (c), "No conditions").
+    /// A final that is no term: it carries a condition or is a connective. The normal form of a
+    /// conditioned end is ruled (k-rust-a8's CONDNF, `krs/semantics/kore/SCHEMA.md` 2.3, "The
+    /// normal form of a conditioned end") and implemented by `kore::end_form`; krust-direct
+    /// answers `unsupported` here until it writes its ends in that form through
+    /// `kore::end_form::normalize_end`.
     pub const END_FORM: &str = "KK-KRUST-L3-END-FORM";
     /// A refusal of a kind this table has no row for (a kind a `#[non_exhaustive]` enum adds, or
     /// an error of the facade that carries no kind).

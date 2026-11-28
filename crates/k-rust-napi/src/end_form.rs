@@ -1,0 +1,62 @@
+//! The normal form of a conditioned end and its shape check (SCHEMA.md 2.3, "The normal form of
+//! a conditioned end", k-rust-a8's CONDNF): thin wrappers over `k-rust-kore`'s
+//! `kore::end_form`. Patterns and sorts cross the binding as KORE JSON v1.
+
+use k_rust::kore::{canonical::CollectionLaws, end_form, json as kore_json, validity};
+use napi::Result;
+use napi_derive::napi;
+
+use crate::{NativeKoreDefinition, napi_error};
+
+/// Each KORE JSON v1 document of `finals_json` read as a pattern.
+fn read_finals(finals_json: &[String]) -> Result<Vec<k_rust::kore::ast::Pattern>> {
+    finals_json
+        .iter()
+        .map(|json| kore_json::from_str(json).map_err(napi_error))
+        .collect()
+}
+
+#[napi]
+impl NativeKoreDefinition {
+    /// The normal form of the end `finals_json` (each a KORE JSON v1 pattern) at the end's sort
+    /// `sort_json` (a KORE JSON v1 sort), under this definition's collection laws
+    /// (`kore::end_form::normalize_end`): each final's normal form, then the list stage (an
+    /// `\or` at the end's sort split into finals, `\bottom` at it dropped, duplicates merged, the
+    /// list in one order). The finals are returned as KORE JSON v1 documents. Throws where a
+    /// document is no pattern, or `sort_json` no sort.
+    #[napi(js_name = "normalizeEnd")]
+    pub fn normalize_end(
+        &self,
+        sort_json: String,
+        finals_json: Vec<String>,
+    ) -> Result<Vec<String>> {
+        let sort = validity::read_sort_json(&sort_json).map_err(napi_error)?;
+        let finals = read_finals(&finals_json)?;
+        let laws = CollectionLaws::of(&self.definition);
+        end_form::normalize_end(&sort, &finals, &laws)
+            .iter()
+            .map(|pattern| kore_json::to_string(pattern).map_err(napi_error))
+            .collect()
+    }
+}
+
+/// The first final of the end `finals_json` (each a KORE JSON v1 pattern) at the end's sort
+/// `sort_json` (a KORE JSON v1 sort) that fails the shape of a final
+/// (`kore::end_form::end_shape_violation`), as the JSON object `{index, kind, operand, first,
+/// found, message}` (`kore::end_form::shape_violation_node`), or `null` where every final has the
+/// shape. Only the sorts a connective or predicate writes are compared; a term's own sort is
+/// `KoreDefinition.patternViolation`'s question. Throws where a document is no pattern, or
+/// `sort_json` no sort.
+#[napi]
+pub fn end_shape_violation_native(
+    sort_json: String,
+    finals_json: Vec<String>,
+) -> Result<Option<String>> {
+    let sort = validity::read_sort_json(&sort_json).map_err(napi_error)?;
+    let finals = read_finals(&finals_json)?;
+    Ok(
+        end_form::end_shape_violation(&sort, &finals).map(|violation| {
+            k_rust::json_tree::to_string(&end_form::shape_violation_node(&violation), false)
+        }),
+    )
+}

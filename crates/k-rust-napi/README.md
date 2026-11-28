@@ -226,6 +226,16 @@ definition and taken apart, each as KORE JSON v1:
   `{configuration, predicate}` (`predicate` `null` for a bare binding). Every other form throws,
   naming the form and the disjunct.
 - `appliedSymbols(pattern)` gives the distinct names of the heads a pattern applies, sorted.
+- `definition.normalizeEnd(sort, finals)` gives the normal form of an end, a list of finals at the
+  end's sort (`krs/semantics/kore/SCHEMA.md` 2.3, "The normal form of a conditioned end",
+  CONDNF): each final under the collection laws the definition's hooks give, then A1 to A6, N1,
+  E1 and absorption, bottom-up; then an `\or` at `sort` is split into finals, `\bottom` at `sort`
+  dropped, duplicate finals merged and the list put in one order. Two ends agree where their
+  normal forms are equal lists, and a written end is its own normal form.
+- `endShapeViolation(sort, finals)` gives the first final that fails the shape of a final (a
+  term, or an `\and` of exactly one term and conditions), as `{index, kind, operand, first,
+  found, message}`, or `null`. It compares only the sorts connectives and predicates write; the
+  rest of a sort check is `patternViolation`'s. It repairs nothing.
 
 `entryExpectedEnds(entryDir)` reads the expected end that a catalogue entry's `entry.toml`
 states (`krs/semantics/kore/SCHEMA.md` 2.3): one record for the strict end,
