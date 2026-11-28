@@ -470,16 +470,10 @@ fn float_letter_case_and_substitution_values_computed_at_run_time_are_marked() {
         "mixed(0.1f)",
         &[mark("FLOAT.add", "float-destination")],
     );
-    // `0.0 /Float 0.0` is t143 float-zero-divisor: rest, marked (outside-domain) where the run
-    // computes the NaN, before `signFloat` of that NaN is marked.
-    assert_marked(
-        VALUES,
-        "nan(0.0)",
-        &[
-            mark("FLOAT.div", "outside-domain"),
-            mark("FLOAT.sign", "nan-sign"),
-        ],
-    );
+    // `0.0 /Float 0.0` is t143 float-zero-divisor, whose per-case pick at a zero dividend,
+    // nan-and-negative-zero, gives the NaN as a recorded reading, no mark; `signFloat` of that
+    // NaN is marked.
+    assert_marked(VALUES, "nan(0.0)", &[mark("FLOAT.sign", "nan-sign")]);
     assert_marked(
         VALUES,
         "b2s(255)",

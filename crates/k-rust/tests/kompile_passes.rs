@@ -4655,7 +4655,7 @@ module MAIN
 /// decided `rest`): every hook withholds at it, so the fold leaves its applications as written.
 ///
 /// kk:t143-float-special-operands: the operation, not the literal, is open at the entry's points,
-/// which only a run reads (a mark or a recorded reading), so the fold leaves them as written
+/// which only a run reads (a recorded reading), so the fold leaves them as written
 /// though it reads their literals: `--Float` and `absFloat` of an infinity, among them the two
 /// applications A2 folded, now replaced by determined neighbours reading the same literals. So
 /// too kk:t144-float-comparisons: a comparison at an infinity token reads which value the token
@@ -4671,31 +4671,32 @@ fn the_fold_reads_no_open_literal_and_folds_every_float_literal() {
         "1.0e308 *Float 1.5",
         "--Float 0.0",
     ];
+    // Every row of kk:t143-float-special-operands is decided, and a run records its reading;
+    // the fold takes no reading, so it leaves each point as written.
     let t143_points = [
-        // t143 float-neg-infinity: rest, marked, so the fold leaves it as written.
+        // t143 float-neg-infinity.
         "--Float (1.0e308 *Float 10.0)",
-        // t143 float-abs-infinity: rest, marked, so the fold leaves it as written.
+        // t143 float-abs-infinity.
         "absFloat(-1.0e308 *Float 10.0)",
-        // t143 float-abs-zero: decided, recorded only in a default-mode run, so the fold leaves
-        // it as written.
+        // t143 float-abs-zero.
         "absFloat(-0.0)",
         // t290 float-zero-literal-sign: an expected loss. AM-8 determines -1.0e-400 as the
         // negative zero, but its canonical text is the token -0.0 also has, so the hook reads
         // which zero that token names. The fold leaves it as written until the term layer
         // tells the two apart.
         "signFloat(-1.0e-400)",
-        // t143 float-neg-zero: decided, recorded only in a default-mode run (binary64's `0.0`,
-        // whose negation `domains.md`:1554 states, folds above).
+        // t143 float-neg-zero (binary64's `0.0`, whose negation `domains.md`:1554 states, folds
+        // above).
         "--Float -0.0",
-        // t143 float-zero-divisor: rest, marked, so the fold leaves them as written.
+        // t143 float-zero-divisor.
         "0.0 /Float 0.0",
         "0.0f /Float 0.0f",
-        // t143 float-zero-result-sign: rest, marked, so the fold leaves it as written.
+        // t143 float-zero-result-sign.
         "-0.0 -Float 0.0",
-        // t143 float-abs-nan and float-neg-nan: rest, marked (class nan-sign).
+        // t143 float-abs-nan and float-neg-nan.
         "absFloat(NaN)",
         "--Float NaN",
-        // t143 float-floor-infinity: rest, marked, so the fold leaves it as written.
+        // t143 float-floor-infinity.
         "floorFloat(Infinity)",
         // t144 float-infinity-token-order: decided, recorded only in a default-mode run, so the
         // fold leaves the comparisons at an infinity token as written.

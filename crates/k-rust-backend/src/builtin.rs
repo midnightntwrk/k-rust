@@ -729,16 +729,14 @@ impl<'a> HookOutcome<'a> {
 ///   binary32 and a binary64 operand are the exact result rounded to some destination format,
 ///   which no text names (`float::mixed_destination`, the reading the evaluator widens).
 /// - `NanSign`: `signFloat` of a NaN, of any format, reads a sign bit no text gives
-///   (`float::nan_sign`); and `absFloat` and `--Float` of a NaN of binary32 or binary64, whose
-///   value no sentence states (the points abs-nan and neg-nan of kk:t143-float-special-operands,
-///   rows `float-abs-nan` and `float-neg-nan`).
+///   (`float::nan_sign`). (`absFloat` and `--Float` of a NaN are no class: they are the points
+///   abs-nan and neg-nan of kk:t143-float-special-operands, registry readings.)
 /// - `LetterCase`: `Base2String` with a radix above 10 whose result holds a letter digit; the
 ///   case "is determined by the backend", one case for every application in a model.
 /// - `SignedZero`: `minFloat` and `maxFloat` of `+0.0` and `-0.0` in either order, one format,
-///   which their `smt-hook`s `fp.min` and `fp.max` leave unspecified (`float::signed_zeros`); and
-///   `-Float` of two equal finite operands of one format but binary64's `0.0 -Float 0.0`, whose
-///   zero result no sentence gives a sign (`float::zero_difference`; the point zero-result-sign of
-///   kk:t143-float-special-operands, row `float-zero-result-sign`).
+///   which their `smt-hook`s `fp.min` and `fp.max` leave unspecified (`float::signed_zeros`). (A
+///   zero result of `+Float` or `-Float` is no class: it is the point zero-result-sign of
+///   kk:t143-float-special-operands, a registry reading.)
 /// - `FreshName`: `substOne` whenever the term it substitutes into holds an application of a
 ///   `binder` production, renamed or not: KORE terms are not quotiented by renaming and the
 ///   contract fixes no names (`substitution::substitutes_under_a_binder`).
@@ -756,16 +754,13 @@ impl<'a> HookOutcome<'a> {
 ///   where its two directions differ, are no class either: they are the parameters
 ///   substr-start-after-end, substr-empty-range-inside, substr-negative-start,
 ///   substr-end-past-length, find-negative-index, rfind-below-zero, search-at-length and
-///   rfind-direction); and the
-///   IEEE 754 values the evaluator gives at the
-///   points of kk:t143-float-special-operands where the description states none: `absFloat`,
-///   `--Float` and `floorFloat` of an infinity and `/Float` at a zero divisor
-///   (`float::special_operand_outside_domain`; rows `float-abs-infinity`, `float-neg-infinity`,
-///   `float-floor-infinity`, `float-zero-divisor`).
+///   rfind-direction). (`absFloat`, `--Float` and `floorFloat` of an infinity and `/Float` at a
+///   zero divisor are no class: they are points of kk:t143-float-special-operands, registry
+///   readings.)
 /// - `FloatRounding`: `Float2Int` at a tie (`float::float2int_tie`). `Int2Float`, `roundFloat`,
 ///   an inexact root and `floorFloat`, `ceilFloat` and `truncFloat` are determined
-///   (`docs/amendments.md`, AM-4 to AM-6), but `floorFloat` of an infinity, which the registry
-///   row `float-floor-infinity` leaves open (`outside-domain` above).
+///   (`docs/amendments.md`, AM-4 to AM-6), but `floorFloat` of an infinity, the point
+///   floor-infinity of kk:t143-float-special-operands.
 ///
 /// The application is defined in every class but `OutsideDomain` whatever its symbol's
 /// declaration says: a defined collection has a listing and, when non-empty, an item; a Float
@@ -822,12 +817,9 @@ pub fn chosen_value(
             Some(ChosenClass::FloatDestination)
         }
         _ if float::nan_sign(hook, arguments).is_some() => Some(ChosenClass::NanSign),
-        _ if float::special_operand_outside_domain(hook, arguments) => {
-            Some(ChosenClass::OutsideDomain)
-        }
         _ => fires(
             ChosenClass::SignedZero,
-            float::signed_zeros(hook, arguments) || float::zero_difference(hook, arguments),
+            float::signed_zeros(hook, arguments),
         ),
     }?;
     Some(ChosenValue::of_application(hook.into(), class, total))
@@ -6450,7 +6442,6 @@ mod tests {
                 "0.0f",
                 "1.40129846e-45p24x8",
             ),
-            ("FLOAT.div", "0.0", "0.0", "NaNp53x11"),
             ("FLOAT.mul", "Infinityf", "0.0f", "NaNp24x8"),
         ];
 
@@ -6461,12 +6452,46 @@ mod tests {
                 "{hook}({left}, {right})"
             );
         }
-        // 1/+0 is +inf and 1/-0 is -inf: the quotient rests on which zero `0.0` names.
-        assert_written_sign(
-            "FLOAT.div",
-            &[float_term("1.0"), float_term("0.0")],
-            BuiltinResult::Value(float_term("Infinityp53x11")),
+        // `/Float` at a zero divisor is the point zero-divisor of
+        // kk:t143-float-special-operands, whose policy `per-case` picks `signed-limits` at a
+        // nonzero dividend and `nan-and-negative-zero` at a zero one: a strict run stops there,
+        // and only a default-mode run takes the pick. `0.0 /Float 0.0` is NaN at either zero
+        // the one token names, so it reads no zero's sign.
+        open_point_scopes::assert_reads(
+            crate::open_point::OpenPoint::FLOAT_ZERO_DIVISOR,
+            crate::open_point::NAN_AND_NEGATIVE_ZERO,
+            &BuiltinResult::Value(float_term("NaNp53x11")),
+            || float::evaluate("FLOAT.div", &[float_term("0.0"), float_term("0.0")]),
         );
+        // 1/+0 is +inf and 1/-0 is -inf under `signed-limits`: the quotient also rests on which
+        // zero `0.0` names, so the run reads float-zero-literal-sign beside zero-divisor.
+        {
+            use crate::open_point::{OpenPoint, ParameterReading, ReadingMode};
+            let evaluation =
+                || float::evaluate("FLOAT.div", &[float_term("1.0"), float_term("0.0")]);
+            assert_eq!(
+                open_point_scopes::in_mode(ReadingMode::Strict, evaluation),
+                Err(OpenPoint::FLOAT_ZERO_DIVISOR),
+                "strict"
+            );
+            assert_eq!(
+                open_point_scopes::in_mode(ReadingMode::Default, evaluation),
+                Ok((
+                    BuiltinResult::Value(float_term("Infinityp53x11")),
+                    vec![
+                        ParameterReading::of(
+                            OpenPoint::FLOAT_ZERO_DIVISOR,
+                            crate::open_point::SIGNED_LIMITS
+                        ),
+                        ParameterReading::of(
+                            OpenPoint::FLOAT_ZERO_LITERAL_SIGN,
+                            crate::open_point::WRITTEN_SIGN
+                        ),
+                    ]
+                )),
+                "default"
+            );
+        }
     }
 
     /// `rootFloat(F, N)` is IEEE 754 rootn(F, N) for every degree. Degree 2 is the square root,
@@ -7670,12 +7695,23 @@ mod tests {
             ("FLOAT.min", "NaN", "0.0"),
             ("FLOAT.max", "0.0", "0.0"),
             ("FLOAT.max", "-0.0", "-0.0"),
-            ("FLOAT.add", "0.0", "-0.0"),
         ] {
             assert_eq!(
                 chosen_class(hook, &[float_term(left), float_term(right)]),
                 None,
                 "{hook}({left}, {right})"
+            );
+        }
+        // A zero result of `+Float` is the point zero-result-sign of
+        // kk:t143-float-special-operands, which only a run reads (no context-free value), and no
+        // class: whatever zero a run's reading gives, nothing marks it.
+        for zero in ["0.0", "-0.0"] {
+            let arguments = [float_term("0.0"), float_term("-0.0")];
+            let value = float_term(zero);
+            assert_eq!(
+                chosen_value("FLOAT.add", &arguments, HookOutcome::Value(&value), false),
+                None,
+                "FLOAT.add(0.0, -0.0) = {zero}"
             );
         }
         assert_eq!(
