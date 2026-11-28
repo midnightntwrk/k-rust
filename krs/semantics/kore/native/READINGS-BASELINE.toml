@@ -342,6 +342,8 @@ strict = false
 "kk:t789-unification-world-results#rest" = { status = "uncovered", waits_on = "NDHOOKS" }
 "kk:t766-token-sort-only-tokens#inhabited-includes-dvs" = { status = "uncovered", waits_on = "TOKENSLICE" }
 "kk:t766-token-sort-only-tokens#only-dvs" = { status = "uncovered", waits_on = "TOKENSLICE" }
+"kk:t770-io-result-error-sorts#exhaustive" = { status = "uncovered", waits_on = "KDEFAULTS" }
+"kk:t770-io-result-error-sorts#inclusive" = { status = "uncovered", waits_on = "KDEFAULTS" }
 "kk:t538-bytes-mint-signedness#signed" = { status = "uncovered", waits_on = "BYTESSLICE" }
 "kk:t538-bytes-mint-signedness#unsigned" = { status = "uncovered", waits_on = "BYTESSLICE" }
 "kk:t541-decodebytes-ill-formed#maximal-subparts" = { status = "uncovered", waits_on = "BYTESSLICE" }
