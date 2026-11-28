@@ -1,0 +1,30 @@
+# The end the native kore.k must give the control c347-mintslice-signed-division (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C347-MINTSLICE-SIGNED-DIVISION"
+argument = '''
+The text: a sort M{W} declared with hook{}("MINT.MInt"), a sort Eight with no attribute; sdiv
+(MINT.sdiv) and srem (MINT.srem) at (M{Eight}, M{Eight}) : M{Eight}; constants go and c of four
+arguments at M{Eight}; the one-value axioms of go and of every c-term; the apart axiom
+\not(\and(go, c(..))); and the one rewrite axiom of go. No name is read (kk:t405-hook-attribute
+[ruling.kore] (1)).
+The signatures: each an instance of /sMInt's and %sMInt's, (MInt{W}, MInt{W}) : MInt{W}
+(domains.md:3005-3006; kk:t454-sort-parametric-hook-signature, settled).
+The literals (kk:t427-mint-literal-width (2), (3)): 7p8, 2p8, 127p8 and 10p8 each have
+0 <= v < 2^7, so each is the machine integer v under both readings, and its signed reading is v,
+at least 0.
+The values. /sMInt is the quotient and %sMInt the modulus of the two operands interpreted as signed
+integers (domains.md:2982-2983). Where both signed readings are at least 0 and the divisor is not 0,
+the quotient is the integer q with 0 <= a - q*b < b, and the modulus a - q*b, whatever rounding of a
+negative quotient and sign of a negative modulus are meant: those are what
+kk:t441-mint-division-by-zero names as not ruled here, and they are not met. So 7 /s 2 = 3,
+7 %s 2 = 1, 127 /s 10 = 12, 127 %s 10 = 7, each in range at width 8, written "<unsigned>p8". The
+divisors are not 0, so t441's point is not met either.
+The step. go is go's left side, and the result c(..) denotes one element by c's one-value axiom, so
+go steps to it and to no other (kk:t02-step-successors [ruling.kore] (2) and (3)); no c-term is go's
+element by the apart axiom, so it is final (kk:t06-final-configuration).
+'''
+
+[[end]]
+finals = ['''Lblc{}(\dv{SortM{SortEight{}}}("3p8"), \dv{SortM{SortEight{}}}("1p8"), \dv{SortM{SortEight{}}}("12p8"), \dv{SortM{SortEight{}}}("7p8"))''']

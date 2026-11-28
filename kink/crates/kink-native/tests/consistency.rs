@@ -450,6 +450,20 @@ fn the_probe_head_makes_k_rust_check_every_pair() {
 /// model still makes every claim on an untainted term true at once. Fewer withdrawals mean more
 /// claims, each made in that model, so the verdicts kink's check reads are the same four with the
 /// same meaning.
+///
+/// Re-pin krust-confluence-conj (k-rust de040c83db; 59dd880a -> 9ff75130): the passage beginning
+/// "When a definition is loaded the backend checks" gains one clause among the refutations: a
+/// conjunct requiring `a andBool b` or `a andThenBool b` true, or `a orBool b` or `a orElseBool b`
+/// false, also states each operand with that value, at every depth of nesting, both after
+/// simplification and in the `requires` as written. Each is a consequence of the conjunct in
+/// every model: a `requires` that holds is a defined `true`, so each operand of a true
+/// conjunction is a defined `true` and each operand of a false disjunction a defined `false`, and
+/// a short-circuit form is read only where its value is the one both operands share. So a pair the
+/// clause refutes has no instance satisfying both conditions, an open pair can only become
+/// refuted, and no refuted or joined pair moves: kink can only admit more mutants, never one with no
+/// model. The same land's linear bounds (a sum of atoms bounded by its atoms' closed bounds, in
+/// BigInt) live in `conditions.rs`, which no pin names; they too only refute overlaps with no
+/// integer solution. The other seven lines are byte-identical.
 const PREMISE_PASSAGES: [passage::Passage; 4] = [
     passage::Passage {
         file: "docs/compatibility.md",
@@ -463,7 +477,7 @@ const PREMISE_PASSAGES: [passage::Passage; 4] = [
         anchor: "## Anywhere rules",
         opening: "When a definition is loaded the backend checks",
         lines: 8,
-        digest: "59dd880a3304148e6209274b4e71b0de75ef1f08d886c55a3dd6c135a724c2ab",
+        digest: "9ff7513045d0b6264269f3d08fe9fb01c38b77a942b002ad26020d83a7422911",
     },
     passage::Passage {
         file: "docs/compatibility.md",
@@ -664,7 +678,10 @@ const PREMISE_PASSAGES: [passage::Passage; 4] = [
 /// collapse (an algebraic or residual one) pins, and a declared `injective` no longer does; the
 /// pinning itself is decided in `symbols.rs`, as the premise passage above now states. No pair,
 /// verdict or count kink reads changes in this file.
-const CONFLUENCE_RS: &str = "725e9a9a66c081ba3ede42db29b59697601eef5380a72bbdd3daa12b56d04e7c";
+/// kk:t493 scope (k-rust 06c6cc63b5): 725e9a9a -> 73df16fb, `PinnedByInjectiveTotal`'s doc comment
+/// only: krust reads no injectivity from `injective` anywhere (the row reaches no function written
+/// without `anywhere`). No code changes, so no pair, verdict or count kink reads changes.
+const CONFLUENCE_RS: &str = "73df16fbfe71bc47a8f4d9630996284aeb157a12ebf5cf5de358225d93400ad9";
 
 /// The taint closure (`confluence/closure.rs`): `taintable`, which with `certified_root` decides
 /// the early return the probe head turns off (an equation head is taintable), by digest (re-pin
@@ -689,7 +706,9 @@ const CONFLUENCE_RS: &str = "725e9a9a66c081ba3ede42db29b59697601eef5380a72bbdd3d
 /// total case and its `definition` argument. Outside k-rust's own tests every switch is off
 /// (`switches::active` is `Switches::default()` under `cfg(not(test))`), so the edges kink's
 /// check reads come from `on_new_arguments` as before, and its verdicts are unchanged here.
-const CLOSURE_RS: &str = "bdf8589ed73314ae3ab532cd2a8092696847671dd8f0d02fb7ca8708121ea0f4";
+/// kk:t493 scope (k-rust 06c6cc63b5): bdf8589e -> 02cf3307, the test-only `revision_two_reading`'s
+/// doc comment only, saying krust reads `injective` as injectivity nowhere. No code changes.
+const CLOSURE_RS: &str = "02cf3307d67a7c487be1cc04bce5af0082210e5c868ce2eda23d808c08da9734";
 
 /// A re-pin that changes the premise text or the check's driver needs the consistency check
 /// (and its probe head) read again against it.

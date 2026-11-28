@@ -304,7 +304,7 @@ id = "c42-total-no-equation"
 status = "carrying"
 program = "cases/c42-total-no-equation/kore-k.toml"
 reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
-waits = "CONDITIONED_END_WAITS (its start.kore is committed, tools/start.ts): its default_end has a finals pattern that is no term (a condition), so expect.ts leaves its document unwritten until the end normaliser (e1's k-rust-kore op, ../SCHEMA.md 2.3 CONDNF) is in the binding"
+waits = "a8's sign-off: its document is written since KDCONDNF2 (CONDITIONED_END_WAITS lifted; its default_end's conditioned finals pass expect.ts's WRITTEN_END), and kore.k's answer on it has not been recorded yet"
 
 [[case]]
 id = "c43-ensures"

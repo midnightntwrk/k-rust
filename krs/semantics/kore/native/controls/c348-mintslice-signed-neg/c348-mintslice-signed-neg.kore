@@ -1,0 +1,17 @@
+[]
+module C348-MINTSLICE-SIGNED-NEG
+  sort SortS{} []
+  // M is MInt by its sort hook, at one parameter; its name says nothing
+  hooked-sort SortM{W} [hook{}("MINT.MInt")]
+  sort SortEight{} []
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortM{SortEight{}}) : SortS{} []
+  hooked-symbol Lblsdiv{}(SortM{SortEight{}}, SortM{SortEight{}}) : SortM{SortEight{}} [function{}(), hook{}("MINT.sdiv")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K1:SortM{SortEight{}}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X1:SortM{SortEight{}}))) []
+  // go steps to c(-7 /s 2) at width 8: a dividend whose signed reading is negative
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblsdiv{}(\dv{SortM{SortEight{}}}("-7p8"), \dv{SortM{SortEight{}}}("2p8")))) []
+endmodule []

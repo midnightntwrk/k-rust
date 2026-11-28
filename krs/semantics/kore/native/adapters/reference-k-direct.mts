@@ -43,7 +43,10 @@
 //      one-step search from a final returns the final, never \bottom (fixture
 //      one-step-search-from-final, c100's ok(1)), and a rule `P => P` would give the same.
 //   5. The finals, each read and printed through the binding, become the answer cell
-//      `done(SetItem(p1) ..)` (finals-answer.mts, the vocabulary every finals leg shares).
+//      `done(SetItem(p1) ..)` (finals-answer.mts, the vocabulary every finals leg shares): each is
+//      first read against MODULE at the start's sort (patternViolation), and only then is the end
+//      taken to its normal form (normalizeEnd, ../../SCHEMA.md 2.3 CONDNF) and its shape checked.
+//      A final that fails either is a defect of the run, no final of the text (exit 1).
 //
 // The answer:
 //   finals F1..Fn        {"end": "final", "cells": {"answer": done(..)}, "readings": []};
@@ -70,7 +73,8 @@
 // A run that gives no answer exits 1 with its reason on stderr, which kink reports as a failed run:
 // kore-exec exiting nonzero or outliving LIFETIME_S, an empty search result, a kill at the scope's
 // MemoryMax, an RPC error on a solution, the server ending during a request,
-// a constrained solution, a final kore.k's grammar does not read. A malformed request, or a request
+// a constrained solution, a final that does not read against MODULE at the start's sort or whose
+// end's normal form has no end's shape, a final kore.k's grammar does not read. A malformed request, or a request
 // of another protocol, exits 2; so does a K that is not the pin's.
 //
 // Memory, as scripts/reference-memory-guard.sh bounds a reference job: each reference process (the
@@ -131,8 +135,8 @@ const repository = path.resolve(native, "../../../..");
 // The binding's surface this adapter uses.
 
 export interface ObjectDefinition {
-  orderCollections(pattern: string, width?: number): string;
   patternViolation(module: string, patternJson: string, expectedSortJson?: string): string;
+  normalizeEnd(sortJson: string, finalsJson: string[]): string[];
 }
 
 export interface Binding extends FinalsBinding {
@@ -321,9 +325,9 @@ async function fromStart(r: Run, init: Init, begun: { json: string; by: "simplif
     finals.push({ json });
   }
 
-  // Step 5.
+  // Step 5: the finals read against MODULE at the start's sort, then the end's normal form.
   try {
-    const done = doneAnswer(r.binding, r.koreK(), r.object, finals);
+    const done = doneAnswer(r.binding, r.koreK(), r.object, { module: r.module, sort: JSON.stringify(sort) }, finals);
     return { end: "final", cells: { answer: done.text }, readings: [] };
   } catch (e) {
     if (e instanceof FinalUnread) fail(1, e.message);
