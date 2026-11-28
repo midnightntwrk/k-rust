@@ -469,7 +469,7 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     row(
         "replaceat-empty-off-range",
         "follows",
-        "decided rest: at replaceAtBytes of an empty src off range a default-mode run takes krust's own pick letter, records it by name (not decided) and gives \\bottom, Stated (OpenPoint::REPLACEAT_EMPTY_OFF_RANGE, bytes.rs:340-349 empty_off_range, open_point::chosen_or_picked); at a symbol declared total the declaration excludes letter and the application is left unevaluated, defined, naming the point, with nothing recorded (builtin::at_open_points); a strict run stops there; work in no scope withholds, unevaluated with its definedness unknown; an Explore assignment keeps its reading (rest: recorded, unevaluated)",
+        "decided rest: at replaceAtBytes of an empty src off range a default-mode run takes krust's own pick letter, records it by name (not decided) and gives \\bottom, Stated (OpenPoint::REPLACEAT_EMPTY_OFF_RANGE, bytes.rs:340-349 empty_off_range, open_point::chosen_or_picked); at a symbol declared total the declaration excludes letter and the application is left unevaluated, defined, naming the point, krust's answer there, recorded as its pick unspecified (open_point::UNSPECIFIED, not decided; builtin::at_open_points); a strict run stops there; work in no scope withholds, unevaluated with its definedness unknown; an Explore assignment keeps its reading (rest: recorded, unevaluated)",
     ),
     row(
         "rangemap-off-domain",
@@ -824,7 +824,7 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     row(
         "chrchar-surrogate-number",
         "follows",
-        "decided rest: at chrChar of 0xD800..0xDFFF a default-mode run takes krust's own pick no-value, records it by name (not decided) and gives \\bottom, Stated (OpenPoint::CHRCHAR_SURROGATE_NUMBER, string.rs:816-837 chr, open_point::chosen_or_picked); at a symbol declared total the declaration excludes no-value and the application is left unevaluated, defined, naming the point, with nothing recorded (builtin::at_open_points); a strict run stops there; work in no scope withholds, unevaluated, naming the point; an Explore assignment keeps its reading (rest: recorded, unevaluated)",
+        "decided rest: at chrChar of 0xD800..0xDFFF a default-mode run takes krust's own pick no-value, records it by name (not decided) and gives \\bottom, Stated (OpenPoint::CHRCHAR_SURROGATE_NUMBER, string.rs:816-837 chr, open_point::chosen_or_picked); at a symbol declared total the declaration excludes no-value and the application is left unevaluated, defined, naming the point, krust's answer there, recorded as its pick unspecified (open_point::UNSPECIFIED, not decided; builtin::at_open_points); a strict run stops there; work in no scope withholds, unevaluated, naming the point; an Explore assignment keeps its reading (rest: recorded, unevaluated)",
     ),
     row(
         "constructor-cycle-through-injection",
@@ -895,8 +895,8 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     ),
     row(
         FLOAT_TO_INT_NON_FINITE,
-        "weaker",
-        "decided rest at a total symbol: Float2Int of NaN or an infinity is left unevaluated on every route and in every reading mode, Unspecified naming OpenPoint::FLOAT_TO_INT_NON_FINITE (float.rs:990-997 float_to_int), the value the declaration gives and no reading names, which is what a default-mode run should give there; but the leaf is returned directly, not through builtin::at_open_point, so its definedness is left unknown (the declaration would make it defined), nothing is recorded (a readings report lists no reading for it, rightly: rest is not what krust did) and a strict run does not stop there",
+        "follows",
+        "decided rest at a total symbol: at Float2Int of NaN or an infinity a default-mode run leaves the application unevaluated, Unspecified naming OpenPoint::FLOAT_TO_INT_NON_FINITE, defined at a defined operand where the symbol is declared total: the integer the declaration gives and no reading names, krust's answer, recorded as its pick unspecified (open_point::UNSPECIFIED, not decided; float.rs:1198-1214 non_finite_to_int, open_point::chosen_or_picked, builtin::at_open_point); a strict run stops there; work in no scope withholds, unevaluated, naming the point; an Explore assignment keeps its reading (rest: recorded, unevaluated; the mutant no-value: \\bottom, which a total declaration excludes)",
     ),
     row(
         FLOAT_REM_OFF_DOMAIN,
@@ -1239,8 +1239,9 @@ pub fn refusal_text(hook: &str, reason: &UnsupportedHookReason) -> String {
 /// report (`--report-readings`) lists.
 /// Each line must have three fields, its parameter must be a registry row ([`PARAMETERS`]; a
 /// pending row is none, since it has no readings yet) and its reading one that row records
-/// ([`Parameter::records`]): one of its entry's readings, or `rest` on a departure row. Empty
-/// lines are allowed; nothing else.
+/// ([`Parameter::records`]: one of its entry's readings, or `rest` on a departure row), or one
+/// krust picks for itself at a row decided `rest` ([`Parameter::krust_pick`], `unspecified`
+/// included). Empty lines are allowed; nothing else.
 pub fn readings_tsv_problems(text: &str) -> Vec<String> {
     let mut problems = Vec::new();
     for (index, line) in text.lines().enumerate() {
@@ -1261,10 +1262,12 @@ pub fn readings_tsv_problems(text: &str) -> Vec<String> {
                 "line {number}: {parameter} is a pending row, which no run reads"
             )),
             None => problems.push(format!("line {number}: {parameter} names no registry row")),
-            Some(named) if !named.records(reading) => problems.push(format!(
-                "line {number}: {reading} is no reading of {parameter} ({})",
-                named.entry
-            )),
+            Some(named) if !named.records(reading) && !named.krust_pick(reading) => {
+                problems.push(format!(
+                    "line {number}: {reading} is no reading of {parameter} ({})",
+                    named.entry
+                ));
+            }
             Some(_) => {}
         }
     }
@@ -1497,6 +1500,18 @@ mod tests {
     fn readings_tsv_lines_name_registry_rows_and_their_readings() {
         let good = "a/b.krust.log\tlist-off-range\tno-value\n\nc.krust.stderr\tint-pow-negative\tinteger-power\n";
         assert_eq!(readings_tsv_problems(good), Vec::<String>::new());
+        // krust's value at a `total` symbol, at a row decided `rest`; no such name elsewhere.
+        assert_eq!(
+            readings_tsv_problems("x\tfloat-to-int-non-finite\tunspecified\n"),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            readings_tsv_problems("x\tlist-off-range\tunspecified\n"),
+            vec![
+                "line 1: unspecified is no reading of list-off-range (kk:t356-list-off-range)"
+                    .to_owned()
+            ]
+        );
         assert_eq!(
             readings_tsv_problems("x\tno-such-row\tno-value\n"),
             vec!["line 1: no-such-row names no registry row".to_owned()]

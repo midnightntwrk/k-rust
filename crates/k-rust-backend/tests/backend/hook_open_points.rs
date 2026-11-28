@@ -946,9 +946,11 @@ fn a_conversion_off_the_code_points_is_the_point_chr_ord_off_range() {
 /// `chrChar` a default-mode run takes krust's own pick `no-value`, which the row's choice does
 /// not admit, records it by name, and the step has no successor; a strict run stops there. At
 /// the `total` `totalChrChar` the declaration excludes `no-value`: the step applies, and a
-/// default-mode run leaves the application unevaluated, recording nothing, `rest` included,
-/// while a strict run stops when it simplifies the step's result. Outside a run no reading is
-/// taken (`builtin::string`'s `krust_picks_are_withheld_outside_a_run`).
+/// default-mode run leaves the application unevaluated, krust's answer there, recording it as
+/// the pick `unspecified`, while a strict run stops when it simplifies the step's result.
+/// Outside a run no reading is taken (`builtin::string`'s
+/// `krust_picks_are_withheld_outside_a_run`). Moved: the default-mode run at `totalChrChar`
+/// recorded nothing (cause: the row is named where krust gives its own answer, a8 2026-11-28).
 #[test]
 fn a_surrogate_number_is_the_point_chrchar_surrogate_number_where_krust_picks_no_value() {
     let point = OpenPoint::CHRCHAR_SURROGATE_NUMBER;
@@ -969,10 +971,14 @@ fn a_surrogate_number_is_the_point_chrchar_surrogate_number_where_krust_picks_no
             internal_term(&definition, &format!("doneS{{}}({application})"))
         );
         for mode in MODES {
-            let stop = (mode == ReadingMode::Strict).then_some(point);
+            let (readings, stop) = if mode == ReadingMode::Strict {
+                (vec![], Some(point))
+            } else {
+                (vec![("chrchar-surrogate-number", "unspecified")], None)
+            };
             assert_eq!(
                 strict_leaves(&run(&definition, "go{}()", mode)),
-                [(successor.clone(), vec![], stop)],
+                [(successor.clone(), readings, stop)],
                 "{application} {mode:?}"
             );
         }
@@ -2525,6 +2531,45 @@ fn float(text: &str) -> String {
     format!(r#"\dv{{SortFloat{{}}}}("{text}")"#)
 }
 
+/// kk:t143-float-special-operands' point float2int-non-finite: `Float2Int` of NaN or an
+/// infinity, decided `rest`, at a `totalFloat2Int` declared `total` as `domains.md` declares
+/// `Float2Int`. The step applies, the declaration giving its definedness; a default-mode run
+/// leaves the application unevaluated, krust's answer there (an integer no reading names), and
+/// records it as krust's pick `unspecified`; a strict run stops at the point when it simplifies
+/// the step's result. Moved: neither run recorded a reading or stopped (cause: the leaf was
+/// returned directly, not through the open-point route).
+#[test]
+fn float_to_int_of_a_non_finite_operand_is_krusts_pick_unspecified() {
+    const FLOAT_TO_INT: &str = r#"
+  hooked-symbol totalFloat2Int{}(SortFloat{}) : SortInt{}
+    [function{}(), total{}(), hook{}("FLOAT.float2int")]
+"#;
+    let point = OpenPoint::FLOAT_TO_INT_NON_FINITE;
+    for operand in ["NaN", "-Infinity", "Infinityf"] {
+        let application = format!("totalFloat2Int{{}}({})", float(operand));
+        let definition = definition(&format!(
+            "{SCALARS}\n{FLOAT_TO_INT}\n{}",
+            go("go{}()", "doneI", &application)
+        ));
+        let successor = format!(
+            "{:?}",
+            internal_term(&definition, &format!("doneI{{}}({application})"))
+        );
+        for mode in MODES {
+            let (readings, stop) = if mode == ReadingMode::Strict {
+                (vec![], Some(point))
+            } else {
+                (vec![("float-to-int-non-finite", "unspecified")], None)
+            };
+            assert_eq!(
+                strict_leaves(&run(&definition, "go{}()", mode)),
+                [(successor.clone(), readings, stop)],
+                "{application} {mode:?}"
+            );
+        }
+    }
+}
+
 /// The definition whose one step from `go()` writes `doneF(application)`.
 fn special_operand(application: &str) -> BackendDefinition {
     definition(&format!(
@@ -3339,8 +3384,9 @@ fn a_discarded_replacement_at_an_open_point_is_read_as_at_a_dependent_step() {
 /// the declaration giving its definedness, and when the run simplifies the step's result, which
 /// keeps the application as written, a strict run takes `rest` and stops at the point, while a
 /// default-mode run takes krust's pick `letter`, no value, which the declaration excludes (the
-/// `total` rule): the application is a defined value left unevaluated, naming the point, and
-/// nothing is recorded, `rest` included. Moved: the default-mode run recorded `rest` there
+/// `total` rule): the application is a defined value left unevaluated, naming the point, krust's
+/// answer there, recorded as the pick `unspecified` (moved: nothing was recorded; cause: the row
+/// is named where krust gives its own answer, a8 2026-11-28). Moved: the default-mode run recorded `rest` there
 /// (cause: the owner's ruling, relayed by a8 2026-11-28, that krust picks its own value at a
 /// `rest` row in default mode; at a `total` symbol that value is the one the declaration gives,
 /// left unevaluated, and `rest` is not what krust did; before, the default-mode run stopped too,
@@ -3360,7 +3406,12 @@ fn a_discarded_replacement_at_an_open_point_is_read_as_at_a_dependent_step() {
 #[test]
 fn a_total_replacement_at_an_open_point_stops_only_where_its_value_is_read() {
     let point = OpenPoint::REPLACEAT_EMPTY_OFF_RANGE;
-    total_replacement_at(6, "", Some(point), &[]);
+    total_replacement_at(
+        6,
+        "",
+        Some(point),
+        &[("replaceat-empty-off-range", "unspecified")],
+    );
     total_replacement_at(-1, "XY", None, &[]);
 }
 

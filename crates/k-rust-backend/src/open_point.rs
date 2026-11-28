@@ -313,9 +313,10 @@ impl OpenPoint {
     };
 
     /// kk:t143-float-special-operands, point float2int-non-finite: `Float2Int` of a NaN or an
-    /// infinity (`builtin::float`). A name only: `FLOAT.float2int` is `total` (the row cites
+    /// infinity (`builtin::float`), decided `rest`. `FLOAT.float2int` is `total` (the row cites
     /// kk:t296, a total hooked symbol having exactly one value), so the application there is an
-    /// integer the definition does not name, left unevaluated and named by this point.
+    /// integer the definition does not name, left unevaluated and named by this point: a
+    /// default-mode run records it as krust's pick [`UNSPECIFIED`], and a strict run stops.
     pub const FLOAT_TO_INT_NON_FINITE: Self = Self {
         parameter: "float-to-int-non-finite",
     };
@@ -626,12 +627,15 @@ impl Parameter {
 
     /// Whether `reading` names a value krust picks for itself where this row's choice gives
     /// `rest` (owner ruling, relayed by a8, 2026-11-28): a name the row records
-    /// ([`Self::records`]) that its choice does not admit, at a row whose choice gives `rest`.
-    /// A default-mode run takes such a pick and records it ([`answer`]); being no registry
-    /// decision, it is not decided (`k_rust::backend::proving::is_decided`). A strict run stops
-    /// there, and work that must hold in every reading withholds, as at any `rest`.
+    /// ([`Self::records`]) that its choice does not admit, or [`UNSPECIFIED`], at a row whose
+    /// choice gives `rest`. A default-mode run takes such a pick and records it ([`answer`]);
+    /// being no registry decision, it is not decided (`k_rust::backend::proving::is_decided`). A
+    /// strict run stops there, and work that must hold in every reading withholds, as at any
+    /// `rest`.
     pub fn krust_pick(&self, reading: &str) -> bool {
-        self.gives_rest() && !self.choice.admits(reading) && self.records(reading)
+        self.gives_rest()
+            && !self.choice.admits(reading)
+            && (self.records(reading) || reading == UNSPECIFIED)
     }
 
     /// Whether `reading` is the mutant id of one of this departure row's own columns, at a row
@@ -722,6 +726,15 @@ pub(crate) const IN_ORDER: &str = "in-order";
 /// Explore assignment alike (`UNNAMED_VALUE_READINGS`). On a departure row it is also the
 /// decision's reserved outcome ([`RowKind::Departure`]).
 pub(crate) const REST: &str = "rest";
+/// krust's answer at a row whose choice gives `rest` where the symbol is declared `total` and
+/// krust computes no value the declaration gives (owner ruling, relayed by a8, 2026-11-28): the
+/// application left unevaluated, defined at defined arguments, a value no reading names. It is
+/// no reading of the row's entry, so no Explore assignment takes it ([`Parameter::records`]),
+/// and no registry choice admits it: a krust pick ([`Parameter::krust_pick`]), recorded by this
+/// name so that an explanation names the row. replaceat-empty-off-range and
+/// chrchar-surrogate-number at a `total` symbol (`builtin::at_open_points`), and
+/// float-to-int-non-finite (`builtin::float`).
+pub(crate) const UNSPECIFIED: &str = "unspecified";
 /// kk:t144-float-comparisons' reading `ends`: the token `Infinity` names the value above every
 /// other Float value, of every format, and `-Infinity` the value below every other.
 pub(crate) const ENDS: &str = "ends";
@@ -4537,7 +4550,23 @@ mod tests {
             assert!(!row.choice.admits(pick), "{parameter} {pick}");
             assert!(!row.krust_pick(REST), "{parameter}");
         }
+        // krust's value at a `total` symbol, recorded by name: a pick, but no reading of the
+        // entry, so no Explore assignment takes it.
+        for parameter in [
+            "replaceat-empty-off-range",
+            "chrchar-surrogate-number",
+            "float-to-int-non-finite",
+        ] {
+            let row = Parameter::named(parameter).expect("a registry row");
+            assert!(row.krust_pick(UNSPECIFIED), "{parameter}");
+            assert!(!row.records(UNSPECIFIED), "{parameter}");
+            assert!(
+                Assignment::empty().with(parameter, UNSPECIFIED).is_none(),
+                "{parameter}"
+            );
+        }
         let decided = Parameter::named("rfind-direction").expect("a registry row");
+        assert!(!decided.krust_pick(UNSPECIFIED));
         assert!(!decided.krust_pick(AT_OR_BEFORE));
         assert!(!decided.krust_pick("at-or-after"));
         let policy = Parameter::named("replace-empty-needle").expect("a registry row");

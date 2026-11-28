@@ -1150,47 +1150,66 @@ fn float_to_int(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     };
     // `Float2Int` is total; NaN and the infinities have no nearest integer, in any format, so
     // the definition does not give its value there: the open point float-to-int-non-finite,
-    // whose leaf names it. In a format the backend does not compute they are named by the
-    // token's body alone, as `isNaN` reads it.
-    let no_nearest_integer = || {
-        BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-            defined: false,
-            defined_at_defined_arguments: false,
-            detail: "Float2Int of NaN or an infinity, which has no nearest integer".into(),
-            point: Some(crate::open_point::OpenPoint::FLOAT_TO_INT_NON_FINITE),
-        })
-    };
+    // decided `rest`. In a format the backend does not compute they are named by the token's
+    // body alone, as `isNaN` reads it.
+    let no_nearest_integer = || non_finite_to_int(&arguments[0]);
     let value = match value {
         Operand::Computed(value) => value,
         Operand::Uncomputed { body, .. }
             if body == "NaN" || body.strip_prefix(['+', '-']).unwrap_or(body) == "Infinity" =>
         {
-            return Ok(no_nearest_integer());
+            return no_nearest_integer();
         }
         Operand::Uncomputed { format, .. } => return Ok(uncomputed_operands(hook, &[&format])),
     };
-    Ok(value
-        .round_to_integer()
-        .map_or_else(no_nearest_integer, |integer| {
-            // Under a `choice_sampling` seed, a tie rounds to the integer the seed chooses
-            // (class `float-rounding`): k-rust's even one, or the other.
-            let exact = value.as_f64();
-            if let Some(seed) = choice_sampling::seed()
-                && (exact - exact.trunc()).abs() == 0.5
-            {
-                choice_sampling::taken(super::ChosenClass::FloatRounding);
-                if choice_sampling::bit(seed) {
-                    // A tie is below 2^52 in magnitude, so its nearest integers are exact.
-                    let above = integer.to_f64().is_some_and(|rounded| rounded > exact);
-                    return BuiltinResult::Value(int_term(if above {
-                        integer - 1
-                    } else {
-                        integer + 1
-                    }));
-                }
-            }
-            BuiltinResult::Value(int_term(integer))
-        }))
+    let Some(integer) = value.round_to_integer() else {
+        return no_nearest_integer();
+    };
+    // Under a `choice_sampling` seed, a tie rounds to the integer the seed chooses (class
+    // `float-rounding`): k-rust's even one, or the other.
+    let exact = value.as_f64();
+    if let Some(seed) = choice_sampling::seed()
+        && (exact - exact.trunc()).abs() == 0.5
+    {
+        choice_sampling::taken(super::ChosenClass::FloatRounding);
+        if choice_sampling::bit(seed) {
+            // A tie is below 2^52 in magnitude, so its nearest integers are exact.
+            let above = integer.to_f64().is_some_and(|rounded| rounded > exact);
+            return Ok(BuiltinResult::Value(int_term(if above {
+                integer - 1
+            } else {
+                integer + 1
+            })));
+        }
+    }
+    Ok(BuiltinResult::Value(int_term(integer)))
+}
+
+/// `Float2Int(F)` at a NaN or an infinity `F` (held by `at`): the open point
+/// float-to-int-non-finite, decided `rest`. The hook is `total`, so the application is an
+/// integer, which no reading names, and krust computes none: its answer is the application left
+/// unevaluated, defined at a defined operand where the symbol is declared `total`, naming the
+/// point. A default-mode run takes that answer as krust's own pick `unspecified`
+/// (`crate::open_point::UNSPECIFIED`, not the registry's `rest`) and records it; a strict run
+/// stops there; work that must hold in every reading leaves the application so, taking no
+/// reading (`super::at_open_point`). An Explore assignment of `rest` takes `rest`, recorded,
+/// with the same answer; one of the row's mutant `no-value` gives `\bottom`, which a `total`
+/// declaration excludes.
+fn non_finite_to_int(at: &Term) -> HookResult<BuiltinResult> {
+    use crate::open_point::{NO_VALUE, OpenPoint, UNSPECIFIED, chosen_or_picked, is_krust_pick};
+    let point = OpenPoint::FLOAT_TO_INT_NON_FINITE;
+    let reading = chosen_or_picked(point, false, UNSPECIFIED);
+    super::at_open_point(point, &[reading], at, || {
+        if is_krust_pick(point, reading) {
+            Some(super::Stated::Nothing)
+        } else if reading == Some(NO_VALUE) {
+            Some(super::Stated::Answer(BuiltinResult::Bottom(
+                super::Undefinedness::Stated,
+            )))
+        } else {
+            None
+        }
+    })
 }
 
 fn maximum_value(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
@@ -1622,6 +1641,60 @@ mod tests {
         match read_float("test", term) {
             Ok(Some(Operand::Computed(value))) => value,
             other => panic!("a computed Float: {term:?}: {other:?}"),
+        }
+    }
+
+    /// `Float2Int` of NaN or an infinity, in every format (one the backend does not compute
+    /// included, decided from the token), is the open point float-to-int-non-finite, decided
+    /// `rest`: a default-mode run takes krust's pick `unspecified`, the application left
+    /// unevaluated naming the point, and records it; a strict run stops there; outside a run's
+    /// scope no reading is taken and the application is left so. Moved: every mode left the
+    /// leaf unevaluated, recording nothing and stopping nowhere (cause: the leaf was returned
+    /// directly, not through `super::at_open_point`).
+    #[test]
+    fn float_to_int_of_a_non_finite_operand_is_the_point_float_to_int_non_finite() {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::open_point::{OpenPoint, ParameterReading, ReadingMode, UNSPECIFIED};
+        let point = OpenPoint::FLOAT_TO_INT_NON_FINITE;
+        let names_the_point = |result: &BuiltinResult| {
+            matches!(
+                result,
+                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                    point: Some(found),
+                    ..
+                }) if *found == point
+            )
+        };
+        for token in [
+            "Infinity",
+            "-Infinityf",
+            "NaNf",
+            "NaN",
+            "NaNp113x15",
+            "+Infinityp99999999999x8",
+        ] {
+            let arguments = [float(token)];
+            let evaluation = || evaluate("FLOAT.float2int", &arguments);
+            match in_mode(ReadingMode::Default, evaluation) {
+                Ok((result, readings)) => {
+                    assert!(names_the_point(&result), "{token}: {result:?}");
+                    assert_eq!(
+                        readings,
+                        [ParameterReading::of(point, UNSPECIFIED)],
+                        "{token}"
+                    );
+                }
+                Err(stopped) => panic!("{token}: default stopped at {stopped}"),
+            }
+            assert_eq!(
+                in_mode(ReadingMode::Strict, evaluation).err(),
+                Some(point),
+                "{token}"
+            );
+            match evaluation() {
+                Ok(result) => assert!(names_the_point(&result), "{token}: {result:?}"),
+                Err(_) => panic!("{token}: outside a run"),
+            }
         }
     }
 
