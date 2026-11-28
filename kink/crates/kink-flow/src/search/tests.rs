@@ -514,7 +514,10 @@ fn tier_one_follows_the_record() {
 mod jobs {
     use super::*;
     use crate::compare::jobs::{Memory, TEST_MEMORY};
-    use crate::results::{ADOPTED_LEADS, ADOPTED_MUTANT_RUNS, RUN_AGAIN, STACK_STOPPED_ANSWERS};
+    use crate::results::{
+        ADOPTED_LEADS, ADOPTED_LOADS, ADOPTED_MUTANT_RUNS, RUN_AGAIN, STACK_STOPPED_ANSWERS,
+        STACK_STOPPED_LOADS,
+    };
     use std::fs;
 
     /// A host whose memory holds every job, so that the jobs overlap.
@@ -724,8 +727,10 @@ mod jobs {
                     }
                     ADOPTED_MUTANT_RUNS.with(|ids| ids.borrow_mut().clear());
                     ADOPTED_LEADS.with(|leads| leads.set(0));
+                    ADOPTED_LOADS.with(|loads| loads.set(0));
                     let parallel = cold_listed(&manifest, 4, schedule, list);
                     let leads = ADOPTED_LEADS.with(std::cell::Cell::get);
+                    let loads = ADOPTED_LOADS.with(std::cell::Cell::get);
                     if list == "MUTATIONS.toml" {
                         if !locked {
                             assert!(
@@ -743,6 +748,11 @@ mod jobs {
                                  take leads made ahead"
                             );
                         }
+                        assert!(
+                            loads > 0,
+                            "{schedule:?}, locked {locked}: a call takes its lead's load and \
+                             check in place of making them again"
+                        );
                     }
                     let case = format!("{list}, {schedule:?}, locked {locked}");
                     assert_eq!(parallel.0, serial.0, "{case}");
@@ -750,6 +760,31 @@ mod jobs {
                     assert_eq!(parallel.2, serial.2, "{case}");
                 }
             }
+        }
+        let _ = fs::remove_dir_all(manifest.parent().unwrap());
+    }
+
+    /// A lead's mutant load outside k-rust's promise (every load read as one that met a stack
+    /// stop) is not taken: each call loads and checks its mutant again on the calling thread, as
+    /// the serial call does, while the leads' runs are still taken, and every output is the
+    /// serial run's.
+    #[test]
+    fn a_stack_stopped_mutant_load_is_made_again_on_the_calling_thread() {
+        TEST_MEMORY.with(|memory| memory.set(Some(ample_memory)));
+        let manifest = calc("mutant-load");
+        let lock = manifest.parent().unwrap().join("kink.lock");
+        for schedule in [ScheduleMode::FirstKill, ScheduleMode::Full] {
+            let _ = fs::remove_file(&lock);
+            let serial = cold_with(&manifest, 1, schedule);
+            let _ = fs::remove_file(&lock);
+            STACK_STOPPED_LOADS.with(|loads| loads.set(true));
+            ADOPTED_LEADS.with(|leads| leads.set(0));
+            ADOPTED_LOADS.with(|loads| loads.set(0));
+            let parallel = cold_with(&manifest, 4, schedule);
+            STACK_STOPPED_LOADS.with(|loads| loads.set(false));
+            assert!(ADOPTED_LEADS.with(std::cell::Cell::get) > 0, "{schedule:?}");
+            assert_eq!(ADOPTED_LOADS.with(std::cell::Cell::get), 0, "{schedule:?}");
+            assert_eq!(parallel, serial, "{schedule:?}");
         }
         let _ = fs::remove_dir_all(manifest.parent().unwrap());
     }

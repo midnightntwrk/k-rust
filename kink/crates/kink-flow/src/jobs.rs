@@ -70,6 +70,9 @@ impl Jobs {
 struct InFlight {
     count: usize,
     kib: u64,
+    /// The loads held unadopted ([`Held`]) and the sum of their declared peaks.
+    held: usize,
+    held_kib: u64,
 }
 
 /// The admission of every job of one command (`run --jobs`): the per-call pool
@@ -105,6 +108,26 @@ impl Drop for Entered<'_> {
     }
 }
 
+/// A load held unadopted ([`Admission::hold`]): once dropped it is held no more, and every job
+/// waiting for admission asks again.
+pub struct Held {
+    admission: std::sync::Arc<Admission>,
+    peak_kib: u64,
+}
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        let mut in_flight = self
+            .admission
+            .in_flight
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        in_flight.held = in_flight.held.saturating_sub(1);
+        in_flight.held_kib = in_flight.held_kib.saturating_sub(self.peak_kib);
+        self.admission.changed.notify_all();
+    }
+}
+
 impl Admission {
     /// The admission of `jobs`, reading the memory as the calling thread reads it (a test sets
     /// its memory there).
@@ -125,8 +148,38 @@ impl Admission {
     }
 
     /// Waits until the next job is admitted, and counts it in flight from then until the answer
-    /// is dropped.
+    /// is dropped. Every load held ([`Self::hold`]) counts as a job in flight, but the job
+    /// starts whatever the memory when no job is running, so a job never waits for a held load
+    /// to be given back.
     pub fn enter(&self) -> Entered<'_> {
+        self.enter_when(false)
+    }
+
+    /// [`Self::enter`] for work ahead (a lead made for a mutation to come): it starts only where
+    /// the memory holds it beside every job in flight and every load held, unless nothing at all
+    /// is running or held.
+    pub fn enter_ahead(&self) -> Entered<'_> {
+        self.enter_when(true)
+    }
+
+    /// A load held unadopted (a lead's, kink-flow `search::ahead`), counted at the declared peak
+    /// until the answer is dropped.
+    #[must_use]
+    pub fn hold(self: &std::sync::Arc<Self>) -> Held {
+        let peak_kib = peak_kib(self.jobs.memory_mb);
+        let mut in_flight = self
+            .in_flight
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        in_flight.held += 1;
+        in_flight.held_kib = in_flight.held_kib.saturating_add(peak_kib);
+        Held {
+            admission: std::sync::Arc::clone(self),
+            peak_kib,
+        }
+    }
+
+    fn enter_when(&self, ahead: bool) -> Entered<'_> {
         let peak_kib = peak_kib(self.jobs.memory_mb);
         let mut in_flight = self
             .in_flight
@@ -134,14 +187,15 @@ impl Admission {
             .unwrap_or_else(PoisonError::into_inner);
         loop {
             // With nothing in flight the memory is not read: the job starts.
-            let admitted = in_flight.count == 0 || {
+            let idle = in_flight.count == 0 && (!ahead || in_flight.held == 0);
+            let admitted = idle || {
                 let read: Option<Memory> = (self.memory)();
                 admits(
                     read.map(|memory| memory.available_kib),
                     read.map_or(0, |memory| reserve_of(self.jobs.reserve_kib, memory)),
                     peak_kib,
-                    in_flight.kib,
-                    in_flight.count,
+                    in_flight.kib.saturating_add(in_flight.held_kib),
+                    in_flight.count + in_flight.held,
                     self.jobs.ceiling.get(),
                 )
             };

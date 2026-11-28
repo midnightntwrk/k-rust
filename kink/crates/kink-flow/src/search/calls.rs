@@ -245,9 +245,7 @@ impl Search<'_, '_> {
         // mutant runs made ahead on worker threads, for the call below to take in place of
         // making them. It is the serial call in every other respect.
         let led = self.lead.take_if(|lead| lead.order == order).map(|lead| {
-            let _taken = self
-                .runner
-                .adopt_mutant_runs(lead.session, &mutant_run_inside_promise);
+            let _taken = self.adopt_lead(lead.session);
             #[cfg(test)]
             if _taken > 0 {
                 crate::results::ADOPTED_LEADS.with(|leads| leads.set(leads.get() + 1));
@@ -302,6 +300,10 @@ impl Search<'_, '_> {
         );
         // What the workers made serves this call only: a later call makes its own ahead.
         if ahead.is_some() || led.is_some() {
+            #[cfg(test)]
+            crate::results::ADOPTED_LOADS.with(|loads| {
+                loads.set(loads.get() + self.runner.mutant_loads_taken());
+            });
             let _taken = self.runner.clear_mutant_runs();
             #[cfg(test)]
             crate::results::ADOPTED_MUTANT_RUNS.with(|ids| ids.borrow_mut().extend(_taken));
@@ -1161,6 +1163,22 @@ impl<'a> Search<'a, '_> {
     /// Nothing here writes a record, a row, a statistic or a progress line, and the command's
     /// session gains only the mutant runs, never a baseline run or a count, so the call that
     /// follows is the serial call: every run it takes is the run it would make.
+    /// Takes a lead's session (a worker's fork that ran the first test of a call): its mutant
+    /// runs inside k-rust's promise, and its mutant load where every run kept from it is
+    /// (kink-campaign `BaselineSession::adopt_mutant_runs`). Returns how many runs were taken.
+    fn adopt_lead(&self, session: kink_campaign::BaselineSession<'a>) -> usize {
+        #[cfg(test)]
+        let session = {
+            let mut session = session;
+            if crate::results::STACK_STOPPED_LOADS.with(std::cell::Cell::get) {
+                session.drop_mutant_loads();
+            }
+            session
+        };
+        self.runner
+            .adopt_mutant_runs(session, &mutant_run_inside_promise)
+    }
+
     fn run_ahead(
         &self,
         admission: &crate::jobs::Admission,
@@ -1208,8 +1226,7 @@ impl<'a> Search<'a, '_> {
                 let Some((read, session)) = lead else {
                     return;
                 };
-                self.runner
-                    .adopt_mutant_runs(session, &mutant_run_inside_promise);
+                self.adopt_lead(session);
                 let Some(read) = read else {
                     return;
                 };

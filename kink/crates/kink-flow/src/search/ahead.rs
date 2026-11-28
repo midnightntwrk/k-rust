@@ -27,7 +27,7 @@ pub(super) struct WorkerParts<'a> {
 /// `candidates`, in that order), under the stop sets `stops`, on a fresh runner whose session is
 /// `session` (a fork of the command's, kink-campaign `BaselineSession::fork`), each mutant
 /// running at most `limit` tests of the call's own order (the witness order under first-kill,
-/// the given order under `--full`); what the call gave ([`CallRead`], `None` when the call was
+/// the given order under `--full`) and, under a limit, keeping its load; what the call gave ([`CallRead`], `None` when the call was
 /// refused) and the session, or `None` when no runner was made.
 pub(super) fn worker_call<'a>(
     parts: &WorkerParts<'a>,
@@ -38,8 +38,12 @@ pub(super) fn worker_call<'a>(
     session: kink_campaign::BaselineSession<'a>,
     limit: Option<usize>,
 ) -> Option<(Option<CallRead>, kink_campaign::BaselineSession<'a>)> {
+    // A lead keeps the mutant's load and check, which the call it leads takes in place of
+    // loading again where it is shareable (kink-campaign `BaselineSession::with_mutant_load_kept`).
     let session = match limit {
-        Some(limit) => session.with_mutant_test_limit(limit),
+        Some(limit) => session
+            .with_mutant_test_limit(limit)
+            .with_mutant_load_kept(),
         None => session,
     };
     let worker = BaselineRunner::with_depth(parts.spec, parts.manifest, parts.depth)
@@ -89,6 +93,8 @@ pub(super) struct Lead<'a> {
     pub(super) order: Vec<usize>,
     pub(super) read: Option<CallRead>,
     pub(super) session: kink_campaign::BaselineSession<'a>,
+    /// The admission's count of the mutant's load the session holds, while it is held unadopted.
+    pub(super) held: Option<crate::jobs::Held>,
 }
 
 /// A lead waiting for a worker: the mutation's turn (its place among the selected mutations),
@@ -253,7 +259,9 @@ impl<'a, 'r> Leads<'a, 'r> {
                     return;
                 }
             }
-            let entered = self.admission.enter();
+            // A lead is work ahead: it starts only where the memory holds it beside every job
+            // in flight and every load held, never on the empty-pool rule alone.
+            let entered = self.admission.enter_ahead();
             let job = {
                 let mut state = self.lock();
                 if state.closed {
@@ -271,7 +279,14 @@ impl<'a, 'r> Leads<'a, 'r> {
                 turn: job.turn,
                 lead: None,
             };
-            running.lead = make_lead(parts, job);
+            running.lead = make_lead(parts, job).map(|mut lead| {
+                // The load it keeps counts against admission until the lead is dropped or taken.
+                lead.held = lead
+                    .session
+                    .holds_mutant_load()
+                    .then(|| self.admission.hold());
+                lead
+            });
             drop(entered);
             drop(running);
         }
@@ -299,6 +314,7 @@ fn make_lead<'a>(parts: &WorkerParts<'a>, job: LeadJob<'a, '_>) -> Option<Lead<'
         order: job.order,
         read,
         session,
+        held: None,
     })
 }
 
