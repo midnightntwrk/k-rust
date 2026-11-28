@@ -22,6 +22,10 @@
 //   c111                        recorded live (kore-rpc, DEF after step 0's rewrites) on the native
 //                               control c111-guard-hookless-items, which has no rewrite axiom: the
 //                               search answers \bottom and the start is stuck, so it is the final;
+//   c08-undef-rhs-blocks        recorded live (kore-rpc, binding b4d808381d, DEF after step 0's three
+//                               rewrites) on the kompiled case: the search answers \bottom and
+//                               execute from the start answers `vacuous` at depth 0 (c10 records the
+//                               same replies), so the end has no final;
 //   c1-t409-alone               recorded live (kore-rpc, DEF after step 0's rewrites) on the native
 //                               control: kore-exec's report of an internal error (ErrorException,
 //                               Step.hs:241), could-not-apply backend-internal-error;
@@ -52,8 +56,8 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { doneAnswer, type KoreKDefinition } from "./finals-answer.mts";
 import {
-  Failure, formMetrics, formRewrites, internalError, memoryHalt, runLeg, scrubLog, START_READING,
-  type Answer, type Backend, type Binding, type Form, type Premise, type SearchReply, type Transcript,
+  ADAPTER_REFUSED, BACKEND_REFUSED, Failure, formMetrics, formRewrites, FREE_CONSTRUCTORS, internalError, memoryHalt, runLeg,
+  scrubLog, START_READING, type Answer, type Backend, type Binding, type Form, type Premise, type SearchReply, type Transcript,
 } from "./reference-k-direct.mts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -197,6 +201,36 @@ describe("a final answer", () => {
     const fromStart = doneAnswer(binding, koreK(), binding.parseKoreDefinitionNative(c111.def), { module: c111.module, sort }, [{ text: c111.pgm }]).text;
     expect(sameCell(answer.cells.answer, fromStart)).toBe(true);
   });
+
+  test("c08: the search answers \\bottom and the start's step is vacuous, so the end has no final, done(.Set)", async () => {
+    const dir = path.resolve(native, "../cases/c08-undef-rhs-blocks");
+    const def = fs.readFileSync(path.join(dir, "definition.kompile-7.1.337-haskell.kore"), "utf8");
+    const form = formRewrites(binding, def) as Form;
+    const { answer } = await replay("c08-undef-rhs-blocks", def, fs.readFileSync(path.join(dir, "start.kore"), "utf8"), "CASE", form);
+    expect(answer.readings).toEqual([START_READING]);
+    expect(answer.assumes).toBeUndefined(); // a kompiled text: nothing marked
+    // The end with no final, built by finals-answer.mts from no finals.
+    expect(sameCell(cell(answer), doneAnswer(binding, koreK(), binding.parseKoreDefinitionNative(def), TOP, []).text)).toBe(true);
+  });
+
+  test("only `vacuous` at depth 0 explains an empty search by no final; depth-bound, or vacuous past depth 0, still fails", async () => {
+    const dir = path.resolve(native, "../cases/c08-undef-rhs-blocks");
+    const def = fs.readFileSync(path.join(dir, "definition.kompile-7.1.337-haskell.kore"), "utf8");
+    const pgm = fs.readFileSync(path.join(dir, "start.kore"), "utf8");
+    const t = JSON.parse(fixture("c08-undef-rhs-blocks.transcript.json")) as Transcript;
+    const at = t.findIndex((e) => e.call === "execute");
+    const reply = t[at].reply as { result: { reason: string; depth: number } };
+    const run = (tr: Transcript) => {
+      const backend = new Replay(tr);
+      return runLeg({ binding, object: binding.parseKoreDefinitionNative(def), module: "CASE", pgm, backend, koreK });
+    };
+    const cut = structuredClone(t);
+    (cut[at].reply as typeof reply).result.reason = "depth-bound";
+    expect(await run(cut).catch((e) => e)).toBeInstanceOf(Failure);
+    const deeper = structuredClone(t);
+    (deeper[at].reply as typeof reply).result.depth = 1;
+    expect(await run(deeper).catch((e) => e)).toBeInstanceOf(Failure);
+  });
 });
 
 describe("step 0: DEF's form", () => {
@@ -207,6 +241,7 @@ describe("step 0: DEF's form", () => {
     expect(form.sides).toEqual([]);
     expect(formMetrics(form)).toEqual({
       "form-has-domain-values-added": 1, "form-rewrite-sides-wrapped": 0, "form-rewrite-sides-already-wrapped": 0,
+      "form-free-constructors-marked": form.marks.applied.length, "form-free-constructors-left": 0,
     });
     // The text run reads as a definition, and step 0 written again changes nothing more.
     const again = formRewrites(binding, form.text);
@@ -221,6 +256,39 @@ describe("step 0: DEF's form", () => {
     expect(refused.end).toBe("could-not-apply");
     expect(refused.readings).toEqual([]);
     if (refused.end === "could-not-apply") expect(refused.reason).toContain("REWRITE-OFF-SPINE");
+    if (refused.end === "could-not-apply") expect(refused.reason.startsWith(`${ADAPTER_REFUSED} `)).toBe(true);
+  });
+
+  test("step 0c: a marked symbol makes every answer on the text assume free-constructors, never the binding's own name", async () => {
+    const form = formRewrites(binding, c1.def) as Form;
+    expect(form.marks.hypothesis).not.toBeNull();
+    expect(form.marks.applied.length).toBeGreaterThan(0);
+    const { answer } = await replay("c1-t409-alone", c1.def, c1.pgm, c1.module, form);
+    expect(answer.assumes).toEqual([FREE_CONSTRUCTORS]);
+    expect(FREE_CONSTRUCTORS).not.toBe(form.marks.hypothesis);
+    // Marked again, the text changes no more and takes the hypothesis no more.
+    const again = formRewrites(binding, form.text) as Form;
+    expect(again.marks.hypothesis).toBeNull();
+    expect(again.text).toBe(form.text);
+  });
+
+  test("step 0c: c113's to-be-marked LblQ heads an \\equals operand, so the text is could-not-apply adapter-refused naming sentence 15", () => {
+    const c113 = control("c113-t407-not-meet-closed", "C113-T407-NOT-MEET-CLOSED");
+    const refused = formRewrites(binding, c113.def);
+    if (!("end" in refused)) throw new Error("step 0c marked c113");
+    expect(refused.end).toBe("could-not-apply");
+    expect(refused.readings).toEqual([]);
+    if (refused.end !== "could-not-apply") return;
+    expect(refused.reason.startsWith(`${ADAPTER_REFUSED} `)).toBe(true);
+    expect(refused.reason).toContain("sentence 15");
+    expect(refused.reason).toContain("LblQ");
+  });
+
+  test("step 0c's `left`: the symbols kept from the hypothesis, by their marks", () => {
+    const c444 = control("c444-inj-ctor-apart", "C444-INJ-CTOR-APART");
+    const form = formRewrites(binding, c444.def) as Form;
+    expect(form.marks.left.map((l) => l.mark)).toContain("sortInjection");
+    expect(formMetrics(form)["form-free-constructors-left"]).toBe(form.marks.left.length);
   });
 
   test("the adapter answers that refusal before any reference tool is asked", () => {
@@ -238,10 +306,10 @@ describe("no answer of the program", () => {
     expect(answer.readings).toEqual([START_READING]);
   });
 
-  test("a load refusal is could-not-apply with the backend's message kept raw", async () => {
+  test("a load refusal is could-not-apply backend-refused with the backend's message kept raw", async () => {
     const { answer } = await replay("t410", t410.def, t410.pgm, t410.module);
     const recorded = JSON.parse(fixture("t410.transcript.json"))[0].reply.refused;
-    expect(answer).toEqual({ end: "could-not-apply", reason: recorded, readings: [] });
+    expect(answer).toEqual({ end: "could-not-apply", reason: `${BACKEND_REFUSED} ${recorded}`, readings: [] });
   });
 
   test("c1-t409-alone: kore-exec's report of an internal error is could-not-apply, its stderr kept raw (scrubbed)", async () => {
@@ -363,6 +431,7 @@ describe("the request", () => {
     const answer = JSON.parse(r.stdout);
     expect(answer.end).toBe("could-not-apply");
     expect(answer.readings).toEqual([]);
+    expect(answer.reason.startsWith(`${ADAPTER_REFUSED} `)).toBe(true);
   });
 
   // The pinned K's bin directory, where this host has it (reference-k.pin `store`).
