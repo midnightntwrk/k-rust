@@ -1097,8 +1097,10 @@ fn projection_counts(text: &mut String, rows: &[Value]) {
 
 /// A compare section's rows (`[[compare.verdict]]`), in the order [`crate::compare::verdict_rows`]
 /// gives them: each row's `implementation`, `program`, `view`, `required` and `verdict`, then its
-/// `reason`, `difference`, `horizon`, `refused`, `outcome` (with `failure`, a failed run's kind),
-/// `assumes` (written inline, `assumes = ["free-constructors"]`, and only where nonempty, so a row
+/// `reason`, `difference`, `horizon`, `refused`, `outcome` (with `class`, the word a
+/// `could-not-apply` answer states for its kind, right after it and only where the answer states
+/// one, so a row without a class is the bytes it was before the member; or with `failure`, a
+/// failed run's kind: the two never share a row), `assumes` (written inline, `assumes = ["free-constructors"]`, and only where nonempty, so a row
 /// whose answer states no hypothesis is the bytes it was before the member), `request_sha256` and
 /// `identity_sha256` where it has them.
 /// The rows are `document`'s `verdicts` where a lock set them ([`crate::compare::keep`]), else its
@@ -1135,7 +1137,7 @@ fn compare(text: &mut String, document: &Value) {
                 line(text, key, &literal(value));
             }
         }
-        for key in ["outcome", "failure"] {
+        for key in ["outcome", "class", "failure"] {
             if let Some(value) = row[key].as_str() {
                 line(text, key, &string(value));
             }

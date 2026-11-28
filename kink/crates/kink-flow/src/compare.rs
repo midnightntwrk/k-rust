@@ -14,7 +14,8 @@
 //! (`picks`, [`read_picks`]), which no comparison reads either and a gap the definition leaves
 //! or a difference carries ([`with_registry`]), and the hypotheses its adapter adopted to make
 //! the run possible (`assumes`, [`read_assumes`]), evidence the row and the lock's verdict rows
-//! record and no comparison reads. The definition's side is the program's baseline run as every command observes it (`[stop]`,
+//! record and no comparison reads; a `could-not-apply` answer may state its kind in one word
+//! (`class`, [`read_class`]), evidence alike. The definition's side is the program's baseline run as every command observes it (`[stop]`,
 //! `[budget]`, the cells the projections keep, the result cache), its ends named by the same
 //! words: an end some path reached at its last stop is `stopped`, one every path reached on its
 //! own is `final`. Neither side names a rule or the computation: the words are the corpus's

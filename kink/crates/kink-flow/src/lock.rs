@@ -151,7 +151,9 @@
 //! decides, which states one, so the section is stale until a write records them, as a `[run]`
 //! section written before its `[[run.program]]` rows is), and its `assumes`, where it is an array
 //! of strings, is read likewise as a set (a row without it states no hypothesis, as an empty one
-//! does, so a lock written before the member is not stale for it). A file
+//! does, so a lock written before the member is not stale for it), and its `class`, where it is
+//! a string, likewise (a row without it states no class, so a lock written before the member is
+//! not stale for it either). A file
 //! that is not TOML, has another schema, or repeats an id does not decode, and the command is
 //! refused ([`Lock::read`]).
 //!
@@ -282,8 +284,9 @@ impl LockKind {
     /// and its `projections` (`[{name, status, killer}]`) where it has them (a
     /// horizon is rendered, and compared only as the rendering's text); for a
     /// compare row `{verdict, reason, difference, outcome}`, with `horizon`, `refused` and
-    /// `failure` where the row has them, and `assumes` where it is a nonempty array (its digests
-    /// are compared as the rendering's text); for a query row `{status, witness}`.
+    /// `failure` where the row has them, `class` where it is a string, and `assumes` where it is a
+    /// nonempty array (its digests are compared as the rendering's text); for a query row
+    /// `{status, witness}`.
     fn now(self, row: &Value) -> Value {
         match self {
             Self::Run => {
@@ -330,6 +333,11 @@ impl LockKind {
                     if let Some(value) = row[key].as_str() {
                         now[key] = json!(value);
                     }
+                }
+                // A row whose answer states no class has no `class`, so a recorded row without
+                // one (a lock written before the member) equals a row whose answer states none.
+                if let Some(class) = row["class"].as_str() {
+                    now["class"] = json!(class);
                 }
                 // A row that states no hypothesis has no `assumes`, so a recorded row without
                 // one (a lock written before the member) equals a row whose answer states none.
@@ -512,6 +520,11 @@ pub struct LockRow {
     /// report what changed. Empty where the row has none, which states no hypothesis, and in
     /// every other row.
     pub assumes: Vec<String>,
+    /// A compare row's `class`, the word a `could-not-apply` answer states for what kind of
+    /// could-not-apply it is ([`crate::compare::read_class`]), as the section writes it; read only
+    /// to report what changed. None where the row has none, which states no class, and in every
+    /// other row.
+    pub class: Option<String>,
     /// A run row's entry under each projection the run listed (`projections`, projections
     /// PJ-11), in the row's order; `None` where the row has none (a flow that declares no
     /// projection, and every other section). Each entry's killer is a fact a run reads
@@ -567,6 +580,9 @@ impl LockRow {
                 }
                 if let Some(failure) = &self.failure {
                     recorded["failure"] = json!(failure);
+                }
+                if let Some(class) = &self.class {
+                    recorded["class"] = json!(class);
                 }
                 if !self.assumes.is_empty() {
                     recorded["assumes"] = json!(self.assumes);
@@ -841,6 +857,7 @@ impl Lock {
                     .filter(|_| kind == LockKind::Compare)
                     .and_then(killer_set)
                     .unwrap_or_default(),
+                class: string("class").filter(|_| kind == LockKind::Compare),
                 projections,
             });
         }
@@ -2380,12 +2397,12 @@ pub(crate) fn projection_changes(recorded: &Value, now: &Value) -> Vec<(String, 
 }
 
 /// What a line says of a compare row whose `{verdict, reason, difference, horizon, refused,
-/// outcome, failure, assumes}` moved from `recorded` to `now` (either null for a row only the
-/// other side has): `added, equal`, `removed, was different`, `equal -> different`,
+/// outcome, failure, class, assumes}` moved from `recorded` to `now` (either null for a row only
+/// the other side has): `added, equal`, `removed, was different`, `equal -> different`,
 /// `not-compared (omitted) -> equal`, or, where only the first difference, the horizon, the
-/// refusal, the outcome or the assumptions moved, both of its forms (an outcome with its
-/// failure's kind, `failed (timeout)`; assumptions as their names joined by `, `; `none` where
-/// the row records none).
+/// refusal, the outcome, the class or the assumptions moved, both of its forms (an outcome with
+/// its failure's kind, `failed (timeout)`; assumptions as their names joined by `, `; `none`
+/// where the row records none).
 fn compare_change(recorded: &Value, now: &Value) -> String {
     let verdict = |side: &Value| {
         let word = side["verdict"].as_str().unwrap_or("none");
@@ -2423,6 +2440,8 @@ fn compare_change(recorded: &Value, now: &Value) -> String {
                     outcome(recorded),
                     outcome(now)
                 );
+            } else if recorded["class"] != now["class"] {
+                ("class", "class")
             } else {
                 let assumes = |side: &Value| {
                     let names = side["assumes"]
@@ -3550,6 +3569,135 @@ identity_sha256 = "aa"
         ]));
         let text = lock_text(&recorded).unwrap();
         assert_eq!(text.matches("\nassumes = ").count(), 4, "{text}");
+        let lock = decoded(&text, LockKind::Compare);
+        let store = Store::new("/nonexistent");
+        let failed = declared(compare_document(vec![
+            no_end(
+                "p1",
+                Value::Null,
+                json!({"kind": "unavailable", "detail": "no tool"}),
+            ),
+            compare_row(
+                "p2",
+                vec![],
+                json!({"kind": "malformed", "detail": "not JSON"}),
+                Value::Null,
+            ),
+        ]));
+        let (value, _) = lock.settle(&store, &failed, LOCKED);
+        assert_eq!(value["status"], "undecided", "{value:#}");
+        assert_eq!(value["changes"], json!([]), "{value:#}");
+        assert_eq!(value["kept"], json!([]), "{value:#}");
+        assert_eq!(
+            crate::verdicts::lock_section(&crate::compare::keep(&lock, &failed).document).unwrap(),
+            lock.section.clone().unwrap()
+        );
+    }
+
+    /// The row of `cpu` on `program`, whose answer is `could-not-apply`, with the class `class`
+    /// where it states one: both its views (`whole`, required, and `parity`) judged
+    /// `could-not-apply`.
+    fn could_not_apply(program: &str, class: Option<&str>) -> Value {
+        let views = ["whole", "parity"]
+            .iter()
+            .map(|name| view(name, *name == "whole", "could-not-apply", json!({})))
+            .collect();
+        let mut row = compare_row(program, views, Value::Null, Value::Null);
+        row["answer"] = json!({"end": "could-not-apply", "reason": "the adapter's words"});
+        if let Some(class) = class {
+            row["class"] = json!(class);
+        }
+        row
+    }
+
+    /// A compare row whose `could-not-apply` answer states a class records it as `class`, right
+    /// after its outcome; the section decodes to it, and a write then `--locked` finds it
+    /// unchanged. A row whose answer states none has no `class` line.
+    #[test]
+    fn a_compare_row_records_the_answer_s_class() {
+        let document = compare_document(vec![
+            could_not_apply("p1", Some("backend-refused")),
+            could_not_apply("p2", None),
+        ]);
+        let text = lock_text(&document).unwrap();
+        assert!(
+            text.contains(
+                "program = \"p1\"\nview = \"whole\"\nrequired = true\n\
+                 verdict = \"could-not-apply\"\noutcome = \"could-not-apply\"\n\
+                 class = \"backend-refused\"\nrequest_sha256 = \"r-p1\"\n"
+            ),
+            "{text}"
+        );
+        assert_eq!(text.matches("\nclass = ").count(), 2, "{text}");
+        let lock = decoded(&text, LockKind::Compare);
+        assert_eq!(lock.rows[0].class.as_deref(), Some("backend-refused"));
+        assert_eq!(lock.rows[1].class.as_deref(), Some("backend-refused"));
+        assert!(lock.rows[2..].iter().all(|row| row.class.is_none()));
+        let dir = scratch("compare-class");
+        let path = dir.join(LOCK_FILE);
+        let store = Store::new(&dir);
+        let read = || Lock::read_kind(&path, LockKind::Compare).unwrap();
+        let (value, _) = read().settle(&store, &document, WRITE);
+        assert_eq!(value["status"], "created", "{value:#}");
+        assert_eq!(fs::read_to_string(&path).unwrap(), text);
+        let (value, _) = read().settle(&store, &document, LOCKED);
+        assert_eq!(value["status"], "unchanged", "{value:#}");
+    }
+
+    /// A row without `class` states none: a lock written before the member, whose rows have no
+    /// `class` line, is unchanged under `--locked` against a run whose answers state none.
+    #[test]
+    fn an_absent_class_is_none() {
+        let document = compare_document(vec![could_not_apply("p1", None), answered("p2", "acc")]);
+        let text = lock_text(&document).unwrap();
+        assert!(!text.contains("class ="), "{text}");
+        let lock = decoded(&text, LockKind::Compare);
+        assert!(lock.rows.iter().all(|row| row.class.is_none()));
+        let (value, _) = lock.settle(&Store::new("/nonexistent"), &document, LOCKED);
+        assert_eq!(value["status"], "unchanged", "{value:#}");
+    }
+
+    /// A class that moved, every verdict and outcome staying, is a moved row under `--locked`:
+    /// stale, named on the row with both sides' words (`none` where a side states none).
+    #[test]
+    fn a_moved_class_makes_the_compare_section_stale() {
+        let store = Store::new("/nonexistent");
+        let documents = [None, Some("backend-refused"), Some("adapter-refused")].map(|class| {
+            compare_document(vec![could_not_apply("p1", class), answered("p2", "acc")])
+        });
+        for (recorded, now, line) in [
+            (0, 1, "recorded none, now backend-refused"),
+            (1, 2, "recorded backend-refused, now adapter-refused"),
+            (2, 0, "recorded adapter-refused, now none"),
+        ] {
+            let lock = decoded(&lock_text(&documents[recorded]).unwrap(), LockKind::Compare);
+            let (value, _) = lock.settle(&store, &documents[now], LOCKED);
+            assert_eq!(value["status"], "stale", "{value:#}");
+            let mut with_lock = documents[now].clone();
+            with_lock["lock"] = value;
+            assert_eq!(crate::cli::lock_status(&with_lock), crate::cli::EXIT_NO);
+            assert_eq!(
+                stale_lines(&with_lock)[0],
+                format!("kink.lock: cpu p1 whole: could-not-apply: its class moved: {line}")
+            );
+        }
+    }
+
+    /// A run that gave no answer states no class, and decides none: the rows of its pair keep
+    /// the `class` their recorded rows state, both where they are kept as recorded and where
+    /// they are written anyway (a view whose definition has no end, beside a failed run), so the
+    /// record is undecided, not stale.
+    #[test]
+    fn a_run_that_gave_no_answer_keeps_the_recorded_class() {
+        let answer = json!({"end": "could-not-apply", "reason": "the adapter's words"});
+        let mut p1 = no_end("p1", answer, Value::Null);
+        p1["class"] = json!("backend-internal-error");
+        let recorded = declared(compare_document(vec![
+            p1,
+            could_not_apply("p2", Some("backend-refused")),
+        ]));
+        let text = lock_text(&recorded).unwrap();
+        assert_eq!(text.matches("\nclass = ").count(), 4, "{text}");
         let lock = decoded(&text, LockKind::Compare);
         let store = Store::new("/nonexistent");
         let failed = declared(compare_document(vec![

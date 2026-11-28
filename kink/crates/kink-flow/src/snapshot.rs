@@ -325,6 +325,7 @@ mod tests {
             readings: Default::default(),
             picks: Default::default(),
             assumes: Default::default(),
+            class: None,
         }
     }
 
@@ -396,6 +397,7 @@ mod tests {
             readings: Default::default(),
             picks: Default::default(),
             assumes: Default::default(),
+            class: None,
         };
         assert_eq!(
             observed(SnapshotKind::Acceptance, &accepted),
@@ -417,6 +419,7 @@ mod tests {
             readings: Default::default(),
             picks: Default::default(),
             assumes: Default::default(),
+            class: None,
         };
         assert_eq!(observed(SnapshotKind::Acceptance, &declined), None);
         let exited = Failure {

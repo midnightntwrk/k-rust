@@ -106,6 +106,12 @@ pub struct Stated {
     /// snapshot. The document's row states them beside its `answer` ([`with_answer`]), and the
     /// lock's verdict rows record them ([`super::verdict_rows`]).
     pub assumes: BTreeSet<String>,
+    /// Its `class` ([`read_class`]): the one word a `could-not-apply` answer's adapter states for
+    /// what kind of could-not-apply it is; `None` where it states none, and in every answer of
+    /// another end. Evidence, like `assumes`: no comparison reads it, nor the row's `answer` nor a
+    /// snapshot. The document's row states it beside its `answer` ([`with_answer`]), and the
+    /// lock's verdict rows record it ([`super::verdict_rows`]).
+    pub class: Option<String>,
 }
 
 /// One entry of an answer's `picks` ([`read_picks`]): at the registry row `row`, where the
@@ -171,18 +177,19 @@ pub const UNAVAILABLE: &str = "unavailable";
 pub const EXHAUSTED: &str = "exhausted";
 
 /// Read an answer document ([`crate::compare::PROTOCOL`]): a JSON object of `end`, `readings`,
-/// `picks`, `assumes`, `cells`, `reason`, `observations`, `message`, `refused` and `metrics`, and
-/// no other key. `readings` is required in every answer, whatever its `end` ([`read_readings`]);
-/// `picks` and `assumes` are optional in every answer, their absence none ([`read_picks`],
-/// [`read_assumes`]). `end` is:
+/// `picks`, `assumes`, `class`, `cells`, `reason`, `observations`, `message`, `refused` and
+/// `metrics`, and no other key. `readings` is required in every answer, whatever its `end`
+/// ([`read_readings`]); `picks` and `assumes` are optional in every answer, their absence none
+/// ([`read_picks`], [`read_assumes`]); `class` is optional in a `could-not-apply` answer, its
+/// absence none, and belongs to no other ([`read_class`]). `end` is:
 /// - `stopped` or `final`: the answer states its end's `cells` where the implementation declares
 ///   an end view, and may state them otherwise;
 /// - `horizon`: only to a request with `observe`, with no `cells`: it has no end;
 /// - `rejected`: the implementation rejects the program, with an optional `message` (a string)
 ///   and an optional `refused` (an object of `end`, a nonempty string, and optionally `reason`),
 ///   no `cells` and no `reason`; `message` and `refused` belong to a `rejected` answer only;
-/// - `could-not-apply`, with a `reason` (a nonempty string), and neither `cells` nor
-///   `observations`;
+/// - `could-not-apply`, with a `reason` (a nonempty string), optionally a `class` (one word,
+///   [`read_class`]), and neither `cells` nor `observations`;
 /// - `unavailable`, with a `reason` and no other key: the implementation is not set up on the
 ///   host it ran on (a toolchain or an input it needs is missing there);
 /// - `exhausted`, with a `reason` and no other key: the run spent a budget of the
@@ -245,12 +252,13 @@ fn read_answer_of(bytes: &[u8], asked: Asked) -> Result<AnswerRead, String> {
                 | "metrics"
                 | "picks"
                 | "assumes"
+                | "class"
         )
     }) {
         return Err(format!(
             "the answer has the key `{key}`; an answer holds `end`, `readings`, `picks`, \
-             `assumes`, `cells`, `reason`, `observations`, `message`, `refused` and `metrics` \
-             only ({PROTOCOL})"
+             `assumes`, `class`, `cells`, `reason`, `observations`, `message`, `refused` and \
+             `metrics` only ({PROTOCOL})"
         ));
     }
     // Read before `end`, so that every end word, the ones that return early below included,
@@ -267,12 +275,19 @@ fn read_answer_of(bytes: &[u8], asked: Asked) -> Result<AnswerRead, String> {
         .get("end")
         .and_then(Value::as_str)
         .ok_or_else(|| format!("the answer has no `end` string ({words})"))?;
+    let article = if matches!(end, "unavailable" | "exhausted") {
+        "an"
+    } else {
+        "a"
+    };
+    // `class` says what kind of could-not-apply an answer is, so it means nothing beside another
+    // end word, the ones that return early below included.
+    if end != "could-not-apply" && object.contains_key("class") {
+        return Err(format!(
+            "{article} `{end}` answer states no `class`: only a `could-not-apply` answer does"
+        ));
+    }
     if end != "rejected" {
-        let article = if matches!(end, "unavailable" | "exhausted") {
-            "an"
-        } else {
-            "a"
-        };
         for key in ["message", "refused"] {
             if object.contains_key(key) {
                 return Err(format!(
@@ -324,6 +339,7 @@ fn read_answer_of(bytes: &[u8], asked: Asked) -> Result<AnswerRead, String> {
                     return Err(format!("a `could-not-apply` answer states no `{key}`"));
                 }
             }
+            let class = read_class(object.remove("class"))?;
             let reason = object
                 .get("reason")
                 .and_then(Value::as_str)
@@ -337,6 +353,7 @@ fn read_answer_of(bytes: &[u8], asked: Asked) -> Result<AnswerRead, String> {
                 readings,
                 picks,
                 assumes,
+                class,
             }));
         }
         // No answer about the program: it states nothing of a run, so nothing but its reason.
@@ -432,6 +449,7 @@ fn read_answer_of(bytes: &[u8], asked: Asked) -> Result<AnswerRead, String> {
         readings,
         picks,
         assumes,
+        class: None,
     }))
 }
 
@@ -612,13 +630,56 @@ pub fn read_assumes(member: Option<Value>) -> Result<BTreeSet<String>, String> {
 /// hypotheses ([`read_assumes`]).
 pub const ASSUMES: &str = "assumes";
 
+/// Read a `could-not-apply` answer's `class` (`member`, the value of the key where the answer has
+/// it): a nonblank JSON string with no whitespace, the one word its adapter states for what kind
+/// of could-not-apply the answer is (the words in use: `backend-refused`,
+/// `backend-internal-error`, `adapter-cannot-hold-constrained-final`, `adapter-refused`). It is a
+/// stable word, not prose: the answer's `reason` says in its own words why, and may change with
+/// no change of meaning, while the class names the kind. kink keeps no vocabulary of the words
+/// and checks the form only: the corpus owns them. kink never derives a class from the `reason`:
+/// the adapter states it, or the answer has none.
+///
+/// The member is optional and belongs to a `could-not-apply` answer only ([`read_answer`]
+/// refuses it beside any other end word): absent, the answer states no class, which is what an
+/// adapter written before the member means, so such an answer reads as it did. No comparison
+/// reads it: it is evidence, beside every verdict, key and count.
+///
+/// # Errors
+///
+/// Why the member is no such word: the answer is then `malformed`.
+pub fn read_class(member: Option<Value>) -> Result<Option<String>, String> {
+    let Some(member) = member else {
+        return Ok(None);
+    };
+    let Value::String(word) = member else {
+        return Err("`class` is not a string".to_owned());
+    };
+    if word.trim().is_empty() {
+        return Err("`class` is blank: it names the kind of could-not-apply".to_owned());
+    }
+    if word.chars().any(char::is_whitespace) {
+        return Err(format!(
+            "`class` is `{word}`, which holds whitespace: it is one word, not prose"
+        ));
+    }
+    Ok(Some(word))
+}
+
+/// The member of a document's row, and of a lock's verdict row, that states a `could-not-apply`
+/// answer's class ([`read_class`]).
+pub const CLASS: &str = "class";
+
 /// Set `row`'s `answer` to `stated`'s ([`Stated::value`]) and, where it states hypotheses, its
-/// `assumes` beside it, sorted ([`ASSUMES`]); a row whose answer states none has no `assumes`, so
-/// its bytes are what they were before the member.
+/// `assumes` beside it, sorted ([`ASSUMES`]), and where it states a class, its `class`
+/// ([`CLASS`]); a row whose answer states neither has neither member, so its bytes are what they
+/// were before the members.
 pub(super) fn with_answer(row: &mut Value, stated: &Stated) {
     row["answer"] = stated.value();
     if !stated.assumes.is_empty() {
         row[ASSUMES] = json!(stated.assumes);
+    }
+    if let Some(class) = &stated.class {
+        row[CLASS] = json!(class);
     }
 }
 

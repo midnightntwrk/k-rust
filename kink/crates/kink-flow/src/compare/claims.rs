@@ -1104,6 +1104,22 @@ pub(super) fn program_checks(
         if !assumes.is_empty() {
             row[super::ASSUMES] = Value::Object(assumes);
         }
+        // Each implementation subject whose `could-not-apply` answer states a class, with its
+        // word ([`super::read_class`]): evidence beside the subject's standing, deciding nothing,
+        // and never in the lock's row ([`check_rows`]).
+        let class = subjects
+            .iter()
+            .filter_map(|subject| match subject {
+                Subject::Implementation(position, implementation, _) => sides[*position]
+                    .as_ref()
+                    .and_then(|(stated, _)| stated.class.as_ref())
+                    .map(|class| (implementation.name.clone(), json!(class))),
+                Subject::Specification => None,
+            })
+            .collect::<serde_json::Map<_, _>>();
+        if !class.is_empty() {
+            row[super::CLASS] = Value::Object(class);
+        }
         let (verdict, reason, detail) = if answering.len() < 2 {
             (
                 "inconclusive",
@@ -2044,6 +2060,7 @@ mod tests {
                 readings: Default::default(),
                 picks: Default::default(),
                 assumes: Default::default(),
+                class: None,
             },
             None,
         )
@@ -2062,6 +2079,7 @@ mod tests {
                 readings: Default::default(),
                 picks: Default::default(),
                 assumes: Default::default(),
+                class: None,
             },
             Some(refused),
         )
@@ -2429,6 +2447,19 @@ mod tests {
         picks: [BTreeSet<crate::compare::Pick>; 2],
         assumes: [BTreeSet<String>; 2],
     ) -> Result<Vec<Value>, String> {
+        checked_by(vocabulary, reasons, judged, &|index, stated| {
+            stated.picks = picks[index].clone();
+            stated.assumes = assumes[index].clone();
+        })
+    }
+
+    /// [`checked`], `edit` changing the answer of `a` (0) or `b` (1) once it is built.
+    fn checked_by(
+        vocabulary: &dyn Vocabulary,
+        reasons: [Option<Value>; 2],
+        judged: &std::cell::RefCell<Vec<Value>>,
+        edit: &dyn Fn(usize, &mut Stated),
+    ) -> Result<Vec<Value>, String> {
         let implementation = |name: &str| {
             format!(
                 "[[implementation]]\nname = \"{name}\"\ncommand = [\"x\"]\ngiven = \
@@ -2457,8 +2488,8 @@ mod tests {
             .to_vec();
         let sides = reasons
             .into_iter()
-            .zip(picks.into_iter().zip(assumes))
-            .map(|(reason, (picks, assumes))| {
+            .enumerate()
+            .map(|(index, reason)| {
                 let mut refused = json!({"end": "e"});
                 if let Some(reason) = reason {
                     refused["reason"] = reason;
@@ -2468,8 +2499,7 @@ mod tests {
                     canonical["reason"] = Value::Null;
                 }
                 let (mut stated, _) = rejected(refused);
-                stated.picks = picks;
-                stated.assumes = assumes;
+                edit(index, &mut stated);
                 Some((stated, Some(canonical)))
             })
             .collect::<Vec<_>>();
@@ -2610,6 +2640,41 @@ mod tests {
         assert_eq!(assumed[0], expected);
         assert_eq!(
             super::check_rows(&json!({"checks": assumed})),
+            super::check_rows(&json!({"checks": plain}))
+        );
+    }
+
+    /// A check row names, per implementation subject whose `could-not-apply` answer states a
+    /// class, its word (`class: {<subject>: word}`), deciding nothing: the row is the one the
+    /// same answers without it give, but for the member, and the lock's row is the same. A row
+    /// none of whose subjects states one has no `class`.
+    #[test]
+    fn a_check_row_names_each_subject_s_class() {
+        let judged = std::cell::RefCell::new(Vec::new());
+        let declining = |class: Option<&str>| {
+            let class = class.map(str::to_owned);
+            move |index: usize, stated: &mut Stated| {
+                if index == 1 {
+                    stated.end = StatedEnd::CouldNotApply("the adapter's words".to_owned());
+                    stated.class = class.clone();
+                }
+            }
+        };
+        let reasons = || [Some(json!(1)), Some(json!(1))];
+        let plain = checked_by(&Refusals, reasons(), &judged, &declining(None)).unwrap();
+        assert!(plain[0].get("class").is_none(), "{:#}", plain[0]);
+        let classed = checked_by(
+            &Refusals,
+            reasons(),
+            &judged,
+            &declining(Some("backend-refused")),
+        )
+        .unwrap();
+        let mut expected = plain[0].clone();
+        expected["class"] = json!({"b": "backend-refused"});
+        assert_eq!(classed[0], expected);
+        assert_eq!(
+            super::check_rows(&json!({"checks": classed})),
             super::check_rows(&json!({"checks": plain}))
         );
     }
