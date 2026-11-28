@@ -2161,6 +2161,22 @@ pub const PARAMETERS: &[Parameter] = &[
         choice: Choice::Default("no-value"),
     },
     Parameter {
+        name: "atan2-argument-order",
+        entry: "kk:t532-float-atan2",
+        point: None,
+        readings: &["ordinate-first", "abscissa-first"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("ordinate-first"),
+    },
+    Parameter {
+        name: "constructor-terms-finite",
+        entry: "kk:t710-ctor-terms-finite",
+        point: None,
+        readings: &["one-step", "generated"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("generated"),
+    },
+    Parameter {
         name: "bytes-mint-argument-signedness",
         entry: "kk:t538-bytes-mint-signedness",
         point: None,

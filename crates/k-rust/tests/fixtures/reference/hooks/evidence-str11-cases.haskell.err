@@ -1,0 +1,7 @@
+=== 016 string character(1114112) (exit 1) ===
+kore-exec: [130295] Error (ErrorException):
+    Prelude.chr: bad argument: 1114112
+Prelude.chr: bad argument: 1114112
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec string-haskell/haskellDefinition.bin --module EVIDENCE-STR11-CASES --pattern <scratch>/<run>/tmp.in --output <scratch>/<run>/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
