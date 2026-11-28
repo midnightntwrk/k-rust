@@ -16,7 +16,7 @@
     model of the theory among its conclusions); `Short.c0`, the same with the predicate's name
     `LblisS`, meets `coreOK` too.
   - The dropped clause on the registry sorts: `regOnce` is implied by `predsApart`, `fnsUnreg` (no
-    function of `c.fns` bears a registry number) and idsOK.3, for every semantics
+    function of `c.fns` bears a registry number) and idsOK.3, when each listed registry sort has its predicate
     (`regOnce_of_predsApart`): every registry sort of `userSorts` is a generated configuration sort
     (idsOK.3), each of which has a predicate (`regPred`) below `nRegSyms`, which labels no function
     of `c.fns`, so `sortPreds` builds it and it is among the labels of `allFns`, which `predsApart`
@@ -28,7 +28,9 @@
   per sort; their order orders the items only), so `Γ c` and `Γ c0` have the same premises, and
   `c0` meets `coreOK` and `FnHyp`, whose theory has a model.
 -/
-import KcoreSpec
+import KcoreSpec.CoreDecide
+import KcoreSpec.Sound
+import KcoreSpec.WitnessCells
 
 set_option autoImplicit false
 set_option maxRecDepth 100000
@@ -147,7 +149,7 @@ end Short
 
 /-- The predicate `sortPreds` builds for the sort `X`: `predOf X` where it labels no function of
 `c.fns`. -/
-def predIn (c : Semantics) (X : Srt) : Option Sym := (predOf X).filter fun p => !c.fns.any (·.label == p)
+def predIn (c : Semantics) (X : Srt) : Option Sym := (c.sortPredicate? X).filter fun p => !c.fns.any (·.label == p)
 
 theorem sortPreds_labels (c : Semantics) :
     c.sortPreds.map (·.label) = isK :: isKItem :: c.sortsBelowKItem.filterMap (predIn c) := by
@@ -156,10 +158,10 @@ theorem sortPreds_labels (c : Semantics) :
   congr 1
   funext X
   unfold predIn
-  cases (predOf X).filter fun p => !c.fns.any (·.label == p) <;> rfl
+  cases (c.sortPredicate? X).filter fun p => !c.fns.any (·.label == p) <;> rfl
 
 /-- A predicate below `nRegSyms` is built where no function bears a registry symbol (`fnsUnreg`). -/
-theorem predIn_of_lt {c : Semantics} (h4 : fnsUnreg c = true) {X : Srt} {p : Sym} (hX : predOf X = some p)
+theorem predIn_of_lt {c : Semantics} (h4 : fnsUnreg c = true) {X : Srt} {p : Sym} (hX : c.sortPredicate? X = some p)
     (hp : p < nRegSyms) : predIn c X = some p := by
   have hq : (!c.fns.any (·.label == p)) = true := by
     rw [Bool.not_eq_true', List.any_eq_false]
@@ -186,8 +188,9 @@ theorem nodup_of_filterMap {f : Nat → Option Nat} : ∀ {l : List Nat}, (l.fil
 theorem genSorts_pred : ∀ X ∈ genSorts, (predOf X).isSome = true ∧ (predOf X).all (decide <| · < nRegSyms) = true := by
   decide
 
-/-- **`regOnce` is implied by `predsApart`, `fnsUnreg` and idsOK.3**, for every semantics. -/
-theorem regOnce_of_predsApart (c : Semantics) (hp : c.predsApart = true) (h4 : fnsUnreg c = true) (h6 : ids3 c = true) :
+/-- **`regOnce` is implied by `predsApart`, `fnsUnreg` and idsOK.3** when the registry sorts of the configuration have their predicates. -/
+theorem regOnce_of_predsApart (c : Semantics) (hp : c.predsApart = true) (h4 : fnsUnreg c = true) (h6 : ids3 c = true)
+    (hdecl : ∀ x ∈ c.userSorts.filter (fun s => decide (s < nRegSorts)), c.absentSortPreds.contains x = false) :
     regOnce c = true := by
   unfold Semantics.predsApart Semantics.allFns at hp
   rw [NamesApart.nodupB_iff, List.map_append, sortPreds_labels] at hp
@@ -202,7 +205,10 @@ theorem regOnce_of_predsApart (c : Semantics) (hp : c.predsApart = true) (h4 : f
   have hg := genSorts_pred x (List.contains_iff_mem.mp (List.all_eq_true.mp h6 x hx))
   obtain ⟨p, hpx⟩ := Option.isSome_iff_exists.mp hg.1
   rw [hpx, Option.all_some, decide_eq_true_eq] at hg
-  rw [predIn_of_lt h4 hpx hg.2]
+  have declared : c.sortPredicate? x = some p := by
+    rw [Semantics.sortPredicate?, hdecl x hx]
+    exact hpx
+  rw [predIn_of_lt h4 declared hg.2]
   rfl
 
 namespace Twice
