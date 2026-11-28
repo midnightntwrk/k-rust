@@ -250,14 +250,31 @@ fn the_parameters_mirror_kcores_registry() {
     );
 }
 
+/// Whether `locator`, a column's evidence `path` or `path:line` (a line number from 1), names
+/// a file of the repository.
+fn evidence_is_a_file(locator: &str) -> bool {
+    let (path, line) = match locator.split_once(':') {
+        Some((path, line)) => (path, Some(line)),
+        None => (locator, None),
+    };
+    let line_ok = line.is_none_or(|line| {
+        !line.starts_with('0') && !line.is_empty() && line.bytes().all(|b| b.is_ascii_digit())
+    });
+    line_ok && !Path::new(path).is_absolute() && repository().join(path).is_file()
+}
+
 /// How `parameter` fails to state the readings of `entry`, its catalogue entry's TOML: a
 /// reading mirrored twice, mirrored readings other than the entry's at its point
 /// ([`readings_at`]), and a default or policy pick that is none of them. On a departure row
 /// ([`RowKind::Departure`]) `rest`, as the default or as a policy's pick, is the decision's
 /// reserved outcome, no reading of the entry, and needs none: the registry lets a departure name
 /// it where the text gives a value and the decision is rest (at every instance, or at those
-/// where the policy picks it). A row without `kind` has no such outcome, so there `rest` is a
-/// reading like any other and must be the entry's.
+/// where the policy picks it). A departure's default or pick that a measured implementation
+/// column shows and agrees with ([`Column::shows_and_agrees`]), its evidence an existing file of
+/// the repository, needs no reading either: the decision departs from the text to that
+/// implementation's value (kk:t142-float-inexact-rounding's `nearest-even`, the llvm column's;
+/// kkids.py's `implementation_outcomes`). A row without `kind` has no such outcome, so there
+/// `rest` is a reading like any other and must be the entry's.
 fn reading_problems(parameter: &Parameter, entry: &toml::Table) -> Vec<String> {
     let mut problems = Vec::new();
     let readings = readings_at(entry, parameter.point);
@@ -274,17 +291,29 @@ fn reading_problems(parameter: &Parameter, entry: &toml::Table) -> Vec<String> {
             parameter.name, parameter.entry, parameter.point
         ));
     }
-    let departure = matches!(parameter.kind, RowKind::Departure { .. });
-    let chosen: Vec<&str> = match &parameter.choice {
-        Choice::Default("rest") if departure => Vec::new(),
-        Choice::Default(default) => vec![default],
-        Choice::Policy { picks, .. } => picks
-            .iter()
-            .copied()
-            .filter(|pick| !(departure && *pick == "rest"))
-            .collect(),
-        Choice::Undecided => Vec::new(),
+    let columns: &[Column] = match parameter.kind {
+        RowKind::Departure { columns } => columns,
+        RowKind::Choice => &[],
     };
+    let departure = matches!(parameter.kind, RowKind::Departure { .. });
+    // A departure's alternative no reading names: rest, or one a measured implementation shows
+    // and agrees with, on evidence that is a file of the repository.
+    let departs_to = |chosen: &str| {
+        departure
+            && (chosen == "rest"
+                || columns.iter().any(|column| {
+                    column.shows_and_agrees(chosen)
+                        && column.evidence.is_some_and(evidence_is_a_file)
+                }))
+    };
+    let chosen: Vec<&str> = match &parameter.choice {
+        Choice::Default(default) => vec![*default],
+        Choice::Policy { picks, .. } => picks.to_vec(),
+        Choice::Undecided => Vec::new(),
+    }
+    .into_iter()
+    .filter(|chosen| !departs_to(chosen))
+    .collect();
     for reading in chosen {
         if !readings.contains(&reading) {
             problems.push(format!(
@@ -873,12 +902,37 @@ fn the_blocked_rows_are_exactly_the_known_ones() {
             // Recorded nowhere on main; ticket krust-ctor-value-count-load-reading.
             "constructor-term-value-count",
             // Recorded nowhere on main, found by the follows audit; the first two share ticket
-            // krust-ctor-value-count-load-reading, the last two are krust-start-counter-reading
-            // and krust-hookless-dv-reading.
+            // krust-ctor-value-count-load-reading, the last is krust-start-counter-reading
+            // (hookless-token-literal, found the same way, is recorded per site on this branch).
             "constructor-attribute-meaning",
             "functional-attribute-meaning",
             "start-counter",
-            "hookless-token-literal",
+            // Recorded nowhere on main, exposed by KK-REG releases 1-3 and 5.
+            // Ticket krust-float-infinity-order.
+            "float-infinity-token-order",
+            "float-isinfinite-at-infinity-tokens",
+            // Ticket krust-float-zero-literal-sign.
+            "float-zero-literal-sign",
+            // Ticket krust-bytes-latin1-map.
+            "bytes-string-char-map",
+            // Ticket krust-ctor-value-count-load-reading.
+            "k-sequence-freeness",
+            // Ticket krust-hookless-dv-reading.
+            "hookless-token-beyond-regex",
+            // Ticket krust-overload-resolve; the last row's default is rest.
+            "overload-covered-arguments",
+            "constructor-overloading-function",
+            "overloading-constructor-in-left-side",
+            // Ticket krust-bytes-pad-fewest.
+            "bytes-pad-added-length",
+            // Recorded nowhere on main, exposed by KK-REG releases 6, 7 and 8; each its own
+            // ticket, krust-<row>.
+            "substitution-variable-position",
+            "claim-without-path-attribute",
+            "claim-unmentioned-counter",
+            "requires-of-several-values-or",
+            "requires-predicate-at-bool",
+            "float-literal-above-range",
         ]
     );
 }

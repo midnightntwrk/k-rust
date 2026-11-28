@@ -14,6 +14,7 @@ import KcoreSpec.Kore.Read
 import KcoreSpec.Kore.Reorder
 import KcoreSpec.Kore.ReorderTheory
 import KcoreSpec.Kore.SelectedScope
+import KcoreSpec.ScopedInert
 import KcoreSpec.Kore.Signature
 import KcoreSpec.Kore.Translate
 import KcoreSpec.NoModel

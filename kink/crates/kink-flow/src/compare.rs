@@ -175,9 +175,9 @@ use crate::cli::{EXIT_NO, EXIT_UNANSWERED, EXIT_UNASKED, EXIT_YES, exit_join};
 use crate::clock::Kept;
 use crate::lock::{Lock, LockKind, Settle, compare_row_id};
 use crate::manifest::{
-    CheckSection, FlowManifest, Given, IdentitySection, ImplementationSection, Membership,
-    MetricSection, ObserveSection, Program, ProjectionDomain, ProjectionSection, RejectedStage,
-    ViewSection,
+    CheckSection, FlowManifest, Given, IdentityFiles, IdentitySection, ImplementationSection,
+    Membership, MetricSection, ObserveSection, Program, ProjectionDomain, ProjectionSection,
+    RejectedStage, ViewSection,
 };
 use crate::own_vocabulary::OwnVocabulary;
 use crate::results::{

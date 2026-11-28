@@ -5,9 +5,10 @@ use std::sync::Arc;
 use k_rust_backend::evaluation::{EvaluationMode, EvaluationScope, with_evaluation};
 use k_rust_backend::{
     definition::BackendDefinition,
-    definition::{Admission, PatternOrPredicate},
+    definition::{Admission, PatternOrPredicate, RequestLiterals},
     externalize::{self, HeldState},
     model::ModelError,
+    open_point::{self, ReadingMode, RequestAnswer},
     simplify::{
         SimplificationError, SimplificationOptions, simplify_and_decide_predicate_with_solver,
         simplify_pattern_with_solver,
@@ -15,7 +16,7 @@ use k_rust_backend::{
     smt::SmtSolver,
     stop::{Stop, Stoppable},
     substitution::Substitution,
-    term::{Sort, Symbol},
+    term::{Name, Sort, Symbol},
 };
 #[cfg(feature = "z3-inference")]
 use k_rust_backend::{model::model_of, smt::ModelResult};
@@ -122,6 +123,78 @@ fn function_of_state(
     Ok(Arc::clone(function))
 }
 
+/// The out-of-range machine-integer literals `patterns`, a request's, hold as written
+/// (`k_rust_backend::definition::RequestLiterals`), each pattern admitted under `sort_variables`
+/// as a run's request is, sorted, each once. A pattern the admission refuses holds none here:
+/// its own internalization reports the refusal.
+pub fn request_literals(
+    definition: &BackendDefinition,
+    patterns: &[&KorePattern],
+    sort_variables: &[Name],
+) -> Vec<Arc<str>> {
+    let literals = RequestLiterals::new();
+    for pattern in patterns {
+        let admitted = definition
+            .admit_unverified(pattern, sort_variables)
+            .for_execution(&literals);
+        if admitted.internalize_implication_pattern().is_err() {
+            let _ = definition
+                .admit_unverified(pattern, sort_variables)
+                .for_execution(&literals)
+                .internalize_pattern_or_predicate();
+        }
+    }
+    let mut literals = literals.to_vec();
+    literals.sort();
+    literals.dedup();
+    literals
+}
+
+/// The simplification of `syntax`, a pattern without sort variables admitted as `admission`
+/// decides, in `definition` with `solver`, on the operation's stack: a term is simplified, a
+/// predicate simplified and decided, and the result written as a pattern.
+fn simplify_admitted(
+    definition: &BackendDefinition,
+    syntax: &KorePattern,
+    admission: Admission,
+    solver: &dyn SmtSolver,
+) -> Result<KorePattern, BackendError> {
+    let simplified = match admit(definition, syntax, &[], admission, "KORE pattern")?
+        .internalize_pattern_or_predicate()
+        .map_err(error("could not internalize KORE pattern"))?
+    {
+        PatternOrPredicate::Term(pattern) => {
+            let simplified = simplify_pattern_with_solver(
+                definition,
+                &pattern,
+                SimplificationOptions::unbounded(),
+                solver,
+            )
+            .map_err(stopped_operation)?
+            .map_err(error("could not simplify KORE pattern"))?;
+            externalize::constrained_pattern(&simplified)
+        }
+        PatternOrPredicate::Predicate(predicate, result_sort) => {
+            let simplified = simplify_and_decide_predicate_with_solver(
+                definition,
+                &predicate,
+                &[],
+                SimplificationOptions::unbounded(),
+                solver,
+            )
+            .map_err(stopped_operation)?
+            .map_err(error("could not simplify KORE predicate"))?;
+            // Each Boolean term is printed as the predicate it stands for, `true = t`, so the
+            // response states its meaning and reads back as the same predicate.
+            externalize::predicate_pattern(&simplified, &result_sort)
+        }
+    };
+    // A cancellation a refinement observed and set aside is still the operation's answer: poll
+    // once after the work returns.
+    k_rust_backend::stop::check().map_err(stopped_operation)?;
+    Ok(simplified)
+}
+
 impl Backend {
     /// Simplify `syntax`, a pattern without sort variables, admitted as `admission` decides.
     pub fn simplify_kore(
@@ -162,40 +235,44 @@ impl Backend {
         finish: impl FnOnce(KorePattern) -> Result<T, BackendError>,
     ) -> Result<T, BackendError> {
         self.with_solver_on(definition, &[syntax], |definition, solver| {
-            let simplified = match admit(definition, syntax, &[], admission, "KORE pattern")?
-                .internalize_pattern_or_predicate()
-                .map_err(error("could not internalize KORE pattern"))?
-            {
-                PatternOrPredicate::Term(pattern) => {
-                    let simplified = simplify_pattern_with_solver(
-                        definition,
-                        &pattern,
-                        SimplificationOptions::unbounded(),
-                        solver,
-                    )
-                    .map_err(stopped_operation)?
-                    .map_err(error("could not simplify KORE pattern"))?;
-                    externalize::constrained_pattern(&simplified)
-                }
-                PatternOrPredicate::Predicate(predicate, result_sort) => {
-                    let simplified = simplify_and_decide_predicate_with_solver(
-                        definition,
-                        &predicate,
-                        &[],
-                        SimplificationOptions::unbounded(),
-                        solver,
-                    )
-                    .map_err(stopped_operation)?
-                    .map_err(error("could not simplify KORE predicate"))?;
-                    // Each Boolean term is printed as the predicate it stands for, `true = t`,
-                    // so the response states its meaning and reads back as the same predicate.
-                    externalize::predicate_pattern(&simplified, &result_sort)
-                }
-            };
-            // A cancellation a refinement observed and set aside is still the operation's
-            // answer: poll once after the work returns.
-            k_rust_backend::stop::check().map_err(stopped_operation)?;
-            finish(simplified)
+            finish(simplify_admitted(definition, syntax, admission, solver)?)
+        })
+    }
+
+    /// Simplify `syntax`, a pattern without sort variables admitted as `admission` decides, as a
+    /// request that is no run in reading mode `mode` (`open_point::read_request`), as the RPC
+    /// `simplify` method answers one: in default mode the simplification takes a decided
+    /// parameter's default (or its policy's pick) where a step depends on one, and the answer
+    /// lists the readings it took, those the definition's load rests on included
+    /// (`BackendDefinition::load_readings`); where it takes no reading of a parameter a step depends on
+    /// (strict mode, or an undecided parameter) the answer is that open point, whatever the
+    /// simplification produced. The out-of-range machine-integer literals `syntax` holds as
+    /// written are read as a run's request reads them ([`request_literals`]).
+    ///
+    /// [`Self::simplify_kore`] is unchanged: it opens no reading scope.
+    pub fn simplify_kore_reading(
+        &mut self,
+        module: Option<&str>,
+        syntax: &KorePattern,
+        admission: Admission,
+        mode: ReadingMode,
+    ) -> Result<RequestAnswer<KorePattern>, BackendError> {
+        // A proof route (`k_rust_backend::evaluation`), the definition's first load included.
+        let _proof = EvaluationScope::enter(EvaluationMode::Proof);
+        let definition = self.definition_of(module)?;
+        let associated = definition.associated_collections(syntax);
+        self.with_solver_on(definition, &[&associated], |definition, solver| {
+            // The reading scope opens where the work runs, on the operation's stack.
+            let literals = request_literals(definition, &[&associated], &[]);
+            match open_point::read_request(mode, definition, &literals, || {
+                simplify_admitted(definition, &associated, admission, solver)
+            }) {
+                RequestAnswer::Open(point) => Ok(RequestAnswer::Open(point)),
+                RequestAnswer::Answered { value, readings } => Ok(RequestAnswer::Answered {
+                    value: value?,
+                    readings,
+                }),
+            }
         })
     }
 

@@ -19,7 +19,8 @@
 #   unconditioned.
 #   What this control tells. t494-below-zero-below-zero-not-found-taken gives {c(-1)} and
 #   t494-below-zero-below-zero-no-value-taken {} here too: the below-zero rule is rfindChar's as well
-#   as rfindString's.
+#   as rfindString's. t494-below-zero-bound-at-or-after-taken, whose edit is at rfindCharDom's rule below
+#   0 too, gives {c(1)}, the last position of "ab" holding a character of "b".
 
 [inputs]
 DEF = { "$file" = "c271-strslice-rfindchar-neg.kore" }

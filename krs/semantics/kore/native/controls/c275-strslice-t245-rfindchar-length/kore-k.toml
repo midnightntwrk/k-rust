@@ -15,7 +15,7 @@
 #   last position at most 2 holding a character of "b", 1. So go steps to c(1), a c-term no rule
 #   rewrites: the end is that one final (kk:t06-final-configuration), as at
 #   c274-strslice-t245-rfind-length.
-#   What this control tells. t245-at-or-after-taken gives {c(-1)} (the last position of b, 1, is before
+#   What this control tells. t245-direction-at-or-after-taken gives {c(-1)} (the last position of b, 1, is before
 #   the index 2); neither that nor a residual is {c(1)}.
 
 [inputs]

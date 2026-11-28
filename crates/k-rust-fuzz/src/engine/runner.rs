@@ -58,6 +58,10 @@ pub(crate) struct CaseRun {
     pub(crate) unjudged: Option<UnjudgedReason>,
     /// Records the definitions' loads observed (T-5).
     pub(crate) load_records: Vec<LoadRecord>,
+    /// The readings of parameters of `KCore`'s registry the case's runs took (each side's
+    /// [`crate::exec::CaseResult::readings`]), sorted, each once: the case's class holds under
+    /// them.
+    pub(crate) readings: Vec<k_rust::backend::ReadingOutput>,
     /// Engine defects the case's judgement met, without their case number.
     pub(crate) defects: Vec<String>,
     /// Warnings about the case for the report, which lists each distinct text once.
@@ -210,6 +214,7 @@ impl CaseRun {
             rejection: Some(reason),
             unjudged: None,
             load_records: Vec::new(),
+            readings: Vec::new(),
             defects: Vec::new(),
             warnings: Vec::new(),
             hit: None,

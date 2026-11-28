@@ -1,0 +1,80 @@
+[topCellInitializer{}(LblinitGeneratedTopCell{}())]
+module BASE
+  sort SortKItem{} []
+endmodule []
+module MAIN
+  import BASE []
+  sort SortKConfigVar{} [hasDomainValues{}(), token{}()]
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  sort SortS{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  axiom{R} \exists{R}(Value:SortKItem{},
+      \equals{SortKItem{}, R}(Value:SortKItem{}, inj{SortInt{}, SortKItem{}}(From:SortInt{})))
+      [subsort{SortInt{}, SortKItem{}}()]
+  axiom{R} \exists{R}(Value:SortKItem{},
+      \equals{SortKItem{}, R}(Value:SortKItem{}, inj{SortS{}, SortKItem{}}(From:SortS{})))
+      [subsort{SortS{}, SortKItem{}}()]
+  axiom{R} \exists{R}(Value:SortKItem{},
+      \equals{SortKItem{}, R}(Value:SortKItem{},
+        inj{SortKConfigVar{}, SortKItem{}}(From:SortKConfigVar{})))
+      [subsort{SortKConfigVar{}, SortKItem{}}()]
+  hooked-sort SortMap{}
+    [hook{}("MAP.Map"), unit{}(Lbl'Stop'Map{}()), element{}(Lbl'UndsPipe'-'-GT-Unds'{}()),
+     concat{}(Lbl'Unds'Map'Unds'{}())]
+  hooked-symbol Lbl'Stop'Map{}() : SortMap{} [function{}(), total{}(), hook{}("MAP.unit")]
+  hooked-symbol Lbl'UndsPipe'-'-GT-Unds'{}(SortKItem{}, SortKItem{}) : SortMap{}
+    [function{}(), total{}(), hook{}("MAP.element")]
+  hooked-symbol Lbl'Unds'Map'Unds'{}(SortMap{}, SortMap{}) : SortMap{}
+    [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}()]
+  hooked-symbol LblMap'Coln'lookup{}(SortMap{}, SortKItem{}) : SortKItem{}
+    [function{}(), hook{}("MAP.lookup")]
+
+  symbol Lblc{}() : SortS{} [constructor{}()]
+  symbol Lblwrap{}(SortS{}) : SortS{} [constructor{}()]
+  symbol Lblproject'Coln'S{}(SortKItem{}) : SortS{} [function{}()]
+  symbol Lblsel{}(SortKItem{}) : SortS{} [function{}()]
+  axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortKItem{}, R}(X0:SortKItem{}, inj{SortS{}, SortKItem{}}(V:SortS{})), \top{R}())),
+    \equals{SortS{}, R}(Lblproject'Coln'S{}(X0:SortKItem{}), \and{SortS{}}(V:SortS{}, \top{SortS{}}()))) []
+  axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortKItem{}, R}(X0:SortKItem{}, inj{SortS{}, SortKItem{}}(V:SortS{})), \top{R}())),
+    \equals{SortS{}, R}(Lblsel{}(X0:SortKItem{}), \and{SortS{}}(V:SortS{}, \top{SortS{}}()))) []
+
+  sort SortKCell{} []
+  sort SortModeCell{} []
+  sort SortTCell{} []
+  sort SortGeneratedCounterCell{} []
+  sort SortGeneratedTopCell{} []
+  symbol Lbl'-LT-'k'-GT-'{}(SortS{}) : SortKCell{} [constructor{}()]
+  symbol Lbl'-LT-'mode'-GT-'{}(SortKItem{}) : SortModeCell{} [constructor{}()]
+  symbol Lbl'-LT-'t'-GT-'{}(SortKCell{}, SortModeCell{}) : SortTCell{} [constructor{}()]
+  symbol Lbl'-LT-'generatedCounter'-GT-'{}(SortInt{}) : SortGeneratedCounterCell{}
+    [constructor{}()]
+  symbol Lbl'-LT-'generatedTop'-GT-'{}(SortTCell{}, SortGeneratedCounterCell{})
+    : SortGeneratedTopCell{} [constructor{}()]
+  symbol LblinitGeneratedTopCell{}(SortMap{}) : SortGeneratedTopCell{} [function{}()]
+  symbol LblinitTCell{}(SortMap{}) : SortTCell{} [function{}()]
+  symbol LblinitKCell{}(SortMap{}) : SortKCell{} [function{}()]
+  symbol LblinitModeCell{}(SortMap{}) : SortModeCell{} [function{}()]
+  symbol LblinitGeneratedCounterCell{}() : SortGeneratedCounterCell{}
+    [function{}(), functional{}(), total{}()]
+
+  axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortMap{}, R}(X0:SortMap{}, VarInit:SortMap{}), \top{R}())),
+    \equals{SortGeneratedTopCell{}, R}(LblinitGeneratedTopCell{}(X0:SortMap{}),
+      \and{SortGeneratedTopCell{}}(Lbl'-LT-'generatedTop'-GT-'{}(LblinitTCell{}(VarInit:SortMap{}),
+        LblinitGeneratedCounterCell{}()), \top{SortGeneratedTopCell{}}()))) []
+  axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortMap{}, R}(X0:SortMap{}, VarInit:SortMap{}), \top{R}())),
+    \equals{SortTCell{}, R}(LblinitTCell{}(X0:SortMap{}),
+      \and{SortTCell{}}(Lbl'-LT-'t'-GT-'{}(LblinitKCell{}(VarInit:SortMap{}),
+        LblinitModeCell{}(VarInit:SortMap{})), \top{SortTCell{}}()))) []
+  axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortMap{}, R}(X0:SortMap{}, VarInit:SortMap{}), \top{R}())),
+    \equals{SortKCell{}, R}(LblinitKCell{}(X0:SortMap{}),
+      \and{SortKCell{}}(Lbl'-LT-'k'-GT-'{}(Lblproject'Coln'S{}(LblMap'Coln'lookup{}(VarInit:SortMap{},
+        inj{SortKConfigVar{}, SortKItem{}}(\dv{SortKConfigVar{}}("$PGM"))))), \top{SortKCell{}}()))) []
+  axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortMap{}, R}(X0:SortMap{}, VarInit:SortMap{}), \top{R}())),
+    \equals{SortModeCell{}, R}(LblinitModeCell{}(X0:SortMap{}),
+      \and{SortModeCell{}}(Lbl'-LT-'mode'-GT-'{}(inj{SortS{}, SortKItem{}}(Lblsel{}(inj{SortS{}, SortKItem{}}(Lblc{}())))),
+        \top{SortModeCell{}}()))) []
+  axiom{R} \implies{R}(\and{R}(\top{R}(), \top{R}()),
+    \equals{SortGeneratedCounterCell{}, R}(LblinitGeneratedCounterCell{}(),
+      \and{SortGeneratedCounterCell{}}(Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0")),
+        \top{SortGeneratedCounterCell{}}()))) []
+endmodule []

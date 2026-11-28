@@ -1,0 +1,27 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c440-param-inj-step.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: sorts SortS{} and SortT{}, the injection inj{From, To}(From) : To with sortInjection{}(),
+#   two constants a and b of SortS{} each stated to denote one element and stated to share none, the
+#   subsort sentence of S < T (the one-value sentence of inj{SortS{}, SortT{}}), and one rewrite axiom
+#   r = inj(a) => inj(b) at SortT{}; the start is inj(a), an injection read in a rule's sides and in
+#   the start.
+#   The end. inj{SortS{}, SortT{}} at the written pair S < T gives each element of S one element of T
+#   (the subsort sentence, kk:t399-inj-coherence-convention [ruling.kore] (2)) and is one-to-one there
+#   (kk:t399 [ruling] (3), a convention the theory holds along the written relation). The start's
+#   element, inj of the one element of a, is in r's left side, so by r and the closure
+#   (kk:t02-step-successors) its successors are the one element inj(b), which exists, and the result
+#   restriction keeps the instance. inj(b) is not in r's left side: a and b share no element (stated)
+#   and the injection is one-to-one, so inj(a) and inj(b) share none. It has no successor and is final
+#   (kk:t06-final-configuration). The end is {inj{SortS{}, SortT{}}(Lblb{}())}.
+
+[inputs]
+DEF = { "$file" = "c440-param-inj-step.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C440-PARAM-INJ-STEP"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

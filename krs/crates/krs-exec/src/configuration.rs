@@ -523,7 +523,7 @@ impl Configuration {
         self.bind_input_defaults(|name| variables.contains_key(name))?;
         self.assembler
             .bind_stream_defaults(false, true, || Ok::<_, ConfigurationError>(Vec::new()))?;
-        let pattern = self.assembler.finish()?;
+        let pattern = self.assembler.finish()?.pattern;
         let configured = json!({"pattern": pattern.to_string(), "variables": rendered});
         Ok((pattern, configured))
     }
@@ -613,7 +613,7 @@ impl Configuration {
             .bind_stream_defaults(false, stdin.is_none(), || {
                 Ok::<_, ConfigurationError>(stdin.map(<[u8]>::to_vec).unwrap_or_default())
             })?;
-        Ok(self.assembler.finish()?)
+        Ok(self.assembler.finish()?.pattern)
     }
 
     /// The KORE of a ground KAST term over the definition's labels, with the injections its

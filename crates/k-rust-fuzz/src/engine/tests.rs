@@ -67,6 +67,7 @@ fn run(class: OutcomeClass, work: u64) -> CaseRun {
         )
         .then_some(crate::exec::UnjudgedReason::EngineDefect),
         load_records: Vec::new(),
+        readings: Vec::new(),
         defects: Vec::new(),
         warnings: Vec::new(),
         hit: None,
@@ -2265,6 +2266,7 @@ fn a_state_the_backend_refuses_is_recognized_on_either_side() {
     use crate::exec::{CaseFailure, CaseResult, FailureCause};
     let result = |cause| CaseResult {
         leaves: Vec::new(),
+        readings: Vec::new(),
         work: 0,
         coverage: None,
         stack_stops: 0,
