@@ -93,7 +93,7 @@ text = "Not run by this lane. native/README.md ('The step', at main 19c29a1c82) 
 
 [[note]]
 implementation = "krust"
-text = "k-rust's KORE parser and validity check, through the prebuilt napi binding (KoreDefinition.parse, moduleNames, validity; 2026-11-27): the text parses, its module names are [\"T463-START-NOT-VALID-PATTERN\"], and validity() is null. The binding has no call that judges a pattern against a module's scope, so the start was judged by validity() on a scratch copy of the text that holds it as an axiom's pattern, \\equals at SortA of the start with itself: ArgumentSort, kore-syntax.md Validity pattern 1b, kk:t412-ill-sorted-application. The binding still has no such call; krust itself now checks the start (below)."
+text = "k-rust's KORE parser and validity check, through the prebuilt napi binding (KoreDefinition.parse, moduleNames, validity; 2026-11-27): the text parses, its module names are [\"T463-START-NOT-VALID-PATTERN\"], and validity() is null. The binding has no call that judges a pattern against a module's scope, so the start was judged by validity() on a scratch copy of the text that holds it as an axiom's pattern, \\equals at SortA of the start with itself: ArgumentSort, kore-syntax.md Validity pattern 1b, kk:t412-ill-sorted-application. Since then (2026-11-28) the binding has gained such a call, patternViolation, which reads a pattern against a module's declarations through kore::validity::read_pattern (crates/k-rust-napi/src/pattern_reading.rs:23-37, commit 28125da581); this lane did not run it on the start. krust itself now checks the start (below)."
 
 [[note]]
 implementation = "krust"
