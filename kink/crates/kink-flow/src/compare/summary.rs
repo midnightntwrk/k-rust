@@ -176,13 +176,11 @@ fn ordered<'d>(
     values: impl Iterator<Item = &'d str>,
     extra: impl Iterator<Item = &'d str>,
 ) -> Vec<&'d str> {
-    let mut ordered: Vec<&str> = Vec::new();
-    for value in values.chain(extra) {
-        if !ordered.contains(&value) {
-            ordered.push(value);
-        }
-    }
-    ordered
+    let mut seen = BTreeSet::new();
+    values
+        .chain(extra)
+        .filter(|value| seen.insert(*value))
+        .collect()
 }
 
 fn array(value: &Value) -> &[Value] {
@@ -218,6 +216,24 @@ pub fn summary(document: &Value) -> Result<Value, String> {
             .chain(checked)
             .filter_map(|row| row["program"].as_str()),
     );
+    // The rows of each (implementation, program) and of each (check, program), in the
+    // document's order.
+    let mut by_pair: BTreeMap<(&str, &str), Vec<&Value>> = BTreeMap::new();
+    for row in rows {
+        let key = |member: &str| row[member].as_str().unwrap_or_default();
+        by_pair
+            .entry((key("implementation"), key("program")))
+            .or_default()
+            .push(row);
+    }
+    let mut by_check: BTreeMap<(&str, &str), Vec<&Value>> = BTreeMap::new();
+    for row in checked {
+        let key = |member: &str| row[member].as_str().unwrap_or_default();
+        by_check
+            .entry((key("check"), key("program")))
+            .or_default()
+            .push(row);
+    }
     let mut differences = Vec::new();
 
     let mut legs = Vec::new();
@@ -227,19 +243,25 @@ pub fn summary(document: &Value) -> Result<Value, String> {
         let mut waived = Count::default();
         let mut failures = 0u64;
         for program in &programs {
-            for row in rows.iter().filter(|row| {
-                row["implementation"] == *implementation && row["program"] == *program
-            }) {
+            for row in by_pair
+                .get(&(*implementation, *program))
+                .into_iter()
+                .flatten()
+            {
                 if row["failure"].is_object() {
                     failures += 1;
                 }
                 for view in array(&row["views"]) {
                     let required = view["required"] == true;
+                    // An entry with no verdict is counted in none, as the document's summary
+                    // counts it in none.
+                    let Some(verdict) = view["verdict"].as_str() else {
+                        continue;
+                    };
                     if view["reason"] == OUTSIDE_DOMAIN_REASON {
                         outside.add(required);
                         continue;
                     }
-                    let verdict = view["verdict"].as_str().unwrap_or_default();
                     tally
                         .verdicts
                         .entry(verdict.to_owned())
@@ -314,12 +336,11 @@ pub fn summary(document: &Value) -> Result<Value, String> {
         let mut tally = Tally::default();
         let mut apart = Count::default();
         for program in &programs {
-            for row in checked
-                .iter()
-                .filter(|row| row["check"] == name && row["program"] == *program)
-            {
+            for row in by_check.get(&(name, *program)).into_iter().flatten() {
                 let required = row["required"] == true;
-                let verdict = row["verdict"].as_str().unwrap_or_default();
+                let Some(verdict) = row["verdict"].as_str() else {
+                    continue;
+                };
                 tally
                     .verdicts
                     .entry(verdict.to_owned())
@@ -452,18 +473,19 @@ fn listed(programs: &[&str], differences: &[Difference]) -> Value {
         })
         .collect::<Vec<_>>();
     let by_program = |outcome: &str| {
+        let mut of: BTreeMap<&str, Vec<&Difference>> = BTreeMap::new();
+        for difference in differences
+            .iter()
+            .filter(|difference| difference.outcome == outcome)
+        {
+            of.entry(difference.program.as_str())
+                .or_default()
+                .push(difference);
+        }
         programs
             .iter()
             .filter_map(|program| {
-                let found = differences
-                    .iter()
-                    .filter(|difference| {
-                        difference.outcome == outcome && difference.program == *program
-                    })
-                    .collect::<Vec<_>>();
-                if found.is_empty() {
-                    return None;
-                }
+                let found = of.get(program)?;
                 let mut reasons: BTreeMap<&str, u64> = BTreeMap::new();
                 let listed = found
                     .iter()
@@ -546,6 +568,24 @@ pub fn discrepancies(summary: &Value, document: &Value) -> Vec<String> {
                 .sum();
             agree(format!("summary.{member}.{verdict}"), ours, theirs);
         }
+        // Every entry the summary counts is one the document counts: no verdict the document's
+        // summary has no key for.
+        let theirs = counted[member]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .filter_map(|(_, count)| count.as_u64())
+            .sum::<u64>();
+        let ours = legs
+            .iter()
+            .flat_map(|leg| ["agree", "different", "non_comparable"].map(|group| &leg[group]))
+            .filter_map(|group| group[key].as_u64())
+            .sum();
+        agree(
+            format!("summary.{member}, every verdict"),
+            ours,
+            &json!(theirs),
+        );
     }
     let failures = legs.iter().filter_map(|leg| leg["failures"].as_u64()).sum();
     agree(
@@ -571,6 +611,21 @@ pub fn discrepancies(summary: &Value, document: &Value) -> Vec<String> {
             };
             agree(format!("summary.checks.{verdict}"), ours, theirs);
         }
+        let theirs = theirs
+            .iter()
+            .filter(|(verdict, _)| verdict.as_str() != "specification_apart")
+            .filter_map(|(_, count)| count.as_u64())
+            .sum::<u64>();
+        let ours = checks
+            .iter()
+            .flat_map(|check| ["agree", "different", "non_comparable"].map(|group| &check[group]))
+            .filter_map(|group| group["total"].as_u64())
+            .sum();
+        agree(
+            "summary.checks, every verdict".to_owned(),
+            ours,
+            &json!(theirs),
+        );
     }
     if let Some(theirs) = document[EXPLANATIONS]["summary"].as_object() {
         let differences = &summary["differences"];
@@ -914,6 +969,7 @@ mod tests {
                 view("trace", "different", false),
                 {"view": "acc", "verdict": "not-compared", "reason": "no-finished-end",
                  "required": true},
+                view("size", "improved", false),
             ]},
             {"implementation": "b", "program": "p1", "views": [
                 different(json!({"outcome": UNEXPLAINED, "matching": [], "unread": []})),
@@ -925,6 +981,7 @@ mod tests {
                 {"view": "trace", "verdict": "agree-up-to", "required": false,
                  "horizon": {"out": {"limited_by": "definition"}}},
                 view("acc", "could-not-apply", true),
+                view("size", "stayed", false),
             ]},
             {"implementation": "b", "program": "p2", "failure": {"kind": "crash"}, "views": [
                 different(json!({"outcome": NO_ANSWER})),
@@ -934,6 +991,7 @@ mod tests {
                 view("trace", "agree-incomplete", false),
                 {"view": "acc", "verdict": "not-compared", "reason": OUTSIDE_DOMAIN_REASON,
                  "required": true},
+                view("size", "measured", false),
             ]},
             {"implementation": "b", "program": "p3", "views": [
                 {"view": "out", "verdict": "different", "required": true,
@@ -975,7 +1033,8 @@ mod tests {
         let mut document = json!({
             "schema": COMPARE_SCHEMA,
             "implementations": [
-                {"name": "a", "views": [{"name": "out"}, {"name": "trace"}, {"name": "acc"}]},
+                {"name": "a", "views": [{"name": "out"}, {"name": "trace"}, {"name": "acc"},
+                    {"name": "size"}]},
                 {"name": "b", "views": [{"name": "out"}, {"name": "snap"}, {"name": "cost"}]},
             ],
             "programs": [{"id": "p1"}, {"id": "p2"}, {"id": "p3"}, {"id": "p4"}],
@@ -986,8 +1045,8 @@ mod tests {
             "summary": {
                 "verdicts": {"equal": 1, "agree-up-to": 1, "agree-incomplete": 1,
                     "incomplete": 1, "different": 7, "regressed": 1, "could-not-apply": 1,
-                    "pending": 1, "not-compared": 1, "improved": 0, "stayed": 0,
-                    "measured": 0},
+                    "pending": 1, "not-compared": 1, "improved": 1, "stayed": 1,
+                    "measured": 1},
                 "required": {"equal": 1, "agree-up-to": 0, "agree-incomplete": 0,
                     "incomplete": 0, "different": 5, "regressed": 0, "could-not-apply": 1,
                     "pending": 0, "not-compared": 1, "improved": 0, "stayed": 0,
@@ -1037,7 +1096,7 @@ mod tests {
         assert_eq!(group(a, "agree", "agree-up-to")["total"], 1);
         assert_eq!(a["different"]["total"], 3, "{a:#}");
         assert_eq!(a["different"]["required"], 2, "{a:#}");
-        assert_eq!(a["non_comparable"]["total"], 3, "{a:#}");
+        assert_eq!(a["non_comparable"]["total"], 6, "{a:#}");
         assert_eq!(a["non_comparable"]["required"], 2, "{a:#}");
         let not_compared = group(a, "non_comparable", "not-compared");
         assert_eq!(
@@ -1058,7 +1117,14 @@ mod tests {
         assert_eq!(names(a, "agree"), ["equal", "agree-up-to"]);
         assert_eq!(
             names(a, "non_comparable"),
-            ["agree-incomplete", "could-not-apply", "not-compared"]
+            [
+                "agree-incomplete",
+                "improved",
+                "stayed",
+                "measured",
+                "could-not-apply",
+                "not-compared"
+            ]
         );
         assert_eq!(
             names(b, "non_comparable"),
@@ -1138,10 +1204,11 @@ mod tests {
         assert_eq!(differences[WITHOUT_EXPLAIN], 1);
         let text = text(&summary).unwrap();
         for line in [
-            "a against the specification: 2 (1 required) agree, 3 (2 required) different, 3 (2 \
+            "a against the specification: 2 (1 required) agree, 3 (2 required) different, 6 (2 \
              required) non-comparable\n",
-            "  non-comparable: 1 (0 required) agree-incomplete, 1 (1 required) could-not-apply, 1 \
-             (1 required) not-compared [1 (1 required) no-finished-end]\n",
+            "  non-comparable: 1 (0 required) agree-incomplete, 1 (0 required) improved, 1 (0 \
+             required) stayed, 1 (0 required) measured, 1 (1 required) could-not-apply, 1 (1 \
+             required) not-compared [1 (1 required) no-finished-end]\n",
             "  explanations: 1 explained, 0 unexplained, 1 open, 1 not-recorded, 0 no-answer, 0 \
              without-explain\n",
             "check same (answer: {specification, a, b}): 1 (1 required) agree",
@@ -1156,6 +1223,11 @@ mod tests {
             assert!(text.contains(line), "{line:?} in\n{text}");
         }
         assert!(!text.contains("without --explain"), "{text}");
+        assert_eq!(
+            crate::cli::text(&summary).as_deref(),
+            Ok(text.as_str()),
+            "--output text renders a summary document"
+        );
     }
 
     #[test]
@@ -1190,7 +1262,7 @@ mod tests {
         document[EXPLANATIONS]["summary"][OPEN] = json!(3);
         let summary = summary(&document).unwrap();
         let found = discrepancies(&summary, &document);
-        assert_eq!(found.len(), 2, "{found:#?}");
+        assert_eq!(found.len(), 3, "{found:#?}");
         assert!(
             found[0].starts_with("summary.verdicts.different"),
             "{found:#?}"

@@ -2998,12 +2998,6 @@ fn compare_options(
             _ => return Err(repeated(arg)),
         }
     }
-    if options.locked && options.lock.is_none() {
-        return Err("--locked compares the run with its lock: give --lock FILE".to_owned());
-    }
-    if options.mutations.is_some() && !options.explain {
-        return Err("--mutations names the list --explain reads: give --explain".to_owned());
-    }
     // A summary runs nothing, so it takes no option of a run. `--lock` is the exception: a front
     // end names the corpus record by default (`krs kink compare`), and a summary reads it for
     // nothing.
@@ -3014,6 +3008,8 @@ fn compare_options(
             ("--jobs", options.jobs.is_some()),
             ("--cache", options.cache.is_some()),
             ("--explain", options.explain),
+            ("--mutations", options.mutations.is_some()),
+            ("--memory-reserve", options.memory_reserve_kib.is_some()),
         ];
         if let Some((flag, _)) = run.iter().find(|(_, given)| *given) {
             return Err(format!(
@@ -3028,6 +3024,12 @@ fn compare_options(
                     .to_owned(),
             );
         }
+    }
+    if options.locked && options.lock.is_none() {
+        return Err("--locked compares the run with its lock: give --lock FILE".to_owned());
+    }
+    if options.mutations.is_some() && !options.explain {
+        return Err("--mutations names the list --explain reads: give --explain".to_owned());
     }
     if options.memory_reserve_kib.is_some() && options.jobs.is_none() {
         return Err(
@@ -4392,6 +4394,9 @@ mod tests {
             &["--jobs", "2"],
             &["--cache", "dir"],
             &["--explain"],
+            &["--mutations", "m.toml"],
+            &["--memory-reserve", "2"],
+            &["--locked"],
         ] {
             let args = [&["--summary", "c.json"][..], run].concat();
             let error = parse(&args).unwrap_err();

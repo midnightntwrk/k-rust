@@ -4437,7 +4437,7 @@ An explanation is derived evidence, a function of the cache: it changes no verdi
 
 `--summary DOCUMENT` reads a compare document saved with `--output json` and prints its triage summary, for the reader of a corpus's compare stage, where the stage is expensive and the triage is what waits on it.
 The summary is a function of the document alone: it runs no implementation, judges nothing again, and reads no cache, lock or domain; it counts and groups what the document states, in the document's own words.
-It takes no option of a run (`--only`, `--locked`, `--jobs`, `--cache`, `--explain` are usage errors), and a `--lock`, which a front end names by default (`krs kink compare`), is read for nothing; `FLOW.toml` is read as every verb reads it, and nothing of it enters the summary.
+It takes no option of a run (`--only`, `--locked`, `--jobs`, `--memory-reserve`, `--cache`, `--explain`, `--mutations` are usage errors), and a `--lock`, which a front end names by default (`krs kink compare`), is read for nothing; `FLOW.toml` is read as every verb reads it, and nothing of it enters the summary.
 `--output` is `json` (default) or `text`. The exit status is 0, or 2 where the file is unreadable or holds no compare document (`refusal`, stage `summary`, reason `unreadable`, `not-json` or `not-compare`); the compare document's own status is not repeated.
 
 The summary is `{schema: "kink-flow-compare-summary", format: "kink-compare-summary/1", explain, legs, checks, explanations, differences}`, with the document's `refusal` as `compare_refusal` and a refused specification as `specification_refused` where it has them:

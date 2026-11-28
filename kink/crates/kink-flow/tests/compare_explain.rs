@@ -11,7 +11,7 @@ mod kink_tier {
     use kink_flow::{
         FlowManifest, FrontEnd,
         cli::{CommandFiles, FlowCommand, dispatch},
-        compare::summary::{SUMMARY_SCHEMA, discrepancies, summary},
+        compare::summary::{SUMMARY_SCHEMA, discrepancies, summary, text},
     };
     use serde_json::{Value, json};
     use std::{fs, path::Path};
@@ -186,6 +186,20 @@ mod kink_tier {
             summarized["differences"]["open"],
             json!([]),
             "{summarized:#}"
+        );
+        // And through the binary, whose lines of a compare document find none in a summary.
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_kink-flow"))
+            .arg("compare")
+            .arg(dir.join("FLOW.toml"))
+            .args(["--summary", saved.to_str().unwrap(), "--output", "text"])
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(0), "{stderr}");
+        assert!(stderr.is_empty(), "{stderr}");
+        assert_eq!(
+            String::from_utf8(output.stdout).unwrap(),
+            text(&summarized).unwrap()
         );
 
         // Another cache holds none of `run`'s records: open again.
