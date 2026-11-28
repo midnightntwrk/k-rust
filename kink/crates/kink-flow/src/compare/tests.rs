@@ -3419,7 +3419,7 @@ fn compare_jobs_admits_runs_as_memory_holds_them() {
         "memory-2",
         &FOUR,
         A_ALONE,
-        0.4,
+        1.0,
         Some(4),
         Some(50 * 1024),
         memory_for_two,
@@ -3429,7 +3429,7 @@ fn compare_jobs_admits_runs_as_memory_holds_them() {
         "memory-unknown",
         &FOUR,
         A_ALONE,
-        0.4,
+        1.0,
         Some(4),
         None,
         unknown_memory,
@@ -3449,6 +3449,7 @@ fn compare_jobs_admits_runs_as_memory_holds_them() {
 #[test]
 fn compare_jobs_names_the_implementations_admitted_on_the_reserve_alone() {
     let programs = &FOUR[..1];
+    let mut serial = None;
     for jobs in [None, Some(1)] {
         let (document, _, _) = compared_at(
             "reserve-1",
@@ -3461,6 +3462,7 @@ fn compare_jobs_names_the_implementations_admitted_on_the_reserve_alone() {
         );
         assert!(document.get(ADMITTED_ON_RESERVE).is_none(), "{document:#}");
         assert!(!text(&document).unwrap().contains("memory_mb"));
+        serial = Some(document);
     }
     let (document, _, _) = compared_at(
         "reserve-2",
@@ -3472,6 +3474,11 @@ fn compare_jobs_names_the_implementations_admitted_on_the_reserve_alone() {
         ample_memory,
     );
     assert_eq!(document[ADMITTED_ON_RESERVE], json!(["b"]), "{document:#}");
+    // The verdicts rendering never reads it.
+    assert_eq!(
+        crate::verdicts::verdicts(&document),
+        crate::verdicts::verdicts(&serial.unwrap())
+    );
     let rendered = text(&document).unwrap();
     assert_eq!(
         rendered
