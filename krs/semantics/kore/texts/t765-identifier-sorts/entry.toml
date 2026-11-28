@@ -1,0 +1,75 @@
+id = "t765-identifier-sorts"
+kind = "text"
+family = "tokens"
+subject = "The two identifier sorts of the library: Id, declared syntax Id [token] with no hook (domains.md:2288), and KVar, declared syntax KVar [token, hook(KVAR.KVar)] (substitution.md:44), whose syntax substitution.md calls the same as Id's under another sort name. What K's text states their elements are, and, for Id, what its tokens denote in a KORE text, which turns on kk:t440-hookless-token-dv."
+rests_on = ["kk:t19-token-sort-pred", "kk:t405-hook-attribute", "kk:t440-hookless-token-dv"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:2287-2288 (K 7.1.337)", quote = "module ID-SYNTAX syntax Id [token]" }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = """(1) Id. Id is a token sort: its elements are its tokens, each a program identifier given by its name, and Id has no constructor. Two tokens of Id with different names are different elements (kk:t19-token-sort-pred). The names the library's program parser reads as Id tokens are those of ID-SYNTAX-PROGRAM-PARSING, a letter or underscore followed by letters, digits and underscores, and #LowerId and #UpperId; Id2String gives an Id's name and String2Id the Id of a given name.
+(2) KVar. KVar is a token sort, distinct from Id, whose elements are identifiers: the sort hook KVAR.KVar states that KVar is the domain K's text names for it (kk:t405-hook-attribute, D), and that text names identifiers that begin with a letter or underscore followed by zero or more letters, numbers or underscores. Each KVar is given by its name, and two of different names are different elements. A KVar is no Id: the two are different sorts, neither below the other.
+(3) Not ruled here. Which strings beyond the program parser's lexemes name an Id or a KVar, as String2Id or String2KVar at a string outside them (kk:t528-string2token, kk:t443-hookless-token-beyond-regex); what substitution does with a KVar (kk:t476-substitution-capture-aware); and, for Id, that it has no element other than its tokens, which K's text does not state: the token attribute states that the sort is inhabited by domain values, and no sentence says that nothing else inhabits it. In a KORE text, what a domain value of Id denotes is [ruling.kore]'s."""
+reason = """
+(1) Id's declaration. "Provided here is an implementation for program identifiers in K" (domains.md:2266); its functionality converts "an `Id` to a `String` containing its name" and "a `String` to an `Id` with the specified name" (2274-2275). ID-SYNTAX declares syntax Id [token] (2288), and ID-SYNTAX-PROGRAM-PARSING gives its lexemes, r"[A-Za-z\\_][A-Za-z0-9\\_]*" at prec(1), #LowerId and #UpperId (2280-2284). The token attribute states that the sort "will be inhabited by domain values" and that it must have no constructors (user_manual.md:610-612). kk:t19-token-sort-pred rules what a token of a sort with no hook is, its example being a text's own Id: "A token of a sort with no hook, as Id, is given by its sort and its text: two tokens of one such sort with different texts are different elements." The library's Id is such a sort, so its tokens with different names are different elements.
+(2) KVar. "K introduces a new hooked sort, `KVar`" whose syntax "is the same as for sort `Id` in `DOMAINS`, but with a different sort name" (substitution.md:23-25), and "A `KVar` is simply an identifier with special meaning during substitution. `KVar`s must begin with a letter or underscore, and can be followed by zero or more letters, numbers, or underscores" (substitution.md:30-32). KVAR-SYNTAX declares syntax KVar [token, hook(KVAR.KVar)] (substitution.md:44). By kk:t405-hook-attribute, D, the hook attribute of a sort states that the sort is the domain K's text names for it; for KVAR.KVar that text is substitution.md:30-32, the identifiers. So KVar's elements are identifiers, each given by its name, and different names give different identifiers. "with a different sort name" (substitution.md:25) makes KVar another sort than Id; no production puts either below the other.
+(3) What is open elsewhere, or unstated. Which strings beyond the lexemes of (1) and (2) name a token is kk:t19-token-sort-pred's reason (6) left unruled, and String2Id and String2KVar are both declared with hook STRING.string2token (domains.md:2296; substitution.md:51), whose value at such a string is kk:t528-string2token's and kk:t443-hookless-token-beyond-regex's. For Id, "inhabited by domain values" states what its tokens are, not that the sort holds nothing else; no sentence found says so, and that point is unstated. For KVar, kk:t405-hook-attribute, D, gives the identifiers as the whole sort; which strings are identifiers beyond the sentence of substitution.md:31-32 (a fresh KVar's name is "_" followed by an integer's digits, substitution.md:54, which is in it) is not ruled here.
+(4) Coverage. Read: domains.md 2263-2302; substitution.md 1-62; user_manual.md 608-613; the entries cited."""
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2266 (K 7.1.337)"
+quote = "Provided here is an implementation for program identifiers in K."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2274-2275 (K 7.1.337)"
+quote = "* `Id2String` - Convert an `Id` to a `String` containing its name * `String2Id` - Convert a `String` to an `Id` with the specified name"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2280-2284 (K 7.1.337)"
+quote = '''module ID-SYNTAX-PROGRAM-PARSING imports BUILTIN-ID-TOKENS syntax Id ::= r"[A-Za-z\\_][A-Za-z0-9\\_]*"     [prec(1), token] | #LowerId                                             [token] | #UpperId                                             [token]'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2288 (K 7.1.337)"
+quote = "syntax Id [token]"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:610-612 (K 7.1.337)"
+quote = "The `token` attribute signals to the Kore generator that the associated sort will be inhabited by domain values. Sorts inhabited by domain values must not have any constructors declared."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/substitution.md:23-25 (K 7.1.337)"
+quote = "K introduces a new hooked sort, `KVar`, which the substitution operator (defined below) understands in a particular way. The syntax of `KVar` is the same as for sort `Id` in `DOMAINS`, but with a different sort name."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/substitution.md:30-32 (K 7.1.337)"
+quote = "A `KVar` is simply an identifier with special meaning during substitution. `KVar`s must begin with a letter or underscore, and can be followed by zero or more letters, numbers, or underscores."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/substitution.md:44 (K 7.1.337)"
+quote = "syntax KVar [token, hook(KVAR.KVar)]"
+
+[ruling.kore]
+statement = """In a KORE text Id's tokens are domain values \\dv{SortId{}}("x") (kore-syntax.md:209-210) at a sort with domain values and no hook{}(), the written form of a token sort with no hook. What such a domain value denotes, whether each is one element and whether two of different strings are apart, is kk:t440-hookless-token-dv's open point: the written KORE carries no sentence that states it, and kk:t19-token-sort-pred's distinctness of tokens with different names is a fact of K's text that the written text carries only through that point. So the meaning of Id's domain values in a KORE text is open at kk:t440-hookless-token-dv, and this entry states nothing of it beyond [ruling]. What a domain value of the hooked SortKVar{} denotes is not ruled here."""
+open = ["kk:t440-hookless-token-dv"]
+rests_on = ["kk:t440-hookless-token-dv"]
+
+[[ruling.kore.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:209-210 (K 7.1.337)"
+quote = '''// Domain values | "\dv" "{" <sort> "}" "(" <string-literal> ")"'''
+
+[rules]
+sort = ["SortId"]
+hook = ["KVAR.KVar"]
