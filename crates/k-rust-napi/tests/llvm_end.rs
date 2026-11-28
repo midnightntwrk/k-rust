@@ -1,10 +1,12 @@
-//! The JSON behind `normalizeLlvmEnd` (`src/llvm_end.rs`), compiled here on its own: the crate's
-//! library links against Node's symbols and has no test harness. Finals are read back through
-//! k-rust-kore's KORE JSON reader and compared as patterns.
+//! The JSON behind `normalizeLlvmEnd` and `KoreDefinition.normalizeEndKoreSpelling`
+//! (`src/llvm_end.rs`), compiled here on its own: the crate's library links against Node's symbols
+//! and has no test harness. Finals are read back through k-rust-kore's KORE JSON reader and
+//! compared as patterns.
 
 #[path = "../src/llvm_end.rs"]
 mod llvm_end;
 
+use k_rust::kore::parser::{parse_definition, parse_pattern};
 use k_rust::kore::{ast::Pattern, json as kore_json};
 use serde_json::{Value, json};
 
@@ -79,4 +81,105 @@ fn duplicates_and_order_do_not_count_and_a_refusal_names_why() {
     assert_eq!(forward, backward);
     let error = llvm_end::normalize_llvm_end(C320, "Lblc{}(\\dv{SortF{}}(\"x\"))").unwrap_err();
     assert!(error.contains("no canonical Float text"), "{error}");
+}
+
+#[test]
+fn kore_k_spelling_respells_finite_floats_and_keeps_a_nan_as_written() {
+    let end = "Lblc{}(\\dv{SortF{}}(\"0.15000000000000000e4\"),\\dv{SortF{}}(\"NaN\"),\\dv{SortF{}}(\"-0.0\"),\\dv{SortB{}}(\"true\"),\\dv{SortB{}}(\"true\"),\\dv{SortB{}}(\"true\"),\\dv{SortN{}}(\"1\"),\\dv{SortN{}}(\"1\"))";
+    let result: Value = serde_json::from_str(
+        &llvm_end::normalize_llvm_end_kore_spelling(C320, end)
+            .unwrap_or_else(|error| panic!("{error}")),
+    )
+    .expect("JSON");
+    assert_eq!(
+        result["floats"],
+        json!([
+            { "sort": "SortF", "written": "0.15000000000000000e4", "canonical": "1500.0p53x11" },
+            { "sort": "SortF", "written": "-0.0", "canonical": "-0.0p53x11" },
+        ])
+    );
+    assert_eq!(finals(&result).len(), 1);
+    let error =
+        llvm_end::normalize_llvm_end_kore_spelling(C320, "Lblc{}(\\dv{SortF{}}(\"1.0e400\"))")
+            .unwrap_err();
+    assert!(error.contains("no kore.k spelling"), "{error}");
+}
+
+/// A definition with a Float sort `F`, a sort `T` that is no Float, and a constructor over both.
+const SPELLING: &str = "[]\nmodule M\n  sort S{} []\n  sort T{} []\n  \
+                        hooked-sort F{} [hook{}(\"FLOAT.Float\")]\n  \
+                        symbol c{}(F{}, T{}) : S{} []\nendmodule []\n";
+
+/// `normalize_end_kore_spelling` of the finals `finals` (KORE texts) at `S{}`, each passed as KORE
+/// JSON v1 as the binding receives them.
+fn spelled(finals: &[&str]) -> Result<Value, String> {
+    let definition = parse_definition(SPELLING).unwrap();
+    let sort =
+        kore_json::to_value(&parse_pattern("\\bottom{S{}}()").unwrap()).unwrap()["term"]["sort"]
+            .to_string();
+    let documents: Vec<String> = finals
+        .iter()
+        .map(|text| kore_json::to_string(&parse_pattern(text).unwrap()).unwrap())
+        .collect();
+    llvm_end::normalize_end_kore_spelling(&definition, &sort, &documents)
+        .map(|result| serde_json::from_str(&result).unwrap())
+}
+
+fn pattern(text: &str) -> Pattern {
+    parse_pattern(text).unwrap()
+}
+
+/// Only a `\dv` at the Float sort is respelled, and reported as `normalizeLlvmEndKoreSpelling`
+/// reports it; the same text at another sort and a NaN stay as written.
+#[test]
+fn end_kore_spelling_respells_float_dvs_alone() {
+    let written = "c{}(\\dv{F{}}(\"1.5000000000000000e+03p53x11\"),\
+                   \\dv{T{}}(\"1.5000000000000000e+03p53x11\"))";
+    let result = spelled(&[written]).unwrap_or_else(|error| panic!("{error}"));
+    assert_eq!(
+        finals(&result),
+        vec![pattern(
+            "c{}(\\dv{F{}}(\"1500.0p53x11\"),\\dv{T{}}(\"1.5000000000000000e+03p53x11\"))"
+        )]
+    );
+    assert_eq!(
+        result["floats"],
+        json!([
+            { "sort": "F", "written": "1.5000000000000000e+03p53x11", "canonical": "1500.0p53x11" },
+        ])
+    );
+    let nan = "c{}(\\dv{F{}}(\"NaN\"),\\dv{T{}}(\"x\"))";
+    let result = spelled(&[nan]).unwrap_or_else(|error| panic!("{error}"));
+    assert_eq!(finals(&result), vec![pattern(nan)]);
+    assert_eq!(result["floats"], json!([]));
+}
+
+/// Two finals that write one Float value two ways are one final once respelled.
+#[test]
+fn end_kore_spelling_merges_finals_equal_after_respelling() {
+    let result = spelled(&[
+        "c{}(\\dv{F{}}(\"1.5000000000000000e+03p53x11\"),\\dv{T{}}(\"x\"))",
+        "c{}(\\dv{F{}}(\"0.15e4\"),\\dv{T{}}(\"x\"))",
+    ])
+    .unwrap_or_else(|error| panic!("{error}"));
+    assert_eq!(
+        finals(&result),
+        vec![pattern("c{}(\\dv{F{}}(\"1500.0p53x11\"),\\dv{T{}}(\"x\"))")]
+    );
+    assert_eq!(
+        result["floats"],
+        json!([
+            { "sort": "F", "written": "1.5000000000000000e+03p53x11", "canonical": "1500.0p53x11" },
+            { "sort": "F", "written": "0.15e4", "canonical": "1500.0p53x11" },
+        ])
+    );
+}
+
+/// An above-range Float throws, naming the literal.
+#[test]
+fn end_kore_spelling_refuses_an_above_range_float() {
+    let error = spelled(&["c{}(\\dv{F{}}(\"1.0e400\"),\\dv{T{}}(\"x\"))"]).unwrap_err();
+    assert!(error.contains("1.0e400"), "{error}");
+    assert!(error.contains("no kore.k spelling"), "{error}");
+    assert!(!error.contains("LLVM"), "{error}");
 }

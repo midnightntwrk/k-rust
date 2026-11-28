@@ -16,8 +16,8 @@ mod text;
 mod token;
 
 pub use float::{
-    FloatTextRefusal, MAX_FLOAT_CANONICAL_BITS, canonical_float_text,
-    float_canonical_bits_estimate, is_float_syntax,
+    FloatTextRefusal, KoreKFloatRefusal, MAX_FLOAT_CANONICAL_BITS, canonical_float_text,
+    float_canonical_bits_estimate, is_float_syntax, kore_k_float_text,
 };
 pub use kind::{
     BOOL_SORT, BYTES_SORT, DomainKind, DomainSort, FLOAT_SORT, INT_SORT, MINT_SORT, MIntWidth,

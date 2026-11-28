@@ -245,6 +245,12 @@ definition and taken apart, each as KORE JSON v1:
   E1 and absorption, bottom-up; then an `\or` at `sort` is split into finals, `\bottom` at `sort`
   dropped, each final's variables renamed on its own (`VarAlpha0`, ...), duplicate finals merged
   and the list put in one order. Two ends agree where their normal forms are equal lists.
+- `definition.normalizeEndKoreSpelling(sort, finals)` gives `{ finals, floats }`: `normalizeEnd`
+  of the finals after each `\dv` at a sort hooked to `FLOAT.Float` is written in kore.k's
+  spelling of its value, as `normalizeLlvmEndKoreSpelling` writes the LLVM leg's (below), a NaN
+  or an infinity kept as written and every other `\dv` untouched; `floats` lists each value
+  respelled as `normalizeLlvmEndKoreSpelling`'s does. An above-range or unreadable Float, or a
+  `\dv` at an undeclared sort, throws, naming it.
 - `definition.isNormalEnd(sort, finals)` tests that a written end is in normal form up to the
   names of its variables (a8, 2026-11-28): `normalizeEnd` of it is the written finals each
   renamed on its own with no law applied, the list's order not counted. A final written with `X`
@@ -353,10 +359,13 @@ text written again, which must read as the definition with exactly the reported 
 
 `markFreeConstructors(definitionText)` is a third rewrite of another kind: it does not keep the
 text's meaning but takes a named hypothesis, `FREE_CONSTRUCTOR_HYPOTHESIS`
-(`every-non-function-symbol-is-a-free-constructor`). It appends `constructor{}()` to each symbol
-declaration marked neither `function` nor `constructor` whose own marks show no evaluation, and
-returns `{ text, hypothesis, applied, left }`: `applied` lists each declaration marked
-(`module`, `sentence`, `symbol`, `hypothesis`); `hypothesis` is the hypothesis's name exactly when
+(`every-non-function-symbol-is-a-free-constructor`). It appends those of `constructor{}()`,
+`functional{}()` and `injective{}()` it lacks, in that order, to each symbol declaration marked
+neither `function` nor `constructor` whose own marks show no evaluation: a free constructor's
+application denotes exactly one element and distinct argument tuples give distinct elements, so
+all three state the one hypothesis. It returns `{ text, hypothesis, applied, left }`: `applied`
+lists each declaration marked (`module`, `sentence`, `symbol`, `marks`, the attributes added in
+order, and `hypothesis`); `hypothesis` is the hypothesis's name exactly when
 `applied` is not empty, so an answer on `text` is recorded as holding under it, and `null` when
 `text` is the input. `left` lists each unmarked declaration it left (`mark`: `hooked-symbol`, or
 the attribute `hook`, `sortInjection`, `anywhere`, `assoc`, `comm`, `idem`, `unit`, `macro`,
@@ -399,7 +408,12 @@ reads one end pattern LLVM wrote as `{ finals, floats }`: the operands of an
 `\or{SortGeneratedTopCell{}}` (else the pattern itself) as a set of KORE JSON v1 documents, each
 once in one order, with each `\dv` at a sort hooked to `FLOAT.Float` in its canonical text, and
 `floats` listing each value respelled. A `\dv` at an undeclared sort, or a Float text with no
-canonical text, throws, naming it.
+canonical text, throws, naming it. `normalizeLlvmEndKoreSpelling(definitionText, endText)` is
+the same with each Float `\dv` in kore.k's spelling of its value (below), a NaN or an infinity
+kept as written, and an above-range one refused. `koreKFloatText(literal)` gives kore.k's spelling of the value
+a Float literal names (`k_rust_domain::kore_k_float_text`: its exact decimal expansion and the
+suffix `pNxM`, `1.5e3` giving `1500.0p53x11`) as `{ text }`, or `{ refused, reason }` with
+`refused` one of `nan`, `infinity`, `above-range` and `unreadable`; it never throws.
 
 `erratumSentences(definitionText, moduleName)` reports the sentences of the module `moduleName`
 and of every module it imports, transitively, that k-rust-kore's errata matcher

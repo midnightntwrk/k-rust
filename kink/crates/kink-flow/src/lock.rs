@@ -149,7 +149,9 @@
 //! are read only to report what changed (a compare row written before outcomes has none, which
 //! reads, so the `schema` is unchanged; under `--locked` such a row differs from every row a run
 //! decides, which states one, so the section is stale until a write records them, as a `[run]`
-//! section written before its `[[run.program]]` rows is). A file
+//! section written before its `[[run.program]]` rows is), and its `assumes`, where it is an array
+//! of strings, is read likewise as a set (a row without it states no hypothesis, as an empty one
+//! does, so a lock written before the member is not stale for it). A file
 //! that is not TOML, has another schema, or repeats an id does not decode, and the command is
 //! refused ([`Lock::read`]).
 //!
@@ -280,8 +282,8 @@ impl LockKind {
     /// and its `projections` (`[{name, status, killer}]`) where it has them (a
     /// horizon is rendered, and compared only as the rendering's text); for a
     /// compare row `{verdict, reason, difference, outcome}`, with `horizon`, `refused` and
-    /// `failure` where the row has them (its digests are compared as the rendering's text); for
-    /// a query row `{status, witness}`.
+    /// `failure` where the row has them, and `assumes` where it is a nonempty array (its digests
+    /// are compared as the rendering's text); for a query row `{status, witness}`.
     fn now(self, row: &Value) -> Value {
         match self {
             Self::Run => {
@@ -328,6 +330,11 @@ impl LockKind {
                     if let Some(value) = row[key].as_str() {
                         now[key] = json!(value);
                     }
+                }
+                // A row that states no hypothesis has no `assumes`, so a recorded row without
+                // one (a lock written before the member) equals a row whose answer states none.
+                if let Some(assumes) = row["assumes"].as_array().filter(|names| !names.is_empty()) {
+                    now["assumes"] = Value::Array(assumes.clone());
                 }
                 now
             }
@@ -500,6 +507,11 @@ pub struct LockRow {
     /// a compare row of a lock written before outcomes, and both are none in every other row.
     pub outcome: Option<String>,
     pub failure: Option<String>,
+    /// A compare row's `assumes`, the names of the hypotheses the implementation's answer rests
+    /// on ([`crate::compare::read_assumes`]), sorted, as the section writes them; read only to
+    /// report what changed. Empty where the row has none, which states no hypothesis, and in
+    /// every other row.
+    pub assumes: Vec<String>,
     /// A run row's entry under each projection the run listed (`projections`, projections
     /// PJ-11), in the row's order; `None` where the row has none (a flow that declares no
     /// projection, and every other section). Each entry's killer is a fact a run reads
@@ -555,6 +567,9 @@ impl LockRow {
                 }
                 if let Some(failure) = &self.failure {
                     recorded["failure"] = json!(failure);
+                }
+                if !self.assumes.is_empty() {
+                    recorded["assumes"] = json!(self.assumes);
                 }
                 recorded
             }
@@ -821,6 +836,11 @@ impl Lock {
                 refused: string("refused").filter(|_| kind == LockKind::Compare),
                 outcome: string("outcome").filter(|_| kind == LockKind::Compare),
                 failure: string("failure").filter(|_| kind == LockKind::Compare),
+                assumes: row
+                    .get("assumes")
+                    .filter(|_| kind == LockKind::Compare)
+                    .and_then(killer_set)
+                    .unwrap_or_default(),
                 projections,
             });
         }
@@ -2360,11 +2380,12 @@ pub(crate) fn projection_changes(recorded: &Value, now: &Value) -> Vec<(String, 
 }
 
 /// What a line says of a compare row whose `{verdict, reason, difference, horizon, refused,
-/// outcome, failure}` moved from `recorded` to `now` (either null for a row only the other side
-/// has): `added, equal`, `removed, was different`, `equal -> different`, `not-compared (omitted)
-/// -> equal`, or, where only the first difference, the horizon, the refusal or the outcome moved,
-/// both of its forms (an outcome with its failure's kind, `failed (timeout)`; `none` where the
-/// row records none).
+/// outcome, failure, assumes}` moved from `recorded` to `now` (either null for a row only the
+/// other side has): `added, equal`, `removed, was different`, `equal -> different`,
+/// `not-compared (omitted) -> equal`, or, where only the first difference, the horizon, the
+/// refusal, the outcome or the assumptions moved, both of its forms (an outcome with its
+/// failure's kind, `failed (timeout)`; assumptions as their names joined by `, `; `none` where
+/// the row records none).
 fn compare_change(recorded: &Value, now: &Value) -> String {
     let verdict = |side: &Value| {
         let word = side["verdict"].as_str().unwrap_or("none");
@@ -2387,7 +2408,8 @@ fn compare_change(recorded: &Value, now: &Value) -> String {
                 ("horizon", "horizon")
             } else if recorded["refused"] != now["refused"] {
                 ("refusal", "refused")
-            } else {
+            } else if recorded["outcome"] != now["outcome"] || recorded["failure"] != now["failure"]
+            {
                 let outcome = |side: &Value| {
                     let word = side["outcome"].as_str().unwrap_or("none");
                     match side["failure"].as_str() {
@@ -2400,6 +2422,26 @@ fn compare_change(recorded: &Value, now: &Value) -> String {
                     verdict(now),
                     outcome(recorded),
                     outcome(now)
+                );
+            } else {
+                let assumes = |side: &Value| {
+                    let names = side["assumes"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter_map(Value::as_str)
+                        .collect::<Vec<_>>();
+                    if names.is_empty() {
+                        "none".to_owned()
+                    } else {
+                        names.join(", ")
+                    }
+                };
+                return format!(
+                    "{}: its assumptions moved: recorded {}, now {}",
+                    verdict(now),
+                    assumes(recorded),
+                    assumes(now)
                 );
             };
             format!(
@@ -3388,6 +3430,147 @@ identity_sha256 = "aa"
         assert_eq!(value["changes"], json!([]), "{value:#}");
         assert_eq!(
             crate::verdicts::lock_section(&crate::compare::keep(&lock, &crashed).document).unwrap(),
+            lock.section.clone().unwrap()
+        );
+    }
+
+    /// `row` whose answer states the hypotheses `names` (the document's row's `assumes`).
+    fn assuming(mut row: Value, names: &[&str]) -> Value {
+        row["assumes"] = json!(names);
+        row
+    }
+
+    /// A compare row whose answer states hypotheses records them as `assumes`, inline and
+    /// sorted, right after its outcome; the section decodes to them, and a write then `--locked`
+    /// finds it unchanged. A row whose answer states none has no `assumes` line.
+    #[test]
+    fn a_compare_row_records_the_answer_s_assumptions() {
+        let document = compare_document(vec![
+            assuming(answered("p1", "acc"), &["a-later-one", "free-constructors"]),
+            answered("p2", "acc"),
+        ]);
+        let text = lock_text(&document).unwrap();
+        assert!(
+            text.contains(
+                "program = \"p1\"\nview = \"whole\"\nrequired = true\nverdict = \"equal\"\n\
+                 outcome = \"final\"\nassumes = [\"a-later-one\", \"free-constructors\"]\n\
+                 request_sha256 = \"r-p1\"\n"
+            ),
+            "{text}"
+        );
+        assert_eq!(text.matches("\nassumes = ").count(), 2, "{text}");
+        let lock = decoded(&text, LockKind::Compare);
+        assert_eq!(lock.rows[0].assumes, ["a-later-one", "free-constructors"]);
+        assert_eq!(lock.rows[1].assumes, ["a-later-one", "free-constructors"]);
+        assert!(lock.rows[2..].iter().all(|row| row.assumes.is_empty()));
+        let dir = scratch("compare-assumes");
+        let path = dir.join(LOCK_FILE);
+        let store = Store::new(&dir);
+        let read = || Lock::read_kind(&path, LockKind::Compare).unwrap();
+        let (value, _) = read().settle(&store, &document, WRITE);
+        assert_eq!(value["status"], "created", "{value:#}");
+        assert_eq!(fs::read_to_string(&path).unwrap(), text);
+        let (value, _) = read().settle(&store, &document, LOCKED);
+        assert_eq!(value["status"], "unchanged", "{value:#}");
+    }
+
+    /// A row without `assumes` and a row whose answer states `[]` are one record: the section is
+    /// the same bytes, and a lock written before the member is unchanged under `--locked`
+    /// against a run whose answers state none.
+    #[test]
+    fn absent_assumptions_are_none() {
+        let plain = compare_document(vec![answered("p1", "acc"), answered("p2", "acc")]);
+        let empty = compare_document(vec![
+            assuming(answered("p1", "acc"), &[]),
+            answered("p2", "acc"),
+        ]);
+        let text = lock_text(&plain).unwrap();
+        assert_eq!(lock_text(&empty).unwrap(), text);
+        assert!(!text.contains("assumes"), "{text}");
+        let lock = decoded(&text, LockKind::Compare);
+        let store = Store::new("/nonexistent");
+        for document in [&plain, &empty] {
+            let (value, _) = lock.settle(&store, document, LOCKED);
+            assert_eq!(value["status"], "unchanged", "{value:#}");
+        }
+    }
+
+    /// Assumptions that moved, every verdict and outcome staying, are a moved row under
+    /// `--locked`: stale, named on the row with both sides' names.
+    #[test]
+    fn moved_assumptions_make_the_compare_section_stale() {
+        let recorded = compare_document(vec![answered("p1", "acc"), answered("p2", "acc")]);
+        let lock = decoded(&lock_text(&recorded).unwrap(), LockKind::Compare);
+        let store = Store::new("/nonexistent");
+        let moved = compare_document(vec![
+            assuming(answered("p1", "acc"), &["free-constructors"]),
+            answered("p2", "acc"),
+        ]);
+        let (value, _) = lock.settle(&store, &moved, LOCKED);
+        assert_eq!(value["status"], "stale", "{value:#}");
+        assert_eq!(
+            value["changes"][0],
+            json!({"implementation": "cpu", "program": "p1", "view": "whole",
+                   "recorded": {"verdict": "equal", "reason": null, "difference": null,
+                                "outcome": "final"},
+                   "now": {"verdict": "equal", "reason": null, "difference": null,
+                           "outcome": "final", "assumes": ["free-constructors"]}})
+        );
+        let mut with_lock = moved.clone();
+        with_lock["lock"] = value;
+        assert_eq!(crate::cli::lock_status(&with_lock), crate::cli::EXIT_NO);
+        assert_eq!(
+            stale_lines(&with_lock)[0],
+            "kink.lock: cpu p1 whole: equal: its assumptions moved: recorded none, now \
+             free-constructors"
+        );
+        // And back: a recorded hypothesis the run no longer states.
+        let lock = decoded(&lock_text(&moved).unwrap(), LockKind::Compare);
+        let (value, _) = lock.settle(&store, &recorded, LOCKED);
+        assert_eq!(value["status"], "stale", "{value:#}");
+        let mut with_lock = recorded.clone();
+        with_lock["lock"] = value;
+        assert_eq!(
+            stale_lines(&with_lock)[0],
+            "kink.lock: cpu p1 whole: equal: its assumptions moved: recorded free-constructors, \
+             now none"
+        );
+    }
+
+    /// A run that gave no answer states no hypothesis, and decides none: the rows of its pair
+    /// keep the `assumes` their recorded rows state, both where they are kept as recorded and
+    /// where they are written anyway (a view whose definition has no end, beside a failed run),
+    /// so the record is undecided, not stale.
+    #[test]
+    fn a_run_that_gave_no_answer_keeps_the_recorded_assumptions() {
+        let final_end = json!({"end": "final", "reason": null});
+        let recorded = declared(compare_document(vec![
+            assuming(no_end("p1", final_end, Value::Null), &["free-constructors"]),
+            assuming(answered("p2", "acc"), &["free-constructors"]),
+        ]));
+        let text = lock_text(&recorded).unwrap();
+        assert_eq!(text.matches("\nassumes = ").count(), 4, "{text}");
+        let lock = decoded(&text, LockKind::Compare);
+        let store = Store::new("/nonexistent");
+        let failed = declared(compare_document(vec![
+            no_end(
+                "p1",
+                Value::Null,
+                json!({"kind": "unavailable", "detail": "no tool"}),
+            ),
+            compare_row(
+                "p2",
+                vec![],
+                json!({"kind": "malformed", "detail": "not JSON"}),
+                Value::Null,
+            ),
+        ]));
+        let (value, _) = lock.settle(&store, &failed, LOCKED);
+        assert_eq!(value["status"], "undecided", "{value:#}");
+        assert_eq!(value["changes"], json!([]), "{value:#}");
+        assert_eq!(value["kept"], json!([]), "{value:#}");
+        assert_eq!(
+            crate::verdicts::lock_section(&crate::compare::keep(&lock, &failed).document).unwrap(),
             lock.section.clone().unwrap()
         );
     }

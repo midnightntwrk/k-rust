@@ -350,11 +350,13 @@ fn the_pattern_body_warning_counts_only_cases_whose_ends_were_judged() {
     );
 }
 
-/// HOOKNAME's `which(N)` reads the rounding of `Float2Int`'s tie for N > 0 and the sign of a NaN
-/// otherwise: the five cases of N in -2..2 are all `implementation-chosen-value`, and the reason
-/// names the union of the hooks its cases named, with how many named one. (Moved: they read
-/// `Base2String`'s letter case and `substrString` over an empty inner range, now the open points
-/// base2string-letter-case and substr-empty-range-inside, recorded readings that mark nothing;
+/// HOOKNAME's `which(N)` reads the rounding of `Float2Int`'s tie for N > 0 and which zero
+/// `minFloat` gives of the two zeros otherwise: the five cases of N in -2..2 are all
+/// `implementation-chosen-value`, and the reason names the union of the hooks its cases named,
+/// with how many named one. (Moved: the N <= 0 half read a NaN's sign (`FLOAT.sign`, `nan-sign`),
+/// now the decided point float-nan-literal-identity, a recorded reading that marks nothing; before
+/// that they read `Base2String`'s letter case and `substrString` over an empty inner range, now
+/// the open points base2string-letter-case and substr-empty-range-inside, recorded readings too;
 /// before that `MAP.keys_list`'s and `SET.set2list`'s orders, now collection-member-order.)
 #[test]
 fn a_reason_names_every_hook_its_cases_named() {
@@ -379,7 +381,7 @@ fn a_reason_names_every_hook_its_cases_named() {
         json!({"implementation-chosen-value": {
             "hooks": [
                 {"hook": "FLOAT.float2int", "class": "float-rounding"},
-                {"hook": "FLOAT.sign", "class": "nan-sign"}
+                {"hook": "FLOAT.min", "class": "signed-zero"}
             ],
             "cases": 5
         }})
@@ -388,7 +390,7 @@ fn a_reason_names_every_hook_its_cases_named() {
     assert!(
         statement.contains(
             "5 implementation-chosen-value (hooks FLOAT.float2int [float-rounding], \
-             FLOAT.sign [nan-sign] named in 5 of them)"
+             FLOAT.min [signed-zero] named in 5 of them)"
         ),
         "{statement}"
     );
