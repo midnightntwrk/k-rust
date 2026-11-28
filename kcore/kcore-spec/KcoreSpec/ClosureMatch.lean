@@ -10,15 +10,15 @@
   - spec's sentence at `Y := b` puts `a` in one of spec's disjuncts (`sat_specClosure`);
   - that disjunct, its `\in{C,C}(Y, R)` read as the membership `Y ∈∈ R` (`specDisjunct`,
     `specDisjunct_of_tr`: what `⌈Y ∧ R⌉{C,C}` holds at some element gives, whatever the sorts);
-  - `disjunctLe` puts it inside one of Γ's disjuncts, `Y` paired with `y`. A generated binder for
+  - `disjunctsCover` puts the witnessed element in a disjunct of Γ, `Y` paired with `y`. A generated binder for
     an application result takes its witness from the source context (`cutDisjunctLe_sound`).
   The direction is the opposite of the rule items': spec's guard `G_r` inside Γ's left side `L_r`,
   and under a negation Γ's competitors inside spec's.
 
   `topMatch` decides, never assumes, the form it reads: `C` a ground sort of the text, spec's
   closure there formed, its sentence's only free variable `Y`, of sort `C`, and each of spec's
-  disjuncts inside some disjunct of Γ's (no correspondence of the two lists of rules is read: a
-  disjunct inside any of Γ's is inside the disjunction). `topMatch_sound` is
+  disjuncts covered by Γ's disjunction. In particular a written union can use two generated
+  disjuncts. `topMatch_sound` is
   `ClosureEntail.TopMatchSound topMatch`.
 
   `TieCheck.tieCheck` passes the closure's item by family 1, by `closureEntailed` or, inside the
@@ -203,6 +203,37 @@ private theorem specDisjunct_mono {t : VarTable} {aliases : List String} {g g' :
     obtain ⟨a, ha, hb⟩ := interp_sExists.mp h
     exact interp_sExists.mpr ⟨a, ha, specDisjunct_mono hg xs _ m hb⟩
 
+private theorem connectiveLe_sound [Inhabited M] {k : Kore.Definition} (hI : I ⊧ᴵP Spec.specFull k)
+    {ee : List (EVar × EVar)} {p q : P} {e f : Valuation M} {m : M}
+    (h : connectiveLe k ee p q = true) (he : Rename.Agree ee e.evalEvar f.evalEvar)
+    (hs : e.evalSvar = f.evalSvar) (hp : p.interpret I e m) : q.interpret I f m := by
+  simp only [connectiveLe, Bool.or_eq_true, Option.any_eq_true] at h
+  rcases h with (((h | h) | ⟨d, _, (h | h) | h⟩) | ⟨d, _, h⟩)
+  · exact compareBranch_sound h he hs hp
+  · exact scopedBranch_sound (RhsEntail.definedLaw hI) h he hs hp
+  · exact d.membershipMatch_sound hI h he hs hp
+  · exact d.resultMatch_sound hI h he hs hp
+  · exact d.unblocked_sound hI h he hs hp
+  · exact d.projectionMatch_sound hI h he hs hp
+
+/-- A cover selects an actual generated disjunct at the witnessed configuration. -/
+theorem disjunctsCover_sound [Inhabited M] {k : Kore.Definition} (hI : I ⊧ᴵP Spec.specFull k)
+    {ee : List (EVar × EVar)} {p : P} {ds : List P} {e f : Valuation M} {m : M}
+    (h : disjunctsCover k ee p ds = true) (he : Rename.Agree ee e.evalEvar f.evalEvar)
+    (hs : e.evalSvar = f.evalSvar) (hp : p.interpret I e m) : ∃ q ∈ ds, q.interpret I f m := by
+  simp only [disjunctsCover, Bool.or_eq_true, List.any_eq_true] at h
+  rcases h with ((⟨q, hq, h⟩ | h) | ⟨q, hq, h⟩) | h
+  · refine ⟨q, hq, ?_⟩
+    rcases Bool.or_eq_true_iff.mp h with h | h
+    · have hsets : Rename.Agree [] e.evalSvar f.evalSvar := by
+        rw [hs]
+        exact Rename.agree_nil _
+      exact Rename.renLe_interp _ h he hsets m hp
+    · exact cutDisjunctLe_sound hI h he hs hp
+  · exact False.elim (emptyBranch_sound hI h e m hp)
+  · exact ⟨q, hq, connectiveLe_sound hI h he hs hp⟩
+  · exact requirementsCover_sound hI h he hs hp
+
 /-- **The match is sound** (`TopMatchSound`): inside the gates, where `topMatch` accepts, every
 model of the text's theory under the chosen readings is `TopClosed`. -/
 theorem topMatch_sound : TopMatchSound topMatch := by
@@ -259,20 +290,14 @@ theorem topMatch_sound : TopMatchSound topMatch := by
   rw [hY] at hda
   have hsd := specDisjunct_of_tr hD hda
   apply TieUnion.interp_disjList.mpr
-  suffices h : ∃ guard, ((closureDisjuncts c).any fun D => disjunctLe k
+  suffices h : ∃ guard, disjunctsCover k
       [(t.ev (evarKey Y), closureVar c)] (specDisjunct t k.aliasNames
-        (Spec.freeEVars r.ad.ax.pattern) guard Y r.rhs) D) = true ∧
+        (Spec.freeEVars r.ad.ax.pattern) guard Y r.rhs) (closureDisjuncts c) = true ∧
       (specDisjunct t k.aliasNames (Spec.freeEVars r.ad.ax.pattern) guard Y r.rhs).interpret I e' a by
     obtain ⟨_, hm, hd⟩ := h
-    obtain ⟨D, hmem, hle⟩ := List.any_eq_true.mp hm
-    refine ⟨D, hmem, ?_⟩
-    rcases Bool.or_eq_true_iff.mp hle with hren | hcut
-    · exact Rename.renLe_interp (I := I) _ hren (e := e')
-        (e' := ⟨Function.update e.evalEvar (closureVar c) b, e.evalSvar⟩)
-        (Rename.lft_agree _ _) (Rename.agree_nil _) a hd
-    · exact cutDisjunctLe_sound (fun φ hφ => hI φ (Or.inl hφ)) hcut (e := e')
-        (f := ⟨Function.update e.evalEvar (closureVar c) b, e.evalSvar⟩)
-        (Rename.lft_agree _ _) rfl hd
+    exact disjunctsCover_sound (fun φ hφ => hI φ (Or.inl hφ)) hm (e := e')
+      (f := ⟨Function.update e.evalEvar (closureVar c) b, e.evalSvar⟩)
+      (Rename.lft_agree _ _) rfl hd
   simp only [Bool.or_eq_true] at hmr
   rcases hmr with hm | hm
   · exact ⟨g, hm, hsd⟩
