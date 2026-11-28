@@ -299,7 +299,10 @@ fn length(arguments: &[Term]) -> HookResult<BuiltinResult> {
 /// on code point boundaries, since no code point's encoding starts inside another's.
 fn count_all_occurrences(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("STRING.countAllOccurrences", arguments, 2)?;
-    if let Some(answer) = empty_needle(COUNT_PICK.0, &[COUNT_PICK], &arguments[1], || {
+    // At a haystack holding a code point above U+00FF the byte sense counts `""` before each of
+    // its bytes and after the last, `m + 1` and not `n + 1`.
+    let wide = read_string(&arguments[0]).is_some_and(holds_above_255);
+    if let Some(answer) = empty_needle(COUNT_PICK.0, &[COUNT_PICK], &arguments[1], wide, || {
         let haystack = read_string(&arguments[0])?;
         Some(BuiltinResult::Value(int_term(
             BigInt::from(haystack.chars().count()) + 1,
@@ -325,10 +328,16 @@ fn count_all_occurrences(arguments: &[Term]) -> HookResult<BuiltinResult> {
 /// determined.
 fn replace_all(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("STRING.replaceAll", arguments, 3)?;
+    // At a haystack holding a code point above U+00FF the byte sense also puts a nonempty `R`
+    // between the bytes of each such code point; an empty `R` gives `S` in both senses, and at a
+    // haystack of code points up to U+00FF the two agree whatever `R` holds.
+    let wide = read_string(&arguments[0]).is_some_and(holds_above_255)
+        && read_string(&arguments[2]).is_some_and(|replacement| !replacement.is_empty());
     if let Some(answer) = empty_needle(
         REPLACE_PAST_LENGTH_PICK.0,
         &[REPLACE_PAST_LENGTH_PICK, COUNT_PICK],
         &arguments[1],
+        wide,
         || {
             let (haystack, replacement) =
                 read_string(&arguments[0]).zip(read_string(&arguments[2]))?;
@@ -433,6 +442,7 @@ fn empty_needle(
     point: crate::open_point::OpenPoint,
     picks: &[(crate::open_point::OpenPoint, &'static str)],
     needle: &Term,
+    wide: bool,
     value: impl FnOnce() -> Option<BuiltinResult>,
 ) -> Option<HookResult<BuiltinResult>> {
     use crate::open_point::{
@@ -445,12 +455,18 @@ fn empty_needle(
     let value = (crate::open_point::current() == Some(crate::open_point::ReadingMode::Default))
         .then(value)
         .flatten();
+    // Where the picks' value counts code points and the byte sense's differs (`wide`), it rests
+    // on string-code-point-above-255 too, at krust's pick `code-points`.
+    let code_points = (wide && value.is_some())
+        .then_some((OpenPoint::STRING_CODE_POINT_ABOVE_255, CODE_POINTS));
     let readings: Vec<_> = picks
         .iter()
-        .chain(std::iter::once(&(OpenPoint::SEARCH_AT_LENGTH, OCCURS_AT_LENGTH)))
+        .copied()
+        .chain(std::iter::once((OpenPoint::SEARCH_AT_LENGTH, OCCURS_AT_LENGTH)))
+        .chain(code_points)
         .map(|(of, pick)| match value {
-            Some(_) => (*of, chosen_or_picked(*of, false, pick)),
-            None => (*of, chosen_reading(*of, false)),
+            Some(_) => (of, chosen_or_picked(of, false, pick)),
+            None => (of, chosen_reading(of, false)),
         })
         .collect();
     let picked = readings
@@ -554,18 +570,26 @@ fn find(arguments: &[Term], reverse: bool) -> HookResult<BuiltinResult> {
         }
         // krust's pick `from-start`: `search(S, N, 0)`. At the empty haystack and needle that
         // is 0, the length, so it rests on search-at-length too, read at krust's pick there.
-        let coupled: &[(OpenPoint, &'static str)] = if needle.is_empty() && haystack.is_empty() {
-            &[(OpenPoint::SEARCH_AT_LENGTH, OCCURS_AT_LENGTH)]
-        } else {
-            &[]
-        };
+        let mut coupled = Vec::new();
+        if needle.is_empty() && haystack.is_empty() {
+            coupled.push((OpenPoint::SEARCH_AT_LENGTH, OCCURS_AT_LENGTH));
+        }
+        let index = search(haystack, needle, &BigInt::from(0), false)?;
+        // The search from 0 counts code points; where the byte sense's from 0 differs, the
+        // value rests on string-code-point-above-255 too, at krust's pick `code-points`.
+        if (holds_above_255(haystack) || holds_above_255(needle))
+            && byte_search(&byte_spelling(haystack), &byte_spelling(needle), &BigInt::from(0), false)?
+                != Some(index)
+        {
+            coupled.push((OpenPoint::STRING_CODE_POINT_ABOVE_255, CODE_POINTS));
+        }
         return rest_at(
             OpenPoint::FIND_NEGATIVE_INDEX,
             FROM_START,
             &[],
-            coupled,
+            &coupled,
             at,
-            search(haystack, needle, &BigInt::from(0), false)?,
+            index,
         );
     }
     if needle.is_empty() && start >= length {
@@ -581,13 +605,28 @@ fn find(arguments: &[Term], reverse: bool) -> HookResult<BuiltinResult> {
         } else {
             &[]
         };
+        let index = search(haystack, needle, &start, reverse)?;
+        // The byte sense measures `I` against the byte length `m`: below it the search (at
+        // rfind-direction's `at-or-before`) gives `I`, and at or past it `occurs-at-length`
+        // gives `m`. Where that differs from the code-point value (`rfindString(S, "", I)` at a
+        // wide `S` and `I >= n`, but `I = n < m`), the value rests on
+        // string-code-point-above-255 too, at krust's pick `code-points`.
+        let bytes = byte_spelling(haystack);
+        let in_bytes = byte_search(&bytes, &[], &start, reverse)?
+            .unwrap_or_else(|| i64::try_from(bytes.len()).unwrap_or(i64::MAX));
+        let coupled: &[(OpenPoint, &'static str)] =
+            if holds_above_255(haystack) && in_bytes != index {
+                &[(OpenPoint::STRING_CODE_POINT_ABOVE_255, CODE_POINTS)]
+            } else {
+                &[]
+            };
         return rest_at(
             OpenPoint::SEARCH_AT_LENGTH,
             OCCURS_AT_LENGTH,
             also,
-            &[],
+            coupled,
             at,
-            search(haystack, needle, &start, reverse)?,
+            index,
         );
     }
     if !reverse {
