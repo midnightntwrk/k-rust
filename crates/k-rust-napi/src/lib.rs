@@ -8,6 +8,7 @@ pub mod direct_answer;
 pub mod end_form;
 mod erratum_sentences;
 mod expected_ends;
+mod form_rewrites;
 pub mod fuzz;
 mod kompiled_start;
 mod lexical_census;
@@ -1514,4 +1515,23 @@ pub fn replace_kore_attributes_native(
         })
         .collect::<Result<Vec<_>>>()?;
     k_rust::kore::splice::replace_attributes_many(&definition_text, &edits).map_err(napi_error)
+}
+
+/// The KORE definition `definition_text` with each side `φ` of each rewrite axiom written
+/// `\and{S}(\top{S}(), φ)`, `S` the rewrite's sort, which denotes what `φ` denotes in every model,
+/// and every other byte unchanged; as JSON `{ text, applied }`, one `applied` entry per rewrite
+/// reached (`form_rewrites::wrap_rewrite_sides`). A side already of that form is left as is. A
+/// text that does not parse, and an axiom with a `\rewrites` off its spine, are errors.
+#[napi]
+pub fn wrap_rewrite_sides_native(definition_text: String) -> Result<String> {
+    form_rewrites::wrap_rewrite_sides(&definition_text).map_err(napi_error)
+}
+
+/// The KORE definition `definition_text` with `hasDomainValues{}()` added to each sort
+/// declaration that carries a `hook` attribute and lacks it, and every other byte unchanged; as
+/// JSON `{ text, applied }`, one `applied` entry per sort given the attribute
+/// (`form_rewrites::add_has_domain_values`). A hookless sort is never touched.
+#[napi]
+pub fn add_has_domain_values_native(definition_text: String) -> Result<String> {
+    form_rewrites::add_has_domain_values(&definition_text).map_err(napi_error)
 }

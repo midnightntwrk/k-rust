@@ -6,7 +6,8 @@ module = "C801-MINTHOOKS-UPDATEMINT-HOST"
 argument = '''
 The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), M{W} with
 hook{}("MINT.MInt") at one parameter and a plain sort 8; plain sorts E and G with BE and Unsigned
-declared with the symbol attributes of K's BE and Unsigned; i2b, b2i and um declared with the hooks
+declared with the symbol attributes of K's BE and Unsigned, their KORE ids the ones kompile writes
+for those constants (LblbigEndianBytes, LblunsignedBytes); i2b, b2i and um declared with the hooks
 BYTES.int2bytes, bytes2int and updateMInt, um at (B, M{8}, M{8}) : B, an instance of K's {Width}
 declaration (domains.md:2109; kk:t454-sort-parametric-hook-signature, per instance); the one-value
 axioms of go, every c-term, BE and Unsigned; go and c apart; and the one rewrite axiom

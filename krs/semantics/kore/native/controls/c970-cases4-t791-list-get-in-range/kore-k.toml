@@ -1,0 +1,47 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c970-cases4-t791-list-get-in-range.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   kk:t791-list-get-in-range, settled, at its four points.
+#   The text: sorts S and SortKItem{}; a sort N declared with hook{}("INT.Int") and a sort L declared
+#   with hook{}("LIST.List") and the attributes concat{}(cat), element{}(el) and unit{}(nil); cat, el,
+#   nil and get declared with hook{}("LIST.concat") at (L, L) : L, hook{}("LIST.element") at
+#   (SortKItem{}) : L, hook{}("LIST.unit") at () : L and hook{}("LIST.get") at (L, N) : SortKItem{},
+#   get function and not total, as at c247; constructors r at ten arguments of SortKItem{} and k at
+#   (N) : SortKItem{}, each constructor, functional and injective; no axiom. No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)). The start is r of ten get-terms: get(L3, i) at
+#   i = 0, 1, 2, -1, -2, -3, with L3 = cat(el(k(1)), cat(el(k(2)), el(k(3)))); get(el(k(5)), i) at
+#   i = 0, -1; and get(L77, i) at i = 1, -2, with L77 = cat(el(k(7)), el(k(7))). Each index a \dv{N}.
+#   The signatures. Every sort of get is declared with its hook's sort hook (t405 [ruling.kore] (2)), so
+#   get is L[I] of domains.md:968, the declaration t791 rules.
+#   The lists. k(1), k(2), k(3), k(5) and k(7) are one element each and pairwise different (constructor,
+#   functional and injective: kk:t397-functional-attribute-alone's decided default functional-axiom, as
+#   at c242). cat and el are total, and the concatenation is the two sequences one after the other
+#   (domains.md:930-946; kk:t34-collection-values (3)): L3 is the sequence k(1), k(2), k(3) of three
+#   elements, el(k(5)) the sequence k(5) of one, and L77 the sequence k(7), k(7) of two, k(7) at both
+#   offsets (t791 reason (1)).
+#   The values, by t791's statement and its reasons (2) and (3). At a list of n elements e0, ..., e(n-1),
+#   L[i] at 0 <= i < n is ei, 0 the first element, and L[i] at -n <= i <= -1 is e(n+i), -1 the last
+#   element and -n the first. Every index of the start is within its list's range: 0, 1, 2 and -1, -2, -3
+#   at n = 3; 0 and -1 at n = 1; 1 and -2 at n = 2. So L3[0], L3[1], L3[2] are k(1), k(2), k(3) (t791's
+#   first point), and L3[-1], L3[-2], L3[-3] are e2, e1, e0, that is k(3), k(2), k(1) (its second point);
+#   el(k(5))[0] and el(k(5))[-1] are both e0, k(5) (its third point); L77[1] is e1 and L77[-2] is e0,
+#   k(7) each (its fourth point; by reason (4) the value is the element at the offset, whatever the
+#   other offset holds). Each has exactly that one value (reason (3): function, at most one value, and
+#   (2) names it), and no kk:t356-list-off-range point is met.
+#   The step. r of the ten values is one value, and no axiom applies to it: the one state reachable is
+#   final (kk:t06-final-configuration).
+#   The end: r(k(1), k(2), k(3), k(3), k(2), k(1), k(5), k(5), k(7), k(7)), each Int in its one spelling,
+#   Int2String's (domains.md:1822-1823). No unsettled entry bears: the end is the same in every model.
+#   The control fails where a negative index is counted from the front, where it is 0-indexed from the
+#   end (-1 the second-to-last element), or where get has no value within the list.
+
+[inputs]
+DEF = { "$file" = "c970-cases4-t791-list-get-in-range.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C970-CASES4-T791-LIST-GET-IN-RANGE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"3\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"3\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"5\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"5\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"7\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"7\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))))))))))))" } }]

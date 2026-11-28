@@ -44,11 +44,25 @@
 //!     values whose byte spellings agree (`"Ā"`, `"\xc4\x80"`);
 //!   - `String2Token` at a `Bytes`-kind sort of a `String` holding a code point above U+00FF,
 //!     which names no element, where the byte sense names the token of its UTF-8 bytes.
+//! - `string-replace-large-count` and `string-replace-overlapping-occurrences`: at
+//!   `replace(S, N, R, K)`, which has no evaluator, the definition's `domains.md` equations give
+//!   the value, replacing through the last match at a count of 2^64 or more
+//!   (`replace-through-last-match`) and consuming each match where two occurrences share a code
+//!   point (`consume-disjoint-matches`); no step records either and a strict run does not stop.
+//!   `replaceAll` records the latter (`builtin::string`'s `replace_all`); ticket
+//!   krust-replace-equation-rows.
 //! - `array-value-identity`: representations, at the term layer (`==K`, matching, unification,
 //!   apartness), which separates two `Array` values written by the library's private `arr`
 //!   constructor over different `List`s (`makeArray(2, 0)` and its write of 0 at 0) where the
 //!   map reading identifies them; krust evaluates no `ARRAY` hook, so no hook site reads the row;
 //!   ticket krust-array-value-identity.
+//! - `hook-constant-recognition`: by-id, in `Bytes2Int` and `Int2Bytes` with a length
+//!   (`builtin::bytes`, `read_endianness` and `read_signedness`), which take a nullary symbol for
+//!   `LE`, `BE`, `Signed` or `Unsigned` by its name alone (`LbllittleEndianBytes`, ...) and never
+//!   read its `symbol'Kywd'`. Where a written text's two marks part (the name one constant, the
+//!   keyword another or none), krust gives the by-id value with no record and a strict run does
+//!   not stop; where they agree, as on every kompiled text, every reading gives that value;
+//!   ticket krust-hook-constant-recognition.
 
 use k_rust_backend::definition::BackendDefinition;
 use k_rust_backend::matching::{FailReason, MatchMode, MatchResult, match_terms_in_definition};
