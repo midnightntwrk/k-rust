@@ -11,7 +11,6 @@ use crate::{
     stop::{self, Stoppable},
     term::{Term, TermKind, equal_terms_bounded},
 };
-use k_rust_kore::names::BuiltinSort;
 use rustc_hash::FxHashSet;
 use std::sync::Arc;
 
@@ -100,7 +99,9 @@ pub(super) fn discover(
             return Ok(None);
         }
         pending.extend(children);
-        if !term.sort().is_builtin(BuiltinSort::Int) && !term.sort().is_builtin(BuiltinSort::Bool) {
+        if !definition.reads_as(&term.sort(), crate::term::DomainKind::Int)
+            && !definition.reads_as(&term.sort(), crate::term::DomainKind::Bool)
+        {
             continue;
         }
         // Typed selectors and direct map observations retain their actual source contracts.

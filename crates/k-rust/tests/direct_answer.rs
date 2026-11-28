@@ -364,7 +364,9 @@ fn compile(source: &str, program: &str) -> (String, String) {
     let mut assembler =
         ConfigurationAssembler::new(&grammar, "MAIN", "MAIN", &artifacts.configuration_variables);
     assembler.program(&Sort::new("Pgm"), program).unwrap();
-    let start = Printer::compact().print_pattern(&assembler.finish().unwrap());
+    // The assembled application, a request pattern of the theory, as the direct answer reads
+    // a request's start.
+    let start = Printer::compact().print_pattern(&assembler.finish().unwrap().pattern);
     (artifacts.definition_kore, start)
 }
 
@@ -555,11 +557,11 @@ fn a_marks_answer_names_its_row() {
     let on_path = cause(
         json!({}),
         json!([{"state": "a", "depth": 1, "trace": [], "diagnostics": [{
-            "kind": "implementation-chosen-value", "hook": "STRING.substr",
-            "class": "outside-domain", "row": "substr-off-range"}]}]),
+            "kind": "implementation-chosen-value", "hook": "STRING.rfind",
+            "class": "outside-domain", "row": "find-start-off-range"}]}]),
     );
     assert!(
-        on_path.contains("(outside-domain, row substr-off-range)"),
+        on_path.contains("(outside-domain, row find-start-off-range)"),
         "{on_path}"
     );
 }

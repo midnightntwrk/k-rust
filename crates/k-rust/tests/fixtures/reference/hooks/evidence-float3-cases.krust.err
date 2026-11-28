@@ -1,0 +1,529 @@
+# sample(104,53) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'FLOAT.round' on constructor-like arguments: this backend does not evaluate FLOAT.round on a Float of the format p113x15 (precision 113, 15 exponent bits); it evaluates FLOAT.round on binary32 (p24x8) and binary64 (p53x11) Floats only
+LblroundFloat'LParUndsCommUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Float'Unds'Int'Unds'Int{}(
+  \dv{SortFloat{}}("9007199254740993e0p113x15"),
+  \dv{SortInt{}}("53"),
+  \dv{SortInt{}}("11")
+)
+# sample(105,53) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'FLOAT.round' on constructor-like arguments: this backend does not evaluate FLOAT.round on a Float of the format p113x15 (precision 113, 15 exponent bits); it evaluates FLOAT.round on binary32 (p24x8) and binary64 (p53x11) Floats only
+LblroundFloat'LParUndsCommUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Float'Unds'Int'Unds'Int{}(
+  \dv{SortFloat{}}("-9007199254740993e0p113x15"),
+  \dv{SortInt{}}("53"),
+  \dv{SortInt{}}("11")
+)
+# sample(106,53) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'FLOAT.round' on constructor-like arguments: this backend does not evaluate FLOAT.round on a Float of the format p113x15 (precision 113, 15 exponent bits); it evaluates FLOAT.round on binary32 (p24x8) and binary64 (p53x11) Floats only
+LblroundFloat'LParUndsCommUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Float'Unds'Int'Unds'Int{}(
+  \dv{SortFloat{}}("18014398509481985e0p113x15"),
+  \dv{SortInt{}}("53"),
+  \dv{SortInt{}}("11")
+)
+# sample(207,24) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'FLOAT.minValue' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies; krust refuses rather than reads the registry row float-min-value-off-domain, whose points are such applications off their described arguments
+LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}(
+  \dv{SortInt{}}("24"),
+  \dv{SortInt{}}("8")
+)
+# sample(207,53) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'FLOAT.minValue' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies; krust refuses rather than reads the registry row float-min-value-off-domain, whose points are such applications off their described arguments
+LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}(
+  \dv{SortInt{}}("53"),
+  \dv{SortInt{}}("11")
+)
+# spell(401,24) (exit 1)
+error: in-process backend halted at depth 1: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("1.00000000e+00p24x8")
+)
+# fmt(401,24,"%.0RNe") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("1.00000000e+00p24x8"), \dv{SortString{}}("%.0RNe"))
+# fmt(401,24,"%.1Rf") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("1.00000000e+00p24x8"), \dv{SortString{}}("%.1Rf"))
+# readBack(401,24) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("1.00000000e+00p24x8")
+)
+# spell(401,53) (exit 1)
+error: in-process backend halted at depth 1: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("1.0000000000000000e+00p53x11")
+)
+# fmt(401,53,"%.0RNe") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("1.0000000000000000e+00p53x11"), \dv{SortString{}}("%.0RNe"))
+# fmt(401,53,"%.1Rf") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("1.0000000000000000e+00p53x11"), \dv{SortString{}}("%.1Rf"))
+# readBack(401,53) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("1.0000000000000000e+00p53x11")
+)
+# spell(402,24) (exit 1)
+error: in-process backend halted at depth 1: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("1.00000000e+02p24x8")
+)
+# fmt(402,24,"%.0RNe") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("1.00000000e+02p24x8"), \dv{SortString{}}("%.0RNe"))
+# fmt(402,24,"%.1Rf") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("1.00000000e+02p24x8"), \dv{SortString{}}("%.1Rf"))
+# readBack(402,24) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("1.00000000e+02p24x8")
+)
+# spell(402,53) (exit 1)
+error: in-process backend halted at depth 1: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("1.0000000000000000e+02p53x11")
+)
+# fmt(402,53,"%.0RNe") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("1.0000000000000000e+02p53x11"), \dv{SortString{}}("%.0RNe"))
+# fmt(402,53,"%.1Rf") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("1.0000000000000000e+02p53x11"), \dv{SortString{}}("%.1Rf"))
+# readBack(402,53) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("1.0000000000000000e+02p53x11")
+)
+# spell(403,24) (exit 1)
+error: in-process backend halted at depth 1: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("9.99999978e+21p24x8")
+)
+# fmt(403,24,"%.0RNe") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("9.99999978e+21p24x8"), \dv{SortString{}}("%.0RNe"))
+# fmt(403,24,"%.1Rf") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("9.99999978e+21p24x8"), \dv{SortString{}}("%.1Rf"))
+# readBack(403,24) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("9.99999978e+21p24x8")
+)
+# spell(403,53) (exit 1)
+error: in-process backend halted at depth 1: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("1.0000000000000000e+22p53x11")
+)
+# fmt(403,53,"%.0RNe") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("1.0000000000000000e+22p53x11"), \dv{SortString{}}("%.0RNe"))
+# fmt(403,53,"%.1Rf") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("1.0000000000000000e+22p53x11"), \dv{SortString{}}("%.1Rf"))
+# readBack(403,53) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("1.0000000000000000e+22p53x11")
+)
+# spell(404,24) (exit 1)
+error: in-process backend halted at depth 1: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("8.50000000e+01p24x8")
+)
+# fmt(404,24,"%.0RNe") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("8.50000000e+01p24x8"), \dv{SortString{}}("%.0RNe"))
+# fmt(404,24,"%.1Rf") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("8.50000000e+01p24x8"), \dv{SortString{}}("%.1Rf"))
+# readBack(404,24) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("8.50000000e+01p24x8")
+)
+# spell(404,53) (exit 1)
+error: in-process backend halted at depth 1: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("8.5000000000000000e+01p53x11")
+)
+# fmt(404,53,"%.0RNe") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("8.5000000000000000e+01p53x11"), \dv{SortString{}}("%.0RNe"))
+# fmt(404,53,"%.1Rf") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("8.5000000000000000e+01p53x11"), \dv{SortString{}}("%.1Rf"))
+# readBack(404,53) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("8.5000000000000000e+01p53x11")
+)
+# spell(405,24) (exit 1)
+error: in-process backend halted at depth 1: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("9.50000000e+01p24x8")
+)
+# fmt(405,24,"%.0RNe") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("9.50000000e+01p24x8"), \dv{SortString{}}("%.0RNe"))
+# fmt(405,24,"%.1Rf") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("9.50000000e+01p24x8"), \dv{SortString{}}("%.1Rf"))
+# readBack(405,24) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("9.50000000e+01p24x8")
+)
+# spell(405,53) (exit 1)
+error: in-process backend halted at depth 1: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("9.5000000000000000e+01p53x11")
+)
+# fmt(405,53,"%.0RNe") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("9.5000000000000000e+01p53x11"), \dv{SortString{}}("%.0RNe"))
+# fmt(405,53,"%.1Rf") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("9.5000000000000000e+01p53x11"), \dv{SortString{}}("%.1Rf"))
+# readBack(405,53) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("9.5000000000000000e+01p53x11")
+)
+# spell(406,24) (exit 1)
+error: in-process backend halted at depth 1: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("1.25000000e+00p24x8")
+)
+# fmt(406,24,"%.0RNe") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("1.25000000e+00p24x8"), \dv{SortString{}}("%.0RNe"))
+# fmt(406,24,"%.1Rf") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("1.25000000e+00p24x8"), \dv{SortString{}}("%.1Rf"))
+# readBack(406,24) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("1.25000000e+00p24x8")
+)
+# spell(406,53) (exit 1)
+error: in-process backend halted at depth 1: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("1.2500000000000000e+00p53x11")
+)
+# fmt(406,53,"%.0RNe") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("1.2500000000000000e+00p53x11"), \dv{SortString{}}("%.0RNe"))
+# fmt(406,53,"%.1Rf") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("1.2500000000000000e+00p53x11"), \dv{SortString{}}("%.1Rf"))
+# readBack(406,53) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("1.2500000000000000e+00p53x11")
+)
+# spell(407,24) (exit 1)
+error: in-process backend halted at depth 1: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("1.40129846e-45p24x8")
+)
+# fmt(407,24,"%.0RNe") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("1.40129846e-45p24x8"), \dv{SortString{}}("%.0RNe"))
+# fmt(407,24,"%.1Rf") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("1.40129846e-45p24x8"), \dv{SortString{}}("%.1Rf"))
+# readBack(407,24) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("1.40129846e-45p24x8")
+)
+# spell(407,53) (exit 1)
+error: in-process backend halted at depth 1: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("4.9406564584124654e-324p53x11")
+)
+# fmt(407,53,"%.0RNe") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("4.9406564584124654e-324p53x11"), \dv{SortString{}}("%.0RNe"))
+# fmt(407,53,"%.1Rf") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("4.9406564584124654e-324p53x11"), \dv{SortString{}}("%.1Rf"))
+# readBack(407,53) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("4.9406564584124654e-324p53x11")
+)
+# spell(408,24) (exit 1)
+error: in-process backend halted at depth 1: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("3.40282347e+38p24x8")
+)
+# fmt(408,24,"%.0RNe") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("3.40282347e+38p24x8"), \dv{SortString{}}("%.0RNe"))
+# fmt(408,24,"%.1Rf") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("3.40282347e+38p24x8"), \dv{SortString{}}("%.1Rf"))
+# readBack(408,24) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("3.40282347e+38p24x8")
+)
+# spell(408,53) (exit 1)
+error: in-process backend halted at depth 1: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("1.7976931348623157e+308p53x11")
+)
+# fmt(408,53,"%.0RNe") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("1.7976931348623157e+308p53x11"), \dv{SortString{}}("%.0RNe"))
+# fmt(408,53,"%.1Rf") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("1.7976931348623157e+308p53x11"), \dv{SortString{}}("%.1Rf"))
+# readBack(408,53) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("1.7976931348623157e+308p53x11")
+)
+# spell(409,24) (exit 1)
+error: in-process backend halted at depth 1: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("NaNp24x8")
+)
+# fmt(409,24,"%.0RNe") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("NaNp24x8"), \dv{SortString{}}("%.0RNe"))
+# fmt(409,24,"%.1Rf") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("NaNp24x8"), \dv{SortString{}}("%.1Rf"))
+# readBack(409,24) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("NaNp24x8")
+)
+# spell(409,53) (exit 1)
+error: in-process backend halted at depth 1: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("NaNp53x11")
+)
+# fmt(409,53,"%.0RNe") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("NaNp53x11"), \dv{SortString{}}("%.0RNe"))
+# fmt(409,53,"%.1Rf") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("NaNp53x11"), \dv{SortString{}}("%.1Rf"))
+# readBack(409,53) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("NaNp53x11")
+)
+# spell(410,24) (exit 1)
+error: in-process backend halted at depth 1: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("Infinityp24x8")
+)
+# fmt(410,24,"%.0RNe") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("Infinityp24x8"), \dv{SortString{}}("%.0RNe"))
+# fmt(410,24,"%.1Rf") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("Infinityp24x8"), \dv{SortString{}}("%.1Rf"))
+# readBack(410,24) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("Infinityp24x8")
+)
+# spell(410,53) (exit 1)
+error: in-process backend halted at depth 1: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("Infinityp53x11")
+)
+# fmt(410,53,"%.0RNe") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("Infinityp53x11"), \dv{SortString{}}("%.0RNe"))
+# fmt(410,53,"%.1Rf") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("Infinityp53x11"), \dv{SortString{}}("%.1Rf"))
+# readBack(410,53) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("Infinityp53x11")
+)
+# spell(411,24) (exit 1)
+error: in-process backend halted at depth 1: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("-Infinityp24x8")
+)
+# fmt(411,24,"%.0RNe") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("-Infinityp24x8"), \dv{SortString{}}("%.0RNe"))
+# fmt(411,24,"%.1Rf") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("-Infinityp24x8"), \dv{SortString{}}("%.1Rf"))
+# readBack(411,24) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("-Infinityp24x8")
+)
+# spell(411,53) (exit 1)
+error: in-process backend halted at depth 1: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("-Infinityp53x11")
+)
+# fmt(411,53,"%.0RNe") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("-Infinityp53x11"), \dv{SortString{}}("%.0RNe"))
+# fmt(411,53,"%.1Rf") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("-Infinityp53x11"), \dv{SortString{}}("%.1Rf"))
+# readBack(411,53) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("-Infinityp53x11")
+)
+# spell(412,24) (exit 1)
+error: in-process backend halted at depth 1: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("-0e+00p24x8")
+)
+# fmt(412,24,"%.0RNe") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("-0e+00p24x8"), \dv{SortString{}}("%.0RNe"))
+# fmt(412,24,"%.1Rf") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("-0e+00p24x8"), \dv{SortString{}}("%.1Rf"))
+# readBack(412,24) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("-0e+00p24x8")
+)
+# spell(412,53) (exit 1)
+error: in-process backend halted at depth 1: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("-0e+00p53x11")
+)
+# fmt(412,53,"%.0RNe") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("-0e+00p53x11"), \dv{SortString{}}("%.0RNe"))
+# fmt(412,53,"%.1Rf") (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.floatFormat' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloatFormat{}(\dv{SortFloat{}}("-0e+00p53x11"), \dv{SortString{}}("%.1Rf"))
+# readBack(412,53) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("-0e+00p53x11")
+)
+# sample(501,24) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("340282346638528859811704183484516925440.0p24x8")
+)
+# sample(501,53) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368.0p53x11")
+)
+# sample(502,24) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("340282346638528859811704183484516925441.0p24x8")
+)
+# sample(502,53) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858369.0p53x11")
+)
+# sample(503,24) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("340282366920938463463374607431768211456.0p24x8")
+)
+# sample(503,53) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("179769313486231590772930519078902473361797697894230657273430081157732675805500963132708477322407536021120113879871393357658789768814416622492847430639474124377767893424865485276302219601246094119453082952085005768838150682342462881473913110540827237163350510684586298239947245938479716304835356329624224137216.0p53x11")
+)
+# sample(504,24) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("1.40129846e-45p24x8")
+)
+# sample(504,53) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("4.9406564584124654e-324p53x11")
+)
+# sample(505,24) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("1.0e-46p24x8")
+)
+# sample(505,53) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("1.0e-325p53x11")
+)
+# sample(511,24) (exit 0)
+warning: hook FLOAT.float2int was left unevaluated on a path to the result at depth 1 (the definition does not determine its value: Float2Int of NaN or an infinity, which has no nearest integer); the result may not be fully simplified
+# sample(511,53) (exit 0)
+warning: hook FLOAT.float2int was left unevaluated on a path to the result at depth 1 (the definition does not determine its value: Float2Int of NaN or an infinity, which has no nearest integer); the result may not be fully simplified
+# sample(512,24) (exit 0)
+warning: hook FLOAT.float2int was left unevaluated on a path to the result at depth 1 (the definition does not determine its value: Float2Int of NaN or an infinity, which has no nearest integer); the result may not be fully simplified
+# sample(512,53) (exit 0)
+warning: hook FLOAT.float2int was left unevaluated on a path to the result at depth 1 (the definition does not determine its value: Float2Int of NaN or an infinity, which has no nearest integer); the result may not be fully simplified
+# sample(513,24) (exit 0)
+warning: hook FLOAT.float2int was left unevaluated on a path to the result at depth 1 (the definition does not determine its value: Float2Int of NaN or an infinity, which has no nearest integer); the result may not be fully simplified
+# sample(513,53) (exit 0)
+warning: hook FLOAT.float2int was left unevaluated on a path to the result at depth 1 (the definition does not determine its value: Float2Int of NaN or an infinity, which has no nearest integer); the result may not be fully simplified
+# sample(518,24) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("9223372036854775808.0p24x8")
+)
+# sample(518,53) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("9223372036854775808.0p53x11")
+)
+# sample(519,24) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("18446744073709551616.0p24x8")
+)
+# sample(519,53) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("18446744073709551616.0p53x11")
+)
+# sample(521,24) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("340282366920938463463374607431768211456.0p24x8")
+)
+# sample(521,53) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("179769313486231590772930519078902473361797697894230657273430081157732675805500963132708477322407536021120113879871393357658789768814416622492847430639474124377767893424865485276302219601246094119453082952085005768838150682342462881473913110540827237163350510684586298239947245938479716304835356329624224137216.0p53x11")
+)
+# sample(522,24) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("340282366920938463463374607431768211456.0p24x8")
+)
+# sample(522,53) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("179769313486231590772930519078902473361797697894230657273430081157732675805500963132708477322407536021120113879871393357658789768814416622492847430639474124377767893424865485276302219601246094119453082952085005768838150682342462881473913110540827237163350510684586298239947245938479716304835356329624224137216.0p53x11")
+)
+# sample(523,24) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("1.0e-46p24x8")
+)
+# sample(523,53) (exit 1)
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("1.0e-325p53x11")
+)

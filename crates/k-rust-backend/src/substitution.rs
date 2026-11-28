@@ -53,13 +53,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use petgraph::{algo::kosaraju_scc, graph::DiGraph};
 
 use k_rust_kore::measure::{self, Algorithm};
-use k_rust_kore::names::BuiltinSort;
 
 use crate::{
     matching::SortGraph,
     rule::Predicate,
     simplify::{OperandReading, comparison_operands, equation_comparison},
-    term::{Term, TermKind, Variable},
+    term::{DomainKind, Term, TermKind, Variable},
 };
 
 pub type Substitution = BTreeMap<Variable, Term>;
@@ -420,8 +419,10 @@ fn substitution_equality(predicate: &Predicate, sorts: &SortGraph) -> Option<(Te
     let Predicate::Equals(left, right) = predicate else {
         return None;
     };
+    // `true` and `false` are the Booleans only at a `SortBool` the definition hooks `BOOL.Bool`
+    // (kk:t405-hook-attribute D), which the sort graph records.
     let boolean = |term: &Term| match term.kind() {
-        TermKind::DomainValue { sort, value } if sort.is_builtin(BuiltinSort::Bool) => {
+        TermKind::DomainValue { sort, value } if sorts.reads_as(sort, DomainKind::Bool) => {
             match value.as_utf8().ok()? {
                 "true" => Some(true),
                 "false" => Some(false),
@@ -472,6 +473,15 @@ mod tests {
 
     fn sort() -> Sort {
         Sort::simple("SomeSort")
+    }
+
+    /// The sort graph of a definition whose `SortBool` carries the hook `BOOL.Bool`, so that its
+    /// `true` and `false` are the Booleans the comparisons below are equal to.
+    fn booleans() -> SortGraph {
+        SortGraph::default().with_builtin_readings([(
+            Sort::builtin(k_rust_kore::names::BuiltinSort::Bool),
+            DomainKind::Bool,
+        )])
     }
 
     fn variable(name: &str) -> Variable {
@@ -583,7 +593,7 @@ mod tests {
             Predicate::Equals(var("X"), value.clone()),
         ];
 
-        let (substitution, remaining) = extract_substitution(&constraints, &SortGraph::default());
+        let (substitution, remaining) = extract_substitution(&constraints, &booleans());
 
         assert!(remaining.is_empty());
         assert_eq!(substitution[&variable("X")], value.clone());
@@ -595,10 +605,17 @@ mod tests {
         let value = Term::raw_domain_value(sort(), "value");
         let constraint = integer_equality(var("X"), value.clone());
 
-        let (substitution, remaining) = extract_substitution(&[constraint], &SortGraph::default());
+        let (substitution, remaining) =
+            extract_substitution(std::slice::from_ref(&constraint), &booleans());
 
         assert_eq!(substitution, Substitution::from([(variable("X"), value)]));
         assert!(remaining.is_empty());
+        // The same comparison where `SortBool` has no hook (a graph that records none): its
+        // `true` is no Boolean (kk:t405-hook-attribute D), so it states no equation.
+        let (substitution, remaining) =
+            extract_substitution(std::slice::from_ref(&constraint), &SortGraph::default());
+        assert!(substitution.is_empty());
+        assert_eq!(remaining, [constraint]);
     }
 
     #[test]
@@ -614,11 +631,8 @@ mod tests {
             Predicate::Equals(injected_z, injected_value),
         ];
 
-        let (substitution, remaining) = extract_substitution_for(
-            &constraints,
-            &BTreeSet::from([z.clone()]),
-            &SortGraph::default(),
-        );
+        let (substitution, remaining) =
+            extract_substitution_for(&constraints, &BTreeSet::from([z.clone()]), &booleans());
 
         assert!(
             substitution.is_empty(),
@@ -629,7 +643,7 @@ mod tests {
         let (substitution, remaining) = extract_substitution_for(
             &constraints[1..],
             &BTreeSet::from([variable("Z")]),
-            &SortGraph::default(),
+            &booleans(),
         );
         assert_eq!(
             substitution,
@@ -645,7 +659,7 @@ mod tests {
         let (substitution, remaining) = extract_substitution_for(
             std::slice::from_ref(&constraint),
             &BTreeSet::from([variable("Z")]),
-            &SortGraph::default(),
+            &booleans(),
         );
 
         assert!(substitution.is_empty());
@@ -660,8 +674,7 @@ mod tests {
             k_equality("KEQUAL.eq", true, value.clone(), var("Y")),
             k_equality("KEQUAL.ne", false, var("Y"), value.clone()),
         ] {
-            let (substitution, remaining) =
-                extract_substitution(&[constraint], &SortGraph::default());
+            let (substitution, remaining) = extract_substitution(&[constraint], &booleans());
 
             assert_eq!(
                 substitution,
@@ -683,7 +696,7 @@ mod tests {
             Term::variable(variable.clone()),
             value.clone(),
         );
-        let mut sorts = SortGraph::default();
+        let mut sorts = booleans();
         sorts.insert("SortExp", [Arc::<str>::from("SortInt")]);
 
         let (substitution, remaining) = extract_substitution(&[constraint], &sorts);
@@ -702,7 +715,7 @@ mod tests {
         let variable = Variable::new("X", foo_sort);
         let value = Term::raw_domain_value(bar_sort, "bar");
         let constraint = k_equality("KEQUAL.eq", true, Term::variable(variable), value);
-        let mut sorts = SortGraph::default();
+        let mut sorts = booleans();
         sorts.insert("SortFoo", std::iter::empty());
 
         let (substitution, remaining) =
@@ -752,7 +765,7 @@ mod tests {
             ],
         );
         let constraint = hooked_comparison("KEQUAL.eq", true, one_item, k_sequence(value.clone()));
-        let mut sorts = SortGraph::default();
+        let mut sorts = booleans();
         sorts.insert("SortKItem", [Arc::<str>::from("SomeSort")]);
 
         let (substitution, remaining) = extract_substitution(&[constraint], &sorts);
@@ -805,7 +818,7 @@ mod tests {
                 ),
             ],
         );
-        let mut sorts = SortGraph::default();
+        let mut sorts = booleans();
         sorts.insert("SortKItem", [Arc::<str>::from("SomeSort")]);
 
         let (substitution, remaining) = extract_substitution(&[comparison(in_sequence)], &sorts);
@@ -834,8 +847,7 @@ mod tests {
             hooked_comparison("KEQUAL.eq", true, var("Y"), value.clone()),
             hooked_comparison("KEQUAL.ne", false, value.clone(), var("Y")),
         ] {
-            let (substitution, remaining) =
-                extract_substitution(&[constraint], &SortGraph::default());
+            let (substitution, remaining) = extract_substitution(&[constraint], &booleans());
 
             assert_eq!(
                 substitution,
@@ -852,7 +864,7 @@ mod tests {
     fn extracts_no_binding_from_a_string_or_bool_comparison() {
         let value = Term::raw_domain_value(sort(), "value");
         let integer = hooked_comparison("INT.eq", true, var("X"), value.clone());
-        let (substitution, remaining) = extract_substitution(&[integer], &SortGraph::default());
+        let (substitution, remaining) = extract_substitution(&[integer], &booleans());
         assert_eq!(
             substitution,
             Substitution::from([(variable("X"), value.clone())])
@@ -862,7 +874,7 @@ mod tests {
         for hook in ["STRING.eq", "BOOL.eq"] {
             let constraint = hooked_comparison(hook, true, var("X"), value.clone());
             let (substitution, remaining) =
-                extract_substitution(std::slice::from_ref(&constraint), &SortGraph::default());
+                extract_substitution(std::slice::from_ref(&constraint), &booleans());
             assert!(substitution.is_empty(), "{hook}");
             assert_eq!(remaining, [constraint], "{hook}");
         }
@@ -906,7 +918,7 @@ mod tests {
             .collect::<Vec<_>>();
 
         assert_eq!(
-            extract_substitution(&predicates, &SortGraph::default()),
+            extract_substitution(&predicates, &booleans()),
             (substitution, Vec::new())
         );
     }
@@ -918,7 +930,7 @@ mod tests {
             Predicate::Equals(var("X"), var("Y")),
         ];
 
-        let (substitution, remaining) = extract_substitution(&constraints, &SortGraph::default());
+        let (substitution, remaining) = extract_substitution(&constraints, &booleans());
 
         assert_eq!(
             substitution,
@@ -934,7 +946,7 @@ mod tests {
             Predicate::Equals(var("X"), con1(var("Y"))),
         ];
 
-        let (substitution, remaining) = extract_substitution(&constraints, &SortGraph::default());
+        let (substitution, remaining) = extract_substitution(&constraints, &booleans());
 
         assert!(substitution.is_empty());
         assert_eq!(remaining, constraints);

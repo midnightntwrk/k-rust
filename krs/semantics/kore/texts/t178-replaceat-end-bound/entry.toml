@@ -11,6 +11,7 @@ kompile = "not-run"
 
 [ruling]
 status = "unsettled"
+hook = ["BYTES.replaceAt"]
 reason = '''
 What is stated. The result is dest except the N elements starting at index replaced with the contents of src (domains.md:2143-2144), and it is #False if index + N is not a valid index (2147). N is the length of src: the sentence names the N elements replaced with src's contents, and the declaration has no argument N (2148's 'values for index and N' is a slip of the prose). index + N = 4 is not a valid index of a Bytes of length 4 (kk:t177-bytes-valid-index). At index < 0 with index + N = L the #False is stated and the description names no N elements: no value (a stated #False is no value, kk:t405-hook-attribute B).
 Past the end. At 0 <= index with index + N > L and N >= 1, as replaceAtBytes(b"abcd", 3, b"XY"), the #False is stated, index + N being no valid index, and the description names no value: the N elements starting at index are those at index to index + N - 1, and the last, at index + N - 1 >= L, is no element of dest (kk:t177-bytes-valid-index), so dest has no N elements starting at index to replace. The two sentences do not meet there, and the uncontested #False sentence decides it: no value. N = 0 is not in that region: the description names no element there, and whether "starting at index" still asks a position of dest at index is kk:t448-replaceat-empty-off-range's point.

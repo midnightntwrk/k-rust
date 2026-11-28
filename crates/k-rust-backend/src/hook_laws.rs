@@ -1211,7 +1211,12 @@ impl<'a> Evaluator<'a> {
             Predicate::False => Some(false),
             // A Boolean term as a predicate holds where it equals `true`.
             Predicate::Term(term) => match self.term(term)? {
-                Some(Side::Value(value)) => read_bool(&value),
+                Some(Side::Value(value))
+                    if self.definition.reads_as(&value.sort(), DomainKind::Bool) =>
+                {
+                    read_bool(&value)
+                }
+                Some(Side::Value(_)) => None,
                 Some(Side::Bottom) => Some(false),
                 Some(Side::Holds(_)) | None => None,
             },

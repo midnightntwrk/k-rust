@@ -3125,6 +3125,21 @@ impl Way {
         let mut next = self.clone();
         for (variable, value) in found {
             match next.bindings.get(variable) {
+                // One term bound twice names one element at both only where its hookless
+                // literals denote at most one, and two that differ only at hookless literals
+                // are different values only under sentence (a) (kk:t440-hookless-token-dv). A
+                // default-mode run reads the point and the arms below decide as for any value;
+                // elsewhere the way is left open, which decides nothing and holds in every
+                // reading ([`crate::hookless::decides_symbolically`]).
+                Some(old)
+                    if (old.holds_hookless_literal() || value.holds_hookless_literal())
+                        && (old == value
+                            || crate::definedness::terms_apart_reading_free(None, old, value)
+                                .is_none())
+                        && !crate::hookless::decides_symbolically() =>
+                {
+                    next.open = true;
+                }
                 Some(old) if old == value => {}
                 Some(old)
                     if old.attributes().constructor_like && value.attributes().constructor_like =>
@@ -3635,8 +3650,14 @@ pub(super) fn prepend(pair: (Term, Term), mut pairs: Vec<(Term, Term)>) -> Vec<(
 
 /// Whether `map`'s attributes show that it binds each of its keys once: a map term that binds a
 /// key twice is neither constructor-like nor `ceil_free` (`Term::map`, `term::ceil_free`).
+///
+/// Two keys that differ only at hookless literals are distinct values only under
+/// kk:t440-hookless-token-dv's sentence (a), so a constructor-like map with two keys or more
+/// holding one is not read so (it is not `ceil_free` either).
 pub(super) fn binds_each_key_once(map: &Term) -> bool {
-    map.attributes().constructor_like || map.attributes().ceil_free()
+    let hookless_keys = matches!(map.kind(), TermKind::Map { entries, .. }
+        if entries.len() > 1 && entries.summary().extra.holds_hookless_key());
+    (map.attributes().constructor_like && !hookless_keys) || map.attributes().ceil_free()
 }
 
 /// Whether `entries`, a map term's entries in their stored `(key, value)` order, bind some key

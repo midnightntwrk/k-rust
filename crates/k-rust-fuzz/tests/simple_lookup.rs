@@ -137,4 +137,15 @@ fn div_guard_dropped_is_no_kill_on_the_arith_template() {
         report.totals
     );
     assert!(report.no_witness().is_some(), "{:?}", report.outcome);
+    // Each lookup compares `Id` keys, domain values of a sort with no hook: the verdict rests on
+    // the decided reading `distinct-elements` of `hookless-token-literal`, which the runs took
+    // and the report records (a strict run stops at the first such comparison, unjudged).
+    assert!(
+        report.readings.contains(&k_rust::backend::ReadingOutput {
+            parameter: "hookless-token-literal".into(),
+            reading: "distinct-elements".into(),
+        }),
+        "{:?}",
+        report.readings
+    );
 }

@@ -1,0 +1,28 @@
+# The end the native kore.k must give the control c326-floatslice-host-values (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C326-FLOATSLICE-HOST-VALUES"
+argument = '''
+The text: a sort F declared with hook{}("FLOAT.Float"), N with hook{}("INT.Int"); maxv and i2f
+declared with hook{}("FLOAT.maxValue") and ("FLOAT.int2float"), functions and not total, at the
+sorts K's text declares maxValueFloat and Int2Float (domains.md:1625, 1661); constants go and c of
+four arguments; the one-value axioms of go and of every c-term; the apart axiom; and the one
+rewrite axiom go => c(maxv(53, 11), maxv(24, 8), i2f(-3, 24, 8), 0.1), the last a \dv of F. No name
+is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+maxValueFloat is the largest finite value expressible in the precision and exponent range
+(domains.md:1601-1602): of binary64, (2^53 - 1) * 2^971; of binary32, (2^24 - 1) * 2^104. Int2Float
+converts an integer to a float of the precision and exponent range (1653-1654), and -3 is a datum of
+binary32, so its value is -3 (kk:t142-float-inexact-rounding, "What is stated"). The literal 0.1 is
+of both of kk:t90-float-literal-forms's readings' forms, in binary64; its rational 1/10 is no datum
+and lies nearer one datum than any other (not midway), so its value is that nearest datum (t90 (2):
+"rounded to the nearest possible value"), no tie rule needed.
+The end writes each value in the one spelling kore.k gives a number, its datum's exact decimal
+expansion (a dyadic rational has a finite one) and the suffix pNxM, which both of t90's readings read
+as that datum with no rounding: (2^53 - 1) * 2^971, (2^24 - 1) * 2^104, -3.0p24x8, and the binary64
+datum nearest 1/10, 3602879701896397 * 2^-55, 0.1000000000000000055511151231257827021181583404541015625p53x11.
+So c-term is one element, which no axiom gives a successor.
+'''
+
+[[end]]
+finals = ['Lblc{}(\dv{SortF{}}("179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368.0p53x11"), \dv{SortF{}}("340282346638528859811704183484516925440.0p24x8"), \dv{SortF{}}("-3.0p24x8"), \dv{SortF{}}("0.1000000000000000055511151231257827021181583404541015625p53x11"))']

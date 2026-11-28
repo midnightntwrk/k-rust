@@ -16,7 +16,7 @@ reason = """
 What every reading shares:
 (1) f(X) => X requires X >Int 0 has priority 50 (user_manual.md:1748-1749) and applies exactly at x > 0 (kk:t11-eq-applies; domains.md:1324-1325); f(_) => 0 matches every integer and has no requires. f(0 -Int 5) is f(-5) (domains.md:1238; kk:t10-fn-innermost), where only f(_) => 0 applies, so f(-5) = 0 in every reading. The one rule matches go(5) and applies (kk:t01-rule-applies), its one successor out(f(5), 0) (kk:t02-step-successors), and no rule's left side matches out(...), so that successor is the only final configuration (kk:t06-final-configuration).
 What the text does not determine:
-(2) owise sets the priority of the equation f(_) => 0 to 200 (user_manual.md:1739-1741) and priority(40) sets it to 40 (user_manual.md:1732-1733); it carries both, and no sentence says which holds (kk:t212-eq-owise-prio40). At 40 it is tried first and f(5) = 0; at 200 it is tried only where the equation of 50 has been shown not to apply (kk:t12-eq-priority-owise), and f(5) = 5. The readings are those of kk:t212-eq-owise-prio40."""
+(2) owise sets the priority of the equation f(_) => 0 to 200 (user_manual.md:1739-1741) and priority(40) sets it to 40 (user_manual.md:1732-1733); it carries both, and no sentence says which holds (kk:t212-eq-owise-prio40). At 40 it is tried first and f(5) = 0; at 200 it is tried only where the equation of 50 has been shown not to apply (kk:t12-eq-priority-owise), and f(5) = 5. The readings are those of kk:t212-eq-owise-prio40, which are kk:t425-eq-owise-beside-another-priority's by alias, this equation being t425's instance at 40 (t212 (3)); so they are t425's readings by alias (same_as), named as t212 names them. priority-40 is its priority-attribute: priority(40) holds, the equation f(_) => 0 is tried first and applies at every integer, and the equation of priority 50 gives no value at 5. owise-200 is its priority-owise: owise holds, the equation f(_) => 0 has priority 200 and is tried only where the equation of 50 does not apply, and the equation of priority 50 gives f(5) = 5. Their finals are K's text's, out(0, 0) and out(5, 0); that the written KORE gives out(5, 0) under both is the frontend difference ([ruling.kore])."""
 interpreter = "refused"
 
 [[ruling.basis]]
@@ -105,15 +105,13 @@ readings = { functional-attribute-meaning = "functional-axiom", start-counter = 
 
 [[reading]]
 name = "priority-40"
-statement = "priority(40) holds: the equation f(_) => 0 is tried first and applies at every integer (kk:t212-eq-owise-prio40, reading priority-40)."
+same_as = "kk:t425-eq-owise-beside-another-priority#priority-attribute"
 finals = ["out(0, 0)"]
-consequence = "The equation of priority 50 gives no value at 5."
 
 [[reading]]
 name = "owise-200"
-statement = "owise holds: the equation f(_) => 0 has priority 200 and is tried only where the equation of 50 does not apply (kk:t212-eq-owise-prio40, reading owise-200)."
+same_as = "kk:t425-eq-owise-beside-another-priority#priority-owise"
 finals = ["out(5, 0)"]
-consequence = "The equation of priority 50 gives f(5) = 5."
 
 [[note]]
 implementation = "kompile"
