@@ -2610,7 +2610,7 @@ module KORE-NATIVE
   syntax List ::= results(Ctx, Map, List, KorePattern) [function, total, symbol(results)]
   rule results(_, _, .List, _) => .List
   rule results(Cx, Sg, ListItem(rl(I, L:KorePattern, R:KorePattern)) Rs, T:KorePattern)
-    => ListItem(reqRes(Cx, Sg, I, lhsReq(L), match(cxFa(Cx), lhsTerm(L), T), R)) results(Cx, Sg, Rs, T)
+    => ListItem(reqRes(I, lhsReq(L), match(cxFa(Cx), lhsTerm(L), T), R)) results(Cx, Sg, Rs, T)
   rule results(Cx, Sg, ListItem(_) Rs, T:KorePattern) => results(Cx, Sg, Rs, T) [owise]
 
   // A rule's requires at T (KDREQ; section 2, lhsReq), judged where the term part matches, at the
@@ -2619,7 +2619,27 @@ module KORE-NATIVE
   // [ruling]: the rule applies to T where its left side matches T and its requires, under the
   // match, evaluates to true; where it evaluates to anything else, false or no value, the rule does
   // not apply, gives no step, and the rules of a larger number are tried as where its left side does
-  // not match. So:
+  // not match.
+  //
+  // Judged in number order, and only as far as a number bears (KDREQ2). A rule of a larger number
+  // is tried only where no rule of a smaller number applies (t01 [ruling] and reason (1), "only
+  // tried after the first rule has been shown not to apply"; in the axioms, its instance is guarded
+  // by \not of the smaller rules' left sides, requires included, t01 [ruling.kore]). So where a
+  // number below a rule's has a rule that applies, the larger rule states nothing at T, whatever its
+  // requires denotes, and the requires bears on no consequence: it is not judged. Its evaluation may
+  // not end (kk:c46-prio-nonterm-requires: a requires loop(X) whose equations never end, beside a
+  // smaller rule that applies), so judging it at all is no harmless extra work. The matches are
+  // made first, for every rule (a match ends); a matched rule with a requires is pend(I, Q, Th, R),
+  // not judged yet. judgeReqs then takes the least number N that has a pend:
+  //   - where a number below N has a matched rule (one that applies) or a verdict that leaves the
+  //     answer open (undecided, resStop), N does not bear: the pends stay unjudged (settledBelow).
+  //     An open verdict at J < N bears whatever N's rules give, since no number below J applies;
+  //   - otherwise every pend of number N is judged (all the rules of the least applying number give
+  //     successors), and the walk goes on to the next number.
+  // A pend left is no verdict: leastMatched, relevantWhy, reqStopsAt, stepEv and dropAt pass over
+  // it. The search's least number is the lesser of the least matched and the least pend
+  // (leastBound), so an open verdict below a pend is read at a number no larger than the pend's.
+  // A judged requires gives:
   //   - jHolds: the rule's verdict is the match's (rule t01-requires-holds);
   //   - jFails: no element of T is in the left side at any valuation the match leaves, which is
   //     apart, the verdict of a left side that does not match (rule t01-requires-not-true). A
@@ -2633,11 +2653,42 @@ module KORE-NATIVE
   // A verdict that is not matched is the match's: where the left side is apart from T the requires
   // states nothing, and where the match is undecided no valuation is known to judge it at.
   syntax Res ::= resStop(Int, EvRes) [symbol(resStop)]   // a rule's number, the requires' answer that is no value
-  syntax Res ::= reqRes(Ctx, Map, Int, Req, Match, KorePattern) [function, total, symbol(reqRes)]
-               | reqBy(Int, Map, Jd, KorePattern)                [function, total, symbol(reqBy)]
-               | reqStopBy(Int, EvRes, KorePattern)              [function, total, symbol(reqStopBy)]
-  rule [t01-requires-judged]: reqRes(Cx, Sg, I, req(Q:KorePattern), matched(Th), R:KorePattern) => reqBy(I, Th, jdg(Cx, Sg, .List, Th, Q), R)
-  rule reqRes(_, _, I, _, M, R:KorePattern) => res(I, M, R) [owise]
+               | pend(Int, KorePattern, Map, KorePattern) [symbol(pend)]   // a rule's number, its requires, the match's valuation, its right side: not judged yet
+  syntax Res ::= reqRes(Int, Req, Match, KorePattern)    [function, total, symbol(reqRes)]
+               | reqBy(Int, Map, Jd, KorePattern)         [function, total, symbol(reqBy)]
+               | reqStopBy(Int, EvRes, KorePattern)       [function, total, symbol(reqStopBy)]
+  rule [t01-requires-pending]: reqRes(I, req(Q:KorePattern), matched(Th), R:KorePattern) => pend(I, Q, Th, R)
+  rule reqRes(I, _, M, R:KorePattern) => res(I, M, R) [owise]
+
+  syntax List ::= judgeReqs(Ctx, Map, List)       [function, total, symbol(judgeReqs)]
+                | judgeNext(Ctx, Map, List, Least) [function, total, symbol(judgeNext)]
+                | judgeAt(Ctx, Map, List, Int)     [function, total, symbol(judgeAt)]
+  rule judgeReqs(Cx, Sg, Rs) => judgeNext(Cx, Sg, Rs, leastPend(Rs, noLeast))
+  rule judgeNext(_, _, Rs, noLeast) => Rs
+  rule judgeNext(Cx, Sg, Rs, least(N)) => judgeReqs(Cx, Sg, judgeAt(Cx, Sg, Rs, N)) requires notBool settledBelow(Rs, N)
+  rule [t01-requires-larger-unjudged]: judgeNext(_, _, Rs, least(N)) => Rs requires settledBelow(Rs, N)
+  rule judgeAt(_, _, .List, _) => .List
+  rule [t01-requires-judged]: judgeAt(Cx, Sg, ListItem(pend(I, Q:KorePattern, Th, R:KorePattern)) Rs, N) => ListItem(reqBy(I, Th, jdg(Cx, Sg, .List, Th, Q), R)) judgeAt(Cx, Sg, Rs, N)
+    requires I ==Int N
+  rule judgeAt(Cx, Sg, ListItem(E) Rs, N) => ListItem(E) judgeAt(Cx, Sg, Rs, N) [owise]
+  // A verdict below N that applies or leaves the answer open.
+  syntax Bool ::= settledBelow(List, Int) [function, total, symbol(settledBelow)]
+  rule settledBelow(.List, _) => false
+  rule settledBelow(ListItem(res(J, matched(_), _)) _, N) => true requires numLess(J, N)
+  rule settledBelow(ListItem(res(J, undecided(_), _)) _, N) => true requires numLess(J, N)
+  rule settledBelow(ListItem(resStop(J, _)) _, N) => true requires numLess(J, N)
+  rule settledBelow(ListItem(_) Rs, N) => settledBelow(Rs, N) [owise]
+  syntax Least ::= leastPend(List, Least)    [function, total, symbol(leastPend)]
+                 | leastBound(List)          [function, total, symbol(leastBound)]
+                 | leastOfTwo(Least, Least)  [function, total, symbol(leastOfTwo)]
+  rule leastPend(.List, Lo) => Lo
+  rule leastPend(ListItem(pend(I, _, _, _)) Rs, noLeast) => leastPend(Rs, least(I))
+  rule leastPend(ListItem(pend(I, _, _, _)) Rs, least(J)) => leastPend(Rs, least(I)) requires numLess(I, J)
+  rule leastPend(ListItem(_) Rs, Lo) => leastPend(Rs, Lo) [owise]
+  rule leastBound(Rs) => leastOfTwo(leastMatched(Rs, noLeast), leastPend(Rs, noLeast))
+  rule leastOfTwo(noLeast, Lo) => Lo
+  rule leastOfTwo(least(I), noLeast) => least(I)
+  rule leastOfTwo(least(I), least(J)) => least(lesser(I, J))
   rule [t01-requires-holds]: reqBy(I, Th, jHolds, R:KorePattern) => res(I, matched(Th), R)
   rule [t01-requires-not-true]: reqBy(I, _, jFails, R:KorePattern) => res(I, apart, R)
   rule reqBy(I, _, jStop(E), R:KorePattern) => reqStopBy(I, E, R)
@@ -2749,6 +2800,7 @@ module KORE-NATIVE
                  | begin(Ctx, List, Map, KorePattern)                [symbol(begin)]     // context, rules, readings, the start
                  | begun(Ctx, List, Map, KorePattern, EvRes)         [symbol(begun)]
                  | explore(Ctx, List, Map, List, Set, Set, List)     [symbol(explore)]   // context, rules, readings, to visit, seen, finals (Set, List)
+                 | judging(Ctx, List, Map, KorePattern, List, List, Set, Set, List)       [symbol(judging)]
                  | judged(Ctx, List, Map, KorePattern, List, Least, List, Set, Set, List) [symbol(judged)]
                  | stepAt(Ctx, List, Map, KorePattern, List, Int, StepEv, List, Set, Set, List) [symbol(stepAt)]
                  | stepped(Ctx, List, Map, KorePattern, List, List, Set, Set, List)       [symbol(stepped)]
@@ -2934,7 +2986,10 @@ module KORE-NATIVE
 
   rule <k> explore(_, _, _, .List, _, Fs, FL) => ended(finalsEnd(Fs, FL)) ... </k>
   rule <k> explore(Cx, Rs, Sg, ListItem(T:KorePattern) Q, Seen, Fs, FL)
-        => judged(Cx, Rs, Sg, T, residResults(Cx, Sg, Rs, T), leastMatched(residResults(Cx, Sg, Rs, T), noLeast), Q, Seen, Fs, FL) ... </k>
+        => judging(Cx, Rs, Sg, T, judgeReqs(Cx, Sg, residResults(Cx, Sg, Rs, T)), Q, Seen, Fs, FL) ... </k>
+  // The verdicts, the requires judged as far as a number bears (judgeReqs, above), once; then the
+  // least number they bound (leastBound).
+  rule <k> judging(Cx, Rs, Sg, T:KorePattern, Res, Q, Seen, Fs, FL) => judged(Cx, Rs, Sg, T, Res, leastBound(Res), Q, Seen, Fs, FL) ... </k>
 
   // The verdicts at a residual the readings mark as defined (residual, section 7; resDefined(Ls),
   // made where the classes of kk:t409-priority-not-numeral's number disagree, rule
@@ -2945,7 +3000,8 @@ module KORE-NATIVE
   // which value T is). Only a configuration that is itself the residual is read so: a residual
   // inside a configuration's argument is the matcher's gap as before. A residual of unknown
   // definedness ([t13-rest]) is read by its head as before.
-  // A rule's requires is judged after residMatch (reqRes), at the valuation of the term part's match.
+  // A rule's requires is judged after residMatch, at the valuation of the term part's match, and
+  // only where its number bears (reqRes, judgeReqs).
   syntax List ::= residResults(Ctx, Map, List, KorePattern)    [function, total, symbol(residResults)]
                 | residResultsBy(Ctx, Map, KItem, List, KorePattern) [function, total, symbol(residResultsBy)]
   rule residResults(Cx, Sg, Rs, T:KorePattern) => residResultsBy(Cx, Sg, Sg[pResid(T)] orDefault resUnknown, Rs, T)
@@ -2953,7 +3009,7 @@ module KORE-NATIVE
   rule residResults(Cx, Sg, Rs, T:KorePattern) => results(Cx, Sg, Rs, T) [owise]
   rule residResultsBy(_, _, _, .List, _) => .List
   rule residResultsBy(Cx, Sg, D, ListItem(rl(I, L:KorePattern, R:KorePattern)) Rs, T:KorePattern)
-    => ListItem(reqRes(Cx, Sg, I, lhsReq(L), residMatch(cxFa(Cx), lhsTerm(L), D, match(cxFa(Cx), lhsTerm(L), T)), R)) residResultsBy(Cx, Sg, D, Rs, T)
+    => ListItem(reqRes(I, lhsReq(L), residMatch(cxFa(Cx), lhsTerm(L), D, match(cxFa(Cx), lhsTerm(L), T)), R)) residResultsBy(Cx, Sg, D, Rs, T)
   rule residResultsBy(Cx, Sg, D, ListItem(_) Rs, T:KorePattern) => residResultsBy(Cx, Sg, D, Rs, T) [owise]
   syntax Match ::= residMatch(Facts, KorePattern, KItem, Match) [function, total, symbol(residMatch)]
                  | residApart(Bool, Match)                       [function, total, symbol(residApart)]
@@ -2999,7 +3055,7 @@ module KORE-NATIVE
   rule <k> stepAt(Cx, Rs, Sg, _, _, _, stepEmpty, Q, Seen, Fs, FL) => explore(Cx, Rs, Sg, Q, Seen, Fs, FL) ... </k>
     requires (Sg[pBlocks] orDefault blocksDefault()) ==K true
   rule <k> stepAt(Cx, Rs, Sg, T:KorePattern, Res, I, stepEmpty, Q, Seen, Fs, FL)
-        => judged(Cx, Rs, Sg, T, dropAt(Res, I), leastMatched(dropAt(Res, I), noLeast), Q, Seen, Fs, FL) ... </k>
+        => judging(Cx, Rs, Sg, T, judgeReqs(Cx, Sg, dropAt(Res, I)), Q, Seen, Fs, FL) ... </k>
     requires (Sg[pBlocks] orDefault blocksDefault()) ==K false
   // The decided default (KDEFAULTS, k-rust-a8's ruling (A), 2026-11-27): kk:t03-applied-rule-blocks,
   // parameter rule-blocks-with-undefined-result, reading applied-blocks. Its statement: "Whether a
