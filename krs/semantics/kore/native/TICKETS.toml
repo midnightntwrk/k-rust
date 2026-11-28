@@ -126,14 +126,14 @@ ticket = "KK-WAVE0-S2-HOOK"
 family = "KK-WAVE0-S2"
 construct = "other hook"
 function = "ticketHook"
-prose = "A hooked symbol that no row of the table reads at a passing signature (another hook, KEQUAL.ite among them; an INT, BOOL or KEQUAL hook other than INT.add at a failing signature; a hook string with an escape; a hook attribute naming no hook) in a rule's right side or the start (the gate's walk, symGate). Before H1, every hook but INT.add; before H2, the partial INT hooks too; before H3, KEQUAL.eq and KEQUAL.ne. INT.powmod answered it at every argument until it was read by kk:t203-int-powmod's statement (INTEG-A, a8's ruling of 2026-11-27). Since C1 also not MAP.unit, MAP.element, MAP.concat, MAP.lookup, SET.unit, SET.element or SET.concat at the library's signature (c1Sym); those at another signature, a cell collection's sort among them (kk:t207-hook-result-sort, node COLLSLICE), still answer it."
+prose = "A hooked symbol that no row of the table reads at a passing signature (another hook, KEQUAL.ite declared with no sort parameter among them; an INT, BOOL or KEQUAL hook other than INT.add at a failing signature; a hook string with an escape; a hook attribute naming no hook) in a rule's right side or the start (the gate's walk, symGate). Before H1, every hook but INT.add; before H2, the partial INT hooks too; before H3, KEQUAL.eq and KEQUAL.ne. INT.powmod answered it at every argument until it was read by kk:t203-int-powmod's statement (INTEG-A, a8's ruling of 2026-11-27). Since C1 also not MAP.unit, MAP.element, MAP.concat, MAP.lookup, SET.unit, SET.element or SET.concat at the library's signature (c1Sym); those at another signature, a cell collection's sort among them (kk:t207-hook-result-sort, node COLLSLICE), still answer it."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-PARAM"
 family = "KK-WAVE0-S2"
 construct = "sort parameters"
 function = "ticketParam"
-prose = "An application written with sort parameters, or of a symbol declared with them, in a rule's side or the start (the gate's walk), other than an injection: since PARAM an application of a symbol declared with two sort parameters and carrying sortInjection{}(), inj{S1, S2}(P), is read where P is (kore.k section 16, lhsParamGate, rhsParamGate, ctorOther, fnOther)."
+prose = "An application written with sort parameters, or of a symbol declared with them, in a rule's side or the start (the gate's walk), other than an injection: since PARAM an application of a symbol declared with two sort parameters and carrying sortInjection{}(), inj{S1, S2}(P), is read where P is (kore.k section 16, lhsParamGate, rhsParamGate, ctorOther, fnOther). Since KEQSLICE also not, in a right side or the start, an application of a symbol declared with hook{}(\"KEQUAL.ite\") at an instance whose sorts are an instance of (Bool, Sort, Sort) : Sort (kk:t454-sort-parametric-hook-signature [ruling.kore] (2); iteApp, rhsParamGate, fnOther, evParam); such a symbol at a failing instance, or in a left side, still answers it."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-INJ"
@@ -203,21 +203,31 @@ ticket = "KK-WAVE0-S2-HOOK-LIT"
 family = "KK-WAVE0-S2"
 construct = "H1 hook at a text no literal"
 function = "ticketHookLit"
-prose = "An H1 hook other than INT.add (which answers KK-WAVE0-S2-ADD-LIT) at a \\dv whose text is no escape of KORE's (decodeLit's decBad) or decodes to no literal of its domain (hookBy, litTicket). The first kind is reachable by no program: kore-syntax.k's KoreString token admits exactly KORE's escapes, so every lexed text decodes (kore.k, strLit). Since STRSLICE's decoder reads Int and Bool literals (litOf), an escape KORE writes is read, as at INT.add. Since H2 also a partial INT hook there, since STRSLICE the STRING hooks, and since FLOATSLICE the FLOAT hooks: a FLOAT hook at a \\dv of its Float sort whose decoded text is a literal of neither of kk:t90-float-literal-forms's readings (floatLit's dvLitNone: 1.0p24, 1.0px8, f, 1.5e, 1.0p24x, e5, .e1)."
+prose = "An H1 hook other than INT.add (which answers KK-WAVE0-S2-ADD-LIT) at a \\dv whose text is no escape of KORE's (decodeLit's decBad) or decodes to no literal of its domain (hookBy, litTicket). The first kind is reachable by no program: kore-syntax.k's KoreString token admits exactly KORE's escapes, so every lexed text decodes (kore.k, strLit). Since STRSLICE's decoder reads Int and Bool literals (litOf), an escape KORE writes is read, as at INT.add. Since H2 also a partial INT hook there, since STRSLICE the STRING hooks, and since FLOATSLICE the FLOAT hooks: a FLOAT hook at a \\dv of its Float sort whose decoded text is a literal of neither of kk:t90-float-literal-forms's readings (floatLit's dvLitNone: 1.0p24, 1.0px8, f, 1.5e, 1.0p24x, e5, .e1). Since KEQSLICE KEQUAL.ite at a condition \\dv with no Bool literal (iteVal)."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-HOOK-ARG"
 family = "KK-WAVE0-S2"
 construct = "H1 hook on a non-literal"
 function = "ticketHookArg"
-prose = "An H1 hook other than INT.add (which answers KK-WAVE0-S2-ADD-ARG), at a passing signature, at an argument whose value is no \\dv: a constructor at a hooked sort (kk:t103-ctor-hooked-sort's question) or an unnamed value (hookBy, argTicket). Since H2 also a partial INT hook there."
+prose = "An H1 hook other than INT.add (which answers KK-WAVE0-S2-ADD-ARG), at a passing signature, at an argument whose value is no \\dv: a constructor at a hooked sort (kk:t103-ctor-hooked-sort's question) or an unnamed value (hookBy, argTicket). Since H2 also a partial INT hook there; since KEQSLICE KEQUAL.ite at a condition whose value is no \\dv (iteVal)."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-HOOK-EQ"
 family = "KK-WAVE0-S2"
 construct = "H1 hook applied by a sentence"
 function = "ticketHookEq"
-prose = "A hook of the table other than INT.add (which answers KK-WAVE0-S2-ADD-EQ): an H1 hook, since H2 a partial INT hook, or since H3 KEQUAL.eq or KEQUAL.ne, where a sentence of the text applies the symbol (an equation axiom, an equality, a sentence kore.k does not read): kk:t193-hook-eq-user's and kk:t341-hook-eq-owise's points (hookBy, eqTicket). Since C1 also a C1 collection hook so applied (lookupAt, decHead, eqTicket)."
+prose = "A hook of the table other than INT.add (which answers KK-WAVE0-S2-ADD-EQ): an H1 hook, since H2 a partial INT hook, or since H3 KEQUAL.eq or KEQUAL.ne, where a sentence of the text applies the symbol (an equation axiom, an equality, a sentence kore.k does not read): kk:t193-hook-eq-user's and kk:t341-hook-eq-owise's points (hookBy, eqTicket). Since C1 also a C1 collection hook so applied (lookupAt, decHead, eqTicket); since KEQSLICE KEQUAL.ite at an instance (iteStrict; c624-keqite-sentence-applies). The test is by symbol, not by instance, so in a kompiled text K-EQUAL's two equations at ite{SortK{}} make every instance of ite answer it (inferred from unreadSyms and fnApp, which read no head with sort arguments; not probed)."
+
+# A work ticket (KEQSLICE's follow-up, a8's ruling on c624 of 2026-11-28): written before it is
+# built. No run answers its name, and no function of kore.k produces it.
+
+[[ticket]]
+ticket = "KK-ITE-SENTENCE-PER-INSTANCE"
+family = "KK-WAVE0-S2"
+construct = "a sentence of the text that applies KEQUAL.ite, read per instance"
+function = "iteAt (plainHook, from unreadSyms), iteStrict"
+prose = "NOT BUILT; no run answers this name. kore.k answers KK-WAVE0-S2-HOOK-EQ at every application of a symbol hooked KEQUAL.ite where a sentence of the text applies the symbol at any instance (iteAt's plainHook, iteStrict; the test is by symbol, KK-WAVE0-S2-HOOK-EQ's row). The work has two parts. (1) The test per instance: a sentence that applies ite at one instance bears on that instance alone (kk:t454-sort-parametric-hook-signature [ruling] and reason (1): one symbol, one operation, per instance), so K-EQUAL's equations at ite{SortK{}} would not stop ite at another sort. (2) At the application's own instance, the sentence is read beside the hook rather than answered by the ticket: a sentence true of the hook's value adds no value, and the end is the hook's (kk:t336-ite-own-hook [ruling] and reason (4)); one false of it at some arguments states two values there (t336 reason (4); what such a text denotes is kk:t193-hook-eq-user's point). Part (1) alone does not close c624-keqite-sentence-applies, whose sentence applies ite at N, the instance its step applies; part (2) does. The work that closes c624's expectation waiver (native/FLOW.toml), whose ruled end is c(1) (kk:t336-ite-own-hook)."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-POW-NEG"

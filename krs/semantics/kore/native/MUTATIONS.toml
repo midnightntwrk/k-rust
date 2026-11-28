@@ -100,7 +100,11 @@
 #     an apart fact says they denote different ones (literals of different values, written
 #     constructor facts), the matcher's missing-fact answer otherwise, never the arguments' spelling;
 #     KEQUAL.ne is notBool of it (kk:t32-keq-ite; kk:t405-hook-attribute [ruling.kore] (2) and (3);
-#     HOOK-PLAN.md section 4 (b), "==K and apartness")
+#     HOOK-PLAN.md section 4 (b), "==K and apartness"); a symbol declared hook{}("KEQUAL.ite"),
+#     applied at an instance whose sorts are an instance of (Bool, Sort, Sort) : Sort
+#     (kk:t454-sort-parametric-hook-signature [ruling.kore] (2)), is the conditional: the second
+#     argument where the first is true, the third where it is false, and no value where any of the
+#     three has none (kk:t32-keq-ite, kk:t30-hooks-strict)
 #   collections: a symbol declared hook{}("H"), H MAP.unit, MAP.element, MAP.concat, MAP.lookup,
 #     SET.unit, SET.element or SET.concat, at the library's signature, is H's operation on finite
 #     maps and sets (kk:t34-collection-values): a concatenation over a key or item in common has no
@@ -1801,3 +1805,41 @@ misunderstanding = "A probe, no reading: \\top at a term position of a left side
   file = "kore.k"
   find = '''  rule [t124-lhs-top-match]: match(_, \top { _:KoreSort } ( ), _) => matched(.Map)'''
   replace = '''  rule [t124-lhs-top-match]: match(_, \top { _:KoreSort } ( ), _) => apart'''
+
+# --- KEQUAL.ite at an instance (KEQSLICE, kore.k section 16)
+
+[[mutation]]
+id = "ite-branches-swapped"
+misunderstanding = "A probe, no reading: #if C #then X #else Y #fi is Y where C is true and X where C is false. No sentence states it and no implementation reads it; it is the value rules' own probe, against kk:t32-keq-ite's points (#if true #then 1 #else 2 #fi is 1, #if false #then 1 #else 2 #fi is 2) and domains.md:2314-2316. The edit swaps the two rules that choose the branch (t32-ite-then, t32-ite-else; iteVal, kore.k section 16). native/controls/c620-keqite-values kills it (c(ite{N}(true, 1, 2), ite{N}(false, 1, 2)) ends {c(1, 2)}; taken, {c(2, 1)})"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t32-ite-then]: iteVal(hargs(ListItem(hBool(true))), EX, _) => EX
+  rule [t32-ite-else]: iteVal(hargs(ListItem(hBool(false))), _, EY) => EY'''
+  replace = '''  rule [t32-ite-then]: iteVal(hargs(ListItem(hBool(true))), _, EY) => EY
+  rule [t32-ite-else]: iteVal(hargs(ListItem(hBool(false))), EX, _) => EX'''
+
+[[mutation]]
+id = "ite-unchosen-branch-unevaluated"
+misunderstanding = "#if C #then X #else Y #fi has the chosen branch's value whatever the other branch denotes: domains.md:2314-2317's 'if the first argument evaluates to true, the second argument is returned' (and its remark that #if does not short-circuit on symbolic execution) read as a statement of the value, so the branch not taken is not evaluated. Against kk:t30-hooks-strict (settled: an application of a hooked symbol to an argument that denotes nothing denotes nothing, 'of each argument of #if'; its reason (3): the sentence states the order of evaluation, not the value) and kk:t32-keq-ite's point #if true #then 1 #else 1 /Int 0 #fi, no value. The edit adds, before rule t30-ite-strict (iteBy, kore.k section 16), a rule that chooses the branch at the condition's value and returns that branch's evaluation as it is. native/controls/c621-keqite-else-undefined kills it (go => c(ite{N}(true, 1, tdiv(1, 0))) ends {} under the registry's applied-blocks; taken, {c(1)})"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t30-ite-strict]: iteBy('''
+  replace = '''  rule iteBy(true, At, vals(ListItem(C:KorePattern)), EX, EY) => iteVal(argOf(At, C, hargs(.List)), EX, EY) [priority(40)]
+  rule [t30-ite-strict]: iteBy('''
+
+[[mutation]]
+id = "ite-undefined-condition-else"
+misunderstanding = "#if C #then X #else Y #fi is Y wherever C is not true, an undefined C among them: domains.md:2314-2316's 'otherwise, the third argument is returned' read at a condition that denotes nothing. Against kk:t30-hooks-strict (settled: each argument of #if, the condition among them; an application at an argument with no value has none, its reason (1)) and kk:t32-keq-ite's statement (Y where C is false, no value where an argument has none). The edit adds, before rule t30-ite-strict (iteBy, kore.k section 16), a rule that gives the third argument's evaluation where the condition has no value. native/controls/c622-keqite-cond-undefined kills it (go => c(ite{N}(le(tdiv(1, 0), 1), 1, 2)) ends {} under the registry's applied-blocks; taken, {c(2)})"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t30-ite-strict]: iteBy('''
+  replace = '''  rule iteBy(true, _, vals(.List), _, EY) => EY [priority(40)]
+  rule [t30-ite-strict]: iteBy('''
+
+[[mutation]]
+id = "ite-signature-by-declaration"
+misunderstanding = "A probe, no reading: a symbol hooked KEQUAL.ite passes kk:t405-hook-attribute [ruling.kore] (2)'s test by its declaration's signature, read with its sort variables as written: the declaration must itself be of the library's form, Bool at the first position and one sort variable at the other three. Against kk:t454-sort-parametric-hook-signature [ruling.kore] (2) (settled): the test is passed or failed per instance, by whether the instance's sorts are an instance of the library declaration's signature, and it names {S1, S2}(SortBool{}, S1, S2) : S1 as passing where S1 and S2 are one sort. The edit tests iteSorts at the declaration's sorts, not substituted by the instance's (iteInst, kore.k section 16). native/controls/c623-keqite-instance-two-params kills it (pick{SortX, SortY}(B, SortX, SortY) : SortX hooked KEQUAL.ite, applied at (N, N): {c(2)}; taken, its branches' two sort variables differ and kore.k answers KK-WAVE0-S2-PARAM). c620 to c622 do not: their declaration has the library's form"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule iteInst(At, theta(Th), As:KoreSorts, R:KoreSort) => iteSorts(At, substSorts(Th, As), substSort(Th, R))'''
+  replace = '''  rule iteInst(At, theta(_), As:KoreSorts, R:KoreSort) => iteSorts(At, As, R)'''

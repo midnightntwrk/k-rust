@@ -4404,7 +4404,7 @@ module KORE-NATIVE
   // (section 10). Since INTB2 a hook is applied, and a \dv read as a value, wherever it stands, an
   // equation's premise and right side included (rules t405-hook-anywhere, section 7, and
   // t405-dv-anywhere, section 16): t405 (A) and (D) name no place. The partial INT hooks by the same table, guarded (section
-  // 11, "H2", INT.powmod by t203's statement); KEQUAL.eq and .ne (section 11, "H3"). Not read: KEQUAL.ite, INT.rand and INT.srand (never called).
+  // 11, "H2", INT.powmod by t203's statement); KEQUAL.eq and .ne (section 11, "H3"); KEQUAL.ite at an instance (KEQSLICE, section 16). Not read: INT.rand and INT.srand (never called).
   //
   // By attribute, never by name (kk:t405-hook-attribute [ruling.kore] (1) to (3)):
   //   - a symbol is the hook H where its declaration carries hook{}("H"), whichever keyword declares
@@ -5505,8 +5505,10 @@ module KORE-NATIVE
   // do not hold, so a verdict that needs it gets the missing-fact answer.
   // The signature, t405 [ruling.kore] (2)'s test as it names the sorts today: each argument sort is
   // SortK{}, by the whole name, since K's text states ==K and =/=K at K (domains.md:2325-2326), and
-  // the result sort is declared with BOOL.Bool's sort hook. The sort hooks K.K and K.KItem are not
-  // read (HOOK-PLAN 4 (c), gap G2). KEQUAL.ite, sort-parametric, keeps its ticket (G14).
+  // the result sort is declared with BOOL.Bool's sort hook. The sort hooks K.K and K.KItem add no
+  // sentence there, and the test reads SortK{} by its whole name, whatever its attributes
+  // (kk:t453-k-kitem-sort-hooks, settling G2); a sort of another name with those hooks is not ruled
+  // (t453 (4)). KEQUAL.ite, sort-parametric, is read per instance (KEQSLICE, section 16; G14).
 
   // H3: the KEQUAL rows of the table (hookSig and hookValue, section 11). A sort told by its whole
   // name is sortNamed(N), beside the sort hooks the other rows list.
@@ -8730,13 +8732,79 @@ module KORE-NATIVE
   rule ctorOther(Sy, At, P:KorePattern, B) => ctorTerm(Sy, At, injArg(P), B) requires injApp(Sy, At, P)
   rule ctorOther(_, At, P:KorePattern, _) => dvTerm(At, P) [owise]
   rule fnOther(Sy, At, P:KorePattern, B) => fnTerm(Sy, At, injArg(P), B) requires injApp(Sy, At, P)
+  rule fnOther(Sy, At, P:KorePattern, B) => fnTerms(Sy, At, iteArgs(P), B)
+    requires notBool injApp(Sy, At, P) andBool iteApp(Sy, At, P)   // KEQSLICE: KEQUAL.ite at a passing instance
   rule fnOther(_, At, P:KorePattern, _) => dvTerm(At, P) [owise]
   syntax Gate ::= lhsParamGate(Map, Map, KorePattern)       [function, total, symbol(lhsParamGate)]
                 | rhsParamGate(Map, Map, KorePattern, Bool) [function, total, symbol(rhsParamGate)]
   rule lhsParamGate(Sy, At, P:KorePattern) => lhsGate(Sy, At, injArg(P)) requires injApp(Sy, At, P)
   rule lhsParamGate(_, _, _) => notRead(ticketParam()) [owise]
   rule rhsParamGate(Sy, At, P:KorePattern, B) => rhsGate(Sy, At, injArg(P), B) requires injApp(Sy, At, P)
+  rule rhsParamGate(Sy, At, P:KorePattern, B) => rhsGates(Sy, At, iteArgs(P), B)
+    requires notBool injApp(Sy, At, P) andBool iteApp(Sy, At, P)   // KEQSLICE: KEQUAL.ite at a passing instance
   rule rhsParamGate(_, _, _, _) => notRead(ticketParam()) [owise]
+
+  // ---------------------------------------------------------------- KEQSLICE: KEQUAL.ite at an instance
+  //
+  // kk:t32-keq-ite, kk:t454-sort-parametric-hook-signature, kk:t30-hooks-strict; HOOK-PLAN gap G14.
+  // A symbol F{V1, ..., Vk}(A1, A2, A3) : R declared with hook{}("KEQUAL.ite"), by its attribute
+  // and under any identifier (hookIs; kk:t336-ite-own-hook, kk:t337-ite-pick-hook), applied at sorts
+  // S1, ..., Sk, passes t405 [ruling.kore] (2)'s test per instance (t454 [ruling.kore] (2)): the
+  // instance's sorts, the Ai and R with each Vj replaced by Sj, are an instance of the library's
+  // (Bool, Sort, Sort) : Sort, the first a sort declared with BOOL.Bool's sort hook and the other
+  // three one sort (iteApp). There its value is t32's: #if C #then X #else Y #fi is X where C is
+  // true and Y where C is false, at every element X and Y (t454, t195). It has no value where any
+  // of the three arguments has none, the branch not taken among them (kk:t30-hooks-strict, "each
+  // argument of #if"; t32's point at #if true #then 1 #else 1 /Int 0 #fi): so the three are
+  // evaluated before a branch is chosen, and an undefined condition gives no value, never the
+  // third argument. The branch is chosen by rule at the condition's Bool literal (t405 [ruling.kore]
+  // (3), litOf), true or false; a condition that is no \dv answers the hooks' argTicket, a \dv with
+  // no Bool literal their litTicket, and a sentence of the text that applies F their eqTicket, as at
+  // every hook (plainHook, tested where the three have values, as hookApp does). The value is the
+  // branch's value as it is: no domain's write-back. An instance that fails the test keeps
+  // ticketParam (its value is kk:t207-hook-result-sort's point); so does F in a left side. In an
+  // equation's premise or right side F is applied as at the start, as every hook is since INTB2
+  // (t405-hook-anywhere: the hook's operation is a sentence that names no place).
+  syntax Bool ::= iteApp(Map, Map, KorePattern)          [function, total, symbol(iteApp)]
+                | iteSig(Map, SymDecl, KoreSorts)         [function, total, symbol(iteSig)]
+                | iteInst(Map, Inst, KoreSorts, KoreSort) [function, total, symbol(iteInst)]
+                | iteSorts(Map, KoreSorts, KoreSort)      [function, total, symbol(iteSorts)]
+  rule iteApp(Sy, At, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(_:KorePattern, `kore'Patterns`(_:KorePattern, `kore'Patterns`(_:KorePattern, .KorePatterns)))))
+    => hookIs(At, F, "KEQUAL.ite") andBool iteSig(At, {Sy:Map [ F ]}:>SymDecl, Ss)
+    requires F in_keys(Sy)
+  rule iteApp(_, _, _) => false [owise]
+  rule iteSig(At, sym(Vs:KoreSortVars, As:KoreSorts, R:KoreSort, _), Ss:KoreSorts) => iteInst(At, instOf(Vs, Ss, .Map), As, R)
+  rule iteSig(_, _, _) => false [owise]   // an alias
+  rule iteInst(At, theta(Th), As:KoreSorts, R:KoreSort) => iteSorts(At, substSorts(Th, As), substSort(Th, R))
+  rule iteInst(_, _, _, _) => false [owise]   // another number of sort arguments (paramCount)
+  rule iteSorts(At, `kore'Sorts`(B:KoreSort, `kore'Sorts`(X:KoreSort, `kore'Sorts`(Y:KoreSort, .KoreSorts))), R:KoreSort)
+    => sigSort(At, B, "BOOL.Bool") andBool X ==K R andBool Y ==K R
+  rule iteSorts(_, _, _) => false [owise]
+  syntax KorePatterns ::= iteArgs(KorePattern) [function, total, symbol(iteArgs)]
+  rule iteArgs(`kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => Ps
+  rule iteArgs(_) => .KorePatterns [owise]
+
+  // The value (evParam, below): the three arguments evaluated, combined as an application's are
+  // (consArg: no value where one has none), then the branch the condition's literal chooses.
+  syntax EvRes ::= iteAt(Ctx, Map, List, Map, KorePattern) [function, total, symbol(iteAt)]
+                 | iteBy(Bool, Map, EvRes, EvRes, EvRes)   [function, total, symbol(iteBy)]     // no sentence applies F, the attributes, C's, X's and Y's values
+                 | iteStrict(Bool, Map, EvArgs)            [function, total, symbol(iteStrict)]
+                 | iteVal(HArgs, EvRes, EvRes)             [function, total, symbol(iteVal)]    // the condition read, the two branches' values
+  rule iteAt(Cx, Sg, Stk, Th, `kore'App`(F:KoreSymbolId, _:KoreSorts, `kore'Patterns`(C:KorePattern, `kore'Patterns`(X:KorePattern, `kore'Patterns`(Y:KorePattern, .KorePatterns)))))
+    => iteBy(plainHook(Cx, F), cxAt(Cx), ev(Cx, Sg, Stk, Th, C), ev(Cx, Sg, Stk, Th, X), ev(Cx, Sg, Stk, Th, Y))
+  rule iteAt(_, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // evParam passes three arguments only
+  rule [t30-ite-strict]: iteBy(Pl, At, EC, EX, EY) => iteStrict(Pl, At, consArg(EC, consArg(EX, consArg(EY, argVals(.KorePatterns)))))
+  rule iteStrict(_, _, argNone) => vals(.List)
+  rule iteStrict(_, _, argStop(E)) => E
+  rule iteStrict(false, _, argVals(_)) => evStop(unsupported(eqTicket("KEQUAL.ite")))
+  rule iteStrict(true, At, argVals(`kore'Patterns`(C:KorePattern, `kore'Patterns`(X:KorePattern, `kore'Patterns`(Y:KorePattern, .KorePatterns)))))
+    => iteVal(argOf(At, C, hargs(.List)), vals(ListItem(X)), vals(ListItem(Y)))
+  rule iteStrict(_, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // three values, by iteAt
+  rule [t32-ite-then]: iteVal(hargs(ListItem(hBool(true))), EX, _) => EX
+  rule [t32-ite-else]: iteVal(hargs(ListItem(hBool(false))), _, EY) => EY
+  rule iteVal(hargsNoDv, _, _) => evStop(unsupported(argTicket("KEQUAL.ite")))
+  rule iteVal(hargsNoLit, _, _) => evStop(unsupported(litTicket("KEQUAL.ite")))
+  rule iteVal(_, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // a condition of Bool's sort, by the signature
 
   // One value at sort arguments: the one-value sentence (section 3) of a symbol applied at sorts,
   // either side of the equality.
@@ -8904,6 +8972,10 @@ module KORE-NATIVE
   rule injCxFacts(ectx(Fa, _, _, _)) => Fa
   rule evParam(Cx, Sg, Stk, Th, P:KorePattern) => injVals(injCxFacts(Cx), P, ev(Cx, Sg, Stk, Th, injArg(P)))
     requires injApp(cxSy(Cx), cxAt(Cx), P)
+  // KEQSLICE: KEQUAL.ite at a passing instance, wherever it stands, as every hook is applied since
+  // INTB2 (t405-hook-anywhere).
+  rule evParam(Cx, Sg, Stk, Th, P:KorePattern) => iteAt(Cx, Sg, Stk, Th, P)
+    requires notBool injApp(cxSy(Cx), cxAt(Cx), P) andBool iteApp(cxSy(Cx), cxAt(Cx), P)
   // kk:t405-hook-attribute (D), [ruling.kore] (3): a literal of a domain is one element wherever it
   // stands, so a \dv is read in an equation's premise and right side as at the start (INTB2;
   // before, only where Stk was empty, else KK-EQ-S1).
