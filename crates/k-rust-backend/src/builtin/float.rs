@@ -1710,16 +1710,15 @@ fn overflowed_arguments(arguments: &[Term]) -> Option<Vec<Term>> {
             if !is_above_range_operand(argument) {
                 return Some(argument.clone());
             }
-            let TermKind::DomainValue { sort, .. } = argument.kind() else {
-                return None;
-            };
+            // `float_text` holds only at `SortFloat`, so the infinity is a value of the `FLOAT`
+            // hooks' own sort and is built by their one route, `float_term`. Only binary32 and
+            // binary64 read a literal as above range, so its infinity is a computed value.
             let text = canonical_float_text(float_text(argument)?).ok()?;
             let infinity = k_rust_domain::float::above_range_overflow_text(&text)?;
-            Some(Term::domain_value_of_canonical(
-                DomainKind::Float,
-                sort.clone(),
-                infinity,
-            ))
+            let Ok(Some(Operand::Computed(value))) = KFloat::parse("", &infinity) else {
+                return None;
+            };
+            Some(float_term(value))
         })
         .collect()
 }
