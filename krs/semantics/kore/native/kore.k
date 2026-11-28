@@ -7652,9 +7652,27 @@ module KORE-NATIVE
   // (kk:t396-ctor-attribute-alone's decided default constructors-for-sort, section 3), each term one
   // element (kk:t400-ctor-functional's one-value); two spellings of one string compare equal, and
   // denote one element. So the order holds across every collection of a run, as value-order asks
-  // (one order fixed for every collection). A member that is no named value (an unnamed value, a
-  // residual, a collection term, an injection) is not placed: choice answers KK-NDHOOKS-CHOICE-UNNAMED
-  // at a collection of two or more holding one (native/TICKETS.toml).
+  // (one order fixed for every collection).
+  // Since COREB reads injections (sections 16 and 18), an injection is a named value too (lane
+  // KDCOLL4), inj{A,B}(V) where: A < B in the closed subsort relation (subBelow), so the injection
+  // has one value at V's one element (kk:t399-inj-coherence-convention [ruling.kore] (3), (5)); no
+  // sort lies below A in that relation (sortHasBelow, section 18); B carries no hook; and V is a named
+  // value whose own sort is A (a \dv{A} literal or a constructor term of result sort A), so no
+  // injection. Such patterns are an order of elements with the others:
+  //   - two of one source A at two named values are two elements: each injection is one-to-one at
+  //     each pair of the relation (t399 [ruling.kore] (3); rule t399-closure-facts);
+  //   - two of different sources A, D share no element: a sort at or below both is A and D at once,
+  //     since neither has a sort below it, so none is, and kk:t401-inj-ctor-distinct (2) states them
+  //     apart (rule t401-inj-inj-apart);
+  //   - one and a constructor term c(..) at B are apart: a named constructor term at a sort with a
+  //     sort below it is one t401's scope test selects (t401Selected, section 18), and t401 (1) states
+  //     c(..) apart from every injection into B from a sort strictly below it (rule t401-inj-ctor-apart).
+  //     A constructor term at a sort below which no sort lies meets no injection, and is named as
+  //     before.
+  // So choice of integers, inj{SortInt{}, SortKItem{}} of Int literals, is read: 10 before 9 as above.
+  // A member that is no named value (an unnamed value, a residual, a collection term, an injection
+  // from a sort with a sort below it, or into a hooked sort) is not placed: choice answers
+  // KK-NDHOOKS-CHOICE-UNNAMED at a collection of two or more holding one (native/TICKETS.toml).
   // A sentence of the text that applies the symbol is KK-WAVE0-S2-HOOK-EQ's, as at section 12's hooks.
   //
   // Where the readings agree, nothing is chosen: a collection of one, as above; a choice read only
@@ -7683,7 +7701,7 @@ module KORE-NATIVE
   rule [t206-choice-empty-no-value]: choiceOf(_, .List) => vals(.List)
   rule choiceOf(_, ListItem(M:KorePattern)) => vals(ListItem(M))
   rule [t451-choice-value-order]: choiceOf(Cx, ListItem(M:KorePattern) ListItem(N:KorePattern) Ms)
-    => choiceLeast(nvAll(cxSy(Cx), cxAt(Cx), ListItem(M) ListItem(N) Ms), ListItem(M) ListItem(N) Ms)
+    => choiceLeast(nvAll(cxSy(Cx), cxAt(Cx), cxFuOf(cxFa(Cx)), ListItem(M) ListItem(N) Ms), ListItem(M) ListItem(N) Ms)
   rule choiceOf(_, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // dec's items are patterns: none reaches it
   rule choiceLeast(false, _) => evStop(unsupported(ticketChoiceUnnamed()))
   rule choiceLeast(true, ListItem(M:KorePattern) Ms) => choiceOut(choiceFold(M, Ms))
@@ -7706,28 +7724,50 @@ module KORE-NATIVE
   rule choiceOut(chStop(T)) => evStop(unsupported(T))
 
   // A named value (above), by its declaration and attributes, never by a name.
-  syntax Bool ::= nvIs(Map, Map, KorePattern)           [function, total, symbol(nvIs)]
-                | nvAll(Map, Map, List)               [function, total, symbol(nvAll)]
-                | nvArgs(Map, Map, KorePatterns)      [function, total, symbol(nvArgs)]
-                | nvLit(DvLit)                        [function, total, symbol(nvLit)]
-                | nvCtor(Map, Map, KoreSymbolId)      [function, total, symbol(nvCtor)]
-                | nvCtorSort(Map, SymDecl)            [function, total, symbol(nvCtorSort)]
-  rule nvIs(_, At, \dv { S:KoreSort } ( L:KoreString )) => nvLit(litOf(At, S, L)) orBool domainSort(At, S, "STRING.String")
-  rule nvIs(Sy, At, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => nvCtor(Sy, At, F) andBool nvArgs(Sy, At, Ps)
-  rule nvIs(_, _, _) => false [owise]
-  rule nvAll(_, _, .List) => true
-  rule nvAll(Sy, At, ListItem(P:KorePattern) Ps) => nvIs(Sy, At, P) andBool nvAll(Sy, At, Ps)
-  rule nvAll(_, _, _) => false [owise]
-  rule nvArgs(_, _, .KorePatterns) => true
-  rule nvArgs(Sy, At, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => nvIs(Sy, At, P) andBool nvArgs(Sy, At, Ps)
+  // The Set is the facts' items (cxFuOf), which hold the closed relation (section 18).
+  syntax Bool ::= nvIs(Map, Map, Set, KorePattern)           [function, total, symbol(nvIs)]
+                | nvAll(Map, Map, Set, List)               [function, total, symbol(nvAll)]
+                | nvArgs(Map, Map, Set, KorePatterns)      [function, total, symbol(nvArgs)]
+                | nvLit(DvLit)                             [function, total, symbol(nvLit)]
+                | nvCtor(Map, Map, Set, KoreSymbolId)      [function, total, symbol(nvCtor)]
+                | nvCtorSort(Map, SymDecl)                 [function, total, symbol(nvCtorSort)]
+                | nvCtorMeets(Map, Map, Set, KoreSymbolId, KoreSort)        [function, total, symbol(nvCtorMeets)]
+                | nvInj(Map, Map, Set, KoreSort, KoreSort, KorePattern)     [function, total, symbol(nvInj)]
+                | nvUnhooked(Map, KoreSort)                [function, total, symbol(nvUnhooked)]
+                | nvSortIs(Map, KorePattern, KoreSort)     [function, total, symbol(nvSortIs)]
+  rule nvIs(_, At, _, \dv { S:KoreSort } ( L:KoreString )) => nvLit(litOf(At, S, L)) orBool domainSort(At, S, "STRING.String")
+  rule nvIs(Sy, At, Fu, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => nvCtor(Sy, At, Fu, F) andBool nvArgs(Sy, At, Fu, Ps)
+  rule nvIs(Sy, At, Fu, `kore'App`(I:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)), `kore'Patterns`(V:KorePattern, .KorePatterns)))
+    => nvInj(Sy, At, Fu, A, B, V)
+    requires injSym(Sy, At, I)
+  rule nvIs(_, _, _, _) => false [owise]
+  rule nvAll(_, _, _, .List) => true
+  rule nvAll(Sy, At, Fu, ListItem(P:KorePattern) Ps) => nvIs(Sy, At, Fu, P) andBool nvAll(Sy, At, Fu, Ps)
+  rule nvAll(_, _, _, _) => false [owise]
+  rule nvArgs(_, _, _, .KorePatterns) => true
+  rule nvArgs(Sy, At, Fu, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => nvIs(Sy, At, Fu, P) andBool nvArgs(Sy, At, Fu, Ps)
   rule nvLit(dvLitInt(_)) => true
   rule nvLit(dvLitBool(_)) => true
   rule nvLit(_) => false [owise]
-  rule nvCtor(Sy, At, F:KoreSymbolId) => symHas(At, F, #token("constructor", "KoreId")) andBool nvCtorSort(At, {Sy:Map [ F ]}:>SymDecl)
+  rule nvCtor(Sy, At, Fu, F:KoreSymbolId) => symHas(At, F, #token("constructor", "KoreId")) andBool nvCtorSort(At, {Sy:Map [ F ]}:>SymDecl)
+                                             andBool nvCtorMeets(Sy, At, Fu, F, resultOf({Sy:Map [ F ]}:>SymDecl))
     requires F in_keys(Sy)
-  rule nvCtor(_, _, _) => false [owise]
+  rule nvCtor(_, _, _, _) => false [owise]
   rule nvCtorSort(At, sym(.KoreSortVars, _, `kore'Sort'App`(N:KoreId, .KoreSorts), _)) => hookOf(At, N) ==String ""
   rule nvCtorSort(_, _) => false [owise]
+  // A constructor term at a sort with a sort below it is named only where t401 (1) states it apart
+  // from the injections into that sort.
+  rule nvCtorMeets(Sy, At, Fu, F:KoreSymbolId, B:KoreSort) => notBool sortHasBelow(B) in Fu orBool t401Selected(Sy, At, Fu, F, B)
+  // An injection inj{A,B}(V) (above).
+  rule nvInj(Sy, At, Fu, A:KoreSort, B:KoreSort, V:KorePattern)
+    => subBelow(A, B) in Fu andBool notBool sortHasBelow(A) in Fu andBool nvUnhooked(At, B)
+       andBool nvSortIs(Sy, V, A) andBool nvIs(Sy, At, Fu, V)
+  rule nvUnhooked(At, `kore'Sort'App`(N:KoreId, .KoreSorts)) => hookOf(At, N) ==String ""
+  rule nvUnhooked(_, _) => false [owise]
+  rule nvSortIs(_, \dv { S:KoreSort } ( _:KoreString ), A:KoreSort) => S ==K A
+  rule nvSortIs(Sy, `kore'App`(F:KoreSymbolId, .KoreSorts, _:KorePatterns), A:KoreSort) => resultOf({Sy:Map [ F ]}:>SymDecl) ==K A
+    requires F in_keys(Sy)
+  rule nvSortIs(_, _, _) => false [owise]
 
   // ================================================================ 13. canonical order of comm collections in ends (D1)
   //
@@ -9738,7 +9778,16 @@ module KORE-NATIVE
   syntax Facts ::= convWith(Facts, List, Set) [function, total, symbol(convWith)]
   rule convWith(facts(Fu, Di, In, At, Sy), Ps, Ov)
     => facts(Fu |Set subClosure(supersOf(Ps, .Map)) |Set Ov |Set injItems(Sy, At, injSyms(At, keys_list(Sy)), Fu, Ps)
-             |Set meetItems(supersOf(Ps, .Map)), Di, In, At, Sy)
+             |Set meetItems(supersOf(Ps, .Map)) |Set belowItems(Ps), Di, In, At, Sy)
+
+  // The sorts with a sort below them in the closed relation (section 12b's named injections, lane
+  // KDCOLL4): each sort B of a written pair (A, B). A chain X < .. < B of the closure ends in a
+  // written pair (Y, B), so these are all of them.
+  syntax SubItem ::= sortHasBelow(KoreSort) [symbol(sortHasBelow)]
+  syntax Set ::= belowItems(List) [function, total, symbol(belowItems)]
+  rule belowItems(.List) => .Set
+  rule belowItems(ListItem(subPair(_:KoreSort, B:KoreSort)) L) => SetItem(sortHasBelow(B)) |Set belowItems(L)
+  rule belowItems(ListItem(_) L) => belowItems(L) [owise]
 
   // Two sorts with a sort at or below both in the closed relation (kk:t401-inj-ctor-distinct
   // [ruling.kore] (6)'s guard on (2)): for each sort X with a written supersort, every two sorts of X
