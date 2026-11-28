@@ -28,4 +28,5 @@ KK-WAVE0-S2-ALIAS-REC here, which the mutation t481-least-fixpoint-taken gives b
 '''
 
 [[end]]
+defaults = {recursive-alias-application = "undefined"}
 refused = "kk:t481-recursive-alias"

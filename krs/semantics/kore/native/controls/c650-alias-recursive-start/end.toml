@@ -24,4 +24,5 @@ ticket KK-WAVE0-S2-ALIAS-REC, which kore.k gave here before KDALSET.
 '''
 
 [[end]]
+defaults = {recursive-alias-application = "undefined"}
 refused = "kk:t481-recursive-alias"

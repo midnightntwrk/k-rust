@@ -29,4 +29,5 @@ let the unread axiom not bear would end {b}.
 '''
 
 [[end]]
+defaults = {recursive-alias-application = "undefined"}
 refused = "kk:t481-recursive-alias"
