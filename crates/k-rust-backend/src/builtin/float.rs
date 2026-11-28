@@ -758,7 +758,7 @@ fn float_sign(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
         },
     )?;
     let zero = match read_float(hook, &arguments[0])? {
-        Some(Operand::Computed(value)) => value.as_f64() == 0.0,
+        Some(Operand::Computed(_)) => zero_token(&arguments[0]),
         Some(Operand::Uncomputed { body, format }) => {
             !format.has_a_field_of_one() && zero_body(body)
         }
@@ -781,6 +781,19 @@ fn zero_body(body: &str) -> bool {
     let unsigned = body.strip_prefix(['+', '-']).unwrap_or(body);
     let mantissa = unsigned.split(['e', 'E']).next().unwrap_or_default();
     mantissa.contains('0') && mantissa.chars().all(|digit| matches!(digit, '0' | '.'))
+}
+
+/// Whether `term`, a Float domain value, is a token of value 0 ([`zero_body`]): a literal whose
+/// decimal is 0, or the token a hook writes for a zero it computes. A nonzero decimal that rounds
+/// to a zero, `-1.0e-400`, is no zero token: it names the zero of its sign, which the rounding
+/// determines (`docs/amendments.md`, AM-8).
+fn zero_token(term: &Term) -> bool {
+    let TermKind::DomainValue { value, .. } = term.kind() else {
+        return false;
+    };
+    value
+        .as_utf8()
+        .is_ok_and(|token| zero_body(split_token(token).0))
 }
 
 /// A one-operand hook whose value `operation` computes from a binary32 or binary64 value; at an
@@ -822,10 +835,12 @@ fn at_zero_operand_signs(
     compute: impl Fn(&[KFloat]) -> KFloat,
 ) -> HookResult<BuiltinResult> {
     use crate::open_point::{OpenPoint, WRITTEN_SIGN};
+    // The zero tokens among the operands, each once: an operand that is not a zero token
+    // ([`zero_token`]) names one datum, a nonzero decimal that rounds to a zero among them.
+    let zero_of = |(value, term): &(KFloat, &Term)| zero_token(term).then(|| value.token());
     let mut zeros: Vec<String> = Vec::new();
-    for (value, _) in operands {
-        let token = value.token();
-        if value.as_f64() == 0.0 && !zeros.contains(&token) {
+    for token in operands.iter().filter_map(zero_of) {
+        if !zeros.contains(&token) {
             zeros.push(token);
         }
     }
@@ -833,11 +848,11 @@ fn at_zero_operand_signs(
     let rests_on_a_sign = (1..1_u32 << zeros.len()).any(|flipped| {
         let variant: Vec<KFloat> = operands
             .iter()
-            .map(|(value, _)| {
-                let token = value.token();
-                match zeros.iter().position(|zero| *zero == token) {
-                    Some(index) if flipped & (1 << index) != 0 => value.neg(),
-                    _ => *value,
+            .map(|operand| {
+                match zero_of(operand).and_then(|token| zeros.iter().position(|zero| *zero == token))
+                {
+                    Some(index) if flipped & (1 << index) != 0 => operand.0.neg(),
+                    _ => operand.0,
                 }
             })
             .collect();
@@ -848,7 +863,7 @@ fn at_zero_operand_signs(
     }
     let at = operands
         .iter()
-        .find(|(value, _)| value.as_f64() == 0.0)
+        .find(|(_, term)| zero_token(term))
         .map(|(_, term)| *term)
         .expect("a result resting on a zero's sign has a zero operand");
     let point = OpenPoint::FLOAT_ZERO_LITERAL_SIGN;
@@ -891,9 +906,11 @@ fn negation_or_absolute_value(hook: &str, arguments: &[Term]) -> HookResult<Buil
     // Every reading but `abs-positive-zero` gives a zero that rests on the operand's: which zero
     // its token names is float-zero-literal-sign's point, read with this one. Under that point's
     // `rest` the result is a zero the text does not name: the application is left unevaluated.
+    // An operand that is no zero token (`-1.0e-400`) names a zero of determined sign.
     let sign_point = OpenPoint::FLOAT_ZERO_LITERAL_SIGN;
-    let sign = matches!(reading, Some(NEG_FLIP_ZERO | KEEPS_ZERO | NEG_KEEPS_ZERO))
-        .then(|| crate::open_point::chosen_reading(sign_point, false));
+    let sign = (zero_token(&arguments[0])
+        && matches!(reading, Some(NEG_FLIP_ZERO | KEEPS_ZERO | NEG_KEEPS_ZERO)))
+    .then(|| crate::open_point::chosen_reading(sign_point, false));
     let mut readings = vec![(point, reading)];
     readings.extend(sign.map(|sign| (sign_point, sign)));
     super::at_open_points(point, &readings, &arguments[0], || {
@@ -1883,12 +1900,17 @@ mod tests {
                 ]
             ))
         );
-        let controls: [(&str, &[&str], BuiltinResult); 5] = [
+        // `-1.0e-400` is no zero token: its decimal is nonzero and rounds to the negative zero
+        // (AM-8), whatever a zero token names.
+        let controls: [(&str, &[&str], BuiltinResult); 8] = [
             ("FLOAT.eq", &["0.0", "-0.0"], sign(true)),
             ("FLOAT.add", &["0.0", "1.0"], canonical("1.0")),
             ("FLOAT.sub", &["0.0", "0.0"], canonical("0.0")),
             ("FLOAT.sign", &["1.0"], sign(false)),
             ("FLOAT.neg", &["0.0"], canonical("-0.0")),
+            ("FLOAT.sign", &["-1.0e-400"], sign(true)),
+            ("FLOAT.mul", &["-1.0e-400", "2.0"], canonical("-0.0")),
+            ("FLOAT.div", &["1.0", "-1.0e-400"], canonical("-Infinity")),
         ];
         for (hook, operands, expected) in controls {
             let arguments: Vec<Term> = operands.iter().map(|token| float(token)).collect();
@@ -1900,6 +1922,17 @@ mod tests {
                 );
             }
         }
+        // `--Float -1.0e-400` reads neg-zero alone: its operand is the negative zero.
+        assert_eq!(
+            in_mode(ReadingMode::Default, || evaluate(
+                "FLOAT.neg",
+                &[float("-1.0e-400")]
+            )),
+            Ok((
+                canonical("0.0"),
+                vec![ParameterReading::of(OpenPoint::FLOAT_NEG_ZERO, NEG_FLIP_ZERO)]
+            ))
+        );
         // `absFloat(-0.0)` under abs-positive-zero is the positive zero whichever zero is named.
         assert_eq!(
             in_mode(ReadingMode::Default, || evaluate(
