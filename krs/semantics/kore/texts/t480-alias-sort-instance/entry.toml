@@ -61,3 +61,6 @@ quote = "a. the number of sort parameters to the symbol or alias agrees with its
 source = "kore-syntax"
 locator = "haskell-backend/docs/kore-syntax.md:330 (K 7.1.337)"
 quote = "4.  In any matching logic pattern, the sort of pattern arguments agrees with the specified argument sort parameter."
+
+[rules]
+grammar = ['alias']

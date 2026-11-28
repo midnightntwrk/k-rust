@@ -74,3 +74,6 @@ quote = "The `RangeMap` with zero elements is represented by `.RangeMap`."
 source = "domains"
 locator = "k-distribution/include/kframework/builtin/domains.md:376-380 (K 7.1.337)"
 quote = "### Map inclusion You can determine whether a `Map` is a strict subset of another `Map` in O(N) time (where N is the size of the first map). Only keys that are bound to the same value are considered equal."
+
+[rules]
+hook = ["RANGEMAP.RangeMap"]

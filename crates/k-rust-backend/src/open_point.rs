@@ -232,10 +232,11 @@ impl OpenPoint {
         parameter: "float-zero-literal-sign",
     };
 
-    /// kk:t90-float-literal-forms, point `out-of-range-literal`: a Float literal whose exact
-    /// value lies above its format's largest finite value names no value (`rest`), so an
-    /// answer that compares, identifies or separates it with another value rests on the row
-    /// (`term::float_class`).
+    /// kk:t90-float-literal-forms, point `out-of-range-literal`: a Float literal above range
+    /// (IEEE 754 overflows at its exact value) names no value the text states (`rest`), so an
+    /// answer that computes with it, or compares, identifies or separates it with another value,
+    /// rests on the row (`builtin::float`, `term::float_class`). A default-mode run takes
+    /// krust's own pick there, [`OVERFLOW_TO_INFINITY`], at each such step and records it.
     pub const FLOAT_LITERAL_ABOVE_RANGE: Self = Self {
         parameter: "float-literal-above-range",
     };
@@ -471,6 +472,14 @@ impl OpenPoint {
     /// `END > lengthString(S)` (`builtin::string`).
     pub const SUBSTR_END_PAST_LENGTH: Self = Self {
         parameter: "substr-end-past-length",
+    };
+
+    /// kk:t713-string-code-point-above-255: a `STRING` hook whose answer at a String holding a
+    /// code point above U+00FF differs between the code-point sense and the UTF-8-bytes sense
+    /// (`builtin::string`'s `above_255`). Decided `rest`: a strict run stops there, and work that
+    /// must hold in every reading withholds.
+    pub const STRING_CODE_POINT_ABOVE_255: Self = Self {
+        parameter: "string-code-point-above-255",
     };
 
     /// kk:t183-substr-negative-start: `substrString(S, START, END)` at `START < 0` and
@@ -907,6 +916,14 @@ const KRUST_OWN_PICKS: &[OwnPick] = &[
         name: SIGN_KEPT,
     },
 ];
+/// krust's pick at float-literal-above-range (kk:t90-float-literal-forms, `out-of-range-literal`,
+/// decided `rest`; owner ruling relayed by a8, 2026-11-28), the mutant id of the row's krust
+/// column: a Float literal above range is read as the infinity of its format and sign, IEEE 754's
+/// overflow of a conversion under roundTiesToEven (`k_rust_domain::float::above_range_overflow_text`).
+/// The literal stays its own term; a step that computes with it, or compares or matches it with
+/// a value of another text, reads it so and records the pick. No reading of the entry, so no
+/// registry choice admits it ([`Parameter::krust_pick`]).
+pub(crate) const OVERFLOW_TO_INFINITY: &str = "overflow-to-infinity";
 /// kk:t144-float-comparisons' reading `ends`: the token `Infinity` names the value above every
 /// other Float value, of every format, and `-Infinity` the value below every other.
 pub(crate) const ENDS: &str = "ends";
@@ -2715,6 +2732,64 @@ pub const PARAMETERS: &[Parameter] = &[
         point: Some("nan-sign-after-negation"),
         readings: &["rest"],
         kind: RowKind::Choice,
+        choice: Choice::Default("rest"),
+    },
+    Parameter {
+        name: "string-code-point-above-255",
+        entry: "kk:t713-string-code-point-above-255",
+        point: None,
+        // The entry is settled and has no reading: the row departs from its code-point
+        // answers to `rest`, the decision's reserved outcome.
+        readings: &[],
+        kind: RowKind::Departure {
+            columns: &[
+                Column {
+                    source: "text",
+                    outcome: "code points: lengthString(\"Ā\") = 1, ordChar(\"Ā\") = 256, chrChar(256) = \"Ā\"",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "krs/semantics/kore/texts/t713-string-code-point-above-255/entry.toml",
+                    ),
+                    mutant: Some("code-points"),
+                },
+                Column {
+                    source: "llvm",
+                    outcome: "UTF-8 bytes at the KORE level: lengthString(\\dv \"Ā\") = 2; chrChar above 255 aborts",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-str13-cases.llvm.out",
+                    ),
+                    mutant: Some("utf8-bytes"),
+                },
+                Column {
+                    source: "haskell",
+                    outcome: "code points at the KORE level: lengthString(\\dv \"Ā\") = 1",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-str13-cases.haskell.out",
+                    ),
+                    mutant: Some("code-points"),
+                },
+                Column {
+                    source: "krust",
+                    outcome: "code points (its own pick)",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-str13-cases.krust.out",
+                    ),
+                    mutant: Some("code-points"),
+                },
+                Column {
+                    source: "kompile",
+                    outcome: "writes \"Ā\" as \\dv{SortString{}}(\"\\u0100\"), one code point",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-str13-cases.binding.out",
+                    ),
+                    mutant: Some("code-points"),
+                },
+            ],
+        },
         choice: Choice::Default("rest"),
     },
 ];
@@ -4854,6 +4929,8 @@ mod tests {
             ("replaceat-empty-off-range", "letter"),
             ("chrchar-surrogate-number", NO_VALUE),
             ("replace-empty-needle", "description-past-length"),
+            // The mutant id of the row's krust column, recordable at a row decided `rest`.
+            ("float-literal-above-range", OVERFLOW_TO_INFINITY),
         ] {
             let row = Parameter::named(parameter).expect("a registry row");
             assert!(row.krust_pick(pick), "{parameter} {pick}");

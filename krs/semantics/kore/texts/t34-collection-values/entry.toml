@@ -114,3 +114,7 @@ quote = '''\item[No junk:] We require that $A$ contain, or entail, the following
 source = "matching-logic"
 locator = "haskell-backend/docs/introduction-to-matching-logic.tex:767-768 (K 7.1.337)"
 quote = 'Model $M$ \emph{satisfies} $\varphi_s$, written ${M}\models \varphi_s$, iff $\overline{\rho}(\varphi_s) = M_s$ for all $\rho:\Var\rightarrow M$.'
+
+[rules]
+hook = ["LIST.List", "LIST.unit", "LIST.element", "LIST.concat", "MAP.Map", "MAP.unit", "MAP.element", "SET.Set", "SET.unit", "SET.element"]
+attribute = ["element", "concat", "unit"]

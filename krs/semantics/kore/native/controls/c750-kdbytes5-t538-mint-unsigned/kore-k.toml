@@ -1,0 +1,35 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c750-kdbytes5-t538-mint-unsigned.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), M{W} with
+#   hook{}("MINT.MInt") at one parameter and a plain sort 8; a plain sort E with BE declared with the
+#   symbol attribute of K's BE; i2b, len and ratm declared with the hooks BYTES.int2bytes, length and
+#   replaceAtMInt, ratm at (B, M{8}, B) : B, an instance of K's {Width} declaration (domains.md:2153;
+#   kk:t454-sort-parametric-hook-signature, per instance); the one-value axioms of go, every c-term and
+#   BE; go and c apart; and the one rewrite axiom go => c(len(ratm(i2b(200, 0, BE), 150p8, i2b(50, 0,
+#   BE)))). The run starts at go.
+#   The values. i2b(200, 0, BE) is 200 zero bytes and i2b(50, 0, BE) 50 (kk:t180-int2bytes-length (2)).
+#   150p8 is above 2^7 - 1, so it is kk:t427-mint-literal-width's out-of-range point, which the registry
+#   decides (mint-literal-out-of-range, residue): the machine integer of 8 bits whose unsigned value is
+#   150, its signed value -106.
+#   - ratm at index 150p8 and a src of 50 bytes: how the MInt index is read is
+#     kk:t538-bytes-mint-signedness's point, which the registry decides (bytes-mint-argument-signedness,
+#     default unsigned; kore.k rule t538-bytes-mint-unsigned): the index is 150. The operation is then
+#     replaceAtBytes at the Int index 150 (t538 (3)), where index + N = 150 + 50 = 200 is the length:
+#     kk:t178-replaceat-end-bound's point, carried over unchanged, which the registry decides
+#     (replaceat-end-bound, description; rule t178-replaceat-end-bound): dest's first 150 bytes then src,
+#     200 bytes, so len is 200.
+#   So go steps to c(200), which no rule rewrites (kk:t06-final-configuration).
+#   What this control tells. Under t538's signed reading the index is -106, and index + N = -56 is no
+#   valid index: no value, and the end is {} (t538-signed-taken).
+
+[inputs]
+DEF = { "$file" = "c750-kdbytes5-t538-mint-unsigned.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C750-KDBYTES5-T538-MINT-UNSIGNED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"200\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

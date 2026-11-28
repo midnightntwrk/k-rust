@@ -1,0 +1,99 @@
+# Decided registry rows that are not kore.k's to take (PREMCHECK's exemptions, k-rust-a8,
+# 2026-11-28). PREMCHECK counts each decided row of kcore/open-points.toml that no kore.k choice
+# rule cites (native/DEFAULTS.toml); a row here is counted apart from those, by its class, and
+# changes no reading's status in check.py's readings report.
+#
+# One [[exempt]] row per registry row, with exactly these keys, each a non-empty string:
+#   parameter  the registry row's name (kcore/open-points.toml [[parameter]] name)
+#   class      frontend     decided in the frontend, not kore.k: the decision is what the layer
+#                           that writes kore.k's input writes (the KORE of a text, or a run's
+#                           start), and kore.k reads that input;
+#              no-instance  the point has no instance in what kore.k reads; native/UNMUTATED.toml
+#                           records every reading of the point but its default;
+#              equivalence  no reading of the point changes what kore.k reads; native/EQUIVALENT.toml
+#                           records the point whole
+#   reason     why kore.k takes no choice at the point
+# tools/check.py faults a row whose parameter is no one registry row's, is not decided, is cited by
+# a DEFAULTS.toml row, or is exempted twice, and a row of class no-instance (equivalence) whose
+# point's other readings UNMUTATED.toml (EQUIVALENT.toml) does not all record. A fault fails the run.
+#
+# Owed, not exempted: cell-below-its-collection (kk:t260-cell-collection-subsort). kore.k does not
+# read the point today, but native/HOOK-PLAN.md (kk:t260's point, a8 2026-11-27) plans its labelled
+# rule, a DEFAULTS.toml row and the -taken mutant of apart, so it is kore.k's to take.
+# constructor-terms-finite (kk:t710-ctor-terms-finite) and constructor-cycle-through-injection
+# (kk:t711-ctor-cycle-through-inj) stay owed as well: their readings part only at an element that no
+# finite term of the family denotes. By native/README.md (kore.k's matcher not read, nothing run)
+# kore.k meets such an element only at a non-ground start (KK-WAVE0-S2-NONGROUND) or an inspected
+# unnamed value (KK-EQ-SILENT's interim), so any equal answers today would rest on a ticket
+# answering first, not on the readings agreeing: no EQUIVALENT.toml row is argued for either.
+
+# --- frontend --------------------------------------------------------------------------------
+
+[[exempt]]
+parameter = "literal-two-token-productions"
+class = "frontend"
+reason = "A lexer point of K's text: how the frontend tokenizes a literal two token productions write at two precedences. kompile rejects the text (kk:t430-literal-two-prec [text].kompile, frontend_difference), so there is no KORE of it for kore.k to read; its readings are frontend ids (FRONTEND-TESTS.toml), decided by krs's parser."
+
+[[exempt]]
+parameter = "literal-keyword-and-token-production"
+class = "frontend"
+reason = "A lexer point of K's text: at one string written as the keyword of an ordinary production and as a token production's literal, whether the keyword has a precedence and which of the two the string lexes as. kompile rejects the text (kk:t431-literal-keyword-and-token [text].kompile), so there is no KORE of it for kore.k to read; its readings are frontend ids (FRONTEND-TESTS.toml), decided by krs's parser."
+
+[[exempt]]
+parameter = "literal-own-prec-below-regex"
+class = "frontend"
+reason = "A lexer point of K's text: how a literal lexes whose token production declares a lower precedence than a regular expression matching it at its whole length. kompile rejects the text (kk:t433-literal-own-prec-before-regex [text].kompile), so there is no KORE of it for kore.k to read; its readings are frontend ids (FRONTEND-TESTS.toml), decided by krs's parser."
+
+[[exempt]]
+parameter = "literal-equal-prec-regex"
+class = "frontend"
+reason = "A lexer point of K's text: a literal token production at a prec equal to a regular expression's. kompile rejects the text (kk:t434-literal-equal-prec-regex [text].kompile), so there is no KORE of it for kore.k to read; its readings are frontend ids (FRONTEND-TESTS.toml), decided by krs's parser."
+
+[[exempt]]
+parameter = "literal-own-prec-in-rule-view"
+class = "frontend"
+reason = "A lexer point of K's text: whether K's own lexemes are in view at a literal token production's literal, which writes its own precedence, in the rule parser and the configuration parser. kompile rejects the text (kk:t435-literal-rule-view [text].kompile), so there is no KORE of it for kore.k to read; its readings are frontend ids (FRONTEND-TESTS.toml), decided by krs's parser."
+
+[[exempt]]
+parameter = "claim-without-path-attribute"
+class = "frontend"
+reason = "The modality of a K claim with neither one-path nor all-path is chosen where the frontend translates the claim: the KORE it writes carries the modality by the alias's name, weakAlwaysFinally (kk:t230-claim-reading [ruling.kore] (1)), so the written sentence holds no choice. kore.k reads no claim (a claim sentence answers KK-WAVE0-S2-CLAIM), and kompile rejects the text (kk:t230-claim-reading [text].kompile)."
+
+[[exempt]]
+parameter = "claim-unmentioned-counter"
+class = "frontend"
+reason = "What a K claim states of a cell it does not mention is chosen where the frontend completes the claim's cells: the KORE it writes binds the right side's counter by an \\exists inside the right side (kk:t230-claim-reading [ruling.kore] (3)), so the written sentence holds no choice. kore.k reads no claim (a claim sentence answers KK-WAVE0-S2-CLAIM), and kompile rejects the text (kk:t230-claim-reading [text].kompile)."
+
+[[exempt]]
+parameter = "start-counter"
+class = "frontend"
+reason = "The start of a run is kore.k's input, not a sentence it reads: K's text says the configuration variables' values are populated by the frontend before execution (kast.md:187-193, quoted in kk:t439-kompiled-start). A case's start.kore is written by k-rust's start builder through the binding (KoreDefinition.kompiledStart, native/tools/start.ts) under initializer-value alone, and kore.k runs from it, so start-counter is discharged where the start is written and is no hypothesis of $READINGS (native/README.md, \"Not in slice 1\"; k-rust-a8's Q1, 2026-11-28). Written by the start builder (kast.md:187-193), not kore.k, and not kompile: kore.k receives the start and does not build it, so it has nothing to take (a8, 2026-11-28)."
+
+# --- no-instance -----------------------------------------------------------------------------
+
+[[exempt]]
+parameter = "encodebytes-surrogate"
+class = "no-instance"
+reason = "Under kk:t405-hook-attribute's decided string-surrogate-code-points (scalar-values-only) no String kore.k holds has a surrogate code point, so kk:t543-encodebytes-surrogate's point has no instance and its default rest needs no choice rule: no case reaches encodeBytes at such a String (native/UNMUTATED.toml's record of kk:t543-encodebytes-surrogate#no-value). It reopens where kore.k runs under t405's surrogates-are-characters."
+
+# --- equivalence -----------------------------------------------------------------------------
+
+[[exempt]]
+parameter = "anywhere-production-value"
+class = "equivalence"
+reason = "kompile writes the functional axiom of the anywhere production's symbol, which kore.k reads under both readings: no reading of the point changes what kore.k reads (native/EQUIVALENT.toml, kk:t491-anywhere-production-value#may-denote-nothing)."
+
+[[exempt]]
+parameter = "k-sequence-freeness"
+class = "equivalence"
+reason = "No reading of the point adds a sentence to the written theory, and kore.k reads the same text under both (native/EQUIVALENT.toml, kk:t104-kseq-attributes#stated-laws-only)."
+
+[[exempt]]
+parameter = "requires-of-several-values-or"
+class = "equivalence"
+reason = "The written axiom, the same under both readings, decides the point, and kore.k reads it (native/EQUIVALENT.toml, kk:t125-req-or#evaluates-to-true)."
+
+[[exempt]]
+parameter = "requires-predicate-at-bool"
+class = "equivalence"
+reason = "The written axioms, the same under both readings, decide the point, and kore.k reads them (native/EQUIVALENT.toml, kk:t307-req-predicate-at-bool#evaluates-to-true)."

@@ -1,0 +1,42 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c730-keqite-in-equation.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort N declared with hook{}("INT.Int") and a sort B declared with hook{}("BOOL.Bool");
+#   constants go and c of two arguments at N; a symbol ite{SortSort} declared with hook{}("KEQUAL.ite")
+#   at (B, SortSort, SortSort) : SortSort, the library's form (domains.md:2330), function{}() and
+#   total{}(); a function f of the text's own at (B, N, N) : N with no hook; the one-value axioms of go
+#   and of every c-term; the apart axiom \not(\and(go, c(X0, X1))); one equation axiom of f with no
+#   premise, f(C, X, Y) = ite{N}(C, X, Y), each argument a variable; and the rewrite axiom go =>
+#   c(f(true, 1, 2), f(false, 1, 2)), true and false each a \dv{B} and 1, 2 each a \dv{N}. The run
+#   starts at go. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The signature. ite{N} is one instance of the declaration, SortSort given N, at (B, N, N) : N: B is
+#   declared with BOOL.Bool's sort hook and the other three are one sort, so its sorts are an instance of
+#   the library's (Bool, Sort, Sort) : Sort, and the instance passes kk:t405-hook-attribute [ruling.kore]
+#   (2)'s test (kk:t454-sort-parametric-hook-signature [ruling.kore] (2)). The theory holds its value as
+#   kk:t32-keq-ite states it at every instance (t454 [ruling]).
+#   What ite is in an equation. kk:t405-hook-attribute (A): a production declared with hook(H) is H's
+#   operation as K's text states it. That sentence names no place in the text, so ite{N} is #if #then
+#   #else #fi in an equation's right side as at the start.
+#   The values of f. An equation states its right side at every valuation under which its argument
+#   patterns denote the arguments and its premise holds (kk:t11-eq-applies); its premise is \top. At
+#   f(true, 1, 2), C = true, X = 1 and Y = 2 (t405 [ruling.kore] (3): each literal one element), so
+#   f(true, 1, 2) = #if true #then 1 #else 2 #fi = 1; at f(false, 1, 2), C = false, so it is 2 (t32's
+#   points). Each argument has a value, so t30-hooks-strict's strictness gives no other end.
+#   The step. go steps to c(1, 2), one element by c's one-value axiom, and to no other
+#   (kk:t02-step-successors); no c-term is go's element by the apart axiom, so c(1, 2) is final
+#   (kk:t06-final-configuration).
+#   The end: the finals pattern c(\dv{N}("1"), \dv{N}("2")). No unsettled entry bears. The mutation
+#   hook-in-equation-unread, whose ite edit applies ite only where no equation is being evaluated,
+#   answers KK-EQ-S1 here, which is not this end. Every literal and every hook other than ite stands in the rewrite axiom, outside the
+#   equation, so that edit alone makes the difference.
+
+[inputs]
+DEF = { "$file" = "c730-keqite-in-equation.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C730-KEQITE-IN-EQUATION"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

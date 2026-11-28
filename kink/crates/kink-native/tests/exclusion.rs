@@ -674,7 +674,8 @@ fn implementation_chosen_hooks_are_k_rusts() {
     // Re-pin L-1: the census is a superset of the one judged at 501f18b9 (a hook that left it
     // would let a definition that reads it be compared), but the hooks a judged change took out:
     // since rtb2 RTB2-1 the crypto hooks k-rust's contract determines, since definition-exclusion
-    // v11 the byte conversions whose map the registry decides, and no other.
+    // v11 the byte conversions whose map the registry decides, since the RANGEMAP sweep
+    // `RangeMap`'s `choice`, which the registry decides too, and no other.
     let census = IMPLEMENTATION_CHOSEN_HOOKS
         .iter()
         .copied()
@@ -688,6 +689,7 @@ fn implementation_chosen_hooks_are_k_rusts() {
     assert!(crypto.is_subset(&at_501f18b9));
     let decided = DECIDED_BYTE_CONVERSIONS
         .into_iter()
+        .chain(DECIDED_RANGEMAP_CHOICE)
         .collect::<BTreeSet<_>>();
     assert!(decided.is_subset(&at_501f18b9));
     assert_eq!(
@@ -709,6 +711,38 @@ fn implementation_chosen_hooks_are_k_rusts() {
 /// The byte conversions definition-exclusion v11 took off the census: KCore's registry decides
 /// their map (`the_registry_decides_the_byte_conversions_map`).
 const DECIDED_BYTE_CONVERSIONS: [&str; 2] = ["BYTES.string2bytes", "BYTES.bytes2string"];
+
+/// `RangeMap`'s `choice`, off the lists since the RANGEMAP sweep: KCore's registry decides it
+/// (`the_registry_decides_rangemap_choice`).
+const DECIDED_RANGEMAP_CHOICE: [&str; 1] = ["RANGEMAP.choice"];
+
+/// The RANGEMAP sweep's premise: KCore's registry decides `RangeMap`'s `choice`, rows
+/// `rangemap-choice-empty` (default `empty-no-value`) and `rangemap-choice-key-or-range` (default
+/// `choice-key`), read through k-rust's by-name lookup, so kink reads no registry text of its own.
+/// k-rust evaluates `choice` (91dfa947e3) and takes a value only where those defaults give one,
+/// the one key of a map that binds one; at two or more keys it takes none. So the hook is on no
+/// list of chosen values, no census hook, and no run-list hook: a run is judged by its own lists.
+/// If a row is reopened, or k-rust's evaluation leaves it, the hook goes back on the lists.
+#[test]
+fn the_registry_decides_rangemap_choice() {
+    for (row, default) in [
+        ("rangemap-choice-empty", "empty-no-value"),
+        ("rangemap-choice-key-or-range", "choice-key"),
+    ] {
+        let parameter =
+            k_rust_backend::open_point::Parameter::named(row).expect("the registry row");
+        assert!(
+            matches!(parameter.choice, k_rust_backend::open_point::Choice::Default(d) if d == default),
+            "{row}"
+        );
+    }
+    for hook in DECIDED_RANGEMAP_CHOICE {
+        assert!(!IMPLEMENTATION_CHOSEN_HOOKS.contains(&hook), "{hook}");
+        assert!(!RUN_LIST_HOOKS.contains(&hook), "{hook}");
+        assert!(!census_hook(hook), "{hook}");
+        assert!(K_RUST_EVALUATED_HOOKS.contains(&hook), "{hook}");
+    }
+}
 
 /// definition-exclusion v11's premise: KCore's registry decides the map between a byte and a
 /// character, row `bytes-string-char-map`, `status = "decided"` with the default `latin1` (each
@@ -1189,7 +1223,11 @@ fn builtin_files_leave_these_hook_values_open() {
 /// k-rust `83dd8e9b0b` added the seven `BYTES` MInt variants (`getMInt` .. `updateMInt`), which
 /// `domains.md` documents and which answer through their Int operations' code, so their open
 /// points are the Int variants' and t538's `bytes-mint-argument-signedness`, judged per run.
-const K_RUST_EVALUATED_HOOKS: [&str; 204] = [
+/// k-rust 91dfa947e3 added nine `RANGEMAP` observers (`choice`, `concat`, `elementRng`,
+/// `find_range`, `in_keys`, `inclusion`, `lookup`, `lookupOrDefault`, `size`), whose open points
+/// are KCore's `rangemap-*` rows, every one decided and recorded on the run; `keys_list` and
+/// `values` stay unevaluated, on the run list (`choice`: `the_registry_decides_rangemap_choice`).
+const K_RUST_EVALUATED_HOOKS: [&str; 213] = [
     "BOOL.and",
     "BOOL.andThen",
     "BOOL.eq",
@@ -1358,6 +1396,15 @@ const K_RUST_EVALUATED_HOOKS: [&str; 204] = [
     "MINT.urem",
     "MINT.uvalue",
     "MINT.xor",
+    "RANGEMAP.choice",
+    "RANGEMAP.concat",
+    "RANGEMAP.elementRng",
+    "RANGEMAP.find_range",
+    "RANGEMAP.in_keys",
+    "RANGEMAP.inclusion",
+    "RANGEMAP.lookup",
+    "RANGEMAP.lookupOrDefault",
+    "RANGEMAP.size",
     "SECP256K1.ecdsaRecover",
     "SET.choice",
     "SET.concat",
@@ -2077,7 +2124,10 @@ fn the_run_list_hooks_are_k_rusts_unevaluated_open_hooks() {
         &std::fs::read_to_string(backend.join("../k-rust/tests/unsupported_hook_positions.rs"))
             .unwrap(),
     );
-    assert_eq!(cases.len(), 52, "{cases:?}");
+    // 51 since k-rust b654198851: `RANGEMAP.choice` has an evaluator, so it is no case there, and
+    // no run-list hook here (`the_registry_decides_rangemap_choice`).
+    assert_eq!(cases.len(), 51, "{cases:?}");
+    assert!(!cases.iter().any(|case| case == "RANGEMAP.choice"));
     for hook in RUN_LIST_HOOKS {
         assert!(cases.iter().any(|case| case == hook), "{hook} has no case");
     }

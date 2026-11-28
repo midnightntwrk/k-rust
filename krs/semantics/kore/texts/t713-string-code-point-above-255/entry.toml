@@ -8,9 +8,6 @@ rests_on = ["kk:t405-hook-attribute", "kk:t185-find-empty-needle", "kk:t492-raw-
 files = ["t713-string-code-point-above-255.k"]
 kompile = "accepts"
 
-[rules]
-grammar = ['\xhh', '\uhhhh', '\Uhhhhhhhh']
-
 [ruling]
 status = "settled"
 form = "hook-value"
@@ -136,3 +133,6 @@ text = """Measured on K 7.1.337's kore-exec 0.1.155. Its String holds code point
 [[note]]
 implementation = "krust"
 text = """Default-mode krust 0.8.0 at 8931ea9e62 (PROBE11; crates/k-rust/tests/fixtures/reference/hooks/evidence-str11-cases.krust.out) stores code points: "\\u0100" and "Ā" give length 1 with ordinal [256] (cases 1-2; case 1 at lines 1-12), ordChar("Ā") is 256 (case 9, line 139), chrChar(256) has length 1 and ordinal 256 (case 12, lines 164-174), findString("aĀb", "b", 0) is 2 (case 20, line 290). It agrees with the ruling at each point; krust picks for itself, so it is no evidence for the text."""
+
+[rules]
+grammar = ['\xhh', '\uhhhh']

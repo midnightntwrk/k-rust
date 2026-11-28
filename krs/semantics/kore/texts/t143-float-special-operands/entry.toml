@@ -291,3 +291,6 @@ point = "float2int-non-finite"
 reading = "rest"
 decided_by = "KCore"
 reason = '''Float2Int is function and total (domains.md:1662), so at Infinity, -Infinity and a NaN it has an integer value, and no sentence names which (kk:t296-total-silent-hook, kk:t143-float-special-operands): rest is the one reading of the point, and no value is none. Under rest a consumer computes nothing; the run records rest. A default names a hypothesis; it discharges nothing.'''
+
+[rules]
+hook = ["FLOAT.abs", "FLOAT.neg"]

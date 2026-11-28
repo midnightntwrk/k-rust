@@ -120,3 +120,6 @@ quote = '''\item[No confusion, same constructor:] For any $1\leq i\leq n$, $A$ c
 [[note]]
 implementation = "kcore"
 text = "KCore's Cons-Coh items (Kore/Gamma.lean cohItem, at the chains of the closure of the text's declared subsort pairs) are this entry's convention exactly; they rest on kk:t399-inj-coherence-convention, not on the prelude's axiom, which spec k excludes as a claim. Its Cons-Inj items over injections (Gen.inj) are the injectivity convention of [ruling] (3), within the same subsort relation. The off-chain instances of the prelude's axiom are claims; a refutation of them in KCore would be a finding about K's prelude (kk:t298-inj-triangle-chains (6)), not an erratum, since no written sentence states them."
+
+[rules]
+attribute = ["subsort", "sortInjection"]

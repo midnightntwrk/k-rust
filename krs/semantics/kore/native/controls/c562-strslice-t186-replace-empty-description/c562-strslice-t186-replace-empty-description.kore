@@ -1,0 +1,18 @@
+[]
+module C562-STRSLICE-T186-REPLACE-EMPTY-DESCRIPTION
+  sort SortS{} []
+  // T is String's domain and N Int's, by their sort hooks; their names say nothing
+  hooked-sort SortT{} [hook{}("STRING.String")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortT{}, SortT{}) : SortS{} []
+  // rpl is STRING.replace, by its hook: function, not total, as K's text declares it (domains.md:1853)
+  hooked-symbol Lblrpl{}(SortT{}, SortT{}, SortT{}, SortN{}) : SortT{} [function{}(), hook{}("STRING.replace")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortT{}, K1:SortT{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortT{}, X1:SortT{}))) []
+  // go steps to c of the empty needle in "ab" replaced by "x" at the counts 1 and 2, within the length 2
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblrpl{}(\dv{SortT{}}("ab"), \dv{SortT{}}(""), \dv{SortT{}}("x"), \dv{SortN{}}("1")), Lblrpl{}(\dv{SortT{}}("ab"), \dv{SortT{}}(""), \dv{SortT{}}("x"), \dv{SortN{}}("2")))) []
+endmodule []

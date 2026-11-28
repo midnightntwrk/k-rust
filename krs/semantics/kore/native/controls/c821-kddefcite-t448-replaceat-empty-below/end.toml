@@ -1,0 +1,31 @@
+# The end the native kore.k must give the control c821-kddefcite-t448-replaceat-empty-below
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C821-KDDEFCITE-T448-REPLACEAT-EMPTY-BELOW"
+argument = '''
+The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), a plain sort E with
+BE declared with the symbol attribute of K's BE; i2b and rat declared with the hooks BYTES.int2bytes and
+BYTES.replaceAt at the sorts K's text states them at, rat function{}() and no total{}(); constants go
+and d, and c of one Bytes argument; the one-value axioms of go, every c-term, d and BE; the three apart
+axioms; and the rewrite axioms go => c(rat(i2b(2, 0, BE), -1, i2b(0, 0, BE))) and c(X) => d. The run
+starts at go, as c741-resid-dropped-by-step's does.
+The value of rat(..). dest is two zero bytes and src no bytes (kk:t180-int2bytes-length (2)). replaceAt
+of an empty src at index -1, below 0: kk:t448-replaceat-empty-off-range's point. The #False sentence
+gives no value there (letter) and the description gives dest, the vacuous replacement (description);
+no outcome satisfies both, so the text states nothing, and the registry row replaceat-empty-off-range
+decides the point rest: each interpretation gives its own Bytes or none, the application a residual of
+unknown definedness (kore.k BYTESSLICE, [t448-replaceat-empty-rest], replAtDom; hookRestBy).
+The end, per interpretation. Where rat(..) has a value, go steps to the c-term holding it, the c-term to
+d, and d is final, apart from go and every c-term: {d}. Where it has none, go's right side denotes
+nothing, and under t03's decided default applied-blocks go's rule applies and gives no successor, so no
+state is final: {}. The end is conditioned on the residual's definedness; kore.k writes no conditioned
+end, so the answer is KK-EQ-SILENT (../SCHEMA.md 2.3, "A value the text names none of"), at the step
+from the c-term, whose successor d does not hold the residual the match bound to X (residsKeptWhy,
+stepped), as at c741.
+What this control tells. t448-letter-taken (no value) gives go no successor, {}; t448-description-taken
+(dest) gives go the successor c(dest) and that d, {d}. Neither is KK-EQ-SILENT.
+'''
+
+[[end]]
+unsupported = "KK-EQ-SILENT"

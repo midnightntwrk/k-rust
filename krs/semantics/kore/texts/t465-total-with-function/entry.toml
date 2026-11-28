@@ -90,3 +90,6 @@ text = "Ticket TOTALATTR (2026-11-27): krust reads total{}() as exactly one valu
 [[note]]
 implementation = "kore.k"
 text = "Ticket TOTALATTR (2026-11-27): the native kore.k reads nothing from total{}() (KK-EQ-TOTAL-ATTR). At g that drops the lower bound total{}() states, so it reads less than the text states ([ruling] reason (4))."
+
+[rules]
+attribute = ["total"]

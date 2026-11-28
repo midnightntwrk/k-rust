@@ -183,3 +183,6 @@ parameter = "rangemap-off-domain"
 reading = "no-value"
 decided_by = "KCore"
 reason = "At kk:t355-rangemap-off-domain the point is open at lookup and find_range off the map and at the concatenation of overlapping range maps, and no-value, the entry's reading of \"only defined on\" as definedness, chooses no value no sentence names; the default names a hypothesis and discharges nothing."
+
+[rules]
+hook = ["RANGEMAP.concat"]

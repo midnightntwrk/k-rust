@@ -4,16 +4,31 @@
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: a sort F declared with hook{}("FLOAT.Float"); abs declared with hook{}("FLOAT.abs") at the
-#   sorts K's text declares it (domains.md:1608); constants go and c of one argument; the one-value
-#   axioms of go and of every c-term; the apart axiom; and the one rewrite axiom go =>
-#   c(abs(1.0e39f)), the literal a \dv of F. No name is read (kk:t405-hook-attribute [ruling.kore] (1)
-#   to (3)).
+#   sorts K's text declares it, a function and total (domains.md:1608); constants go and c of one
+#   argument; the one-value axioms of go and of every c-term; the apart axiom; and the one rewrite axiom
+#   go => c(abs(1.0e39f)), the literal a \dv of F. No name is read (kk:t405-hook-attribute [ruling.kore]
+#   (1) to (3)).
 #   The literal is of both of kk:t90-float-literal-forms's readings' forms, in binary32 (the suffix f).
-#   Its rational value is 10^39, above binary32's largest value (2^24 - 1) * 2^104, about 3.4 * 10^38.
-#   t90 (3): what a magnitude above the format's largest value rounds to is stated by no sentence, and
-#   the implementations part there (one reads it as a finite value outside the format, another as an
-#   infinity, another gives none). So the argument of abs has a value kore.k does not compute, and the
-#   run answers the point's ticket, KK-WAVE0-S2-FLOAT-RANGE, before any host call.
+#   Its rational value is 10^39, above binary32's rounding threshold T = 2^128 - 2^103 (its largest
+#   value (2^24 - 1) * 2^104, about 3.4 * 10^38, plus half its unit in the last place). t90 (3): what a
+#   magnitude at or above T rounds to is stated by no sentence (the point out-of-range-literal, decided
+#   rest, parameter float-literal-above-range), and the implementations part there (one reads it as a
+#   finite value outside the format, another as an infinity, another gives none). The reading rest's
+#   value is some: in each interpretation the literal names one datum of its format, and the text names
+#   none. So the \dv is one element (rule t90-out-of-range-one-value), and kore.k computes no datum for
+#   it: no host call builds it.
+#   The application. kk:t296-total-silent-hook, settled: a hooked symbol declared total has exactly one
+#   value at every argument of its sorts, also where no sentence and no prose states which. abs is
+#   declared total, and no sentence states which datum the literal names, so none states its magnitude.
+#   So abs(1.0e39f) has exactly one value and none is named: the unnamed application, written as itself
+#   (rule t296-range-abs-unnamed), one element in every model (kore.k section 12, "the decided row's one
+#   value"), decided with no value the host chooses. c's one-value axiom gives the c-term one value and
+#   nothing applies to c-terms, so the end is {c(abs(1.0e39f))}.
+#   What this control tells. A reader that keeps the literal's ticket at abs (the probe
+#   t296-range-abs-unread, the state before KDFLOAT10) answers KK-WAVE0-S2-FLOAT-RANGE. One that builds
+#   the literal on the host as if in range (mutation float-literal-range-host-read) reads the host's
+#   overflow value, an infinity, which kore.k writes in no term (KK-WAVE0-S2-FLOAT-INFINITY): its run
+#   reads a value the host chooses, where this end reads none (kink-flow's determinacy slot).
 
 [inputs]
 DEF = { "$file" = "c324-floatslice-literal-range.kore" }
@@ -22,4 +37,4 @@ MODULE = "C324-FLOATSLICE-LITERAL-RANGE"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-RANGE\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblabs\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1.0e39f\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

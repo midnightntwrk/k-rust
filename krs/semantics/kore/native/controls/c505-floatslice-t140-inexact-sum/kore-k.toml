@@ -1,0 +1,32 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c505-floatslice-t140-inexact-sum.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort F declared with hook{}("FLOAT.Float"); add declared with hook{}("FLOAT.add"), a
+#   function and not total, at the sorts K's text declares +Float (domains.md:1569); constants go and c
+#   of one argument; the one-value axioms of go and of every c-term; the apart axiom; and the one
+#   rewrite axiom go => c(add(0.1, 0.2)), each literal a \dv of F. No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   0.1 and 0.2 are binary64 literals (no suffix, 1484-1486), each the datum nearest its decimal
+#   (kk:t90-float-literal-forms (2)): 3602879701896397 * 2^-55 and 3602879701896397 * 2^-54. Their exact
+#   sum is 10808639105689191 * 2^-55, between 1/4 and 1/2, where binary64's data are the multiples of
+#   2^-54; the numerator is odd, so the sum is midway between the data 5404319552844595 * 2^-54 and
+#   5404319552844596 * 2^-54 and is no datum. +Float's sentence computes the sum and names no rounding
+#   (1559; kk:t140-float-ieee-references (3)), so the text states no value here. The registry decides
+#   the point as a departure (parameter float-inexact-arithmetic-rounding, default nearest-even, an
+#   implementation's alternative, the entry's [[note]]): round to nearest, ties to even. At the tie the
+#   even neighbour is 5404319552844596 * 2^-54 = 1351079888211149 * 2^-52, whose exact decimal expansion
+#   is 0.3000000000000000444089209850062616169452667236328125. So the end is
+#   {c(0.3000000000000000444089209850062616169452667236328125p53x11)}.
+#   What this control tells. Under the text's own column rest (mutation t140-rest-taken) the
+#   application stays a residual, c(add(0.1, 0.2)) with each operand in its one spelling.
+
+[inputs]
+DEF = { "$file" = "c505-floatslice-t140-inexact-sum.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C505-FLOATSLICE-T140-INEXACT-SUM"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0.3000000000000000444089209850062616169452667236328125p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

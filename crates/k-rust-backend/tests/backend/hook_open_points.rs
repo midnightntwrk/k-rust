@@ -1390,6 +1390,262 @@ fn an_empty_range_inside_a_string_is_the_point_substr_empty_range_inside() {
     }
 }
 
+/// kk:t713-string-code-point-above-255, decided `rest`: `findString("aĀb", "b", 0)` is 2
+/// by code points and 3 under the mutant `utf8-bytes`, `ordChar("Ā")` 256 and no value,
+/// `chrChar(256)` the string of U+0100 and no value. A strict run stops before the step at the
+/// row; a default-mode run gives krust's own pick, the code-point answer, and records it by
+/// name, `code-points` (moved: it recorded nothing before krust's picks at the rows decided
+/// `rest` were recordable, `Parameter::krust_pick`). The runs
+/// alternate on one thread and one definition, so no result a default run computed is served to
+/// the strict run that follows it.
+#[test]
+fn an_answer_on_code_points_above_255_stops_strict_and_is_krusts_pick_by_default() {
+    let point = OpenPoint::STRING_CODE_POINT_ABOVE_255;
+    for (wrap, application, value) in [
+        ("doneI", find("a\\u0100b", "b", 0), int(2)),
+        (
+            "doneI",
+            format!("ordChar{{}}({})", text("\\u0100")),
+            int(256),
+        ),
+        ("doneS", format!("chrChar{{}}({})", int(256)), text("\\u0100")),
+    ] {
+        let definition = definition(&format!(
+            "{STRINGS}\n{SCALARS}\n{}",
+            go("go{}()", wrap, &application)
+        ));
+        let printed = |source: &str| format!("{:?}", internal_term(&definition, source));
+        let start = printed("go{}()");
+        let end = printed(&format!("{wrap}{{}}({value})"));
+        for mode in [
+            ReadingMode::Default,
+            ReadingMode::Strict,
+            ReadingMode::Default,
+            ReadingMode::Strict,
+        ] {
+            let expected = match mode {
+                ReadingMode::Strict => (start.clone(), vec![], Some(point)),
+                _ => (end.clone(), vec![(point.parameter, "code-points")], None),
+            };
+            assert_eq!(
+                leaves(&run(&definition, "go{}()", mode)),
+                [expected],
+                "{application}: {mode:?}"
+            );
+        }
+    }
+}
+
+/// krust's pick at string-code-point-above-255, at one site, `lengthString("aĀb")`: 3 by code
+/// points, 4 under the mutant `utf8-bytes`. A default-mode run takes the code-point answer and
+/// records it by name, `code-points`, never `rest`, inside the run's reading scope: at a step
+/// (`go()`) and in the simplification of the starting state (`init()`, whose one equation gives
+/// `doneI(lengthString("aĀb"))`). A strict run stops at the row from either start. Work outside
+/// a run, which must hold in every reading, takes no pick: the application stays unevaluated.
+/// Below U+0100 (`"a\xffb"`, one byte per code point in both senses) nothing is read: 3 in every
+/// mode, recording nothing.
+#[test]
+fn a_length_above_255_records_krusts_pick_code_points_by_default() {
+    let point = OpenPoint::STRING_CODE_POINT_ABOVE_255;
+    assert!(point.parameter().krust_pick("code-points"));
+    assert!(!point.parameter().krust_pick("rest"));
+    const LENGTH: &str = r#"
+  hooked-symbol lengthString{}(SortString{}) : SortInt{}
+    [function{}(), total{}(), hook{}("STRING.length")]
+"#;
+    let init = |application: &str| {
+        format!(
+            r#"symbol init{{}}() : SortC{{}} [function{{}}()]
+  axiom{{R}} \implies{{R}}(\and{{R}}(\top{{R}}(), \top{{R}}()),
+    \equals{{SortC{{}}, R}}(init{{}}(), \and{{SortC{{}}}}(doneI{{}}({application}), \top{{SortC{{}}}}())))
+    [label{{}}("init")]"#
+        )
+    };
+    let wide = format!("lengthString{{}}({})", text("a\\u0100b"));
+    let above = definition(&format!(
+        "{STRINGS}\n{LENGTH}\n{}\n{}",
+        init(&wide),
+        go("go{}()", "doneI", &wide)
+    ));
+    let printed = |source: &str| format!("{:?}", internal_term(&above, source));
+    let end = printed(&format!("doneI{{}}({})", int(3)));
+    for start in ["go{}()", "init{}()"] {
+        assert_eq!(
+            leaves(&execution(&above, start, ReadingMode::Default)),
+            [(end.clone(), vec![(point.parameter, "code-points")], None)],
+            "{start}: default"
+        );
+        // `lengthString` is `total`: the stop comes when the step's result is simplified.
+        let strict = strict_leaves(&execution(&above, start, ReadingMode::Strict));
+        assert!(
+            strict.len() == 1 && strict[0].1.is_empty() && strict[0].2 == Some(point),
+            "{start}: strict: {strict:?}"
+        );
+    }
+    let outside = crate::support::unstopped::simplify(
+        &above,
+        &internal_term(&above, &wide),
+        k_rust_backend::simplify::SimplificationOptions::default(),
+    )
+    .expect("simplification outside a run");
+    assert_eq!(
+        format!("{:?}", outside.term),
+        printed(&wide),
+        "outside a run: unevaluated"
+    );
+    // Beside krust's picks at other rows decided `rest`, where the picks' value counts code
+    // points and the byte sense's differs, the run records `code-points` too; a strict run stops
+    // at the other row. `replaceAll("Ā", "", "")` is `"Ā"` in both senses and reads nothing of it.
+    const COUPLED: &str = r#"
+  hooked-symbol rfindString{}(SortString{}, SortString{}, SortInt{}) : SortInt{}
+    [function{}(), hook{}("STRING.rfind")]
+  hooked-symbol countAllOccurrences{}(SortString{}, SortString{}) : SortInt{}
+    [function{}(), total{}(), hook{}("STRING.countAllOccurrences")]
+  hooked-symbol replaceAll{}(SortString{}, SortString{}, SortString{}) : SortString{}
+    [function{}(), total{}(), hook{}("STRING.replaceAll")]
+"#;
+    let code_points = (point.parameter, "code-points");
+    let picks_at_length = [
+        ("replace-empty-needle", "description-past-length"),
+        ("count-empty-needle", "description"),
+        ("search-at-length", "occurs-at-length"),
+    ];
+    let replace_all = |replacement: &str| {
+        format!(
+            "replaceAll{{}}({}, {}, {})",
+            text("\\u0100"),
+            text(""),
+            text(replacement)
+        )
+    };
+    for (wrap, application, value, halt, mut readings) in [
+        // From the start: 2 by code points, 3 by bytes.
+        (
+            "doneI",
+            find("a\\u0100b", "b", -1),
+            int(2),
+            OpenPoint::FIND_NEGATIVE_INDEX,
+            vec![("find-negative-index", "from-start"), code_points],
+        ),
+        // At or past the length: 3 by code points, the byte length 4 by bytes.
+        (
+            "doneI",
+            format!(
+                "rfindString{{}}({}, {}, {})",
+                text("a\\u0100b"),
+                text(""),
+                int(5)
+            ),
+            int(3),
+            OpenPoint::SEARCH_AT_LENGTH,
+            vec![
+                ("search-at-length", "occurs-at-length"),
+                ("rfind-direction", "at-or-before"),
+                code_points,
+            ],
+        ),
+        // `n + 1` = 4 by code points, `m + 1` = 5 by bytes.
+        (
+            "doneI",
+            format!(
+                "countAllOccurrences{{}}({}, {})",
+                text("a\\u0100b"),
+                text("")
+            ),
+            int(4),
+            OpenPoint::COUNT_EMPTY_NEEDLE,
+            vec![
+                ("count-empty-needle", "description"),
+                ("search-at-length", "occurs-at-length"),
+                code_points,
+            ],
+        ),
+        // `R` around each code point, not between the bytes of U+0100.
+        (
+            "doneS",
+            replace_all("x"),
+            text("x\\u0100x"),
+            OpenPoint::REPLACE_EMPTY_NEEDLE,
+            [picks_at_length.as_slice(), &[code_points]].concat(),
+        ),
+        (
+            "doneS",
+            replace_all(""),
+            text("\\u0100"),
+            OpenPoint::REPLACE_EMPTY_NEEDLE,
+            picks_at_length.to_vec(),
+        ),
+    ] {
+        let coupled = definition(&format!(
+            "{STRINGS}\n{COUPLED}\n{}",
+            go("go{}()", wrap, &application)
+        ));
+        let end = format!(
+            "{:?}",
+            internal_term(&coupled, &format!("{wrap}{{}}({value})"))
+        );
+        let default = leaves(&execution(&coupled, "go{}()", ReadingMode::Default));
+        assert_eq!(default.len(), 1, "{application}: default: {default:?}");
+        let (term, mut taken, stop) = default.into_iter().next().expect("one leaf");
+        taken.sort();
+        readings.sort();
+        assert_eq!(
+            (term, taken, stop),
+            (end, readings, None),
+            "{application}: default"
+        );
+        let strict = strict_leaves(&execution(&coupled, "go{}()", ReadingMode::Strict));
+        assert!(
+            strict.len() == 1 && strict[0].2 == Some(halt),
+            "{application}: strict: {strict:?}"
+        );
+    }
+    let narrow = format!("lengthString{{}}({})", text("a\\xffb"));
+    let below = definition(&format!(
+        "{STRINGS}\n{LENGTH}\n{}\n{}",
+        init(&narrow),
+        go("go{}()", "doneI", &narrow)
+    ));
+    let end = format!(
+        "{:?}",
+        internal_term(&below, &format!("doneI{{}}({})", int(3)))
+    );
+    for start in ["go{}()", "init{}()"] {
+        for mode in MODES {
+            assert_eq!(
+                leaves(&execution(&below, start, mode)),
+                [(end.clone(), vec![], None)],
+                "{start}: {mode:?}: below U+0100"
+            );
+        }
+    }
+}
+
+/// A String of code points all at most U+00FF rests on nothing of
+/// string-code-point-above-255: `"a\xc4\x80b"` is four code points, the byte spelling of
+/// `"aĀb"`, and `findString` of `"b"` in it is 3 in every mode, recording nothing; so is a
+/// search in `"aĀb"` that both senses answer alike.
+#[test]
+fn a_string_of_code_points_up_to_255_reads_nothing_of_the_row() {
+    for (application, value) in [
+        (find("a\\xc4\\x80b", "b", 0), 3),
+        (find("a\\u0100b", "a", 0), 0),
+    ] {
+        let definition = definition(&format!("{STRINGS}\n{}", go("go{}()", "doneI", &application)));
+        let end = format!(
+            "{:?}",
+            internal_term(&definition, &format!("doneI{{}}({})", int(value)))
+        );
+        for mode in MODES {
+            assert_eq!(
+                leaves(&run(&definition, "go{}()", mode)),
+                [(end.clone(), vec![], None)],
+                "{application} {mode:?}"
+            );
+        }
+    }
+}
+
 /// kk:t172-find-out-of-range: `findString` from a start past the end, `I > n`, is -1 at a
 /// nonempty and at the empty needle alike, in both modes, with no reading: no occurrence starts
 /// past the length, which the text settles, so it is no open point. One leaf, `doneI(-1)`, and

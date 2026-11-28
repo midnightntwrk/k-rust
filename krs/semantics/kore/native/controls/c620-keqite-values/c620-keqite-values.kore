@@ -1,0 +1,18 @@
+[]
+module C620-KEQITE-VALUES
+  sort SortS{} []
+  // N is Int's domain and B Bool's, by their sort hooks; their names say nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortN{}, SortN{}) : SortS{} []
+  // ite is KEQUAL.ite by its hook, at the library's signature {Sort} (Bool, Sort, Sort) : Sort
+  hooked-symbol Lblite{SortSort}(SortB{}, SortSort, SortSort) : SortSort [function{}(), total{}(), hook{}("KEQUAL.ite")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}, K1:SortN{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}, X1:SortN{}))) []
+  // go steps to c(#if true #then 1 #else 2 #fi, #if false #then 1 #else 2 #fi), ite at N
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblite{SortN{}}(\dv{SortB{}}("true"), \dv{SortN{}}("1"), \dv{SortN{}}("2")), Lblite{SortN{}}(\dv{SortB{}}("false"), \dv{SortN{}}("1"), \dv{SortN{}}("2")))) []
+endmodule []

@@ -1,0 +1,15 @@
+[]
+module C836-KDFLOAT10-THRESHOLD-ONE-VALUE
+  sort SortS{} []
+  // F is Float's domain, by its sort hook; its name says nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortF{}) : SortS{} []
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortF{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortF{}))) []
+  // go steps to c of binary32's rounding threshold T = 2^128 - 2^103, written exactly, under no hook
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(\dv{SortF{}}("340282356779733661637539395458142568448.0f"))) []
+endmodule []

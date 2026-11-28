@@ -180,9 +180,8 @@ reading = "kk:t493-injective-attribute-alone#unique-output"
 labels = ["KORE-NATIVE.t493-one-value", "KORE-NATIVE.t493-one-way"]
 
 # KD-DECIDE4's rows, t214's and t13's choice rules.
-# kk:t447-replaceat-memset-negative-start has its row below (BYTESSLICE). kk:t448-replaceat-empty-off-range
-# has none: its decided default is rest, one value or none, which kore.k does not carry, so no labelled
-# rule computes it and kore.k answers the point's ticket KK-WAVE0-S2-REPLACEAT-EMPTY (replAtDom).
+# kk:t447-replaceat-memset-negative-start and kk:t448-replaceat-empty-off-range have their rows below
+# (BYTESSLICE; t448's since KDDEFCITE).
 
 # BYTESSLICE (kore.k, "BYTESSLICE: BYTES values and hooks"), replAtDom, msDom and b2iVal.
 # t178: alternatives letter, t178-letter-taken; rest, t178-rest-taken (c303).
@@ -191,6 +190,17 @@ entry = "kk:t178-replaceat-end-bound"
 parameter = "replaceat-end-bound"
 reading = "kk:t178-replaceat-end-bound#description"
 labels = ["KORE-NATIVE.t178-replaceat-end-bound"]
+
+# KDDEFCITE, replAtDom: replaceAtBytes of an empty src at I < 0 or I > L, decided rest, the
+# application staying a residual (the KK-WAVE0-S2-REPLACEAT-EMPTY ticket it answered is retired).
+# Alternatives: letter, t448-letter-taken (no value); description, t448-description-taken (dest).
+# Controls: c821-kddefcite-t448-replaceat-empty-below (dest of two bytes, index -1) and
+# c822-kddefcite-t448-replaceat-empty-past (index 3), each a residual that kills both.
+[[default]]
+entry = "kk:t448-replaceat-empty-off-range"
+parameter = "replaceat-empty-off-range"
+reading = "kk:t448-replaceat-empty-off-range#rest"
+labels = ["KORE-NATIVE.t448-replaceat-empty-rest"]
 
 # t179: alternative rest, t179-rest-taken (c304).
 [[default]]
@@ -220,6 +230,68 @@ parameter = "bytes-to-int-empty"
 reading = "kk:t445-bytes2int-empty#zero"
 labels = ["KORE-NATIVE.t445-bytes2int-zero"]
 
+# BYTES3. t460: alternative rest, t460-rest-taken (c540).
+[[default]]
+entry = "kk:t460-memset-negative-count"
+parameter = "memset-negative-count"
+reading = "kk:t460-memset-negative-count#no-value"
+labels = ["KORE-NATIVE.t460-memset-negative-count"]
+
+# t478: alternatives description, t478-description-taken; rest, t478-rest-taken (c541).
+[[default]]
+entry = "kk:t478-memset-empty-in-range"
+parameter = "memset-empty-value-range"
+reading = "kk:t478-memset-empty-in-range#letter"
+labels = ["KORE-NATIVE.t478-memset-empty-value-letter"]
+
+# t459, a policy at v within -128..127: alternatives t459-end-no-value-taken (c542),
+# t459-off-description-taken (c543), t459-rest-taken (both). Off dest with v outside the range no
+# entry rules: KK-WAVE0-S2-MEMSET-EMPTY-OFF.
+[[default]]
+entry = "kk:t459-memset-empty-off-range"
+parameter = "memset-empty-off-range"
+policy = "valid-end-else-none"
+picks = ["description", "no-value"]
+labels = ["KORE-NATIVE.t459-memset-empty-end-description", "KORE-NATIVE.t459-memset-empty-off-no-value"]
+[default.controls]
+description = ["c542-bytes3-t459-memset-empty-end"]
+no-value = ["c543-bytes3-t459-memset-empty-off"]
+
+# t181: alternatives at-least and rest, one edit, t181-rest-taken (c544).
+[[default]]
+entry = "kk:t181-pad-at-least"
+parameter = "bytes-pad-added-length"
+reading = "kk:t181-pad-at-least#fewest"
+labels = ["KORE-NATIVE.t181-pad-fewest"]
+
+# t461: alternative rest, t461-rest-taken (c545).
+[[default]]
+entry = "kk:t461-bytes-string-char-map"
+parameter = "bytes-string-char-map"
+reading = "kk:t461-bytes-string-char-map#latin1"
+labels = ["KORE-NATIVE.t461-bytes2string-latin1", "KORE-NATIVE.t461-string2bytes-latin1"]
+
+# t538: alternative signed, t538-signed-taken (c750).
+[[default]]
+entry = "kk:t538-bytes-mint-signedness"
+parameter = "bytes-mint-argument-signedness"
+reading = "kk:t538-bytes-mint-signedness#unsigned"
+labels = ["KORE-NATIVE.t538-bytes-mint-unsigned"]
+
+# t541: alternatives maximal-subparts and rest, t541-maximal-subparts-taken and t541-rest-taken (c751; c754 at <C2 41 42>).
+[[default]]
+entry = "kk:t541-decodebytes-ill-formed"
+parameter = "decodebytes-ill-formed-input"
+reading = "kk:t541-decodebytes-ill-formed#no-value"
+labels = ["KORE-NATIVE.t541-decodebytes-ill-formed-no-value"]
+
+# t542: a departure from the text's rest, t542-rest-taken (c752).
+[[default]]
+entry = "kk:t542-decodebytes-partial-code-unit"
+parameter = "decodebytes-partial-code-unit"
+reading = "kk:t542-decodebytes-partial-code-unit#no-value"
+labels = ["KORE-NATIVE.t542-decodebytes-partial-no-value"]
+
 # kore.k, valued's choice nonExecInOrder. Alternative outside-order: t214-outside-order-taken
 # (c16-t214-nonexec).
 [[default]]
@@ -248,14 +320,31 @@ labels = ["KORE-NATIVE.t409-unstated", "KORE-NATIVE.t409-unstated-ends", "KORE-N
 
 # SETVARSLICE (kore.k section 2a): a rewrite axiom with a free set variable is a rule of the step,
 # an instance at some valuation, set variables included; where the set variable only passes beside
-# the left side, \and(P, @X) => R, that is the rule P => R (setVarRules). Other places answer
-# KK-SETVAR-RHS or KK-SETVAR-LHS. Alternative: outside-step, t411-outside-step-taken (killed by
-# native/controls/c187-setvar-rule and c400-setvar-lhs-guard). Controls: c187, c400, c401.
+# the left side, \and(P, @X) => R, that is the rule P => R (setVarRules). KDALSET: where every
+# occurrence in the left side is under symbols and \and alone and the right side holds none, the
+# rule with each occurrence a fresh element variable (rule [t411-model-condition-positive]). Other
+# places answer KK-SETVAR-RHS or KK-SETVAR-LHS. Alternative: outside-step, t411-outside-step-taken
+# (killed by native/controls/c187-setvar-rule and c400-setvar-lhs-guard) and
+# t411-outside-step-taken-positive (killed by c404-setvar-lhs-under-symbol and
+# c653-setvar-lhs-symbol-guard); regression mutant t411-set-variable-occurrences-linked (c404,
+# c653). Controls: c187, c400, c401, c404, c652, c653.
 [[default]]
 entry = "kk:t411-rewrite-free-set-variable"
 parameter = "rewrite-free-set-variable"
 reading = "kk:t411-rewrite-free-set-variable#model-condition"
-labels = ["KORE-NATIVE.t411-model-condition"]
+labels = ["KORE-NATIVE.t411-model-condition", "KORE-NATIVE.t411-model-condition-positive"]
+
+# KDALSET (kore.k section 15): an alias reached again in its own expansion stands for no pattern, so
+# an axiom of $MODULE's scope that applies one leaves the module no theory, and a start that applies
+# one is no pattern; the request is refused naming kk:t481-recursive-alias (aliasVerdict), after
+# every construct ticket (the id sorts after every KK- ticket in &&C's order). Alternative:
+# least-fixpoint, t481-least-fixpoint-taken (killed by native/controls/c92-alias-recursive,
+# c96-alias-recursive-unread and c650-alias-recursive-start). Controls: c92, c96, c650, c651.
+[[default]]
+entry = "kk:t481-recursive-alias"
+parameter = "recursive-alias-application"
+reading = "kk:t481-recursive-alias#undefined"
+labels = ["KORE-NATIVE.t481-undefined"]
 
 # kore.k section 11, STRSLICE, chrDom and ordDom. Alternatives: some-value, t174-some-value-taken;
 # rest, t174-rest-taken (MUTATIONS.toml rows and their killer owed: HOOK-PLAN 6.1 (c), "Left").
@@ -264,6 +353,16 @@ entry = "kk:t174-chr-off-range"
 parameter = "chr-ord-off-range"
 reading = "kk:t174-chr-off-range#no-value"
 labels = ["KORE-NATIVE.t174-chr-no-value", "KORE-NATIVE.t174-ord-no-value"]
+
+# KDDEFCITE, chrDom: chrChar at a surrogate's number (55296 to 57343), decided rest, the application
+# staying a residual (the KK-WAVE0-S2-STR-SURROGATE ticket it answered is retired). Alternative:
+# no-value, t712-no-value-taken, killed by c820-kddefcite-t712-chrchar-surrogate (chr(55296), the
+# residual; {} under no-value). surrogate-string has no mutant (native/UNMUTATED.toml).
+[[default]]
+entry = "kk:t712-chrchar-surrogate"
+parameter = "chrchar-surrogate-number"
+reading = "kk:t712-chrchar-surrogate#rest"
+labels = ["KORE-NATIVE.t712-chrchar-surrogate-rest"]
 
 # kore.k section 11, STRSLICE, replaceDom. Alternatives: some-value, t175-some-value-taken; rest,
 # t175-rest-taken (MUTATIONS.toml rows and their killer owed: HOOK-PLAN 6.1 (c), "Left").
@@ -298,6 +397,11 @@ entry = "kk:t183-substr-negative-start"
 parameter = "substr-negative-start"
 reading = "kk:t183-substr-negative-start#characters-in-range"
 labels = ["KORE-NATIVE.t183-substr-negative-start"]
+
+# STRSLICE (KDSTR5) base2string-letter-case, lowercase: no row on kdhostrev (a8, 2026-11-28, route
+# (c)). kore.k answers KK-WAVE0-S2-HOST-CHOSEN-WAIT at every Base2String inside its guards, so no rule
+# computes the case; the branch kdhostdec restores this row, b2sCase's rule t466-base2string-lowercase
+# and the mutant t466-base2string-letter-case-uppercase-taken (c770-strslice-t466-base2string-values).
 
 # COLLSLICE (HOOK-PLAN.md 5 (e), slice C3): two Set cell collections with an instance in common
 # have no concatenation, the Set sort's nilpotence carried to the collection's sort (kore.k
@@ -351,8 +455,9 @@ reading = "kk:t143-float-special-operands/abs-zero#abs-positive-zero"
 labels = ["KORE-NATIVE.t143-abs-positive-zero"]
 
 # FLOATSLICE, increment 1: --Float at a zero other than binary64's positive zero is the zero of the
-# other sign (kore.k, FLOATSLICE, fNeg). No control reaches a value through it yet: its value at a
-# positive zero is a negative zero, which kore.k writes in no term (KK-WAVE0-S2-FLOAT-NEG-ZERO).
+# other sign (kore.k, FLOATSLICE, fNeg). Alternatives: neg-keeps-zero,
+# t143-neg-zero-neg-keeps-zero-taken; rest, t143-neg-zero-rest-taken; both killed by
+# native/controls/c512-floatslice-t143-neg-zero (FLOAT5: the negative zero is read and written).
 [[default]]
 entry = "kk:t143-float-special-operands"
 parameter = "float-neg-zero"
@@ -369,6 +474,89 @@ entry = "kk:t142-float-inexact-rounding"
 parameter = "float-inexact-conversion"
 reading = "kk:t142-float-inexact-rounding#nearest-even"
 labels = ["KORE-NATIVE.t142-inexact-conversion-nearest-even"]
+
+# FLOAT5 (kore.k, FLOATSLICE, fArithCls): +Float, -Float, *Float and /Float at an exact result that
+# is no datum of the format are the host's, nearest with ties to even (overflow and underflow of the
+# exact result's sign), a departure on an implementation's alternative (the entry's [[note]]).
+# Alternative: the text's rest, t140-rest-taken (the residual), killed by
+# native/controls/c505-floatslice-t140-inexact-sum.
+[[default]]
+entry = "kk:t140-float-ieee-references"
+parameter = "float-inexact-arithmetic-rounding"
+reading = "kk:t140-float-ieee-references#nearest-even"
+labels = ["KORE-NATIVE.t140-inexact-arithmetic-rounding"]
+
+# FLOAT5 (kore.k, FLOATSLICE, fArithFmt): the four operations at operands of two formats have a value
+# of a format the text does not name, which kore.k does not carry (KK-WAVE0-S2-FLOAT-UNNAMED).
+# Alternatives: no-value, t145-no-value-taken; rest, t145-rest-taken; both killed by
+# native/controls/c506-floatslice-t145-two-formats.
+[[default]]
+entry = "kk:t145-float-arith-two-formats"
+parameter = "float-arith-mixed-formats"
+reading = "kk:t145-float-arith-two-formats#some-value"
+labels = ["KORE-NATIVE.t145-mixed-formats-some-value"]
+
+# No row for float-zero-divisor (KDFLOATM): q-floatm decides it per case (signed-limits at a nonzero
+# dividend, nan-and-negative-zero at a zero or NaN dividend), and kore.k's rule t143-zero-divisor-rest
+# still answers FLOAT5's residual, which is no pick of that policy. The rule's move to the policy,
+# with c507, c741 and c742 re-sourced, is open work (KDFLOATM's hand-back).
+
+# KDFLOATM (kore.k, FLOATSLICE, fArithZero and fSumZero; q-floatm's measured row, policy per-case):
+# an exact zero sum or difference is the negative zero where both addends are negative zeros
+# (nan-and-negative-zero; the host's sum there), else the positive zero of the format (signed-limits,
+# written by kore.k). Alternatives: each case at the other pick,
+# t143-zero-result-sign-signed-limits-taken and t143-zero-result-sign-nan-and-negative-zero-taken;
+# rest, t143-zero-result-sign-rest-taken (the unnamed application); all killed by
+# native/controls/c508-floatslice-t143-zero-result-sign. An exact zero of *Float or /Float is no case
+# of the row (it speaks of +Float and -Float): KK-WAVE0-S2-FLOAT-UNNAMED.
+[[default]]
+entry = "kk:t143-float-special-operands"
+parameter = "float-zero-result-sign"
+point = "zero-result-sign"
+policy = "per-case"
+picks = ["signed-limits", "nan-and-negative-zero"]
+labels = ["KORE-NATIVE.t143-zero-result-sign-signed-limits", "KORE-NATIVE.t143-zero-result-sign-nan-and-negative-zero"]
+[default.controls]
+signed-limits = ["c508-floatslice-t143-zero-result-sign"]
+nan-and-negative-zero = ["c508-floatslice-t143-zero-result-sign"]
+
+# KDFLOATM (kore.k, FLOATSLICE, fNeg and fAbs; q-floatm's measured rows): --Float at a token Infinity
+# is the token of the other sign of its format, and absFloat at either token the token Infinity of
+# its format, kore.k's own written token (hInf). Alternatives: rest, t143-neg-infinity-rest-taken and
+# t143-abs-infinity-rest-taken (the unnamed application), killed by
+# native/controls/c810-kdfloat7-t143-infinity-rest.
+[[default]]
+entry = "kk:t143-float-special-operands"
+parameter = "float-neg-infinity"
+point = "neg-infinity"
+reading = "kk:t143-float-special-operands/neg-infinity#neg-infinity"
+labels = ["KORE-NATIVE.t143-neg-infinity-named"]
+
+[[default]]
+entry = "kk:t143-float-special-operands"
+parameter = "float-abs-infinity"
+point = "abs-infinity"
+reading = "kk:t143-float-special-operands/abs-infinity#abs-infinity"
+labels = ["KORE-NATIVE.t143-abs-infinity-named"]
+
+# FLOAT5 (kore.k, FLOATSLICE, fZeroLit): a Float literal of value 0 names the zero of its written
+# sign, -0.0 the negative zero, which the writer spells -0.0pNxM. Alternative: rest, t290-rest-taken,
+# killed by native/controls/c511-floatslice-t290-written-sign.
+[[default]]
+entry = "kk:t290-float-literal-neg-zero"
+parameter = "float-zero-literal-sign"
+reading = "kk:t290-float-literal-neg-zero#written-sign"
+labels = ["KORE-NATIVE.t290-written-sign"]
+
+# KDFLOAT6 (kore.k, FLOATSLICE, fCmpBy and fIsNaN): the token Infinity names the value above every
+# other Float value, of every format, and -Infinity the value below: a comparison with a token and no
+# NaN operand is the extended order's, and isNaN at a token is false. Alternative: rest,
+# t144-rest-taken, killed by native/controls/c762-kdfloat6-t144-infinity-ends.
+[[default]]
+entry = "kk:t144-float-comparisons"
+parameter = "float-infinity-token-order"
+reading = "kk:t144-float-comparisons#ends"
+labels = ["KORE-NATIVE.t144-infinity-token-order-ends", "KORE-NATIVE.t144-infinity-isnan-ends"]
 
 # FLOAT4 (kore.k, FLOATSLICE, fNoPoint and fPointFrac): t90's point literal-forms by its policy
 # either-form-value: productions at a mantissa with no decimal point (1e3 is 1000), prose-form at a
@@ -436,11 +624,12 @@ labels = ["KORE-NATIVE.t206-choice-empty-no-value"]
 # NDHOOKS, increment 1 (kore.k section 12b, choiceOf): SET.choice and MAP.choice at two or more
 # members give the least member (key) under the total order on KItem kore.k names, ../SCHEMA.md
 # 2.3's order of patterns (patOrder, section 13) on named values (\dv literals of Int, Bool and
-# String, constructor terms of named values at an unhooked sort); a member that is no named value
+# String, constructor terms of named values at an unhooked sort, and since KDCOLL4 injections of named
+# values from a sort with no sort below it into an unhooked sort); a member that is no named value
 # answers KK-NDHOOKS-CHOICE-UNNAMED. Alternatives: rest, t451-rest-taken (c422, c423, c424); and a
 # probe, no reading: the greatest member under the same order, nd-choice-greatest-in-kore-order (c422,
-# c423, c424). least-first and greatest-first fix integer members only, which reach choice under an
-# injection, not read yet. t451's readings are value-order, least-first, greatest-first and rest;
+# c423, c424). least-first and greatest-first fix integer members, injections of Int literals:
+# t451-least-first-taken and t451-greatest-first-taken (c780, KDCOLL4). t451's readings are value-order, least-first, greatest-first and rest;
 # Set2List, keys_list and values are not computed yet (increment 2), so this row's labels cover
 # choice only.
 [[default]]
@@ -512,16 +701,68 @@ parameter = "find-negative-index"
 reading = "kk:t184-find-negative-index#rest"
 labels = ["KORE-NATIVE.t184-find-negative-rest"]
 
+# countDom (KDSTR4): countAllOccurrences(S, "") at every S, decided rest (the registry row departs
+# from both sentences, the prose's n + 1 and the second equation's no value), the application
+# staying a residual; replaceAll(S, "", R) through it (replaceAllAt), a residual too. Alternatives,
+# the registry row's departing columns: description, t176-description-taken (n + 1);
+# below-length, t176-below-length-taken (n); 1898-holds, t176-1898-holds-taken (no value). Controls:
+#   c207-strslice-t176-count-empty:      cnt("ab", ""), the residual, which kills all three;
+#   c264-strslice-t176-replaceall-empty: rpa("ab", "", "x"), the residual, which kills below-length
+#                                        (replace at 2, "xaxb") and 1898-holds (no value).
+[[default]]
+entry = "kk:t176-count-empty-needle"
+parameter = "count-empty-needle"
+reading = "kk:t176-count-empty-needle#rest"
+labels = ["KORE-NATIVE.t176-count-empty-rest"]
+
+# replaceEmptyPick (KDSTR4): replace(S, "", R, k) at k > 0, S of length n. Each pick taken where it
+# is not the policy's: t186-rest-taken (c562); the readings and columns no pick takes:
+# t186-equation-taken (c562, c563), t186-description-past-length-taken (c563),
+# t186-not-past-length-taken (c563). description-within-length-else-rest: one replaceEmptyPick rule
+# per pick, description at k <= n, rest at k > n (the empty S at every k >= 1 included). Controls,
+# by the count and haystack each text applies (read in each control's end argument):
+#   c562: rpl("ab", "", "x", 1) and rpl("ab", "", "x", 2), k <= n = 2;
+#   c563: rpl("ab", "", "x", 3), k > n = 2, and rpl("", "", "x", 1), the empty S.
+[[default]]
+entry = "kk:t186-replace-empty-needle"
+parameter = "replace-empty-needle"
+policy = "description-within-length-else-rest"
+picks = ["description", "rest"]
+labels = ["KORE-NATIVE.t186-replace-empty-description", "KORE-NATIVE.t186-replace-empty-rest"]
+[default.controls]
+description = ["c562-strslice-t186-replace-empty-description"]
+rest = ["c563-strslice-t186-replace-empty-rest"]
+
 # OVLSLICE increment 1 (kore.k section 3b, and section 4's two match rules): the overload
 # restriction at covered arguments of a constructor family. Alternatives: distinct,
 # t197-distinct-taken (c380-ovl-covered-lower); as-written, t197-as-written-taken (c380). The row
 # overload-covered-arguments is KCore's registry row (kcore/open-points.toml, decided, default
 # overload-equal, no point), which this row states as it is.
-# kk:t407-overload-uncovered's policy row (overload-uncovered-arguments, meet-closed-family) has no
-# row here yet: both its picks hold this restriction, and they part only at uncovered arguments,
-# which kore.k answers by the ticket KK-OVL-UNCOVERED (c381-ovl-uncovered-ticket) until increment 2.
+# kk:t407-overload-uncovered's policy row follows: both its picks hold this restriction.
 [[default]]
 entry = "kk:t197-overload-ctor"
 parameter = "overload-covered-arguments"
 reading = "kk:t197-overload-ctor#overload-equal"
 labels = ["KORE-NATIVE.t197-overload-equal", "KORE-NATIVE.t197-overload-equal-down"]
+
+# OVLSLICE increment 2 (kore.k section 3b, rule [t407-overload-equal-uncovered], with the meet test
+# ovlMeetClosed): overload-equal at uncovered arguments of a meet-closed family, a pattern of the
+# specific production against a term of the general one at arguments it does not cover being
+# apart. overload-equal-covered-only, the pick for a family that is not meet-closed, states nothing
+# there, and kore.k answers the ticket KK-OVL-UNCOVERED (no labelled rule: no end is computed), as
+# it does where the meet test cannot decide. Alternatives: overload-equal-covered-only at every
+# family, t407-overload-equal-covered-only-taken (c381-ovl-uncovered-ticket); as-written,
+# t407-as-written-taken (c381); distinct, t407-distinct-taken (c380-ovl-covered-lower,
+# c641-ovl-covered-down); the test dropped, t407-meet-test-dropped (c640-ovl-not-meet-closed).
+# Controls, by each family's meets (read in each control's end argument):
+#   c381: {sumEE, sumEI}, two members, the meet sumEI's own, meet-closed;
+#   c640, c113: Q, L and R with no member at the meet of L's and R's argument sorts.
+[[default]]
+entry = "kk:t407-overload-uncovered"
+parameter = "overload-uncovered-arguments"
+policy = "meet-closed-family"
+picks = ["overload-equal", "overload-equal-covered-only"]
+labels = ["KORE-NATIVE.t407-overload-equal-uncovered"]
+[default.controls]
+overload-equal = ["c381-ovl-uncovered-ticket"]
+overload-equal-covered-only = ["c640-ovl-not-meet-closed", "c113-t407-not-meet-closed"]

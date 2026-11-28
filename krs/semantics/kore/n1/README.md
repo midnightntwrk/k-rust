@@ -11,6 +11,7 @@ The comparison of the per-family counts with `native/HOOK-PLAN.md` section 2 is 
 | --- | --- |
 | `ROWS.toml` | the hand rows: 49 grammar rows and 19 validity rows from `haskell-backend/docs/kore-syntax.md` (K 7.1.337), each grammar row's `name` (the value an entry's `[rules].grammar` names it by), their older hand ties, and the attribute names of `docs/user_manual.md`'s Attribute Index; the W hook names (`[world]`) |
 | `universe.k` | the universe text: one module importing every builtin module of K 7.1.337 a semantic module can import; its header lists the 32 modules left out and why |
+| `universe-concrete.k` | the second universe text: the two `[concrete]` modules `universe.k`'s haskell compile leaves out, kompiled for the llvm backend (below, "The universe texts") |
 | `kompiled.toml` | N1's own build table: the universe text's one row, apart from the catalogue's index |
 | `n1.ts` | generates `N1.json`; `--check` regenerates and compares |
 | `N1.json` | the rows (hook and declaration rows included), the attribute keys, the census and the uncovered list, with counts |
@@ -33,7 +34,7 @@ It never kompiles. The binding loader, the TOML reader, the current kore-k reade
 **What turns `--check` red.** N1.json records every key it reads, so it is stale, and `--check` fails, after:
 - every catalogue lane that adds an entry or re-kompiles one (a new or changed `kompiled.toml` row, a new entry directory);
 - every `kore.k` re-cut (a new current row in `native/kompiled.toml`);
-- an edit to `ROWS.toml` or `universe.k`.
+- an edit to `ROWS.toml`, `universe.k` or `universe-concrete.k`.
 
 The one regeneration command, from `krs/semantics/kore`, is `bun n1/n1.ts`. Commit the regenerated `N1.json` with the change that made it stale.
 
@@ -55,7 +56,7 @@ Left out, each with the builtin text's reason in the file's header:
 - `K-AMBIGUITIES` and `K-LOCATIONS`, parser-feature modules;
 - the two `*-STREAM` modules;
 - the two `-PROGRAM-PARSING` token modules;
-- the two `[concrete]` modules, which the haskell backend leaves out. So the BUFFER hooks are absent from this compile.
+- the two `[concrete]` modules, which the haskell backend leaves out. So the BUFFER hooks are absent from this compile; they come from the second text (below).
 
 It was kompiled by the census recipe: `kompile --backend haskell universe.k -o out` in the fixed run directory the catalogue's `kompiled.toml` header names, under a 24 GiB address-space limit, at nice 19. It took three runs; each rerun had a stated reason:
 1. Key `cd123fbf…`, exit 113, no definition. `DEFAULT-LAYOUT`'s three `#Layout` productions are regular expressions with neither `token` nor `symbol` (`kast.md:511-513`), so they became three symbols with one generated name (kore-syntax.md:309).
@@ -64,6 +65,14 @@ It was kompiled by the census recipe: `kompile --backend haskell universe.k -o o
 
 The builds of runs 1 and 2 were deleted from the cache. Run 3's build was first cached under the catalogue's root and then moved, unrebuilt, to N1's root.
 
+### The universe texts
+
+A `[concrete]` module is included only in concrete backends (`user_manual.md:3098`), so the haskell compile of `universe.k` leaves out `STRING-BUFFER-HOOKED` (`domains.md:1968-1976`) and `BYTES-CONCRETE` (`domains.md:2227-2229`, empty). That is a fact about the haskell backend, not about K, so the ledger counts them from a second text (a8, 2026-11-28):
+- `universe-concrete.k` imports `STRING-BUFFER` and `BYTES`, which reach the two modules as K's own modules reach them;
+- it is `n1/kompiled.toml` row `universe-concrete`, `kompile --backend llvm universe-concrete.k -o out` (the llvm backend is a concrete one), kompiled by the same recipe in `/tmp/kk-kompile/universe-concrete/` under a 16 GiB user scope at nice 19: exit 0, 12 s. `--backend kore` writes no `definition.kore`, so it cannot serve;
+- n1.ts reads both. A hook name both declare keeps the haskell compile's declarations, and a sort both declare is one row whose hook is the one either gives: the haskell compile declares `SortStringBuffer` hookless (through `STRING-BUFFER-IN-K [symbolic]`), the concrete one with `BUFFER.StringBuffer`. Two different hooks for one sort are refused. The concrete compile's Source strings join the builtin set, and its attribute keys are counted as `seenIn.universeConcrete`;
+- it adds the four BUFFER hook rows (296 to 300; `counts.universeConcrete.hooksOnlyHere`) and StringBuffer's sort hook; no attribute key and no sort is new.
+
 ## Rows
 
 | group | rows | tied by |
@@ -71,8 +80,8 @@ The builds of runs 1 and 2 were deleted from the cache. Run 3's build was first 
 | grammar | 49 | 24 pattern forms (the 20 of kore-syntax.md:186-213, element and set variables, application, string literal), 2 sort forms, 8 sentence kinds, attributes, definition, module, 9 escapes, a string literal's raw character (kore-syntax.md:17-29, the condition `RawCharacterInLiteral`), 2 comment forms |
 | validity | 19 | 13 definition conditions (condition 3 as two) and 6 pattern conditions, kore-syntax.md:303-331; hand ties are `native/README.md`'s map |
 | attribute key | 42 | one per attribute key in any compiled text: the universe, native `kore.k` and every catalogue entry's cached text, with where each was seen |
-| hook | 296 | one per hook name the universe's compile declares (below, "Hook rows") |
-| declaration | 37 | one per sort the universe's compile declares, with its sort hook if any (11 have one) |
+| hook | 300 | one per hook name the two universe compiles declare (below, "Hook rows") |
+| declaration | 37 | one per sort the two universe compiles declare, with its sort hook if any (12 have one) |
 
 ### Ties
 
@@ -113,7 +122,7 @@ Both come from the universe's compile through the binding: each hooked sort's or
 | `detail.hook` | | its sort hook, or null |
 | `locator` | the universe compile | the universe compile and the module holding the sort |
 
-- **Counts:** 296 names and 298 declarations, 11 sorts and 287 symbols. IO.traceTerm and STRING.string2token are declared twice each, so `total` is recorded per declaration (142 carry it). 42 names are W.
+- **Counts:** 300 names and 302 declarations, 12 sorts and 290 symbols; the four BUFFER names are the concrete compile's. IO.traceTerm and STRING.string2token are declared twice each, so `total` is recorded per declaration (145 carry it). 42 names are W.
 - **Class:** `native/HOOK-PLAN.md` names the W hooks in sections 4 (b), 6.1 and 7. Section 7 names FFI, TIMER and UNIFICATION as whole families, so their names come from their builtin files (`ROWS.toml`'s `[world]` comment). Every other name is P. n1.ts refuses a W name that is no hook name of the compile.
 - **Ties** (above, "Ties"):
   - an entry rules a hook row when its `[ruling].hook` or `[rules].hook` names the hook, whole. A hook-value entry (`form = "hook-value"`) carries `[ruling].hook` by its form. An entry of another form, or an unsettled one, carries it where its sentences or its ruling state the hook's value at some argument, judged by its words (KDHOOKTIE: a bare mention ties nothing, nor does a value an entry uses as a premise while saying it does not rule it). Until 2026-11-28 `ROWS.toml` held a hand copy of these lists, `[[hookValue]]`. It equalled the entries' fields at its 91 entries, missed three (t527, t528, t713), and is retired: the ledger reads the entries. t474's four BUFFER names have no hook row, the universe leaving out the `[concrete]` module, and are listed in `claimsWithNoRow`;
@@ -174,12 +183,12 @@ The string literal as a pattern (kore-syntax.md:166) is exercised by no entry: a
 1. **Slice 1 (done):** grammar, validity and attribute-key rows; the census tie over every entry; the uncovered list.
 2. **Slice 2:**
    - **done (partial):**
-     - one hook row per hook name of the universe's compile (296), with its declarations, `total` per declaration, and P/W class;
+     - one hook row per hook name of the universe compiles (300 with the concrete one), with its declarations, `total` per declaration, and P/W class;
      - one declaration row per sort (37);
      - ties by the census's hook facts and by the hook-value entries' `hook = [..]`;
      - the uncovered additions.
      - the family and `dispatched` columns, from the binding's `hookParts` (hook namespace, a8's ruling), and the per-family counts.
    - **pending:**
      - the per-family counts beside HOOK-PLAN section 2;
-     - the account of names HOOK-PLAN lists that the compile lacks: the BUFFER hooks, which a haskell compile leaves out (the `[concrete]` module), and `RAT.add`.
+     - the account of names HOOK-PLAN lists that the compiles lack: `RAT.add` (the BUFFER hooks, which a haskell compile leaves out, come from the concrete compile since 2026-11-28).
 3. **States from ends:** once a case's expected end can be read through the binding (or kink) rather than as K text, rows tied to cases whose end is not unsupported become "case"; `kore.k`'s answers give "stated, not executed".

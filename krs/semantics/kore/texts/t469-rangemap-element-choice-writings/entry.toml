@@ -225,3 +225,6 @@ point = "contiguous-split-writing"
 reading = "merged"
 decided_by = "KCore"
 reason = '''The text leaves a choice. "Contiguous or overlapping ranges that map to the same value are merged into a single range" (domains.md:499-500) can be read two ways (kk:t469-rangemap-element-choice-writings (5)). Read of every range map, it gives merged. Read as how one map stores its keys, beside the concatenation sentence (502-503), it gives as-written. LLVM gives size(([0, 1) r|-> 1) ([1, 2) r|-> 1)) = 1 (crates/k-rust/tests/fixtures/reference/hooks/evidence-kkreg-batch.llvm.out:93) [measured], merged's answer; as-written's is 2. Its source coalesces a range with an adjacent or overlapping range of the same value on insertion (llvm-backend include/runtime/collections/rangemap.h:372-380, 403-410) [source]. The Haskell backend has no RANGEMAP builtin and is unmeasured. So the default is the evaluating backend's, merged. A default names a hypothesis; it discharges nothing.'''
+
+[rules]
+hook = ["RANGEMAP.elementRng"]

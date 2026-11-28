@@ -28,7 +28,7 @@ locator = "haskell-backend/docs/kore-syntax.md:198-200 (K 7.1.337)"
 quote = '// Fixpoints | "\mu" "{" "}" "(" <set-variable> "," <pattern> ")" | "\nu" "{" "}" "(" <set-variable> "," <pattern> ")"'
 
 [[ruling.basis]]
-source = "kore-syntax"
+source = "kore-implicits"
 locator = "haskell-backend/docs/kore-implicits.md:33-34 (K 7.1.337)"
 quote = '\mu{}(@X:S, S) : S \nu{}(@X:S, S) : S'
 

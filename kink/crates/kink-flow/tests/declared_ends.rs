@@ -1064,7 +1064,9 @@ fn an_end_view_of_a_k_flow_compares_k_cells_as_k_text() {
     assert_eq!(
         compare_row(&document, "differs", "print")["views"][0]["difference"],
         json!({"format": "kink-k-cell/1", "cell": "out", "definition": "3",
-               "implementation": "4"}),
+               "implementation": "4",
+               "readings": {"definition": ["kk:t439-kompiled-start#initializer-value"],
+                            "implementation": []}}),
         "{document:#}"
     );
     assert_eq!(
@@ -1473,7 +1475,9 @@ fn a_refusal_s_reason_on_a_k_flow_is_compared_as_a_term() {
         entry("other")["difference"],
         json!({"format": "kink-k-refusal/1",
                "definition": {"class": "refused", "end": "failed", "reason": "\"fail 4\""},
-               "implementation": {"class": "refused", "end": "failed", "reason": "\"fail 5\""}}),
+               "implementation": {"class": "refused", "end": "failed", "reason": "\"fail 5\""},
+               "readings": {"definition": ["kk:t439-kompiled-start#initializer-value"],
+                            "implementation": []}}),
         "{document:#}"
     );
     let (name, expected) = (
@@ -1923,7 +1927,9 @@ fn several_refused_ends_that_hold_at_one_end_are_several_ends() {
                {"format": "kink-k-refusal/1",
                 "definition": {"class": "refused", "end": "failed", "reason": "\"both 1\""},
                 "implementation": {"class": "refused", "end": "failed",
-                                   "reason": "\"both 2\""}}]),
+                                   "reason": "\"both 2\""},
+               "readings": {"definition": ["kk:t439-kompiled-start#initializer-value"],
+                            "implementation": []}}]),
         "{document:#}"
     );
     assert_eq!(
@@ -1934,7 +1940,9 @@ fn several_refused_ends_that_hold_at_one_end_are_several_ends() {
         json!(["different",
                {"format": "kink-k-refusal/1",
                 "definition": {"class": "several-ends", "end": ["failed", "lost"]},
-                "implementation": {"class": "refused", "end": "gone"}}]),
+                "implementation": {"class": "refused", "end": "gone"},
+                "readings": {"definition": ["kk:t439-kompiled-start#initializer-value"],
+                             "implementation": []}}]),
         "{document:#}"
     );
     let row = document["checks"]
@@ -2129,6 +2137,52 @@ fn several_refusals_at_incomplete_ends_follow_the_rules_of_incomplete_ends() {
 
 mod kink_tier {
     use super::*;
+
+    /// `run` reads no incomplete end: a kill on a program whose baseline ends at one is a fact
+    /// about the mutant, and stands. `todo 7` ends at `unsupported`, declared incomplete (the
+    /// definition gives it no value yet), and the mutant `todo-answers` gives it one, ending
+    /// `finished` with `<out>` 7: the two ends differ in their cells and in their acceptance, so
+    /// `todo` kills it, under the default projection and under `accepts` alike. What compare
+    /// reads as a gap and coverage as open is, for a mutant, a difference.
+    #[test]
+    #[ignore = "kink"]
+    fn a_kill_at_an_incomplete_baseline_end_stands() {
+        let dir = silent_flow("run-incomplete", |_| String::new(), &[]);
+        let mutations = dir.join("MUTATIONS.toml");
+        write(
+            &mutations,
+            "[[mutation]]\nid = \"todo-answers\"\nmisunderstanding = \"todo prints\"\n\n  \
+             [[mutation.edit]]\n  rule = \"defer\"\n  find = \"later(I)\"\n  \
+             replace = \"print I ;\"\n",
+        );
+        let (document, status) = command(
+            &dir,
+            "run",
+            CommandFiles {
+                mutations: Some(mutations.clone()),
+                ..CommandFiles::default()
+            },
+            &[],
+        );
+        assert_eq!(
+            program_row(&document, "todo")["incomplete"],
+            json!({"end": "unsupported", "ticket": "\"KK-7\""}),
+            "{document:#}"
+        );
+        let row = mutation_row(&document, "todo-answers");
+        assert_eq!(
+            (&row["status"], &row["killer"]),
+            (&json!("killed"), &json!("todo")),
+            "{row:#}"
+        );
+        let accepts = projection(row, "accepts");
+        assert_eq!(
+            (&accepts["status"], &accepts["killer"]),
+            (&json!("killed"), &json!("todo")),
+            "{row:#}"
+        );
+        assert_eq!(status, EXIT_YES, "{document:#}");
+    }
 
     /// `run` reads acceptance off the stop by the declared classes, with no `[stop]`: `print 3 ;`
     /// ends `finished`, so the baseline accepts it, and the rule mutant `print-fails` ends it at

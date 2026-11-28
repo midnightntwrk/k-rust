@@ -10401,7 +10401,7 @@ const FOLDED_HOOK_CASES: &[FoldedHookCase] = &[
         "STRING.chr",
         &["Int"],
         "String",
-        &[&["65"], &["955"], &["128000"], &["255"]],
+        &[&["65"], &["233"], &["255"]],
     ),
     (
         "STRING.concat",
@@ -10463,7 +10463,7 @@ const FOLDED_HOOK_CASES: &[FoldedHookCase] = &[
         "STRING.length",
         &["String"],
         "Int",
-        &[&[r#""héllo\U0001f980""#], &[r#""""#]],
+        &[&[r#""héllo""#], &[r#""""#]],
     ),
     (
         "STRING.lt",
@@ -10481,7 +10481,7 @@ const FOLDED_HOOK_CASES: &[FoldedHookCase] = &[
         "STRING.ord",
         &["String"],
         "Int",
-        &[&[r#""\U0001f980""#], &[r#""é""#]],
+        &[&[r#""\xff""#], &[r#""é""#]],
     ),
     (
         "STRING.replaceAll",
@@ -10784,6 +10784,15 @@ endmodule
 /// occurrence at or before the start and the last at or after it differ) as written; each is
 /// replaced by a neighbour every reading determines alike: `""` below the length, and `rfind`
 /// where both directions give one occurrence or none.
+///
+/// string-code-point-above-255 re-pin: the fold takes no reading, so it leaves as written the
+/// cases whose value rests on a character above 255, where the byte sense holds no string of one
+/// such character (KCore's row string-code-point-above-255, decided `rest`, krust's pick
+/// recorded in a run): `chrChar(955)`, `chrChar(128000)`, `lengthString("héllo\U0001f980")` and
+/// `ordChar("\U0001f980")`. Each is replaced by a neighbour every reading determines alike, a
+/// character at or below 255 (`chrChar(233)`, `lengthString("héllo")`, `ordChar("\xff")`), and
+/// `chrChar` above 255 is pinned unfolded in `kompile_passes`
+/// (`folds_string_chr_only_for_unicode_scalar_values`).
 ///
 /// float-zero-literal-sign re-pin: the fold is work that must hold in every reading, so it leaves
 /// as written the cases whose result rests on which zero a zero token names
@@ -16901,15 +16910,16 @@ endmodule
 /// GAP A2: a nonzero Float literal rounding to a zero names the zero of its sign, so the zero
 /// `-1.0e-400` rounds to is negative and `tiny` is proven.
 ///
-/// float-literal-above-range re-pin: `1.0e400`, where IEEE 754 overflows, is the open point
-/// float-literal-above-range (kk:t90-float-literal-forms, decided `rest`): the senses of the
-/// value sentence part there (the format's nearest value, the largest finite one, against
-/// +Infinity), and a proof takes no reading of the point that separates such a literal from
-/// another Float, so every claim through it is open, neither proven nor disproved: the
-/// destination check at `r(1.0e400)` against `r(Infinity)` is undecided (`big-inf`, `eq-inf`,
-/// `id-lit`), and so is whether `g(1.0e400) = 1` applies at the largest finite value (`gidx`,
-/// `grhs`, `gctor`). The follow-up converting an above-range literal to krust's pick in a
-/// default-mode run moves these claims again.
+/// float-literal-above-range re-pin (krust's pick): `1.0e400`, where IEEE 754 overflows, is the
+/// open point float-literal-above-range (kk:t90-float-literal-forms, decided `rest`): the senses
+/// of the value sentence part there (the format's nearest value, the largest finite one, against
+/// +Infinity). A default-mode proof takes krust's pick `overflow-to-infinity` where it separates
+/// such a literal from another Float, and says so: `g(1.0e400) = 1` does not apply at the
+/// largest finite value, so `gidx`, `grhs` and `gctor` are proven under the pick, each naming
+/// it, and not saved (`tiny` is not saved either: its circularities are those proofs). The
+/// destination check at `r(1.0e400)` against `r(Infinity)`, which the pick reads as one
+/// infinity but the term layer does not identify, stays undecided (`big-inf`, `eq-inf`,
+/// `id-lit`).
 #[test]
 fn kprove_proves_claims_through_every_float_literal_on_its_one_element() {
     let source = format!(
@@ -16932,8 +16942,22 @@ endmodule
         "proven",
         "{output}"
     );
-    for claim in ["big-inf", "eq-inf", "id-lit", "gidx", "grhs", "gctor"] {
+    for claim in ["big-inf", "eq-inf", "id-lit"] {
         assert_undecided(&verdicts, claim, &output);
+    }
+    for claim in ["gidx", "grhs", "gctor"] {
+        assert_eq!(
+            claim_verdict(&verdicts, claim, &output),
+            "proven",
+            "{claim}: {output}"
+        );
+        assert!(
+            output.contains(&format!(
+                "the proof of claim LIT-SPEC.{claim} took the reading overflow-to-infinity of \
+                 the open parameter float-literal-above-range"
+            )),
+            "{claim}: {output}"
+        );
     }
 }
 

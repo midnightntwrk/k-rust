@@ -1,0 +1,31 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c831-kdfloat8-range-one-value.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort F declared with hook{}("FLOAT.Float"); constants go and c of two arguments; the
+#   one-value axioms of go and of every c-term; the apart axiom; and the one rewrite axiom
+#   go => c(1.0e39f, -1.0e309), each literal a \dv of F. No name is read (kk:t405-hook-attribute
+#   [ruling.kore] (1) to (3)).
+#   The literals. 1.0e39f is 10^39 in binary32 and -1.0e309 is -10^309 in binary64 (domains.md:1478-1490;
+#   kk:t90-float-literal-forms (2)), each of both of t90's literal forms. Each magnitude is above its
+#   format's overflow threshold T (binary32's T = 2^128 - 2^103, about 3.4 * 10^38; binary64's
+#   T = 2^1024 - 2^970, about 1.8 * 10^308): t90's point out-of-range-literal (3), which the registry
+#   decides rest (parameter float-literal-above-range, the threshold where IEEE 754 overflows, T at both
+#   formats). The reading rest's value is some: the literal sentence rounds each literal to a value of
+#   its format (1481-1483), so in each interpretation it names one datum of the format, and the text
+#   names none. Each \dv is one element (rule t90-out-of-range-one-value), held as written: kore.k writes
+#   no datum for it. c's one-value axiom gives the c-term one value and nothing applies to c-terms, so
+#   the end is {c(1.0e39f, -1.0e309)}.
+#   What this control tells. A reader that does not take such a literal for one element (the probe
+#   t90-out-of-range-one-value-unread, the literal's ticket as before KDFLOAT8) answers
+#   KK-WAVE0-S2-FLOAT-RANGE at the c-term's arguments.
+
+[inputs]
+DEF = { "$file" = "c831-kdfloat8-range-one-value.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C831-KDFLOAT8-RANGE-ONE-VALUE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1.0e39f\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-1.0e309\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))" } }]
