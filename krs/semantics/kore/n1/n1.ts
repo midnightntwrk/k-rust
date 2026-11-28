@@ -26,15 +26,21 @@
 //     <root>/<pin>/<key>/definition.kore;
 //   - native/kompiled.toml's current kore-k row (native kore.k, N3's text), read by n3.ts;
 //   - n1/ROWS.toml, the hand rows; the entry directories cases/* and texts/*, by file name, and
-//     each entry.toml's claims (below).
+//     each entry.toml's claims (below);
+//   - for the corpus columns (README.md, "The corpus columns"): native/FLOW.toml's program
+//     patterns and expectation waivers, native/kink.lock's [compare] programs,
+//     native/READINGS-BASELINE.toml, each entry.toml's rests_on, [ruling.kore] end and [[reading]],
+//     each control's and malformed program's end.toml and text, and each entry's evidence.json.
 //
 // Two ties (README.md, "Ties"). A row is ruled by an entry that names it: [rules].hook, .grammar,
 // .validity, .attribute or .sort, or [ruling].hook, each a list of strings spelled as the row's key
 // is (../SCHEMA.md, "What an entry rules"), joined by whole-value equality; ROWS.toml holds no tie.
 // Only a ruled tie covers a row. A row is exercised by an entry whose own text holds
 // the construct (a computed fact below); that moves no coverage, and checks the claims: a claim
-// an entry with a text does not exercise is listed. Of entry.toml only those string lists are
-// read: no prose, no K and no KORE field.
+// an entry with a text does not exercise is listed. For the ties, of entry.toml only those
+// string lists are read: no prose, no K and no KORE field. The corpus columns read an end's key
+// and its ids, `rests_on`, whether [[reading]] is present, and the full ids a control's
+// `argument` holds (whole-string matches of `kk:<id>`, never a reading of the prose).
 //
 // An entry's text. A kompiled entry's sentences are those of its main module (the last) that
 //   (1) carry no Source attribute, or one whose string is a member of no builtin compile's set of
@@ -451,9 +457,9 @@ function generate(b: Native): Obj {
     const state = handState !== undefined && tied.length > 0 ? handState : 'open'
     return {
       ...r, cases, texts, state,
+      // The other columns are joined below, once the programs are read ("The corpus columns").
       done: {
         ruled: tied.length > 0 ? `ruled by ${tied.length} entries (${cases} cases, ${texts} texts)` : 'no entry',
-        mutations: 'unknown', kcore: 'unknown', compare: 'unknown',
       },
     }
   }
@@ -597,6 +603,187 @@ function generate(b: Native): Obj {
     if (e.facts !== null && !uncomputed.has(id) && !ledgerRow.get(id)!.exercisedBy.includes(e.id)) claimsNotExercised.push({ entry: e.id, field: f, name: n, row: id })
   }
 
+  // The corpus columns (README.md, "The corpus columns"): per row, its cases, kore.k's answer on
+  // them, its entries' mutants and the reference implementations' recorded answers, joined from
+  // committed outputs by whole-value equality. No KORE or K is read here but through the binding
+  // (a program's text, for what it exercises); an answer is classified by the key of its end
+  // (end.toml, [ruling.kore].end), never by its K text.
+  //
+  // The programs: kink's program list (native/FLOW.toml), the strict document of each.
+  //   - texts/<id>/kore-k.toml and cases/<id>/kore-k.toml: the entry's own; it cites the entry,
+  //     and a case also each id of its `rests_on`; its text is the entry's (its census facts).
+  //   - malformed/<n>/kore-k.toml: it cites the full ids its end.toml's end names; its text is <n>.kore.
+  //   - native/controls/<c>/kore-k.toml: it cites each entry whose full id `kk:<id>` its end.toml's
+  //     `argument` holds as a whole id (the next character none of an id's), and the ids its strict
+  //     end names; its text is <c>.kore.
+  // A row's cases: the programs that cite an entry ruling the row and whose text holds the row's
+  // construct by the census's facts. A row no computed fact can exercise (`uncomputed`) takes the
+  // programs by citation alone, and its column says so.
+  type EntryToml = { rests_on?: Json; ruling?: { kore?: { end?: Json; default_end?: Json } }; reading?: Json[] }
+  type EndForm = { key: string; decided: boolean; ids: string[] }
+  type Program = { path: string; cites: Set<string>; facts: Facts | null; end: EndForm; entry?: Entry }
+  const entryById = new Map(entries.map(e => [e.id, e]))
+  const entryToml = new Map(entries.map(e => [e.id, readToml<EntryToml>(join(PACKAGE, e.dir, 'entry.toml'))]))
+  const END_KEYS = ['finals', 'nomodel', 'refused', 'open', 'unsupported']
+  /** An end's one key, whether a decision stands in it, and the full ids it names. */
+  const endForm = (end: Json | undefined, decided: boolean, where: string): EndForm => {
+    if (!isObj(end)) throw new Error(`${where}: no end table`)
+    const keys = Object.keys(end).filter(k => END_KEYS.includes(k))
+    if (keys.length !== 1) throw new Error(`${where}: end keys ${keys.join(', ') || 'none'}`)
+    const key = keys[0]
+    const ids = key === 'nomodel' || key === 'refused' || key === 'open' ? stringList(end[key], `${where} ${key}`) : []
+    return { key, decided, ids: ids.filter(i => i.startsWith('kk:')).map(i => i.slice(3)) }
+  }
+  const textProgram = (e: Entry, path: string, more: string[]): Program => {
+    const kore = entryToml.get(e.id)!.ruling?.kore ?? {}
+    return { path, cites: new Set([e.id, ...more]), facts: e.facts, end: endForm(kore.end, kore.default_end !== undefined, path), entry: e }
+  }
+  const handFacts = (file: string): Facts | null => {
+    let p: Parsed
+    try { p = parse(b, readFileSync(file, 'utf8')) } catch { return null }
+    const f = factsOf(p.located, hookTable(p.located))
+    for (const k of outerKeys(p.json)) f.attributeKeys.add(k)
+    if (f.attributeKeys.size > 0) f.structure.add('attributes')
+    f.structure.add('definition')
+    if (p.modules.length > 0) f.structure.add('module')
+    const v = p.definition.validity()
+    if (v !== null) {
+      const violation = JSON.parse(v) as Obj
+      f.validity = typeof violation.condition === 'string' ? violation.condition : null
+    }
+    return f
+  }
+  const ID_CHAR = new Set('abcdefghijklmnopqrstuvwxyz0123456789-')
+  /** The entries whose full id the prose holds whole. A citation is matched as a whole string. */
+  const citedIn = (prose: string): string[] => entries.filter(e => {
+    const id = `kk:${e.id}`
+    for (let at = prose.indexOf(id); at >= 0; at = prose.indexOf(id, at + 1)) {
+      if (!ID_CHAR.has(prose[at + id.length] ?? ' ')) return true
+    }
+    return false
+  }).map(e => e.id)
+  const programs: Program[] = []
+  const flow = readToml<{ program: { cases: string }[]; waiver?: { check: string; program: string }[] }>(join(PACKAGE, 'native', 'FLOW.toml'))
+  const patterns = new Set(flow.program.map(p => p.cases))
+  for (const want of ['texts/*/kore-k.toml', 'cases/*/kore-k.toml', 'malformed/*/kore-k.toml', 'native/controls/*/kore-k.toml']) {
+    if (!patterns.has(want)) throw new Error(`native/FLOW.toml: no program pattern ${want}`)
+  }
+  for (const e of entries) {
+    if (!existsSync(join(PACKAGE, e.dir, 'kore-k.toml'))) continue
+    const more = e.kind === 'case' ? stringList(entryToml.get(e.id)!.rests_on, `${e.dir} rests_on`).map(i => i.replace(/^kk:/, '')) : []
+    programs.push(textProgram(e, `${e.dir}/kore-k.toml`, more))
+  }
+  for (const n of readdirSync(join(PACKAGE, 'malformed')).sort()) {
+    const dir = join(PACKAGE, 'malformed', n)
+    if (!existsSync(join(dir, 'kore-k.toml'))) continue
+    const t = readToml<{ end: Json }>(join(dir, 'end.toml'))
+    const end = endForm(Array.isArray(t.end) ? t.end[0] : t.end, false, `malformed/${n}/end.toml`)
+    programs.push({ path: `malformed/${n}/kore-k.toml`, cites: new Set(end.ids), facts: handFacts(join(dir, `${n}.kore`)), end })
+  }
+  for (const c of readdirSync(join(PACKAGE, 'native', 'controls')).sort()) {
+    const dir = join(PACKAGE, 'native', 'controls', c)
+    if (!existsSync(join(dir, 'kore-k.toml'))) continue
+    const t = readToml<{ argument?: string; end: Json }>(join(dir, 'end.toml'))
+    const blocks = (Array.isArray(t.end) ? t.end : [t.end]).filter(isObj)
+    const strict = blocks.find(x => x.readings === undefined) ?? blocks[0]
+    const end = endForm(strict, strict?.defaults !== undefined, `native/controls/${c}/end.toml`)
+    programs.push({ path: `native/controls/${c}/kore-k.toml`, cites: new Set([...citedIn(t.argument ?? ''), ...end.ids]), facts: handFacts(join(dir, `${c}.kore`)), end })
+  }
+  for (const p of programs) for (const id of p.cites) if (!entryById.has(id)) p.cites.delete(id)
+
+  // kore.k's answer on a program. kink records a program's answers in native/kink.lock's [compare]
+  // rows (the reference leg's verdicts); a program with none has no recorded answer. Its
+  // expectation is the end its document states: `unsupported` is a ticket, and so is a program
+  // FLOW.toml's [[waiver]] check = "expectation" excuses (kore.k reaches a ticket there); `open`
+  // with no decided default in it (a control's `defaults`, an entry's `default_end`) is undecided.
+  const lock = readToml<{ compare?: { verdict?: { program?: string }[] } }>(join(PACKAGE, 'native', 'kink.lock'))
+  const recorded = new Set((lock.compare?.verdict ?? []).map(v => v.program).filter((p): p is string => typeof p === 'string'))
+  const waived = new Set((flow.waiver ?? []).filter(w => w.check === 'expectation').map(w => w.program))
+  const answerOf = (p: Program): 'ticket' | 'open' | 'no-record' | 'decided' =>
+    p.end.key === 'unsupported' || waived.has(p.path) ? 'ticket'
+      : p.end.key === 'open' && !p.end.decided ? 'open'
+        : !recorded.has(p.path) ? 'no-record' : 'decided'
+
+  // Mutants: an entry's reading ids and their status in native/READINGS-BASELINE.toml (written by
+  // tools/check.py --readings-baseline); a reading id kk:<entry>#<r> or kk:<entry>/<p>#<r> names
+  // its entry before its first `#` or `/`. An entry with no [[reading]] owes no mutant; one with
+  // readings the baseline does not hold has no record.
+  const COVERED = new Set(['covered-by-default', 'covered-by-mutant', 'covered-with-recorded', 'recorded-no-mutation', 'equivalent', 'distinguishing-control'])
+  const baseline = readToml<{ reading: Record<string, { status: string }> }>(join(PACKAGE, 'native', 'READINGS-BASELINE.toml'))
+  const readingsOf = new Map<string, { id: string; status: string }[]>()
+  for (const [id, v] of Object.entries(baseline.reading)) {
+    const rest = id.slice(3)
+    const cut = Math.min(...['#', '/'].map(ch => rest.indexOf(ch)).filter(i => i >= 0))
+    const entry = rest.slice(0, cut)
+    readingsOf.set(entry, [...(readingsOf.get(entry) ?? []), { id, status: v.status }])
+  }
+
+  // The reference implementations: an entry's evidence.json `implementations.haskell` and `.llvm`
+  // rows with `finals` (tools/case.py). Recorded only: whether they agree with the ruling is
+  // tools/check.py's per-case standing, which it prints and does not write.
+  const referenceOf = new Map(entries.map(e => {
+    const file = join(PACKAGE, e.dir, 'evidence.json')
+    const impl = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Obj).implementations : undefined
+    const has = (k: string) => isObj(impl) && isObj(impl[k]) && Array.isArray(impl[k].finals)
+    return [e.id, { haskell: has('haskell'), llvm: has('llvm') }]
+  }))
+
+  const handById = new Map(hand.row.map(r => [r.id, r]))
+  /** Whether facts hold a row's construct; null where no computed fact can (`uncomputed`). */
+  const holds = (r: Ledger): ((f: Facts) => boolean) | null => {
+    if (uncomputed.has(r.id)) return null
+    if (r.group === 'grammar' || r.group === 'validity') { const h = handById.get(r.id)!; return f => exercisedOf(h, { facts: f } as Entry) }
+    if (r.group === 'attribute-key') return f => f.attributeKeys.has(r.id.slice(2))
+    const hook = r.group === 'hook' ? r.construct : (r.detail as Obj).hook as string
+    return f => f.hooksDeclared.has(hook) || f.hooksApplied.has(hook)
+  }
+  for (const r of ledger) {
+    const ex = holds(r)
+    const cases = programs.filter(p => r.entries.some(id => p.cites.has(id)) && (ex === null || (p.facts !== null && ex(p.facts))))
+    const answers: Record<string, string[]> = { decided: [], ticket: [], open: [], 'no-record': [] }
+    for (const p of cases) answers[answerOf(p)].push(p.path)
+    const owed = r.entries.filter(id => (entryToml.get(id)!.reading ?? []).length > 0)
+    const ids = owed.flatMap(id => readingsOf.get(id) ?? [])
+    const noRecord = owed.filter(id => !readingsOf.has(id))
+    const uncovered = ids.filter(x => !COVERED.has(x.status)).map(x => x.id)
+    const withRef = (k: 'haskell' | 'llvm') => cases.filter(p => p.entry !== undefined && referenceOf.get(p.entry.id)![k]).map(p => p.path)
+    Object.assign(r.done, {
+      case: { programs: cases.map(p => p.path), byCitationOnly: ex === null },
+      koreK: answers,
+      mutants: {
+        state: r.entries.length === 0 ? 'no entry' : owed.length === 0 ? 'none owed' : uncovered.length > 0 ? 'uncovered' : noRecord.length > 0 ? 'no record' : 'covered',
+        readings: ids.length, uncovered, noRecord,
+      },
+      reference: { haskell: withRef('haskell'), llvm: withRef('llvm') },
+    })
+  }
+  const tally = (xs: string[]) => {
+    const m: Record<string, number> = {}
+    for (const x of xs) m[x] = (m[x] ?? 0) + 1
+    return m
+  }
+  const col = (f: (d: Obj) => boolean) => ledger.filter(r => r.entries.length > 0 && f(r.done)).length
+  const listed = (d: Obj, k: string, s: string) => ((d[k] as Obj)[s] as string[]).length > 0
+  const columns = {
+    ruled: ledger.length - ledger.filter(r => r.entries.length === 0).length,
+    case: col(d => listed(d, 'case', 'programs')),
+    caseByCitationOnly: col(d => listed(d, 'case', 'programs') && (d.case as Obj).byCitationOnly === true),
+    koreKDecided: col(d => listed(d, 'koreK', 'decided')),
+    koreKTicketOnly: col(d => !listed(d, 'koreK', 'decided') && listed(d, 'koreK', 'ticket')),
+    koreKNoRecordOnly: col(d => !listed(d, 'koreK', 'decided') && !listed(d, 'koreK', 'ticket') && listed(d, 'koreK', 'no-record')),
+    mutants: tally(ledger.filter(r => r.entries.length > 0).map(r => String((r.done.mutants as Obj).state))),
+    referenceHaskell: col(d => listed(d, 'reference', 'haskell')),
+    referenceLlvm: col(d => listed(d, 'reference', 'llvm')),
+    complete: col(d => listed(d, 'koreK', 'decided') && ['none owed', 'covered'].includes(String((d.mutants as Obj).state)) && listed(d, 'reference', 'haskell') && listed(d, 'reference', 'llvm')),
+  }
+  const programCounts = {
+    programs: programs.length,
+    citing: programs.filter(p => p.cites.size > 0).length,
+    citingNothing: programs.filter(p => p.cites.size === 0).map(p => p.path),
+    unparsed: programs.filter(p => p.facts === null).map(p => p.path),
+    answers: tally(programs.map(answerOf)),
+  }
+
   // The uncovered list.
   const decodedNames = new Set(attributeRows.map(r => r.decoded).filter((n): n is string => typeof n === 'string'))
   const manualMissing = [...hand.manual.attributes, ...hand.manual.internal].filter(n => !decodedNames.has(n))
@@ -613,7 +800,7 @@ function generate(b: Native): Obj {
     return m
   }
   return {
-    n1: 'the universe ledger, slice 2 (partial): grammar, validity, attribute-key, hook and declaration rows, hook families and dispatch from the binding\'s hookParts, ruled ties from the entries\' claims and exercised ties from the census, and the uncovered list; the comparison with HOOK-PLAN section 2 pending (n1/README.md)',
+    n1: 'the universe ledger, slice 2 (partial): grammar, validity, attribute-key, hook and declaration rows, hook families and dispatch from the binding\'s hookParts, ruled ties from the entries\' claims and exercised ties from the census, the corpus columns (case, kore.k\'s answer, mutants, reference answers), and the uncovered list; the comparison with HOOK-PLAN section 2 pending (n1/README.md)',
     source: {
       pin: manifest.pin,
       universe: { pin: n1Table.pin, key: universeRow.key, definition_kore_sha256: universeRow.definition_kore_sha256 },
@@ -665,6 +852,8 @@ function generate(b: Native): Obj {
       },
       sortDeclarations: { sorts: sortDeclarations.length, hooked: sortDeclarations.filter(s => s.hook !== undefined).length },
       censusHooksWithNoRow: censusHooksWithNoRow.length,
+      columns,
+      programs: { programs: programCounts.programs, citing: programCounts.citing, citingNothing: programCounts.citingNothing.length, unparsed: programCounts.unparsed.length, answers: programCounts.answers },
     },
     uncovered: {
       rowsNotRuled: rowsNotRuled.map(r => r.id),
@@ -675,6 +864,8 @@ function generate(b: Native): Obj {
       manualAttributesInNoText: manualMissing,
       notSeparated,
       censusHooksWithNoRow,
+      programsCitingNothing: programCounts.citingNothing,
+      programsUnparsed: programCounts.unparsed,
     },
     rows: ledger as unknown as Json,
     attributeKeys: attributeRows,
