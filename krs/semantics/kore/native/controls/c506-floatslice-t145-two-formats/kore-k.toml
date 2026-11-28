@@ -1,0 +1,28 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c506-floatslice-t145-two-formats.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort F declared with hook{}("FLOAT.Float"); add declared with hook{}("FLOAT.add"), a
+#   function and not total, at the sorts K's text declares +Float (domains.md:1569); constants go and c
+#   of one argument; the one-value axioms of go and of every c-term; the apart axiom; and the one
+#   rewrite axiom go => c(add(1.0f, 1.0)), each literal a \dv of F. No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   1.0f is binary32's 1 and 1.0 binary64's (1484-1486): the operands have two formats.
+#   kk:t145-float-arith-two-formats: no sentence names the format of such a result, nor says there is
+#   none. The registry decides the point (parameter float-arith-mixed-formats, default some-value): the
+#   application has a value, of a format the text does not name. That is a datum no sentence names,
+#   which kore.k does not carry, so the run answers unsupported(KK-WAVE0-S2-FLOAT-UNNAMED) (rule
+#   t145-mixed-formats-some-value).
+#   What this control tells. Under no-value (mutation t145-no-value-taken) the right side has no value
+#   and the end is {}; under rest (mutation t145-rest-taken) the application stays a residual,
+#   c(add(1.0f, 1.0)) as written.
+
+[inputs]
+DEF = { "$file" = "c506-floatslice-t145-two-formats.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C506-FLOATSLICE-T145-TWO-FORMATS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-UNNAMED\\\"\",\"String\"))" } }]

@@ -1,0 +1,24 @@
+# The end the native kore.k must give the control c506-floatslice-t145-two-formats (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C506-FLOATSLICE-T145-TWO-FORMATS"
+argument = '''
+The text: a sort F declared with hook{}("FLOAT.Float"); add declared with hook{}("FLOAT.add"), a
+function and not total, at the sorts K's text declares +Float (domains.md:1569); constants go and c
+of one argument; the one-value axioms of go and of every c-term; the apart axiom; and the one
+rewrite axiom go => c(add(1.0f, 1.0)), each literal a \dv of F. No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+1.0f is binary32's 1 and 1.0 binary64's (1484-1486): the operands have two formats.
+kk:t145-float-arith-two-formats: no sentence names the format of such a result, nor says there is
+none. The registry decides the point (parameter float-arith-mixed-formats, default some-value): the
+application has a value, of a format the text does not name. That is a datum no sentence names,
+which kore.k does not carry, so the run answers unsupported(KK-WAVE0-S2-FLOAT-UNNAMED) (rule
+t145-mixed-formats-some-value).
+What this control tells. Under no-value (mutation t145-no-value-taken) the right side has no value
+and the end is {}; under rest (mutation t145-rest-taken) the application stays a residual,
+c(add(1.0f, 1.0)) as written.
+'''
+
+[[end]]
+unsupported = "KK-WAVE0-S2-FLOAT-UNNAMED"

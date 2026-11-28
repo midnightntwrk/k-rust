@@ -368,8 +368,9 @@ reading = "kk:t143-float-special-operands/abs-zero#abs-positive-zero"
 labels = ["KORE-NATIVE.t143-abs-positive-zero"]
 
 # FLOATSLICE, increment 1: --Float at a zero other than binary64's positive zero is the zero of the
-# other sign (kore.k, FLOATSLICE, fNeg). No control reaches a value through it yet: its value at a
-# positive zero is a negative zero, which kore.k writes in no term (KK-WAVE0-S2-FLOAT-NEG-ZERO).
+# other sign (kore.k, FLOATSLICE, fNeg). Alternatives: neg-keeps-zero,
+# t143-neg-zero-neg-keeps-zero-taken; rest, t143-neg-zero-rest-taken; both killed by
+# native/controls/c512-floatslice-t143-neg-zero (FLOAT5: the negative zero is read and written).
 [[default]]
 entry = "kk:t143-float-special-operands"
 parameter = "float-neg-zero"
@@ -386,6 +387,59 @@ entry = "kk:t142-float-inexact-rounding"
 parameter = "float-inexact-conversion"
 reading = "kk:t142-float-inexact-rounding#nearest-even"
 labels = ["KORE-NATIVE.t142-inexact-conversion-nearest-even"]
+
+# FLOAT5 (kore.k, FLOATSLICE, fArithCls): +Float, -Float, *Float and /Float at an exact result that
+# is no datum of the format are the host's, nearest with ties to even (overflow and underflow of the
+# exact result's sign), a departure on an implementation's alternative (the entry's [[note]]).
+# Alternative: the text's rest, t140-rest-taken (the residual), killed by
+# native/controls/c505-floatslice-t140-inexact-sum.
+[[default]]
+entry = "kk:t140-float-ieee-references"
+parameter = "float-inexact-arithmetic-rounding"
+reading = "kk:t140-float-ieee-references#nearest-even"
+labels = ["KORE-NATIVE.t140-inexact-arithmetic-rounding"]
+
+# FLOAT5 (kore.k, FLOATSLICE, fArithFmt): the four operations at operands of two formats have a value
+# of a format the text does not name, which kore.k does not carry (KK-WAVE0-S2-FLOAT-UNNAMED).
+# Alternatives: no-value, t145-no-value-taken; rest, t145-rest-taken; both killed by
+# native/controls/c506-floatslice-t145-two-formats.
+[[default]]
+entry = "kk:t145-float-arith-two-formats"
+parameter = "float-arith-mixed-formats"
+reading = "kk:t145-float-arith-two-formats#some-value"
+labels = ["KORE-NATIVE.t145-mixed-formats-some-value"]
+
+# FLOAT5 (kore.k, FLOATSLICE, fArithBy): /Float at a zero divisor is some value or none per
+# interpretation, the residual. Alternatives: signed-limits, t143-zero-divisor-signed-limits-taken;
+# nan-and-negative-zero, t143-zero-divisor-nan-and-negative-zero-taken; both killed by
+# native/controls/c507-floatslice-t143-zero-divisor.
+[[default]]
+entry = "kk:t143-float-special-operands"
+parameter = "float-zero-divisor"
+point = "zero-divisor"
+reading = "kk:t143-float-special-operands/zero-divisor#rest"
+labels = ["KORE-NATIVE.t143-zero-divisor-rest"]
+
+# FLOAT5 (kore.k, FLOATSLICE, fArithZero): an exact zero result but binary64's 0.0 -Float 0.0 is one
+# datum of value 0, none named, which kore.k does not carry (KK-WAVE0-S2-FLOAT-UNNAMED). Alternatives:
+# signed-limits, t143-zero-result-sign-signed-limits-taken; nan-and-negative-zero,
+# t143-zero-result-sign-nan-and-negative-zero-taken; both killed by
+# native/controls/c508-floatslice-t143-zero-result-sign.
+[[default]]
+entry = "kk:t143-float-special-operands"
+parameter = "float-zero-result-sign"
+point = "zero-result-sign"
+reading = "kk:t143-float-special-operands/zero-result-sign#rest"
+labels = ["KORE-NATIVE.t143-zero-result-sign-rest"]
+
+# FLOAT5 (kore.k, FLOATSLICE, fZeroLit): a Float literal of value 0 names the zero of its written
+# sign, -0.0 the negative zero, which the writer spells -0.0pNxM. Alternative: rest, t290-rest-taken,
+# killed by native/controls/c511-floatslice-t290-written-sign.
+[[default]]
+entry = "kk:t290-float-literal-neg-zero"
+parameter = "float-zero-literal-sign"
+reading = "kk:t290-float-literal-neg-zero#written-sign"
+labels = ["KORE-NATIVE.t290-written-sign"]
 
 # FLOAT4 (kore.k, FLOATSLICE, fNoPoint and fPointFrac): t90's point literal-forms by its policy
 # either-form-value: productions at a mantissa with no decimal point (1e3 is 1000), prose-form at a

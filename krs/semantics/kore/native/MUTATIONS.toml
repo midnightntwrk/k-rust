@@ -1563,7 +1563,7 @@ misunderstanding = "kk:t445-bytes2int-empty's point (Bytes2Int of .Bytes) is rea
 
 [[mutation]]
 id = "t143-abs-zero-rest-taken"
-misunderstanding = "kk:t143-float-special-operands's point abs-zero is taken at its reading rest: absFloat at a zero is some datum of the operand's format that no sentence names, which kore.k does not carry (KK-WAVE0-S2-FLOAT-UNNAMED), against the registry's decided default (parameter float-abs-zero, default abs-positive-zero). The edit is at the rule t143-abs-positive-zero (kore.k, FLOATSLICE). native/controls/c321-floatslice-t143-abs-zero kills it: under the default abs(0.0) and abs(0.0p24x8) are their formats' positive zeros and the end is a c-term; taken, KK-WAVE0-S2-FLOAT-UNNAMED. The point's other reading, keeps-zero, parts from the default at a negative zero only, which kore.k reads from no literal and carries in no term, so no control kills it yet"
+misunderstanding = "kk:t143-float-special-operands's point abs-zero is taken at its reading rest: absFloat at a zero is some datum of the operand's format that no sentence names, which kore.k does not carry (KK-WAVE0-S2-FLOAT-UNNAMED), against the registry's decided default (parameter float-abs-zero, default abs-positive-zero). The edit is at the rule t143-abs-positive-zero (kore.k, FLOATSLICE). native/controls/c321-floatslice-t143-abs-zero kills it: under the default abs(0.0) and abs(0.0p24x8) are their formats' positive zeros and the end is a c-term; taken, KK-WAVE0-S2-FLOAT-UNNAMED. The point's other reading, keeps-zero, parts from the default at a negative zero only: mutation t143-abs-zero-keeps-zero-taken, killed by c512-floatslice-t143-neg-zero"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t143-abs-positive-zero]: fAbsBy(true, F) => hPosZero(precisionFloat(F), exponentBitsFloat(F))'''
@@ -1640,6 +1640,110 @@ misunderstanding = "A Float literal whose rational is below half its format's le
   file = "kore.k"
   find = '''rule fClassBelow(true, _, _, _, _) => fcZero'''
   replace = '''rule fClassBelow(true, _, _, _, _) => fcRange'''
+
+[[mutation]]
+id = "t140-rest-taken"
+misunderstanding = "kk:t140-float-ieee-references's point inexact-arithmetic-rounding is read by its text column rest: +Float, -Float, *Float and /Float at an exact result that is no datum of the format are some Float or none per interpretation, so the application stays a residual of unknown definedness, against the registry's decided departure (parameter float-inexact-arithmetic-rounding, default nearest-even, an implementation's alternative, the entry's [[note]]). The edit is at the rule t140-inexact-arithmetic-rounding (kore.k, FLOATSLICE, fArithCls). native/controls/c505-floatslice-t140-inexact-sum kills it: 0.1 +Float 0.2 is the even neighbour of a tie, 0.3000000000000000444089209850062616169452667236328125 in binary64, under the default; taken, the residual add(0.1, 0.2)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t140-inexact-arithmetic-rounding]: fArithCls(C, Op, X, Y) => hFloat(fHost(Op, X, Y)) requires C =/=K fcExact'''
+  replace = '''rule [t140-inexact-arithmetic-rounding]: fArithCls(C, _, _, _) => hRest requires C =/=K fcExact'''
+
+[[mutation]]
+id = "t145-no-value-taken"
+misunderstanding = "kk:t145-float-arith-two-formats's reading no-value is taken: +Float, -Float, *Float and /Float at operands of two formats have no value, against the registry's decided default some-value (parameter float-arith-mixed-formats: a value of a format the text does not name). The edit is at the rule t145-mixed-formats-some-value (kore.k, FLOATSLICE, fArithFmt). native/controls/c506-floatslice-t145-two-formats kills it: 1.0f +Float 1.0 answers KK-WAVE0-S2-FLOAT-UNNAMED under the default; taken, the right side has no value and the end is {}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t145-mixed-formats-some-value]: fArithFmt(false, _, _, _) => hTicket(ticketFloatUnnamed())'''
+  replace = '''rule [t145-mixed-formats-some-value]: fArithFmt(false, _, _, _) => hNoValue'''
+
+[[mutation]]
+id = "t145-rest-taken"
+misunderstanding = "kk:t145-float-arith-two-formats's reading rest is taken: at operands of two formats each interpretation gives +Float, -Float, *Float and /Float some Float or none, so the application stays a residual of unknown definedness, against the registry's decided default some-value (parameter float-arith-mixed-formats). The edit is at the rule t145-mixed-formats-some-value (kore.k, FLOATSLICE, fArithFmt). native/controls/c506-floatslice-t145-two-formats kills it: KK-WAVE0-S2-FLOAT-UNNAMED under the default; taken, the residual c(add(1.0f, 1.0))"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t145-mixed-formats-some-value]: fArithFmt(false, _, _, _) => hTicket(ticketFloatUnnamed())'''
+  replace = '''rule [t145-mixed-formats-some-value]: fArithFmt(false, _, _, _) => hRest'''
+
+[[mutation]]
+id = "t143-zero-divisor-signed-limits-taken"
+misunderstanding = "kk:t143-float-special-operands's reading signed-limits is taken at its point zero-divisor: /Float at a zero divisor is the infinity of the quotient's sign, against the registry's decided default rest (parameter float-zero-divisor: some value or none per interpretation). The edit is at the rule t143-zero-divisor-rest (kore.k, FLOATSLICE, fArithBy); kore.k writes no infinity, so the taken reading answers its ticket. native/controls/c507-floatslice-t143-zero-divisor kills it: 1.0 /Float 0.0 is the residual c(div(1.0, 0.0)) under the default; taken, KK-WAVE0-S2-FLOAT-INFINITY"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t143-zero-divisor-rest]: fArithBy(true, _, _, _) => hRest'''
+  replace = '''rule [t143-zero-divisor-rest]: fArithBy(true, _, _, _) => hTicket(ticketFloatInfinity())'''
+
+[[mutation]]
+id = "t143-zero-divisor-nan-and-negative-zero-taken"
+misunderstanding = "kk:t143-float-special-operands's reading nan-and-negative-zero is taken at its point zero-divisor: /Float at a zero divisor is NaN, against the registry's decided default rest (parameter float-zero-divisor). The edit is at the rule t143-zero-divisor-rest (kore.k, FLOATSLICE, fArithBy); kore.k writes no NaN, so the taken reading answers its ticket. native/controls/c507-floatslice-t143-zero-divisor kills it: the residual c(div(1.0, 0.0)) under the default; taken, KK-WAVE0-S2-FLOAT-NAN"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t143-zero-divisor-rest]: fArithBy(true, _, _, _) => hRest'''
+  replace = '''rule [t143-zero-divisor-rest]: fArithBy(true, _, _, _) => hTicket(ticketFloatNaN())'''
+
+[[mutation]]
+id = "t143-zero-result-sign-signed-limits-taken"
+misunderstanding = "kk:t143-float-special-operands's reading signed-limits is taken at its point zero-result-sign: an exact zero result of +Float, -Float, *Float or /Float is the positive zero of the format, against the registry's decided default rest (parameter float-zero-result-sign: one datum of value 0, none named). The edit is at the rule t143-zero-result-sign-rest (kore.k, FLOATSLICE, fArithZero). native/controls/c508-floatslice-t143-zero-result-sign kills it: 1.0 -Float 1.0 and 0.0f *Float 2.0f answer KK-WAVE0-S2-FLOAT-UNNAMED under the default; taken, c(0.0p53x11, 0.0p24x8)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t143-zero-result-sign-rest]: fArithZero(false, _, _) => hTicket(ticketFloatUnnamed())'''
+  replace = '''rule [t143-zero-result-sign-rest]: fArithZero(false, N, M) => hPosZero(N, M)'''
+
+[[mutation]]
+id = "t143-zero-result-sign-nan-and-negative-zero-taken"
+misunderstanding = "kk:t143-float-special-operands's reading nan-and-negative-zero is taken at its point zero-result-sign: an exact zero result of +Float, -Float, *Float or /Float is the negative zero of the format, against the registry's decided default rest (parameter float-zero-result-sign). The edit is at the rule t143-zero-result-sign-rest (kore.k, FLOATSLICE, fArithZero). native/controls/c508-floatslice-t143-zero-result-sign kills it: KK-WAVE0-S2-FLOAT-UNNAMED under the default; taken, c(-0.0p53x11, -0.0p24x8)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t143-zero-result-sign-rest]: fArithZero(false, _, _) => hTicket(ticketFloatUnnamed())'''
+  replace = '''rule [t143-zero-result-sign-rest]: fArithZero(false, N, M) => hFloat(--Float Int2Float(0, N, M))'''
+
+[[mutation]]
+id = "float-zero-difference-example-unread"
+misunderstanding = "The stated instance 0.0 -Float 0.0 at binary64 (domains.md:1553: positive zero) is not read, and kk:t143-float-special-operands's point zero-result-sign is taken there too, against the entry's 'What is stated': an example states its own instance (kk:t140-float-ieee-references (5)). The edit is at fArithZero's rule for that instance (kore.k, FLOATSLICE). native/controls/c509-floatslice-zero-difference-stated kills it: c(0.0p53x11) as stated; unread, KK-WAVE0-S2-FLOAT-UNNAMED"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fArithZero(true, N, M) => hPosZero(N, M)'''
+  replace = '''rule fArithZero(true, _, _) => hTicket(ticketFloatUnnamed())'''
+
+[[mutation]]
+id = "t290-rest-taken"
+misunderstanding = "kk:t290-float-literal-neg-zero's reading rest is taken: a Float literal of value 0 (a zero literal, or one nearer 0 than any datum) names one of its format's two zeros, the text not saying which, a datum kore.k does not carry (KK-WAVE0-S2-FLOAT-UNNAMED), against the registry's decided written-sign (parameter float-zero-literal-sign). The edit is at the rule t290-written-sign (kore.k, FLOATSLICE, fZeroLit). native/controls/c511-floatslice-t290-written-sign kills it: {d(-0.0p53x11, true)} under the default; taken, KK-WAVE0-S2-FLOAT-UNNAMED"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t290-written-sign]: fZeroLit(Neg, N, M) => fVal(#if Neg #then --Float Int2Float(0, N, M) #else Int2Float(0, N, M) #fi)'''
+  replace = '''rule [t290-written-sign]: fZeroLit(_, _, _) => fSome(ticketFloatUnnamed())'''
+
+[[mutation]]
+id = "float-match-zero-sign-unread"
+misunderstanding = "Two Float literals are matched as one element by ==Float alone, so the two zeros of a format are one datum, against kk:t290-float-literal-neg-zero (4): the format has two data of value 0, which the text tells apart (a sign bit, signFloat, 1532-1536), and under the decided written-sign -0.0 and 0.0 name the two; literals of different data are apart (kk:t405-hook-attribute [ruling.kore] (3)). The edit is at fSame (kore.k, FLOATSLICE). native/controls/c511-floatslice-t290-written-sign kills it: d(-0.0, true) does not meet d(0.0, X) and the end is {d(-0.0p53x11, true)}; unread, it steps to e"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''andBool signFloat(A) ==Bool signFloat(B)'''
+  replace = '''andBool true'''
+
+[[mutation]]
+id = "t143-neg-zero-neg-keeps-zero-taken"
+misunderstanding = "kk:t143-float-special-operands's reading neg-keeps-zero is taken at its point neg-zero: --Float at a zero other than binary64's positive zero gives the zero back, against the registry's decided default neg-flip-zero (parameter float-neg-zero). The edit is at the rule t143-neg-flip-zero (kore.k, FLOATSLICE, fNegBy). native/controls/c512-floatslice-t143-neg-zero kills it: neg(0.0f) is -0.0p24x8 and neg(-0.0) 0.0p53x11 under the default; taken, 0.0p24x8 and -0.0p53x11"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t143-neg-flip-zero]: fNegBy(true, false, F) => hFloat(--Float F)'''
+  replace = '''rule [t143-neg-flip-zero]: fNegBy(true, false, F) => hFloat(F)'''
+
+[[mutation]]
+id = "t143-neg-zero-rest-taken"
+misunderstanding = "kk:t143-float-special-operands's point neg-zero is taken at its reading rest: --Float at a zero other than binary64's positive zero is some zero no sentence names, which kore.k does not carry (KK-WAVE0-S2-FLOAT-UNNAMED), against the registry's decided default neg-flip-zero (parameter float-neg-zero). The edit is at the rule t143-neg-flip-zero (kore.k, FLOATSLICE, fNegBy). native/controls/c512-floatslice-t143-neg-zero kills it: a c-term under the default; taken, KK-WAVE0-S2-FLOAT-UNNAMED"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t143-neg-flip-zero]: fNegBy(true, false, F) => hFloat(--Float F)'''
+  replace = '''rule [t143-neg-flip-zero]: fNegBy(true, false, _) => hTicket(ticketFloatUnnamed())'''
+
+[[mutation]]
+id = "t143-abs-zero-keeps-zero-taken"
+misunderstanding = "kk:t143-float-special-operands's reading keeps-zero is taken at its point abs-zero: absFloat gives each zero back, a zero not being below 0, against the registry's decided default abs-positive-zero (parameter float-abs-zero). The edit is at the rule t143-abs-positive-zero (kore.k, FLOATSLICE, fAbsBy). native/controls/c512-floatslice-t143-neg-zero kills it: abs(-0.0f) is 0.0p24x8 under the default; taken, -0.0p24x8"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t143-abs-positive-zero]: fAbsBy(true, F) => hPosZero(precisionFloat(F), exponentBitsFloat(F))'''
+  replace = '''rule [t143-abs-positive-zero]: fAbsBy(true, F) => hFloat(F)'''
 
 [[mutation]]
 id = "t440-unconstrained-taken"
