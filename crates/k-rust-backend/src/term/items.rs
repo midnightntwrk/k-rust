@@ -726,6 +726,7 @@ pub(crate) struct ItemSummary {
     macro_or_alias: Any,
     hookless_literal: Any,
     hookless_key: Any,
+    reading_pair_key: Any,
     reading_float: Any,
     rigidity_reading: Any,
     k_cells: Saturating<2>,
@@ -757,6 +758,7 @@ impl ItemSummary {
                 .iter()
                 .any(|term| term.attributes().holds_hookless_literal())),
             hookless_key: Any(key.holds_hookless_literal()),
+            reading_pair_key: Any(key.holds_reading_pair_value()),
             reading_float: Any(terms
                 .iter()
                 .any(|term| term.attributes().holds_reading_float())),
@@ -814,6 +816,14 @@ impl ItemSummary {
         self.hookless_key.0
     }
 
+    /// Whether some item's key holds a domain value whose separation from another of a different
+    /// text rests on a reading (`Term::holds_reading_pair_value`): two keys that differ there
+    /// are apart only through the pair-level route (`head::ReadingPair`), so a step that
+    /// separates keys by their texts asks it pair by pair.
+    pub(crate) fn holds_reading_pair_key(&self) -> bool {
+        self.reading_pair_key.0
+    }
+
     /// Whether some item term holds a Float value whose identity rests on a reading
     /// ([`TermAttributes::holds_reading_float`](super::TermAttributes::holds_reading_float)).
     pub(crate) fn holds_reading_float(&self) -> bool {
@@ -845,6 +855,7 @@ impl Summary for ItemSummary {
             macro_or_alias: Any::identity(),
             hookless_literal: Any::identity(),
             hookless_key: Any::identity(),
+            reading_pair_key: Any::identity(),
             reading_float: Any::identity(),
             rigidity_reading: Any::identity(),
             k_cells: Saturating::identity(),
@@ -861,6 +872,7 @@ impl Summary for ItemSummary {
             macro_or_alias: self.macro_or_alias.combine(&right.macro_or_alias),
             hookless_literal: self.hookless_literal.combine(&right.hookless_literal),
             hookless_key: self.hookless_key.combine(&right.hookless_key),
+            reading_pair_key: self.reading_pair_key.combine(&right.reading_pair_key),
             reading_float: self.reading_float.combine(&right.reading_float),
             rigidity_reading: self.rigidity_reading.combine(&right.rigidity_reading),
             k_cells: self.k_cells.combine(&right.k_cells),

@@ -276,3 +276,164 @@ fn the_rule_index_keeps_a_rule_apart_from_the_subject_only_at_the_zero_sign() {
         );
     }
 }
+
+/// A map from `KItem` to `KItem`, `inKeys` (`MAP.in_keys`) and a constructor `doneM` over maps.
+const MAP_FIXTURE: &str = r#"[]
+module MAIN
+  sort SortKItem{} []
+  hooked-sort SortFloat{} [hook{}("FLOAT.Float"), hasDomainValues{}()]
+  hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  axiom{R} \exists{R}(Value:SortKItem{},
+      \equals{SortKItem{}, R}(Value:SortKItem{}, inj{SortFloat{}, SortKItem{}}(From:SortFloat{})))
+      [subsort{SortFloat{}, SortKItem{}}()]
+  axiom{R} \exists{R}(Value:SortKItem{},
+      \equals{SortKItem{}, R}(Value:SortKItem{}, inj{SortInt{}, SortKItem{}}(From:SortInt{})))
+      [subsort{SortInt{}, SortKItem{}}()]
+  hooked-sort SortMap{}
+    [hook{}("MAP.Map"), unit{}(Lbl'Stop'Map{}()), element{}(Lbl'UndsPipe'-'-GT-Unds'{}()),
+     concat{}(Lbl'Unds'Map'Unds'{}())]
+  hooked-symbol Lbl'Stop'Map{}() : SortMap{} [function{}(), total{}(), hook{}("MAP.unit")]
+  hooked-symbol Lbl'UndsPipe'-'-GT-Unds'{}(SortKItem{}, SortKItem{}) : SortMap{}
+    [function{}(), total{}(), hook{}("MAP.element")]
+  hooked-symbol Lbl'Unds'Map'Unds'{}(SortMap{}, SortMap{}) : SortMap{}
+    [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}()]
+  hooked-symbol inKeys{}(SortKItem{}, SortMap{}) : SortBool{}
+    [function{}(), total{}(), hook{}("MAP.in_keys")]
+  sort SortC{} []
+  symbol doneM{}(SortMap{}) : SortC{} [constructor{}()]
+endmodule []"#;
+
+fn map_definition() -> BackendDefinition {
+    let syntax = parse_definition(MAP_FIXTURE).expect("the zero-key map fixture parses");
+    BackendDefinition::internalize(&syntax, "MAIN").expect("the zero-key map fixture loads")
+}
+
+fn float_key(token: &str) -> String {
+    format!("inj{{SortFloat{{}}, SortKItem{{}}}}({})", float(token))
+}
+
+/// The map binding each of `keys` to a distinct `Int`, written as a concatenation of bindings.
+fn map_of(keys: &[&str]) -> String {
+    keys.iter()
+        .enumerate()
+        .map(|(index, key)| {
+            format!(
+                r#"Lbl'UndsPipe'-'-GT-Unds'{{}}({}, inj{{SortInt{{}}, SortKItem{{}}}}(\dv{{SortInt{{}}}}("{index}")))"#,
+                float_key(key)
+            )
+        })
+        .reduce(|left, right| format!("Lbl'Unds'Map'Unds'{{}}({left}, {right})"))
+        .unwrap_or_else(|| "Lbl'Stop'Map{}()".to_owned())
+}
+
+/// A map whose keys are `0.0` and `-0.0` is defined, two keys, only under `written-sign`: its
+/// definedness (`\ceil`) is `\top` in a default scope, recording the reading, and stays as
+/// written in a strict scope, which stops at the point, and in a withholding one, which takes
+/// nothing. So with four keys, where the keys are grouped by skeleton. A default-mode run keeps
+/// both keys and records the reading; a strict run keeps both keys under the condition that
+/// they differ, `\not(0.0 = -0.0)`, which holds in every reading, and takes nothing. The controls, a map with keys `0.0`
+/// and `1.0` and a map with one zero key, are defined with no reading in every scope.
+#[test]
+fn a_map_with_the_two_zero_keys_is_defined_only_under_written_sign() {
+    let definition = map_definition();
+    let ceil = |keys: &[&str]| Predicate::Ceil(internal_term(&definition, &map_of(keys)));
+    let simplified = |scope, predicate: &Predicate| {
+        in_scope(scope, || {
+            unstopped::simplify_predicate_with_solver(
+                &definition,
+                predicate,
+                &[],
+                SimplificationOptions::default(),
+                &NoSolver,
+            )
+        })
+    };
+    for keys in [&["0.0", "-0.0"][..], &["1.0", "0.0", "2.0", "-0.0"]] {
+        let predicate = ceil(keys);
+        let (result, readings, opened) = simplified(Scope::Default, &predicate);
+        assert_eq!(result, Ok(Predicate::True), "{keys:?}");
+        assert_eq!((readings, opened), (vec![WRITTEN_SIGN], None), "{keys:?}");
+        for (scope, stopped) in [(Scope::Strict, Some(POINT)), (Scope::Withholding, None)] {
+            let (result, readings, opened) = simplified(scope, &predicate);
+            assert!(
+                !matches!(result, Ok(Predicate::True | Predicate::False)),
+                "{keys:?} {scope:?}: {result:?}"
+            );
+            assert_eq!((readings, opened), (vec![], stopped), "{keys:?} {scope:?}");
+        }
+    }
+    for keys in [&["0.0", "1.0"][..], &["-0.0"], &["1.0", "0.0", "2.0", "3.0"]] {
+        let predicate = ceil(keys);
+        for scope in SCOPES {
+            let (result, readings, opened) = simplified(scope, &predicate);
+            assert_eq!(result, Ok(Predicate::True), "{keys:?} {scope:?}");
+            assert_eq!((readings, opened), (vec![], None), "{keys:?} {scope:?}");
+        }
+    }
+    let state = format!("doneM{{}}({})", map_of(&["0.0", "-0.0"]));
+    let both_keys = printed(&definition, &state);
+    assert_eq!(
+        run(&definition, &state, ReadingMode::Default),
+        [(both_keys.clone(), vec![WRITTEN_SIGN], None)]
+    );
+    let strict = execute(
+        &definition,
+        Pattern {
+            term: internal_term(&definition, &state),
+            constraints: Vec::new(),
+        },
+        ExecutionOptions {
+            reading_mode: ReadingMode::Strict,
+            ..ExecutionOptions::default()
+        },
+    );
+    let [leaf] = &strict.leaves[..] else {
+        panic!("one leaf: {:?}", strict.leaves);
+    };
+    assert!(leaf.readings().is_empty(), "{:?}", leaf.readings());
+    assert_eq!(format!("{:?}", leaf.pattern.term), both_keys);
+    let disequality = Predicate::Not(std::sync::Arc::new(Predicate::Equals(
+        internal_term(&definition, &float("-0.0")),
+        internal_term(&definition, &float("0.0")),
+    )));
+    assert_eq!(leaf.pattern.constraints, [disequality]);
+}
+
+/// `-0.0` is absent from a map whose one key is `0.0` only under `written-sign`: `inKeys` is
+/// `false` in a default scope, recording it, and stays as written in a strict scope, which
+/// stops, and in a withholding one. `0.0` is found and `1.0` is absent with no reading.
+#[test]
+fn a_zero_key_is_absent_from_a_map_of_the_other_zero_only_under_written_sign() {
+    let definition = map_definition();
+    let map = map_of(&["0.0"]);
+    let in_keys = |key: &str| internal_term(&definition, &format!("inKeys{{}}({}, {map})", float_key(key)));
+    let boolean = |value: bool| internal_term(&definition, &format!(r#"\dv{{SortBool{{}}}}("{value}")"#));
+    let simplified = |scope, term: &Term| {
+        in_scope(scope, || {
+            unstopped::simplify(&definition, term, SimplificationOptions::default())
+                .map(|simplification| simplification.term)
+        })
+    };
+    let absent = in_keys("-0.0");
+    let (result, readings, opened) = simplified(Scope::Default, &absent);
+    assert_eq!(result, Ok(boolean(false)));
+    assert_eq!((readings, opened), (vec![WRITTEN_SIGN], None));
+    let (result, readings, opened) = simplified(Scope::Strict, &absent);
+    assert!(
+        matches!(&result, Err(SimplificationError::OpenPoint { point, .. }) if *point == POINT),
+        "strict: {result:?}"
+    );
+    assert_eq!((readings, opened), (vec![], Some(POINT)), "strict");
+    let (result, readings, opened) = simplified(Scope::Withholding, &absent);
+    assert_eq!(result, Ok(absent.clone()), "withholding");
+    assert_eq!((readings, opened), (vec![], None), "withholding");
+    for scope in SCOPES {
+        for (key, expected) in [("0.0", true), ("1.0", false)] {
+            let (result, readings, opened) = simplified(scope, &in_keys(key));
+            assert_eq!(result, Ok(boolean(expected)), "{key} {scope:?}");
+            assert_eq!((readings, opened), (vec![], None), "{key} {scope:?}");
+        }
+    }
+}

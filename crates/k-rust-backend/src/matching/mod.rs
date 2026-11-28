@@ -2022,16 +2022,8 @@ impl<'a> Matcher<'a> {
                         sort_relation(pattern_sort, subject_sort) != SortRelation::Distinct
                     });
                     match route {
-                        Some(ReadingPair::HooklessTexts) => {
-                            self.hookless_clash
-                                .get_or_insert(FailReason::DifferentValues(pattern, subject));
-                            Ok(())
-                        }
                         Some(pair) => {
-                            if self.float_clash.as_ref().is_none_or(|(_, met)| pair < *met) {
-                                self.float_clash =
-                                    Some((FailReason::DifferentValues(pattern, subject), pair));
-                            }
+                            self.reading_clash(FailReason::DifferentValues(pattern, subject), pair);
                             Ok(())
                         }
                         None => Err(FailReason::DifferentValues(pattern, subject)),
@@ -3048,9 +3040,10 @@ impl<'a> Matcher<'a> {
             && (subject.attributes().constructor_like
                 || found.others_constructor_like(subject_entries))
         {
-            if self.absent_only_by_hookless(key, subject_entries.iter().map(|(key, _)| key)) {
-                self.hookless_clash
-                    .get_or_insert(FailReason::KeyNotFound(key.clone()));
+            if let Some(pair) =
+                self.absent_only_by_reading(key, subject_entries.iter().map(|(key, _)| key))
+            {
+                self.reading_clash(FailReason::KeyNotFound(key.clone()), pair);
                 return Ok(());
             }
             return Err(FailReason::KeyNotFound(key.clone()));
@@ -3227,9 +3220,8 @@ impl<'a> Matcher<'a> {
             .find(|element| element.attributes().constructor_like)
         {
             if subject_rest.is_none() && found.others_constructor_like(subject_elements) {
-                if self.absent_only_by_hookless(element, subject_elements.iter()) {
-                    self.hookless_clash
-                        .get_or_insert(FailReason::KeyNotFound(element.clone()));
+                if let Some(pair) = self.absent_only_by_reading(element, subject_elements.iter()) {
+                    self.reading_clash(FailReason::KeyNotFound(element.clone()), pair);
                     return Ok(());
                 }
                 return Err(FailReason::KeyNotFound(element.clone()));
@@ -3515,20 +3507,43 @@ impl<'a> Matcher<'a> {
         Err(reason)
     }
 
-    /// Whether the constructor-like `key`, which none of the constructor-like `keys` is
-    /// syntactically, is apart from some of them only at hookless literals: its absence then
-    /// rests on sentence (a) of kk:t440-hookless-token-dv.
-    fn absent_only_by_hookless<'k>(
+    /// The route of the pair, if any, through which the constructor-like `key`, which none of
+    /// the constructor-like `keys` is syntactically, is apart from some of them only by a
+    /// reading (`head::ReadingPair`: hookless literals under sentence (a) of
+    /// kk:t440-hookless-token-dv, the two zero tokens of a Float format under `written-sign`):
+    /// its absence then rests on that reading. Of several, the one a search keeps
+    /// (`ReadingPair`'s order).
+    fn absent_only_by_reading<'k>(
         &self,
         key: &Term,
-        mut keys: impl Iterator<Item = &'k Term>,
-    ) -> bool {
-        key.holds_hookless_literal()
-            && keys.any(|other| {
-                other.holds_hookless_literal()
-                    && crate::definedness::terms_apart_reading_free(Some(self.sorts), key, other)
-                        .is_none()
+        keys: impl Iterator<Item = &'k Term>,
+    ) -> Option<ReadingPair> {
+        if !key.holds_reading_pair_value() {
+            return None;
+        }
+        keys.filter(|other| other.holds_reading_pair_value())
+            .filter_map(|other| {
+                crate::definedness::terms_apart_reading_free_or_pair(Some(self.sorts), key, other)
+                    .err()
+                    .flatten()
             })
+            .min()
+    }
+
+    /// Keep `reason`, a refutation that holds only where the work takes the reading separating
+    /// `pair`, for the end of the match, which answers it after every other pair had its chance
+    /// to refute the problem in every reading.
+    fn reading_clash(&mut self, reason: FailReason, pair: ReadingPair) {
+        match pair {
+            ReadingPair::HooklessTexts => {
+                self.hookless_clash.get_or_insert(reason);
+            }
+            pair => {
+                if self.float_clash.as_ref().is_none_or(|(_, met)| pair < *met) {
+                    self.float_clash = Some((reason, pair));
+                }
+            }
+        }
     }
 
     fn bind(&mut self, variable: Variable, term: Term) -> Result<(), FailReason> {

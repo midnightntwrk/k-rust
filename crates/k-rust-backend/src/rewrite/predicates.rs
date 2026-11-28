@@ -810,11 +810,12 @@ pub(crate) fn predicate_truth(predicate: &Predicate) -> Truth {
             _ => Truth::Unknown,
         },
         // A constructor-like term is defined, except where it holds a collection whose keys are
-        // apart only under kk:t440-hookless-token-dv's sentence (a): such a term is not
-        // `ceil_free`, and the definedness walk reads the point.
+        // apart only under a reading (`head::ReadingPair`: hookless literals under sentence (a)
+        // of kk:t440-hookless-token-dv, Float zero tokens under `written-sign`): such a term is
+        // not `ceil_free`, and the definedness walk reads the point.
         Predicate::Ceil(term) | Predicate::Defined(term)
             if term.attributes().constructor_like
-                && (!term.holds_hookless_literal() || term.attributes().ceil_free()) =>
+                && (!term.holds_reading_pair_value() || term.attributes().ceil_free()) =>
         {
             Truth::True
         }

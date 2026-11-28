@@ -2712,10 +2712,22 @@ impl Term {
         other: &Self,
         injections: &dyn Fn(&Self, &Self) -> InjectionComparison,
     ) -> Option<head::Apart> {
+        self.apart_reading_free_or_pair(other, injections).ok()
+    }
+
+    /// [`Self::apart_reading_free`], and where it finds no apart pair, the route of the pair
+    /// whose separation rests on a reading that [`Self::apart_with`] would ask (`Err(Some(_))`):
+    /// the terms are then apart exactly where the work takes that pair's reading. `Err(None)`
+    /// where the search met no such pair.
+    pub(crate) fn apart_reading_free_or_pair(
+        &self,
+        other: &Self,
+        injections: &dyn Fn(&Self, &Self) -> InjectionComparison,
+    ) -> Result<head::Apart, Option<head::ReadingPair>> {
         let outer = READING_PAIR.replace(None);
         let found = apart_by_recursion(self, other, injections, RECURSIVE_APART_LEVELS);
-        READING_PAIR.set(outer);
-        found
+        let pair = READING_PAIR.replace(outer);
+        found.ok_or(pair)
     }
 
     pub fn sort(&self) -> Sort {
@@ -3035,17 +3047,19 @@ fn ceil_free(kind: &TermKind) -> bool {
         TermKind::DomainValue { .. } => true,
         TermKind::Variable(variable) => variable.kind == VariableKind::Element,
         // The entries' summary: each key and value `ceil_free`, the keys' one header, and no
-        // repeated key (adjacent keys differ). Two keys that differ at a hookless literal are
-        // apart only under a reading of kk:t440-hookless-token-dv (its sentence (a)), so a map
-        // with two keys or more one of which holds one owes its definedness, which the
-        // definedness walk decides, reading the point there (`definedness::keys_apart`).
+        // repeated key (adjacent keys differ). Two keys that differ at a domain value whose
+        // separation rests on a reading (`head::ReadingPair`: a hookless literal, under sentence
+        // (a) of kk:t440-hookless-token-dv; a Float zero token, under `written-sign`) are apart
+        // only under it, so a map with two keys or more one of which holds one owes its
+        // definedness, which the definedness walk decides pair by pair, reading the point
+        // there (`definedness::keys_apart`).
         TermKind::Map { entries, rest, .. } => {
             let summary = entries.summary();
             rest.is_none()
                 && summary.extra.holds(Flag::CeilFree)
                 && summary.extra.keys_share_one_header()
                 && !summary.collision
-                && (entries.len() < 2 || !summary.extra.holds_hookless_key())
+                && (entries.len() < 2 || !summary.extra.holds_reading_pair_key())
         }
         // The items' summaries; a list has no obligation of its own.
         TermKind::List { heads, rest, .. } => {
@@ -3059,7 +3073,7 @@ fn ceil_free(kind: &TermKind) -> bool {
                 && summary.extra.holds(Flag::CeilFree)
                 && summary.extra.keys_share_one_header()
                 && !summary.collision
-                && (elements.len() < 2 || !summary.extra.holds_hookless_key())
+                && (elements.len() < 2 || !summary.extra.holds_reading_pair_key())
         }
     }
 }
