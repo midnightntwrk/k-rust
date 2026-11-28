@@ -256,11 +256,11 @@ parameter = "float-nan-sign-after-negation"
 point = "nan-sign-after-negation"
 reading = "rest"
 decided_by = "KCore"
-reason = '''The sign of a NaN that --Float produces, from a literal NaN or from 0.0 /Float 0.0, observed through signFloat and ==K. No sentence states it: float-neg-nan decides only that --Float NaN is a NaN (kk:t143-float-special-operands). The measurements give no usable sense [measured: PROBE14, crates/k-rust/tests/fixtures/reference/hooks/README.md:1088].
+reason = '''The sign of a NaN that --Float produces, from a literal NaN or from 0.0 /Float 0.0, observed through signFloat and ==K. No sentence states it: float-neg-nan decides only that --Float NaN is a NaN (kk:t143-float-special-operands). The measurements give no usable sense [measured: PROBE14, crates/k-rust/tests/fixtures/reference/hooks/README.md:1089].
 - LLVM contradicts itself: signFloat(--Float NaN) is true while signFloat(NaN) is false (cases 011-012), yet (--Float NaN) ==K NaN is true (case 017). A function giving two values at one element is a recorded defect of that backend, not a reading, so LLVM gives no evidence here. The same holds for --Float (0.0 /Float 0.0), whose sign is true (case 015).
 - krust gives false at every NaN (cases 011-015) with (--Float NaN) ==K NaN true, which is self-consistent. But krust picks this for itself, so it is no evidence.
 - The Haskell backend has no FLOAT evaluator.
-With no sense left, the decision is rest: the sign of a negated NaN, and whether it is the literal's element, are the interpretation's. absFloat(NaN)'s sign is false on LLVM and krust (case 013), which is not part of this point: under float-nan-literal-identity it is the literal's positive NaN. Probe mutants: sign-flips (IEEE negation of the sign bit: a new element with a negative sign) and sign-kept (the literal's element), each killed by cases 012 and 017 read together. A default names a hypothesis; it discharges nothing.'''
+With no sense left, the decision is rest: the sign of a negated NaN, and whether it is the literal's element, are the interpretation's. absFloat(NaN)'s sign is false on LLVM and krust (case 013). That belongs to float-abs-nan, not to this point. Probe mutants: sign-flips (IEEE negation of the sign bit: a new element with a negative sign) and sign-kept (the literal's element), each killed by cases 012 and 017 read together. A default names a hypothesis; it discharges nothing.'''
 
 [[default]]
 parameter = "float-zero-result-sign"
