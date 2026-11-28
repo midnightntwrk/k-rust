@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "97c2d55b4ed19c6a27be31b54bdb786143b4185257d85665ecbd8d14edfd5ab3",
+  "t710-ctor-terms-finite.k": "83020c66ab3fbb28c8d9ee45fa60e69ac98c19fb0578e7274cf2008852cbfb03"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t710-ctor-terms-finite.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "a0026a08afa8906c510d9260a3aad04bf38b0d90a88cc18bf28a2b2387295594",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}

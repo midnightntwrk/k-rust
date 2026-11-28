@@ -10,6 +10,7 @@ kompile = "not-run"
 
 [ruling]
 status = "unsettled"
+hook = ["STRING.replace"]
 reason = '''
 (1) What is stated. replace replaces the first `times` occurrences, and replaceAll, replace and replaceFirst are identical but for how many occurrences each replaces (domains.md:1842-1846). replace is hooked STRING.replace and is not total (1853). Its first equation states, where Count > 0 and findString(Source, ToReplace, 0) >= 0, that replace(Source, ToReplace, Replacement, Count) is the part of Source before the first occurrence, then Replacement, then replace of the part after that occurrence at Count - 1; its owise equation states Source at Count >= 0 (1911-1916). Neither the prose nor the equations name an exception for the empty needle. This entry is of the empty needle at a count k > 0 on a non-empty haystack S of length n; the readings part only at k >= 2 ((4)). The empty haystack is stated apart ((7)): the equation's premise there, findString("", "", 0), is kk:t245-rfind-direction's point length, 0 there by its (5). A negative count is kk:t175-replace-negative-count's point.
 (2) The prose. By kk:t185-find-empty-needle (5), the prose's first k occurrences of the empty string in S are those at the indices 0 to k - 1, or all n + 1 where k > n. Replacing the occurrence of T at i, S being u T v, gives u R v; with T empty, it puts R before the character at i, and after the last character at i = n. So the prose describes replace("ab", "", "x", 2) as "xaxb": x at 0, before a, and x at 1, before b.
