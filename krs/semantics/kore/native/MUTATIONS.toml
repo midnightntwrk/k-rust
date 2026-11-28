@@ -1516,7 +1516,7 @@ misunderstanding = "A Float literal midway between two data of its format is giv
 
 [[mutation]]
 id = "float-literal-range-host-read"
-misunderstanding = "A Float literal past its format's range is built on the host as if in range (above the largest value the scaling overflows to an infinity), one implementation's reading taken as the literal's value, against kk:t90-float-literal-forms (3): what a magnitude past the range rounds to is stated by no sentence, and the implementations part there. The edit is at fNum's rule for a magnitude past the range (kore.k, FLOATSLICE). native/controls/c324-floatslice-literal-range kills it: abs(1.0e39f) answers KK-WAVE0-S2-FLOAT-RANGE as due; taken, the host's infinity, which kore.k writes in no term (KK-WAVE0-S2-FLOAT-INFINITY)"
+misunderstanding = "A Float literal past its format's range is built on the host as if in range (above the largest value the scaling overflows to an infinity), one implementation's reading taken as the literal's value, against kk:t90-float-literal-forms (3): what a magnitude at or above the format's rounding threshold T (the largest finite value MAX plus half a unit in its last place, T included) rounds to is stated by no sentence, and the implementations part there (in (MAX, T) every sense gives MAX, t90 (3)). The edit is at fNum's rule for a magnitude past the range (kore.k, FLOATSLICE). native/controls/c324-floatslice-literal-range kills it: abs(1.0e39f) answers KK-WAVE0-S2-FLOAT-RANGE as due; taken, the host's infinity, which kore.k writes in no term (KK-WAVE0-S2-FLOAT-INFINITY)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule fNum(fcRange, _, _, _, _, _) => fSome(ticketFloatRange())'''
@@ -1548,7 +1548,7 @@ misunderstanding = "kk:t90-float-literal-forms's reading productions is taken al
 
 [[mutation]]
 id = "float-literal-underflow-range-taken"
-misunderstanding = "A Float literal whose rational is below half its format's least datum is answered as past the range (KK-WAVE0-S2-FLOAT-RANGE), against kk:t90-float-literal-forms (2): the literal sentence rounds it to the nearest value of the format (domains.md:1481-1483), which is 0, and t90's out-of-range point is above the largest value only (registry row float-literal-above-range: below the smallest subnormal the text gives 0). The edit is at fClassBelow's rule for such a rational (kore.k, FLOATSLICE). native/controls/c504-floatslice-literal-underflow kills it: abs(1.0e-50f) is binary32's positive zero, 0.0p24x8; taken, KK-WAVE0-S2-FLOAT-RANGE"
+misunderstanding = "A Float literal whose rational is below half its format's least datum is answered as past the range (KK-WAVE0-S2-FLOAT-RANGE), against kk:t90-float-literal-forms (2): the literal sentence rounds it to the nearest value of the format (domains.md:1481-1483), which is 0, and t90's out-of-range point is at or above the rounding threshold T only (MAX plus half a unit in its last place, T included; registry row float-literal-above-range: below the smallest subnormal the text gives 0). The edit is at fClassBelow's rule for such a rational (kore.k, FLOATSLICE). native/controls/c504-floatslice-literal-underflow kills it: abs(1.0e-50f) is binary32's positive zero, 0.0p24x8; taken, KK-WAVE0-S2-FLOAT-RANGE"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule fClassBelow(true, _, _, _, _) => fcZero'''
