@@ -1,0 +1,22 @@
+# The end the native kore.k must give the control c446-inj-ctor-overload (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it.
+module = "C446-INJ-CTOR-OVERLOAD"
+argument = '''
+The text: sorts S and T, the injection inj with sortInjection{}(), a constant a of S and constants
+c and e of T, each stated to denote one element, the subsort sentence of S < T with the attribute
+subsort{S, T}(), an axiom \top{R}() carrying the attribute symbol-overload{}(c{}(), e{}()), and one
+rewrite axiom r at T, inj{S,T}(a) => e. The start is c.
+The scope. The scope test of kk:t401-inj-ctor-distinct [ruling.kore] (4) reads the arguments of
+every symbol-overload{}() attribute and nothing else of its axiom: c is among them, so c is out of
+the scope at S < T, as an overloaded production is out of [ruling] (1) (its (3)), and the
+convention adds no sentence that c and inj{S,T}(a) share no element. The axiom's pattern \top
+states nothing, and no other sentence states that fact.
+The end. Whether r applies at c rests on that fact, which the text does not state
+(kk:t423-unstated-fact-conditional-end's kind), and the answer is the missing fact's,
+unsupported("KK-WAVE0-L3-UNSTATED"), the interim answer, not a ruled end. A reader that left the
+overload attribute out of the test would take c and inj{S,T}(a) apart and end at {c}.
+'''
+
+[[end]]
+unsupported = "KK-WAVE0-L3-UNSTATED"

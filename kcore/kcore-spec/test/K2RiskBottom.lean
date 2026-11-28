@@ -26,7 +26,11 @@ noncomputable abbrev modified := appendBottom fixture
 /-- The reader's classifier refuses the added sentence. -/
 theorem bottom_shape_refused :
     Parse.classify (Parse.namesOf modified) (.axiom bottomAx) = .refused .axiomShape := by
-  decide +kernel
+  generalize Parse.namesOf modified = N
+  have noErratum : N.cellText.any (fun k => Spec.cellNoJunkErratum k bottomAx) = false := by
+    cases N.cellText <;> rfl
+  simp only [Parse.classify, Parse.classifyAxiom, noErratum, Bool.false_eq_true, ite_false]
+  rfl
 
 /-- The actual theory keeps the bottom sentence and declares its result sort nonempty.
 `Kore/Translate.lean:137,282–283,311–326,344–349` translates bottom to sorted
@@ -84,7 +88,10 @@ theorem bottom_reader_tie_refused : readAndCheck modified = false := by
     by_cases hp : modified.modules.dropLast = preludeModules
     · cases h : (Parse.scan m.sentences).refused with
       | nil => rw [h] at refuse; contradiction
-      | cons => simp only [readAndCheck, Parse.parse, hv, last, hp, ↓reduceIte, h]
+      | cons =>
+        cases hs : Parse.prefixInScope modified <;>
+          simp only [readAndCheck, Parse.parse, hv, last, hp, hs, Bool.not_true, Bool.not_false,
+            Bool.false_eq_true, ↓reduceIte, h]
     · simp only [readAndCheck, Parse.parse, hv, last, hp, ↓reduceIte]
 
 /- Check the control, the actual reader refusal and the raw check with the

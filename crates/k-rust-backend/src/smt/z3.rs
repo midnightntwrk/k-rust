@@ -989,9 +989,10 @@ impl Z3Solver {
         let mut substitution = Substitution::new();
         for variable in variables {
             let term = Term::variable(variable.clone());
-            // The translation reads `SortInt` and `SortBool` by name as the integers and the
-            // Booleans; a model value is built with the kind the definition gives the sort, which
-            // is that one by name whenever the sort has domain values.
+            // The translation reads `SortInt` and `SortBool` as SMT `Int` and `Bool` only where
+            // the definition hooks them (a query over an unhooked one is approximate, so no model
+            // is read for it); a model value is built with the kind the definition gives the
+            // sort by its hook.
             let value = match &variable.sort {
                 sort if sort.is_builtin(BuiltinSort::Int)
                     && self.model_kinds.int == Some(DomainKind::Int) =>
@@ -1175,11 +1176,17 @@ impl Z3Solver {
         }
         // Everything from here to the answer is its preparation: the sufficient conditions and
         // their own checks (hits included), the query, and the alias attempt.
+        let answered = crate::open_point::answered();
         let (answer, evaluated) = crate::provided_hooks::capture(|| {
             self.decide_validity_uncached(known, substitution, checked, allow_observation_aliases)
         });
         let answer = answer?;
-        if let Ok(answer) = &answer {
+        // An answer whose preparation answered an open point (a translation that read a
+        // hookless literal as one value) is not kept: a hit would serve it to a scope that must
+        // take that reading itself or stop there (`open_point::answered`).
+        if let Ok(answer) = &answer
+            && crate::open_point::answered() == answered
+        {
             self.remember_typed(
                 &inputs,
                 typed_cache::Answer::Validity(answer.clone()),
@@ -1366,6 +1373,7 @@ impl Z3Solver {
             return Ok(Ok(answer));
         }
         // The query's preparation and its solving: the answer reads what they evaluated.
+        let answered = crate::open_point::answered();
         let (answer, evaluated) =
             crate::provided_hooks::capture(|| -> Stoppable<Result<Satisfiability, SmtError>> {
                 #[cfg(test)]
@@ -1377,7 +1385,10 @@ impl Z3Solver {
                 self.solve_query(&query, None)
             });
         let answer = answer?;
-        if let Ok(answer) = &answer {
+        // As in `check_predicates_inner`: an answer that answered an open point is not kept.
+        if let Ok(answer) = &answer
+            && crate::open_point::answered() == answered
+        {
             self.remember_typed(&inputs, typed_cache::Answer::Sat(answer.clone()), evaluated)?;
         }
         Ok(answer)
@@ -2686,49 +2697,89 @@ mod tests {
     }
 
     /// The model reader builds a value with the kind the definition gives its sort: an integer
-    /// in canonical decimal (the solver's `(- 5)` is `-5`), the term `Term::int` builds; and at a
-    /// `SortInt` the definition declares without domain values, which has no value to build, the
-    /// variable is left as it is.
+    /// in canonical decimal (the solver's `(- 5)` is `-5`), the term `Term::int` builds, and the
+    /// Boolean `true`. At a `SortInt` the definition declares with domain values and without the
+    /// hook `INT.Int`, which is no integer sort (kk:t405-hook-attribute D), no integer is built:
+    /// `-5` is a hookless literal there, which may denote several elements, so the query is not
+    /// translated (no scope is open to read hookless-token-literal); without a literal the
+    /// predicate over that sort is posed as an opaque Boolean (`SmtPrelude::readable_part`), and
+    /// the solver's model is no valuation. The `SortBool` of that definition keeps its hook, and
+    /// a query over it alone still reads `true`. The definitions differ only in the hook of
+    /// `SortInt`. (A query over a variable of an uninterpreted `SortS` is approximate too, so the
+    /// reader's arm that leaves a variable as it is is not reached here.)
     #[test]
     fn model_values_are_built_with_the_kind_of_their_sort() {
         let integer = Variable::new("X", Sort::simple("SortInt"));
         let boolean = Variable::new("B", Sort::simple("SortBool"));
-        let predicates = [
-            Predicate::Equals(Term::variable(integer.clone()), Term::int(-5)),
-            Predicate::Equals(Term::variable(boolean.clone()), Term::bool(true)),
-        ];
-        let model = |definition: &BackendDefinition| {
+        let integers = |definition: &BackendDefinition| {
+            vec![Predicate::Equals(
+                Term::variable(integer.clone()),
+                term(definition, r#"\dv{SortInt{}}("-5")"#),
+            )]
+        };
+        let booleans = |definition: &BackendDefinition| {
+            vec![Predicate::Equals(
+                Term::variable(boolean.clone()),
+                term(definition, r#"\dv{SortBool{}}("true")"#),
+            )]
+        };
+        let ask = |definition: &BackendDefinition, predicates: &[Predicate]| {
             let solver = Z3Solver::new(definition).unwrap();
-            let ModelResult::Sat(model) = cause(solver.get_model(&ModelQuery::for_solver_tests(
-                &predicates,
+            cause(solver.get_model(&ModelQuery::for_solver_tests(
+                predicates,
                 &Substitution::new(),
             )))
             .expect("the query should not stop")
-            .expect("model should be extracted") else {
-                panic!("constraints should be satisfiable")
+        };
+        let model = |definition: &BackendDefinition, predicates: &[Predicate]| {
+            let Ok(ModelResult::Sat(model)) = ask(definition, predicates) else {
+                panic!("constraints should be satisfiable: {predicates:?}")
             };
             model
         };
 
-        let hooked = model(&definition());
-        assert_eq!(hooked.get(&integer), Some(&Term::int(-5)));
-        assert_eq!(hooked.get(&boolean), Some(&Term::bool(true)));
+        let hooked = definition();
+        let mut predicates = integers(&hooked);
+        predicates.extend(booleans(&hooked));
+        let read = model(&hooked, &predicates);
+        assert_eq!(read.get(&integer), Some(&Term::int(-5)));
+        assert_eq!(read.get(&boolean), Some(&Term::bool(true)));
 
         let syntax = parse_definition(
             r#"[]
             module MAIN
-                sort SortInt{} []
+                sort SortInt{} [hasDomainValues{}()]
                 hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+                sort SortS{} []
+                symbol opaque{}(SortInt{}) : SortInt{} [function{}()]
+                symbol lt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), smt-hook{}("<")]
+                symbol bitwise{}(SortInt{}, SortInt{}) : SortInt{}
+                    [function{}(), total{}(), smtlib{}("bitwise")]
             endmodule []"#,
         )
         .unwrap();
-        let without_integers = BackendDefinition::internalize(&syntax, "MAIN").unwrap();
-        let unhooked = model(&without_integers);
+        let unhooked = BackendDefinition::internalize(&syntax, "MAIN").unwrap();
+        let literal = term(&unhooked, r#"\dv{SortInt{}}("-5")"#);
+        assert!(literal.holds_hookless_literal());
         assert_eq!(
-            unhooked.get(&integer),
-            Some(&Term::variable(integer.clone()))
+            ask(&unhooked, &integers(&unhooked)),
+            Err(SmtError::Translation(
+                crate::smt::TranslationError::MayDenoteSeveral(literal)
+            ))
         );
-        assert_eq!(unhooked.get(&boolean), Some(&Term::bool(true)));
+        // With no literal, the predicate over the unhooked SortInt is an opaque Boolean, and the
+        // model is no valuation for that reason alone.
+        let symbolic = [Predicate::Equals(
+            term(&unhooked, "opaque{}(X:SortInt{})"),
+            Term::variable(integer.clone()),
+        )];
+        assert_eq!(
+            ask(&unhooked, &symbolic),
+            Ok(ModelResult::Unknown(APPROXIMATE_MODEL_REASON.into()))
+        );
+        let read = model(&unhooked, &booleans(&unhooked));
+        assert_eq!(read.get(&boolean), Some(&Term::bool(true)));
     }
 
     #[test]

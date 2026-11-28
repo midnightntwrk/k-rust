@@ -1,0 +1,114 @@
+# 01-03 kompile req-or (exit 1)
+[Error] Internal: Uncaught exception thrown of type NoSuchElementException.
+Please rerun your program with the --debug flag to generate a stack trace, and
+file a bug report at https://github.com/runtimeverification/k/issues
+(NoSuchElementException: key not found: Var'Unds'Gen0)
+# 04-06 kompile predicate (exit 1)
+[Error] Internal: Uncaught exception thrown of type NoSuchElementException.
+Please rerun your program with the --debug flag to generate a stack trace, and
+file a bug report at https://github.com/runtimeverification/k/issues
+(NoSuchElementException: key not found: VarY)
+# 12 sample(12) (exit 255)
+init2.c:54: MPFR assertion failed: ((p) >= 1 && (p) <= ((mpfr_prec_t) ((((mpfr_uprec_t) -1) >> 1) - 256)))
+<k-install>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 209171 Aborted                 (core dumped) "$@"
+[Error] krun: hooks.llvm-kompiled/interpreter 
+<scratch>/input.kore -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition hooks.llvm-kompiled --output pretty 
+<scratch>/result.kore --color off
+# 16 Lblliteral{}(\dv{SortFloat{}}("1.0p0x0")) (exit 255)
+init2.c:54: MPFR assertion failed: ((p) >= 1 && (p) <= ((mpfr_prec_t) ((((mpfr_uprec_t) -1) >> 1) - 256)))
+<k-install>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 209529 Aborted                 (core dumped) "$@"
+[Error] krun: hooks.llvm-kompiled/interpreter 
+<scratch>/input.kore -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition hooks.llvm-kompiled --output pretty 
+<scratch>/result.kore --color off
+# 23 sample(23) (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [init_float2]: Can't convert to float: abc
+<k-install>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 212255 Aborted                 (core dumped) "$@"
+[Error] krun: hooks.llvm-kompiled/interpreter 
+<scratch>/input.kore -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition hooks.llvm-kompiled --output pretty 
+<scratch>/result.kore --color off
+# 24 sample(24) (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [init_float2]: Can't convert to float: 
+<k-install>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 213850 Aborted                 (core dumped) "$@"
+[Error] krun: hooks.llvm-kompiled/interpreter 
+<scratch>/input.kore -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition hooks.llvm-kompiled --output pretty 
+<scratch>/result.kore --color off
+# 26 sample(26) (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [init_float2]: Can't convert to float: 1,5
+<k-install>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 216042 Aborted                 (core dumped) "$@"
+[Error] krun: hooks.llvm-kompiled/interpreter 
+<scratch>/input.kore -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition hooks.llvm-kompiled --output pretty 
+<scratch>/result.kore --color off
+# 28 sample(28) (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [init_float2]: Can't convert to float: inf
+<k-install>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 218066 Aborted                 (core dumped) "$@"
+[Error] krun: hooks.llvm-kompiled/interpreter 
+<scratch>/input.kore -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition hooks.llvm-kompiled --output pretty 
+<scratch>/result.kore --color off
+# 31 sample(31) (exit 255)
+<k-install>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 219832 Aborted                 (core dumped) "$@"
+[Error] krun: hooks.llvm-kompiled/interpreter 
+<scratch>/input.kore -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition hooks.llvm-kompiled --output pretty 
+<scratch>/result.kore --color off
+# 32 sample(32) (exit 255)
+<k-install>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 221795 Aborted                 (core dumped) "$@"
+[Error] krun: hooks.llvm-kompiled/interpreter 
+<scratch>/input.kore -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition hooks.llvm-kompiled --output pretty 
+<scratch>/result.kore --color off
+# 33 sample(33) (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [inserted]: Insert empty range in range map
+<k-install>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 222109 Aborted                 (core dumped) "$@"
+[Error] krun: hooks.llvm-kompiled/interpreter 
+<scratch>/input.kore -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition hooks.llvm-kompiled --output pretty 
+<scratch>/result.kore --color off
+# 35 sample(35) (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_RANGEMAP_choice]: Cannot choose from an empty range map
+<k-install>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 223159 Aborted                 (core dumped) "$@"
+[Error] krun: hooks.llvm-kompiled/interpreter 
+<scratch>/input.kore -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition hooks.llvm-kompiled --output pretty 
+<scratch>/result.kore --color off
+# 38 sample(38) (exit 255)
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_uuid]: not implemented: STRING.uuid
+<k-install>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 226509 Aborted                 (core dumped) "$@"
+[Error] krun: hooks.llvm-kompiled/interpreter 
+<scratch>/input.kore -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition hooks.llvm-kompiled --output pretty 
+<scratch>/result.kore --color off

@@ -90,7 +90,7 @@ impl Compiled {
             &self.artifacts.configuration_variables,
         );
         assembler.program(&Sort::new("Exp"), program).unwrap();
-        assembler.finish().unwrap()
+        assembler.finish().unwrap().pattern
     }
 
     /// The results of `program` under `any` and under `all` in both modalities, as JSON, with

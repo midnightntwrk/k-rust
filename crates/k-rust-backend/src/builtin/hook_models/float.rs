@@ -355,6 +355,17 @@ fn maximum_value(format: Format) -> u64 {
     )
 }
 
+/// The smallest positive finite value of `format`: one unit in the last place of the subnormal
+/// range, `1·2^(emin - precision + 1)`.
+fn minimum_value(format: Format) -> u64 {
+    round_scaled(
+        format,
+        false,
+        &BigUint::one(),
+        format.emin() - format.precision() + 1,
+    )
+}
+
 // ---------------------------------------------------------------------------------------------
 // Tokens.
 
@@ -465,7 +476,7 @@ fn float_term(text: String) -> Term {
 // ---------------------------------------------------------------------------------------------
 // Cases.
 
-const FLOAT_HOOKS: [&str; 25] = [
+const FLOAT_HOOKS: [&str; 26] = [
     "FLOAT.precision",
     "FLOAT.exponentBits",
     "FLOAT.sign",
@@ -491,6 +502,7 @@ const FLOAT_HOOKS: [&str; 25] = [
     "FLOAT.int2float",
     "FLOAT.float2int",
     "FLOAT.maxValue",
+    "FLOAT.minValue",
 ];
 
 /// Interesting binary64 values; binary32 cases round them first.
@@ -671,7 +683,7 @@ fn float_case(draw: &mut Draw<'_>) -> Case {
             arguments.extend(format_arguments(draw, env, format));
             arguments
         }
-        "FLOAT.maxValue" => format_arguments(draw, env, format),
+        "FLOAT.maxValue" | "FLOAT.minValue" => format_arguments(draw, env, format),
         _ => vec![float_argument(draw, env, format)],
     };
     Case {
@@ -807,6 +819,13 @@ fn float_model(hook: &str, arguments: &[Val]) -> Spec {
             let format = Format::of(precision, exponent_bits).expect("a generated format");
             Spec::value(float(format, maximum_value(format)))
         }
+        "FLOAT.minValue" => {
+            let [Int(precision), Int(exponent_bits)] = arguments else {
+                panic!("{hook} takes a format")
+            };
+            let format = Format::of(precision, exponent_bits).expect("a generated format");
+            Spec::value(float(format, minimum_value(format)))
+        }
         _ => panic!("no FLOAT model for {hook}"),
     }
 }
@@ -861,6 +880,10 @@ fn the_float_model_reproduces_known_ieee_values() {
         maximum_value(Format::Binary32),
         u64::from(f32::MAX.to_bits())
     );
+    // The least subnormals, 2^-1074 and 2^-149, whose one set bit is the lowest.
+    assert_eq!(minimum_value(Format::Binary64), 1);
+    assert_eq!(minimum_value(Format::Binary32), 1);
+    assert_eq!(binary64("4.9406564584124654e-324"), Some(1));
     assert_eq!(
         square_root(Format::Binary64, 2_f64.to_bits()),
         std::f64::consts::SQRT_2.to_bits()

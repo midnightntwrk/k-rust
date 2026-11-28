@@ -23,7 +23,8 @@ mod watchdog;
 use k_rust::{
     backend::{
         CancelledResultOutput, ConditionCollection, ExecuteRequest, ExecutionStrategy, Exhausted,
-        HaltReasonOutput, ResultModalityOutput, RunCoverageOutput, StateMatchRequest, StopCause,
+        HaltReasonOutput, ReadingOutput, ResultModalityOutput, RunCoverageOutput,
+        StateMatchRequest, StopCause,
     },
     kore::ast::Pattern as KorePattern,
 };
@@ -443,11 +444,11 @@ impl LeafReport {
     /// configuration exists and has no successor: the step's rule enters the theory restricted
     /// to the instances whose result has a value (the result restriction of the step's
     /// semantics), so where its result has none the configuration is kept and the rule gives it
-    /// no successor, and the closure gives it no successor by any other rule. The campaign's
-    /// runs are strict, so a step whose successors depend on whether such a rule keeps the
-    /// rules of a larger priority number from being tried halts at that open point
-    /// (`halt-open-point`) instead of being an undefined step; an undefined step the backend
-    /// reports has no successor under every reading. The differential's sets of ends and the
+    /// no successor, and the closure gives it no successor by any other rule. A step whose
+    /// successors depend on whether such a rule keeps the rules of a larger priority number from
+    /// being tried rests on the parameter `rule-blocks-with-undefined-result`: the campaign's
+    /// runs take its default reading and record it ([`CaseResult::readings`]), and a strict run
+    /// (a utility check) halts at that open point (`halt-open-point`) instead. The differential's sets of ends and the
     /// comparable judgement compare such a configuration exactly as they compare a `stuck`
     /// one, while a run's own class keeps them apart (`undefined` against `stuck` or `miss`).
     #[must_use]
@@ -643,6 +644,12 @@ pub struct CaseResult {
     /// final configurations of the truncated system, so the case is not judged
     /// ([`UnjudgedReason::PassedStop`]).
     pub passed_stops: Vec<String>,
+    /// The readings of parameters of `KCore`'s registry that the steps of the leaves' paths
+    /// took (`ExecutionLeaf::readings`: a decided parameter's default or policy pick), sorted,
+    /// each once; empty when no leaf took one, and under strict readings. Every judgement of
+    /// the case's leaves holds under these readings, and the report records them
+    /// ([`crate::report::FuzzReport::readings`]).
+    pub readings: Vec<ReadingOutput>,
 }
 
 impl CaseResult {
@@ -878,10 +885,12 @@ impl CaseRequestShape {
             collect_committed: needs.collect_committed,
             collect_guards: needs.collect_guards.clone(),
             collect_bindings: needs.collect_bindings.clone(),
-            // A judged case rests on what every reading of K's text gives: a step whose
-            // successors depend on a parameter stops there, taking no reading (unjudged,
-            // `halt-open-point`), as a value the definition leaves open is unjudged.
-            reading_mode: k_rust::backend::ReadingModeArg::Strict,
+            // A campaign judges decided answers: a step whose successors depend on a decided
+            // parameter of KCore's registry takes the parameter's default or policy reading, and
+            // the leaf records it (`CaseResult::readings`, the report's `readings`); a step
+            // depending on an undecided one stops there in either mode (unjudged,
+            // `halt-open-point`). Strict readings are a utility check ([`Self::strict`]).
+            reading_mode: k_rust::backend::ReadingModeArg::Default,
             ..ExecuteRequest::new(placeholder)
         };
         Self {
@@ -904,6 +913,21 @@ impl CaseRequestShape {
     pub(crate) fn with_counts(&self) -> Self {
         let mut shape = self.clone();
         shape.request.collect_counts = true;
+        shape
+    }
+
+    /// The request's reading mode, in which the run's leaves are judged too.
+    pub(crate) fn reading_mode(&self) -> k_rust::backend::ReadingModeArg {
+        self.request.reading_mode
+    }
+
+    /// This shape under strict readings, a utility check: a step whose successors depend on a
+    /// parameter of `KCore`'s registry stops there, taking no reading of it (`halt-open-point`),
+    /// where a campaign's run takes the parameter's decided reading and records it.
+    #[cfg(test)]
+    pub(crate) fn strict(&self) -> Self {
+        let mut shape = self.clone();
+        shape.request.reading_mode = k_rust::backend::ReadingModeArg::Strict;
         shape
     }
 

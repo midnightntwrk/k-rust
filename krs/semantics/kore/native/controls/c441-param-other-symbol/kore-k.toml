@@ -1,0 +1,22 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c441-param-other-symbol.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: the sort SortS{}, two constants a and b each stated to denote one element and stated to
+#   share none, a rule r = a => b, and a symbol f{A}(A) : A declared with a sort parameter and with no
+#   attribute: it is no injection, since it carries no sortInjection{}(). The start is f{SortS{}}(a).
+#   The end. The text states nothing of f: no one-value sentence of any instance, no equation. Whether
+#   f{SortS{}}(a) has an element, and whether it is the element of a, rests on facts no sentence
+#   writes; kore.k section 16 reads applications with sort parameters only where the symbol is an
+#   injection, so any other such application keeps the construct ticket of the gate's walk
+#   (rhsParamGate). The end is unsupported("KK-WAVE0-S2-PARAM"), the interim answer, not a ruled end.
+
+[inputs]
+DEF = { "$file" = "c441-param-other-symbol.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C441-PARAM-OTHER-SYMBOL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-PARAM\\\"\",\"String\"))" } }]

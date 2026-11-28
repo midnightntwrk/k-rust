@@ -1065,7 +1065,7 @@ pub(crate) fn search_derived(
 /// outcome ([`crate::outcomes`]). The error is why tier 1 is off: a solver the clock bounds
 /// ([`tier1_refusal`]), kink's unknown build, or a front end that cannot name what its kill
 /// evidence depends on; every mutation then runs live.
-fn tier1_store(
+pub(crate) fn tier1_store(
     manifest: &FlowManifest,
     spec: &AdmittedSpec,
     cache: &Path,
@@ -1102,7 +1102,7 @@ fn tier1_store(
 /// The mutant ends store of a command on `spec` ([`crate::mutant_ends`]), under the cache
 /// directory `cache`: on exactly where tier 1 is (`tier1`, [`tier1_store`]), its context the
 /// tier-1 context with no projection in it ([`crate::digest::mutant_ends_context`]).
-fn ends_store(
+pub(crate) fn ends_store(
     manifest: &FlowManifest,
     spec: &AdmittedSpec,
     cache: &Path,

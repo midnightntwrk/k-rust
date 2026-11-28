@@ -53,8 +53,8 @@ pub struct ImplementationSection {
     /// `omits`: the cells the implementation does not state, by the front end's cell names;
     /// every other cell a view compares must be in its answer.
     pub omits: Vec<String>,
-    /// `identity = { file = .. }` or `identity = { files = [..] }`: the files whose digest names
-    /// the implementation's build, under which its answers are cached (`crate::compare`); `None`:
+    /// `identity = { file = .. }` or `identity = { files = [..] }`, either with `env = [..]`: the
+    /// files whose digest names the implementation's build, under which its answers are cached (`crate::compare`); `None`:
     /// it runs on every command.
     pub identity: Option<IdentitySection>,
     /// `answers = "<dir>"`: the directory, relative to the manifest's, of the implementation's
@@ -128,10 +128,26 @@ impl Given {
     }
 }
 
-/// `identity`: what names the implementation's build, each file relative to the manifest's
-/// directory. Its digest (`crate::compare`) is the `sha256` of the document's `identity`.
+/// `identity`: what names the implementation's build: files relative to the manifest's
+/// directory ([`IdentityFiles`]) and, with `env`, files outside the flow that the environment
+/// names. Its digest (`crate::compare`) is the `sha256` of the document's `identity`.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub enum IdentitySection {
+pub struct IdentitySection {
+    /// `file` or `files`.
+    pub files: IdentityFiles,
+    /// `env = [..]`: environment variables, each naming by an absolute path a file the
+    /// implementation's answers depend on and the flow does not hold (a native module an adapter
+    /// loads, rebuilt outside the flow), in the order written, each once; empty when absent. The
+    /// digest covers each named file's bytes, read when the command starts, so a rebuild of the
+    /// file names another build by itself; documents name the variables, never their paths, so
+    /// the key is the same on every host that holds the same bytes. An adapter inherits kink's
+    /// environment, so the file kink reads is the file the adapter is given.
+    pub env: Vec<String>,
+}
+
+/// The flow's own files of an [`IdentitySection`].
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum IdentityFiles {
     /// `{ file = .. }`: the digest of the file's bytes.
     File(String),
     /// `{ files = [..] }`: the digest of the files' digests, in the order written (an adapter
@@ -140,22 +156,27 @@ pub enum IdentitySection {
 }
 
 impl IdentitySection {
-    /// The files whose bytes name the build, in the order written.
+    /// The flow's files whose bytes name the build, in the order written.
     #[must_use]
     pub fn files(&self) -> &[String] {
-        match self {
-            Self::File(file) => std::slice::from_ref(file),
-            Self::Files(files) => files,
+        match &self.files {
+            IdentityFiles::File(file) => std::slice::from_ref(file),
+            IdentityFiles::Files(files) => files,
         }
     }
 
-    /// The key as documents name it: `{file}` or `{files}`, as written.
+    /// The key as documents name it: `{file}` or `{files}`, as written, with `env` (the
+    /// variables' names) when it names any, so an identity without `env` keeps its value.
     #[must_use]
     pub fn value(&self) -> serde_json::Value {
-        match self {
-            Self::File(file) => serde_json::json!({ "file": file }),
-            Self::Files(files) => serde_json::json!({ "files": files }),
+        let mut value = match &self.files {
+            IdentityFiles::File(file) => serde_json::json!({ "file": file }),
+            IdentityFiles::Files(files) => serde_json::json!({ "files": files }),
+        };
+        if !self.env.is_empty() {
+            value["env"] = serde_json::json!(self.env);
         }
+        value
     }
 }
 
@@ -423,8 +444,9 @@ fn implementation(entry: &Table, prefix: &str) -> Result<ImplementationSection, 
         Some(value) => {
             let key = join(prefix, "identity");
             let identity = table(value, &key)?;
-            known_keys(identity, &key, &["file", "files"])?;
-            if identity.contains_key("files") {
+            known_keys(identity, &key, &["file", "files", "env"])?;
+            let env = identity_env(identity, &key)?;
+            let files = if identity.contains_key("files") {
                 if identity.contains_key("file") {
                     return Err(ManifestError::new(
                         key,
@@ -438,12 +460,11 @@ fn implementation(entry: &Table, prefix: &str) -> Result<ImplementationSection, 
                         "names no file: the build is named by the files listed",
                     ));
                 }
-                Some(IdentitySection::Files(files))
+                IdentityFiles::Files(files)
             } else {
-                Some(IdentitySection::File(required_string(
-                    identity, &key, "file",
-                )?))
-            }
+                IdentityFiles::File(required_string(identity, &key, "file")?)
+            };
+            Some(IdentitySection { files, env })
         }
     };
     let answers = optional_string(entry, prefix, "answers")?;
@@ -524,6 +545,27 @@ fn implementation(entry: &Table, prefix: &str) -> Result<ImplementationSection, 
         views,
         differences: Vec::new(),
     })
+}
+
+/// `identity.env`: the variables, as [`IdentitySection::env`] reads them; empty when absent. A
+/// present list names at least one variable, and each is a name a process environment can hold
+/// (no `=`, no NUL). Whether a variable is set is the command's to ask, when it reads the files.
+fn identity_env(identity: &Table, key: &str) -> Result<Vec<String>, ManifestError> {
+    let env = names(identity, key, "env", "environment variables")?;
+    let env_key = join(key, "env");
+    if identity.contains_key("env") && env.is_empty() {
+        return Err(ManifestError::new(
+            env_key,
+            "names no variable: drop `env`, or name the variables whose files the build depends on",
+        ));
+    }
+    if let Some(name) = env.iter().find(|name| name.contains(['=', '\0'])) {
+        return Err(ManifestError::new(
+            env_key,
+            format!("`{name}` is no environment variable name: it holds `=` or NUL"),
+        ));
+    }
+    Ok(env)
 }
 
 fn view_entry(entry: &Table, key: &str) -> Result<ViewSection, ManifestError> {
@@ -779,7 +821,7 @@ fn nonblank(entry: &Table, prefix: &str, name: &str) -> Result<String, ManifestE
 
 #[cfg(test)]
 mod tests {
-    use super::{IdentitySection, ImplementationSection};
+    use super::{IdentityFiles, IdentitySection, ImplementationSection};
     use crate::admit::InputFiles;
     use crate::compare::{
         CompareOptions, Judged, Question, TraceAnswer, TraceQuestion, Vocabulary, command,
@@ -950,10 +992,10 @@ mod tests {
         ));
         assert_eq!(
             files.identity,
-            Some(IdentitySection::Files(vec![
-                "adapter.sh".to_owned(),
-                "pin.txt".to_owned()
-            ]))
+            Some(IdentitySection {
+                files: IdentityFiles::Files(vec!["adapter.sh".to_owned(), "pin.txt".to_owned()]),
+                env: Vec::new(),
+            })
         );
         assert_eq!(
             files.value()["identity"],
@@ -961,6 +1003,15 @@ mod tests {
         );
         let file = one(&x("identity = { file = \"adapter.sh\" }\n", end));
         assert_eq!(file.value()["identity"], json!({"file": "adapter.sh"}));
+        let env = one(&x(
+            "identity = { file = \"adapter.sh\", env = [\"BINDING\", \"OTHER\"] }\n",
+            end,
+        ));
+        assert_eq!(env.identity.as_ref().unwrap().env, ["BINDING", "OTHER"]);
+        assert_eq!(
+            env.value()["identity"],
+            json!({"file": "adapter.sh", "env": ["BINDING", "OTHER"]})
+        );
         for (identity, expected) in [
             (
                 "identity = { file = \"a\", files = [\"b\"] }\n",
@@ -977,6 +1028,22 @@ mod tests {
             (
                 "identity = { files = \"a\" }\n",
                 "implementation[0].identity.files: expected an array of files",
+            ),
+            (
+                "identity = { file = \"a\", env = [] }\n",
+                "implementation[0].identity.env: names no variable",
+            ),
+            (
+                "identity = { file = \"a\", env = [\"B\", \"B\"] }\n",
+                "implementation[0].identity.env: names `B` twice",
+            ),
+            (
+                "identity = { file = \"a\", env = [\"A=B\"] }\n",
+                "implementation[0].identity.env: `A=B` is no environment variable name",
+            ),
+            (
+                "identity = { env = [\"B\"] }\n",
+                "implementation[0].identity.file",
             ),
             (
                 "identity = { digest = \"a\" }\n",

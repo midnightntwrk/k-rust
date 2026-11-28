@@ -2680,11 +2680,13 @@ const COMMUTATIVITY: &str = r"axiom{R} \equals{SortE{}, R}(
                 g{}(Y:SortE{}, X:SortE{})
             ) [comm{}()]";
 
+/// `SortResult` carries a hook the backend does not know: the equations write its literals as
+/// values.
 fn algebraic_argument_definition(attributes: &str, axiom: &str) -> BackendDefinition {
     let source = r#"[]
         module MAIN
             sort SortE{} []
-            sort SortResult{} [hasDomainValues{}()]
+            hooked-sort SortResult{} [hook{}("BOX.Box"), hasDomainValues{}()]
             symbol a{}() : SortE{} [constructor{}(), functional{}()]
             symbol b{}() : SortE{} [constructor{}(), functional{}()]
             symbol g{}(SortE{}, SortE{}) : SortE{} [functional{}()]

@@ -117,6 +117,7 @@ fn compiled() -> &'static Compiled {
             assembler
                 .finish()
                 .expect("the initial configuration assembles")
+                .pattern
         };
         let mut states = ["go", "conv", "1 + 2 + 3"].map(state).to_vec();
         // The symbolic state: the program `7` with its integer replaced by a variable.

@@ -1,0 +1,17 @@
+[]
+module C440-PARAM-INJ-STEP
+  sort SortS{} []
+  sort SortT{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  // each constant denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  // no two constants denote one element
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  // the subsort pair S < T: each element of S injected into T is one element of T
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, inj{SortS{}, SortT{}} (From:SortS{}))) [subsort{SortS{}, SortT{}}()]
+  // r: inj(a) => inj(b) at SortT{}, an injection read in both sides
+  axiom{} \rewrites{SortT{}} (inj{SortS{}, SortT{}} (Lbla{}()), inj{SortS{}, SortT{}} (Lblb{}())) []
+endmodule []

@@ -133,14 +133,21 @@ ticket = "KK-WAVE0-S2-PARAM"
 family = "KK-WAVE0-S2"
 construct = "sort parameters"
 function = "ticketParam"
-prose = "An application written with sort parameters, or of a symbol declared with them, in a rule's side or the start (the gate's walk)."
+prose = "An application written with sort parameters, or of a symbol declared with them, in a rule's side or the start (the gate's walk), other than an injection: since PARAM an application of a symbol declared with two sort parameters and carrying sortInjection{}(), inj{S1, S2}(P), is read where P is (kore.k section 16, lhsParamGate, rhsParamGate, ctorOther, fnOther)."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-INJ"
+family = "KK-WAVE0-S2"
+construct = "injection off a written pair"
+function = "ticketInj"
+prose = "An injection at sorts kore.k section 16 does not read: its one value or one way asked at a pair the text writes no subsort sentence for (a pair of the relation's closure, whose facts kk:t399-inj-coherence-convention's conventions give but kore.k reads at written pairs only, or a pair off the relation, which has none) (oneValueAt, oneWayAt); or a pattern inj{A,S}(P) matched against a value inj{D,S}(V), D not A, where D < A or A < S is not written, kk:t401-inj-ctor-distinct's convention (2) and coherence through a common lower sort being unread (matchOther)."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-SIDE"
 family = "KK-WAVE0-S2"
 construct = "side form"
 function = "ticketSide"
-prose = "Another form in a rule's side or the start: a connective (a requires among them), a set variable, a pattern slice 1 does not read as a term (the gate's walk)."
+prose = "Another form in a rule's side or the start: a connective (a requires among them), a set variable, a pattern slice 1 does not read as a term (the gate's walk). Since KDLHSAND a left side's (and an equation argument pattern's) \\and{S}(P1, P2) of two terms is read, the intersection of the two (kk:t234-lhs-and-pred; kore.k section 4, andDone); a conjunction of another arity, or with an operand that is no term (a predicate, \\top), still answers this ticket, or the lesser of its operands' tickets."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-RHS-VAR"
@@ -314,11 +321,18 @@ function = "ticketErratumParametric"
 prose = "An axiom of kk:t100-ctor-unit [ruling.kore] (4)(a)'s or (b)'s form at a symbol carrying a unit attribute, but for the axiom's sort parameters (axiom{R}, ..). (4) puts such a parametric variant outside the form, never extended to it by analogy, and makes it a point on which t100 is silent; so it is neither left out by t100's id nor read as a fact, and the theory read answers this ticket, a named silence (erratumOf, errataCheck at judge; a8's ruling of 2026-11-27). Not covered: the variant whose symbols are applied with sort arguments, which (4) also names parametric; kore.k reads it as written."
 
 [[ticket]]
-ticket = "KK-SETVAR"
+ticket = "KK-SETVAR-RHS"
 family = "KK-SETVAR"
-construct = "rewrite axiom with a free set variable"
-function = "ticketSetVar"
-prose = "A rewrite axiom at the start's sort whose left or right side has a free set variable (anySetVar, freeSetVar; prepareAt, kore.k section 2, before t409's classes and the forms gate). KCore's registry decides kk:t411-rewrite-free-set-variable's point (parameter rewrite-free-set-variable, default model-condition): the axiom is a rule of the step at some valuation of its set variable, so the point is no open end, and kore.k's earlier answer open(kk:t411-rewrite-free-set-variable) was false. kore.k's sides read element variables only (allFormed, ctorTerm; match binds element variables), so the step that model-condition gives is not formed: the construct is refused, whatever the numbers at the sort (k-rust-a8's ruling, KDRULESITE). Reached by native/controls/c187-setvar-rule. Answered until SETVARSLICE reads set variables in a rule's sides."
+construct = "rewrite axiom with a free set variable in its right side"
+function = "ticketSetVarRhs"
+prose = "A rewrite axiom at the start's sort whose right side has a free set variable (anySetVarRhs, setVarTicket; prepareAt, kore.k section 2, before t409's classes and the forms gate), kk:t411-rewrite-free-set-variable's own text (a(@X) => b(@X)). KCore's registry decides the point (parameter rewrite-free-set-variable, default model-condition): the axiom is a rule of the step, a step an instance of it at some valuation, set variables included. With the set variable in the right side the right side's set varies with the valuation: each valuation's instance is required, and the closure also admits instances at larger valuations (a(n) to b(m) at {n, m}), so the step is not fixed by the text; and at the empty valuation the right side's set may be empty while the left side's is not, so the theory may have no model (native/controls/c403-setvar-rhs-only). Neither the successors nor that test are computed (kore.k section 2a). Reached by native/controls/c402-setvar-rhs-both-sides and c403-setvar-rhs-only. Before SETVARSLICE this construct, with KK-SETVAR-LHS's, was KK-SETVAR (ticketSetVar)."
+
+[[ticket]]
+ticket = "KK-SETVAR-LHS"
+family = "KK-SETVAR"
+construct = "rewrite axiom with a free set variable in its left side, other than beside it"
+function = "ticketSetVarLhs"
+prose = "A rewrite axiom at the start's sort with no free set variable in its right side and one in its left side that section 2a's reading leaves in place (setVarTicket; prepareAt, kore.k section 2): anywhere but as the second conjunct of a left side \\and{S}(P, @X) with P free of set variables, which is read as the rule P => R under kk:t411-rewrite-free-set-variable's default model-condition (rule [t411-model-condition]). Where every occurrence is positive (under symbols and \\and), the left side's union over the valuations is the left side at the whole carrier, a pattern matching any term at each occurrence independently (c(@X, @X) holds c(a, b) at {a, b}); kore.k's matcher has no such pattern for a rule's side alone (match is shared with the equations, where a set variable states something else), so it is not built. Under \\not, \\implies or another connective the union is not that pattern. Reached by native/controls/c404-setvar-lhs-under-symbol, whose end under the default is {b}. Answered until SETVARSLICE's increment 2 reads a positive set variable under a symbol."
 
 [[ticket]]
 ticket = "KK-T409-RULES"
@@ -445,7 +459,7 @@ ticket = "KK-WAVE0-S2-STR-UNNAMED"
 family = "KK-WAVE0-S2"
 construct = "STRING point"
 function = "ticketStrUnnamed"
-prose = "a STRING hook's value that no sentence names, which kore.k does not carry; no rule of kore.k as written produces it: what the -some-value-taken mutations of t174 and t175 answer, and the -rest-taken mutations of t170, t171 and t176, whose operations are total so that rest states one unnamed value (t176's at replaceAll's empty needle too) (kore.k section 11, STRSLICE; HOOK-PLAN 6.1 (c))."
+prose = "a String value of a hook that no sentence names, which kore.k does not carry. Of the STRING hooks no rule of kore.k as written produces it: what the -some-value-taken mutations of t174 and t175 answer, and the -rest-taken mutations of t170, t171 and t176, whose operations are total so that rest states one unnamed value (t176's at replaceAll's empty needle too) (kore.k section 11, STRSLICE; HOOK-PLAN 6.1 (c)). Since BYTESSLICE's host tickets an unmutated run answers it at Bytes2Hex of a Bytes holding a hexadecimal digit a to f: kk:t477-bytes2hex-letter-case (4) (settled) gives one String there whose letter case no sentence names (hookValue BYTES.bytes2hex, hexLetter; control c309-bytesslice-t477-bytes2hex-letter)."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-STR-SURROGATE"
@@ -487,7 +501,7 @@ ticket = "KK-WAVE0-S2-FIND-NEG"
 family = "KK-WAVE0-S2"
 construct = "STRING point"
 function = "ticketFindNeg"
-prose = "findString, and findChar at a search string not empty, at a negative index: kk:t184-find-negative-index's point, settled from-start (the first occurrence of the needle, as at 0), which kore.k does not compute yet; answered when findDom computes from-start there (kore.k section 11, STRSLICE, findDom; HOOK-PLAN 6.1 (c)). At or past the length findDom gives values: -1, and the length at the empty needle at the length (kk:t172-find-out-of-range, kk:t245-rfind-direction (4)). rfindString and rfindChar at a negative index are kk:t494-rfind-out-of-range's (KK-WAVE0-S2-RFIND-RANGE)."
+prose = "findString, and findChar at a search string not empty, at a negative index: kk:t184-find-negative-index's point. Since KDSTRLAG no rule of kore.k as written produces it: the point is decided rest (KCore's staged row find-negative-index), and the application stays a residual ([t184-find-negative-rest]; kore.k section 11, STRSLICE, findDom; HOOK-PLAN 6.1 (c))."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-STR-EMPTY-NEEDLE"
@@ -508,21 +522,14 @@ ticket = "KK-WAVE0-S2-RFIND-DIRECTION"
 family = "KK-WAVE0-S2"
 construct = "STRING point"
 function = "ticketRfindDir"
-prose = "rfindString or rfindChar at an index of the haystack (0 to its length less one) where the direction readings of kk:t245-rfind-direction part: the needle (a character of the search string) occurs and its last position is not the index (undecided: at-or-before, at-or-after) (kore.k section 11, STRSLICE, rfindDir; HOOK-PLAN 6.1 (c))."
-
-[[ticket]]
-ticket = "KK-WAVE0-S2-RFIND-LENGTH"
-family = "KK-WAVE0-S2"
-construct = "STRING point"
-function = "ticketRfindLength"
-prose = "rfindString at the haystack's length, and rfindChar there at a search string not empty: kk:t245-rfind-direction (4)'s point, whether the length is an index of the haystack (undecided: length-an-index, length-past-the-end, length-rest). No value there is every reading's: under length-past-the-end the length takes kk:t494-rfind-out-of-range's readings, whose no-value gives none even where the needle occurs nowhere (kore.k section 11, STRSLICE, rfindDom, rfindCharDom; HOOK-PLAN 6.1 (c))."
+prose = "rfindString or rfindChar at an index of the haystack (0 to its length less one) where the direction readings of kk:t245-rfind-direction part: the needle (a character of the search string) occurs and its last position is not the index. Since KDSTRLAG no rule of kore.k as written produces it: the direction is decided at-or-before (KCore's staged row rfind-direction; [t245-direction-at-or-before]; kore.k section 11, STRSLICE, rfindDir; HOOK-PLAN 6.1 (c))."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-RFIND-RANGE"
 family = "KK-WAVE0-S2"
 construct = "STRING point"
 function = "ticketRfindRange"
-prose = "rfindString past the haystack's length or below 0, and rfindChar there at a search string not empty: kk:t494-rfind-out-of-range's point (undecided: bound-at-or-before, bound-at-or-after), not kk:t172-find-out-of-range's, which rules findString's search for the first occurrence alone (kore.k section 11, STRSLICE, rfindDom, rfindCharDom; HOOK-PLAN 6.1 (c))."
+prose = "rfindString past the haystack's length or below 0, and rfindChar there at a search string not empty: kk:t494-rfind-out-of-range's point. Since KDSTRLAG no rule of kore.k as written produces it: past the length the decided direction (at-or-before) gives the last occurrence, and below 0 the point is decided rest (KCore's staged row rfind-below-zero; [t494-below-zero-rest]; kore.k section 11, STRSLICE, rfindDom, rfindCharDom; HOOK-PLAN 6.1 (c))."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-STRING2INT-SYNTAX"
@@ -580,6 +587,13 @@ construct = "STRING point"
 function = "ticketString2BaseDigits"
 prose = "String2Base at a radix in 2 to 36 and a string that, after an optional sign, is empty or holds a character that is no digit of the radix (\"12\" at 2, \"g\" at 16, \"\"), kk:t466-string-int-conversions-off-syntax (8)'s point (undecided: no-value, rest); a sign before such a string is open under t173 too, and this ticket is answered there (kore.k section 11, STRSLICE, string2BaseDom; HOOK-PLAN 6.1 (c))."
 
+[[ticket]]
+ticket = "KK-NDHOOKS-CHOICE-UNNAMED"
+family = "NDHOOKS"
+construct = "choice at a collection of two or more members, one of which is no named value"
+function = "ticketChoiceUnnamed"
+prose = "SET.choice or MAP.choice at a Set (Map) of two or more members (keys), each pair decided apart, where a member (key) is no named value: no \\dv literal of a sort hooked INT.Int, BOOL.Bool or STRING.String, and no application of a constructor{}() symbol with no sort parameter at an unhooked result sort whose arguments are named values (an unnamed value, a residual, a collection term, an injection). kk:t451-collection-member-order's decided default value-order gives the least member under one total order on KItem fixed for every collection; the order kore.k names is ../SCHEMA.md 2.3's order of patterns, an order of elements only where two named values that are two patterns are two elements, so a member outside that class is not placed (kore.k section 12b, choiceLeast; control c425-nd-choice-unnamed). Answered when an order on such values is built (injections of integers first: least-first and greatest-first bear there)."
+
 # A work ticket (k-rust-a8's ruling 3, 2026-11-28): written before it is built. No run answers its
 # name, and no function of kore.k produces it: it names a change to how kore.k combines the tickets of
 # checks it makes together.
@@ -612,3 +626,255 @@ family = "KRS-SORTNAME"
 construct = "a sort of a builtin domain's KORE name without that domain's hook, at krs-exec's load"
 function = "none: not a kore.k point"
 prose = "krs-exec reads SortInt, SortBool, SortString, SortBytes, SortFloat, SortMap, SortList and SortSet by name as the builtin domains (console's #ostream descriptor and exit code, declared_ends::bool_value, the value index's builtin sorts and collection builders). A builtin domain is the sort its hook names, keyed on the attribute's string and not on the sort's name (kk:t405-hook-attribute, [ruling] D, [ruling.kore] (1) and (3)), so those reads are the domain's only where the sort of that name carries the domain's hook. krs-exec refuses at load (result_sort_hooks, check_builtin_sort_hooks) a definition that declares such a name with no hook or another hook. krust refuses another builtin's hook on these names at load; the hookless case (a sort SortInt of a text's own, as raw_k! or a hand-built Definition IR can write) loads, and this refusal is what stands there. Answered when krs-exec reads these values by the sort's hook at every site instead of by its name (values.rs's domain_value already does), so that a hookless SortInt is read as a sort of the text's own, whose \\dv is kk:t440-hookless-token-dv's open point."
+
+# BYTESSLICE (kore.k, "BYTESSLICE: BYTES values and hooks"; HOOK-PLAN.md 6.2 (c)).
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-BYTES-END"
+family = "KK-WAVE0-S2"
+construct = "a Bytes value in an end"
+function = "ticketBytesEnd (canonP)"
+prose = "An end whose final holds a Bytes value is not written. K's text states no value of a Bytes literal (kk:t405-hook-attribute [ruling] D, reason (12)), so no \\dv of a Bytes sort writes a value, and no other written form of a Bytes value in an end is given (HOOK-PLAN.md 6.2 (a), gap G10, a design item of D1's kind). Between steps kore.k carries the value as a \\dv spelled as strDv spells the string of its bytes; canonP stops at such a \\dv where the end is written. Answered when G10 gives the written form. Control c301-bytesslice-g10-bytes-end."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-BYTES-ENUM"
+family = "KK-WAVE0-S2"
+construct = "an Endianness or Signedness argument of Int2Bytes or Bytes2Int that is none of K's four constructors"
+function = "ticketBytesEnum (hookBy, hookValue BYTES.int2bytes, b2iVal)"
+prose = "kore.k reads the order and signedness arguments of BYTES.int2bytes and BYTES.bytes2int by the symbol attribute K's text gives LE, BE, Signed and Unsigned (symbol'Kywd'{}(\"littleEndianBytes\") and the other three), an interim reading no catalogue entry rules (HOOK-PLAN.md 6.2 (c)). Another constructor of those sorts is kk:t357-endianness-extended's and kk:t495-bytes-foreign-enum-value's point (both unsettled, no registry row; readings described, rest, closed-sort), and an argument that is no constructor at all (an unnamed value) is no value K's text names: this ticket at both. Answered when t357 and t495 decide, and the reading by the symbol attribute is ruled."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-BYTES-UNNAMED"
+family = "KK-WAVE0-S2"
+construct = "Int2Bytes at a negative length"
+function = "ticketBytesUnnamed (hookValue BYTES.int2bytes)"
+prose = "kk:t180-int2bytes-length (settled) gives Int2Bytes at a negative length one Bytes no sentence names (the function is total), which kore.k does not carry, as KK-WAVE0-S2-STR-UNNAMED at a String."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-BYTES-STRING-MAP"
+family = "KK-WAVE0-S2"
+construct = "Bytes2String and String2Bytes"
+function = "ticketBytesStringMap (hookValue BYTES.bytes2string, BYTES.string2bytes)"
+prose = "kk:t461-bytes-string-char-map (unsettled, no registry row; readings latin1 and rest): whether the 'copy of the original' sentence states the map of a byte b to the code point b. Under rest no string and no Bytes is every reading's at any argument, so both hooks answer this ticket everywhere."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-PAD-AT-LEAST"
+family = "KK-WAVE0-S2"
+construct = "padLeftBytes and padRightBytes at a length >= 0 and a value in 0..255"
+function = "ticketPadAtLeast (padDom)"
+prose = "kk:t181-pad-at-least (unsettled, no registry row; readings fewest, at-least, rest): how many bytes 'at least length bytes long' adds. A negative length or a value off 0..255 has no value under every reading (the #False sentence), which kore.k computes."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-REPLACEAT-EMPTY"
+family = "KK-WAVE0-S2"
+construct = "replaceAtBytes of an empty src at an index below 0 or past the length"
+function = "ticketReplaceAtEmpty (replAtDom)"
+prose = "kk:t448-replaceat-empty-off-range's point. The registry decides it, default rest (one value or none, left to each interpretation), which runs to no one end: the strict answer is this ticket, no labelled rule computing a value."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-MEMSET-EMPTY-VALUE"
+family = "KK-WAVE0-S2"
+construct = "memsetBytes of count 0 inside dest at a v outside -128..127"
+function = "ticketMemsetEmptyValue (msDom)"
+prose = "kk:t478-memset-empty-in-range's open point (unsettled, no registry row; readings letter, description, rest, t450's question at count 0). At v within -128..127 the value is dest under every reading, which kore.k computes."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-MEMSET-EMPTY-OFF"
+family = "KK-WAVE0-S2"
+construct = "memsetBytes of count 0 at an index below 0 or at or past the length"
+function = "ticketMemsetEmptyOff (msDom)"
+prose = "kk:t459-memset-empty-off-range's point (unsettled, no registry row; readings description, no-value, rest); with v outside -128..127 it is t459's and kk:t450-memset-value-range's questions together, which no entry rules (HOOK-PLAN.md 6.2 (b), a gap): one ticket for both."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-MEMSET-NEG-COUNT"
+family = "KK-WAVE0-S2"
+construct = "memsetBytes at a negative count"
+function = "ticketMemsetNegCount (msDom)"
+prose = "kk:t460-memset-negative-count's point (unsettled, no registry row; readings no-value and rest), at every index and v."
+
+# The BYTES host tickets (a8's ruling, 2026-11-28): one per hook that krust, kore.k's host, does not
+# evaluate, their names sharing the prefix KK-WAVE0-S2-BYTES-HOST-UNEVALUATED- so that a reader sees
+# them as one group. No tool reads the prefix (this file's header): what groups tickets still reads
+# `family`, KK-WAVE0-S2 as for every BYTES ticket. Each is an implementation limit,
+# stated by its condition, never a property of K's text; each is open, and closes on its own when
+# krust evaluates that hook. Where kore.k reads the hook's signature the ticket is answered at the
+# hook (memset, bytes2hex); where it does not yet (the MInt variants, whose signatures need MINT's
+# sort-parametric sorts), no kore.k rule produces the name, and the gate's ticket stands in front of
+# it (KK-WAVE0-S2-PARAM, by a probe of BYTES.lengthMInt at SortMInt{SortW64{}} on 2026-11-28; the
+# other six by the same declaration shape, not run).
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-MEMSET"
+family = "KK-WAVE0-S2"
+construct = "memsetBytes inside its domain: count >= 1, a run inside dest (its end at the length included, kk:t449-memset-end-bound), v within -128..127"
+function = "ticketMemsetHost (h2Value BYTES.memset at h2In)"
+prose = "Open. krust, kore.k's host, does not evaluate BYTES.memset (e1's E4 inventory; its run halts at the application with no answer), so at an application inside the hook's domain kore.k does not apply the host's hook and answers this ticket. There K's text states the value, dest with the run's bytes replaced by Int2Bytes(1, v, _) (domains.md:2158-2164), and kore.k, which imports BYTES (HOOK-PLAN.md 6.2 (c), increment 2), takes it from the host's hook: a limit of the host, never a reason to compute the value in K. Every other point of memset is a rule of kore.k's own, decided before this one (t179, t447, t450, t459, t460, t478). Closes when krust evaluates BYTES.memset: the rule then applies memsetBytes, and control c307-bytesslice-memset-host's expectation waiver (FLOW.toml) goes. Named KK-WAVE0-S2-MEMSET-HOST before the shared prefix."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-BYTES2HEX"
+family = "KK-WAVE0-S2"
+construct = "Bytes2Hex at a Bytes both of whose hexadecimal digits at every byte are 0 to 9 (.Bytes included)"
+function = "ticketBytes2HexHost (hookValue BYTES.bytes2hex, notBool hexLetter)"
+prose = "Open. krust, kore.k's host, does not evaluate BYTES.bytes2hex (e1's E4 inventory), so at such an argument kore.k does not apply the host's hook and answers this ticket. There kk:t477-bytes2hex-letter-case (settled) states the value, each byte in order as two hexadecimal digits, the more significant first, and kore.k takes it from the host's hook: a limit of the host, never a reason to compute the value in K. At a Bytes holding a digit a to f the value is one String no sentence names (t477 (4)), KK-WAVE0-S2-STR-UNNAMED, decided before any host call. Closes when krust evaluates BYTES.bytes2hex: the rule then applies Bytes2Hex, and control c308-bytesslice-t477-bytes2hex-host's expectation waiver (FLOW.toml) goes."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-GETMINT"
+family = "KK-WAVE0-S2"
+construct = "Bytes lookup at an MInt index (hook BYTES.getMInt)"
+function = "none yet: kore.k does not read the hook's signature (MINT's sorts); the gate answers KK-WAVE0-S2-PARAM"
+prose = "Open. krust, kore.k's host, does not evaluate BYTES.getMInt (e1's E4 inventory). kore.k does not read the hook yet: its signature, {Width} MInt{Width} ::= Bytes \"[\" MInt{Width} \"]\" (domains.md:2119), is sort-parametric, so an application answers the gate's KK-WAVE0-S2-PARAM first, and this ticket is answered at the hook once kore.k reads MINT. How an MInt index is read (G15, HOOK-PLAN.md 6.2 (b)) is a point of its own. Closes when krust evaluates BYTES.getMInt."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-LENGTHMINT"
+family = "KK-WAVE0-S2"
+construct = "lengthBytes as an MInt (hook BYTES.lengthMInt)"
+function = "none yet: kore.k does not read the hook's signature (MINT's sorts); the gate answers KK-WAVE0-S2-PARAM"
+prose = "Open. krust, kore.k's host, does not evaluate BYTES.lengthMInt (e1's E4 inventory). kore.k does not read the hook yet: its signature, {Width} MInt{Width} ::= lengthBytes(Bytes) (domains.md:2206), is sort-parametric; an application at SortMInt{SortW64{}} answered the gate's KK-WAVE0-S2-PARAM on a probe of 2026-11-28, and this ticket is answered at the hook once kore.k reads MINT. Closes when krust evaluates BYTES.lengthMInt."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-PADLEFTMINT"
+family = "KK-WAVE0-S2"
+construct = "padLeftBytes at an MInt length and value (hook BYTES.padLeftMInt)"
+function = "none yet: kore.k does not read the hook's signature (MINT's sorts); the gate answers KK-WAVE0-S2-PARAM"
+prose = "Open. krust, kore.k's host, does not evaluate BYTES.padLeftMInt (e1's E4 inventory). kore.k does not read the hook yet: its signature (domains.md:2186) is sort-parametric, so an application answers the gate's KK-WAVE0-S2-PARAM first, and this ticket is answered at the hook once kore.k reads MINT. Closes when krust evaluates BYTES.padLeftMInt."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-PADRIGHTMINT"
+family = "KK-WAVE0-S2"
+construct = "padRightBytes at an MInt length and value (hook BYTES.padRightMInt)"
+function = "none yet: kore.k does not read the hook's signature (MINT's sorts); the gate answers KK-WAVE0-S2-PARAM"
+prose = "Open. krust, kore.k's host, does not evaluate BYTES.padRightMInt (e1's E4 inventory). kore.k does not read the hook yet: its signature (domains.md:2185) is sort-parametric, so an application answers the gate's KK-WAVE0-S2-PARAM first, and this ticket is answered at the hook once kore.k reads MINT. Closes when krust evaluates BYTES.padRightMInt."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-REPLACEATMINT"
+family = "KK-WAVE0-S2"
+construct = "replaceAtBytes at an MInt index (hook BYTES.replaceAtMInt)"
+function = "none yet: kore.k does not read the hook's signature (MINT's sorts); the gate answers KK-WAVE0-S2-PARAM"
+prose = "Open. krust, kore.k's host, does not evaluate BYTES.replaceAtMInt (e1's E4 inventory). kore.k does not read the hook yet: its signature (domains.md:2153) is sort-parametric, so an application answers the gate's KK-WAVE0-S2-PARAM first, and this ticket is answered at the hook once kore.k reads MINT. Closes when krust evaluates BYTES.replaceAtMInt."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-SUBSTRMINT"
+family = "KK-WAVE0-S2"
+construct = "substrBytes at MInt indices (hook BYTES.substrMInt)"
+function = "none yet: kore.k does not read the hook's signature (MINT's sorts); the gate answers KK-WAVE0-S2-PARAM"
+prose = "Open. krust, kore.k's host, does not evaluate BYTES.substrMInt (e1's E4 inventory). kore.k does not read the hook yet: its signature (domains.md:2133) is sort-parametric, so an application answers the gate's KK-WAVE0-S2-PARAM first, and this ticket is answered at the hook once kore.k reads MINT. Closes when krust evaluates BYTES.substrMInt."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-UPDATEMINT"
+family = "KK-WAVE0-S2"
+construct = "Bytes update at an MInt index and value (hook BYTES.updateMInt)"
+function = "none yet: kore.k does not read the hook's signature (MINT's sorts); the gate answers KK-WAVE0-S2-PARAM"
+prose = "Open. krust, kore.k's host, does not evaluate BYTES.updateMInt (e1's E4 inventory). kore.k does not read the hook yet: its signature (domains.md:2109) is sort-parametric, so an application answers the gate's KK-WAVE0-S2-PARAM first, and this ticket is answered at the hook once kore.k reads MINT. Closes when krust evaluates BYTES.updateMInt."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-REPLACEAT-END"
+family = "KK-WAVE0-S2"
+construct = "replaceAtBytes at index + N equal to the length, under t178's rest"
+function = "ticketReplaceAtEnd (only under the mutation t178-rest-taken)"
+prose = "No unmutated run answers it: the registry decides kk:t178-replaceat-end-bound (description), which kore.k computes (rule t178-replaceat-end-bound). It is what rest, one value or none, answers where the mutation takes it (native/MUTATIONS.toml, killed by c303)."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-MEMSET-BOUNDS"
+family = "KK-WAVE0-S2"
+construct = "memsetBytes of a run that leaves dest, under t179's rest"
+function = "ticketMemsetBounds (only under the mutation t179-rest-taken)"
+prose = "No unmutated run answers it: the registry decides kk:t179-memset-bounds (no-value), which kore.k computes (rule t179-memset-bounds). Rest's answer under the mutation (killed by c304)."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-BYTES-NEG-START"
+family = "KK-WAVE0-S2"
+construct = "replaceAtBytes or memsetBytes at a negative index whose end is a valid index, under t447's rest"
+function = "ticketBytesNegStart (only under the mutation t447-rest-taken)"
+prose = "No unmutated run answers it: the registry decides kk:t447-replaceat-memset-negative-start (no-value), which kore.k computes (rules t447-replaceat-negative-start, t447-memset-negative-start). Rest's answer under the mutation (killed by c305)."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-MEMSET-VALUE"
+family = "KK-WAVE0-S2"
+construct = "memsetBytes at a v outside -128..127 at a run the description names, under t450's rest"
+function = "ticketMemsetValue (only under the mutation t450-rest-taken)"
+prose = "No unmutated run answers it: the registry decides kk:t450-memset-value-range (letter, no value), which kore.k computes (rule t450-memset-value-letter). Rest's answer under the mutation (killed by c306)."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-BYTES2INT-EMPTY"
+family = "KK-WAVE0-S2"
+construct = "Bytes2Int of .Bytes, under t445's rest"
+function = "ticketBytes2IntEmpty (only under the mutation t445-rest-taken)"
+prose = "No unmutated run answers it: the registry decides kk:t445-bytes2int-empty (zero), which kore.k computes (rule t445-bytes2int-zero). Rest's answer under the mutation, one integer no sentence names (killed by c302)."
+
+# FLOATSLICE, increment 1 (kore.k, FLOATSLICE): the Float points kore.k does not yet run to an end.
+[[ticket]]
+ticket = "KK-WAVE0-S2-FLOAT-FORM"
+family = "KK-WAVE0-S2"
+construct = "FLOAT point"
+function = "ticketFloatForm"
+prose = "A Float literal where kk:t90-float-literal-forms's readings part (productions, prose-form): a mantissa with no decimal point (1e3, digits alone), which the productions read and the prose's form does not; a sign before a mantissa with no integer part (+.5), which the prose's form reads and the productions do not; and a pNxM suffix with a field of 0 (p0x11), which the productions admit and the prose's positive N and M do not. No registry row decides t90."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-FLOAT-ROUND"
+family = "KK-WAVE0-S2"
+construct = "FLOAT literal"
+function = "ticketFloatRound"
+prose = "A Float literal whose rational value lies midway between two data of its format (2^53 + 1 in binary64), kk:t90-float-literal-forms (3)'s point: which value a mantissa midway rounds to is stated by no sentence, and no registry row decides it (re-scoped by FLOATSLICE's second increment: a value nearer one datum is stated, t90 (2), and the host reads it). kore.k tests it in K before any host call (fClass). Control c322-floatslice-literal-tie."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-FLOAT-RANGE"
+family = "KK-WAVE0-S2"
+construct = "FLOAT literal"
+function = "ticketFloatRange"
+prose = "A Float literal whose rational value is above its format's largest value or below its least positive value, kk:t90-float-literal-forms (3)'s point (what a magnitude past the range rounds to), where the implementations part (a finite value outside the format, an infinity or a zero, no value; KCore's PROBE3). It is to cite that point's depart row (rest) once the catalogue names it on t90 (an out-of-range-literal point). kore.k tests it in K before any host call (fClass), and its writer never spells a datum so (fEdge). Control c324-floatslice-literal-range."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-FLOAT-INEXACT"
+family = "KK-WAVE0-S2"
+construct = "FLOAT point"
+function = "ticketFloatInexact"
+prose = "Int2Float at a nonzero integer that is no datum of the format (2^24 + 1 in binary32, or past the range), kk:t142-float-inexact-rounding's point (down, up, rest; no registry row): no sentence names a direction of rounding. kore.k tests it in K before any host call (fClassQ). Control c327-floatslice-t142-int2float-inexact."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-FLOAT-FIELD"
+family = "KK-WAVE0-S2"
+construct = "FLOAT point"
+function = "ticketFloatField"
+prose = "maxValueFloat or Int2Float at a precision or an exponent width not positive under kk:t442-float-nonpositive-format-field's reading rest (some value or none, per interpretation). No rule of kore.k as written produces it: the registry decides no-value (rule t442-float-format-nonpositive-field), and this is what t442-rest-taken answers."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-FLOAT-NEG-ZERO"
+family = "KK-WAVE0-S2"
+construct = "FLOAT point"
+function = "ticketFloatNegZero"
+prose = "A zero literal with the sign - written, kk:t290-float-literal-neg-zero's point (written-sign, rest; no registry row), and a negative zero written in a term: no literal both readings read as negative zero, and kore.k carries a value between hooks as a written \\dv."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-FLOAT-INFINITY"
+family = "KK-WAVE0-S2"
+construct = "FLOAT point"
+function = "ticketFloatInfinity"
+prose = "A FLOAT hook at the token Infinity (any sign or suffix) where its value depends on which value the token names: kk:t144-float-comparisons's point (ends, rest; no registry row), at the comparisons with no NaN operand, isNaN and signFloat; and kk:t143-float-special-operands's points neg-infinity and abs-infinity, decided rest (registry parameters float-neg-infinity, float-abs-infinity), whose strict answer this is."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-FLOAT-NAN"
+family = "KK-WAVE0-S2"
+construct = "FLOAT point"
+function = "ticketFloatNaN"
+prose = "A FLOAT hook at a NaN literal where its value depends on which NaN the literal names (kk:t90-float-literal-forms (3)): signFloat; and kk:t143-float-special-operands's points neg-nan and abs-nan, decided rest (registry parameters float-neg-nan, float-abs-nan), whose strict answer this is. Also a NaN literal's one-value fact, which the text leaves open."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-FLOAT-FORMAT"
+family = "KK-WAVE0-S2"
+construct = "FLOAT literal"
+function = "ticketFloatFormat"
+prose = "A host gap (krust), not a point of the text: a Float literal of a format other than binary32 (p24x8, f) and binary64 (p53x11, d, none), its fields positive (p20x8; a field of 1 too, a format like any other by kk:t141-float-thin-formats), and maxValueFloat or Int2Float at such fields. krust computes FLOAT at those two formats alone, so kore.k calls it at no other (re-scoped by FLOATSLICE's second increment: a field of 0 of a literal is t90's, KK-WAVE0-S2-FLOAT-FORM; of an Int field, t442's labelled rule). Control c323-floatslice-host-format."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-FLOAT-UNNAMED"
+family = "KK-WAVE0-S2"
+construct = "FLOAT value"
+function = "ticketFloatUnnamed"
+prose = "A Float datum that no sentence names, which kore.k does not carry: Int2Float at 0, whose zero is kk:t143-float-special-operands's question of a zero result's sign (kk:t142-float-inexact-rounding, \"What is stated\"); and what t143-abs-zero-rest-taken (kk:t143-float-special-operands/abs-zero#rest) and t442-some-value-taken answer."
+
+[[ticket]]
+ticket = "KK-OVL-UNCOVERED"
+family = "KK-OVL-UNCOVERED"
+construct = "overload family at uncovered arguments"
+function = "ticketOvlUncovered"
+prose = "Two members of overload families (symbols a symbol-overload{}() attribute names on an overload axiom of the form kore.k section 3b reads) at heads the match compares, where the restriction at covered arguments (kk:t197-overload-ctor, registry row overload-covered-arguments, default overload-equal) does not relate the two terms: a pattern of the more specific production P against a term of the general one Q whose covered positions are not all written as their injections (rule [t197-overload-equal-down], ovlDown), two members no overload axiom relates directly, or an axiom each way. No fact states two members apart there (rule [t407-family-apart-uncovered]): the written no-confusion sentence between members is false at covered arguments, and at uncovered ones kk:t407-overload-uncovered's policy meet-closed-family (row overload-uncovered-arguments) states them apart only for a meet-closed family (overload-equal), which kore.k does not test yet, and nothing for another (overload-equal-covered-only). Reached by native/controls/c381-ovl-uncovered-ticket. Answered until OVLSLICE increment 2 reads overload-equal's distinctness at uncovered arguments (the meet test over the family's argument sorts, and kk:t401-inj-ctor-distinct's projection against the injection). A family with a function production (kk:t330-ovl-fun-ctor, row constructor-overloading-function, default overload-equal; kk:t332-ovl-fun-lhs-int, row overloading-constructor-in-left-side, undecided) is not read by section 3b: its overload axiom stays as read before (an equality of the function where it is an operand, equalitiesOf: t330's capGas(inj(K0)) = capN(K0) is read so; plusExp's result-injected form is no fact)."

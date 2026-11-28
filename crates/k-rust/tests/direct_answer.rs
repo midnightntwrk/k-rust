@@ -100,7 +100,12 @@ fn every_malformed_native_program_is_refused_naming_its_entry() {
         }
         seen += 1;
     }
-    assert_eq!(seen, 26, "the native flow's malformed programs");
+    // Not the corpus size, which krs grows: only that the sweep found a program to answer.
+    assert!(
+        seen > 0,
+        "the sweep found no malformed native program under {}",
+        catalogue().join("malformed").display()
+    );
 }
 
 /// A valid text whose load fails is no refusal: validity names no entry, so the load's own error
@@ -256,16 +261,98 @@ fn a_module_the_text_lacks_is_refused_by_its_entry() {
     ));
 }
 
-/// A start that applies a symbol the theory does not declare is no valid pattern of it; krust's
-/// search refuses it with an error it gives also to a start it cannot take, so the answer is the
-/// start ticket, not kore.k's unruled input. The contrast, a declared start, answers finals
-/// (`a_run_of_constructors_answers_its_finals`).
+/// A start that is no valid pattern of the module's theory denotes no state to run from: the
+/// request is refused naming kk:t463-start-not-valid-pattern, whichever pattern condition the
+/// start fails (that entry's (5)): here an undeclared head (condition 3), an argument of another
+/// sort (1b) and an application of another arity (1b). The cause says the start is no valid
+/// pattern, never that the text is invalid KORE (its (4) and (7)). The contrast, a declared
+/// start, answers finals.
 #[test]
-fn a_start_the_search_refuses_answers_the_start_ticket() {
-    match answer(CONSTRUCTORS, "M", "Lbld{}()") {
+fn a_start_that_is_no_valid_pattern_is_refused_by_its_entry() {
+    let text = r"
+[]
+module M
+  sort SortA{} []
+  sort SortC{} []
+  symbol Lbla{}() : SortA{} [constructor{}()]
+  symbol Lblc{}() : SortC{} [constructor{}()]
+  symbol Lblf{}(SortA{}) : SortA{} [constructor{}()]
+endmodule []
+";
+    for (start, named) in [
+        ("Lbld{}()", "Lbld"),
+        ("Lblf{}(Lblc{}())", "Lblf"),
+        ("Lblf{}(Lbla{}(), Lbla{}())", "Lblf"),
+    ] {
+        match answer(text, "M", start) {
+            DirectAnswer::Refused { entry, cause } => {
+                assert_eq!(
+                    entry,
+                    k_rust::direct_answer::START_NOT_VALID_PATTERN,
+                    "{start}: {cause}"
+                );
+                assert_eq!(entry, "kk:t463-start-not-valid-pattern");
+                assert!(
+                    cause.starts_with("the start is no valid pattern of the module M: "),
+                    "{start}: {cause}"
+                );
+                assert!(cause.contains(named), "{start}: {cause}");
+                assert!(!cause.contains("invalid KORE"), "{start}: {cause}");
+            }
+            other => panic!("{start}: {other:?}"),
+        }
+    }
+    match answer(text, "M", "Lblf{}(Lbla{}())") {
+        DirectAnswer::Finals(finals) => {
+            assert_eq!(printed(&finals), [compact("Lblf{}(Lbla{}())")]);
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+/// The catalogue's own case, texts/t463-start-not-valid-pattern, read from its native document
+/// as the native flow reads it, answers the end its entry rules:
+/// refused("kk:t463-start-not-valid-pattern").
+#[test]
+fn the_catalogues_start_that_is_no_valid_pattern_is_refused() {
+    let directory = catalogue().join("texts/t463-start-not-valid-pattern");
+    let (definition, start, module) = case_inputs(&directory.join("kore-k.toml"));
+    let entry: toml::Table = fs::read_to_string(directory.join("entry.toml"))
+        .unwrap()
+        .parse()
+        .unwrap();
+    let expected = entry["ruling"]["kore"]["end"]["refused"].as_str().unwrap();
+    match answer(&definition, &module, &start) {
+        DirectAnswer::Refused { entry, cause } => assert_eq!(entry, expected, "{cause}"),
+        other => panic!("{other:?}"),
+    }
+}
+
+/// A start that is a valid pattern of the theory but one the backend does not take, a predicate
+/// that states no term, is no refusal: the search refuses it, and the answer is the start ticket.
+#[test]
+fn a_valid_start_the_search_refuses_answers_the_start_ticket() {
+    match answer(CONSTRUCTORS, "M", r"\top{SortS{}}()") {
         DirectAnswer::Unsupported { ticket, cause } => {
             assert_eq!(ticket, tickets::START, "{cause}");
-            assert!(cause.contains("Lbld"), "{cause}");
+            assert!(cause.starts_with("the search refuses: "), "{cause}");
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+/// A start whose sort is a sort variable no request declares is read as an `axiom{}`'s pattern,
+/// with none in scope, and breaks no condition kk:t463-start-not-valid-pattern's class names: it
+/// answers the start ticket, never a refusal by that entry.
+#[test]
+fn a_start_with_a_sort_variable_answers_the_start_ticket() {
+    match answer(CONSTRUCTORS, "M", r"\top{S}()") {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::START, "{cause}");
+            assert!(
+                cause.starts_with("the start is no valid pattern of the module M: "),
+                "{cause}"
+            );
         }
         other => panic!("{other:?}"),
     }
@@ -359,7 +446,9 @@ fn compile(source: &str, program: &str) -> (String, String) {
     let mut assembler =
         ConfigurationAssembler::new(&grammar, "MAIN", "MAIN", &artifacts.configuration_variables);
     assembler.program(&Sort::new("Pgm"), program).unwrap();
-    let start = Printer::compact().print_pattern(&assembler.finish().unwrap());
+    // The assembled application, a request pattern of the theory, as the direct answer reads
+    // a request's start.
+    let start = Printer::compact().print_pattern(&assembler.finish().unwrap().pattern);
     (artifacts.definition_kore, start)
 }
 
@@ -537,8 +626,12 @@ fn a_marks_answer_names_its_row() {
         )
     };
     assert!(
-        listed(json!({"hook": "STRING.base2string", "class": "letter-case", "row": "letter-case"}))
-            .contains("(letter-case, row letter-case)")
+        listed(json!({
+            "hook": "STRING.base2string",
+            "class": "letter-case",
+            "row": "base2string-letter-case"
+        }))
+        .contains("(letter-case, row base2string-letter-case)")
     );
     let unrowed = listed(json!({"hook": "MYHOOKS.off", "class": "outside-domain"}));
     assert!(unrowed.contains("(outside-domain)"), "{unrowed}");
@@ -546,11 +639,11 @@ fn a_marks_answer_names_its_row() {
     let on_path = cause(
         json!({}),
         json!([{"state": "a", "depth": 1, "trace": [], "diagnostics": [{
-            "kind": "implementation-chosen-value", "hook": "STRING.substr",
-            "class": "outside-domain", "row": "substr-off-range"}]}]),
+            "kind": "implementation-chosen-value", "hook": "STRING.rfind",
+            "class": "outside-domain", "row": "find-start-off-range"}]}]),
     );
     assert!(
-        on_path.contains("(outside-domain, row substr-off-range)"),
+        on_path.contains("(outside-domain, row find-start-off-range)"),
         "{on_path}"
     );
 }

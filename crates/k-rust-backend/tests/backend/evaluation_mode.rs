@@ -29,7 +29,7 @@ module MAIN
   sort SortKItem{} []
   hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
   hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
-  sort SortString{} [hasDomainValues{}()]
+  hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
   symbol inj{From, To}(From) : To [sortInjection{}()]
   axiom{R} \exists{R}(Value:SortKItem{},
       \equals{SortKItem{}, R}(Value:SortKItem{}, inj{SortInt{}, SortKItem{}}(From:SortInt{})))

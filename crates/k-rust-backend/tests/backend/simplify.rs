@@ -25,11 +25,15 @@ use crate::support::{
     },
 };
 
+/// `SortS` carries a hook the backend does not know (`BOX.Box`): the tests read its literals of
+/// different texts as different values and each as one element, which a hookless sort's literals
+/// are only under a reading of kk:t440-hookless-token-dv. They are generic tokens, not strings, so
+/// no `STRING` hook applies to them and the solver sees each as an opaque constant.
 fn definition(axioms: &str) -> BackendDefinition {
     let source = format!(
         r#"[]
             module MAIN
-                sort SortS{{}} [hasDomainValues{{}}()]
+                hooked-sort SortS{{}} [hook{{}}("BOX.Box"), hasDomainValues{{}}()]
                 hooked-sort SortBool{{}} [hook{{}}("BOOL.Bool"), hasDomainValues{{}}()]
                 symbol wrap{{}}(SortS{{}}) : SortS{{}}
                     [function{{}}(), total{{}}(), injective{{}}(), no-evaluators{{}}()]
@@ -388,11 +392,12 @@ fn separated_injection_equality_preserves_partial_definedness() {
     assert_ne!(result, Predicate::False);
 }
 
+/// `SortS` carries a hook the backend does not know: the equations write its literals as values.
 fn anywhere_cache_definition() -> BackendDefinition {
     let syntax = parse_definition(
         r#"[]
             module MAIN
-                sort SortS{} [hasDomainValues{}()]
+                hooked-sort SortS{} [hook{}("BOX.Box"), hasDomainValues{}()]
                 hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
                 symbol cached{}(SortBool{}) : SortS{}
                     [anywhere{}(), functional{}(), injective{}(), no-evaluators{}()]
@@ -2441,11 +2446,13 @@ fn hooked_symbol_whose_equations_do_not_apply_stays_unevaluated() {
     assert_eq!(result.term, input);
 }
 
+/// `SortS` carries a hook the backend does not know: the equation's literals are values, opaque
+/// constants to the solver.
 fn conditional_nullary_function() -> BackendDefinition {
     let syntax = parse_definition(
         r#"[]
             module MAIN
-                sort SortS{} [hasDomainValues{}()]
+                hooked-sort SortS{} [hook{}("BOX.Box"), hasDomainValues{}()]
                 symbol f{}() : SortS{} [function{}()]
                 axiom{R} \implies{R}(
                     \and{R}(
@@ -4522,7 +4529,7 @@ fn evaluates_hooked_functions_bottom_up() {
     let syntax = parse_definition(
         r#"[]
             module MAIN
-                sort SortInt{} [hasDomainValues{}()]
+                hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
                 hooked-symbol add{}(SortInt{}, SortInt{}) : SortInt{}
                     [function{}(), total{}(), hook{}("INT.add")]
             endmodule []"#,
@@ -4552,7 +4559,7 @@ fn evaluates_function_equations_with_symbolic_map_selection() {
             module MAIN
                 sort SortKey{} [hasDomainValues{}()]
                 sort SortValue{} [hasDomainValues{}()]
-                sort SortBool{} [hasDomainValues{}()]
+                hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
                 hooked-sort SortMap{}
                     [hook{}("MAP.Map"), unit{}(mapUnit{}()), element{}(mapItem{}()), concat{}(mapConcat{}())]
                 hooked-symbol mapUnit{}() : SortMap{}
@@ -4605,11 +4612,12 @@ fn evaluates_function_equations_with_symbolic_map_selection() {
 /// is their disequality.
 #[test]
 fn a_map_binding_a_key_twice_simplifies_to_bottom_where_it_is_built() {
+    // The key and value sorts carry a hook the backend does not know: a literal is one value.
     let syntax = parse_definition(
             r#"[]
             module MAIN
-                sort SortKey{} [hasDomainValues{}()]
-                sort SortValue{} [hasDomainValues{}()]
+                hooked-sort SortKey{} [hook{}("BOX.Box"), hasDomainValues{}()]
+                hooked-sort SortValue{} [hook{}("BOX.Box"), hasDomainValues{}()]
                 hooked-sort SortMap{}
                     [hook{}("MAP.Map"), unit{}(mapUnit{}()), element{}(mapItem{}()), concat{}(mapConcat{}())]
                 hooked-symbol mapUnit{}() : SortMap{}
@@ -4853,9 +4861,10 @@ fn skips_equations_with_violated_concreteness_constraints() {
 
 #[test]
 fn concreteness_constraints_distinguish_parametric_sort_instances() {
+    // `SortS` carries a hook the backend does not know: the equations write its literals as values.
     let source = r#"[]
         module MAIN
-            sort SortS{} [hasDomainValues{}()]
+            hooked-sort SortS{} [hook{}("BOX.Box"), hasDomainValues{}()]
             sort SortA{} []
             sort SortB{} []
             sort SortM{W} []
@@ -4922,7 +4931,7 @@ fn applies_concrete_symbolic_canonicalization_equations() {
     let syntax = parse_definition(
         r#"[]
             module MAIN
-                sort SortInt{} [hasDomainValues{}()]
+                hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
                 hooked-symbol add{}(SortInt{}, SortInt{}) : SortInt{}
                     [function{}(), functional{}(), hook{}("INT.add")]
                 axiom{R} \implies{R}(
@@ -5015,10 +5024,11 @@ fn applies_the_first_declared_same_priority_simplification_equation() {
 
 #[test]
 fn applies_the_first_declared_same_priority_function_equation() {
+    // `SortS` carries a hook the backend does not know: the equations write its literals as values.
     let syntax = parse_definition(
         r#"[]
             module MAIN
-                sort SortS{} [hasDomainValues{}()]
+                hooked-sort SortS{} [hook{}("BOX.Box"), hasDomainValues{}()]
                 symbol f{}() : SortS{} [function{}()]
                 axiom{R} \implies{R}(
                     \and{R}(\top{R}(), \top{R}()),
@@ -5050,10 +5060,11 @@ fn applies_the_first_declared_same_priority_function_equation() {
 
 #[test]
 fn applies_the_canonically_first_same_priority_predicate_equation() {
+    // `SortS` carries a hook the backend does not know: the equations write its literals as values.
     let syntax = parse_definition(
         r#"[]
             module MAIN
-                sort SortS{} [hasDomainValues{}()]
+                hooked-sort SortS{} [hook{}("BOX.Box"), hasDomainValues{}()]
                 symbol f{}(SortS{}) : SortS{} [function{}()]
                 axiom{R, Q} \implies{R}(
                     \top{R}(),
@@ -5667,7 +5678,7 @@ fn normalizes_boolean_k_disequality_conditions_to_native_predicates() {
     let syntax = parse_definition(
         r#"[]
             module MAIN
-                sort SortBool{} [hasDomainValues{}()]
+                hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
                 sort SortElement{} []
                 sort SortKItem{} []
                 sort SortK{} []
@@ -5740,7 +5751,7 @@ fn aligns_singleton_k_equality_operands_at_their_declared_supersort() {
     let syntax = parse_definition(
         r#"[]
             module MAIN
-                sort SortBool{} [hasDomainValues{}()]
+                hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
                 sort SortSubElement{} []
                 sort SortElement{} []
                 sort SortKItem{} []
@@ -6392,8 +6403,8 @@ fn normalizes_symbolic_integer_equality_and_keeps_operand_definedness() {
     let syntax = parse_definition(
         r#"[]
             module MAIN
-                sort SortBool{} [hasDomainValues{}()]
-                sort SortInt{} [hasDomainValues{}()]
+                hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+                hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
                 hooked-symbol eq{}(SortInt{}, SortInt{}) : SortBool{}
                     [function{}(), total{}(), hook{}("INT.eq")]
                 hooked-symbol pow{}(SortInt{}, SortInt{}) : SortInt{}
@@ -6474,8 +6485,8 @@ fn injection_equality_definition() -> BackendDefinition {
     let syntax = parse_definition(
         r#"[]
             module MAIN
-                sort SortInt{} [hasDomainValues{}()]
-                sort SortBool{} [hasDomainValues{}()]
+                hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+                hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
                 sort SortExp{} []
                 sort SortKItem{} []
                 sort SortA{} []
@@ -6708,7 +6719,7 @@ fn returns_user_logs_as_effects_and_dotk_at_the_unit_sort() {
     let syntax = parse_definition(
         r#"[]
             module MAIN
-                sort SortString{} [hasDomainValues{}()]
+                hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
                 sort SortK{} []
                 sort SortUnit{} []
                 symbol dotk{}() : SortK{} [constructor{}()]
@@ -6742,7 +6753,7 @@ fn represents_undefined_partial_builtins_as_bottom_constraints() {
     let syntax = parse_definition(
         r#"[]
             module MAIN
-                sort SortInt{} [hasDomainValues{}()]
+                hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
                 hooked-symbol tdiv{}(SortInt{}, SortInt{}) : SortInt{}
                     [function{}(), hook{}("INT.tdiv")]
             endmodule []"#,
@@ -7016,10 +7027,11 @@ fn keep_partial_returns_the_reached_term_with_the_exhaustion_flag() {
 
 #[test]
 fn keep_partial_keeps_unsimplified_constraints_at_the_predicate_bound() {
+    // `SortS` carries a hook the backend does not know: the equations write its literals as values.
     let syntax = parse_definition(
         r#"[]
             module MAIN
-                sort SortS{} [hasDomainValues{}()]
+                hooked-sort SortS{} [hook{}("BOX.Box"), hasDomainValues{}()]
                 symbol p0{}(SortS{}) : SortS{} [function{}()]
                 symbol p1{}(SortS{}) : SortS{} [function{}()]
                 symbol p2{}(SortS{}) : SortS{} [function{}()]
@@ -8099,8 +8111,8 @@ fn hook_definedness_definition() -> BackendDefinition {
     let syntax = parse_definition(
         r#"[]
             module MAIN
-                sort SortInt{} [hasDomainValues{}()]
-                sort SortBool{} [hasDomainValues{}()]
+                hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+                hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
                 sort SortKey{} [hasDomainValues{}()]
                 sort SortKItem{} []
                 sort SortK{} []
@@ -9130,10 +9142,12 @@ fn ceil_and_predicate_equations_with_an_unbound_result_variable_are_not_used() {
 /// own axiom.
 #[test]
 fn a_condition_the_solver_leaves_undecided_carries_the_first_sentence_of_its_own_axiom() {
+    // `SortS` carries a hook the backend does not know: its literals are values, opaque
+    // constants to the solver.
     let syntax = parse_definition(
         r#"[]
             module MAIN
-                sort SortS{} [hasDomainValues{}()]
+                hooked-sort SortS{} [hook{}("BOX.Box"), hasDomainValues{}()]
                 sort SortP{} []
                 symbol pair{}(SortS{}, SortS{}) : SortP{}
                     [constructor{}(), functional{}(), injective{}()]
@@ -9271,6 +9285,321 @@ fn the_empty_conjunction_simplifies_to_itself_under_any_facts_and_budget() {
                 snapshot().delta(&before).get(Counter::SimplifyInvocations),
                 1
             );
+        }
+    }
+}
+
+/// A definition whose `SortInt` and `SortBool` carry the hooks `INT.Int` and `BOOL.Bool` exactly
+/// when `hooked`, with hooked operations over them; the two texts differ only in those hooks.
+fn builtin_named_sorts_definition(hooked: bool) -> BackendDefinition {
+    let (int, bool) = if hooked {
+        (
+            r#"hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]"#,
+            r#"hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]"#,
+        )
+    } else {
+        (
+            "sort SortInt{} [hasDomainValues{}()]",
+            "sort SortBool{} [hasDomainValues{}()]",
+        )
+    };
+    let source = format!(
+        r#"[]
+            module MAIN
+                {int}
+                {bool}
+                sort SortKItem{{}} []
+                sort SortK{{}} []
+                symbol dotk{{}}() : SortK{{}} [constructor{{}}()]
+                symbol kseq{{}}(SortKItem{{}}, SortK{{}}) : SortK{{}}
+                    [constructor{{}}(), injective{{}}()]
+                symbol c{{}}(SortInt{{}}) : SortK{{}} [constructor{{}}()]
+                hooked-symbol addInt{{}}(SortInt{{}}, SortInt{{}}) : SortInt{{}}
+                    [function{{}}(), total{{}}(), hook{{}}("INT.add")]
+                hooked-symbol notBool{{}}(SortBool{{}}) : SortBool{{}}
+                    [function{{}}(), total{{}}(), hook{{}}("BOOL.not")]
+                hooked-symbol eqK{{}}(SortK{{}}, SortK{{}}) : SortBool{{}}
+                    [function{{}}(), total{{}}(), hook{{}}("KEQUAL.eq")]
+            endmodule []"#
+    );
+    let syntax = parse_definition(&source).expect("definition should parse");
+    BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
+}
+
+/// A sort named `SortInt` or `SortBool` is the integers or the Booleans by its hook only
+/// (kk:t405-hook-attribute D, [ruling.kore] (1)), never by its name. Declared without the hook it
+/// is a sort with domain values and no hook: its literal `07` is its own text, not `7`, and no
+/// INT or BOOL hook reads `7` or `true` of it. The contrast is the same text with the hooks
+/// added, where `07` is `7` and the hooks compute.
+#[test]
+fn a_builtin_named_sort_is_its_builtin_by_its_hook_only() {
+    use k_rust_backend::term::DomainKind;
+    for hooked in [false, true] {
+        let definition = builtin_named_sorts_definition(hooked);
+        let (int, bool) = (Sort::simple("SortInt"), Sort::simple("SortBool"));
+        assert_eq!(
+            definition.domain_kind(&int),
+            Some(if hooked {
+                DomainKind::Int
+            } else {
+                DomainKind::Token
+            }),
+            "hooked: {hooked}"
+        );
+        assert_eq!(
+            definition.domain_kind(&bool),
+            Some(if hooked {
+                DomainKind::Bool
+            } else {
+                DomainKind::Token
+            }),
+            "hooked: {hooked}"
+        );
+        // The literal `07`: one integer with `7` by the hook, a text of its own without it.
+        assert_eq!(
+            term(&definition, r#"\dv{SortInt{}}("07")"#)
+                == term(&definition, r#"\dv{SortInt{}}("7")"#),
+            hooked,
+            "hooked: {hooked}"
+        );
+        // INT.add reads `7` as an integer only at a sort hooked `INT.Int`.
+        let sum = term(
+            &definition,
+            r#"addInt{}(\dv{SortInt{}}("7"), \dv{SortInt{}}("7"))"#,
+        );
+        let result = simplify(&definition, &sum, SimplificationOptions::default()).unwrap();
+        if hooked {
+            assert_eq!(result.term, term(&definition, r#"\dv{SortInt{}}("14")"#));
+        } else {
+            assert_eq!(
+                result.term, sum,
+                "an unhooked SortInt's 7 is read by no INT hook"
+            );
+        }
+        // BOOL.not reads `true` as a Boolean only at a sort hooked `BOOL.Bool`.
+        let negation = term(&definition, r#"notBool{}(\dv{SortBool{}}("true"))"#);
+        let result = simplify(&definition, &negation, SimplificationOptions::default()).unwrap();
+        if hooked {
+            assert_eq!(
+                result.term,
+                term(&definition, r#"\dv{SortBool{}}("false")"#)
+            );
+        } else {
+            assert_eq!(
+                result.term, negation,
+                "an unhooked SortBool's true is read by no BOOL hook"
+            );
+        }
+        // KEQUAL.eq gives a Boolean, which is a value of its declared result sort only where
+        // that sort is hooked `BOOL.Bool`.
+        let equality = term(&definition, r#"eqK{}(dotk{}(), dotk{}())"#);
+        let result = simplify(&definition, &equality, SimplificationOptions::default()).unwrap();
+        if hooked {
+            assert_eq!(result.term, term(&definition, r#"\dv{SortBool{}}("true")"#));
+        } else {
+            assert_eq!(
+                result.term, equality,
+                "no Boolean is a value of an unhooked SortBool"
+            );
+        }
+    }
+}
+
+/// A definition with the sort `sort` declared with the hook `hook`, and `operation` of hook
+/// `operation_hook` from two values of it to one.
+fn one_hooked_sort_definition(sort: &str, hook: &str, operation_hook: &str) -> BackendDefinition {
+    let source = format!(
+        r#"[]
+            module MAIN
+                hooked-sort {sort}{{}} [hook{{}}("{hook}"), hasDomainValues{{}}()]
+                hooked-symbol operation{{}}({sort}{{}}, {sort}{{}}) : {sort}{{}}
+                    [function{{}}(), total{{}}(), hook{{}}("{operation_hook}")]
+            endmodule []"#
+    );
+    let syntax = parse_definition(&source).expect("definition should parse");
+    BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
+}
+
+/// A sort hooked `INT.Int` under another name than `SortInt` is the integers by its hook: its
+/// literal `07` is `7`. The backend's readers, its SMT translation and the values its hooks build
+/// stand at the builtin's name, so none reads it (`BackendDefinition::reads_as` declines it),
+/// and `INT.add` over it is left as it is rather than computed at a sort it does not build. The
+/// contrast is the same text at `SortInt`, where `7 +Int 7` is `14`. (The application is left
+/// unevaluated because the integer reader finds no `SortInt` value among its arguments; how that
+/// refusal is reported may move with the reading of an unhooked sort's hook application.)
+#[test]
+fn a_sort_hooked_int_under_another_name_is_the_integers_and_is_read_by_no_hook() {
+    use k_rust_backend::term::DomainKind;
+    for name in ["SortInt", "SortNumber"] {
+        let at_builtin_name = name == "SortInt";
+        let definition = one_hooked_sort_definition(name, "INT.Int", "INT.add");
+        let sort = Sort::simple(name);
+        assert_eq!(
+            definition.domain_kind(&sort),
+            Some(DomainKind::Int),
+            "{name}"
+        );
+        assert_eq!(
+            definition.reads_as(&sort, DomainKind::Int),
+            at_builtin_name,
+            "{name}"
+        );
+        assert_eq!(
+            term(&definition, &format!(r#"\dv{{{name}{{}}}}("07")"#)),
+            term(&definition, &format!(r#"\dv{{{name}{{}}}}("7")"#)),
+            "{name}: one integer"
+        );
+        let sum = term(
+            &definition,
+            &format!(r#"operation{{}}(\dv{{{name}{{}}}}("7"), \dv{{{name}{{}}}}("7"))"#),
+        );
+        let result = simplify(&definition, &sum, SimplificationOptions::default()).unwrap();
+        if at_builtin_name {
+            assert_eq!(result.term, term(&definition, r#"\dv{SortInt{}}("14")"#));
+        } else {
+            assert_eq!(result.term, sum, "{name}: no INT hook reads it");
+        }
+    }
+}
+
+/// A KORE domain value's payload is stored in the encoding of its sort's name
+/// (`LiteralEncoding::of_domain_value`), chosen by the parser, which holds no definition: at a
+/// sort named `SortBytes` one byte per code point, hooked `BYTES.Bytes` or not. At an unhooked
+/// `SortBytes` that is storage only: it is injective on code points up to U+00FF and decoded the
+/// same way, so `é` and `e` are two hookless literals there, as two texts of any hookless sort
+/// are, and `é` is the one byte `0xE9`, as at the hooked sort. A code point above U+00FF names
+/// no byte, so the parser refuses `\dv{SortBytes{}}("ā")` whatever the hook, a refusal of
+/// a text that at an unhooked sort is a value; the same text at a hookless sort of another name
+/// parses (the contrast: the cause is the name).
+#[test]
+fn an_unhooked_sort_bytes_stores_its_texts_one_byte_per_code_point_and_refuses_larger_ones() {
+    for hooked in [true, false] {
+        let declaration = if hooked {
+            r#"hooked-sort SortBytes{} [hook{}("BYTES.Bytes"), hasDomainValues{}()]"#
+        } else {
+            "sort SortBytes{} [hasDomainValues{}()]"
+        };
+        let source = format!(
+            "[]\nmodule MAIN\n    {declaration}\n    sort SortText{{}} [hasDomainValues{{}}()]\nendmodule []\n"
+        );
+        let definition = BackendDefinition::internalize(
+            &parse_definition(&source).expect("definition should parse"),
+            "MAIN",
+        )
+        .expect("definition should internalize");
+        let accented = term(&definition, r#"\dv{SortBytes{}}("é")"#);
+        let plain = term(&definition, r#"\dv{SortBytes{}}("e")"#);
+        assert_ne!(accented, plain, "hooked: {hooked}");
+        assert_eq!(accented.holds_hookless_literal(), !hooked);
+        let TermKind::DomainValue { value, .. } = accented.kind() else {
+            panic!("a domain value: {accented:?}")
+        };
+        assert_eq!(value.as_bytes(), [0xe9], "hooked: {hooked}");
+        assert!(
+            parse_pattern(r#"\dv{SortBytes{}}("ā")"#).is_err(),
+            "hooked: {hooked}"
+        );
+        let text = term(&definition, r#"\dv{SortText{}}("ā")"#);
+        assert!(text.holds_hookless_literal());
+    }
+}
+
+/// The definition of the one sort declaration `declaration`, or the load's refusal of it.
+fn load_sort_declaration(declaration: &str) -> Result<BackendDefinition, DefinitionError> {
+    let source = format!("[] module MAIN {declaration} endmodule []");
+    let syntax = parse_definition(&source).expect("definition should parse");
+    BackendDefinition::internalize(&syntax, "MAIN")
+}
+
+/// A sort declared under a builtin's KORE name with a hook other than that builtin's (another
+/// builtin's, or one the backend does not know) is refused at load, naming the sort and its
+/// hook: the hook states the sort's domain, while the readers that work without the definition
+/// (the truth of a Boolean term, the integer, string and byte readers, the SMT translation, the
+/// literal storage) take a value of a sort of that name for the builtin, and nothing on the
+/// value says otherwise; `\dv{SortBool{}}("false")` of a `SortBool` hooked `STRING.String` would
+/// be the Boolean `false`. The contrasts load: the same name with its builtin's hook, the same
+/// name with no hook (a sort with no hook, whose values are marked), and the same hook under
+/// another name (read by no reader by name).
+#[test]
+fn a_builtin_named_sort_with_another_hook_is_refused_at_load() {
+    for (name, parameters, hook, own_hook) in [
+        ("SortBool", "", "STRING.String", "BOOL.Bool"),
+        ("SortBool", "", "UNKNOWN.Bool", "BOOL.Bool"),
+        ("SortInt", "", "STRING.String", "INT.Int"),
+        ("SortInt", "", "UNKNOWN.Int", "INT.Int"),
+        ("SortString", "", "INT.Int", "STRING.String"),
+        ("SortBytes", "", "STRING.String", "BYTES.Bytes"),
+        ("SortFloat", "", "INT.Int", "FLOAT.Float"),
+        ("SortMInt", "S", "INT.Int", "MINT.MInt"),
+    ] {
+        let declare = |sort: &str, hook: Option<&str>| match hook {
+            Some(hook) => format!(
+                r#"hooked-sort {sort}{{{parameters}}} [hook{{}}("{hook}"), hasDomainValues{{}}()]"#
+            ),
+            None => format!("sort {sort}{{{parameters}}} [hasDomainValues{{}}()]"),
+        };
+        let refused = load_sort_declaration(&declare(name, Some(hook)))
+            .expect_err("a builtin's name with another hook is refused");
+        assert_eq!(
+            refused,
+            DefinitionError::BuiltinNameWithOtherHook {
+                sort: name.to_owned(),
+                hook: hook.to_owned(),
+            },
+            "{name} {hook}"
+        );
+        let message = refused.to_string();
+        assert!(message.starts_with("unsupported: "), "{message}");
+        assert!(
+            message.contains("krust-foreign-hook-bool-by-name"),
+            "{message}"
+        );
+        for (sort, hook) in [
+            (name, Some(own_hook)),
+            (name, None),
+            ("SortOther", Some(hook)),
+        ] {
+            let declaration = declare(sort, hook);
+            if let Err(error) = load_sort_declaration(&declaration) {
+                panic!("{declaration} should load: {error}");
+            }
+        }
+    }
+}
+
+/// A condition `\equals(t, true)` is decided as a Boolean only where `SortBool` is hooked
+/// `BOOL.Bool`. `true` against itself is one term and holds by identity whatever the hook. A
+/// condition the BOOL hooks would decide (`notBool(false) = true`) holds with the hook and stays
+/// undecided without it, since no BOOL hook reads an unhooked `SortBool`'s `false`. (Whether an
+/// unhooked `false` and `true` are apart is kk:t440-hookless-token-dv's point, not pinned here.)
+#[test]
+fn a_condition_over_an_unhooked_sort_bool_is_no_boolean_condition() {
+    for hooked in [false, true] {
+        let definition = builtin_named_sorts_definition(hooked);
+        let truth = term(&definition, r#"\dv{SortBool{}}("true")"#);
+        let decide = |predicate: &Predicate| {
+            simplify_predicate_with_solver(
+                &definition,
+                predicate,
+                &[],
+                SimplificationOptions::default(),
+                &NoSolver,
+            )
+            .unwrap()
+        };
+        assert_eq!(
+            decide(&Predicate::Equals(truth.clone(), truth.clone())),
+            Predicate::True,
+            "hooked: {hooked}"
+        );
+        let negation = term(&definition, r#"notBool{}(\dv{SortBool{}}("false"))"#);
+        let condition = Predicate::Equals(negation, truth.clone());
+        let decided = decide(&condition);
+        if hooked {
+            assert_eq!(decided, Predicate::True);
+        } else {
+            assert_ne!(decided, Predicate::True, "{decided:?}");
+            assert_ne!(decided, Predicate::False, "{decided:?}");
         }
     }
 }

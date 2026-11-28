@@ -1050,11 +1050,21 @@
       "div-zero": []
     },
     "krs-rule-forms-anywhere": {
-      "drop": [],
-      "drop-nested": [],
-      "drop-repeated": [],
-      "reassociate": [],
-      "reassociate-nested": []
+      "drop": [
+        "anywhere-production-value = is-value"
+      ],
+      "drop-nested": [
+        "anywhere-production-value = is-value"
+      ],
+      "drop-repeated": [
+        "anywhere-production-value = is-value"
+      ],
+      "reassociate": [
+        "anywhere-production-value = is-value"
+      ],
+      "reassociate-nested": [
+        "anywhere-production-value = is-value"
+      ]
     },
     "krs-rule-forms-fresh": {
       "alloc-tx": []
@@ -1153,16 +1163,34 @@
       "assign-translate": []
     },
     "krs-rule-forms-macros": {
-      "unless-false": [],
-      "unless-true": [],
-      "if-else": [],
-      "int-recursive": [],
+      "unless-false": [
+        "anywhere-production-value = is-value"
+      ],
+      "unless-true": [
+        "anywhere-production-value = is-value"
+      ],
+      "if-else": [
+        "anywhere-production-value = is-value"
+      ],
+      "int-recursive": [
+        "anywhere-production-value = is-value"
+      ],
       "decl-one-step": [],
-      "nest": [],
-      "twin-match": [],
-      "twin-mismatch": [],
-      "ispair-match": [],
-      "ispair-int": []
+      "nest": [
+        "anywhere-production-value = is-value"
+      ],
+      "twin-match": [
+        "anywhere-production-value = is-value"
+      ],
+      "twin-mismatch": [
+        "anywhere-production-value = is-value"
+      ],
+      "ispair-match": [
+        "anywhere-production-value = is-value"
+      ],
+      "ispair-int": [
+        "anywhere-production-value = is-value"
+      ]
     }
   },
   "trivial_instances": {

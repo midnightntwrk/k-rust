@@ -45,7 +45,8 @@ impl Operand<'_> {
     }
 }
 
-/// What a pair of format arguments (`roundFloat`, `Int2Float`, `maxValueFloat`) names.
+/// What a pair of format arguments (`roundFloat`, `Int2Float`, `maxValueFloat`,
+/// `minValueFloat`) names.
 enum FormatArguments {
     /// A field of zero or below: the open point float-format-nonpositive-field
     /// ([`nonpositive_field`]).
@@ -741,6 +742,7 @@ pub(super) fn evaluate(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResu
         "FLOAT.int2float" => int_to_float(hook, arguments),
         "FLOAT.float2int" => float_to_int(hook, arguments),
         "FLOAT.maxValue" => maximum_value(hook, arguments),
+        "FLOAT.minValue" => minimum_value(hook, arguments),
         _ => Ok(BuiltinResult::Unsupported(
             UnsupportedHookReason::NotImplemented,
         )),
@@ -887,10 +889,10 @@ fn root(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     ))))
 }
 
-/// `roundFloat`, `Int2Float` or `maxValueFloat` at the format arguments `precision` and
-/// `exponent_bits`, one of which is an integer that is not positive: the open point
-/// float-format-nonpositive-field (kk:t442-float-nonpositive-format-field), at the first such
-/// field. None of the three is `total`, and at a zero or a negative field K's text states neither
+/// `roundFloat`, `Int2Float`, `maxValueFloat` or `minValueFloat` at the format arguments
+/// `precision` and `exponent_bits`, one of which is an integer that is not positive: the open
+/// point float-format-nonpositive-field (kk:t442-float-nonpositive-format-field), at the first
+/// such field. None of the four is `total`, and at a zero or a negative field K's text states neither
 /// a value nor that there is none, whatever the other arguments are; the reading `no-value`
 /// gives none, which a default-mode run takes and records (`super::absent_at_open_point`).
 ///
@@ -1041,6 +1043,44 @@ fn maximum_value(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
         KFloat::Binary32(f32::MAX)
     } else if format.is_binary64() {
         KFloat::Binary64(f64::MAX)
+    } else {
+        return Ok(uncomputed_destination(hook, &format));
+    };
+    Ok(BuiltinResult::Value(float_term(value)))
+}
+
+/// `minValueFloat(P, E)`: "the smallest positive finite value expressible in a specified
+/// precision and exponent range" (`domains.md`:1603-1604), in a format "represented like an
+/// IEEE754 floating-point type" (:1482). The subnormal values are values of such a format, so the
+/// smallest positive one is the least subnormal, `2^(emin - P + 1)`: `2^-149` in binary32 and
+/// `2^-1074` in binary64, the encodings whose bits are all clear but the lowest (not
+/// `MIN_POSITIVE`, the smallest normal value). The format arguments are read as `maxValueFloat`
+/// reads them: a field that is not positive is the open point [`nonpositive_field`].
+///
+/// One format with positive fields has no positive finite value: `p1x1`. One exponent bit leaves
+/// no biased exponent for a normal value (0 encodes the zeros and subnormals, 1 the infinities),
+/// and a precision of 1 leaves no trailing significand bit for a subnormal, so its finite values
+/// are the two zeros. There the text gives no value, the point of the registry row
+/// float-min-value-off-domain, which the refusal names; every other format the backend does not
+/// compute has a value, and its refusal names no row.
+fn minimum_value(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
+    expect_arity(hook, arguments, 2)?;
+    let format = match read_format(&arguments[0], &arguments[1]) {
+        FormatArguments::NoFormat => return nonpositive_field(&arguments[0], &arguments[1]),
+        FormatArguments::Symbolic => return Ok(BuiltinResult::NotApplicable),
+        FormatArguments::Format(format) => format,
+    };
+    let value = if format.is_binary32() {
+        KFloat::Binary32(f32::from_bits(1))
+    } else if format.is_binary64() {
+        KFloat::Binary64(f64::from_bits(1))
+    } else if format == FloatFormat::of(1, 1) {
+        return Ok(out_of_range(format!(
+            "{hook} at the format {format} names no value: its finite values are the two zeros, \
+             so it has no positive finite value; krust refuses rather than reads the registry \
+             row {}, whose point this is",
+            crate::registry_rows::FLOAT_MIN_VALUE_OFF_DOMAIN
+        )));
     } else {
         return Ok(uncomputed_destination(hook, &format));
     };
@@ -1320,6 +1360,87 @@ mod tests {
 
     fn float(token: &str) -> Term {
         Term::raw_domain_value(Sort::builtin(BuiltinSort::Float), token)
+    }
+
+    /// The value of a Float term as the evaluator reads it.
+    fn computed(term: &Term) -> KFloat {
+        match read_float("test", term) {
+            Ok(Some(Operand::Computed(value))) => value,
+            other => panic!("a computed Float: {term:?}: {other:?}"),
+        }
+    }
+
+    /// `minValueFloat` is "the smallest positive finite value expressible" in the format
+    /// (`domains.md`:1603-1604): the least subnormal, `2^-149` in binary32 and `2^-1074` in
+    /// binary64, read back as krust's Float value and compared with that of a literal of the
+    /// value, the power of two itself and the encoding whose one set bit is the lowest. It is
+    /// below the smallest normal value, and positive.
+    #[test]
+    fn min_value_is_the_least_positive_subnormal_of_binary32_and_binary64() {
+        let int = |value: i64| int_term(BigInt::from(value));
+        for (precision, exponent_bits, literal, power) in [
+            (24, 8, "1.40129846e-45f", -149),
+            (53, 11, "4.9406564584124654e-324", -1074),
+        ] {
+            let case = format!("minValueFloat({precision}, {exponent_bits})");
+            let Ok(BuiltinResult::Value(term)) =
+                evaluate("FLOAT.minValue", &[int(precision), int(exponent_bits)])
+            else {
+                panic!("{case} has a value");
+            };
+            let value = computed(&term);
+            let expected = computed(&float(literal));
+            // Two normal powers of two, whose product, a power of two the format holds, is exact.
+            let exact = 2.0_f64.powi(power / 2) * 2.0_f64.powi(power - power / 2);
+            match (value, expected) {
+                (KFloat::Binary32(value), KFloat::Binary32(expected)) => {
+                    assert_eq!(value.to_bits(), expected.to_bits(), "{case}");
+                    assert_eq!(value.to_bits(), 1, "{case}");
+                    assert!(value > 0.0 && value < f32::MIN_POSITIVE, "{case}");
+                }
+                (KFloat::Binary64(value), KFloat::Binary64(expected)) => {
+                    assert_eq!(value.to_bits(), expected.to_bits(), "{case}");
+                    assert_eq!(value.to_bits(), 1, "{case}");
+                    assert!(value > 0.0 && value < f64::MIN_POSITIVE, "{case}");
+                }
+                other => panic!("{case}: not of the literal's format: {other:?}"),
+            }
+            assert_eq!(value.as_f64(), exact, "{case}");
+        }
+    }
+
+    /// At positive fields `minValueFloat` is refused at a format the backend does not compute,
+    /// naming no row, since the text gives that format a value; at `p1x1`, whose finite values
+    /// are the two zeros, the text gives none, and the refusal names the row
+    /// float-min-value-off-domain.
+    #[test]
+    fn min_value_names_its_off_domain_row_at_p1x1_alone() {
+        use crate::registry_rows::FLOAT_MIN_VALUE_OFF_DOMAIN;
+        let int = |value: i64| int_term(BigInt::from(value));
+        let detail = |precision: i64, exponent_bits: i64| match evaluate(
+            "FLOAT.minValue",
+            &[int(precision), int(exponent_bits)],
+        ) {
+            Ok(BuiltinResult::Unsupported(UnsupportedHookReason::ArgumentOutOfRange {
+                detail,
+            })) => detail,
+            other => panic!("minValueFloat({precision}, {exponent_bits}): {other:?}"),
+        };
+        let off_domain = detail(1, 1);
+        assert!(off_domain.contains(FLOAT_MIN_VALUE_OFF_DOMAIN), "{off_domain}");
+        assert!(off_domain.contains("p1x1"), "{off_domain}");
+        for (precision, exponent_bits) in [(113, 15), (1, 8), (24, 1), (2, 1), (11, 5)] {
+            let uncomputed = detail(precision, exponent_bits);
+            assert!(
+                !uncomputed.contains(FLOAT_MIN_VALUE_OFF_DOMAIN),
+                "{precision}x{exponent_bits}: {uncomputed}"
+            );
+            assert!(
+                uncomputed.contains(&format!("p{precision}x{exponent_bits}"))
+                    && uncomputed.contains("does not evaluate FLOAT.minValue"),
+                "{precision}x{exponent_bits}: {uncomputed}"
+            );
+        }
     }
 
     /// Under a `choice_sampling` seed whose bit is set, a `Float2Int` tie (class

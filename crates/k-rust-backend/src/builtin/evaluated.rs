@@ -46,7 +46,6 @@ const NOT_EVALUATED: &[&str] = &[
     "FLOAT.exp",
     "FLOAT.exponent",
     "FLOAT.log",
-    "FLOAT.minValue",
     "FLOAT.pow",
     "FLOAT.rat2float",
     "FLOAT.rem",
