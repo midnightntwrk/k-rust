@@ -1,0 +1,89 @@
+id = "t746-definedness-equality-membership"
+kind = "text"
+family = "connectives"
+subject = "A hand-written KORE text whose six axioms hold \\ceil, \\floor, \\equals and \\in, \\in with a variable and with a pattern as its first operand: what each of KORE's predicate constructs denotes, which of its two sort parameters is its operands' sort and which its own, and what the text's theory is."
+rests_on = ["kk:t745-propositional-connectives-quantifiers"]
+
+[text]
+files = ["t746-definedness-equality-membership.kore"]
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = '''The text column is settled on the sorts and the denotation of each of the four constructs, \in with any pattern as its first operand included, and records one silence (no reading is named there: no sentence of the text speaks to it). [P] below is what the pattern P denotes at a valuation of its free variables in a model, M_S the carrier of the sort S in that model.
+(1) The constructs. Each takes two sort parameters, S1 and S2, any two sorts, the same or not. Its operands are patterns of S1, the first parameter, and it is a pattern of S2, the second. Each is a predicate: at every valuation it denotes either the whole of M_S2 or the empty set.
+  - \ceil{S1, S2}(P) denotes M_S2 where [P] is not empty, and the empty set where [P] is empty.
+  - \floor{S1, S2}(P) denotes M_S2 where [P] is the whole of M_S1, and the empty set otherwise.
+  - \equals{S1, S2}(P, Q) denotes M_S2 where [P] and [Q] are the same set, and the empty set otherwise.
+  - \in{S1, S2}(P, Q) denotes M_S2 where [P] and [Q] have an element in common, and the empty set otherwise: it is \ceil{S1, S2}(\and{S1}(P, Q)). Its first operand is any pattern of S1. Where it is an element variable x, the condition is that the element the valuation gives x is in [Q].
+(2) The text. Its signature is the sorts SortS and SortR and the constants Lbla and Lblb of SortS (t746-definedness-equality-membership.kore:3-6). Its axioms state:
+  - \ceil{SortS{}, SortR{}}(Lbla{}()) (:8): [a] is not empty;
+  - \floor{SortS{}, SortR{}}(\or{SortS{}}(Lbla{}(), \not{SortS{}}(Lbla{}()))) (:10): [a] together with its complement is M_SortS, which holds in every model;
+  - \equals{SortS{}, SortR{}}(Lblb{}(), Lbla{}()) (:12): [b] and [a] are the same set;
+  - \in{SortS{}, SortR{}}(X:SortS{}, \top{SortS{}}()) (:14): at every valuation the element of X is in M_SortS, which holds in every model;
+  - \in{SortS{}, SortR{}}(Lblb{}(), Lbla{}()) (:16): [b] and [a] have an element in common, which follows from the first and the third;
+  - \implies{SortS{}}(\and{SortS{}}(Lbla{}(), \ceil{SortS{}, SortS{}}(Lblb{}())), Lbla{}()) (:18): the \ceil, at the sort of its own operand, is M_SortS or the empty set, so the \and is [a] or the empty set, inside [a] either way, and the axiom holds in every model.
+So the text's models are the models of its signature in which a denotes a non-empty set and b the same set as a.
+(3) What the text does not state: the bridge. No sentence says that KORE's \ceil, \floor, \equals and \in are matching logic's definedness, totality, equality and membership. (1) rests on the shared names, on KORE's class of these constructs (matching logic patterns, under the heading Predicates), and on the implicits' signatures, which are matching logic's two sorts for them, the compared patterns' first and the context's second. Matching logic has definedness as a symbol of every pair of sorts with its axiom assumed in the theory; KORE writes \ceil as a construct of its own and a KORE text holds no such axiom, so (1)'s \ceil is matching logic's definedness symbol with its axiom read in. No sentence gives one of the four another denotation, so this silence has no reading.
+(4) Not ruled here: K's #Ceil, #Floor, #Equals and #In. kk:t305-floor-forall-in-rules rules #Floor where a rule's side holds it.'''
+reason = '''A bare line number is a line of introduction-to-matching-logic.tex (the tex).
+(1) The sorts. KORE's grammar writes each of the four with two sort parameters, and \in with any pattern as its first operand (kore-syntax.md:202-205). The implicits' table gives the signatures \ceil{S, R}(S) : R, \floor{S, R}(S) : R, \equals{S, R}(S, S) : R and \in{S, R}(S, S) : R (kore-implicits.md:40-46): the operands are of the first parameter and the pattern is of the second. Pattern condition 4 asks the operands' sort to agree with the argument sort parameter (kore-syntax.md:330), which the table names. The tex writes the same two sorts: definedness of each pair of sorts s1, s2 is a symbol from s1 to s2 (821-825); totality, equality and membership are of patterns of s1 in the context s2 (851-853, 870-878, 887-888, 905). The sorts are any two (821, "For any sorts"), so S1 and S2 may be one sort. This agrees with kk:t412-ill-sorted-application statement (3), which reaches the same order from the tex and the prelude; that entry is not a premise here.
+(2) The denotations. Definedness is assumed of every pair of sorts with its axiom, and the tex states that with it the definedness of a pattern is a predicate, the empty set where the pattern denotes the empty set and the whole carrier of s2 where it does not (821-845). Totality is the complement of the definedness of the complement, and is a predicate, the empty set where the pattern is not the whole carrier of s1 and the whole carrier of s2 where it is (847-866). Equality is the totality of the equivalence, and is a predicate, the empty set where the two patterns denote different sets and the whole carrier where they denote the same (868-885). Membership of a variable is the definedness of the variable's intersection with the pattern, and is a predicate, holding where the variable's element is in the pattern's denotation (887-902). The tex extends membership to a pattern as first operand by the same definedness of the intersection (903-913). The definedness of an intersection is the whole carrier where the intersection is not empty (845), that is, where the two patterns have an element in common, and at a variable that is where the variable's element is in the other pattern (902, and a variable denotes the one element its valuation gives it, 727). That is (1), each construct taken as matching logic's of the same name ((4)).
+(3) The text. A model satisfies a pattern when the pattern denotes the whole carrier at every valuation (767-768); a predicate does so exactly where its condition holds at every valuation. The first and the third axioms have no free variable and state conditions on [a] and [b]; the second's condition, [a] ∪ (M_SortS without [a]) = M_SortS, holds in every model (the union and the complement as in kk:t745-propositional-connectives-quantifiers (2)); the fourth's free X ranges over every valuation, and every element is in the whole carrier; the fifth follows from the first and the third, since [b] = [a] is not empty; the sixth is computed in the statement's (2), the \ceil at the sort of its own operand being still a predicate (821, any two sorts). So the models are as (2) states.
+(4) The bridge. KORE's text classes these constructs as matching logic patterns (kore-syntax.md:164, 184) under the heading Predicates (:201), and its implicits' table writes their signatures as the tex writes the sorts. No sentence of kore-syntax.md, kore-implicits.md or the tex names one of KORE's constructs as one of the tex's. The tex's definedness is a symbol with an axiom in the theory (821-833), where KORE has \ceil as a connective of its grammar and no declaration of a definedness symbol: reading \ceil{S1, S2} as the tex's definedness of s1 and s2, its axiom included, is part of the bridge. (1) is what the text says of the constructs under their names and class, as kk:t690-mu-nu-meaning (3)(b) records of \mu and \nu.
+(5) \in's first operand. KORE's grammar gives \in two patterns (kore-syntax.md:205) and the implicits' table two of sort S (kore-implicits.md:46), with no variable required; the tex's membership of a pattern, at 903-913, covers exactly that, so the text is not silent there.
+(6) K's #-forms are no premise here, and this entry states nothing of them. Read: kore-syntax.md:184-210 and 321-331, kore-implicits.md whole, the tex 594-923.'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:201-205 (K 7.1.337)"
+quote = '''// Predicates | "\ceil" "{" <sort> "," <sort> "}" "(" <pattern> ")" | "\floor" "{" <sort> "," <sort> "}" "(" <pattern> ")" | "\equals" "{" <sort> "," <sort> "}" "(" <pattern> "," <pattern> ")" | "\in" "{" <sort> "," <sort> "}" "(" <pattern> "," <pattern> ")"'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:330 (K 7.1.337)"
+quote = "4.  In any matching logic pattern, the sort of pattern arguments agrees with the specified argument sort parameter."
+
+[[ruling.basis]]
+source = "kore-implicits"
+locator = "haskell-backend/docs/kore-implicits.md:40-46 (K 7.1.337)"
+quote = '''\ceil{S, R}(S) : R \floor{S, R}(S) : R ... \equals{S, R}(S, S) : R \in{S, R}(S, S) : R'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:821-833 (K 7.1.337)"
+quote = '''For any sorts $s_1,s_2\in S$, assume the following \emph{definedness} symbol and corresponding pattern: ... \lceil\_\rceil_{s_1}^{s_2} \ \ \in \Sigma_{s_1,s_2} & \textrm{// Definedness symbol} \\ \lceil x\!:\! s_1 \rceil_{s_1}^{s_2} \ \ \in A & \textrm{// Definedness pattern} ... Like in many logics, free variables are assumed universally quantified. So the definedness pattern axiom above should be read as ``$\forall x\cln s_1\,.\,\lceil x \rceil_{s_1}^{s_2}$''.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:836-845 (K 7.1.337)"
+quote = '''It is easy to show that if $\varphi \in \Pattern_{s_1}$ then $\lceil\varphi\rceil_{s_1}^{s_2}$ is a predicate which holds iff $\varphi$ is defined: if $\rho : \Var \ra M$ then $\overline{\rho}(\lceil\varphi\rceil_{s_1}^{s_2})$ is either $\emptyset$ (i.e., $\overline{\rho}(\bot_{s_2})$) when $\overline{\rho}(\varphi) = \emptyset$ (i.e., $\varphi$ undefined in $\rho$), or is $M_{s_2}$ (i.e., $\overline{\rho}(\top_{s_2})$) when $\overline{\rho}(\varphi) \neq \emptyset$ (i.e., $\varphi$ defined).'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:847-866 (K 7.1.337)"
+quote = '''We also define \emph{totality}, $\lfloor\_\rfloor_{s_1}^{s_2}$, as a derived construct dual to definedness: ... \lfloor\varphi\rfloor_{s_1}^{s_2} & \equiv & \neg\lceil\neg\varphi\rceil_{s_1}^{s_2} ... Totality also behaves as a predicate. It states that the enclosed pattern is matched by all values. That is, if $\varphi \in \Pattern_{s_1}$ then $\lfloor\varphi\rfloor_{s_1}^{s_2}$ is a predicate where if $\rho : \Var \ra M$ is any valuation then $\overline{\rho}(\lfloor\varphi\rfloor_{s_1}^{s_2})$ is either $\emptyset$ (i.e., $\overline{\rho}(\bot_{s_2})$) when $\overline{\rho}(\varphi) \neq M_{s_1}$ (i.e., $\varphi$ is not total in $\rho$), or is $M_{s_2}$ (i.e., $\overline{\rho}(\top_{s_2})$) when $\overline{\rho}(\varphi) = M_{s_1}$ (i.e., $\varphi$ is total).'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:868-885 (K 7.1.337)"
+quote = '''\emph{Equality} can be defined quite compactly using pattern totality and equivalence. For each pair of sorts $s_1$ (for the compared patterns) and $s_2$ (for the context in which the equality is used), we define $\_=_{s_1}^{s_2}\_$ as the following derived construct: ... \varphi =_{s_1}^{s_2} \varphi' & \ \ \ \ \ \equiv \ \ \ \ \ & \lfloor\varphi \lra \varphi'\rfloor_{s_1}^{s_2} & \ \ \ \ \ \mbox{where } \varphi,\varphi' \in \Pattern_{s_1} ... Equality is also a predicate. if $\varphi,\varphi' \in \Pattern_{s_1}$ and $\rho : \Var \ra M$ then $\overline{\rho}(\varphi =_{s_1}^{s_2} \varphi') = \emptyset$ iff $\overline{\rho}(\varphi) \neq \overline{\rho}(\varphi')$, and $\overline{\rho}(\varphi =_{s_1}^{s_2} \varphi') = M_{s_2}$ iff $\overline{\rho}(\varphi) = \overline{\rho}(\varphi')$.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:887-902 (K 7.1.337)"
+quote = '''Similarly, we can define \emph{membership}: if $x\in\Var_{s_1}$, $\varphi\in\Pattern_{s_1}$ and $s_1,s_2\in S$, then let ... x \in_{s_1}^{s_2} \varphi & \ \ \ \ \ \equiv \ \ \ \ \ & \lceil x \wedge \varphi\rceil_{s_1}^{s_2} ... Membership is also a predicate. Specifically, for any $\rho:\Var\ra M$, $\overline{\rho}(x \in_{s_1}^{s_2} \varphi) = \emptyset$ iff $\rho(x) \not\in \overline{\rho}(\varphi)$, and $\overline{\rho}(x \in_{s_1}^{s_2} \varphi) = M_{s_2}$ iff $\rho(x) \in \overline{\rho}(\varphi)$.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:903-913 (K 7.1.337)"
+quote = '''It is convenient to extend the definition of membership to cases when the first component is not a variable, but a pattern: if $\psi, \varphi \in \Pattern_{s_1}$, and $s_1,s_2\in S$, then let ... \psi \in_{s_1}^{s_2} \varphi & \ \ \ \ \ \equiv \ \ \ \ \ & \lceil \psi \wedge \varphi\rceil_{s_1}^{s_2}'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:767-768 (K 7.1.337)"
+quote = '''Model $M$ \emph{satisfies} $\varphi_s$, written ${M}\models \varphi_s$, iff $\overline{\rho}(\varphi_s) = M_s$ for all $\rho:\Var\rightarrow M$.'''
+
+[rules]
+grammar = ['\ceil', '\floor', '\equals', '\in']
