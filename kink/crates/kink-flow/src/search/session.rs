@@ -138,19 +138,22 @@ pub(crate) fn run_session(
             "from": options.programs_from.as_ref().map(|path| path.display().to_string()),
         })
     });
-    // A document of a run on a selection names it, counts its rows not killed on it, and its
+    // A document of a run on a selection names it, counts its rows not killed or undecided on it,
+    // and its
     // kill matrix holds the selected programs alone, each of whose members is of the selection.
     let annotated = |mut document: Value| {
         if let Some(selected) = &selected {
             document[PROGRAMS_SELECTED] = selected.clone();
-            let unkilled = document["mutations"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter(|row| row["status"] == NOT_KILLED_ON_SELECTION)
-                .count();
-            if let Some(counts) = document.get_mut("counts").and_then(Value::as_object_mut) {
-                counts.insert(NOT_KILLED_ON_SELECTION.to_owned(), json!(unkilled));
+            for status in [NOT_KILLED_ON_SELECTION, UNDECIDED_ON_SELECTION] {
+                let count = document["mutations"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter(|row| row["status"] == status)
+                    .count();
+                if let Some(counts) = document.get_mut("counts").and_then(Value::as_object_mut) {
+                    counts.insert(status.to_owned(), json!(count));
+                }
             }
             if let Some(programs) = document
                 .get_mut("matrix")
@@ -1378,8 +1381,12 @@ fn selection_refused(detail: &str, schedule: ScheduleMode) -> Value {
 /// program kills is [`NOT_KILLED_ON_SELECTION`], never `survived`, in its own status and under
 /// each listed projection, since a program left out might kill it; an empty O, where the corpus
 /// has comparable programs (`corpus_comparable`) but none is selected, is not the corpus error
-/// `no-comparable-program` but such a row, with reason [`NO_SELECTED_PROGRAM`].
-fn on_selection(row: &mut Value, corpus_comparable: bool) {
+/// `no-comparable-program` but such a row, with reason [`NO_SELECTED_PROGRAM`]. A `timeout` or
+/// `unknown` that rests on the mutant's runs of the selected programs (`executed` lists some) is
+/// [`UNDECIDED_ON_SELECTION`] for the same reason, with the status those runs give as
+/// `selected_status` and its reason kept; one decided before any program runs (a mutant-scope
+/// failure, whose `executed` is empty) is the mutation's own and stays.
+pub(super) fn on_selection(row: &mut Value, corpus_comparable: bool) {
     if row["status"] == "survived" {
         row["status"] = json!(NOT_KILLED_ON_SELECTION);
     } else if corpus_comparable
@@ -1390,9 +1397,20 @@ fn on_selection(row: &mut Value, corpus_comparable: bool) {
         row["reason"] = json!(NO_SELECTED_PROGRAM);
         row["detail"] = json!("no selected program has a comparable result");
     }
+    let ran = row["executed"]
+        .as_array()
+        .is_some_and(|executed| !executed.is_empty());
+    let undecided = |entry: &mut Value| {
+        if ran && (entry["status"] == "timeout" || entry["status"] == "unknown") {
+            entry["selected_status"] = entry["status"].take();
+            entry["status"] = json!(UNDECIDED_ON_SELECTION);
+        }
+    };
+    undecided(row);
     for entry in row["projections"].as_array_mut().into_iter().flatten() {
         if entry["status"] == "survived" {
             entry["status"] = json!(NOT_KILLED_ON_SELECTION);
         }
+        undecided(entry);
     }
 }

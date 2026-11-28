@@ -29,8 +29,6 @@
 //! - `requires-of-several-values-or` and `requires-predicate-at-bool`: can-evaluate-to-true at an
 //!   equation's and a claim's `requires` (a rewrite rule's records both); ticket
 //!   krust-equation-requires-readings.
-//! - `float-literal-above-range`: overflow-to-infinity where the default is rest, in
-//!   `parse_f32` and `parse_f64`; ticket krust-float-literal-above-range.
 //! - `constructor-terms-finite`: generated, at the occurs check's refutation of `X = c(..X..)`;
 //!   ticket krust-constructor-attribute-sites.
 //! - `string-code-point-above-255`: code-points, still taken silently at these sites; ticket

@@ -1651,8 +1651,8 @@ fn last_run(
         return json!({"found": true, "current": false});
     }
     // A run restricted to named programs (`run --full --program`, `--programs-from`) judged the
-    // mutants on those programs alone: a status it gives (`not-killed-on-selection`, and an
-    // `unknown` or `timeout` of the selection) says nothing of the corpus's other programs.
+    // mutants on those programs alone: a status it gives (`not-killed-on-selection`,
+    // `undecided-on-selection`) says nothing of the corpus's other programs.
     if !document["programs_selected"].is_null() {
         warnings.push(warning(
             "stale-run-document",

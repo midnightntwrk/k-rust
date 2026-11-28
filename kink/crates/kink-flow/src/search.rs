@@ -132,15 +132,21 @@
 //!   none of them kills is [`NOT_KILLED_ON_SELECTION`], never `survived` (a program left out may
 //!   kill it), in its own status and under each listed projection; its kill check is not run and
 //!   its expectation not checked. An O with no program, where the corpus has comparable ones, is
-//!   such a row ([`NO_SELECTED_PROGRAM`]). `timeout` and `unknown` keep their meaning, of the
-//!   selected cells.
+//!   such a row ([`NO_SELECTED_PROGRAM`]). A `timeout` or `unknown` that rests on the mutant's
+//!   runs of the selected programs (its `executed` lists some) is [`UNDECIDED_ON_SELECTION`],
+//!   with the status those runs give as `selected_status`, in its own status and under each
+//!   listed projection: no selected program kills it, a program left out may, so it says
+//!   nothing of the corpus either, and its kill check and expectation are no more run. A
+//!   `timeout` or `unknown` decided before any program runs (the mutant's scope: baseline
+//!   findings, a lowering limit, ...) is of the mutation, not of the selection, and keeps its
+//!   status.
 //! - The lock's killers are read (a row's `recorded_killer`, and its killer where that program
 //!   is selected and kills), but the lock's verdicts are of the whole corpus: it is neither
 //!   compared nor written (`lock.reason` `programs`), and `--locked` and `--verify` are refused
 //!   with a selection. krs adds `--lock` to a run of the corpus's own list, so `--lock` itself is
 //!   accepted.
 //! - The document names the selection ([`PROGRAMS_SELECTED`]), counts its
-//!   [`NOT_KILLED_ON_SELECTION`] rows, and its `matrix` holds the selected programs alone.
+//!   [`NOT_KILLED_ON_SELECTION`] and [`UNDECIDED_ON_SELECTION`] rows, and its `matrix` holds the selected programs alone.
 //!
 //! A tier-1 record is the outcome of one executed test, and the schedule decides only whether a
 //! test is executed, never what an executed test's request, sides or slots are; wherever tier 1
@@ -450,6 +456,15 @@ pub const STATUSES: [&str; 9] = [
 /// expectation is not checked. Not in [`STATUSES`]: a document without a selection counts no
 /// such row, and its `counts` stay as they are; a document with one counts it too.
 pub const NOT_KILLED_ON_SELECTION: &str = "not-killed-on-selection";
+
+/// The status of a mutation that no selected program kills where some selected program's run of
+/// the mutant does not decide (a `timeout` or an `unknown` of the selected cells, which the row
+/// names as `selected_status`), under a selection of programs ([`RunOptions::programs`]): a
+/// program left out might kill it, so, as of a [`NOT_KILLED_ON_SELECTION`] row, nothing was asked
+/// of the corpus, its kill check is not run (exit 0, `reference/checks.toml`) and its expectation
+/// is not checked; it is told apart from that row because a cell the selection asked is not
+/// decided. Not in [`STATUSES`], and counted only in a document with a selection.
+pub const UNDECIDED_ON_SELECTION: &str = "undecided-on-selection";
 
 /// The reason of a [`NOT_KILLED_ON_SELECTION`] row whose O holds no program: no selected program
 /// is comparable.
