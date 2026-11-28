@@ -541,9 +541,9 @@ fn the_passages_the_short_circuit_judgement_rests_on_are_pinned() {
 /// stays undecided, and there is no successor and no refutation, which is no stop. A symbolic
 /// decider asks `decides_symbolically`, and a rewrite step `takes_readings` (k-rust's test-only
 /// Explore mode is gone since registry-cut stage 2). kink tells a decided reading by
-/// `Choice::admits` (kink-native `reading_decided`), whose rows k-rust's own test
-/// `the_parameters_mirror_kcores_registry` (`crates/k-rust-backend/tests/backend/open_points.rs`)
-/// holds to `kcore/open-points.toml`; kink does not restate the registry.
+/// `Choice::admits` (kink-native `reading_decided`), whose rows k-rust's build generates from
+/// `kcore/open-points.toml` (`crates/k-rust-backend/build.rs`); kink does not restate the
+/// registry.
 ///
 /// What kink rests on, and so what is pinned (narrowed 2026-11-28, from 14 passages to 4): kink
 /// checks every reading a leaf lists itself (`undecided_reading`, by `Choice::admits`), so it does

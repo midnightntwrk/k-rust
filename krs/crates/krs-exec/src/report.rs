@@ -170,10 +170,9 @@ pub struct ReadingModeReport {
     pub mode: &'static str,
     /// k-rust's `open_point::registry_sha256()`: the SHA-256, in 64 lowercase hexadecimal
     /// digits, of the UTF-8 bytes of krust's canonical registry text
-    /// (`open_point::registry_text()`), which is compiled into the build from the `PARAMETERS`
-    /// mirror, one `name=...` line per parameter, each ending in `\n`. It is not the bytes of
-    /// `KCore`'s `kcore/open-points.toml`; k-rust's equality test keeps the mirror equal in content
-    /// to that file.
+    /// (`open_point::registry_text()`), which is compiled into the build from `PARAMETERS`, one
+    /// `name=...` line per parameter, each ending in `\n`. It is not the bytes of `KCore`'s
+    /// `kcore/open-points.toml`, from which k-rust's build generates `PARAMETERS`.
     pub registry_sha256: String,
 }
 
