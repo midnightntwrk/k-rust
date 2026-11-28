@@ -1355,3 +1355,27 @@ for backend in llvm haskell krust; do
   done
 done
 ```
+
+## PROBE17 · token-sort elements, replace at overlap, replace at a large count
+
+Each `probe(N)` ran in a fresh interpreter from one compilation per backend. LLVM had 23 GiB available before its successful compilation and Haskell had 15 GiB. The pins are K `4a46d12314`, LLVM `f02284f098` and Haskell `38afc81fc9`. [K fixture](evidence-probe17-cases.k)
+
+| Case | Observation | LLVM | Haskell |
+|---|---|---|---|
+| 001 | `f ==K key0` | stopped at `f` | residual equality |
+| 002 | Set size with `f` and `key0` | stopped at `f` | residual size |
+| 003 | Map size with keys `f` and `key0` | stopped at `f` | residual size |
+| 004 | `key0 ==K key0` | true | true |
+| 005 | `replaceAll("aaa","aa","b")` | `"b"` | `"ba"` |
+| 006 | `replace("aaa","aa","b",2)` | `"b"` | `"ba"` |
+| 007 | `replaceAll("abab","ab","b")` | `"bb"` | `"bb"` |
+| 008 | `replace("a","a","b",18446744073709551616)` | abort in `gs` | `"b"` |
+| 009 | `replace("a","a","b",1)` | `"b"` | `"b"` |
+
+Here `f` is the application `unknownKey(0)` of a total function without an equation, and `key0` is a token of its hookless result sort. In 001–003 LLVM printed the uncovered call and exited 113. Haskell warned that the function lacked an evaluator and returned the enclosing expressions with exit 0. Neither interpreter produced a Boolean or a cardinality for these cases. Even a definite inequality against this one token would leave open whether the result was a different token. [Token-sort entry](../../../../../../krs/semantics/kore/texts/t766-token-sort-only-tokens/entry.toml)
+
+In 005–006 the two matches share one character. The equations consume the first match and retain the final `a`. LLVM counts both match offsets when allocating its one-byte result. In 008 the same LLVM hook rejects the count before examining the haystack. Haskell gave the text's String in all five replacement cases. [LLVM implementation](https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/strings/strings.cpp#L284-L337) · [Count conversion](https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/strings/strings.cpp#L72-L77)
+
+Each transcript line begins with the case number and the `krun` exit status. Case 008 produced only stderr on LLVM. Paths to the install and temporary files have been scrubbed. [LLVM stdout](evidence-probe17-cases.llvm.out) · [LLVM stderr](evidence-probe17-cases.llvm.err) · [Haskell stdout](evidence-probe17-cases.haskell.out) · [Haskell stderr](evidence-probe17-cases.haskell.err)
+
+To reproduce, use the guarded `kompile` and `krun` invocations in PROBE16 above with `evidence-probe17-cases.k`, modules `EVIDENCE-PROBE17-CASES` and `EVIDENCE-PROBE17-CASES-SYNTAX`, and cases 1 through 9 on each backend. Continue after a nonzero `krun` exit to collect the later cases.
