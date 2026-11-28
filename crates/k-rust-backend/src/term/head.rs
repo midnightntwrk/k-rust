@@ -1010,8 +1010,9 @@ impl Apart {
 
 /// Witness that two concrete terms are not `\equals`, the answer of `Term::structurally_distinct_with`.
 /// Zero-sized; minted only from an [`Apart`] after the caller's gates: both terms concrete, and
-/// one of them defined by construction (`ceil_free`), without which two apart terms are equal
-/// where both are `\bottom` ([`Apart::equality`]).
+/// one of them defined (`ceil_free`, or under kk:t397's reading `functional-axiom` where the
+/// reader's scope takes it), without which two apart terms are equal where both are `\bottom`
+/// ([`Apart::equality`]).
 #[derive(Debug)]
 pub(crate) struct Distinct(());
 

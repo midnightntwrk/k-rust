@@ -2581,7 +2581,9 @@ impl Term {
     /// equal there. Application is pointwise, so an argument with no value leaves the whole term
     /// with none, and the definedness of the pair the search finds apart says nothing about the
     /// enclosing terms; the definedness is asked of the two terms compared. With no definition
-    /// at hand it is the stored `ceil_free`, which the definedness walk owes nothing for.
+    /// at hand it is the stored `ceil_free`, which the definedness walk owes nothing for, or,
+    /// where the only obligations are one values resting on `functional{}()` alone, kk:t397's
+    /// reading `functional-axiom`, asked in the reader's scope ([`with_one_side_defined`]).
     #[must_use]
     pub(crate) fn structurally_distinct_with(
         &self,
@@ -2591,11 +2593,32 @@ impl Term {
         if !self.concrete_after_normalization() || !other.concrete_after_normalization() {
             return None;
         }
-        if !self.attributes().ceil_free() && !other.attributes().ceil_free() {
-            return None;
-        }
-        self.apart_with(other, injections)
+        with_one_side_defined(self, other, || self.apart_with(other, injections))
             .map(head::Distinct::of_concrete)
+    }
+
+    /// [`TermAttributes::ceil_free`] under kk:t397's reading `functional-axiom`, asking nothing:
+    /// the term is ceil-free, or it is an application or an injection every obligation below
+    /// which is the one value of a symbol whose one value rests on `functional{}()` alone
+    /// ([`SymbolAttributes::one_value_rests_on_functional_axiom`]), which that reading states.
+    /// Any other term that is not ceil-free (a conjunction, a collection, a set variable) is not
+    /// claimed, which holds in every reading. Only subterms that are not ceil-free are walked.
+    /// Its `true` claims nothing by itself: the reader asks the reading where it uses it
+    /// ([`with_one_side_defined`]).
+    #[must_use]
+    pub(crate) fn ceil_free_under_functional_axiom(&self) -> bool {
+        self.attributes().ceil_free()
+            || match self.kind() {
+                TermKind::Application {
+                    symbol, arguments, ..
+                } => {
+                    (!symbol.attributes.owes_definedness()
+                        || symbol.attributes.one_value_rests_on_functional_axiom())
+                        && arguments.iter().all(Self::ceil_free_under_functional_axiom)
+                }
+                TermKind::Injection { term, .. } => term.ceil_free_under_functional_axiom(),
+                _ => false,
+            }
     }
 
     /// A: no value of one term is a value of the other on any valuation.
@@ -3662,13 +3685,40 @@ fn same_application<'t>(left: &'t Term, right: &'t Term) -> head::SameApplicatio
 /// definedness of the terms it compares (`Term::structurally_distinct_with`). The gate here keeps
 /// every other reader of [`Term::apart_with`] (the simplifier's `Apart::equality`, `KEQUAL`, key
 /// apartness) where it was before the stated sentence was read: two constants stated apart with
-/// no one value stay undecided.
+/// no one value stay undecided. A side whose only obligations are one values resting on
+/// `functional{}()` alone is defined under kk:t397's reading `functional-axiom`, asked in the
+/// reader's scope ([`with_one_side_defined`]).
 #[inline]
 fn stated_apart_step<'t>(left: &'t Term, right: &'t Term) -> ApartStep<'t> {
-    if !left.attributes().ceil_free() && !right.attributes().ceil_free() {
-        return ApartStep::Undecided;
+    with_one_side_defined(left, right, || head::Apart::of_stated_symbols(left, right))
+        .map_or(ApartStep::Undecided, ApartStep::Apart)
+}
+
+/// `decide`'s answer where one of `left` and `right` is defined on every valuation, and `None`
+/// elsewhere: R-eq's gate, which two apart denotations need before they refute their equality,
+/// since both are `\bottom` where neither side is defined.
+///
+/// A side is defined by construction where it is `ceil_free`, which asks nothing. Where neither
+/// is, but one is defined under kk:t397's reading `functional-axiom`
+/// ([`Term::ceil_free_under_functional_axiom`]), the reading is asked once `decide` has
+/// answered, so a run records it only on an answer that rests on it
+/// (`open_point::rests_on_functional_axiom`, as `SymbolAttributes::has_one_value` asks it): a
+/// default run takes and records it, a strict run halts, and work that must hold in every
+/// reading withholds.
+#[inline]
+fn with_one_side_defined<T>(
+    left: &Term,
+    right: &Term,
+    decide: impl FnOnce() -> Option<T>,
+) -> Option<T> {
+    if left.attributes().ceil_free() || right.attributes().ceil_free() {
+        return decide();
     }
-    head::Apart::of_stated_symbols(left, right).map_or(ApartStep::Undecided, ApartStep::Apart)
+    if !left.ceil_free_under_functional_axiom() && !right.ceil_free_under_functional_axiom() {
+        return None;
+    }
+    let decided = decide()?;
+    crate::open_point::rests_on_functional_axiom().then_some(decided)
 }
 
 /// One pair of [`Term::apart_with`]'s search, decided at its roots where they decide.
