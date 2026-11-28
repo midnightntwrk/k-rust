@@ -321,8 +321,8 @@ mod tests {
     #[test]
     fn typed_domains_and_values_establish_the_entire_original_map_match_region() {
         use crate::smt::{SmtSolver, Validity, Z3Solver};
-        let run = one_value_scope();
         let definition = load(SOURCE);
+        let run = one_value_scope();
         let pattern = fixed_pattern(&definition);
         let subject = term(&definition, "M:SortMap{}");
         let (_, guards) = map_match(
@@ -416,8 +416,8 @@ mod tests {
             simplify::SimplificationOptions,
             smt::{SmtSolver, Validity, Z3Solver},
         };
-        let run = one_value_scope();
         let definition = load(SOURCE);
+        let run = one_value_scope();
         let original = pattern(
             &definition,
             "inj{SortInt{},SortKItem{}}(K:SortInt{})",
@@ -494,8 +494,8 @@ mod tests {
           hooked-symbol aGet{}(SortMap{},SortInt{}) : SortKItem{} [function{}(),hook{}("MAP.lookup")]
           hooked-symbol aMember{}(SortInt{},SortMap{}) : SortBool{} [function{}(),total{}(),hook{}("MAP.in_keys")]
         endmodule"#);
-        let run = one_value_scope();
         let definition = load(&source);
+        let run = one_value_scope();
         let pattern = fixed_pattern(&definition);
         let subject = term(&definition, "M:SortMap{}");
         let (_, guards) = map_match(

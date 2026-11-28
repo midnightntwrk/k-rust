@@ -695,8 +695,8 @@ mod tests {
             smt::{SmtSolver, Validity, Z3Solver},
             substitution::Substitution,
         };
-        let run = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         let definition = load(&typed_source());
+        let run = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         let ops = definition
             .list_operations(&Sort::simple("SortList"))
             .unwrap();
