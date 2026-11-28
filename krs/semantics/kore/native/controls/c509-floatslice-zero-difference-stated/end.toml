@@ -13,9 +13,10 @@ rewrite axiom go => c(sub(0.0, 0.0)), each literal a \dv of F. No name is read
 written-sign). domains.md:1553 states its own instance: 0.0 -Float 0.0 is positive zero, at this
 format and these operands (kk:t143-float-special-operands, "The sign of a zero result"). So the end
 is {c(0.0p53x11)}.
-What this control tells. A reader that takes the point zero-result-sign's rest here too, the stated
-instance unread (mutation float-zero-difference-example-unread), ends with the unnamed
-application, {c(sub(0.0p53x11, 0.0p53x11))}.
+What this control tells. The stated instance agrees with the registry's decided pick at this case
+(parameter float-zero-result-sign, per case: signed-limits at two zeros of opposite sign or two
+positive zeros), so a reader that leaves the instance unread gives the same end, and since KDFLOATM
+no mutation is aimed here (float-zero-difference-example-unread was dropped as equivalent).
 '''
 
 [[end]]

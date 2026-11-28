@@ -496,32 +496,48 @@ parameter = "float-arith-mixed-formats"
 reading = "kk:t145-float-arith-two-formats#some-value"
 labels = ["KORE-NATIVE.t145-mixed-formats-some-value"]
 
-# FLOAT5 (kore.k, FLOATSLICE, fArithBy): /Float at a zero divisor is some value or none per
-# interpretation, the residual. Alternatives: signed-limits, t143-zero-divisor-signed-limits-taken;
-# nan-and-negative-zero, t143-zero-divisor-nan-and-negative-zero-taken; both killed by
-# native/controls/c507-floatslice-t143-zero-divisor.
-[[default]]
-entry = "kk:t143-float-special-operands"
-parameter = "float-zero-divisor"
-point = "zero-divisor"
-reading = "kk:t143-float-special-operands/zero-divisor#rest"
-labels = ["KORE-NATIVE.t143-zero-divisor-rest"]
+# No row for float-zero-divisor (KDFLOATM): q-floatm decides it per case (signed-limits at a nonzero
+# dividend, nan-and-negative-zero at a zero or NaN dividend), and kore.k's rule t143-zero-divisor-rest
+# still answers FLOAT5's residual, which is no pick of that policy. The rule's move to the policy,
+# with c507, c741 and c742 re-sourced, is open work (KDFLOATM's hand-back).
 
-# FLOAT5 (kore.k, FLOATSLICE, fArithZero): an exact zero result but binary64's 0.0 -Float 0.0 is one
-# datum of value 0, none named: the unnamed application (hUnnamed; KDONEVAL), whose one value
-# headValueWhy reads from that answer (kore.k section 12, "the decided row's one value"). Alternatives:
-# signed-limits, t143-zero-result-sign-signed-limits-taken; nan-and-negative-zero,
-# t143-zero-result-sign-nan-and-negative-zero-taken; both killed by
-# native/controls/c508-floatslice-t143-zero-result-sign. The row's some read as some or none (a
-# residual; no reading of t143, so a misreading), t143-zero-result-sign-some-unread, killed by
-# native/controls/c740-floatslice-t143-zero-result-sign-defined, strict and under t03's
-# undefined-rhs-does-not-block.
+# KDFLOATM (kore.k, FLOATSLICE, fArithZero and fSumZero; q-floatm's measured row, policy per-case):
+# an exact zero sum or difference is the negative zero where both addends are negative zeros
+# (nan-and-negative-zero; the host's sum there), else the positive zero of the format (signed-limits,
+# written by kore.k). Alternatives: each case at the other pick,
+# t143-zero-result-sign-signed-limits-taken and t143-zero-result-sign-nan-and-negative-zero-taken;
+# rest, t143-zero-result-sign-rest-taken (the unnamed application); all killed by
+# native/controls/c508-floatslice-t143-zero-result-sign. An exact zero of *Float or /Float is no case
+# of the row (it speaks of +Float and -Float): KK-WAVE0-S2-FLOAT-UNNAMED.
 [[default]]
 entry = "kk:t143-float-special-operands"
 parameter = "float-zero-result-sign"
 point = "zero-result-sign"
-reading = "kk:t143-float-special-operands/zero-result-sign#rest"
-labels = ["KORE-NATIVE.t143-zero-result-sign-rest"]
+policy = "per-case"
+picks = ["signed-limits", "nan-and-negative-zero"]
+labels = ["KORE-NATIVE.t143-zero-result-sign-signed-limits", "KORE-NATIVE.t143-zero-result-sign-nan-and-negative-zero"]
+[default.controls]
+signed-limits = ["c508-floatslice-t143-zero-result-sign"]
+nan-and-negative-zero = ["c508-floatslice-t143-zero-result-sign"]
+
+# KDFLOATM (kore.k, FLOATSLICE, fNeg and fAbs; q-floatm's measured rows): --Float at a token Infinity
+# is the token of the other sign of its format, and absFloat at either token the token Infinity of
+# its format, kore.k's own written token (hInf). Alternatives: rest, t143-neg-infinity-rest-taken and
+# t143-abs-infinity-rest-taken (the unnamed application), killed by
+# native/controls/c810-kdfloat7-t143-infinity-rest.
+[[default]]
+entry = "kk:t143-float-special-operands"
+parameter = "float-neg-infinity"
+point = "neg-infinity"
+reading = "kk:t143-float-special-operands/neg-infinity#neg-infinity"
+labels = ["KORE-NATIVE.t143-neg-infinity-named"]
+
+[[default]]
+entry = "kk:t143-float-special-operands"
+parameter = "float-abs-infinity"
+point = "abs-infinity"
+reading = "kk:t143-float-special-operands/abs-infinity#abs-infinity"
+labels = ["KORE-NATIVE.t143-abs-infinity-named"]
 
 # FLOAT5 (kore.k, FLOATSLICE, fZeroLit): a Float literal of value 0 names the zero of its written
 # sign, -0.0 the negative zero, which the writer spells -0.0pNxM. Alternative: rest, t290-rest-taken,
