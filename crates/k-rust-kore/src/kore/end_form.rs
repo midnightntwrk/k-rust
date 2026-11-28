@@ -35,7 +35,9 @@
 //! 5. Absorption: an operand `\ceil{S', S}(t)` of `\and{S}` is dropped where `t` is a term
 //!    operand of that `\and`, or an argument reached from one through applications alone. Where
 //!    `t` denotes nothing the term operand does too (applications are strict, pointwise), and
-//!    where `t` denotes something the `\ceil` is the whole carrier.
+//!    where `t` denotes something the `\ceil` is the whole carrier. The applications are those
+//!    written out: `t` is a term with no `\left-assoc` or `\right-assoc` in it, and the path to it
+//!    crosses none (a8, 2026-11-28: the notation is left out of absorption).
 //! 6. A4: the operands of `\and` and `\or` are ordered by [`Pattern`]'s total order (the order of
 //!    SCHEMA.md 2.3's "The normal form of a library collection", items 1 to 5) of each operand's
 //!    normal form with its variables renamed by first occurrence; operands with one key keep
@@ -44,6 +46,11 @@
 //!    one is dropped.
 //! 8. A6: `\and{S}` with no operand is `\top{S}()`, with one is that operand; `\or{S}` with none
 //!    is `\bottom{S}()`, with one is that operand.
+//!
+//! At an `\exists` node, after its body is in normal form, its run of adjacent `\exists` binders
+//! is ordered ([`super::canonical::normalize_commuting_exists`], the canonical form's step,
+//! unchanged): adjacent existential binders commute. It is taken inside the pass, so that the A4
+//! key of an operand that holds such a run reads the run in its final order.
 //!
 //! A law fires only where the sorts its own nodes write are one (the connective's and its
 //! operand's `\top`, `\bottom`, `\and`, `\or` or `\not`, a `\ceil`'s result sort and its
@@ -60,14 +67,22 @@
 //!
 //! [`normalize_end`] reads the list after each final's own normal form: a final that is an `\or`
 //! at the end's sort is split into its disjuncts, a final that is exactly `\bottom{S}()` is
-//! dropped, finals one pattern are merged, and the list is put in [`Pattern`]'s order, since its
-//! order does not count. [`end_shape_violation`] then checks the shape of each final, and reports
+//! dropped, each final's variables are renamed in order of first occurrence
+//! ([`super::canonical::normalize_standalone_pattern`], the canonical form's alpha-normalisation
+//! of a pattern read on its own, unchanged), finals one pattern are merged, and the list is put
+//! in [`Pattern`]'s order, since its order does not count. The renaming comes after the laws:
+//! taken before them, the names would follow the written order of operands that A4 then
+//! reorders, and two spellings A4 identifies would keep apart names. Every law commutes with an
+//! injective renaming of variables (each reads names only through equality and through the
+//! renamed key of A4), so the renamed finals are still in normal form. A final read on its own
+//! has its free variables renamed too, so `[P(X), P(Y)]` is one final: the list identifies two
+//! finals that differ by a renaming of their variables. [`end_shape_violation`] then checks the shape of each final, and reports
 //! the first that fails it; it never repairs one.
 
-use super::ast::{Pattern, Sort};
+use super::ast::{Pattern, Sort, VariableKind};
 use super::canonical::{
-    CollectionLaws, flatten_connective, is_term, nest_symbol, order_collection_nest,
-    renamed_by_first_occurrence,
+    CollectionLaws, flatten_connective, is_term, nest_symbol, normalize_commuting_exists,
+    normalize_standalone_pattern, order_collection_nest, renamed_by_first_occurrence,
 };
 use crate::json_tree::Node;
 
@@ -99,11 +114,16 @@ pub fn normalize_end_pattern(pattern: &Pattern, laws: &CollectionLaws) -> Patter
 
 /// The normal form of the end `finals` at the end's sort `sort`: each final's
 /// [`normalize_end_pattern`], then the list stage. A final that is an `\or{sort}` is split into
-/// its disjuncts; a final that is `\bottom{sort}()` is dropped; finals one pattern are one; and
-/// the list is in [`Pattern`]'s order. Each step keeps the union the list denotes:
-/// `[\or(P1, P2)]` and `[P1, P2]` denote P1 ∪ P2, `[P, \bottom]` denotes P, `[P, P]` denotes P.
+/// its disjuncts; a final that is `\bottom{sort}()` is dropped; each final's variables are
+/// renamed in order of first occurrence ([`normalize_standalone_pattern`]); finals one pattern
+/// are one; and the list is in [`Pattern`]'s order. Each step keeps the union the list denotes:
+/// `[\or(P1, P2)]` and `[P1, P2]` denote P1 ∪ P2, `[P, \bottom]` denotes P, `[P, P]` denotes P,
+/// and a final read on its own denotes what it denotes under any injective renaming of its
+/// variables.
 ///
-/// Two ends agree by this form where their normal forms are equal lists.
+/// Two ends agree by this form where their normal forms are equal lists. A written end whose
+/// finals hold variables is a fixed point of it only where they are written in the renaming's
+/// names (`VarAlpha0`, ...); [`normalize_end_pattern`] keeps the written names.
 #[must_use]
 pub fn normalize_end(sort: &Sort, finals: &[Pattern], laws: &CollectionLaws) -> Vec<Pattern> {
     let mut list = Vec::new();
@@ -118,15 +138,20 @@ pub fn normalize_end(sort: &Sort, finals: &[Pattern], laws: &CollectionLaws) -> 
         }
     }
     list.retain(|pattern| !matches!(pattern, Pattern::Bottom { sort: bottom } if bottom == sort));
+    for pattern in &mut list {
+        normalize_standalone_pattern(pattern);
+    }
     list.sort();
     list.dedup();
     list
 }
 
-/// The laws A1 to A6, N1 and E1 at `node`, whose children are in normal form.
+/// The laws A1 to A6, N1 and E1 at `node`, whose children are in normal form, and the order of
+/// a run of adjacent `\exists` binders.
 fn connective_laws(node: &mut Pattern) {
     match node {
         Pattern::And { .. } | Pattern::Or { .. } => connective(node),
+        Pattern::Exists { .. } => normalize_commuting_exists(node),
         Pattern::Not { sort, argument } => {
             let replacement = match argument.as_mut() {
                 Pattern::Not {
@@ -241,8 +266,9 @@ fn connective(node: &mut Pattern) {
 }
 
 /// Whether `operand` of an `\and{sort}` whose operands are `operands` is a `\ceil{S', sort}(t)`
-/// that absorption drops: `t` is a term operand of the `\and` (an operand that is a term), or an
-/// argument reached from one through applications alone.
+/// that absorption drops: `t` is a term written with applications alone
+/// ([`is_written_out_term`]), and it is a term operand of the `\and` (an operand that is a term),
+/// or an argument reached from one through applications written out.
 fn absorbed(operand: &Pattern, sort: &Sort, operands: &[Pattern]) -> bool {
     let Pattern::Ceil {
         result_sort,
@@ -253,24 +279,41 @@ fn absorbed(operand: &Pattern, sort: &Sort, operands: &[Pattern]) -> bool {
         return false;
     };
     result_sort == sort
+        && is_written_out_term(argument)
         && operands
             .iter()
             .filter(|state| is_term(state))
             .any(|state| under_applications(state, argument))
 }
 
-/// Whether `target` is `term` or an argument reached from it through applications alone.
+/// Whether `pattern` is a term whose applications are all written out: built from applications,
+/// domain values and element variables, with no `\left-assoc` or `\right-assoc` in it.
+fn is_written_out_term(pattern: &Pattern) -> bool {
+    let mut work = vec![pattern];
+    // Invariant: every subpattern of `pattern` visited and not in `work` is an application, a
+    // domain value or an element variable.
+    while let Some(pattern) = work.pop() {
+        match pattern {
+            Pattern::Application { arguments, .. } => work.extend(arguments),
+            Pattern::DomainValue { .. } => {}
+            Pattern::Variable(variable) if variable.kind == VariableKind::Element => {}
+            _ => return false,
+        }
+    }
+    true
+}
+
+/// Whether `target` is `term` or an argument reached from it through applications written out
+/// alone: no `\left-assoc` or `\right-assoc` is crossed.
 fn under_applications(term: &Pattern, target: &Pattern) -> bool {
     let mut work = vec![term];
-    // Invariant: every subpattern of `term` reached through applications alone and not visited
-    // is in `work` or under one in `work` through applications alone.
+    // Invariant: every subpattern of `term` reached through written-out applications alone and
+    // not visited is in `work` or under one in `work` through written-out applications alone.
     while let Some(pattern) = work.pop() {
         if pattern == target {
             return true;
         }
-        if let Pattern::Application { arguments, .. }
-        | Pattern::AssociativeApplication { arguments, .. } = pattern
-        {
+        if let Pattern::Application { arguments, .. } = pattern {
             work.extend(arguments);
         }
     }
@@ -297,10 +340,12 @@ pub enum ShapeViolationKind {
     NoState,
     /// The `\and` has a second term operand, at `operand`, after the one at `first`.
     SeveralStates { first: usize, operand: usize },
-    /// The operand is neither a term nor a condition (a predicate, or `\not{S}` of a term).
+    /// The operand is neither a term nor a condition (a predicate, or `\not{S}` of a term or of
+    /// `\exists` binders over a term).
     NotCondition { operand: usize },
     /// The operand is a condition at a sort that is not its `\and`'s: a predicate with a
-    /// connective or a result sort other than S, or a `\not` at another sort.
+    /// connective or a result sort other than S, or a `\not`, or an `\exists` under it, at
+    /// another sort.
     ConditionSort { operand: usize },
 }
 
@@ -318,7 +363,11 @@ pub struct ShapeViolation {
 /// A final has the shape where it is a term (an application of symbols to terms, an element
 /// variable or a `\dv`), or `\and{sort}(...)` with exactly one term operand, the state, every other
 /// operand being a condition: a predicate whose connectives and result sorts are `sort`, or
-/// `\not{sort}(L)` of a term `L`. An operand is classified by its kind, not its position. The
+/// `\not{sort}(L)` where `L` is a term or `\exists{sort}` binders over a term (W1's spelling, the
+/// left side of an untaken rule with its variables bound: a8's amendment of 2026-11-28). A
+/// `\not` of a term is a condition only as the operand itself: inside a predicate's `\or` it is
+/// none, so an `\or` of a predicate and `\not` of a term fails the shape. An operand is
+/// classified by its kind, not its position. The
 /// rule reads the final's own operands only: inside a condition an `\and` may have several term
 /// operands. A final that is `\bottom{sort}()` or an `\or{sort}` fails it, since the normal form
 /// would drop or split it.
@@ -382,19 +431,32 @@ enum Condition {
 }
 
 /// Whether `pattern`, an operand of `\and{sort}` that is no term, is a condition: `\not{sort}(L)`
-/// of a term `L`, or a predicate whose connectives and result sorts are `sort`.
+/// where `L` is a term or `\exists{sort}` binders over a term, or a predicate whose connectives
+/// and result sorts are `sort`.
 fn condition(sort: &Sort, pattern: &Pattern) -> Condition {
     if let Pattern::Not {
         sort: not,
         argument,
     } = pattern
-        && is_term(argument)
     {
-        return if not == sort {
-            Condition::Sorted
-        } else {
-            Condition::OtherSort
-        };
+        let mut sorted = not == sort;
+        let mut body = argument.as_ref();
+        while let Pattern::Exists {
+            sort: exists,
+            body: inner,
+            ..
+        } = body
+        {
+            sorted &= exists == sort;
+            body = inner;
+        }
+        if is_term(body) {
+            return if sorted {
+                Condition::Sorted
+            } else {
+                Condition::OtherSort
+            };
+        }
     }
     let mut sorted = true;
     let mut work = vec![pattern];
@@ -472,7 +534,7 @@ impl std::fmt::Display for ShapeViolation {
             ),
             ShapeViolationKind::NotCondition { operand } => write!(
                 formatter,
-                "operand {operand} of final {index} is neither a term nor a condition (a predicate, or \\not of a term)"
+                "operand {operand} of final {index} is neither a term nor a condition (a predicate, or \\not of a term or of \\exists over a term)"
             ),
             ShapeViolationKind::ConditionSort { operand } => write!(
                 formatter,

@@ -209,6 +209,28 @@ fn absorption_reads_only_the_ceil_of_a_subterm_under_applications() {
     stays(r"\and{SortS{}}(Lblc{}(), \ceil{SortS{}, SortT{}}(Lblc{}()))");
 }
 
+#[test]
+fn absorption_leaves_the_assoc_notation_out() {
+    // a8, 2026-11-28: `\left-assoc` and `\right-assoc` are not applications for absorption.
+    // The `\ceil` operand is the notation itself, at depth 0 and below it.
+    // (An associative application ranks after every connective, so by A4 that state is last.)
+    stays(
+        r"\and{SortS{}}(\ceil{SortS{}, SortS{}}(\left-assoc{}(Lblg{}(Lbla{}(), Lblb{}(), Lblc{}()))), \left-assoc{}(Lblg{}(Lbla{}(), Lblb{}(), Lblc{}())))",
+    );
+    stays(
+        r"\and{SortS{}}(Lblf{}(\right-assoc{}(Lblg{}(Lbla{}(), Lblb{}(), Lblc{}()))), \ceil{SortS{}, SortS{}}(\right-assoc{}(Lblg{}(Lbla{}(), Lblb{}(), Lblc{}()))))",
+    );
+    // A written-out `\ceil` operand reached only through the notation.
+    stays(
+        r"\and{SortS{}}(\ceil{SortS{}, SortS{}}(Lblc{}()), \left-assoc{}(Lblg{}(Lbla{}(), Lblb{}(), Lblc{}())))",
+    );
+    // The notation elsewhere in the state does not stop a written-out path.
+    rewrites(
+        r"\and{SortS{}}(Lblh{}(Lblc{}(), \left-assoc{}(Lblg{}(Lbla{}(), Lblb{}(), Lblc{}()))), \ceil{SortS{}, SortS{}}(Lblc{}()))",
+        r"Lblh{}(Lblc{}(), \left-assoc{}(Lblg{}(Lbla{}(), Lblb{}(), Lblc{}())))",
+    );
+}
+
 // A4, order.
 
 #[test]
@@ -488,6 +510,64 @@ fn shapes_that_hold() {
         ]),
         None
     );
+    // W1 with variables: `\not{S}` of `\exists` binders over a term is a condition (a8's
+    // amendment of 2026-11-28), with one binder or a run of them.
+    assert_eq!(kind(&[W1_X]), None);
+    assert_eq!(
+        kind(&[
+            r"\and{SortS{}}(Lblp{}(), \not{SortS{}}(\exists{SortS{}}(X:SortS{}, \exists{SortS{}}(Y:SortS{}, Lblg{}(X:SortS{}, Y:SortS{})))))"
+        ]),
+        None
+    );
+}
+
+// The renaming of the list stage (a8's question 4: exactness is after the canonical form's
+// alpha-normalisation and order of adjacent `\exists`).
+
+const W1_X: &str =
+    r"\and{SortS{}}(Lblp{}(), \not{SortS{}}(\exists{SortS{}}(X:SortS{}, Lblf{}(X:SortS{}))))";
+const W1_Y: &str =
+    r"\and{SortS{}}(Lblp{}(), \not{SortS{}}(\exists{SortS{}}(Y:SortS{}, Lblf{}(Y:SortS{}))))";
+
+#[test]
+fn two_w1_finals_differing_in_the_bound_name_are_one_end() {
+    assert_ne!(parsed(W1_X), parsed(W1_Y));
+    assert_eq!(end(&[W1_X]), end(&[W1_Y]));
+    assert_eq!(end(&[W1_X, W1_Y]).len(), 1);
+    // The per-final laws keep the written names; only the list stage renames.
+    stays(W1_X);
+}
+
+#[test]
+fn the_renaming_follows_the_order_the_laws_give() {
+    // Two untaken rules, their conditions written in either order and with other bound names:
+    // the names follow A4's order, not the written one.
+    let one = r"\and{SortS{}}(Lblp{}(), \not{SortS{}}(\exists{SortS{}}(X:SortS{}, Lblf{}(X:SortS{}))), \not{SortS{}}(\exists{SortS{}}(Y:SortS{}, Lblg{}(Y:SortS{}))))";
+    let other = r"\and{SortS{}}(Lblp{}(), \not{SortS{}}(\exists{SortS{}}(Z:SortS{}, Lblg{}(Z:SortS{}))), \not{SortS{}}(\exists{SortS{}}(X:SortS{}, Lblf{}(X:SortS{}))))";
+    assert_eq!(end(&[one]), end(&[other]));
+    // Adjacent `\exists` binders in either order.
+    let xy = r"\and{SortS{}}(Lblp{}(), \not{SortS{}}(\exists{SortS{}}(X:SortS{}, \exists{SortS{}}(Y:SortS{}, Lblg{}(Y:SortS{}, X:SortS{})))))";
+    let yx = r"\and{SortS{}}(Lblp{}(), \not{SortS{}}(\exists{SortS{}}(Y:SortS{}, \exists{SortS{}}(X:SortS{}, Lblg{}(Y:SortS{}, X:SortS{})))))";
+    assert_eq!(end(&[xy]), end(&[yx]));
+}
+
+#[test]
+fn the_renaming_reads_each_final_on_its_own() {
+    // Free variables are renamed per final, so two finals that differ by a renaming are one,
+    // and two finals that share a free variable read as two that do not.
+    assert_eq!(
+        end(&["Lblp{}(X:SortS{})", "Lblp{}(Y:SortS{})"]),
+        end(&["Lblp{}(X:SortS{})"])
+    );
+    assert_eq!(
+        end(&["Lblp{}(X:SortS{})", "Lblq{}(X:SortS{})"]),
+        end(&["Lblp{}(X:SortS{})", "Lblq{}(Y:SortS{})"])
+    );
+    // A disjunct of a split `\or` is renamed as a final of its own.
+    assert_eq!(
+        end(&[r"\or{SortS{}}(Lblp{}(X:SortS{}), Lblq{}(Y:SortS{}))"]),
+        end(&["Lblp{}(Y:SortS{})", "Lblq{}(X:SortS{})"])
+    );
 }
 
 #[test]
@@ -542,13 +622,33 @@ fn shapes_that_fail() {
         ]),
         Some(ShapeViolationKind::NotCondition { operand: 1 })
     );
-    // The literal reading of "\not{S}(L) of a term L": W1's `\exists` inside the `\not` is no
-    // term (reported as an open point of the ruling's text).
+    // A mixed `\or` of a predicate and `\not` of a term is no condition: `\not` of a term is one
+    // only as the operand itself (a8, 2026-11-28), with or without `\exists` binders.
     assert_eq!(
         kind(&[
-            r"\and{SortS{}}(Lblp{}(), \not{SortS{}}(\exists{SortS{}}(X:SortS{}, Lblf{}(X:SortS{}))))"
+            r"\and{SortS{}}(Lblp{}(), \or{SortS{}}(\ceil{SortS{}, SortS{}}(Lbla{}()), \not{SortS{}}(Lblb{}())))"
         ]),
         Some(ShapeViolationKind::NotCondition { operand: 1 })
+    );
+    assert_eq!(
+        kind(&[
+            r"\and{SortS{}}(Lblp{}(), \or{SortS{}}(\ceil{SortS{}, SortS{}}(Lbla{}()), \not{SortS{}}(\exists{SortS{}}(X:SortS{}, Lblf{}(X:SortS{})))))"
+        ]),
+        Some(ShapeViolationKind::NotCondition { operand: 1 })
+    );
+    // `\exists` binders over no term under the `\not`.
+    assert_eq!(
+        kind(&[
+            r"\and{SortS{}}(Lblp{}(), \not{SortS{}}(\exists{SortS{}}(X:SortS{}, \and{SortS{}}(Lblf{}(X:SortS{}), \ceil{SortS{}, SortS{}}(Lbla{}())))))"
+        ]),
+        Some(ShapeViolationKind::NotCondition { operand: 1 })
+    );
+    // An `\exists` under the `\not` at another sort.
+    assert_eq!(
+        kind(&[
+            r"\and{SortS{}}(Lblp{}(), \not{SortS{}}(\exists{SortT{}}(X:SortS{}, Lblf{}(X:SortS{}))))"
+        ]),
+        Some(ShapeViolationKind::ConditionSort { operand: 1 })
     );
     // Ill-sorted conditions.
     assert_eq!(
@@ -568,12 +668,12 @@ fn shapes_that_fail() {
 // nf ∘ nf = nf over a generated set.
 
 /// A pattern of depth at most `depth` drawn from `seed`, over the sorts S and T, the constants
-/// a and b, the unary g, the variables X and Y, and every connective the laws read.
+/// a and b, the unary g, the variables X and Y, every connective the laws read, and `\exists`.
 fn generated(seed: &mut u64, depth: u32) -> Pattern {
     *seed = seed
         .wrapping_mul(6_364_136_223_846_793_005)
         .wrapping_add(1_442_695_040_888_963_407);
-    let pick = (*seed >> 33) % if depth == 0 { 6 } else { 14 };
+    let pick = (*seed >> 33) % if depth == 0 { 6 } else { 15 };
     let other = (*seed >> 20).is_multiple_of(5);
     let s = || {
         if other { sort("SortT") } else { sort("SortS") }
@@ -625,6 +725,18 @@ fn generated(seed: &mut u64, depth: u32) -> Pattern {
             result_sort: s(),
             argument: Box::new(generated(seed, depth - 1)),
         },
+        13 => {
+            let bound = Variable {
+                kind: VariableKind::Element,
+                name: if other { "Y" } else { "X" }.to_owned(),
+                sort: sort("SortS"),
+            };
+            Pattern::Exists {
+                sort: s(),
+                variable: Box::new(bound),
+                body: Box::new(generated(seed, depth - 1)),
+            }
+        }
         _ => Pattern::Equals {
             operand_sort: Box::new(sort("SortS")),
             result_sort: s(),

@@ -3109,9 +3109,12 @@ export class KoreDefinition {
    * The normal form of the end `finals` at the end's sort `sort` (SCHEMA.md 2.3, "The normal form
    * of a conditioned end", CONDNF), under this definition's collection laws: each final in its
    * normal form (the collection laws, then A1 to A6, N1, E1 and absorption, bottom-up), then the
-   * list stage, which splits an `\or` at `sort` into finals, drops `\bottom` at `sort`, merges
-   * finals that are one pattern and puts the list in one order. Two ends agree where their normal
-   * forms are equal lists. A written end must already be its own normal form. Throws where a
+   * list stage, which splits an `\or` at `sort` into finals, drops `\bottom` at `sort`, renames
+   * each final's variables in order of first occurrence (`VarAlpha0`, ..., after adjacent
+   * `\exists` binders are ordered), merges finals that are one pattern and puts the list in one
+   * order. Two ends agree where their normal forms are equal lists. A written end must already be
+   * its own normal form; one whose finals hold variables is so only in the renaming's names.
+   * Run `patternViolation` on each final first: the form reads no signature. Throws where a
    * final is no pattern or `sort` no sort.
    */
   normalizeEnd(sort: KoreSort, finals: Kore[]): Kore[] {
@@ -3153,8 +3156,8 @@ export interface KoreEndShapeViolation {
 /**
  * The first final of the end `finals` at the end's sort `sort` that fails the shape of a final,
  * or `null` where every final has it: a term, or `\and{sort}` of exactly one term (the state) and
- * conditions, each a predicate at `sort` or `\not{sort}` of a term, classified by kind, never by
- * position. Only the sorts a connective or predicate writes are compared; whether the end is
+ * conditions, each a predicate at `sort` or `\not{sort}` of a term or of `\exists{sort}` binders
+ * over a term, classified by kind, never by position. Only the sorts a connective or predicate writes are compared; whether the end is
  * well-sorted throughout is `KoreDefinition.patternViolation`'s question. Nothing is repaired.
  * Throws where a final is no pattern or `sort` no sort.
  */

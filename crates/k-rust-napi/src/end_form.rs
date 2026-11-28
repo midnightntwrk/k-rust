@@ -21,8 +21,8 @@ impl NativeKoreDefinition {
     /// The normal form of the end `finals_json` (each a KORE JSON v1 pattern) at the end's sort
     /// `sort_json` (a KORE JSON v1 sort), under this definition's collection laws
     /// (`kore::end_form::normalize_end`): each final's normal form, then the list stage (an
-    /// `\or` at the end's sort split into finals, `\bottom` at it dropped, duplicates merged, the
-    /// list in one order). The finals are returned as KORE JSON v1 documents. Throws where a
+    /// `\or` at the end's sort split into finals, `\bottom` at it dropped, each final's variables
+    /// renamed in order of first occurrence, duplicates merged, the list in one order). The finals are returned as KORE JSON v1 documents. Throws where a
     /// document is no pattern, or `sort_json` no sort.
     #[napi(js_name = "normalizeEnd")]
     pub fn normalize_end(
