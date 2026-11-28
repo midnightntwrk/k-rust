@@ -212,10 +212,15 @@ RUN_OPERATIONS = frozenset({"execute", "search", "exec.run", "exec.search"})
 
 
 def chosen_values(result: Mapping[str, Any]) -> set[str]:
-    """The open values a k-rust run or search read, as k-rust marks them, each spelled `<hook> <class>`.
+    """The open values a k-rust run or search read and the readings it took.
 
-    A raw `execute` or `search` response lists them as `implementationChosenValues`, a `krs-exec`
-    run or search report as `implementation_chosen_values`; both omit an empty list.
+    A value k-rust marks is spelled `<hook> <class>`: a raw `execute` or `search` response lists
+    them as `implementationChosenValues`, a `krs-exec` run or search report as
+    `implementation_chosen_values`; both omit an empty list.
+    A reading of a parameter of KCore's registry that a default-mode run took is spelled
+    `<parameter> = <reading>`, as `krs-exec`'s `open_readings` labels it: a raw `execute` response
+    lists them on each leaf as `readings`, a raw `search` response and a `krs-exec` report on the
+    whole result; each omits an empty list. The answer is reached under those readings.
     """
 
     marks = result.get("implementationChosenValues", result.get("implementation_chosen_values", []))
@@ -224,7 +229,26 @@ def chosen_values(result: Mapping[str, Any]) -> set[str]:
         for mark in marks
     ):
         raise GateError(f"malformed implementation-chosen values: {marks!r}")
-    return {f"{mark['hook']} {mark['class']}" for mark in marks}
+    readings = result.get("readings", [])
+    leaves = result.get("leaves", [])
+    if not isinstance(readings, list) or not isinstance(leaves, list):
+        raise GateError(f"malformed readings: {result.get('readings')!r}")
+    readings = list(readings)
+    for leaf in leaves:
+        listed = leaf.get("readings", []) if isinstance(leaf, dict) else None
+        if not isinstance(listed, list):
+            raise GateError(f"malformed leaf readings: {leaf!r}")
+        readings.extend(listed)
+    if any(
+        not isinstance(reading, dict)
+        or not isinstance(reading.get("parameter"), str)
+        or not isinstance(reading.get("reading"), str)
+        for reading in readings
+    ):
+        raise GateError(f"malformed readings: {readings!r}")
+    return {f"{mark['hook']} {mark['class']}" for mark in marks} | {
+        f"{reading['parameter']} = {reading['reading']}" for reading in readings
+    }
 
 
 class Session:

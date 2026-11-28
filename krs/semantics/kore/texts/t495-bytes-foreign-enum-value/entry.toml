@@ -91,15 +91,24 @@ name = "rest"
 statement = "The either-or sentences name the treatments the prose describes and leave Endianness and Signedness open to a definition that adds a value. The conversions are total there too, and each application at ME or Biased has exactly one value, which the text states only where module BYTES's equations reach it."
 answer = "i2bNoLenZeroME() is .Bytes and i2bNoLenME() equals i2bME(), a Bytes of length 2; b2iME() is some integer, and i2bME() and i2bNoLenBiased() some Bytes, each the one value of the interpretation, not named."
 consequence = "A consumer accepts the definition, computes the instances the equations reach, and at the others keeps the application as the unnamed value; a value it computes there is one interpretation's, not the text's."
+value = "some"
 
 [[reading]]
 name = "closed-sort"
 statement = "The either-or sentences are exhaustive: Endianness has the values LE and BE and Signedness Signed and Unsigned, and the conversions' text reaches no other. A definition that adds a value to either sort is outside the text."
 answer = "No value of the five: the definition is refused, the refusal naming kk:t495-bytes-foreign-enum-value."
 consequence = "A consumer refuses a definition that adds a production of sort Endianness or Signedness, naming this entry, and computes the conversions only at BYTES' four constructors."
+value = "not-a-value"
 
 [[reading]]
 name = "described"
 statement = "The either-or sentences state what the conversions do at every value of Endianness and Signedness, and leave the sorts open to a definition that adds a value: each value is treated as one of BYTES' two, the same at all three conversions, so ME's byte order is LE's or BE's and Biased's signedness Signed's or Unsigned's."
 answer = "i2bNoLenZeroME() is .Bytes; i2bME() and i2bNoLenME() are b\"ab\" and b2iME() 24930 where ME is treated as BE, b\"ba\" and 25185 where as LE; i2bNoLenBiased() is b\"a\", Signed's and Unsigned's value agreeing."
 consequence = "A consumer accepts the definition, computes i2bNoLenZeroME() as .Bytes and i2bNoLenBiased() as b\"a\", and i2bME(), i2bNoLenME() and b2iME() as one of the two triples, without the text saying which; computing ME as LE or as BE is one interpretation's choice."
+value = "some"
+
+[default]
+parameter = "bytes-conversion-added-enum-constructor"
+reading = "described"
+decided_by = "KCore"
+reason = "Rule 2, the sense of the evaluating backend. LLVM's two hooked conversions treat an Endianness that is no constructor of BYTES as LE and a Signedness as Signed: Bytes2Int reads big endian exactly at BE's tag and little endian otherwise, unsigned exactly at Unsigned's tag and two's complement otherwise (llvm-backend runtime/strings/bytes.cpp:95-111), and Int2Bytes with a length lays its bytes out big endian exactly at BE's tag and little endian otherwise (bytes.cpp:138, 143-146) [source]. ME then has one byte order at both, LE's, and with BYTES' equations at Int2BytesNoLen (domains.md:2250-2253) i2bME() and i2bNoLenME() are b\"ba\", b2iME() 25185 and i2bNoLenZeroME() .Bytes: described's second triple. The Haskell backend's Bytes2Int and Int2Bytes evaluators match only BYTES' own constructors (kore/src/Kore/Builtin/InternalBytes.hs:479-480, 488-494, 518-520) and leave the application at ME or Biased unevaluated, the one element the total symbol has: rest's treatment, which stands as a probe mutant [source]. kompile accepts the text (the entry's evidence.json, exit 0) and neither backend's source refuses a foreign constructor, so closed-sort has no implementation behind it. Under described, which of LE and BE ME is, and which of Signed and Unsigned Biased is, is not the text's: LLVM's is one interpretation's choice. kk:t357-endianness-extended restates this point at Bytes2Int and takes this decision (rule 5). A default names a hypothesis; it discharges nothing."

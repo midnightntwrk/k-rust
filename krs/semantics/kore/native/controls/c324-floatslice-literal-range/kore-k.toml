@@ -1,0 +1,25 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c324-floatslice-literal-range.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort F declared with hook{}("FLOAT.Float"); abs declared with hook{}("FLOAT.abs") at the
+#   sorts K's text declares it (domains.md:1608); constants go and c of one argument; the one-value
+#   axioms of go and of every c-term; the apart axiom; and the one rewrite axiom go =>
+#   c(abs(1.0e39f)), the literal a \dv of F. No name is read (kk:t405-hook-attribute [ruling.kore] (1)
+#   to (3)).
+#   The literal is of both of kk:t90-float-literal-forms's readings' forms, in binary32 (the suffix f).
+#   Its rational value is 10^39, above binary32's largest value (2^24 - 1) * 2^104, about 3.4 * 10^38.
+#   t90 (3): what a magnitude above the format's largest value rounds to is stated by no sentence, and
+#   the implementations part there (one reads it as a finite value outside the format, another as an
+#   infinity, another gives none). So the argument of abs has a value kore.k does not compute, and the
+#   run answers the point's ticket, KK-WAVE0-S2-FLOAT-RANGE, before any host call.
+
+[inputs]
+DEF = { "$file" = "c324-floatslice-literal-range.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C324-FLOATSLICE-LITERAL-RANGE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-RANGE\\\"\",\"String\"))" } }]
