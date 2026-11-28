@@ -584,15 +584,8 @@ private theorem declared_of_hooked {N H : String} (h : srt N ∈ Spec.hookedSort
 
 private theorem theory_boolAx {S : Kore.KSort} (hs : S ∈ Spec.hookedSorts k "BOOL.Bool")
     {ax : Kore.Axiom} (ha : ax ∈ Spec.boolAxioms S) :
-    theory Rs Cs Hs k (Spec.readingItem k "kk:t405-hook-attribute" ax).pat := by
-  apply Or.inl (specFull_of_mem (List.mem_append_right _ ?_))
-  apply List.mem_append_left
-  apply List.mem_append_right
-  apply List.mem_append_left
-  apply List.mem_map.mpr
-  refine ⟨("kk:t405-hook-attribute", ax), ?_, rfl⟩
-  exact List.mem_append_left _ (List.mem_append_left _ (List.mem_flatMap.mpr
-    ⟨S, hs, List.mem_map.mpr ⟨ax, ha, rfl⟩⟩))
+    theory Rs Cs Hs k (Spec.readingItem k "kk:t405-hook-attribute" ax).pat :=
+  .inl (Spec.specFull_of_boolAxiom hs ha)
 
 /-- The t405 Int grammar assigns the executor's canonical spelling its integer. -/
 @[simp] theorem intTok?_intRepr (i : Int) : Spec.intTok? (intRepr i) = some i := by
@@ -676,11 +669,8 @@ theorem graph_of_emptyMapSize {size unit : Spec.SymDecl} (hp : (size, unit) ∈ 
   have hit : Spec.emptyMapSizeItem size unit 0 ∈ Spec.emptyMapSizeItems k := by
     simp only [Spec.emptyMapSizeItems, show Spec.emptyMapSize? = some 0 from rfl]
     exact List.mem_map_of_mem (f := fun p : Spec.SymDecl × Spec.SymDecl => Spec.emptyMapSizeItem p.1 p.2 0) hp
-  have hs : Spec.specFull k (Spec.emptyMapSizeItem size unit 0).pat := by
-    apply specFull_of_mem (ψ := Spec.emptyMapSizeItem size unit 0) (List.mem_append_right _ ?_)
-    apply List.mem_append_left
-    apply List.mem_append_right
-    exact List.mem_append_right _ hit
+  have hs := Spec.specFull_of_domainSentence (k := k) (it := Spec.emptyMapSizeItem size unit 0)
+    (List.mem_append_right _ hit)
   have hplain : instDecode? (c.symName mapSize) = none :=
     hook_noInst_irs (c := c) (k := ⟨mapSize, [Srt.map], Srt.int⟩) (by decide)
   have hu : c.symName (c.collSig .map Srt.map).unit = unit.name := by

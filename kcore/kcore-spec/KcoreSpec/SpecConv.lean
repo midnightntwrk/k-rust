@@ -1195,7 +1195,7 @@ def closureSchema (k : Kore.Definition) (t : AppReading) (free : Bool) : Premise
 sentences under kk:t12-eq-priority-owise's restriction that kk:t214-eq-nonexec-owise's readings
 give alike (`eqSpec`), the settled
 injection sentences (t399, t401 (1) and (2)), the image of `\next`'s signature, the finite
-sentences of t405 D, t34 and t36 (`domainSentences`: Bool's four, Int's `\mu`, the collections'),
+sentences of t405, t34 and t36 (`domainSentences`: Bool's four, Int's `\mu`, the collection laws and the size of the empty map),
 and the sorted step (`sortedStepItems`). -/
 def convSentences (k : Kore.Definition) : List Item :=
   (stepSpec k).map (fun (i, ax) => axiomItem k ⟨i, "kk:t02-step-successors", ax⟩) ++
@@ -1240,6 +1240,21 @@ def specFull (k : Kore.Definition) : Premises KoreAML.Sym := fun φ =>
   itemsPremises (specSentences k ++ convSentences k) φ ∨ hookSpec k φ ∨
     closureSchema k .appliedBlocks true φ ∨ KoreAML.dvArityAll φ ∨
     ∃ it ∈ functionBoundItems k, it.pat = φ
+
+theorem specFull_of_domainSentence {k : Kore.Definition} {it : Item} (h : it ∈ domainSentences k) :
+    specFull k it.pat := by
+  refine .inl (.inl ⟨it, List.mem_append_right _ ?_, rfl⟩)
+  exact List.mem_append_left _ (List.mem_append_right _ h)
+
+theorem specFull_of_boolAxiom {k : Kore.Definition} {S : Kore.KSort} (hs : S ∈ hookedSorts k "BOOL.Bool")
+    {ax : Kore.Axiom} (ha : ax ∈ boolAxioms S) :
+    specFull k (readingItem k "kk:t405-hook-attribute" ax).pat := by
+  apply specFull_of_domainSentence (it := readingItem k "kk:t405-hook-attribute" ax)
+  apply List.mem_append_left
+  apply List.mem_map.mpr
+  refine ⟨("kk:t405-hook-attribute", ax), ?_, rfl⟩
+  exact List.mem_append_left _ (List.mem_append_left _ (List.mem_flatMap.mpr
+    ⟨S, hs, List.mem_map.mpr ⟨ax, ha, rfl⟩⟩))
 
 theorem specFull_functionBound {k : Kore.Definition} {d : SymDecl}
     (hd : d ∈ symDecls k) (hf : hasFunctionBound d = true) :
