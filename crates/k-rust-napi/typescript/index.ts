@@ -4046,8 +4046,8 @@ export interface KoreShapeAdded {
    */
   sentence: number
   /**
-   * The constructor it is about, `inj` for the injection composition axiom; `null` for a no-junk
-   * axiom, which is about a sort.
+   * The constructor or total function it is about, `inj` for the injection composition axiom;
+   * `null` for a no-junk axiom, which is about a sort.
    */
   symbol: string | null
   /** The other constructor of a no-confusion axiom; otherwise `null`. */
@@ -4097,10 +4097,13 @@ export interface KoreShapeConversion {
 
 /**
  * The one-module KORE definition `definitionText` converted into the control kompile writes for
- * the same declarations, as far as their constructors go. This is a conversion, not a rewrite
- * keeping the input's meaning: the text written is a new control that itself states each
- * constructor's marks (`constructor{}()`, `functional{}()`, `injective{}()`) and kompile's
- * functional, injectivity, no-confusion and no-junk axioms for it, so no hypothesis is taken;
+ * the same declarations, as far as their constructors and total functions go. This is a
+ * conversion, not a rewrite keeping the input's meaning: the text written is a new control that
+ * itself states each constructor's marks (`constructor{}()`, `functional{}()`, `injective{}()`)
+ * and kompile's functional, injectivity, no-confusion and no-junk axioms for it, and for each
+ * function marked `total{}()` (hooked or not) the `functional{}()` mark and kompile's functional
+ * axiom, in declaration order with the constructors' (a function not marked total is left as it
+ * is), so no hypothesis is taken;
  * `applied` lists every mark and axiom added. A constructor is a symbol marked `constructor`, or
  * marked neither function nor constructor and carrying only attributes a free constructor is
  * consistent with. Every input byte is kept; new axioms follow the module's last sentence, and an
