@@ -82,3 +82,6 @@ quote = '''Equality is also a predicate. if $\varphi,\varphi' \in \Pattern_{s_1}
 [[note]]
 implementation = "kcore"
 text = "KCore reads the kompiled \\equals of each simplification sentence and ties the refuted library rows (INT-SYMBOLIC-KORE 1392-1396, MAP-KORE-SYMBOLIC 411, SET-KORE-SYMBOLIC 830, RAT-SYMBOLIC rat.md:109) as false equations, recorded K library defects. The library-refutation report (creview-2026-11-23/libref.md, section 1.3) argues, not kernel-checked, that these rows hold in the right-to-left direction, while MAP-KORE-SYMBOLIC 451 and 452 fail in both directions. Under the rejected reading the former would be tied as the implication, not the equation."
+
+[rules]
+attribute = ["simplification"]

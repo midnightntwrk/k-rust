@@ -60,7 +60,7 @@ interpreter = "applied-blocks"     # unsettled case only: the reading kore.k com
 separates = ["undefined-result-does-not-block", "ensures-false-not-applied"]
 
 [[ruling.basis]]                   # at least one; each is a sentence of a text
-source = "manual"                  # manual | tutorial | domains | builtin-module | kore-syntax | prelude | kompiled | matching-logic
+source = "manual"                  # manual | tutorial | domains | builtin-module | kore-syntax | kore-implicits | prelude | kompiled | matching-logic
 locator = "docs/user_manual.md:LINE (K 7.1.337)"
 quote = "the sentence, verbatim"
 
@@ -147,7 +147,7 @@ The family is the point the subject asks about, not the construct the text uses 
 
 ### 2.2 Rules on the fields
 
-- **`reason` and `ruling.basis`.** The reason is a derivation from the sentences in `ruling.basis` and from the entries in `rests_on`. It names no backend, no krust, no KCore and no document of an implementation. A `quote` is verbatim, with the file and line in the pinned K release. The sources are K's manual (`manual`), K's tutorial, `k-distribution/k-tutorial/` (`tutorial`), `domains.md` (`domains` for its prose, `builtin-module` for the K text of the builtin modules), the other files of `k-distribution/include/kframework/builtin/` (`builtin-module`, for their prose as for their K text, as `kk:t358-private-makerat` quotes rat.md:85-87; a8, 2026-11-27), `kore-syntax.md` (`kore-syntax`), the KORE prelude (`prelude`), and matching logic where the text defines it (`matching-logic`).
+- **`reason` and `ruling.basis`.** The reason is a derivation from the sentences in `ruling.basis` and from the entries in `rests_on`. It names no backend, no krust, no KCore and no document of an implementation. A `quote` is verbatim, with the file and line in the pinned K release. The sources are K's manual (`manual`), K's tutorial, `k-distribution/k-tutorial/` (`tutorial`), `domains.md` (`domains` for its prose, `builtin-module` for the K text of the builtin modules), the other files of `k-distribution/include/kframework/builtin/` (`builtin-module`, for their prose as for their K text, as `kk:t358-private-makerat` quotes rat.md:85-87; a8, 2026-11-27), `kore-syntax.md` (`kore-syntax`), `kore-implicits.md`, beside it in the same docs directory, which states the sort signatures of KORE's connectives (`kore-implicits`; KRS and a8), the KORE prelude (`prelude`), and matching logic where the text defines it (`matching-logic`).
 - **`source = "kompiled"`** names a sentence by its place in `kore.txt`. It supports a statement about what the written KORE sentences mean (`[ruling.kore]`, with `matching-logic` or `kore-syntax` beside it), never a statement about what the K text means: kompile is an implementation, and its output is an observation of one release.
 - **`rests_on`.** A case rests on several readings at once (strict evaluation, when a rule applies, what a priority does). Those readings are text entries, and a case cites them instead of restating them. A `settled` entry rests only on `settled` entries. An entry that rests on an `unsettled` entry is `unsettled`, and its readings are named after that entry's. The one exception is a settled entry whose written KORE turns on an unsettled entry's open point (section 2.3, "Which end" and "The open set of a text with no end"): the entry rests on that entry at the KORE level only, its open set names it (its open `[ruling.kore].end`, or at a text with no end its `[ruling.kore].open`), and `[ruling]`, K's text's ruling, does not rest on it.
 - **`[ruling.kore].rests_on`.** The same test at the KORE level: where the entry states it, it lists the entries whose readings `[ruling.kore]`'s statement and end use, each once, by full id, among those of `rests_on`, which also holds the entries `[ruling]` uses. It is what "Which end" (section 2.3) reads to tell whether the KORE derivation uses an unsettled reading; where it is absent, `rests_on` stands in for it. It is part of `[ruling]`, so inside the ruling hash (section 6).
@@ -328,7 +328,7 @@ reason     = "<KCore's reason>"
 ### 2.5 What an entry rules, `[rules]`
 
 The universe ledger (`n1/README.md`) counts a KORE construct as covered only when an entry rules it: a sentence of the entry's ruling states what the construct means, or what a text holding it is (owner and k-rust-a8, 2026-11-28).
-An entry names those constructs in a top-level `[rules]` table, one list of strings per kind of construct; a kind the entry rules none of is left out.
+An entry names those constructs in a top-level `[rules]` table, one list of strings per kind of construct; a kind the entry rules none of is left out. The table is the last of `entry.toml`, after every other table, so adding or changing a claim moves no line that another file cites by number (`kcore/open-points.toml` and k-rust's sources cite entry lines).
 
 ```toml
 [rules]
