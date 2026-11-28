@@ -8,6 +8,9 @@ rests_on = ["kk:t405-hook-attribute", "kk:t185-find-empty-needle", "kk:t492-raw-
 files = ["t713-string-code-point-above-255.k"]
 kompile = "accepts"
 
+[rules]
+grammar = ['\xhh', '\uhhhh', '\Uhhhhhhhh']
+
 [ruling]
 status = "settled"
 form = "hook-value"
