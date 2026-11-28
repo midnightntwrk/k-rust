@@ -183,3 +183,34 @@ fn over_a_native_control_only_the_listed_sentences_change() {
         }
     }
 }
+
+/// The native control the LLVM wrap was found on: hooked Float sorts, hand-written fact axioms.
+const C320: &str = include_str!(
+    "../../../krs/semantics/kore/native/controls/c320-floatslice-values/c320-floatslice-values.kore"
+);
+
+#[test]
+fn the_k_prelude_opens_c320_and_its_own_sentences_follow_unchanged() {
+    let added = call(form_rewrites::add_k_prelude, C320);
+    assert_eq!(
+        added["applied"],
+        json!([
+            { "module": "C320-FLOATSLICE-VALUES", "sentence": 0, "kind": "sort", "name": "SortK" },
+            { "module": "C320-FLOATSLICE-VALUES", "sentence": 1, "kind": "sort", "name": "SortKItem" },
+            { "module": "C320-FLOATSLICE-VALUES", "sentence": 2, "kind": "symbol", "name": "inj" },
+            { "module": "C320-FLOATSLICE-VALUES", "sentence": 3, "kind": "axiom", "name": null },
+        ])
+    );
+    let before = read(C320);
+    let after = read(text_of(&added));
+    assert_eq!(after.modules.len(), 1);
+    assert_eq!(after.modules[0].sentences[4..], before.modules[0].sentences[..]);
+    let prelude = k_rust::llvm_wrap::k_prelude_sentences();
+    assert_eq!(after.modules[0].sentences[..4], prelude[..]);
+    // A second run is refused: the text now declares the prelude's names.
+    let error = form_rewrites::add_k_prelude(text_of(&added)).expect_err("refused");
+    assert!(
+        error.starts_with("the text is refused: it already declares SortK (sentence 0 of module"),
+        "{error}"
+    );
+}

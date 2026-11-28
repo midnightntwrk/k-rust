@@ -12,8 +12,10 @@ mod form_rewrites;
 pub mod fuzz;
 mod kompiled_start;
 mod lexical_census;
+mod llvm_end;
 pub mod pattern_reading;
 mod ruling_status;
+mod stated_facts;
 
 use std::{
     collections::{BTreeMap, HashMap},
@@ -1534,4 +1536,30 @@ pub fn wrap_rewrite_sides_native(definition_text: String) -> Result<String> {
 #[napi]
 pub fn add_has_domain_values_native(definition_text: String) -> Result<String> {
     form_rewrites::add_has_domain_values(&definition_text).map_err(napi_error)
+}
+
+/// The one-module KORE definition `definition_text` with the emitted prelude's declarations of
+/// `SortK`, `SortKItem` and `inj` and `inj`'s `simplification` axiom written at the start of its
+/// module, and every other byte unchanged; as JSON `{ text, applied }`, one `applied` entry per
+/// sentence written (`form_rewrites::add_k_prelude`). A text declaring `inj`, `kseq`, `dotk`,
+/// `SortK` or `SortKItem`, or with other than one module, is refused.
+#[napi]
+pub fn add_k_prelude_native(definition_text: String) -> Result<String> {
+    form_rewrites::add_k_prelude(&definition_text).map_err(napi_error)
+}
+
+/// Each axiom holding no `\rewrites` of the KORE definition `definition_text`, with what the
+/// stated-fact reader recognises it as, as a JSON array (`stated_facts::stated_fact_axioms`). A
+/// text that does not parse is an error.
+#[napi]
+pub fn stated_fact_axioms_native(definition_text: String) -> Result<String> {
+    stated_facts::stated_fact_axioms(&definition_text).map_err(napi_error)
+}
+
+/// The end `end_text` the LLVM backend wrote for the case `definition_text`, read as the set of
+/// finals it denotes with each Float domain value in its canonical text, as JSON `{ finals,
+/// floats }` (`llvm_end::normalize_llvm_end`). An end it cannot read is an error naming why.
+#[napi]
+pub fn normalize_llvm_end_native(definition_text: String, end_text: String) -> Result<String> {
+    llvm_end::normalize_llvm_end(&definition_text, &end_text).map_err(napi_error)
 }
