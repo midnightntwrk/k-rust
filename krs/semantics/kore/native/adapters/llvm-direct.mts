@@ -306,7 +306,7 @@ export function fail(code: number, msg: string): never {
 
 export type Answer =
   | { end: "final"; cells: { answer: string }; readings: string[]; metrics?: Record<string, number>; assumes?: string[] }
-  | { end: "could-not-apply" | "exhausted" | "unavailable"; reason: string; readings: string[]; assumes?: string[] };
+  | { end: "could-not-apply" | "exhausted" | "unavailable"; reason: string; readings: string[]; assumes?: string[]; class?: string };
 
 // Every answer of this leg but `unavailable` lists the hypothesis its free-constructor reading
 // takes (header, "The hypothesis"), as `assumes`, by the name agreed with kink.
@@ -324,8 +324,16 @@ export const BACKEND_REFUSED = "backend-refused:";
 export const BACKEND_INTERNAL_ERROR = "backend-internal-error:";
 export const ADAPTER_REFUSED = "adapter-refused:";
 export const REASON_PREFIXES = [BACKEND_REFUSED, BACKEND_INTERNAL_ERROR, ADAPTER_REFUSED] as const;
+// The prefix's word, without its colon, is also the answer's `class` member (kink's could-not-apply
+// class); the prefix stays in the reason for people reading it. A reason with none is a defect of
+// this adapter (exit 1).
+export function reasonClass(reason: string): string {
+  const prefix = REASON_PREFIXES.find((p) => reason.startsWith(p));
+  if (prefix === undefined) fail(1, `a could-not-apply reason without one of ${REASON_PREFIXES.join(" ")}: ${reason.slice(0, 80)}`);
+  return prefix.slice(0, -1);
+}
 
-const couldNotApply = (reason: string, readings: readonly string[]): Answer => ({ end: "could-not-apply", reason, readings: [...readings], assumes: [...ASSUMES] });
+const couldNotApply = (reason: string, readings: readonly string[]): Answer => ({ end: "could-not-apply", reason, readings: [...readings], assumes: [...ASSUMES], class: reasonClass(reason) });
 const sha256 = (bytes: string | Buffer) => createHash("sha256").update(bytes).digest("hex");
 
 // Codegen's refusal of the text: it failed with a CODEGEN_REFUSALS signature after the matching

@@ -61,7 +61,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { doneAnswer, type KoreKDefinition } from "./finals-answer.mts";
 import {
-  ADAPTER_REFUSED, BACKEND_REFUSED, Failure, formMetrics, formRewrites, FREE_CONSTRUCTORS, internalError, memoryHalt, runLeg,
+  ADAPTER_REFUSED, BACKEND_REFUSED, REASON_PREFIXES, reasonClass, Failure, formMetrics, formRewrites, FREE_CONSTRUCTORS, internalError, memoryHalt, runLeg,
   scrubLog, START_READING, type Answer, type Backend, type Binding, type Form, type Premise, type SearchReply, type Transcript,
 } from "./reference-k-direct.mts";
 
@@ -337,7 +337,12 @@ describe("no answer of the program", () => {
   test("a load refusal is could-not-apply backend-refused with the backend's message kept raw", async () => {
     const { answer } = await replay("t410", t410.def, t410.pgm, t410.module);
     const recorded = JSON.parse(fixture("t410.transcript.json"))[0].reply.refused;
-    expect(answer).toEqual({ end: "could-not-apply", reason: `${BACKEND_REFUSED} ${recorded}`, readings: [] });
+    expect(answer).toEqual({ end: "could-not-apply", reason: `${BACKEND_REFUSED} ${recorded}`, readings: [], class: "backend-refused" });
+  });
+
+  test("every could-not-apply carries its prefix's word as class, and a reason with no prefix is the adapter's defect", () => {
+    for (const p of REASON_PREFIXES) expect(reasonClass(`${p} x`)).toBe(p.slice(0, -1));
+    expect(() => reasonClass("no prefix here")).toThrow();
   });
 
   test("c1-t409-alone: kore-exec's report of an internal error is could-not-apply, its stderr kept raw (scrubbed)", async () => {
