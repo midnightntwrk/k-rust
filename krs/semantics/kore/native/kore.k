@@ -9005,8 +9005,9 @@ module KORE-NATIVE
   // precisionFloat and exponentBitsFloat are functions (1511, 1519) with different values at 1.0f
   // and 1.0, so the two are different elements. A literal read (FDat) is fVal(F), a number whose
   // value the text states (nonzero, or the zero of a literal with no sign - written, below), held as
-  // the host's Float F; fNaN(F) a NaN literal of its suffix's format (which NaN, and whether two NaN
-  // literals are one value, is open, t90 (3)); fInf(F) the token Infinity of its suffix's format
+  // the host's Float F; fNaN(N, M) a NaN literal of its suffix's format, held by the format alone
+  // (t90 (3) leaves which NaN open; the registry decides one-positive-nan, rules t90-nan-literal-*
+  // below); fInf(F) the token Infinity of its suffix's format
   // (which value it names is kk:t144-float-comparisons's point, ends or rest); fSome(T) a literal
   // that has a value of its format which kore.k does not compute (its ticket T); fMaybe(T) a literal
   // of which the readings part on whether it has a value (its ticket T).
@@ -9022,9 +9023,28 @@ module KORE-NATIVE
                 | hInf(Bool, Int, Int) [symbol(hInf)]      // the token Infinity of a format, negative, written by kore.k (t143's decided neg-infinity, abs-infinity)
   syntax DvLit ::= dvLitFloat(FDat) [symbol(dvLitFloat)]
   rule litArg(dvLitFloat(D), hargs(L)) => hargs(ListItem(hFl(D)) L)
-  // A Float literal is one element where its value is stated (fVal); a token, a NaN literal and a
-  // literal kore.k does not compute have no fact kore.k states: their tickets, never a match.
+  // A Float literal is one element where its value is stated (fVal); a literal kore.k does not
+  // compute has no fact kore.k states: its ticket, never a match. A token and a NaN literal: below.
   rule litWhy(dvLitFloat(fVal(_))) => noWhy
+  // A NaN literal (KDNANK): kk:t90-float-literal-forms's point nan-literal-identity, which the
+  // registry decides one-positive-nan (parameter float-nan-literal-identity; t90 (3) leaves which NaN
+  // a literal names, and whether two NaN literals denote one element, unstated). The reading's
+  // statement: every NaN literal of a format, a string of the third production with that format's
+  // suffix (domains.md:1497), denotes one element of the format, whatever its spelling, a NaN whose
+  // sign is positive, and NaN literals of different formats are different elements. So the \dv is
+  // one element (here); two NaN literals of other text are one element where their suffixes name one
+  // format (1484-1490: NaN, NaNd, NaND and NaNp53x11 at binary64; NaNf, NaNF and NaNp24x8 at
+  // binary32), apart where they name two (t90-nan-literal-spellings-one); and signFloat at one is
+  // false (t90-nan-literal-sign-positive, at fSign). The reader holds a NaN literal by its format
+  // alone (fNaN(N, M)), so its spelling is never read. A NaN literal against a number literal (fVal)
+  // is apart by the generic litMatch: isNaN, a function (1541, 1544), is true at the one and false at
+  // the other, so they are no one element. Against a token or a literal kore.k does not compute,
+  // that literal's ticket (fInfMatchWhy, litWhy). Alternatives, probes with no reading (t90's
+  // kore.k note), mutations t90-nan-literal-identity-occurrence-distinct-taken (no one-value fact),
+  // -spelling-distinct-taken and -negative-nan-taken.
+  rule [t90-nan-literal-one-element]: litWhy(dvLitFloat(fNaN(_, _))) => noWhy
+  rule [t90-nan-literal-spellings-one]: dvMatchBy(false, dvLitFloat(fNaN(N1, M1)), dvLitFloat(fNaN(N2, M2)))
+    => #if N1 ==Int N2 andBool M1 ==Int M2 #then matched(.Map) #else apart #fi [priority(40)]
   // A token Infinity is one element (KDFLOAT7): under both of kk:t144-float-comparisons's readings
   // it names one value of its suffix's format in each interpretation (ends: the value above, or
   // below, every other; rest: some value of the format), as t90 (3) reads the token, and the
@@ -9071,8 +9091,9 @@ module KORE-NATIVE
   rule encodeH(R:KoreSort, hPosZero(N, M)) => vals(ListItem(fZeroDv(R, N, M)))
   rule encodeH(_, hUnnamed) => evHookUnnamed
   rule encodeH(R:KoreSort, hInf(Neg, N, M)) => vals(ListItem(fTextDv(R, #if Neg #then "-Infinity" #else "Infinity" #fi +String fSuf(N, M))))
-  // A Float \dv as a value: a number in its one spelling; any other held as written (a token's or
-  // a NaN's other spelling would assert an identity the text leaves open).
+  // A Float \dv as a value: a number in its one spelling; any other held as written (a token's
+  // other spelling would assert an identity the text leaves open; a NaN literal is held as written
+  // too, its spellings of one format matched as one element by t90-nan-literal-spellings-one).
   rule dvValue(dvLitFloat(fVal(F)), R:KoreSort, _) => floatDv(R, F)
   // Two Float literals of stated values matched: one element where they are one datum, the same
   // format (precisionFloat, exponentBitsFloat) and the same number (==Float, t144 (1), (2): the
@@ -9529,8 +9550,11 @@ module KORE-NATIVE
   // signFloat: the sign bit (1532-1536) of a number. At a zero literal it is which zero the literal
   // names (signFloat(0.0) is in kk:t290-float-literal-neg-zero's list): the slice reads and writes a
   // zero literal by t290's decided written-sign throughout (fZeroLit, the writer), so 0.0pNxM is the
-  // positive zero, sign false, and -0.0pNxM the negative one, sign true. At a NaN literal, which
-  // NaN: its ticket (no registry row names the NaN literal's identity, float-nan-literal-identity).
+  // positive zero, sign false, and -0.0pNxM the negative one, sign true. At a NaN literal: false,
+  // by the registry's decided one-positive-nan (parameter float-nan-literal-identity, t90's point
+  // nan-literal-identity): the literal denotes the NaN of its format whose sign is positive, and
+  // signFloat retrieves the sign bit, true where it is set (1532-1536). Alternative: the probe
+  // t90-nan-literal-identity-negative-nan-taken (the literal the negative NaN).
   // At a token (KDFLOAT8; a8's ruling of 2026-11-28): two grounds together fix the bit.
   // (a) The registry row float-infinity-token-order, t144's decided ends: Infinity and +Infinity
   // name the value above every other Float value and -Infinity the value below every other, each an
@@ -9547,7 +9571,7 @@ module KORE-NATIVE
   // on the representation. Alternative: t144's rest, under which the token names some value of its
   // format and the bit is stated by no sentence (t144-infinity-sign-rest-taken).
   rule fSign(fVal(F)) => hBool(signFloat(F))
-  rule fSign(fNaN(_, _)) => hTicket(ticketFloatNaN())
+  rule [t90-nan-literal-sign-positive]: fSign(fNaN(_, _)) => hBool(false)
   rule [t144-infinity-sign-ends]: fSign(fInf(Neg, _, _)) => hBool(Neg)
   // At a literal at or above its format's overflow threshold (fSome of ticketFloatRange, KDFLOAT9;
   // a8's ruling of 2026-11-28): kk:t296-total-silent-hook, settled, states that a hooked symbol
@@ -9631,10 +9655,18 @@ module KORE-NATIVE
   rule fNegBy(true, true, F) => hFloat(--Float F)
   rule [t143-neg-flip-zero]: fNegBy(true, false, F) => hFloat(--Float F)
   // At a NaN literal: kk:t143's point neg-nan, decided neg-nan (parameter float-neg-nan, measured):
-  // a NaN of the operand's format, which NaN datum not said. The operand, a NaN literal, has no
-  // one-value fact (float-nan-literal-identity, which no row of the registry carries yet), and the
-  // reading names no datum to write, so the ticket stands.
-  rule fNeg(fNaN(_, _)) => hTicket(ticketFloatNaN())
+  // a NaN of the operand's format, which NaN datum not said. Which one is the refinement
+  // nan-sign-after-negation (t143 (c)): the sign of that NaN, as signFloat observes it, and whether
+  // it is the literal's element, as ==K observes it. No sentence states either, and the registry
+  // decides rest (parameter float-nan-sign-after-negation, a departure: no measured sense survives),
+  // whose value is some: --Float is declared total (domains.md:1562) and the operand is one element
+  // (t90-nan-literal-one-element, KDNANK), so the result is one datum, a NaN of the operand's format
+  // by neg-nan, which no sentence names. That is the unnamed application (hUnnamed, as at
+  // t296-range-neg-unnamed), never the host's --Float, whose sign would be its own choice. The probe
+  // alternative sign-kept (the literal's element) is t143-nan-sign-after-negation-sign-kept-taken;
+  // sign-flips (a new element with the sign set) has no carrier in kore.k, which holds no negative
+  // NaN (a signed NaN is no literal, fBody), so it is not built.
+  rule [t143-nan-sign-after-negation-rest]: fNeg(fNaN(_, _)) => hUnnamed
   // At a token Infinity: kk:t143-float-special-operands's point neg-infinity, decided neg-infinity
   // (parameter float-neg-infinity, measured): the datum with the other sign, the one the token of
   // the other sign of the operand's format writes (domains.md:1496, whose tokens carry an optional
@@ -9658,7 +9690,7 @@ module KORE-NATIVE
   rule fAbs(fVal(F)) => fAbsBy(F ==Float 0.0, F)
   rule fAbsBy(false, F) => hFloat(absFloat(F))
   rule [t143-abs-positive-zero]: fAbsBy(true, F) => hPosZero(precisionFloat(F), exponentBitsFloat(F))
-  rule fAbs(fNaN(_, _)) => hTicket(ticketFloatNaN())   // abs-nan, decided abs-nan: the NaN literal's one-value fact is open (fNeg's note)
+  rule fAbs(fNaN(_, _)) => hTicket(ticketFloatNaN())   // abs-nan, decided abs-nan: which NaN datum the result is, not read yet (fNeg's note)
   // At a token: the point abs-infinity, decided abs-infinity (parameter float-abs-infinity,
   // measured): the datum without its sign, the one the token Infinity of the operand's format
   // writes, kore.k's own token as at fNeg. Alternative: the reading rest, the unnamed application
