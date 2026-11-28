@@ -1519,6 +1519,20 @@ mod tests {
             readings_tsv_problems("x\tfloat-to-int-non-finite\tunspecified\n"),
             Vec::<String>::new()
         );
+        // krust's pick sign-kept at float-nan-sign-after-negation, a probe alternative; the
+        // other probe alternative, which krust does not compute, is no recordable name.
+        assert_eq!(
+            readings_tsv_problems("x\tfloat-nan-sign-after-negation\tsign-kept\n"),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            readings_tsv_problems("x\tfloat-nan-sign-after-negation\tsign-flips\n"),
+            vec![
+                "line 1: sign-flips is no reading of float-nan-sign-after-negation \
+                 (kk:t143-float-special-operands)"
+                    .to_owned()
+            ]
+        );
         assert_eq!(
             readings_tsv_problems("x\tlist-off-range\tunspecified\n"),
             vec![
