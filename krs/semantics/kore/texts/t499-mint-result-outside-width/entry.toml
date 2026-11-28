@@ -2,7 +2,7 @@ id = "t499-mint-result-outside-width"
 kind = "text"
 family = "integers"
 subject = "+MInt, -MInt, *MInt, --MInt and <<MInt (MINT.add, MINT.sub, MINT.mul, MINT.neg, MINT.shl; the first four total, the left shift not): what K's text states of their values, here at 2p8 +MInt 3p8 and 3p8 <<MInt 2p8, where every reading of the operands gives a result of 8 bits, and at (~MInt 0p8) +MInt 1p8, 2p8 -MInt 7p8, 16p8 *MInt 16p8, --MInt 1p8 and 1p8 <<MInt 8p8, where the integer result under the signed or the unsigned reading is the value of no machine integer of 8 bits."
-rests_on = ["kk:t497-mint-bitwise", "kk:t200-int-shift-log2", "kk:t296-total-silent-hook", "kk:t405-hook-attribute", "kk:t140-float-ieee-references", "kk:t454-sort-parametric-hook-signature"]
+rests_on = ["kk:t497-mint-bitwise", "kk:t500-mint-right-shifts", "kk:t200-int-shift-log2", "kk:t296-total-silent-hook", "kk:t405-hook-attribute", "kk:t140-float-ieee-references", "kk:t454-sort-parametric-hook-signature"]
 
 [text]
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:3001-3013 (K 7.1.337)", quote = '''| "--MInt" MInt{Width} [function, total, hook(MINT.neg), smt-hook(bvuminus)] ... | MInt{Width} "*MInt" MInt{Width} [function, total, hook(MINT.mul), smt-hook(bvmul)] ... MInt{Width} "+MInt" MInt{Width} [function, total, hook(MINT.add), smt-hook(bvadd)] | MInt{Width} "-MInt" MInt{Width} [function, total, hook(MINT.sub), smt-hook(bvsub)] > left: MInt{Width} "<<MInt" MInt{Width} [function, hook(MINT.shl), smt-hook(bvshl)]''' }
