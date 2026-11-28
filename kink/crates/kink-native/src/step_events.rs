@@ -1081,10 +1081,19 @@ impl<'a> ObservationDecider<'a> {
                 definition,
                 &[term],
                 |associated| {
+                    // Asked under the decided readings, as kink's runs read
+                    // (`execution::under_decided_readings`): `ground_defined` takes no reading,
+                    // so it leaves owed a definedness that rests on one (a `functional`-alone
+                    // symbol's one value, kk:t397's decided `functional-axiom`).
                     definition
                         .admit_unverified(associated[0], &[])
                         .internalize_term()
-                        .is_ok_and(|internal| definition.ground_defined(&internal))
+                        .is_ok_and(|internal| {
+                            crate::execution::under_decided_readings(definition, || {
+                                definition.ground_defined_in_scope(&internal)
+                            })
+                            .unwrap_or(false)
+                        })
                 },
                 false,
             )
