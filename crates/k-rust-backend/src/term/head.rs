@@ -960,6 +960,30 @@ impl Apart {
         Self(())
     }
 
+    /// Two applications of different symbols that a written sentence of the definition states
+    /// apart: form F2 of `k_rust_kore::kore::stated_facts`, `\not(\and(f(X̄), g(Ȳ)))` with the
+    /// variables pairwise different, which the load records in both symbols'
+    /// [`super::StatedSymbolFacts`]. By the meaning of negation and conjunction
+    /// (introduction-to-matching-logic.tex:732-736) the sentence states that no element is in
+    /// both images at any elements of the arguments, and an application at argument patterns
+    /// denotes the union of its values at their elements, so `f(s̄)` and `g(t̄)` share no
+    /// element whatever `s̄` and `t̄` are. Read only as stated: a pair no sentence names is no
+    /// witness, whatever the symbols' names, arities or attributes.
+    #[must_use]
+    pub(crate) fn of_stated_symbols(left: &Term, right: &Term) -> Option<Self> {
+        match (left.kind(), right.kind()) {
+            (
+                TermKind::Application { symbol: left, .. },
+                TermKind::Application { symbol: right, .. },
+            ) if left.name != right.name
+                && left.attributes.stated_facts().apart_from(&right.name) =>
+            {
+                Some(Self(()))
+            }
+            _ => None,
+        }
+    }
+
     /// R-eq: disjoint denotations are equal exactly when both are empty.
     /// A provably defined side rules out equality; otherwise both sides must be undefined.
     pub(crate) fn equality(

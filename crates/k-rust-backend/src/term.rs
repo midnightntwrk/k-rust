@@ -2451,6 +2451,7 @@ impl Term {
 
     /// A: no value of one term is a value of the other on any valuation.
     /// Only fixed roots classified with [`head::CertifiedOnly`] decide: different application roots accepted by `distinct_roots_decide`, different domain values, separated injection sorts, or an apart argument pair of one free symbol.
+    /// Besides them, two applications whose symbols a written sentence states apart decide, at any roots, where one side is defined by construction (`stated_apart_step`).
     /// Variables, functions, conjunctions, residual macros and uncertified equation heads decide nothing at their position; another argument pair may still decide.
     /// Collections are not separated by this comparison table.
     /// Symbolic equation heads have no certificate, because [`Self::with_evaluated_cache`] requires groundness.
@@ -3099,6 +3100,9 @@ fn holds_ruled_overload(term: &Term) -> Option<bool> {
     held
 }
 
+/// Whether two distinct fixed roots decide apartness by their kinds alone. A pair it refuses,
+/// or one whose roots are not fixed, is still apart where a written sentence states its two
+/// symbols apart (`stated_apart_step`).
 fn distinct_roots_decide(left: head::FixedRoot, right: head::FixedRoot) -> bool {
     /// `Some(true)` for an application, `Some(false)` for an injection, `None` otherwise.
     #[deny(clippy::wildcard_enum_match_arm)]
@@ -3460,6 +3464,24 @@ fn same_application<'t>(left: &'t Term, right: &'t Term) -> head::SameApplicatio
     same
 }
 
+/// A pair whose roots [`apart_step`] does not separate by their shape, apart where a written
+/// sentence states its two symbols apart ([`head::Apart::of_stated_symbols`]) and one side is
+/// defined by construction (`ceil_free`: for a plain application, its one value is stated too,
+/// and so are its arguments').
+///
+/// The sentence alone makes the two denotations disjoint. The defined side is asked because
+/// `Term::structurally_distinct_with` reads an apart pair of concrete terms as two distinct
+/// values (`head::Distinct::of_concrete`), and a plain application is concrete without being
+/// defined: two disjoint sides are `\equals` exactly where both are empty, so with no defined
+/// side the pair stays undecided here.
+#[inline]
+fn stated_apart_step<'t>(left: &'t Term, right: &'t Term) -> ApartStep<'t> {
+    if !left.attributes().ceil_free() && !right.attributes().ceil_free() {
+        return ApartStep::Undecided;
+    }
+    head::Apart::of_stated_symbols(left, right).map_or(ApartStep::Undecided, ApartStep::Apart)
+}
+
 /// One pair of [`Term::apart_with`]'s search, decided at its roots where they decide.
 ///
 /// Inlined into both searches: on all pairs of 400 map keys `inj{Int, KItem}(\dv{Int}(…))`, the
@@ -3476,7 +3498,7 @@ fn apart_step<'t>(
         return ApartStep::Undecided;
     }
     let (Some(left_root), Some(right_root)) = (apart_root(left), apart_root(right)) else {
-        return ApartStep::Undecided;
+        return stated_apart_step(left, right);
     };
     match head::compare_roots(left_root, right_root) {
         head::RootComparison::Distinct(witness) => {
@@ -3487,7 +3509,7 @@ fn apart_step<'t>(
             {
                 ApartStep::Apart(head::Apart::of_roots(witness))
             } else {
-                ApartStep::Undecided
+                stated_apart_step(left, right)
             }
         }
         head::RootComparison::SameApplication(same) => ApartStep::Arguments(same),

@@ -7,12 +7,16 @@ use k_rust_backend::{
     fresh::FreshCounter,
     matching::MissingFact,
     rewrite::{IndeterminateReason, Pattern, RewriteResult, rewrite_step},
-    rule::AxiomError,
+    rule::{AxiomError, Predicate},
+    simplify::SimplificationOptions,
+    smt::NoSolver,
     term::{HeadRole, Sort},
 };
 use k_rust_kore::kore::{parser::parse_definition, silence::Silence};
 
-use crate::support::internal_term;
+use std::sync::Arc;
+
+use crate::support::{internal_term, unstopped::simplify_predicate_with_solver};
 
 /// Two constructors of one argument, `c` and `d`, and a constant `a`, with `axioms` written
 /// after them, every axiom carrying no attribute.
@@ -272,4 +276,140 @@ fn a_plain_application_bound_twice_needs_its_stated_one_value() {
         other => panic!("with g's one value stated the rule applies: {other:#?}"),
     };
     assert_eq!(reached, [done]);
+}
+
+/// Three plain constants `a`, `b` and `c` (no attribute), with `axioms` written after them.
+fn constants_text(axioms: &[&str]) -> String {
+    format!(
+        r#"[]
+    module MAIN
+        sort SortS{{}} []
+        symbol a{{}}() : SortS{{}} []
+        symbol b{{}}() : SortS{{}} []
+        symbol c{{}}() : SortS{{}} []
+        {}
+    endmodule []"#,
+        axioms.join("\n        ")
+    )
+}
+
+/// The one-value sentence (form F1) of the constant `name`.
+fn one_value(name: &str) -> String {
+    format!(
+        r"axiom{{R}} \exists{{R}}(V:SortS{{}}, \equals{{SortS{{}}, R}}(V:SortS{{}}, {name}{{}}())) []"
+    )
+}
+
+/// The sentence stating the constants `left` and `right` apart (form F2).
+fn apart(left: &str, right: &str) -> String {
+    format!(r"axiom{{}} \not{{SortS{{}}}}(\and{{SortS{{}}}}({left}{{}}(), {right}{{}}())) []")
+}
+
+/// `\equals(left(), right())` and its negation, each simplified at `definition`, and whether the
+/// two constants are read as distinct values (`Term::structurally_distinct_after_normalization`,
+/// what a predicate's truth reads).
+fn equality_of(
+    definition: &BackendDefinition,
+    left: &str,
+    right: &str,
+) -> (Predicate, Predicate, bool) {
+    let left = internal_term(definition, &format!("{left}{{}}()"));
+    let right = internal_term(definition, &format!("{right}{{}}()"));
+    let equals = Predicate::Equals(left.clone(), right.clone());
+    let simplify = |predicate: &Predicate| {
+        simplify_predicate_with_solver(
+            definition,
+            predicate,
+            &[],
+            SimplificationOptions::default(),
+            &NoSolver,
+        )
+        .expect("the predicate simplifies")
+    };
+    (
+        simplify(&equals),
+        simplify(&Predicate::Not(Arc::new(equals.clone()))),
+        left.structurally_distinct_after_normalization(&right),
+    )
+}
+
+/// A sentence states `a` and `b` apart and each has one value: no element is both, and each is
+/// one element, so `\equals(a, b)` is false and its negation true, and the two are distinct
+/// values. The contrast differs only in the apart sentence: with none, the text has models
+/// where `a` and `b` are one element and models where they are two, so the equation stays as
+/// written and the two are not read as distinct. The pair the sentence does not name, `a` and
+/// `c`, stays undecided beside it.
+#[test]
+fn an_equation_of_two_constants_stated_apart_is_refuted() {
+    let values = [one_value("a"), one_value("b"), one_value("c")];
+    let stated: Vec<String> = values.iter().cloned().chain([apart("a", "b")]).collect();
+    let definition = internalize(&constants_text(
+        &stated.iter().map(String::as_str).collect::<Vec<_>>(),
+    ))
+    .expect("the text loads");
+    assert_eq!(
+        equality_of(&definition, "a", "b"),
+        (Predicate::False, Predicate::True, true)
+    );
+    assert_eq!(
+        equality_of(&definition, "b", "a"),
+        (Predicate::False, Predicate::True, true)
+    );
+    let (equation, _, distinct) = equality_of(&definition, "a", "c");
+    assert!(
+        matches!(equation, Predicate::Equals(..)) && !distinct,
+        "{equation:?}"
+    );
+
+    let unstated = internalize(&constants_text(
+        &values.iter().map(String::as_str).collect::<Vec<_>>(),
+    ))
+    .expect("the text loads");
+    let (equation, negation, distinct) = equality_of(&unstated, "a", "b");
+    assert!(matches!(equation, Predicate::Equals(..)), "{equation:?}");
+    assert!(matches!(negation, Predicate::Not(_)), "{negation:?}");
+    assert!(!distinct);
+}
+
+/// Apart with no one value stated: the images share no element, but each may be empty, and two
+/// empty sides are `\equals`. So `\equals(a, b)` is not false; it is not decided either, and the
+/// two are not read as distinct values.
+#[test]
+fn constants_stated_apart_without_a_value_are_no_distinct_values() {
+    let apart = apart("a", "b");
+    let definition = internalize(&constants_text(&[&apart])).expect("the text loads");
+    let (equation, negation, distinct) = equality_of(&definition, "a", "b");
+    assert!(matches!(equation, Predicate::Equals(..)), "{equation:?}");
+    assert!(matches!(negation, Predicate::Not(_)), "{negation:?}");
+    assert!(!distinct);
+}
+
+/// kk:t423-unstated-fact-conditional-end's sentences: each constant has one value, and its
+/// line 12 states that no element is both an `a` and a `c`, form F2 with no argument. The load
+/// reads it as that one fact, so `a = c` is refuted and `a = b`, of which no sentence speaks,
+/// stays an equation.
+#[test]
+fn the_t423_disjointness_of_a_and_c_refutes_their_equation_only() {
+    let sentences = [
+        one_value("a"),
+        one_value("b"),
+        one_value("c"),
+        apart("a", "c"),
+    ];
+    let definition = internalize(&constants_text(
+        &sentences.iter().map(String::as_str).collect::<Vec<_>>(),
+    ))
+    .expect("the text loads");
+    let facts = |name: &str| definition.symbols()[name].attributes.stated_facts().clone();
+    assert!(facts("a").apart_from("c") && facts("c").apart_from("a"));
+    assert!(!facts("a").apart_from("b") && !facts("b").apart_from("c"));
+    assert_eq!(
+        equality_of(&definition, "a", "c"),
+        (Predicate::False, Predicate::True, true)
+    );
+    let (equation, _, distinct) = equality_of(&definition, "a", "b");
+    assert!(
+        matches!(equation, Predicate::Equals(..)) && !distinct,
+        "{equation:?}"
+    );
 }
