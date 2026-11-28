@@ -7675,10 +7675,13 @@ module KORE-NATIVE
   // .ne (keqArgs, section 11) are reached only where valuesIn finds a one-value fact of every
   // application in the arguments, which a residual of unknown definedness has none of (its symbol
   // with one would denote one element in every model); every other H1 hook needs \dv arguments
-  // (argTicket), and a residual is none. ev's application rule, the one point every value passes,
-  // does not hold the arguments' values (a collection hook reads its collection through dec, ite
-  // through its own three evaluations), and reading them there again would evaluate each argument
-  // twice at every depth.
+  // (argTicket), and a residual is none. ev's application rules (t405-hook-anywhere, and evParam
+  // for ite at its sorts), where every such value replaces its application, do not hold the
+  // arguments' values (a collection hook reads its collection through dec, ite through its own
+  // three evaluations), and reading them there again would evaluate each argument twice at every
+  // depth. The check is of one application's value, not of the term around it: where the rest of
+  // the right side still holds R (r2(ite(true, a, R), R)), the end would carry the condition, and
+  // keptOf's silentAnswer there is a weaker claim than the end.
   syntax EvRes ::= keptOf(List, EvRes)                               [function, total, symbol(keptOf)]
                  | lookupDec(Map, Facts, KoreSort, Dec, EvArgs)      [function, total, symbol(lookupDec)]
   syntax List  ::= itemResids(Map, List)                             [function, total, symbol(itemResids)]
