@@ -890,6 +890,7 @@ The reference leg is a second implementation of the flow: the same `kore.k`, kom
 
 ```sh
 export KORE_K_BINDING=<checkout>/crates/k-rust-napi/k-rust.linux-x64-gnu.node KORE_K_KRUST_DEFINITION=<kcompile dir>
+export KRUST_DIRECT_BINDING=<the binding's .node file for the krust-direct leg (FLOW.toml)>
 kink-flow compare FLOW.toml --lock kink.lock [--locked]
 ```
 
