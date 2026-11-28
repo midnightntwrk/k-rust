@@ -1015,12 +1015,12 @@ with the premise `⌈rhs ∧ ens⌉` (`ReadingNote.ruleRightDefined`).
   value or both none (no value at a negative index or length, the sign extension also at length
   0, through the shifts' `#False`); hand-derived points, and points without a value where Γ states
   ⊥ under every interpretation; `^%Int` has no value at a zero modulus (Γ states ⊥), the
-  truncating remainder `(A ^Int B) %Int C` at a non-negative exponent and another modulus (Γ's
+  truncating remainder `(A ^Int B) %Int C` at a nonzero modulus wherever the integer power exists (Γ's
   statement under every interpretation, `-2 ^%Int 3 5` = -3 among the points: the prose states the
   value, the `smt-hook` is how a solver query encodes the production and states none), and is
-  silent at a negative exponent; there Γ does not entail the prose's equality of `A ^%Int B C` with
-  `(A ^Int B) %Int C`, and no statement says that relation is undetermined by the text. The row `INT.pow`: the power at a non-negative exponent, Γ's statement under every
-  interpretation; silent at a negative one (`2 ^Int -1`).
+  silent at a negative exponent of a nonunit base. The row `INT.pow` gives the integer power at
+  nonnegative exponents and at all exponents of ±1. Γ states the result under every interpretation.
+  Negative exponents of other bases reach fallback (`2 ^Int -1`).
 - `test/HooksBool.lean`: the 14 supported hook rows of BOOL (the sort and nine operations), KEQUAL
   (`==K`, `=/=K`, `ite`) and KVAR (the sort) against the prose of domains.md and substitution.md,
   cited by line: the whole truth table of each BOOL operation, the result and Γ's statement under
@@ -1028,15 +1028,14 @@ with the premise `⌈rhs ∧ ens⌉` (`ReadingNote.ruleRightDefined`).
   `==K`, `=/=K` and `ite` at every argument list; no row is a key of `silentTable` and the prose
   leaves no region unstated; `true` and `false` are the values of Bool, every token literal a value
   of a token sort.
-- `test/HooksString.lean`: the 21 supported hook rows of STRING (the sort and twenty operations)
+- `test/HooksString.lean`: the 24 supported hook rows of STRING (the sort and twenty-three operations)
   against domains.md's prose, cited by line: hand-derived values that `hook` gives, the result and
-  Γ's statement under every interpretation (`strbytes`); ten rows with no unstated region (no key of
-  `silentTable`, a value at every argument list); ten keys whose predicate is true everywhere, each
+  Γ's statement under every interpretation (`strbytes`); eleven everywhere-valued rows; three conversions with a stated no-value domain;
+  nine keys of `silentTable` whose predicate is true everywhere, each
   with the region where `hook` gives no value at every argument list of literals (`*_none`) and a
   point of each part of it where Γ over all interpretations entails neither ⊥ nor a value;
-  `replaceFirst` against its equation; the header's findings (`substrString`'s two readings, code
-  points, a search index above the length, the direction of `rfindString`, stated only where its
-  two readings agree, kk:t245-rfind-direction).
+  `replaceFirst` against its equation; clipped substring intervals, code points, searches past
+  the length, empty-needle count and replacement, and reverse search at or before the index.
 - `test/RhsReader.lean`: the reading functions of `KcoreSpec/Parse.lean` for an equation's right
   side (`Parse.dropEmptyAlts`: the alternatives of an `\or` that are `\bottom` left out; `Parse.frRead`: `\or`; `Parse.exRead`: one `\exists` over a Bool variable, a conjunction of terms with the variable among them read as the variable with its memberships), each by itself (the reader calls them through `Parse.clausesBody`, test/ReaderWire.lean). Each is run on the fixtures'
   kompiled texts from `kfix.py`'s cache (so the cache must hold them, as for `kfix.py accounts`) and

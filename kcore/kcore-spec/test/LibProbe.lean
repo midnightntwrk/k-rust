@@ -57,15 +57,10 @@
   and compares with `expectedFlt`. Both add two readings: `HookParams.lib` (its value, through
   `Semantics.fallback`), and `hash`, which gives a silent point one of the first two grid values of
   the result sort by a hash of the symbol and the arguments (so that two silent points of a sort
-  have different values). Both check that the conditions on the interpretation are closed
-  (`Reads`, `readsOK`): a sentence that reads the interpretation at a probed point is a `functional`
-  sentence of a symbol of `totalSilentKeys` or at a line of `libSentences`, reads it only where its
-  left side does, and every sentence at a line of `libSentences` that the text holds
-  and the probe evaluates reads it; and that under `HookParams.lib` only the control fails. One
-  sentence is excepted from both (`unmet`): `countAllOccurrences`' second equation at the empty
-  needle, which no interpretation that gives the count a value there meets. One is excepted from
-  the second (`unreadAtLiterals`): `=/=Float`'s (1648), which reads the interpretation where
-  `=/=Float` is silent, at no pair of Float literals (`asDatum` has a datum at every format).
+  have different values). The probe records which sentences read the interpretation and which
+  fail under `HookParams.lib`. Equation 1898 fails when the empty-needle count has a value.
+  Equation 1911 has a fixed counterexample at ("ab", "", "x", 2) and reads the interpretation
+  when the empty-needle replacement count exceeds the source length.
   The probe evaluates `findChar`'s
   equation (1891) with the fixture's `ite{Int}`. The `sqrtFloat` equation (1671) applies
   `rootFloat`, which Γ lacks in these texts. A collection law carries no line of its own: the probe
@@ -664,12 +659,12 @@ def probe (c : Semantics) (r : Res) (a : Kore.Axiom) (modes : List Mode := [.non
 /-- The off test reads the left side as a whole (`leftSideReads`): its head application and its
 arguments, not its head's symbol among what the whole sentence reached. On `ens.kompile.kore`, at the
 seven Int values from -3 to 3 of each variable:
-- `X ^Int Y = X ^Int (0 -Int Y)` reads the interpretation at Y > 0 (the right side's `^Int` at a
-  negative exponent, a silent point) where its left side reads nothing of it, so those 21 of its 49
+- `X ^Int Y = X ^Int (0 -Int Y)` reads the interpretation on the right alone at Y > 0 and X ≠ ±1.
+  There are three positive Y and five nonunit X, so those 15 of its 49
   points are off the left side though both sides apply `^Int`;
-- `X ^Int Y = X ^Int Y` reads it only at Y < 0, where its left side does: no point off;
-- `(X ^Int Y) ^Int Z = (X ^Int Y) ^Int Z` reads it at Y < 0 in its left side's argument, the inner
-  `^Int` (under `HookParams.none` the argument is ⊥ and the outer `^Int` is not applied): those 147
+- `X ^Int Y = X ^Int Y` reads it only at Y < 0 and X ≠ ±1, where its left side does: no point off;
+- `(X ^Int Y) ^Int Z = (X ^Int Y) ^Int Z` reads it at Y < 0 and X ≠ ±1 in its left side's argument, the inner
+  `^Int` (under `HookParams.none` the argument is ⊥ and the outer `^Int` is not applied): those 105
   of its 343 points read it below the left side's head only (`Res.hBelow`), and none is off. -/
 def checkLeftOwn : IO Unit := do
   let path := "f2-examples/ens.kompile.kore"
@@ -683,9 +678,9 @@ def checkLeftOwn : IO Unit := do
   let x := "X:SortInt{}"
   let pxy := pow x "Y:SortInt{}"
   let cases : List (String × Nat × Nat × Nat) :=
-    [(s!"\\equals\{SortInt\{}, R}({pxy}, {pow x "Lbl'Unds'-Int'Unds'{}(\\dv{SortInt{}}(\"0\"), Y:SortInt{})"})", 49, 21, 0),
+    [(s!"\\equals\{SortInt\{}, R}({pxy}, {pow x "Lbl'Unds'-Int'Unds'{}(\\dv{SortInt{}}(\"0\"), Y:SortInt{})"})", 49, 15, 0),
      (s!"\\equals\{SortInt\{}, R}({pxy}, {pxy})", 49, 0, 0),
-     (s!"\\equals\{SortInt\{}, R}({pow pxy "Z:SortInt{}"}, {pow pxy "Z:SortInt{}"})", 343, 0, 147)]
+     (s!"\\equals\{SortInt\{}, R}({pow pxy "Z:SortInt{}"}, {pow pxy "Z:SortInt{}"})", 343, 0, 105)]
   for (s, np, n, nb) in cases do
     let p ← match Kore.parsePattern s with
       | .ok p => pure p
@@ -957,19 +952,13 @@ def expected : Summary :=
   [(9, 54, 46, 46, 0, 0, 0), (15, 9, 9, 9, 0, 0, 0), (17, 28, 27, 27, 0, 0, 0), (18, 64, 63, 63, 0, 0, 0),
    (16, 1, 1, 0, 1, 0, 0)]
 
-/-- The sentences reading the interpretation that are no condition of `Semantics.libAdmitted`,
-because no interpretation meets them: the second equation of `countAllOccurrences` (domains.md
-1898), whose instance at the empty needle is `c = 1 +Int c` of the count c. It fails under
-`HookParams.lib` as under every interpretation that gives the count a value there. -/
-def unmet : List String := ["17 domains.md:1898"]
-
-/-- What a check requires of a run: every sentence reading the interpretation has a named
-condition, `unmet` aside, and reads it only where its left side does, every named sentence
-the text holds reads it at some point of the grid, and under
-`HookParams.lib` only the control (set idempotence) and `unmet` fail. -/
-def readsOK (r : Reads) : Bool :=
-  r.unnamed.all unmet.contains && r.unread.isEmpty && r.off.isEmpty &&
-    r.libFails.all fun n => n.startsWith "16 " || unmet.contains n
+/-- Set idempotence is the control. The STRING fixtures also fail 1898 under the library
+interpretation (the empty-needle count would equal its successor) and 1911 (bounded insertion
+disagrees with recursive replacement). Both equations reach silent points. -/
+def expectedReads (withString : Bool) : Reads :=
+  let exceptions := if withString then ["17 domains.md:1898", "17 domains.md:1911"] else []
+  { unnamed := exceptions, unread := [], off := [],
+    libFails := ["16 Lbl'Unds'Set'Unds'"] ++ exceptions }
 
 /-- The readings `check` and `checkFlt` add: `HookParams.lib`, and the non-constant `hash`. -/
 def libModes : List Mode := [.lib, .hash]
@@ -978,7 +967,7 @@ def check (path : String) : IO Unit := do
   let (s, r, t) ← run path (modes := [.none, .pick 0, .pick 1] ++ libModes)
   if s != expected then throw (IO.userError s!"{path}: counts {s}, expected {expected}")
   if t != expectedTwo then throw (IO.userError s!"{path}: at two-element sets {reprStr t}, expected {reprStr expectedTwo}")
-  if !readsOK r then throw (IO.userError s!"{path}: sentences reading the interpretation: {reprStr r}")
+  if r != expectedReads false then throw (IO.userError s!"{path}: sentences reading the interpretation: {reprStr r}")
   IO.println s!"{path}: counts as expected, conditions closed, HookParams.lib fails only the control"
 
 /-- The interpretations `checkFlt` reads silent points by: the three readings, and two that give the
@@ -986,23 +975,16 @@ symbols of `totalSilentKeys` the first or second grid value of the result sort a
 points and no value elsewhere (each meets `Semantics.silentTotal`). -/
 def fltModes : List Mode := [.none, .pick 0, .pick 1, .only totalSilentKeys 0, .only totalSilentKeys 1] ++ libModes
 
-/-- The counts of `silentflt.kompile.kore` (FLOAT, STRING, BYTES, SET imported) over the five
-readings, the Int grid without 2^64 + 1. Row 9's eight failures are the `functional` sentences of
-`substrString`, `Int2Bytes` (at a negative length), `absFloat`, `floorFloat`,
+/-- The counts of `silentflt.kompile.kore` (FLOAT, STRING, BYTES, SET imported) over the seven
+readings, the Int grid without 2^64 + 1. Row 9's seven failures are the `functional` sentences of
+`Int2Bytes` (at a negative length), `absFloat`, `floorFloat`,
 `ceilFloat`, `truncFloat`, `countAllOccurrences` and `replaceAll` (at the empty needle), under
 `HookParams.none` only; `isNaN`'s holds, `isNaN` having a value at every Float literal.
-The sorted `ite` makes row 17's `findChar` equation (1891) accessible. It fails under `hash` at a negative index.
-Row 17's other four failures are `countAllOccurrences`' second equation (1898) at the empty needle, under every reading that
-gives the count a value there (`unmet`); `replaceAll`'s (1917) at the empty needle under the
-readings that give `replaceAll` and `replace` at the count different values; `isInfinite`'s
-equation (domains.md 1673) at `p1x1`'s 0.0 (at the other Float values both sides are `hook`'s),
-under the two `only` readings (`isInfinite` has a value, `maxValueFloat(1, 1)` none, so the right
-side has none) and under `pick0` (`isInfinite` true, `maxValueFloat(1, 1)` binary32's 1.0, so the
-right side is false); `rfindChar`'s (1893) under `pick0` and `pick1` (in the points printed), which
-give the silent points of two symbols values that do not agree with the equation. `=/=Float`'s
-(1648) holds at every point, reading the interpretation at none (`unreadAtLiterals`). -/
+On row 17 the bounded insertion at ("ab", "", "x", 2) refutes 1911. Five equations fail only
+under some interpretation: 1673 at thin Float zero, 1891 and 1893 at a negative index, 1898
+when the empty-needle count has a value, and 1917 when the chosen count and replacements disagree. -/
 def expectedFlt : Summary :=
-  [(9, 93, 73, 65, 0, 8, 0), (15, 9, 9, 9, 0, 0, 0), (17, 55, 48, 42, 0, 5, 1), (18, 67, 66, 66, 0, 0, 0),
+  [(9, 93, 73, 66, 0, 7, 0), (15, 9, 9, 9, 0, 0, 0), (17, 55, 48, 41, 1, 5, 1), (18, 67, 66, 66, 0, 0, 0),
    (16, 1, 1, 0, 1, 0, 0)]
 
 def checkFlt : IO Unit := do
@@ -1010,8 +992,8 @@ def checkFlt : IO Unit := do
   let (s, r, t) ← run path (modes := fltModes) (small := true)
   if s != expectedFlt then throw (IO.userError s!"{path}: counts {s}, expected {expectedFlt}")
   if t != expectedFltTwo then throw (IO.userError s!"{path}: at two-element sets {reprStr t}, expected {reprStr expectedFltTwo}")
-  if !readsOK r then throw (IO.userError s!"{path}: sentences reading the interpretation: {reprStr r}")
-  IO.println s!"{path}: counts as expected, conditions closed, HookParams.lib fails only the control"
+  if r != expectedReads true then throw (IO.userError s!"{path}: sentences reading the interpretation: {reprStr r}")
+  IO.println s!"{path}: counts and interpretation reads as expected, failures under HookParams.lib {reprStr r.libFails}"
 
 /-- The counts of `allbuiltins.kompile.kore` (kompile's text of a definition importing every module
 of the K 7.1.337 installation's builtin files) over `fltModes`, the Int grid without 2^64 + 1, after
@@ -1027,7 +1009,7 @@ one sentence of row 15 failing only under some interpretation; RANGEMAP's other 
 `-RangeMap`, `<=RangeMap`, `in_keys`, `keys`, `size` and `updateRangeMap`, and the two unit laws)
 hold in every reading. -/
 def expectedAll : Summary :=
-  [(9, 110, 81, 73, 0, 8, 0), (15, 12, 12, 11, 0, 1, 0), (17, 63, 45, 40, 0, 4, 1), (18, 114, 113, 113, 0, 0, 0),
+  [(9, 110, 81, 74, 0, 7, 0), (15, 12, 12, 11, 0, 1, 0), (17, 63, 45, 39, 1, 4, 1), (18, 114, 113, 113, 0, 0, 0),
    (16, 1, 1, 0, 1, 0, 0)]
 
 def checkAll : IO Unit := do
@@ -1035,8 +1017,8 @@ def checkAll : IO Unit := do
   let (s, r, t) ← run path (modes := fltModes) (small := true) (dropOut := true)
   if s != expectedAll then throw (IO.userError s!"{path}: counts {s}, expected {expectedAll}")
   if t != expectedAllTwo then throw (IO.userError s!"{path}: at two-element sets {reprStr t}, expected {reprStr expectedAllTwo}")
-  if !readsOK r then throw (IO.userError s!"{path}: sentences reading the interpretation: {reprStr r}")
-  IO.println s!"{path}: counts as expected, conditions closed, HookParams.lib fails only the control"
+  if r != expectedReads true then throw (IO.userError s!"{path}: sentences reading the interpretation: {reprStr r}")
+  IO.println s!"{path}: counts as expected, conditions closed, failures under HookParams.lib {reprStr r.libFails}"
 
 end KCore.LibProbe
 

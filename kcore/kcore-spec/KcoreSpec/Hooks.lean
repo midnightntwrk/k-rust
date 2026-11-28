@@ -48,8 +48,8 @@
   set of a positive X, undefined at X ≤ 0 (1298-1301), `bitRangeInt` and `signExtendBitRangeInt`
   the right sides of their equations (1438, 1440), which apply the shifts, so undefined at a
   negative index or length and the second also at length 0, `A ^%Int B C` undefined at C = 0
-  and elsewhere `(A ^Int B) %Int C` (equal in value to it, 1229-1231) at B ≥ 0, the truncating
-  remainder of the power, `A ^Int B` the power at B ≥ 0 (1228);
+  and otherwise the truncating remainder of `A ^Int B` wherever the integer power exists
+  (1228-1234), including at negative exponents of 1 and −1;
   a Float is a datum of its format (represented as IEEE 754 represents it, domains.md 1481-1490), an
   arithmetic result the exact result where the format holds it (FloatDomain.lean; no value where an
   operation would have to round). The measured special cases of kk:t143-float-special-operands
@@ -150,6 +150,25 @@ def intArgs3 (vs : List GroundTerm) (f : Int → Int → Int → Option GroundTe
   | [a, b, c] => (asInt a).bind fun x => (asInt b).bind fun y => (asInt c).bind fun z => f x y z
   | _ => none
 
+/-- The integer-power reading of exponentiation (domains.md 1228). The units of ℤ are
+their own inverses, so throughout this domain the value is `a ^ b.natAbs`. -/
+abbrev hasIntegerPower (a b : Int) : Prop := 0 ≤ b ∨ a = 1 ∨ a = -1
+
+/-- Value on `hasIntegerPower`. Only parity is needed for a negative exponent of a unit,
+including when its magnitude exceeds the runtime limit for `Nat.pow`. -/
+def integerPowerVal (a b : Int) : Int :=
+  a ^ (if b < 0 then b.natAbs % 2 else b.natAbs)
+
+theorem integerPowerVal_eq {a b : Int} (h : hasIntegerPower a b) :
+    integerPowerVal a b = a ^ b.natAbs := by
+  unfold integerPowerVal
+  split
+  · rcases h with hb | rfl | rfl
+    · omega
+    · simp only [Int.one_pow]
+    · simpa only [Int.one_pow, Int.mul_one] using (Int.neg_pow (m := 1) (n := b.natAbs)).symm
+  · rfl
+
 /-- `bitRangeInt(x, idx, len)` at `idx ≥ 0` and `len ≥ 0`: the right side of its equation
 (domains.md 1438), `(x >>Int idx) modInt (1 <<Int len)`, with the shifts' values. -/
 def bitRangeVal (x i l : Int) : Int := (x.fdiv (2 ^ i.toNat)).emod (2 ^ l.toNat)
@@ -194,12 +213,13 @@ def intHooks : List (Sym × (List GroundTerm → Option GroundTerm)) :=
      | [a] => (asInt a).bind fun x => if 0 < x then some (int x.toNat.log2) else none
      | _ => none),
    (intPowMod, fun vs => intArgs3 vs fun a b m =>
-     if b < 0 ∨ m = 0 then none
-     else some (int ((a ^ b.toNat).tmod m))),
+     if m = 0 ∨ ¬ hasIntegerPower a b then none
+     else some (int ((integerPowerVal a b).tmod m))),
    (intBitRange, fun vs => intArgs3 vs fun x i l => if i < 0 ∨ l < 0 then none else some (int (bitRangeVal x i l))),
    (intSignExtBitRange, fun vs =>
      intArgs3 vs fun x i l => if i < 0 ∨ l < 1 then none else some (int (signExtVal x i l))),
-   (intPow, fun vs => int2 vs fun a b => if b < 0 then none else some (int (a ^ b.toNat)))]
+   (intPow, fun vs => int2 vs fun a b =>
+     if ¬ hasIntegerPower a b then none else some (int (integerPowerVal a b)))]
 
 def kHooks : List (Sym × (List GroundTerm → Option GroundTerm)) :=
   [(kEq, fun vs => match vs with | [a, b] => some (bool (GroundTerm.cmp a b == .eq)) | _ => none),
@@ -872,6 +892,7 @@ the argument lists that a semantics meeting `coreOK` has. Every value of sort Fl
 literal there (`floatShapeOK_of_coreOK`, LibAdmitted.lean), so an argument of sort Float that is
 no literal makes no symbol a key. The comparisons, `isNaN`, `precisionFloat` and `exponentBitsFloat`
 have a value at every Float literal, as does `--Float` under float-neg-nan.
+The table has 43 keys (40 registry hooks and 3 library symbols without a registry hook).
 Line numbers are domains.md's (K 7.1.337).
 - `L[I]`, `range`: the text describes an index of the list (960-963) and removing that many elements
   from the front and the back (1012-1013); an index off the list, or more elements than there are, is
@@ -902,22 +923,23 @@ Line numbers are domains.md's (K 7.1.337).
   a sign, no positive one).
 - `ordChar`, `chrChar`: a string of one code point (1738-1739), a code point 0 … 0x10ffff (1702-1703);
   another string or Int is not described; at a surrogate the string is not a value here.
-- `substrString`: "only defined on valid indices" (1753-1755), declared `total` (1758): a value exists
-  and none is given off `0 ≤ start ≤ end ≤ length`, nor at an empty range strictly inside
-  (`0 < start = end < length`); at an empty range at 0 or at the length the value is the empty
-  string (`KStr.substrString`).
-- `findString`, `rfindString`, `findChar`, `rfindChar`: a search "starting at a certain `index`"
-  (1763-1765, 1774-1776); an index that is no position of the string is not described. Of
-  `rfindString` the "last occurrence, starting at" the index is the last at a position at most the
-  index, or the last at a position at least it (kk:t245-rfind-direction); it is stated only where
-  the two agree: −1 where the needle occurs nowhere, the index where its last occurrence is there
-  (`KStr.rfind`); `rfindChar` is its equations over that (1893-1894, `KStr.rfindChar`).
+- `substrString` (1751-1758): rows `substr-start-after-end` and `substr-empty-range-inside` give
+  the empty string for end ≤ start. Rows `substr-negative-start` and `substr-end-past-length`
+  clip the range to the characters present. Every pair of indices has a value.
+- `findString` (1763-1765): forward search gives −1 past the length. At a negative index
+  the hook is silent. `findChar` follows the single-character searches
+  (1891-1892), with −1 for the empty search string at every index.
+- Reverse search takes the last occurrence at or before the index (1763-1765).
+  A negative index is silent for a nonempty character set and for rfindString.
+  Beyond the length a nonempty needle searches the whole source and an empty needle is silent.
+  Equations 1893-1894 define rfindChar from single-character searches.
 - `String2Int` has no value off INT's syntax. A radix numeral needs at least one digit,
   and every digit must belong to the radix (kk:t466-string-int-conversions-off-syntax (5), (8)).
   `String2Base` reads an optional sign and has no value outside radixes 2 … 36
   (kk:t173-string2base-sign (2)–(3)).
 - `replace` at a negative count: "undefined … This allows different backends to implement their own
-  behavior" (1908-1910).
+  behavior" (1908-1910). An empty needle inserts before the first k characters for 0 ≤ k ≤ length,
+  and is silent beyond the length.
 - `String2Bool`: two equations, at `"true"` and `"false"` (1792-1794), and no `total`.
 - `countAllOccurrences`, `replaceAll` at the empty needle: both are declared `total` (1852, 1855), so
   a value exists. The prose speaks of "the number of times a string occurs within another string"
@@ -955,14 +977,14 @@ Line numbers are domains.md's (K 7.1.337).
 - RANGEMAP's `[_ <- undef]` and `removeAll` at a proper range no part of which is in the map: the
   sentences speak of a range of which "all or any part" is present (575-576, 611-613), neither
   operation is declared `total` (579, 616), and of another range nothing is said.
-- `^%Int` at a negative exponent and a modulus other than 0: "equal in value to `(A ^Int B) %Int C`"
-  (1229-1231), and of `A ^Int B` at a negative exponent the text says nothing (1228). At an exponent
-  not negative `hook` gives the truncating remainder of the power (1233-1234), at every modulus
+- `^%Int` at a negative exponent of a nonunit base and a modulus other than 0: "equal in value to
+  `(A ^Int B) %Int C`" (1229-1231), where the power has no integer value. Where the integer power
+  exists, `hook` gives its truncating remainder (1233-1234), at every modulus
   other than 0; `smt-hook((mod (^ #1 #2) #3))` (1251) is how a solver query encodes the production
   (MAN 2381-2389; "SMT hooks need to convert from Euclidian division operations", 1255) and states
   no value. At a zero modulus `(A ^Int B) %Int 0` has none (1233-1234), and the point is not
   silent.
-- `^Int` at a negative exponent: "the exponentiation `^Int` of two integers" (1228) names no
+- `^Int` at a negative exponent of a base other than 1 and −1: "the exponentiation `^Int` of two integers" (1228) names no
   integer there and writes no `#False`.
 - `L[I <- V]` off `0 ≤ I < size`: "a new `List` with a new value at a particular index" (974-975);
   of an index that is none of the list's nothing is said, and whether a negative one counts from
@@ -979,7 +1001,7 @@ def silentTable : List (Sym × (List GroundTerm → Bool)) :=
    (floatDiv, fun _ => true), (floatRem, fun _ => true),
    (floatRound, fun _ => true), (int2Float, fun _ => true),
    (floatMaxValue, fun _ => true), (floatMinValue, fun _ => true),
-   (stringOrd, fun _ => true), (stringChr, fun _ => true), (stringSubstr, fun _ => true),
+   (stringOrd, fun _ => true), (stringChr, fun _ => true),
    (stringFind, fun _ => true), (stringRfind, fun _ => true),
    (stringFindChar, fun _ => true), (stringRfindChar, fun _ => true),
    (stringReplace, fun _ => true),

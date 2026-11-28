@@ -18,8 +18,8 @@
   - `holds237`: its sides have the same value (`LibEv.valP`) at every substitution meeting its
     `requires`, for every H meeting `findCharEq`. Where I is a position of S1 both sides are `hook`'s:
     the first position from I of one of S2's characters is the first of its first character or of the
-    others, −1 counting as none (`lfc_firstOr_or`); elsewhere `findChar` is at a silent point, where
-    `findCharEq` is the sentence.
+    others, −1 counting as none (`lfc_firstOr_or`). Past the length all searches give −1.
+    At a negative index `findChar` is silent and `findCharEq` supplies the equation.
   - `ev237`: entailed at values for every H meeting `findCharEq` (`LibEv.FnEqn.entailedP`);
     `ev237_lib`: `HookParams.lib` meets it (`findCharEq_lib`).
 -/
@@ -321,7 +321,16 @@ theorem holds237 (H : HookParams) (hc : (cH H).findCharEq) : E237.HoldsP (cH H) 
     funext p
     rw [st_charIn_cons, Bool.and_or_distrib_left]
   | false =>
-    have hnone : KStr.findChar a.toList (ch :: t) i = none := by simp [KStr.findChar, hpos]
+    by_cases hn : 0 ≤ i
+    · have hi : ¬ i < 0 := by omega
+      have hf : KStr.find a.toList [ch] i = some (-1) := by simp [KStr.find, hpos, hi]
+      have hfc (cs : List Char) : KStr.findChar a.toList cs i = some (-1) := by
+        simp [KStr.findChar, hpos, hi]
+      rw [hr (some (-1)) (some (-1)) (lfc_hv_find _ _ _ _ hf) (lfc_hv_findChar _ _ _ _ (hfc t)),
+        lfc_hv_findChar _ _ _ _ (hfc (ch :: t))]
+      rfl
+    have hnone : KStr.findChar a.toList (ch :: t) i = none := by
+      simp [KStr.findChar, hpos, show i < 0 by omega]
     have hs3 : (cH H).sortsOf [strV a.toList, strV (ch :: t), int i] = some [Srt.string, Srt.string, Srt.int] :=
       sortsOf_cons.mpr ⟨_, _, sortOf_strV _, sortsOf_cons.mpr ⟨_, _, sortOf_strV _,
         sortsOf_cons.mpr ⟨_, _, sortOf_int _, sortsOf_nil, rfl⟩, rfl⟩, rfl⟩

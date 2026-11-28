@@ -9,8 +9,7 @@
   - 257 (`=/=String`, 1867); 252, 264, 261 (`<=String`, `>String`, `>=String`, 1887 to 1889);
   - 297, 378 (`findChar`, `rfindChar` at the empty set of characters, 1892, 1894);
   - 295 (`countAllOccurrences` where the needle does not occur, 1896);
-  - 375, 376 (`replaceFirst`, 1901, 1904); 372 (`replace` where the count is positive and the needle
-    occurs, 1911);
+  - 375, 376 (`replaceFirst`, 1901, 1904); 372 (1911) at substitutions with a nonempty needle or a nonempty source and count ≤ 1;
   - 260 (`S1 ==K S2 => S1 ==String S2`, 1925);
   - 195, 194 (`#Ceil(padRightBytes(_, LEN, VAL))`, `#Ceil(padLeftBytes(_, LEN, VAL))`, 2241, 2242).
   For every H meeting `Semantics.libAdmitted` (so for `HookParams.lib`, `_lib`):
@@ -108,9 +107,18 @@ theorem ev378 (H : HookParams) : EntailsAtValues (cH H) U.ax378 (trS U.ax378).pa
   rw [(by decide +kernel : (trS U.ax378).pat = (trAxiom [] [] U.ax378).pat)]
   exact LibEv.fnCharNone_ev (coreOKH H) (shapesOKH H) true U.ax378 (by decide_text_names) (by decide +kernel)
 
-theorem ev372 (H : HookParams) : EntailsAtValues (cH H) U.ax372 (trS U.ax372).pat := by
+/-- Sentence 372 at the valuations where the description agrees with 1911. -/
+theorem ev372 (H : HookParams) {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
+    (hI : I ⊧ᴵP Γ (cH H)) (e : Valuation M) (σ : Subst) {a b : String} {k : Int}
+    (ha : σ.lookup 0 = some (LibEv.foS a)) (hb : σ.lookup 1 = some (LibEv.foS b)) (hk : σ.lookup 3 = some (int k))
+    (hd : b.toList ≠ [] ∨ (a.toList ≠ [] ∧ k ≤ 1))
+    (hσ : ∀ i p, LibEv.fnReplace.av[i]? = some p → ∃ v, σ.lookup i = some v ∧ (cH H).sortOf v = some p.2)
+    (hag : ∀ i v, i < LibEv.fnReplace.av.length → σ.lookup i = some v → ∀ m,
+      m = e.evalEvar ((tableOf U.ax372.ax.sortVars U.ax372.ax.pattern).ev (LibEv.vkey (cH H) LibEv.fnReplace.av i)) ↔
+        (den (cH H) v).interpret I e m) : ∀ m, (trS U.ax372).pat.interpret I e m := by
   rw [(by decide +kernel : (trS U.ax372).pat = (trAxiom [] [] U.ax372).pat)]
   exact LibEv.fnReplace_ev (coreOKH H) (shapesOKH H) U.ax372 (by decide_text_names) (by decide +kernel)
+    hI e σ ha hb hk hd hσ hag
 
 theorem ev375 (H : HookParams) : EntailsAtValues (cH H) U.ax375 (trS U.ax375).pat := by
   rw [(by decide +kernel : (trS U.ax375).pat = (trAxiom [] [] U.ax375).pat)]

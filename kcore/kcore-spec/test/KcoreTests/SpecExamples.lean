@@ -138,8 +138,12 @@ example : hookLitAxiom? (declOf "div") [.int 1, .int 0] =
       (.ceil (srt "SortInt") (.var (sv "R")) (.app ⟨⟨"div"⟩⟩ [] [iv "1", iv "0"])), []⟩ := by
   decide
 
-/-- `^Int` at a negative exponent: the model gives no value, and the point is silent, so nothing,
-though `pow` is in reach (declared with `symbol`). -/
+/-- At base −1 and an odd negative exponent the hook convention emits the sorted equation. -/
+example : hookLitAxiom? (declOf "pow") [.int (-1), .int (-1)] =
+    some ⟨[sv "R"], .equals (srt "SortInt") (.var (sv "R"))
+      (.app ⟨⟨"pow"⟩⟩ [] [iv "-1", iv "-1"]) (iv "-1"), []⟩ := by decide
+
+/-- At base 2 and exponent −1 the power is silent, so the convention emits no sentence. -/
 example : hookReach? hdef (declOf "pow") = some .spec ∧
     (hook intPow [.dv Srt.int (.int 2), .dv Srt.int (.int (-1))]).any Option.isNone ∧
     hookLitAxiom? (declOf "pow") [.int 2, .int (-1)] = none := by
