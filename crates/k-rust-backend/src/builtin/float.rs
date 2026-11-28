@@ -4,7 +4,8 @@ use num_bigint::BigInt;
 use num_traits::{FromPrimitive, Signed, ToPrimitive};
 
 use k_rust_domain::float::{
-    FloatFormat, canonical_f32, canonical_f64, is_float_syntax, parse_f32, parse_f64, split_token,
+    FloatFormat, above_range_sign, canonical_f32, canonical_f64, canonical_float_text,
+    is_float_syntax, parse_f32, parse_f64, split_token,
 };
 use k_rust_kore::names::BuiltinSort;
 
@@ -435,7 +436,11 @@ impl KFloat {
     /// The Float `token` names: a binary32 or binary64 value, or the body and format of a
     /// value of another format, which is never read as binary32 or binary64. A text outside
     /// FLOAT-SYNTAX, or whose suffix has a field of 0, names no Float (`InvalidFloatToken`).
-    fn parse<'a>(hook: &str, token: &'a str) -> HookResult<Operand<'a>> {
+    ///
+    /// `None` for a literal above range ([`above_range`]), which names no value of its format
+    /// (float-literal-above-range, decided `rest`): it is no operand, finite or infinite, and
+    /// [`evaluate`] withholds every hook applied to it.
+    fn parse<'a>(hook: &str, token: &'a str) -> HookResult<Option<Operand<'a>>> {
         if !is_float_syntax(token) {
             return Err(invalid_token(hook, token).into());
         }
@@ -446,12 +451,16 @@ impl KFloat {
             parse_f32(body).map(Self::Binary32)
         } else if format.is_binary64() {
             parse_f64(body).map(Self::Binary64)
+        } else if above_range_sign(token).is_some() && above_range(token) {
+            return Ok(None);
         } else {
-            return Ok(Operand::Uncomputed { body, format });
+            return Ok(Some(Operand::Uncomputed { body, format }));
         };
-        value
-            .map(Operand::Computed)
-            .ok_or_else(|| invalid_token(hook, token).into())
+        match value {
+            Some(value) => Ok(Some(Operand::Computed(value))),
+            None if above_range(token) => Ok(None),
+            None => Err(invalid_token(hook, token).into()),
+        }
     }
 
     fn format(self) -> FloatFormat {
@@ -673,7 +682,21 @@ impl KFloat {
     }
 }
 
+/// A `FLOAT` hook applied to `arguments`.
+///
+/// An argument that is a Float literal above range names no value of its format
+/// (float-literal-above-range, kk:t90-float-literal-forms `out-of-range-literal`, decided
+/// `rest`: a consumer computes no value for it), so no hook has a value there, its format's
+/// fields and its NaN-ness included: the open point is read as `super::at_open_point` says, and
+/// `rest` states nothing, so a default-mode run records the reading and leaves the application
+/// unevaluated, work that holds in every reading leaves it so too, and a strict run stops. Such
+/// a literal is no infinite operand, so float-infinity-token-order is not read at it.
 pub(super) fn evaluate(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
+    if let Some(at) = above_range_operand(arguments) {
+        let point = crate::open_point::OpenPoint::FLOAT_LITERAL_ABOVE_RANGE;
+        let reading = crate::open_point::chosen_reading(point, false);
+        return super::at_open_point(point, &[reading], at, || None);
+    }
     match hook {
         "FLOAT.precision" => from_token(
             hook,
@@ -1446,17 +1469,41 @@ fn from_token(
     })
 }
 
+/// The Float operand `term` is, `None` where it is no Float domain value or a literal above
+/// range, which names no value ([`KFloat::parse`]).
 fn read_float<'a>(hook: &str, term: &'a Term) -> HookResult<Option<Operand<'a>>> {
-    let TermKind::DomainValue { sort, value } = term.kind() else {
+    let Some(value) = float_text(term) else {
         return Ok(None);
+    };
+    KFloat::parse(hook, value)
+}
+
+/// The text of `term` when it is a domain value of the builtin `Float` sort.
+fn float_text(term: &Term) -> Option<&str> {
+    let TermKind::DomainValue { sort, value } = term.kind() else {
+        return None;
     };
     if !sort.is_builtin(BuiltinSort::Float) {
-        return Ok(None);
+        return None;
     }
-    let Ok(value) = value.as_utf8() else {
-        return Ok(None);
-    };
-    KFloat::parse(hook, value).map(Some)
+    value.as_utf8().ok()
+}
+
+/// Whether the Float literal `token` is above range: its exact value, rounded at its format's
+/// precision with an unbounded exponent, exceeds the format's largest finite value
+/// (`k_rust_domain::float`), decided by the canonicalizer on its exact rational: the shape of the
+/// above-range text alone is not trusted here, since a text built without the canonicalizer may
+/// spell an in-range value so (`5.e1`). binary32 and binary64 ask it only of a literal their
+/// parse reads as no value.
+fn above_range(token: &str) -> bool {
+    canonical_float_text(token).is_ok_and(|text| above_range_sign(&text).is_some())
+}
+
+/// The first argument of `arguments` that is a Float literal above range, if any.
+fn above_range_operand(arguments: &[Term]) -> Option<&Term> {
+    arguments.iter().find(|argument| {
+        float_text(argument).is_some_and(|text| matches!(KFloat::parse("", text), Ok(None)))
+    })
 }
 
 /// A `Float` value of the hooks, at `SortFloat`, with the `Float` kind of the `FLOAT` hooks'
@@ -1882,6 +1929,85 @@ mod tests {
                 BuiltinResult::Value(float("0.0")),
                 vec![ParameterReading::of(OpenPoint::FLOAT_ABS_ZERO, ABS_POSITIVE_ZERO)]
             ))
+        );
+    }
+
+    /// float-literal-above-range (kk:t90-float-literal-forms, decided `rest`): a literal above
+    /// its format's range names no value, so every hook applied to one is at the open point,
+    /// whose `rest` states nothing: a strict run stops there, a default-mode run records `rest`
+    /// and leaves the application unevaluated, and so does work in no scope. It is no infinite
+    /// operand: float-infinity-token-order is not read at it. The literal is read in its stored
+    /// above-range text and as written; MAX and a spelling between MAX and the overflow
+    /// threshold are values.
+    #[test]
+    fn every_hook_at_an_above_range_literal_withholds_at_float_literal_above_range() {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::open_point::{OpenPoint, ParameterReading, REST, ReadingMode};
+        const POINT: OpenPoint = OpenPoint::FLOAT_LITERAL_ABOVE_RANGE;
+        let unevaluated = |result: &BuiltinResult| {
+            matches!(
+                result,
+                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                    point: Some(POINT),
+                    ..
+                })
+            )
+        };
+        let int = |value: i64| int_term(BigInt::from(value));
+        let cases: Vec<(&str, Vec<Term>)> = vec![
+            ("FLOAT.eq", vec![float("1.0e400"), float("1.7976931348623157e308")]),
+            ("FLOAT.eq", vec![float("1.e400p53x11"), float("1.e400p53x11")]),
+            ("FLOAT.lt", vec![float("-1.0e400"), float("0.0")]),
+            ("FLOAT.gt", vec![float("Infinity"), float("1.0e400")]),
+            ("FLOAT.mul", vec![float("1.0e400"), float("0.5")]),
+            ("FLOAT.add", vec![float("1.0"), float("1.0e39f")]),
+            ("FLOAT.abs", vec![float("-1.0e400")]),
+            ("FLOAT.neg", vec![float("1.0e400")]),
+            ("FLOAT.sign", vec![float("-1.0e400")]),
+            ("FLOAT.isNaN", vec![float("1.0e400")]),
+            ("FLOAT.precision", vec![float("1.0e400")]),
+            ("FLOAT.precision", vec![float("1.e400p11x5")]),
+            ("FLOAT.float2int", vec![float("1.0e400")]),
+            ("FLOAT.round", vec![float("1.0e400"), int(24), int(8)]),
+            ("FLOAT.root", vec![float("1.0e400"), int(2)]),
+        ];
+        for (hook, arguments) in &cases {
+            let evaluation = || evaluate(hook, arguments);
+            assert_eq!(
+                in_mode(ReadingMode::Strict, evaluation),
+                Err(POINT),
+                "{hook}{arguments:?} strict"
+            );
+            let (result, readings) =
+                in_mode(ReadingMode::Default, evaluation).expect("a default-mode run");
+            assert!(unevaluated(&result), "{hook}{arguments:?}: {result:?}");
+            assert_eq!(readings, vec![ParameterReading::of(POINT, REST)], "{hook}");
+            let result = evaluation().expect("work in no scope");
+            assert!(unevaluated(&result), "{hook}{arguments:?} in no scope: {result:?}");
+        }
+        // The side classifiers read no value of it.
+        let above = [float("1.0e400"), float("-1.0e400")];
+        assert!(nan_sign("FLOAT.sign", &above[..1]).is_none());
+        assert!(!float2int_tie(&above[..1]));
+        assert!(!signed_zeros("FLOAT.min", &above));
+        assert!(mixed_destination("FLOAT.add", &[float("1.0e400"), float("1.0f")]).is_none());
+        // MAX, and a spelling between MAX and the threshold, are values.
+        for token in ["1.7976931348623157e308", "1.7976931348623158e308"] {
+            assert_eq!(computed(&float(token)).as_f64(), f64::MAX, "{token}");
+        }
+        // A text of the above-range shape written without the canonicalizer is classified on its
+        // value: `291.e-4` is in range.
+        assert_eq!(computed(&float("291.e-4p53x11")).as_f64(), 0.0291);
+        assert!(matches!(
+            read_float("test", &float("5.e1p11x5")),
+            Ok(Some(Operand::Uncomputed { .. }))
+        ));
+        assert_eq!(
+            in_mode(ReadingMode::Strict, || evaluate(
+                "FLOAT.eq",
+                &[float("1.7976931348623158e308"), float("1.7976931348623157e308")]
+            )),
+            Ok((BuiltinResult::Value(bool_term(true)), Vec::new()))
         );
     }
 

@@ -339,10 +339,12 @@ Each entry has these fields:
     syntax Float ::= r"[\\+\\-]?Infinity([fFdD]|([pP][0-9]+[xX][0-9]+))?" [token, prec(3)]
   ```
 
-- k-rust reads: the rounding is IEEE 754's correctly rounded conversion from decimal under roundTiesToEven: a rational halfway between two values of the format goes to the one whose significand is even, a magnitude at or beyond `2^emax * (2 - 2^-N)` (half an ulp past the largest finite value) to the infinity of the literal's sign, and a nonzero rational that rounds to zero to the zero of its sign; and an `Infinity` lexeme, with its sign and suffix, is the infinity of that sign in that format.
+- k-rust reads: the rounding is IEEE 754's correctly rounded conversion from decimal under roundTiesToEven: a rational halfway between two values of the format goes to the one whose significand is even, a rational between the largest finite value and the overflow threshold to the largest finite value, and a nonzero rational that rounds to zero to the zero of its sign; and an `Infinity` lexeme, with its sign and suffix, is the infinity of that sign in that format.
+  A rational above range, one that rounded at the format's precision with an unbounded exponent exceeds the largest finite value (at every format k-rust computes, a magnitude at or beyond `2^emax * (2 - 2^-N)`, half an ulp past it), is not read here: the registry row `float-literal-above-range` (kk:t90-float-literal-forms, `out-of-range-literal`) decides `rest`, under which such a literal names no value. k-rust keeps it as its own term, keyed by its format and its exact rational, and no hook, comparison or match computes a value of it.
 - Ground: evident intent
 - Reason: "rounded to the nearest possible value in a floating-point type represented like an IEEE754 floating-point type" is IEEE 754's round to nearest, roundTiesToEven, the default attribute for binary formats and the one the section's arithmetic hooks name, under which a conversion from a decimal character sequence is correctly rounded.
-  That attribute's definition decides each case "nearest" alone leaves: a tie goes to the even significand, and an exact value of magnitude at least `b^emax * (b - 1/2 * b^(1-p))` rounds to the infinity of its sign, so the reading that takes the largest finite value as the nearest at a finite distance is not IEEE's nearest; a rounded zero has the sign of the exact value.
+  That attribute's definition decides each case "nearest" alone leaves below the overflow threshold: a tie goes to the even significand, and a rounded zero has the sign of the exact value.
+  At or beyond the threshold IEEE 754 gives the infinity of the sign, but the passage names the format's values and states no rounding of a rational outside them, so that case is the registry row's, not this amendment's.
   A type represented like an IEEE 754 format has one infinity of each sign, and the token syntax admits `Infinity` with a sign and the format suffix, which can name no other value of the format.
   No sentence says that the backend chooses any of these elements.
 - Evidence: the canonicalizer `k_rust_domain::float::canonical` (exact rounding in every format, with its tests and the `mpfr-oracle` comparison), `a_request_holding_an_open_literal_is_refused_outside_an_execution` and `the_load_records_the_open_literals_of_each_sentence_as_written` (k-rust-backend `literal.rs`: every Float literal admitted and unrecorded); [cli.rs](../crates/k-rust/tests/cli.rs) `kprove_proves_claims_through_every_float_literal_on_its_one_element`; [implementation_chosen.rs](../crates/k-rust/tests/implementation_chosen.rs) `every_attempt_of_a_sentence_holding_an_open_literal_is_marked` (the Float literals unmarked); [kompile_passes.rs](../crates/k-rust/tests/kompile_passes.rs) `the_fold_reads_no_open_literal_and_folds_every_float_literal`.
@@ -354,14 +356,13 @@ Each entry has these fields:
    value in a floating-point type represented like an IEEE754 floating-point type,
   -with the number of bits of precision and exponent specified by the suffix.
   +with the number of bits of precision and exponent specified by the suffix, as
-  +IEEE 754's roundTiesToEven rounds it: ties to the even value, a value past the
-  +largest finite one by half an ulp or more to the infinity of its sign, and a
-  +nonzero value rounding to zero to the zero of its sign. `Infinity` and
-  +`-Infinity`, with an optional suffix, are the infinities of that format.
+  +IEEE 754's roundTiesToEven rounds it: ties to the even value, and a nonzero
+  +value rounding to zero to the zero of its sign. `Infinity` and `-Infinity`,
+  +with an optional suffix, are the infinities of that format.
   ```
 
 - Status: local
-- Replaces: class `literal` at `Float` literals (a tie, a magnitude at or beyond the overflow threshold, a nonzero value rounding to a zero, an `Infinity` lexeme), and with it the refusal, on every route but an execution, of a request or a claim holding one; the class keeps the machine-integer literals a width cannot hold.
+- Replaces: class `literal` at `Float` literals (a tie, a nonzero value rounding to a zero, an `Infinity` lexeme), and with it the refusal, on every route but an execution, of a request or a claim holding one; the class keeps the machine-integer literals a width cannot hold. A literal above range was read here as the infinity of its sign until `float-literal-above-range` decided `rest`; it is now kept as its own term.
 
 ### AM-9: The default layout ends a line comment at every line end
 
