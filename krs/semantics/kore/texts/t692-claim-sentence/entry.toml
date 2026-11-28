@@ -65,3 +65,6 @@ quote = "Claims are stated using the `claim` keyword, followed by the claim stat
 source = "tutorial"
 locator = "k-distribution/k-tutorial/1_basic/22_proofs/README.md:196-198 (K 7.1.337)"
 quote = "command `kprove lesson-22-spec.k`. You should get back the output `#Top`, which denotes the Matching Logic equivalent of `true` and means, in this context, that all claims have been proven correctly."
+
+[rules]
+grammar = ['claim']

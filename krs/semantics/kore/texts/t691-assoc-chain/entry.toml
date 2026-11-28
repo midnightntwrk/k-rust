@@ -45,3 +45,6 @@ quote = "A valid Kore pattern conforms to the grammar of `<pattern>` described a
 source = "kore-syntax"
 locator = "haskell-backend/docs/kore-syntax.md:325-327 (K 7.1.337)"
 quote = "1. In any application pattern, a. the number of sort parameters to the symbol or alias agrees with its declaration; b. the number and sort of pattern arguments to the symbol or alias agrees with its declaration."
+
+[rules]
+grammar = ['\left-assoc', '\right-assoc']

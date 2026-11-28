@@ -93,7 +93,7 @@ reason = "Why the result is not the ruling, or no reading."
 | `retro` | top | no | row ids of the retrospective |
 | `rests_on` | top | no | the entries (`kk:<id>`) whose readings the reason uses |
 | `origin` | top | no | text entry: the fixture its K text was copied from |
-| `hook`, `grammar`, `attribute`, `sort` | `[rules]` | no | the constructs the entry rules, each a list of strings spelled as section 2.5 states. Outside the ruling hash (section 6) |
+| `hook`, `grammar`, `validity`, `attribute`, `sort` | `[rules]` | no | the constructs the entry rules, each a list of strings spelled as section 2.5 states. Outside the ruling hash (section 6) |
 | `files` or `declaration` | `[text]` | exactly one | the entry's K text, or a quoted declaration with `source`, `locator`, `quote` |
 | `kompile` | `[text]` | yes | `accepts`, `rejects`, or `not-run` |
 | `frontend`, `frontend_difference` | `[text]` | no | `as-ruled`, `differs` or `manual-silent`: how the sentences kompile writes stand against the manual; `differs` needs `frontend_difference`, a sentence saying where |
@@ -334,6 +334,7 @@ An entry names those constructs in a top-level `[rules]` table, one list of stri
 [rules]
 hook = ["INT.Int", "STRING.String"]
 grammar = ['\iff', '\t', '<string-literal>']
+validity = ['definition 3 unique', 'pattern 1b']
 attribute = ["priority"]
 sort = ["SortK"]
 ```
@@ -341,6 +342,7 @@ sort = ["SortK"]
 Each value is spelled exactly as the ledger row's key is, so the ledger joins it by whole-value equality and translates nothing. The spelling is KORE's throughout:
 - `hook`: the hook's name as a `hook{}("H")` attribute writes it, `"INT.add"`.
 - `grammar`: the construct as `kore-syntax.md` (K 7.1.337) spells it. That is the keyword of a form that has one (`'\iff'`, `'\dv'`, `'claim'`, `'hooked-sort'`, an escape sequence as its table writes it, `'\xhh'`, a comment's opening, `'//'` or `'/*'`), else the nonterminal the form is (`'<element-variable>'`, `'<application-pattern>'`, `'<string-literal>'`, `'<attributes>'`, `'<definition>'`, `'<module>'`, `'<char>'` for the class of a string literal's characters), and `'sort constructor'` for a sort constructor applied to its parameters (`kore-syntax.md:142`). Each grammar row's `name` in `n1/ROWS.toml` is the list of values. A literal string (single quotes) keeps a backslash as written.
+- `validity`: a condition of a valid definition or pattern (`kore-syntax.md:303-331`), by the validity row's `name` in `n1/ROWS.toml`: `definition` or `pattern` (the list the condition is in, `kore-syntax.md:303-318` or `:325-331`), a space, and the condition's list number with its letter where it has one, `'definition 1a'`, `'definition 5'`, `'pattern 4'`. Definition condition 3 has no letters and the ledger splits it in two, so its parts add a word after a space: `'definition 3 unique'` (no sort, symbol or alias declared twice) and `'definition 3 categories'` (no name shared between categories).
 - `attribute`: the attribute key as the compiled KORE writes it, `"priority"`, `"freshGenerator"`.
 - `sort`: the sort's KORE name, `"SortInt"`, `"SortKItem"`.
 
