@@ -552,6 +552,10 @@ fn a_run_of_the_clock_ends_at_its_stop() {
             "head": {"rendering": "k", "text": "clock ( 3 , 3 )", "truncated": false},
             "class": "normal",
             "halt": "stop",
+            // The run starts at the start the definition admits (kink-native
+            // `admitted_start`), which writes `<generatedCounter>`'s content, so its end rests
+            // on kk:t439-kompiled-start's `initializer-value`.
+            "readings": ["kk:t439-kompiled-start#initializer-value"],
         }]),
         "{program:#}"
     );
