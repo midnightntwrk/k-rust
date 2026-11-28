@@ -381,3 +381,89 @@ printf '%s\n' "$program" > INPUT
 "${guard[@]}" krun --temp-dir . --no-exc-wrap --color off -d llvm INPUT
 KRUST_READING_MODE=default "${guard[@]}" "$krust" krun --definition krust --sort Pgm --expression "$program"
 ```
+
+## PROBE8 · Does a backend refute X = s(X) at a free constructor?
+
+**Haskell refutes the cycle. krust refutes it during rule unification and retains it in a claim's path condition.**
+The definition uses t710's two constructor productions, `z` and `s(T)`, and a single rule, `check(X, X) => found`.
+The operation `hold` has no rule, so a claim from `hold(Y)` to `found` isolates whether its guard leaves any initial states.
+In t710's *one-step* reading, a model can contain a fixed point of `s`. In its *generated* reading, every element is a finite constructor term and the equation has no solution. [Definition](evidence-occurs8-cases.k) · [t710 readings](../../../../../../krs/semantics/kore/texts/t710-ctor-terms-finite/entry.toml)
+
+Each claim below has target `found` and symbolic `Y:T`.
+The two provers report reachability. The two RPC columns report `execute` on the `check` states and `simplify` on the guarded `hold` states, using the left-hand side emitted by reference `kprove`.
+
+| Claim input | Haskell `kprove` (default `kore-exec`) | `kore-rpc-booster` (default proxy) | Same server, `booster-only=true` | krust `kprove` (default reading) |
+|---|---|---|---|---|
+| [`check(Y, s(Y))`](evidence-occurs8-cases-cycle.k) | [Failed, entire input stuck](evidence-occurs8-cases.haskell.out#L1) | [Stuck at depth 0, no condition](evidence-occurs8-cases.booster.out#L1) | [Aborted at depth 0, uncertain match on `Y = s(Y)`](evidence-occurs8-cases.booster.err#L71) | [Disproved, certified stuck at depth 0, no condition](evidence-occurs8-cases.krust.out#L1) |
+| [`hold(Y)` if `Y ==K s(Y)`](evidence-occurs8-cases-requires.k) | [Vacuous `#Top` during initialization](evidence-occurs8-cases.haskell.err#L7) | [`Bottom`](evidence-occurs8-cases.booster.out#L4) | [Kept `hold(Y)` and `true = (Y ==K s(Y))`](evidence-occurs8-cases.booster.out#L19) | [Failed, stuck with `\equals(Y, s(Y))`](evidence-occurs8-cases.krust.out#L10) |
+| [`check(Y, z)`](evidence-occurs8-cases-control.k) | [Failed only on `Y ≠ z`](evidence-occurs8-cases.haskell.out#L7) | [Two branches, `found` on `Y = z` and the original input on `Y ≠ z`](evidence-occurs8-cases.booster.out#L7) | [Aborted, uncertain match on `Y = z`](evidence-occurs8-cases.booster.err#L85) | [Failed only on `Y ≠ z`](evidence-occurs8-cases.krust.out#L20) |
+| [`check(Y, z)` if `Y ==K z`](evidence-occurs8-cases-enabled.k) | [Proved](evidence-occurs8-cases.haskell.out#L17) | [Reached `found` in one step](evidence-occurs8-cases.booster.out#L10) | [Reached `found` in one step](evidence-occurs8-cases.booster.out#L25) | [Proven in two states](evidence-occurs8-cases.krust.out#L32) |
+| [`hold(Y)` if `Y ==K z`](evidence-occurs8-cases-inhabited.k) | [Failed at `hold(z)`](evidence-occurs8-cases.haskell.out#L19) | [`hold(z)`, `Y = z`](evidence-occurs8-cases.booster.out#L13) | [`hold(z)`, `Y = z`](evidence-occurs8-cases.booster.out#L28) | [Failed at `hold(z)`, `Y = z`](evidence-occurs8-cases.krust.out#L34) |
+
+**Haskell.** K 7.1.337 defaults to `kore-exec` 0.1.155. Its one-step search for `found` returns `\bottom` from the cyclic input and a solution from the cycle-free input (the printed equality just carries the generated counter through the match).
+Both the rule and guard exhibit the *generated* reading's refutation. [Default command, HaskellKRunOptions.java:20](https://github.com/runtimeverification/k/blob/4a46d1231473b599c699160132fd6e76a5c46406/haskell-backend/src/main/java/org/kframework/backend/haskell/HaskellKRunOptions.java#L20) · [Search results](evidence-occurs8-cases.haskell.out#L23)
+
+At the pinned Haskell revision, `nonSimplifiableAbove` carries variable dependencies through a constructor-like symbol. On an element-variable cycle, `normalize` takes the `mixedCtorCycle` branch, whose definition is `mixedCtorCycle _ = empty`.
+The unifier `unifyTerms'` checks `normalize finalBindings` and drops the solution in the `Nothing -> empty` branch. [SubstitutionNormalization.hs:268–276](https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Unification/SubstitutionNormalization.hs#L268-L276) · [SubstitutionNormalization.hs:66–100](https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Unification/SubstitutionNormalization.hs#L66-L100) · [NewUnifier.hs:412–421](https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Unification/NewUnifier.hs#L412-L421)
+
+**Booster.** The default proxy exhibits *generated* on both probes. Its log shows the cyclic match abort, `kore-execute-fallback`, and the Kore simplifier changing the guarded state to bottom.
+Booster alone leaves the equation open, consistent with *one-step*. Its abort on the solvable control shows that an uncertain match alone settles neither reading.
+For a repeated rule variable, `bindVariable` records `addIndeterminate oldTerm term` when the two symbolic bindings may still agree. [Fallback and guard simplification](evidence-occurs8-cases.booster.err#L8) · [Match.hs:789–810](https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/booster/library/Booster/Pattern/Match.hs#L789-L810)
+
+**krust.** At `7edd77f50f` (0.8.0), rule unification exhibits *generated*. The guard stays open even with `--allow-vacuous`, so there is no single reading across the two probes.
+In `bind`, a successful `rigid_occurrence` check returns `UnificationFailure::VariableRecursion(cycle)`. In substitution extraction, an equation removed from a cyclic set of bindings stays in the remaining constraints. [Vacuity flag rerun](evidence-occurs8-cases.krust.out#L44) · [unification.rs:451–464](../../../../../k-rust-backend/src/unification.rs#L451-L464) · [head.rs:1072–1076](../../../../../k-rust-backend/src/term/head.rs#L1072-L1076) · [substitution.rs:245–283](../../../../../k-rust-backend/src/substitution.rs#L245-L283)
+
+**LLVM.** Its concrete executor cannot pose this symbolic equation. Every ground term it builds is finite, which gives no evidence for either t710 reading.
+
+**Reproduction.** Run from the repository root in Bash. Exit 1 is an expected proof result for the failed claims.
+The capture labels give exit codes. Stderr uses fixture basenames and omits the Haskell log timestamps and temporary diff paths and dates. [Haskell stderr](evidence-occurs8-cases.haskell.err) · [krust stderr](evidence-occurs8-cases.krust.err) · [Booster server and client stderr](evidence-occurs8-cases.booster.err)
+
+```bash
+target=$(mktemp -d "$PWD/.probe8.XXXXXX")
+export PATH="$PWD/k/result/bin:$PATH" KRUST_READING_MODE=default
+export K_OPTS='-Xmx2048m -Xss1m -XX:+UseSerialGC -XX:ActiveProcessorCount=2'
+fixture="$PWD/crates/k-rust/tests/fixtures/reference/hooks/evidence-occurs8-cases"
+main=EVIDENCE-OCCURS8-CASES
+guarded() {
+  free -g | awk '{print > "/dev/stderr"} /^Mem:/ {ok = ($NF >= 20)} END {exit !ok}' || return 97
+  systemd-run --user --scope -q -p MemoryMax=16G -p MemorySwapMax=0 timeout -k 3s 590s "$@"
+}
+guarded env CARGO_TARGET_DIR="$target/target" RUSTC_WRAPPER= with-z3-static-5.3.3 cargo build -p k-rust --no-default-features --features cli --locked || exit 1
+cd "$target" || exit 1
+guarded kompile "$fixture.k" --backend haskell --main-module "$main" --syntax-module "$main-SYNTAX" -o haskell || exit 1
+for id in cycle requires control enabled inhabited; do
+  mkdir "$id"
+  guarded kprove "$fixture-$id.k" --definition haskell --spec-module "$main-${id^^}" --debug-warnings --temp-dir "$id" --color off --no-exc-wrap
+  guarded target/debug/krust kprove "$fixture-$id.k" --definition-module "$main" --main-module "$main-${id^^}"
+  # Extract the first operand of the compiled reachability implication.
+  awk '/^  claim\{\}/ {lhs=1; next} lhs && sub(/, weakAlwaysFinally.*/, "") {print; exit} lhs {print}' "$id"/.kprove*/spec.kore > "$id/lhs.kore"
+  kore-parser haskell/definition.kore --module "$main" --pattern "$id/lhs.kore" --print-pattern-json > "$id/lhs.json" || exit 1
+done
+guarded target/debug/krust kprove "$fixture-requires.k" --definition-module "$main" --main-module "$main-REQUIRES" --allow-vacuous
+cat > found.kore <<'KORE'
+\and{SortGeneratedTopCell{}}(
+  Lbl'-LT-'generatedTop'-GT-'{}(
+    Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortPgm{},SortKItem{}}(Lblfound{}()),dotk{}())),
+    Lbl'-LT-'generatedCounter'-GT-'{}(Count:SortInt{})),
+  \top{SortGeneratedTopCell{}}())
+KORE
+for id in cycle control; do
+  guarded kore-exec haskell/definition.kore --module "$main" --pattern "$id/lhs.kore" --search found.kore --searchType ONE
+done
+```
+
+For RPC, start the server from the same scratch directory on an unused port. Run the client commands there in a second shell with the reference binaries on `PATH`.
+Each client exits 0 when it receives a response, including a response with reason `aborted`.
+
+```bash
+guarded kore-rpc-booster haskell/definition.kore --module "$main" --server-port 49186 --log-level KoreCalls --log-level Rewrite --log-format oneline
+```
+
+```bash
+for id in cycle requires control enabled inhabited; do
+  method=execute
+  case $id in requires|inhabited) method=simplify;; esac
+  kore-rpc-client -l Error -p 49186 "$method" "$id/lhs.json"
+  kore-rpc-client -l Error -p 49186 "$method" "$id/lhs.json" -O booster-only=true
+done
+```

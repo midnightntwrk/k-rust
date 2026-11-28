@@ -1,0 +1,105 @@
+=== cycle: execute, default (exit 0) ===
+[proxy] Loading definition from haskell/definition.kore, main module "EVIDENCE-OCCURS8-CASES"
+[proxy] Starting RPC server
+[proxy] Processing request 1
+[request 1][booster][execute][term cf4afd2][rewrite 39a50f9][detail] same
+[request 1][booster][execute][term cf4afd2][rewrite 39a50f9][detail] same
+[request 1][booster][execute][rewrite 39a50f9][detail] same
+[request 1][booster][execute][rewrite 39a50f9][match][abort] Uncertain about match with rule. Remainder: VarY:SortT{} == s(VarY:SortT{})
+[request 1][proxy][detail] kore-simplify
+[request 1][proxy][abort][detail] kore-execute-fallback
+[request 1][proxy][detail] kore-simplify
+[proxy] Server shutting down
+=== requires: simplify, default (exit 0) ===
+[proxy] Loading definition from haskell/definition.kore, main module "EVIDENCE-OCCURS8-CASES"
+[proxy] Starting RPC server
+[proxy] Processing request 1
+[request 1][proxy][detail] kore-simplify
+[request 1][proxy][abort][detail] Kore simplification: Diff (< before - > after)
+*** <scratch>/diff_file1.txt
+--- <scratch>/diff_file2.txt
+***************
+*** 1,7 ****
+- Term:
+-     <generatedTop>(
+-         <k>(kseq(hold(VarY:SortT{}), dotk())),
+-         <generatedCounter>(Var_Gen0:SortInt{})
+-     )
+  Conditions:
+!     _==K_(kseq(VarY:SortT{}, dotk()), kseq(s(VarY:SortT{}), dotk()))
+\ No newline at end of file
+--- 1,4 ----
+  Conditions:
+! Ceil conditions:
+! Substitutions:Unsupported parts:
+! {"sort":{"args":[],"name":"SortGeneratedTopCell","tag":"SortApp"},"tag":"Bottom"}
+
+[proxy] Server shutting down
+=== control: execute, default (exit 0) ===
+[proxy] Loading definition from haskell/definition.kore, main module "EVIDENCE-OCCURS8-CASES"
+[proxy] Starting RPC server
+[proxy] Processing request 1
+[request 1][booster][execute][term 9cfa6c8][rewrite 39a50f9][detail] same
+[request 1][booster][execute][term 9cfa6c8][rewrite 39a50f9][detail] same
+[request 1][booster][execute][rewrite 39a50f9][detail] same
+[request 1][booster][execute][rewrite 39a50f9][match][abort] Uncertain about match with rule. Remainder: VarY:SortT{} == z()
+[request 1][proxy][detail] kore-simplify
+[request 1][kore][execute][term 57456c8][rewrite 39a50f9][success] same
+[request 1][proxy][abort][detail] kore-execute-fallback
+[request 1][proxy][detail] kore-simplify
+[request 1][proxy][detail] kore-simplify
+[request 1][proxy][detail] kore-simplify
+[request 1][proxy][abort][detail] Kore simplification: Diff (< before - > after)
+<syntactic difference only>
+[proxy] Server shutting down
+=== enabled: execute, default (exit 0) ===
+[proxy] Loading definition from haskell/definition.kore, main module "EVIDENCE-OCCURS8-CASES"
+[proxy] Starting RPC server
+[proxy] Processing request 1
+[request 1][booster][execute][term b9d70cf][rewrite 39a50f9][detail] same
+[request 1][booster][execute][term b9d70cf][rewrite 39a50f9][success][term 8bc9a4c][kore-term] <generatedTop>(<k>(kseq(found(), dotk())), <generatedCounter>(Var_Gen0:SortInt{})) /\ _==K_(kseq(VarY:SortT{}, dotk()), kseq(z(), dotk()))
+[request 1][proxy][detail] kore-simplify
+[request 1][proxy][abort][detail] kore-execute-fallback
+[request 1][proxy][detail] kore-simplify
+[proxy] Server shutting down
+=== inhabited: simplify, default (exit 0) ===
+[proxy] Loading definition from haskell/definition.kore, main module "EVIDENCE-OCCURS8-CASES"
+[proxy] Starting RPC server
+[proxy] Processing request 1
+[request 1][proxy][detail] kore-simplify
+[proxy] Server shutting down
+=== cycle: execute, booster-only=true (exit 0) ===
+[proxy] Loading definition from haskell/definition.kore, main module "EVIDENCE-OCCURS8-CASES"
+[proxy] Starting RPC server
+[proxy] Processing request 1
+[request 1][booster][execute][term cf4afd2][rewrite 39a50f9][detail] same
+[request 1][booster][execute][term cf4afd2][rewrite 39a50f9][detail] same
+[request 1][booster][execute][rewrite 39a50f9][detail] same
+[request 1][booster][execute][rewrite 39a50f9][match][abort] Uncertain about match with rule. Remainder: VarY:SortT{} == s(VarY:SortT{})
+[proxy] Server shutting down
+=== requires: simplify, booster-only=true (exit 0) ===
+[proxy] Loading definition from haskell/definition.kore, main module "EVIDENCE-OCCURS8-CASES"
+[proxy] Starting RPC server
+[proxy] Processing request 1
+[proxy] Server shutting down
+=== control: execute, booster-only=true (exit 0) ===
+[proxy] Loading definition from haskell/definition.kore, main module "EVIDENCE-OCCURS8-CASES"
+[proxy] Starting RPC server
+[proxy] Processing request 1
+[request 1][booster][execute][term 9cfa6c8][rewrite 39a50f9][detail] same
+[request 1][booster][execute][term 9cfa6c8][rewrite 39a50f9][detail] same
+[request 1][booster][execute][rewrite 39a50f9][detail] same
+[request 1][booster][execute][rewrite 39a50f9][match][abort] Uncertain about match with rule. Remainder: VarY:SortT{} == z()
+[proxy] Server shutting down
+=== enabled: execute, booster-only=true (exit 0) ===
+[proxy] Loading definition from haskell/definition.kore, main module "EVIDENCE-OCCURS8-CASES"
+[proxy] Starting RPC server
+[proxy] Processing request 1
+[request 1][booster][execute][term b9d70cf][rewrite 39a50f9][detail] same
+[request 1][booster][execute][term b9d70cf][rewrite 39a50f9][success][term 8bc9a4c][kore-term] <generatedTop>(<k>(kseq(found(), dotk())), <generatedCounter>(Var_Gen0:SortInt{})) /\ _==K_(kseq(VarY:SortT{}, dotk()), kseq(z(), dotk()))
+[proxy] Server shutting down
+=== inhabited: simplify, booster-only=true (exit 0) ===
+[proxy] Loading definition from haskell/definition.kore, main module "EVIDENCE-OCCURS8-CASES"
+[proxy] Starting RPC server
+[proxy] Processing request 1
+[proxy] Server shutting down
