@@ -1,0 +1,31 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c444-inj-ctor-apart.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: sorts S and T, the injection inj with sortInjection{}(), a constant a of S and constants
+#   c and d of T, each stated to denote one element, c and d stated to share none, the subsort sentence
+#   of S < T with the attribute subsort{S, T}(), and two rewrite axioms at T, r1: inj{S,T}(a) => c and
+#   r2: d => c. The start is inj{S,T}(a).
+#   The relation. Its one written pair is S < T, and its closure is that pair
+#   (kk:t399-inj-coherence-convention [ruling.kore] (4)): S < T holds and T is not below or equal to S.
+#   The scope. c and d are declared by symbol sentences with result sort T, which is not SortK{}, with
+#   no attribute and named by no symbol-overload{}() attribute, so the scope test of
+#   kk:t401-inj-ctor-distinct [ruling.kore] (4) selects each at S < T, and the theory holds
+#   \not(\and(c(), inj{S,T}(Y0:S))) and \not(\and(d(), inj{S,T}(Y0:S))) ([ruling.kore] (6); [ruling]
+#   (1)): no element is both c's or d's and an injected element of S.
+#   The end. At the start, r1's left side is the start itself, so r1 applies; r2's left side d shares
+#   no element with inj{S,T}(a) by t401 (1), so r2 does not apply (kk:t02-step-successors). The one
+#   successor is c's one element. At c, r1's left side inj{S,T}(a) shares no element with c by t401 (1),
+#   and r2's left side d none by the written sentence, so no rule applies and c is final
+#   (kk:t06-final-configuration). The end is {c}. Without t401 (1) whether d and the start share an
+#   element is stated by no sentence, and the answer is the missing fact's.
+
+[inputs]
+DEF = { "$file" = "c444-inj-ctor-apart.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C444-INJ-CTOR-APART"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
