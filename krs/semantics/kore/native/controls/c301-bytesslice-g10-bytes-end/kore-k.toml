@@ -1,0 +1,27 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c301-bytesslice-g10-bytes-end.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), a plain sort E
+#   with the constant LE declared with symbol'Kywd'{}("littleEndianBytes"); i2b declared with
+#   hook{}("BYTES.int2bytes") at (N, N, E) : B; constants go and k of one argument at B; the one-value
+#   axioms of go, every k-term and LE; go and k apart; and the one rewrite axiom go => k(i2b(1, 5, LE)).
+#   The run starts at go.
+#   The value. i2b(1, 5, LE) is the one byte 5 (kk:t180-int2bytes-length (2)), so go steps to k of that
+#   Bytes value, a k-term no rule rewrites: the one final (kk:t06-final-configuration).
+#   The end. That final holds a Bytes value, and no written form of a Bytes value in an end is given:
+#   K's text states no value of a Bytes literal (kk:t405-hook-attribute [ruling] D, reason (12)), so a
+#   \dv of B would state nothing of the value it was meant to write (HOOK-PLAN.md 6.2 (a), gap G10, a
+#   design item of D1's kind). The end is not written: KK-WAVE0-S2-BYTES-END.
+#   What this control tells. A kore.k that wrote the byte as \dv{B}("\x05"), the spelling it carries the
+#   value in between steps, would end {k(\dv{B}("\x05"))}, an end no ruling gives.
+
+[inputs]
+DEF = { "$file" = "c301-bytesslice-g10-bytes-end.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C301-BYTESSLICE-G10-BYTES-END"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-BYTES-END\\\"\",\"String\"))" } }]

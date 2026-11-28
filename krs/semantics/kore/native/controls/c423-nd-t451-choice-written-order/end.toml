@@ -20,7 +20,7 @@ k(2) compare by their arguments' strings, "1" before "2". So ch's value is k(1),
 order; r of it is one value, final (kk:t06-final-configuration).
 The end is one interpretation's under the default, the one whose order kore.k names. The control
 kills a mutant that chooses the member written first (k(2)), and one that chooses the greatest
-member (t451-choice-greatest-taken: k(2)).
+member under that order (nd-choice-greatest-in-kore-order: k(2)).
 '''
 
 [[end]]

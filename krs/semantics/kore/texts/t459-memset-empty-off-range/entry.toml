@@ -65,15 +65,25 @@ name = "description"
 statement = "At count = 0 the description names dest at every index, the empty run asking no position of dest, and nothing contests it: the exception sentence states nothing, and v is within -128 to 127."
 answer = 'memsetBytes(b"abcd", 5, 0, 0), memsetBytes(b"abcd", 4, 0, 0) and memsetBytes(b"abcd", -1, 0, 0) are each b"abcd"'
 consequence = "memsetBytes(B, I, 0, v) is B at every integer I, v within -128 to 127."
+value = "some"
 
 [[reading]]
 name = "no-value"
 statement = "At count = 0 the run starting at index asks a position of dest at index, so the description names nothing off the range, and memsetBytes has no value there. No sentence states it: a candidate the text leaves open."
 answer = 'memsetBytes(b"abcd", 5, 0, 0), memsetBytes(b"abcd", 4, 0, 0) and memsetBytes(b"abcd", -1, 0, 0) denote nothing'
 consequence = "Setting no byte has a value only from a start that is a position of dest: a rule whose right side holds such an application has no successor there."
+value = "none"
 
 [[reading]]
 name = "rest"
 statement = "The text does not say what the description names at count = 0 off the range: in each interpretation the application takes some value or none, and the text holds of it only what holds under every choice."
 answer = 'memsetBytes(b"abcd", 5, 0, 0), memsetBytes(b"abcd", 4, 0, 0) and memsetBytes(b"abcd", -1, 0, 0) are what each interpretation gives: b"abcd", another Bytes, or none'
 consequence = "A consumer may compute memsetBytes at count = 0 only from a start that is a valid index; off the range a value it computes is one interpretation's, not the text's."
+value = "some-or-none"
+
+[default]
+parameter = "memset-empty-off-range"
+policy = "valid-end-else-none"
+picks = ["description", "no-value"]
+decided_by = "KCore"
+reason = "Rule 2, the sense of the evaluating backend, per instance. LLVM's memsetBytes at count = 0 returns dest where index + count is at most the length of dest (llvm-backend runtime/strings/bytes.cpp:290-303: no throw at uend = the length) and throws, a no-value, at index > the length (298-303) and at index < 0 (the start's unsigned conversion, 115-121, 288) [source]; measured beside it, memsetBytes(b\"abcde\", -1, 2, 0) throws at that conversion (crates/k-rust/tests/fixtures/reference/hooks/evidence-exceptions.llvm.err) [measured]. So the policy picks description at index = the length of dest (memsetBytes(b\"abcd\", 4, 0, 0) is b\"abcd\") and no-value at index < 0 and index > the length (memsetBytes(b\"abcd\", 5, 0, 0) and memsetBytes(b\"abcd\", -1, 0, 0) denote nothing). This is the bound row memset-bounds and kk:t449-memset-end-bound take at count >= 1, 0 <= index and index + count at most the length, carried to count = 0. The Haskell backend has no memset evaluator (kore/src/Kore/Builtin/InternalBytes.hs:547-561 lists none) [source]. A default names a hypothesis; it discharges nothing."

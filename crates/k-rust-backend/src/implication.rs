@@ -980,6 +980,7 @@ impl ImplicationError {
             UndecidedReason::Subsorting(error) => Self::Subsorting(error),
             reason @ (UndecidedReason::SharedVariables(_)
             | UndecidedReason::OpenSorts(..)
+            | UndecidedReason::HooklessLiteral
             | UndecidedReason::UnstatedFact(_)) => Self::UndecidedMatch(reason),
         }
     }

@@ -24,14 +24,6 @@ pub struct PendingRow {
     pub point: &'static str,
 }
 
-/// `STRING.substr` off `0 <= start <= end <= length`, or at an empty range strictly inside.
-pub const SUBSTR_OFF_RANGE: &str = "substr-off-range";
-/// `STRING.find` and `STRING.rfind` from a start outside `[0, length]`.
-pub const FIND_START_OFF_RANGE: &str = "find-start-off-range";
-/// `STRING.findChar` and `STRING.rfindChar` from a start outside `[0, length]`.
-pub const FIND_CHAR_OFF_RANGE: &str = "find-char-off-range";
-/// `STRING.countAllOccurrences` and `STRING.replaceAll` at an empty needle.
-pub const EMPTY_NEEDLE: &str = "empty-needle";
 /// `STRING.string2int` of a text off `INT`'s syntax.
 pub const STRING_TO_INT_OFF_SYNTAX: &str = "string-to-int-off-syntax";
 /// `STRING.string2base` and `STRING.base2string` at a radix outside 2..36, or of a text off the
@@ -113,22 +105,6 @@ pub const FLOAT_ROUNDING: &str = "float-rounding";
 /// (`tests/backend/open_points.rs`) fails while the two differ in any name, point or position.
 pub const PENDING_ROWS: &[PendingRow] = &[
     PendingRow {
-        name: SUBSTR_OFF_RANGE,
-        point: "substrString off 0 <= start <= end <= length, or an empty range strictly inside",
-    },
-    PendingRow {
-        name: FIND_START_OFF_RANGE,
-        point: "findString and rfindString from a start outside [0, length]",
-    },
-    PendingRow {
-        name: FIND_CHAR_OFF_RANGE,
-        point: "findChar and rfindChar from a start outside [0, length]",
-    },
-    PendingRow {
-        name: EMPTY_NEEDLE,
-        point: "countAllOccurrences and replaceAll at an empty needle",
-    },
-    PendingRow {
         name: STRING_TO_INT_OFF_SYNTAX,
         point: "String2Int of a text off INT's syntax",
     },
@@ -159,10 +135,6 @@ pub const PENDING_ROWS: &[PendingRow] = &[
     PendingRow {
         name: FLOAT_ROOT_OFF_DOMAIN,
         point: "rootFloat at a degree <= 0, or an even degree of a negative value or -0.0",
-    },
-    PendingRow {
-        name: FLOAT_TO_INT_NON_FINITE,
-        point: "Float2Int of a NaN or an infinity",
     },
     PendingRow {
         name: FLOAT_REM_OFF_DOMAIN,
@@ -244,19 +216,73 @@ pub struct FrontendRow {
 /// regex matching it at its whole length, both at one written precedence.
 pub const LITERAL_EQUAL_PREC_REGEX: &str = "literal-equal-prec-regex";
 
+/// The registry row of `kk:t430-literal-two-prec`: one literal in two token productions at two
+/// precedences.
+pub const LITERAL_TWO_TOKEN_PRODUCTIONS: &str = "literal-two-token-productions";
+
+/// The registry row of `kk:t431-literal-keyword-and-token`: one literal as a keyword and in a
+/// token production.
+pub const LITERAL_KEYWORD_AND_TOKEN_PRODUCTION: &str = "literal-keyword-and-token-production";
+
+/// The registry row of `kk:t433-literal-own-prec-before-regex`: a literal token production and
+/// a regex matching it at its whole length at a higher precedence.
+pub const LITERAL_OWN_PREC_BELOW_REGEX: &str = "literal-own-prec-below-regex";
+
+/// The registry row of `kk:t435-literal-rule-view`: a literal token production beside a regex
+/// matching it, in the view of a rule, a context, a claim or a configuration.
+pub const LITERAL_OWN_PREC_IN_RULE_VIEW: &str = "literal-own-prec-in-rule-view";
+
+/// The registry row of `kk:t230-claim-reading`, point claim-modality: the claim type of a claim
+/// written with neither one-path nor all-path. The frontend writes the claim's KORE, its type
+/// included, so no backend step reads the point.
+pub const CLAIM_WITHOUT_PATH_ATTRIBUTE: &str = "claim-without-path-attribute";
+
+/// The registry row of `kk:t230-claim-reading`, point unmentioned-counter: a cell a claim does
+/// not mention, the generated counter, on the claim's right side. The frontend writes the
+/// claim's KORE, the right side's cells included, so no backend step reads the point.
+pub const CLAIM_UNMENTIONED_COUNTER: &str = "claim-unmentioned-counter";
+
 /// The registry rows krust's frontend answers ([`FrontendRow`]), in the registry's order: an
 /// explicit list, never a name pattern. Its source is KRS's frontend index,
 /// `krs/semantics/kore/FRONTEND-TESTS.toml` (branch `kdfrontcov`, not on main yet), whose
-/// entries are the lexer points kompile rejects the texts of, which have no KORE; the
+/// entries are the lexer points kompile rejects the texts of, which have no KORE (the two claim
+/// rows of `kk:t230-claim-reading` join them: kompile rejects that text, and the claim's KORE is
+/// the frontend's writing); the
 /// cross-check of this list against that index waits until the index is on main. Until then
 /// `tests/backend/open_points.rs` checks each row here against the registry file and the
 /// catalogue: a registry row with this entry, whose text kompile rejects (`[text] kompile =
 /// "rejects"`, so no KORE of kompile's reaches a backend at the point), and no parameter of
 /// [`PARAMETERS`] shares its entry.
-pub const FRONTEND_ROWS: &[FrontendRow] = &[FrontendRow {
-    name: LITERAL_EQUAL_PREC_REGEX,
-    entry: "kk:t434-literal-equal-prec-regex",
-}];
+pub const FRONTEND_ROWS: &[FrontendRow] = &[
+    FrontendRow {
+        name: LITERAL_EQUAL_PREC_REGEX,
+        entry: "kk:t434-literal-equal-prec-regex",
+    },
+    FrontendRow {
+        name: LITERAL_TWO_TOKEN_PRODUCTIONS,
+        entry: "kk:t430-literal-two-prec",
+    },
+    FrontendRow {
+        name: LITERAL_KEYWORD_AND_TOKEN_PRODUCTION,
+        entry: "kk:t431-literal-keyword-and-token",
+    },
+    FrontendRow {
+        name: LITERAL_OWN_PREC_BELOW_REGEX,
+        entry: "kk:t433-literal-own-prec-before-regex",
+    },
+    FrontendRow {
+        name: LITERAL_OWN_PREC_IN_RULE_VIEW,
+        entry: "kk:t435-literal-rule-view",
+    },
+    FrontendRow {
+        name: CLAIM_WITHOUT_PATH_ATTRIBUTE,
+        entry: "kk:t230-claim-reading",
+    },
+    FrontendRow {
+        name: CLAIM_UNMENTIONED_COUNTER,
+        entry: "kk:t230-claim-reading",
+    },
+];
 
 /// Whether `name` is a frontend row ([`FRONTEND_ROWS`]).
 pub fn is_frontend_row(name: &str) -> bool {
@@ -495,6 +521,11 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "builtin::bytes reads zero and records it (OpenPoint::BYTES_TO_INT_EMPTY)",
     ),
     row(
+        "hookless-token-literal",
+        "follows",
+        "a step whose outcome rests on a hookless domain value (crate::hookless: the matcher, the unifier, rewrite::step's clash walk, the Map and Set hooks, KEQUAL, definedness, the SMT translation) takes distinct-elements and records it in default mode, and a strict run stops (OpenPoint::HOOKLESS_TOKEN_LITERAL; the t443 sites are lane krust-hookless-token-check's)",
+    ),
+    row(
         "replaceat-end-bound",
         "follows",
         "builtin::bytes reads description and records it (OpenPoint::REPLACEAT_END_BOUND)",
@@ -559,33 +590,198 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "weaker",
         "an execution takes the infinity itself and marks the leaf outside-domain at FLOAT.floor, naming this row (float::special_operand_outside_domain, chosen_row); every other route leaves it unevaluated",
     ),
+    row(
+        "substr-start-after-end",
+        "follows",
+        "builtin::string reads empty-string at substrString with startIndex > endIndex, every such pair, gives \"\" and records it (OpenPoint::SUBSTR_START_AFTER_END, string::start_after_end)",
+    ),
+    row(
+        "substr-empty-range-inside",
+        "follows",
+        "builtin::string reads empty-range at substrString of every empty range but those at 0 and the length of a non-empty string, inside the string, (0, 0) of \"\", below 0 or past the length, gives \"\" and records it (OpenPoint::SUBSTR_EMPTY_RANGE_INSIDE, string::empty_range_inside)",
+    ),
+    row(
+        "substr-end-past-length",
+        "follows",
+        "builtin::string reads characters-in-range at substrString with 0 <= startIndex < endIndex and endIndex past the length, gives the code points from startIndex to the end (\"\" at startIndex >= length) and records it (OpenPoint::SUBSTR_END_PAST_LENGTH, string::characters_in_range)",
+    ),
+    row(
+        "substr-negative-start",
+        "follows",
+        "builtin::string reads characters-in-range at substrString with startIndex < 0 and startIndex < endIndex, gives the code points at the indices of [startIndex..endIndex) that exist and records it (OpenPoint::SUBSTR_NEGATIVE_START, string::characters_in_range)",
+    ),
+    row(
+        "find-negative-index",
+        "follows",
+        "builtin::string reads rest at findString from a negative start, records it and computes nothing: the application stays unevaluated, its definedness unknown (OpenPoint::FIND_NEGATIVE_INDEX, string::rest_at); findChar has no evaluator and reaches it through its domains.md equation",
+    ),
+    row(
+        "count-empty-needle",
+        "follows",
+        "builtin::string reads rest at countAllOccurrences(S, \"\"), every S, with search-at-length's rest, records both and computes nothing: the application stays unevaluated, defined where its arguments are (OpenPoint::COUNT_EMPTY_NEEDLE, string::empty_needle)",
+    ),
+    row(
+        "replace-empty-needle",
+        "refuses",
+        "STRING.replace has no evaluator (builtin::evaluated NOT_EVALUATED): on values where no equation of the definition applies the step is the unsupported-hook refusal, naming this row; where domains.md's replace equations are loaded they run, and at the empty needle on a nonempty haystack at k >= 2 they give the equation mutant, unrecorded. replaceAll(S, \"\", R) has an evaluator, which reads the policy's rest (no description states a value at the count, itself rest) with count-empty-needle's rest and search-at-length's rest, records the three and computes nothing (string::empty_needle)",
+    ),
+    row(
+        "rfind-direction",
+        "follows",
+        "builtin::string reads at-or-before at rfindString wherever the last occurrence at or before the index and the last at or after it differ, past the length included, gives the former and records it (OpenPoint::RFIND_DIRECTION, string::directed), the empty needle below the length included (the index itself); where they agree, no reading; rfindChar reaches it through its domains.md equations",
+    ),
+    row(
+        "search-at-length",
+        "follows",
+        "builtin::string reads rest at findString(S, \"\", n) and rfindString(S, \"\", I) at I >= n (with rfind-direction's at-or-before), and beside count-empty-needle and replace-empty-needle at countAllOccurrences and replaceAll at the empty needle, records it and computes nothing (OpenPoint::SEARCH_AT_LENGTH, string::rest_at, string::empty_needle); replaceFirst(\"\", \"\", R) and replace(\"\", \"\", R, K) reach it through findString(\"\", \"\", 0) in domains.md's equations",
+    ),
+    row(
+        "rfind-below-zero",
+        "follows",
+        "builtin::string reads rest at rfindString from a negative start, records it and computes nothing: the application stays unevaluated, its definedness unknown (OpenPoint::RFIND_BELOW_ZERO, string::rest_at); rfindChar reaches it through its domains.md equations",
+    ),
+    row(
+        "float-arith-mixed-formats",
+        "weaker",
+        "at operands of two formats an execution takes a value (some-value's answer) at +Float, -Float, *Float and /Float and marks the leaf ImplementationChosenValue of class float-destination (builtin::chosen_value, float::mixed_destination; float.rs:592-593), whose row chosen_row names is the pending row float-destination, not this one; every other route leaves the application unevaluated",
+    ),
+    row(
+        "float-rem-quotient-tie",
+        "weaker",
+        "FLOAT.rem has no evaluator (builtin::evaluated NOT_EVALUATED): on values the step is the unsupported-hook refusal, which names float-rem-off-domain, not this row, so no value is taken at a tie",
+    ),
+    row(
+        "list-mint-variants-off-range",
+        "weaker",
+        "LIST.getMInt, LIST.updateMInt and LIST.sizeMInt have no evaluator (builtin::evaluated NOT_EVALUATED): on values the step is the unsupported-hook refusal, naming no row, so no value is taken at the point",
+    ),
+    row(
+        "memset-empty-off-range",
+        "weaker",
+        "BYTES.memset has no evaluator (builtin::evaluated NOT_EVALUATED): on values the step is the unsupported-hook refusal, which names memset-bounds, memset-value-range and bytes-negative-start, not this row, so no value is taken at the point",
+    ),
+    row(
+        "memset-negative-count",
+        "weaker",
+        "BYTES.memset has no evaluator (builtin::evaluated NOT_EVALUATED): on values the step is the unsupported-hook refusal, which names memset-bounds, memset-value-range and bytes-negative-start, not this row, so no value is taken at a negative count",
+    ),
+    row(
+        "memset-empty-value-range",
+        "weaker",
+        "BYTES.memset has no evaluator (builtin::evaluated NOT_EVALUATED): on values the step is the unsupported-hook refusal, which names memset-bounds, memset-value-range and bytes-negative-start, not this row, so no value is taken at the point",
+    ),
+    row(
+        "string2float-off-syntax",
+        "weaker",
+        "STRING.string2float has no evaluator (builtin::evaluated NOT_EVALUATED): on values the step is the unsupported-hook refusal, naming no row, so no value is taken at any string",
+    ),
+    row(
+        "bytes-conversion-added-enum-constructor",
+        "weaker",
+        "builtin::bytes bytes_to_int and int_to_bytes read only BYTES' own Endianness and Signedness constructors (read_endianness, read_signedness; bytes.rs:618-647), so at a foreign value the application is NotApplicable and left unevaluated on every route, and Int2BytesNoLen, held only by BYTES' equations, is left as no equation fixes it",
+    ),
+    row(
+        "floatformat-input-precision",
+        "weaker",
+        "STRING.floatFormat has no evaluator (builtin/evaluated.rs NOT_EVALUATED; string.rs's dispatch has no arm): on values the step is the unsupported-hook refusal, naming no row, so no digit count is taken at any format",
+    ),
+    row(
+        "floatformat-exponent-digits",
+        "follows",
+        "undecided, and no reading is taken: STRING.floatFormat has no evaluator (builtin/evaluated.rs NOT_EVALUATED), so on values the step is the unsupported-hook refusal and no exponent digit count is chosen",
+    ),
+    row(
+        "floatformat-negative-zero-sign",
+        "follows",
+        "undecided, and no reading is taken: STRING.floatFormat has no evaluator (builtin/evaluated.rs NOT_EVALUATED), so on values the step is the unsupported-hook refusal and no sign of a zero is chosen",
+    ),
+    row(
+        "substitution-uncovered-argument",
+        "weaker",
+        "builtin::substitution subst_one computes only where the description covers the arguments: a third argument that is no KVar, or a subterm it cannot decide, is NotApplicable and left unevaluated on every route, recording no rest (substitution.rs:303-305, 232-236); substMany has no evaluator (NOT_EVALUATED), the unsupported-hook refusal naming no row",
+    ),
+    row(
+        "recursive-alias-application",
+        "weaker",
+        "alias.rs measure_aliases refuses a definition with a recursive alias at load (DefinitionError::AliasCycle), the text undefined's reading rules valid with its theory unchanged: krust answers no such text, naming no row",
+    ),
+    row(
+        "float-inexact-conversion",
+        "follows",
+        "nearest-even at every inexact conversion: roundFloat's round_to (an as-f32 cast), Int2Float's correctly rounded to_f32/to_f64 and a literal's correctly rounded str::parse (builtin/float.rs:628-642, 956-982; k-rust-domain float.rs parse_f32, parse_f64); no reading is recorded, ChosenClass::FloatRounding marking only Float2Int's tie (float-rounding)",
+    ),
+    row(
+        "random-and-uuid-results",
+        "weaker",
+        "INT.rand, INT.srand and STRING.uuid have no evaluator (builtin/evaluated.rs NOT_EVALUATED): on values the step is the unsupported-hook refusal, naming no row, so no draw is taken",
+    ),
+    row(
+        "rangemap-empty-range-element",
+        "weaker",
+        "no RANGEMAP hook has an evaluator (RANGEMAP is outside hook_table HOST_NAMESPACES): elementRng at an empty or reversed range is the unsupported-hook refusal, which names rangemap-off-domain and rangemap-improper-range, not this row",
+    ),
+    row(
+        "rangemap-element-injective",
+        "weaker",
+        "injective{}() on r|-> is read by no algorithm (term.rs SymbolAttributes::head_role; injective-attribute-meaning's attribute-only), and r|-> is a hooked function no RANGEMAP evaluator serves, so no two applications are decomposed or refuted by their arguments: neither injective-word nor injective-gloss is taken",
+    ),
+    row(
+        "rangemap-choice-key-or-range",
+        "weaker",
+        "no RANGEMAP hook has an evaluator (RANGEMAP is outside hook_table HOST_NAMESPACES): RANGEMAP.choice is the unsupported-hook refusal, which names rangemap-off-domain and rangemap-improper-range, not this row, so neither a key nor a range is taken",
+    ),
+    row(
+        "rangemap-choice-empty",
+        "weaker",
+        "no RANGEMAP hook has an evaluator (RANGEMAP is outside hook_table HOST_NAMESPACES): RANGEMAP.choice of .RangeMap is the unsupported-hook refusal, which names rangemap-off-domain and rangemap-improper-range, not this row",
+    ),
+    row(
+        "rangemap-contiguous-split-writing",
+        "weaker",
+        "no RANGEMAP hook has an evaluator (RANGEMAP is outside hook_table HOST_NAMESPACES): concatenation and size of range maps are the unsupported-hook refusal, which names rangemap-off-domain and rangemap-improper-range, not this row, so no writing is taken",
+    ),
+    row(
+        "string2json-invalid-json",
+        "weaker",
+        "JSON is outside hook_table HOST_NAMESPACES and reserved (k-rust-hook-validate namespaces.rs), so String2JSON has no evaluator: on values the step is the unsupported-hook refusal, naming no row, so no value is taken at any string",
+    ),
+    row(
+        "float-literal-forms",
+        "weaker",
+        "k-rust-domain float.rs is_float_syntax accepts the productions' forms (1e3 included) and refuses a sign before a bare point, +.5 and -.5, prose-form's value (InvalidFloatToken at a step, NotALiteral at load), naming no row: krust answers fewer literals than the policy, contradicting none",
+    ),
+    row(
+        "float-inexact-arithmetic-rounding",
+        "follows",
+        "nearest-even at every inexact result of one format's +Float, -Float, *Float and /Float, native f32 and f64 arithmetic (builtin/float.rs:566-603); no reading is recorded; operands of two formats are marked float-destination",
+    ),
     // The frontend rows, in FRONTEND_ROWS' order: the site is in crates/k-rust.
     row(
         LITERAL_EQUAL_PREC_REGEX,
         "weaker",
         "a program parse lexes the token as the literal by literal-first and records the reading on its answer, success or failure (k-rust inner::ProgramParser: ParsedProgram::readings, ProgramParseError::readings); the rule and configuration views, a literal at prec(0) beside the layout (Scanner::halt_at_layout) and the Bison exporter's halting rule still stop lexing at the token, citing kk:t434-literal-equal-prec-regex, and the CLI and the configuration assembler carry no record (ticket krust-frontend-reading-record; tests/frontend_registry_rows.rs)",
     ),
+    row(
+        LITERAL_TWO_TOKEN_PRODUCTIONS,
+        "weaker",
+        "a program parse parses where the entry's readings agree (bar(abc) at the catalogue's text) recording no reading, and elsewhere stops lexing at the token, citing kk:t430-literal-two-prec as unsettled (k-rust inner/parser.rs:1009-1016); it records no rest (tests/frontend_registry_rows.rs)",
+    ),
+    row(
+        LITERAL_KEYWORD_AND_TOKEN_PRODUCTION,
+        "weaker",
+        "a program parse stops lexing at the literal, citing kk:t431-literal-keyword-and-token as unsettled (k-rust inner/parser.rs:1009-1016; exp(abc) and foo(abc) at the catalogue's text); it records no rest (tests/frontend_registry_rows.rs)",
+    ),
+    row(
+        LITERAL_OWN_PREC_BELOW_REGEX,
+        "weaker",
+        "a program parse stops lexing at the token a regex of a higher precedence matches at its whole length, citing kk:t433-literal-own-prec-before-regex as unsettled (k-rust inner/parser.rs:1195-1208; kw(abc) and name(abc) at the catalogue's text); it records no rest (tests/frontend_registry_rows.rs)",
+    ),
+    row(
+        LITERAL_OWN_PREC_IN_RULE_VIEW,
+        "weaker",
+        "a rule, context, claim or configuration stops lexing at the token with the t433 or t434 halt, citing the entry as unsettled with kk:t437-lexemes-in-rule-view as the view's basis, by kk:t435-literal-rule-view (k-rust inner/parser.rs:1195-1208); it records no rest",
+    ),
     // The pending rows, in PENDING_ROWS' order.
-    row(
-        SUBSTR_OFF_RANGE,
-        "weaker",
-        "an empty range strictly inside is marked outside-domain in an execution (string::takes_an_empty_range, chosen_row); off 0 <= start <= end <= length it is withheld on every route (string.rs Unspecified)",
-    ),
-    row(
-        FIND_START_OFF_RANGE,
-        "weaker",
-        "marked outside-domain in an execution, naming this row (string::starts_outside_the_haystack, chosen_row); withheld on every other route",
-    ),
-    row(
-        FIND_CHAR_OFF_RANGE,
-        "weaker",
-        "findChar and rfindChar have no evaluator; the definition's equations reach findString and rfindString, marked under find-start-off-range",
-    ),
-    row(
-        EMPTY_NEEDLE,
-        "weaker",
-        "withheld on every route: left unevaluated, Unspecified (string::empty_needle)",
-    ),
     row(
         STRING_TO_INT_OFF_SYNTAX,
         "weaker",
@@ -720,11 +916,74 @@ pub const BLOCKED: &[BlockedRow] = &[
     },
     BlockedRow {
         row: "start-counter",
-        problem: "initializer-value, the default, but silent and in every reading mode: a run from a program starts at LblinitGeneratedTopCell(..) (k-rust kompile::initial_configuration::top_cell_initializer), which the backend evaluates by the written equations, initGeneratedCounterCell's value included, and no open point records it, so a strict run does not stop where its end depends on the counter; the fix is not a per-definition load reading (krust-ctor-value-count-load-reading's) but a reading recorded on every run from such a start (ticket krust-start-counter-reading)",
+        problem: "initializer-value, the default, but silent and in every reading mode: krun starts a run from a program at its admitted start (k-rust kompile::initial_configuration, KompiledStart::admit), whose <generatedCounter> content initGeneratedCounterCell's equation states and which notes initializer-value on the AdmittedStart, but no run's readings carry it; kink, krs-exec, krust fuzz and the napi binding start at the assembled LblinitGeneratedTopCell(..) application, which the backend evaluates by the same equations, and no open point records it there either, so a strict run does not stop where its end depends on the counter; the fix is not a per-definition load reading (krust-ctor-value-count-load-reading's) but a reading recorded on every run from such a start (ticket krust-start-counter-reading)",
+    },
+    // KK-REG releases 1-3 and 5: rows newly shared that expose behaviour already on main, a
+    // reading taken silently, in the registry's order.
+    BlockedRow {
+        row: "float-infinity-token-order",
+        problem: "ends, the default, but silent and in every reading mode: KFloat::parse reads the tokens Infinity and -Infinity as the IEEE infinities and KFloat::compare orders them below and above every other value by f64's order (builtin/float.rs:437-454, 608-618), and no open point records it (ticket krust-float-infinity-order)",
     },
     BlockedRow {
-        row: "hookless-token-literal",
-        problem: "distinct-elements, the default, but silent and in every reading mode: the matcher's and the unifier's clash of two literals of a sort with no hook (term::head::compare_roots RootComparison::DomainValues), rewrite::step clashes_at_every_instance, KEQUAL, the key search of Map and Set and the definedness of their concatenation read distinct texts as distinct elements, and no open point records it; the fix is not a per-definition load reading (krust-ctor-value-count-load-reading's) but a reading recorded at each site that compares two such domain values (ticket krust-hookless-dv-reading)",
+        row: "float-isinfinite-at-infinity-tokens",
+        problem: "ends, the default, but silent and in every reading mode: isInfinite's equations reach FLOAT's comparisons, which KFloat::compare answers at the IEEE infinities the tokens parse to (builtin/float.rs:437-454, 608-618), and no open point records it (ticket krust-float-infinity-order)",
+    },
+    BlockedRow {
+        row: "float-zero-literal-sign",
+        problem: "written-sign, the default, but silent and in every reading mode: KFloat::parse keeps a literal's written sign, so -0.0 is negative zero (builtin/float.rs:437-454, parse_f32 and parse_f64), and no open point records it (ticket krust-float-zero-literal-sign)",
+    },
+    BlockedRow {
+        row: "bytes-string-char-map",
+        problem: "latin1, the default, but silent and in every reading mode: Bytes2String maps each byte to the code point of its value (builtin/bytes.rs:661-663 decode_8_bit, char::from(byte)) and String2Bytes each code point at most 255 to its byte (bytes.rs:72-81), and no open point records it (ticket krust-bytes-latin1-map)",
+    },
+    BlockedRow {
+        row: "k-sequence-freeness",
+        problem: "free-sequences, the default, but silent and in every reading mode: kseq and dotk are read as free constructors of SortK, their roots clashing in term::head::compare_roots and their arguments compared componentwise by the matcher and the unifier, and no open point records it; to be recorded as a per-definition load reading through the load's recorded readings (definition::load_readings; ticket krust-ctor-value-count-load-reading)",
+    },
+    BlockedRow {
+        row: "hookless-token-beyond-regex",
+        problem: "element, the default, but silent and in every reading mode: a domain value of a sort with no hook is read as an element at any text, one the sort's token regex does not match included, and compared as such (term::head::compare_roots RootComparison::DomainValues), and no open point records it (ticket krust-hookless-dv-reading)",
+    },
+    BlockedRow {
+        row: "overload-covered-arguments",
+        problem: "overload-equal, unrecorded: Matcher::resolve_overloads (matching/mod.rs:2486) lifts both sides to a common overload, the covered arguments equal, with no open-point check (ticket krust-overload-resolve)",
+    },
+    BlockedRow {
+        row: "constructor-overloading-function",
+        problem: "overload-equal, unrecorded: Matcher::resolve_overloads (matching/mod.rs:2486) lifts a constructor and the function it overloads to a common overload, with no open-point check (ticket krust-overload-resolve)",
+    },
+    BlockedRow {
+        row: "overloading-constructor-in-left-side",
+        problem: "rest, the default, but no open point records it or stops a run: whatever krust's resolve_overloads takes at run(dblExp(V)) is a value taken silently (Matcher::resolve_overloads, matching/mod.rs:2486; ticket krust-overload-resolve)",
+    },
+    BlockedRow {
+        row: "bytes-pad-added-length",
+        problem: "fewest, the default, but silent and in every reading mode: builtin::bytes pad returns the input where the length is at most its own and otherwise adds the missing bytes only (bytes.rs:350-375), and no open point records it (ticket krust-bytes-pad-fewest)",
+    },
+    // KK-REG releases 6, 7 and 8: the same, exposed by rows newly shared.
+    BlockedRow {
+        row: "substitution-variable-position",
+        problem: "variable-last, the default, but silent and in every reading mode: builtin::substitution subst_one reads substOne(body, replacement, variable), the KVar the argument after the slash (substitution.rs:299-305), and no open point records it (ticket krust-substitution-variable-position)",
+    },
+    BlockedRow {
+        row: "claim-without-path-attribute",
+        problem: "claim-all-path, the default, but silent: with no one-path or all-path attribute a claim takes the module's, else the default_claims_to_all_path option, true for kprove and --for-proving, and is written weakAlwaysFinally (k-rust kompile/module_to_kore.rs:919-922), and no reading is recorded (ticket krust-claim-without-path-attribute)",
+    },
+    BlockedRow {
+        row: "claim-unmentioned-counter",
+        problem: "counter-any, the default, but silent: a claim that does not mention the generated counter gets <generatedCounter> _GenN => ?_GenM, an existential on the right side (k-rust kompile/passes/resolve_fresh_constants.rs:385-395), and no reading is recorded (ticket krust-claim-unmentioned-counter)",
+    },
+    BlockedRow {
+        row: "requires-of-several-values-or",
+        problem: "can-evaluate-to-true, the default, but silent and in every reading mode: a requires the solver finds contingent (ImplicationIndeterminate) is added to the branch's applicability and the rule applies (rewrite/apply.rs:2180-2190, 2244-2247), and no open point records it (ticket krust-requires-of-several-values-or)",
+    },
+    BlockedRow {
+        row: "requires-predicate-at-bool",
+        problem: "can-evaluate-to-true, the default, but silent and in every reading mode: the requires {true #Equals P} is read as the term equality or as P (rule.rs:3912-3926), and where the solver finds it contingent it is added to the branch's applicability and the rule applies (rewrite/apply.rs:2180-2190, 2244-2247), and no open point records it (ticket krust-requires-predicate-at-bool)",
+    },
+    BlockedRow {
+        row: "float-literal-above-range",
+        problem: "overflow-to-infinity, a value where the default is rest, silent and in every reading mode: k-rust-domain float.rs parse_f32 and parse_f64 read a decimal above the format's range by str::parse, which gives the infinity of its sign, and no open point records it (ticket krust-float-literal-above-range)",
     },
 ];
 
@@ -844,8 +1103,6 @@ pub fn chosen_row(hook: &str, class: ChosenClass) -> Option<&'static str> {
 /// default table's entries that declare the class).
 fn outside_domain_row(hook: &str) -> Option<&'static str> {
     Some(match hook {
-        "STRING.substr" => SUBSTR_OFF_RANGE,
-        "STRING.find" | "STRING.rfind" => FIND_START_OFF_RANGE,
         "STRING.string2int" => STRING_TO_INT_OFF_SYNTAX,
         "STRING.string2base" | "STRING.base2string" => RADIX_CONVERSION_OFF_DOMAIN,
         "STRING.string2token" => STRING_TO_TOKEN_NO_ELEMENT,
@@ -870,7 +1127,10 @@ fn outside_domain_row(hook: &str) -> Option<&'static str> {
 /// refusal names both of the namespace's rows.
 const REFUSALS: &[(&str, &[&str])] = &[
     ("LIST.fill", &["list-off-range", LIST_FILL_NEGATIVE_LENGTH]),
-    ("STRING.replace", &["replace-negative-count"]),
+    (
+        "STRING.replace",
+        &["replace-negative-count", "replace-empty-needle"],
+    ),
     (
         "BYTES.memset",
         &[
@@ -934,8 +1194,9 @@ pub fn refusal_text(hook: &str, reason: &UnsupportedHookReason) -> String {
 /// The problems of a conformance run's `readings.tsv` (`scripts/conformance-ratchet.sh`):
 /// `<log>\t<parameter>\t<reading>` lines, one per distinct pair a krust run warned it took.
 /// Each line must have three fields, its parameter must be a registry row ([`PARAMETERS`]; a
-/// pending row is none, since it has no readings yet) and its reading one of that row's
-/// entry's readings. Empty lines are allowed; nothing else.
+/// pending row is none, since it has no readings yet) and its reading one that row records
+/// ([`Parameter::records`]): one of its entry's readings, or `rest` on a departure row. Empty
+/// lines are allowed; nothing else.
 pub fn readings_tsv_problems(text: &str) -> Vec<String> {
     let mut problems = Vec::new();
     for (index, line) in text.lines().enumerate() {
@@ -956,7 +1217,7 @@ pub fn readings_tsv_problems(text: &str) -> Vec<String> {
                 "line {number}: {parameter} is a pending row, which no run reads"
             )),
             None => problems.push(format!("line {number}: {parameter} names no registry row")),
-            Some(named) if !named.readings.contains(reading) => problems.push(format!(
+            Some(named) if !named.records(reading) => problems.push(format!(
                 "line {number}: {reading} is no reading of {parameter} ({})",
                 named.entry
             )),
@@ -1087,10 +1348,15 @@ mod tests {
     /// site classifies so names none.
     #[test]
     fn an_outside_domain_value_names_its_hooks_row() {
+        // Moved: STRING.substr is classified outside-domain nowhere since its empty range strictly
+        // inside became the registry row substr-empty-range-inside (asserted below).
+        assert_eq!(chosen_row("STRING.substr", ChosenClass::OutsideDomain), None);
+        // Moved: STRING.find is classified outside-domain nowhere since its negative start became
+        // the registry row find-negative-index; moved too: STRING.rfind off the haystack is the
+        // registry rows rfind-below-zero and rfind-direction, no class.
+        assert_eq!(chosen_row("STRING.find", ChosenClass::OutsideDomain), None);
+        assert_eq!(chosen_row("STRING.rfind", ChosenClass::OutsideDomain), None);
         for (hook, expected) in [
-            ("STRING.substr", SUBSTR_OFF_RANGE),
-            ("STRING.find", FIND_START_OFF_RANGE),
-            ("STRING.rfind", FIND_START_OFF_RANGE),
             ("STRING.string2int", STRING_TO_INT_OFF_SYNTAX),
             ("STRING.string2base", RADIX_CONVERSION_OFF_DOMAIN),
             ("STRING.base2string", RADIX_CONVERSION_OFF_DOMAIN),

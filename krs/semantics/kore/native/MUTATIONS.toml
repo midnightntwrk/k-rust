@@ -1076,8 +1076,8 @@ misunderstanding = "kk:t400-ctor-functional's reading at-least-one is taken: a s
   replace = '''rule [t400-constructor-term-value-count]: oneValueStated(W:Bool, Sy, At, F:KoreSymbolId) => W andBool notBool ctorSelected(Sy, At, F)'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''=> someHead(totalAtLeastOne(At, F), facts(Fu, Di, In, At, Sy), F, Ps)'''
-  replace = '''=> someHead(totalAtLeastOne(At, F) orBool ctorSelected(Sy, At, F), facts(Fu, Di, In, At, Sy), F, Ps)'''
+  find = '''=> someAt(Ss, totalAtLeastOne(At, F), facts(Fu, Di, In, At, Sy), F, Ps)'''
+  replace = '''=> someAt(Ss, totalAtLeastOne(At, F) orBool ctorSelected(Sy, At, F), facts(Fu, Di, In, At, Sy), F, Ps)'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''=> oneValueWhy(facts(Fu, Di, In, At, Sy), F) ==K noWhy orBool totalAtLeastOne(At, F)'''
@@ -1188,11 +1188,12 @@ misunderstanding = "kk:t176-count-empty-needle's reading rest is taken: the equa
 # KCore's staged registry rows decide them: rfind-direction (at-or-before), find-negative-index,
 # search-at-length and rfind-below-zero (each rest: the application stays a residual of unknown
 # definedness, h2Rest). Each decided answer is one labelled rule, shared by every hook that meets
-# it, and each alternative reading is a -taken mutant of that rule. At-or-before, the default, is
-# no mutant.
+# it, and each alternative reading is a -taken mutant of that rule, but t494's bound-at-or-after:
+# rfindBelowZero takes no argument, so its mutant edits the two rules that reach it below 0. At-or-before,
+# the default, is no mutant.
 
 [[mutation]]
-id = "t245-at-or-after-taken"
+id = "t245-direction-at-or-after-taken"
 misunderstanding = "kk:t245-rfind-direction's reading at-or-after is taken at its point direction: the last occurrence, starting at the index, is the last at a position at least the index, -1 where there is none (against the decided default at-or-before, KCore's staged row rfind-direction: the last at a position at most the index). L is the last position in the haystack, so the last at or after I is L where L >= I, else none. One rule serves rfindString and rfindChar, at every index from 0, past the length included. native/controls/c260-strslice-t245-rfind-direction kills it: go => c(rfnd(\"abab\", \"ab\", 3)) ends {c(2)}; taken, {c(-1)}. c263 (rfnd(\"abc\", \"c\", 5), {c(2)}), c270 (rfch(\"ab\", \"b\", 3), {c(1)}) and c275 (rfch(\"ab\", \"b\", 2), {c(1)}) kill it the same way, each taken {c(-1)}"
   [[mutation.edit]]
   file = "kore.k"
@@ -1254,6 +1255,18 @@ misunderstanding = "kk:t494-rfind-out-of-range's reading below-zero-no-value is 
   file = "kore.k"
   find = '''rule [t494-below-zero-rest]: rfindBelowZero() => h2Rest'''
   replace = '''rule [t494-below-zero-rest]: rfindBelowZero() => h2None'''
+
+[[mutation]]
+id = "t494-below-zero-bound-at-or-after-taken"
+misunderstanding = "kk:t494-rfind-out-of-range's reading bound-at-or-after is taken at its point below-zero: the index bounds the search from below, so below 0 every position of the haystack is at or after it, and rfindString and rfindChar give the last occurrence in S of a needle not empty, -1 where there is none (against the decided default rest, KCore's staged row rfind-below-zero: the application stays a residual). The labelled rule [t494-below-zero-rest] takes no argument, so the edits are at the two rules that reach it below 0, rfindDom's and rfindCharDom's: each gives the last position in S, by lastUpTo and charLastUpTo as rfindDir's L is computed. native/controls/c269-strslice-rfind-neg kills it: go => c(rfnd(\"ab\", \"b\", -1)) ends at the residual; taken, \"b\" last at 1, {c(1)}. native/controls/c271-strslice-rfindchar-neg kills it the same way at rfindChar: rfch(\"ab\", \"b\", -1), taken {c(1)}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule rfindDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(I))) => rfindBelowZero() requires I <Int 0'''
+  replace = '''rule rfindDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I))) => h2Val(lastUpTo(S, T, lengthString(S))) requires I <Int 0'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule rfindCharDom(ListItem(hStr(_)) ListItem(hStr(T)) ListItem(hInt(I))) => rfindBelowZero()'''
+  replace = '''rule rfindCharDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I))) => h2Val(charLastUpTo(S, T, lengthString(S) -Int 1))'''
 
 [[mutation]]
 id = "t207-dedup-taken"
@@ -1320,6 +1333,122 @@ misunderstanding = "L[I] at a non-negative index counts from 1, the first item a
   replace = '''rule getAt(idx(I), Es) => vals(ListItem(Es[I -Int 1])) requires 0 <=Int I andBool I <Int size(Es)'''
 
 [[mutation]]
+id = "t178-letter-taken"
+misunderstanding = "kk:t178-replaceat-end-bound's point (replaceAt with index + N equal to dest's length) is read by the #False sentence's letter, the length being no valid index (kk:t177-bytes-valid-index), so replaceAt has no value there; the registry's decided default is description, the value the description names (kcore/open-points.toml replaceat-end-bound). The edit is at the labelled rule t178-replaceat-end-bound (kore.k BYTESSLICE). native/controls/c303-bytesslice-t178-replaceat-end kills it: c(258, 2) under the default; {} under letter"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t178-replaceat-end-bound]: replAtDom(L, I, N, D, S) => h2Bytes(substrBytes(D, 0, I) +Bytes S)'''
+  replace = '''rule [t178-replaceat-end-bound]: replAtDom(L, I, N, _, _) => h2None'''
+
+[[mutation]]
+id = "t178-rest-taken"
+misunderstanding = "kk:t178-replaceat-end-bound's point is read by rest, one value or none left to each interpretation, so the run is not run to one end there (KK-WAVE0-S2-REPLACEAT-END); the registry's decided default is description. The edit is at the labelled rule t178-replaceat-end-bound (kore.k BYTESSLICE). native/controls/c303-bytesslice-t178-replaceat-end kills it: c(258, 2) under the default; the ticket under rest"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t178-replaceat-end-bound]: replAtDom(L, I, N, D, S) => h2Bytes(substrBytes(D, 0, I) +Bytes S)'''
+  replace = '''rule [t178-replaceat-end-bound]: replAtDom(L, I, N, _, _) => h2Open(ticketReplaceAtEnd())'''
+
+[[mutation]]
+id = "t179-rest-taken"
+misunderstanding = "kk:t179-memset-bounds's point (a memset run of count >= 1 that leaves dest) is read by rest, one value or none, so the run is not run to one end there (KK-WAVE0-S2-MEMSET-BOUNDS); the registry's decided default is no-value (kcore/open-points.toml memset-bounds). The edit is at the labelled rule t179-memset-bounds (kore.k BYTESSLICE). native/controls/c304-bytesslice-t179-memset-bounds kills it: {} under the default; the ticket under rest"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t179-memset-bounds]: msDom(L, I, C, _) => h2None'''
+  replace = '''rule [t179-memset-bounds]: msDom(L, I, C, _) => h2Open(ticketMemsetBounds())'''
+
+[[mutation]]
+id = "t447-rest-taken"
+misunderstanding = "kk:t447-replaceat-memset-negative-start's point (replaceAt or memset at a negative index whose end is a valid index) is read by rest, one value or none, so the run is not run to one end there (KK-WAVE0-S2-BYTES-NEG-START); the registry's decided default is no-value (kcore/open-points.toml bytes-negative-start). The edits are at the labelled rules t447-replaceat-negative-start and t447-memset-negative-start, one point (kore.k BYTESSLICE). native/controls/c305-bytesslice-t447-replaceat-negative-start kills it: {} under the default; the ticket under rest"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t447-replaceat-negative-start]: replAtDom(L, I, N, _, _) => h2None'''
+  replace = '''rule [t447-replaceat-negative-start]: replAtDom(L, I, N, _, _) => h2Open(ticketBytesNegStart())'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t447-memset-negative-start]: msDom(L, I, C, _) => h2None'''
+  replace = '''rule [t447-memset-negative-start]: msDom(L, I, C, _) => h2Open(ticketBytesNegStart())'''
+
+[[mutation]]
+id = "t450-description-taken"
+misunderstanding = "kk:t450-memset-value-range's point (memset at a v outside -128..127, at a run the description names) is read by the description, each byte Int2Bytes(1, v, _), v modulo 256; the registry's decided default is letter, no value (kcore/open-points.toml memset-value-range). The edit is at the labelled rule t450-memset-value-letter (kore.k BYTESSLICE). native/controls/c306-bytesslice-t450-memset-value kills it: {} under the default; under description the value is c(51200), the host's BYTES.memset inside its domain, which kore.k does not apply on its host krust, so the mutant answers KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-MEMSET (BYTESSLICE increment 2)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t450-memset-value-letter]: msDom(L, I, C, V) => h2None'''
+  replace = '''rule [t450-memset-value-letter]: msDom(L, I, C, V) => h2In'''
+
+[[mutation]]
+id = "t450-rest-taken"
+misunderstanding = "kk:t450-memset-value-range's point is read by rest, one value or none, so the run is not run to one end there (KK-WAVE0-S2-MEMSET-VALUE); the registry's decided default is letter. The edit is at the labelled rule t450-memset-value-letter (kore.k BYTESSLICE). native/controls/c306-bytesslice-t450-memset-value kills it: {} under the default; the ticket under rest"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t450-memset-value-letter]: msDom(L, I, C, V) => h2None'''
+  replace = '''rule [t450-memset-value-letter]: msDom(L, I, C, V) => h2Open(ticketMemsetValue())'''
+
+[[mutation]]
+id = "t445-rest-taken"
+misunderstanding = "kk:t445-bytes2int-empty's point (Bytes2Int of .Bytes) is read by rest, one integer no sentence names, which kore.k does not carry (KK-WAVE0-S2-BYTES2INT-EMPTY); the registry's decided default is zero (kcore/open-points.toml bytes-to-int-empty). The edit is at the labelled rule t445-bytes2int-zero (kore.k BYTESSLICE). native/controls/c302-bytesslice-t445-bytes2int-zero kills it: c(0, 0) under the default; the ticket under rest"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t445-bytes2int-zero]: b2iVal(B, E, G) => hInt(0)'''
+  replace = '''rule [t445-bytes2int-zero]: b2iVal(B, E, G) => hTicket(ticketBytes2IntEmpty())'''
+
+[[mutation]]
+id = "t143-abs-zero-rest-taken"
+misunderstanding = "kk:t143-float-special-operands's point abs-zero is taken at its reading rest: absFloat at a zero is some datum of the operand's format that no sentence names, which kore.k does not carry (KK-WAVE0-S2-FLOAT-UNNAMED), against the registry's decided default (parameter float-abs-zero, default abs-positive-zero). The edit is at the rule t143-abs-positive-zero (kore.k, FLOATSLICE). native/controls/c321-floatslice-t143-abs-zero kills it: under the default abs(0.0) and abs(0.0p24x8) are their formats' positive zeros and the end is a c-term; taken, KK-WAVE0-S2-FLOAT-UNNAMED. The point's other reading, keeps-zero, parts from the default at a negative zero only, which kore.k reads from no literal and carries in no term, so no control kills it yet"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t143-abs-positive-zero]: fAbsBy(true, F) => hPosZero(precisionFloat(F), exponentBitsFloat(F))'''
+  replace = '''rule [t143-abs-positive-zero]: fAbsBy(true, _) => hTicket(ticketFloatUnnamed())'''
+
+[[mutation]]
+id = "float-literal-exponent-unread"
+misunderstanding = "A Float literal's exponent is not read: the value is the mantissa alone, against domains.md:1478-1483 (the mantissa times 10 to the exponent). The edit is at fMant's rule for a mantissa with an integer part (kore.k, FLOATSLICE). native/controls/c320-floatslice-values kills it: 1.5E+3 is 1500 in binary64, written 1500.0p53x11; unread, 1.5p53x11"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''fExp(X) -Int (lengthString(Mn) -Int Pt -Int 1), N, M)'''
+  replace = '''0 -Int (lengthString(Mn) -Int Pt -Int 1), N, M)'''
+
+[[mutation]]
+id = "t442-some-value-taken"
+misunderstanding = "kk:t442-float-nonpositive-format-field's reading some-value is taken: maxValueFloat and Int2Float at a precision or an exponent width not positive have some value, a Float no sentence names, which kore.k does not carry (KK-WAVE0-S2-FLOAT-UNNAMED), against the registry's decided default no-value (parameter float-format-nonpositive-field). The edit is at the rule t442-float-format-nonpositive-field (kore.k, FLOATSLICE, fField). native/controls/c325-floatslice-t442-nonpositive-field kills it: under the default maxv(-1, 11) has no value and the end is {}; taken, unsupported(KK-WAVE0-S2-FLOAT-UNNAMED)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t442-float-format-nonpositive-field]: fField(P, E) => fldNone requires P <=Int 0 orBool E <=Int 0'''
+  replace = '''rule [t442-float-format-nonpositive-field]: fField(P, E) => fldTk(ticketFloatUnnamed()) requires P <=Int 0 orBool E <=Int 0'''
+
+[[mutation]]
+id = "t442-rest-taken"
+misunderstanding = "kk:t442-float-nonpositive-format-field's reading rest is taken (productions and prose-form leave the value as rest does): at a field not positive each interpretation gives maxValueFloat and Int2Float some value or none, so no reading runs to one end and kore.k answers KK-WAVE0-S2-FLOAT-FIELD, against the registry's decided default no-value (parameter float-format-nonpositive-field). The edit is at the rule t442-float-format-nonpositive-field (kore.k, FLOATSLICE, fField). native/controls/c325-floatslice-t442-nonpositive-field kills it: under the default the end is {}; taken, unsupported(KK-WAVE0-S2-FLOAT-FIELD)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t442-float-format-nonpositive-field]: fField(P, E) => fldNone requires P <=Int 0 orBool E <=Int 0'''
+  replace = '''rule [t442-float-format-nonpositive-field]: fField(P, E) => fldTk(ticketFloatField()) requires P <=Int 0 orBool E <=Int 0'''
+
+[[mutation]]
+id = "float-literal-tie-host-read"
+misunderstanding = "A Float literal midway between two data of its format is given a value, one tie rule (fBuild's floor(x + 1/2): the neighbour of larger magnitude) taken as the literal's, against kk:t90-float-literal-forms (3): which value a midway mantissa rounds to is stated by no sentence, and an implementation's tie rule is a convention (HOOK-PLAN rule 2). The edit is at fNum's rule for a tie (kore.k, FLOATSLICE). native/controls/c322-floatslice-literal-tie kills it: abs(9007199254740993.0) answers KK-WAVE0-S2-FLOAT-ROUND as due; taken, a c-term of 2^53 + 2"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fNum(fcTie, _, _, _, _, _) => fSome(ticketFloatRound())'''
+  replace = '''rule fNum(fcTie, Neg, D, X, N, M) => fVal(fBuild(Neg, D, X, N, M))'''
+
+[[mutation]]
+id = "float-literal-range-host-read"
+misunderstanding = "A Float literal past its format's range is built on the host as if in range (above the largest value the scaling overflows to an infinity), one implementation's reading taken as the literal's value, against kk:t90-float-literal-forms (3): what a magnitude past the range rounds to is stated by no sentence, and the implementations part there. The edit is at fNum's rule for a magnitude past the range (kore.k, FLOATSLICE). native/controls/c324-floatslice-literal-range kills it: abs(1.0e39f) answers KK-WAVE0-S2-FLOAT-RANGE as due; taken, the host's infinity, which kore.k writes in no term (KK-WAVE0-S2-FLOAT-INFINITY)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fNum(fcRange, _, _, _, _, _) => fSome(ticketFloatRange())'''
+  replace = '''rule fNum(fcRange, Neg, D, X, N, M) => fVal(fBuild(Neg, D, X, N, M))'''
+
+[[mutation]]
+id = "float-int2float-inexact-host-read"
+misunderstanding = "Int2Float at an integer that is no datum of the format is handed to the host, whose rounding (nearest-even) is taken as the value, against kk:t142-float-inexact-rounding: no sentence names a direction of rounding (readings down, up, rest). The edit is at fI2fBy's rule for an integer that is no datum (kore.k, FLOATSLICE). native/controls/c327-floatslice-t142-int2float-inexact kills it: i2f(16777217, 24, 8) answers KK-WAVE0-S2-FLOAT-INEXACT as due; taken, the c-term of the host's 2^24"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fI2fBy(C, _, _, _) => hTicket(ticketFloatInexact()) requires C =/=K fcExact'''
+  replace = '''rule fI2fBy(C, I, P, E) => hFloat(Int2Float(I, P, E)) requires C =/=K fcExact'''
+
+[[mutation]]
 id = "t440-unconstrained-taken"
 misunderstanding = "kk:t440-hookless-token-dv's reading unconstrained is taken: hasDomainValues{}() at a sort with no hook{}() adds no sentence, so a \\dv of such a sort is stated neither one element nor apart from another of a different decoded string (against the registry's decided default, parameter hookless-token-literal, default distinct-elements). The edit clears both flags of the choice rule t440-distinct-elements (kore.k, TOKENSLICE). native/controls/c360-tokslice-hookless-value kills it: under the default go => c(\\dv{K}(\"k1\"), \\dv{K}(\"\\x6b2\")) ends c(k1, k2); taken, the final's one value is not stated, KK-WAVE0-L3-UNSTATED. c361-tokslice-hookless-apart and c362-tokslice-token-hooks kill it too (whether k1 and k2 are one element, KK-WAVE0-L3-UNSTATED; the token hooks' arguments, KK-WAVE0-S2-HOOK-LIT)"
   [[mutation.edit]]
@@ -1362,8 +1491,8 @@ misunderstanding = "kk:t451-collection-member-order's reading rest is taken at (
     => evStop(unsupported(ticketHook()))'''
 
 [[mutation]]
-id = "t451-choice-greatest-taken"
-misunderstanding = "kk:t451-collection-member-order's value-order is read with choice giving the greatest member under the order, greatest-first's statement carried from integers to every member (against the registry's decided default value-order: the least member). The edits are at choicePick's rules for a next member less and greater than the one held (kore.k section 12b): the greater is taken in place of the less. native/controls/c423-nd-t451-choice-written-order kills it (choice of k(2), k(1) is k(1) under the default; taken, k(2)), and so do c422-nd-t451-choice-numerals (k(9)) and c424-nd-t451-map-choice (k(2))"
+id = "nd-choice-greatest-in-kore-order"
+misunderstanding = "A probe, no reading: choice at a Set or Map of two or more members gives the greatest member under the order kore.k names (../SCHEMA.md 2.3's order of patterns on named values, k(10) before k(9) and k(1) before k(2)), against the registry's decided default value-order of kk:t451-collection-member-order, the least member under that order. It is not t451's reading greatest-first, which speaks of a collection of integers and their numeric order and leaves other members as rest leaves them: the controls choose among constructor terms k(n), whose order here is that of their arguments' strings, not of integers, and integer members, which reach choice under an injection, are not read yet. The edits are at choicePick's rules for a next member less and greater than the one held (kore.k section 12b): the greater is taken in place of the less. native/controls/c423-nd-t451-choice-written-order kills it (choice of k(2), k(1) is k(1) under the default; taken, k(2)), and so do c422-nd-t451-choice-numerals (k(9)) and c424-nd-t451-map-choice (k(2))"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule choicePick(_, N:KorePattern, Ms, ordLt) => choiceFold(N, Ms)'''

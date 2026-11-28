@@ -44,19 +44,31 @@ fn definition(extra: &str) -> BackendDefinition {
     BackendDefinition::internalize(&parse_definition(&source(extra)).unwrap(), "MAIN").unwrap()
 }
 
+/// A builtin name is a scalar carrier by its hook only (kk:t405-hook-attribute D): with the hook
+/// removed from `SortBool` or `SortInt` (and nothing else changed) `bit` is not admitted, as with
+/// the sort renamed; with every hook in place it is.
 #[test]
-fn unhooked_builtin_names_keep_their_carriers_and_renamed_sorts_stay_outside_scalar_admission() {
+fn builtin_names_are_carriers_by_their_hooks_and_renamed_sorts_stay_outside_scalar_admission() {
+    let d = definition(&bit_rows());
+    assert!(
+        Catalog::new(&d)
+            .admit(&term(&d, "bit{}(B:SortBool{})"))
+            .unwrap()
+            .is_ok()
+    );
     for (sort, hook) in [("SortBool", "BOOL.Bool"), ("SortInt", "INT.Int")] {
         let text = source(&bit_rows()).replace(
             &format!("hooked-sort {sort}{{}} [hook{{}}(\"{hook}\"), hasDomainValues{{}}()]"),
             &format!("sort {sort}{{}} [hasDomainValues{{}}()]"),
         );
+        assert_ne!(text, source(&bit_rows()), "{sort}");
         let d = BackendDefinition::internalize(&parse_definition(&text).unwrap(), "MAIN").unwrap();
-        assert!(
+        assert_eq!(
             Catalog::new(&d)
                 .admit(&term(&d, "bit{}(B:SortBool{})"))
-                .unwrap()
-                .is_ok()
+                .unwrap(),
+            Err(Rejected::Unsupported),
+            "{sort}"
         );
     }
     for (old, new, call) in [

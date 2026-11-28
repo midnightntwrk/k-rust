@@ -179,8 +179,45 @@ reading = "kk:t493-injective-attribute-alone#unique-output"
 labels = ["KORE-NATIVE.t493-one-value", "KORE-NATIVE.t493-one-way"]
 
 # KD-DECIDE4's rows, t214's and t13's choice rules.
-# kk:t447-replaceat-memset-negative-start and kk:t448-replaceat-empty-off-range have no row: kore.k
-# reads no BYTES hook, so no rule of it computes their defaults (README.md, "The decided defaults").
+# kk:t447-replaceat-memset-negative-start has its row below (BYTESSLICE). kk:t448-replaceat-empty-off-range
+# has none: its decided default is rest, one value or none, which kore.k does not carry, so no labelled
+# rule computes it and kore.k answers the point's ticket KK-WAVE0-S2-REPLACEAT-EMPTY (replAtDom).
+
+# BYTESSLICE (kore.k, "BYTESSLICE: BYTES values and hooks"), replAtDom, msDom and b2iVal.
+# t178: alternatives letter, t178-letter-taken; rest, t178-rest-taken (c303).
+[[default]]
+entry = "kk:t178-replaceat-end-bound"
+parameter = "replaceat-end-bound"
+reading = "kk:t178-replaceat-end-bound#description"
+labels = ["KORE-NATIVE.t178-replaceat-end-bound"]
+
+# t179: alternative rest, t179-rest-taken (c304).
+[[default]]
+entry = "kk:t179-memset-bounds"
+parameter = "memset-bounds"
+reading = "kk:t179-memset-bounds#no-value"
+labels = ["KORE-NATIVE.t179-memset-bounds"]
+
+# t447: alternative rest, t447-rest-taken (c305).
+[[default]]
+entry = "kk:t447-replaceat-memset-negative-start"
+parameter = "bytes-negative-start"
+reading = "kk:t447-replaceat-memset-negative-start#no-value"
+labels = ["KORE-NATIVE.t447-replaceat-negative-start", "KORE-NATIVE.t447-memset-negative-start"]
+
+# t450: alternatives description, t450-description-taken; rest, t450-rest-taken (c306).
+[[default]]
+entry = "kk:t450-memset-value-range"
+parameter = "memset-value-range"
+reading = "kk:t450-memset-value-range#letter"
+labels = ["KORE-NATIVE.t450-memset-value-letter"]
+
+# t445: alternative rest, t445-rest-taken (c302).
+[[default]]
+entry = "kk:t445-bytes2int-empty"
+parameter = "bytes-to-int-empty"
+reading = "kk:t445-bytes2int-empty#zero"
+labels = ["KORE-NATIVE.t445-bytes2int-zero"]
 
 # kore.k, valued's choice nonExecInOrder. Alternative outside-order: t214-outside-order-taken
 # (c16-t214-nonexec).
@@ -254,6 +291,36 @@ parameter = "list-off-range"
 reading = "kk:t356-list-off-range#no-value"
 labels = ["KORE-NATIVE.t356-list-get-off-range", "KORE-NATIVE.t356-list-update-off-range", "KORE-NATIVE.t356-list-update-from-back"]
 
+# FLOATSLICE, increment 1: absFloat at a zero is the positive zero of its format (kore.k, FLOATSLICE,
+# fAbs). Control: native/controls/c321-floatslice-t143-abs-zero.
+[[default]]
+entry = "kk:t143-float-special-operands"
+parameter = "float-abs-zero"
+point = "abs-zero"
+reading = "kk:t143-float-special-operands/abs-zero#abs-positive-zero"
+labels = ["KORE-NATIVE.t143-abs-positive-zero"]
+
+# FLOATSLICE, increment 1: --Float at a zero other than binary64's positive zero is the zero of the
+# other sign (kore.k, FLOATSLICE, fNeg). No control reaches a value through it yet: its value at a
+# positive zero is a negative zero, which kore.k writes in no term (KK-WAVE0-S2-FLOAT-NEG-ZERO).
+[[default]]
+entry = "kk:t143-float-special-operands"
+parameter = "float-neg-zero"
+point = "neg-zero"
+reading = "kk:t143-float-special-operands/neg-zero#neg-flip-zero"
+labels = ["KORE-NATIVE.t143-neg-flip-zero"]
+
+# FLOATSLICE, increment 2 (kore.k, FLOATSLICE, fField): maxValueFloat and Int2Float at a precision or
+# an exponent width not positive have no value. Alternatives: some-value, t442-some-value-taken; rest
+# (and productions and prose-form, each "as rest leaves it"), t442-rest-taken; both killed by
+# native/controls/c325-floatslice-t442-nonpositive-field. minValueFloat and roundFloat, the point's
+# other sites, are not read yet.
+[[default]]
+entry = "kk:t442-float-nonpositive-format-field"
+parameter = "float-format-nonpositive-field"
+reading = "kk:t442-float-nonpositive-format-field#no-value"
+labels = ["KORE-NATIVE.t442-float-format-nonpositive-field"]
+
 # TOKENSLICE (kore.k, last section; HOOK-PLAN.md 6.1 (b), the token rows): litOf at a sort declared
 # with hasDomainValues{}() and no hook{}(), its \dv one element and apart from one of another decoded
 # string. Alternatives: unconstrained, t440-unconstrained-taken (c360-tokslice-hookless-value,
@@ -280,13 +347,72 @@ labels = ["KORE-NATIVE.t206-choice-empty-no-value"]
 # members give the least member (key) under the total order on KItem kore.k names, ../SCHEMA.md
 # 2.3's order of patterns (patOrder, section 13) on named values (\dv literals of Int, Bool and
 # String, constructor terms of named values at an unhooked sort); a member that is no named value
-# answers KK-NDHOOKS-CHOICE-UNNAMED. Alternatives: rest, t451-rest-taken (c422, c423, c424); the
-# greatest member under the same order, t451-choice-greatest-taken (c422, c423, c424). least-first
-# and greatest-first fix integer members only, which reach choice under an injection, not read yet;
-# values-per-key and values-once bear on MAP.values alone, not read yet (increment 2). Set2List,
-# keys_list and values are not computed yet, so this row's labels cover choice only.
+# answers KK-NDHOOKS-CHOICE-UNNAMED. Alternatives: rest, t451-rest-taken (c422, c423, c424); and a
+# probe, no reading: the greatest member under the same order, nd-choice-greatest-in-kore-order (c422,
+# c423, c424). least-first and greatest-first fix integer members only, which reach choice under an
+# injection, not read yet. t451's readings are value-order, least-first, greatest-first and rest;
+# Set2List, keys_list and values are not computed yet (increment 2), so this row's labels cover
+# choice only.
 [[default]]
 entry = "kk:t451-collection-member-order"
 parameter = "collection-member-order"
 reading = "kk:t451-collection-member-order#value-order"
 labels = ["KORE-NATIVE.t451-choice-value-order"]
+
+# KDSTRLAG's STRING search points (kore.k section 11, STRSLICE), each answered by one labelled rule
+# that every hook meeting the point shares. The controls are read in each control's end argument.
+
+# rfindDir: rfindString and rfindChar at an index I >= 0 give the last occurrence at a position at
+# most I. Alternative at-or-after: t245-direction-at-or-after-taken (c260-strslice-t245-rfind-direction,
+# c263-strslice-t172-rfind-past, c270-strslice-t172-rfindchar-past, c275-strslice-t245-rfindchar-length,
+# each {c(-1)} taken). Controls that meet the rule:
+#   c260: rfnd("abab", "ab", 3), 2;
+#   c263: rfnd("abc", "c", 5), past the length, 2;
+#   c270: rfch("ab", "b", 3), past the length, 1;
+#   c275: rfch("ab", "b", 2), at the length, 1;
+#   c274: rfnd("abc", "d", 3), -1, and c261-strslice-search-values: three values both directions
+#         give (the last occurrence at the index, or none), which kill nothing.
+[[default]]
+entry = "kk:t245-rfind-direction"
+parameter = "rfind-direction"
+point = "direction"
+reading = "kk:t245-rfind-direction/direction#at-or-before"
+labels = ["KORE-NATIVE.t245-direction-at-or-before"]
+
+# searchAtLength: whether the empty string occurs at index n, n the length, one choice for
+# findString(S, "", n) and rfindString(S, "", I) at I >= n (findAtLength, rfindAtLength), decided
+# rest: each application stays a residual. The entry writes no [[reading]] of the point; its
+# alternatives are the registry row's departing columns, each one edit of the rule:
+# occurs-at-length, t245-length-occurs-at-length-taken; not-at-length,
+# t245-length-not-at-length-taken; un-rebased-offset, t245-length-un-rebased-offset-taken. Control:
+# c279-strslice-search-at-length, fnd("ab", "", 2) and rfnd("ab", "", 5), the two residuals, which
+# kills all three. c274 and c275 stand at the length with a needle not empty, where the point is
+# not met.
+[[default]]
+entry = "kk:t245-rfind-direction"
+parameter = "search-at-length"
+point = "length"
+reading = "kk:t245-rfind-direction/length#rest"
+labels = ["KORE-NATIVE.t245-search-at-length-rest"]
+
+# rfindBelowZero: rfindString and rfindChar at I < 0, decided rest (the registry row departs from the
+# text's -1 under at-or-before), the application staying a residual. Alternatives: the readings
+# bound-at-or-before (-1; the edit of the text column's mutant, t494-below-zero-below-zero-not-found-taken)
+# and bound-at-or-after, t494-below-zero-bound-at-or-after-taken (the last occurrence in S); the
+# LLVM column, t494-below-zero-below-zero-no-value-taken. Controls, each killing all three:
+#   c269-strslice-rfind-neg:     rfnd("ab", "b", -1), the residual;
+#   c271-strslice-rfindchar-neg: rfch("ab", "b", -1), the residual.
+[[default]]
+entry = "kk:t494-rfind-out-of-range"
+parameter = "rfind-below-zero"
+point = "below-zero"
+reading = "kk:t494-rfind-out-of-range/below-zero#rest"
+labels = ["KORE-NATIVE.t494-below-zero-rest"]
+
+# find-negative-index has no row yet. Its rule is KORE-NATIVE.t184-find-negative-rest (findDom, and
+# findChar through findCharDom, at I < 0, decided rest: the application stays a residual); its
+# alternatives are the registry row's departing columns, from-start (t184-from-start-taken) and
+# no-value (t184-no-value-taken), both killed by c268-strslice-findchar-neg (fch("ab", "b", -1), the
+# residual). kk:t184-find-negative-index is settled and carries no [default], the registry row
+# deciding it by a departure, and tools/check.py's row check requires the entry's [default]: the row
+# waits until that check admits a settled departure, as open_point_faults does.
