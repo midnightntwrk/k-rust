@@ -27,19 +27,11 @@ argument = "At kore.k. kompile writes the functional axiom of the anywhere produ
 
 [[equivalent]]
 reading = "kk:t125-req-or#evaluates-to-true"
-argument = "The written axiom decides the point: kompile writes the requires as \\equals(\\and(\\or(X >Int 0, X <Int -5), _Gen0), true) with _Gen0 a free Bool variable, and that sentence states can-evaluate-to-true (t125 [ruling.kore]). kore.k reads the written axiom, the same under both readings, so no reading changes what it reads. K's text does not settle the point: user_manual.md:1154-1157 does not say what a requires of two values evaluates to (t125 [ruling] reason)."
-
-[[equivalent]]
-reading = "kk:t125-req-or#can-evaluate-to-true"
-argument = "As evaluates-to-true: the written axiom with its free Bool variable _Gen0 decides the point (t125 [ruling.kore]), kore.k reads that axiom under both readings, and K's text leaves the point open (t125 [ruling] reason)."
+argument = "The written axiom decides the point: kompile writes the requires as \\equals(\\and(\\or(X >Int 0, X <Int -5), _Gen0), true) with _Gen0 a free Bool variable, and that sentence states can-evaluate-to-true (t125 [ruling.kore]). kore.k reads the written axiom, the same under both readings, so no reading changes what it reads. K's text does not settle the point: user_manual.md:1154-1157 does not say what a requires of two values evaluates to (t125 [ruling] reason). can-evaluate-to-true, the point's default (row requires-of-several-values-or), takes the class from its point and has no row."
 
 [[equivalent]]
 reading = "kk:t307-req-predicate-at-bool#evaluates-to-true"
-argument = "The written axioms decide the point: each rule of priority 50 is written \\rewrites(\\and(L, \\equals(phi, true)), R) with no free Bool variable beside phi, which denotes nothing or both Booleans, so each states nothing, the reading evaluates-to-true (t307 [ruling.kore]). kore.k reads those axioms under both readings, so no reading changes what it reads. K's text does not settle the point: it is kk:t125-req-or's, which user_manual.md:1154-1157 leaves open (t307 [ruling] reason)."
-
-[[equivalent]]
-reading = "kk:t307-req-predicate-at-bool#can-evaluate-to-true"
-argument = "As evaluates-to-true: the written axioms, with no free Bool variable, decide the point (t307 [ruling.kore]), kore.k reads them under both readings, and K's text leaves the point open (t307 [ruling] reason)."
+argument = "The written axioms decide the point: each rule of priority 50 is written \\rewrites(\\and(L, \\equals(phi, true)), R) with no free Bool variable beside phi, which denotes nothing or both Booleans, so each states nothing, the reading evaluates-to-true (t307 [ruling.kore]). kore.k reads those axioms under both readings, so no reading changes what it reads. K's text does not settle the point: it is kk:t125-req-or's, which user_manual.md:1154-1157 leaves open (t307 [ruling] reason). can-evaluate-to-true, the point's default (row requires-predicate-at-bool), takes the class from its point and has no row."
 
 [[equivalent]]
 reading = "kk:c42-total-no-equation#value-true"
@@ -54,9 +46,5 @@ reading = "kk:c42-total-no-equation#rest"
 argument = "As value-true: the theory itself, recorded as a reading by the case schema's limit (c42 [ruling] reason (4)); no reading of c42 changes what kore.k reads ([ruling.kore], open on t397 and t439 alone)."
 
 [[equivalent]]
-reading = "kk:t104-kseq-attributes#free-sequences"
-argument = "No reading of the point adds a sentence to the written theory: every text declares kseq and dotk with constructor{}(), functional{}() and injective{}() and no sentence states the free-sequence laws, so what the written KORE carries of them is kk:t396-ctor-attribute-alone's and kk:t397-functional-attribute-alone's points (t104 [ruling.kore]; c08 [ruling.kore] cites its fourth and fifth bullets). kore.k reads the same text under both readings, so no reading changes what it reads. K's text does not determine the point (t104, reading stated-laws-only)."
-
-[[equivalent]]
 reading = "kk:t104-kseq-attributes#stated-laws-only"
-argument = "As free-sequences: neither reading adds a sentence to the written KORE, whose attributes of kseq and dotk are t396's and t397's points (t104 [ruling.kore]), so kore.k reads the same text under both."
+argument = "No reading of the point adds a sentence to the written theory: every text declares kseq and dotk with constructor{}(), functional{}() and injective{}() and no sentence states the free-sequence laws, so what the written KORE carries of them is kk:t396-ctor-attribute-alone's and kk:t397-functional-attribute-alone's points (t104 [ruling.kore]; c08 [ruling.kore] cites its fourth and fifth bullets). kore.k reads the same text under both readings, so no reading changes what it reads. K's text does not determine the point (t104, reading stated-laws-only). free-sequences, the point's default (row k-sequence-freeness), takes the class from its point and has no row."

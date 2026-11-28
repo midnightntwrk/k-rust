@@ -759,10 +759,6 @@ entry = "t442-float-nonpositive-format-field"
 hooks = ["FLOAT.round", "FLOAT.int2float", "FLOAT.maxValue", "FLOAT.minValue"]
 
 [[hookValue]]
-entry = "t147-float-defined-ops"
-hooks = ["FLOAT.root"]
-
-[[hookValue]]
 entry = "t447-replaceat-memset-negative-start"
 hooks = ["BYTES.replaceAt", "BYTES.memset"]
 
@@ -805,3 +801,59 @@ hooks = ["LIST.range", "LIST.get", "LIST.update", "LIST.make", "LIST.updateAll",
 [[hookValue]]
 entry = "t476-substitution-capture-aware"
 hooks = ["SUBSTITUTION.substOne", "SUBSTITUTION.substMany"]
+
+[[hookValue]]
+entry = "t172-find-out-of-range"
+hooks = ["STRING.find"]
+
+[[hookValue]]
+entry = "t184-find-negative-index"
+hooks = ["STRING.find"]
+
+[[hookValue]]
+entry = "t359-rangemap-remove-absent"
+hooks = ["RANGEMAP.removeRng", "RANGEMAP.removeAll"]
+
+[[hookValue]]
+entry = "t467-rangemap-inclusion"
+hooks = ["RANGEMAP.inclusion"]
+
+[[hookValue]]
+entry = "t470-string2float-off-syntax"
+hooks = ["STRING.string2float"]
+
+[[hookValue]]
+entry = "t473-mint-bytes-conversion"
+hooks = ["MINT.MInt2bytes", "MINT.bytes2MInt"]
+
+[[hookValue]]
+entry = "t474-stringbuffer-modules"
+hooks = ["BUFFER.StringBuffer", "BUFFER.empty", "BUFFER.concat", "BUFFER.toString"]
+
+[[hookValue]]
+entry = "t475-json-string-conversions"
+hooks = ["JSON.json2string", "JSON.string2json"]
+
+[[hookValue]]
+entry = "t477-bytes2hex-letter-case"
+hooks = ["BYTES.bytes2hex"]
+
+[[hookValue]]
+entry = "t496-mint-bitwidth"
+hooks = ["MINT.bitwidth"]
+
+[[hookValue]]
+entry = "t497-mint-bitwise"
+hooks = ["MINT.not", "MINT.and", "MINT.xor", "MINT.or"]
+
+[[hookValue]]
+entry = "t498-mint-comparisons"
+hooks = ["MINT.slt", "MINT.ult", "MINT.sle", "MINT.ule", "MINT.sgt", "MINT.ugt", "MINT.sge", "MINT.uge", "MINT.eq", "MINT.ne"]
+
+[[hookValue]]
+entry = "t499-mint-result-outside-width"
+hooks = ["MINT.add", "MINT.sub", "MINT.mul", "MINT.neg", "MINT.shl"]
+
+[[hookValue]]
+entry = "t500-mint-right-shifts"
+hooks = ["MINT.ashr", "MINT.lshr"]

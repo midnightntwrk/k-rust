@@ -1,0 +1,109 @@
+id = "t497-mint-bitwise"
+kind = "text"
+family = "integers"
+subject = "The bitwise operations of MINT, ~MInt, &MInt, xorMInt and |MInt (MINT.not, MINT.and, MINT.xor, MINT.or, all total, at every width): what K's text states of their values, and what it states of an MInt's bits and of its signed and unsigned readings."
+rests_on = ["kk:t296-total-silent-hook", "kk:t454-sort-parametric-hook-signature", "kk:t140-float-ieee-references"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:3000-3021 (K 7.1.337)", quote = '''syntax {Width} MInt{Width} ::= "~MInt" MInt{Width} [function, total, hook(MINT.not), smt-hook(bvnot)] ... MInt{Width} "&MInt" MInt{Width} [function, total, hook(MINT.and), smt-hook(bvand)] ... MInt{Width} "xorMInt" MInt{Width} [function, total, hook(MINT.xor), smt-hook(bvxor)] ... MInt{Width} "|MInt" MInt{Width} [function, total, hook(MINT.or), smt-hook(bvor)]''' }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["MINT.not", "MINT.and", "MINT.xor", "MINT.or"]
+statement = "A machine integer m of MInt{N} is N bits, bit 0 the least significant; its unsigned reading is u(m), the sum of bit k times 2^k over k < N, and its signed reading, in 2's complement, is s(m) = u(m) - 2^N where bit N-1 is 1 and u(m) where it is 0. ~MInt m is the machine integer of MInt{N} whose bit k is 1 minus bit k of m at every k < N: u(~MInt m) = 2^N - 1 - u(m) and s(~MInt m) = -s(m) - 1. m &MInt n, m xorMInt n and m |MInt n, for m and n of MInt{N}, are the machine integers of MInt{N} whose bit k is the and, the exclusive or and the inclusive or of bit k of m and bit k of n, at every k < N. All four have a value at every argument, at every width, and no signed or unsigned reading enters any of them."
+points = [
+  { at = "~MInt 0p8", value = "the machine integer of eight 1 bits: unsigned reading 255, signed reading -1" },
+  { at = "~MInt 5p8", value = "the machine integer of 8 bits 11111010: unsigned reading 250, signed reading -6" },
+  { at = "~MInt 0p64", value = "the machine integer of sixty-four 1 bits: unsigned reading 18446744073709551615, signed reading -1" },
+  { at = "5p8 &MInt 3p8, 5p8 xorMInt 3p8, 5p8 |MInt 3p8", value = "1p8, 6p8, 7p8" },
+  { at = "(~MInt 0p8) &MInt 5p8, (~MInt 0p8) xorMInt 5p8, (~MInt 0p8) |MInt 5p8", value = "5p8; the machine integer ~MInt 5p8 (unsigned 250, signed -6); the machine integer ~MInt 0p8 (unsigned 255, signed -1)" },
+]
+reason = '''
+A bare line number is a line of domains.md.
+What an MInt is.
+(1) MInt is an implementation of "arbitrarily large fixed-precision binary integers" (2872-2873), "machine integers of arbitrary bit width represented in 2's complement" (2886-2887), its sort parametric in the width, which a literal's suffix pN writes (2878-2882). An MInt "does not have a sign": operators interpret its value either as a signed or as an unsigned integer (2911-2915). So a value of MInt{N} is a binary integer of N bits, of fixed precision N, and its two readings are the two of a binary representation of N bits: unsigned, the binary numeral u(m), the sum of bit k times 2^k over k < N; and signed, the 2's complement value the comment names, which is u(m) less 2^N where the top bit, N-1, is 1. Each reading is one-to-one from the N bits, so two values that differ in some bit differ under both readings, and two with the same bits are one value.
+(2) The literals used here. A literal writes a width N by its suffix and an integer v by its digits, and is the "Machine integer of bit width and value" (2878-2882, 2890-2891). Where 0 <= v < 2^(N-1), the signed and the unsigned reading of one machine integer of N bits both give v, so the literal is that machine integer under any account of which reading "value" means; its bits are v's binary digits, the top bit 0. 0p8, 3p8, 5p8, 6p8, 7p8 and 0p64 are such literals. This is restated from K's text, as kk:t473-mint-bytes-conversion (6) restates it, so that this settled entry rests on no unsettled entry.
+What the operations are.
+(3) The sentences. "Compute the bitwise complement `~MInt` of an `MInt`", "Compute the bitwise and `&MInt` of two `MInt`s", "Compute the bitwise xor `xorMInt` of two `MInt`s", "Compute the bitwise inclusive or `|MInt` of two `MInt`s" (2977, 2995-2997). The declarations carry the hooks MINT.not, MINT.and, MINT.xor and MINT.or, function and total, at {Width}, the operands and the result of one sort MInt{Width} (3000, 3017, 3019, 3021): exactly one value at every argument (user_manual.md:546-551; kk:t296-total-silent-hook (1)), at every width (kk:t454-sort-parametric-hook-signature).
+(4) Bitwise. A bitwise operation acts on each bit of its operands' representation by itself: the complement replaces bit k by 1 minus bit k, and the and, the exclusive or and the inclusive or of two operands give at bit k the and, the exclusive or and the inclusive or of their bits k. The representation is (1)'s, N bits, and the result is of the operands' sort, N bits as well, so each operation gives one N-bit value, and by (1) one machine integer of MInt{N}. Its unsigned and signed readings follow from its bits: u(~MInt m) = (2^N - 1) - u(m), since the bits of m and of its complement sum to N 1 bits; and s(~MInt m) = -s(m) - 1, since the top bit flips too (s = u - 2^N b, b the top bit: (2^N - 1 - u) - 2^N (1 - b) = -1 - (u - 2^N b)).
+(5) No reading enters. The sentences of the four name no interpretation, where the list names one for the operations it means to read signed or unsigned (/sMInt, /uMInt, ^MInt, the shifts' second operand; 2979-2994); and none is needed, since a bitwise operation reads bits and not a reading of them. Unlike INT's twos-complement bitwise operations, which have no width (kk:t452-int-bitwise-twos-complement (7)), here the width is the sort's, written in the literal and in the sort parameter (2878-2882), and the operands share it.
+(6) The points. 0p8 is 8 zero bits, so ~MInt 0p8 is 8 one bits, unsigned 255 and signed 255 - 256 = -1; 0p64 likewise gives 64 one bits, unsigned 2^64 - 1 = 18446744073709551615, signed -1. 5p8 is 00000101, so ~MInt 5p8 is 11111010, unsigned 250, signed -6. 5p8 (101) and 3p8 (011): and 001, xor 110, or 111, the literals 1p8, 6p8 and 7p8 by (2). Against 8 one bits, and with 5p8 gives 5p8, xor gives the complement of 5p8, and or gives 8 one bits.
+(7) Sentences checked against the ruling, none of which states another value: the smt-hook attributes bvnot, bvand, bvxor and bvor (3000, 3017, 3019, 3021), which give the term a query encodes the production by and state nothing of its value (kk:t140-float-ieee-references (6)); the priorities and left associativity among the productions (3000-3021), which are of parsing.
+(8) A KORE text. Which KORE sort writes a width no sentence of K's text says (kk:t454-sort-parametric-hook-signature [ruling.kore] (4)), so this entry states the operations at the K sorts MInt{N} and has no [ruling.kore].
+(9) Coverage. Read: domains.md 2869-3073 (MINT whole) and 1227-1276 (INT's bitwise operations, for (5)).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2977 (K 7.1.337)"
+quote = "* Compute the bitwise complement `~MInt` of an `MInt`."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2995-2997 (K 7.1.337)"
+quote = '''* Compute the bitwise and `&MInt` of two `MInt`s.
+* Compute the bitwise xor `xorMInt` of two `MInt`s.
+* Compute the bitwise inclusive or `|MInt` of two `MInt`s.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:3000 (K 7.1.337)"
+quote = 'syntax {Width} MInt{Width} ::= "~MInt" MInt{Width} [function, total, hook(MINT.not), smt-hook(bvnot)]'
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:3017-3021 (K 7.1.337)"
+quote = '''MInt{Width} "&MInt" MInt{Width} [function, total, hook(MINT.and), smt-hook(bvand)]
+                               > left:
+                                 MInt{Width} "xorMInt" MInt{Width} [function, total, hook(MINT.xor), smt-hook(bvxor)]
+                               > left:
+                                 MInt{Width} "|MInt" MInt{Width} [function, total, hook(MINT.or), smt-hook(bvor)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2872-2876 (K 7.1.337)"
+quote = '''Provided here is an implementation of arbitrarily large fixed-precision binary
+integers in K. This type is hooked to an implementation of integers provided
+by the backend, and in particular makes use of native machine integers for
+certain sizes of integer.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2886-2888 (K 7.1.337)"
+quote = '''/*@\section{Description} The MInt implements machine integers of arbitrary
+   * bit width represented in 2's complement. */
+  syntax {Width} MInt{Width} [hook(MINT.MInt)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2878-2882 (K 7.1.337)"
+quote = '''The syntax of machine integers in K is the same as arbitrary-precision integers
+(i.e., an optional sign followed by a sequence of digits) except that machine
+integers always end in a suffix `pN` where `N` is an integer indicating the
+width in bits of the integer. The `MInt` sort is parametric, and this is
+reflected in the literals. For example, the sort of `0p8` is `MInt{8}`.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2890-2891 (K 7.1.337)"
+quote = '''/*@ Machine integer of bit width and value. */
+  syntax {Width} MInt{Width} ::= r"[\\+\\-]?[0-9]+[pP][0-9]+" [token, prec(2), hook(MINT.literal)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2911-2915 (K 7.1.337)"
+quote = '''You can convert from an `MInt` to an `Int` using the `MInt2Signed` and
+`MInt2Unsigned` functions. an `MInt` does not have a sign; its sign is instead
+reflected in how operators interpret its value either as a signed integer or as
+an unsigned integer.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-551 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments. It can be added to a production with the `function` attribute to indicate to the symbolic reasoning engine that a given symbol is a *total function*, that is it has *exactly* one return value for every possible input."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2387-2389 (K 7.1.337)"
+quote = "`smt-hook(...)` allows you to specify a term in SMTLIB2 format which should be used to encode that production, and assumes that all symbols appearing in the term are already declared by the SMT solver."

@@ -69,7 +69,7 @@ impl Compiled {
             &self.artifacts.configuration_variables,
         );
         assembler.program(&Sort::new(sort), program).unwrap();
-        assembler.finish().unwrap()
+        assembler.finish().unwrap().pattern
     }
 
     /// D: the compiled `definition.kore`.

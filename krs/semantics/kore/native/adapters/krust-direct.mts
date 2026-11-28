@@ -2,13 +2,20 @@
 // KORE text read by krust's own KORE parser and backend, with no kore.k in between, and its answer
 // written in kore.k's vocabulary so that kink compares it with every other leg.
 //
-//   bun adapters/krust-direct.mts      (kink runs it in native/, one request on stdin)
+//   bun adapters/krust-direct.mts MODE      (kink runs it in native/, one request on stdin)
+//
+// MODE is krust's reading mode, `default` or `strict`, the one argument, which the FLOW.toml row
+// states in its `command` (kink's manifest has no key for it; where an answer is cached, kink keys
+// it by the command too, so the two modes' answers are never confused). In `default` mode a
+// step at a decided open point (a registry parameter with a default or a policy) takes the
+// decided reading and records it; at an undecided one it stops as strict mode stops everywhere.
+// No argument, or another word, is a malformed command: exit 2, with no answer.
 //
 // kink-implementation/6, `given = "inputs"`: the request's `inputs` are DEF (the KORE text), PGM
 // (the start pattern) and MODULE (the name of the module whose theory is read), each
 // `{"$text": ..}`. The adapter hands the three texts to the binding's krustDirectAnswerNative
 // (crates/k-rust-napi/src/direct_answer.rs, over k_rust::direct_answer): krust parses the text,
-// checks its validity, loads the module, and runs a strict `final` search from the start, bounded
+// checks its validity, loads the module, and runs a `final` search in MODE from the start, bounded
 // at DEPTH steps of a path and BREADTH states of its frontier, with the backend's default solver
 // budget (Z3 resource units, never the clock): every budget is counted in steps or states, so a
 // run that spends one answers `exhausted` the same way on every host.
@@ -19,8 +26,9 @@
 //   refused(Id)          {"end": "rejected", "refused": {"end": "answerRefused", "reason": Id}},
 //                        Id the catalogue entry that rules the text invalid;
 //   unsupported(T)       {"end": "rejected", "refused": {"end": "answerUnsupported", "reason": T}},
-//                        T a ticket: a refusal of krust's that no entry rules, a strict stop
-//                        (krust answers no open(S) yet), or a mark the run carries;
+//                        T a ticket: a refusal of krust's that no entry rules, a stop at an
+//                        open point MODE takes no reading of (krust answers no open(S) yet), or
+//                        a mark the run carries;
 //   exhausted            {"end": "exhausted", "reason": ..}, krust's depth or breadth budget spent.
 // A refused or unsupported answer carries krust's diagnostic as `message`, which kink never
 // compares. Each reason is the K String token the binding builds, as K text.
@@ -28,8 +36,9 @@
 // Readings (kink-implementation/6; k-rust-a8's ruling: every answer carries `readings`, beside
 // `end`, `cells` and `refused`, never inside the answer cell): the full ids
 // (`kk:t<n>-<name>#<reading>`) of the readings of open parameters the run used, sorted, each once,
-// as krust's record gives them (k_rust::direct_answer::reading_ids). A strict run uses none, so
-// the list is empty here, and `unavailable`, where nothing ran, states `[]`. A record from the
+// as krust's record gives them (k_rust::direct_answer::reading_ids). A strict run uses none (the
+// binding refuses a strict record that lists one), so its list is empty; a default run lists the
+// decided readings it took. `unavailable`, where nothing ran, states `[]`. A record from the
 // binding without the list is refused (exit 1).
 //
 // A request of another protocol, /5 among them, is refused as reference-k-kore-k.mts refuses one:
@@ -41,8 +50,9 @@
 //
 // Not set up on this host, answered {"end": "unavailable"}: KORE_K_BINDING (the binding's
 // k-rust.linux-x64-gnu.node) or KORE_K_KRUST_DEFINITION (`krust kcompile kore.k --main-module
-// KORE-NATIVE --syntax-module KORE-NATIVE-SYNTAX -o DIR`) unset or unreadable, or a binding
-// without krustDirectAnswerNative.
+// KORE-NATIVE --syntax-module KORE-NATIVE-SYNTAX -o DIR`) unset or unreadable, a binding whose
+// SHA-256 is not krust-direct.pin's `sha256` (the build the leg's identity names, so an answer is
+// never cached under a build that did not give it), or a binding without krustDirectAnswerNative.
 //
 // No KORE or K is read, composed or compared here as text: the binding reads, builds and prints
 // every term, and the adapter routes its answers.
@@ -58,6 +68,8 @@ const DEPTH = 100000;
 const BREADTH = 1000;
 const PROTOCOL = "kink-implementation/6";
 const VARIABLES = ["DEF", "PGM", "MODULE"] as const;
+const MODES = ["default", "strict"] as const;
+type Mode = (typeof MODES)[number];
 
 interface Binding extends FinalsBinding {
   krustDirectAnswerNative?(
@@ -112,6 +124,13 @@ function setup(): { binding: Binding; krust: string } {
   const bindingPath = process.env.KORE_K_BINDING;
   const krust = process.env.KORE_K_KRUST_DEFINITION;
   if (!bindingPath || !fs.existsSync(bindingPath)) throw new Unavailable("KORE_K_BINDING does not name the binding's .node file");
+  const pinPath = path.join(path.dirname(import.meta.dir), "krust-direct.pin");
+  const pinned = (Bun.TOML.parse(fs.readFileSync(pinPath, "utf8")) as { sha256?: unknown }).sha256;
+  if (typeof pinned !== "string") fail(1, `${pinPath} states no sha256`);
+  const digest = new Bun.CryptoHasher("sha256").update(fs.readFileSync(bindingPath)).digest("hex");
+  if (digest !== pinned) {
+    throw new Unavailable(`the binding ${bindingPath} has SHA-256 ${digest}, not krust-direct.pin's ${pinned}`);
+  }
   if (!krust || !fs.existsSync(path.join(krust, "definition.kore"))) {
     throw new Unavailable("KORE_K_KRUST_DEFINITION does not name a krust kcompile directory of kore.k");
   }
@@ -122,7 +141,14 @@ function setup(): { binding: Binding; krust: string } {
   return { binding, krust };
 }
 
-function respond(stdin: string): unknown {
+function readMode(args: string[]): Mode {
+  if (args.length !== 1 || !(MODES as readonly string[]).includes(args[0])) {
+    fail(2, `the command names no reading mode: give one argument, ${MODES.join(" or ")}, not ${JSON.stringify(args)}`);
+  }
+  return args[0] as Mode;
+}
+
+function respond(mode: Mode, stdin: string): unknown {
   const inputs = readRequest(stdin);
   let s: { binding: Binding; krust: string };
   try {
@@ -133,7 +159,7 @@ function respond(stdin: string): unknown {
   }
   let answer: Answer;
   try {
-    const json = s.binding.krustDirectAnswerNative!(inputs.get("DEF")!, inputs.get("MODULE")!, inputs.get("PGM")!, DEPTH, BREADTH, "strict");
+    const json = s.binding.krustDirectAnswerNative!(inputs.get("DEF")!, inputs.get("MODULE")!, inputs.get("PGM")!, DEPTH, BREADTH, mode);
     answer = JSON.parse(json) as Answer;
   } catch (e) {
     fail(1, `krust gives no answer: ${e instanceof Error ? e.message : e}`);
@@ -167,7 +193,8 @@ function respond(stdin: string): unknown {
 }
 
 try {
-  process.stdout.write(JSON.stringify(respond(fs.readFileSync(0, "utf8"))) + "\n");
+  const mode = readMode(process.argv.slice(2));
+  process.stdout.write(JSON.stringify(respond(mode, fs.readFileSync(0, "utf8"))) + "\n");
 } catch (e) {
   if (!(e instanceof Failure)) throw e;
   process.stderr.write(`krust-direct: ${e.message}\n`);

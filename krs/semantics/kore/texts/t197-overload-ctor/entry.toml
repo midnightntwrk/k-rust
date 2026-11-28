@@ -51,15 +51,24 @@ name = "overload-equal"
 statement = "The overload axiom holds: sumEE(e, inj(i)) is sumEI(e, i); the two symbols share no element only at arguments the overload does not cover, sumEE(e, f) with f no injected integer."
 answer = "sum(e, i) built by either production is one term; the rule rewrites sum(E:Exp, I:Int) to sum(E, E) at it."
 consequence = "A pattern sumEE(X, Y) matches sumEI(e, i) with Y the injected i."
+value = "not-a-value"
 
 [[reading]]
 name = "distinct"
 statement = "The no-confusion sentence holds as written and the overload axiom is dropped: sumEE and sumEI build different terms everywhere."
 answer = "sumEE(e, inj(i)) and sumEI(e, i) are two terms."
 consequence = "A pattern sumEE(X, Y) does not match sumEI(e, i)."
+value = "not-a-value"
 
 [[reading]]
 name = "as-written"
 statement = "Both kompiled sentences hold."
 answer = "No model: Exp and Int have elements, and at every pair of them the two sentences conflict."
 consequence = "Nothing is concluded about a configuration of the text."
+value = "not-a-value"
+
+[default]
+parameter = "overload-covered-arguments"
+reading = "overload-equal"
+decided_by = "KCore"
+reason = '''At covered arguments the overload restriction (user_manual.md:387-389) and the tutorial's constructor distinctness (kk:t228-ctor-distinct) part, and no sentence says which gives way. Both backends of K 7.1.337 take the restriction. LLVM [source]: an anywhere symbol is compiled as a function (matching Parser.scala:138-145), the unconditional overload axiom sumEE(K0, inj(K1)) = sumEI(K0, K1) is one of its equations (Parser.scala:303), and a pattern of the general production matches a term of the more specific one (Matrix.scala:245-256, Pattern.scala:1014-1036). Haskell [source]: overload equations are not ignored in evaluation (Kore/Equation/Registry.hs:124-133) and unification resolves an overloading head against an overloaded one (Kore/Simplify/Overloading.hs:282-321). The text leaves a choice, so the evaluating backend's sense is taken. It agrees with overload-uncovered-arguments, both of whose picks hold the restriction at covered arguments (kk:t407-overload-uncovered). distinct is the mutant; as-written has no model. A default names a hypothesis; it discharges nothing.'''

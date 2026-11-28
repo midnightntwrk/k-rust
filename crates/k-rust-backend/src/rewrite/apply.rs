@@ -80,7 +80,7 @@ use super::{
     AppliedRule, GeneralUnificationRecovery, IndeterminateReason, NormalizedSuccessor, Pattern,
     RecoveredMatch, StateNames, TrivialApplication, Truth, collection_unification_definedness,
     conjunctively_contains_alpha_equivalent, extend_unique, freshen_unbound_rule_variables,
-    predicates::{Refutation, solver_refutation},
+    predicates::{Refutation, UndecidedCause, solver_refutation},
     predicates_truth, recover_boolean_matches, recover_equality_matches,
     recover_function_equality_match, recover_functional_symbolic_match,
     recover_general_unification, recover_indeterminate_match, recover_ite_matches,
@@ -1066,6 +1066,18 @@ fn apply_rule_phases(
             },
         )));
     }
+    // A step that writes a hookless literal states its definedness, and one that uses a
+    // variable bound to a term holding one more than once reads both copies as one element:
+    // both rest on kk:t440-hookless-token-dv's sentence (b), read here, once the left-hand side
+    // matched (`crate::hookless`).
+    if reads_hookless_literal(context.rule, &substitution) && crate::hookless::decides().is_none() {
+        return Err(PhaseExit::Attempt(RuleAttempt::Indeterminate(
+            IndeterminateReason::OpenPoint {
+                rule_id: context.rule.attributes.unique_id.clone(),
+                point: crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL,
+            },
+        )));
+    }
     let (substitution, conditions) = configuration_bindings(
         context,
         substitution,
@@ -1104,6 +1116,25 @@ fn apply_rule_phases(
         unclear_requires,
         applicability,
     )
+}
+
+/// Whether a step of `rule` under `substitution` rests on what a hookless literal denotes beyond
+/// the subject's premise: the rule writes one that neither its left-hand side nor a term the
+/// match binds holds (`hookless::written_unheld`), or binds a variable it uses more than once
+/// outside its left-hand side to a term holding one.
+pub(crate) fn reads_hookless_literal(rule: &RewriteRule, substitution: &Substitution) -> bool {
+    crate::hookless::written_unheld(
+        &rule.computed_attributes.written_hookless_literals,
+        substitution,
+    ) || rule
+        .computed_attributes
+        .hookless_repeated
+        .iter()
+        .any(|variable| {
+            substitution
+                .get(variable)
+                .is_some_and(Term::holds_hookless_literal)
+        })
 }
 
 /// Re-enter the attempt with a partial match, the recursion of the invariant above.
@@ -1246,7 +1277,8 @@ fn dispatch_match(
                 }
                 UndecidedReason::SharedVariables(_)
                 | UndecidedReason::Subsorting(_)
-                | UndecidedReason::OpenSorts(..) => IndeterminateReason::Match {
+                | UndecidedReason::OpenSorts(..)
+                | UndecidedReason::HooklessLiteral => IndeterminateReason::Match {
                     rule_id,
                     substitution: Substitution::new(),
                     remainder: vec![(context.rule.lhs.clone(), context.pattern.term.clone())],
@@ -1434,10 +1466,11 @@ fn recover_by_split(
     }
     // A branch whose condition the path refutes, by its known predicates or then by the
     // solver, is dropped before its operand is matched (`recover_ite_matches`). A query the
-    // solver did not decide (`Refutation::Undecided`) leaves the branch undecided: keeping it
-    // would give a successor whose instances may not exist, and dropping it would lose one they
-    // may have, so the attempt ends undecided with the solver's answer instead.
-    let mut undecided: Option<SmtError> = None;
+    // solver did not decide, or one that took no reading of a hookless literal it needed
+    // (`Refutation::Undecided`), leaves the branch undecided: keeping it would give a successor
+    // whose instances may not exist, and dropping it would lose one they may have, so the
+    // attempt ends undecided with that cause instead (at the point, or with the solver's answer).
+    let mut undecided: Option<UndecidedCause> = None;
     let mut refuted = |condition: &Predicate| -> Stoppable<bool> {
         let mut known = pattern.constraints.clone();
         extend_unique(&mut known, inherited_conditions.iter().cloned());
@@ -1458,8 +1491,8 @@ fn recover_by_split(
         Ok(match solver_refutation(context.solver, &known)? {
             Refutation::Refuted => true,
             Refutation::NotRefuted => false,
-            Refutation::Undecided(error) => {
-                undecided.get_or_insert(error);
+            Refutation::Undecided(cause) => {
+                undecided.get_or_insert(cause);
                 false
             }
         })
@@ -1471,11 +1504,10 @@ fn recover_by_split(
             Ok(matches) => matches,
             Err(stop) => return Some(Err(stop)),
         };
-        if let Some(error) = undecided {
-            return Some(Ok(RuleAttempt::Indeterminate(IndeterminateReason::Smt {
-                rule_id: rule.attributes.unique_id.clone(),
-                error,
-            })));
+        if let Some(cause) = undecided {
+            return Some(Ok(RuleAttempt::Indeterminate(
+                cause.reason(rule.attributes.unique_id.clone()),
+            )));
         }
         return Some(combine_rule_attempts(
             matches
@@ -3149,9 +3181,11 @@ mod tests {
 
         use crate::rewrite::{RewriteResult, TrivialKind, rewrite_step};
 
+        // `SortS` carries a hook the backend does not know: the rules write its literals as
+        // values, each one element, with no reading.
         let source = r#"[]
             module MAIN
-                sort SortS{} [hasDomainValues{}()]
+                hooked-sort SortS{} [hook{}("BOX.Box"), hasDomainValues{}()]
                 sort SortC{} []
                 symbol wrap{}(SortS{}) : SortC{} [constructor{}(), functional{}(), injective{}()]
                 symbol done{}(SortS{}) : SortC{} [constructor{}(), functional{}(), injective{}()]

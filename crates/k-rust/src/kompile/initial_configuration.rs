@@ -19,6 +19,7 @@ use crate::{
         LOCATION_LABEL, ParseError, ParsedProgram, ProgramError, ProgramParseError, ProgramParser,
         UNNAMED_PROGRAM, definition_with_named_projections,
     },
+    k_rust_backend::{definition::BackendDefinition, open_point::ReadingMode},
     kast::{Sort as KastSort, Term, WellKnownModule},
     kompile::{
         ExpandedProgram, MacroExpansionDefinition, ProgramExpansion, SortInjectionError,
@@ -138,6 +139,9 @@ pub enum ConfigurationError {
         sort: KastSort,
         error: Box<ProgramParseError>,
     },
+    /// The constructor start cannot be built from the definition's initializers, and a strict
+    /// run takes no reading that would name the start otherwise ([`KompiledStart::admit`]).
+    StartUnsupported(StartRefusal),
     /// The program text does not parse at the requested start sort.
     Program(ProgramParseError),
     /// A malformed cell `parser` attribute.
@@ -231,6 +235,10 @@ impl fmt::Display for ConfigurationError {
             } => write!(
                 f,
                 "configuration variable `${variable}` at sort {sort}: {error}"
+            ),
+            Self::StartUnsupported(refusal) => write!(
+                f,
+                "the start cannot be built from the initializers in strict mode: {refusal}"
             ),
             Self::Program(error) => error.fmt(f),
             Self::ParserAttribute(message) | Self::MacroExpansion(message) => f.write_str(message),
@@ -858,13 +866,18 @@ impl<'g> ConfigurationAssembler<'g> {
         Ok(())
     }
 
-    /// Return the `initGeneratedTopCell` application: `$PGM` first, then the variables in the
-    /// order they were bound.
+    /// Return the `initGeneratedTopCell` application, `$PGM` first, then the variables in the
+    /// order they were bound, as a [`KompiledStart`] that has taken no content reading; a run
+    /// starts from its admission ([`KompiledStart::admit`]).
     ///
     /// Every declared variable must be bound, `$PGM` by [`Self::program`] and the others by
     /// [`Self::bind`] or [`Self::bind_stream_defaults`]; otherwise nothing changes and the
     /// error names the unbound ones. On success the assembler is empty again.
-    pub fn finish(&mut self) -> Result<Pattern, ConfigurationError> {
+    pub fn finish(&mut self) -> Result<KompiledStart, ConfigurationError> {
+        self.finish_application().map(KompiledStart::application)
+    }
+
+    fn finish_application(&mut self) -> Result<Pattern, ConfigurationError> {
         let mut missing = Vec::new();
         if self.variables.contains_key("PGM") && self.program.is_none() {
             missing.push("$PGM".to_owned());
@@ -1019,6 +1032,629 @@ impl<'g> ConfigurationAssembler<'g> {
 }
 
 use value::ConfigurationValue;
+
+/// A position of a start, and of the states a run reaches from it, whose content rests on one
+/// reading of a parameter of KCore's registry: the content there is what `reading` gives, and
+/// another reading of `parameter` gives other content there.
+///
+/// The position is named as a cell projection names one: [`Self::path`] holds KORE argument
+/// indices from the top application, and [`Self::symbols`] the symbol of the application each
+/// step leaves, `symbols[i]` the application at `path[..i]`, so both have one entry per step.
+/// The admitted start of a kompiled definition ([`AdmittedStart`]) holds the start counter's
+/// content this way: it writes the content of `<generatedCounter>` itself, which takes
+/// kk:t439-kompiled-start's reading `initializer-value` in so many words.
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub struct ContentReading {
+    pub path: Vec<u32>,
+    pub symbols: Vec<String>,
+    /// The parameter's registry name, as a run's `readings` names it.
+    pub parameter: &'static str,
+    /// The reading, as a run's `readings` names it.
+    pub reading: &'static str,
+}
+
+/// The start of a run of a kompiled definition as [`ConfigurationAssembler::finish`] assembles
+/// it: the application of the top cell's initializer to the configuration map, the variables'
+/// values keyed on their names, with no content reading taken
+/// ([`Self::content_readings`] is empty).
+///
+/// That application names the start only through the initializers' equations, and evaluating
+/// it compares the map's keys, domain values of the hookless sort `KConfigVar`, which reads
+/// kk:t440-hookless-token-dv's point (kk:t439-kompiled-start [ruling.kore] (3), (7)). A run
+/// starts from its admission instead ([`Self::admit`]). Consumers that read the map back (the
+/// configuration variables' values) read [`Self::pattern`].
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct KompiledStart {
+    pub pattern: Pattern,
+    pub content_readings: Vec<ContentReading>,
+}
+
+/// The start a run of a kompiled definition begins at ([`KompiledStart::admit`]): the
+/// constructor pattern the initializers' equations give, which holds no domain value of
+/// `KConfigVar` (kk:t439-kompiled-start [ruling.kore] (4)), with the positions whose content
+/// rests on a reading.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AdmittedStart {
+    pub pattern: Pattern,
+    pub content_readings: Vec<ContentReading>,
+}
+
+/// Why the constructor start cannot be built from a definition's initializers
+/// ([`KompiledStart::admit`]). Each names the symbol at fault.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[non_exhaustive]
+pub enum StartRefusal {
+    /// The definition carries no `topCellInitializer{}(F{}())` attribute naming one symbol.
+    NoTopCellInitializer,
+    /// The assembled start applies `applied`, while the definition's `topCellInitializer` names
+    /// `named`.
+    OtherTopCellInitializer { named: String, applied: String },
+    /// The assembled start is no application of the top cell's initializer to at most one
+    /// configuration map.
+    NotAnInitializerApplication,
+    /// An initializer reached with the map has `equations` equations, not exactly one.
+    InitializerEquations { symbol: String, equations: usize },
+    /// An initializer's one equation is not of form (a) of kk:t231-generated-symbol-definition
+    /// (2): its argument is not a variable, its premise holds more than `\in(X0, VarInit)`, or its
+    /// right side holds a variable the premise does not bind.
+    InitializerCondition { symbol: String },
+    /// An initializer is applied again inside its own unfolding.
+    RecursiveInitializer { symbol: String },
+    /// A symbol other than a cell initializer or a map lookup at a configuration variable takes
+    /// the configuration map (`Init` passed whole, as to `size` or `in_keys`).
+    MapPassedWhole { symbol: String },
+    /// A lookup at a key that is no configuration variable,
+    /// `inj{SortKConfigVar{}, SortKItem{}}(\dv{SortKConfigVar{}}("$X"))`.
+    LookupKey { symbol: String },
+    /// The map is used under a connective, outside every application.
+    MapUnderConnective { symbol: String },
+    /// An initializer reached with the map is applied at sort parameters.
+    SortParameters { symbol: String },
+}
+
+impl fmt::Display for StartRefusal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NoTopCellInitializer => f.write_str(
+                "the definition names no top cell initializer (no `topCellInitializer` attribute \
+                 naming one symbol)",
+            ),
+            Self::OtherTopCellInitializer { named, applied } => write!(
+                f,
+                "the start applies `{applied}`, but the definition's top cell initializer is \
+                 `{named}`"
+            ),
+            Self::NotAnInitializerApplication => f.write_str(
+                "the start is no application of the top cell initializer to a configuration map",
+            ),
+            Self::InitializerEquations { symbol, equations } => write!(
+                f,
+                "the initializer `{symbol}` has {equations} equations, not one"
+            ),
+            Self::InitializerCondition { symbol } => write!(
+                f,
+                "the equation of the initializer `{symbol}` does not state its value at every map \
+                 (a pattern argument or a condition)"
+            ),
+            Self::RecursiveInitializer { symbol } => write!(
+                f,
+                "the initializer `{symbol}` is applied inside its own unfolding"
+            ),
+            Self::MapPassedWhole { symbol } => write!(
+                f,
+                "`{symbol}` takes the configuration map, which only a cell initializer or a \
+                 lookup at a configuration variable may take"
+            ),
+            Self::LookupKey { symbol } => write!(
+                f,
+                "`{symbol}` looks the configuration map up at a key that is no configuration \
+                 variable"
+            ),
+            Self::MapUnderConnective { symbol } => write!(
+                f,
+                "the equation of `{symbol}` uses the configuration map outside an application"
+            ),
+            Self::SortParameters { symbol } => write!(
+                f,
+                "the initializer `{symbol}` is applied at sort parameters"
+            ),
+        }
+    }
+}
+
+/// The KORE symbol of the configuration map's concatenation, which `top_cell_initializer`
+/// writes.
+const MAP_CONCAT: &str = "Lbl'Unds'Map'Unds'";
+/// The KORE symbol of one binding of the configuration map, which `top_cell_initializer` writes.
+const MAP_ELEMENT: &str = "Lbl'UndsPipe'-'-GT-Unds'";
+/// The hook of the map lookup an initializer applies to read a configuration variable.
+const MAP_LOOKUP_HOOK: &str = "MAP.lookup";
+
+impl KompiledStart {
+    fn application(pattern: Pattern) -> Self {
+        Self {
+            pattern,
+            content_readings: Vec::new(),
+        }
+    }
+
+    /// The start a run of `definition` in reading mode `mode` begins at.
+    ///
+    /// It is the constructor start: the application is replaced by its symbol's equation's right
+    /// side, the symbol being the one the definition attribute `topCellInitializer` names, with
+    /// exactly one equation, of form (a) of kk:t231-generated-symbol-definition (2): the argument
+    /// a variable `X0` and the premise `\in(X0, VarInit)` and nothing else, or no argument and
+    /// no premise (a premise conjunct `\top` or `\equals(P, P)` holds in every model and is no
+    /// condition). Such an equation fixes its symbol at every argument, so the replacement
+    /// denotes what the application denotes (kk:t231-generated-symbol-definition [ruling] (2)(a)).
+    /// The equations are read as the definition writes them ([`BackendDefinition::axioms`]).
+    /// Inside a right side reached so, `VarInit`, the configuration map, may occur only
+    ///
+    /// - as the one argument of another such application, which is unfolded in turn (the map
+    ///   passed whole to a child cell's initializer), or
+    /// - as the map of a lookup (the symbol hooked `MAP.lookup`) at the key
+    ///   `inj{SortKConfigVar{}, SortKItem{}}(\dv{SortKConfigVar{}}("$X"))`, which is replaced
+    ///   by the value the assembler bound to `$X`: each cell starts with its own variable's
+    ///   value, keyed on the variable's name as the configuration declaration writes it
+    ///   (kk:t265-config-variable-input [ruling]). That is a syntactic identification of a
+    ///   request's variable, not a comparison of what two domain values denote, so it reads no
+    ///   point of kk:t440-hookless-token-dv.
+    ///
+    /// A nullary application of a function symbol with no hook and exactly one equation of form
+    /// (a) is unfolded too (the counter cell's initializer among them), so the start writes
+    /// `<generatedCounter>`'s content itself and records that it took kk:t439-kompiled-start's
+    /// reading `initializer-value` there ([`AdmittedStart::content_readings`]). Every other
+    /// subterm, `project:S` and every function its equations leave applied, stays for the run's
+    /// first simplification.
+    ///
+    /// Where the constructor start cannot be built so ([`StartRefusal`]), the start is the
+    /// application only where the run reads its evaluation: in default mode it is the admitted
+    /// start, and the run takes and records the registry default of each point the evaluation
+    /// meets (kk:t440-hookless-token-dv's `distinct-elements`). In strict mode it is refused: the
+    /// application names the start only under readings of a point the run takes none of
+    /// (kk:t439-kompiled-start [ruling.kore] (4)). In an Explore mode it is the admitted start
+    /// where the assignment reads the point `distinct-elements`, and is refused otherwise: where
+    /// it assigns another reading, which the evaluation does not compute, the refusal is a gap;
+    /// where it assigns none, the point is needed. The admission asks the point in a scope of
+    /// `mode` (`open_point::takes_reading_in`), so an enclosing scope records the reading, the
+    /// gap, or the point needed.
+    ///
+    /// # Errors
+    ///
+    /// [`ConfigurationError::Missing`] in both modes where an initializer looks up a variable the
+    /// start does not bind, naming each such variable (kk:t265-config-variable-input,
+    /// kk:t439-kompiled-start [ruling.kore] (7)); [`ConfigurationError::StartUnsupported`] in
+    /// strict mode, and in an Explore mode whose assignment does not read the point
+    /// `distinct-elements`, where the constructor start cannot be built.
+    pub fn admit(
+        &self,
+        definition: &BackendDefinition,
+        mode: ReadingMode,
+    ) -> Result<AdmittedStart, ConfigurationError> {
+        match self.constructor(definition) {
+            Ok(admitted) => Ok(admitted),
+            Err(Unfolded::Missing(names)) => Err(ConfigurationError::Missing { names }),
+            Err(Unfolded::Refused(refusal)) => {
+                // The application is the start only where the run reads the evaluation of its
+                // map's keys, which compares domain values of the hookless sort `KConfigVar`
+                // under hookless-token-literal's `distinct-elements`, the one reading the
+                // evaluation computes: default mode takes it, strict mode stops, and an Explore
+                // run takes it where assigned, notes a gap where another reading is assigned,
+                // and records the point as needed where none is.
+                let reads_keys = k_rust_backend::open_point::takes_reading_in(
+                    mode,
+                    k_rust_backend::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL,
+                    k_rust_backend::open_point::DISTINCT_ELEMENTS,
+                );
+                if reads_keys {
+                    Ok(AdmittedStart {
+                        pattern: self.pattern.clone(),
+                        content_readings: Vec::new(),
+                    })
+                } else {
+                    Err(ConfigurationError::StartUnsupported(refusal))
+                }
+            }
+        }
+    }
+
+    fn constructor(&self, definition: &BackendDefinition) -> Result<AdmittedStart, Unfolded> {
+        let refused = |refusal| Err(Unfolded::Refused(refusal));
+        let Pattern::Application { symbol, arguments } = &self.pattern else {
+            return refused(StartRefusal::NotAnInitializerApplication);
+        };
+        let Some(named) = definition.top_cell_initializer() else {
+            return refused(StartRefusal::NoTopCellInitializer);
+        };
+        if named != symbol.name {
+            return refused(StartRefusal::OtherTopCellInitializer {
+                named: named.to_owned(),
+                applied: symbol.name.clone(),
+            });
+        }
+        let bindings = match arguments.as_slice() {
+            [] => None,
+            [map] => match configuration_entries(map) {
+                Some(entries) => Some(entries),
+                None => return refused(StartRefusal::NotAnInitializerApplication),
+            },
+            _ => return refused(StartRefusal::NotAnInitializerApplication),
+        };
+        let mut unfolder = Unfolder {
+            definition,
+            bindings,
+            missing: BTreeSet::new(),
+            stack: Vec::new(),
+        };
+        let pattern = unfolder
+            .unfold(symbol, !arguments.is_empty())
+            .map_err(Unfolded::Refused)?;
+        if !unfolder.missing.is_empty() {
+            return Err(Unfolded::Missing(unfolder.missing.into_iter().collect()));
+        }
+        let content_readings = start_counter_content(&pattern).into_iter().collect();
+        Ok(AdmittedStart {
+            pattern,
+            content_readings,
+        })
+    }
+}
+
+/// Why [`KompiledStart::constructor`] built no start.
+enum Unfolded {
+    /// Variables, each with its `$`, that an initializer looks up and the start does not bind.
+    Missing(Vec<String>),
+    Refused(StartRefusal),
+}
+
+/// The content reading of the counter cell's content in `start`, a constructor start, where its
+/// top application holds `<generatedCounter>` as an argument.
+fn start_counter_content(start: &Pattern) -> Option<ContentReading> {
+    let Pattern::Application { symbol, arguments } = start else {
+        return None;
+    };
+    let counter = crate::kompile::encode_kore_label(&crate::kast::Label::new(
+        crate::kast::GeneratedCell::Counter.label(),
+    ))
+    .name;
+    let index = arguments.iter().position(|argument| {
+        matches!(argument, Pattern::Application { symbol, arguments }
+            if symbol.name == counter && arguments.len() == 1)
+    })?;
+    let reading = k_rust_backend::open_point::START_COUNTER_INITIALIZER_VALUE;
+    Some(ContentReading {
+        path: vec![u32::try_from(index).ok()?, 0],
+        symbols: vec![symbol.name.clone(), counter],
+        parameter: reading.parameter,
+        reading: reading.reading,
+    })
+}
+
+/// One binding of the configuration map: the key as `top_cell_initializer` writes it, and the
+/// boxed value.
+struct ConfigurationEntry {
+    key: Pattern,
+    value: Pattern,
+}
+
+/// The bindings of `map`, a configuration map as `top_cell_initializer` writes it; `None` for
+/// any other pattern.
+fn configuration_entries(map: &Pattern) -> Option<Vec<ConfigurationEntry>> {
+    let mut entries = Vec::new();
+    let mut pending = vec![map];
+    while let Some(pattern) = pending.pop() {
+        let Pattern::Application { symbol, arguments } = pattern else {
+            return None;
+        };
+        match (symbol.name.as_str(), arguments.as_slice()) {
+            (MAP_CONCAT, [left, right]) => {
+                pending.push(right);
+                pending.push(left);
+            }
+            (MAP_ELEMENT, [key, value]) => entries.push(ConfigurationEntry {
+                key: key.clone(),
+                value: value.clone(),
+            }),
+            _ => return None,
+        }
+    }
+    Some(entries)
+}
+
+/// The decoded string of the configuration variable `key` names, `$X` for
+/// `inj{SortKConfigVar{}, SortKItem{}}(\dv{SortKConfigVar{}}("$X"))`, the key an initializer
+/// looks a variable up at and the assembler binds it at; `None` for any other key.
+fn configuration_key_name(key: &Pattern) -> Option<&KoreString> {
+    let Pattern::Application { symbol, arguments } = key else {
+        return None;
+    };
+    let ([Pattern::DomainValue { sort, value }], [from, to]) =
+        (arguments.as_slice(), symbol.sort_parameters.as_slice())
+    else {
+        return None;
+    };
+    let config_var = kore_sort(BuiltinSort::KConfigVar.kore_name());
+    (symbol.name == "inj"
+        && *sort == config_var
+        && *from == config_var
+        && *to == kore_sort(BuiltinSort::KItem.kore_name()))
+    .then_some(value)
+}
+
+/// The head symbol of the equation `axiom`, if it is one (`\implies(premise, \equals(f(..),
+/// right))`), with its arguments, premise and right side.
+fn equation_parts(axiom: &Pattern) -> Option<(&Symbol, &[Pattern], &Pattern, &Pattern)> {
+    let Pattern::Implies {
+        left: premise,
+        right: conclusion,
+        ..
+    } = axiom
+    else {
+        return None;
+    };
+    let Pattern::Equals { left, right, .. } = &**conclusion else {
+        return None;
+    };
+    let Pattern::Application { symbol, arguments } = &**left else {
+        return None;
+    };
+    Some((symbol, arguments, premise, right))
+}
+
+/// Whether `premise` is a conjunction of `\top`, of `\equals(P, P)` (a pattern equal to itself,
+/// `\top` in every model) and of `\in(X, V)` of two variables, each pair of which it pushes onto
+/// `bound`.
+fn premise_binds<'p>(premise: &'p Pattern, bound: &mut Vec<(&'p str, &'p str)>) -> bool {
+    match premise {
+        Pattern::Top { .. } => true,
+        Pattern::And { arguments, .. } => arguments
+            .iter()
+            .all(|argument| premise_binds(argument, bound)),
+        Pattern::Equals { left, right, .. } => left == right,
+        Pattern::In { left, right, .. } => match (&**left, &**right) {
+            (Pattern::Variable(parameter), Pattern::Variable(variable)) => {
+                bound.push((&parameter.name, &variable.name));
+                true
+            }
+            _ => false,
+        },
+        Pattern::String(_)
+        | Pattern::Variable(_)
+        | Pattern::Application { .. }
+        | Pattern::Bottom { .. }
+        | Pattern::Or { .. }
+        | Pattern::Not { .. }
+        | Pattern::Next { .. }
+        | Pattern::Implies { .. }
+        | Pattern::Iff { .. }
+        | Pattern::Rewrites { .. }
+        | Pattern::Exists { .. }
+        | Pattern::Forall { .. }
+        | Pattern::Mu { .. }
+        | Pattern::Nu { .. }
+        | Pattern::Ceil { .. }
+        | Pattern::Floor { .. }
+        | Pattern::DomainValue { .. }
+        | Pattern::AssociativeApplication { .. } => false,
+    }
+}
+
+/// The names the map argument binds in the equation `arguments`, `premise`, `right` when it is
+/// of form (a) of kk:t231-generated-symbol-definition (2), taking the map exactly when
+/// `takes_map` (empty for a nullary symbol), with its right side.
+fn form_a<'p>(
+    arguments: &'p [Pattern],
+    premise: &'p Pattern,
+    right: &'p Pattern,
+    takes_map: bool,
+) -> Option<(BTreeSet<&'p str>, &'p Pattern)> {
+    let mut bound = Vec::new();
+    if !premise_binds(premise, &mut bound) {
+        return None;
+    }
+    let right = match right {
+        Pattern::And { arguments, .. } => match arguments.as_slice() {
+            [right, Pattern::Top { .. }] => right,
+            _ => right,
+        },
+        Pattern::String(_)
+        | Pattern::Variable(_)
+        | Pattern::Application { .. }
+        | Pattern::Top { .. }
+        | Pattern::Bottom { .. }
+        | Pattern::Or { .. }
+        | Pattern::Not { .. }
+        | Pattern::Next { .. }
+        | Pattern::Implies { .. }
+        | Pattern::Iff { .. }
+        | Pattern::Rewrites { .. }
+        | Pattern::Exists { .. }
+        | Pattern::Forall { .. }
+        | Pattern::Mu { .. }
+        | Pattern::Nu { .. }
+        | Pattern::Ceil { .. }
+        | Pattern::Floor { .. }
+        | Pattern::Equals { .. }
+        | Pattern::In { .. }
+        | Pattern::DomainValue { .. }
+        | Pattern::AssociativeApplication { .. } => right,
+    };
+    let map = match (takes_map, arguments) {
+        (false, []) if bound.is_empty() => BTreeSet::new(),
+        (true, [Pattern::Variable(parameter)]) => {
+            if bound.iter().any(|(from, _)| *from != parameter.name) {
+                return None;
+            }
+            std::iter::once(parameter.name.as_str())
+                .chain(bound.iter().map(|(_, to)| *to))
+                .collect()
+        }
+        _ => return None,
+    };
+    right
+        .free_variables()
+        .iter()
+        .all(|variable| map.contains(variable.name.as_str()))
+        .then_some((map, right))
+}
+
+/// The unfolding of a start's initializers ([`KompiledStart::admit`]).
+struct Unfolder<'d> {
+    definition: &'d BackendDefinition,
+    /// The configuration map's bindings; `None` where the top initializer takes no map.
+    bindings: Option<Vec<ConfigurationEntry>>,
+    /// The variables, each with its `$`, an initializer looks up that the map does not bind.
+    missing: BTreeSet<String>,
+    /// The symbols being unfolded, outermost first.
+    stack: Vec<String>,
+}
+
+impl<'d> Unfolder<'d> {
+    /// The equations whose left side applies `symbol`, each as its parts.
+    fn equations(&self, symbol: &str) -> Vec<(&'d [Pattern], &'d Pattern, &'d Pattern)> {
+        let definition: &'d BackendDefinition = self.definition;
+        definition
+            .axioms()
+            .iter()
+            .filter_map(|axiom| equation_parts(&axiom.pattern))
+            .filter(|(head, ..)| head.name == symbol)
+            .map(|(_, arguments, premise, right)| (arguments, premise, right))
+            .collect()
+    }
+
+    /// Whether a nullary application of `symbol` is unfolded where it is met: a function symbol
+    /// with no hook, no sort parameter and one equation, of form (a) with no argument, that is
+    /// not being unfolded already.
+    fn unfolds_nullary(&self, symbol: &Symbol) -> bool {
+        if !symbol.sort_parameters.is_empty() || self.stack.contains(&symbol.name) {
+            return false;
+        }
+        let Some(declared) = self.definition.symbols().get(symbol.name.as_str()) else {
+            return false;
+        };
+        if declared.attributes.hook.is_some() || !declared.argument_sorts.is_empty() {
+            return false;
+        }
+        matches!(self.equations(&symbol.name).as_slice(),
+            [(arguments, premise, right)] if form_a(arguments, premise, right, false).is_some())
+    }
+
+    /// The right side of the one equation of `symbol`, of form (a), with the map's uses
+    /// replaced.
+    fn unfold(&mut self, symbol: &Symbol, takes_map: bool) -> Result<Pattern, StartRefusal> {
+        let name = || symbol.name.clone();
+        if !symbol.sort_parameters.is_empty() {
+            return Err(StartRefusal::SortParameters { symbol: name() });
+        }
+        if self.stack.contains(&symbol.name) {
+            return Err(StartRefusal::RecursiveInitializer { symbol: name() });
+        }
+        let equations = self.equations(&symbol.name);
+        let [(arguments, premise, right)] = equations.as_slice() else {
+            return Err(StartRefusal::InitializerEquations {
+                symbol: name(),
+                equations: equations.len(),
+            });
+        };
+        let (map, right) = form_a(arguments, premise, right, takes_map)
+            .ok_or_else(|| StartRefusal::InitializerCondition { symbol: name() })?;
+        self.stack.push(symbol.name.clone());
+        let unfolded = self.walk(right, &map, &symbol.name);
+        self.stack.pop();
+        unfolded
+    }
+
+    fn walk(
+        &mut self,
+        pattern: &Pattern,
+        map: &BTreeSet<&str>,
+        enclosing: &str,
+    ) -> Result<Pattern, StartRefusal> {
+        let is_map = |pattern: &Pattern| matches!(pattern, Pattern::Variable(variable) if map.contains(variable.name.as_str()));
+        match pattern {
+            Pattern::Application { symbol, arguments } => {
+                let hook = self
+                    .definition
+                    .symbols()
+                    .get(symbol.name.as_str())
+                    .and_then(|declared| declared.attributes.hook.as_deref());
+                match arguments.as_slice() {
+                    [looked_up, key] if is_map(looked_up) && hook == Some(MAP_LOOKUP_HOOK) => {
+                        self.lookup(key, &symbol.name)
+                    }
+                    [argument] if is_map(argument) && hook.is_none() => self.unfold(symbol, true),
+                    [] if self.unfolds_nullary(symbol) => self.unfold(symbol, false),
+                    _ if arguments.iter().any(is_map) => Err(StartRefusal::MapPassedWhole {
+                        symbol: symbol.name.clone(),
+                    }),
+                    _ => Ok(Pattern::Application {
+                        symbol: symbol.clone(),
+                        arguments: arguments
+                            .iter()
+                            .map(|argument| self.walk(argument, map, &symbol.name))
+                            .collect::<Result<_, _>>()?,
+                    }),
+                }
+            }
+            pattern @ (Pattern::String(_)
+            | Pattern::Variable(_)
+            | Pattern::Top { .. }
+            | Pattern::Bottom { .. }
+            | Pattern::And { .. }
+            | Pattern::Or { .. }
+            | Pattern::Not { .. }
+            | Pattern::Next { .. }
+            | Pattern::Implies { .. }
+            | Pattern::Iff { .. }
+            | Pattern::Rewrites { .. }
+            | Pattern::Exists { .. }
+            | Pattern::Forall { .. }
+            | Pattern::Mu { .. }
+            | Pattern::Nu { .. }
+            | Pattern::Ceil { .. }
+            | Pattern::Floor { .. }
+            | Pattern::Equals { .. }
+            | Pattern::In { .. }
+            | Pattern::DomainValue { .. }
+            | Pattern::AssociativeApplication { .. }) => {
+                if pattern
+                    .free_variables()
+                    .iter()
+                    .any(|variable| map.contains(variable.name.as_str()))
+                {
+                    Err(StartRefusal::MapUnderConnective {
+                        symbol: enclosing.to_owned(),
+                    })
+                } else {
+                    Ok(pattern.clone())
+                }
+            }
+        }
+    }
+
+    /// The value the start binds to the configuration variable `key` names, looked up by
+    /// `symbol`.
+    fn lookup(&mut self, key: &Pattern, symbol: &str) -> Result<Pattern, StartRefusal> {
+        let Some(name) = configuration_key_name(key) else {
+            return Err(StartRefusal::LookupKey {
+                symbol: symbol.to_owned(),
+            });
+        };
+        let bound = self.bindings.as_ref().and_then(|entries| {
+            entries
+                .iter()
+                .find(|entry| configuration_key_name(&entry.key) == Some(name))
+        });
+        match bound {
+            Some(entry) => Ok(entry.value.clone()),
+            None => {
+                self.missing
+                    .insert(String::from_utf8_lossy(name.as_bytes()).into_owned());
+                Ok(key.clone())
+            }
+        }
+    }
+}
 
 /// The sort and place (`file:line:column-line:column`) of the first located term of `term` in
 /// pre-order, the outermost and leftmost; `None` when it holds no `#location` application of the
@@ -1487,7 +2123,7 @@ pub(crate) fn top_cell_initializer(
         .map(|binding| configuration_map_entry(&binding.name, &binding.value, key_witness));
     let arguments = match entries.next() {
         Some(first) => vec![entries.fold(first, |left, right| {
-            kore_application("Lbl'Unds'Map'Unds'", Vec::new(), vec![left, right])
+            kore_application(MAP_CONCAT, Vec::new(), vec![left, right])
         })],
         None => Vec::new(),
     };
@@ -1506,11 +2142,7 @@ fn configuration_map_entry(
         },
         &[],
     );
-    kore_application(
-        "Lbl'UndsPipe'-'-GT-Unds'",
-        Vec::new(),
-        vec![key, value.boxed()],
-    )
+    kore_application(MAP_ELEMENT, Vec::new(), vec![key, value.boxed()])
 }
 
 pub fn kore_application(
