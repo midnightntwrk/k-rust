@@ -16,7 +16,14 @@
 //   *-heap                     the GHC heap bound reached by the server or by kore-exec (hand-written);
 //   c100-search-clock-stop      a clock stop of the search (hand-written): no answer, since the
 //                               adapter has no clock that answers;
-//   c100-search-empty           c100's replies, the search answering \bottom (built by the binding);
+//   c100-search-empty           c100's replies, the search answering \bottom (built by the binding),
+//                               and execute at max-depth 1 from the start answering depth-bound
+//                               (hand-written: c100's start steps to ok(1));
+//   c111                        recorded live (kore-rpc, DEF after step 0's rewrites) on the native
+//                               control c111-guard-hookless-items, which has no rewrite axiom: the
+//                               search answers \bottom and the start is stuck, so it is the final;
+//   rewrite-off-spine.kore      a definition with a \rewrites under \not, whose sides step 0
+//                               refuses to write (hand-written);
 //   c100-one-step-search-from-final.kore   kore-exec --searchType ONE --depth 1 from c100's final,
 //                               recorded: why the no-successor check is not a one-step search.
 // The c100, c21 and c49 tests read each case's definition.kore by kompiled.toml's path rule
@@ -36,7 +43,10 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { doneAnswer, type KoreKDefinition } from "./finals-answer.mts";
-import { Failure, memoryHalt, runLeg, START_READING, type Answer, type Backend, type Binding, type Premise, type Transcript } from "./reference-k-direct.mts";
+import {
+  Failure, formMetrics, formRewrites, memoryHalt, runLeg, START_READING,
+  type Answer, type Backend, type Binding, type Form, type Premise, type Transcript,
+} from "./reference-k-direct.mts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const native = path.resolve(here, "..");
@@ -84,6 +94,13 @@ const t410 = {
   module: "T410-TWO-PRIORITY-ATTRIBUTES",
 };
 
+const C111 = path.resolve(native, "controls/c111-guard-hookless-items");
+const c111 = {
+  def: fs.readFileSync(path.join(C111, "c111-guard-hookless-items.kore"), "utf8"),
+  pgm: fs.readFileSync(path.join(C111, "start.kore"), "utf8"),
+  module: "C111-GUARD-HOOKLESS-ITEMS",
+};
+
 // A backend that gives a transcript's replies in order, each to the call it was recorded for.
 class Replay implements Backend {
   private at = 0;
@@ -113,11 +130,11 @@ class Replay implements Backend {
   }
 }
 
-async function replay(name: string, def: string, pgm: string, module = "CASE"): Promise<{ answer: Answer; premise?: Premise }> {
+async function replay(name: string, def: string, pgm: string, module = "CASE", form?: Form): Promise<{ answer: Answer; premise?: Premise }> {
   const backend = new Replay(JSON.parse(fixture(`${name}.transcript.json`)));
   let premise: Premise | undefined;
   const answer = await runLeg({
-    binding, object: binding.parseKoreDefinitionNative(def), module, pgm, backend, koreK, premise: (p) => (premise = p),
+    binding, object: binding.parseKoreDefinitionNative(def), module, pgm, backend, koreK, premise: (p) => (premise = p), form,
   });
   backend.done();
   return { answer, premise };
@@ -153,6 +170,48 @@ describe("a final answer", () => {
   test.skipIf(!definitions.c21)("c21: finals holding Maps", async () => {
     const { answer } = await replay("c21", definitions.c21!, fixture("c21.init.kore"));
     expect(answer.end).toBe("final");
+  });
+
+  test("c111: no rewrite axiom, the search answers \\bottom, and the stuck start is the one final, its metrics step 0's counts", async () => {
+    const form = formRewrites(binding, c111.def) as Form;
+    const { answer } = await replay("c111", c111.def, c111.pgm, c111.module, form);
+    expect(answer.readings).toEqual([START_READING]);
+    if (answer.end !== "final") throw new Error(`the answer is ${JSON.stringify(answer)}, not final`);
+    expect(answer.metrics).toEqual(formMetrics(form));
+    const sort = JSON.stringify({ tag: "SortApp", name: "SortS", args: [] });
+    const fromStart = doneAnswer(binding, koreK(), binding.parseKoreDefinitionNative(c111.def), { module: c111.module, sort }, [{ text: c111.pgm }]).text;
+    expect(sameCell(answer.cells.answer, fromStart)).toBe(true);
+  });
+});
+
+describe("step 0: DEF's form", () => {
+  test("c111: hasDomainValues goes on the hooked sort T alone, never on the hookless KItem or S; no rewrite to wrap", () => {
+    const form = formRewrites(binding, c111.def);
+    if ("end" in form) throw new Error(`refused: ${JSON.stringify(form)}`);
+    expect(form.domainValues).toEqual([{ module: c111.module, sentence: 2, sort: "SortT" }]);
+    expect(form.sides).toEqual([]);
+    expect(formMetrics(form)).toEqual({
+      "form-has-domain-values-added": 1, "form-rewrite-sides-wrapped": 0, "form-rewrite-sides-already-wrapped": 0,
+    });
+    // The text run reads as a definition, and step 0 written again changes nothing more.
+    const again = formRewrites(binding, form.text);
+    if ("end" in again) throw new Error(`refused: ${JSON.stringify(again)}`);
+    expect(again.domainValues).toEqual([]);
+    expect(again.text).toBe(form.text);
+  });
+
+  test("a \\rewrites off an axiom's spine is could-not-apply with the binding's reason, resting on no start", () => {
+    const refused = formRewrites(binding, fixture("rewrite-off-spine.kore"));
+    if (!("end" in refused)) throw new Error("step 0 rewrote a \\rewrites off the spine");
+    expect(refused.end).toBe("could-not-apply");
+    expect(refused.readings).toEqual([]);
+    if (refused.end === "could-not-apply") expect(refused.reason).toContain("REWRITE-OFF-SPINE");
+  });
+
+  test("the adapter answers that refusal before any reference tool is asked", () => {
+    const r = run(request("kink-implementation/6", fixture("rewrite-off-spine.kore"), "Lbla{}()", "REWRITE-OFF-SPINE"));
+    expect(r.status).toBe(0);
+    expect(JSON.parse(r.stdout)).toEqual(formRewrites(binding, fixture("rewrite-off-spine.kore")));
   });
 });
 

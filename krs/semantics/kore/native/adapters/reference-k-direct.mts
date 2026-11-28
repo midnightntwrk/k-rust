@@ -19,10 +19,28 @@
 //   MODULE  the module whose theory runs (CASE, or the native text's module).
 //
 // The run (L2-DESIGN, "Rulings (a8, 2026-11-26)" and "Hold check"):
+//   0. DEF's form (a8, 2026-11-29, "Haskell answers on hand-written cases"). The server and
+//      kore-exec are given DEF after two rewrites of its form, each made by the binding
+//      (addHasDomainValuesNative, then wrapRewriteSidesNative) and each keeping its meaning:
+//      `hasDomainValues{}()` on each sort declaration that carries `hook{}(..)` (by
+//      kk:t405-hook-attribute D a hooked sort's domain values are keyed on its hook, and
+//      kk:t440-hookless-token-dv reaches no hooked sort, so the attribute states nothing new there;
+//      a hookless sort is never touched, since there t440 leaves open what it would state), and
+//      each side φ of each rewrite axiom written `\and{S}(\top{S}(), φ)`, which denotes what φ
+//      denotes in every model. Neither is a hypothesis about a backend: the text run means what
+//      DEF means. A rewrite the binding refuses (a `\rewrites` off an axiom's spine) or a text it
+//      cannot rewrite is could-not-apply with the binding's reason, resting on no start. The
+//      reading of PGM, of the start and of each final against MODULE stays on DEF as given (both
+//      rewrites keep its symbols, sorts and meaning, so a pattern reads against one as against the
+//      other), and the request's DEF is what the evidence's `definition_sha256` names.
+//      The answer records the rewrites (protocol /6 refuses an answer's unknown keys): a final's
+//      `metrics` counts them (formMetrics, reported by kink and compared by no view here), the
+//      reason of every other answer given after them ends with the same counts, and the evidence
+//      line (below) holds both lists in full.
 //   1. PGM is read by the binding (parseKoreNative) and against DEF's MODULE (patternViolation);
 //      one that does not read is no request this leg can apply (could-not-apply).
-//   2. The start: the reference RPC server, the plain Haskell backend's kore-rpc over DEF and
-//      MODULE, `simplify` on PGM; its result is the start. The server is kore-rpc and not
+//   2. The start: the reference RPC server, the plain Haskell backend's kore-rpc over DEF (as
+//      step 0 rewrote it) and MODULE, `simplify` on PGM; its result is the start. The server is kore-rpc and not
 //      kore-rpc-booster because the booster's loader takes only definitions whose every symbol is
 //      declared a constructor or a function, which a KORE text need not state (a symbol declared
 //      with no attribute is neither); the leg runs a text as written, so it may not load it
@@ -44,6 +62,12 @@
 //      applies to it. The server is the kore backend, the engine that ran the search, so the two
 //      judge the solution by one implementation. Any other answer (`depth-bound`,
 //      `branching`, ...) means the search was cut there, and the case is `exhausted`.
+//      A FINAL search that answers \bottom (no solution) states no final, which this leg cannot
+//      claim of a ground start; kore-exec answers so on a theory with no rewrite axiom
+//      (c111-guard-hookless-items). So the start itself is then given to the server's `execute` at
+//      max-depth 1: `stuck` at depth 0 says no rewrite applies to it, so it is a node of out-degree
+//      0, the one final of the run. Any other answer leaves the empty result unexplained, and the
+//      run fails (exit 1).
 //      A one-step search (kore-exec --searchType ONE) cannot make this check: kore-exec gives a
 //      state no rule rewrites a child, its Remaining node, which is the state itself, so a
 //      one-step search from a final returns the final, never \bottom (fixture
@@ -55,7 +79,8 @@
 //      A final that fails either is a defect of the run, no final of the text (exit 1).
 //
 // The answer:
-//   finals F1..Fn        {"end": "final", "cells": {"answer": done(..)}, "readings": []};
+//   finals F1..Fn        {"end": "final", "cells": {"answer": done(..)}, "readings": [..],
+//                        "metrics": {formMetrics..}};
 //   could-not-apply      {"end": "could-not-apply", "reason": ..}: the server refused to load
 //                        DEF (it exited before it listened, with no memory bound reached), an RPC
 //                        error on PGM, or a PGM or start that does not read against MODULE. The
@@ -101,14 +126,17 @@
 // kore-rpc and kore-exec. Each must be the pin's own executable of that name (reference-k.pin
 // `store`): the file it resolves to (realpath) must be the one the pinned store's bin/kore-rpc,
 // resp. bin/kore-exec, resolves to, whatever path names it; so a K_KORE_RPC naming
-// kore-rpc-booster, another build, or another oracle exits 2. The leg's identity names no
-// environment, so it runs one server only. None found, the pin's K
+// kore-rpc-booster, another build, or another oracle exits 2, so the leg runs one server only. Its
+// identity names one environment variable, KORE_K_BINDING, whose file kink digests: the binding
+// makes step 0's rewrites, so a rebuilt binding is another build of the leg. None found, the pin's K
 // absent, DEF absent, or KORE_K_BINDING / KORE_K_KRUST_DEFINITION unset: {"end": "unavailable"}.
 //
 // Evidence: with REFERENCE_K_DIRECT_EVIDENCE=FILE, one JSON line per run is appended to FILE: the
 // premise (`definition_sha256`, of DEF's bytes; `init` and `start`, each `{text, sha256}`, the text
 // the binding's canonical KORE print of the term and the sha256 of that text's UTF-8 bytes;
-// `start_by`, "simplify"), the guard, and the end. It is never part of the answer.
+// `start_by`, "simplify"), the text run (`run_definition_sha256`, of the rewritten DEF's bytes, and
+// `form`, step 0's two `applied` lists as the binding reports them), the guard, and the end. It is
+// never part of the answer.
 // With REFERENCE_K_DIRECT_RECORD=FILE the run's backend transcript (every request's reply, as the
 // backend gave it) is written to FILE: the fixtures of reference-k-direct.test.mts are such files.
 //
@@ -152,6 +180,59 @@ export interface Binding extends FinalsBinding {
   parseKoreDefinitionNative(source: string): ObjectDefinition;
   openRunnableDefinitionNative(directory: string): KoreKDefinition;
   searchSolutionsNative(resultJson: string, variable: string): string;
+  // Step 0's two rewrites of a definition's text (kore::form_rewrites), each `{text, applied}` as JSON.
+  addHasDomainValuesNative(text: string): string;
+  wrapRewriteSidesNative(text: string): string;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Step 0: DEF's form.
+
+// One side's report: a rewrite reached, at `rewrite` among its axiom's rewrites.
+export type SideWrap = { module: string; sentence: number; rewrite: number; sort: string; left: "wrapped" | "already-wrapped"; right: "wrapped" | "already-wrapped" };
+export type DomainValuesAdded = { module: string; sentence: number; sort: string };
+export interface Form {
+  text: string; // DEF as the server and kore-exec read it
+  domainValues: DomainValuesAdded[];
+  sides: SideWrap[];
+}
+
+// The counts an answer records of step 0 (a final's `metrics`; the end of any other reason).
+export function formMetrics(form: Form): Record<string, number> {
+  const sides = form.sides.flatMap((s) => [s.left, s.right]);
+  return {
+    "form-has-domain-values-added": form.domainValues.length,
+    "form-rewrite-sides-wrapped": sides.filter((s) => s === "wrapped").length,
+    "form-rewrite-sides-already-wrapped": sides.filter((s) => s === "already-wrapped").length,
+  };
+}
+
+// DEF after addHasDomainValues, then wrapRewriteSides, or the could-not-apply answer where the
+// binding refuses one (no start is built yet: readings []).
+export function formRewrites(binding: Binding, defText: string): Form | Answer {
+  let added: { text: string; applied: DomainValuesAdded[] };
+  try {
+    added = JSON.parse(binding.addHasDomainValuesNative(defText));
+  } catch (e) {
+    return couldNotApply(`DEF's form: hasDomainValues at its hooked sorts could not be added: ${e instanceof Error ? e.message : e}`);
+  }
+  let wrapped: { text: string; applied: SideWrap[] };
+  try {
+    wrapped = JSON.parse(binding.wrapRewriteSidesNative(added.text));
+  } catch (e) {
+    return couldNotApply(`DEF's form: its rewrite sides could not be written \\and{S}(\\top{S}(), _): ${e instanceof Error ? e.message : e}`);
+  }
+  return { text: wrapped.text, domainValues: added.applied, sides: wrapped.applied };
+}
+
+// An answer given on DEF as step 0 rewrote it, recording the rewrites: a final's `metrics`, the
+// end of another answer's reason. `unavailable` is a fact of the host, given on no text.
+function recordForm(a: Answer, form: Form | undefined): Answer {
+  if (!form || a.end === "unavailable") return a;
+  const counts = formMetrics(form);
+  if (a.end === "final") return { ...a, metrics: { ...a.metrics, ...counts } };
+  const said = Object.entries(counts).map(([k, v]) => `${k} ${v}`).join(", ");
+  return { ...a, reason: `${a.reason} (on DEF after its form rewrites: ${said})` };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -186,7 +267,7 @@ export function fail(code: number, message: string): never {
 }
 
 export type Answer =
-  | { end: "final"; cells: { answer: string }; readings: string[] }
+  | { end: "final"; cells: { answer: string }; readings: string[]; metrics?: Record<string, number> }
   | { end: "could-not-apply" | "exhausted" | "unavailable"; reason: string; readings: string[] };
 
 export interface Premise {
@@ -214,6 +295,7 @@ export interface Run {
   koreK: () => KoreKDefinition;
   backend: Backend;
   premise?: (p: Premise) => void;
+  form?: Form; // step 0's rewrites of DEF, which the backend was given; recorded on the answer
 }
 
 // PGM, read by the binding and against MODULE.
@@ -258,6 +340,10 @@ export const START_READING = "kk:t439-kompiled-start#initializer-value";
 const onStart = (a: Answer): Answer => (a.end === "unavailable" ? a : { ...a, readings: [START_READING] });
 
 export async function runLeg(r: Run): Promise<Answer> {
+  return recordForm(await runLegOnForm(r), r.form);
+}
+
+async function runLegOnForm(r: Run): Promise<Answer> {
   const init = readInit(r);
   if ("end" in init) return init;
   const opened = await r.backend.open();
@@ -291,15 +377,27 @@ async function fromStart(r: Run, init: Init, begun: { json: string; by: "simplif
   } catch (e) {
     fail(1, `kore-exec's search result does not read as solutions for ${SEARCH_VARIABLE}: ${e instanceof Error ? e.message : e}`);
   }
-  // No solution would say the start has no final state at all; nothing here establishes that
-  // claim (a ground start has at least itself as a leaf of the search), so it is no answer.
-  if (solutions.length === 0) fail(1, "kore-exec's FINAL search result is empty (\\bottom): no final state is no claim this leg can state");
   solutions.forEach((s, i) => {
     if (s.predicate !== null) fail(1, `kore-exec's solution ${i} is constrained (a predicate), which done(..) cannot hold as a configuration`);
   });
 
-  // Step 4: each solution has no successor.
+  // No solution would say the start has no final state at all, which no ground start lacks: the
+  // start is a node of the search. kore-exec answers \bottom where the theory has no rewrite axiom
+  // (c111), so the server is asked whether the start has a successor: `stuck` at depth 0 makes it
+  // the run's one final; anything else leaves the empty result unexplained, and it is no answer.
   const finals: { json: string }[] = [];
+  if (solutions.length === 0) {
+    const next = await r.backend.execute(begun.json, 1);
+    if (isHalt(next)) return haltAnswer(next, "the reference's execute of the start at max-depth 1");
+    if (next.error !== undefined) fail(1, `the reference's execute of the start at max-depth 1: ${JSON.stringify(next.error)}`);
+    const { reason, depth } = next.result ?? {};
+    if (reason !== "stuck" || depth !== 0) {
+      fail(1, `kore-exec's FINAL search result is empty (\\bottom), yet execute at max-depth 1 from the start answers ${JSON.stringify(reason)} at depth ${JSON.stringify(depth)}: no final state is no claim this leg can state`);
+    }
+    finals.push({ json: begun.json });
+  }
+
+  // Step 4: each solution has no successor.
   for (const [i, s] of solutions.entries()) {
     const json = JSON.stringify(s.configuration);
     const next = await r.backend.execute(json, 1);
@@ -557,13 +655,14 @@ async function respond(stdin: string): Promise<Answer> {
   let object: ObjectDefinition;
   let binding: Binding;
   let found: Tools;
+  let form: Form;
   try {
     const bindingPath = process.env.KORE_K_BINDING;
     const krust = process.env.KORE_K_KRUST_DEFINITION;
     if (!bindingPath || !fs.existsSync(bindingPath)) throw new Unavailable("KORE_K_BINDING does not name the binding's .node file");
     if (!krust || !fs.existsSync(path.join(krust, "definition.kore"))) throw new Unavailable("KORE_K_KRUST_DEFINITION does not name a krust kcompile directory of kore.k");
     binding = createRequire(import.meta.url)(path.resolve(bindingPath)) as Binding;
-    for (const f of ["searchSolutionsNative", "parseKoreDefinitionNative"] as const) {
+    for (const f of ["searchSolutionsNative", "parseKoreDefinitionNative", "addHasDomainValuesNative", "wrapRewriteSidesNative"] as const) {
       if (typeof binding[f] !== "function") throw new Unavailable(`the binding ${bindingPath} has no ${f}`);
     }
     try {
@@ -571,6 +670,9 @@ async function respond(stdin: string): Promise<Answer> {
     } catch (e) {
       return couldNotApply(`DEF does not read as a KORE definition: ${e instanceof Error ? e.message : e}`);
     }
+    const rewritten = formRewrites(binding, defText);
+    if ("end" in rewritten) return rewritten;
+    form = rewritten;
     found = tools();
   } catch (e) {
     if (e instanceof Unavailable) return { end: "unavailable", reason: e.message, readings: [] };
@@ -578,7 +680,8 @@ async function respond(stdin: string): Promise<Answer> {
   }
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "reference-k-direct-"));
   const definition = path.join(dir, "definition.kore");
-  fs.writeFileSync(definition, defBytes);
+  // The server and kore-exec read DEF as step 0 rewrote it.
+  fs.writeFileSync(definition, form.text);
   const live = new LiveBackend(found, dir, definition, inputs.get("MODULE")!);
   const backend = process.env.REFERENCE_K_DIRECT_RECORD ? new RecordingBackend(live) : live;
   let premise: Premise | undefined;
@@ -587,7 +690,7 @@ async function respond(stdin: string): Promise<Answer> {
     answer = await runLeg({
       binding, object, module: inputs.get("MODULE")!, pgm: inputs.get("PGM")!, backend,
       koreK: () => binding.openRunnableDefinitionNative(process.env.KORE_K_KRUST_DEFINITION!),
-      premise: (p) => (premise = p),
+      premise: (p) => (premise = p), form,
     });
     return answer;
   } finally {
@@ -595,7 +698,11 @@ async function respond(stdin: string): Promise<Answer> {
     if (backend instanceof RecordingBackend) fs.writeFileSync(process.env.REFERENCE_K_DIRECT_RECORD!, JSON.stringify(backend.transcript, null, 1) + "\n");
     const evidence = process.env.REFERENCE_K_DIRECT_EVIDENCE;
     if (evidence) {
-      const line = { definition_sha256: sha256(defBytes), module: inputs.get("MODULE"), ...premise, guard: guardKind, end: answer?.end ?? "failed" };
+      const line = {
+        definition_sha256: sha256(defBytes), module: inputs.get("MODULE"), ...premise,
+        run_definition_sha256: sha256(Buffer.from(form.text, "utf8")), form: { domain_values: form.domainValues, sides: form.sides },
+        guard: guardKind, end: answer?.end ?? "failed",
+      };
       fs.appendFileSync(evidence, JSON.stringify(line) + "\n");
     }
     fs.rmSync(dir, { recursive: true, force: true });
