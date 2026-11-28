@@ -678,7 +678,7 @@ the truncating remainder of the power), `bitRangeInt` and
 `_Map_` and `_Set_` (undefined where the two collections share a key or a member), `Map:lookup` (undefined off the keys),
 `List:get` and `List:range` (the interpretation's off the list), and FLOAT's (the interpretation's on two formats, off the region the text states, or at a format without a model
 that `thinAt` does not name; those FLOAT declares `total` are listed too, so no check counts on
-their totality: the six of `totalSilentKeys` have silent points, and `isNaN`, `precisionFloat` and `exponentBitsFloat` have a
+their totality: the five in `totalSilentKeys` have silent points, and `--Float`, `isNaN`, `precisionFloat` and `exponentBitsFloat` have a
 value at every Float literal and none at a value of sort Float that is no literal, a constructor,
 injection or token of that sort, which only `floatShapeOK` excludes), and STRING's and BYTES' partial ones
 (`stringPartial`, `bytesPartial`), and RANGEMAP's seven that the text does not declare `total`: the

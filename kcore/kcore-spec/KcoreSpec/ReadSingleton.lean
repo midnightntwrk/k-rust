@@ -1,6 +1,6 @@
 import KcoreSpec.ScopedDeclarations
 
-/-! Reading the import-free, monomorphic declaration fragment through its selected signature. -/
+/-! Reading an import-free module through its selected declarations and settled sentences. -/
 
 set_option autoImplicit false
 
@@ -19,11 +19,9 @@ def readSingleton? (k : Kore.Definition) :
     | r :: rs => throw (r, rs)
     | [] =>
       let names := DeclarationNames.ofText text
-      let items := (KoreAML.Theory.ofDefinition text).signature
+      let items := declarationItems text
       if h : declarationsInScope names items && declarationsInScope names (declarationLawItems text) then
-        if hh : declarationsHookless text then
-          return ⟨names, items, rfl, rfl, (Bool.and_eq_true_iff.mp h).1, (Bool.and_eq_true_iff.mp h).2, hh⟩
-        else throw (⟨none, m.name.ident.name, .unaccounted, "local hook dispatch"⟩, [])
+        return ⟨names, items, rfl, rfl, (Bool.and_eq_true_iff.mp h).1, (Bool.and_eq_true_iff.mp h).2⟩
       else throw (⟨none, m.name.ident.name, .unaccounted, "premise outside the selected declarations"⟩, [])
   | none => none
 
