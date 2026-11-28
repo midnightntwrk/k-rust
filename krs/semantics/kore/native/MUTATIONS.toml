@@ -2144,3 +2144,13 @@ misunderstanding = "A rule's requires is read as no part of its left side: the r
   file = "kore.k"
   find = '''reqRes(I, req(Q:KorePattern), matched(Th), R:KorePattern) => pend(I, Q, Th, R)'''
   replace = '''reqRes(I, req(_:KorePattern), matched(Th), R:KorePattern) => res(I, matched(Th), R)'''
+
+# --- KDBYTES5: the BYTES MInt variants and the codecs (kore.k BYTESSLICE)
+
+[[mutation]]
+id = "t538-signed-taken"
+misunderstanding = "kk:t538-bytes-mint-signedness's point (the integer an MInt index, bound, length or byte value of getMInt, updateMInt, substrMInt, replaceAtMInt, padLeftMInt and padRightMInt is read as) is taken at its text reading signed, MInt2Signed's value, against the registry's decided default unsigned (kcore/open-points.toml bytes-mint-argument-signedness). The edit is at the labelled rule t538-bytes-mint-unsigned (kore.k BYTESSLICE, KDBYTES5), which then reads a top-bit-1 argument of width N as U - 2^N. native/controls/c750-kdbytes5-t538-mint-unsigned kills it: c(200) under the default (index 150p8 is 150, at t178's end bound); {} under signed (index -106, no value)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t538-bytes-mint-unsigned]: mintArg(_, U) => U'''
+  replace = '''rule [t538-bytes-mint-unsigned]: mintArg(N, U) => #if U >=Int 2 ^Int (N -Int 1) #then U -Int 2 ^Int N #else U #fi'''

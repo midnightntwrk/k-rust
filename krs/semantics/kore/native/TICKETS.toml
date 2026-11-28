@@ -761,14 +761,13 @@ prose = "No unmutated run answers it: the registry decides kk:t460-memset-negati
 # them as one group. No tool reads the prefix (this file's header): what groups tickets still reads
 # `family`, KK-WAVE0-S2 as for every BYTES ticket. Each is an implementation limit,
 # stated by its condition, never a property of K's text; each is open, and closes on its own when
-# krust evaluates that hook. Each is answered at its hook (memset, bytes2hex), where K's text states
-# the value. The MInt variants (getMInt, lengthMInt, padLeftMInt, padRightMInt, replaceAtMInt,
-# substrMInt, updateMInt) have no row (BYTES3, 2026-11-28; they had seven rows no rule produced): a
-# host ticket names a hook whose value K's text states, and at these no entry rules how an MInt
-# index, length or value is read, nor at which widths (HOOK-PLAN.md gap G15), so the first answer at
-# such an application is that open point's, not the host's limit. krust leaves them unevaluated
-# (k-rust-backend builtin/evaluated.rs, NOT_EVALUATED); a lane that reads them adds each row beside
-# the rule that raises it, behind G15's guard.
+# krust evaluates that hook. Each is answered at its hook (memset, bytes2hex, and since KDBYTES5 the
+# six MInt variants that take an MInt argument), where K's text states the value. The MInt variants'
+# rows (GETMINT, UPDATEMINT, SUBSTRMINT, REPLACEATMINT, PADLEFTMINT, PADRIGHTMINT) stand behind
+# kk:t538-bytes-mint-signedness's decided default unsigned (rule t538-bytes-mint-unsigned) and the
+# Int variant's points at the integer read; t538 (1) reads the width remark as stating no value and
+# no absence, so they hold at every width. lengthMInt, whose MInt is its result, is not read and has
+# no row. krust leaves them unevaluated (k-rust-backend builtin/evaluated.rs, NOT_EVALUATED).
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-MEMSET"
@@ -783,6 +782,48 @@ family = "KK-WAVE0-S2"
 construct = "Bytes2Hex at a Bytes both of whose hexadecimal digits at every byte are 0 to 9 (.Bytes included)"
 function = "ticketBytes2HexHost (hookValue BYTES.bytes2hex, notBool hexLetter)"
 prose = "Open. krust, kore.k's host, does not evaluate BYTES.bytes2hex (e1's E4 inventory), so at such an argument kore.k does not apply the host's hook and answers this ticket. There kk:t477-bytes2hex-letter-case (settled) states the value, each byte in order as two hexadecimal digits, the more significant first, and kore.k takes it from the host's hook: a limit of the host, never a reason to compute the value in K. At a Bytes holding a digit a to f the value is one String no sentence names (t477 (4)), KK-WAVE0-S2-STR-UNNAMED, decided before any host call. Closes when krust evaluates BYTES.bytes2hex: the rule then applies Bytes2Hex, and control c308-bytesslice-t477-bytes2hex-host's expectation waiver (FLOW.toml) goes."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-GETMINT"
+family = "KK-WAVE0-S2"
+construct = "B[m] at an MInt index (BYTES.getMInt) whose unsigned value is a valid index of B"
+function = "bMIntHost (bMIntAt at h2In)"
+prose = "Open. krust, kore.k's host, does not evaluate BYTES.getMInt (e1's E4 inventory), so where the index read by kk:t538-bytes-mint-signedness's decided default unsigned (rule t538-bytes-mint-unsigned) is a valid index (kk:t177-bytes-valid-index) kore.k does not apply the host's hook and answers this ticket. There K's text states the value, the byte at that index as a machine integer of the width (domains.md:2114-2119, t538 (3)), and kore.k takes it from the host's hook: a limit of the host, never a reason to compute it in K, nor to take BYTES.get's value at the integer read. Off a valid index the value is none, decided before the call. Closes when krust evaluates BYTES.getMInt."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-UPDATEMINT"
+family = "KK-WAVE0-S2"
+construct = "B[m <- v] at MInt arguments (BYTES.updateMInt) whose unsigned values are a valid index and a value in 0..255"
+function = "bMIntHost (bMIntAt at h2In)"
+prose = "Open. krust does not evaluate BYTES.updateMInt (e1's E4 inventory), so inside the Int update's domain at the integers t538's decided default reads (rule t538-bytes-mint-unsigned; t177, domains.md:2101-2105) kore.k answers this ticket instead of applying the host's hook, whose value K's text states there. Elsewhere the value is none, decided before the call. Closes when krust evaluates BYTES.updateMInt."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-SUBSTRMINT"
+family = "KK-WAVE0-S2"
+construct = "substrBytes(B, m, n) at MInt bounds (BYTES.substrMInt) whose unsigned values satisfy 0 <= start <= end <= the length"
+function = "bMIntHost (bMIntAt at h2In)"
+prose = "Open. krust does not evaluate BYTES.substrMInt (e1's E4 inventory), so inside the Int substring's domain at the integers t538's decided default reads (rule t538-bytes-mint-unsigned; kk:t520-bytes-substr, domains.md:2128-2139) kore.k answers this ticket instead of applying the host's hook, whose value K's text states there. Elsewhere the value is none (#Bottom), decided before the call. Closes when krust evaluates BYTES.substrMInt."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-REPLACEATMINT"
+family = "KK-WAVE0-S2"
+construct = "replaceAtBytes(dest, m, src) at an MInt index (BYTES.replaceAtMInt) whose unsigned value I has 0 <= I and I + N below the length"
+function = "bMIntHost (bMIntAt at h2In)"
+prose = "Open. krust does not evaluate BYTES.replaceAtMInt (e1's E4 inventory), so where the Int replaceAt's run lies inside dest at the integer t538's decided default reads (rule t538-bytes-mint-unsigned; domains.md:2143-2149) kore.k answers this ticket instead of applying the host's hook. The Int variant's other points apply at that integer as kore.k decides them before any call: kk:t178-replaceat-end-bound's description (dest's first I bytes then src, the host's substr and concat, as at the Int index; control c750), t447, t448 and no value past the end. Closes when krust evaluates BYTES.replaceAtMInt."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-PADLEFTMINT"
+family = "KK-WAVE0-S2"
+construct = "padLeftBytes(B, m, v) at MInt arguments (BYTES.padLeftMInt) whose unsigned values are a length >= 0 and a value in 0..255"
+function = "bMIntHost (bMIntAt at h2In)"
+prose = "Open. krust does not evaluate BYTES.padLeftMInt (e1's E4 inventory), so where the Int padLeft's guard passes at the integers t538's decided default reads (rule t538-bytes-mint-unsigned; domains.md:2172-2180, kk:t181-pad-at-least's decided fewest) kore.k answers this ticket instead of applying the host's hook. Elsewhere the value is none, decided before the call. Closes when krust evaluates BYTES.padLeftMInt."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-PADRIGHTMINT"
+family = "KK-WAVE0-S2"
+construct = "padRightBytes(B, m, v) at MInt arguments (BYTES.padRightMInt) whose unsigned values are a length >= 0 and a value in 0..255"
+function = "bMIntHost (bMIntAt at h2In)"
+prose = "Open. As KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-PADLEFTMINT, for BYTES.padRightMInt, the padding on the right. Closes when krust evaluates BYTES.padRightMInt."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-REPLACEAT-END"

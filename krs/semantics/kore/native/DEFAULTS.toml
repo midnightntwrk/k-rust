@@ -261,6 +261,13 @@ parameter = "bytes-string-char-map"
 reading = "kk:t461-bytes-string-char-map#latin1"
 labels = ["KORE-NATIVE.t461-bytes2string-latin1", "KORE-NATIVE.t461-string2bytes-latin1"]
 
+# t538: alternative signed, t538-signed-taken (c750).
+[[default]]
+entry = "kk:t538-bytes-mint-signedness"
+parameter = "bytes-mint-argument-signedness"
+reading = "kk:t538-bytes-mint-signedness#unsigned"
+labels = ["KORE-NATIVE.t538-bytes-mint-unsigned"]
+
 # kore.k, valued's choice nonExecInOrder. Alternative outside-order: t214-outside-order-taken
 # (c16-t214-nonexec).
 [[default]]
