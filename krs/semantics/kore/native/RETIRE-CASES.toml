@@ -411,10 +411,9 @@ reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompile
 
 [[case]]
 id = "c59-eq-owise-prio40"
-status = "carrying"
+status = "carried"
 program = "cases/c59-eq-owise-prio40/kore-k.toml"
-reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
-waits = "start.kore: k-rust's start builder (KoreDefinition.kompiledStart, tools/start.ts) refuses the text with cause definition: its definition does not load, an equation's marks stating owise beside priority 40 (the registry row equation-owise-beside-priority, whose policy k-rust does not read); the binding's to lift (e1), and expect.ts names the case waiting (START_FROM_THE_BINDING) until start.kore is committed"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}(); PGM start.kore since KDC59: k-rust's start builder loads the text since e1's t425 change (2ea8e5c1a9, equation-owise-beside-priority: an equation marked owise beside priority N is loaded at rank min(N, 200)), so its refusal is lifted"
 
 [[case]]
 id = "c60-eq-owise-prio250"
