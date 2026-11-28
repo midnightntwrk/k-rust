@@ -199,6 +199,16 @@ theorem branchLe_interp {M : Type} {I : Interpretation KoreAML.Sym M}
   have h' := (peel_interp m acFuel a).mpr ha
   rcases Bool.or_eq_true_iff.mp h with h | h <;> exact checkBindings_interp h he hs h'
 
+/-- Compare opened branches at a proposed assignment of target binders to source witnesses.
+Unassigned target binders use the source variable of the same name. -/
+def branchLeWith (ee bs : List (EVar × EVar)) (p q : P) : Bool :=
+  checkBindings ee (peel acFuel p) (peel acFuel q) bs
+
+theorem branchLeWith_interp {M : Type} {I : Interpretation KoreAML.Sym M}
+    {ee bs : List (EVar × EVar)} {p q : P} {e f : Valuation M} {m : M}
+    (h : branchLeWith ee bs p q = true) (he : Agree ee e.evalEvar f.evalEvar)
+    (hs : e.evalSvar = f.evalSvar) (hp : p.interpret I e m) : q.interpret I f m :=
+  (peel_interp m acFuel q).mp (checkBindings_interp h he hs ((peel_interp m acFuel p).mpr hp))
 
 /-- A single occurrence in a positive application or conjunction context. Fixed sides
 are compared under the branch's correspondence of free variables. -/

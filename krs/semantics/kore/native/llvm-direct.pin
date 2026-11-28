@@ -1,0 +1,8 @@
+# The LLVM backend the leg llvm-direct runs (FLOW.toml, implementation llvm-direct;
+# adapters/llvm-direct.mts): the K release and nix store path of the pinned K (as reference-k.pin
+# names them), whose bin/llvm-kompile and bin/llvm-kompile-matching the adapter runs, and the
+# version its bin/llvm-backend-version prints. The adapter refuses a tool that resolves elsewhere.
+# This file is in the leg's identity, so another K or LLVM backend is another build.
+version = "7.1.337"
+store = "/nix/store/18pfm4wc0m4b8phf1x7nwla65iv2s44r-k-7.1.337-4a46d1231473b599c699160132fd6e76a5c46406"
+llvm_backend = "0.1.140"

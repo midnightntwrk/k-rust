@@ -71,4 +71,7 @@ private def checkHi (path : String) (ow top : Nat) (edit : Kore.Definition → K
     checkHi path 40 250 (markOwise 40)
     checkHi path 200 250 (markOwise 200)
     checkHi path 200 250 (markOwise 250)
+    -- All three candidates (200, 220, 240) lie between the siblings at 50 and 250.
+    -- The written premise still excludes both siblings at the selected rank of 200.
+    checkHi path 200 250 (markOwise 220 ∘ markOwise 240)
   let _ ← readFixture "f2-examples/fprio.kore"

@@ -23,7 +23,7 @@
   definition: every step holds in every model; every successor in every model is a step.
 
   The four subjects are instantiated with KCore's own definitions of the described part
-  (`KStr.substr`, `KStr.find`, `KStr.ord`) and a user function `half`.
+  (`KStr.substrString`, `KStr.find`, `KStr.ord`) and a user function `half`.
 -/
 import KcoreSpec
 
@@ -292,11 +292,10 @@ end open_arg
 
 open KCore
 
-/-- `substrString(S, A, B)` (declared `total`): the text's value on valid indices, nothing elsewhere
-(KCore's `KStr.substr` is the described part). -/
-def substrD : Desc (List Char × Int × Int) (List Char) := fun (s, i, j) => (KStr.substr s i j).map some
+/-- `substrString(S, A, B)` (declared `total`): the characters at the interval's existing indices. -/
+def substrD : Desc (List Char × Int × Int) (List Char) := fun (s, i, j) => (KStr.substrString s i j).map some
 
-/-- `findString(S, N, I)` (partial): the text's value when I is a position of S. -/
+/-- `findString(S, N, I)` (partial): the text's value at every nonnegative index. -/
 def findD : Desc (List Char × List Char × Int) Int := fun (s, n, i) => (KStr.find s n i).map some
 
 /-- `ordChar(S)` (partial): the text's value at a string of one code point. -/
@@ -308,36 +307,41 @@ def halfD : Desc Int Int := fun n => if n % 2 = 0 then some (some (n / 2)) else 
 
 /-- KCore's hook is the closure reading of each described part: `hook` gives `some none` exactly
 where the text says nothing. -/
-example : hook stringSubstr [strV "abc".toList, int 2, int 1] = some none ∧
+example : hook stringSubstr [strV "abc".toList, int 0, int 4] = some (some (strV "abc".toList)) ∧
     hook stringSubstr [strV "abc".toList, int 0, int 2] = some (some (strV "ab".toList)) ∧
-    hook stringFind [strV "abc".toList, strV "b".toList, int 7] = some none ∧
+    hook stringFind [strV "abc".toList, strV "b".toList, int (-1)] = some none ∧
     hook stringOrd [strV "ab".toList] = some none ∧
-    substrD ("abc".toList, 2, 1) = none ∧ findD ("abc".toList, "b".toList, 7) = none ∧
+    substrD ("abc".toList, 0, 4) = some (some "abc".toList) ∧ findD ("abc".toList, "b".toList, -1) = none ∧
     ordD "ab".toList = none ∧ halfD 1 = none ∧ halfD 4 = some (some 2) := by decide +kernel
 
 theorem substr_never_bot : ∀ a, substrD a ≠ some none := by
-  rintro ⟨s, i, j⟩; simp only [substrD]; cases KStr.substr s i j <;> simp
+  rintro ⟨s, i, j⟩; simp only [substrD]; cases KStr.substrString s i j <;> simp
 
 theorem half_never_bot : ∀ a, halfD a ≠ some none := by
   intro a; simp only [halfD]; split <;> simp
 
-/-- (i) `substrString("abc", 2, 1)` under `requires substrString(…) ==K ""`: KCore's reading is sound
-and complete; under the weaker reading of the `total` symbol no step relation is both. -/
-theorem substr_subject :
-    (Sound (Closed substrD) (EClosed substrD) ("abc".toList, 2, 1) [] ∧
-      Complete (Closed substrD) (EClosed substrD) ("abc".toList, 2, 1) []) ∧
-    ¬ ∃ S : Cfg → Cfg → Prop,
-      (∀ x y, S x y → ∀ m, WeakTotal substrD m → Succ m ("abc".toList, 2, 1) [] x y) ∧
-      (∀ m, WeakTotal substrD m → ∀ x y, Succ m ("abc".toList, 2, 1) [] x y → S x y) :=
-  ⟨closed_sound_complete _ _ _,
-   weakTotal_no_sound_complete substrD (by decide +kernel) [] substr_never_bot (w' := ['z']) (by decide)⟩
+/-- The substring reading determines every value. A total interpretation agrees with it exactly
+when it is the closed interpretation. -/
+theorem substr_subject (m : Interp (List Char × Int × Int) (List Char)) :
+    WeakTotal substrD m ↔ Closed substrD m := by
+  constructor
+  · rintro ⟨ha, _⟩ ⟨s, a, b⟩
+    exact ha _ _ rfl
+  · intro hc
+    constructor
+    · rintro ⟨s, a, b⟩ r h
+      rw [hc, h]
+      rfl
+    · rintro ⟨s, a, b⟩
+      rw [hc]
+      rfl
 
-/-- (i) `findString("abc", "b", 7)` and `ordChar("ab")` (not declared total): the same, for the weaker
+/-- (i) `findString("abc", "b", -1)` and `ordChar("ab")` (not declared total): the same, for the weaker
 reading with ⊥ among its models. -/
 theorem find_ord_subject :
     ¬ (∃ S : Cfg → Cfg → Prop,
-      (∀ x y, S x y → ∀ m, Weak findD m → Succ m ("abc".toList, "b".toList, 7) (-1) x y) ∧
-      (∀ m, Weak findD m → ∀ x y, Succ m ("abc".toList, "b".toList, 7) (-1) x y → S x y)) ∧
+      (∀ x y, S x y → ∀ m, Weak findD m → Succ m ("abc".toList, "b".toList, -1) (-1) x y) ∧
+      (∀ m, Weak findD m → ∀ x y, Succ m ("abc".toList, "b".toList, -1) (-1) x y → S x y)) ∧
     ¬ (∃ S : Cfg → Cfg → Prop,
       (∀ x y, S x y → ∀ m, Weak ordD m → Succ m "ab".toList 97 x y) ∧
       (∀ m, Weak ordD m → ∀ x y, Succ m "ab".toList 97 x y → S x y)) :=

@@ -8,7 +8,7 @@
   - the held-open forms' entries and the readings that hold them (`heldOpen`), the errata's rulings
     (`errata`);
   - `clashKeys` and `eqClashKeys` over the clashes of SpecConv's examples (owise beside one number,
-    and two numbers with and without owise, where `eqClashKeys` cites its entry alone), `unreadKeys`,
+    and two numbers with and without owise), `unreadKeys`,
     `nonExecKeys` and `setVarKeys`.
   The ids a definition's items carry (`dropOf?`, `domainAxioms`, `paramOpen`, `convSentences`'
   labels) are literals in the sources, which test/kkids.py reads too.

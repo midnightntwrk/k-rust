@@ -10,8 +10,8 @@ open TieCheck Faithful KoreAML ML
 #guard (silentTable.map Prod.fst).mergeSort ==
     [listGet, listRange, listSet, listMake, listUpdateAll, listFill,
      rmConcat, rmLookup, rmFindRange, rmElem, rmUpdate, rmRemove, rmRemoveAll,
-     intPow, intPowMod, stringChr, stringOrd, stringReplace, stringSubstr, stringFind,
-     stringFindChar, stringRfind, stringRfindChar, string2Int, string2Base, string2Bool,
+     intPow, intPowMod, stringChr, stringOrd, stringReplace, stringFind,
+     stringFindChar, stringRfind, stringRfindChar, string2Bool,
      stringCountAll, stringReplaceAll, bytesMemset, bytes2Int, int2Bytes,
      floatRound, int2Float, floatMaxValue, floatMinValue, floatAdd, floatSub,
      floatMul, floatDiv, floatRem, floatAbs, floatFloor, floatCeil,
@@ -70,10 +70,10 @@ private def atB : Fn :=
 #guard !functionArgsCovered { chain with userSubsorts := [(A, C), (B, C)] } atB
 
 /-- The fixed unit power rules out a silent bottom graph under every hook parameter. -/
-theorem unitPower_not_silentBottom (k : Kore.Definition) (c : Semantics)
-    (hh : (hook intPow [int 1, int (-1)] == some none) = false) :
+theorem unitPower_not_silentBottom (k : Kore.Definition) (c : Semantics) :
     silentBottomAt k c intPow [int 1, int (-1)] = false := by
-  simp only [silentBottomAt, hh, Bool.and_false, Bool.false_and]
+  have hv : hook intPow [int 1, int (-1)] = some (some (int 1)) := rfl
+  simp [silentBottomAt, hv]
 
 
 /-! An in-reach FLOAT.abs declaration, without any written literal or equation.
