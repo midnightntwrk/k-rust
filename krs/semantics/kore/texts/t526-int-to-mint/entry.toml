@@ -1,0 +1,104 @@
+id = "t526-int-to-mint"
+kind = "text"
+family = "integers"
+subject = "Int2MInt(Int) (MINT.integer, function and total, its result of the sort MInt{Width} its sort context gives): what K's text states of its value at an integer that is a value of N bits under the signed or the unsigned reading, here Int2MInt(5), Int2MInt(-1) and Int2MInt(200) at MInt{8}, and at one that is a value of N bits under neither, here Int2MInt(256), Int2MInt(1000) and Int2MInt(-129) at MInt{8}."
+rests_on = ["kk:t497-mint-bitwise", "kk:t499-mint-result-outside-width", "kk:t14-total-no-equation", "kk:t296-total-silent-hook", "kk:t140-float-ieee-references", "kk:t454-sort-parametric-hook-signature"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:2926 (K 7.1.337)", quote = "syntax {Width} MInt{Width} ::= Int2MInt(Int) [function, total, hook(MINT.integer), smt-hook(int2bv)]" }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["MINT.integer"]
+statement = "For an integer I and the width N of the sort context MInt{N}, with s and u the signed (2's complement) and unsigned readings of kk:t497-mint-bitwise, Int2MInt(I) is the machine integer of MInt{N} congruent to I modulo 2^N: the residue modulo 2^N, read as the MInt of width N, the low N bits of I in 2's complement. Where I is a value of N bits under one reading or both (-2^(N-1) <= I < 2^N), it is the one machine integer that reading gives the value I; where I is a value of N bits under neither, the value is still the residue. So Int2MInt has a value at every integer, as total requires."
+points = [
+  { at = "Int2MInt(5) at MInt{8}", value = "5p8" },
+  { at = "Int2MInt(-1) at MInt{8}", value = "the machine integer of eight 1 bits, ~MInt 0p8 (unsigned 255, signed -1)" },
+  { at = "Int2MInt(200) at MInt{8}", value = "the machine integer of 8 bits 11001000 (unsigned 200, signed -56)" },
+  { at = "Int2MInt(256) at MInt{8}", value = "0p8" },
+  { at = "Int2MInt(1000) at MInt{8}", value = "the machine integer of 8 bits 11101000 (unsigned 232, signed -24)" },
+  { at = "Int2MInt(-129) at MInt{8}", value = "127p8" },
+]
+reason = '''
+A bare line number is a line of domains.md; "manual" is user_manual.md.
+(1) The sentences. "You can also convert from an `Int` to an `MInt` using `Int2MInt`. Care must be given to ensure that the sort context where the `Int2MInt` operator appears has the correct bitwidth, as this will influence the width of the resulting `MInt`." (2917-2920). The declaration carries the hook MINT.integer at {Width}, the result of sort MInt{Width}, and is function and total (2926): exactly one value at every argument (manual:546-551; kk:t296-total-silent-hook (1)). The width is the sort's parameter, the sort context's (2919-2920, 2880-2882; kk:t454-sort-parametric-hook-signature (3)).
+(2) The readings of a value. A value m of MInt{N} is N bits, read unsigned as u(m) and signed, in 2's complement, as s(m), each one-to-one from the bits, the two congruent modulo 2^N (kk:t497-mint-bitwise (1)). An MInt "does not have a sign; its sign is instead reflected in how operators interpret its value" (2911-2915), and the sentence of Int2MInt names no reading.
+(3) What is stated in range. To convert an integer I to an MInt is to give the MInt whose value is I. Where 0 <= I < 2^(N-1) one machine integer has the value I under both readings; where -2^(N-1) <= I < 0, one has it under the signed reading and none under the unsigned; where 2^(N-1) <= I < 2^N, one under the unsigned and none under the signed. In each case exactly one machine integer of MInt{N} has the value I under some reading, the same whichever reading gives it, since the readings are congruent modulo 2^N: the residue of I. A reading under which no machine integer has the value I names none, a silence that gives no reading (SCHEMA.md 2.2), so it offers no other value. There the value is stated: Int2MInt(5) is 5p8 (a literal with 0 <= v < 2^(N-1), kk:t497-mint-bitwise (2)), Int2MInt(-1) is eight 1 bits, ~MInt 0p8, and Int2MInt(200) is the bits 11001000.
+(4) Past the range: I < -2^(N-1) or I >= 2^N, where I is the value of no machine integer of N bits under either reading. Read as the MInt whose value is I, the sentence names nothing there: a silence, no reading. With total it has kk:t14-total-no-equation's shape, exactly one value and none named, which leaves no point open (kk:t499-mint-result-outside-width (5)). So the value is what the other sentences on MInt's values state.
+(5) The value: the residue. MInt's values are "machine integers of arbitrary bit width represented in 2's complement" (2886-2887), a sentence with a subject of its own (kk:t140-float-ieee-references (1); kk:t499-mint-result-outside-width (6)). An integer represented in the N bits of 2's complement keeps its low N bits: the residue modulo 2^N, read as the MInt of width N, which (3)'s value is wherever I is in range. Two more sentences say the same of the section's integers. "You can check whether a specified `Int` will be represented in an `MInt` with a specified `width` without any loss of precision when interpreted as a signed or unsigned integer" (2956-2958): an Int outside the bounds soverflowMInt and uoverflowMInt test (sminMInt(N) to smaxMInt(N), uminMInt(N) to umaxMInt(N), 2948-2951, 2963-2970) is still represented in an MInt of that width, with a loss of precision, so the sentence takes it to have one. And the section's one stated way of narrowing a value is truncation "starting from the most significant bit" (roundMInt, 3059-3061), said of another operation, which keeps the low bits. The 2's complement sentence is read past the range as kk:t499-mint-result-outside-width (6) reads it at the arithmetic. No sentence names saturation or any value but the residue. So the entry is settled at the residue: Int2MInt(256) is 0p8, Int2MInt(1000) the bits 11101000 (1000 - 3 * 256 = 232), and Int2MInt(-129) the bits 01111111 (-129 + 256 = 127), 127p8.
+(6) Why settled here and open at kk:t427-mint-literal-width. There the literal sentence, "Machine integer of bit width and value" (2890), read by its letter, names the machine integer of width N and value v, and where there is none it gives a reading of its own, no value, beside the residue: a literal carries no total attribute that excludes it. Here the declaration is total, which excludes no value, and (2956-2958) takes an Int outside the bounds to be represented. This entry does not rest on t427, which is unsettled; the points write eight 1 bits as ~MInt 0p8 and spell the other values out of range of a literal for that reason.
+(7) rest, kept as a probe: at an integer past the range each interpretation's value, some element of MInt{N} none named, is (4)'s silence and no reading (kk:t499-mint-result-outside-width (8)). kore.k computes no MINT hook yet (MINTSLICE), so no row is written here; a case at Int2MInt(256) kills that probe's mutant once it does.
+(8) Sentences checked against the ruling, none of which states another value: the smt-hook attribute int2bv (2926), which gives the term a query encodes the production by and states nothing of its value (manual:2387-2389; kk:t140-float-ieee-references (6)); the bounds functions sminMInt, smaxMInt, uminMInt, umaxMInt (2939-2951) and the overflow tests (2961-2970), which state bounds and no value of Int2MInt.
+(9) Not ruled here: the widths at which a sort context MInt{N} stands (a width of 0 among them), and which KORE sort writes the width (kk:t454-sort-parametric-hook-signature [ruling.kore] (4)), so this entry states the operation at the K sorts MInt{N} and has no [ruling.kore]; MInt2Signed and MInt2Unsigned (kk:t521-mint-to-int).
+(10) Coverage. Read: domains.md 2869-2972 and 3059-3061.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2917-2920 (K 7.1.337)"
+quote = '''You can also convert from an `Int` to an `MInt` using `Int2MInt`. Care must
+be given to ensure that the sort context where the `Int2MInt` operator appears
+has the correct bitwidth, as this will influence the width of the resulting
+`MInt`.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2926 (K 7.1.337)"
+quote = "syntax {Width} MInt{Width} ::= Int2MInt(Int) [function, total, hook(MINT.integer), smt-hook(int2bv)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2911-2915 (K 7.1.337)"
+quote = '''You can convert from an `MInt` to an `Int` using the `MInt2Signed` and
+`MInt2Unsigned` functions. an `MInt` does not have a sign; its sign is instead
+reflected in how operators interpret its value either as a signed integer or as
+an unsigned integer.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2886-2888 (K 7.1.337)"
+quote = '''/*@\section{Description} The MInt implements machine integers of arbitrary
+   * bit width represented in 2's complement. */
+  syntax {Width} MInt{Width} [hook(MINT.MInt)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2878-2882 (K 7.1.337)"
+quote = '''The syntax of machine integers in K is the same as arbitrary-precision integers
+(i.e., an optional sign followed by a sequence of digits) except that machine
+integers always end in a suffix `pN` where `N` is an integer indicating the
+width in bits of the integer. The `MInt` sort is parametric, and this is
+reflected in the literals. For example, the sort of `0p8` is `MInt{8}`.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2956-2958 (K 7.1.337)"
+quote = '''You can check whether a specified `Int` will be represented in an `MInt`
+with a specified `width` without any loss of precision when interpreted as
+a signed or unsigned integer using `soverflowMInt` and `uoverflowMInt`.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2948-2951 (K 7.1.337)"
+quote = '''  rule sminMInt(N:Int) => 0 -Int (1 <<Int (N -Int 1))
+  rule smaxMInt(N:Int) => (1 <<Int (N -Int 1)) -Int 1
+  rule uminMInt(_:Int) => 0
+  rule umaxMInt(N:Int) => (1 <<Int N) -Int 1'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:3059-3061 (K 7.1.337)"
+quote = '''You can convert an `MInt` of one width to another width with `roundMInt`.
+The resulting `MInt` will be truncated starting from the most significant bit
+if the resulting width is smaller than the input.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-551 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments. It can be added to a production with the `function` attribute to indicate to the symbolic reasoning engine that a given symbol is a *total function*, that is it has *exactly* one return value for every possible input."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2387-2389 (K 7.1.337)"
+quote = "`smt-hook(...)` allows you to specify a term in SMTLIB2 format which should be used to encode that production, and assumes that all symbols appearing in the term are already declared by the SMT solver."

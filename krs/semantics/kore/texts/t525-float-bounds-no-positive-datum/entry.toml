@@ -1,0 +1,90 @@
+id = "t525-float-bounds-no-positive-datum"
+kind = "text"
+family = "float"
+subject = "minValueFloat(P, E) and maxValueFloat(P, E) (FLOAT.minValue, FLOAT.maxValue, function and not total) at a format with positive fields and no positive finite datum: p1x1, whose finite data on IEEE 754's binary encoding are its two zeros, one exponent bit leaving no code for a normal value and one bit of precision no trailing bit for a subnormal one. Here minValueFloat(1, 1) and maxValueFloat(1, 1)."
+rests_on = ["kk:t141-float-thin-formats", "kk:t140-float-ieee-references", "kk:t173-string2base-sign", "kk:t523-float-max-min"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1625-1626 (K 7.1.337)", quote = "| maxValueFloat(precision: Int, exponentBits: Int) [function, hook(FLOAT.maxValue)] | minValueFloat(precision: Int, exponentBits: Int) [function, hook(FLOAT.minValue)]" }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["FLOAT.minValue", "FLOAT.maxValue"]
+statement = "On the encoding premise, that a format pNxM is represented as IEEE 754's binary encoding with an exponent field of M bits and a trailing significand of N - 1 bits, so that the finite data of p1x1 are its two zeros: minValueFloat(1, 1) has no value, since its sentence names the smallest positive finite value expressible in p1x1 and no Float is one; and maxValueFloat(1, 1) is a zero of p1x1, the largest finite value being 0 and two data having it, the text naming not which of the two. The other thin formats, and fields that are not positive (kk:t442-float-nonpositive-format-field), are not ruled here."
+points = [
+  { at = "minValueFloat(1, 1)", value = "no value" },
+  { at = "maxValueFloat(1, 1)", value = "a zero of p1x1, of value 0; which of its two zeros, unstated" },
+]
+reason = '''
+A bare line number is a line of domains.md; "manual" is user_manual.md.
+(1) The sentences. "Compute the largest finite value expressible in a specified precision and exponent range (`maxValueFloat`)" and "Compute the smallest positive finite value expressible in a specified precision and exponent range (`minValueFloat`)" (1601-1604). Both are declared function and not total (1625-1626): at most one value at each argument (manual:540-544).
+(2) The arguments name a format. A suffix pNxM specifies exactly N bits of precision, the optional leading 1 of the IEEE 754 mantissa counted among them, and M bits of exponent, N and M positive integers (1474-1476, 1484-1488); a format with N = 1 or M = 1 is a format like any other (kk:t141-float-thin-formats). So the arguments (1, 1) specify a precision and an exponent range, those of p1x1, and both sentences speak at them. At a field that is not positive whether the arguments specify any precision is kk:t442-float-nonpositive-format-field's point, which this entry does not reopen.
+(3) The encoding premise: the finite data of p1x1. A format's values are named by the literal sentence: the nearest possible value "in a floating-point type represented like an IEEE754 floating-point type, with the number of bits of precision and exponent specified by the suffix", p24x8 and p53x11 being equal to binary32 and binary64 (1478-1490), a sentence that states values (kk:t140-float-ieee-references (1), (7)). This entry reads "represented like an IEEE754 floating-point type" with those numbers of bits as IEEE 754's binary encoding at those widths: a sign bit, an exponent field of M bits, and a trailing significand of N - 1 bits, the optional 1 not stored (1487-1488); the exponent field's all-ones code kept for the infinities and NaN, its all-zeros code for the zeros and the subnormal values, and each code between for the normal values of one exponent, the code less 2^(M-1) - 1. At p24x8 and p53x11 it gives binary32 and binary64, as 1488-1490 state. At p1x1 the exponent field has two codes, 0 and 1. 1 is all ones, so no code is left for a normal value; the trailing significand has no bit, so the all-zeros code holds the two zeros and no subnormal value. So the finite data of p1x1 are its positive and its negative zero, and none of them is positive. No sentence of K's text spells the encoding out, and the section's opening, a generalization of the IEEE 754 standard, does not say which of the standard's rules hold of a format the standard does not have (kk:t140-float-ieee-references (4)). So this is a premise, as kk:t173-string2base-sign's reach premise is, and the statement is said on it. Without it no sentence states which finite data p1x1 has, and both points are unstated ((8)).
+(4) minValueFloat(1, 1): no value. On the premise, no positive finite value is expressible in p1x1. The sentence says what the operation computes in "a specified precision and exponent range", whichever is specified, and at (1, 1), which specifies one ((2)), it says that the value is the smallest positive finite value of p1x1. Every Float contradicts that: a datum of p1x1 is a zero, an infinity or a NaN, none of them positive and finite, and a datum of another format is no value expressible in p1x1. A sentence that speaks at an input and leaves no element of the result sort meeting it states, there, that the operation has no value, and so places the input outside the operation's domain: 14-15 call such an input one where the function is "not defined", which reads as no value, and 16-17, which promise no outcome, ground no other reading (kk:t173-string2base-sign (1)). minValueFloat is not total ((1)), which admits it. The sentence can also be read as presupposing that a positive finite value exists, and then it says nothing at (1, 1): that is a silence, and a silence grounds no reading (kk:t173-string2base-sign (1)). So no value is the point's one text reading, as at kk:t173-string2base-sign (2), where the sentence's other sense was a silence too.
+(5) Against kk:t442-float-nonpositive-format-field (6). There, at a field that is not positive, the same sentence and three others are not read as holding of every value of the production, on the ground that K's text writes the absence of a value in words where it means it. That entry is unsettled, and this one does not rest on it. Its points differ from this one at (2): at a negative field the arguments specify no precision, so the sentence's own condition is not met, while at (1, 1) it is, and only the value the sentence describes is missing. kk:t173-string2base-sign (1) names two ways a sentence places an input outside a domain, with no #False written (String2Base at the radixes 1 and 37, its (3)): by saying that the function is undefined there, or by stating a domain the input falls outside. (4) reads a third as of the same kind, a sentence that speaks at the input and describes a value no element meets: like a stated domain, it says of that input that nothing is the value. That is the step of (8)(b). Whether it reaches t442's points is a question for that entry.
+(6) maxValueFloat(1, 1): a zero, which one unstated. On the premise the finite data of p1x1 are its two zeros, and their value is 0 (0.0 ==Float -0.0 is true, 1638, which the entry reads for their value only). So the largest finite value expressible in p1x1 exists and is 0, and the sentence names it under both senses of (4). Two data have that value, and no sentence orders the two zeros or calls one of them the larger: kk:t523-float-max-min (5) leaves maxFloat(0.0, -0.0) unnamed on the same ground. maxValueFloat is a function, so it has at most one value, and the sentence gives it one: one of the two zeros, the text naming not which. That leaves no point open (SCHEMA.md 2.2, "A value the text leaves open": exactly one value and none named, kk:t14-total-no-equation's shape, here given by the sentence and not by a total attribute). Each zero is a hypothesis, not a reading, and the text holds of maxValueFloat(1, 1) what holds under both: it is a finite datum of p1x1 and its value is 0.
+(7) isInfinite's equation (1673) applies maxValueFloat at precisionFloat(F) and exponentBitsFloat(F), the fields of F's own format. At a Float F of p1x1 it applies maxValueFloat(1, 1), a zero by (6), and compares F with it and with its negation. Which zero it is is the hypothesis of (6); what the comparisons give is not ruled here (kk:t144-float-comparisons).
+(8) The steps most open to reversal. (a) The premise of (3). Read as a generalization whose exponent range at one exponent bit the text does not state, the data of p1x1 are unstated, and so are both points: no sentence gives either a value, and none places (1, 1) outside a domain. The text itself departs from the encoding at one bit of precision: with no trailing bit no code is a NaN, while the token NaNp1x1 names a NaN of p1x1 (1497; kk:t141-float-thin-formats (2), (4)). The premise reads the encoding for the finite data alone, which that token does not touch, but the token shows "represented like" not read letter by letter at N = 1. (b) The step of (4) from a sentence that no Float meets at an input it speaks at to no value. Read as kk:t442-float-nonpositive-format-field (6) reads the same sentence at a field that is not positive, the sentence states no absence and minValueFloat(1, 1) is unstated. Under either reversal the point has no reading of its own, and the statement there becomes unstated; no sentence gives minValueFloat(1, 1) a value.
+(9) Not ruled here: the bounds of the other thin formats, p1x2, p2x1 and the like, where the premise gives finite data and both sentences name one; a literal of p1x1 other than a token, as 1.0p1x1, whose nearest value among the zeros and the infinities is a rounding no sentence states (kk:t90-float-literal-forms); fields that are not positive (kk:t442-float-nonpositive-format-field). A declaration quoted alone: the entry has no [ruling.kore].
+(10) Coverage. Read: domains.md 1461-1676 (FLOAT whole) and 12-17.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1601-1604 (K 7.1.337)"
+quote = "* Compute the largest finite value expressible in a specified precision and exponent range (`maxValueFloat`). * Compute the smallest positive finite value expressible in a specified precision and exponent range (`minValueFloat`)."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1625-1626 (K 7.1.337)"
+quote = "| maxValueFloat(precision: Int, exponentBits: Int) [function, hook(FLOAT.maxValue)] | minValueFloat(precision: Int, exponentBits: Int) [function, hook(FLOAT.minValue)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1474-1476 (K 7.1.337)"
+quote = "and an integer. The expoennt is followed by an optional suffix, which can be either `f`, `F`, `d`, `D`, or `pNxM` where `N` and `M` are positive integers. `p` and `x` can be either upper or lowercase."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1478-1490 (K 7.1.337)"
+quote = "The value of a floating-point literal is computed as follows: First the mantissa is read as a rational number. Then it is multiplied by 10 to the power of the exponent, which is interpreted as an integer, and defaults to zero if it is not present. Finally, it is rounded to the nearest possible value in a floating-point type represented like an IEEE754 floating-point type, with the number of bits of precision and exponent specified by the suffix. A suffix of `f` or `f` represents the IEEE `binary32` format. A suffix of `d` or `D`, or no suffix, represents the IEEE `binary64` format. A suffix of `pNxM` (either upper or lowercase) specifies exactly `N` bits of precision and `M` bits of exponent. The number of bits of precision is assumed to include any optional `1` that precedes the IEEE 754 mantissa. In other words, `p24x8` is equal to the IEEE `binary32` format, and `p53x11` is equal to the IEEE `binary64` format."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1496-1497 (K 7.1.337)"
+quote = 'syntax Float ::= r"[\\+\\-]?Infinity([fFdD]|([pP][0-9]+[xX][0-9]+))?" [token, prec(3)] syntax Float ::= r"NaN([fFdD]|([pP][0-9]+[xX][0-9]+))?" [token, prec(3)]'
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1636-1638 (K 7.1.337)"
+quote = '''the `==` operator of a programming language. In particular, `NaN =/=Float NaN`
+is true, because `NaN` compares unequal to all values, including itself, in
+IEEE 754 arithmetic. `0.0 ==Float -0.0` is also true.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1673 (K 7.1.337)"
+quote = "rule isInfinite(F:Float) => F >Float maxValueFloat(precisionFloat(F), exponentBitsFloat(F)) orBool F <Float --Float maxValueFloat(precisionFloat(F), exponentBitsFloat(F))"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:14-17 (K 7.1.337)"
+quote = "Note that some functions in the K prelude functions are not total, that is, they are not defined on all possible input values. When you invoke such a function on an undefined input, the behavior is undefined. In particular, when this happens, interpreters generated by the K LLVM backend may crash."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[note]]
+implementation = "llvm"
+text = "A recorded defect at p1x1, no reading. KCore's PROBE5 (crates/k-rust/tests/fixtures/reference/hooks/README.md, 'PROBE5', and evidence-float5-cases.llvm.out, on main at 42113b1ebe): K 7.1.337's LLVM backend gives minValueFloat(1, 1) = Infinityp1x1 (line 3), which it classes as infinite (line 7) and cannot convert to an integer (evidence-float5-cases.llvm.err:3-4, 'Not a finite number'), and maxValueFloat(1, 1) = 0.00e0p1x1 (line 12), equal to zero (line 16); its minimum exceeds its maximum. It reads the literal 1.0p1x1 as a finite 1 (lines 192, 200), above that maximum and unequal to the infinity literal, and isInfinite of it is true (line 196), as the equation of domains.md:1673 gives at a zero maximum. Those answers contradict one another, so they are a defect, not a sense of the sentences. The source (llvm-backend runtime/arithmetic/float.cpp:11-19, 30-37) sets MPFR's emin to 2 and emax to 1 at p1x1, an empty exponent range [source]. Evidence only: the statement stands on the text."
+
+[[note]]
+implementation = "haskell"
+text = "K 7.1.337's Haskell backend has no evaluator for FLOAT.minValue and FLOAT.maxValue: kore-exec reports a missing hook at all eight PROBE5 formats, the binary32 and binary64 controls included (evidence-float5-cases.haskell.err:7, 39). No evidence for a value."
+
+[[note]]
+implementation = "krust"
+text = "Default-mode krust (PROBE5, CLI built at 1b32ae4e3e) refuses minValueFloat(1, 1), saying that its finite values are the two zeros, so that it has no positive finite value, and naming its pending registry row float-min-value-off-domain (evidence-float5-cases.krust.err:2); it answers maxValueFloat(1, 1) unsupported, evaluating the hook at binary32 and binary64 only (line 8). krust picks for itself here, so it is no evidence for the text."
