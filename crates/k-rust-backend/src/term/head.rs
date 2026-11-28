@@ -48,7 +48,7 @@
 //! The decisive outcomes carry witnesses built here: [`HeadClash`] (two terms whose roots
 //! differ), `Apart` (two terms with disjoint denotations), `Distinct` (two ground terms that
 //! denote distinct values) and [`RigidCycle`] (a
-//! variable occurring in a term through free constructors and injections only).
+//! variable occurring in a term through free constructors only).
 
 #[cfg(feature = "check-normal-forms")]
 pub(crate) mod check;
@@ -1026,9 +1026,11 @@ impl Distinct {
     }
 }
 
-/// `variable` occurs in `term` below at least one free-constructor application or injection,
-/// and through such roots only, so `variable = term` has no finite solution. Built only by
-/// `rigid_occurrence`; a caller outside the crate can read a cycle but not build one.
+/// `variable` occurs in `term` below at least one free-constructor application, and through
+/// such applications only, so `variable = term` has no finite solution. A path through an
+/// injection makes no cycle: that shape is withheld pending KRS's catalogue entry on it
+/// (`rigid_occurrence`). Built only by `rigid_occurrence`; a caller outside the crate can read
+/// a cycle but not build one.
 ///
 /// ```compile_fail
 /// use k_rust_backend::term::{Term, Variable, head::RigidCycle};
@@ -1087,8 +1089,9 @@ impl RigidCycle {
     }
 }
 
-/// Whether `variable` occurs in `term` through free-constructor applications and injections
-/// only, below at least one `kseq` application (`below` if one is above `term` already).
+/// Whether `variable` occurs in `term` through free-constructor applications only, below at
+/// least one `kseq` application (`below` if one is above `term` already). A path through an
+/// injection is no path of a cycle (`rigid_occurrence`).
 #[deny(clippy::wildcard_enum_match_arm)]
 fn occurs_rigidly_below_k_sequence(variable: &Variable, term: &Term, below: bool) -> bool {
     if !term.attributes().variables.contains(variable) {
@@ -1096,7 +1099,6 @@ fn occurs_rigidly_below_k_sequence(variable: &Variable, term: &Term, below: bool
     }
     match term.kind() {
         TermKind::Variable(found) => below && found == variable,
-        TermKind::Injection { term, .. } => occurs_rigidly_below_k_sequence(variable, term, below),
         TermKind::Application {
             symbol, arguments, ..
         } => match symbol.attributes.head_role() {
@@ -1112,7 +1114,8 @@ fn occurs_rigidly_below_k_sequence(variable: &Variable, term: &Term, below: bool
             | HeadRole::Plain
             | HeadRole::Residual => false,
         },
-        TermKind::And(..)
+        TermKind::Injection { .. }
+        | TermKind::And(..)
         | TermKind::DomainValue { .. }
         | TermKind::Map { .. }
         | TermKind::List { .. }
@@ -1120,20 +1123,28 @@ fn occurs_rigidly_below_k_sequence(variable: &Variable, term: &Term, below: bool
     }
 }
 
-/// A [`RigidCycle`] when `variable` occurs in `term` below a free-constructor application or an
-/// injection, through such roots only. A free constructor and an injection build a value from
-/// the values of their arguments, strictly larger than each of them, so no finite value equals
-/// a value built around itself. An occurrence under any other root (a function, an equation
-/// head, a collection, a conjunction) may disappear when that root is evaluated, and `term`
-/// being `variable` itself is no cycle.
+/// A [`RigidCycle`] when `variable` occurs in `term` below a free-constructor application,
+/// through such applications only. A free constructor builds a value from the values of its
+/// arguments, strictly larger than each of them, so no finite value equals a value built around
+/// itself. An occurrence under any other root (a function, an equation head, a collection, a
+/// conjunction) may disappear when that root is evaluated, and `term` being `variable` itself is
+/// no cycle.
+///
+/// An occurrence under an injection, such as `X = c(inj(X))` or `X = inj(c(X))`, is no cycle
+/// either. An injection is no `constructor{}()` symbol, and no sentence of the catalogue says
+/// that a value built through one is never one of its own parts:
+/// `kk:t401-inj-ctor-distinct` separates an injection's root from a constructor's, which says
+/// nothing of acyclicity, and `kk:t396-ctor-attribute-alone` speaks of constructors only. The
+/// shape is withheld pending KRS's entry on it, in every reading mode alike, since no registry
+/// parameter covers it to read: the caller keeps the pair, as it keeps a cycle through a
+/// function, and never binds `variable` to a term containing it.
 #[must_use]
 #[deny(clippy::wildcard_enum_match_arm)]
 pub(crate) fn rigid_occurrence(variable: &Variable, term: &Term) -> Option<RigidCycle> {
     let below = match term.shape() {
-        Shape::Injection | Shape::Application(HeadRole::FreeConstructor) => {
-            occurs_rigidly(variable, term)
-        }
-        Shape::Application(
+        Shape::Application(HeadRole::FreeConstructor) => occurs_rigidly(variable, term),
+        Shape::Injection
+        | Shape::Application(
             HeadRole::EquationHead
             | HeadRole::Function { .. }
             | HeadRole::Uninterpreted
@@ -1151,8 +1162,8 @@ pub(crate) fn rigid_occurrence(variable: &Variable, term: &Term) -> Option<Rigid
     })
 }
 
-/// Whether `variable` is `term` or occurs in it through free-constructor applications and
-/// injections only.
+/// Whether `variable` is `term` or occurs in it through free-constructor applications only; a
+/// path through an injection is withheld (`rigid_occurrence`).
 #[deny(clippy::wildcard_enum_match_arm)]
 fn occurs_rigidly(variable: &Variable, term: &Term) -> bool {
     if !term.attributes().variables.contains(variable) {
@@ -1160,7 +1171,6 @@ fn occurs_rigidly(variable: &Variable, term: &Term) -> bool {
     }
     match term.kind() {
         TermKind::Variable(found) => found == variable,
-        TermKind::Injection { term, .. } => occurs_rigidly(variable, term),
         TermKind::Application {
             symbol, arguments, ..
         } => match symbol.attributes.head_role() {
@@ -1173,7 +1183,8 @@ fn occurs_rigidly(variable: &Variable, term: &Term) -> bool {
             | HeadRole::Plain
             | HeadRole::Residual => false,
         },
-        TermKind::And(..)
+        TermKind::Injection { .. }
+        | TermKind::And(..)
         | TermKind::DomainValue { .. }
         | TermKind::Map { .. }
         | TermKind::List { .. }
@@ -1445,10 +1456,10 @@ mod tests {
         );
     }
 
-    /// Acceptance (f25d900c): a cycle through a function is no rigid cycle; one through a free
-    /// constructor or an injection is.
+    /// Acceptance (f25d900c): a cycle through a function is no rigid cycle; one through free
+    /// constructors only is. A path through an injection is withheld pending KRS's entry on it.
     #[test]
-    fn a_rigid_cycle_runs_through_free_constructors_and_injections_only() {
+    fn a_rigid_cycle_runs_through_free_constructors_only() {
         let int = Sort::simple("SortInt");
         let x = Variable::new("X", int);
         let minus = Arc::new(Symbol {
@@ -1485,8 +1496,25 @@ mod tests {
         assert_eq!(cycle.variable(), &x);
         assert_eq!(cycle.term(), &through_constructor);
 
+        // `X = inj(s(X))` and `X = s'(inj(X))`: no cycle through an injection.
         let injected = Term::injection(int, sort(), through_constructor.clone());
-        assert!(rigid_occurrence(&x, &injected).is_some());
+        assert_eq!(rigid_occurrence(&x, &injected), None);
+        let wrapper = Arc::new(Symbol::constructor("Lblwrapper", vec![sort()], int));
+        let through_injection = apply(
+            &wrapper,
+            vec![Term::injection(int, sort(), Term::variable(x.clone()))],
+        );
+        assert_eq!(rigid_occurrence(&x, &through_injection), None);
+        // A free-constructor-only path beside one through an injection still makes the cycle.
+        let pair = Arc::new(Symbol::constructor("Lblpair", vec![int, sort()], int));
+        let beside = apply(
+            &pair,
+            vec![
+                Term::variable(x.clone()),
+                Term::injection(int, sort(), Term::variable(x.clone())),
+            ],
+        );
+        assert!(rigid_occurrence(&x, &beside).is_some());
         assert_eq!(rigid_occurrence(&x, &Term::variable(x.clone())), None);
         assert_eq!(
             rigid_occurrence(&x, &apply(&wrap, vec![Term::variable(x.clone())])),

@@ -410,8 +410,9 @@ prose = "Two hypotheses in $READINGS of one open point: an assignment holds at m
 # only where Int2String's or Base2String's result string is observed: in an end, or in a decision
 # that reads the string (a match, ==K, a requires). An Int value standing in an end is a value
 # (kk:t405-hook-attribute [ruling] (D): "03" and "3" write one integer), written in the end writer's
-# canonical form (intDv) and compared after canonicalization; so no end holding one is open at t466,
-# and no program of the flow applies either conversion.
+# canonical form (intDv) and compared after canonicalization; so no end holding one is open at t466.
+# (Since STRCONV-EVIDENCE t466 (9) names no point, and since KDSTR6 kore.k answers the host's
+# Int2String and Base2String where a program applies either conversion: c277, c770.)
 #
 # An open point of its own, no ticket (a8, 2026-11-27): whether a \dv whose text has leading zeros,
 # written in a definition or in a request (start), is accepted, and denotes the integer its digits
@@ -478,61 +479,12 @@ construct = "STRING point"
 function = "ticketStrSurrogate"
 prose = "chrChar at a surrogate's number (U+D800 to U+DFFF), kk:t712-chrchar-surrogate's point (its registry row, chrchar-surrogate-number, is not on main yet); whether a String holds a surrogate is kk:t405-hook-attribute reason (12)'s open point, a separate one (kore.k section 11, STRSLICE; HOOK-PLAN 6.1 (c))."
 
-[[ticket]]
-ticket = "KK-WAVE0-S2-STRING2INT-SYNTAX"
-family = "KK-WAVE0-S2"
-construct = "STRING point"
-function = "ticketString2IntSyntax"
-prose = "String2Int at a string that is no string of INT's syntax (no optional sign before one or more digits: \"abc\", \"\", \" 7\", \"7.0\"), kk:t466-string-int-conversions-off-syntax (5)'s point (undecided: no-value, rest) (kore.k section 11, STRSLICE, string2IntDom; HOOK-PLAN 6.1 (c))."
-
-[[ticket]]
-ticket = "KK-WAVE0-S2-CONV-ZEROS"
-family = "KK-WAVE0-S2"
-construct = "STRING point"
-function = "ticketConvZeros"
-prose = "Int2String at every integer, and Base2String at a radix in 2 to 36, an integer >= 0 and no letter digit: whether the numeral written has leading zeros, kk:t466-string-int-conversions-off-syntax (9)'s point (undecided: no-leading-zeros, rest), a point of the string written; String2Int and String2Base read leading zeros under every reading (kore.k section 11, STRSLICE, int2StringDom, base2StringDom; HOOK-PLAN 6.1 (c))."
-
-[[ticket]]
-ticket = "KK-WAVE0-S2-BASE2STRING-CASE"
-family = "KK-WAVE0-S2"
-construct = "STRING point"
-function = "ticketBase2StringCase"
-prose = "Base2String at a radix in 2 to 36 and an integer >= 0 one of whose digits in the radix is 10 or more, and so a letter: its letter case, kk:t466-string-int-conversions-off-syntax (4)'s point (undecided: lowercase, uppercase, rest), answered before the leading zeros' point, open there too (kore.k section 11, STRSLICE, base2StringDom; HOOK-PLAN 6.1 (c))."
-
-[[ticket]]
-ticket = "KK-WAVE0-S2-BASE2STRING-RADIX"
-family = "KK-WAVE0-S2"
-construct = "STRING point"
-function = "ticketBase2StringRadix"
-prose = "Base2String at a radix outside 2 to 36, at every integer, kk:t466-string-int-conversions-off-syntax (6)'s point (undecided: no-value, rest), tested first (kore.k section 11, STRSLICE, base2StringDom; HOOK-PLAN 6.1 (c))."
-
-[[ticket]]
-ticket = "KK-WAVE0-S2-BASE2STRING-NEG"
-family = "KK-WAVE0-S2"
-construct = "STRING point"
-function = "ticketBase2StringNeg"
-prose = "Base2String at a negative integer and a radix in 2 to 36, kk:t466-string-int-conversions-off-syntax (7)'s point (undecided: no-value, signed, rest) (kore.k section 11, STRSLICE, base2StringDom; HOOK-PLAN 6.1 (c))."
-
-[[ticket]]
-ticket = "KK-WAVE0-S2-STRING2BASE-RADIX"
-family = "KK-WAVE0-S2"
-construct = "STRING point"
-function = "ticketString2BaseRadix"
-prose = "String2Base at a radix outside 2 to 36, at every string, tested first: kk:t173-string2base-sign's reason states nothing there, as kk:t466-string-int-conversions-off-syntax (6) finds of the same sentence, but no reading of t173 names this point yet (kore.k section 11, STRSLICE, string2BaseDom; HOOK-PLAN 6.1 (c))."
-
-[[ticket]]
-ticket = "KK-WAVE0-S2-STRING2BASE-SIGN"
-family = "KK-WAVE0-S2"
-construct = "STRING point"
-function = "ticketString2BaseSign"
-prose = "String2Base at a radix in 2 to 36 and a sign, + or -, before a nonempty string of the radix's digits, kk:t173-string2base-sign's point (undecided: signed, rest) (kore.k section 11, STRSLICE, string2BaseDom; HOOK-PLAN 6.1 (c))."
-
-[[ticket]]
-ticket = "KK-WAVE0-S2-STRING2BASE-DIGITS"
-family = "KK-WAVE0-S2"
-construct = "STRING point"
-function = "ticketString2BaseDigits"
-prose = "String2Base at a radix in 2 to 36 and a string that, after an optional sign, is empty or holds a character that is no digit of the radix (\"12\" at 2, \"g\" at 16, \"\"), kk:t466-string-int-conversions-off-syntax (8)'s point (undecided: no-value, rest); a sign before such a string is open under t173 too, and this ticket is answered there (kore.k section 11, STRSLICE, string2BaseDom; HOOK-PLAN 6.1 (c))."
+# No rows (KDSTR5): KK-WAVE0-S2-STRING2INT-SYNTAX, -CONV-ZEROS, -BASE2STRING-CASE, -BASE2STRING-RADIX,
+# -BASE2STRING-NEG, -STRING2BASE-RADIX, -STRING2BASE-SIGN and -STRING2BASE-DIGITS are retired. Every
+# point they named is decided: kk:t173-string2base-sign is settled, kk:t466-string-int-conversions-
+# off-syntax settles each point in its text column but base2string-letter-case, which KCore's row of
+# that name decides (lowercase), and t466 (9) names no point (the host's numeral, KDSTR6). kore.k
+# section 11, STRSLICE, computes each by a labelled rule (HOOK-PLAN 6.1 (c), KDSTR5).
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-MINT-WIDTH"

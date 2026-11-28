@@ -2551,7 +2551,8 @@ fn reports_the_least_duplicate_map_key() {
 /// subject variable `X` to the subject key: `pair(K, {K |-> V})` against `pair(X, {key(X) |->
 /// 1})` asks `X = key(X)`. Through the free constructor `succ` the equation has no finite
 /// solution, and the refutation carries the cycle; through the function `g` it holds when
-/// `g(X)` evaluates to `X`, so the pair is left to the caller in every mode.
+/// `g(X)` evaluates to `X`, so the pair is left to the caller in every mode, as it is through an
+/// injection.
 #[test]
 fn a_variable_cycle_refutes_a_match_only_through_free_constructors() {
     let key_sort = Sort::simple("MapKey");
@@ -2592,7 +2593,28 @@ fn a_variable_cycle_refutes_a_match_only_through_free_constructors() {
     let through_constructor =
         Term::application(successor, Vec::new(), vec![Term::variable(x.clone())]);
     let through_function = Term::application(g, Vec::new(), vec![Term::variable(x.clone())]);
+    // `X = wrap(inj(X))`: a cycle through an injection is withheld pending KRS's entry on it.
+    let wrap = Arc::new(Symbol::constructor("wrap", vec![sort()], key_sort));
+    let through_injection = Term::application(
+        wrap,
+        Vec::new(),
+        vec![Term::injection(key_sort, sort(), Term::variable(x.clone()))],
+    );
     for mode in [MatchMode::Rewrite, MatchMode::Evaluate] {
+        let result = match_terms(
+            mode,
+            &sort_graph(),
+            &pattern,
+            &subject(through_injection.clone()),
+        );
+        assert!(
+            matches!(
+                &result,
+                MatchResult::Indeterminate { remainder, .. }
+                    if remainder.contains(&(Term::variable(x.clone()), through_injection.clone()))
+            ),
+            "{mode:?}: {result:?}"
+        );
         let result = match_terms(
             mode,
             &sort_graph(),
