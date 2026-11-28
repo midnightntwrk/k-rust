@@ -4,7 +4,6 @@
 use k_rust_backend::{
     definition::BackendDefinition,
     diagnostic::{self, BackendDiagnostic},
-    externalize::constrained_pattern,
     rewrite::{ExecutionOptions, Pattern, TraceKind, execute},
     rule::Predicate,
     search::{
@@ -17,10 +16,9 @@ use k_rust_backend::{
     smt::{NoSolver, SmtSolver},
     term::TermKind,
 };
-use k_rust_kore::kore::{
-    ast as kore,
-    parser::{parse_definition, parse_pattern},
-};
+use k_rust_kore::kore::parser::parse_definition;
+#[cfg(feature = "z3")]
+use k_rust_kore::kore::{ast as kore, parser::parse_pattern};
 
 use crate::support::{
     ceil_div_definition, condition_exhausted, internal_term, rule, search_definition,
@@ -795,14 +793,16 @@ fn bounded_final_search(
 }
 
 /// The finals of `result`, each as its constrained KORE pattern.
+#[cfg(feature = "z3")]
 fn final_patterns(result: &SearchResult) -> Vec<kore::Pattern> {
     result
         .states
         .iter()
-        .map(|state| constrained_pattern(&state.pattern))
+        .map(|state| k_rust_backend::externalize::constrained_pattern(&state.pattern))
         .collect()
 }
 
+#[cfg(feature = "z3")]
 fn kore_pattern(source: &str) -> kore::Pattern {
     parse_pattern(source).expect("pattern should parse")
 }

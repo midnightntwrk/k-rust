@@ -313,8 +313,21 @@ fn equality_of(
     left: &str,
     right: &str,
 ) -> (Predicate, Predicate, bool) {
-    let left = internal_term(definition, &format!("{left}{{}}()"));
-    let right = internal_term(definition, &format!("{right}{{}}()"));
+    equality_of_patterns(
+        definition,
+        &format!("{left}{{}}()"),
+        &format!("{right}{{}}()"),
+    )
+}
+
+/// [`equality_of`] for two patterns written in KORE.
+fn equality_of_patterns(
+    definition: &BackendDefinition,
+    left: &str,
+    right: &str,
+) -> (Predicate, Predicate, bool) {
+    let left = internal_term(definition, left);
+    let right = internal_term(definition, right);
     let equals = Predicate::Equals(left.clone(), right.clone());
     let simplify = |predicate: &Predicate| {
         simplify_predicate_with_solver(
@@ -412,4 +425,77 @@ fn the_t423_disjointness_of_a_and_c_refutes_their_equation_only() {
         matches!(equation, Predicate::Equals(..)) && !distinct,
         "{equation:?}"
     );
+}
+
+/// Plain constants `a`, `b` and `g` (no attribute), each with one value and `a` and `b` stated
+/// apart, except `g`'s value where `g_has_a_value` is false; a constructor constant `k`, two
+/// constructors `c` and `d` of one argument and a constructor `pair` of two.
+fn enclosing_text(g_has_a_value: bool) -> String {
+    let mut sentences = vec![one_value("a"), one_value("b"), apart("a", "b")];
+    if g_has_a_value {
+        sentences.push(one_value("g"));
+    }
+    format!(
+        r#"[]
+    module MAIN
+        sort SortS{{}} []
+        symbol a{{}}() : SortS{{}} []
+        symbol b{{}}() : SortS{{}} []
+        symbol g{{}}() : SortS{{}} []
+        symbol k{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+        symbol c{{}}(SortS{{}}) : SortS{{}} [constructor{{}}(), functional{{}}()]
+        symbol d{{}}(SortS{{}}) : SortS{{}} [constructor{{}}(), functional{{}}()]
+        symbol pair{{}}(SortS{{}}, SortS{{}}) : SortS{{}} [constructor{{}}(), functional{{}}()]
+        {}
+    endmodule []"#,
+        sentences.join("\n        ")
+    )
+}
+
+/// Application is pointwise: where `g` denotes no element, `c(g)` and `d(g)` denote none, and
+/// so do `pair(a, g)` and `pair(b, g)`. Each pair is apart (distinct constructors; `a` and `b`
+/// stated apart), and two apart sides are `\equals` exactly where both are empty, so with `g`'s
+/// value unstated neither equation is false, nor read as two distinct values. The contrasts
+/// differ only in `g`'s one value, which makes every side defined and both equations false; and
+/// in one side, `d(k)`, defined by construction whatever `g` is, which refutes `c(g) = d(k)`.
+#[test]
+fn an_apart_pair_with_a_possibly_undefined_argument_is_no_refutation() {
+    let undefined = internalize(&enclosing_text(false)).expect("the text loads");
+    assert!(
+        !internal_term(&undefined, "c{}(g{}())")
+            .attributes()
+            .constructor_like
+    );
+    // The simplifier reads the equation as both sides empty, which is `g` having no value.
+    let g_defined = Predicate::Ceil(internal_term(&undefined, "g{}()"));
+    for (left, right) in [
+        ("c{}(g{}())", "d{}(g{}())"),
+        ("pair{}(a{}(), g{}())", "pair{}(b{}(), g{}())"),
+    ] {
+        assert_eq!(
+            equality_of_patterns(&undefined, left, right),
+            (
+                Predicate::Not(Arc::new(g_defined.clone())),
+                g_defined.clone(),
+                false
+            ),
+            "{left} = {right}"
+        );
+    }
+    assert_eq!(
+        equality_of_patterns(&undefined, "c{}(g{}())", "d{}(k{}())"),
+        (Predicate::False, Predicate::True, true)
+    );
+
+    let defined = internalize(&enclosing_text(true)).expect("the text loads");
+    for (left, right) in [
+        ("c{}(g{}())", "d{}(g{}())"),
+        ("pair{}(a{}(), g{}())", "pair{}(b{}(), g{}())"),
+    ] {
+        assert_eq!(
+            equality_of_patterns(&defined, left, right),
+            (Predicate::False, Predicate::True, true),
+            "{left} = {right}"
+        );
+    }
 }

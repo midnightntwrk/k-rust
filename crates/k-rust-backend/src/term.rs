@@ -2415,6 +2415,11 @@ impl Term {
     ///
     /// Two injections from different source sorts decide nothing here; see
     /// `Self::structurally_distinct_with` for a caller that can compare the sorts.
+    ///
+    /// Different values are asked of two terms one of which has a value: a pair neither side of
+    /// which is `ceil_free`, such as `c(g)` and `d(g)` with `g` a plain constant whose value no
+    /// sentence states, decides nothing, since both are `\bottom` where `g` is
+    /// (`Self::structurally_distinct_with`).
     pub fn structurally_distinct_after_normalization(&self, other: &Self) -> bool {
         self.structurally_distinct_with(other, &|_, _| InjectionComparison::Undecided)
             .is_some()
@@ -2436,6 +2441,16 @@ impl Term {
 
     /// R-ground: restrict symbolic apartness to two concrete terms before minting [`head::Distinct`].
     /// Every subterm of a concrete term is concrete, so this preserves the ground decider's answers.
+    ///
+    /// R-eq: an [`head::Apart`] pair has disjoint denotations, and two disjoint denotations are
+    /// `\equals` exactly where both are empty, so the witness refutes their equality only where
+    /// one side is defined on every valuation. A concrete term need not be: a plain application
+    /// is a normal form whose value nothing states, so `c(g)` and `d(g)`, or `c(a, g)` and
+    /// `c(b, g)` with `a` and `b` stated apart, both denote `\bottom` where `g` does, and are
+    /// equal there. Application is pointwise, so an argument with no value leaves the whole term
+    /// with none, and the definedness of the pair the search finds apart says nothing about the
+    /// enclosing terms; the definedness is asked of the two terms compared. With no definition
+    /// at hand it is the stored `ceil_free`, which the definedness walk owes nothing for.
     #[must_use]
     pub(crate) fn structurally_distinct_with(
         &self,
@@ -2443,6 +2458,9 @@ impl Term {
         injections: &dyn Fn(&Self, &Self) -> InjectionComparison,
     ) -> Option<head::Distinct> {
         if !self.concrete_after_normalization() || !other.concrete_after_normalization() {
+            return None;
+        }
+        if !self.attributes().ceil_free() && !other.attributes().ceil_free() {
             return None;
         }
         self.apart_with(other, injections)
@@ -3469,11 +3487,13 @@ fn same_application<'t>(left: &'t Term, right: &'t Term) -> head::SameApplicatio
 /// defined by construction (`ceil_free`: for a plain application, its one value is stated too,
 /// and so are its arguments').
 ///
-/// The sentence alone makes the two denotations disjoint. The defined side is asked because
-/// `Term::structurally_distinct_with` reads an apart pair of concrete terms as two distinct
-/// values (`head::Distinct::of_concrete`), and a plain application is concrete without being
-/// defined: two disjoint sides are `\equals` exactly where both are empty, so with no defined
-/// side the pair stays undecided here.
+/// The sentence alone makes the two denotations disjoint. The defined side asked here does not
+/// make the enclosing terms defined: `c(a, g)` and `c(b, g)` are apart through `a` and `b` and
+/// still both `\bottom` where `g` is, so a reading of apartness as different values asks the
+/// definedness of the terms it compares (`Term::structurally_distinct_with`). The gate here keeps
+/// every other reader of [`Term::apart_with`] (the simplifier's `Apart::equality`, `KEQUAL`, key
+/// apartness) where it was before the stated sentence was read: two constants stated apart with
+/// no one value stay undecided.
 #[inline]
 fn stated_apart_step<'t>(left: &'t Term, right: &'t Term) -> ApartStep<'t> {
     if !left.attributes().ceil_free() && !right.attributes().ceil_free() {

@@ -1006,14 +1006,17 @@ impl Apart {
     }
 }
 
-/// Witness that two concrete terms denote distinct values, the answer of `Term::structurally_distinct_with`.
-/// Zero-sized; minted only from an [`Apart`] after the caller's concrete-term gate.
+/// Witness that two concrete terms are not `\equals`, the answer of `Term::structurally_distinct_with`.
+/// Zero-sized; minted only from an [`Apart`] after the caller's gates: both terms concrete, and
+/// one of them defined by construction (`ceil_free`), without which two apart terms are equal
+/// where both are `\bottom` ([`Apart::equality`]).
 #[derive(Debug)]
 pub(crate) struct Distinct(());
 
 impl Distinct {
     /// R-ground: concrete terms contain no variables or function applications.
-    /// The apartness witness uses a certificate for any equation head that decides, so the concrete pair denotes different values.
+    /// The apartness witness uses a certificate for any equation head that decides, so the
+    /// concrete pair shares no value; with one side defined (the caller's gate) they differ.
     #[must_use]
     pub(crate) fn of_concrete(_apart: Apart) -> Self {
         Self(())
