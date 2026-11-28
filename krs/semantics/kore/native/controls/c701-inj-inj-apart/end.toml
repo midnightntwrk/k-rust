@@ -1,0 +1,18 @@
+# The end the native kore.k must give the control c701-inj-inj-apart (README.md, "Controls"): the
+# module whose theory is read, the end, and the argument for it from the entries' rulings. Written
+# by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it.
+module = "C701-INJ-INJ-APART"
+argument = '''
+The text: sorts A, B and T, the one injection inj with sortInjection{}(), a constant a of A and b
+of B each stated to denote one element, c a constant of T, the subsort sentences of A < T and
+B < T, and one rewrite axiom r at T: inj{A,T}(a) => c. The start is inj{B,T}(b).
+The relation is A < T and B < T (kk:t399-inj-coherence-convention [ruling.kore] (4)). A and B are
+different and no sort is A or below it and B or below it, so kk:t401-inj-ctor-distinct (2) holds at
+the two pairs, by the sentence of its [ruling.kore] (6),
+axiom{} \not{T}(\and{T}(inj{A,T}(X0:A), inj{B,T}(Y0:B))): inj{A,T}(a) and inj{B,T}(b) share no
+element. So the start's element is not in r's left side, no rule applies, and the start is final
+(kk:t06-final-configuration). The end is {inj{SortB{}, SortT{}}(Lblb{}())}.
+'''
+
+[[end]]
+finals = ["inj{SortB{}, SortT{}}(Lblb{}())"]
