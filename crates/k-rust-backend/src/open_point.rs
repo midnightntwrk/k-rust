@@ -194,9 +194,34 @@ impl OpenPoint {
         parameter: "float-infinity-token-order",
     };
 
+    /// kk:t290-float-literal-neg-zero: which zero a Float token of value 0 names, where an answer
+    /// rests on it: `signFloat` of a zero token, and a hook result whose datum differs between
+    /// the two zeros an operand token may name (`builtin::float`, `at_zero_operand_signs`).
+    /// Comparisons with `==Float` and the orders at a zero, and the value 0, are stated under
+    /// every reading and read nothing.
+    pub const FLOAT_ZERO_LITERAL_SIGN: Self = Self {
+        parameter: "float-zero-literal-sign",
+    };
+
+    /// kk:t90-float-literal-forms, point `out-of-range-literal`: a Float literal whose exact
+    /// value lies above its format's largest finite value names no value (`rest`), so an
+    /// answer that compares, identifies or separates it with another value rests on the row
+    /// (`term::float_class`).
+    pub const FLOAT_LITERAL_ABOVE_RANGE: Self = Self {
+        parameter: "float-literal-above-range",
+    };
+
     /// kk:t445-bytes2int-empty: `Bytes2Int` at `.Bytes` (`builtin::bytes`).
     pub const BYTES_TO_INT_EMPTY: Self = Self {
         parameter: "bytes-to-int-empty",
+    };
+
+    /// kk:t538-bytes-mint-signedness: which integer an `MInt` argument of `getMInt`,
+    /// `updateMInt`, `substrMInt`, `replaceAtMInt`, `padLeftMInt` or `padRightMInt` stands for,
+    /// at a machine integer whose top bit is 1, where its unsigned and signed values differ
+    /// (`builtin::bytes`).
+    pub const BYTES_MINT_ARGUMENT_SIGNEDNESS: Self = Self {
+        parameter: "bytes-mint-argument-signedness",
     };
 
     /// kk:t178-replaceat-end-bound: `replaceAtBytes(DEST, INDEX, SRC)` at `0 <= INDEX` with
@@ -303,6 +328,49 @@ impl OpenPoint {
         parameter: "float-neg-zero",
     };
 
+    /// kk:t143-float-special-operands, point abs-infinity: `absFloat` of `Infinity` or
+    /// `-Infinity`, of either format krust computes (`builtin::float`).
+    pub const FLOAT_ABS_INFINITY: Self = Self {
+        parameter: "float-abs-infinity",
+    };
+
+    /// kk:t143-float-special-operands, point abs-nan: `absFloat` of a NaN, of either format krust
+    /// computes (`builtin::float`).
+    pub const FLOAT_ABS_NAN: Self = Self {
+        parameter: "float-abs-nan",
+    };
+
+    /// kk:t143-float-special-operands, point neg-infinity: `--Float` of `Infinity` or
+    /// `-Infinity`, of either format krust computes (`builtin::float`).
+    pub const FLOAT_NEG_INFINITY: Self = Self {
+        parameter: "float-neg-infinity",
+    };
+
+    /// kk:t143-float-special-operands, point neg-nan: `--Float` of a NaN, of either format krust
+    /// computes (`builtin::float`).
+    pub const FLOAT_NEG_NAN: Self = Self {
+        parameter: "float-neg-nan",
+    };
+
+    /// kk:t143-float-special-operands, point zero-result-sign: the sign of a zero result of
+    /// `+Float` or `-Float` over two finite operands of one format krust computes, but binary64's
+    /// `0.0 -Float 0.0`, whose positive zero `domains.md`:1553 states (`builtin::float`).
+    pub const FLOAT_ZERO_RESULT_SIGN: Self = Self {
+        parameter: "float-zero-result-sign",
+    };
+
+    /// kk:t143-float-special-operands, point zero-divisor: `/Float` at `0.0` or `-0.0`, both
+    /// operands of one format krust computes (`builtin::float`).
+    pub const FLOAT_ZERO_DIVISOR: Self = Self {
+        parameter: "float-zero-divisor",
+    };
+
+    /// kk:t143-float-special-operands, point floor-infinity: `floorFloat` of `Infinity` or
+    /// `-Infinity`, of either format krust computes (`builtin::float`).
+    pub const FLOAT_FLOOR_INFINITY: Self = Self {
+        parameter: "float-floor-infinity",
+    };
+
     /// kk:t411-rewrite-free-set-variable: a step through a rewrite axiom whose left side holds a
     /// set variable. Every model has the diagonal step, the set variable bound to the matched
     /// singleton; under `model-condition` a model may add cross edges, witnessed by a larger set,
@@ -391,6 +459,39 @@ impl OpenPoint {
     /// states nothing there, picks otherwise (`matching`, `unification`).
     pub const OVERLOAD_UNCOVERED_ARGUMENTS: Self = Self {
         parameter: "overload-uncovered-arguments",
+    };
+
+    /// kk:t197-overload-ctor: whether an application of a constructor production is the
+    /// application of the constructor production it overloads at the arguments it covers, as the
+    /// overload equation states (`overload-equal`), or another element (`distinct`). Work that
+    /// lifts a term to a greater production of its family, or lowers one to a lesser
+    /// constructor, through that equation takes `overload-equal` (`matching`'s overload
+    /// resolution and lowering, [`covered_overload_point`]). A definition with a constructor
+    /// production overloading a constructor production records the reading once, at load
+    /// ([`OVERLOAD_COVERED_EQUAL`]), so that work outside a run's own scope lifts and lowers
+    /// there too ([`takes_overload_equations`]).
+    pub const OVERLOAD_COVERED_ARGUMENTS: Self = Self {
+        parameter: "overload-covered-arguments",
+    };
+
+    /// kk:t330-ovl-fun-ctor: a constructor production overloading a function production: whether
+    /// the constructor takes the function's value at the arguments the overload covers, its
+    /// constructor sentences holding elsewhere (`overload-equal`), or builds terms of its own
+    /// everywhere (`distinct`). Work that equates the two through the overload equation, or
+    /// separates a subject's application of the constructor by its root, takes `overload-equal`
+    /// ([`covered_overload_point`], `matching`).
+    pub const CONSTRUCTOR_OVERLOADING_FUNCTION: Self = Self {
+        parameter: "constructor-overloading-function",
+    };
+
+    /// kk:t332-ovl-fun-lhs-int, a departure whose default is `rest`: whether a left side's
+    /// application of a constructor production that overloads a function production matches a
+    /// term of another root, which turns on whether some element of an argument sort the text
+    /// leaves unconfined is taken by the constructor to it. No reading gives krust a value
+    /// there: the matcher neither refutes nor matches such a pair and names the point
+    /// ([`separates_overloading_constructor_pattern`]).
+    pub const OVERLOADING_CONSTRUCTOR_IN_LEFT_SIDE: Self = Self {
+        parameter: "overloading-constructor-in-left-side",
     };
 
     /// The registry's parameter this point names.
@@ -632,6 +733,9 @@ pub(crate) const REST: &str = "rest";
 /// kk:t144-float-comparisons' reading `ends`: the token `Infinity` names the value above every
 /// other Float value, of every format, and `-Infinity` the value below every other.
 pub(crate) const ENDS: &str = "ends";
+/// kk:t290-float-literal-neg-zero's reading `written-sign`: a Float token of value 0 names the
+/// zero of its written sign, `-0.0` the negative zero and `0.0` the positive one.
+pub(crate) const WRITTEN_SIGN: &str = "written-sign";
 /// kk:t170-substr-invalid-indices' reading `empty-string`: `substrString(S, START, END)` at
 /// `START > END` is `""`, the interval `[START..END)` holding no index.
 pub(crate) const EMPTY_STRING: &str = "empty-string";
@@ -664,6 +768,12 @@ pub(crate) const EMPTY_NO_VALUE: &str = "empty-no-value";
 pub(crate) const VALUE_ORDER: &str = "value-order";
 /// kk:t445-bytes2int-empty's reading `zero`: `Bytes2Int(.Bytes, E, S)` is 0.
 pub(crate) const ZERO: &str = "zero";
+/// kk:t538-bytes-mint-signedness's reading `unsigned`: each `MInt` argument of the six `BYTES`
+/// `MInt` variants stands for its unsigned value (`MInt2Unsigned`).
+pub(crate) const UNSIGNED: &str = "unsigned";
+/// kk:t538-bytes-mint-signedness's reading `signed`: each such argument stands for its signed
+/// value (`MInt2Signed`).
+pub(crate) const SIGNED: &str = "signed";
 /// kk:t178-replaceat-end-bound's reading `description`: the description holds where each
 /// replaced position is a valid index, so a replacement that ends at the length of `DEST` is
 /// `DEST` with its last `N` bytes replaced. kk:t176-count-empty-needle's and
@@ -683,6 +793,19 @@ pub(crate) const IS_VALUE: &str = "is-value";
 pub(crate) const ANYWHERE_PRODUCTION_IS_VALUE: ParameterReading = ParameterReading {
     parameter: OpenPoint::ANYWHERE_PRODUCTION_VALUE.parameter,
     reading: IS_VALUE,
+};
+/// `overload-equal` of `overload-covered-arguments` (kk:t197-overload-ctor#overload-equal), the
+/// registry's decided default: an application of a constructor production is the application
+/// of the constructor production it overloads at the arguments it covers. A definition whose
+/// signature has such an overload, of a constructor production by a constructor production,
+/// records it at load (`definition::load_readings`), so that the load's verdicts and a client's
+/// analyses outside a run (`BackendDefinition::data_heads`) may lift and lower through those
+/// equations ([`takes_overload_equations`]); every default-mode run over it lists it. This is
+/// interim: ticket krust-load-claims-carry-readings replaces it with readings carried by each
+/// load claim and asked again in the run's scope.
+pub(crate) const OVERLOAD_COVERED_EQUAL: ParameterReading = ParameterReading {
+    parameter: OpenPoint::OVERLOAD_COVERED_ARGUMENTS.parameter,
+    reading: OVERLOAD_EQUAL,
 };
 /// kk:t104-kseq-attributes's reading `free-sequences`, the registry's default of
 /// `k-sequence-freeness`: the elements of `SortK{}` are the finite sequences of KItems, so no
@@ -740,6 +863,31 @@ pub(crate) const NEG_FLIP_ZERO: &str = "neg-flip-zero";
 /// kk:t143-float-special-operands' reading `neg-keeps-zero` (point neg-zero): `--Float` gives
 /// back the zero itself where the text does not state its negation.
 pub(crate) const NEG_KEEPS_ZERO: &str = "neg-keeps-zero";
+/// kk:t143-float-special-operands' reading `abs-infinity` (point abs-infinity): `absFloat` of
+/// either infinity is the infinity the token `Infinity` of the operand's format writes.
+pub(crate) const ABS_INFINITY: &str = "abs-infinity";
+/// kk:t143-float-special-operands' reading `abs-nan` (point abs-nan): `absFloat` of a NaN is a NaN
+/// of the operand's format.
+pub(crate) const ABS_NAN: &str = "abs-nan";
+/// kk:t143-float-special-operands' reading `neg-infinity` (point neg-infinity): `--Float` of
+/// either infinity is the infinity of the other sign of the operand's format.
+pub(crate) const NEG_INFINITY: &str = "neg-infinity";
+/// kk:t143-float-special-operands' reading `neg-nan` (point neg-nan): `--Float` of a NaN is a NaN
+/// of the operand's format.
+pub(crate) const NEG_NAN: &str = "neg-nan";
+/// kk:t143-float-special-operands' reading `signed-limits` (points zero-result-sign,
+/// zero-divisor, floor-infinity): a zero divisor gives the infinity of the quotient's sign, an
+/// infinite operand of `floorFloat` gives itself, and a zero result of `+Float` or `-Float` is
+/// positive zero.
+pub(crate) const SIGNED_LIMITS: &str = "signed-limits";
+/// kk:t143-float-special-operands' reading `nan-and-negative-zero` (points zero-result-sign,
+/// zero-divisor, floor-infinity): a zero divisor and an infinite operand of `floorFloat` give
+/// NaN, and a zero result of `+Float` or `-Float` is negative zero.
+pub(crate) const NAN_AND_NEGATIVE_ZERO: &str = "nan-and-negative-zero";
+/// The policy `per-case` (kk:t143-float-special-operands, points zero-result-sign and
+/// zero-divisor): per instance, the one pick the instance's case names. The site that computes
+/// the instance names the case's pick ([`per_case_reading`]).
+const PER_CASE: &str = "per-case";
 /// The policy `stated-value-else-none` (kk:t202-int-pow-negative, kk:t208-int-powmod-negative,
 /// kk:t441-mint-division-by-zero):
 /// the reading that states a value where one of its picks states one at the instance, and
@@ -785,6 +933,22 @@ pub(crate) fn chosen_reading(point: OpenPoint, stated: bool) -> Option<&'static 
         return Some(reading);
     }
     registry_reading(point, stated)
+}
+
+/// The reading a step at `point` reads where the instance's case names `pick` under a `per-case`
+/// policy: in an [`ReadingMode::Explore`] scope that assigns the parameter, its assigned reading;
+/// elsewhere `pick` where the parameter's choice is `per-case` with `pick` among its picks, and
+/// otherwise what [`chosen_reading`] gives (a default, or `None`, which no step reads).
+pub(crate) fn per_case_reading(point: OpenPoint, pick: &'static str) -> Option<&'static str> {
+    if let Some(reading) = assigned(point) {
+        return Some(reading);
+    }
+    match &point.parameter().choice {
+        Choice::Policy { name, picks } if *name == PER_CASE => {
+            picks.iter().copied().find(|candidate| *candidate == pick)
+        }
+        _ => registry_reading(point, false),
+    }
 }
 
 /// The reading the choice of `point`'s parameter takes at an instance, in every mode
@@ -1230,7 +1394,7 @@ pub const PARAMETERS: &[Parameter] = &[
         point: Some("abs-infinity"),
         readings: &["rest", "abs-infinity"],
         kind: RowKind::Choice,
-        choice: Choice::Default("rest"),
+        choice: Choice::Default("abs-infinity"),
     },
     Parameter {
         name: "float-abs-nan",
@@ -1238,7 +1402,7 @@ pub const PARAMETERS: &[Parameter] = &[
         point: Some("abs-nan"),
         readings: &["rest", "abs-nan"],
         kind: RowKind::Choice,
-        choice: Choice::Default("rest"),
+        choice: Choice::Default("abs-nan"),
     },
     Parameter {
         name: "float-neg-zero",
@@ -1254,7 +1418,7 @@ pub const PARAMETERS: &[Parameter] = &[
         point: Some("neg-infinity"),
         readings: &["rest", "neg-infinity"],
         kind: RowKind::Choice,
-        choice: Choice::Default("rest"),
+        choice: Choice::Default("neg-infinity"),
     },
     Parameter {
         name: "float-neg-nan",
@@ -1262,7 +1426,7 @@ pub const PARAMETERS: &[Parameter] = &[
         point: Some("neg-nan"),
         readings: &["rest", "neg-nan"],
         kind: RowKind::Choice,
-        choice: Choice::Default("rest"),
+        choice: Choice::Default("neg-nan"),
     },
     Parameter {
         name: "float-zero-result-sign",
@@ -1270,7 +1434,10 @@ pub const PARAMETERS: &[Parameter] = &[
         point: Some("zero-result-sign"),
         readings: &["rest", "signed-limits", "nan-and-negative-zero"],
         kind: RowKind::Choice,
-        choice: Choice::Default("rest"),
+        choice: Choice::Policy {
+            name: "per-case",
+            picks: &["signed-limits", "nan-and-negative-zero"],
+        },
     },
     Parameter {
         name: "float-zero-divisor",
@@ -1278,7 +1445,10 @@ pub const PARAMETERS: &[Parameter] = &[
         point: Some("zero-divisor"),
         readings: &["rest", "signed-limits", "nan-and-negative-zero"],
         kind: RowKind::Choice,
-        choice: Choice::Default("rest"),
+        choice: Choice::Policy {
+            name: "per-case",
+            picks: &["signed-limits", "nan-and-negative-zero"],
+        },
     },
     Parameter {
         name: "float-floor-infinity",
@@ -1286,7 +1456,7 @@ pub const PARAMETERS: &[Parameter] = &[
         point: Some("floor-infinity"),
         readings: &["rest", "signed-limits", "nan-and-negative-zero"],
         kind: RowKind::Choice,
-        choice: Choice::Default("rest"),
+        choice: Choice::Default("signed-limits"),
     },
     Parameter {
         name: "substr-start-after-end",
@@ -2079,7 +2249,7 @@ pub const PARAMETERS: &[Parameter] = &[
             columns: &[
                 Column {
                     source: "text",
-                    outcome: "no rounding of an out-of-range decimal is stated",
+                    outcome: "no rounding stated where IEEE 754 overflows",
                     relation: Some("unsettled"),
                     evidence: Some("krs/semantics/kore/texts/t90-float-literal-forms/entry.toml"),
                     mutant: None,
@@ -3335,6 +3505,26 @@ const VALUED_IN_EVERY_READING: &[OpenPoint] = &[
     // (:114-117, points neg-zero among them): "in each interpretation each such point takes
     // some value, or for /Float none".
     OpenPoint::FLOAT_NEG_ZERO,
+    // t290-float-literal-neg-zero/entry.toml: `written-sign` names the zero of the written sign,
+    // and `rest` says each zero literal names "one of the two zeros of its format", a value
+    // under every choice (both readings' `value` is `some`).
+    OpenPoint::FLOAT_ZERO_LITERAL_SIGN,
+    // t143-float-special-operands/entry.toml, points abs-infinity, abs-nan, neg-infinity,
+    // neg-nan: `abs-infinity` (:141-147) "one value at each infinity", `abs-nan` (:149-155) "a NaN
+    // of binary64 [or] binary32", `neg-infinity` (:173-179) "one value at each infinity",
+    // `neg-nan` (:181-187) "a NaN of binary64 [or] binary32", each `value` "some", and `rest`
+    // (:117-123), whose `value` is "some" at each of these points.
+    OpenPoint::FLOAT_ABS_INFINITY,
+    OpenPoint::FLOAT_ABS_NAN,
+    OpenPoint::FLOAT_NEG_INFINITY,
+    OpenPoint::FLOAT_NEG_NAN,
+    // t143-float-special-operands/entry.toml, points floor-infinity and zero-result-sign:
+    // `signed-limits` (:101-107) "one value, an infinity or a positive zero",
+    // `nan-and-negative-zero` (:109-115) "one value, NaN or a negative zero", and `rest`
+    // (:117-123), whose `value` is "some" at both points (at zero-divisor it is "some-or-none",
+    // so that point is not here).
+    OpenPoint::FLOAT_FLOOR_INFINITY,
+    OpenPoint::FLOAT_ZERO_RESULT_SIGN,
     // t445-bytes2int-empty/entry.toml: `zero` (:69-71) "an array of no byte represents 0", and
     // `rest` (:75-77): "Bytes2Int is total, so in each interpretation Bytes2Int(.Bytes, E, S)
     // is some integer".
@@ -3530,6 +3720,117 @@ pub(crate) fn ruled_overload_family(terms: &[&crate::term::Term]) -> Option<bool
 /// records the reading or names the point); elsewhere the row has no say and nothing is read.
 pub(crate) fn separates_overloaded(left: &crate::term::Term, right: &crate::term::Term) -> bool {
     ruled_overload_family(&[left, right]).is_none_or(separates_overload_family)
+}
+
+/// Whether `symbol` is a production declared `function{}()`, which is no constructor
+/// production of its overload family.
+pub(crate) fn declared_function(symbol: &crate::term::Symbol) -> bool {
+    matches!(
+        symbol.attributes.head_role(),
+        crate::term::HeadRole::Function { declared: true, .. }
+    )
+}
+
+/// The row whose reading the overload equation of `greater` over `lesser` is, at the arguments
+/// `lesser` covers: equating a constructor production's application with a lesser
+/// constructor's is kk:t197-overload-ctor's `overload-equal`
+/// ([`OpenPoint::OVERLOAD_COVERED_ARGUMENTS`]), with a lesser function's value
+/// kk:t330-ovl-fun-ctor's ([`OpenPoint::CONSTRUCTOR_OVERLOADING_FUNCTION`]). A greater
+/// production declared a function has the equation as one of its own equations, which no
+/// constructor sentence opposes: `None`.
+pub(crate) fn covered_overload_point(
+    greater: &crate::term::Symbol,
+    lesser: &crate::term::Symbol,
+) -> Option<OpenPoint> {
+    if declared_function(greater) {
+        None
+    } else if declared_function(lesser) {
+        Some(OpenPoint::CONSTRUCTOR_OVERLOADING_FUNCTION)
+    } else {
+        Some(OpenPoint::OVERLOAD_COVERED_ARGUMENTS)
+    }
+}
+
+/// Whether work may equate terms through overload equations whose rows are `points`
+/// ([`covered_overload_point`]), over a definition whose load records `load_readings`: each
+/// row's decided reading is `overload-equal`.
+///
+/// - A run's scope answers as at any other point ([`answer`]): default mode takes the reading
+///   and records it, a strict run stops at the first, and an Explore scope answers by its
+///   assignment.
+/// - Work no run's own scope holds (the load, a client's analysis such as
+///   [`crate::definition::BackendDefinition::data_heads`], a withholding scope) answers by
+///   [`OVERLOAD_COVERED_EQUAL`] where the definition's load records it
+///   ([`answers_by_load_reading_apart`]): the load's verdicts are computed under it, every
+///   default-mode run over the definition lists it, and a withholding scope inside a strict or
+///   Explore run answers as that run does.
+/// - Elsewhere such work withholds, leaving the terms neither equated nor apart.
+pub(crate) fn takes_overload_equations(
+    points: &[OpenPoint],
+    load_readings: &[ParameterReading],
+) -> bool {
+    points.iter().all(|&point| {
+        let reading = ParameterReading::of(point, OVERLOAD_EQUAL);
+        if load_readings.contains(&reading)
+            && let Some(answered) = answers_by_load_reading_apart(reading)
+        {
+            return answered;
+        }
+        answer(point, &[reading]) == Answer::Read
+    })
+}
+
+/// How work outside a run's own scope answers a point that `reading`, a reading its
+/// definition's load records, decides, for a reading that marks no rule
+/// ([`OVERLOAD_COVERED_EQUAL`]; [`rests_on_load_reading`] is the one that marks): `None` inside a
+/// run's own scope, which answers as at any other point ([`answer`]); otherwise as
+/// [`rests_on_load_reading`] answers there. No scope, the load's, and a withholding scope no run
+/// encloses or a default-mode run encloses answer by it; a withholding scope inside a strict or
+/// Explore run answers as that run does, stopping where the run would.
+///
+/// Each answer counts as an answered point ([`answered`]) and not as resting
+/// ([`RestedMark::rested`]): the load's discharge of a rule during which one was keeps the rule's
+/// obligation ([`RestedMark::answered_otherwise`]), to be decided again in the run's own scope,
+/// and no cache serves work done under the reading to a run that does not take it.
+fn answers_by_load_reading_apart(reading: ParameterReading) -> Option<bool> {
+    debug_assert!(
+        !load_reading_withholds_only(reading),
+        "{reading:?} withholds only: no work rests on it"
+    );
+    let point = OpenPoint {
+        parameter: reading.parameter,
+    };
+    let scope = SCOPE.with_borrow(|scope| {
+        scope
+            .as_ref()
+            .map(|record| (record.answers_open, record.run))
+    });
+    match scope {
+        Some((true, _)) => None,
+        Some((false, Some(run @ (ReadingMode::Strict | ReadingMode::Explore(_))))) => {
+            ANSWERED.set(ANSWERED.get().wrapping_add(1));
+            let answer = SCOPE.with_borrow_mut(|scope| {
+                let record = scope.as_mut().expect("the scope just read");
+                answer_in(record, run, true, point, true, &[reading])
+            });
+            Some(answer == Answer::Read)
+        }
+        Some((false, Some(ReadingMode::Default) | None)) | None => {
+            ANSWERED.set(ANSWERED.get().wrapping_add(1));
+            Some(true)
+        }
+    }
+}
+
+/// Whether a matcher may refute a left side's application of a constructor production that
+/// overloads a function production against a term of another root
+/// ([`OpenPoint::OVERLOADING_CONSTRUCTOR_IN_LEFT_SIDE`]): never. The row's default is `rest`,
+/// no value, so the pair is left undecided and the point named: a run stops there in every mode
+/// and work that takes no reading withholds; an Explore scope that assigns the parameter notes
+/// a gap, krust computing no reading's answer there.
+pub(crate) fn separates_overloading_constructor_pattern() -> bool {
+    let _ = answer_readings(OpenPoint::OVERLOADING_CONSTRUCTOR_IN_LEFT_SIDE, &[None]);
+    false
 }
 
 /// Whether a step takes `readings` at `point` ([`answer`] is [`Answer::Read`]); a rewrite step
@@ -4096,6 +4397,48 @@ mod tests {
                     cause: GapCause::NotComputed,
                 }]
             );
+        }
+    }
+
+    /// The overload equations at covered arguments over a definition whose load records
+    /// `overload-covered-arguments#overload-equal`: work outside a run's own scope (no scope, a
+    /// withholding one outside runs or inside a default run) takes them, counting an answered
+    /// point and marking nothing as rested, so the load's discharge of a rule during which it was
+    /// met is withheld; a withholding scope inside a strict run stops as the run would. A run's
+    /// own scope answers as at any other point: default records the reading, strict stops. Over a
+    /// definition whose load records nothing, work outside a run withholds.
+    #[test]
+    fn overload_equations_answer_by_the_load_reading_outside_a_run() {
+        let point = OpenPoint::OVERLOAD_COVERED_ARGUMENTS;
+        let listed = [OVERLOAD_COVERED_EQUAL];
+        let mark = rested_mark();
+        assert!(takes_overload_equations(&[point], &listed));
+        assert!(!mark.rested() && mark.answered_otherwise());
+        assert!(!takes_overload_equations(&[point], &[]));
+        {
+            let _withholding = ReadingScope::withholding();
+            assert!(takes_overload_equations(&[point], &listed));
+            assert!(!takes_overload_equations(&[point], &[]));
+        }
+        {
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            assert!(takes_overload_equations(&[point], &listed));
+            assert_eq!(scope.readings(), [OVERLOAD_COVERED_EQUAL]);
+            let _withholding = ReadingScope::withholding();
+            assert!(takes_overload_equations(&[point], &listed));
+        }
+        {
+            let scope = ReadingScope::enter(ReadingMode::Strict);
+            assert!(!takes_overload_equations(&[point], &listed));
+            assert_eq!(scope.opened(), Some(point));
+        }
+        {
+            let scope = ReadingScope::enter(ReadingMode::Strict);
+            {
+                let _withholding = ReadingScope::withholding();
+                assert!(!takes_overload_equations(&[point], &listed));
+            }
+            assert_eq!(scope.opened(), Some(point));
         }
     }
 

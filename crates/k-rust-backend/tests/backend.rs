@@ -29,6 +29,8 @@ mod execution_stack_stops;
 mod exploration_merge;
 #[path = "backend/finding_names.rs"]
 mod finding_names;
+#[path = "backend/float_zero_pairs.rs"]
+mod float_zero_pairs;
 #[path = "backend/framed_collection_owise.rs"]
 mod framed_collection_owise;
 #[path = "backend/hook_open_points.rs"]

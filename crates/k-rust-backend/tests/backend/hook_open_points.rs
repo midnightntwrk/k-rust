@@ -512,6 +512,27 @@ fn assert_reads_beside(
     reading: &'static str,
     pick: Pick,
 ) {
+    assert_reads_with_beside(
+        declarations,
+        wrap,
+        application,
+        point,
+        vec![(point.parameter, reading)],
+        pick,
+    );
+}
+
+/// [`assert_reads_beside`] where the application reads `readings` together, `point`'s own
+/// among them, listed by parameter: a strict run stops at `point`, and a default-mode run
+/// records every one of them.
+fn assert_reads_with_beside(
+    declarations: &str,
+    wrap: &str,
+    application: &str,
+    point: OpenPoint,
+    readings: Vec<(&'static str, &'static str)>,
+    pick: Pick,
+) {
     let definition = definition(&format!(
         "{declarations}\n{}",
         go("go{}()", wrap, application)
@@ -529,7 +550,7 @@ fn assert_reads_beside(
     };
     assert_eq!(
         leaves(&run(&definition, "go{}()", ReadingMode::Default)),
-        [(end, vec![(point.parameter, reading)], None)],
+        [(end, readings, None)],
         "{application}: default"
     );
 }
@@ -2435,9 +2456,9 @@ fn min_value_float_at_p1x1_is_the_point_float_min_value_off_domain() {
 /// `minValueFloat` and `maxValueFloat` at positive fields off that point, in both modes and
 /// taking no reading: binary32 and binary64 step (`minValueFloat` to the least subnormal, the
 /// smallest positive finite value); `minValueFloat(113, 15)`, which has a value the backend does
-/// not compute, is the refusal naming no row; and so is `maxValueFloat(1, 1)`, whose value is 0
-/// of a sign the text leaves open (point max-zero-sign, which no registry row carries), since
-/// krust computes no datum of `p1x1`.
+/// not compute, is the refusal naming no row. `maxValueFloat(1, 1)` is a zero of `p1x1`, the
+/// value 0, the datum unnamed (kk:t525-float-bounds-no-positive-datum (5)): no open point and no
+/// refusal, the step taken and the application left as the end's datum.
 #[test]
 fn float_bounds_off_the_point_name_no_row() {
     let refusal = |symbol: &str, precision: i64, exponent_bits: i64| {
@@ -2483,10 +2504,11 @@ fn float_bounds_off_the_point_name_no_row() {
             }
         }
     }
-    for (symbol, precision, exponent_bits, format) in [
-        ("minValueFloat", 113, 15, "p113x15"),
-        ("maxValueFloat", 1, 1, "p1x1"),
-    ] {
+    // maxValueFloat(1, 1): one datum stated, none named; the end holds the application itself.
+    for outcome in refusal("maxValueFloat", 1, 1) {
+        assert_eq!(outcome, (1, None), "maxValueFloat(1, 1)");
+    }
+    for (symbol, precision, exponent_bits, format) in [("minValueFloat", 113, 15, "p113x15")] {
         for (depth, detail) in refusal(symbol, precision, exponent_bits) {
             let detail = detail.expect("refused");
             assert_eq!(depth, 0, "{detail}");
@@ -2503,6 +2525,7 @@ const SPECIAL_OPERANDS: &str = r#"
   hooked-symbol floorFloat{}(SortFloat{}) : SortFloat{} [function{}(), total{}(), hook{}("FLOAT.floor")]
   hooked-symbol divFloat{}(SortFloat{}, SortFloat{}) : SortFloat{} [function{}(), hook{}("FLOAT.div")]
   hooked-symbol subFloat{}(SortFloat{}, SortFloat{}) : SortFloat{} [function{}(), hook{}("FLOAT.sub")]
+  hooked-symbol addFloat{}(SortFloat{}, SortFloat{}) : SortFloat{} [function{}(), hook{}("FLOAT.add")]
 "#;
 
 fn float(text: &str) -> String {
@@ -2521,8 +2544,11 @@ fn special_operand(application: &str) -> BackendDefinition {
 /// zero, and `--Float` of every zero but binary64's `0.0`, whose negation `domains.md`:1554
 /// states. A default-mode run takes the parameter's default (`abs-positive-zero`,
 /// `neg-flip-zero`), recording it by the reading id the entry's multi-point form gives; a strict
-/// run stops at the point, the application left as written, taking no reading. A finite nonzero
-/// operand, and `--Float 0.0`, read nothing.
+/// run stops at the point, the application left as written, taking no reading. `neg-flip-zero`
+/// gives the other zero of the one the operand's token names, so it also reads
+/// float-zero-literal-sign (kk:t290-float-literal-neg-zero), taking `written-sign`;
+/// `abs-positive-zero` gives +0 whichever zero is named. A finite nonzero operand, and
+/// `--Float 0.0`, read nothing.
 #[test]
 fn absolute_value_and_negation_of_a_float_zero_read_their_points() {
     let id = |parameter: &str, reading: &str| {
@@ -2612,6 +2638,10 @@ fn absolute_value_and_negation_of_a_float_zero_read_their_points() {
             leaf.halt_reason
         );
         assert!(leaf.readings().is_empty(), "{application}: strict");
+        let mut readings = vec![(point.parameter, reading)];
+        if reading == "neg-flip-zero" {
+            readings.push(("float-zero-literal-sign", "written-sign"));
+        }
         assert_eq!(
             leaves(&run(&definition, "go{}()", ReadingMode::Default)),
             [(
@@ -2619,7 +2649,7 @@ fn absolute_value_and_negation_of_a_float_zero_read_their_points() {
                     "{:?}",
                     internal_term(&definition, &format!("doneF{{}}({})", float(value)))
                 ),
-                vec![(point.parameter, reading)],
+                readings,
                 None
             )],
             "{application}: default"
@@ -2647,76 +2677,334 @@ fn absolute_value_and_negation_of_a_float_zero_read_their_points() {
     }
 }
 
-/// The points of kk:t143-float-special-operands whose registry default is `rest`, where krust's
-/// evaluator computes IEEE 754's value: an execution takes it and its leaf carries the
-/// `ImplementationChosenValue` whose row (`registry_rows::chosen_row`) is the point's; every
-/// other route leaves the application as written. A finite
-/// nonzero operand, a nonzero divisor, a nonzero difference and binary64's `0.0 -Float 0.0`,
-/// which `domains.md`:1553 states, carry no mark.
-#[test]
-fn float_special_operands_with_a_rest_default_are_marked_naming_their_rows() {
+fn float_unary(hook: &str, operand: &str) -> String {
+    format!("{hook}{{}}({})", float(operand))
+}
+
+fn float_binary(hook: &str, left: &str, right: &str) -> String {
+    format!("{hook}{{}}({}, {})", float(left), float(right))
+}
+
+/// The rows an execution of `application`'s definition marks on its one leaf, by
+/// `registry_rows::chosen_row`, and the readings the leaf records.
+fn float_marks_and_readings(
+    application: &str,
+) -> (Vec<&'static str>, Vec<(&'static str, &'static str)>) {
     use k_rust_backend::diagnostic::BackendDiagnostic;
-    let marks = |application: &str| {
-        let definition = special_operand(application);
-        let result = execution(&definition, "go{}()", ReadingMode::Default);
-        let [leaf] = result.leaves.as_slice() else {
-            panic!("{application}: {:#?}", result.leaves);
-        };
-        assert!(leaf.readings().is_empty(), "{application}");
-        leaf.diagnostics
-            .iter()
-            .filter_map(|diagnostic| match diagnostic {
-                BackendDiagnostic::ImplementationChosenValue { hook, class } => {
-                    k_rust_backend::registry_rows::chosen_row(hook, *class)
-                }
-                _ => None,
-            })
-            .collect::<Vec<_>>()
+    let definition = special_operand(application);
+    let result = execution(&definition, "go{}()", ReadingMode::Default);
+    let [leaf] = result.leaves.as_slice() else {
+        panic!("{application}: {:#?}", result.leaves);
     };
-    let unary = |hook: &str, operand: &str| format!("{hook}{{}}({})", float(operand));
-    let binary = |hook: &str, left: &str, right: &str| {
-        format!("{hook}{{}}({}, {})", float(left), float(right))
-    };
-    for (application, row) in [
-        (unary("absFloat", "-Infinity"), "float-abs-infinity"),
-        (unary("absFloat", "Infinityf"), "float-abs-infinity"),
-        (unary("absFloat", "NaN"), "float-abs-nan"),
-        (unary("negFloat", "Infinity"), "float-neg-infinity"),
-        (unary("negFloat", "NaNf"), "float-neg-nan"),
-        (unary("floorFloat", "-Infinity"), "float-floor-infinity"),
-        (binary("divFloat", "1.0", "0.0"), "float-zero-divisor"),
-        (binary("divFloat", "0.0f", "-0.0f"), "float-zero-divisor"),
-        (binary("subFloat", "1.0", "1.0"), "float-zero-result-sign"),
-        (binary("subFloat", "-0.0", "-0.0"), "float-zero-result-sign"),
-        (binary("subFloat", "0.0f", "0.0f"), "float-zero-result-sign"),
+    let marks = leaf
+        .diagnostics
+        .iter()
+        .filter_map(|diagnostic| match diagnostic {
+            BackendDiagnostic::ImplementationChosenValue { hook, class } => {
+                k_rust_backend::registry_rows::chosen_row(hook, *class)
+            }
+            _ => None,
+        })
+        .collect();
+    let readings = leaf
+        .readings()
+        .iter()
+        .map(|reading| (reading.parameter, reading.reading))
+        .collect();
+    (marks, readings)
+}
+
+/// The points abs-infinity, abs-nan, neg-infinity, neg-nan and floor-infinity of
+/// kk:t143-float-special-operands, at `total` symbols: a default-mode run takes the parameter's
+/// default and records it (`abs-infinity`: the positive infinity of the operand's format;
+/// `neg-infinity`: the infinity of the other sign; `abs-nan`, `neg-nan`: the format's NaN;
+/// `signed-limits`: the infinity itself), and an execution records it too, marking no
+/// implementation-chosen value; a strict run stops at the point, the application left as written,
+/// taking no reading. A finite operand of each hook reads nothing, in either mode.
+#[test]
+fn float_infinities_and_nans_at_unary_hooks_read_their_points() {
+    for (hook, point, reading, operand, value) in [
+        (
+            "absFloat",
+            OpenPoint::FLOAT_ABS_INFINITY,
+            "abs-infinity",
+            "-Infinity",
+            "Infinity",
+        ),
+        (
+            "absFloat",
+            OpenPoint::FLOAT_ABS_INFINITY,
+            "abs-infinity",
+            "Infinityf",
+            "Infinityf",
+        ),
+        (
+            "absFloat",
+            OpenPoint::FLOAT_ABS_NAN,
+            "abs-nan",
+            "NaN",
+            "NaN",
+        ),
+        (
+            "negFloat",
+            OpenPoint::FLOAT_NEG_INFINITY,
+            "neg-infinity",
+            "Infinity",
+            "-Infinity",
+        ),
+        (
+            "negFloat",
+            OpenPoint::FLOAT_NEG_INFINITY,
+            "neg-infinity",
+            "-Infinityf",
+            "Infinityf",
+        ),
+        (
+            "negFloat",
+            OpenPoint::FLOAT_NEG_NAN,
+            "neg-nan",
+            "NaNf",
+            "NaNf",
+        ),
+        (
+            "floorFloat",
+            OpenPoint::FLOAT_FLOOR_INFINITY,
+            "signed-limits",
+            "-Infinity",
+            "-Infinity",
+        ),
+        (
+            "floorFloat",
+            OpenPoint::FLOAT_FLOOR_INFINITY,
+            "signed-limits",
+            "Infinityf",
+            "Infinityf",
+        ),
     ] {
-        assert_eq!(marks(&application), [row], "{application}");
-        // Outside an execution the application is left as written, reading nothing (at the
-        // partial `/Float` its definedness is open too, so the step's leaf is beside `go()`).
+        let application = float_unary(hook, operand);
         let definition = special_operand(&application);
-        let outside = leaves(&run(&definition, "go{}()", ReadingMode::Default));
-        let written = (
-            format!(
-                "{:?}",
-                internal_term(&definition, &format!("doneF{{}}({application})"))
-            ),
-            vec![],
-            None,
+        let result = run(&definition, "go{}()", ReadingMode::Strict);
+        let [leaf] = result.leaves.as_slice() else {
+            panic!("{application}: strict: {:#?}", result.leaves);
+        };
+        assert_eq!(
+            leaf.pattern.term,
+            internal_term(&definition, &format!("doneF{{}}({application})")),
+            "{application}: strict"
         );
         assert!(
-            outside.contains(&written) && outside.iter().all(|leaf| leaf.1.is_empty()),
-            "{application}: outside an execution: {outside:#?}"
+            matches!(
+                &leaf.halt_reason,
+                HaltReason::Simplification(SimplificationError::OpenPoint { point: stopped, .. })
+                    if *stopped == point
+            ),
+            "{application}: strict: {:#?}",
+            leaf.halt_reason
+        );
+        assert!(leaf.readings().is_empty(), "{application}: strict");
+        assert_eq!(
+            leaves(&run(&definition, "go{}()", ReadingMode::Default)),
+            [(
+                format!(
+                    "{:?}",
+                    internal_term(&definition, &format!("doneF{{}}({})", float(value)))
+                ),
+                vec![(point.parameter, reading)],
+                None
+            )],
+            "{application}: default"
+        );
+        assert_eq!(
+            float_marks_and_readings(&application),
+            (vec![], vec![(point.parameter, reading)]),
+            "{application}: execution"
         );
     }
-    for application in [
-        unary("absFloat", "-1.5"),
-        unary("negFloat", "1.5f"),
-        unary("floorFloat", "2.5"),
-        binary("divFloat", "1.0", "2.0"),
-        binary("subFloat", "2.0", "1.0"),
-        binary("subFloat", "0.0", "0.0"),
+    for (hook, operand, value) in [
+        ("absFloat", "-1.5", "1.5"),
+        ("negFloat", "1.5f", "-1.5f"),
+        ("floorFloat", "2.5", "2.0"),
+        ("floorFloat", "-0.5f", "-1.0f"),
     ] {
-        assert_eq!(marks(&application), Vec::<&str>::new(), "{application}");
+        let application = float_unary(hook, operand);
+        let definition = special_operand(&application);
+        let done = format!(
+            "{:?}",
+            internal_term(&definition, &format!("doneF{{}}({})", float(value)))
+        );
+        for mode in MODES {
+            assert_eq!(
+                leaves(&run(&definition, "go{}()", mode)),
+                [(done.clone(), vec![], None)],
+                "{application}: {mode:?}"
+            );
+        }
+    }
+}
+
+/// The points zero-divisor and zero-result-sign of kk:t143-float-special-operands, at the
+/// partial `/Float`, `-Float` and `+Float`, whose policy `per-case` picks per instance. A strict
+/// run stops at the point before the step; a default-mode run takes the case's pick and records
+/// it, and an execution records it too, marking no implementation-chosen value. At a zero divisor
+/// a finite nonzero or infinite dividend picks `signed-limits`, the infinity of the quotient's
+/// sign, and a zero or NaN dividend `nan-and-negative-zero`, NaN. A zero result of two finite
+/// operands that cancel picks `nan-and-negative-zero`, `-0.0`, at a sum of two negative zeros
+/// (`-0.0 +Float -0.0`, `-0.0 -Float 0.0`) and `signed-limits`, `+0.0`, elsewhere.
+#[test]
+fn float_zero_divisors_and_zero_results_read_the_per_case_pick() {
+    let declarations = format!("{SCALARS}\n{SPECIAL_OPERANDS}");
+    for (application, point, reading, value) in [
+        (
+            float_binary("divFloat", "1.0", "0.0"),
+            OpenPoint::FLOAT_ZERO_DIVISOR,
+            "signed-limits",
+            "Infinity",
+        ),
+        (
+            float_binary("divFloat", "-1.0", "0.0"),
+            OpenPoint::FLOAT_ZERO_DIVISOR,
+            "signed-limits",
+            "-Infinity",
+        ),
+        (
+            float_binary("divFloat", "1.0", "-0.0"),
+            OpenPoint::FLOAT_ZERO_DIVISOR,
+            "signed-limits",
+            "-Infinity",
+        ),
+        (
+            float_binary("divFloat", "-1.0f", "-0.0f"),
+            OpenPoint::FLOAT_ZERO_DIVISOR,
+            "signed-limits",
+            "Infinityf",
+        ),
+        (
+            float_binary("divFloat", "-Infinity", "0.0"),
+            OpenPoint::FLOAT_ZERO_DIVISOR,
+            "signed-limits",
+            "-Infinity",
+        ),
+        (
+            float_binary("divFloat", "0.0", "0.0"),
+            OpenPoint::FLOAT_ZERO_DIVISOR,
+            "nan-and-negative-zero",
+            "NaN",
+        ),
+        (
+            float_binary("divFloat", "0.0f", "-0.0f"),
+            OpenPoint::FLOAT_ZERO_DIVISOR,
+            "nan-and-negative-zero",
+            "NaNf",
+        ),
+        (
+            float_binary("divFloat", "NaN", "-0.0"),
+            OpenPoint::FLOAT_ZERO_DIVISOR,
+            "nan-and-negative-zero",
+            "NaN",
+        ),
+        (
+            float_binary("subFloat", "1.0", "1.0"),
+            OpenPoint::FLOAT_ZERO_RESULT_SIGN,
+            "signed-limits",
+            "0.0",
+        ),
+        (
+            float_binary("subFloat", "-0.0", "-0.0"),
+            OpenPoint::FLOAT_ZERO_RESULT_SIGN,
+            "signed-limits",
+            "0.0",
+        ),
+        (
+            float_binary("subFloat", "0.0f", "0.0f"),
+            OpenPoint::FLOAT_ZERO_RESULT_SIGN,
+            "signed-limits",
+            "0.0f",
+        ),
+        (
+            float_binary("subFloat", "-0.0", "0.0"),
+            OpenPoint::FLOAT_ZERO_RESULT_SIGN,
+            "nan-and-negative-zero",
+            "-0.0",
+        ),
+        (
+            float_binary("addFloat", "1.0", "-1.0"),
+            OpenPoint::FLOAT_ZERO_RESULT_SIGN,
+            "signed-limits",
+            "0.0",
+        ),
+        (
+            float_binary("addFloat", "-0.0f", "0.0f"),
+            OpenPoint::FLOAT_ZERO_RESULT_SIGN,
+            "signed-limits",
+            "0.0f",
+        ),
+        (
+            float_binary("addFloat", "-0.0", "-0.0"),
+            OpenPoint::FLOAT_ZERO_RESULT_SIGN,
+            "nan-and-negative-zero",
+            "-0.0",
+        ),
+    ] {
+        // Where the value rests on which zero a zero token names, the run also reads
+        // float-zero-literal-sign (kk:t290-float-literal-neg-zero), taking `written-sign`:
+        // `1.0 /Float 0.0` is +inf at +0 and -inf at -0, and `-0.0 -Float 0.0` is -0 at +0 and
+        // +0 at -0. `0.0 /Float 0.0` and `-0.0 -Float -0.0` read one token, whose two zeros
+        // give the same value, and a NaN quotient is NaN at either zero.
+        let reads_the_sign = [
+            float_binary("divFloat", "1.0", "0.0"),
+            float_binary("divFloat", "-1.0", "0.0"),
+            float_binary("divFloat", "1.0", "-0.0"),
+            float_binary("divFloat", "-1.0f", "-0.0f"),
+            float_binary("divFloat", "-Infinity", "0.0"),
+            float_binary("subFloat", "-0.0", "0.0"),
+            float_binary("addFloat", "-0.0f", "0.0f"),
+            float_binary("addFloat", "-0.0", "-0.0"),
+        ]
+        .contains(&application);
+        let mut readings = vec![(point.parameter, reading)];
+        if reads_the_sign {
+            readings.push(("float-zero-literal-sign", "written-sign"));
+        }
+        // A leaf lists its readings by parameter.
+        readings.sort_unstable();
+        assert_reads_with_beside(
+            &declarations,
+            "doneF",
+            &application,
+            point,
+            readings.clone(),
+            Pick::Value(float(value)),
+        );
+        assert_eq!(
+            float_marks_and_readings(&application),
+            (vec![], readings),
+            "{application}: execution"
+        );
+    }
+    // Off the points: a nonzero divisor, a nonzero result, binary64's `0.0 -Float 0.0`, which
+    // `domains.md`:1553 states positive zero, and infinite operands, whose result is no zero.
+    for (application, value) in [
+        (float_binary("divFloat", "1.0", "2.0"), "0.5"),
+        (float_binary("subFloat", "2.0", "1.0"), "1.0"),
+        (float_binary("subFloat", "0.0", "0.0"), "0.0"),
+        (float_binary("addFloat", "1.0f", "2.0f"), "3.0f"),
+        (float_binary("addFloat", "Infinity", "1.0"), "Infinity"),
+    ] {
+        let definition = definition(&format!(
+            "{declarations}\n{}",
+            go("go{}()", "doneF", &application)
+        ));
+        let done = format!(
+            "{:?}",
+            internal_term(&definition, &format!("doneF{{}}({})", float(value)))
+        );
+        for mode in MODES {
+            assert_eq!(
+                leaves(&run(&definition, "go{}()", mode)),
+                [(done.clone(), vec![], None)],
+                "{application}: {mode:?}"
+            );
+        }
     }
 }
 
@@ -2773,8 +3061,8 @@ fn bytes_to_int_of_no_byte_is_the_point_bytes_to_int_empty() {
     }
 }
 
-/// The `replaceAtBytes` hooks over `Bytes`: `BYTES.replaceAt`, and `BYTES.replaceAtMInt`, which
-/// has no evaluator.
+/// The `replaceAtBytes` hooks over `Bytes`: `BYTES.replaceAt`, and `BYTES.replaceAtMInt`, its
+/// operation at the integer an 8-bit index stands for.
 const REPLACE_AT: &str = r#"
   hooked-symbol replaceAtBytes{}(SortBytes{}, SortInt{}, SortBytes{}) : SortBytes{}
     [function{}(), hook{}("BYTES.replaceAt")]
@@ -3730,9 +4018,14 @@ fn explore_under_the_default_assignment_answers_and_records_as_default_mode() {
 /// the point replaceat-end-bound (a strict run stops, a default-mode run takes `description`);
 /// at `N >= 1` an end past the length, an end below 0, or a negative index whose end is the
 /// length, no value in both modes, taking no reading, so the step has no successor.
-/// `BYTES.replaceAtMInt` has no evaluator and is refused before the step in both modes, because
-/// the step's result rests on the `\ceil` of an application whose definedness the backend does not
-/// compute (moved cause, same outcome: its simplification was the refusal at once).
+/// `BYTES.replaceAtMInt` at the low-bit index `1p8` is the replacement at 1, in both modes,
+/// taking no reading (moved: it was refused as an unsupported hook). At `200p8` with `SRC = x`
+/// the end is past the length under `unsigned` (201) and below 0 under `signed` (-55): no value
+/// under both, so no reading, and no successor in both modes. At `255p8` with `SRC = xy`,
+/// `unsigned` gives an end past the length (257), no value, while `signed` gives the start -1
+/// with the end 1 in range, the point bytes-negative-start: the answer rests on the
+/// signedness, so a strict run stops at bytes-mint-argument-signedness, and a default-mode run
+/// takes `unsigned`, records it, and has no successor.
 #[test]
 fn the_regions_beside_the_open_replacements_keep_their_answers() {
     let declarations = format!("{SCALARS}\n{REPLACE_AT}");
@@ -3767,6 +4060,12 @@ fn the_regions_beside_the_open_replacements_keep_their_answers() {
         replace_at_of("abcd", 3, "XY"),
         replace_at_of("abcd", -4, "XY"),
         replace_at_of("abcd", -1, "XXXXX"),
+        format!(
+            "replaceAtBytesMInt{{}}({}, {}, {})",
+            bytes("abc"),
+            mint("200p8"),
+            bytes("x")
+        ),
     ] {
         let definition = definition(&format!(
             "{declarations}\n{}",
@@ -3795,25 +4094,32 @@ fn the_regions_beside_the_open_replacements_keep_their_answers() {
         go("go{}()", "doneB", &mint_replacement)
     ));
     for mode in MODES {
-        let result = run(&definition, "go{}()", mode);
-        let [leaf] = result.leaves.as_slice() else {
-            panic!("{mode:?}: {:#?}", result.leaves);
-        };
-        assert_eq!(leaf.depth, 0, "{mode:?}");
-        assert!(
-            matches!(
-                &leaf.halt_reason,
-                HaltReason::Simplification(SimplificationError::UnsupportedHook {
-                    hook,
-                    reason: UnsupportedHookReason::NotImplemented,
-                    ..
-                }) if hook == "BYTES.replaceAtMInt"
-            ),
-            "{mode:?}: {:#?}",
-            leaf.halt_reason
+        assert_eq!(
+            leaves(&run(&definition, "go{}()", mode)),
+            [(
+                format!(
+                    "{:?}",
+                    internal_term(&definition, &format!("doneB{{}}({})", bytes("axc")))
+                ),
+                vec![],
+                None
+            )],
+            "{mode:?}"
         );
-        assert!(leaf.readings().is_empty(), "{mode:?}");
     }
+    assert_reads_beside(
+        &declarations,
+        "doneB",
+        &format!(
+            "replaceAtBytesMInt{{}}({}, {}, {})",
+            bytes("abc"),
+            mint("255p8"),
+            bytes("xy")
+        ),
+        OpenPoint::BYTES_MINT_ARGUMENT_SIGNEDNESS,
+        "unsigned",
+        Pick::NoValue,
+    );
 }
 
 /// Whether the load discharged the definedness of each rewrite rule.

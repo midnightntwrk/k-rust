@@ -1,3 +1,4 @@
+import KcoreSpec.EquationPremise
 import KcoreSpec.Rename
 import KcoreSpec.FaithfulTr
 import KcoreSpec.SpecConv
@@ -10,55 +11,6 @@ competitor exclusion. All comparisons below are over translated AML patterns. -/
 namespace KCore.OwiseEntail
 
 open ML KoreAML TieAlpha Rename
-
-/-- Compare atoms under a relation on element variables. Binders shadow the relation
-on both sides, including where a clause reuses an outer variable name in its exclusion. -/
-def same (rel : EVar → EVar → Bool) : P → P → Bool
-  | .evar x, .evar y => rel x y
-  | .svar x, .svar y => x == y
-  | .symbol x, .symbol y => x == y
-  | .bottom, .bottom => true
-  | .application a b, .application c d
-  | .implication a b, .implication c d => same rel a c && same rel b d
-  | .existential x a, .existential y b =>
-    same (fun u v => if u == x || v == y then u == x && v == y else rel u v) a b
-  | _, _ => false
-
-private theorem same_interp {M : Type} {I : Interpretation KoreAML.Sym M}
-    {rel : EVar → EVar → Bool} {a b : P} {e f : Valuation M}
-    (h : same rel a b = true) (he : ∀ x y, rel x y = true → e.evalEvar x = f.evalEvar y)
-    (hs : e.evalSvar = f.evalSvar) (m : M) : a.interpret I e m ↔ b.interpret I f m := by
-  unfold same at h
-  split at h
-  · simp only [Pattern.interpret, he _ _ h]
-  · simp only [beq_iff_eq] at h
-    subst_vars
-    simp only [Pattern.interpret, hs]
-  · simp only [beq_iff_eq] at h
-    subst_vars
-    rfl
-  · rfl
-  · obtain ⟨ha, hb⟩ := Bool.and_eq_true_iff.mp h
-    simp only [Pattern.interpret]
-    exact exists_congr fun u => exists_congr fun v =>
-      and_congr (same_interp ha he hs u) (and_congr (same_interp hb he hs v) Iff.rfl)
-  · obtain ⟨ha, hb⟩ := Bool.and_eq_true_iff.mp h
-    exact imp_congr (same_interp ha he hs m) (same_interp hb he hs m)
-  · rename_i x a y b
-    apply exists_congr
-    intro w
-    apply same_interp h (e := ⟨Function.update e.evalEvar x w, e.evalSvar⟩)
-      (f := ⟨Function.update f.evalEvar y w, f.evalSvar⟩) _ hs
-    intro u v huv
-    split at huv
-    · simp only [Bool.and_eq_true, beq_iff_eq] at huv
-      obtain ⟨rfl, rfl⟩ := huv
-      exact (Function.update_same u w e.evalEvar).trans (Function.update_same v w f.evalEvar).symm
-    · rename_i hn
-      simp only [Bool.or_eq_true, beq_iff_eq, not_or] at hn
-      simpa [Function.update_noteq hn.1, Function.update_noteq hn.2] using he u v huv
-  · cases h
-termination_by sizeOf a
 
 /-- A prefix of sorted existentials, retaining each binder's membership guard. -/
 structure Spine where

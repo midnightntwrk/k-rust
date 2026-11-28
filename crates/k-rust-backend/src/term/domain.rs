@@ -223,7 +223,8 @@ mod tests {
         // entry's record leaves the application unevaluated where the definition gives
         // `SortFloat` another kind.
         ("builtin/float.rs", 1, 0),
-        // The `MINT` hooks' results (`word_term`, through `mint_of_residue`): the `MInt` kind of
+        // The `MINT` hooks' results, and the `BYTES` MInt variants' (`word_term`, through
+        // `mint_of_residue`): the `MInt` kind of
         // the width their machine-integer sort names, the kind `domain_kind` gives a sort hooked
         // `MINT.MInt`. The evaluation entry's record of the hook's constructions leaves the
         // application unevaluated where the definition gives that sort another kind.

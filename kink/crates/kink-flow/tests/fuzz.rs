@@ -927,11 +927,12 @@ module LEDGER
 endmodule
 "#;
 
-/// decision 1's census: a rule lists a map's keys, an order the definition leaves open
-/// (`testdata/k/r0b/implchosen.k`); `{START}` is the `start` rule's right-hand side.
+/// A definition exclusion's specification: `{START}` is the `start` rule's condition, an
+/// `equals-condition` where it equates two terms (`testdata/k/r0c/eqcond.k`).
 const CHOSEN_SPEC: &str = r#"
 module IMPLCHOSEN-SYNTAX
   imports INT-SYNTAX
+  imports ML-SYNTAX
   imports LIST
   syntax Prog ::= start(Int) [symbol(start)]
                 | keys(List) [symbol(keys)]
@@ -945,7 +946,7 @@ module IMPLCHOSEN
   imports BYTES
   imports STRING
   configuration <k> $PGM:Prog </k>
-  rule [start]: <k> start(I) => keys({START}) </k>
+  rule [start]: <k> start(I) => keys(ListItem(I)) </k> requires {START}
   rule [count]: <k> count(I) => keys(ListItem(I)) </k>
 endmodule
 "#;
@@ -2148,20 +2149,20 @@ note = "narrows the pattern to a nonzero second argument"
         );
     }
 
-    /// kink's definition exclusions (design 3.2.4): an implementation-chosen hook on the baseline
-    /// excludes every baseline run, so kink's `run` finds no comparable program (`error`,
-    /// `no-comparable-program`, the program's cause naming the exclusion); one the mutation brings
-    /// in makes kink report that mutation `unknown` (`implementation-chosen-hook`). Either refuses
-    /// the job before any case, with kink's status and reason.
+    /// kink's definition exclusions (design 3.2.4): one on the baseline excludes every baseline
+    /// run, so kink's `run` finds no comparable program (`error`, `no-comparable-program`, the
+    /// program's cause naming the exclusion); one the mutation brings in makes kink report that
+    /// mutation `unknown` with the exclusion as its reason. Either refuses the job before any case,
+    /// with kink's status and reason.
     ///
-    /// Re-pin kink27 R3-CENSUS-RUNLEVEL: `keys_list` is a k-rust class, judged per run, and left
-    /// the census, so the hook is `String2Bytes` (its encoding left open, evaluated by k-rust with
-    /// no run-level record), which the census keeps; it is applied to `Int2String(I)` so that the
-    /// constant fold cannot remove it from the rule.
+    /// The exclusion is `equals-condition`, a rule condition equating two possibly undefined
+    /// terms: since definition-exclusion v11 the census holds no hook (the last two,
+    /// `String2Bytes`/`Bytes2String`, are judged per run on the registry's decided latin1 map),
+    /// so no hook raises a definition exclusion.
     #[test]
     #[ignore = "kink"]
     fn a_definition_exclusion_refuses_the_job_with_kinks_reason() {
-        let keys = "ListItem(lengthBytes(String2Bytes(Int2String(I))))";
+        let keys = "{ 10 /Int I #Equals 10 /Int I }";
         let count_edit = "[[mutation]]\nid = \"count-plus-one\"\nmisunderstanding = \"a test mutation\"\n  [[mutation.edit]]\n  rule = \
                           \"IMPLCHOSEN.count\"\n  find = \"ListItem(I)\"\n  replace = \"ListItem(I \
                           +Int 1)\"\n";
@@ -2174,12 +2175,12 @@ note = "narrows the pattern to a nonzero second argument"
         );
         let start_edit = format!(
             "[[mutation]]\nid = \"start-lists-keys\"\nmisunderstanding = \"a test mutation\"\n  [[mutation.edit]]\n  rule = \
-             \"IMPLCHOSEN.start\"\n  find = \"ListItem(I) ListItem(I)\"\n  replace = \"{keys}\"\n"
+             \"IMPLCHOSEN.start\"\n  find = \"I >Int 0\"\n  replace = \"{keys}\"\n"
         );
         let mutant = scratch_flow(
             "chosen-mutant",
             "chosen.k",
-            &CHOSEN_SPEC.replace("{START}", "ListItem(I) ListItem(I)"),
+            &CHOSEN_SPEC.replace("{START}", "I >Int 0"),
             CHOSEN_MANIFEST,
             &start_edit,
         );
@@ -2196,7 +2197,7 @@ note = "narrows the pattern to a nonzero second argument"
                 "start-lists-keys",
                 "mutant",
                 "unknown",
-                "implementation-chosen-hook",
+                "equals-condition",
             ),
         ] {
             let (document, ok) = fuzz_kill(
@@ -2211,19 +2212,16 @@ note = "narrows the pattern to a nonzero second argument"
             assert_eq!(document["stopped"], "refused", "{side}: {document:#}");
             let refusal = &document["job"]["refusal"];
             assert_eq!(refusal["stage"], "exclusions", "{side}: {document:#}");
-            assert_eq!(refusal["reason"], "implementation-chosen-hook");
+            assert_eq!(refusal["reason"], "equals-condition");
             assert!(
-                refusal["detail"]
-                    .as_str()
-                    .unwrap()
-                    .contains("BYTES.string2bytes"),
+                refusal["detail"].as_str().unwrap().contains("#Equals"),
                 "{refusal:#}"
             );
             assert_eq!(document["job"]["status"], status, "{side}");
             assert_eq!(document["job"]["reason"], reason, "{side}");
             assert_eq!(
                 document["job"]["exclusions"][side]["exclusion"],
-                "implementation-chosen-hook"
+                "equals-condition"
             );
             assert_eq!(document["attempts"], serde_json::json!([]));
             // kink's own run gives the same status and reason.
@@ -2247,7 +2245,7 @@ note = "narrows the pattern to a nonzero second argument"
                     run["programs"][0]["cause"]
                         .as_str()
                         .unwrap()
-                        .contains("implementation-chosen-hook"),
+                        .contains("equals-condition"),
                     "{run:#}"
                 );
             }
