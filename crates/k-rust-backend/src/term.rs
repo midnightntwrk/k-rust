@@ -2451,7 +2451,7 @@ impl Term {
 
     /// A: no value of one term is a value of the other on any valuation.
     /// Only fixed roots classified with [`head::CertifiedOnly`] decide: different application roots accepted by `distinct_roots_decide`, different domain values, separated injection sorts, or an apart argument pair of one free symbol.
-    /// Besides them, two applications whose symbols a written sentence states apart decide, at any roots, where one side is defined by construction (`stated_apart_step`).
+    /// Besides them, two applications whose symbols a written sentence states apart decide where a root is not fixed and one side is defined by construction (`stated_apart_step`).
     /// Variables, functions, conjunctions, residual macros and uncertified equation heads decide nothing at their position; another argument pair may still decide.
     /// Collections are not separated by this comparison table.
     /// Symbolic equation heads have no certificate, because [`Self::with_evaluated_cache`] requires groundness.
@@ -3100,9 +3100,9 @@ fn holds_ruled_overload(term: &Term) -> Option<bool> {
     held
 }
 
-/// Whether two distinct fixed roots decide apartness by their kinds alone. A pair it refuses,
-/// or one whose roots are not fixed, is still apart where a written sentence states its two
-/// symbols apart (`stated_apart_step`).
+/// Whether two distinct fixed roots decide apartness by their kinds alone. A pair whose roots
+/// are not fixed is still apart where a written sentence states its two symbols apart
+/// (`stated_apart_step`).
 fn distinct_roots_decide(left: head::FixedRoot, right: head::FixedRoot) -> bool {
     /// `Some(true)` for an application, `Some(false)` for an injection, `None` otherwise.
     #[deny(clippy::wildcard_enum_match_arm)]
@@ -3509,7 +3509,10 @@ fn apart_step<'t>(
             {
                 ApartStep::Apart(head::Apart::of_roots(witness))
             } else {
-                stated_apart_step(left, right)
+                // Two applications reach here only where the overload family's reading of
+                // kk:t407-overload-uncovered does not separate them, which that row names; a
+                // stated sentence does not answer the row here.
+                ApartStep::Undecided
             }
         }
         head::RootComparison::SameApplication(same) => ApartStep::Arguments(same),
