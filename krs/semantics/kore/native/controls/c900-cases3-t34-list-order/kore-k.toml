@@ -4,7 +4,7 @@
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   kk:t34-collection-values at LIST.List, LIST.unit, LIST.element and LIST.concat, and at the attribute
-#   keys concat, element and unit as kompile writes them.
+#   keys concat, element and unit as kompile writes them (kk:t794-collection-sort-keys).
 #   The text: a sort L declared with hook{}("LIST.List") and the attributes concat{}(cat), element{}(el)
 #   and unit{}(nil); cat, el and nil declared with hook{}("LIST.concat") at (L, L) : L,
 #   hook{}("LIST.element") at (SortKItem{}) : L and hook{}("LIST.unit") at () : L, cat also carrying
@@ -18,8 +18,9 @@
 #   The signatures. L is LIST.List's domain by its sort hook and its element symbol is declared at
 #   (SortKItem{}), so cat, el and nil are the concatenation, element and unit of L (t405 [ruling.kore]
 #   (2)), and L's values are the finite sequences of elements of SortKItem{} (t34 [ruling.kore] (2) and
-#   (3)). The attribute keys name the unit, element and concatenation that the hooks already make them;
-#   t34's meaning reaches the text by the hook attributes (t34 [ruling.kore] (1)). One key adds a
+#   (3)). The sort's attribute keys name the unit, element and concatenation that the hooks already make
+#   them and state no sentence (kk:t794-collection-sort-keys); t34's meaning reaches the text by the hook
+#   attributes (t34 [ruling.kore] (1)). One key adds a
 #   sentence: cat, a hooked-symbol at (L, L) : L, carries exactly one unit{}(nil{}()), nil of no argument
 #   and result L, so the theory holds the unit laws cat(K, nil) = K and cat(nil, K) = K
 #   (kk:t100-ctor-unit [ruling.kore] (2)). Those are t34 [ruling.kore] (2)(b)'s first two sentences at L,
