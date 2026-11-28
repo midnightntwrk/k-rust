@@ -1120,7 +1120,8 @@ impl Verb {
             Self::Compare => {
                 "compare FLOW.toml [--only NAME]... [--lock FILE [--locked]] [--jobs N|auto \
                  [--memory-reserve GIB]] [--cache DIR] [--explain [--mutations MUTATIONS]] \
-                 [--output json|text|verdicts]"
+                 [--output json|text|verdicts] | kink-flow compare FLOW.toml --summary DOCUMENT \
+                 [--output json|text]"
             }
             Self::Prune => {
                 "prune FLOW.toml (MUTATIONS [PATTERNS.toml] | [FLOW.toml]...) [--full] [--lock \
