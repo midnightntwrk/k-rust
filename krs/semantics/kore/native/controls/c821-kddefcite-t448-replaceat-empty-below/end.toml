@@ -5,7 +5,8 @@
 module = "C821-KDDEFCITE-T448-REPLACEAT-EMPTY-BELOW"
 argument = '''
 The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), a plain sort E with
-BE declared with the symbol attribute of K's BE; i2b and rat declared with the hooks BYTES.int2bytes and
+BE declared with the symbol attribute of K's BE, its KORE id LblbigEndianBytes, the one kompile
+writes for that constant; i2b and rat declared with the hooks BYTES.int2bytes and
 BYTES.replaceAt at the sorts K's text states them at, rat function{}() and no total{}(); constants go
 and d, and c of one Bytes argument; the one-value axioms of go, every c-term, d and BE; the three apart
 axioms; and the rewrite axioms go => c(rat(i2b(2, 0, BE), -1, i2b(0, 0, BE))) and c(X) => d. The run

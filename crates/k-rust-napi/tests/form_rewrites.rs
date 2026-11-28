@@ -1,0 +1,185 @@
+//! The JSON behind `wrapRewriteSides` and `addHasDomainValues` (`src/form_rewrites.rs`), compiled
+//! here on its own: the crate's library links against Node's symbols and has no test harness.
+//! Every KORE text is read back through k-rust-kore's parser and compared as a definition.
+
+#[path = "../src/form_rewrites.rs"]
+mod form_rewrites;
+
+use k_rust::kore::{
+    ast::{Definition, Pattern, Sentence, Sort, Symbol},
+    parser::parse_definition,
+    query::attribute,
+};
+use serde_json::{Value, json};
+
+/// A native control with a requires clause in a rule's left side and hooked sorts.
+const CONTROL: &str = include_str!(
+    "../../../krs/semantics/kore/native/controls/c707-req-true-applies/c707-req-true-applies.kore"
+);
+
+fn call(rewrite: fn(&str) -> Result<String, String>, text: &str) -> Value {
+    serde_json::from_str(&rewrite(text).unwrap_or_else(|error| panic!("{error}"))).unwrap()
+}
+
+fn text_of(result: &Value) -> &str {
+    result["text"].as_str().unwrap()
+}
+
+fn read(text: &str) -> Definition {
+    parse_definition(text).unwrap_or_else(|error| panic!("{error}"))
+}
+
+fn places(result: &Value) -> Vec<(String, usize)> {
+    result["applied"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| {
+            (
+                entry["module"].as_str().unwrap().to_owned(),
+                usize::try_from(entry["sentence"].as_u64().unwrap()).unwrap(),
+            )
+        })
+        .collect()
+}
+
+fn and_top(sort: &Sort, inner: &Pattern) -> Pattern {
+    Pattern::And {
+        sort: sort.clone(),
+        arguments: vec![Pattern::Top { sort: sort.clone() }, inner.clone()],
+    }
+}
+
+#[test]
+fn the_json_reports_each_rewrite_and_each_sort() {
+    let text = "[]\nmodule M\n  hooked-sort SortInt{} [hook{}(\"INT.Int\")]\n  sort S{} []\n  \
+                symbol a{}() : S{} []\n  axiom {} \\rewrites{S{}}(a{}(), \
+                \\and{S{}}(\\top{S{}}(), a{}())) []\nendmodule []\n";
+    let wrapped = call(form_rewrites::wrap_rewrite_sides, text);
+    assert_eq!(
+        wrapped["applied"],
+        json!([{
+            "module": "M", "sentence": 3, "rewrite": 0, "sort": "S{}",
+            "left": "wrapped", "right": "already-wrapped",
+        }])
+    );
+    let added = call(form_rewrites::add_has_domain_values, text);
+    assert_eq!(
+        added["applied"],
+        json!([{ "module": "M", "sentence": 0, "sort": "SortInt" }])
+    );
+    assert_eq!(
+        text_of(&added),
+        text.replace(
+            "[hook{}(\"INT.Int\")]",
+            "[hook{}(\"INT.Int\"), hasDomainValues{}()]"
+        )
+    );
+}
+
+#[test]
+fn a_refusal_names_the_axiom() {
+    let text = "[]\nmodule M\n  sort S{} []\n  symbol a{}() : S{} []\n  axiom {} \
+                \\or{S{}}(\\rewrites{S{}}(a{}(), a{}()), a{}()) []\nendmodule []\n";
+    let error = form_rewrites::wrap_rewrite_sides(text).expect_err("refused");
+    assert!(
+        error.starts_with("sentence 2 of module \"M\" is refused:"),
+        "{error}"
+    );
+}
+
+/// Both rewrites over a real control: the result parses, the sentences listed changed exactly as
+/// reported, and every other sentence is the control's.
+#[test]
+fn over_a_native_control_only_the_listed_sentences_change() {
+    let original = read(CONTROL);
+    let wrapped = call(form_rewrites::wrap_rewrite_sides, CONTROL);
+    let added = call(form_rewrites::add_has_domain_values, text_of(&wrapped));
+    let result = read(text_of(&added));
+
+    let wrapped_places = places(&wrapped);
+    let added_places = places(&added);
+    assert!(!wrapped_places.is_empty() && !added_places.is_empty());
+    assert!(
+        wrapped["applied"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|entry| entry["left"] == "wrapped" && entry["right"] == "wrapped"),
+        "a hand-written control's rule sides are not yet wrapped"
+    );
+
+    let has_domain_values = Pattern::Application {
+        symbol: Symbol {
+            name: "hasDomainValues".to_owned(),
+            sort_parameters: Vec::new(),
+        },
+        arguments: Vec::new(),
+    };
+    assert_eq!(original.modules.len(), result.modules.len());
+    for (before_module, after_module) in original.modules.iter().zip(&result.modules) {
+        assert_eq!(before_module.name, after_module.name);
+        assert_eq!(before_module.sentences.len(), after_module.sentences.len());
+        for (index, (before, after)) in before_module
+            .sentences
+            .iter()
+            .zip(&after_module.sentences)
+            .enumerate()
+        {
+            let place = (before_module.name.clone(), index);
+            if wrapped_places.contains(&place) {
+                let (
+                    Sentence::Axiom {
+                        pattern: before_pattern,
+                        attributes: before_attributes,
+                        ..
+                    },
+                    Sentence::Axiom {
+                        pattern: after_pattern,
+                        attributes: after_attributes,
+                        ..
+                    },
+                ) = (before, after)
+                else {
+                    panic!("sentence {index} of {} is no axiom", before_module.name);
+                };
+                let Pattern::Rewrites { sort, left, right } = &**before_pattern else {
+                    panic!("the control's rule is not one rewrite");
+                };
+                let expected = Pattern::Rewrites {
+                    sort: sort.clone(),
+                    left: Box::new(and_top(sort, left)),
+                    right: Box::new(and_top(sort, right)),
+                };
+                assert_eq!(**after_pattern, expected);
+                assert_eq!(before_attributes, after_attributes);
+            } else if added_places.contains(&place) {
+                let (
+                    Sentence::SortDeclaration {
+                        attributes: before_attributes,
+                        ..
+                    },
+                    Sentence::SortDeclaration {
+                        attributes: after_attributes,
+                        ..
+                    },
+                ) = (before, after)
+                else {
+                    panic!("sentence {index} of {} is no sort", before_module.name);
+                };
+                assert!(attribute(before_attributes, "hook").is_some());
+                let mut expected = before_attributes.clone();
+                expected.0.push(has_domain_values.clone());
+                assert_eq!(*after_attributes, expected);
+            } else {
+                assert_eq!(before, after, "sentence {index} of {}", before_module.name);
+                if let Sentence::SortDeclaration { attributes, .. } = after {
+                    assert!(
+                        attribute(attributes, "hook").is_none()
+                            || attribute(attributes, "hasDomainValues").is_some()
+                    );
+                }
+            }
+        }
+    }
+}

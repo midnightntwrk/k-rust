@@ -5,7 +5,8 @@
 module = "C541-BYTES3-T478-MEMSET-EMPTY-VALUE"
 argument = '''
 The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), plain sorts E and
-G with BE and Us declared with the symbol attributes of K's BE and Unsigned; i2b, b2i and mset
+G with BE and Us declared with the symbol attributes of K's BE and Unsigned, their KORE ids the ones
+kompile writes for those constants (LblbigEndianBytes, LblunsignedBytes); i2b, b2i and mset
 declared with the hooks BYTES.int2bytes, bytes2int and memset at the sorts K's text states them at,
 mset function{}() and no total{}(); the one-value axioms of go, every c-term, BE and Us; go and c
 apart; and the one rewrite axiom go => c(b2i(mset(i2b(2, 258, BE), 1, 0, 200), BE, Us)). The run

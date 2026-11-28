@@ -337,6 +337,20 @@ lists replaced. A comment inside a replaced list goes with it. A text that does 
 module or sentence it does not have (named in the error), a name two sentences declare, and two
 edits of one list throw.
 
+`wrapRewriteSides(definitionText)` and `addHasDomainValues(definitionText)` are two rewrites of a
+KORE definition's form that keep its meaning (`kore::form_rewrites`). Each returns
+`{ text, applied }`: the new text, every byte outside the change as written, and one report per
+place reached (`module`, `sentence` index). `wrapRewriteSides` writes each side `φ` of each
+rewrite axiom as `\and{S}(\top{S}(), φ)`, `S` the rewrite's sort, which denotes what `φ` does in
+every model. The rewrites of an axiom are its pattern, the right operand of an `\implies` and each
+operand of an `\and` on that spine; a requires clause written in the left side is part of that side.
+Each report gives the rewrite's index in the axiom, its `sort`, and `left` and `right`, each
+`wrapped` or `already-wrapped` (a side already of that form, two operands, is left as is). Claims
+are not touched. A `\rewrites` off the spine throws, naming the axiom. `addHasDomainValues`
+appends `hasDomainValues{}()` to the attribute list of each sort declaration that carries a `hook`
+attribute and lacks it, and reports the `sort`. A hookless sort is never touched. Both parse the
+text written again, which must read as the definition with exactly the reported changes.
+
 `erratumSentences(definitionText, moduleName)` reports the sentences of the module `moduleName`
 and of every module it imports, transitively, that k-rust-kore's errata matcher
 (`kore::errata::matching`, each sentence read in the whole text) names: one

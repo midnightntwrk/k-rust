@@ -1,0 +1,57 @@
+id = "t791-list-get-in-range"
+kind = "text"
+family = "collections"
+subject = "L[i] (LIST.get, function, not total) at an index that names an element of the list: from the front, 0 <= i < size(L), and from the end, -size(L) <= i <= -1. Here at L = ListItem(1) ListItem(2) ListItem(3): L[0], L[1], L[2], L[-1], L[-2], L[-3]; and at a list holding one element twice."
+rests_on = ["kk:t34-collection-values"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:968 (K 7.1.337)", quote = '''syntax KItem ::= List "[" Int "]"           [function, hook(LIST.get), symbol(List:get)]''' }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["LIST.get"]
+statement = "Let L be a list of n elements, the sequence e0, e1, ..., e(n-1). At an index i with 0 <= i < n, L[i] is ei, the element at offset i from the front: 0 is the first element. At an index i with -n <= i <= -1, L[i] is e(n+i), counted from the end: -1 is the last element, -n the first. At each of these indices L[i] has exactly that one value, whatever other offsets of L hold. At any other index no element is at the offset, and the value is kk:t356-list-off-range's point."
+points = [
+  { at = "L[0], L[1], L[2] at L = ListItem(1) ListItem(2) ListItem(3)", value = "1, 2, 3" },
+  { at = "L[-1], L[-2], L[-3] at L = ListItem(1) ListItem(2) ListItem(3)", value = "3, 2, 1" },
+  { at = "(ListItem(5))[0], (ListItem(5))[-1]", value = "5, 5" },
+  { at = "(ListItem(7) ListItem(7))[1], (ListItem(7) ListItem(7))[-2]", value = "7, 7" },
+]
+reason = '''
+A bare line number is a line of domains.md.
+(1) The list. "The `List` sort is an ordered collection that may contain duplicate elements" (919): its values are sequences, in which the order counts and an item may repeat (kk:t34-collection-values (3)). "An element of a `List` is constucted via the `ListItem` operator" (943), and the concatenation of two lists is their sequences one after the other (930; kk:t34-collection-values (3)). So ListItem(1) ListItem(2) ListItem(3) is the sequence 1, 2, 3, of three elements, and ListItem(7) ListItem(7) holds 7 at both of its two offsets.
+(2) The sentence. "You can get an element of a list by its integer offset ... Positive `Int` indices are 0-indexed from the beginning of the list, and negative indices are -1-indexed from the end of the list. In other words, 0 is the first element and -1 is the last element" (960-963). From the front, the offsets are 0-indexed, and "In other words, 0 is the first element" puts 0 among them, which "Positive" alone would leave out: the offset i is the element i places after the first. From the end they are -1-indexed, -1 the last element and so -i the i-th from the end, which is the element at offset n + i from the front. The sentence says that the operation gets the element at the offset: where an element is there, L[i] is that element.
+(3) Which indices name an element. A list of n elements has an element at the offsets 0 to n - 1 from the front and -1 to -n from the end, and at no other. So at 0 <= i < n and at -n <= i <= -1, L[i] is the element named. The declaration is function, not total (968): at most one value at every argument (user_manual.md:540-544), and here (2) names it. At any other index no element is at the offset, and (2) names nothing: kk:t356-list-off-range rules it, and this entry does not.
+(4) Repeats. The value is the element at the offset, whatever the other offsets hold: (ListItem(7) ListItem(7))[1] is 7, as [0] is, and no reading of (2) looks past the offset.
+(5) Not ruled here. L[m] at an MInt index (LIST.getMInt, 969), which the same paragraph reads as an unsigned integer and supports at 64 and 256 bits only (963-965). The time bounds of 960-961 state no value. Indices off the list: kk:t356-list-off-range.
+(6) Coverage. Read: domains.md 900-1045 (LIST whole).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:919 (K 7.1.337)"
+quote = "The `List` sort is an ordered collection that may contain duplicate elements."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:943 (K 7.1.337)"
+quote = "An element of a `List` is constucted via the `ListItem` operator."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:960-963 (K 7.1.337)"
+quote = '''You can get an element of a list by its integer offset in O(log(N)) time, or
+effectively constant. Positive `Int` indices are 0-indexed from the beginning of the
+list, and negative indices are -1-indexed from the end of the list. In other
+words, 0 is the first element and -1 is the last element.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:968 (K 7.1.337)"
+quote = '''  syntax KItem ::= List "[" Int "]"           [function, hook(LIST.get), symbol(List:get)]'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."

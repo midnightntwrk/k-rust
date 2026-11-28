@@ -1,0 +1,137 @@
+[
+ {
+  "call": "open",
+  "reply": {
+   "listening": true
+  }
+ },
+ {
+  "call": "simplify",
+  "reply": {
+   "result": {
+    "state": {
+     "format": "KORE",
+     "version": 1,
+     "term": {
+      "tag": "App",
+      "name": "Lblc",
+      "sorts": [],
+      "args": [
+       {
+        "tag": "App",
+        "name": "Lblsconcat",
+        "sorts": [],
+        "args": [
+         {
+          "tag": "App",
+          "name": "Lblitem",
+          "sorts": [],
+          "args": [
+           {
+            "tag": "DV",
+            "sort": {
+             "tag": "SortApp",
+             "name": "SortKItem",
+             "args": []
+            },
+            "value": "k2"
+           }
+          ]
+         },
+         {
+          "tag": "App",
+          "name": "Lblitem",
+          "sorts": [],
+          "args": [
+           {
+            "tag": "DV",
+            "sort": {
+             "tag": "SortApp",
+             "name": "SortKItem",
+             "args": []
+            },
+            "value": "k1"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ {
+  "call": "search",
+  "reply": {
+   "exit": 0,
+   "output": "\\bottom{SortS{}}()",
+   "stderr": ""
+  }
+ },
+ {
+  "call": "execute",
+  "args": {
+   "maxDepth": 1
+  },
+  "reply": {
+   "result": {
+    "reason": "stuck",
+    "depth": 0,
+    "state": {
+     "term": {
+      "format": "KORE",
+      "version": 1,
+      "term": {
+       "tag": "App",
+       "name": "Lblc",
+       "sorts": [],
+       "args": [
+        {
+         "tag": "App",
+         "name": "Lblsconcat",
+         "sorts": [],
+         "args": [
+          {
+           "tag": "App",
+           "name": "Lblitem",
+           "sorts": [],
+           "args": [
+            {
+             "tag": "DV",
+             "sort": {
+              "tag": "SortApp",
+              "name": "SortKItem",
+              "args": []
+             },
+             "value": "k2"
+            }
+           ]
+          },
+          {
+           "tag": "App",
+           "name": "Lblitem",
+           "sorts": [],
+           "args": [
+            {
+             "tag": "DV",
+             "sort": {
+              "tag": "SortApp",
+              "name": "SortKItem",
+              "args": []
+             },
+             "value": "k1"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     }
+    }
+   }
+  }
+ }
+]

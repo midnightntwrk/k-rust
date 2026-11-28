@@ -56,6 +56,13 @@
 //!   constructor over different `List`s (`makeArray(2, 0)` and its write of 0 at 0) where the
 //!   map reading identifies them; krust evaluates no `ARRAY` hook, so no hook site reads the row;
 //!   ticket krust-array-value-identity.
+//! - `hook-constant-recognition`: by-id, in `Bytes2Int` and `Int2Bytes` with a length
+//!   (`builtin::bytes`, `read_endianness` and `read_signedness`), which take a nullary symbol for
+//!   `LE`, `BE`, `Signed` or `Unsigned` by its name alone (`LbllittleEndianBytes`, ...) and never
+//!   read its `symbol'Kywd'`. Where a written text's two marks part (the name one constant, the
+//!   keyword another or none), krust gives the by-id value with no record and a strict run does
+//!   not stop; where they agree, as on every kompiled text, every reading gives that value;
+//!   ticket krust-hook-constant-recognition.
 
 use k_rust_backend::definition::BackendDefinition;
 use k_rust_backend::matching::{FailReason, MatchMode, MatchResult, match_terms_in_definition};
