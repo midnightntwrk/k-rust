@@ -1,0 +1,55 @@
+id = "t762-kitem-sort"
+kind = "text"
+family = "kequal"
+subject = "The built-in sort KItem, declared in BASIC-K (kast.md:38) with the sort hook K.KItem and below K: what K's text states its elements are, every declared sort other than K and KItem being a subsort of it, and what it leaves unstated, an element of KItem that is the injection of no element of another sort and is built by no production of sort KItem."
+rests_on = ["kk:t241-kitem-nojunk-sort-left-out", "kk:t401-inj-ctor-distinct", "kk:t453-k-kitem-sort-hooks"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/kast.md:35-39 (K 7.1.337)", quote = '''module BASIC-K imports ML-SYNTAX imports SORT-BOOL syntax KItem [hook(K.KItem)] syntax K     ::= KItem''' }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = """KItem is a built-in sort of K and a subsort of K: every KItem is a K. Every sort S of a definition other than K and KItem is a subsort of KItem, so every element of S is, through the injection from S, an element of KItem; KItem holds those injected elements, of the user's sorts and of the library's (Int, Bool, Map, KConfigVar, a sort with no production as KBott), and the elements of any production of sort KItem a text declares. Injections into KItem from two sorts that have no common lower sort share no element, and an injection shares none with a constructor of KItem. The sort hook K.KItem adds nothing to this (kk:t453-k-kitem-sort-hooks). In a KORE text KItem is the prelude's SortKItem{} (kk:t453-k-kitem-sort-hooks, [ruling.kore]).
+Not stated: that every element of KItem is one of these, the injection of an element of some other sort or an element a KItem production builds. K's text holds no such sentence, so an element of KItem beyond them is unstated, neither stated nor excluded. What the KORE no-junk axiom kompile writes for KItem states, and how it stands to the sorts it leaves out, is kk:t241-kitem-nojunk-sort-left-out's [ruling.kore]; whether K is the free sequences of KItems is kk:t104-kseq-attributes's point. Neither is ruled here."""
+reason = """
+(1) The declaration. BASIC-K "declares the `K`, `KItem`, and `KConfigVar` sorts" (kast.md:31), KItem as syntax KItem [hook(K.KItem)] (kast.md:38), followed by syntax K ::= KItem (kast.md:39), a subsort production: any KItem is also a K (11_casts/README.md:165-168). The tutorial calls KItem "another built-in sort in K" (13_rewrite_rules/README.md:58-59).
+(2) Its elements. For every sort S declared in a definition, K and KItem excepted, K inserts syntax KItem ::= S, so every such sort is a subsort of KItem (13_rewrite_rules/README.md:58-68), and every element of S is, injected, an element of KItem, a sort of the library or a sort with no production as much as a sort of the text (kk:t241-kitem-nojunk-sort-left-out, its reason (1)). The library writes some of these productions itself, KConfigVar's (kast.md:41) and KBott's (kast.md:82) among them. A text may also declare productions of sort KItem, as the library's own function productions of sort KItem (domains.md:86, 271): their elements are elements of KItem as any production's are of its sort.
+(3) Distinctness. Two subsorts of KItem with no common lower sort have injections whose images share no element, and a constructor of a sort shares no element with an injection into it (kk:t401-inj-ctor-distinct, (1) and (2) of its statement).
+(4) The hook and the KORE name. The sort hook K.KItem describes no domain and adds no sentence to what K's text states of KItem; in a KORE text KItem is SortKItem{}, which the prelude declares (prelude.kore:2-3); kk:t453-k-kitem-sort-hooks rules both.
+(5) What is not stated. "In other words, every sort is a subsort of the sort `KItem`" (13_rewrite_rules/README.md:67-68) states what is below KItem, not that KItem holds nothing else. No sentence found says that every element of a sort is built by its constructors or injected by its subsort productions (kk:t396-ctor-attribute-alone, reason (4), no junk), at KItem or elsewhere, and none was found that says it of KItem (coverage, (6)). So an element of KItem that is no injected element and no element of a KItem production is unstated, as kk:t192-sort-no-constructor leaves unstated how many elements a sort with no constructor has. The written KORE writes a no-junk axiom for KItem, and kk:t241-kitem-nojunk-sort-left-out [ruling.kore] rules what it states at a text; this entry speaks of K's text only.
+(6) Coverage. Read: kast.md 1-100; the tutorial's lessons 1.11 (150-175) and 1.13 (30-114). Located with grep -n over the builtin files, docs/ and the tutorial: the KItem productions of the builtin files (kast.md:41, 82, 244, 362, 368; domains.md, function productions); KItem in the manual's sentences on sorts, none saying that KItem holds nothing beyond its subsorts' elements."""
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:31-32 (K 7.1.337)"
+quote = "The `BASIC-K` module declares the `K`, `KItem`, and `KConfigVar` sorts, and imports the syntax of matching logic."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:38-41 (K 7.1.337)"
+quote = '''syntax KItem [hook(K.KItem)] syntax K     ::= KItem syntax KConfigVar [token] syntax KItem ::= KConfigVar'''
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/13_rewrite_rules/README.md:58-68 (K 7.1.337)"
+quote = '''Now, you may notice that the above grammar mentions the sort `KItem`. This is another built-in sort in K. For every sort `S` declared in a definition (with the exception of `K` and `KItem`), K will implicitly insert the following production: ``` syntax KItem ::= S ``` In other words, every sort is a subsort of the sort `KItem`'''
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/11_casts/README.md:165-168 (K 7.1.337)"
+quote = '''a production looks like `syntax S ::= S2`. This type of production, called a **subsort production**, can be thought of as a type of inheritance involving constructors. If we have the above production in our grammar, we say that `S2` is a subsort of `S`, or that any `S2` is also an `S`.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:82 (K 7.1.337)"
+quote = "syntax KItem ::= KBott"
+
+[[ruling.basis]]
+source = "prelude"
+locator = "k-distribution/include/kframework/kore/prelude.kore:2-3 (K 7.1.337)"
+quote = '''sort SortK{} [] sort SortKItem{} []'''
+
+[rules]
+sort = ["SortKItem"]

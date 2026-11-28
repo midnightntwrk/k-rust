@@ -1,0 +1,12 @@
+001 exit 0 | kore-exec: Warning (WarnFunctionWithoutEvaluators):
+001 exit 0 |     No evaluators for function symbol:
+001 exit 0 |         LblunknownKey'LParUndsRParUnds'EVIDENCE-PROBE17-CASES'Unds'ProbeKey'Unds'Int{} (<no label>)
+001 exit 0 |     defined at: <scratch>/evidence-probe17-cases.k:15:23-15:56
+002 exit 0 | kore-exec: Warning (WarnFunctionWithoutEvaluators):
+002 exit 0 |     No evaluators for function symbol:
+002 exit 0 |         LblunknownKey'LParUndsRParUnds'EVIDENCE-PROBE17-CASES'Unds'ProbeKey'Unds'Int{} (<no label>)
+002 exit 0 |     defined at: <scratch>/evidence-probe17-cases.k:15:23-15:56
+003 exit 0 | kore-exec: Warning (WarnFunctionWithoutEvaluators):
+003 exit 0 |     No evaluators for function symbol:
+003 exit 0 |         LblunknownKey'LParUndsRParUnds'EVIDENCE-PROBE17-CASES'Unds'ProbeKey'Unds'Int{} (<no label>)
+003 exit 0 |     defined at: <scratch>/evidence-probe17-cases.k:15:23-15:56

@@ -15,7 +15,7 @@
 #   registry decides it (parameter float-abs-zero, default abs-positive-zero: the positive zero of the
 #   operand's format), which kore.k computes (rule t143-abs-positive-zero): abs(0.0) is binary64's
 #   positive zero and abs(0.0p24x8) binary32's. The positive zero's sign bit is not set (signFloat,
-#   1532-1536): sign(abs(0.0)) is false.
+#   1532-1536; kk:t727-float-sign (1)): sign(abs(0.0)) is false.
 #   neg(1.5) is -3/2 in binary64 (1552: the unary negation of a number not zero), its sign bit set:
 #   sign(neg(1.5)) is true.
 #   Each Float value is written in its one spelling (the exact decimal expansion and pNxM, which both of
@@ -23,8 +23,7 @@
 #   0.0p53x11, 0.0p24x8, -1.5p53x11)}.
 #   What this control tells. Under abs-zero's rest abs at a zero is some datum of the format that no
 #   sentence names (KK-WAVE0-S2-FLOAT-UNNAMED). Its keeps-zero agrees here: it parts from the default
-#   at a negative zero only, which kore.k reads from no literal (kk:t290-float-literal-neg-zero) and
-#   carries in no term.
+#   at a negative zero only, which c512-floatslice-t143-neg-zero reads.
 
 [inputs]
 DEF = { "$file" = "c321-floatslice-t143-abs-zero.kore" }

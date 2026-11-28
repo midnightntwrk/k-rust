@@ -1,0 +1,29 @@
+# The end the native kore.k must give the control c832-kdfloat8-range-match-range (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C832-KDFLOAT8-RANGE-MATCH-RANGE"
+argument = '''
+The text: a sort F declared with hook{}("FLOAT.Float"); constants go and e, and d of one argument,
+a constructor; the one-value axioms of go, e and every d-term; the apart axioms; and two rewrite
+axioms, go => d(1.0e39f) and d(2.0e39f) => e, each literal a \dv of F. No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The literals. 1.0e39f is 10^39 and 2.0e39f is 2 * 10^39, both in binary32 (domains.md:1478-1490), both
+above binary32's overflow threshold T = 2^128 - 2^103: kk:t90-float-literal-forms's point
+out-of-range-literal, decided rest (parameter float-literal-above-range), whose value is some: each
+names one datum of binary32 in each interpretation, and the text names neither (rule
+t90-out-of-range-one-value). go steps to d(1.0e39f). From there the second axiom applies where
+d(1.0e39f) and d(2.0e39f) are one element; d is a constructor, so where 1.0e39f and 2.0e39f are one
+datum. Which datum each names is open per interpretation, and so is whether they name one: the
+reading's consequence states no point that depends on which datum such a literal names. So the match
+is undecided, and the run answers the point's ticket, KK-WAVE0-S2-FLOAT-RANGE (rule
+t90-out-of-range-match-open).
+What this control tells. The implementations part here (the registry row's columns). LLVM reads each
+literal as a finite value outside the format, its rational at binary32's precision (measured at 2^128;
+these two literals are unmeasured), which tells the two apart (mutation t90-out-of-range-finite-outside-format-taken: no step from d(1.0e39f), the end
+{d(1.0e39f)}). krust reads each as binary32's +Infinity, one datum (mutation
+t90-out-of-range-overflow-to-infinity-taken: the step applies, the end {e}).
+'''
+
+[[end]]
+unsupported = "KK-WAVE0-S2-FLOAT-RANGE"

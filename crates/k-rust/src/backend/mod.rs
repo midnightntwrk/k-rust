@@ -1607,7 +1607,7 @@ pub struct StateMatchOutput<K = Value> {
     /// The readings of open parameters the verdict holds under ([`wire::ReadingOutput`]),
     /// sorted, each once: those the path's steps took and those the state's own match took,
     /// which reads in the run's reading mode (a default run's match takes a decided parameter's
-    /// default, an Explore run's its assignment's, a strict run's none; a chain's match takes
+    /// default, a strict run's none; a chain's match takes
     /// none in any mode). A reading the match took is never among the run's own readings, nor
     /// does it make the prefix unclean. Omitted when none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -1621,7 +1621,7 @@ pub struct StateMatchOutput<K = Value> {
 /// the counts whose states have no entry of their own: each key lists the readings of open
 /// parameters ([`wire::ReadingOutput`]) those states' own matches took, sorted, each once, and
 /// is omitted when it lists none. A match reads in the run's reading mode (a default run's
-/// match takes a decided parameter's default, an Explore run's its assignment's). A strict run's
+/// match takes a decided parameter's default). A strict run's
 /// match takes none, and a state whose verdict would rest on a reading is `undecided-match`
 /// there instead, so a strict run lists none. The readings the states' paths took are the run's
 /// own.
@@ -1708,7 +1708,7 @@ impl From<&k_rust_backend::path_facts::UnevaluatedHook> for UnevaluatedHookOutpu
 
 /// A value the definition leaves open that a run read: the hook that computed it and what the
 /// definition leaves open about it (`class`, docs/compatibility.md, "Implementation-chosen hook
-/// values": `order`, `item`, `float-destination`, `nan-sign`, `letter-case`, `signed-zero`,
+/// values": `order`, `item`, `float-destination`, `letter-case`, `signed-zero`,
 /// `fresh-name`, `effect-order`, `fresh-association`, `float-rounding`, `outside-domain`,
 /// `literal`). For `fresh-association`, the
 /// compiler's association of a rule's two or more `!` names with counter offsets, `hook` is that
@@ -5962,7 +5962,6 @@ mod tests {
             ChosenClass::Order,
             ChosenClass::Item,
             ChosenClass::FloatDestination,
-            ChosenClass::NanSign,
             ChosenClass::LetterCase,
             ChosenClass::SignedZero,
             ChosenClass::FreshName,

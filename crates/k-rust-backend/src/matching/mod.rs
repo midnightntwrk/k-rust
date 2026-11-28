@@ -2169,7 +2169,10 @@ impl<'a> Matcher<'a> {
                     // apart only under it, unless their sorts already are: hookless literals
                     // of different texts under sentence (a) of kk:t440-hookless-token-dv, the
                     // two zero tokens of a Float format under `written-sign`, and a pair with
-                    // an above-range Float side under none.
+                    // an above-range Float side under krust's pick `overflow-to-infinity` where
+                    // it reads the two as different values (an above-range left-hand side
+                    // against another subject), and under none where it reads them as one
+                    // infinity.
                     let route = ReadingPair::of_domain_values(&pattern, &subject).filter(|_| {
                         sort_relation(pattern_sort, subject_sort) != SortRelation::Distinct
                     });
@@ -4670,12 +4673,10 @@ fn check_stored_duplicate_keys(
 /// `hook-carries` of hook-at-declared-sort (`SetSortKind`); under `dedup` the set is the one
 /// holding the element once, which may match, and `rest` names no value for it. So a match that
 /// rests on it, a refutation or the claim that its solutions are all the solutions, is made
-/// only where a step takes `hook-carries`, a default-mode run, which records it, or an Explore
-/// scope assigning it (`open_point::answer_readings`). A strict run stops there, the
-/// `open(<parameter>)` halt minted by the caller's poll (`rewrite::apply`,
-/// `open_point::stopped_since`), as a match has no opaque atom to carry the split; an Explore
-/// scope that assigns nothing records the point as needed; work that takes no reading leaves
-/// the match undecided. A caller asks only where its answer depends on it (a repeat it found,
+/// only where a step takes `hook-carries`, a default-mode run, which records it
+/// (`open_point::answer_readings`). A strict run stops there, the `open(<parameter>)` halt
+/// minted by the caller's poll (`rewrite::apply`, `open_point::stopped_since`), as a match has
+/// no opaque atom to carry the split; work that takes no reading leaves the match undecided. A caller asks only where its answer depends on it (a repeat it found,
 /// or a side that [`collections::set_side_may_repeat`]), so that a match no reading changes
 /// takes none, and reads `false` as the match left undecided, never as another answer.
 ///
@@ -4683,9 +4684,8 @@ fn check_stored_duplicate_keys(
 /// interpretation chooses, or nothing" (kk:t207-hook-result-sort): whether it matches differs
 /// between the interpretations, so the pair left undecided, which states only what holds under
 /// every interpretation, is `rest`'s answer. The reading is taken and recorded, as default mode
-/// records a `rest`, and no gap is noted. Under `dedup` the set is the union of its elements,
-/// one value the match could decide, which the matcher does not compute: a gap
-/// (`open_point::note_unanswered`).
+/// records a `rest`. Under `dedup` the set is the union of its elements, one value the match
+/// could decide, which the matcher does not compute.
 pub(super) fn elements_read_distinct(definition: &crate::term::SetDefinition) -> bool {
     let Some(point) = definition.set_kind.repeat_open_point() else {
         return true;
@@ -4696,7 +4696,6 @@ pub(super) fn elements_read_distinct(definition: &crate::term::SetDefinition) ->
         return false;
     }
     if reading != Some(crate::open_point::HOOK_CARRIES) {
-        crate::open_point::note_unanswered(point);
         return false;
     }
     crate::open_point::answer_readings(point, &[reading]) == crate::open_point::Answer::Read

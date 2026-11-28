@@ -1,0 +1,23 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c701-inj-inj-apart.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: sorts A, B and T, the one injection inj with sortInjection{}(), a constant a of A and b
+#   of B each stated to denote one element, c a constant of T, the subsort sentences of A < T and
+#   B < T, and one rewrite axiom r at T: inj{A,T}(a) => c. The start is inj{B,T}(b).
+#   The relation is A < T and B < T (kk:t399-inj-coherence-convention [ruling.kore] (4)). A and B are
+#   different and no sort is A or below it and B or below it, so kk:t401-inj-ctor-distinct (2) holds at
+#   the two pairs, by the sentence of its [ruling.kore] (6),
+#   axiom{} \not{T}(\and{T}(inj{A,T}(X0:A), inj{B,T}(Y0:B))): inj{A,T}(a) and inj{B,T}(b) share no
+#   element. So the start's element is not in r's left side, no rule applies, and the start is final
+#   (kk:t06-final-configuration). The end is {inj{SortB{}, SortT{}}(Lblb{}())}.
+
+[inputs]
+DEF = { "$file" = "c701-inj-inj-apart.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C701-INJ-INJ-APART"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

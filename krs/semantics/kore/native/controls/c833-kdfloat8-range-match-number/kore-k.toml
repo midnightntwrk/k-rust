@@ -1,0 +1,30 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c833-kdfloat8-range-match-number.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort F declared with hook{}("FLOAT.Float"); constants go and e, and d of one argument,
+#   a constructor; the one-value axioms of go, e and every d-term; the apart axioms; and two rewrite
+#   axioms, go => d(1.0e39f) and d(1.0f) => e, each literal a \dv of F. No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The literals. 1.0f is 1 in binary32, a value the text states (domains.md:1478-1490). 1.0e39f is 10^39
+#   in binary32, above binary32's overflow threshold T = 2^128 - 2^103: kk:t90-float-literal-forms's
+#   point out-of-range-literal, decided rest (parameter float-literal-above-range), whose value is some:
+#   one datum of binary32 in each interpretation, which the text does not name (rule
+#   t90-out-of-range-one-value). go steps to d(1.0e39f); the second axiom applies there where 1.0e39f and
+#   1.0f are one datum (d a constructor). The reading's consequence states no point that depends on which
+#   datum the literal names, and whether it is 1 is such a point: the match is undecided, and the run
+#   answers the point's ticket, KK-WAVE0-S2-FLOAT-RANGE. A literal of stated value is no ground to call
+#   the two apart, for the text does not say which datum 1.0e39f names.
+#   What this control tells. A reader that keeps the past-range literal out of the undecided match (the
+#   probe t90-out-of-range-match-unread) compares the two literals as stated values of different texts,
+#   apart, and ends {d(1.0e39f)}.
+
+[inputs]
+DEF = { "$file" = "c833-kdfloat8-range-match-number.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C833-KDFLOAT8-RANGE-MATCH-NUMBER"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-RANGE\\\"\",\"String\"))" } }]

@@ -35,7 +35,8 @@
 //! written atomically, `{schema: "kink-flow-pattern", key, pattern_id, program_id, answer, witness,
 //! baseline_run_sha256, cause, record_sha256}`, `cause` an `unknown`'s, null for a hit and a `no`,
 //! a hit's `witness` its facts (`{depth, state, bindings,
-//! rules}`, the state and the bindings as whole KORE text; `crate::pattern`, "A witness"; a
+//! rules, readings?}`, the state and the bindings as whole KORE text, `readings` the ids of the
+//! decided readings the hit rests on where it took some; `crate::pattern`, "A witness"; a
 //! chain's also holds its `steps`, `crate::pattern`, "The chain route"): the document prints it
 //! when it is written, a cached hit as a live one, so the printing is in no
 //! key. The key ([`answer_key`]) names every input an answer
@@ -78,8 +79,8 @@
 //! chain: it withholds an answer, and that a run under the same key withholds it too rests on
 //! k-rust's count of polls being a function of the request, which `--verify` re-derives. `--verify` re-derives every answer of the selected
 //! patterns live, compares it with each stored record a command without `--verify` would use
-//! (the answer, and for a hit what is a fact of it: the witness's depth and state, and its
-//! bindings, rules and a chain's steps where both sides carry them, [`same_witness`]),
+//! (the answer, and for a hit what is a fact of it: the witness's depth, state and readings, and
+//! its bindings, rules and a chain's steps where both sides carry them, [`same_witness`]),
 //! reports every difference (`mismatches`: `{pattern, program, record, cached, live}`) and exits 1
 //! on one; it writes no pattern record. Each live answer is judged with the program's live
 //! baseline run (`ProgramRow::live`), not with a stored result record `--verify` found different.
@@ -190,6 +191,10 @@ mod explain;
 /// (`observe`: `{declaration, ignored}`, the declaration and why the query ignores it) when the
 /// manifest has them, and each row names its route (`route`: `search` or `stopped-run`); a hit's
 /// witness on the stopped route has `rules` null.
+/// Added to 5 without a new version, as `expectation` was added to 2: a hit's witness lists the
+/// ids of the decided readings it rests on (`readings`, `crate::pattern`, "A witness"), absent
+/// where it took none, so a hit that took no reading has the witness it had, and no command
+/// reads a query document back.
 pub const QUERY_SCHEMA: &str = "kink-flow-query";
 /// A cached answer's schema, and its key's `schema_version`.
 pub const RECORD_SCHEMA: &str = "kink-flow-pattern";
@@ -1770,13 +1775,18 @@ fn unstopped(mut row: Value) -> Value {
 /// (each step's depth, state and bindings) wherever both sides carry them as arrays. Bindings one
 /// side could not produce (`{absent: reason}`, a stopped route's), the rules the stopped and
 /// chain routes never report (null) and the steps a single pattern's witness has not are left
-/// out, so `--verify` reports a difference only where two answers differ.
+/// out, so `--verify` reports a difference only where two answers differ. The readings the hit
+/// rests on (`readings`, `crate::pattern`, "A witness") are compared as they are, an absent list
+/// equal only to an absent one: absence says the hit took no reading, which every run produces
+/// as a fact, so a hit under other readings is another answer. A stored record compared is one
+/// whose key is the current one, so of this build (`kink_build`), whose witnesses list them.
 fn same_witness(live: Option<&Value>, stored: &Value) -> bool {
     let Some(live) = live else {
         return false;
     };
     live["depth"] == stored["depth"]
         && live["state"] == stored["state"]
+        && live.get("readings") == stored.get("readings")
         && ["bindings", "rules", "steps"]
             .iter()
             .all(|key| match (&live[*key], &stored[*key]) {
@@ -1907,6 +1917,26 @@ mod tests {
     //! facts a test cannot provoke are set through [`query_with`].
     use super::*;
     use kink_native::exclusion::{DefinitionExclusions, HookReference};
+
+    /// `--verify` compares the readings a hit rests on as it compares its depth and state: an
+    /// absent list agrees only with an absent one, and two lists only when equal, while bindings
+    /// one side could not produce are still left out.
+    #[test]
+    fn verify_compares_a_witness_s_readings() {
+        let bare = json!({"depth": 1, "state": "s", "bindings": [], "rules": []});
+        let mut resting = bare.clone();
+        resting["readings"] = json!(["kk:t439-kompiled-start#initializer-value"]);
+        let mut other = bare.clone();
+        other["readings"] = json!(["kk:t440-hookless-token-dv#distinct-elements"]);
+        assert!(same_witness(Some(&bare), &bare));
+        assert!(same_witness(Some(&resting), &resting));
+        assert!(!same_witness(Some(&resting), &bare));
+        assert!(!same_witness(Some(&bare), &resting));
+        assert!(!same_witness(Some(&resting), &other));
+        let mut absent = resting.clone();
+        absent["bindings"] = json!({"absent": "why"});
+        assert!(same_witness(Some(&absent), &resting));
+    }
 
     /// A cell `prune` asks of the patterns ([`HitCells`]) is a hit or a final `no` only by its
     /// answer: every other answer, a chain's `unknown` with the cause of the bound of polls that

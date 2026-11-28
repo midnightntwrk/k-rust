@@ -1,0 +1,22 @@
+[]
+module C730-KEQITE-IN-EQUATION
+  sort SortS{} []
+  // N is Int's domain and B Bool's, by their sort hooks; their names say nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortN{}, SortN{}) : SortS{} []
+  // ite is KEQUAL.ite by its hook, at the library's signature {Sort} (Bool, Sort, Sort) : Sort
+  hooked-symbol Lblite{SortSort}(SortB{}, SortSort, SortSort) : SortSort [function{}(), total{}(), hook{}("KEQUAL.ite")]
+  // f is a function of the text's own, with no hook
+  symbol Lblf{}(SortB{}, SortN{}, SortN{}) : SortN{} [function{}()]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}, K1:SortN{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}, X1:SortN{}))) []
+  // f(C, X, Y) = #if C #then X #else Y #fi: ite at N in the equation's right side, its arguments variables
+  axiom{R} \implies{R} (\top{R}(), \equals{SortN{}, R} (Lblf{}(C:SortB{}, X:SortN{}, Y:SortN{}), Lblite{SortN{}}(C:SortB{}, X:SortN{}, Y:SortN{}))) []
+  // go steps to c(f(true, 1, 2), f(false, 1, 2))
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblf{}(\dv{SortB{}}("true"), \dv{SortN{}}("1"), \dv{SortN{}}("2")), Lblf{}(\dv{SortB{}}("false"), \dv{SortN{}}("1"), \dv{SortN{}}("2")))) []
+endmodule []

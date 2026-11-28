@@ -1,0 +1,33 @@
+001 exit 0 | Lbl'-LT-'generatedTop'-GT-'{}(
+001 exit 0 |   Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1")), dotk{}())),
+001 exit 0 |   Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+001 exit 0 | )
+001 exit 0 | readings []
+002 exit 0 | Lbl'-LT-'generatedTop'-GT-'{}(
+002 exit 0 |   Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("2")), dotk{}())),
+002 exit 0 |   Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+002 exit 0 | )
+002 exit 0 | readings []
+003 exit 0 | Lbl'-LT-'generatedTop'-GT-'{}(
+003 exit 0 |   Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("2")), dotk{}())),
+003 exit 0 |   Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+003 exit 0 | )
+003 exit 0 | readings []
+004 exit 1 | readings []
+005 exit 1 | readings []
+006 exit 1 | readings []
+007 exit 1 | readings []
+008 exit 1 | readings []
+009 exit 1 | readings []
+010 exit 0 | Lbl'-LT-'generatedTop'-GT-'{}(
+010 exit 0 |   Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortBool{}, SortKItem{}}(\dv{SortBool{}}("false")), dotk{}())),
+010 exit 0 |   Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+010 exit 0 | )
+010 exit 0 | readings []
+011 exit 0 | Lbl'-LT-'generatedTop'-GT-'{}(
+011 exit 0 |   Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortBool{}, SortKItem{}}(\dv{SortBool{}}("true")), dotk{}())),
+011 exit 0 |   Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+011 exit 0 | )
+011 exit 0 | readings []
+012 exit 1 | readings []
+013 exit 1 | readings []

@@ -1,0 +1,83 @@
+id = "t753-sentence-kinds-definition"
+kind = "text"
+family = "validity"
+subject = "The symbol, hooked-symbol and axiom sentences of a KORE text, its attribute lists, and the definition that holds its two modules: what a symbol sentence puts in the signature, what hooked-symbol adds with no hook attribute, what an axiom sentence states, what an attribute list is, and what a definition gives."
+rests_on = ["kk:t405-hook-attribute", "kk:t414-duplicate-declaration", "kk:t752-sort-declarations", "kk:t107-generated-names", "kk:t418-variable-binding", "kk:t02-step-successors", "kk:t462-requested-module-absent"]
+
+[text]
+files = ["t753-sentence-kinds-definition.kore"]
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = '''(1) A symbol sentence. symbol Lblf{}(SortA{}) : SortA{} [] (t753-sentence-kinds-definition.kore:11) puts the symbol Lblf, of argument sort SortA and result sort SortA, in the signature of the module it appears in. A model interprets it by a function from the elements of SortA's carrier to sets of elements of SortA's carrier, a relation: at an element it may give no element, one, or several. Applied to a pattern it denotes that function extended to sets, the union of its values at the elements the argument denotes. The sentence states nothing more: it is no axiom, so it does not make Lblf total, functional or a constructor.
+(2) hooked-symbol. hooked-symbol Lblb{}() : SortA{} [] (t753-sentence-kinds-definition.kore:6) declares the constant Lblb of sort SortA as a symbol sentence does, and states nothing more. KORE's text gives the keyword a grammar and no meaning, and what K's text states of a hooked symbol is keyed on its hook attribute, which this sentence does not have (kk:t405-hook-attribute [ruling.kore] (2): "whether the sentence's keyword is hooked-symbol or symbol (kore-syntax.md gives neither keyword a meaning; the hook's name is in the attribute)"; kk:t414-duplicate-declaration (3): "a hooked-symbol declares a symbol as a symbol sentence does"). Matching logic's builtin symbols bear on nothing here, as kk:t752-sort-declarations (2) rules of builtin sorts: no sentence ties the keyword to them, and read so they would leave the models, and what holds in each, the same.
+(3) An axiom sentence. axiom{} P [...] with an empty sort variable list puts the pattern P among the axioms of the module it appears in, and a model of that module's theory satisfies P: P denotes the whole carrier of its sort at every valuation. So axiom{} \equals{SortA{}, SortA{}}(Lblf{}(Lbla{}()), Lblb{}()) (t753-sentence-kinds-definition.kore:12) holds in a model exactly where Lblf applied to the set Lbla denotes is the set Lblb denotes. An axiom with sort variables is not ruled here (kk:t454-sort-parametric-hook-signature [ruling.kore] (3)).
+(4) Attribute lists. An attribute list is a comma-separated list, possibly empty, of attributes, each an application pattern. It is no sentence and adds no axiom: attributes are hints, and not patterns of the theory (kk:t418-variable-binding (3)). Their order is never significant. What one attribute states is what K's text gives its key (kk:t02-step-successors [ruling.kore], "What priority{}(\"60\") means"), ruled key by key on the attribute rows; an empty list, [], has no attribute and states nothing. Here the axiom's two attributes, UNIQUE'Unds'ID{}("t753-axiom") and org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(1,1,1,1)"), are no part of what the sentence states (kk:t107-generated-names), in either order, and every other list of the text is empty; so the axiom states its pattern and nothing more.
+(5) The definition. A definition is an attribute list and a non-empty sequence of modules. K's text gives a theory to each module of a definition, made of the declarations in scope in it and the axioms in scope in it likewise, those that appear in it and those in scope in the modules it imports (kk:t462-requested-module-absent (2)); it gives none to the definition as a whole (kk:t462-requested-module-absent (3)). The order of the modules is a condition of validity (an imported module appears earlier), and it changes no module's theory: scope is stated without reference to positions, and within a module the order of the non-import sentences is not significant. This definition's attribute list is empty; a definition attribute's meaning is its key's ((4)) and none is ruled here.
+(6) The theories. T753-BASE: the sort SortA, the constants Lbla and Lblb of sort SortA, and no axiom; its models are every non-empty carrier with any two sets of its elements for Lbla and Lblb. T753-SENTENCE-KINDS-DEFINITION: SortA, Lbla and Lblb in scope through its import, its own Lblf, and the axiom of (3); its models are those of that signature where Lblf applied to Lbla's set is Lblb's set.'''
+reason = '''(1) A symbol sentence is "symbol", a symbol with its sort variables, argument sorts, a result sort and attributes (kore-syntax.md:264-265). A signature partitions its symbols by argument and result sorts (introduction-to-matching-logic.tex:606-612), and a model interprets a symbol of Σ_{s1...sn,s} as a function from M_{s1} × ... × M_{sn} into the subsets of M_s, a relation and not a function as in first-order logic, extended to argument sets (tex:704-716). A symbol sentence is no pattern, so it is no axiom (tex:697-698), and it restricts no model further.
+(2) hooked-symbol is a keyword (kore-syntax.md:86) and a sentence of a symbol sentence's shape (kore-syntax.md:267-268); kore-syntax.md, read whole, says nothing else of it. kk:t405-hook-attribute [ruling.kore] (2) and kk:t414-duplicate-declaration (3) already read it so; kk:t752-sort-declarations (2) and reason (2) give the argument for matching logic's theories with builtins (tex:2726-2750), which define builtin symbols as they define builtin sorts.
+(3) An axiom sentence is "axiom", a sort variable list, a pattern and attributes (kore-syntax.md:273-274). A theory's axioms are patterns (tex:697-698), and a model satisfies a pattern of sort s exactly where every valuation gives it the carrier of s (tex:767-768). Equality denotes the carrier of its second sort where its two sides denote one set and nothing otherwise (tex:880-885); an application denotes its symbol's interpretation applied to what its arguments denote (tex:728-730).
+(4) kore-syntax.md:231-237 gives the grammar of attribute lists; :223-228 says that attributes are hints, whose semantic information should correspond to axioms declared explicitly and whose particular meaning is implementation-defined; :229 says their order is never significant. kk:t418-variable-binding (3) states that attributes are not patterns of the theory, kk:t02-step-successors [ruling.kore] that an attribute's meaning is what K's text gives its key, and kk:t107-generated-names that UNIQUE_ID, Source and Location are no part of what a sentence states.
+(5) A definition is "[" attributes "]" and modules, one or more (kore-syntax.md:286-296). The theory of a module is kk:t462-requested-module-absent's (2) and (3). The order of modules enters validity at condition 6a (kore-syntax.md:316-317); scope is defined by appearing in the module or being in scope in a module it imports (kore-syntax.md:320), and the order of non-import sentences is not significant (kore-syntax.md:321). The text is valid: each module name once, T753-BASE before the module that imports it, the import first in its module, every sort and symbol declared once and in scope where used.
+(6) follows from (1)-(5).'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:264-268 (K 7.1.337)"
+quote = '''<sentence-symbol> ::= "symbol" <symbol> "(" <sorts> ")" ":" <sort> "[" <attributes> "]" <sentence-hooked-symbol> ::= "hooked-symbol" <symbol> "(" <sorts> ")" ":" <sort> "[" <attributes> "]"'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:86 (K 7.1.337)"
+quote = '''| "symbol" | "hooked-symbol"'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:273-274 (K 7.1.337)"
+quote = '''<sentence-axiom> ::= "axiom" "{" <sort-variables> "}" <pattern> "[" <attributes> "]"'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:223-229 (K 7.1.337)"
+quote = "Attributes are hints to the backend, often collected by the frontend. Some attributes express syntactic information, while others express semantic information. All semantic information contained in attributes should correspond to axioms declared explicitly. The hints indicate when the backend may use faster algorithms, more efficent data structures, and so on. The meaning of particular attributes is implementation-defined. The order of attributes is _never_ significant."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:231-237 (K 7.1.337)"
+quote = '''<attribute> ::= <application-pattern> <attributes> ::= <[attribute]-sep-by-[","]>'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:286-296 (K 7.1.337)"
+quote = '''A definition is a non-empty sequence of modules. ``` <definition> ::= "[" <attributes> "]" <modules> <module> ::= "module" <module-name> <sentences> "endmodule" "[" <attributes> "]" <modules> :: <[module]-sep-by-1-[whitespace]>'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:316-321 (K 7.1.337)"
+quote = "6. In any import sentence, a. the imported module appears earlier in the definition, i.e. the modules in the definition are topologically sorted; b. the sentence appears before any non-import declarations in the module. A declaration is in scope in a particular module if it appears in the module or if it is in scope (transitively) in any module imported by the module. Within a module, the order of non-import sentences is not significant."
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:704-716 (K 7.1.337)"
+quote = '''and a function $\sigma_M:M_{s_1}\times\cdots\times M_{s_n} \rightarrow {\cal P}(M_s)$ for each symbol $\sigma\in\Sigma_{s_1\ldots s_n,s}$, called the \emph{interpretation} of $\sigma$ in $M$. It is important to note that in matching logic symbols are interpreted as functions into power-set domains, that is, as \emph{relations}, and not as usual functions like in FOL. We tacitly use the same notation $\sigma_M$ for its extension to argument sets,'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:697-698 (K 7.1.337)"
+quote = '''A matching logic \emph{theory} is a triple $(S, \Sigma, A)$ where $(S,\Sigma)$ is a signature and $A$ is a set of patterns called \emph{axioms}.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:767-768 (K 7.1.337)"
+quote = '''Model $M$ \emph{satisfies} $\varphi_s$, written ${M}\models \varphi_s$, iff $\overline{\rho}(\varphi_s) = M_s$ for all $\rho:\Var\rightarrow M$.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:880-885 (K 7.1.337)"
+quote = '''$\overline{\rho}(\varphi =_{s_1}^{s_2} \varphi') = \emptyset$ iff $\overline{\rho}(\varphi) \neq \overline{\rho}(\varphi')$, and $\overline{\rho}(\varphi =_{s_1}^{s_2} \varphi') = M_{s_2}$ iff $\overline{\rho}(\varphi) = \overline{\rho}(\varphi')$.'''
+
+[rules]
+grammar = ['symbol', 'hooked-symbol', 'axiom', '<attributes>', '<definition>']

@@ -99,6 +99,16 @@ compare = ["answer"]
 name = "kore-text"
 kind = "accepts"
 
+# Determinacy kills (kink-flow's README, "Determinacy kills"; kink trust.md, "What a determinacy
+# kill trusts"): kore.k's design of record never rests on a host's free choice (HOOK-PLAN: outside
+# the ruled domain it gives the decided answer, never silently the host's choice), so a mutant whose
+# run reads a value the host chooses where kore.k's reads none is a real defect. The slot,
+# `determinacy`, follows every other. KDFLOAT10: float-literal-range-host-read, which builds a
+# past-range Float literal on the host and reads its overflow value, is killed at c324 by it, where
+# kore.k answers the unnamed application with no host read (rule t296-range-abs-unnamed).
+[run]
+determinacy = true
+
 [[program]]
 cases = "texts/*/kore-k.toml"
 
@@ -267,6 +277,19 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-H
 cites = "kk:t405-hook-attribute"
 ticket = "KK-WAVE0-S2-HOOK-EQ"
 reason = "ruling (A): the hook gives size(nil) the empty sequence's number of items, 0, and the text's own equation size(nil) = 0 states that value, so the end is r(nil, k(0), 0); kore.k answers its interim hook-equation ticket at the start's application of size"
+
+# KEQUAL.ite where a sentence of the text applies it (KEQSLICE; a8's ruling of 2026-11-28): the
+# sentence ite{N}(true, X, Y) = X is true of the hook's value and adds no value (kk:t336-ite-own-hook),
+# so the end is ruled, c(1). kore.k reads no sentence a hook's symbol is applied in and answers the
+# interim ticket (TICKETS.toml, KK-WAVE0-S2-HOOK-EQ; iteStrict's eqTicket). The work that closes it
+# is the per-instance reading of such a sentence (TICKETS.toml, KK-ITE-SENTENCE-PER-INSTANCE).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c624-keqite-sentence-applies/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-EQ\\\"\",\"String\"))" } }] }
+cites = "kk:t336-ite-own-hook"
+ticket = "KK-ITE-SENTENCE-PER-INSTANCE"
+reason = "the ruling: a sentence of the text's own beside KEQUAL.ite that is true of the hook's value adds no value, so ite{N}(true, 1, 2) is 1, go steps to c(1) and c(1) is final; kore.k answers its interim hook-equation ticket at iteStrict, where a sentence applies ite"
 
 # A BYTES hook kore.k's host does not evaluate (BYTESSLICE increment 2, HOOK-PLAN.md 6.2 (c)): memset
 # of a run ending at the length has the description's value (kk:t449-memset-end-bound, settled), the

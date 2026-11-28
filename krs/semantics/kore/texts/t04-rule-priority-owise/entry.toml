@@ -112,3 +112,6 @@ quote = "rule foo(_) => 1 [priority(200)]"
 source = "manual"
 locator = "docs/user_manual.md:1748-1749 (K 7.1.337)"
 quote = "There is one more rule by which priorities are assigned: a rule with no attributes indicating its priority is assigned the priority 50."
+
+[rules]
+attribute = ["priority", "owise"]

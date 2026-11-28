@@ -28,7 +28,7 @@ locator = "haskell-backend/docs/kore-syntax.md:198-200 (K 7.1.337)"
 quote = '// Fixpoints | "\mu" "{" "}" "(" <set-variable> "," <pattern> ")" | "\nu" "{" "}" "(" <set-variable> "," <pattern> ")"'
 
 [[ruling.basis]]
-source = "kore-syntax"
+source = "kore-implicits"
 locator = "haskell-backend/docs/kore-implicits.md:33-34 (K 7.1.337)"
 quote = '\mu{}(@X:S, S) : S \nu{}(@X:S, S) : S'
 
@@ -76,3 +76,6 @@ quote = '''\mu^0 \in \Sigma_{\Exp\times\Exp,\Exp} \\ \mu x . e \equiv \exists x 
 source = "matching-logic"
 locator = "haskell-backend/docs/introduction-to-matching-logic.tex:1436-1439 (K 7.1.337)"
 quote = '''We want, however, $X$ to be the \emph{least} fixed-point of $e_M$. This is not possible in general, because $M$ and $\rho$ are arbitrary and many of the fixed-points of $e_M$, including the least fixed-point, may very well be unreachable with patterns.'''
+
+[rules]
+grammar = ['\mu', '\nu']

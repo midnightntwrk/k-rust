@@ -791,25 +791,12 @@ fn with_order_readings(
     pattern: &Pattern,
     mut result: Stoppable<RewriteResult>,
 ) -> Stoppable<RewriteResult> {
-    let mode = crate::open_point::current();
-    if !matches!(
-        mode,
-        Some(crate::open_point::ReadingMode::Default | crate::open_point::ReadingMode::Explore(_))
-    ) {
+    if crate::open_point::current() != Some(crate::open_point::ReadingMode::Default) {
         return result;
     }
     let Some(order) = definition.open_rule_order(|| pattern.term.sort()) else {
         return result;
     };
-    // The step took the order's readings in default mode, or as an Explore run's assignment.
-    if let Some(crate::open_point::ReadingMode::Explore(assignment)) = &mode
-        && !order
-            .readings
-            .iter()
-            .all(|reading| assignment.reading(reading.parameter) == Some(reading.reading))
-    {
-        return result;
-    }
     let candidates = match &mut result {
         Ok(RewriteResult::Finished(applied)) => std::slice::from_mut(applied),
         Ok(RewriteResult::Branch { branches, .. }) => branches.as_mut_slice(),
@@ -972,8 +959,10 @@ fn blocking_entry<'t>(
 /// [`clashes_at_every_instance`]'s walk: in every reading, unless their separation rests on one
 /// (`head::ReadingPair`). Hookless literals clash where the walk takes `distinct-elements`, and
 /// the two zero tokens of a Float format where it takes `written-sign`, each in a default-mode
-/// scope, which records it (`open_point::decides_symbolically`); a pair with an above-range
-/// Float side never does, no reading separating it. "No clash" is the weaker answer.
+/// scope, which records it (`open_point::decides_symbolically`); so does a pair with an
+/// above-range Float side whose two values differ under krust's pick `overflow-to-infinity`,
+/// where the walk takes that pick, in a default-mode scope too. One that the pick reads as one
+/// infinity never clashes, no reading separating it. "No clash" is the weaker answer.
 fn clash_of_domain_values(pattern: &Term, subject: &Term) -> bool {
     use crate::term::head::ReadingPair;
     match ReadingPair::of_domain_values(pattern, subject) {
@@ -983,7 +972,11 @@ fn clash_of_domain_values(pattern: &Term, subject: &Term) -> bool {
             pair.point(),
             &[Some(crate::open_point::WRITTEN_SIGN)],
         ),
-        Some(ReadingPair::FloatAboveRange) => false,
+        Some(pair @ ReadingPair::FloatAboveRange) => crate::open_point::decides_symbolically(
+            pair.point(),
+            &[Some(crate::open_point::OVERFLOW_TO_INFINITY)],
+        ),
+        Some(ReadingPair::FloatAboveRangeOneInfinity) => false,
     }
 }
 

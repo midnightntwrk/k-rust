@@ -222,7 +222,9 @@ pub fn read_control_dir(control_dir: &Path, readings: &[String]) -> Result<Strin
 
 /// The `[[end]]` blocks that the `end.toml` text `text` states, in written order. `end` is an
 /// array of tables, one or more; each block holds one end of the forms of `[ruling.kore.end]`
-/// and optionally `readings`, a list of distinct strings. Exactly one block is strict (it names
+/// and optionally `readings`, a list of distinct strings, and the annotations `defaults` (a table
+/// of strings) and `spurious` (an array of tables), which leave the end as it is. Exactly one
+/// block is strict (it names
 /// no hypothesis), and no two blocks name one set of hypotheses, compared as sets: so each set
 /// chooses at most one block. A plain `[end]` table, an empty array, a key other than `module`,
 /// `argument`, `end` and `module_absent`, and a `module_absent` other than `true` are errors, so
@@ -279,6 +281,34 @@ pub fn control_ends(control: &str, text: &str) -> Result<Vec<ControlEnd>, String
             .remove("readings")
             .map(|value| read_hypotheses(control, &name, &value))
             .transpose()?;
+        // Annotations on the end, which do not change what it is: `defaults`, the decided
+        // registry rows the end rests on (a table of parameter to reading), and `spurious`, the
+        // mutants it kills only spuriously (an array of tables). KRS's `check.py` checks them
+        // against the registry and `kink.lock`; here only their shape is read.
+        if let Some(value) = block.remove("defaults") {
+            let toml::Value::Table(defaults) = &value else {
+                return Err(format!(
+                    "{control}: {name} defaults is a {}, not a table",
+                    value.type_str()
+                ));
+            };
+            for (parameter, reading) in defaults {
+                string(control, &name, &format!("defaults.{parameter}"), reading)?;
+            }
+        }
+        if let Some(value) = block.remove("spurious") {
+            for (index, mutant) in array(control, &name, "spurious", &value)?
+                .iter()
+                .enumerate()
+            {
+                if !mutant.is_table() {
+                    return Err(format!(
+                        "{control}: {name} spurious[{index}] is a {}, not a table",
+                        mutant.type_str()
+                    ));
+                }
+            }
+        }
         let end = ControlEnd {
             hypotheses,
             end: read_end(control, &name, &block, None)?,

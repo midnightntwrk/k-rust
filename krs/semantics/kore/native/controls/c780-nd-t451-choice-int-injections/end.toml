@@ -1,0 +1,38 @@
+# The end the native kore.k must give the control c780-nd-t451-choice-int-injections (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C780-ND-T451-CHOICE-INT-INJECTIONS"
+argument = '''
+Lane KDCOLL4: SET.choice at a set of three integers, each an injection of an Int literal into KItem,
+kk:t451-collection-member-order (2), at the registry's decided default value-order (parameter
+collection-member-order; native/DEFAULTS.toml), under the order kore.k names.
+The text: c422's sorts and hooks, read as there (ch is SET.choice at (T) : SortKItem{}), with inj, the
+symbol carrying sortInjection{}(), and one subsort axiom, N < KItem. No constructor at KItem, no
+rewrite axiom. The start is r(ch(cat(it(inj(9)), cat(it(inj(10)), it(inj(11)))))), inj at {N, KItem}.
+The values. "9", "10" and "11" are Int literals of three integers, apart (kk:t405-hook-attribute
+[ruling] (D)). N < KItem is a pair of the closed subsort relation, so inj{N, KItem} gives each element
+one element and is one-to-one there (kk:t399-inj-coherence-convention [ruling.kore] (3), (5)): the
+three injections are three elements. The cats have no item in common, so the set is of the three
+(kk:t35-set-concat-overlap).
+The point. choice of the set gives one of its members, the same for the same set (domains.md:799-801);
+the text names none (t451 (2)). value-order takes one total order on KItem, fixed for every
+collection, and choice gives the least member; the consumer names the order. kore.k names
+../SCHEMA.md 2.3's order of patterns on named values (kore.k section 12b), and since KDCOLL4 an
+injection inj{A,B}(V) is a named value where A < B in the closed relation, no sort lies below A, B
+carries no hook and V is a named value of sort A: here A is N, which no subsort axiom puts anything
+below, B is KItem and V an Int literal of sort N. Two such patterns are two elements exactly where they
+differ (one source, one-to-one), so the order is an order of elements. The three injections are of
+one symbol at one pair of sorts and compare by their arguments, three \dv of one sort, by their
+strings' code points: "10" before "11" before "9". So ch's value is inj(10), and r of it is one value,
+final (kk:t06-final-configuration).
+The end is one interpretation's under the default, the one whose order kore.k names. least-first (the
+integers' increasing order, choice of a collection of integers its least member) would give inj(9);
+greatest-first inj(11); both are readings of t451 the text supports, and instances of value-order on
+integers that kore.k's order is not. So the control kills t451-least-first-taken and
+t451-greatest-first-taken, and nd-choice-injection-unread, under which an injection is placed by no
+order and the answer is the ticket KK-NDHOOKS-CHOICE-UNNAMED, kore.k's before KDCOLL4.
+'''
+
+[[end]]
+finals = ['''Lblr{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("10")))''']

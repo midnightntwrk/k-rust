@@ -1007,6 +1007,80 @@ kore-exec llvm/definition.kore --module "$main" --pattern "$pattern" --disable-l
 [p13-rslice]: ../../../../../k-rust-backend/src/builtin/string.rs#L181-L197
 [p13-rfind]: ../../../../../k-rust-backend/src/builtin/string.rs#L525-L561
 
+## PROBE16 · e5 round 1: count overlap, float exponent, array identity
+
+Each case runs in a fresh interpreter. A second rewrite passes the operands to the count, exponent, equality or range observer, so the observation takes place during execution.
+The reference install is K 7.1.337 (`4a46d12314`), with LLVM `f02284f098` and Haskell `38afc81fc9`. [K fixture](evidence-probe16-cases.k)
+
+| Case | Observation | LLVM | Haskell | krust |
+|---|---|---|---|---|
+| 001 | `countAllOccurrences("aaa", "aa")` | 2 | 1 | 1 |
+| 002 | `countAllOccurrences("aaaa", "aa")` | 3 | 2 | 2 |
+| 003 | `countAllOccurrences("abab", "ab")` | 2 | 2 | 2 |
+| 004 | `exponentFloat(1.0)` | 0 | skipped | missing hook |
+| 005 | `exponentFloat(2.0)` | 1 | skipped | missing hook |
+| 006 | `exponentFloat(0.5)` | −1 | skipped | missing hook |
+| 007 | `exponentFloat(1.0f)` | 0 | skipped | missing hook |
+| 008 | `exponentFloat(2.2250738585072014e-308)` (smallest normal binary64) | −1022 | skipped | missing hook |
+| 009 | `exponentFloat(4.9406564584124654e-324)` (smallest positive subnormal binary64) | −1023 | skipped | missing hook |
+| 010 | `A ==K B` | false | false | false |
+| 011 | `B ==K B` | true | true | true |
+| 012 | `keys` and `size` after a single range update | {[0, 2)}, 1 | skipped | missing hook |
+| 013 | `keys` and `size` after a multiple range update | {[0, 2)}, 1 | skipped | missing hook |
+
+In 001 the two matches start at 0 and 1. LLVM counts both. Haskell and krust resume after the first match. In 003 the matches are disjoint.
+In 004–008 LLVM gives the unbiased exponent of each normal input. In 009 it gives one below the minimum normal exponent. The subnormal is outside the catalogue entry's ruling. [Count prose and equations](https://github.com/runtimeverification/k/blob/4a46d1231473b599c699160132fd6e76a5c46406/k-distribution/include/kframework/builtin/domains.md#L1848-L1899) · [Float exponent](../../../../../../krs/semantics/kore/texts/t728-float-exponent/entry.toml)
+
+In 010–011, `A = makeArray(2, 0)` and `B = makeArray(2, 0) [ 0 <- 0 ]`. Both return 0 at indices 0 and 1. The update changes the stored list from empty to a singleton. Case 011 repeats the same written update on both sides. [Array equations](https://github.com/runtimeverification/k/blob/4a46d1231473b599c699160132fd6e76a5c46406/k-distribution/include/kframework/builtin/domains.md#L166-L177)
+
+In 012, `([0, 1) r|-> 1) [ [1, 2) <- 1 ]` inserts an adjacent range. In 013, `updateRangeMap([0, 1) r|-> 1, [1, 2) r|-> 1)` adds the same pair from a singleton map. Both build the input to the observers without range map concatenation. LLVM reports one range spanning both keys. [RangeMap updates](https://github.com/runtimeverification/k/blob/4a46d1231473b599c699160132fd6e76a5c46406/k-distribution/include/kframework/builtin/domains.md#L562-L605)
+
+LLVM ran all 13 cases. Haskell ran the five count and array cases. Its Float and RangeMap evaluators are unavailable. Every reference run exited 0 with empty stderr. [LLVM stdout](evidence-probe16-cases.llvm.out) · [LLVM stderr](evidence-probe16-cases.llvm.err) · [Haskell stdout](evidence-probe16-cases.haskell.out) · [Haskell stderr](evidence-probe16-cases.haskell.err)
+
+The available krust 0.8.0 binary (SHA-256 `c9e48035d636dd7afc83fb765fbf056bb79a9cd5e9a1c32db3f7e0afc23ab043`) ran in default mode. It exited 1 on `FLOAT.exponent` in 004–009 and on `RANGEMAP.elementRng` in 012–013, before observing either update. All 13 reading reports were empty. [krust stdout and readings](evidence-probe16-cases.krust.out) · [krust stderr](evidence-probe16-cases.krust.err)
+
+**Reproduction.** From the worktree root, set `R` to the checkout with the pinned `k/result` install and `KRUST` to the binary for the optional krust leg. The measured available memory before compilation was 35 GiB for LLVM, 36 GiB for Haskell and 34 GiB for krust.
+The transcripts prefix each line with the case and exit status. Reference stdout uses the single-line KAST rendering.
+
+```bash
+export R
+export K_KOMPILE="$R/k/result/bin/kompile" PATH="$R/k/result/bin:$PATH"
+scratch=$(mktemp -d)
+cp crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.k "$scratch/"
+cd "$scratch"
+cat > guard <<'SH'
+set -eu -o pipefail
+source "$R/scripts/reference-memory-guard.sh"
+reference_enter_whole_job "$@"
+export K_OPTS="${REFERENCE_DIFFERENTIAL_K_OPTS:-$reference_default_k_opts} -XX:ActiveProcessorCount=2"
+export GHCRTS=-N1 KORE_EXEC_OPTS='--disable-log-timestamps --no-bug-report'
+ulimit -c 0
+if [[ $1 == "$K_KOMPILE" || ${2:-} == kcompile ]]; then
+  free -g | awk '{print} /^Mem:/ {ok = $7 >= 12} END {exit !ok}' || exit 125
+fi
+exec "$@"
+SH
+modules=(--main-module EVIDENCE-PROBE16-CASES --syntax-module EVIDENCE-PROBE16-CASES-SYNTAX)
+for backend in llvm haskell; do
+  bash guard "$K_KOMPILE" evidence-probe16-cases.k --backend "$backend" "${modules[@]}" -o "$backend" || exit $?
+  for n in {1..13}; do
+    if [[ $backend == haskell ]] && (( n >= 4 && n <= 9 || n >= 12 )); then continue; fi
+    printf 'probe(%d)\n' "$n" > INPUT
+    printf '%03d ' "$n"
+    bash guard krun --temp-dir . --no-exc-wrap --color off -d "$backend" --output kast INPUT || exit $?
+  done
+done
+if [[ -n ${KRUST:-} ]]; then
+  export KRUST_READING_MODE=default
+  bash guard "$KRUST" kcompile evidence-probe16-cases.k "${modules[@]}" -o krust || exit $?
+  for n in {1..13}; do
+    KRUST_REPORT_READINGS="$scratch/krust.$n.json" bash guard "$KRUST" krun \
+      --definition krust --sort Pgm --expression "probe($n)" >"krust.$n.out" 2>"krust.$n.err"
+    printf '%03d exit %d\n' "$n" "$?"
+  done
+fi
+```
+
 ## PROBE15 · `lengthBytes` at result sort `MInt{W}`
 
 `BYTES.lengthMInt` is declared `function, total`.
@@ -1281,3 +1355,27 @@ for backend in llvm haskell krust; do
   done
 done
 ```
+
+## PROBE17 · token-sort elements, replace at overlap, replace at a large count
+
+Each `probe(N)` ran in a fresh interpreter from one compilation per backend. LLVM had 23 GiB available before its successful compilation and Haskell had 15 GiB. The pins are K `4a46d12314`, LLVM `f02284f098` and Haskell `38afc81fc9`. [K fixture](evidence-probe17-cases.k)
+
+| Case | Observation | LLVM | Haskell |
+|---|---|---|---|
+| 001 | `f ==K key0` | stopped at `f` | residual equality |
+| 002 | Set size with `f` and `key0` | stopped at `f` | residual size |
+| 003 | Map size with keys `f` and `key0` | stopped at `f` | residual size |
+| 004 | `key0 ==K key0` | true | true |
+| 005 | `replaceAll("aaa","aa","b")` | `"b"` | `"ba"` |
+| 006 | `replace("aaa","aa","b",2)` | `"b"` | `"ba"` |
+| 007 | `replaceAll("abab","ab","b")` | `"bb"` | `"bb"` |
+| 008 | `replace("a","a","b",18446744073709551616)` | abort in `gs` | `"b"` |
+| 009 | `replace("a","a","b",1)` | `"b"` | `"b"` |
+
+Here `f` is the application `unknownKey(0)` of a total function without an equation, and `key0` is a token of its hookless result sort. In 001–003 LLVM printed the uncovered call and exited 113. Haskell warned that the function lacked an evaluator and returned the enclosing expressions with exit 0. Neither interpreter produced a Boolean or a cardinality for these cases. Even a definite inequality against this one token would leave open whether the result was a different token. [Token-sort entry](../../../../../../krs/semantics/kore/texts/t766-token-sort-only-tokens/entry.toml)
+
+In 005–006 the two matches share one character. The equations consume the first match and retain the final `a`. LLVM counts both match offsets when allocating its one-byte result. In 008 the same LLVM hook rejects the count before examining the haystack. Haskell gave the text's String in all five replacement cases. [LLVM implementation](https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/strings/strings.cpp#L284-L337) · [Count conversion](https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/strings/strings.cpp#L72-L77)
+
+Each transcript line begins with the case number and the `krun` exit status. Case 008 produced only stderr on LLVM. Paths to the install and temporary files have been scrubbed. [LLVM stdout](evidence-probe17-cases.llvm.out) · [LLVM stderr](evidence-probe17-cases.llvm.err) · [Haskell stdout](evidence-probe17-cases.haskell.out) · [Haskell stderr](evidence-probe17-cases.haskell.err)
+
+To reproduce, use the guarded `kompile` and `krun` invocations in PROBE16 above with `evidence-probe17-cases.k`, modules `EVIDENCE-PROBE17-CASES` and `EVIDENCE-PROBE17-CASES-SYNTAX`, and cases 1 through 9 on each backend. Continue after a nonzero `krun` exit to collect the later cases.

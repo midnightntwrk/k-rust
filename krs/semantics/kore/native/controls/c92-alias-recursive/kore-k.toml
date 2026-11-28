@@ -14,11 +14,16 @@
 #   application of loop, so the definition gives loop(b) no pattern other than loop(b) itself: what it
 #   denotes is kk:t481-recursive-alias's open point. Under its reading undefined the axiom a => loop(b)
 #   is no pattern and the text has no theory, under least-fixpoint loop(b) denotes nothing and the
-#   theory has the rule a => \bottom; the readings part the end, and kore.k computes neither, so it
-#   answers the alias's ticket rather than an end. The point bears wherever an axiom of the module's
-#   scope applies loop, whether or not the run reads that axiom; here the run reads it too.
-#   The end: unsupported("KK-WAVE0-S2-ALIAS-REC"), the ticket of an alias applied inside its own
-#   expansion (kore.k section 15, native/TICKETS.toml).
+#   theory has the rule a => \bottom; the readings part the end, so the strict end is open on t481.
+#   The point bears wherever an axiom of the module's scope applies loop, whether or not the run reads
+#   that axiom; here the run reads it too.
+#   KCore's registry decides the point (parameter recursive-alias-application, default undefined;
+#   k-rust-a8's ruling (A): the no-hypothesis run is the decision). Under it the module has no theory
+#   and the run no end: the request is refused naming kk:t481-recursive-alias (../SCHEMA.md 2.3, the
+#   refused row's default-mode case; kore.k section 15, rule t481-undefined). No other construct of the
+#   text is unread, so no ticket stands before the refusal.
+#   The end: refused("kk:t481-recursive-alias"). Before KDALSET kore.k answered the ticket
+#   KK-WAVE0-S2-ALIAS-REC here, which the mutation t481-least-fixpoint-taken gives back.
 
 [inputs]
 DEF = { "$file" = "c92-alias-recursive.kore" }
@@ -27,4 +32,4 @@ MODULE = "C92-ALIAS-RECURSIVE"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-ALIAS-REC\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "refused(#token(\"\\\"kk:t481-recursive-alias\\\"\",\"String\"))" } }]

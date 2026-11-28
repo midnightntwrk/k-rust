@@ -134,3 +134,6 @@ point = "base2string-letter-case"
 reading = "lowercase"
 decided_by = "KCore"
 reason = "Evidence (owner's evidence ruling via a8, 2026-11-28: a reading needs a K sentence or an implementation's behaviour; an LLVM throw counts as no-value; krust is no evidence where it picks for itself; a measured result outranks source). Base2String(255, 16) is \"ff\" on both backends of K 7.1.337 [measured: HOOKPROBE case 05, crates/k-rust/tests/fixtures/reference/hooks/evidence-probes.*], as their sources state (Haskell's showWithBase writes digit + 87; LLVM's mpz_get_str at a positive base). The owner: take the case the tools use, lowercase if they differ. The text's readings are lowercase and uppercase: domains.md:1829-1831 name both and leave the choice to the backend, so kore.k picks one (standing decisions, \"Readings need evidence\"), and uppercase, every letter uppercase and consistently, is the reading mutant. rest is no reading here: \"the backend will consistently choose one or the other\" means never neither (a8, 2026-11-28). The consistency clause holds under lowercase. A default names a hypothesis; it discharges nothing."
+
+[rules]
+hook = ["STRING.int2string"]

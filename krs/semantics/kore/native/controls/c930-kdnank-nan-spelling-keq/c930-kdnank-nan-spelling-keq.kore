@@ -1,0 +1,33 @@
+[]
+module C930-KDNANK-NAN-SPELLING-KEQ
+  sort SortS{} []
+  // K and KItem, by the names t405 [ruling.kore] (2) gives them
+  sort SortK{} []
+  sort SortKItem{} []
+  // F is Float's domain and B Bool's, by their sort hooks; their names say nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortB{}, SortB{}, SortB{}, SortB{}, SortB{}) : SortS{} []
+  // a K sequence: an item before a sequence, and the empty one
+  symbol kseq{}(SortKItem{}, SortK{}) : SortK{} []
+  symbol dotk{}() : SortK{} []
+  // k makes an item of a Float, a constructor of the text's own at KItem
+  symbol Lblk{}(SortF{}) : SortKItem{} []
+  // eqk is KEQUAL.eq by its hook, at (K, K) : B; sign is FLOAT.sign at the sorts K's text declares it (domains.md:1536)
+  hooked-symbol Lbleqk{}(SortK{}, SortK{}) : SortB{} [function{}(), total{}(), hook{}("KEQUAL.eq")]
+  hooked-symbol Lblsign{}(SortF{}) : SortB{} [function{}(), total{}(), hook{}("FLOAT.sign")]
+  // go, every c-term, every kseq-term, dotk and every k-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortB{}, K1:SortB{}, K2:SortB{}, K3:SortB{}, K4:SortB{}))) []
+  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, kseq{}(K0:SortKItem{}, K1:SortK{}))) []
+  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, dotk{}())) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lblk{}(K0:SortF{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortB{}, X1:SortB{}, X2:SortB{}, X3:SortB{}, X4:SortB{}))) []
+  // kseq and k are one-way (injective) in each argument
+  axiom{} \implies{SortK{}} (\and{SortK{}} (kseq{}(X0:SortKItem{}, X1:SortK{}), kseq{}(Y0:SortKItem{}, Y1:SortK{})), kseq{}(\and{SortKItem{}} (X0:SortKItem{}, Y0:SortKItem{}), \and{SortK{}} (X1:SortK{}, Y1:SortK{}))) []
+  axiom{} \implies{SortKItem{}} (\and{SortKItem{}} (Lblk{}(X0:SortF{}), Lblk{}(Y0:SortF{})), Lblk{}(\and{SortF{}} (X0:SortF{}, Y0:SortF{}))) []
+  // go steps to c of four ==K tests of NaN literals under k, and the sign of one
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbleqk{}(kseq{}(Lblk{}(\dv{SortF{}}("NaN")), dotk{}()), kseq{}(Lblk{}(\dv{SortF{}}("NaNd")), dotk{}())), Lbleqk{}(kseq{}(Lblk{}(\dv{SortF{}}("NaNf")), dotk{}()), kseq{}(Lblk{}(\dv{SortF{}}("NaNp24x8")), dotk{}())), Lbleqk{}(kseq{}(Lblk{}(\dv{SortF{}}("NaNf")), dotk{}()), kseq{}(Lblk{}(\dv{SortF{}}("NaNd")), dotk{}())), Lbleqk{}(kseq{}(Lblk{}(\dv{SortF{}}("NaN")), dotk{}()), kseq{}(Lblk{}(\dv{SortF{}}("NaN")), dotk{}())), Lblsign{}(\dv{SortF{}}("NaND")))) []
+endmodule []

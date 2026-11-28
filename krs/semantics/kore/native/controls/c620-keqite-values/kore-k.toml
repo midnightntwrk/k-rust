@@ -1,0 +1,32 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c620-keqite-values.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort N declared with hook{}("INT.Int") and a sort B declared with hook{}("BOOL.Bool");
+#   constants go and c of two arguments at N; a symbol ite{SortSort} declared with hook{}("KEQUAL.ite")
+#   at (B, SortSort, SortSort) : SortSort, the library's form (domains.md:2330); the one-value axioms of
+#   go and of every c-term; the apart axiom \not(\and(go, c(X0, X1))); and the one rewrite axiom go =>
+#   c(ite{N}(true, 1, 2), ite{N}(false, 1, 2)). No name is read (kk:t405-hook-attribute [ruling.kore] (1)
+#   to (3)).
+#   The signature. ite{N} is one instance of the declaration, SortSort given N, at (B, N, N) : N: B is
+#   declared with BOOL.Bool's sort hook and the other three are one sort, so its sorts are an instance of
+#   the library's (Bool, Sort, Sort) : Sort, and the instance passes kk:t405-hook-attribute [ruling.kore]
+#   (2)'s test (kk:t454-sort-parametric-hook-signature [ruling.kore] (2)). The theory holds its value as
+#   kk:t32-keq-ite states it at every instance (t454 [ruling]).
+#   The values. \dv{B}("true") and \dv{B}("false") are Bool's two literals and \dv{N}("1"), \dv{N}("2")
+#   Int's (t405 [ruling.kore] (3)), each one element. #if true #then 1 #else 2 #fi is 1 and #if false
+#   #then 1 #else 2 #fi is 2 (t32's points), so the right side denotes c(1, 2), one element by c's
+#   one-value axiom.
+#   The step. go is go's left side, so go steps to c(1, 2) and to no other (kk:t02-step-successors); no
+#   c-term is go's element by the apart axiom, so c(1, 2) is final (kk:t06-final-configuration).
+#   The end: the finals pattern c(\dv{N}("1"), \dv{N}("2")). No unsettled entry bears.
+
+[inputs]
+DEF = { "$file" = "c620-keqite-values.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C620-KEQITE-VALUES"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

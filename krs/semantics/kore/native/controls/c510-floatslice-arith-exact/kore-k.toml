@@ -1,0 +1,29 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c510-floatslice-arith-exact.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort F declared with hook{}("FLOAT.Float"); add, sub, mul and div declared with
+#   hook{}("FLOAT.add"), ("FLOAT.sub"), ("FLOAT.mul") and ("FLOAT.div"), functions and not total, at the
+#   sorts K's text declares +Float, -Float, *Float and /Float (domains.md:1565-1570); constants go and c
+#   of four arguments; the one-value axioms of go and of every c-term; the apart axiom; and the one
+#   rewrite axiom go => c(add(1.5, 2.25), sub(1.0, 3.5), mul(3.0f, 0.5f), div(1.0, 4.0)), each literal
+#   a \dv of F. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   Each operand is a datum of its format (kk:t90-float-literal-forms (2)), and each exact result is a
+#   datum of the operands' one format, not zero: 3.75 and -5/2 in binary64, 3/2 in binary32, 1/4 in
+#   binary64. The sentences compute the sum, difference, product and quotient (1556-1559), and where
+#   that is a datum of the format no rounding is asked (kk:t140-float-ieee-references (3) names none, and
+#   none is needed): the value is that datum. Each is written in its one spelling, so the end is
+#   {c(3.75p53x11, -2.5p53x11, 1.5p24x8, 0.25p53x11)}.
+#   What this control tells. It is the stated values of the four operations, the points of
+#   kk:t140-float-ieee-references, kk:t143-float-special-operands and kk:t145-float-arith-two-formats
+#   apart.
+
+[inputs]
+DEF = { "$file" = "c510-floatslice-arith-exact.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C510-FLOATSLICE-ARITH-EXACT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"3.75p53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-2.5p53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1.5p24x8\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0.25p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))))" } }]

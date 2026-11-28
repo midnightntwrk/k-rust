@@ -9,7 +9,7 @@
 #   axiom. The start is c(a, e).
 #   The unit law. c is declared by a symbol sentence with no sort parameter, at (S, S) : S, with exactly
 #   one unit attribute, unit{}(e()), e a symbol of no argument and result S: kk:t100-ctor-unit
-#   [ruling.kore] (2)'s convention adds c(K, e()) = K and c(e(), K) = K. anywhere{}() is no part of
+#   [ruling.kore] (2)'s convention adds c(K, e()) = K and c(e(), K) = K. anywhere{}() (kk:t490-anywhere-symbol-attribute) is no part of
 #   that condition.
 #   The facts. Under kk:t396-ctor-attribute-alone's constructors-for-sort c is one way (its no
 #   confusion with itself); no other symbol of S carries constructor{}(), so the attribute states no

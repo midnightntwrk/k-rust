@@ -1,0 +1,36 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c830-kdfloat8-t144-infinity-sign.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort F declared with hook{}("FLOAT.Float"), B with hook{}("BOOL.Bool"); sign declared
+#   with hook{}("FLOAT.sign"), function and total, at the sorts K's text declares signFloat
+#   (domains.md:1536); constants go and c of five arguments; the one-value axioms of go and of every
+#   c-term; the apart axiom; and the one rewrite axiom go => c(sign(Infinity), sign(+Infinity),
+#   sign(-Infinity), sign(Infinityf), sign(-Infinityp24x8)), each token a \dv of F written inside its
+#   application. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   Which value the token Infinity names is kk:t144-float-comparisons's point, which the registry decides
+#   ends (parameter float-infinity-token-order): Infinity, with or without + and a suffix, names the
+#   value above every other Float value and -Infinity the value below every other, each an infinite value
+#   of the suffix's format (t90 (3) reads the token so too: Infinity with its sign names that value of
+#   the format). signFloat retrieves the sign bit of a Float, true where it is set (1532-1536; kk:t727-float-sign (1)), and the
+#   format is one represented like an IEEE754 type (1481-1490), a value the representation states
+#   (kk:t140-float-ieee-references (1), (7)); there the sign bit is the sign of the value, clear above
+#   zero and set below it. So the bit is clear at the value above every other, set at the value below
+#   every other: sign(Infinity), sign(+Infinity) and sign(Infinityf) are false, sign(-Infinity) and
+#   sign(-Infinityp24x8) true (rule t144-infinity-sign-ends, which reads the bit from the token's written
+#   sign). Each Bool is written \dv{SortB{}}("true") or ("false"). So the end is
+#   {c(false, false, true, false, true)}.
+#   What this control tells. Under t144's rest, the text's own column, the token names some value of its
+#   format and its sign bit is stated by no sentence: KK-WAVE0-S2-FLOAT-INFINITY (mutation
+#   t144-infinity-sign-rest-taken). A reader that does not read the token's sign (the probe
+#   t144-infinity-sign-unread, the bit always clear) ends c(false, false, false, false, false).
+
+[inputs]
+DEF = { "$file" = "c830-kdfloat8-t144-infinity-sign.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C830-KDFLOAT8-T144-INFINITY-SIGN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"false\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"false\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"false\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))))))" } }]

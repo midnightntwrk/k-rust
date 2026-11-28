@@ -58,3 +58,6 @@ text = "k-rust's validity check (kore::validity, main b6d783810, through the nap
 [[note]]
 implementation = "kompile"
 text = "Census of the 193 cached kompiled texts (K 7.1.337, each text's definition.kore in the kompiled cache's k-7.1.337-4a46d1231473 directory, KK_KOMPILED), read through the napi binding's KORE definition JSON by native/evidence/validity-census/census-scope.ts: of 110246 symbol and alias applications and 405049 sort occurrences in axioms, claims and alias sides, each checked against its module's transitive scope, none is declared out of scope and none nowhere (0 of 193 texts for each). The control text native/evidence/validity-census/controls/scope is counted once for each."
+
+[rules]
+validity = ['pattern 3']

@@ -1,0 +1,16 @@
+[]
+module C704-RHS-BOTTOM-INSIDE
+  sort SortExp{} []
+  sort SortS{} []
+  symbol Lbla{}() : SortExp{} []
+  symbol Lblgo{}(SortExp{}) : SortS{} []
+  symbol Lblpair{}(SortExp{}, SortExp{}) : SortS{} []
+  // a and every go- and pair-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}(K0:SortExp{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblpair{}(K0:SortExp{}, K1:SortExp{}))) []
+  // no element is both a go-term and a pair-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(X0:SortExp{}), Lblpair{}(Y0:SortExp{}, Y1:SortExp{}))) []
+  // r: go(X) => pair(X, #Bottom), kk:t308-rule-rhs-bottom-inside's go rule with X in place of f(X)
+  axiom{} \rewrites{SortS{}} (Lblgo{}(VarX:SortExp{}), Lblpair{}(VarX:SortExp{}, \bottom{SortExp{}}())) []
+endmodule []

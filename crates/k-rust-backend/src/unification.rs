@@ -301,8 +301,10 @@ impl Unifier<'_> {
                     // Two values of different texts whose separation rests on a reading
                     // (`head::ReadingPair`): hookless literals share no element only under
                     // sentence (a) of kk:t440-hookless-token-dv, the two zero tokens of a Float
-                    // format are two zeros only under `written-sign`, and no reading separates a
-                    // pair with an above-range side. The equation is kept, and the predicate
+                    // format are two zeros only under `written-sign`, and a pair with an
+                    // above-range side is two values only under krust's pick
+                    // `overflow-to-infinity`, and never where the pick reads it as one infinity.
+                    // The equation is kept, and the predicate
                     // layer that decides it reads the point there (`definedness::terms_apart`).
                     self.equations.push((left, right));
                     Ok(())

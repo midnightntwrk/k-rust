@@ -915,6 +915,13 @@ impl DataEnds<'_> {
     /// arguments for the rest of TV-01 (identity-safe domain values, normal-form injections). A
     /// term with a variable, a symbol `definition` lacks, or any failure is not data.
     ///
+    /// The judgement reads in k-rust's default mode, as kink's runs do, and counts only where
+    /// every reading it took is decided ([`crate::execution::under_decided_readings`]): a
+    /// decided reading is the semantics' answer (kk:t397's `functional-axiom` makes an
+    /// irreducible application of a symbol whose one value rests on `functional{}()` alone an
+    /// element, which k-rust withholds outside every reading scope), while krust's own pick at a
+    /// `rest` row is an open choice no comparison of ends may rest on.
+    ///
     /// The internalization and `is_data` descend once per level of `application` on the caller's
     /// stack; a caller judging a term as deep as a leaf gives it the stack k-rust sizes for an
     /// operation over it, as `step_events::ObservationDecider` does.
@@ -931,7 +938,12 @@ impl DataEnds<'_> {
             && definition
                 .admit_unverified(application, &[])
                 .internalize_term()
-                .is_ok_and(|term| definition.is_data(&term, heads))
+                .is_ok_and(|term| {
+                    crate::execution::under_decided_readings(definition, || {
+                        definition.is_data(&term, heads)
+                    })
+                    .unwrap_or(false)
+                })
     }
 }
 

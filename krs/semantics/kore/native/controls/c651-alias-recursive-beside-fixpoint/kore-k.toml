@@ -1,0 +1,30 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c651-alias-recursive-beside-fixpoint.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c92-alias-recursive's (constants a and b, their one-value and apart axioms, the alias
+#   loop{}(X:SortS{}) := loop{}(X:SortS{}) and the rewrite axiom a => loop(b)), and one more axiom,
+#   \nu{}(@X:SortS{}, @X:SortS{}), a greatest fixpoint, of sort SortS{} (kk:t690-mu-nu-meaning (1)). The start is a.
+#   The refusal's premise. Under kk:t481-recursive-alias's decided default undefined
+#   (parameter recursive-alias-application) an axiom applying a recursive alias leaves the module no
+#   theory, and the request is refused naming t481 (../SCHEMA.md 2.3, refused); that refusal is of a
+#   valid text (kk:t481-recursive-alias reason (1)), and a text that fails a validity condition is
+#   refused by the first validity entry it fails instead.
+#   What kore.k reads. It reads no sort of a fixpoint pattern (kore.k section 10, ticketFixpoint), so
+#   it does not decide whether the \nu axiom meets the validity conditions of a pattern
+#   (kore-syntax.md:325-331): the text's validity is not decided there, and neither is which refusal
+#   is due. kore.k answers the construct's ticket, which comes before the recursive alias's refusal
+#   (section 15: the refusal is carried as the entry's id, after every KK- ticket in &&C's order).
+#   The end: unsupported("KK-WAVE0-S2-FIXPOINT"). Before KDALSET the answer was
+#   KK-WAVE0-S2-ALIAS-REC, the lesser of the two tickets by String order; an edit that let the refusal
+#   come before the construct tickets would refuse naming kk:t481-recursive-alias.
+
+[inputs]
+DEF = { "$file" = "c651-alias-recursive-beside-fixpoint.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C651-ALIAS-RECURSIVE-BESIDE-FIXPOINT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FIXPOINT\\\"\",\"String\"))" } }]

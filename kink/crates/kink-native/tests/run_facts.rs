@@ -522,23 +522,22 @@ fn the_passages_the_short_circuit_judgement_rests_on_are_pinned() {
 /// how a run in default mode answers a step at a parameter of KCore's registry, and what it
 /// records. `answer` and `answer_readings` call `answer_decided`, which in a default-mode scope
 /// takes the readings only where each is decided (`Choice::admits`: the registry row's default,
-/// or one of a decided row's policy picks; `chosen_reading` and `registry_reading` compute
-/// them), extends the scope's `used` readings, and notes each on the path
+/// or one of a decided row's policy picks; `chosen_reading` computes them), extends the scope's `used` readings, and notes each on the path
 /// (`path_facts::note(ParameterReading)`), which a leaf lists as its `readings`. A scope that
 /// answers open (a run's, `ReadingScope::enter`) stops at a point it takes no reading of
 /// (`stop`, the `open(<parameter>)` halt); with no scope open, or in a scope that withholds
 /// (`ReadingScope::withholding`), `answer_decided` withholds: no reading is recorded, the point
-/// stays undecided, and there is no successor and no refutation, which is no stop. An Explore
-/// scope answers through `explore_answer`; a symbolic decider asks `decides_symbolically` or
-/// `decides_by_reading`, and a rewrite step `takes_readings`. kink tells a decided reading by
+/// stays undecided, and there is no successor and no refutation, which is no stop. A symbolic
+/// decider asks `decides_symbolically`, and a rewrite step `takes_readings` (k-rust's test-only
+/// Explore mode is gone since registry-cut stage 2). kink tells a decided reading by
 /// `Choice::admits` (kink-native `reading_decided`), whose rows k-rust's own test
 /// `the_parameters_mirror_kcores_registry` (`crates/k-rust-backend/tests/backend/open_points.rs`)
 /// holds to `kcore/open-points.toml`; kink does not restate the registry.
 ///
 /// What kink rests on, and so what is pinned (narrowed 2026-11-28, from 14 passages to 4): kink
 /// checks every reading a leaf lists itself (`undecided_reading`, by `Choice::admits`), so it does
-/// not rest on how k-rust computes a decided reading (`chosen_reading`, `registry_reading`), on the
-/// scopes' prose (`enter`, `withholding`) or on the Explore and symbolic routes, which kink's
+/// not rest on how k-rust computes a decided reading (`chosen_reading`), on the scopes' prose
+/// (`enter`, `withholding`) or on the symbolic route, which kink's
 /// default-mode runs do not take or which reach the funnel below. It rests on what it cannot check:
 /// `admits`'s contract, which it calls; that every reading work takes goes through one funnel,
 /// `answer_decided`, which in a run's scope answers by `answer_in`; that `answer_in` in default
@@ -571,7 +570,7 @@ const RECORDING_PATH_PASSAGES: [passage::Passage; 4] = [
         anchor: "fn answer_in(",
         opening: "/// How work recorded in `record` answers `point` as a scope of `mode` that stops at a point",
         lines: 21,
-        digest: "8d19da9ba7e9cae836206ad692c269456b1820a92daa0b094e94a59b9296d8e3",
+        digest: "1f1fd029f3d0c58d4c14b8ff969ac8a15c118480f9d54413e37696bac8be6dfd",
     },
     passage::Passage {
         file: "crates/k-rust-backend/src/path_facts.rs",
@@ -1058,6 +1057,9 @@ mod kink_tier {
     /// it, and the run lists it on `unsupportedHooks` ("the definition does not determine its
     /// value"), so the run is `unsupported-hook` and no comparison reads it: no kill can rest on a
     /// value of it (`kink-campaign`'s `a_kill_through_the_latin1_map_stands` checks the campaign).
+    /// Since k-rust rel19 the run stops sooner: `chrChar(256)` takes krust's own pick `code-points`
+    /// at the rest row `string-code-point-above-255`, recorded by name, so the leaf is an open-point
+    /// leaf (`Indeterminate`), no end, with the pick on it.
     /// A test's initial state that applies the pair is no longer flagged
     /// (`state_references_implementation_chosen`): its normalization is part of the run and
     /// evaluates the same map, and above 255 lists the application on `unsupportedHooks`, which
@@ -1107,9 +1109,17 @@ mod kink_tier {
             let [leaf] = wide.leaves() else {
                 panic!("enc(255): one leaf: {wide:?}")
             };
-            assert_eq!(leaf.halt, HaltClass::Stuck, "{leaf:?}");
+            // Since k-rust rel19 (1121b5d888) `chrChar(256)` builds "Ā" under krust's own pick
+            // `code-points` at the rest row `string-code-point-above-255` (kk:t713), recorded by
+            // name, which no choice admits: the leaf is an open-point leaf, no end, before
+            // `String2Bytes` is even asked for a byte; its application stays in the state.
+            assert_eq!(leaf.halt, HaltClass::Indeterminate, "{leaf:?}");
             assert!(holds(leaf, STRING2BYTES), "enc(255): {leaf:?}");
-            assert!(leaf.readings.is_empty(), "enc(255): {leaf:?}");
+            assert_eq!(
+                leaf.readings,
+                ["kk:t713-string-code-point-above-255#code-points"],
+                "enc(255): {leaf:?}"
+            );
             assert_eq!(
                 exclusions.run_exclusion(&wide),
                 Some(Exclusion::UnsupportedHook)
@@ -1238,7 +1248,9 @@ mod kink_tier {
             let probes: [(_, _, &[(&str, &str)]); 26] = [
                 ("mixed", 1, &[("FLOAT.add", "float-destination")]),
                 ("mdiv", 1, &[("FLOAT.div", "float-destination")]),
-                ("nan", 1, &[("FLOAT.sign", "nan-sign")]),
+                // rel22: `signFloat` of the NaN is the decided point nan-literal-identity, a
+                // recorded reading, no mark (`nan-sign` is gone).
+                ("nan", 1, &[]),
                 ("mz", 1, &[("FLOAT.min", "signed-zero")]),
                 ("mx", 1, &[("FLOAT.max", "signed-zero")]),
                 ("b2s", 255, &[base2string]),

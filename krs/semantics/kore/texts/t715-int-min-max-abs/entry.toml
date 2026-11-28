@@ -1,0 +1,58 @@
+id = "t715-int-min-max-abs"
+kind = "text"
+family = "integers"
+subject = "The values of minInt, maxInt and absInt: what the INT module states of them, at two equal arguments, at 0, at negative integers and at integers beyond 64 bits."
+
+[text]
+declaration = { source = "domains", locator = "k-distribution/include/kframework/builtin/domains.md:1281 (K 7.1.337)", quote = "You can compute the minimum and maximum `minInt` and `maxInt` of two integers." }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["INT.min", "INT.max", "INT.abs"]
+statement = "minInt(X, Y) is the smaller of the integers X and Y and maxInt(X, Y) the larger; where X = Y each is X. absInt(X) is X where X >= 0 and -X where X < 0. All three are total, and Int has integers of every size, so no argument is set apart: absInt has a value at every negative integer, however large its magnitude."
+points = [
+  { at = "minInt(3, -7), maxInt(3, -7)", value = "-7, 3" },
+  { at = "minInt(5, 5), maxInt(5, 5)", value = "5, 5" },
+  { at = "absInt(-5), absInt(0), absInt(5)", value = "5, 0, 5" },
+  { at = "absInt(-9223372036854775808)", value = "9223372036854775808" },
+  { at = "minInt(-9223372036854775809, 0), maxInt(18446744073709551616, 0)", value = "-9223372036854775809, 18446744073709551616" },
+]
+reason = """
+A bare line number is a line of domains.md.
+(1) The integers. Int is "an implementation of arbitrary-precision integer arithmetic" (1196-1197): its values are the integers, with no bound on their size. A fixed-width integer type is another module's, MINT's (1198-1199).
+(2) minInt and maxInt. "You can compute the minimum and maximum `minInt` and `maxInt` of two integers" (1281). The minimum of two integers is the smaller of them and the maximum the larger; where the two are equal, each is that integer. Both are declared total, with the hooks INT.min and INT.max (1284-1285), so each has a value at every pair of integers (user_manual.md:546-548), and the sentence says which.
+(3) absInt. "You can compute the absolute value `absInt` of an integer" (1290). The absolute value of an integer is the integer itself where it is not negative, and its negation where it is negative. absInt is declared total, with the hook INT.abs (1293).
+(4) No argument set apart. Neither sentence names an argument at which the value is another or there is none, and the three declarations are total. Int has no bound (1), so the negation of a negative integer is an integer at every size: absInt(-9223372036854775808), the negation of 2 to the 63, is 9223372036854775808, 2 to the 63, which is beyond the 64-bit signed integers. minInt and maxInt order integers beyond 64 bits as they order any others: -9223372036854775809 is below 0, and 18446744073709551616, 2 to the 64, is above it.
+(5) Every value here comes from the prose of (2) and (3). The smt-hook attributes of the three declarations are not used."""
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1196-1199 (K 7.1.337)"
+quote = "Provided here is the syntax of an implementation of arbitrary-precision integer arithmetic in K. This type is hooked to an implementation of integers provided by the backend. For a fixed-width integer type, see the `MINT` module below."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1281 (K 7.1.337)"
+quote = "You can compute the minimum and maximum `minInt` and `maxInt` of two integers."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1284-1285 (K 7.1.337)"
+quote = '''syntax Int ::= "minInt" "(" Int "," Int ")" [function, total, smt-hook((ite (< #1 #2) #1 #2)), hook(INT.min)] | "maxInt" "(" Int "," Int ")" [function, total, smt-hook((ite (< #1 #2) #2 #1)), hook(INT.max)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1290 (K 7.1.337)"
+quote = "You can compute the absolute value `absInt` of an integer."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1293 (K 7.1.337)"
+quote = "syntax Int ::= absInt ( Int ) [function, total, smt-hook((ite (< #1 0) (- 0 #1) #1)), hook(INT.abs)]"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-548 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments."

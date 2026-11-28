@@ -1,0 +1,37 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c622-keqite-cond-undefined.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort N declared with hook{}("INT.Int") and a sort B declared with hook{}("BOOL.Bool");
+#   constants go and c of one argument at N; a symbol ite{SortSort} declared with hook{}("KEQUAL.ite")
+#   at (B, SortSort, SortSort) : SortSort, the library's form (domains.md:2330); a symbol tdiv declared
+#   with hook{}("INT.tdiv") at (N, N) : N, function{}() and no total{}(), and a symbol le declared with
+#   hook{}("INT.le") at (N, N) : B; the one-value axioms of go and of every c-term; the apart axiom
+#   \not(\and(go, c(X0))); and the one rewrite axiom go => c(ite{N}(le(tdiv(1, 0), 1), 1, 2)). No name
+#   is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The signatures. ite{N} is the instance at (B, N, N) : N, an instance of the library's (Bool, Sort,
+#   Sort) : Sort, so it passes kk:t405-hook-attribute [ruling.kore] (2)'s test
+#   (kk:t454-sort-parametric-hook-signature [ruling.kore] (2)); tdiv passes it at (Int, Int) : Int and
+#   le at (Int, Int) : Bool (domains.md:1256-1258, 1328).
+#   The value. tdiv(1, 0) has no value (kk:t31-int-division), so le(tdiv(1, 0), 1) has none, an
+#   application to an argument with no value having none (kk:t30-hooks-strict (1)). The condition of
+#   #if has no value, so #if has none (t30: "each argument of #if"), whatever its branches are: the
+#   condition is neither true nor false, and domains.md:2314-2316's "otherwise, the third argument is
+#   returned" names no value at a condition that denotes nothing (t30 reason (3): a remark on
+#   evaluation). So the right side c(ite{N}(le(tdiv(1, 0), 1), 1, 2)) denotes nothing
+#   (kk:t10-fn-innermost).
+#   The step at go. The rule's left side holds go and its right side has no value: kk:t03-applied-rule-
+#   blocks's point, decided in the strict run by the registry (parameter rule-blocks-with-undefined-
+#   result, default applied-blocks), as at c46-h2-int-div-zero: go has no successor and is no final
+#   configuration, so the end is {}, done of the empty set. Were the third argument taken where the
+#   condition is not true, go would step to c(2).
+
+[inputs]
+DEF = { "$file" = "c622-keqite-cond-undefined.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C622-KEQITE-COND-UNDEFINED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]

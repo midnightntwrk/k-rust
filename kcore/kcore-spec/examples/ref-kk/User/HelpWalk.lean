@@ -269,7 +269,7 @@ theorem prioF_eval_c₀ (p : Int) (o : Bool) :
     exact clause_kht (σ := enumFrom 0 [.dv 3 (.int p)]) prioDef_lookup
       (List.mem_cons_of_mem _ (List.mem_cons_self ..))
       (ws_enum (.cons (sort_int p) .nil))
-      (.cons (show PatVal c₀ _ _ (injNormal 3 44 (.dv 3 (.int p))) from .inj (.var rfl)) (.cons .dv .nil))
+      (.cons (PatVal.inj (rows := []) (a := 3) (b := 44) (w := .dv 3 (.int p)) (.var rfl)) (.cons .dv .nil))
       (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩ (ev_var rfl)
   | true =>
     -- `prio-owise`

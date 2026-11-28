@@ -160,7 +160,7 @@ fn assert_reads_in_order(definition: &BackendDefinition, source: &str) {
         term: internal_term(definition, source),
         constraints: Vec::new(),
     };
-    let result = crate::support::execute_checking_explore(
+    let result = k_rust_backend::rewrite::execute_with_solver(
         definition,
         subject,
         ExecutionOptions {
@@ -201,7 +201,7 @@ fn run_from(
         term: internal_term(definition, source),
         constraints: Vec::new(),
     };
-    crate::support::execute_checking_explore(
+    k_rust_backend::rewrite::execute_with_solver(
         definition,
         subject,
         ExecutionOptions {
@@ -787,7 +787,7 @@ fn run_with_readings(
         term: internal_term(definition, "Lbld{}()"),
         constraints: Vec::new(),
     };
-    crate::support::execute_checking_explore(
+    k_rust_backend::rewrite::execute_with_solver(
         definition,
         subject,
         ExecutionOptions {

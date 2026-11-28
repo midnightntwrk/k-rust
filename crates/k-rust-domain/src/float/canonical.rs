@@ -162,6 +162,18 @@ pub fn above_range_sign(text: &str) -> Option<bool> {
     .then_some(negative)
 }
 
+/// The canonical text of the infinity of the format and sign of the above-range text `text`
+/// ([`above_range_sign`]), `None` for every other text: the value krust's own pick at the row
+/// `float-literal-above-range`, `overflow-to-infinity` (IEEE 754's overflow of a conversion under
+/// roundTiesToEven), gives such a literal. The literal stays its own term; this is the value a
+/// step that takes the pick reads it as.
+pub fn above_range_overflow_text(text: &str) -> Option<String> {
+    let negative = above_range_sign(text)?;
+    let (_, suffix) = text.rsplit_once('p')?;
+    let sign = if negative { "-" } else { "" };
+    canonical_float_text(&format!("{sign}Infinityp{suffix}")).ok()
+}
+
 /// The above-range text of the binary32 or binary64 literal body `body` (of the format of
 /// `precision` and `exponent_bits`) when its exact value is at or above the format's above-range
 /// boundary in magnitude, `None` when it names a value, or why it has no text. The

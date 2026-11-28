@@ -143,3 +143,6 @@ parameter = "injective-attribute-meaning"
 reading = "unique-output"
 decided_by = "KCore"
 reason = '''The manual glosses injective as "unique output for each input" (user_manual.md:3120). That gloss is ambiguous: read as the function's output being unique for each input it states single-valuedness, which is what the default takes; read as distinct inputs having distinct outputs it states injectivity, which is the injectivity-axiom alternative. kompile writes the attribute on constructors and anywhere productions, where single-valuedness is what holds of every term; injectivity there fails whenever an anywhere rule equates two applications (kk:t491's case f(a)=f(b)=a), which is supporting evidence only. Attribute-only claims nothing and is the weakest reading.'''
+
+[rules]
+attribute = ["injective"]

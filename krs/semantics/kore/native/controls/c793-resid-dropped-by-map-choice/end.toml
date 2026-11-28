@@ -1,0 +1,27 @@
+# The end the native kore.k must give the control c793-resid-dropped-by-map-choice (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C793-RESID-DROPPED-BY-MAP-CHOICE"
+argument = '''
+The text: c792's sorts and symbols, with ch declared with hook{}("MAP.choice") at (M) : KItem (t405
+[ruling.kore] (2); domains.md:799-801) in place of look; f's one equation f(X0) = b where X0 is a;
+the rewrite axiom go => q(ch(mel(a, f(c)))). The start is go. No name is read.
+The symbols' facts and f(c), as in native/controls/c790-resid-dropped-by-list-size: go and every
+q-term are apart; f(c) is kk:t13-fn-no-equation's residual under its decided default rest, none or
+one element per interpretation.
+The end, per interpretation. Where f(c) is one element v, the map is a |-> v, of one key a, and
+choice of it is a key of it (kk:t206-collection-order-choice (1), kk:t451-collection-member-order
+(1)): a, at every reading of t206 and t451. go steps to q(a), final: {q(a)}. Where f(c) is none,
+mel(a, f(c)) is none (kk:t10-fn-innermost (2)), so choice of it and go's right side are none: {}
+strict (t03's applied-blocks), as in c790.
+So the end is conditioned on f(c)'s definedness: {q(a)} where defined, {} where not. The chosen key a
+does not hold the residual the map's value is, so the condition is not carried by the pattern;
+kore.k writes no conditioned end, and the answer is KK-EQ-SILENT (../SCHEMA.md 2.3), at choice's
+value (keptOf, section 12, choiceDec).
+What this control tells. Read the chosen key a as the application's value in every model (mutation
+coll-dropped-residual-unchecked), the end is {q(a)}, as if f(c) had a value.
+'''
+
+[[end]]
+unsupported = "KK-EQ-SILENT"

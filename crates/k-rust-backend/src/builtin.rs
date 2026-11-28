@@ -251,7 +251,7 @@ pub enum UnsupportedHookReason {
         /// The application is defined, so its `\ceil` holds although its value is not computed.
         /// One of two facts entails that. The hook's description gives the application a value
         /// and leaves open which one (a listing of a collection, an item of it, the format of
-        /// a Float result, the sign of a NaN): this holds whatever the symbol's declaration
+        /// a Float result): this holds whatever the symbol's declaration
         /// says. Or the description gives it no value and the applied symbol is declared
         /// `total`, which states that it has one in every model (`Int2MInt` at a sort that
         /// names no width, `String2Token` of a text that names no element). Either fact gives
@@ -516,12 +516,13 @@ pub enum ChosenClass {
     /// answers without a mark (`member_order`); the class says why an evaluation outside an
     /// execution leaves the application unevaluated.
     Order,
-    /// The item `choice` gives of a map or set of two or more items: as for [`Self::Order`].
+    /// The item `choice` gives of a map or set of two or more items: as for [`Self::Order`]. Also
+    /// the key `choice` gives of a range map that binds two or more keys, the open point
+    /// rangemap-choice-which-key, which an execution answers at the evaluator
+    /// (`rangemap::chosen_key`).
     Item,
     /// The result format of a Float operation over a binary32 and a binary64 operand.
     FloatDestination,
-    /// The sign bit of a format's one NaN (`signFloat`).
-    NanSign,
     /// The case of `Base2String`'s letter digits (one case per model, "consistently").
     LetterCase,
     /// `minFloat` and `maxFloat` of `+0.0` and `-0.0`, which `fp.min` and `fp.max` leave open.
@@ -560,7 +561,6 @@ impl ChosenClass {
             Self::Order => "order",
             Self::Item => "item",
             Self::FloatDestination => "float-destination",
-            Self::NanSign => "nan-sign",
             Self::LetterCase => "letter-case",
             Self::SignedZero => "signed-zero",
             Self::FreshName => "fresh-name",
@@ -725,7 +725,10 @@ impl<'a> HookOutcome<'a> {
 /// - `Item`: `choice(M)` and `choice(S)` of the same collections are some key (element) of them,
 ///   which the contract does not name: every item is the value some model gives, and k-rust's is
 ///   the item its listing puts first. It is read on the argument: a `choice` value is one item and
-///   carries no count.
+///   carries no count. `choice(M)` of a ground range map that binds two or more keys is likewise
+///   some key `M` binds, which the text does not select (rangemap-choice-which-key, decided
+///   `rest`), and k-rust's is the least (`rangemap::chooses_among_several_keys`); an execution
+///   answers it at the evaluator, recording krust's pick `least-first`, and notes no mark.
 ///
 ///   Both are the open point collection-member-order (kk:t451-collection-member-order,
 ///   kk:t206-collection-order-choice (3) and (5)): an execution answers them before this
@@ -734,9 +737,6 @@ impl<'a> HookOutcome<'a> {
 /// - `FloatDestination`: `+Float`, `-Float`, `*Float`, `/Float`, `minFloat` and `maxFloat` over a
 ///   binary32 and a binary64 operand are the exact result rounded to some destination format,
 ///   which no text names (`float::mixed_destination`, the reading the evaluator widens).
-/// - `NanSign`: `signFloat` of a NaN, of any format, reads a sign bit no text gives
-///   (`float::nan_sign`). (`absFloat` and `--Float` of a NaN are no class: they are the points
-///   abs-nan and neg-nan of kk:t143-float-special-operands, registry readings.)
 /// - `LetterCase`: `Base2String` with a radix above 10 whose result holds a letter digit; the
 ///   case "is determined by the backend", one case for every application in a model.
 /// - `SignedZero`: `minFloat` and `maxFloat` of `+0.0` and `-0.0` in either order, one format,
@@ -806,6 +806,10 @@ pub fn chosen_value(
         "SET.set2list" => fires(ChosenClass::Order, set::lists_several_items(arguments)),
         "MAP.choice" => fires(ChosenClass::Item, map::lists_several_items(arguments)),
         "SET.choice" => fires(ChosenClass::Item, set::lists_several_items(arguments)),
+        "RANGEMAP.choice" => fires(
+            ChosenClass::Item,
+            rangemap::chooses_among_several_keys(arguments),
+        ),
         "STRING.base2string" => fires(
             ChosenClass::LetterCase,
             string::writes_a_letter_digit(arguments, value()?),
@@ -822,7 +826,6 @@ pub fn chosen_value(
         _ if float::mixed_destination(hook, arguments).is_some() => {
             Some(ChosenClass::FloatDestination)
         }
-        _ if float::nan_sign(hook, arguments).is_some() => Some(ChosenClass::NanSign),
         _ => fires(
             ChosenClass::SignedZero,
             float::signed_zeros(hook, arguments),
@@ -851,12 +854,16 @@ fn chosen_detail(chosen: &ChosenValue, arguments: &[Term]) -> String {
         )
     };
     match chosen.class {
+        ChosenClass::Item if hook == "RANGEMAP.choice" => format!(
+            "{hook} of a range map binding two or more keys gives one of them, which domains.md \
+             does not select (the open point rangemap-choice-which-key), which only an execution \
+             reads"
+        ),
         ChosenClass::Order => several("lists them in an order"),
         ChosenClass::Item => several("gives one of them, which"),
         ChosenClass::FloatDestination => float::mixed_destination(hook, arguments)
             .map(|pair| pair.detail(hook))
             .unwrap_or_default(),
-        ChosenClass::NanSign => float::nan_sign(hook, arguments).unwrap_or_default(),
         // Only a class whose outcome may be `\bottom` gives `defined: false`, and only at a
         // partial symbol: there a model may leave the application undefined.
         class if !chosen.defined => format!(
@@ -1539,16 +1546,20 @@ fn evaluate_composed(
     let chosen = outcome.and_then(|outcome| chosen_value(hook, arguments, outcome, total));
     if let Some(chosen) = chosen {
         // An execution answers the member and the order of a collection of two or more items as
-        // the open point collection-member-order above: none of them is marked.
+        // the open point collection-member-order above, and the key `choice` gives of a range
+        // map of two or more keys at the open point rangemap-choice-which-key, in its evaluator
+        // (`rangemap::chosen_key`), which records the reading: none of them is marked.
+        let answered_at_its_row = hook == "RANGEMAP.choice";
         debug_assert!(
             mode != Some(EvaluationMode::Execution)
+                || answered_at_its_row
                 || !matches!(chosen.class, ChosenClass::Order | ChosenClass::Item),
             "{hook}: an execution's collection member or order reached the marks"
         );
         // An outcome the definition leaves to the implementation (every class of `chosen_value`:
         // the order of `keys_list`, `values` and `Set2List` of two or more items, the item
         // `choice` gives, the result format of a Float operation over a binary32 and a binary64
-        // operand, the sign of a NaN, `Base2String`'s letter case, `minFloat` and `maxFloat` of
+        // operand, `Base2String`'s letter case, `minFloat` and `maxFloat` of
         // the two zeros, the names `substOne` gives, a Float rounding, a value outside a
         // described domain) is
         // computed only inside an execution, which runs a program and may take any outcome the
@@ -1575,7 +1586,7 @@ fn evaluate_composed(
         }
         // The outcome is taken: the paths that read it are one model's (`crate::path_facts`).
         // Only an `Execution` gets here; the context-free evaluation (no mode) is no run's.
-        if mode.is_some() {
+        if mode.is_some() && !answered_at_its_row {
             crate::path_facts::note(crate::path_facts::PathFact::ChosenValue(chosen));
         }
     }
@@ -2724,15 +2735,11 @@ pub(crate) enum Stated {
 /// reading taken states nothing there, which leaves the application unevaluated with its
 /// definedness unknown); work that must hold in every reading leaves the application
 /// unevaluated with its definedness unknown; a strict run stops there
-/// ([`BuiltinError::OpenPoint`], at the application, `evaluate_with_context`). An Explore run
-/// takes the reading its assignment gives the parameter (`readings`, as
-/// [`crate::open_point::chosen_reading`] gives it there), or stops where it assigns none, and
-/// records the reading it takes as default mode does. Where the reading taken states nothing
-/// here (`rest` always, whose `outcome` is `None`, or another reading's [`Stated::Nothing`]),
-/// the unevaluated application is that reading's answer, in either mode, and no gap; where
-/// another reading's `outcome` is `None`, krust computes nothing of what that reading states
-/// here, which is a gap of the run (`open_point::note_unanswered`), and the application is left
-/// as work that holds in every reading leaves it.
+/// ([`BuiltinError::OpenPoint`], at the application, `evaluate_with_context`). Where the reading
+/// taken states nothing here (`rest` always, whose `outcome` is `None`, or another reading's
+/// [`Stated::Nothing`]), the unevaluated application is that reading's answer; where another
+/// reading's `outcome` is `None`, krust computes nothing of what that reading states here, and
+/// the application is left as work that holds in every reading leaves it.
 ///
 /// At a symbol the definition declares `total`, an application left unevaluated whose every
 /// argument is defined ([`arguments_defined`]) is defined (`Unspecified` with `defined`)
@@ -2761,19 +2768,14 @@ pub(crate) enum Stated {
 /// the application has none under every reading alike, so no step depends on the parameter
 /// there either. No reading is taken or recorded, and nothing stops, in
 /// every reading mode and scope; the point is not answered. The exception is krust's own pick
-/// at a row decided `rest` ([`crate::open_point::chosen_or_picked`], taken only in an unassigned
+/// at a row decided `rest` ([`crate::open_point::chosen_or_picked`], taken only in a
 /// default-mode scope): the declaration excludes it as any other, and the same unevaluated
 /// application is then krust's answer there, not the registry's, which the run takes and
 /// records by the name `unspecified` (a krust pick, `crate::open_point::UNSPECIFIED`), so that
 /// it names the row it answered; a strict run, which takes the row's `rest`, still stops, and
 /// work in no scope withholds. Where the choice gives a value, or
 /// takes no reading (an undecided parameter), the declaration excludes nothing that is read, and
-/// the point is answered as above. An Explore assignment of a reading that gives no value here
-/// is answered exactly so, as default mode answers the same reading were it the choice: the
-/// declaration is a fact of the definition, under which the excluded reading has no model at
-/// this instance, so the model check removes it before any reading is chosen, the assigned one
-/// included. What is left is the declaration's conclusion, which holds under every reading it
-/// leaves: the same answer, no reading recorded, and no gap, in both modes.
+/// the point is answered as above.
 fn at_open_point(
     point: crate::open_point::OpenPoint,
     readings: &[Option<&'static str>],
@@ -2839,8 +2841,8 @@ fn at_open_points(
                     .collect();
                 return answered_at_open_point(point, &readings, at, || Some(Stated::Nothing));
             }
-            // The declaration excludes the reading, an Explore assignment's as a default's, at
-            // defined arguments; at an argument with no value every reading gives none.
+            // The declaration excludes the reading at defined arguments; at an argument with no
+            // value every reading gives none.
             return Ok(BuiltinResult::Unsupported(
                 UnsupportedHookReason::Unspecified {
                     detail: format!(
@@ -2917,22 +2919,12 @@ fn answered_at_open_point(
             // The reading taken states nothing at this instance ("as rest leaves it"): the
             // application left unevaluated is its answer, as `rest`'s below.
             Some(Stated::Nothing) => unknown(),
-            None => {
-                // The reading taken computes nothing here. Under `rest`, a default's
-                // (replaceat-empty-off-range) or an Explore assignment's alike, the application
-                // left unevaluated with its definedness unknown is the reading's answer: `rest`
-                // holds of the application only what holds under every interpretation, which is
-                // exactly that. The reading is recorded (above) and the run goes on, with no
-                // gap. Any other reading states a value, or its absence, that krust does not
-                // compute here: under an Explore assignment that is a gap of the run.
-                if !readings
-                    .iter()
-                    .all(|(_, reading)| *reading == Some(crate::open_point::REST))
-                {
-                    crate::open_point::note_unanswered(point);
-                }
-                unknown()
-            }
+            // The reading taken computes nothing here. Under `rest` (a default's, as at
+            // replaceat-empty-off-range) the application left unevaluated with its definedness
+            // unknown is the reading's answer: `rest` holds of the application only what holds
+            // under every interpretation, which is exactly that. The reading is recorded (above)
+            // and the run goes on.
+            None => unknown(),
         }),
         crate::open_point::Answer::Withhold => Ok(unknown()),
         crate::open_point::Answer::Open => Err(BuiltinError::OpenPoint {
@@ -2993,8 +2985,7 @@ pub(crate) mod open_point_scopes {
 /// nothing of the application at every instance of the site ([`Stated::Nothing`]: its entry
 /// says it is as `rest` leaves it there): the reading the parameter's choice takes is read as
 /// [`at_open_point`] says. Any other reading leaves the application unevaluated with its
-/// definedness unknown, which is `rest`'s answer and, under an Explore assignment of a reading
-/// that states more, a gap.
+/// definedness unknown, which is `rest`'s answer.
 fn absent_at_open_point(
     point: crate::open_point::OpenPoint,
     absent: &'static str,
@@ -3794,8 +3785,9 @@ fn evaluate_hookless_equality(
 /// of those readings the answer rests on (none where it holds in every reading).
 type PairAnswer = (Option<bool>, ReadingPairs);
 
-/// Of two sets of readings, each enough for an answer, the one to ask: one that no above-range
-/// pair is in comes first, since no reading separates such a pair.
+/// Of two sets of readings, each enough for an answer, the one to ask: one holding no
+/// above-range pair that krust's pick reads as one infinity comes first, since no reading
+/// separates such a pair (`ReadingPair::FloatAboveRangeOneInfinity`).
 fn preferred_readings(first: Option<ReadingPairs>, second: ReadingPairs) -> ReadingPairs {
     first.map_or(second, |first| {
         if second.without_above_range() && !first.without_above_range() {
@@ -5632,107 +5624,6 @@ mod tests {
         }
     }
 
-    /// Under an Explore assignment, a reading whose entry says that at the instance the
-    /// application is as `rest` leaves it ([`Stated::Nothing`]) is answered as `rest` is: the
-    /// application left unevaluated with its definedness unknown, the reading recorded, and no
-    /// gap (moved: each was a gap, `NotComputed`).
-    ///
-    /// - `integer-power` at `2 ^Int -1` and `2 ^%Int -1 5`: "elsewhere as under rest"
-    ///   (t202-int-pow-negative/entry.toml:96, t208-int-powmod-negative/entry.toml:35); the
-    ///   contrast at the base 1 is the power the reading states, `1`.
-    /// - `prose-form` at a zero and a negative format field ("The value at either is as rest
-    ///   leaves it", t442-float-nonpositive-format-field/entry.toml:118), and `productions` at a
-    ///   negative field (:112); the contrast is `productions` at a zero field with no negative
-    ///   one, where the value is "to be data of p0x11" (:113), a format krust has no datum of:
-    ///   a gap.
-    #[test]
-    fn a_reading_that_states_nothing_at_the_instance_is_answered_as_rest_under_explore() {
-        use crate::open_point::{
-            Assignment, ExploreGap, GapCause, INTEGER_POWER, OpenPoint, PRODUCTIONS, PROSE_FORM,
-            ParameterReading, ReadingMode, ReadingScope,
-        };
-        let int = |value: i64| int_term(BigInt::from(value));
-        let explore = |point: OpenPoint, reading| {
-            ReadingScope::enter(ReadingMode::explore(
-                Assignment::empty()
-                    .with(point.parameter, reading)
-                    .expect("a reading of the point's parameter"),
-            ))
-        };
-        let unevaluated = |result: Stoppable<Result<BuiltinResult, BuiltinError>>| {
-            matches!(
-                result,
-                Ok(Ok(BuiltinResult::Unsupported(
-                    UnsupportedHookReason::Unspecified { defined: false, .. }
-                )))
-            )
-        };
-        for (hook, point, elsewhere, unit) in [
-            (
-                "INT.pow",
-                OpenPoint::INT_POW_NEGATIVE,
-                vec![int(2), int(-1)],
-                vec![int(1), int(-3)],
-            ),
-            (
-                "INT.powmod",
-                OpenPoint::INT_POWMOD_NEGATIVE,
-                vec![int(2), int(-1), int(5)],
-                vec![int(1), int(-3), int(5)],
-            ),
-        ] {
-            let recorded = vec![ParameterReading::of(point, INTEGER_POWER)];
-            {
-                let scope = explore(point, INTEGER_POWER);
-                assert!(unevaluated(evaluate_hook(hook, &elsewhere)), "{hook}");
-                assert_eq!(
-                    (scope.readings(), scope.gaps()),
-                    (recorded.clone(), vec![]),
-                    "{hook}"
-                );
-            }
-            let scope = explore(point, INTEGER_POWER);
-            assert_eq!(
-                evaluate_hook(hook, &unit),
-                Ok(Ok(BuiltinResult::Value(int(1)))),
-                "{hook}"
-            );
-            assert_eq!(
-                (scope.readings(), scope.gaps()),
-                (recorded, vec![]),
-                "{hook}"
-            );
-        }
-        let point = OpenPoint::FLOAT_FORMAT_NONPOSITIVE_FIELD;
-        let zero = vec![float_term("1.0"), int(0), int(11)];
-        let negative = vec![float_term("1.0"), int(-1), int(11)];
-        for (reading, arguments, gaps) in [
-            (PROSE_FORM, &zero, vec![]),
-            (PROSE_FORM, &negative, vec![]),
-            (PRODUCTIONS, &negative, vec![]),
-            (
-                PRODUCTIONS,
-                &zero,
-                vec![ExploreGap {
-                    point,
-                    reading: PRODUCTIONS,
-                    cause: GapCause::NotComputed,
-                }],
-            ),
-        ] {
-            let scope = explore(point, reading);
-            assert!(
-                unevaluated(evaluate_hook("FLOAT.round", arguments)),
-                "{reading} {arguments:?}"
-            );
-            assert_eq!(
-                (scope.readings(), scope.gaps()),
-                (vec![ParameterReading::of(point, reading)], gaps),
-                "{reading} {arguments:?}"
-            );
-        }
-    }
-
     /// From one-word arguments, a result of exactly `MAX_INT_RESULT_BITS` bits is computed and
     /// one more bit is reported as too large, for `^Int` and `<<Int` alike.
     #[test]
@@ -6377,7 +6268,6 @@ mod tests {
             ("FLOAT.isNaN", "-1.0p113x15", boolean(false)),
             ("FLOAT.precision", "NaNp113x15", int(113)),
             ("FLOAT.exponentBits", "NaNp113x15", int(15)),
-            ("FLOAT.sign", "NaNp113x15", boolean(false)),
             ("FLOAT.isNaN", "NaNp113x15", boolean(true)),
             ("FLOAT.sign", "-1e-30p11x5", boolean(true)),
             ("FLOAT.precision", "1.0p2x2", int(2)),
@@ -6394,6 +6284,31 @@ mod tests {
         // The sign of a zero token of a format the evaluator reads from the token alone is that
         // of the zero it names.
         assert_written_sign("FLOAT.sign", &[float_term("0e0p2x2")], boolean(false));
+        // The sign of the NaN of such a format is the point nan-literal-identity: a default-mode
+        // scope takes `one-positive-nan` and records it, and work in no scope withholds.
+        {
+            use crate::open_point::{
+                ONE_POSITIVE_NAN, OpenPoint, ParameterReading, ReadingMode, ReadingScope,
+            };
+            const POINT: OpenPoint = OpenPoint::FLOAT_NAN_LITERAL_IDENTITY;
+            let nan = [float_term("NaNp113x15")];
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            assert_eq!(evaluate_hook("FLOAT.sign", &nan), Ok(Ok(boolean(false))));
+            assert_eq!(
+                scope.readings(),
+                [ParameterReading::of(POINT, ONE_POSITIVE_NAN)]
+            );
+            drop(scope);
+            assert!(matches!(
+                evaluate_hook("FLOAT.sign", &nan),
+                Ok(Ok(BuiltinResult::Unsupported(
+                    UnsupportedHookReason::Unspecified {
+                        point: Some(POINT),
+                        ..
+                    }
+                )))
+            ));
+        }
         assert_eq!(
             evaluate_hook("FLOAT.precision", &[float_term("1.0p99999999999x8")]),
             Ok(Ok(BuiltinResult::Value(int_term(BigInt::from(
@@ -6978,9 +6893,6 @@ mod tests {
                         "{}: {result:?}",
                         case(hook, &arguments)
                     ),
-                    crate::open_point::ReadingMode::Explore(_) => {
-                        unreachable!("not among the modes tried")
-                    }
                 }
             }
         }
@@ -7912,10 +7824,12 @@ mod tests {
             chosen_value("FLOAT.div", &mixed, HookOutcome::Value(&mixed_value), false).unwrap();
         assert_eq!(destination.class, ChosenClass::FloatDestination);
         assert!(destination.withheld_in_proof);
-        let nan = [float_term("NaN")];
-        let sign = chosen_value("FLOAT.sign", &nan, HookOutcome::Unknown, false).unwrap();
-        assert_eq!(sign.class, ChosenClass::NanSign);
-        assert!(sign.withheld_in_proof);
+        // `signFloat` of a NaN is no class: its sign is the decided registry point
+        // nan-literal-identity, read in the evaluator (`float::float_sign`).
+        assert_eq!(
+            chosen_value("FLOAT.sign", &[float_term("NaN")], HookOutcome::Unknown, false),
+            None
+        );
         let letter = [Term::int(255), Term::int(16)];
         let letter_value = evaluator_value("STRING.base2string", &letter);
         assert!(
@@ -7958,7 +7872,6 @@ mod tests {
                 ChosenClass::Order,
                 ChosenClass::Item,
                 ChosenClass::FloatDestination,
-                ChosenClass::NanSign,
                 ChosenClass::LetterCase,
                 ChosenClass::SignedZero,
                 ChosenClass::FreshName,
@@ -7972,7 +7885,6 @@ mod tests {
                 "order",
                 "item",
                 "float-destination",
-                "nan-sign",
                 "letter-case",
                 "signed-zero",
                 "fresh-name",
