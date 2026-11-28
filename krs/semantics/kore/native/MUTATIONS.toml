@@ -1656,6 +1656,22 @@ misunderstanding = "kk:t448-replaceat-empty-off-range's reading description is t
   replace = '''rule [t448-replaceat-empty-rest]: replAtDom(L, I, N, D, _) => h2Bytes(D)'''
 
 [[mutation]]
+id = "t790-by-kywd-taken"
+misunderstanding = "kk:t790-hook-constant-recognition's reading by-kywd is taken: a hook recognises BYTES' LE, BE, Signed and Unsigned by the symbol's symbol'Kywd' attribute alone, so a symbol whose id names one constant and whose symbol'Kywd' another (or none) is the constant symbol'Kywd' names (or a value outside BYTES' constants, KK-WAVE0-S2-BYTES-ENUM); the registry's decided default is rest (kcore/open-points.toml hook-constant-recognition): where the two marks part the application has no stated value. The edit is at the labelled rule t790-marks-part-rest (kore.k BYTESSLICE, constMark). native/controls/c796-kd790-t790-endian-swapped (BE's and LE's keywords exchanged: c(<02 01>), KK-WAVE0-S2-BYTES-END), c797-kd790-t790-sign-swapped (Signed's and Unsigned's keywords exchanged: {c(65534)}), c798-kd790-t790-id-renamed (LE's id renamed: KK-WAVE0-S2-BYTES-END) and c799-kd790-t790-kywd-renamed (LE's keyword renamed: KK-WAVE0-S2-BYTES-ENUM) kill it: under rest c796, c798 and c799 end at the residual application and c797 at KK-WAVE0-S2-BYTES-END"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t790-marks-part-rest]: constMark(K, N) => hEnumParted'''
+  replace = '''rule [t790-marks-part-rest]: constMark(K, N) => hEnum(K)'''
+
+[[mutation]]
+id = "t790-by-id-taken"
+misunderstanding = "kk:t790-hook-constant-recognition's reading by-id is taken: a hook recognises BYTES' LE, BE, Signed and Unsigned by the symbol's KORE id alone (Lbl followed by the constant's symbol(_) argument), so a symbol whose symbol'Kywd' names one constant and whose id another (or none) is the constant the id names (or a value outside BYTES' constants, KK-WAVE0-S2-BYTES-ENUM); the registry's decided default is rest (kcore/open-points.toml hook-constant-recognition): where the two marks part the application has no stated value. The edit is at the labelled rule t790-marks-part-rest (kore.k BYTESSLICE, constMark). native/controls/c796-kd790-t790-endian-swapped (c(<01 02>), KK-WAVE0-S2-BYTES-END), c797-kd790-t790-sign-swapped ({c(-2)}), c798-kd790-t790-id-renamed (KK-WAVE0-S2-BYTES-ENUM) and c799-kd790-t790-kywd-renamed (KK-WAVE0-S2-BYTES-END) kill it: under rest c796, c798 and c799 end at the residual application and c797 at KK-WAVE0-S2-BYTES-END"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t790-marks-part-rest]: constMark(K, N) => hEnumParted'''
+  replace = '''rule [t790-marks-part-rest]: constMark(K, N) => hEnum(N)'''
+
+[[mutation]]
 id = "t447-rest-taken"
 misunderstanding = "kk:t447-replaceat-memset-negative-start's point (replaceAt or memset at a negative index whose end is a valid index) is read by rest, one value or none, so the run is not run to one end there (KK-WAVE0-S2-BYTES-NEG-START); the registry's decided default is no-value (kcore/open-points.toml bytes-negative-start). The edits are at the labelled rules t447-replaceat-negative-start and t447-memset-negative-start, one point (kore.k BYTESSLICE). native/controls/c305-bytesslice-t447-replaceat-negative-start kills it: {} under the default; the ticket under rest"
   [[mutation.edit]]

@@ -202,6 +202,18 @@ parameter = "replaceat-empty-off-range"
 reading = "kk:t448-replaceat-empty-off-range#rest"
 labels = ["KORE-NATIVE.t448-replaceat-empty-rest"]
 
+# KD790, constMark: an Endianness or Signedness constant of BYTES.int2bytes or BYTES.bytes2int whose
+# id and symbol'Kywd' name different constants, or one a constant and the other none, decided rest,
+# the application staying a residual; where both marks name one constant, that constant.
+# Alternatives: by-kywd, t790-by-kywd-taken; by-id, t790-by-id-taken. Controls:
+# c796-kd790-t790-endian-swapped, c797-kd790-t790-sign-swapped, c798-kd790-t790-id-renamed and
+# c799-kd790-t790-kywd-renamed, each killing both.
+[[default]]
+entry = "kk:t790-hook-constant-recognition"
+parameter = "hook-constant-recognition"
+reading = "kk:t790-hook-constant-recognition#rest"
+labels = ["KORE-NATIVE.t790-marks-part-rest"]
+
 # t179: alternative rest, t179-rest-taken (c304).
 [[default]]
 entry = "kk:t179-memset-bounds"
