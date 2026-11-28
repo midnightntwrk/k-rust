@@ -5,7 +5,8 @@
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), plain sorts E and
 #   G with LE, BE and Us declared with the symbol attributes of K's LE, BE and Unsigned (domains.md:2044,
-#   2054); i2b, b2i and mset declared with the hooks BYTES.int2bytes, bytes2int and memset at the sorts
+#   2054), their KORE ids the ones kompile writes for those constants (LbllittleEndianBytes,
+#   LblbigEndianBytes, LblunsignedBytes); i2b, b2i and mset declared with the hooks BYTES.int2bytes, bytes2int and memset at the sorts
 #   K's text states them at, mset function{}() and no total{}(); the one-value axioms of go, every c-term,
 #   LE, BE and Us; go and c apart; and the one rewrite axiom go => c(b2i(mset(i2b(3, 0, LE), 1, 2, -1),
 #   BE, Us)). The run starts at go.

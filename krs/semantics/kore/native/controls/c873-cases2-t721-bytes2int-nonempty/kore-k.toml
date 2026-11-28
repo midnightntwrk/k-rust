@@ -6,7 +6,9 @@
 #   The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), plain sorts E and
 #   G; constants LE, BE at E and Sg, Us at G, declared with symbol'Kywd'{}("littleEndianBytes"),
 #   ("bigEndianBytes"), ("signedBytes"), ("unsignedBytes"), the attributes K's text gives LE, BE, Signed
-#   and Unsigned (domains.md:2044, 2054); i2b declared with hook{}("BYTES.int2bytes") at (N, N, E) : B
+#   and Unsigned (domains.md:2044, 2054), each constant's KORE id the one kompile writes for the
+#   production its attribute names (LbllittleEndianBytes, LblbigEndianBytes, LblsignedBytes,
+#   LblunsignedBytes); i2b declared with hook{}("BYTES.int2bytes") at (N, N, E) : B
 #   and b2i with hook{}("BYTES.bytes2int") at (B, E, G) : N, both function and total (domains.md:2082,
 #   2083); the one-value axioms of go, of every c-term and of the four constants; the apart axiom
 #   \not(\and(go, c(X0, .., X15))); and the rewrite axiom go => c(..) of sixteen applications of b2i, the
