@@ -356,7 +356,7 @@ endmodule []
 /// spelled outside the theory's normal form (`c(e(), e())` for `e()`; a8 ruling 2026-11-28,
 /// ticket krust-constructor-attribute-sites). The controls c171 and c173.
 #[test]
-fn a_start_holding_a_unit_constructor_stays_undecided_without_rewrite_axioms() {
+fn a_start_holding_a_unit_constructor_answers_no_finals() {
     for control in [
         "native/controls/c171-nomodel-t396-unit-near-miss/kore-k.toml",
         "native/controls/c173-nomodel-unit-c-unvalued/kore-k.toml",
