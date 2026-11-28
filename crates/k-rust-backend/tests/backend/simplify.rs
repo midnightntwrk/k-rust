@@ -907,26 +907,31 @@ fn unimplemented_partial_hook_on_constructor_like_arguments_stays_unevaluated() 
     );
 }
 
-/// A `total` hook whose value the definition does not give on its arguments, such as
-/// `substrString` outside its valid indices, is not an unsupported hook: the application denotes
-/// that value and stays as it is, with a diagnostic, and a context that does not depend on the
-/// value still simplifies (`false andBool _` is `false`).
+/// A `total` hook whose value the definition does not give on its arguments, such as `chrChar`
+/// of a surrogate code point (which K's string syntax writes and KORE's string literals cannot),
+/// is not an unsupported hook: the application denotes that value and stays as it is, with a
+/// diagnostic, and a context that does not depend on the value still simplifies (`false andBool
+/// _` is `false`).
+///
+/// (Moved: the source was `substrString("hello", 3, 1)`, now the open point
+/// substr-start-after-end, whose remaining readings all give a value at a `total` symbol, so it
+/// is left unevaluated by design and warned of no more.)
 #[test]
 fn an_unspecified_hook_value_stays_unevaluated_without_an_error() {
     let definition = definition(
         r#"
             hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
             hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
-            hooked-symbol substr{}(SortString{}, SortInt{}, SortInt{}) : SortString{}
-                [function{}(), total{}(), hook{}("STRING.substr")]
+            hooked-symbol chr{}(SortInt{}) : SortString{}
+                [function{}(), total{}(), hook{}("STRING.chr")]
             hooked-symbol eqString{}(SortString{}, SortString{}) : SortBool{}
                 [function{}(), total{}(), hook{}("STRING.eq")]
             hooked-symbol andBool{}(SortBool{}, SortBool{}) : SortBool{}
                 [function{}(), total{}(), hook{}("BOOL.and")]
             "#,
     );
-    let unspecified =
-        r#"substr{}(\dv{SortString{}}("hello"), \dv{SortInt{}}("3"), \dv{SortInt{}}("1"))"#;
+    // U+D800, the first surrogate code point.
+    let unspecified = r#"chr{}(\dv{SortInt{}}("55296"))"#;
     let input = term(&definition, unspecified);
 
     let (result, diagnostics) =
@@ -942,7 +947,7 @@ fn an_unspecified_hook_value_stays_unevaluated_without_an_error() {
             [BackendDiagnostic::UnsupportedHookUnevaluated {
                 hook,
                 reason: UnsupportedHookReason::Unspecified { .. },
-            }] if hook == "STRING.substr"
+            }] if hook == "STRING.chr"
         ),
         "{diagnostics:?}"
     );
@@ -1099,10 +1104,23 @@ fn a_definition_equation_gives_an_unspecified_hook_application_its_value() {
 /// Where the definition's equations give an `Unspecified` application no value by evaluation,
 /// because evaluating the equation needs the value of the same application again (`domains.md`'s
 /// `countAllOccurrences(S, "") = 1 +Int countAllOccurrences(S, "")`), the application stays
-/// unevaluated with the diagnostic, as where the definition has no equation, instead of recurring
-/// until the stack runs out. A needle the hook counts is counted without the equations.
+/// unevaluated, as where the definition has no equation, instead of recurring until the stack
+/// runs out. A needle the hook counts is counted without the equations.
+///
+/// (Moved: the application was warned of with an `Unspecified` diagnostic. The empty needle is
+/// now the open point count-empty-needle, whose outcome is defined wherever the arguments are, a
+/// value left open by design, which is warned of nowhere (385c38172d); no diagnostic is the
+/// outcome without the equation too.)
 #[test]
 fn an_unspecified_application_whose_equation_needs_its_own_value_stays_unevaluated() {
+    let bare = definition(
+        r#"
+            hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
+            hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+            hooked-symbol count{}(SortString{}, SortString{}) : SortInt{}
+                [function{}(), total{}(), hook{}("STRING.countAllOccurrences")]
+        "#,
+    );
     let definition = definition(
         r#"
             hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
@@ -1132,21 +1150,17 @@ fn an_unspecified_application_whose_equation_needs_its_own_value_stays_unevaluat
         let (result, diagnostics) =
             diagnostic::collect(|| simplify(&definition, &input, SimplificationOptions::default()));
         assert_eq!(result.expect("no error").term, input);
-        assert!(
-            !diagnostics.is_empty()
-                && diagnostics.iter().all(|diagnostic| matches!(
-                    diagnostic,
-                    BackendDiagnostic::UnsupportedHookUnevaluated {
-                        hook,
-                        reason: UnsupportedHookReason::Unspecified { .. },
-                    } if hook == "STRING.countAllOccurrences"
-                )),
-            "{diagnostics:?}"
-        );
+        assert!(diagnostics.is_empty(), "{diagnostics:?}");
     };
 
     unevaluated(empty);
     unevaluated(&format!(r#"plusInt{{}}(\dv{{SortInt{{}}}}("2"), {empty})"#));
+    // Without the equation: the same unevaluated application, and no diagnostic either.
+    let input = term(&bare, empty);
+    let (result, diagnostics) =
+        diagnostic::collect(|| simplify(&bare, &input, SimplificationOptions::default()));
+    assert_eq!(result.expect("no error").term, input);
+    assert!(diagnostics.is_empty(), "{diagnostics:?}");
     let counted = term(
         &definition,
         r#"count{}(\dv{SortString{}}("abab"), \dv{SortString{}}("ab"))"#,
