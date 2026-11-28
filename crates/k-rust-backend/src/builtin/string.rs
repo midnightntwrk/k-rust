@@ -1372,7 +1372,6 @@ mod tests {
         };
         for (haystack, needle, occurrences, replaced) in [
             ("abab", "ab", 2, "xx"),
-            ("aaa", "aa", 1, "xa"),
             ("a🦀é🦀", "🦀", 2, "axéx"),
             ("abc", "d", 0, "abc"),
             ("", "a", 0, ""),
@@ -1388,6 +1387,20 @@ mod tests {
                 "replaceAll({haystack:?}, {needle:?}, \"x\")"
             );
         }
+        // Overlapping occurrences: the count is string-count-overlapping-occurrences' point
+        // (every index 2, from the left 1), which work outside a reading scope withholds;
+        // `replaceAll` reads nothing of it.
+        assert!(
+            matches!(
+                count(string_term("aaa"), "aa"),
+                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified { .. })
+            ),
+            "countAllOccurrences(\"aaa\", \"aa\")"
+        );
+        assert_eq!(
+            replace_all(string_term("aaa"), "aa", "x"),
+            BuiltinResult::Value(string_term("xa"))
+        );
         let symbolic = Term::variable(crate::term::Variable::new(
             "S",
             Sort::builtin(BuiltinSort::String),

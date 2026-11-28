@@ -2741,7 +2741,7 @@ pub const PARAMETERS: &[Parameter] = &[
                     outcome: "0 and 10 at two writings of one map (recorded defect)",
                     relation: Some("departs"),
                     evidence: Some(
-                        "krs/semantics/kore/texts/t716-rangemap-choice-which-key/entry.toml:74",
+                        "krs/semantics/kore/texts/t716-rangemap-choice-which-key/entry.toml:77",
                     ),
                     mutant: Some("writing-dependent-key"),
                 },
@@ -2756,8 +2756,6 @@ pub const PARAMETERS: &[Parameter] = &[
         name: "rangemap-update-improper-range",
         entry: "kk:t717-rangemap-update-improper-range",
         point: Some("update-improper-range"),
-        // The entry's three readings, once KRS's co-landing edit names this point in their
-        // `points` (rel25).
         readings: &["update-unchanged", "update-no-value", "rest"],
         kind: RowKind::Choice,
         choice: Choice::Default("update-no-value"),
@@ -2766,9 +2764,9 @@ pub const PARAMETERS: &[Parameter] = &[
         name: "rangemap-remove-improper-range",
         entry: "kk:t717-rangemap-update-improper-range",
         point: Some("remove-improper-range"),
-        // No reading of the entry answers this point: the row departs to `rest`, the decision's
-        // reserved outcome.
-        readings: &[],
+        // The two departing columns' outcomes; the row departs from both to `rest`, the
+        // decision's reserved outcome.
+        readings: &["remove-unchanged", "remove-no-value"],
         kind: RowKind::Departure {
             columns: &[
                 Column {
@@ -2785,7 +2783,7 @@ pub const PARAMETERS: &[Parameter] = &[
                     outcome: "no value at both removals (delete abort)",
                     relation: Some("departs"),
                     evidence: Some(
-                        "krs/semantics/kore/texts/t717-rangemap-update-improper-range/entry.toml:90",
+                        "krs/semantics/kore/texts/t717-rangemap-update-improper-range/entry.toml:112",
                     ),
                     mutant: Some("remove-no-value"),
                 },

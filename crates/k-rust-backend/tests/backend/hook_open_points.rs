@@ -515,21 +515,35 @@ fn range_map_choice_reads_its_rows() {
     let point = OpenPoint::RANGEMAP_CHOICE_WHICH_KEY;
     let low = range_element(0, 1, 1);
     let high = range_element(10, 11, 2);
+    // Every reading gives the application a value (a key `M` binds), so the step applies in
+    // both modes; a strict run stops when it simplifies the step's result.
     for (map, least) in [
         (range_element(0, 2, 1), 0),
         (range_concat(&low, &high), 0),
         (range_concat(&high, &low), 0),
     ] {
-        assert_reads_with_beside(
-            "",
-            "doneK",
-            &format!("rangeChoice{{}}({map})"),
-            point,
-            vec![
-                (OpenPoint::RANGEMAP_CHOICE_KEY_OR_RANGE.parameter, "choice-key"),
-                (point.parameter, "least-first"),
-            ],
-            Pick::Value(item(least)),
+        let application = format!("rangeChoice{{}}({map})");
+        let definition = definition(&go("go{}()", "doneK", &application));
+        let end = format!(
+            "{:?}",
+            internal_term(&definition, &format!("doneK{{}}({})", item(least)))
+        );
+        assert_eq!(
+            leaves(&execution(&definition, "go{}()", ReadingMode::Default)),
+            [(
+                end,
+                vec![
+                    (OpenPoint::RANGEMAP_CHOICE_KEY_OR_RANGE.parameter, "choice-key"),
+                    (point.parameter, "least-first"),
+                ],
+                None
+            )],
+            "{application}: default"
+        );
+        let strict = strict_leaves(&execution(&definition, "go{}()", ReadingMode::Strict));
+        assert!(
+            strict.len() == 1 && strict[0].1.is_empty() && strict[0].2 == Some(point),
+            "{application}: strict: {strict:?}"
         );
     }
 }
