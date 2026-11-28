@@ -13,7 +13,30 @@ import test from 'node:test'
 // named import of it is not detected by every runtime.
 import binding from '../dist/index.js'
 
-const { KoreDefinition, addHasDomainValues, wrapRewriteSides } = binding
+const { FREE_CONSTRUCTOR_HYPOTHESIS, KoreDefinition, addHasDomainValues, markFreeConstructors, wrapRewriteSides } =
+  binding
+
+test('marking free constructors changes exactly the reported declarations and names its hypothesis', () => {
+  const input = addHasDomainValues(wrapRewriteSides(text).text).text
+  const marked = markFreeConstructors(input)
+  assert.ok(marked.applied.length > 0)
+  assert.equal(marked.hypothesis, FREE_CONSTRUCTOR_HYPOTHESIS)
+  const expected = KoreDefinition.parse(input).toJson()
+  for (const mark of marked.applied) {
+    assert.equal(mark.hypothesis, FREE_CONSTRUCTOR_HYPOTHESIS)
+    const module = expected.definition.modules.find((module) => module.name === mark.module)
+    assert.ok(module)
+    const sentence = module.sentences[mark.sentence]
+    assert.ok(sentence.tag === 'Symbol' && sentence.name === mark.symbol)
+    sentence.attributes.push({ tag: 'App', name: 'constructor', sorts: [], args: [] })
+  }
+  assert.deepEqual(KoreDefinition.parse(marked.text).toJson(), expected)
+
+  const again = markFreeConstructors(marked.text)
+  assert.deepEqual(again.applied, [])
+  assert.equal(again.hypothesis, null)
+  assert.deepEqual(KoreDefinition.parse(again.text).toJson(), expected)
+})
 
 const text = fs.readFileSync(
   path.join(
