@@ -29,8 +29,11 @@
 #   So go steps to c(7, -12, 255, 5, 35), a c-term, which no rule rewrites: the end is that one final
 #   (kk:t06-final-configuration).
 #   What this control tells. A String2Base that read upper-case letters as no digits, or read the
-#   leading 0 of "0101" as off the radix's digits, would answer a ticket; one that read the sign of
-#   "+007" as no part of INT's syntax would too.
+#   leading 0 of "0101" as off the radix's digits, would give that argument no value (t466 (8)(a)'s
+#   kind), and one that read the sign of "+007" as no part of INT's syntax would give s2i("+007") none
+#   (t466 (5)'s kind): the c-term would then denote nothing, the rule would apply at go and give it no
+#   successor (kk:t03-applied-rule-blocks, decided applied-blocks), and the end would be {}, as at
+#   c775-strslice-t466-string2base-off-digits and c772-strslice-t466-string2int-off-syntax.
 
 [inputs]
 DEF = { "$file" = "c276-strslice-conv-values.kore" }

@@ -18,14 +18,15 @@
 #     and 15, the letter f, and at radix 11 the digit of 10 is the first letter, a (1827-1828). Their
 #     case is t466 (4)'s one open point, base2string-letter-case, which KCore's registry row of that
 #     name decides, lowercase (kcore/open-points.toml): every letter Base2String writes is lower case, at
-#     every application. No leading zero is written: t466 (9) names no point there, the padded numeral
-#     a probe, the plain numeral the owner's (a8, 2026-11-28).
+#     every application (kore.k's rule t466-base2string-lowercase over the host's Base2String, which
+#     writes lower case). Leading zeros are no point (t466 (9)): the numeral is the host's, and the
+#     padded numeral a probe.
 #   - b2s(-5, 2) = "-101". t466 (7), settled on the reach premise (1820-1823's sign sentence carried
 #     into the radix paragraph, 1825-1831): the sign - followed by the numeral of 5 in radix 2.
 #   - b2s(0, 2) = "0": the numeral of 0 is one digit, 0.
 #   - i2s(-12) = "-12" and i2s(0) = "0". Int2String is total (1835), its string in INT's syntax with a
 #     sign only where the integer is negative (1820-1823), its digits writing the magnitude in base
-#     ten, with no leading zero (t466 (9), as above).
+#     ten; t466 names no point inside it ((9), as above), and kore.k answers the host's Int2String.
 #   So go steps to c("ff", "a", "-101", "0", "-12", "0"), a c-term no rule rewrites, and the end is that
 #   one final (kk:t06-final-configuration).
 #   What this control tells. Under t466's reading uppercase (the mutant

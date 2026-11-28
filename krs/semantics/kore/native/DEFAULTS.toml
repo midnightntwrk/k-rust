@@ -358,7 +358,8 @@ reading = "kk:t183-substr-negative-start#characters-in-range"
 labels = ["KORE-NATIVE.t183-substr-negative-start"]
 
 # STRSLICE (KDSTR5): the letters Base2String writes at a radix above 10 are lower case, at every
-# application (kore.k section 11, radixLetters, the one digit table of numeral). Alternative:
+# application (kore.k section 11, b2sCase, which both of Base2String's value rules read over the
+# host's numeral; krust's host writes lower case, KDSTR6, so the decided case is its result). Alternative:
 # uppercase, t466-base2string-letter-case-uppercase-taken (c770-strslice-t466-base2string-values).
 [[default]]
 entry = "kk:t466-string-int-conversions-off-syntax"

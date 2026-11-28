@@ -411,8 +411,8 @@ prose = "Two hypotheses in $READINGS of one open point: an assignment holds at m
 # that reads the string (a match, ==K, a requires). An Int value standing in an end is a value
 # (kk:t405-hook-attribute [ruling] (D): "03" and "3" write one integer), written in the end writer's
 # canonical form (intDv) and compared after canonicalization; so no end holding one is open at t466.
-# (Since STRCONV-EVIDENCE t466 (9) names no point, and since KDSTR5 kore.k writes the plain numeral
-# where a program applies either conversion: c277, c770.)
+# (Since STRCONV-EVIDENCE t466 (9) names no point, and since KDSTR6 kore.k answers the host's
+# Int2String and Base2String where a program applies either conversion: c277, c770.)
 #
 # An open point of its own, no ticket (a8, 2026-11-27): whether a \dv whose text has leading zeros,
 # written in a definition or in a request (start), is accepted, and denotes the integer its digits
@@ -483,8 +483,8 @@ prose = "chrChar at a surrogate's number (U+D800 to U+DFFF), kk:t712-chrchar-sur
 # -BASE2STRING-NEG, -STRING2BASE-RADIX, -STRING2BASE-SIGN and -STRING2BASE-DIGITS are retired. Every
 # point they named is decided: kk:t173-string2base-sign is settled, kk:t466-string-int-conversions-
 # off-syntax settles each point in its text column but base2string-letter-case, which KCore's row of
-# that name decides (lowercase), and t466 (9) names no point (the plain numeral). kore.k section 11,
-# STRSLICE, computes each by a labelled rule (HOOK-PLAN 6.1 (c), KDSTR5).
+# that name decides (lowercase), and t466 (9) names no point (the host's numeral, KDSTR6). kore.k
+# section 11, STRSLICE, computes each by a labelled rule (HOOK-PLAN 6.1 (c), KDSTR5).
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-MINT-WIDTH"

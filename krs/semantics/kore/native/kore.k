@@ -6459,20 +6459,21 @@ module KORE-NATIVE
   //     domain the value is the host's String2Base at the digits alone (t466 (3): String2Base("ff",
   //     16) = String2Base("FF", 16) = 255), negated after - (t173 (2): String2Base("-10", 2) = -2;
   //     rule t173-string2base-sign-signed), so the host never reads a sign.
-  //   - Int2String(I) and Base2String(I, N) write kore.k's own numeral (numeral), computed in K, as
-  //     HOOK-PLAN 6.2 (a) admits where the entry shows a convention question inside the value: the
-  //     letter case (t466 (4)) and the leading zeros ((9)), neither of which is left to the host. The
-  //     numeral is the digits of I in radix N, most significant first, with no leading zero, and "0"
-  //     at 0: t466 (9) names no point there (no sentence reads either way; the padded numeral is a
-  //     probe), and the plain numeral is the owner's (a8, 2026-11-28, STRCONV-EVIDENCE). Its letters
-  //     are lower case, the registry row base2string-letter-case (rule t466-base2string-lowercase:
-  //     radixLetters, one table for every application, so the consistency clause of 1829-1831 holds;
-  //     uppercase is the reading mutant). Base2String outside 2 to 36 no value, t466 (6), the same
-  //     radix sentence (rule t466-base2string-radix-no-value); at I < 0 the sign - before the numeral
-  //     of -I, t466 (7) on the reach premise (rule t466-base2string-negative-signed). Int2String is
-  //     the numeral at radix 10, which writes no letter, with a sign only where I is negative
-  //     (1820-1823). (intDv, kore.k's one spelling of an Int value in a pattern, is the end writer's,
-  //     and no value of this hook.)
+  //   - Int2String(I) is the host's Int2String at every integer: it is total (1835), and t466 names
+  //     no point inside it, (9) the leading zeros included (no sentence reads either way; the padded
+  //     numeral is a probe), so kore.k has nothing of its own to decide there (HOOK-PLAN rule 2).
+  //   - Base2String(I, N) outside 2 to 36 no value, t466 (6), the same radix sentence (rule
+  //     t466-base2string-radix-no-value); at I < 0 the sign - before the numeral of -I, t466 (7) on the
+  //     reach premise (rule t466-base2string-negative-signed), so the host is asked only at I >= 0 and
+  //     a radix in 2 to 36. There the value is the host's Base2String(I, N) in the letter case the
+  //     registry row base2string-letter-case decides, lowercase (rule t466-base2string-lowercase,
+  //     b2sCase, which both rules read, so the case is one choice for every application, as the
+  //     consistency clause of 1829-1831 asks; uppercase is the reading mutant). The decision is the
+  //     row's; the host is the means: krust's Base2String writes lower-case letters (krust krun of a
+  //     scratch definition, KDSTR6: Base2String(255, 16) = "ff", Base2String(10, 11) = "a"), so the
+  //     decided case is its result unchanged, and c770 holds that. Leading zeros are no point ((9)).
+  //     (intDv, kore.k's one spelling of an Int value in a pattern, is the end writer's, and no value
+  //     of this hook.)
   syntax HDom ::= string2IntDom(List)               [function, total, symbol(string2IntDom)]
                 | string2IntBy(IntLit)              [function, total, symbol(string2IntBy)]
                 | int2StringDom(List)               [function, total, symbol(int2StringDom)]
@@ -6484,27 +6485,19 @@ module KORE-NATIVE
                 | allRadix(String, Int)     [function, total, symbol(allRadix)]
   syntax Int ::= digitOf(String)            [function, total, symbol(digitOf)]       // one character's digit value, either case; -1 where none
                | radixSign(String)          [function, total, symbol(radixSign)]     // a sign character's: -1 at -, 1 else
-  syntax String ::= numeral(Int, Int)            [function, total, symbol(numeral)]       // I >= 0 in radix N
-                  | numeralBy(Int, Int, String)  [function, total, symbol(numeralBy)]     // and the digit table
-                  | radixLetters()               [function, total, symbol(radixLetters)]  // the digits 0 to 35, the letters' case decided
+  syntax String ::= b2sCase(String)              [function, total, symbol(b2sCase)]       // the host's numeral in the decided letter case
   rule string2IntDom(ListItem(hStr(S))) => string2IntBy(intLit(S))
   rule string2IntDom(_) => h2In [owise]
   rule string2IntBy(intVal(I)) => h2Val(I)
   rule [t466-string2int-off-syntax-no-value]: string2IntBy(noIntLit) => h2None
   rule int2StringDom(_) => h2In
-  rule h2Value(h2In, "STRING.int2string", ListItem(hInt(I))) => hStr(numeral(I, 10)) requires I >=Int 0
-  rule h2Value(h2In, "STRING.int2string", ListItem(hInt(I))) => hStr("-" +String numeral(0 -Int I, 10)) requires I <Int 0
+  rule h2Value(h2In, "STRING.int2string", ListItem(hInt(I))) => hStr(Int2String(I))
   rule radixIn(N) => N >=Int 2 andBool N <=Int 36
   rule [t466-base2string-radix-no-value]: base2StringDom(ListItem(hInt(_)) ListItem(hInt(N))) => h2None requires notBool radixIn(N)
   rule base2StringDom(_) => h2In [owise]
-  rule h2Value(h2In, "STRING.base2string", ListItem(hInt(I)) ListItem(hInt(N))) => hStr(numeral(I, N)) requires I >=Int 0
-  rule [t466-base2string-negative-signed]: h2Value(h2In, "STRING.base2string", ListItem(hInt(I)) ListItem(hInt(N))) => hStr("-" +String numeral(0 -Int I, N)) requires I <Int 0
-  rule numeral(I, N) => numeralBy(I, N, radixLetters())
-  rule [t466-base2string-lowercase]: radixLetters() => "0123456789abcdefghijklmnopqrstuvwxyz"
-  rule numeralBy(I, N, D) => substrString(D, I, I +Int 1) requires I >=Int 0 andBool I <Int N andBool radixIn(N)
-  rule numeralBy(I, N, D) => numeralBy(I /Int N, N, D) +String substrString(D, I %Int N, (I %Int N) +Int 1)
-    requires I >=Int N andBool radixIn(N)
-  rule numeralBy(I, N, _) => "" requires I <Int 0 orBool notBool radixIn(N)
+  rule h2Value(h2In, "STRING.base2string", ListItem(hInt(I)) ListItem(hInt(N))) => hStr(b2sCase(Base2String(I, N))) requires I >=Int 0
+  rule [t466-base2string-negative-signed]: h2Value(h2In, "STRING.base2string", ListItem(hInt(I)) ListItem(hInt(N))) => hStr("-" +String b2sCase(Base2String(0 -Int I, N))) requires I <Int 0
+  rule [t466-base2string-lowercase]: b2sCase(S) => S
   rule [t173-string2base-radix-no-value]: string2BaseDom(ListItem(hStr(_)) ListItem(hInt(N))) => h2None requires notBool radixIn(N)
   rule string2BaseDom(ListItem(hStr(S)) ListItem(hInt(N))) => string2BaseBy(radixSign(substrString(S, 0, 1)), suffixFrom(S, 1), N) requires radixIn(N) andBool hasSign(S)
   rule string2BaseDom(ListItem(hStr(S)) ListItem(hInt(N))) => string2BaseBy(0, S, N) requires radixIn(N) andBool notBool hasSign(S)
