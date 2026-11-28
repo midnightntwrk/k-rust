@@ -1,0 +1,18 @@
+[]
+module C903-CASES3-T105-SYMBOLIC-RULE
+  sort SortS{} []
+  symbol Lbla{}(SortS{}) : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblc{}(SortS{}) : SortS{} []
+  // every a-term, b and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}(K0:SortS{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortS{}))) []
+  // no element is both an a-term and b, an a-term and a c-term, or a c-term and b
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(X0:SortS{}), Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(X0:SortS{}), Lblc{}(Y0:SortS{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortS{}), Lblb{}())) []
+  // a(X) => X with symbolic, c(X) => X with concrete, both at a ground start
+  axiom{} \rewrites{SortS{}} (Lbla{}(X:SortS{}), X:SortS{}) [symbolic{}()]
+  axiom{} \rewrites{SortS{}} (Lblc{}(X:SortS{}), X:SortS{}) [concrete{}()]
+endmodule []
