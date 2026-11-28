@@ -1379,3 +1379,34 @@ In 005–006 the two matches share one character. The equations consume the firs
 Each transcript line begins with the case number and the `krun` exit status. Case 008 produced only stderr on LLVM. Paths to the install and temporary files have been scrubbed. [LLVM stdout](evidence-probe17-cases.llvm.out) · [LLVM stderr](evidence-probe17-cases.llvm.err) · [Haskell stdout](evidence-probe17-cases.haskell.out) · [Haskell stderr](evidence-probe17-cases.haskell.err)
 
 To reproduce, use the guarded `kompile` and `krun` invocations in PROBE16 above with `evidence-probe17-cases.k`, modules `EVIDENCE-PROBE17-CASES` and `EVIDENCE-PROBE17-CASES-SYNTAX`, and cases 1 through 9 on each backend. Continue after a nonzero `krun` exit to collect the later cases.
+
+## PROBE18 · BYTES constants: which mark a backend recognises
+
+On K 7.1.337 (`4a46d12314`), Haskell's `kore-exec` recognises the four BYTES constants by the string in their `symbol'Kywd'` attribute. The LLVM interpreter recognises them by their KORE symbol id.
+The `go` rule returns three `Bytes2Int` results and one `Int2Bytes` result, so a swap of byte order and a swap of signedness have distinct effects. [K fixture](evidence-probe18-cases.k)
+
+In declaration order (BE, LE, Signed, Unsigned), the original keyword strings are `bigEndianBytes`, `littleEndianBytes`, `signedBytes`, and `unsignedBytes`. Each original id is `Lbl` followed by its keyword.
+The renames use `zzEndA`, `zzEndB`, `zzSgnA`, and `zzSgnB`, with the same `Lbl` prefix for ids.
+The full variant definitions were omitted because their `Source` attributes carry machine paths. The binding output records their only differences from the corresponding backend original, listing each constant's sort, id and keyword in declaration order. [Binding inspector](evidence-probe18-cases.inspect.ts) · [Binding output](evidence-probe18-cases.binding.out)
+
+The three observed `res` tuples are **original** `(513, -257, 65534, "\x02\x01")`, **endian** `(513, -257, 65534, "\x01\x02")`, and **signedness** `(513, 65279, -2, "\x02\x01")`.
+For the first three rows, the two Haskell transcripts are runs on Haskell-compiled and LLVM-compiled definitions, respectively. Both interpreters used the LLVM-compiled definitions for the four swaps.
+
+| Variant | Change | Haskell (`kore-exec`) | LLVM interpreter |
+|---|---|---|---|
+| `orig`, `ll-orig` | Original declarations | [original](evidence-probe18-hs-orig.out) · [original on ll-orig](evidence-probe18-hsll-orig.out) | [original](evidence-probe18-ll-orig.out) |
+| `ids`, `ll-ids` | Rename all four ids | [original](evidence-probe18-hs-ids.out) · [original on ll-ids](evidence-probe18-hsll-ids.out) | [abort, no tag for `LblbigEndianBytes{}`](evidence-probe18-r-ids.err) |
+| `kywd`, `ll-kywd` | Rename all four keywords | [abort, concrete `BYTES.int2bytes` failed to reduce](evidence-probe18-hs-kywd.err) · [same abort on ll-kywd](evidence-probe18-hsll-kywd.err) | [original](evidence-probe18-ll-kywd.out) |
+| `swapid` | Exchange BE and LE ids | [original](evidence-probe18-hs-swapid.out) | [endian](evidence-probe18-ll-swapid.out) |
+| `swapkw` | Exchange BE and LE keywords | [endian](evidence-probe18-hs-swapkw.out) | [original](evidence-probe18-ll-swapkw.out) |
+| `sswapid` | Exchange Signed and Unsigned ids | [original](evidence-probe18-hs-sswapid.out) | [signedness](evidence-probe18-ll-sswapid.out) |
+| `sswapkw` | Exchange Signed and Unsigned keywords | [signedness](evidence-probe18-hs-sswapkw.out) | [original](evidence-probe18-ll-sswapkw.out) |
+
+**Reproduction.** Copy the K fixture to `endian.k`. For each `backend` in `haskell llvm`, run `kompile endian.k --backend "$backend" --main-module ENDIAN --syntax-module ENDIAN-SYNTAX -o "$backend"`.
+Starting from each original `definition.kore`, apply one row's substitution to the parsed definition and print it through the binding. For id changes, substitute simultaneously in symbol declarations and applications. For keyword changes, substitute the string argument of the constant's `symbol'Kywd'` attribute.
+Verify the declarations with `PROBE18_NAPI="$binding" bun evidence-probe18-cases.inspect.ts {orig,ids,kywd,swapid,swapkw,sswapid,sswapkw,ll-orig,ll-ids,ll-kywd}.kore` in Bash, with the inspector and variants in the current directory and `binding` set to the prebuilt napi module.
+
+Use the supplied initial pattern as `init.kore` and run `kore-exec "$variant.kore" --module ENDIAN --pattern init.kore`. For LLVM, regenerate the decision tree from each LLVM variant and build its interpreter with `llvm-kompile "$variant.kore" "$dt" main -o "$interp" --`, then run `"$interp" init.kore -1 /dev/stdout`. [Initial pattern](evidence-probe18-init.kore) · [LLVM kompile log](evidence-probe18-ll-kompile.log)
+The original Haskell result is also captured from `krun -d haskell --output kore pgm`. The dry run shows the corresponding `kore-exec` invocation. [Program](evidence-probe18-pgm) · [krun output](evidence-probe18-hs-orig-krun.out) · [Dry run](evidence-probe18-hs-dry.out)
+
+The empty captures omitted were `hs-{orig,ids,swapid,swapkw,sswapid,sswapkw}.err`, `hsll-{orig,ids}.err`, `ll-ids.out`, and `r-{orig,kywd,swapid,swapkw,sswapid,sswapkw}.err`. All seven `c-*.log` and seven `m-*.log` files were also empty.

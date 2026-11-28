@@ -29,11 +29,11 @@
 #   -1p8 and 255p8 are in range, -1p8 the signed value -1 and 255p8 the unsigned 255, each names that
 #   same machine integer, the eight one-bits.)
 #   The values, each from its operation's sentence (domains.md:2903-2915, 2975-2997, 3024-3041):
-#   - 12p8 &MInt 10p8: the bitwise and of 00001100 and 00001010, 00001000, the machine integer 8;
-#   - MInt2Unsigned(-1p8): the unsigned reading of the eight one-bits, 255;
+#   - 12p8 &MInt 10p8: the bitwise and of 00001100 and 00001010, 00001000, the machine integer 8 (kk:t497-mint-bitwise);
+#   - MInt2Unsigned(-1p8): the unsigned reading of the eight one-bits, 255 (kk:t521-mint-to-int);
 #   - MInt2Signed(255p8): the signed reading of the eight one-bits in 2's complement, -1;
-#   - bitwidthMInt(007P8): its width, 8;
-#   - 255p8 <sMInt 0p8: the signed readings -1 and 0, -1 < 0, true;
+#   - bitwidthMInt(007P8): its width, 8 (kk:t496-mint-bitwidth);
+#   - 255p8 <sMInt 0p8: the signed readings -1 and 0, -1 < 0, true (kk:t498-mint-comparisons);
 #   - 200p8 /uMInt 7p8: the quotient of the unsigned readings 200 and 7, 28 (a divisor not 0, so
 #     kk:t441-mint-division-by-zero's point is not met);
 #   - +300p8 as a value: the machine integer 44.

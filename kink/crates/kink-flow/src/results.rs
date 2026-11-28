@@ -490,6 +490,14 @@ pub fn diagnostic_host_exclusion(
 
 /// The digest of a baseline row's `run` part, which depends neither on the program id nor on
 /// any other test of the campaign. `None` when the row has no `run`.
+/// Whether `KINK_FLOW_PROGRESS` is set (to anything but empty or `0`): every live definition
+/// baseline then writes a line to stderr when it starts and when it ends, with its program and
+/// its wall time, so a run that never ends names the program it is on. Diagnostics only: it
+/// changes no run, document, key or record.
+pub fn progress_enabled() -> bool {
+    std::env::var_os("KINK_FLOW_PROGRESS").is_some_and(|value| !value.is_empty() && value != "0")
+}
+
 pub fn run_digest(row: &Value) -> Option<Sha256Digest> {
     let run = row.get("run")?;
     // A row with an observation record ([`baseline_row`]) digests both, so that a record whose
@@ -1279,7 +1287,17 @@ impl<'a> BaselineRunner<'a> {
     /// does not otherwise carry: a comparable run's slots can then rest on the thread's stack.
     pub(crate) fn run_noted(&self, test: TestCase) -> (ProgramResult, bool) {
         let mut unjudged = false;
+        let progress = progress_enabled().then(|| (test.id.clone(), std::time::Instant::now()));
+        if let Some((id, _)) = &progress {
+            eprintln!("kink-flow progress: baseline {id} start");
+        }
         let result = self.run_judged(test, &mut unjudged);
+        if let Some((id, started)) = &progress {
+            eprintln!(
+                "kink-flow progress: baseline {id} end after {} ms",
+                started.elapsed().as_millis()
+            );
+        }
         (result, unjudged)
     }
 

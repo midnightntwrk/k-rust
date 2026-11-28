@@ -60,7 +60,7 @@ pub(super) fn evaluate(
         {
             let reading = crate::open_point::chosen_reading(point, false);
             // `dedup` gives the argument the set of its elements once each, which krust does
-            // not compute here (`None`, a gap under Explore).
+            // not compute here (`None`).
             return super::answered_at_open_point(point, &[(point, reading)], repeat, || {
                 (reading? == crate::open_point::HOOK_CARRIES).then_some(super::Stated::Answer(
                     BuiltinResult::Bottom(Undefinedness::Stated),
@@ -131,8 +131,8 @@ fn choice(arguments: &[Term]) -> HookResult<BuiltinResult> {
     };
     Ok(match (elements.len(), rest) {
         (0, None) => {
-            // `empty-some-value` states a value it does not name (a gap under Explore), and
-            // no reading states nothing here.
+            // `empty-some-value` states a value it does not name, and no reading states
+            // nothing here.
             return super::absent_at_open_point(
                 crate::open_point::OpenPoint::COLLECTION_ORDER_AND_CHOICE,
                 crate::open_point::EMPTY_NO_VALUE,
@@ -223,8 +223,7 @@ fn concat(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Builti
         // this sort too, whose concatenation of sets sharing an element has no value; the point
         // is answered as every point is (`absent_at_open_point`).
         if let Some(point) = left_definition.set_kind.repeat_open_point() {
-            // `dedup` gives the union, each element once, which krust does not compute here
-            // (a gap under Explore).
+            // `dedup` gives the union, each element once, which krust does not compute here.
             return super::absent_at_open_point(
                 point,
                 crate::open_point::HOOK_CARRIES,
@@ -955,138 +954,6 @@ mod tests {
                 )),
                 Ok((BuiltinResult::Value(cell_set(&["a", "b"])), vec![])),
                 "{mode:?}"
-            );
-        }
-    }
-
-    /// The two applications of the test above under an Explore assignment, recorded as the
-    /// point's every answer is: unassigned, the hook stops there and the run needs the point;
-    /// `hook-carries` assigned, the hook takes it and has no value; `dedup` or `rest` assigned,
-    /// the hook takes it, records it, and leaves the application unevaluated with its
-    /// definedness unknown. Under `dedup` that is a gap: the reading names a value, the set
-    /// holding the element once, which krust does not compute here. Under `rest` it is the
-    /// reading's answer, what holds under every interpretation, and no gap (moved: a gap,
-    /// `NamesNoValue`, before Explore answered `rest` as default mode does).
-    #[test]
-    fn an_overlap_at_a_cell_collection_sort_is_needed_read_or_a_gap_under_explore() {
-        use crate::open_point::{
-            Assignment, ExploreGap, GapCause, HOOK_CARRIES, OpenPoint, ParameterReading,
-            ReadingMode, ReadingScope,
-        };
-        let point = OpenPoint::HOOK_AT_DECLARED_SORT;
-        let cells = CollectionMetadata::Set(cell_set_definition());
-        let repeated = Term::set(cell_set_definition(), vec![item("a"), item("a")], None);
-        let applications: [&dyn Fn() -> HookResult<BuiltinResult>; 2] = [
-            &|| {
-                concat(
-                    &[cell_set(&["a", "b"]), cell_set(&["b", "c"])],
-                    into(&cells),
-                )
-            },
-            &|| {
-                evaluate(
-                    "SET.size",
-                    std::slice::from_ref(&repeated),
-                    None,
-                    into(&lists()),
-                )
-            },
-        ];
-        let assigned = |reading| {
-            ReadingMode::explore(
-                Assignment::empty()
-                    .with(point.parameter, reading)
-                    .expect("a reading of hook-at-declared-sort"),
-            )
-        };
-        for application in applications {
-            {
-                let scope = ReadingScope::enter(ReadingMode::explore(Assignment::empty()));
-                assert!(matches!(
-                    application(),
-                    Err(crate::stop::Unwind::Fail(failure)) if matches!(
-                        *failure,
-                        crate::builtin::BuiltinError::OpenPoint { point: stopped, .. }
-                            if stopped == point
-                    )
-                ));
-                assert_eq!((scope.needed(), scope.gaps()), (Some(point), vec![]));
-            }
-            {
-                let scope = ReadingScope::enter(assigned(HOOK_CARRIES));
-                assert_eq!(
-                    application().ok(),
-                    Some(BuiltinResult::Bottom(Undefinedness::Stated))
-                );
-                assert_eq!((scope.needed(), scope.gaps()), (None, vec![]));
-            }
-            for (reading, gaps) in [
-                (
-                    "dedup",
-                    vec![ExploreGap {
-                        point,
-                        reading: "dedup",
-                        cause: GapCause::NotComputed,
-                    }],
-                ),
-                ("rest", vec![]),
-            ] {
-                let scope = ReadingScope::enter(assigned(reading));
-                assert!(matches!(
-                    application(),
-                    Ok(BuiltinResult::Unsupported(
-                        UnsupportedHookReason::Unspecified { defined: false, .. }
-                    ))
-                ));
-                assert_eq!(
-                    (scope.needed(), scope.gaps(), scope.readings()),
-                    (None, gaps, vec![ParameterReading::of(point, reading)]),
-                    "{reading}"
-                );
-            }
-        }
-    }
-
-    /// An argument holding a repeat at a cell-collection sort, left unevaluated under `rest`, has
-    /// its definedness unknown even at a hook application declared `total`: the declaration
-    /// states a value only at arguments that have one, and under `rest` the argument may have
-    /// none (the repeat is not `ceil_free`, `builtin::arguments_defined`). The contrast is
-    /// `Bytes2Int(.Bytes, E, S)` over defined arguments, whose unevaluated application a
-    /// `total` declaration makes defined (`bytes`'s
-    /// `bytes_to_int_of_no_byte_left_unevaluated_is_defined_where_declared_total`).
-    #[test]
-    fn a_total_declaration_leaves_a_repeated_argument_of_unknown_definedness() {
-        use crate::builtin::Application;
-        use crate::open_point::{
-            Assignment, OpenPoint, ParameterReading, REST, ReadingMode, ReadingScope,
-        };
-        let point = OpenPoint::HOOK_AT_DECLARED_SORT;
-        let repeated = Term::set(cell_set_definition(), vec![item("a"), item("a")], None);
-        for total in [true, false] {
-            let _application = Application::enter(total, std::slice::from_ref(&repeated));
-            let scope = ReadingScope::enter(ReadingMode::explore(
-                Assignment::empty()
-                    .with(point.parameter, REST)
-                    .expect("a reading of hook-at-declared-sort"),
-            ));
-            assert!(
-                matches!(
-                    evaluate(
-                        "SET.size",
-                        std::slice::from_ref(&repeated),
-                        None,
-                        into(&lists())
-                    ),
-                    Ok(BuiltinResult::Unsupported(
-                        UnsupportedHookReason::Unspecified { defined: false, .. }
-                    ))
-                ),
-                "total {total}"
-            );
-            assert_eq!(
-                (scope.gaps(), scope.readings()),
-                (vec![], vec![ParameterReading::of(point, REST)]),
-                "total {total}"
             );
         }
     }

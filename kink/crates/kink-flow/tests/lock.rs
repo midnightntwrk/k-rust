@@ -374,6 +374,70 @@ fn a_section_without_killer_lines_records_no_killer() {
 mod kink_tier {
     use super::*;
 
+    /// A program's expectation verdict is recorded in the `[run]` section a run writes, as a
+    /// `[[run.program]]` row: calc's unparsable program, stated to be rejected at `parse`, holds.
+    /// With a text the definition parses under the same statement, it does not hold (the
+    /// definition accepts what the case says it must not), and `run --locked` is stale (exit 1),
+    /// naming the program, with the file left as it was.
+    #[test]
+    #[ignore = "kink"]
+    fn a_program_expectation_verdict_is_in_the_lock() {
+        let manifest = calc("program-expectation", &["add", "nested"]);
+        let list = manifest.with_file_name("MUTATIONS-one.toml");
+        fs::write(
+            &list,
+            "[[mutation]]\nid = \"add-becomes-sub\"\nnote = \"addition evaluates as \
+             subtraction\"\n\n  [[mutation.edit]]\n  rule = \"add\"\n  \
+             find = \"I1 +Int I2\"\n  replace = \"I1 -Int I2\"\n",
+        )
+        .unwrap();
+        let state = |file: &str| {
+            write_manifest(&manifest, &["add", "nested"]);
+            let mut text = fs::read_to_string(&manifest).unwrap();
+            text.push_str(&format!(
+                "\n[[program]]\nid = \"bad\"\nfile = \"programs/{file}.calc\"\nexpect = {{ \
+                 rejected = \"parse\" }}\n"
+            ));
+            fs::write(&manifest, text).unwrap();
+        };
+        let lock = lock_of(&manifest);
+        state("bad");
+        let (written, status) = run_mode(&manifest, &list, &options(Some(&lock)), RunMode::Search);
+        assert_eq!(status, EXIT_YES, "{written:#}");
+        assert_eq!(written["lock"]["status"], "created", "{written:#}");
+        let recorded = fs::read_to_string(&lock).unwrap();
+        assert!(
+            recorded.ends_with("[[run.program]]\nid = \"bad\"\nexpectation = \"holds\"\n"),
+            "{recorded}"
+        );
+        assert_eq!(Lock::read(&lock).unwrap().expectations()["bad"], "holds");
+
+        state("sub");
+        let locked = RunOptions {
+            locked: true,
+            ..options(Some(&lock))
+        };
+        let (stale, status) = run_mode(&manifest, &list, &locked, RunMode::Search);
+        assert_eq!(status, EXIT_NO, "{stale:#}");
+        assert_eq!(stale["lock"]["status"], "stale", "{stale:#}");
+        assert_eq!(stale["lock"]["changes"], json!([]), "{stale:#}");
+        assert_eq!(
+            stale["lock"]["program_changes"],
+            json!([{"program": "bad",
+                    "recorded": {"expectation": "holds", "waiver": null},
+                    "now": {"expectation": "does-not-hold", "waiver": null}}]),
+            "{stale:#}"
+        );
+        assert_eq!(
+            kink_flow::lock::stale_lines(&stale),
+            [format!(
+                "{}: program bad: expectation holds -> does-not-hold",
+                lock.display()
+            )]
+        );
+        assert_eq!(fs::read_to_string(&lock).unwrap(), recorded);
+    }
+
     /// CF-23 §3.3's example inverted: corpus `[nested, inline]` records `nested` as the killer of
     /// `add-becomes-sub`; with `add`, also a killer and first in the search's order, prepended,
     /// the killer stays `nested`, warm (no call) and cold (one call over `nested`), and the lock
