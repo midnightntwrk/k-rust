@@ -123,10 +123,10 @@ pub fn decided_reading(parameter: &str, reading: &str) -> Option<ParameterReadin
     })
 }
 
-/// Whether `reading` is decided ([`decided_reading`]), so that a proof resting on it may be
-/// saved.
+/// Whether `reading` is decided ([`decided_reading`], k-rust-backend's
+/// [`ParameterReading::is_decided`]), so that a proof resting on it may be saved.
 pub fn is_decided(reading: ParameterReading) -> bool {
-    decided_reading(reading.parameter, reading.reading).is_some()
+    reading.is_decided()
 }
 
 /// The unique id `k-rust-backend` gives a claim with neither a unique id nor a label, which every

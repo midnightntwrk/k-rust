@@ -14,12 +14,12 @@ private theorem sym_codes_upto332 : codeRows (allSymNames defn.sem) symCodes 0 3
   codeRows_join sym_codes0 sym_codes231 rfl rfl
 private theorem sym_codes_upto476 : codeRows (allSymNames defn.sem) symCodes 0 476 = true :=
   codeRows_join sym_codes_upto332 sym_codes332 rfl rfl
-private theorem sym_codes_upto545 : codeRows (allSymNames defn.sem) symCodes 0 545 = true :=
+private theorem sym_codes_upto547 : codeRows (allSymNames defn.sem) symCodes 0 547 = true :=
   codeRows_join sym_codes_upto476 sym_codes476 rfl rfl
-private theorem symNames_length : (allSymNames defn.sem).length = 545 := by decide +kernel
-private theorem symCodes_length : symCodes.length = 545 := by decide +kernel
+private theorem symNames_length : (allSymNames defn.sem).length = 547 := by decide +kernel
+private theorem symCodes_length : symCodes.length = 547 := by decide +kernel
 theorem sym_codes : (allSymNames defn.sem).map KoreAML.Distinct.strCode = symCodes :=
-  codeRows_all symNames_length symCodes_length sym_codes_upto545
+  codeRows_all symNames_length symCodes_length sym_codes_upto547
 
 private theorem sortNames_length : (allSortNames defn.sem).length = 50 := by decide +kernel
 private theorem sortCodes_length : sortCodes.length = 50 := by decide +kernel

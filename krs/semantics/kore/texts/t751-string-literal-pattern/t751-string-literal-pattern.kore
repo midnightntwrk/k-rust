@@ -1,0 +1,6 @@
+[]
+module T751-STRING-LITERAL-PATTERN
+  sort SortA{} []
+  // a string literal standing alone as the axiom's pattern (kore-syntax.md:166, 273-274)
+  axiom{} "abc" []
+endmodule []

@@ -1,0 +1,87 @@
+id = "t752-sort-declarations"
+kind = "text"
+family = "sorts"
+subject = "The sort sentences of a KORE text and the sort constructor applied to its parameters: sort SortA{} [], hooked-sort SortB{} [] with no hook attribute, sort SortList{E} [], and the sorts SortList{SortA{}} and SortList{SortB{}} that symbols are declared at. What each sentence puts in the signature, when two sort applications are one sort, and what the keyword hooked-sort adds."
+rests_on = ["kk:t405-hook-attribute", "kk:t414-duplicate-declaration", "kk:t412-ill-sorted-application", "kk:t462-requested-module-absent"]
+
+[text]
+files = ["t752-sort-declarations.kore"]
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = '''(1) A sort sentence with no sort parameter. sort SortA{} [] (t752-sort-declarations.kore:3) puts the sort SortA{} in the signature's set of sorts. In every model it has a carrier, a non-empty set, and the sentence states nothing else of it: nothing of its elements, their number, or their relation to another sort's.
+(2) hooked-sort. hooked-sort SortB{} [] (t752-sort-declarations.kore:5) declares the sort SortB{} as a sort sentence does, and states nothing more. KORE's text gives the keyword a grammar and no meaning; what K's text states of a hooked sort is keyed on the sort's hook attribute, whichever keyword declares the sort (kk:t405-hook-attribute [ruling.kore] (3), and (2) of a symbol; kk:t414-duplicate-declaration (3): "a hooked-sort declaring a sort"), and this sentence has no hook attribute. Matching logic's text speaks of builtin sorts, a subsignature of a theory whose semantics is parametric in a model of builtins, and of builtins "hooked" to an implementation; no sentence says that a hooked-sort sentence puts its sort in that subsignature, and read so it would change nothing this entry rules: the semantics at a model of builtins B is the models of the theory whose reduct to the builtins is B, every model is so at its own reduct, so the models are the same collection and what holds in each model is the same; and the sentence names no model of builtins.
+(3) A sort sentence with sort parameters. sort SortList{E} [] (t752-sort-declarations.kore:7) declares the sort constructor SortList with one sort parameter. The sorts it gives are SortList applied to one sort, its instances (kk:t412-ill-sorted-application reason (5): a sort constructor's declaration with n sort parameters stands for the sorts it gives at n sorts): SortList{SortA{}} and SortList{SortB{}}, at which the text declares LblnilA and LblnilB (:10-11), are two of them. A sort written with another number of parameters is at no sort of the signature (kk:t412-ill-sorted-application (3)). Whether the signature holds an instance the text never writes, SortList{SortList{SortA{}}}, is unstated, and it changes nothing the text states, no pattern of the text being at such a sort; matching logic's text allows a signature infinitely many sorts.
+(4) The sort constructor applied to its parameters. A sort is a sort variable or a sort constructor applied to a list of sorts, so SortList{SortA{}} is the sort that is SortList applied to SortA{}, and two applications are one sort exactly where they are one constructor applied to the same sorts in the same order: SortList{SortA{}} and SortList{SortB{}} are two sorts, and SortA{} is a third. Each has its own carrier, and no sentence relates them: the carrier of SortList{SortA{}} is not built from SortA's, the two instances' carriers are not related, and no symbol of the text goes from one to another. The text states nothing that would make LblnilA and LblnilB comparable: they are of two sorts.
+(5) The theory of the one module, T752-SORT-DECLARATIONS, is the sorts SortA, SortB and the instances of SortList, the constants Lbla of SortA, Lblb of SortB, LblnilA of SortList{SortA{}} and LblnilB of SortList{SortB{}}, and no axiom. Its models are every choice of a non-empty carrier for each sort and, for each constant, a set of elements of its sort's carrier, which may be empty or hold several elements.
+(6) Not ruled here: sort variables (kk:t454-sort-parametric-hook-signature [ruling.kore] (2)-(3) and the sort-variable row), a sort with a hook attribute (kk:t405-hook-attribute), and a symbol declared with sort parameters.'''
+reason = '''(1) A sort sentence is "sort", a sort identifier, a list of sort variables and attributes (kore-syntax.md:258-259). A signature is a set S of sorts and a set of symbols partitioned by argument and result sorts in S (introduction-to-matching-logic.tex:606-612). A model gives each sort a carrier, assumed non-empty (tex:704-707); the sentence is no pattern, so it is no axiom and restricts no model further (a theory's axioms are patterns, tex:697-698). The module's theory is made of the declarations in scope in it and its axioms (kk:t462-requested-module-absent (2)).
+(2) The keyword hooked-sort is a keyword (kore-syntax.md:85) and a sentence of the same shape as a sort sentence (kore-syntax.md:261-262); kore-syntax.md, read whole, says nothing else of it. kk:t405-hook-attribute [ruling.kore] (2) and (3) and kk:t414-duplicate-declaration (3) already read it so. Matching logic's text defines a theory with builtins, an ordinary theory with a subsignature of builtin sorts and symbols (tex:2726-2735), whose B-semantics is the set of models M of the theory with M's reduct to the builtins equal to B (tex:2744-2750), and it speaks of builtins "hooked to a fast implementation" (tex:2712-2714). It never names KORE's keywords. Were the keyword read as marking a builtin sort, every model M of the theory is in the B-semantics for B its own reduct, and only there, so the union of the B-semantics over every B is the theory's models (tex:2718-2721): the per-model facts this entry states are those of the theory read without builtins. So that bridge, unstated, bears on nothing here.
+(3) A sort constructor declared with sort variables gives sorts at sort parameters: an occurrence of a sort has the number of parameters its declaration has (kore-syntax.md:328), and the argument and result sorts of a symbol sentence have declarations in scope (kore-syntax.md:308), which SortList{SortA{}} has by the declaration of SortList. kk:t412-ill-sorted-application reason (5) states that such a declaration stands for the sorts it gives at n sorts. The set of sorts may be infinite (tex:659-662). No sentence says whether the set holds the instances the text never writes, and no pattern of this text, or of any text, is at a sort the text does not write, so nothing it states turns on it: recorded as unstated, with no reading.
+(4) kore-syntax.md:142 states what a sort is: a sort variable or a sort constructor applied to a list of sort parameters, by the production <sort-identifier> "{" <sorts> "}" (kore-syntax.md:145-147). A sort so is the application, and two different applications are two sorts. The carriers are a family indexed by the sorts (tex:705-707), and the signature relates two sorts only through symbols (tex:611-612), so with no symbol between them, nothing relates their carriers.
+(5) follows from (1)-(4) and from a symbol's interpretation being a function into sets of elements, so that a constant with no axiom may denote any subset of its carrier (tex:707-713).'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:142 (K 7.1.337)"
+quote = "A sort is either a _sort variable_ or a _sort constructor_ applied to a list of _sort parameters_."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:145-147 (K 7.1.337)"
+quote = '''<sort> ::= <sort-variable> | <sort-identifier> "{" <sorts> "}"'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:258-262 (K 7.1.337)"
+quote = '''<sentence-sort> ::= "sort" <sort-identifier> "{" <sort-variables> "}" "[" <attributes> "]" <sentence-hooked-sort> ::= "hooked-sort" <sort-identifier> "{" <sort-variables> "}" "[" <attributes> "]"'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:85 (K 7.1.337)"
+quote = '''| "sort" | "hooked-sort"'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:306-308 (K 7.1.337)"
+quote = "2. In any symbol or alias sentence, a. the sort parameters of the declared symbol or alias are distinct sort variables; b. the argument and result sorts have declarations in scope."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:328 (K 7.1.337)"
+quote = "2. In any occurrence of a sort, the number of sort parameters agrees with the declaration."
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:606-612 (K 7.1.337)"
+quote = '''Assume a matching logic \emph{signature} $(S, \Sigma)$, where $S$ is the set of its \emph{sorts} and $\Sigma$ is the set of its \emph{symbols}. ... We partition $\Sigma$ in sets $\Sigma_{s_1 \ldots s_n, s}$, where $s_1,\ldots, s_n, s \in S$.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:660-662 (K 7.1.337)"
+quote = '''The grammar above can be infinite, i.e., can have infinitely many non-terminals and productions, because $S$ and $\Sigma$ can be infinite.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:704-713 (K 7.1.337)"
+quote = '''An $S$-sorted set $\{M_s\}_{s\in S}$, where each set $M_s$, called the \emph{carrier of sort $s$ of $M$}, is assumed non-empty; and a function $\sigma_M:M_{s_1}\times\cdots\times M_{s_n} \rightarrow {\cal P}(M_s)$ for each symbol $\sigma\in\Sigma_{s_1\ldots s_n,s}$'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:2712-2714 (K 7.1.337)"
+quote = "for example, an interpreter may prefer the builtins to be hooked to a fast implementation as a library, a symbolic execution engine may prefer the builtins to be hooked to an SMT solver like Z3"
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:2727-2735 (K 7.1.337)"
+quote = '''A \emph{matching logic theory with builtins} ... is an ordinary matching logic theory together with a \emph{subsignature of builtins} $(S_\builtin,\Sigma_\builtin)\hookrightarrow(S,\Sigma)$. Sorts in $S_\builtin \subseteq S$ are called \emph{builtin sorts} and symbols in $\Sigma_\builtin \subseteq \Sigma$ are called \emph{builtin symbols}.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:2745-2750 (K 7.1.337)"
+quote = '''Given a matching logic theory with builtins $(\Sigma_\builtin,\Sigma,A)$ and a \emph{model of builtins} $B \in \Mod(\Sigma_\builtin)$, we define the \emph{$B$-semantics} of $(\Sigma_\builtin,\Sigma,A)$ loosely as follows: $$ \denote{(\Sigma_\builtin,\Sigma,A)}_B = \{M \ \mid \ M \in \Mod_{\Sigma},\ M \models_{\Sigma} A,\ \reduct{M}{\Sigma_\builtin} = B \}'''
+
+[rules]
+grammar = ['sort constructor', 'sort', 'hooked-sort']

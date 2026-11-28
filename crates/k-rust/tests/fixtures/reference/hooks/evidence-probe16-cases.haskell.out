@@ -1,0 +1,5 @@
+001 exit 0 | `<generatedTop>`(`<k>`(#token("1","Int")),`<generatedCounter>`(#token("0","Int")))
+002 exit 0 | `<generatedTop>`(`<k>`(#token("2","Int")),`<generatedCounter>`(#token("0","Int")))
+003 exit 0 | `<generatedTop>`(`<k>`(#token("2","Int")),`<generatedCounter>`(#token("0","Int")))
+010 exit 0 | `<generatedTop>`(`<k>`(#token("false","Bool")),`<generatedCounter>`(#token("0","Int")))
+011 exit 0 | `<generatedTop>`(`<k>`(#token("true","Bool")),`<generatedCounter>`(#token("0","Int")))

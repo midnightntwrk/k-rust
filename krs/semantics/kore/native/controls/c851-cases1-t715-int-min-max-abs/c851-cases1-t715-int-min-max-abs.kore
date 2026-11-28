@@ -1,0 +1,20 @@
+[]
+module C851-CASES1-T715-INT-MIN-MAX-ABS
+  sort SortS{} []
+  // N is Int's domain by its sort hook; its name says nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortN{}, SortN{}, SortN{}, SortN{}, SortN{}, SortN{}, SortN{}, SortN{}, SortN{}, SortN{}) : SortS{} []
+  // lo, hi and mag are INT.min, INT.max and INT.abs by their hooks
+  hooked-symbol Lbllo{}(SortN{}, SortN{}) : SortN{} [function{}(), total{}(), hook{}("INT.min")]
+  hooked-symbol Lblhi{}(SortN{}, SortN{}) : SortN{} [function{}(), total{}(), hook{}("INT.max")]
+  hooked-symbol Lblmag{}(SortN{}) : SortN{} [function{}(), total{}(), hook{}("INT.abs")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}, K1:SortN{}, K2:SortN{}, K3:SortN{}, K4:SortN{}, K5:SortN{}, K6:SortN{}, K7:SortN{}, K8:SortN{}, K9:SortN{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}, X1:SortN{}, X2:SortN{}, X3:SortN{}, X4:SortN{}, X5:SortN{}, X6:SortN{}, X7:SortN{}, X8:SortN{}, X9:SortN{}))) []
+  // go steps to c of the ten points of kk:t715-int-min-max-abs: lo(3, -7), hi(3, -7), lo(5, 5),
+  // hi(5, 5), mag(-5), mag(0), mag(5), mag(-2^63), lo(-2^63 - 1, 0), hi(2^64, 0)
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbllo{}(\dv{SortN{}}("3"), \dv{SortN{}}("-7")), Lblhi{}(\dv{SortN{}}("3"), \dv{SortN{}}("-7")), Lbllo{}(\dv{SortN{}}("5"), \dv{SortN{}}("5")), Lblhi{}(\dv{SortN{}}("5"), \dv{SortN{}}("5")), Lblmag{}(\dv{SortN{}}("-5")), Lblmag{}(\dv{SortN{}}("0")), Lblmag{}(\dv{SortN{}}("5")), Lblmag{}(\dv{SortN{}}("-9223372036854775808")), Lbllo{}(\dv{SortN{}}("-9223372036854775809"), \dv{SortN{}}("0")), Lblhi{}(\dv{SortN{}}("18446744073709551616"), \dv{SortN{}}("0")))) []
+endmodule []

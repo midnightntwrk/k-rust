@@ -1,0 +1,19 @@
+[]
+module T746-DEFINEDNESS-EQUALITY-MEMBERSHIP
+  sort SortS{} []
+  sort SortR{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  // a denotes at least one element
+  axiom{} \ceil{SortS{}, SortR{}}(Lbla{}()) []
+  // a or not a is the whole carrier of SortS
+  axiom{} \floor{SortS{}, SortR{}}(\or{SortS{}}(Lbla{}(), \not{SortS{}}(Lbla{}()))) []
+  // b denotes the same set as a
+  axiom{} \equals{SortS{}, SortR{}}(Lblb{}(), Lbla{}()) []
+  // every element of SortS is in the carrier of SortS
+  axiom{} \in{SortS{}, SortR{}}(X:SortS{}, \top{SortS{}}()) []
+  // b and a share an element: a pattern as the first operand
+  axiom{} \in{SortS{}, SortR{}}(Lblb{}(), Lbla{}()) []
+  // the predicate at the sort of its operand, inside a conjunction
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lbla{}(), \ceil{SortS{}, SortS{}}(Lblb{}())), Lbla{}()) []
+endmodule []

@@ -1,0 +1,40 @@
+# The end the native kore.k must give the control c872-cases2-t732-string-count-replace (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C872-CASES2-T732-STRING-COUNT-REPLACE"
+argument = '''
+The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int");
+symbols cnt declared with hook{}("STRING.countAllOccurrences") at (T, T) : N, rall with
+hook{}("STRING.replaceAll") and rfst with hook{}("STRING.replaceFirst"), each at (T, T, T) : T, all
+function and total; constants go and c of fourteen arguments; the one-value axioms of go and of
+every c-term; the apart axiom \not(\and(go, c(X0, .., X13))); and the rewrite axiom go => c(..),
+whose arguments are the points of kk:t732-string-count-replace-ordinary in the entry's order:
+cnt("abcabc", "bc"), cnt("aaa", "a"), cnt("abc", "x"), cnt("ab", "abc"); rall("abcabc", "bc", "XY"),
+rall("aaa", "a", ""), rall("abc", "x", "y"); rfst("abcabc", "bc", "XY"), rfst("aaa", "aa", "b"),
+rfst("abc", "x", "y"); rfst("ab", "", "x"); cnt("", "a"), rall("", "a", "b"), rfst("", "a", "b"),
+each literal a \dv{T}. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The signatures. K's text states countAllOccurrences at (String, String) : Int (domains.md:1855) and
+replaceAll and replaceFirst at (String, String, String) : String (1852, 1854), and every sort of the
+three symbols is declared with the sort hook K's text states it at, so each passes
+kk:t405-hook-attribute [ruling.kore] (2)'s test (t405 [ruling.kore] (2)).
+The literals. Each \dv of T is the string its literal decodes to (t405 (12)), here Basic Latin
+letters standing for themselves, and "" the string of no characters.
+The values, by kk:t732-string-count-replace-ordinary, settled, its points. No needle here has two
+occurrences that overlap where it is counted or replaced by replaceAll, and only the empty needle
+"" of rfst("ab", "", "x") is empty, at a non-empty haystack: countAllOccurrences 2, 3, 0, 0 (its
+reason (4)); replaceAll "aXYaXY", "", "abc" ((5)); replaceFirst "aXYabc", "ba" (only the first of
+the overlapping occurrences of "aa" replaced, (6)), "abc" ((7)); replaceFirst("ab", "", "x") = "xab",
+R +String S ((8)); and on the empty haystack 0, "", "" ((4), (5), (7)).
+The step. go steps to c(2, 3, 0, 0, "aXYaXY", "", "abc", "aXYabc", "ba", "abc", "xab", 0, "", ""), one
+element by c's one-value axiom, and to no other (kk:t02-step-successors [ruling.kore] (2) and (3)); no
+c-term is go's element by the apart axiom, so it is final (kk:t06-final-configuration).
+The end: that finals pattern, each string printable ASCII written as itself and each Int in its
+numeral (../SCHEMA.md 2.3, "The patterns"). No unsettled entry bears: the points avoid the
+overlapping count (kk:t733-string-count-overlap), the empty needle of countAllOccurrences and
+replaceAll (kk:t176-count-empty-needle) and replaceFirst("", "", R) (t732 (9)), so the end is the same
+in every model, and no ticket is answered.
+'''
+
+[[end]]
+finals = ['''Lblc{}(\dv{SortN{}}("2"), \dv{SortN{}}("3"), \dv{SortN{}}("0"), \dv{SortN{}}("0"), \dv{SortT{}}("aXYaXY"), \dv{SortT{}}(""), \dv{SortT{}}("abc"), \dv{SortT{}}("aXYabc"), \dv{SortT{}}("ba"), \dv{SortT{}}("abc"), \dv{SortT{}}("xab"), \dv{SortN{}}("0"), \dv{SortT{}}(""), \dv{SortT{}}(""))''']

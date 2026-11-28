@@ -2916,6 +2916,17 @@ impl ParameterReading {
             reading,
         }
     }
+
+    /// Whether this reading is decided: its parameter's registry choice takes it (its default,
+    /// or one of its policy's picks; [`Choice::admits`]), so it is the semantics' answer at the
+    /// point. Not krust's own pick at a row whose choice gives `rest`
+    /// ([`Parameter::krust_pick`]), an Explore assignment's other reading, or a reading of a
+    /// parameter this registry does not hold.
+    #[must_use]
+    pub fn is_decided(&self) -> bool {
+        Parameter::named(self.parameter)
+            .is_some_and(|parameter| parameter.choice.admits(self.reading))
+    }
 }
 
 /// Where an [`ReadingMode::Explore`] scope assigns a point's parameter a reading under which the
@@ -3104,6 +3115,30 @@ pub enum RequestAnswer<T> {
     /// The work met `point` and takes no reading of it (strict mode, or an undecided
     /// parameter): the request's answer is `open(<parameter>)`, whatever the work produced.
     Open(OpenPoint),
+}
+
+impl<T> RequestAnswer<T> {
+    /// The work's value and its readings where every reading it took is decided
+    /// ([`ParameterReading::is_decided`]) or is a load reading that only withholds
+    /// ([`load_reading_withholds_only`]: the weakest reading of its row, common ground of every
+    /// other, which decides no answer, so an answer taken under it holds under each of the
+    /// row's readings); `None` where one is neither (krust's own pick at a row whose choice
+    /// gives `rest`) or where the work met a point it takes no reading of ([`Self::Open`]). A
+    /// judgement that must not rest on an open choice (an end of one definition compared with
+    /// the ends of another) takes only such a value.
+    #[must_use]
+    pub fn decided(self) -> Option<(T, Vec<ParameterReading>)> {
+        match self {
+            Self::Answered { value, readings }
+                if readings
+                    .iter()
+                    .all(|reading| reading.is_decided() || load_reading_withholds_only(*reading)) =>
+            {
+                Some((value, readings))
+            }
+            Self::Answered { .. } | Self::Open(_) => None,
+        }
+    }
 }
 
 /// Run `action`, the work of a request that is no run (a simplification, an implication) over
@@ -4914,6 +4949,46 @@ mod tests {
         assert!(!choice.records(REST));
         assert!(choice.records("from-start"));
         assert!(!choice.records("no-value"));
+    }
+
+    /// A decided reading is one its row's choice takes: kk:t397's default `functional-axiom` is,
+    /// krust's own pick at a `rest` row is not, and neither is a reading of a parameter the
+    /// registry does not hold. A request's answer is decided only where every reading it took
+    /// is, and an open answer never is.
+    #[test]
+    fn a_request_answer_is_decided_only_on_decided_readings() {
+        let functional = FUNCTIONAL_AXIOM;
+        let pick = ParameterReading {
+            parameter: "find-negative-index",
+            reading: "from-start",
+        };
+        let unknown = ParameterReading {
+            parameter: "no-such-parameter",
+            reading: "some-reading",
+        };
+        assert!(functional.is_decided());
+        assert!(!pick.is_decided());
+        assert!(!unknown.is_decided());
+        let answered = |readings: Vec<ParameterReading>| RequestAnswer::Answered {
+            value: true,
+            readings,
+        };
+        assert_eq!(answered(Vec::new()).decided(), Some((true, Vec::new())));
+        assert_eq!(
+            answered(vec![functional]).decided(),
+            Some((true, vec![functional]))
+        );
+        assert_eq!(answered(vec![functional, pick]).decided(), None);
+        // A load reading that only withholds decides nothing, so an answer under it is kept.
+        assert!(!TOTAL_ALONE_STATES_NOTHING.is_decided());
+        assert_eq!(
+            answered(vec![TOTAL_ALONE_STATES_NOTHING]).decided(),
+            Some((true, vec![TOTAL_ALONE_STATES_NOTHING]))
+        );
+        assert_eq!(
+            RequestAnswer::<bool>::Open(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING).decided(),
+            None
+        );
     }
 
     /// krust's picks at the rows the owner ruled (a8, 2026-11-28): each is recorded, not

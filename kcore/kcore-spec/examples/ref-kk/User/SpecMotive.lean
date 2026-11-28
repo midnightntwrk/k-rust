@@ -133,14 +133,14 @@ def SpecEvalTs (d : Semantics) (E : D) (vs : List GroundTerm) (r : Option Ground
 def SpecEnsure (vs : List GroundTerm) (r : Option GroundTerm) : Prop :=
   ∀ e t : T, vs = [emb e, emb t] → r = some (emb (ensureF e t))
 
-/-- `strictHook(O, As)` at the code of the interpreted symbol `f` and the encodings of the results
-`os` of its arguments: where each has a value, of `f`'s argument sorts together, the encoding of
-what `d₀ d` gives `f` there; `bot` where one has none. -/
+/-- `strictHook(O, As)` returns the encoded hook result when every argument has a value, and
+`bot` when an argument is undefined. A fixed operation reads its registry signature.
+Opcode 30 selects a branch at the carrier sort of the conditional's parameter. -/
 def SpecStrictHook (d : Semantics) (vs : List GroundTerm) (r : Option GroundTerm) : Prop :=
   ∀ (f : Sym) (o : Int) (os : List (Option GroundTerm)), opOf f = some o →
     vs = [.dv 3 (.int o), embTs (os.map encR)] →
     (∀ v, some v ∈ os → litsV v = true) →
-    (∀ ws, allSome os = some ws →
+    (o ≠ 30 → ∀ ws, allSome os = some ws →
       ∃ k, lookupSig hookSigs f = some k ∧ (d₀ d).sortsOf ws = some k.args) →
     r = some (emb (encR ((allSome os).bind fun ws => ((d₀ d).hookRes f ws).join)))
 

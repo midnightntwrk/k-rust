@@ -1,0 +1,24 @@
+[]
+module C871-CASES2-T731-STRING-NE-LE-GT-GE
+  sort SortS{} []
+  // T is String's domain and B Bool's, by their sort hooks; no name says anything
+  hooked-sort SortT{} [hook{}("STRING.String")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortB{}, SortB{}, SortB{}, SortB{}, SortB{}, SortB{}, SortB{}, SortB{}, SortB{}, SortB{}, SortB{}, SortB{}, SortB{}, SortB{}, SortB{}, SortB{}, SortB{}, SortB{}, SortB{}, SortB{}, SortB{}) : SortS{} []
+  // ne, le, gt and ge are STRING.ne, STRING.le, STRING.gt and STRING.ge by their hooks, each at (T, T) : B
+  hooked-symbol Lblne{}(SortT{}, SortT{}) : SortB{} [function{}(), total{}(), hook{}("STRING.ne")]
+  hooked-symbol Lblle{}(SortT{}, SortT{}) : SortB{} [function{}(), total{}(), hook{}("STRING.le")]
+  hooked-symbol Lblgt{}(SortT{}, SortT{}) : SortB{} [function{}(), total{}(), hook{}("STRING.gt")]
+  hooked-symbol Lblge{}(SortT{}, SortT{}) : SortB{} [function{}(), total{}(), hook{}("STRING.ge")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortB{}, K1:SortB{}, K2:SortB{}, K3:SortB{}, K4:SortB{}, K5:SortB{}, K6:SortB{}, K7:SortB{}, K8:SortB{}, K9:SortB{}, K10:SortB{}, K11:SortB{}, K12:SortB{}, K13:SortB{}, K14:SortB{}, K15:SortB{}, K16:SortB{}, K17:SortB{}, K18:SortB{}, K19:SortB{}, K20:SortB{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortB{}, X1:SortB{}, X2:SortB{}, X3:SortB{}, X4:SortB{}, X5:SortB{}, X6:SortB{}, X7:SortB{}, X8:SortB{}, X9:SortB{}, X10:SortB{}, X11:SortB{}, X12:SortB{}, X13:SortB{}, X14:SortB{}, X15:SortB{}, X16:SortB{}, X17:SortB{}, X18:SortB{}, X19:SortB{}, X20:SortB{}))) []
+  // go steps to c of the twenty-one points of kk:t731-string-ne-le-gt-ge, in the entry's order:
+  // ne at ("a", "a"), ("a", "b"), ("", "a"); le at ("a", "b"), ("b", "a"), ("a", "a"), ("a", "ab"),
+  // ("", "a"), ("", ""); gt at ("b", "a"), ("a", "b"), ("a", "a"), ("ab", "a"), ("", "a"), ("a", "");
+  // ge at ("b", "a"), ("a", "b"), ("a", "a"), ("a", "ab"), ("a", ""), ("", "")
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblne{}(\dv{SortT{}}("a"), \dv{SortT{}}("a")), Lblne{}(\dv{SortT{}}("a"), \dv{SortT{}}("b")), Lblne{}(\dv{SortT{}}(""), \dv{SortT{}}("a")), Lblle{}(\dv{SortT{}}("a"), \dv{SortT{}}("b")), Lblle{}(\dv{SortT{}}("b"), \dv{SortT{}}("a")), Lblle{}(\dv{SortT{}}("a"), \dv{SortT{}}("a")), Lblle{}(\dv{SortT{}}("a"), \dv{SortT{}}("ab")), Lblle{}(\dv{SortT{}}(""), \dv{SortT{}}("a")), Lblle{}(\dv{SortT{}}(""), \dv{SortT{}}("")), Lblgt{}(\dv{SortT{}}("b"), \dv{SortT{}}("a")), Lblgt{}(\dv{SortT{}}("a"), \dv{SortT{}}("b")), Lblgt{}(\dv{SortT{}}("a"), \dv{SortT{}}("a")), Lblgt{}(\dv{SortT{}}("ab"), \dv{SortT{}}("a")), Lblgt{}(\dv{SortT{}}(""), \dv{SortT{}}("a")), Lblgt{}(\dv{SortT{}}("a"), \dv{SortT{}}("")), Lblge{}(\dv{SortT{}}("b"), \dv{SortT{}}("a")), Lblge{}(\dv{SortT{}}("a"), \dv{SortT{}}("b")), Lblge{}(\dv{SortT{}}("a"), \dv{SortT{}}("a")), Lblge{}(\dv{SortT{}}("a"), \dv{SortT{}}("ab")), Lblge{}(\dv{SortT{}}("a"), \dv{SortT{}}("")), Lblge{}(\dv{SortT{}}(""), \dv{SortT{}}("")))) []
+endmodule []
