@@ -20,6 +20,7 @@ pub(crate) use module_to_kore::BUILTIN_HOOK_NAMESPACES;
 pub(crate) use module_to_kore::attribute_value_string;
 mod passes;
 pub mod pipeline;
+mod program_start;
 mod retarget;
 mod search_pattern;
 mod sort_injections;
@@ -73,6 +74,7 @@ pub use passes::{
 pub(crate) use passes::{DefinedBody, DefinedInitializer, Injectable, SoleGenerator};
 #[cfg(feature = "cli")]
 pub(crate) use passes::{Placement, PlacementKind};
+pub use program_start::{ProgramStart, ProgramStartError, program_start, refusal_cause};
 pub use search_pattern::{
     CellFragmentSplits, CompileSearchPatternError, CompiledSearchPattern, KoreVariableIdentity,
     TokenShadowingVariable, compile_search_pattern, compile_search_pattern_with_splits,

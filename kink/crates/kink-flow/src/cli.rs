@@ -82,7 +82,8 @@ macro_rules! usage_line {
          [--no-confirm] [--no-filter]; MUTATIONS is a MUTATIONS.toml or a directory of \
          <topic>.toml files; PATTERNS.toml replaces the patterns FLOW.toml declares \
          ([[patterns]]) | kink-flow compare FLOW.toml [--only NAME]... [--lock FILE \
-         [--locked]] [--cache DIR] [--output json|text|verdicts] | kink-flow prune FLOW.toml \
+         [--locked]] [--cache DIR] [--explain [--mutations MUTATIONS]] [--output \
+         json|text|verdicts] | kink-flow prune FLOW.toml \
          (MUTATIONS [PATTERNS.toml] | [FLOW.toml]...) [--full] [--lock FILE] \
          [--compile-workers N] [--progress] [--cache DIR] [--output json|text] | kink-flow admit FLOW.toml FILE... [--found-by TEXT] \
          [--reason TEXT] [--cache DIR] [--mutations MUTATIONS [--lock FILE] [--only ID]...] \
@@ -858,6 +859,15 @@ const COMPARE_OPTIONS: &[VerbOption] = &[
          that declares identity (default: .kink-flow beside FLOW.toml)",
     ),
     option(
+        "--explain",
+        "list, beside each difference, the mutants whose recorded end at the program matches \
+         the answer (read from the mutant ends `run` keeps; report only)",
+    ),
+    option(
+        "--mutations MUTATIONS",
+        "with --explain: the mutation list (default: the flow's [mutations] lists)",
+    ),
+    option(
         "--output json|text|verdicts",
         "print the JSON document (default), one line per verdict and a summary, or the \
          deterministic verdicts rendering",
@@ -1090,7 +1100,7 @@ impl Verb {
             }
             Self::Compare => {
                 "compare FLOW.toml [--only NAME]... [--lock FILE [--locked]] [--cache DIR] \
-                 [--output json|text|verdicts]"
+                 [--explain [--mutations MUTATIONS]] [--output json|text|verdicts]"
             }
             Self::Prune => {
                 "prune FLOW.toml (MUTATIONS [PATTERNS.toml] | [FLOW.toml]...) [--full] [--lock \
@@ -2909,6 +2919,11 @@ fn compare_options(
                 options.lock = Some(PathBuf::from(file));
             }
             "--locked" if !options.locked => options.locked = true,
+            "--explain" if !options.explain => options.explain = true,
+            "--mutations" if options.mutations.is_none() => {
+                let list = args.next().ok_or("--mutations needs a mutation list")?;
+                options.mutations = Some(PathBuf::from(list));
+            }
             "--output" if output.is_none() => {
                 let value = args.next().ok_or("--output needs json, text or verdicts")?;
                 output = Some(match value.as_str() {
@@ -2927,6 +2942,9 @@ fn compare_options(
     }
     if options.locked && options.lock.is_none() {
         return Err("--locked compares the run with its lock: give --lock FILE".to_owned());
+    }
+    if options.mutations.is_some() && !options.explain {
+        return Err("--mutations names the list --explain reads: give --explain".to_owned());
     }
     Ok((options, output.unwrap_or_default()))
 }
