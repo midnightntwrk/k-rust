@@ -696,7 +696,7 @@ fn compared_selected(
         // Each selected implementation's answer on the program, where a check reads it.
         let mut sides: Vec<claims::Side> = vec![None; selected.len()];
         // Each selected implementation's answer on the program, where `--explain` reads it.
-        let mut answers: Vec<claims::Side> = vec![None; selected.len()];
+        let mut explained: Vec<claims::Side> = vec![None; selected.len()];
         let checked_first = checked.len();
         for (((implementation, declaration), shapes), domains) in
             selected.iter().zip(&declared).zip(&traced).zip(&domains)
@@ -1010,7 +1010,7 @@ fn compared_selected(
                         sides[position] = Some((stated.clone(), refused.clone()));
                     }
                     if explainer.is_some() {
-                        answers[position] = Some((stated.clone(), refused.clone()));
+                        explained[position] = Some((stated.clone(), refused.clone()));
                     }
                     // The trace views' side: the front end's comparison of the answer's
                     // observations with the values of the definition's channels, which one
@@ -1310,7 +1310,7 @@ fn compared_selected(
                 vocabulary,
                 &selected,
                 &mut rows[first..],
-                &answers,
+                &explained,
                 &mut checked[checked_first..],
                 row,
                 &not_compared,

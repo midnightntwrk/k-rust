@@ -165,7 +165,7 @@ impl<'a> Explainer<'a> {
                     }
                     Err(invalid) => Err(format!(
                         "the mutation does not resolve (`{}`), so it has no ends",
-                        invalid.reason
+                        invalid.reason.as_str()
                     )),
                 },
             })
