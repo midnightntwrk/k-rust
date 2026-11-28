@@ -1837,7 +1837,7 @@ misunderstanding = "A step's successor is read as the states it denotes in every
 
 [[mutation]]
 id = "step-kept-residual-unread"
-misunderstanding = "A successor that keeps a residual of unknown definedness its configuration holds is read as one that drops it: every step from a configuration holding such a residual is conditioned (the silent point), though the successor holding the residual denotes nothing exactly where the configuration does, and so denotes the states reached in every model. The edit is at heldIn (kore.k, section 8, residsKeptWhy): a residual is never found in a successor. native/controls/c742-resid-kept-by-step kills it: go => c(1.0 /Float 0.0), c(X) => e(X) ends {e(div(1.0p53x11, 0.0p53x11))} strict; unread, KK-EQ-SILENT"
+misunderstanding = "A successor that keeps a residual of unknown definedness its configuration holds is read as one that drops it: every step from a configuration holding such a residual is conditioned (the silent point), though the successor holding the residual denotes nothing exactly where the configuration does, and so denotes the states reached in every model. The edit is at heldIn (kore.k, section 8, residsKeptWhy): a residual is never found in a successor. native/controls/c742-resid-kept-by-step kills it: go => c(1.0 /Float 0.0), c(X) => e(X) ends {e(div(1.0p53x11, 0.0p53x11))} strict; unread, KK-EQ-SILENT. c791-resid-kept-by-list-get kills it too, at keptOf, which reads heldIn: go => q(get(cat(el(f(c)), el(a)), 0)) ends {q(f(c))} strict; unread, KK-EQ-SILENT (krust krun of its own kcompile, lane RESID3)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule heldIn(R:KorePattern, U:KorePattern) => true requires R ==K U'''
@@ -1845,11 +1845,27 @@ misunderstanding = "A successor that keeps a residual of unknown definedness its
 
 [[mutation]]
 id = "coll-dropped-residual-unchecked"
-misunderstanding = "A collection hook's one value (LIST.size, LIST.get, LIST.update, LIST.range, MAP.lookup, SET.choice, MAP.choice) is read as the application's value in every model even where it does not hold a residual of unknown definedness (kk:t13-fn-no-equation's rest, rule t13-rest; a hook's rest) that the collection's items or the other arguments hold: where the residual denotes nothing the item holding it, the collection and the application denote nothing, so a value that does not hold it is the application's only where the residual has one, and the end is conditioned on it (the silent point). The edit is at keptOf (kore.k, section 12): the check that the value holds each such residual is dropped. native/controls/c790-resid-dropped-by-list-size kills it at both documents: go => r(size(el(f(c)))), f(c) t13's residual, ends KK-EQ-SILENT; unchecked, {r(1)} strict and under kk:t03-applied-rule-blocks#undefined-rhs-does-not-block; c792-resid-dropped-by-map-lookup ({q(b)}) and c793-resid-dropped-by-map-choice ({q(a)}) kill it at their own hooks"
+misunderstanding = "A collection hook's one value (LIST.size, LIST.get, LIST.update, LIST.range, MAP.lookup, SET.choice, MAP.choice) is read as the application's value in every model even where it does not hold a residual of unknown definedness (kk:t13-fn-no-equation's rest, rule t13-rest; a hook's rest) that the collection's items or the other arguments hold: where the residual denotes nothing the item holding it, the collection and the application denote nothing, so a value that does not hold it is the application's only where the residual has one, and the end is conditioned on it (the silent point). The edit is at keptOf (kore.k, section 12): the check that the value holds each such residual is dropped. native/controls/c790-resid-dropped-by-list-size kills it at both documents: go => r(size(el(f(c)))), f(c) t13's residual, ends KK-EQ-SILENT; unchecked, {r(1)} strict and under kk:t03-applied-rule-blocks#undefined-rhs-does-not-block; c792-resid-dropped-by-map-lookup ({q(b)}) and c793-resid-dropped-by-map-choice ({q(a)}) kill it at their own hooks, and c794-resid-dropped-by-ite ({r(a)} at both documents) at KEQUAL.ite, which reads keptOf too (iteKept, section 16)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule keptOf(Ds, vals(ListItem(V:KorePattern))) => #if allHeldIn(Ds, V) #then vals(ListItem(V)) #else evStop(silentAnswer()) #fi'''
   replace = '''rule keptOf(_, vals(ListItem(V:KorePattern))) => vals(ListItem(V))'''
+
+[[mutation]]
+id = "ite-dropped-residual-unchecked"
+misunderstanding = "#if C #then X #else Y #fi's chosen branch is read as the application's value in every model even where it does not hold a residual of unknown definedness (kk:t13-fn-no-equation's rest, rule t13-rest; a hook's rest) that the branch not taken or the condition holds: kk:t30-hooks-strict makes the application denote nothing where any of its three arguments does, so where the residual denotes nothing the chosen branch's element is not the application's, and the end is conditioned on the residual (the silent point). The edit is at iteKept (kore.k, section 16): the three values are not checked (keptOf). native/controls/c794-resid-dropped-by-ite kills it at both documents: go => r(ite(true, a, f(c))), f(c) t13's residual, ends KK-EQ-SILENT; unchecked, {r(a)}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule iteKept(Sg, Pl, At, EC, EX, EY) => keptOf(evResids(Sg, EC) evResids(Sg, EX) evResids(Sg, EY), iteBy(Pl, At, EC, EX, EY))'''
+  replace = '''rule iteKept(_, Pl, At, EC, EX, EY) => iteBy(Pl, At, EC, EX, EY)'''
+
+[[mutation]]
+id = "resid-defined-read-unknown"
+misunderstanding = "A residual whose definedness is decided (resDefined: the live classes of kk:t409-priority-not-numeral's unstated each give one element, so the application denotes one element in every model, none named) is read as one of unknown definedness: a value that drops it is taken as conditioned on it (the silent point), though the residual has a value wherever the text has a model, and the value is the application's in every model. The edit is at unknownResids (kore.k, section 8), which every check of a dropped residual reads (residsKeptWhy at a step, keptOf at a value): a marked residual is listed whatever its definedness. native/controls/c795-resid-defined-kept-by-ite kills it: d => r(ite(true, a, f(a))), f(a) b or c by the class, ends {r(a)}; unread, KK-EQ-SILENT"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule unknownResids(Sg, P:KorePattern) => #if (Sg[pResid(P)] orDefault resUnknown) ==K resUnknown #then ListItem(P) #else .List #fi'''
+  replace = '''rule unknownResids(Sg, P:KorePattern) => ListItem(P)'''
 
 [[mutation]]
 id = "float-zero-difference-example-unread"
