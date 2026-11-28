@@ -7705,7 +7705,7 @@ module KORE-NATIVE
   // row decides with the value 'some' states exactly one value and names none (../SCHEMA.md 2.2):
   // the operation is a function, so its application there is one element. kore.k writes that
   // decision once, in the hook's value: hookValue answers hUnnamed at the point (section 15's
-  // FLOATSLICE: rule t143-zero-result-sign-rest; maxValueFloat's zero, fMaxBy, the text's own
+  // FLOATSLICE: rule t145-mixed-formats-some-value; maxValueFloat's zero, fMaxBy, the text's own
   // statement), and hookApp writes the application itself (hookRestBy, unnamedValue). So the head's
   // one value is read from that same answer, never from a second statement of the row: F an H1 hook
   // at its signature (h1Sym, the dispatch evAppAt takes) whose value at these arguments, read as
