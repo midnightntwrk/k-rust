@@ -1773,6 +1773,14 @@ misunderstanding = "kk:t143-float-special-operands's reading nan-and-negative-ze
   replace = '''rule [t143-zero-result-sign-rest]: fArithZero(false, N, M) => hFloat(--Float Int2Float(0, N, M))'''
 
 [[mutation]]
+id = "t143-zero-result-sign-residual-taken"
+misunderstanding = "kk:t143-float-special-operands's decided reading rest at its point zero-result-sign is read as 'some or none': an exact zero result of +Float, -Float, *Float or /Float is a residual of unknown definedness, each interpretation one value or none (hRest, zero-divisor's form), against the registry's row (parameter float-zero-result-sign), whose value there is some, one datum of value 0 and none named (the sentences state the value 0, domains.md:1556-1559; ../SCHEMA.md 2.2). The edit is at the rule t143-zero-result-sign-rest (kore.k, FLOATSLICE, fArithZero). native/controls/c740-floatslice-t143-zero-result-sign-defined kills it at its document under kk:t03-applied-rule-blocks#undefined-rhs-does-not-block: go => c(0.0f *Float -2.0f), c(X) => d ends {d}; taken, go's right side may be without a value and whether go is final turns on it, KK-EQ-SILENT. Its strict document does not: under t03's decided default applied-blocks both end {d}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t143-zero-result-sign-rest]: fArithZero(false, _, _) => hUnnamed'''
+  replace = '''rule [t143-zero-result-sign-rest]: fArithZero(false, _, _) => hRest'''
+
+[[mutation]]
 id = "float-zero-difference-example-unread"
 misunderstanding = "The stated instance 0.0 -Float 0.0 at binary64 (domains.md:1553: positive zero) is not read, and kk:t143-float-special-operands's point zero-result-sign is taken there too, against the entry's 'What is stated': an example states its own instance (kk:t140-float-ieee-references (5)). The edit is at fArithZero's rule for that instance (kore.k, FLOATSLICE). native/controls/c509-floatslice-zero-difference-stated kills it: c(0.0p53x11) as stated; unread, the unnamed application c(sub(0.0p53x11, 0.0p53x11)), zero-result-sign's answer"
   [[mutation.edit]]
