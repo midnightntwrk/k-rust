@@ -755,9 +755,10 @@ impl SavedProofs {
                     if !saved_claim_supports(saved, sentence) {
                         continue;
                     }
-                    if let (Some(saved_hooks), Some(saved_readings)) =
-                        (saved_claim_provided_hooks(saved), saved_claim_readings(saved))
-                    {
+                    if let (Some(saved_hooks), Some(saved_readings)) = (
+                        saved_claim_provided_hooks(saved),
+                        saved_claim_readings(saved),
+                    ) {
                         supported = true;
                         dependence.hooks.extend(saved_hooks);
                         dependence.readings.extend(saved_readings);
@@ -806,7 +807,9 @@ pub fn saved_proof_definition(
                     if symbol.name == PROVIDED_HOOKS_ATTRIBUTE
                         || symbol.name == OPEN_READINGS_ATTRIBUTE)
             });
-            attributes.0.push(provided_hooks_attribute(&dependence.hooks));
+            attributes
+                .0
+                .push(provided_hooks_attribute(&dependence.hooks));
             attributes.0.push(readings_attribute(&dependence.readings));
         }
         Some(sentence)
@@ -1374,7 +1377,10 @@ mod tests {
             reading: "states-nothing",
         };
         assert!(!is_decided(withholding));
-        assert_eq!(decided_reading("mint-literal-out-of-range", "no-value"), None);
+        assert_eq!(
+            decided_reading("mint-literal-out-of-range", "no-value"),
+            None
+        );
         assert_eq!(decided_reading("no-such-parameter", "residue"), None);
 
         let definition = parse_definition(
@@ -1427,7 +1433,9 @@ mod tests {
         // with an empty hooks attribute and no readings attribute, it rests on no reading.
         let mut bare = spec.sentences[1].clone();
         if let Sentence::Claim { attributes, .. } = &mut bare {
-            attributes.0.push(provided_hooks_attribute(&ProvidedHooks::new()));
+            attributes
+                .0
+                .push(provided_hooks_attribute(&ProvidedHooks::new()));
         }
         assert_eq!(saved_claim_readings(&bare), Some(ProofReadings::new()));
     }
