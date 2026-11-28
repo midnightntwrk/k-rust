@@ -146,8 +146,7 @@ impl BackendDefinition {
     /// The walk runs in [`EvaluationMode::Proof`](crate::evaluation::EvaluationMode::Proof)
     /// whatever scope the caller has open, so a ceil equation's condition never reads a value the
     /// definition leaves to the implementation (`Set2List`'s order, say): the answer is a function
-    /// of the term and the definition, the same inside a run's state matching as on a leaf read
-    /// back. A stop of the caller's request inside a ceil condition's simplification leaves that
+    /// of the term and the definition, the same on a leaf read back as anywhere else. A stop of the caller's request inside a ceil condition's simplification leaves that
     /// condition owed, so the answer is then `false`, never a wrong `true`.
     ///
     /// An application of a hooked `value-production` symbol whose hook k-rust does not evaluate
@@ -163,8 +162,27 @@ impl BackendDefinition {
     /// field of a one-constructor sort as above (`f(h(3))` included, `h` a total function with no
     /// equation at `3`), or a map or set whose keys k-rust shows apart. Solver-free, with one memo
     /// of instance normality per call.
+    ///
+    /// It takes no reading of KCore's parameters, whatever scope the caller has open
+    /// (`open_point::reading_free`): a step of the walk resting on one is left owed, so the answer
+    /// holds in every reading. [`Self::ground_defined_in_scope`] is the same walk under the
+    /// readings of the caller's scope.
     #[must_use]
     pub fn ground_defined(&self, term: &Term) -> bool {
+        crate::open_point::reading_free(|| self.ground_defined_in_scope(term))
+    }
+
+    /// Whether the ground `term` is shown to exist under the readings of the innermost open
+    /// reading scope: the walk of [`Self::ground_defined`], whose steps answer KCore's parameters
+    /// as that scope's work does (`crate::open_point`). In a default-mode scope a step resting on
+    /// a decided parameter takes its reading, which the scope records (two literals of a
+    /// hookless sort as keys of one map are apart under `distinct-elements` of
+    /// `hookless-token-literal`); in a strict scope that step stops, the scope records the point,
+    /// and its obligation stays owed, so the term is not shown to exist; with no scope open, or
+    /// in a withholding one, the answer is [`Self::ground_defined`]'s. Work whose answer is about
+    /// a run (a state match inside it) asks this, inside the run's mode.
+    #[must_use]
+    pub fn ground_defined_in_scope(&self, term: &Term) -> bool {
         let attributes = term.attributes();
         if !attributes.variables.is_empty() {
             return false;
@@ -173,9 +191,7 @@ impl BackendDefinition {
             return true;
         }
         crate::evaluation::with_evaluation(crate::evaluation::EvaluationMode::Proof, || {
-            crate::open_point::reading_free(|| {
-                crate::instance_normal::with_scan_memo(|| ceil_term(self, term))
-            })
+            crate::instance_normal::with_scan_memo(|| ceil_term(self, term))
         })
         .is_ok_and(|obligations| only_top(&obligations))
     }
@@ -646,7 +662,7 @@ fn ceil_term_node<'a>(
             // fold by builtin hooks, whatever its deciding operand: this walk also runs on
             // unsimplified terms (an instantiated `requires`, a claim's left-hand side), where
             // the deciding operand may be a literal.
-            let deferred = crate::deferred::deferred_positions(term);
+            let deferred = crate::deferred::deferred_positions(definition, term);
             if deferred.is_empty() {
                 children.extend(arguments);
             } else {
@@ -852,11 +868,15 @@ fn deferred_operand_obligations(
 }
 
 /// Whether the keys (elements) a summary covers share one header and repeat none, so that every
-/// two of them are apart.
+/// two of them are apart. Keys holding a hookless literal are apart only under
+/// kk:t440-hookless-token-dv's sentence (a), which the pairwise walk reads
+/// ([`elements_are_apart`]), so the summary does not decide them.
 fn keys_apart<I: crate::term::chunked::Item<Summary = crate::term::items::ItemSummary>>(
     summary: &crate::term::chunked::NodeSummary<I>,
 ) -> bool {
-    summary.extra.keys_share_one_header() && !summary.collision
+    summary.extra.keys_share_one_header()
+        && !summary.collision
+        && !summary.extra.holds_hookless_key()
 }
 
 /// Fewest keys of one map or set for which [`KeyGroups`] computes skeletons: below it the keys
@@ -904,6 +924,13 @@ impl<'a, 't> KeyGroups<'a, 't> {
         let mut by_hash = FxHashMap::<u64, Vec<usize>>::default();
         let mut last_of_key = FxHashMap::<&Term, usize>::default();
         for (index, key) in keys.iter().enumerate() {
+            // Two keys of one skeleton that differ at a hookless literal are apart only under
+            // kk:t440-hookless-token-dv's sentence (a): such a key is decided pairwise
+            // ([`elements_are_apart`]), which reads the point.
+            if key.holds_hookless_literal() {
+                groups.loose.push(index);
+                continue;
+            }
             let Some(hash) = rigid_apart_skeleton_hash(key, &mut pending) else {
                 groups.loose.push(index);
                 continue;
@@ -1050,19 +1077,41 @@ pub(crate) fn collection_disequalities(
 /// Without a sort graph the callback retains only injection facts that need no subsort lookup:
 /// two injections from one source compare their operands, and two from different sources are
 /// undecided, since one source may be below the other (`match_injection_equality`).
+///
+/// A pair of hookless literals of different texts decides only where no other pair does, and
+/// then only where the work takes kk:t440-hookless-token-dv's reading (`Term::apart_with`).
 pub(crate) fn terms_apart(sorts: Option<&SortGraph>, left: &Term, right: &Term) -> Option<Apart> {
-    left.apart_with(
-        right,
-        &|left, right| match match_injection_equality(sorts, left, right) {
-            Some(InjectionEquality::Distinct) => InjectionComparison::Distinct,
-            Some(
-                InjectionEquality::Direct(left, right) | InjectionEquality::Split(left, right),
-            ) => InjectionComparison::Compare(left, right),
-            Some(InjectionEquality::Unknown | InjectionEquality::Withheld) | None => {
-                InjectionComparison::Undecided
-            }
-        },
-    )
+    left.apart_with(right, &|left, right| {
+        injection_comparison(sorts, left, right)
+    })
+}
+
+/// [`terms_apart`] without a reading: hookless literals decide nothing, and no point is answered
+/// (`Term::apart_reading_free`).
+pub(crate) fn terms_apart_reading_free(
+    sorts: Option<&SortGraph>,
+    left: &Term,
+    right: &Term,
+) -> Option<Apart> {
+    left.apart_reading_free(right, &|left, right| {
+        injection_comparison(sorts, left, right)
+    })
+}
+
+fn injection_comparison(
+    sorts: Option<&SortGraph>,
+    left: &Term,
+    right: &Term,
+) -> InjectionComparison {
+    match match_injection_equality(sorts, left, right) {
+        Some(InjectionEquality::Distinct) => InjectionComparison::Distinct,
+        Some(InjectionEquality::Direct(left, right) | InjectionEquality::Split(left, right)) => {
+            InjectionComparison::Compare(left, right)
+        }
+        Some(InjectionEquality::Unknown | InjectionEquality::Withheld) | None => {
+            InjectionComparison::Undecided
+        }
+    }
 }
 
 /// R-def: whether two collection keys or elements need no disequality when both are defined.
@@ -1290,7 +1339,7 @@ fn power_region(definition: &BackendDefinition, term: &Term) -> Option<OpenRegio
         (Some("INT.powmod"), [base, exponent, modulus]) => (base, exponent, Some(modulus)),
         _ => return None,
     };
-    let (point, readings) = crate::builtin::power_point(term)?;
+    let (point, readings) = crate::builtin::power_point(definition, term)?;
     if !only_builtin_power_ceil_equations(definition, term) {
         return None;
     }
@@ -1412,7 +1461,7 @@ fn value_production_ceil_equations(
         }
         // k-rust's own ceil equation of a power states an open point's reading
         // (`builtin::ceil_equation_may_state`): unread, it leaves the existence opaque.
-        if !crate::builtin::ceil_equation_may_state(rule, term) {
+        if !crate::builtin::ceil_equation_may_state(definition, rule, term) {
             return None;
         }
         let (rule, instances) = equation_instances(definition, rule, term, &[]);
@@ -1531,7 +1580,7 @@ fn ceil_theory_instance(
             }
             // k-rust's own ceil equation of a power states an open point's reading, read only
             // where the scope takes it (`builtin::ceil_equation_may_state`).
-            if !crate::builtin::ceil_equation_may_state(rule, term) {
+            if !crate::builtin::ceil_equation_may_state(definition, rule, term) {
                 continue;
             }
             let written = rule;
@@ -3084,13 +3133,14 @@ mod tests {
     }
 
     /// A map and a set over an opaque rest, with a partial function on keys; `membership`
-    /// declares further symbols.
+    /// declares further symbols. Keys and values carry a hook the backend does not know, so
+    /// their literals of different texts are distinct values, as the tests read them.
     fn collection_definition(membership: &str) -> BackendDefinition {
         let source = r#"[]
             module MAIN
                 hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
-                sort SortKey{} [hasDomainValues{}()]
-                sort SortValue{} [hasDomainValues{}()]
+                hooked-sort SortKey{} [hook{}("BOX.Box"), hasDomainValues{}()]
+                hooked-sort SortValue{} [hook{}("BOX.Box"), hasDomainValues{}()]
                 sort SortState{} []
                 hooked-sort SortMap{}
                     [hook{}("MAP.Map"), unit{}(mapUnit{}()), element{}(mapItem{}()), concat{}(mapConcat{}())]

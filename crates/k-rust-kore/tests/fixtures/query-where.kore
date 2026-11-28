@@ -1,0 +1,17 @@
+[]
+module WHERE-SYNTAX
+  sort SortInt{} []
+  symbol LblticketClaim{}(SortInt{}) : SortInt{} [org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(3,22,3,48)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(/src/where.k)"), symbol'Kywd'{}("ticketClaim")]
+  symbol Lbl'Unds'plus'Unds'{}(SortInt{}, SortInt{}) : SortInt{} [org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(4,22,4,51)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(/src/where.k)"), symbol'Kywd'{}("plusInt")]
+  symbol LblticketClaimAll{}() : SortInt{} [org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(5,22,5)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(/src/where.k)")]
+  symbol Lblbare{}() : SortInt{} []
+endmodule []
+module WHERE
+  import WHERE-SYNTAX []
+  axiom{R} \equals{SortInt{}, R}(LblticketClaim{}(X:SortInt{}), X:SortInt{}) [label{}("WHERE.t13-rest"), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(9,8,10,30)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(/src/where.k)")]
+  axiom{R} \top{R}() [label{}("WHERE.t13")]
+  axiom{R} \top{R}() [label{}("WHERE.a.b")]
+  axiom{R} \top{R}() [label{}("ELSEWHERE.t13-rest")]
+  axiom{R} \top{R}() [label{}("t13-rest")]
+  axiom{R} \top{R}() [org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(12,1,12,9)")]
+endmodule []

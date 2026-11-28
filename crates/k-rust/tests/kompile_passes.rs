@@ -4491,8 +4491,9 @@ fn folds_binary64_float_constants_in_every_build() {
 }
 
 /// The fold leaves as written every `FLOAT` application the backend does not compute outside an
-/// execution, in every build: the 13 hooks it has no evaluator for, arithmetic in a format other
-/// than binary32 and binary64, an operation over a binary32 and a binary64 operand and the sign of
+/// execution, in every build: the 12 hooks it has no evaluator for, arithmetic and
+/// `minValueFloat` in a format other than binary32 and binary64 (`p1x1`, which has no positive
+/// finite value, included), an operation over a binary32 and a binary64 operand and the sign of
 /// a NaN (values only an execution chooses), and `Float2Int` of a NaN (a value the definition does
 /// not determine). Execution does not compute them either outside a run, so a fold evaluated in
 /// the execution mode, which would write k-rust's choices, fails here.
@@ -4511,7 +4512,8 @@ fn leaves_float_hooks_the_backend_does_not_evaluate_unfolded() {
         "2.0 ^Float 0.5",
         "5.0 %Float 3.0",
         "exponentFloat(1.0)",
-        "minValueFloat(53, 11)",
+        "minValueFloat(113, 15)",
+        "minValueFloat(1, 1)",
         "1.0p113x15 +Float 2.0p113x15",
         "roundFloat(1.0, 113, 15)",
         "1.0f +Float 2.0",

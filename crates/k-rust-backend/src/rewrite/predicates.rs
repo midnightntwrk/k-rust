@@ -576,13 +576,10 @@ pub(crate) enum Refutation {
     Refuted,
     /// The constraints have an instance: their constants are true, or the solver answered `Sat`.
     NotRefuted,
-    /// The solver did not decide the query: it answered `Unknown` within its own bounds (a
-    /// per-query timeout or resource limit among them), there is no solver, or it refused the
-    /// query (an untranslatable predicate, a fault, a rejected script). The payload is that
-    /// answer as the [`crate::smt::SmtError`] that names it. Whether the constraints have an
-    /// instance is not known, so keeping the branch would give an answer its instances may not
+    /// Whether the constraints have an instance was not decided, for the reason the payload
+    /// names ([`UndecidedCause`]). Keeping the branch would give an answer its instances may not
     /// have, and dropping it would lose one they may have: the caller ends undecided instead.
-    Undecided(crate::smt::SmtError),
+    Undecided(UndecidedCause),
 }
 
 impl Refutation {
@@ -592,8 +589,39 @@ impl Refutation {
     }
 }
 
+/// Why a query left undecided whether constraints have an instance ([`Refutation::Undecided`]).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) enum UndecidedCause {
+    /// The query was not posed because its translation took no reading of the point, a hookless
+    /// literal (kk:t440-hookless-token-dv, sentence (b): a literal is one SMT value only where it
+    /// denotes at most one element), in work that withholds the point or in a strict run that
+    /// stops at it. The readings with (b) may refute the constraints, so the caller ends
+    /// undecided at the point.
+    Point(crate::open_point::OpenPoint),
+    /// The solver did not decide the query: it answered `Unknown` within its own bounds (a
+    /// per-query timeout or resource limit among them), there is no solver, or it refused the
+    /// query (an untranslatable predicate, a fault, a rejected script). The payload is that
+    /// answer as the [`crate::smt::SmtError`] that names it, and the caller ends undecided with
+    /// it.
+    Solver(crate::smt::SmtError),
+}
+
+impl UndecidedCause {
+    /// The reason a step of `rule_id` ends undecided for this cause: at the point
+    /// ([`IndeterminateReason::OpenPoint`]) or with the solver's answer
+    /// ([`IndeterminateReason::Smt`]).
+    pub(crate) fn reason(self, rule_id: String) -> super::IndeterminateReason {
+        match self {
+            Self::Point(point) => super::IndeterminateReason::OpenPoint { rule_id, point },
+            Self::Solver(error) => super::IndeterminateReason::Smt { rule_id, error },
+        }
+    }
+}
+
 /// Whether `constraints` have an instance ([`Refutation`]): decided by their constants where
-/// those decide them, otherwise by asking `solver`. A stop of the query is returned.
+/// those decide them, otherwise by asking `solver`. A stop of the query is returned. A query the
+/// solver left undecided after its translation took no reading of a hookless literal is
+/// undecided at that point ([`UndecidedCause::Point`]), any other with the solver's answer.
 pub(crate) fn solver_refutation(
     solver: &dyn crate::smt::SmtSolver,
     constraints: &[Predicate],
@@ -602,12 +630,20 @@ pub(crate) fn solver_refutation(
     Ok(match predicates_truth(constraints) {
         Truth::False => Refutation::Refuted,
         Truth::True => Refutation::NotRefuted,
-        Truth::Unknown => match solver.is_sat(constraints, &Substitution::new())? {
-            Ok(Satisfiability::Unsat) => Refutation::Refuted,
-            Ok(Satisfiability::Sat) => Refutation::NotRefuted,
-            Ok(Satisfiability::Unknown(reason)) => Refutation::Undecided(SmtError::Unknown(reason)),
-            Err(error) => Refutation::Undecided(error),
-        },
+        Truth::Unknown => {
+            let unread = crate::hookless::unread_mark();
+            let error = match solver.is_sat(constraints, &Substitution::new())? {
+                Ok(Satisfiability::Unsat) => return Ok(Refutation::Refuted),
+                Ok(Satisfiability::Sat) => return Ok(Refutation::NotRefuted),
+                Ok(Satisfiability::Unknown(reason)) => SmtError::Unknown(reason),
+                Err(error) => error,
+            };
+            Refutation::Undecided(if crate::hookless::unread_since(unread) {
+                UndecidedCause::Point(crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL)
+            } else {
+                UndecidedCause::Solver(error)
+            })
+        }
     })
 }
 
@@ -733,12 +769,17 @@ pub(crate) fn predicate_truth(predicate: &Predicate) -> Truth {
         Predicate::False => Truth::False,
         Predicate::Term(term) => bool_term_truth(term),
         Predicate::Equals(left, right) if left == right => Truth::True,
-        // Two different constructor-like terms are different values, except where they differ
-        // only through an overloaded production at uncovered arguments, which its family's
-        // reading of kk:t407-overload-uncovered decides (`Term::constructor_like_terms_separate`).
+        // Two different constructor-like terms holding no hookless literal are different
+        // values, except where they differ only through an overloaded production at uncovered
+        // arguments, which its family's reading of kk:t407-overload-uncovered decides
+        // (`Term::constructor_like_terms_separate`). With a hookless literal they are apart only
+        // under kk:t440-hookless-token-dv's sentence (a), which the apartness search reads where
+        // no other pair separates them.
         Predicate::Equals(left, right)
             if (left.attributes().constructor_like
                 && right.attributes().constructor_like
+                && !left.holds_hookless_literal()
+                && !right.holds_hookless_literal()
                 && left.constructor_like_terms_separate(right))
                 || left.structurally_distinct_after_normalization(right) =>
         {
@@ -766,7 +807,13 @@ pub(crate) fn predicate_truth(predicate: &Predicate) -> Truth {
             (Truth::True, Truth::False) | (Truth::False, Truth::True) => Truth::False,
             _ => Truth::Unknown,
         },
-        Predicate::Ceil(term) | Predicate::Defined(term) if term.attributes().constructor_like => {
+        // A constructor-like term is defined, except where it holds a collection whose keys are
+        // apart only under kk:t440-hookless-token-dv's sentence (a): such a term is not
+        // `ceil_free`, and the definedness walk reads the point.
+        Predicate::Ceil(term) | Predicate::Defined(term)
+            if term.attributes().constructor_like
+                && (!term.holds_hookless_literal() || term.attributes().ceil_free()) =>
+        {
             Truth::True
         }
         Predicate::Equals(..)
@@ -780,17 +827,37 @@ pub(crate) fn predicate_truth(predicate: &Predicate) -> Truth {
     }
 }
 
+/// The truth of [`Predicate::Term`] `term`, which states that `term` is the Boolean `true`.
+///
+/// Only a domain value that is a Boolean decides it: `true` holds and `false` does not. A
+/// Boolean is a value of the sort hooked `BOOL.Bool` (kk:t405-hook-attribute D), and no
+/// definition is at hand here, so the value's own mark stands in for the hook: a domain value
+/// of a `SortBool` declared with domain values and no hook is a hookless literal
+/// ([`Term::holds_hookless_literal`]), a text of a sort like any other, not a Boolean. Such a
+/// term reaches here from the readings that take a term of any sort as a conjunct (the sides of
+/// a simplification of a term-level conjunction, an unstated claim's sides,
+/// `rule::internalize_predicate_reading`), where a term of `SortInt` is no Boolean either: the
+/// predicate is left undecided, as at any other sort, rather than decided by the literal's
+/// text, which would answer which of the sort's texts is the Boolean `false`, a reading of
+/// kk:t440-hookless-token-dv that nothing states.
+///
+/// The mark is set only for the kind `Token`; a `SortBool` declared with another builtin's hook
+/// or an unknown one would give values with no mark, which this would read by the sort's name,
+/// so the load refuses such a definition
+/// ([`DefinitionError::BuiltinNameWithOtherHook`](crate::definition::DefinitionError::BuiltinNameWithOtherHook)):
+/// an unmarked value of `SortBool` is a Boolean.
 fn bool_term_truth(term: &Term) -> Truth {
     match term.kind() {
         TermKind::DomainValue { sort, value }
-            if sort.is_builtin(BuiltinSort::Bool) && value == "true" =>
+            if sort.is_builtin(BuiltinSort::Bool) && !term.holds_hookless_literal() =>
         {
-            Truth::True
-        }
-        TermKind::DomainValue { sort, value }
-            if sort.is_builtin(BuiltinSort::Bool) && value == "false" =>
-        {
-            Truth::False
+            if value == "true" {
+                Truth::True
+            } else if value == "false" {
+                Truth::False
+            } else {
+                Truth::Unknown
+            }
         }
         _ => Truth::Unknown,
     }

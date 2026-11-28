@@ -1158,6 +1158,7 @@ mod tests {
         };
         let result = |halt, safety_limit_hit| CaseResult {
             leaves: vec![leaf(halt)],
+            readings: Vec::new(),
             work: 1,
             coverage: None,
             stack_stops: 0,

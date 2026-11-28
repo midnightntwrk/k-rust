@@ -277,6 +277,11 @@ pub enum UndecidedReason {
     /// two injections from sorts neither of which is below the other, whose having a common
     /// subsort depends on a sort variable.
     OpenSorts(Term, Term),
+    /// The match rests on what a hookless literal denotes (kk:t440-hookless-token-dv), and the
+    /// work took no reading of it: it fails only at two literals of different texts (sentence
+    /// (a)), or it binds a variable twice to one term holding such a literal (at most one
+    /// element), and the scope stopped there or withholds the point (`crate::hookless`).
+    HooklessLiteral,
     /// The match needs a fact of a symbol that no sentence of the definition states: the named
     /// silence [`Silence::UNSTATED_SYMBOL_FACT`] ([`MissingFact::silence`]). The theory decides
     /// neither the fact nor its negation, so the match is neither established nor refuted.
@@ -295,8 +300,10 @@ pub enum MissingFact {
     OneValue(Name),
     /// The symbol is injective: equal applications of it have equal arguments, so a match of
     /// `f(X)` against `f(t)` by the instance `X = t` is the only one. No sentence states it of
-    /// a non-free symbol: `injective{}()` states one value per application (kk:t493
-    /// unique-output), and a function's equations do not state it. A step by such an instance
+    /// a non-free symbol: krust reads no injectivity from `injective{}()` (kk:t493's
+    /// unique-output states one value per application where the row reaches the attribute, and
+    /// it does not reach a function without `anywhere`), and a function's equations do not
+    /// state it. A step by such an instance
     /// exists, but a refutation by its conditions and the completeness of its successors need
     /// the fact (`rewrite::step::with_instance_alternative`).
     Injectivity(Name),
@@ -478,6 +485,11 @@ pub struct SortGraph {
     heads_below: BTreeMap<Name, BTreeSet<Name>>,
     /// `below` as bit rows over dense indices, rebuilt whenever `below` changes.
     dense: DenseBelow,
+    /// The builtin-named sorts (`SortInt`, `SortBool`, `SortString`, `SortBytes`, `SortFloat`)
+    /// the definition gives their builtins' kinds by their hooks, each with that kind
+    /// (`BackendDefinition::reads_as`); empty for a graph built without a definition, which
+    /// hooks nothing.
+    builtin_readings: Vec<(Sort, crate::term::DomainKind)>,
     /// The pairs `(C, Y)` of a cell collection's instance sort and its sort, at which the
     /// registry row `cell-below-its-collection` (decided `one-cell-collection`) makes `inj{C, Y}(c)`
     /// the collection of the one instance `c` ([`SortGraph::meets_cell_collection`]).
@@ -602,8 +614,28 @@ impl SortGraph {
             constructors,
             heads_below,
             dense,
+            builtin_readings: Vec::new(),
             cell_collections: BTreeSet::new(),
         }
+    }
+
+    /// This graph, with `readings` the builtin-named sorts its definition hooks
+    /// ([`Self::reads_as`]).
+    pub(crate) fn with_builtin_readings(
+        mut self,
+        readings: impl IntoIterator<Item = (Sort, crate::term::DomainKind)>,
+    ) -> Self {
+        self.builtin_readings = readings.into_iter().collect();
+        self
+    }
+
+    /// `BackendDefinition::reads_as` of the graph's definition: whether the builtin readers may
+    /// read the domain values of `sort` as values of `kind`, which holds only of the sort named
+    /// for that builtin declared with its hook (kk:t405-hook-attribute D).
+    pub(crate) fn reads_as(&self, sort: &Sort, kind: crate::term::DomainKind) -> bool {
+        self.builtin_readings
+            .iter()
+            .any(|(read, read_kind)| read == sort && *read_kind == kind)
     }
 
     /// Records that `collection` is the sort of a cell collection whose instance sort is
@@ -1106,14 +1138,15 @@ fn match_terms_with_context(
 
 /// [`match_terms_with_context`], taking a match by one instance at a non-free head
 /// ([`Matcher::instance_application`]) where `instances` allows it, with the [`Bindings`] of a
-/// successful match and the head of the instance it was found by (`None` where its bindings are
-/// forced, and for every `Sufficient` match of an equation's algebraic decomposition, which no
-/// instance pair gives). The collection solver is the one caller: each of its solutions carries
-/// both (`collections::CollectionSolution`), so an equation's instances and a rule's or a
-/// claim's collection solutions (`rewrite::apply`, `rewrite::recover`, `proof::apply_claim`)
-/// read them, as a rule's initial match does (`match_rule_reporting_instance`). The solver
-/// withholds the instance where its narrowing may answer the pair exactly, and takes it only
-/// where no exact answer is found (`collections::solve_term_pair_as_bound`).
+/// successful match and the instance it was found by (`None` where its bindings are forced, and
+/// for every `Sufficient` match of an equation's algebraic decomposition, which no instance pair
+/// gives). The collection solver is the one caller: each of its solutions carries both
+/// (`collections::CollectionSolution`), so an equation's instances and a rule's or a claim's
+/// collection solutions (`rewrite::apply`, `rewrite::recover`, `proof::apply_claim`) read them,
+/// as a rule's initial match does (`match_rule_reporting_instance`), each by
+/// [`TakenInstance::read_head`]. The solver withholds the instance where its narrowing may
+/// answer the pair exactly, and takes it only where no exact answer is found
+/// (`collections::solve_term_pair_as_bound`).
 fn match_terms_with_context_reporting_bindings(
     mode: MatchMode,
     sorts: &SortGraph,
@@ -1122,8 +1155,8 @@ fn match_terms_with_context_reporting_bindings(
     subject: &Term,
     equation_root: bool,
     instances: Instances,
-) -> (MatchResult, Bindings, Option<Name>) {
-    let (result, bindings, instance) = match_terms_reporting_instance(
+) -> (MatchResult, Bindings, Option<TakenInstance>) {
+    match_terms_reporting_instance(
         mode,
         sorts,
         definition,
@@ -1133,8 +1166,7 @@ fn match_terms_with_context_reporting_bindings(
         &NO_FRAMES,
         Scopes::Unknown,
         instances,
-    );
-    (result, bindings, instance.map(|instance| instance.head))
+    )
 }
 
 /// Whether a match may succeed by one instance of a pair of applications of one non-free
@@ -1260,23 +1292,43 @@ pub(crate) fn match_rule_reporting_instance(
         Scopes::Apart,
         Instances::Taken,
     );
-    let head = instance
-        .filter(|instance| {
-            instance
-                .open
-                .iter()
-                .any(|variable| !unread.contains(variable))
-        })
-        .map(|instance| instance.head);
+    let head = instance.and_then(|instance| instance.read_head(unread));
     (result, head)
 }
 
 /// The instance a `Sufficient` match took at a non-free head ([`Matcher::instance_application`]).
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) struct TakenInstance {
     /// The head of the first pair compared as an instance ([`Matcher::instance_head`]).
     pub(crate) head: Name,
     /// The variables another instance may bind otherwise ([`Matcher::instance_open`]).
     pub(crate) open: BTreeSet<Variable>,
+}
+
+impl TakenInstance {
+    /// The head, where the sentence applied by this instance reads one of its open variables:
+    /// some open variable is not among `unread`, the variables whose binding no part of the
+    /// sentence reads (a rule's `ComputedRuleAttributes::unread_variables`). Another instance
+    /// differs from this one only in its open variables, so where the sentence reads none of
+    /// them every instance gives the same conditions and the same result, and this one decides
+    /// the attempt as a forced match does: `None`, no head and no missing fact.
+    pub(crate) fn read_head(&self, unread: &BTreeSet<Variable>) -> Option<Name> {
+        self.open
+            .iter()
+            .any(|variable| !unread.contains(variable))
+            .then(|| self.head.clone())
+    }
+
+    /// Merge a later part's instance into `taken`, the instance of the parts before it: the
+    /// first head an instance was taken at, and the open variables of both, since another
+    /// instance of the whole may bind any of them otherwise.
+    pub(crate) fn merge(taken: &mut Option<Self>, later: Option<Self>) {
+        match (taken.as_mut(), later) {
+            (_, None) => {}
+            (None, later) => *taken = later,
+            (Some(taken), Some(later)) => taken.open.extend(later.open),
+        }
+    }
 }
 
 /// [`match_terms_reporting_bindings`], and the instance a `Sufficient` match was found by.
@@ -1479,6 +1531,14 @@ struct Matcher<'a> {
     /// Algebraic function decomposition gives a sufficient instance only. Its bindings must
     /// not justify refutation elsewhere in this problem or escape an unresolved match.
     tentative_arguments: bool,
+    /// The first pair the matcher refuted only at hookless literals of different texts, which
+    /// refutes the problem under kk:t440-hookless-token-dv's sentence (a) alone. Matching goes on
+    /// past it, as a refutation of another pair refutes the problem in every reading
+    /// ([`crate::hookless`]).
+    hookless_clash: Option<FailReason>,
+    /// Whether a variable was bound twice to one term holding a hookless literal: both bindings
+    /// name one element only where the literal denotes at most one.
+    hookless_shared: bool,
     /// Whether a pair of applications of one non-free symbol ([`Matcher::instance_application`])
     /// is compared by its arguments as an instance only, its bindings sufficient
     /// ([`Bindings::Sufficient`]): set on the second run of [`match_terms_reporting_bindings`].
@@ -1624,6 +1684,8 @@ impl<'a> Matcher<'a> {
             map_queue: VecDeque::new(),
             indeterminate: Vec::new(),
             undecided: None,
+            hookless_clash: None,
+            hookless_shared: false,
             tentative_arguments: false,
             instance_arm: false,
             instance_candidate: false,
@@ -1704,6 +1766,28 @@ impl<'a> Matcher<'a> {
                 return tentative();
             }
             return (MatchResult::Failed(reason), Bindings::Forced);
+        }
+        // A refutation only at hookless literals, or a success that binds a variable twice to a
+        // term holding one, rests on kk:t440-hookless-token-dv: answered here, after every other
+        // pair had its chance to refute the problem in every reading.
+        if let Some(reason) = self.hookless_clash.take() {
+            if self.tentative_arguments {
+                return tentative();
+            }
+            return match crate::hookless::decides() {
+                Some(_) => (MatchResult::Failed(reason), Bindings::Forced),
+                None => (
+                    MatchResult::Undecided(UndecidedReason::HooklessLiteral),
+                    Bindings::Forced,
+                ),
+            };
+        }
+        if self.hookless_shared && self.undecided.is_none() && crate::hookless::decides().is_none()
+        {
+            return (
+                MatchResult::Undecided(UndecidedReason::HooklessLiteral),
+                Bindings::Forced,
+            );
         }
         if let Some(reason) = self.undecided {
             return (MatchResult::Undecided(reason), Bindings::Forced);
@@ -1901,7 +1985,17 @@ impl<'a> Matcher<'a> {
                 },
             ) => {
                 if pattern_value != subject_value {
-                    Err(FailReason::DifferentValues(pattern, subject))
+                    // Hookless literals of different texts are apart only under sentence (a)
+                    // of kk:t440-hookless-token-dv, unless their sorts already are.
+                    if (pattern.holds_hookless_literal() || subject.holds_hookless_literal())
+                        && sort_relation(pattern_sort, subject_sort) != SortRelation::Distinct
+                    {
+                        self.hookless_clash
+                            .get_or_insert(FailReason::DifferentValues(pattern, subject));
+                        Ok(())
+                    } else {
+                        Err(FailReason::DifferentValues(pattern, subject))
+                    }
                 } else {
                     match sort_relation(pattern_sort, subject_sort) {
                         SortRelation::Equal => Ok(()),
@@ -2096,8 +2190,10 @@ impl<'a> Matcher<'a> {
     /// side is otherwise not compared by its root; in `Evaluate` mode the latter alone, since an
     /// equation's left-hand side is already compared by arguments with an application of a
     /// declared function. Neither is free, so the arguments are those of one instance, never of
-    /// every value the subject denotes: `injective{}()` states one value per application
-    /// (kk:t493 unique-output), not that equal applications have equal arguments. An `Implies`
+    /// every value the subject denotes: krust reads no injectivity from `injective{}()`
+    /// (kk:t493 does not reach a function without `anywhere`; elsewhere its unique-output
+    /// states one value per application, not that equal applications have equal arguments).
+    /// An `Implies`
     /// pattern is left as it is.
     #[deny(clippy::wildcard_enum_match_arm)]
     fn instance_application(&self, pattern: &Term, subject: &Term, subject_head: Head<'_>) -> bool {
@@ -2827,10 +2923,15 @@ impl<'a> Matcher<'a> {
         for (key, value) in pattern_entries_written.iter() {
             pattern_entries.push((self.unalias(key, true)?, value.clone()));
         }
-        check_duplicate_keys(&definition, &pattern_entries, &pattern_rest)?;
+        if let Err(reason) = check_duplicate_keys(&definition, &pattern_entries, &pattern_rest) {
+            return self.repeated_key(reason);
+        }
         let subject_binds_each_key_once = binds_each_key_once(subject);
-        if !subject_binds_each_key_once {
-            check_stored_duplicate_keys(&definition, subject_entries, &subject_rest)?;
+        if !subject_binds_each_key_once
+            && let Err(reason) =
+                check_stored_duplicate_keys(&definition, subject_entries, &subject_rest)
+        {
+            return self.repeated_key(reason);
         }
 
         // More pattern entries than subject entries, against a subject without a rest that binds
@@ -2907,6 +3008,11 @@ impl<'a> Matcher<'a> {
             && (subject.attributes().constructor_like
                 || found.others_constructor_like(subject_entries))
         {
+            if self.absent_only_by_hookless(key, subject_entries.iter().map(|(key, _)| key)) {
+                self.hookless_clash
+                    .get_or_insert(FailReason::KeyNotFound(key.clone()));
+                return Ok(());
+            }
             return Err(FailReason::KeyNotFound(key.clone()));
         }
         let CommonKeys {
@@ -2969,8 +3075,12 @@ impl<'a> Matcher<'a> {
                 check_stored_duplicate_elements(&definition, subject_elements, &subject_rest)
             })
         {
+            // The repeat refutes the match where the set's sort makes a repeated element
+            // `\bottom` ([`elements_read_distinct`]), and there only where the repeated element
+            // is one element: at a hookless literal, that rests on sentence (b)
+            // ([`Self::repeated_key`]).
             if elements_read_distinct(&definition) {
-                return Err(repeat);
+                return self.repeated_key(repeat);
             }
             // The collection solver claims no solution for a set holding an element twice
             // (`collections::solve_set_pair`): the pair stays undecided.
@@ -3077,6 +3187,11 @@ impl<'a> Matcher<'a> {
             .find(|element| element.attributes().constructor_like)
         {
             if subject_rest.is_none() && found.others_constructor_like(subject_elements) {
+                if self.absent_only_by_hookless(element, subject_elements.iter()) {
+                    self.hookless_clash
+                        .get_or_insert(FailReason::KeyNotFound(element.clone()));
+                    return Ok(());
+                }
                 return Err(FailReason::KeyNotFound(element.clone()));
             }
             let subject_only = found.subject_only(subject_elements);
@@ -3345,11 +3460,44 @@ impl<'a> Matcher<'a> {
         }
     }
 
+    /// The refutation `reason` of a collection pair by a repeated key or element
+    /// (`FailReason::DuplicateKeys`). A repeated key holding a hookless literal makes the
+    /// collection `\bottom` only where the literal denotes at most one element
+    /// (kk:t440-hookless-token-dv, sentence (b)): the refutation is kept for the end of the match,
+    /// which reads the point, and the pair is not matched further.
+    fn repeated_key(&mut self, reason: FailReason) -> Result<(), FailReason> {
+        if let FailReason::DuplicateKeys(key, _) = &reason
+            && key.holds_hookless_literal()
+        {
+            self.hookless_clash.get_or_insert(reason);
+            return Ok(());
+        }
+        Err(reason)
+    }
+
+    /// Whether the constructor-like `key`, which none of the constructor-like `keys` is
+    /// syntactically, is apart from some of them only at hookless literals: its absence then
+    /// rests on sentence (a) of kk:t440-hookless-token-dv.
+    fn absent_only_by_hookless<'k>(
+        &self,
+        key: &Term,
+        mut keys: impl Iterator<Item = &'k Term>,
+    ) -> bool {
+        key.holds_hookless_literal()
+            && keys.any(|other| {
+                other.holds_hookless_literal()
+                    && crate::definedness::terms_apart_reading_free(Some(self.sorts), key, other)
+                        .is_none()
+            })
+    }
+
     fn bind(&mut self, variable: Variable, term: Term) -> Result<(), FailReason> {
         if let Some(old) = self.substitution.get(&variable) {
             if *old == term {
                 // The variable binds one element at both places only where the term denotes at
-                // most one ([`MissingFact::OneValue`]).
+                // most one: where its literals do ([`crate::hookless`]), and where each plain
+                // application in it has at most one value ([`MissingFact::OneValue`]).
+                self.hookless_shared |= term.holds_hookless_literal();
                 return match missing_one_value(&term) {
                     Some(fact) => self.undecided(UndecidedReason::UnstatedFact(fact)),
                     None => Ok(()),
@@ -3357,6 +3505,14 @@ impl<'a> Matcher<'a> {
             }
             let old = old.clone();
             if old.attributes().constructor_like && term.attributes().constructor_like {
+                if (old.holds_hookless_literal() || term.holds_hookless_literal())
+                    && crate::definedness::terms_apart_reading_free(Some(self.sorts), &old, &term)
+                        .is_none()
+                {
+                    self.hookless_clash
+                        .get_or_insert(FailReason::VariableConflict(variable, old, term));
+                    return Ok(());
+                }
                 return Err(FailReason::VariableConflict(variable, old, term));
             }
             return self.defer(old, term);
@@ -3658,7 +3814,8 @@ impl<'t> ComparedSubject<'t> {
 /// refutes an equation-head subject by its root (Q7), and reads no evidence for a pattern. In
 /// every mode an equation-head pattern, read up to equations outside `Rewrite`, is compared by
 /// arguments with an application of its own symbol (Q1), a function declared `injective` is
-/// compared as any other function is (kk:t493 unique-output), and an overloaded root is refuted
+/// compared as any other function is (krust reads no injectivity from it, kk:t493), and an
+/// overloaded root is refuted
 /// against a rigid one (Q2).
 #[must_use]
 #[deny(clippy::wildcard_enum_match_arm)]
@@ -3710,9 +3867,10 @@ fn compares_applications(
         // An equation-head pattern against an application of its own symbol, whose root is fixed
         // (the gate), so that its arguments are those of the normal form it denotes; the pattern
         // is read as written, although its instances need not be normal forms (Q1). A function
-        // declared `injective` is not compared by its arguments here: the attribute states one
-        // value per application (the decided unique-output reading of kk:t493), not that equal
-        // values have equal arguments.
+        // declared `injective` is not compared by its arguments here: krust reads no
+        // injectivity from the attribute (kk:t493 does not reach a function without
+        // `anywhere`, and beside `anywhere` its unique-output states one value per
+        // application, not that equal values have equal arguments).
         || (is_equation_head(pattern) && facts.same_name())
         || match mode {
             // A rule's left-hand side is matched as written: its fixed or residual root against
@@ -4364,7 +4522,7 @@ mod tests {
     fn head_is_injective(flags: Flags, symbol: &Symbol) -> bool {
         match flags {
             Flags::Declared => symbol.attributes.declaration().injective,
-            // No role carries injectivity (kk:t493 unique-output).
+            // No role carries injectivity (krust reads none from `injective`, kk:t493).
             Flags::Roles => false,
         }
     }
@@ -4620,9 +4778,9 @@ mod tests {
     /// Whether the root of `term` is an application of a symbol whose role CBC-02-T2 changed
     /// (B1: `constructor` and `anywhere`; B2: a macro or alias; B3: `anywhere`, `function` and
     /// `injective`), or FU-20-T1 changed (B4: uninterpreted), or the kk:t493 ruling changed (a
-    /// declared function with `injective`, with or without `anywhere`: the attribute is the
-    /// unique-output reading, so the role no longer decomposes it), so that the declared flags
-    /// and the role disagree.
+    /// declared function with `injective`, with or without `anywhere`: krust reads no
+    /// injectivity from the attribute, so the role no longer decomposes it), so that the
+    /// declared flags and the role disagree.
     fn changed_role(term: &Term) -> bool {
         symbol(term).is_some_and(|symbol| {
             let declared = symbol.attributes.declaration();

@@ -1289,6 +1289,30 @@ pub struct PendingAxiom {
     pub attributes: kore::Attributes,
 }
 
+/// The symbol the one `topCellInitializer{}(F{}())` attribute of `attributes` names.
+fn written_top_cell_initializer(attributes: &kore::Attributes) -> Option<Name> {
+    let mut named = attributes.0.iter().filter_map(|attribute| match attribute {
+        kore::Pattern::Application { symbol, arguments }
+            if symbol.name == KoreAttribute::TopCellInitializer.as_str() =>
+        {
+            Some(arguments.as_slice())
+        }
+        _ => None,
+    });
+    let found = named.next()?;
+    if named.next().is_some() {
+        return None;
+    }
+    match found {
+        [kore::Pattern::Application { symbol, arguments }]
+            if arguments.is_empty() && symbol.sort_parameters.is_empty() =>
+        {
+            Some(Name::from(symbol.name.as_str()))
+        }
+        _ => None,
+    }
+}
+
 /// An axiom of the loaded text that is a compiler erratum, left out of every theory the
 /// definition builds ([`BackendDefinition::left_out_errata`]): a written sentence the K text does
 /// not state, recognised by the exact form its entry rules (`k_rust_kore::kore::errata`).
@@ -1346,18 +1370,22 @@ pub struct DischargeCounts {
 ///   beside it the symbol has exactly one value at every argument, and a written sentence that
 ///   states one value states its definedness too, so neither rests on what `total{}()` alone
 ///   means.
-/// - `kk:t493-injective-attribute-alone#attribute-only` where some symbol declared
-///   `injective{}()` is not known to have exactly one value at every argument
+/// - `kk:t493-injective-attribute-alone#attribute-only` where some symbol carries
+///   `injective{}()` in the row's scope, written without `function{}()` or with `anywhere{}()`
+///   (`term::SymbolAttributes::injective_in_attribute_row_scope`, ruling a8 2026-11-28), and is
+///   not known to have exactly one value at every argument
 ///   (`term::SymbolAttributes::exactly_one_value`). The default `unique-output` reads
-///   `injective{}()` as the functional pattern ∃y. σ(x̄) = y, exactly one value at every
+///   `injective{}()` there as the functional pattern ∃y. σ(x̄) = y, exactly one value at every
 ///   argument; krust's attribute-only states nothing. Exactly one value is known of a
 ///   constructor (the built-in one-value reading of kk:t400-ctor-functional), of a symbol
 ///   declared `functional{}()` or `function{}()` beside `total{}()`, and of a plain symbol a
 ///   written sentence states one of (F1); for those the default adds nothing, so no answer
-///   depends on the reading. Every other injective symbol records it: a plain symbol with no
-///   such sentence, and a partial function, whose role gives at most one value but no
-///   definedness, which the default would state and attribute-only does not. Beside a function
-///   role krust does not read `injective{}()` as injectivity either
+///   depends on the reading. Every other injective symbol in the scope records it: a plain
+///   symbol with no such sentence, and a partial function written with `anywhere{}()`, whose
+///   role gives at most one value but no definedness, which the default would state and
+///   attribute-only does not. At a symbol written with `function{}()` and without
+///   `anywhere{}()` the row does not reach the attribute, krust reads nothing from it, and
+///   nothing of the row is recorded. krust reads `injective{}()` as injectivity nowhere
 ///   (`term::SymbolAttributes::head_role`), so the row's `injectivity-axiom` reading is taken
 ///   nowhere.
 ///
@@ -1384,7 +1412,8 @@ fn load_readings(
         readings.push(crate::open_point::TOTAL_ALONE_STATES_NOTHING);
     }
     if symbols.values().any(|symbol| {
-        symbol.attributes.declaration().injective && !symbol.attributes.exactly_one_value()
+        symbol.attributes.injective_in_attribute_row_scope()
+            && !symbol.attributes.exactly_one_value()
     }) {
         readings.push(crate::open_point::INJECTIVE_ALONE_ATTRIBUTE_ONLY);
     }
@@ -1610,6 +1639,9 @@ pub struct BackendDefinition {
     sort_graph: SortGraph,
     overloads: OverloadGraph,
     axioms: Vec<PendingAxiom>,
+    /// The symbol the definition attribute `topCellInitializer{}(F{}())` names, as written;
+    /// `None` where the definition carries no such attribute or it names no symbol so.
+    top_cell_initializer: Option<Name>,
     /// The axioms of the loaded modules left out as compiler errata (`left_out_errata`), in the
     /// order the load reads the modules.
     left_out_errata: Vec<LeftOutErratum>,
@@ -1921,6 +1953,19 @@ pub enum DefinitionError {
     /// hook evaluates a computed symbol, so the backend does not run this one (ticket
     /// `hooked-symbol-without-function-role`). Valid KORE, not a text without meaning.
     HookedSymbolWithoutFunctionRole(String),
+    /// A sort declared under the KORE name of a builtin (`SortInt`, `SortBool`, `SortString`,
+    /// `SortBytes`, `SortFloat`, `SortMInt`) with a hook other than that builtin's
+    /// (`reject_builtin_names_with_other_hooks`). The hook states the sort's domain, but the
+    /// backend's readers, its SMT translation and its literal storage take a value for the
+    /// builtin by the sort's name where no definition is at hand, and no mark on the value says
+    /// otherwise: they would read `\dv{SortBool{}}("false")` of a sort hooked `STRING.String`
+    /// as the Boolean `false`. The text is valid KORE; the backend does not run it until its
+    /// values carry their kind (ticket `krust-foreign-hook-bool-by-name`). A sort of that name
+    /// declared with no hook is not refused: it is a sort with no hook, read as one.
+    BuiltinNameWithOtherHook {
+        sort: String,
+        hook: String,
+    },
     /// The text breaks a condition of `kore-syntax.md`'s validity
     /// (`k_rust_kore::kore::validity`): it names no theory, so it is refused before anything is
     /// read from it.
@@ -1983,6 +2028,13 @@ pub enum DefinitionError {
         sort: Box<kore::Sort>,
         value: String,
         bound: DomainValueBound,
+    },
+    /// A domain value of a sort declared with domain values, no hook and sort arguments: what it
+    /// denotes is outside kk:t440-hookless-token-dv's scope ([ruling.kore] (3)), so the backend
+    /// builds no value there, in either reading mode, rather than one it would compare by text.
+    HooklessParametricDomainValue {
+        sort: Box<kore::Sort>,
+        value: String,
     },
     ExpectedTerm(&'static str),
     EmptyAssociativeApplication(String),
@@ -2059,8 +2111,9 @@ pub enum UnstatedDefinedness {
     TermReadAsPredicate,
     /// A claim's side has a predicate the backend's reading refuses
     /// (`PredicateReading`): a connective over terms conjoined to a term
-    /// ([`RulePatternError::TermConnectiveInConjunction`]) or a term of another sort than Bool
-    /// read as a predicate ([`RulePatternError::NonBoolTermAsPredicate`]).
+    /// ([`RulePatternError::TermConnectiveInConjunction`]), a term of another sort than Bool
+    /// read as a predicate ([`RulePatternError::NonBoolTermAsPredicate`]), or one of a `SortBool`
+    /// with no hook and no value `true` ([`RulePatternError::UnhookedBoolTermWithoutTrue`]).
     RefusedReading(Box<RulePatternError>),
     /// Not a definedness: the pattern holds this set variable, as written, free
     /// ([`Admitted::refuse_set_variables`]). It denotes any set of elements, while the
@@ -2194,6 +2247,10 @@ impl fmt::Display for DefinitionError {
                 formatter,
                 "unsupported: symbol '{symbol}' carries a hook but neither `function` nor `anywhere`, and the backend runs the hook of a computed symbol only (ticket hooked-symbol-without-function-role); the text is valid KORE, which this backend does not run"
             ),
+            Self::BuiltinNameWithOtherHook { sort, hook } => write!(
+                formatter,
+                "unsupported: sort '{sort}' is declared with the hook '{hook}', while the backend's readers take a value of a sort of that name for its builtin by the name, with no mark of the hook's domain on the value; admitting it is the work of ticket krust-foreign-hook-bool-by-name; the text is valid KORE, which this backend does not run"
+            ),
             Self::Invalid(violation) => {
                 write!(
                     formatter,
@@ -2305,6 +2362,12 @@ impl fmt::Display for DefinitionError {
                     ),
                 }
             }
+            Self::HooklessParametricDomainValue { sort, value } => write!(
+                formatter,
+                "Domain value {value:?} of sort {sort} is unsupported: the sort has domain values, \
+                 no hook and sort arguments, where what a domain value denotes is outside \
+                 hookless-token-literal's scope (kk:t440-hookless-token-dv)"
+            ),
             Self::DomainValueTooLarge { sort, value, bound } => {
                 write!(
                     formatter,
@@ -2939,6 +3002,15 @@ impl BackendDefinition {
         &self.axioms
     }
 
+    /// The symbol the definition attribute `topCellInitializer{}(F{}())` names, as written; `None`
+    /// where the definition carries no such attribute, carries more than one, or its argument is
+    /// not the nullary application of a symbol with no sort parameter. The attribute names a
+    /// symbol and states nothing else (kk:t439-kompiled-start [ruling.kore] (1)).
+    #[inline]
+    pub fn top_cell_initializer(&self) -> Option<&str> {
+        self.top_cell_initializer.as_deref()
+    }
+
     /// The axioms of the loaded modules that the load left out as compiler errata, each with its
     /// module, its position there and the erratum its form is: none of them is in
     /// [`Self::axioms`] or in any theory. A left-out sentence is never silent: this names each one
@@ -3274,7 +3346,9 @@ impl BackendDefinition {
         // A load that an RPC `add-module` extended (`added` not empty) keeps the load's own
         // errors, which are the RPC protocol's answers for the module the request writes
         // ("Module M not found.", "Unknown symbol 'f'" located at its term), naming the module
-        // as the request names it; there validity first decides only the plain-symbol refusal.
+        // as the request names it; there validity first decides only the refusals of a valid
+        // text the backend does not run (a plain hooked symbol, a builtin's name with another
+        // hook).
         let invalid = || {
             k_rust_kore::kore::validity::first_violation(definition)
                 .map(|violation| DefinitionError::Invalid(Box::new(violation)))
@@ -3282,9 +3356,10 @@ impl BackendDefinition {
         let loaded = match loaded {
             Ok(loaded) => invalid().map_or(Ok(loaded), Err),
             Err(error) if added.is_empty() => Err(invalid().unwrap_or(error)),
-            Err(DefinitionError::HookedSymbolWithoutFunctionRole(symbol)) => {
-                Err(invalid().unwrap_or(DefinitionError::HookedSymbolWithoutFunctionRole(symbol)))
-            }
+            Err(
+                error @ (DefinitionError::HookedSymbolWithoutFunctionRole(_)
+                | DefinitionError::BuiltinNameWithOtherHook { .. }),
+            ) => Err(invalid().unwrap_or(error)),
             Err(error) => Err(error),
         };
         loaded.map(|mut loaded| {
@@ -3408,6 +3483,7 @@ impl BackendDefinition {
                 }
             }
         }
+        reject_builtin_names_with_other_hooks(&sorts)?;
         validate_alias_declarations(ordered, &sorts)?;
 
         // The compiler errata are out of the theory before anything reads a sentence: no fact,
@@ -3553,6 +3629,10 @@ impl BackendDefinition {
                 hooks,
                 left_out,
             )
+            .map(|mut built| {
+                built.top_cell_initializer = written_top_cell_initializer(&definition.attributes);
+                built
+            })
         })?
     }
 
@@ -3769,6 +3849,7 @@ impl BackendDefinition {
             sort_graph,
             overloads,
             axioms,
+            top_cell_initializer: None,
             left_out_errata,
             open_rule_orders,
             classified_axioms,
@@ -4061,7 +4142,8 @@ impl BackendDefinition {
     /// `kk:t493-injective-attribute-alone#attribute-only`, the weakest readings of their rows,
     /// recorded where the signature has a symbol whose answers they could change (`total{}()` on
     /// a symbol that owes definedness; `injective{}()` on a plain symbol without a stated one
-    /// value): krust is weaker than those rows' defaults there, and the record says so. Every
+    /// value, or on a partial function written with `anywhere{}()`): krust is weaker than those
+    /// rows' defaults there, and the record says so. Every
     /// mode shows them here; no run stops at them (`open_point::load_reading_withholds_only`).
     ///
     /// Beside them is `is-value` of `anywhere-production-value`
@@ -4477,15 +4559,7 @@ impl BackendDefinition {
         pattern: &'a kore::Pattern,
         sort_variables: &'a [Name],
     ) -> Result<Admitted<'a>, DefinitionError> {
-        crate::verify::verify_standalone(
-            &self.main_module,
-            pattern,
-            &self.sorts,
-            &self.symbols,
-            &self.aliases,
-            sort_variables,
-        )
-        .map_err(DefinitionError::Verification)?;
+        self.standalone_pattern_sort(pattern, sort_variables)?;
         Ok(Admitted {
             definition: self,
             pattern,
@@ -4494,6 +4568,26 @@ impl BackendDefinition {
             literals: None,
             match_target: false,
         })
+    }
+
+    /// The sort of a standalone KORE pattern under `sort_variables`, verified as
+    /// [`Self::verify_standalone_pattern`] verifies it: the sort its head's declaration, or its
+    /// domain value's or variable's written sort, gives it in this definition's main module.
+    pub fn standalone_pattern_sort(
+        &self,
+        pattern: &kore::Pattern,
+        sort_variables: &[Name],
+    ) -> Result<kore::Sort, DefinitionError> {
+        crate::verify::verify_standalone(
+            &self.main_module,
+            pattern,
+            &self.sorts,
+            &self.symbols,
+            &self.aliases,
+            sort_variables,
+        )
+        .map(|sort| crate::externalize::sort(&sort))
+        .map_err(DefinitionError::Verification)
     }
 
     /// Admit a KORE pattern to internalization under `sort_variables` without standalone
@@ -4881,21 +4975,44 @@ impl BackendDefinition {
     ///   [`DomainKind::Bytes`];
     /// - `MINT.MInt` gives [`DomainKind::MInt`] of the width of `SortMInt{Sort<digits>{}}`, and
     ///   no kind for any other sort with that hook, which names no width;
-    /// - any other sort with domain values gives [`DomainKind::Token`] (an unhooked `SortFloat`
-    ///   included), and a sort without domain values gives none.
+    /// - a sort with domain values and no hook gives [`DomainKind::Token`] (an unhooked
+    ///   `SortFloat` included), one with a hook the backend does not know
+    ///   [`DomainKind::UnknownHook`], and a sort without domain values gives none.
     ///
-    /// The kind is never read from a sort's name, with one exception: the sorts named `SortInt`
-    /// and `SortBool` are `Int` and `Bool` whether or not they carry the hook. The frontend's
-    /// generated equations (a `requires` clause, a sort predicate), the SMT translation and the
-    /// INT and BOOL hook readers all read these two names as the integers and the Booleans, and
-    /// a definition compiled without the prelude declares them without their hooks; reading
-    /// them otherwise here would let the backend hold two values (`07` and `7`) that the solver
-    /// reads as one.
+    /// The kind is never read from a sort's name: the hook attribute of a sort states which
+    /// domain it is, whichever its name (kk:t405-hook-attribute D and [ruling.kore] (1), (3):
+    /// the convention is keyed on the attribute's string). A sort named `SortInt` or `SortBool`
+    /// declared without its hook is a sort with domain values and no hook, whose texts are its
+    /// values, as any other such sort's.
     pub fn domain_kind(&self, sort: &Sort) -> Option<DomainKind> {
         if let Some(index) = sort.shared_builtin_index() {
             return self.builtin_domain_kinds[index];
         }
         domain_kind_in(&self.sorts, sort)
+    }
+
+    /// Whether the backend's builtin readers may read the domain values of `sort` as values of
+    /// `kind`: the readers take a value for an integer, a Boolean, a string or a byte sequence by
+    /// its sort's KORE name ([`DomainKind::named`]), and that reading is the value the sort
+    /// holds only where the definition gives the sort that kind by its hook
+    /// ([`Self::domain_kind`]). So it holds of `SortBool` declared with `hook{}("BOOL.Bool")`,
+    /// and of no sort named `SortBool` declared without it: that sort's `true` is a text of a
+    /// sort with no hook, which no reader takes for a Boolean.
+    ///
+    /// Both facts are asked: a sort hooked `BOOL.Bool` under another name is the Booleans by its
+    /// hook, but the readers, the SMT translation and the values the hooks build stand at the
+    /// builtin's name, so a reader asking here declines it, leaving it uninterpreted rather than
+    /// reading it at a sort it does not build.
+    pub fn reads_as(&self, sort: &Sort, kind: DomainKind) -> bool {
+        let builtin = match kind {
+            DomainKind::Int => BuiltinSort::Int,
+            DomainKind::Bool => BuiltinSort::Bool,
+            DomainKind::String => BuiltinSort::String,
+            DomainKind::Bytes => BuiltinSort::Bytes,
+            DomainKind::Float => BuiltinSort::Float,
+            _ => return false,
+        };
+        sort.is_builtin(builtin) && self.domain_kind(sort) == Some(kind)
     }
 
     /// The domain value of `sort` that `value` names in this definition, built with the kind
@@ -4959,6 +5076,12 @@ impl BackendDefinition {
                 value: text.unwrap_or_default().to_owned(),
                 bound,
             }),
+            Err(TextRejection::HooklessParametricSort) => {
+                Err(DefinitionError::HooklessParametricDomainValue {
+                    sort: Box::new(externalize::sort(sort)),
+                    value: text.unwrap_or_default().to_owned(),
+                })
+            }
         }
     }
 
@@ -5494,6 +5617,46 @@ fn flatten_or<'a>(pattern: &'a kore::Pattern, output: &mut Vec<&'a kore::Pattern
     }
 }
 
+/// Refuses a sort declared under the KORE name of a builtin with a hook other than that
+/// builtin's ([`DefinitionError::BuiltinNameWithOtherHook`]).
+///
+/// The hook decides which domain a sort is ([`BackendDefinition::domain_kind`]), but the
+/// readers that work without the definition at hand (the truth of a Boolean term, the integer,
+/// string and byte readers, the SMT translation, the literal storage of
+/// `LiteralEncoding::of_domain_value`) take a value of `SortInt`, `SortBool`, `SortString`,
+/// `SortBytes`, `SortFloat` or `SortMInt{W}` for that builtin by the sort's name. A value is
+/// marked only where its sort has no hook ([`DomainKind::Token`]), so at a sort of such a name
+/// hooked otherwise (another builtin's hook, or one the backend does not know) nothing on the
+/// value tells those readers apart from the builtin: `\dv{SortBool{}}("false")` of a `SortBool`
+/// hooked `STRING.String` would be read as the Boolean `false`, an answer about a string. Such
+/// a definition is refused at load rather than run on that reading.
+///
+/// Not refused: a sort of such a name with no hook (its values carry the mark of a sort with no
+/// hook), one with its builtin's own hook, and a sort hooked like a builtin under another name
+/// (no reader reads it by name, [`BackendDefinition::reads_as`]).
+fn reject_builtin_names_with_other_hooks(
+    sorts: &BTreeMap<Name, SortInfo>,
+) -> Result<(), DefinitionError> {
+    for (name, info) in sorts {
+        let Some(hook) = info.hook.as_deref() else {
+            continue;
+        };
+        let Some(builtin_hook) = name
+            .strip_prefix("Sort")
+            .and_then(|k_name| k_rust_domain::prelude_hook(k_name, info.parameters.len()))
+        else {
+            continue;
+        };
+        if hook != builtin_hook {
+            return Err(DefinitionError::BuiltinNameWithOtherHook {
+                sort: name.to_string(),
+                hook: hook.to_owned(),
+            });
+        }
+    }
+    Ok(())
+}
+
 fn validate_alias_declarations(
     modules: &[&kore::Module],
     sorts: &BTreeMap<Name, SortInfo>,
@@ -5660,9 +5823,10 @@ fn symbol_attributes(
     // `injective{}()` alone it is plain too, with no injectivity and no one value: the reading
     // attribute-only of the row injective-attribute-meaning (kk:t493-injective-attribute-alone),
     // weaker than its default unique-output (the functional pattern, exactly one value at every
-    // argument). The load records it for every injective symbol with no exactly-one-value fact,
-    // a partial function among them (`load_readings`,
-    // `open_point::INJECTIVE_ALONE_ATTRIBUTE_ONLY`).
+    // argument). The load records it for every injective symbol in the row's scope (written
+    // without `function{}()` or with `anywhere{}()`) with no exactly-one-value fact, a partial
+    // anywhere function among them, and for no function written without `anywhere{}()`, which
+    // the row does not reach (`load_readings`, `open_point::INJECTIVE_ALONE_ATTRIBUTE_ONLY`).
     let evaluated_by_preprocessing = [
         KoreAttribute::Macro,
         KoreAttribute::MacroRec,
@@ -6241,7 +6405,18 @@ fn build_sort_graph(
             break;
         }
     }
-    let graph = SortGraph::from_closure(sorts.keys().cloned(), closure);
+    let graph = SortGraph::from_closure(sorts.keys().cloned(), closure).with_builtin_readings(
+        [
+            (BuiltinSort::Int, DomainKind::Int),
+            (BuiltinSort::Bool, DomainKind::Bool),
+            (BuiltinSort::String, DomainKind::String),
+            (BuiltinSort::Bytes, DomainKind::Bytes),
+            (BuiltinSort::Float, DomainKind::Float),
+        ]
+        .into_iter()
+        .map(|(builtin, kind)| (Sort::builtin(builtin), kind))
+        .filter(|(sort, kind)| domain_kind_in(sorts, sort) == Some(*kind)),
+    );
     #[cfg(debug_assertions)]
     for (sub, sup) in &pairs {
         debug_assert_eq!(
@@ -7499,44 +7674,65 @@ mod tests {
         );
     }
 
-    /// The sorts named `SortInt` and `SortBool` are the integers and the Booleans whether or not
-    /// they carry the hook, as a definition compiled without the prelude declares them: `07` is
-    /// `7`, and a text that is no Boolean or no decimal integer is refused.
+    /// The sorts named `SortInt` and `SortBool` are the integers and the Booleans by their hooks
+    /// only (kk:t405-hook-attribute D, [ruling.kore] (1)). Declared without them, as a definition
+    /// compiled without the prelude declares them, they are sorts with domain values and no hook:
+    /// `07` is its own text, and `maybe` and `seven` are texts like any other. The contrast is
+    /// the same declarations with the hooks: `07` is `7`, and a text that is no Boolean or no
+    /// decimal integer is refused.
     #[test]
-    fn unhooked_builtin_names_keep_their_builtin_kind() {
-        let syntax = parse_definition(indoc! {r#"
-            []
-            module MAIN
-                sort SortInt{} [hasDomainValues{}()]
-                sort SortBool{} [hasDomainValues{}(), token{}()]
-            endmodule []
-        "#})
-        .expect("unhooked definition should parse");
-        let definition = BackendDefinition::internalize(&syntax, "MAIN")
-            .expect("unhooked definition should internalize");
-
-        assert_eq!(
-            definition.domain_kind(&Sort::simple("SortInt")),
-            Some(DomainKind::Int)
-        );
-        assert_eq!(
-            definition.domain_kind(&Sort::simple("SortBool")),
-            Some(DomainKind::Bool)
-        );
-        assert_eq!(
-            internalized_text(&definition, r#"\dv{SortInt{}}("07")"#),
-            "7"
-        );
-        assert_eq!(
-            internalized_text(&definition, r#"\dv{SortBool{}}("true")"#),
-            "true"
-        );
-        for pattern in [r#"\dv{SortBool{}}("maybe")"#, r#"\dv{SortInt{}}("seven")"#] {
-            let error = internalize_error(&definition, pattern);
-            assert!(
-                error.starts_with("Invalid domain value"),
-                "{pattern}: {error}"
+    fn builtin_names_take_their_builtin_kind_from_their_hooks_only() {
+        for hooked in [false, true] {
+            let (int, bool) = if hooked {
+                (
+                    r#"hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]"#,
+                    r#"hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}(), token{}()]"#,
+                )
+            } else {
+                (
+                    "sort SortInt{} [hasDomainValues{}()]",
+                    "sort SortBool{} [hasDomainValues{}(), token{}()]",
+                )
+            };
+            let source = format!("[]\nmodule MAIN\n    {int}\n    {bool}\nendmodule []\n");
+            let syntax = parse_definition(&source).expect("definition should parse");
+            let definition = BackendDefinition::internalize(&syntax, "MAIN")
+                .expect("definition should internalize");
+            assert_eq!(
+                definition.domain_kind(&Sort::simple("SortInt")),
+                Some(if hooked {
+                    DomainKind::Int
+                } else {
+                    DomainKind::Token
+                })
             );
+            assert_eq!(
+                definition.domain_kind(&Sort::simple("SortBool")),
+                Some(if hooked {
+                    DomainKind::Bool
+                } else {
+                    DomainKind::Token
+                })
+            );
+            assert_eq!(
+                internalized_text(&definition, r#"\dv{SortInt{}}("07")"#),
+                if hooked { "7" } else { "07" }
+            );
+            assert_eq!(
+                internalized_text(&definition, r#"\dv{SortBool{}}("true")"#),
+                "true"
+            );
+            for pattern in [r#"\dv{SortBool{}}("maybe")"#, r#"\dv{SortInt{}}("seven")"#] {
+                if hooked {
+                    let error = internalize_error(&definition, pattern);
+                    assert!(
+                        error.starts_with("Invalid domain value"),
+                        "{pattern}: {error}"
+                    );
+                } else {
+                    internalized_text(&definition, pattern);
+                }
+            }
         }
     }
 
@@ -8032,7 +8228,8 @@ mod tests {
         let definition = definition();
 
         // The declaration keeps `injective` as written, and the role does not read it (kk:t493
-        // unique-output): it is that of `item`, a declared function without the attribute.
+        // does not reach a function without `anywhere`): it is that of `item`, a declared
+        // function without the attribute.
         let injective = &definition.symbols["injectiveFunction"].attributes;
         assert!(injective.declaration().injective);
         assert!(
@@ -8995,5 +9192,17 @@ mod tests {
             definition.domain_kind(&Sort::builtin(BuiltinSort::Bytes)),
             None
         );
+        // `SortBool` is declared with domain values and no hook: a sort like any other, whose
+        // kind is the hook's (kk:t405-hook-attribute D), not its name's. `SortInt`, declared
+        // the same way with the hook, is the integers.
+        let (int, bool) = (
+            Sort::builtin(BuiltinSort::Int),
+            Sort::builtin(BuiltinSort::Bool),
+        );
+        assert_eq!(definition.domain_kind(&bool), Some(DomainKind::Token));
+        assert!(definition.reads_as(&int, DomainKind::Int));
+        assert!(!definition.reads_as(&bool, DomainKind::Bool));
+        assert!(definition.sort_graph().reads_as(&int, DomainKind::Int));
+        assert!(!definition.sort_graph().reads_as(&bool, DomainKind::Bool));
     }
 }

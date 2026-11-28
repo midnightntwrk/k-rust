@@ -777,13 +777,14 @@ struct SearchArgs {
     search_bound: Option<usize>,
 }
 
-/// How a run, search or proof reads the parameters of KCore's registry
-/// (`k_rust_backend::open_point`).
+/// How a run, search, proof or simplification (`kore-simplify`) reads the parameters of KCore's
+/// registry (`k_rust_backend::open_point`).
 #[derive(Debug, Args)]
 struct ReadingArgs {
-    /// Take no default reading of a parameter of KCore's registry: the run stops at a step
-    /// depending on one, taking no reading of it, instead. Without it, a step takes the parameter's
-    /// default (or its policy's pick) and the run warns which reading it took. The conformance
+    /// Take no default reading of a parameter of KCore's registry: the run (or simplification)
+    /// stops at a step depending on one, taking no reading of it, instead. Without it, a step takes
+    /// the parameter's default (or its policy's pick) and the command warns which reading it took
+    /// (`kore-simplify`, which writes only the pattern, once per reading). The conformance
     /// gates and reference differentials run in default mode and compare its answers; they pass
     /// it only to check that a program halts at a parameter its decided-readings table lists.
     /// Without the flag, the environment variable `KRUST_READING_MODE` (`strict` or `default`)
@@ -1114,6 +1115,9 @@ struct KoreSimplifyArgs {
     /// Write the simplified KORE pattern to this file instead of standard output.
     #[arg(short, long, value_name = "OUTPUT_KORE")]
     output: Option<PathBuf>,
+
+    #[command(flatten)]
+    readings: ReadingArgs,
 
     #[command(flatten)]
     smt: SmtArgs,
@@ -3204,7 +3208,7 @@ fn krun(options: KrunOptions) -> Result<ExitCode, Box<dyn Error>> {
     // for standard input to end (`docs/compatibility.md`, "Whenever a run takes console input").
     let execution_input = if !io {
         None
-    } else if reads_console_input(&syntax, &initial) {
+    } else if reads_console_input(&syntax, &initial.pattern) {
         if std::io::stdin().is_terminal() {
             eprintln!(
                 "note: pre-buffering standard input until end of file (--io on batch mode); \
@@ -3223,7 +3227,7 @@ fn krun(options: KrunOptions) -> Result<ExitCode, Box<dyn Error>> {
         k_rust::kompile::assert_frontend_pattern(
             &syntax,
             &compiled.main_module,
-            &initial,
+            &initial.pattern,
             "krun initial configuration ($PGM and configuration bindings)",
         );
         if let Some(MatchTargetSource::Surface(surface)) = &match_target_source {
@@ -3247,6 +3251,7 @@ fn krun(options: KrunOptions) -> Result<ExitCode, Box<dyn Error>> {
     let (output, backend, internalize_seconds, execute_seconds) = with_initial_term(
         backend,
         &initial,
+        options.reading_mode,
         |backend, term: InitialTerm| -> Result<_, Box<dyn Error>> {
             let match_target = match match_target_source {
                 Some(MatchTargetSource::Surface(compiled)) => {
@@ -3570,8 +3575,27 @@ fn kore_simplify(options: KoreSimplifyArgs) -> Result<(), Box<dyn Error>> {
     })?;
     let mut backend = Backend::from_definition(definition, &options.module, options.smt.options())?;
     let syntax = load_kore_syntax(&options.pattern, "simplification")?;
-    let output = backend.simplify_kore(None, &syntax, Admission::Verified)?;
-    write_kore_result(&output, options.output.as_deref())
+    let mode = options.readings.mode();
+    match backend.simplify_kore_reading(None, &syntax, Admission::Verified, mode)? {
+        // The simplification took no reading of a parameter a step depends on (strict mode, or
+        // an undecided parameter): no simplified form is the answer, so nothing is written.
+        k_rust_backend::open_point::RequestAnswer::Open(point) => Err(format!(
+            "the simplification stopped at a step depending on {parameter}, taking no reading of it (open-point halt open({parameter}))",
+            parameter = point.parameter
+        )
+        .into()),
+        k_rust_backend::open_point::RequestAnswer::Answered { value, readings } => {
+            // The output is the pattern alone, so the readings it rests on are warnings, once
+            // per reading.
+            for reading in &readings {
+                eprintln!(
+                    "warning: the simplification took the reading {} of the open parameter {}, its default; under another reading the result may differ (--strict-readings stops at a step depending on {}, taking no reading of it)",
+                    reading.reading, reading.parameter, reading.parameter
+                );
+            }
+            write_kore_result(&value, options.output.as_deref())
+        }
+    }
 }
 
 fn kore_get_model(options: KoreGetModelArgs) -> Result<(), Box<dyn Error>> {
@@ -7002,7 +7026,8 @@ mod tests {
         );
     }
 
-    /// `--strict-readings` asks krun, kore-exec, kprove and the RPC server for strict readings;
+    /// `--strict-readings` asks krun, kore-exec, kprove, the RPC server and kore-simplify for
+    /// strict readings;
     /// without it each reads K's open parameters by their defaults.
     #[test]
     fn parses_strict_readings() {
@@ -7014,6 +7039,7 @@ mod tests {
                 Command::KoreExec(options) => options.readings.mode(),
                 Command::Kprove(options) => options.readings.mode(),
                 Command::KoreRpc(options) => options.readings.mode(),
+                Command::KoreSimplify(options) => options.readings.mode(),
                 other => panic!("unexpected command {other:?}"),
             }
         };
@@ -7062,6 +7088,18 @@ mod tests {
                     "MAIN",
                     "--server-port",
                     "0",
+                ])),
+                expected
+            );
+            assert_eq!(
+                mode(&with(&[
+                    "krust",
+                    "kore-simplify",
+                    "definition.kore",
+                    "--module",
+                    "MAIN",
+                    "--pattern",
+                    "pattern.kore",
                 ])),
                 expected
             );

@@ -145,8 +145,9 @@ impl OpenPoint {
         parameter: "collection-member-order",
     };
 
-    /// kk:t442-float-nonpositive-format-field: `roundFloat`, `Int2Float` and `maxValueFloat` at
-    /// a precision or an exponent width that is not positive (`builtin::float`).
+    /// kk:t442-float-nonpositive-format-field: `roundFloat`, `Int2Float`, `maxValueFloat` and
+    /// `minValueFloat` at a precision or an exponent width that is not positive
+    /// (`builtin::float`).
     pub const FLOAT_FORMAT_NONPOSITIVE_FIELD: Self = Self {
         parameter: "float-format-nonpositive-field",
     };
@@ -179,6 +180,14 @@ impl OpenPoint {
         parameter: "replaceat-empty-off-range",
     };
 
+    /// kk:t440-hookless-token-dv: what a domain value of a sort declared with
+    /// `hasDomainValues{}()`, no `hook{}()` and no sort parameter denotes: whether two of
+    /// different texts are apart ((a)) and whether each is exactly one element ((b)). A step
+    /// whose outcome rests on either reads it (`crate::hookless`).
+    pub const HOOKLESS_TOKEN_LITERAL: Self = Self {
+        parameter: "hookless-token-literal",
+    };
+
     /// kk:t464-total-attribute-alone: what `total{}()` on a symbol without `function{}()`,
     /// `functional{}()` or `constructor{}()` states of its applications. krust takes the weakest
     /// reading, `states-nothing` (`definition::symbol_attributes`), which claims nothing the
@@ -189,12 +198,14 @@ impl OpenPoint {
         parameter: "total-attribute-meaning",
     };
 
-    /// kk:t493-injective-attribute-alone: what `injective{}()` on a symbol without a role that
-    /// gives one value or injectivity states of its applications. krust takes the weakest
-    /// reading, `attribute-only` (`term::SymbolAttributes::head_role`: a plain symbol's
-    /// `injective{}()` states nothing), which claims nothing the default `unique-output` does
-    /// not; a definition with such a symbol records it once, at load. No step stops at it
-    /// ([`load_reading_withholds_only`]).
+    /// kk:t493-injective-attribute-alone: what `injective{}()` states of a symbol's applications
+    /// at a symbol written without `function{}()` or with `anywhere{}()` (ruling a8,
+    /// 2026-11-28; `term::SymbolAttributes::injective_in_attribute_row_scope`); at a
+    /// `function{}()` without `anywhere{}()` the row does not reach the attribute. krust takes
+    /// the weakest reading, `attribute-only` (`term::SymbolAttributes::head_role`: the attribute
+    /// states nothing), which claims nothing the default `unique-output` does not; a definition
+    /// with such a symbol and no one value known of it records it once, at load. No step stops
+    /// at it ([`load_reading_withholds_only`]).
     pub const INJECTIVE_ATTRIBUTE_MEANING: Self = Self {
         parameter: "injective-attribute-meaning",
     };
@@ -365,7 +376,11 @@ pub enum RowKind {
     /// decision's reserved outcome, where the entry has no `[[reading]]` of that name: the text
     /// gives a value, and the decision is that each interpretation gives its own value or none.
     /// A strict run stops there, and a default-mode run records `rest` and computes no value,
-    /// as at any default `rest`.
+    /// as at any default `rest`. Its default or a policy pick may also be a value no
+    /// `[[reading]]` names that a measured implementation column shows and agrees with
+    /// ([`Column::shows_and_agrees`]): the decision departs from the text to that
+    /// implementation's value (kk:t142-float-inexact-rounding's `nearest-even`, the llvm
+    /// column's).
     Departure { columns: &'static [Column] },
 }
 
@@ -395,6 +410,22 @@ impl Column {
             evidence: None,
             mutant: None,
         }
+    }
+
+    /// Whether this column is a measured implementation that shows `outcome` and agrees with
+    /// it: a `kompile`, `haskell` or `llvm` source, relation `agrees`, outcome `outcome` (not
+    /// `unmeasured`), with evidence. Only such a column lets a departure decide an alternative
+    /// no `[[reading]]` names (a8, 2026-11-28, kk:t142's `nearest-even`; the rule of
+    /// `kcore/kcore-spec/test/kkids.py`'s `implementation_outcomes`). A krust column is no
+    /// evidence where krust picks for itself, and a text, departing, unsettled or unmeasured
+    /// column shows no agreeing value.
+    pub fn shows_and_agrees(&self, outcome: &str) -> bool {
+        matches!(self.source, "kompile" | "haskell" | "llvm")
+            && self.relation == Some("agrees")
+            && !outcome.is_empty()
+            && outcome != "unmeasured"
+            && self.outcome == outcome
+            && self.evidence.is_some_and(|evidence| !evidence.is_empty())
     }
 }
 
@@ -444,11 +475,33 @@ impl Parameter {
     }
 
     /// Whether a run may record `reading` of this parameter: one of its entry's readings, or,
-    /// on a departure row, `rest`, the decision's reserved outcome, which the row may name with
-    /// no `[[reading]]` of that name ([`RowKind::Departure`]).
+    /// on a departure row, `rest`, the decision's reserved outcome, or a default or policy pick
+    /// that a measured implementation column shows and agrees with ([`Column::shows_and_agrees`]),
+    /// either of which the row may name with no `[[reading]]` of that name
+    /// ([`RowKind::Departure`]).
     pub fn records(&self, reading: &str) -> bool {
-        self.readings.contains(&reading)
-            || (reading == REST && matches!(self.kind, RowKind::Departure { .. }))
+        self.readings.contains(&reading) || self.departure_value(reading).is_some()
+    }
+
+    /// `reading` as a value of this departure row that is no reading of its entry: `rest`, or
+    /// the row's default or a policy pick that a measured implementation column shows and
+    /// agrees with ([`Column::shows_and_agrees`], [`RowKind::Departure`]).
+    fn departure_value(&self, reading: &str) -> Option<&'static str> {
+        let RowKind::Departure { columns } = self.kind else {
+            return None;
+        };
+        if reading == REST {
+            return Some(REST);
+        }
+        let named = match &self.choice {
+            Choice::Default(default) => (*default == reading).then_some(*default),
+            Choice::Policy { picks, .. } => picks.iter().copied().find(|pick| *pick == reading),
+            Choice::Undecided => None,
+        }?;
+        columns
+            .iter()
+            .any(|column| column.shows_and_agrees(named))
+            .then_some(named)
     }
 }
 
@@ -471,6 +524,17 @@ pub(crate) const PRIORITY_OWISE: &str = "priority-owise";
 /// kk:t427-mint-literal-width's reading `residue`: a machine-integer literal names its numeral
 /// modulo 2^N, whatever its magnitude or sign.
 pub(crate) const RESIDUE: &str = "residue";
+/// kk:t440-hookless-token-dv's reading `distinct-elements`: each domain value of a hookless sort
+/// is one element, and two of different decoded strings are different elements.
+pub const DISTINCT_ELEMENTS: &str = "distinct-elements";
+/// kk:t439-kompiled-start's reading `initializer-value`: the start's `<generatedCounter>` holds
+/// what the equation of the counter cell's initializer states, reached through the equation of
+/// the symbol `topCellInitializer` names. A start that writes that content itself (the
+/// constructor start of a kompiled definition) has taken this reading there.
+pub const START_COUNTER_INITIALIZER_VALUE: ParameterReading = ParameterReading {
+    parameter: "start-counter",
+    reading: "initializer-value",
+};
 /// kk:t411-rewrite-free-set-variable's reading `model-condition`: a step is an instance of a rule
 /// at some valuation, set variables included, so a rewrite axiom's left-side set variable bound
 /// to the matched element gives a successor, and the closure admits others the text does not
@@ -558,11 +622,13 @@ pub(crate) const TOTAL_ALONE_STATES_NOTHING: ParameterReading = ParameterReading
 /// of a symbol's applications, in particular not the functional pattern ∃y. σ(x̄) = y (exactly
 /// one value at every argument) that the registry's default `unique-output` states. krust takes
 /// it because it is the weakest reading, common to every other, and the load records it for every
-/// injective symbol not otherwise known to have exactly one value
-/// (`definition::load_readings`). Beside a function role krust does not read `injective{}()` as
-/// injectivity either (`term::SymbolAttributes::head_role`): that is the alternative
-/// `injectivity-axiom`, so no application of a declared function is decomposed or refuted by
-/// its arguments on the attribute (orchestrator ruling 2026-11-27).
+/// injective symbol in the row's scope (written without `function{}()` or with `anywhere{}()`,
+/// ruling a8 2026-11-28) not otherwise known to have exactly one value
+/// (`definition::load_readings`); a `function{}()` without `anywhere{}()`, which the row does
+/// not reach, records nothing. krust reads `injective{}()` as injectivity nowhere
+/// (`term::SymbolAttributes::head_role`): that is the alternative `injectivity-axiom`, so no
+/// application of a declared function is decomposed or refuted by its arguments on the
+/// attribute (orchestrator ruling 2026-11-27).
 pub(crate) const INJECTIVE_ALONE_ATTRIBUTE_ONLY: ParameterReading = ParameterReading {
     parameter: OpenPoint::INJECTIVE_ATTRIBUTE_MEANING.parameter,
     reading: "attribute-only",
@@ -1359,6 +1425,665 @@ pub const PARAMETERS: &[Parameter] = &[
         },
         choice: Choice::Default(REST),
     },
+    Parameter {
+        name: "float-infinity-token-order",
+        entry: "kk:t144-float-comparisons",
+        point: None,
+        readings: &["ends", "rest"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("ends"),
+    },
+    Parameter {
+        name: "float-arith-mixed-formats",
+        entry: "kk:t145-float-arith-two-formats",
+        point: None,
+        readings: &["some-value", "no-value", "rest"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("some-value"),
+    },
+    Parameter {
+        name: "float-rem-quotient-tie",
+        entry: "kk:t146-float-rem-tie",
+        point: None,
+        readings: &["quotient-2", "quotient-3", "rest"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("quotient-2"),
+    },
+    Parameter {
+        name: "float-isinfinite-at-infinity-tokens",
+        entry: "kk:t147-float-defined-ops",
+        point: None,
+        readings: &["ends", "rest"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("ends"),
+    },
+    Parameter {
+        name: "float-zero-literal-sign",
+        entry: "kk:t290-float-literal-neg-zero",
+        point: None,
+        readings: &["written-sign", "rest"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("written-sign"),
+    },
+    Parameter {
+        name: "list-mint-variants-off-range",
+        entry: "kk:t456-list-mint-variants-off-range",
+        point: None,
+        readings: &["no-value", "unsigned-index", "rest"],
+        kind: RowKind::Choice,
+        choice: Choice::Policy {
+            name: "unsigned-index-else-none",
+            picks: &["unsigned-index", "no-value"],
+        },
+    },
+    Parameter {
+        name: "memset-empty-off-range",
+        entry: "kk:t459-memset-empty-off-range",
+        point: None,
+        readings: &["description", "no-value", "rest"],
+        kind: RowKind::Choice,
+        choice: Choice::Policy {
+            name: "valid-end-else-none",
+            picks: &["description", "no-value"],
+        },
+    },
+    Parameter {
+        name: "memset-negative-count",
+        entry: "kk:t460-memset-negative-count",
+        point: None,
+        readings: &["no-value", "rest"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("no-value"),
+    },
+    Parameter {
+        name: "bytes-string-char-map",
+        entry: "kk:t461-bytes-string-char-map",
+        point: None,
+        readings: &["latin1", "rest"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("latin1"),
+    },
+    Parameter {
+        name: "memset-empty-value-range",
+        entry: "kk:t478-memset-empty-in-range",
+        point: None,
+        readings: &["letter", "description", "rest"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("letter"),
+    },
+    Parameter {
+        name: "string2float-off-syntax",
+        entry: "kk:t470-string2float-off-syntax",
+        point: None,
+        readings: &[],
+        kind: RowKind::Departure {
+            columns: &[
+                Column {
+                    source: "text",
+                    outcome: "no-value: the strings converted are those of Float's syntax (domains.md:1799-1801)",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "krs/semantics/kore/texts/t470-string2float-off-syntax/entry.toml:15",
+                    ),
+                    mutant: Some("no-value"),
+                },
+                Column {
+                    source: "llvm",
+                    outcome: "a Float at \"1.0p24\", \"1.0\"+NUL+\"abc\", \" 1.0\", \"+NaN\" and \"nan\"; aborts at \"abc\", \"\", \"1,5\" and \"inf\"",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-kkreg-batch.llvm.out:57",
+                    ),
+                    mutant: Some("mpfr-read"),
+                },
+                Column::unmeasured("haskell"),
+                Column::unmeasured("kompile"),
+                Column::unmeasured("krust"),
+            ],
+        },
+        choice: Choice::Default("rest"),
+    },
+    Parameter {
+        name: "k-sequence-freeness",
+        entry: "kk:t104-kseq-attributes",
+        point: None,
+        readings: &["free-sequences", "stated-laws-only"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("free-sequences"),
+    },
+    Parameter {
+        name: "hookless-token-beyond-regex",
+        entry: "kk:t443-hookless-token-beyond-regex",
+        point: None,
+        readings: &["element", "no-value", "rest"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("element"),
+    },
+    Parameter {
+        name: "overload-covered-arguments",
+        entry: "kk:t197-overload-ctor",
+        point: None,
+        readings: &["overload-equal", "distinct", "as-written"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("overload-equal"),
+    },
+    Parameter {
+        name: "constructor-overloading-function",
+        entry: "kk:t330-ovl-fun-ctor",
+        point: None,
+        readings: &["overload-equal", "distinct"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("overload-equal"),
+    },
+    Parameter {
+        name: "overloading-constructor-in-left-side",
+        entry: "kk:t332-ovl-fun-lhs-int",
+        point: None,
+        readings: &["terms-only", "rest"],
+        kind: RowKind::Departure {
+            columns: &[
+                Column {
+                    source: "text",
+                    outcome: "done(0) at every even n; at an odd n unsettled",
+                    relation: Some("unsettled"),
+                    evidence: Some("krs/semantics/kore/texts/t332-ovl-fun-lhs-int/entry.toml:18"),
+                    mutant: None,
+                },
+                Column {
+                    source: "kompile",
+                    outcome: "writes the overload axiom and Exp's no-junk axiom: done(0) at an even n, an odd n left open",
+                    relation: Some("unsettled"),
+                    evidence: Some("krs/semantics/kore/texts/t332-ovl-fun-lhs-int/kore.txt:112"),
+                    mutant: None,
+                },
+                Column {
+                    source: "llvm",
+                    outcome: "run(3) and run(4) both step to done(1)",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-kkreg-batch.llvm.out:10",
+                    ),
+                    mutant: Some("owise-at-every-integer"),
+                },
+                Column {
+                    source: "haskell",
+                    outcome: "run(3) and run(4) both step to done(1)",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-kkreg-batch.haskell.out:74",
+                    ),
+                    mutant: Some("owise-at-every-integer"),
+                },
+                Column::unmeasured("krust"),
+            ],
+        },
+        choice: Choice::Default("rest"),
+    },
+    Parameter {
+        name: "bytes-pad-added-length",
+        entry: "kk:t181-pad-at-least",
+        point: None,
+        readings: &["fewest", "at-least", "rest"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("fewest"),
+    },
+    Parameter {
+        name: "bytes-conversion-added-enum-constructor",
+        entry: "kk:t495-bytes-foreign-enum-value",
+        point: None,
+        readings: &["rest", "closed-sort", "described"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("described"),
+    },
+    Parameter {
+        name: "floatformat-input-precision",
+        entry: "kk:t472-floatformat-mpfr-precision",
+        point: Some("input-precision"),
+        readings: &["own-precision", "rest"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("own-precision"),
+    },
+    Parameter {
+        name: "floatformat-exponent-digits",
+        entry: "kk:t472-floatformat-mpfr-precision",
+        point: Some("exponent-digits"),
+        readings: &["two-digit", "minimal"],
+        kind: RowKind::Departure {
+            columns: &[
+                Column {
+                    source: "text",
+                    outcome: "two readings that share no value: two-digit writes Float2String(85.0, \"%.0RNe\") as 8e+01, minimal as 8e+1; both are mutants",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "krs/semantics/kore/texts/t472-floatformat-mpfr-precision/entry.toml:285",
+                    ),
+                    mutant: Some("two-digit"),
+                },
+                Column::unmeasured("haskell"),
+                Column::unmeasured("llvm"),
+                Column::unmeasured("krust"),
+            ],
+        },
+        choice: Choice::Default("rest"),
+    },
+    Parameter {
+        name: "floatformat-negative-zero-sign",
+        entry: "kk:t472-floatformat-mpfr-precision",
+        point: Some("zero-sign"),
+        readings: &["negative-sign", "negative-value"],
+        kind: RowKind::Departure {
+            columns: &[
+                Column {
+                    source: "text",
+                    outcome: "two readings that share no value: negative-sign writes Float2String(--Float 0.0, \"%.1Rf\") as -0.0, negative-value as 0.0; both are mutants",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "krs/semantics/kore/texts/t472-floatformat-mpfr-precision/entry.toml:301",
+                    ),
+                    mutant: Some("negative-sign"),
+                },
+                Column::unmeasured("haskell"),
+                Column::unmeasured("llvm"),
+                Column::unmeasured("krust"),
+            ],
+        },
+        choice: Choice::Default("rest"),
+    },
+    Parameter {
+        name: "substitution-variable-position",
+        entry: "kk:t476-substitution-capture-aware",
+        point: Some("kvar-position"),
+        readings: &["variable-last", "variable-first", "position-rest"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("variable-last"),
+    },
+    Parameter {
+        name: "substitution-uncovered-argument",
+        entry: "kk:t476-substitution-capture-aware",
+        point: Some("uncovered-argument"),
+        readings: &["uncovered-no-value", "uncovered-rest"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("uncovered-rest"),
+    },
+    Parameter {
+        name: "recursive-alias-application",
+        entry: "kk:t481-recursive-alias",
+        point: None,
+        readings: &["undefined", "least-fixpoint"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("undefined"),
+    },
+    Parameter {
+        name: "requires-of-several-values-or",
+        entry: "kk:t125-req-or",
+        point: None,
+        readings: &["evaluates-to-true", "can-evaluate-to-true"],
+        kind: RowKind::Departure {
+            columns: &[
+                Column {
+                    source: "text",
+                    outcome: "unsettled",
+                    relation: Some("unsettled"),
+                    evidence: Some("krs/semantics/kore/texts/t125-req-or/entry.toml:17"),
+                    mutant: None,
+                },
+                Column {
+                    source: "kompile",
+                    outcome: "writes the requires conjoined with a free Bool variable, which states can-evaluate-to-true",
+                    relation: Some("agrees"),
+                    evidence: Some("krs/semantics/kore/texts/t125-req-or/kore.txt:98"),
+                    mutant: None,
+                },
+                Column {
+                    source: "haskell",
+                    outcome: "go(1) and go(-10) step to done; go(0) is unchanged",
+                    relation: Some("agrees"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-kkreg-batch.haskell.out:4",
+                    ),
+                    mutant: None,
+                },
+                Column {
+                    source: "llvm",
+                    outcome: "kompile refuses the text, NoSuchElementException: key not found: Var'Unds'Gen0; no interpreter",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-kkreg-batch.llvm.err:5",
+                    ),
+                    mutant: Some("llvm-kompile-refusal"),
+                },
+                Column::unmeasured("krust"),
+            ],
+        },
+        choice: Choice::Default("can-evaluate-to-true"),
+    },
+    Parameter {
+        name: "float-inexact-conversion",
+        entry: "kk:t142-float-inexact-rounding",
+        point: None,
+        // nearest-even, the default, is no [[reading]] of the entry: it is the departure's value,
+        // the llvm column's outcome ([`RowKind::Departure`]).
+        readings: &["down", "up", "rest"],
+        kind: RowKind::Departure {
+            columns: &[
+                Column {
+                    source: "text",
+                    outcome: "rest: no direction and no value at an inexact point",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "krs/semantics/kore/texts/t142-float-inexact-rounding/entry.toml:17",
+                    ),
+                    mutant: Some("rest"),
+                },
+                Column {
+                    source: "llvm",
+                    outcome: "nearest-even",
+                    relation: Some("agrees"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-kkreg-batch.llvm.out:41",
+                    ),
+                    mutant: None,
+                },
+                Column::unmeasured("haskell"),
+                Column::unmeasured("kompile"),
+                Column::unmeasured("krust"),
+            ],
+        },
+        choice: Choice::Default("nearest-even"),
+    },
+    Parameter {
+        name: "requires-predicate-at-bool",
+        entry: "kk:t307-req-predicate-at-bool",
+        point: None,
+        readings: &["evaluates-to-true", "can-evaluate-to-true"],
+        kind: RowKind::Departure {
+            columns: &[
+                Column {
+                    source: "text",
+                    outcome: "unsettled",
+                    relation: Some("unsettled"),
+                    evidence: Some(
+                        "krs/semantics/kore/texts/t307-req-predicate-at-bool/entry.toml:21",
+                    ),
+                    mutant: None,
+                },
+                Column {
+                    source: "kompile",
+                    outcome: "writes the requires as an equality with true and no free Bool variable, which states evaluates-to-true",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "krs/semantics/kore/texts/t307-req-predicate-at-bool/kore.txt:200",
+                    ),
+                    mutant: Some("evaluates-to-true"),
+                },
+                Column {
+                    source: "haskell",
+                    outcome: "gc(0) steps to other; gt(0) and gc(1) reach done, not other, under the undischarged residual condition {true #Equals #Top}",
+                    relation: Some("unsettled"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-kkreg-batch.haskell.out:16",
+                    ),
+                    mutant: None,
+                },
+                Column {
+                    source: "llvm",
+                    outcome: "kompile refuses the text, NoSuchElementException: key not found: VarY; no interpreter",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-kkreg-batch.llvm.err:10",
+                    ),
+                    mutant: Some("llvm-kompile-refusal"),
+                },
+                Column::unmeasured("krust"),
+            ],
+        },
+        choice: Choice::Default("can-evaluate-to-true"),
+    },
+    Parameter {
+        name: "random-and-uuid-results",
+        entry: "kk:t468-rand-uuid-results",
+        point: None,
+        readings: &["closure-none", "any-member", "rest"],
+        kind: RowKind::Departure {
+            columns: &[
+                Column {
+                    source: "text",
+                    outcome: "no value named; randInt(5) ==Int randInt(5) is true or has no value, never false",
+                    relation: Some("unsettled"),
+                    evidence: Some("krs/semantics/kore/texts/t468-rand-uuid-results/entry.toml:15"),
+                    mutant: None,
+                },
+                Column {
+                    source: "llvm",
+                    outcome: "srandInt(1) is .K; randInt(5) ==Int randInt(5) is false in the measured run; newUUID is a stub that aborts",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-kkreg-batch.llvm.out:106",
+                    ),
+                    mutant: Some("draw-per-occurrence"),
+                },
+                Column::unmeasured("haskell"),
+                Column::unmeasured("kompile"),
+                Column::unmeasured("krust"),
+            ],
+        },
+        choice: Choice::Default("rest"),
+    },
+    Parameter {
+        name: "rangemap-empty-range-element",
+        entry: "kk:t469-rangemap-element-choice-writings",
+        point: Some("empty-range-element"),
+        readings: &["empty-range-unit", "empty-range-no-value", "rest"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("empty-range-no-value"),
+    },
+    Parameter {
+        name: "rangemap-element-injective",
+        entry: "kk:t469-rangemap-element-choice-writings",
+        point: Some("injective-attribute"),
+        readings: &["injective-word", "injective-gloss", "rest"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("injective-word"),
+    },
+    Parameter {
+        name: "rangemap-choice-key-or-range",
+        entry: "kk:t469-rangemap-element-choice-writings",
+        point: Some("choice-key-or-range"),
+        readings: &["choice-range", "choice-key", "rest"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("choice-key"),
+    },
+    Parameter {
+        name: "rangemap-choice-empty",
+        entry: "kk:t469-rangemap-element-choice-writings",
+        point: Some("choice-empty"),
+        readings: &["empty-no-value", "empty-some-value", "rest"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("empty-no-value"),
+    },
+    Parameter {
+        name: "rangemap-contiguous-split-writing",
+        entry: "kk:t469-rangemap-element-choice-writings",
+        point: Some("contiguous-split-writing"),
+        readings: &["merged", "as-written", "rest"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("merged"),
+    },
+    Parameter {
+        name: "string2json-invalid-json",
+        entry: "kk:t475-json-string-conversions",
+        point: None,
+        readings: &[],
+        kind: RowKind::Departure {
+            columns: &[
+                Column {
+                    source: "text",
+                    outcome: "no-value: String2JSON converts strings written in valid JSON (json.md:34-35)",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "krs/semantics/kore/texts/t475-json-string-conversions/entry.toml:15",
+                    ),
+                    mutant: Some("no-value"),
+                },
+                Column {
+                    source: "llvm",
+                    outcome: "null at \"null\"+NUL+\"x\"; aborts at \"\" and \"NaN\"",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-kkreg-batch.llvm.out:81",
+                    ),
+                    mutant: Some("nul-terminated-parse"),
+                },
+                Column::unmeasured("haskell"),
+                Column::unmeasured("kompile"),
+                Column::unmeasured("krust"),
+            ],
+        },
+        choice: Choice::Default("rest"),
+    },
+    Parameter {
+        name: "float-literal-forms",
+        entry: "kk:t90-float-literal-forms",
+        point: Some("literal-forms"),
+        readings: &["productions", "prose-form"],
+        kind: RowKind::Departure {
+            columns: &[
+                Column {
+                    source: "text",
+                    outcome: "unsettled",
+                    relation: Some("unsettled"),
+                    evidence: Some("krs/semantics/kore/texts/t90-float-literal-forms/entry.toml:19"),
+                    mutant: None,
+                },
+                Column {
+                    source: "kompile",
+                    outcome: "refuses +.5 and -.5 in a K text (Scanner error at '+'), the productions' sense",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "krs/semantics/kore/texts/t90-float-literal-forms/kompile.txt:18",
+                    ),
+                    mutant: Some("productions"),
+                },
+                Column {
+                    source: "llvm",
+                    outcome: "\"+.5\" 0.5, \"-.5\" -0.5 and \"1e3\" 1000; \"1.0p0x0\" aborts; the same as String2Float and as a \\dv",
+                    relation: Some("agrees"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-kkreg-batch.llvm.out:28",
+                    ),
+                    mutant: None,
+                },
+                Column::unmeasured("haskell"),
+                Column::unmeasured("krust"),
+            ],
+        },
+        choice: Choice::Policy {
+            name: "either-form-value",
+            picks: &["productions", "prose-form"],
+        },
+    },
+    Parameter {
+        name: "float-literal-above-range",
+        entry: "kk:t90-float-literal-forms",
+        point: Some("out-of-range-literal"),
+        readings: &["rest"],
+        kind: RowKind::Departure {
+            columns: &[
+                Column {
+                    source: "text",
+                    outcome: "no rounding of an out-of-range decimal is stated",
+                    relation: Some("unsettled"),
+                    evidence: Some("krs/semantics/kore/texts/t90-float-literal-forms/entry.toml"),
+                    mutant: None,
+                },
+                Column {
+                    source: "llvm",
+                    outcome: "a finite value outside the format",
+                    relation: Some("departs"),
+                    evidence: Some("crates/k-rust/tests/fixtures/reference/hooks/README.md:92"),
+                    mutant: Some("finite-outside-format"),
+                },
+                Column {
+                    source: "krust",
+                    outcome: "+Infinity",
+                    relation: Some("departs"),
+                    evidence: Some("crates/k-rust/tests/fixtures/reference/hooks/README.md:92"),
+                    mutant: Some("overflow-to-infinity"),
+                },
+                Column::unmeasured("haskell"),
+                Column::unmeasured("kompile"),
+            ],
+        },
+        choice: Choice::Default("rest"),
+    },
+    Parameter {
+        name: "float-inexact-arithmetic-rounding",
+        entry: "kk:t140-float-ieee-references",
+        point: None,
+        // As at float-inexact-conversion: nearest-even, the default, is no reading of the
+        // entry but the departure's value, the llvm and krust columns' outcome.
+        readings: &[],
+        kind: RowKind::Departure {
+            columns: &[
+                Column {
+                    source: "text",
+                    outcome: "rest: no stated value at an inexact result",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "krs/semantics/kore/texts/t140-float-ieee-references/entry.toml:15",
+                    ),
+                    mutant: Some("rest"),
+                },
+                Column {
+                    source: "llvm",
+                    outcome: "nearest-even",
+                    relation: Some("agrees"),
+                    evidence: Some("crates/k-rust/tests/fixtures/reference/hooks/README.md:74"),
+                    mutant: None,
+                },
+                Column {
+                    source: "krust",
+                    outcome: "nearest-even",
+                    relation: Some("agrees"),
+                    evidence: Some("crates/k-rust/tests/fixtures/reference/hooks/README.md:76"),
+                    mutant: None,
+                },
+                Column::unmeasured("haskell"),
+                Column::unmeasured("kompile"),
+            ],
+        },
+        choice: Choice::Default("nearest-even"),
+    },
+    Parameter {
+        name: "float-to-int-non-finite",
+        entry: "kk:t143-float-special-operands",
+        point: Some("float2int-non-finite"),
+        readings: &["rest"],
+        kind: RowKind::Departure {
+            columns: &[
+                Column {
+                    source: "text",
+                    outcome: "rest: an integer, none named",
+                    relation: Some("agrees"),
+                    evidence: Some(
+                        "krs/semantics/kore/texts/t143-float-special-operands/entry.toml",
+                    ),
+                    mutant: None,
+                },
+                Column {
+                    source: "llvm",
+                    outcome: "no-value: the interpreter aborts",
+                    relation: Some("departs"),
+                    evidence: Some("crates/k-rust/tests/fixtures/reference/hooks/README.md:89"),
+                    mutant: Some("no-value"),
+                },
+                Column::unmeasured("krust"),
+                Column::unmeasured("haskell"),
+                Column::unmeasured("kompile"),
+            ],
+        },
+        choice: Choice::Default("rest"),
+    },
 ];
 
 /// How a run reads the parameters it meets (module documentation).
@@ -1402,10 +2127,9 @@ impl Assignment {
         if !parameter.records(reading) {
             return None;
         }
-        let reading = if reading == REST {
-            REST
-        } else {
-            *parameter.readings.iter().find(|known| **known == reading)?
+        let reading = match parameter.readings.iter().find(|known| **known == reading) {
+            Some(known) => *known,
+            None => parameter.departure_value(reading)?,
         };
         if self.0.contains_key(parameter.name) {
             return None;
@@ -2031,7 +2755,7 @@ pub(crate) fn note_gap(point: OpenPoint, cause: GapCause) {
 /// answer ([`GapCause::NamesNoValue`]). Work that takes `rest` and leaves the instance
 /// unevaluated or undecided notes no gap, and calls nothing here: that residual is `rest`'s
 /// answer (`builtin`'s `answered_at_open_point`, `definedness`'s `repeat_reading_stated`,
-/// `matching`'s `repeat_matches_nothing`, `simplify`'s repeated set and open region). `rest`
+/// `matching`'s `elements_read_distinct`, `simplify`'s repeated set and open region). `rest`
 /// stays listed for work that meets it and cannot leave it so. `some-value` and
 /// `empty-some-value` state a value, which such a residual, of unknown definedness, does not.
 const UNNAMED_VALUE_READINGS: &[&str] = &[REST, "some-value", "empty-some-value"];
@@ -2491,9 +3215,117 @@ pub(crate) fn takes_readings(point: OpenPoint, readings: &[ParameterReading]) ->
     answer(point, readings) == Answer::Read
 }
 
+/// Whether work in reading mode `mode` that has no undecided answer of its own, and whose result
+/// is what it should be only under the reading `reading` of `point`'s parameter, takes that
+/// reading (`takes_readings`), asked in a scope of `mode` opened for it: a default-mode scope
+/// takes it where the parameter's choice gives it, and records it; a strict scope stops there; an
+/// Explore scope takes it where its assignment gives the parameter `reading`, notes a gap
+/// ([`GapCause::NotComputed`]) where it assigns another, and records the point as needed where it
+/// assigns none (`explore_answer`). What that scope records reaches the scope it is opened in,
+/// as an inner scope's does. `false` where `reading` is no reading of the parameter's entry.
+///
+/// A kompiled start that is no constructor start asks it before a run begins: the application
+/// of the top cell's initializer names the start only where the run reads the evaluation of its
+/// configuration map's keys (k-rust's `KompiledStart::admit`).
+pub fn takes_reading_in(mode: ReadingMode, point: OpenPoint, reading: &str) -> bool {
+    let Some(&reading) = point
+        .parameter()
+        .readings
+        .iter()
+        .find(|known| **known == reading)
+    else {
+        return false;
+    };
+    let _scope = ReadingScope::enter(mode);
+    takes_readings(
+        point,
+        &[ParameterReading {
+            parameter: point.parameter,
+            reading,
+        }],
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A parameter whose default `chosen` no reading names, of `kind`: the fixture of
+    /// [`a_departure_records_an_alternative_only_a_measured_implementation_agrees_with`].
+    const fn alternative(kind: RowKind) -> Parameter {
+        Parameter {
+            name: "fixture-alternative",
+            entry: "kk:t000-fixture",
+            point: None,
+            readings: &["down", "up"],
+            kind,
+            choice: Choice::Default("chosen"),
+        }
+    }
+
+    /// A measured column of `source` and `relation` showing `outcome`, with evidence.
+    const fn measured(source: &'static str, relation: &'static str, outcome: &'static str) -> Column {
+        Column {
+            source,
+            outcome,
+            relation: Some(relation),
+            evidence: Some("crates/k-rust/tests/fixtures/reference/hooks/README.md:74"),
+            mutant: None,
+        }
+    }
+
+    /// kkids.py's `implementation_outcomes` rule, at the mirror (kk-ids-depart.sh's cases): a
+    /// departure may record a default no reading names where a measured kompile, haskell or
+    /// llvm column shows it and agrees (impl-depart, and a policy pick, impl-pick), and not
+    /// where the only such column is krust's (impl-krust), departs (impl-departs) or is
+    /// unmeasured (impl-unmeasured), nor on a row that is no departure (impl-plain). `rest`
+    /// stays a departure's reserved outcome either way.
+    #[test]
+    fn a_departure_records_an_alternative_only_a_measured_implementation_agrees_with() {
+        static AGREES: [Column; 2] = [
+            measured("text", "departs", "rest"),
+            measured("llvm", "agrees", "chosen"),
+        ];
+        let depart = alternative(RowKind::Departure { columns: &AGREES });
+        assert!(depart.records("chosen"));
+        assert!(depart.records(REST));
+        assert!(!depart.records("other"));
+
+        static PICKS: [&str; 2] = ["down", "chosen"];
+        let pick = Parameter {
+            choice: Choice::Policy {
+                name: "fixture-policy",
+                picks: &PICKS,
+            },
+            ..alternative(RowKind::Departure { columns: &AGREES })
+        };
+        assert!(pick.records("chosen"));
+
+        static KRUST: [Column; 1] = [measured("krust", "agrees", "chosen")];
+        static DEPARTS: [Column; 1] = [measured("llvm", "departs", "chosen")];
+        static UNSETTLED: [Column; 1] = [measured("haskell", "unsettled", "chosen")];
+        static TEXT: [Column; 1] = [measured("text", "agrees", "chosen")];
+        static UNMEASURED: [Column; 1] = [Column::unmeasured("llvm")];
+        static NO_EVIDENCE: [Column; 1] = [Column {
+            evidence: None,
+            ..measured("kompile", "agrees", "chosen")
+        }];
+        for columns in [
+            &KRUST[..],
+            &DEPARTS[..],
+            &UNSETTLED[..],
+            &TEXT[..],
+            &UNMEASURED[..],
+            &NO_EVIDENCE[..],
+        ] {
+            let parameter = alternative(RowKind::Departure { columns });
+            assert!(!parameter.records("chosen"), "{columns:?}");
+            assert!(parameter.records(REST), "{columns:?}");
+        }
+        let plain = alternative(RowKind::Choice);
+        assert!(!plain.records("chosen"));
+        assert!(!plain.records(REST));
+    }
 
     const READING: ParameterReading = ParameterReading {
         parameter: "rule-with-two-priorities",

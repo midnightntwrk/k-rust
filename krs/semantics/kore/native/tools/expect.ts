@@ -60,9 +60,11 @@
 // whose patterns is no term (an application of symbols to terms, a variable or a domain value),
 // read through the binding's KORE parser (`parseKore`) and judged on its typed KORE JSON. Under
 // ../SCHEMA.md 2.3 ("The patterns") such a pattern carries a condition (`\and{S}(T, \ceil(..))`,
-// `\and{S}(T, \not(..))`), and the normal form by which a conditioned end is matched is not ruled
-// yet, so every executor answers `unsupported` where one is due: the native kore.k's answer there
-// is no end the entry states, and the document waits for that ruling. Such a program is named on
+// `\and{S}(T, \not(..))`). The normal form by which a conditioned end is matched is ruled (SCHEMA
+// 2.3 CONDNF); it waits on the end normaliser (in k-rust-kore, reached through the binding), and
+// kore.k does not compute conditioned ends yet (c13, c24), so every executor answers `unsupported`
+// where one is due: the native kore.k's answer there is no end the entry states, and the document
+// waits for the normaliser and that computation. Such a program is named on
 // stdout as waiting, and `--check` names a `kore-k.toml` beside it as unwritten.
 // Outside that rule, an entry whose end kore.k does not reach yet, because it answers `unsupported`
 // there, is written as any other: its document states the entry's end, and native/FLOW.toml states
@@ -187,9 +189,11 @@ interface Binding {
 // are read here, and the value of a string literal as the binding decoded it.
 type KorePattern = { tag: string; name?: string; sorts?: unknown[]; args?: KorePattern[]; value?: string };
 
-// The rule that leaves a program unwritten (the head of this file).
+// The rule that leaves a program unwritten (the head of this file). The normal form is ruled
+// (SCHEMA 2.3 CONDNF) and the wait is now on the end normaliser; the message below is what --check
+// and the waiting list print, and changes when the wait is lifted.
 const CONDITIONED_END_WAITS =
-  "a conditioned finals end waits for the normal-form ruling (../SCHEMA.md 2.3, \"The patterns\")";
+  "a conditioned finals end waits on the end normaliser, e1's k-rust-kore op, until the binding gives it (../SCHEMA.md 2.3 CONDNF, \"Until the form is in the binding\")";
 
 // The rule that reads the control programs (the head of this file), and their directory.
 const CONTROLS_ARGUE_THEIR_END =

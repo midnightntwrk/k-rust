@@ -1,0 +1,29 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c448-inj-ctor-chain.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: sorts A, B and M, the injection inj with sortInjection{}(), a constant a of A and a
+#   constant c of M, each stated to denote one element, the subsort sentences of A < B and B < M, each
+#   with its attribute subsort{..}(), and none of A < M, and one rewrite axiom r at M,
+#   inj{A,M}(a) => c. The start is c.
+#   The relation. The written pairs closed under transitivity
+#   (kk:t399-inj-coherence-convention [ruling.kore] (4); kk:t401-inj-ctor-distinct [ruling.kore] (4))
+#   give A < M through B, and M is below or equal to no other sort.
+#   The scope. c is declared by a symbol sentence with result sort M, not SortK{}, with no attribute
+#   and named by no symbol-overload{}() attribute, so the scope test of t401 [ruling.kore] (4) selects
+#   it at A < M, and the theory holds \not(\and(c(), inj{A,M}(Y0:A))) ([ruling.kore] (6); [ruling]
+#   (1)).
+#   The end. r's left side inj{A,M}(a) shares no element with c, so r does not apply at c
+#   (kk:t02-step-successors), and c is final (kk:t06-final-configuration). The end is {c}. A reader
+#   that took the relation at its written pairs only would see no pair A < M, add no sentence, and
+#   answer the missing fact's KK-WAVE0-L3-UNSTATED.
+
+[inputs]
+DEF = { "$file" = "c448-inj-ctor-chain.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C448-INJ-CTOR-CHAIN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

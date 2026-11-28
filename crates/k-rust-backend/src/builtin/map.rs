@@ -51,10 +51,16 @@ pub(super) fn evaluate(
     // A hooked application is strict in its arguments, and an internal map that binds a key
     // twice, with the same value or not, is `\bottom` (`Term::map`). A `ceil_free` map has
     // pairwise distinct keys, so only other maps are scanned.
-    if arguments
-        .iter()
-        .any(|argument| !argument.attributes().ceil_free() && argument.repeated_map_key().is_some())
-    {
+    if let Some(repeated) = arguments.iter().find_map(|argument| {
+        (!argument.attributes().ceil_free())
+            .then(|| argument.repeated_map_key())
+            .flatten()
+    }) {
+        // A repeated key holding a hookless literal is `\bottom` only where the literal denotes
+        // at most one element (kk:t440-hookless-token-dv, sentence (b)).
+        if repeated.holds_hookless_literal() && crate::hookless::decides().is_none() {
+            return Ok(BuiltinResult::NotApplicable);
+        }
         return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
     }
     let result = match hook {
@@ -137,6 +143,16 @@ fn concat(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Builti
     // (`collision`): the check costs the union, `O(m log(n/m + 1))` nodes for operands of `n`
     // and `m` entries, rather than a comparison of every pair of keys.
     let united = left_entries.union(right_entries);
+    // Keys of the two operands that differ only at hookless literals are apart only under
+    // kk:t440-hookless-token-dv's sentence (a), and a key both bind makes the union `\bottom`
+    // only where its literal denotes at most one element (sentence (b)): either way the result
+    // rests on the point.
+    if left_entries.summary().extra.holds_hookless_key()
+        && right_entries.summary().extra.holds_hookless_key()
+        && crate::hookless::decides().is_none()
+    {
+        return Ok(BuiltinResult::NotApplicable);
+    }
     if united.summary().collision {
         return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
     }
@@ -264,8 +280,13 @@ fn absent(
         compared_with_an_entry();
         values_differ(sorts, key, existing)
     };
+    // A constructor-like key holding a hookless literal may differ from a constructor-like key
+    // of the entries only there, where the two are apart only under kk:t440-hookless-token-dv's
+    // sentence (a): it is compared with every entry, and `values_differ` reads the point.
     rest.is_none()
-        && if key.attributes().constructor_like {
+        && if key.attributes().constructor_like
+            && !(key.holds_hookless_literal() && entries.summary().extra.holds_hookless_key())
+        {
             entries.symbolic_keyed().all(differs)
         } else {
             entries.iter().all(differs)
@@ -330,6 +351,11 @@ fn update(
     };
     match place {
         Ok(index) => {
+            // Replacing the binding of a key holding a hookless literal gives one binding only
+            // where the literal denotes at most one element (kk:t440-hookless-token-dv, (b)).
+            if key.holds_hookless_literal() && crate::hookless::decides().is_none() {
+                return Ok(None);
+            }
             let updated = entries.replace_at(index, (key, new_value));
             Ok(built(into, updated, stored, rest.clone()))
         }
@@ -484,6 +510,11 @@ fn remove(
             .position(|(existing_key, _)| *existing_key == key)
     };
     if let Some(index) = index {
+        // Removing the binding of a key holding a hookless literal removes every binding of it
+        // only where the literal denotes at most one element (kk:t440-hookless-token-dv, (b)).
+        if key.holds_hookless_literal() && crate::hookless::decides().is_none() {
+            return Ok(None);
+        }
         let (updated, _) = entries.remove_at(index);
         return Ok(built(into, updated, stored, rest.clone()));
     }

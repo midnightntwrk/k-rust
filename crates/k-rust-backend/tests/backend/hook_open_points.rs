@@ -1534,6 +1534,53 @@ fn a_collection_member_or_order_is_the_point_collection_member_order() {
     }
 }
 
+/// A strict run that stops at collection-member-order while simplifying its starting state
+/// reports that state simplified everywhere but at the open application: `init()`'s equation
+/// gives `doneL(setToList(..))`, and the leaf is that configuration with the `total` `Set2List`
+/// of two items in place, unevaluated, the halt still naming the point. The surroundings have
+/// one value in every reading of the point, so evaluating them answers nothing the halt left
+/// open. (Moved: the leaf was the start as written, `init()`.) Contrasts: a halt met when a
+/// step's result is simplified (`go()`'s successor) keeps the leaf it had, the step's
+/// right-hand side; the default-mode run of the start records `value-order` and lists the set.
+#[test]
+fn a_strict_halt_in_a_starting_state_keeps_the_rest_of_it_simplified() {
+    let point = OpenPoint::COLLECTION_MEMBER_ORDER;
+    let application = format!("setToList{{}}({})", set_of(&[9, 10]));
+    let init = format!(
+        r#"symbol init{{}}() : SortC{{}} [function{{}}()]
+  axiom{{R}} \implies{{R}}(\and{{R}}(\top{{R}}(), \top{{R}}()),
+    \equals{{SortC{{}}, R}}(init{{}}(), \and{{SortC{{}}}}(doneL{{}}({application}), \top{{SortC{{}}}}())))
+    [label{{}}("init")]"#
+    );
+    let definition = definition(&format!(
+        "{SCALARS}\n{MEMBER_ORDER}\n{init}\n{}",
+        go("go{}()", "doneL", &application)
+    ));
+    let printed = |source: &str| format!("{:?}", internal_term(&definition, source));
+    let configuration = printed(&format!("doneL{{}}({application})"));
+    for start in ["init{}()", "go{}()"] {
+        assert_eq!(
+            strict_leaves(&execution(&definition, start, ReadingMode::Strict)),
+            [(configuration.clone(), vec![], Some(point))],
+            "{start}: strict"
+        );
+        assert_ne!(
+            configuration,
+            printed(start),
+            "{start}: the start is simplified"
+        );
+        assert_eq!(
+            leaves(&execution(&definition, start, ReadingMode::Default)),
+            [(
+                printed(&format!("doneL{{}}({})", list(&[10, 9]))),
+                vec![("collection-member-order", "value-order")],
+                None
+            )],
+            "{start}: default"
+        );
+    }
+}
+
 /// An evaluation that reads only an application's definedness (the operand a decided `ite`
 /// discards) reads what holds in every reading of collection-member-order: a strict run does
 /// not stop there and a default-mode run records nothing.
@@ -2344,10 +2391,9 @@ fn a_choice_of_one_item_is_determined() {
 }
 
 /// kk:t442-float-nonpositive-format-field's instances: `roundFloat(1.0, 0, 11)`,
-/// `Int2Float(1, 53, 0)`, `maxValueFloat(-1, 11)` and a negative exponent width, each the open
-/// point float-format-nonpositive-field, whose default `no-value` a default-mode run takes; a
-/// strict run stops there. `minValueFloat` has no evaluator, and is refused on values in both
-/// modes, taking no reading.
+/// `Int2Float(1, 53, 0)`, `maxValueFloat(-1, 11)`, `minValueFloat(53, -1)` and a negative
+/// exponent width, each the open point float-format-nonpositive-field, whose default `no-value` a
+/// default-mode run takes; a strict run stops there.
 #[test]
 fn a_float_format_field_that_is_not_positive_is_the_point_float_format_nonpositive_field() {
     let point = OpenPoint::FLOAT_FORMAT_NONPOSITIVE_FIELD;
@@ -2357,6 +2403,7 @@ fn a_float_format_field_that_is_not_positive_is_the_point_float_format_nonpositi
         format!("roundFloat{{}}({one}, {}, {})", int(53), int(-1)),
         format!("int2Float{{}}({}, {}, {})", int(1), int(53), int(0)),
         format!("maxValueFloat{{}}({}, {})", int(-1), int(11)),
+        format!("minValueFloat{{}}({}, {})", int(53), int(-1)),
     ] {
         assert_reads_beside(
             SCALARS,
@@ -2367,32 +2414,67 @@ fn a_float_format_field_that_is_not_positive_is_the_point_float_format_nonpositi
             Pick::NoValue,
         );
     }
-    let definition = definition(&format!(
-        "{SCALARS}\n{}",
-        go(
-            "go{}()",
-            "doneF",
-            &format!("minValueFloat{{}}({}, {})", int(53), int(-1))
-        )
-    ));
-    for mode in MODES {
-        let result = run(&definition, "go{}()", mode);
-        let [leaf] = result.leaves.as_slice() else {
-            panic!("minValueFloat {mode:?}: {:#?}", result.leaves);
-        };
-        assert!(
-            matches!(
-                &leaf.halt_reason,
+}
+
+/// `minValueFloat` at positive fields, in both modes and taking no reading: binary32 and binary64
+/// step (to the least subnormal, the smallest positive finite value); `p1x1`, whose finite values
+/// are the two zeros, so the text gives no value, is the refusal naming the registry row
+/// float-min-value-off-domain; `p113x15`, which has a value the backend does not compute, is the
+/// refusal naming no row.
+#[test]
+fn min_value_float_names_its_off_domain_row_only_off_the_domain() {
+    let refusal = |precision: i64, exponent_bits: i64| {
+        let definition = definition(&format!(
+            "{SCALARS}\n{}",
+            go(
+                "go{}()",
+                "doneF",
+                &format!(
+                    "minValueFloat{{}}({}, {})",
+                    int(precision),
+                    int(exponent_bits)
+                )
+            )
+        ));
+        MODES.map(|mode| {
+            let result = run(&definition, "go{}()", mode);
+            let [leaf] = result.leaves.as_slice() else {
+                panic!("minValueFloat {mode:?}: {:#?}", result.leaves);
+            };
+            assert!(leaf.readings().is_empty(), "minValueFloat {mode:?}");
+            let detail = match &leaf.halt_reason {
                 HaltReason::Simplification(SimplificationError::UnsupportedHook {
                     hook,
-                    reason: UnsupportedHookReason::NotImplemented,
+                    reason: UnsupportedHookReason::ArgumentOutOfRange { detail },
                     ..
-                }) if hook == "FLOAT.minValue"
-            ),
-            "minValueFloat {mode:?}: {:#?}",
-            leaf.halt_reason
-        );
-        assert!(leaf.readings().is_empty(), "minValueFloat {mode:?}");
+                }) if hook == "FLOAT.minValue" => Some(detail.clone()),
+                HaltReason::Simplification(error) => {
+                    panic!("minValueFloat {mode:?}: another error: {error}")
+                }
+                _ => None,
+            };
+            (leaf.depth, detail)
+        })
+    };
+    for [precision, exponent_bits] in [[24, 8], [53, 11]] {
+        for outcome in refusal(precision, exponent_bits) {
+            assert_eq!(
+                outcome,
+                (1, None),
+                "minValueFloat({precision}, {exponent_bits})"
+            );
+        }
+    }
+    for (depth, detail) in refusal(1, 1) {
+        let detail = detail.expect("minValueFloat(1, 1) is refused");
+        assert_eq!(depth, 0, "{detail}");
+        assert!(detail.contains("float-min-value-off-domain"), "{detail}");
+    }
+    for (depth, detail) in refusal(113, 15) {
+        let detail = detail.expect("minValueFloat(113, 15) is refused");
+        assert_eq!(depth, 0, "{detail}");
+        assert!(!detail.contains("float-min-value-off-domain"), "{detail}");
+        assert!(detail.contains("p113x15"), "{detail}");
     }
 }
 
@@ -5325,33 +5407,79 @@ mod set_overlap_readings {
         }
     }
 
-    /// `matchStates` over a run of `dropI({1, 2, 3})`, whose one step, `drop-i`, takes
-    /// `hook-carries` in a default run
-    /// (`a_set_pattern_with_a_frame_beside_an_element_is_the_point`) and gives three states at
-    /// depth one, `builtI` of each pair, each on a prefix that is not clean. The state at depth
-    /// zero is refuted by its constructor, taking no reading. Each count lists the readings of
-    /// the states it counts that have no entry of their own:
+    /// [`SETS`] and a path into `drop-i` whose first step reads a parameter: `start` takes
+    /// `startI(S)` to `holdI(S, [1, 2][-1 <- 9])`, a `LIST.update` from a negative index, in
+    /// kk:t356-list-off-range's from-end band (4), the open point list-off-range; and `hold`
+    /// takes `holdI(S, L)` to `dropI(S)`.
+    const FROM_END: &str = r#"
+  hooked-sort SortList{}
+    [hook{}("LIST.List"), unit{}(listUnit{}()), element{}(listItem{}()), concat{}(listConcat{}())]
+  hooked-symbol listUnit{}() : SortList{} [function{}(), total{}(), hook{}("LIST.unit")]
+  hooked-symbol listItem{}(SortKItem{}) : SortList{} [function{}(), total{}(), hook{}("LIST.element")]
+  hooked-symbol listConcat{}(SortList{}, SortList{}) : SortList{}
+    [function{}(), total{}(), hook{}("LIST.concat"), assoc{}()]
+  hooked-symbol listUpdate{}(SortList{}, SortInt{}, SortKItem{}) : SortList{}
+    [function{}(), hook{}("LIST.update")]
+  symbol startI{}(SortISet{}) : SortC{} [constructor{}()]
+  symbol holdI{}(SortISet{}, SortList{}) : SortC{} [constructor{}()]
+  axiom{} \rewrites{SortC{}}(
+    \and{SortC{}}(startI{}(S:SortISet{}), \top{SortC{}}()),
+    holdI{}(S:SortISet{}, listUpdate{}(listConcat{}(
+      listItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1"))),
+      listItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("2")))),
+      \dv{SortInt{}}("-1"), inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("9"))))) [label{}("start")]
+  axiom{} \rewrites{SortC{}}(
+    \and{SortC{}}(holdI{}(S:SortISet{}, L:SortList{}), \top{SortC{}}()),
+    dropI{}(S:SortISet{})) [label{}("hold")]
+"#;
+
+    /// list-off-range's reading `from-back-update`, which KCore's registry does not decide (its
+    /// default is `no-value`): only an Explore assignment gives it. At `[1, 2][-1 <- 9]` it
+    /// gives `[1, 9]`, the update counted from the end.
+    const FROM_BACK: (&str, &str) = ("list-off-range", "from-back-update");
+
+    /// `matchStates` over a run of `startI({1, 2, 3})` under the Explore assignment of
+    /// `from-back-update` of list-off-range and `hook-carries` of hook-at-declared-sort:
+    /// `start` reads `from-back-update` at `[1, 2][-1 <- 9]`, `hold` reads nothing, and `drop-i`
+    /// reads `hook-carries` (`a_set_pattern_with_a_frame_beside_an_element_is_the_point`),
+    /// giving three states at depth three, `builtI` of each pair. Their prefix is not clean, for
+    /// `from-back-update`, a reading the registry does not decide: under another reading of the
+    /// point the path may differ (under the default `no-value`, `start` has no successor), so
+    /// the reach rests on a hypothesis; `hook-carries`, the registry's default, would leave it
+    /// clean. The three states before them are refuted by their constructors, taking no reading.
+    /// Each count lists the readings of the states it counts that have no entry of their own:
     ///
-    /// - With the pattern `builtI({X} R)`, a frame beside an element, each state at depth one
+    /// - With the pattern `builtI({X} R)`, a frame beside an element, each state at depth three
     ///   reaches under `hook-carries`, its match's own reading: the first is `firstDirtyReach`,
-    ///   listing it, and the two after it list it once under `dirtyReaches` and under `matched`. The refutation at
-    ///   depth zero took none, so `refuted` lists nothing.
-    /// - With the pattern `builtI({7} R)` each state at depth one is refuted under
-    ///   `hook-carries` (an instance whose `R` holds `7` concatenates two sets with an element in
-    ///   common), so `refuted` and `matched` list it, once, over four refutations, and with no
-    ///   dirty reach `dirtyReaches` lists nothing.
-    /// - The contrast `builtI(R)` reaches each state at depth one with no reading of its own
-    ///   (the path's `hook-carries` is the run's), so no count lists one.
+    ///   listing it, and the two after it list it once under `dirtyReaches` and under
+    ///   `matched`. The refutations took none, so `refuted` lists nothing.
+    /// - The contrast `builtI(R)` reaches each state at depth three with no reading of its own
+    ///   (the path's readings are the run's), so no count lists one.
     ///
-    /// Over `dropI({1, 2})` with the pattern `builtI({1} R)` the one dirty reach,
+    /// Over `startI({1, 2})` with the pattern `builtI({1} R)` the one dirty reach,
     /// `builtI({1})`, lists `hook-carries` on its entry and none under `dirtyReaches`, and the
-    /// refutation of `builtI({2})` lists it under `refuted` and `matched`. In every case every other field of
+    /// refutation of `builtI({2})` lists it under `refuted` and `matched`.
+    ///
+    /// The contrast is a default run of `dropI({1, 2, 3})`, whose one step, `drop-i`, takes
+    /// `hook-carries`, the registry's decided default, and gives the same three states at depth
+    /// one on a prefix that is clean: with `builtI({X} R)` the first is `firstCleanReach`,
+    /// listing `hook-carries` on its entry, matching stops there (two states matched, the
+    /// refutation at depth zero taking no reading), no reach is dirty and no count lists a
+    /// reading. (Moved: these were the test's dirty reaches, from when every reading, a decided
+    /// one too, left a prefix unclean.) With the pattern `builtI({7} R)` each state at depth one is
+    /// refuted under `hook-carries` (an instance whose `R` holds `7` concatenates two sets with
+    /// an element in common), so `refuted` and `matched` list it, once, over four refutations,
+    /// and with no dirty reach `dirtyReaches` lists nothing. In every case every other field of
     /// the result is the field of the run without `matchStates`.
     #[test]
     fn a_state_match_count_lists_the_readings_of_the_states_it_counts_without_an_entry() {
         use k_rust_backend::rewrite::{CountReadings, StateMatchOptions, StateMatches};
 
-        let definition = definition();
+        let definition = {
+            let source = format!("[]\nmodule MAIN\n{SETS}\n{FROM_END}\nendmodule []\n");
+            let syntax = parse_definition(&source).expect("the definition parses");
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads")
+        };
         let pattern = |source: &str| Pattern {
             term: internal_term(&definition, source),
             constraints: Vec::new(),
@@ -5365,20 +5493,23 @@ mod set_overlap_readings {
                 format!("isetConcat{{}}({set}, {item})")
             })
         };
+        let options = |target: &str, matching: bool, proof_agreement: bool| ExecutionOptions {
+            match_states: matching.then(|| StateMatchOptions {
+                target: pattern(target),
+                proof_agreement,
+                chain: None,
+            }),
+            ..ExecutionOptions::default()
+        };
+        // The matches of a default run from `dropI(values)`, after checking that the rest of its
+        // result is the result without `matchStates` and that every leaf took `hook-carries`.
         let matched = |values: &[i64], target: &str, proof_agreement: bool| -> StateMatches {
             let start = pattern(&format!("dropI{{}}({})", set(values)));
             let run = |matching: bool| {
                 crate::support::execute_checking_explore(
                     &definition,
                     start.clone(),
-                    ExecutionOptions {
-                        match_states: matching.then(|| StateMatchOptions {
-                            target: pattern(target),
-                            proof_agreement,
-                            chain: None,
-                        }),
-                        ..ExecutionOptions::default()
-                    },
+                    options(target, matching, proof_agreement),
                     &k_rust_backend::smt::NoSolver,
                 )
             };
@@ -5392,6 +5523,36 @@ mod set_overlap_readings {
                     .all(|leaf| leaf.2 == [CARRIES] && leaf.3.is_none()),
                 "{target}: {:?}",
                 leaves(&plain)
+            );
+            found
+        };
+        // The matches of a run from `startI(values)` under the Explore assignment of
+        // `from-back-update` and `hook-carries`, after the same check, and that the run needed
+        // no point, noted no gap, and has one leaf per value, each taking both readings: the
+        // path through `start` exists.
+        let explored = |values: &[i64], target: &str, proof_agreement: bool| -> StateMatches {
+            let start = pattern(&format!("startI{{}}({})", set(values)));
+            let run = |matching: bool| {
+                crate::support::execute_explored(
+                    &definition,
+                    start.clone(),
+                    options(target, matching, proof_agreement),
+                    &[FROM_BACK, CARRIES],
+                )
+            };
+            let (plain, plain_needed, plain_gaps) = run(false);
+            let (mut with, needed, gaps) = run(true);
+            let found = with.state_matches.take().expect("the run matched states");
+            assert_eq!(with, plain, "{target}");
+            assert_eq!((needed, &gaps), (plain_needed, &plain_gaps), "{target}");
+            assert_eq!((needed, gaps.len()), (None, 0), "{target}: {gaps:?}");
+            let leaves = leaves(&plain);
+            assert!(
+                leaves.len() == values.len()
+                    && leaves.iter().all(|leaf| {
+                        leaf.2.contains(&FROM_BACK) && leaf.2.contains(&CARRIES) && leaf.3.is_none()
+                    }),
+                "{target}: {leaves:?}"
             );
             found
         };
@@ -5412,11 +5573,29 @@ mod set_overlap_readings {
         );
         let clash = "builtI{}(R:SortISet{})";
 
+        // Under the registry's default `no-value`, `start` has no successor: a default run
+        // stays at `startI({1, 2, 3})`, recording it.
+        let start = format!("startI{{}}({})", set(&[1, 2, 3]));
+        assert_eq!(
+            leaves(&crate::support::execute_checking_explore(
+                &definition,
+                pattern(&start),
+                ExecutionOptions::default(),
+                &k_rust_backend::smt::NoSolver,
+            )),
+            [(
+                printed(&definition, &start),
+                vec![],
+                vec![("list-off-range", "no-value")],
+                None
+            )]
+        );
+
         for proof_agreement in [false, true] {
-            let found = matched(&[1, 2, 3], frame, proof_agreement);
+            let found = explored(&[1, 2, 3], frame, proof_agreement);
             assert_eq!(
                 (found.matched, found.refuted, found.dirty_reaches),
-                (4, 1, 3),
+                (6, 3, 3),
                 "{found:?}"
             );
             assert!(found.first_clean_reach.is_none() && found.undecided.is_empty());
@@ -5425,6 +5604,17 @@ mod set_overlap_readings {
             assert_eq!(listed(&found.count_readings.dirty_reaches), [CARRIES]);
             assert_eq!(listed(&found.count_readings.matched), [CARRIES]);
             assert_eq!(found.count_readings.refuted, []);
+
+            let found = matched(&[1, 2, 3], frame, proof_agreement);
+            assert_eq!(
+                (found.matched, found.refuted, found.dirty_reaches),
+                (2, 1, 0),
+                "{found:?}"
+            );
+            assert!(found.first_dirty_reach.is_none() && found.undecided.is_empty());
+            let first = found.first_clean_reach.as_ref().expect("a clean reach");
+            assert_eq!((first.depth, listed(&first.readings)), (1, vec![CARRIES]));
+            assert_eq!(found.count_readings, CountReadings::default());
 
             let found = matched(&[1, 2, 3], &apart, proof_agreement);
             assert_eq!(
@@ -5437,19 +5627,19 @@ mod set_overlap_readings {
             assert_eq!(listed(&found.count_readings.matched), [CARRIES]);
             assert_eq!(found.count_readings.dirty_reaches, []);
 
-            let found = matched(&[1, 2, 3], clash, proof_agreement);
+            let found = explored(&[1, 2, 3], clash, proof_agreement);
             assert_eq!(
                 (found.matched, found.refuted, found.dirty_reaches),
-                (4, 1, 3),
+                (6, 3, 3),
                 "{found:?}"
             );
             assert_eq!(found.first_dirty_reach.as_ref().unwrap().readings, []);
             assert_eq!(found.count_readings, CountReadings::default());
 
-            let found = matched(&[1, 2], &one, proof_agreement);
+            let found = explored(&[1, 2], &one, proof_agreement);
             assert_eq!(
                 (found.matched, found.refuted, found.dirty_reaches),
-                (3, 2, 1),
+                (5, 4, 1),
                 "{found:?}"
             );
             let first = found.first_dirty_reach.as_ref().expect("a dirty reach");

@@ -27,6 +27,7 @@ fn definition_with(extra_axioms: &str) -> BackendDefinition {
           sort SortK{} []
           sort SortKItem{} []
           sort SortToken{} [hasDomainValues{}()]
+          hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
           sort SortKCell{} []
           sort SortGeneratedTopCell{} []
           symbol inj{From, To}(From) : To [sortInjection{}()]
@@ -43,6 +44,10 @@ fn definition_with(extra_axioms: &str) -> BackendDefinition {
             \equals{SortKItem{}, R}(Val:SortKItem{},
               inj{SortToken{}, SortKItem{}}(From:SortToken{})))
             [subsort{SortToken{}, SortKItem{}}()]
+          axiom{R} \exists{R}(Val:SortKItem{},
+            \equals{SortKItem{}, R}(Val:SortKItem{},
+              inj{SortString{}, SortKItem{}}(From:SortString{})))
+            [subsort{SortString{}, SortKItem{}}()]
           axiom{} \rewrites{SortGeneratedTopCell{}}(
             \and{SortGeneratedTopCell{}}(
               top{}(Lbl'-LT-'k'-GT-'{}(kseq{}(A{}(), dotk{}()))),
@@ -150,6 +155,24 @@ fn anything_on_either_side_disables_filtering_and_none_covers_only_anything() {
     assert!(CellIndex::None.covers(&CellIndex::Anything));
 }
 
+/// Two hooked values of different texts are refuted by the matcher with no reading, so their
+/// keys do not cover each other. Two hookless literals are apart only under a reading of
+/// kk:t440-hookless-token-dv, so a hookless literal's key covers every value key, and a value
+/// key covers it; against a constructor it is still a value, refuted.
+#[test]
+fn a_hookless_literal_key_covers_every_value_key_and_no_constructor() {
+    let one = CellIndex::Value(KoreString::from("1"));
+    let two = CellIndex::Value(KoreString::from("2"));
+    let constructor = CellIndex::Constructor(Name::from("A"));
+    assert!(!one.covers(&two));
+    for value in [&one, &two, &CellIndex::HooklessValue] {
+        assert!(CellIndex::HooklessValue.covers(value), "{value:?}");
+        assert!(value.covers(&CellIndex::HooklessValue), "{value:?}");
+    }
+    assert!(!CellIndex::HooklessValue.covers(&constructor));
+    assert!(!constructor.covers(&CellIndex::HooklessValue));
+}
+
 #[test]
 fn meet_is_commutative_idempotent_and_rejects_conflicts() {
     let a = CellIndex::Constructor(Name::from("A"));
@@ -176,6 +199,8 @@ fn meet_covers_what_both_conjuncts_cover() {
         CellIndex::Anywhere(Name::from("h")),
         CellIndex::Anywhere(Name::from("i")),
         CellIndex::Value(KoreString::from(b"1".to_vec())),
+        CellIndex::Value(KoreString::from(b"2".to_vec())),
+        CellIndex::HooklessValue,
         CellIndex::Map,
         CellIndex::List,
         CellIndex::Set,
@@ -247,24 +272,33 @@ fn functions_are_wildcards_and_anywhere_heads_are_rigid_only_in_rules() {
     );
 }
 
+/// A hooked value is keyed by its text, byte for byte. The contrast, the same text at the
+/// hookless `SortToken`, is keyed without it (`CellIndex::HooklessValue`).
 #[test]
 fn indexes_domain_values_without_losing_bytes() {
     let definition = definition();
-    let syntax = parse_pattern(
-        r#"top{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortToken{}, SortKItem{}}(\dv{SortToken{}}("\xff")), dotk{}())))"#,
-    )
-    .expect("byte-preserving subject should parse");
-    let term = definition
-        .admit_unverified(&syntax, &[])
-        .internalize_term()
-        .expect("licensed injection should internalize");
+    let keyed = |sort: &str| {
+        let syntax = parse_pattern(&format!(
+            r#"top{{}}(Lbl'-LT-'k'-GT-'{{}}(kseq{{}}(inj{{{sort}{{}}, SortKItem{{}}}}(\dv{{{sort}{{}}}}("\xff")), dotk{{}}())))"#,
+        ))
+        .expect("byte-preserving subject should parse");
+        let term = definition
+            .admit_unverified(&syntax, &[])
+            .internalize_term()
+            .expect("licensed injection should internalize");
+        rule_index(&definition, &term).cells().to_vec()
+    };
     assert_eq!(
-        rule_index(&definition, &term).cells(),
-        &[
+        keyed("SortString"),
+        [
             // The literal's code point U+00FF, stored as UTF-8 as every non-`Bytes` value is.
             CellIndex::Value(KoreString::from("\u{ff}")),
             CellIndex::Anything
         ]
+    );
+    assert_eq!(
+        keyed("SortToken"),
+        [CellIndex::HooklessValue, CellIndex::Anything]
     );
 }
 
@@ -607,9 +641,11 @@ proptest! {
 /// under an injection), an overloaded constructor and an overloaded `anywhere` production, and
 /// `anywhere` productions of two sorts that are in no overload relation, a symbolic `app` that
 /// the overload equation rewrites for some instances, and applications of `w1`, whose equation
-/// is `w1(s(z)) = w1(z)`: normal and redex, ground and symbolic. The rule side adds conjunctions: an `#as` pattern, two conflicting constructors, and a
-/// constructor with a function.
-const SHAPE_ITEMS: [&str; 20] = [
+/// is `w1(s(z)) = w1(z)`: normal and redex, ground and symbolic. The domain values are hookless
+/// (`SortInt` has no hook here) and hooked (`SortHInt`, `INT.Int`), two texts each. The rule side
+/// adds conjunctions: an `#as` pattern, two conflicting constructors, and a constructor with a
+/// function.
+const SHAPE_ITEMS: [&str; 22] = [
     "inj{SortS1{}, SortKItem{}}(a1{}())",
     "inj{SortS1{}, SortKItem{}}(b1{}())",
     "inj{SortS2{}, SortKItem{}}(a2{}())",
@@ -630,6 +666,8 @@ const SHAPE_ITEMS: [&str; 20] = [
     "inj{SortS1{}, SortKItem{}}(w1{}(s{}(z{}())))",
     "inj{SortS1{}, SortKItem{}}(w1{}(s{}(VARN:SortNat{})))",
     "inj{SortS1{}, SortKItem{}}(w1{}(s{}(s{}(VARN:SortNat{}))))",
+    r#"inj{SortHInt{}, SortKItem{}}(\dv{SortHInt{}}("1"))"#,
+    r#"inj{SortHInt{}, SortKItem{}}(\dv{SortHInt{}}("2"))"#,
 ];
 
 const SHAPE_RULE_CONJUNCTIONS: [&str; 5] = [
@@ -684,6 +722,7 @@ fn shape_definition() -> BackendDefinition {
         ("S2", "KItem"),
         ("S3", "KItem"),
         ("Int", "KItem"),
+        ("HInt", "KItem"),
         ("Map", "KItem"),
         ("List", "KItem"),
         ("Val", "Exp"),
@@ -707,6 +746,7 @@ fn shape_definition() -> BackendDefinition {
           sort SortExp{} []
           sort SortNat{} []
           sort SortInt{} [hasDomainValues{}()]
+          hooked-sort SortHInt{} [hook{}("INT.Int"), hasDomainValues{}()]
           hooked-sort SortMap{}
             [hook{}("MAP.Map"), unit{}(mapUnit{}()), element{}(mapItem{}()), concat{}(mapConcat{}())]
           hooked-sort SortList{}
@@ -804,10 +844,97 @@ fn every_rule_the_index_drops_fails_to_match_for_every_item_shape() {
     assert!(dropped > 1000, "only {dropped} dropped candidates");
 }
 
+/// The rule `head-6`, whose `<k>` head is the hookless literal `2` (`SortInt` has no hook in
+/// the shape definition), is a candidate for a subject whose head is the hookless `1`: the two
+/// differ only at hookless literals, apart only under a reading of kk:t440-hookless-token-dv,
+/// which the index takes in no mode. The matcher answers the point: a strict scope stops there
+/// and the match is undecided, a default-mode scope reads `distinct-elements`, records it, and
+/// the match fails. The contrast is the hooked `SortHInt` pair, `head-21` (`2`) against `1`: the
+/// index drops it, and the matcher refutes it in both modes with no reading.
+#[test]
+fn the_index_keeps_a_rule_apart_from_the_subject_only_at_hookless_literals() {
+    use k_rust_backend::{
+        matching::UndecidedReason,
+        open_point::{OpenPoint, ReadingMode, ReadingScope},
+    };
+    let definition = shape_definition();
+    let subject_at = |item: &str| {
+        internal_term(
+            &definition,
+            &format!("top{{}}(Lbl'-LT-'k'-GT-'{{}}(kseq{{}}({item}, dotk{{}}())))"),
+        )
+    };
+    let rule = |label: &str| {
+        old_candidates(&definition, &TermIndex::Symbol(Name::from("top")))
+            .into_iter()
+            .find(|stored| stored.attributes.label.as_deref() == Some(label))
+            .unwrap_or_else(|| panic!("{label} is stored"))
+            .rule
+            .clone()
+    };
+    let selected = |subject: &k_rust_backend::term::Term, label: &str| {
+        applicable_rewrite_groups(&definition, &subject_index(&definition, subject))
+            .into_values()
+            .flatten()
+            .any(|candidate| candidate.attributes.label.as_deref() == Some(label))
+    };
+    let hookless = subject_at(SHAPE_ITEMS[5]);
+    assert!(selected(&hookless, "head-6"));
+    let hookless_rule = rule("head-6");
+    {
+        let scope = ReadingScope::enter(ReadingMode::Strict);
+        let result = match_terms_in_definition(
+            MatchMode::Rewrite,
+            &definition,
+            &hookless_rule.lhs,
+            &hookless,
+        );
+        assert!(
+            matches!(
+                result,
+                MatchResult::Undecided(UndecidedReason::HooklessLiteral)
+            ),
+            "{result:?}"
+        );
+        assert_eq!(scope.opened(), Some(OpenPoint::HOOKLESS_TOKEN_LITERAL));
+    }
+    {
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        let result = match_terms_in_definition(
+            MatchMode::Rewrite,
+            &definition,
+            &hookless_rule.lhs,
+            &hookless,
+        );
+        assert!(matches!(result, MatchResult::Failed(_)), "{result:?}");
+        let readings = scope
+            .readings()
+            .iter()
+            .map(|reading| (reading.parameter, reading.reading))
+            .collect::<Vec<_>>();
+        assert_eq!(readings, [("hookless-token-literal", "distinct-elements")]);
+    }
+    let hooked = subject_at(SHAPE_ITEMS[20]);
+    assert!(!selected(&hooked, "head-21"));
+    let hooked_rule = rule("head-21");
+    for mode in [ReadingMode::Strict, ReadingMode::Default] {
+        let scope = ReadingScope::enter(mode);
+        let result =
+            match_terms_in_definition(MatchMode::Rewrite, &definition, &hooked_rule.lhs, &hooked);
+        assert!(
+            matches!(result, MatchResult::Failed(_)),
+            "{mode:?}: {result:?}"
+        );
+        assert!(scope.readings().is_empty(), "{mode:?}");
+        assert_eq!(scope.opened(), None, "{mode:?}");
+    }
+}
+
 /// A `<T>` configuration whose `<k>` cells live in the values of a thread cell map, beside a
 /// second cell `KCell` slot that no rule reads, so that a subject can hold one more `<k>` cell
 /// without changing which rules match it. `on-b` rewrites a thread whose `<k>` head is `b`, at
-/// priority 40; `fallback` rewrites any state, at priority 50.
+/// priority 40; `fallback` rewrites any state, at priority 50. `SortKey` carries a hook the
+/// backend does not know: the thread keys are distinct values.
 fn thread_map_definition() -> BackendDefinition {
     let syntax = parse_definition(
         r#"[]
@@ -816,7 +943,7 @@ fn thread_map_definition() -> BackendDefinition {
           sort SortKItem{} []
           sort SortKCell{} []
           sort SortS{} []
-          sort SortKey{} [hasDomainValues{}()]
+          hooked-sort SortKey{} [hook{}("BOX.Box"), hasDomainValues{}()]
           sort SortThread{} []
           sort SortState{} []
           hooked-sort SortThreadMap{}

@@ -61,7 +61,10 @@ fn compile(source: &str, program: &str) -> (String, Pattern) {
     let mut assembler =
         ConfigurationAssembler::new(&grammar, "MAIN", "MAIN", &artifacts.configuration_variables);
     assembler.program(&Sort::new("Pgm"), program).unwrap();
-    (artifacts.definition_kore, assembler.finish().unwrap())
+    (
+        artifacts.definition_kore,
+        assembler.finish().unwrap().pattern,
+    )
 }
 
 fn backend(kore: &str) -> Backend {
@@ -361,6 +364,18 @@ fn a_strict_stop_in_a_states_normalisation_is_the_indeterminate_open_point_halt(
             !names_rule,
             "{program}: {strict:#}"
         );
+        // A stop met while a state is simplified leaves that state simplified everywhere but at
+        // the open application: the configuration's `<k>` cell holds the application the cause
+        // names, unevaluated. (Moved at the starting state: its leaf was the start as written,
+        // `initGeneratedTopCell` of the program, with no `<k>` cell.)
+        if !names_rule {
+            let state = codec::from_value(&leaf["state"]).unwrap();
+            let open = codec::from_value(&cause["term"]).unwrap();
+            assert!(
+                holds_in_k_cell(&state, &open, false),
+                "{program}: {strict:#}"
+            );
+        }
         assert!(readings(leaf).is_empty(), "{program}: {strict:#}");
 
         let default = execute(&kore, &initial, ResultModalityOutput::PathSet);
@@ -406,6 +421,26 @@ fn a_strict_stop_in_a_states_normalisation_is_the_indeterminate_open_point_halt(
             names_rule,
             "{program}: {search:#}"
         );
+    }
+}
+
+/// Whether `pattern` holds `needle` as a subpattern of an application of the `<k>` cell
+/// (`inside` says whether `pattern` is already within one).
+fn holds_in_k_cell(pattern: &Pattern, needle: &Pattern, inside: bool) -> bool {
+    if inside && pattern == needle {
+        return true;
+    }
+    match pattern {
+        Pattern::Application { symbol, arguments } => {
+            let inside = inside || symbol.name == "Lbl'-LT-'k'-GT-'";
+            arguments
+                .iter()
+                .any(|argument| holds_in_k_cell(argument, needle, inside))
+        }
+        Pattern::And { arguments, .. } | Pattern::Or { arguments, .. } => arguments
+            .iter()
+            .any(|argument| holds_in_k_cell(argument, needle, inside)),
+        _ => false,
     }
 }
 
