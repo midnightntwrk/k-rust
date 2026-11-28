@@ -154,6 +154,7 @@
 pub mod claims;
 
 mod command;
+mod jobs;
 mod protocol;
 mod report;
 mod rows;

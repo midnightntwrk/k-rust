@@ -82,7 +82,7 @@ macro_rules! usage_line {
          [--no-confirm] [--no-filter]; MUTATIONS is a MUTATIONS.toml or a directory of \
          <topic>.toml files; PATTERNS.toml replaces the patterns FLOW.toml declares \
          ([[patterns]]) | kink-flow compare FLOW.toml [--only NAME]... [--lock FILE \
-         [--locked]] [--cache DIR] [--output json|text|verdicts] | kink-flow prune FLOW.toml \
+         [--locked]] [--jobs N] [--cache DIR] [--output json|text|verdicts] | kink-flow prune FLOW.toml \
          (MUTATIONS [PATTERNS.toml] | [FLOW.toml]...) [--full] [--lock FILE] \
          [--compile-workers N] [--progress] [--cache DIR] [--output json|text] | kink-flow admit FLOW.toml FILE... [--found-by TEXT] \
          [--reason TEXT] [--cache DIR] [--mutations MUTATIONS [--lock FILE] [--only ID]...] \
@@ -853,6 +853,11 @@ const COMPARE_OPTIONS: &[VerbOption] = &[
          section",
     ),
     option(
+        "--jobs N",
+        "run up to N implementation runs at once (default: 1); each run's clock starts when it \
+         does, and the document, the records and the lock are those of one run at a time",
+    ),
+    option(
         "--cache DIR",
         "the cache of the definition's baseline runs and of the answers of each implementation \
          that declares identity (default: .kink-flow beside FLOW.toml)",
@@ -1089,8 +1094,8 @@ impl Verb {
                  [--no-filter]"
             }
             Self::Compare => {
-                "compare FLOW.toml [--only NAME]... [--lock FILE [--locked]] [--cache DIR] \
-                 [--output json|text|verdicts]"
+                "compare FLOW.toml [--only NAME]... [--lock FILE [--locked]] [--jobs N] [--cache \
+                 DIR] [--output json|text|verdicts]"
             }
             Self::Prune => {
                 "prune FLOW.toml (MUTATIONS [PATTERNS.toml] | [FLOW.toml]...) [--full] [--lock \
@@ -2909,6 +2914,14 @@ fn compare_options(
                 options.lock = Some(PathBuf::from(file));
             }
             "--locked" if !options.locked => options.locked = true,
+            "--jobs" if options.jobs.is_none() => {
+                let value = args.next().ok_or("--jobs needs a positive integer")?;
+                options.jobs = Some(
+                    value
+                        .parse::<std::num::NonZeroUsize>()
+                        .map_err(|_| format!("--jobs {value:?}: expected a positive integer"))?,
+                );
+            }
             "--output" if output.is_none() => {
                 let value = args.next().ok_or("--output needs json, text or verdicts")?;
                 output = Some(match value.as_str() {
@@ -4186,6 +4199,44 @@ mod tests {
             error.starts_with("accept needs --projection NAME"),
             "{error}"
         );
+    }
+
+    /// `compare --jobs N` takes a positive integer, given once; without it, one run at a time.
+    #[test]
+    fn compare_jobs_is_a_positive_integer() {
+        let parse = |args: &[&str]| {
+            compare_options(&args.iter().map(|arg| (*arg).to_owned()).collect::<Vec<_>>())
+        };
+        assert_eq!(parse(&[]).unwrap().0.jobs, None);
+        assert_eq!(
+            parse(&["--jobs", "3"]).unwrap().0.jobs,
+            std::num::NonZeroUsize::new(3)
+        );
+        for (args, refusal) in [
+            (
+                &["--jobs", "0"][..],
+                "--jobs \"0\": expected a positive integer",
+            ),
+            (
+                &["--jobs", "two"][..],
+                "--jobs \"two\": expected a positive integer",
+            ),
+            (
+                &["--jobs", "1.5"][..],
+                "--jobs \"1.5\": expected a positive integer",
+            ),
+            (
+                &["--jobs", "-2"][..],
+                "--jobs \"-2\": expected a positive integer",
+            ),
+            (&["--jobs"][..], "--jobs needs a positive integer"),
+            (
+                &["--jobs", "2", "--jobs", "3"][..],
+                "--jobs specified more than once",
+            ),
+        ] {
+            assert_eq!(parse(args).err().as_deref(), Some(refusal), "{args:?}");
+        }
     }
 
     /// A listed option given twice is refused as a repetition, never as an option the verb does

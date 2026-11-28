@@ -14,6 +14,10 @@ pub struct CompareOptions {
     pub lock: Option<PathBuf>,
     /// `--locked`: compare the section the run would write with the file's, and write nothing.
     pub locked: bool,
+    /// `--jobs N`: the most runs of the implementations in flight at once; `None` is one, each
+    /// run after the one before ([`super::jobs`]). The caller chooses it; compare never caps
+    /// or picks it.
+    pub jobs: Option<std::num::NonZeroUsize>,
 }
 
 /// How a run of an implementation ended, by its own answer.
