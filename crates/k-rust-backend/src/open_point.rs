@@ -1648,16 +1648,46 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t472-floatformat-mpfr-precision",
         point: Some("exponent-digits"),
         readings: &["two-digit", "minimal"],
-        kind: RowKind::Choice,
-        choice: Choice::Undecided,
+        kind: RowKind::Departure {
+            columns: &[
+                Column {
+                    source: "text",
+                    outcome: "two readings that share no value: two-digit writes Float2String(85.0, \"%.0RNe\") as 8e+01, minimal as 8e+1; both are mutants",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "krs/semantics/kore/texts/t472-floatformat-mpfr-precision/entry.toml:285",
+                    ),
+                    mutant: Some("two-digit"),
+                },
+                Column::unmeasured("haskell"),
+                Column::unmeasured("llvm"),
+                Column::unmeasured("krust"),
+            ],
+        },
+        choice: Choice::Default("rest"),
     },
     Parameter {
         name: "floatformat-negative-zero-sign",
         entry: "kk:t472-floatformat-mpfr-precision",
         point: Some("zero-sign"),
         readings: &["negative-sign", "negative-value"],
-        kind: RowKind::Choice,
-        choice: Choice::Undecided,
+        kind: RowKind::Departure {
+            columns: &[
+                Column {
+                    source: "text",
+                    outcome: "two readings that share no value: negative-sign writes Float2String(--Float 0.0, \"%.1Rf\") as -0.0, negative-value as 0.0; both are mutants",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "krs/semantics/kore/texts/t472-floatformat-mpfr-precision/entry.toml:301",
+                    ),
+                    mutant: Some("negative-sign"),
+                },
+                Column::unmeasured("haskell"),
+                Column::unmeasured("llvm"),
+                Column::unmeasured("krust"),
+            ],
+        },
+        choice: Choice::Default("rest"),
     },
     Parameter {
         name: "substitution-variable-position",
