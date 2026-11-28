@@ -173,7 +173,7 @@ The three line numbers locate the LLVM result, the Haskell exit status and the f
 
 **Native-width shift.** With the default LLVM build on x86-64, both the program `shl64(1p64,64p64)` and the rule containing the literal expression `1p64 <<MInt 64p64` gave `1p64`.
 At `-O2`, the program with runtime operands again gave `1p64`, but the literal expression gave `94012435387464p64` and then `94877822297160p64` in fresh runs of the same compiled definition. Both integer conversions agreed with the MInt on each run.
-This is an LLVM defect independent of the catalogue's open choice of a value for an oversized shift. A K function has at most one value at the same arguments. [Runtime operands](evidence-mint4-cases.llvm.out#L71) · [First literal run](evidence-mint4-cases.llvm.out#L75) · [Second literal run](evidence-mint4-cases.llvm.out#L79)
+kk:t499-mint-result-outside-width is settled at wrap, so 1p64 <<MInt 64p64 is 0p64, as krust gives and as LLVM itself gives at width 8 (case 06, 1p8 <<MInt 8p8 = 0p8). LLVM's 1p64 at the native width contradicts that answer of its own, and at `-O2` one application gives two values, while a K function has at most one value at the same arguments: a recorded LLVM defect, not a reading. [Runtime operands](evidence-mint4-cases.llvm.out#L71) · [First literal run](evidence-mint4-cases.llvm.out#L75) · [Second literal run](evidence-mint4-cases.llvm.out#L79)
 
 **Reproduction.** Build krust from the repository root with the locked dependencies. Replace `<scratch-target>` with a dedicated absolute build directory and put its `debug` directory on `PATH`.
 
