@@ -31,15 +31,20 @@
 //!   krust-equation-requires-readings.
 //! - `constructor-terms-finite`: generated, at the occurs check's refutation of `X = c(..X..)`;
 //!   ticket krust-constructor-attribute-sites.
-//! - `overload-uncovered-arguments`: injective, at a rule's initial match outside a collection
-//!   through two applications of one overloaded production at uncovered arguments, whose success
-//!   is `Sufficient` with no instance: `matching::match_rule_reporting_instance` reports only the
-//!   instance, so the attempt by it refutes and completes as if forced (`rewrite::apply`'s
-//!   `initial_match`), and a strict run steps on (`hd(l(X, E)) => got(X)` at
-//!   `hd(l(one(), c()))` in the family without `m` steps to `got(one())` in both modes). A
-//!   collection match's solutions ask the row
+//! - `overload-uncovered-arguments`: injective, wherever a rewrite-mode match through two
+//!   applications of one overloaded production at uncovered arguments succeeds `Sufficient` with
+//!   no instance and its caller drops the `Bindings` (`match_rule_in_definition`,
+//!   `match_rule_reporting_instance`, which reports only the instance, the
+//!   `match_terms_in_definition` calls of `rewrite::recover`): the attempt by it refutes and
+//!   completes as if forced. Shown at a rule's initial match (`rewrite::apply`'s
+//!   `initial_match`): `hd(l(X, E)) => got(X)` at `hd(l(one(), c()))` in the family without `m`
+//!   steps to `got(one())` in both modes. A claim's collection solution
+//!   (`proof::apply_claim_noting_instance`) withholds a not-applicable verdict under an instance
+//!   only, not under an overloaded decomposition (`CollectionSolution::overloaded`). A rule's
+//!   collection solutions ask the row
 //!   (`a_collection_match_through_an_overloaded_production_asks_the_row`); ticket
-//!   krust-rule-match-overload-uncovered (proposed).
+//!   krust-rule-match-overload-uncovered (a name proposed by the lane that fixed the collection
+//!   site).
 //! - `string-code-point-above-255`: code-points, still taken silently at these sites; ticket
 //!   krust-string-code-point-term-layer:
 //!   - `rfindString` where its directions differ (`builtin::string`'s `directed`), which records
