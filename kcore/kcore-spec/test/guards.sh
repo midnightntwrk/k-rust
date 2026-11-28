@@ -35,7 +35,21 @@ F=${1:-test/Guards.lean}
 guards=(KcoreTests.ModelUndefRhsWitness KcoreTests.ModelPrioTextWitness)
 mapfile -t imports < <(sed -nE 's/^import[[:space:]]+((KcoreSpec|KcoreTests)[^[:space:]]*).*/\1/p' "$F" | sort -u)
 mods=("${guards[@]}" "${imports[@]}")
-lake build --no-build "${mods[@]/#/+}" >/dev/null 2>&1 || test/lake-serial.sh "${mods[@]}" || exit 1
+if ! lake build --no-build "${mods[@]/#/+}" >/dev/null 2>&1; then
+  bl=$(mktemp); test/lake-serial.sh "${mods[@]}" 2>&1 | tee "$bl"; brc=${PIPESTATUS[0]}
+  if [ "$brc" -ne 0 ]; then
+    # Name the module that failed. A failure with no Lean error is the 12G memory scope or the 3600 s
+    # timeout of test/lake-serial.sh: the check is then pending, not a finding about the branch.
+    m=$(grep -oE '^[^ ]+: FAILED' "$bl" | tail -1 | cut -d: -f1)
+    if [ -n "$m" ] && ! grep -A30 "^$m: FAILED" "$bl" | grep -qE '\.lean:[0-9]+:[0-9]+: error'; then
+      echo "guards: PENDING: $m did not build under test/lake-serial.sh's 12G MemoryMax or its 3600 s timeout (no Lean error at a source position); the guard tables are unchecked"
+    else
+      echo "guards: ${m:-a module} $F imports does not build; refused"
+    fi
+    rm -f "$bl"; exit 1
+  fi
+  rm -f "$bl"
+fi
 lake build --no-build "${mods[@]/#/+}" >/dev/null 2>&1 ||
   { echo "guards: a module $F imports is not up to date with the sources; refused"; exit 1; }
 
