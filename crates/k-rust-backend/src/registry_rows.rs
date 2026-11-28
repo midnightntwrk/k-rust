@@ -403,6 +403,11 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "literal.rs reads residue and records it (OpenPoint::MINT_LITERAL_OUT_OF_RANGE)",
     ),
     row(
+        "overload-uncovered-arguments",
+        "follows",
+        "every separation or decomposition by roots of a production of an overload family of constructor productions asks open_point::separates_overload_family, the family's closure read at load (OverloadGraph::family): the matcher's and the unifier's root refutations and same-application decompositions (Matcher::conclude, past a decomposition, asks only where a refutation rests on it), the overload lowering (Matcher::no_lowering, may_be_injected_from), the instance-normal scan's root test, Term::apart_with, predicate_truth, KEQUAL and the rule index; a meet-closed family reads overload-equal and records it, one that is not reads overload-equal-covered-only, separating nothing and naming the point, and a strict run stops (OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS)",
+    ),
+    row(
         "cell-below-its-collection",
         "weaker",
         "krust answers the row wherever it builds the one-instance form and withholds elsewhere, contradicting nothing: definition::BackendDefinition::canonical_injection makes inj{C, Y}(c) YItem(c) at a Set or List cell collection and, at a Map one, the binding of the key the definition's one key equation (f(cell(X1, ..., Xn)) = Xi, found by shape) states, and inj{C, T}(c) above Y inj{Y, T} of that collection, wherever the internalizer, the matcher or the unifier builds or meets it; an instance whose key is not computed (a variable, a function application, no key equation or several) keeps its injection, which the matcher, the unifier and match_injection_equality (Withheld: simplify, KEQUAL, definedness) leave open against its collection, and which is not constructor-like (SymbolAttributes::cell_collection_instance), so the context-free truth of an equation (rewrite::predicates::predicate_truth, predicate_root_truth) leaves a ground one open against its collection too, at any depth (every term holding a ground kept injection, a configuration included, is then not constructor-like, so it is not taken as defined, as unequal to another constructor-like term, or as concrete for a rule's concrete/symbolic side condition by the syntactic readings); recording nothing",
@@ -683,6 +688,21 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "STRING.string2float has no evaluator (builtin::evaluated NOT_EVALUATED): on values the step is the unsupported-hook refusal, naming no row, so no value is taken at any string",
     ),
     row(
+        "overload-covered-arguments",
+        "follows",
+        "Matcher::resolve_overloads' lift to a common production and the overload lowering (Matcher::lower_normalized_overload_to_sort) take overload-equal through open_point::takes_overload_equations, recording it in a run's scope, and a strict run stops; BackendDefinition::load_readings records it at every definition where a constructor production overloads a constructor production, and the load's verdicts and data_heads lift and lower under it (open_point::OVERLOAD_COVERED_EQUAL; interim, ticket krust-load-claims-carry-readings)",
+    ),
+    row(
+        "constructor-overloading-function",
+        "follows",
+        "the lift of a function's application to the constructor production overloading it, the lowering to it, and the root separation of a subject's application of the constructor take overload-equal through open_point::takes_overload_equations, recording it in a run's scope; a strict run stops and work outside a run withholds (OpenPoint::CONSTRUCTOR_OVERLOADING_FUNCTION)",
+    ),
+    row(
+        "overloading-constructor-in-left-side",
+        "weaker",
+        "the matcher never refutes a left side's application of a constructor production overloading a function against a term of another root (open_point::separates_overloading_constructor_pattern, Matcher::may_be_injected_from): the pair is left undecided and a run stops there, open(overloading-constructor-in-left-side), in every mode (a strict run stops first at another point the step rests on, if any: functional-attribute-meaning where the constructor has its one value from functional{}() alone), also at an even n, where the text states done0() through the overload axiom",
+    ),
+    row(
         "bytes-conversion-added-enum-constructor",
         "weaker",
         "builtin::bytes bytes_to_int and int_to_bytes read only BYTES' own Endianness and Signedness constructors (read_endianness, read_signedness; bytes.rs:618-647), so at a foreign value the application is NotApplicable and left unevaluated on every route, and Int2BytesNoLen, held only by BYTES' equations, is left as no equation fixes it",
@@ -935,12 +955,6 @@ pub struct BlockedRow {
 
 /// The rows no disposition fits yet ([`BlockedRow`]).
 pub const BLOCKED: &[BlockedRow] = &[
-    // On main overload-equal was taken silently; most sites now read the row, three still
-    // separate or decompose a ruled family's production without a reading.
-    BlockedRow {
-        row: "overload-uncovered-arguments",
-        problem: "overload-equal, unrecorded at three sites: for an overload family of constructor productions (a family with a function production is outside the row), OverloadGraph::family classifies it at load as closed under meets or not (SymbolAttributes::overload_family), and every separation or decomposition by roots asks open_point::separates_overloaded (a meet-closed family reads overload-equal and records OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS, one that is not separates nothing and names the point, a strict scope stops) in the matcher's and the unifier's root refutations, the unifier's and simplify::decompose_free_application's same-application decomposition, Term::apart_with, predicate_truth (Term::constructor_like_terms_separate), KEQUAL and the rule index; still unread: (i) the matcher's own same-symbol decomposition of an overloaded production, which refutes it at different uncovered arguments (injectivity); (ii) the overload sort lowering, Matcher::lower_normalized_overload_to_sort and may_be_injected_from, which refute an overloaded application as an injection from a sort below its lesser overloads'; (iii) the instance-normal scan's syntactic unification test (instance_normal.rs, separated(compare_roots(..))), which separates a fixed overloaded root from another fixed root and so can exclude an equation and mint a token",
-    },
     // Pre-existing behaviour found on main: the default was taken but recorded nowhere. Some
     // sites now read the row; the rest still take it silently. No count rests on it.
     BlockedRow {
@@ -970,18 +984,6 @@ pub const BLOCKED: &[BlockedRow] = &[
     BlockedRow {
         row: "hookless-token-beyond-regex",
         problem: "element, the default, but silent and in every reading mode, in the frontend: the row is K level only (kk:t443 (6)), and k-rust's rule parser lowers #token(t, S) to the token of S whose text is t at every text, one no production of S parses included (inner/parser.rs, InternalLabel::KToken), with no record; the backend holds no token regex, and what the written \\dv denotes there is hookless-token-literal's, which crate::hookless reads and records at every site (ticket krust-hookless-dv-reading)",
-    },
-    BlockedRow {
-        row: "overload-covered-arguments",
-        problem: "overload-equal, unrecorded: Matcher::resolve_overloads (matching/mod.rs:2486) lifts both sides to a common overload, the covered arguments equal, with no open-point check (ticket krust-overload-resolve)",
-    },
-    BlockedRow {
-        row: "constructor-overloading-function",
-        problem: "overload-equal, unrecorded: Matcher::resolve_overloads (matching/mod.rs:2486) lifts a constructor and the function it overloads to a common overload, with no open-point check (ticket krust-overload-resolve)",
-    },
-    BlockedRow {
-        row: "overloading-constructor-in-left-side",
-        problem: "rest, the default, but no open point records it or stops a run: whatever krust's resolve_overloads takes at run(dblExp(V)) is a value taken silently (Matcher::resolve_overloads, matching/mod.rs:2486; ticket krust-overload-resolve)",
     },
     BlockedRow {
         row: "bytes-pad-added-length",

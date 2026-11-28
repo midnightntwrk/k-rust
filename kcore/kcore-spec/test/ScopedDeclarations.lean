@@ -61,10 +61,9 @@ private def refusedAt (ss : List Kore.Sentence) (i : Nat) (reason : RefusalReaso
 -- Validity precedes fragment diagnostics. A registered spelling supplies no missing declaration.
 #guard refusedAt [sortDecl "SortS", symbolDecl "Lblf" ["K"] "S" []] 1 .undeclaredInScope
 #guard refusedAt [sortDecl "SortS", sortDecl "SortS"] 1 .duplicateDeclaration
-#guard refusedAt [sortDecl "SortInt"] 0 .registrySortName
 #guard refusedAt [sortDecl "SortS", symbolDecl "dotk" [] "S" []] 1 .registrySymbolName
 #guard refusedAt [sortDecl "SortS", symbolDecl "Lblf" [] "S" [attrStr "function" "x"]] 1 .unaccounted
-#guard refusedAt [sortDecl "SortS", symbolDecl "Lblf" ["S", "S"] "S" [attrStr "hook" "INT.add"]] 1 .unaccounted
+#guard refusedAt [sortDecl "SortS", symbolDecl "Lblf" ["S", "S"] "S" [attrStr "hook" "INT.add"]] 1 .localHookSignature
 
 private def values := singleton [sortDecl "SortS", sortDecl "SortT",
   symbolDecl "Lblz" [] "S" [attr "constructor", attr "functional"],

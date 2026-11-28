@@ -1,5 +1,6 @@
 //! The search's calls: the outcome cache, a candidate's call, its records and witnesses.
 
+use super::ahead::{CallRead, worker_call};
 use super::*;
 
 /// Whether a worker's mutant run is inside k-rust's promise that an execute result is the same on
@@ -239,10 +240,31 @@ impl Search<'_, '_> {
                     .map(|set| (self.candidates[c].id.to_owned(), set.clone()))
             })
             .collect::<BTreeMap<_, _>>();
-        // `run --jobs`: the call's mutant runs made ahead on worker threads, for the call below
-        // to take in place of making them; it is the serial call in every other respect.
-        let ahead = self.pooled(order).inspect(|jobs| {
-            self.run_ahead(jobs, generation, order, &tests, &options, &stops);
+        // `run --jobs`: the lead made ahead for this call while the mutations before it ran
+        // ([`super::ahead::Leads`]), its run taken where it is inside k-rust's promise; then the call's other
+        // mutant runs made ahead on worker threads, for the call below to take in place of
+        // making them. It is the serial call in every other respect.
+        // The lead's load stays counted against admission until the call has run on it.
+        let (led, held) = match self.lead.take_if(|lead| lead.order == order) {
+            Some(lead) => {
+                let _taken = self.adopt_lead(lead.session);
+                #[cfg(test)]
+                if _taken > 0 {
+                    crate::results::ADOPTED_LEADS.with(|leads| leads.set(leads.get() + 1));
+                }
+                (Some(lead.read), lead.held)
+            }
+            None => (None, None),
+        };
+        let ahead = self.pooled(order).inspect(|admission| {
+            self.run_ahead(
+                admission,
+                generation,
+                order,
+                &tests,
+                &stops,
+                led.clone().flatten(),
+            );
         });
         // The witness order (README 5.6 step 2): once the mutant's claim-free side compiles, the
         // runner asks which programs come first, from that side's compiled edit. The full
@@ -281,8 +303,19 @@ impl Search<'_, '_> {
             &stops,
         );
         // What the workers made serves this call only: a later call makes its own ahead.
-        if ahead.is_some() {
+        if ahead.is_some() || led.is_some() {
+            // A load taken by a call that made no lead of its own is the lead's made ahead.
+            #[cfg(test)]
+            if led
+                .as_ref()
+                .is_some_and(|read| ahead.is_none() || read.is_some())
+            {
+                crate::results::ADOPTED_LOADS.with(|loads| {
+                    loads.set(loads.get() + self.runner.mutant_loads_taken());
+                });
+            }
             let _taken = self.runner.clear_mutant_runs();
+            drop(held);
             #[cfg(test)]
             crate::results::ADOPTED_MUTANT_RUNS.with(|ids| ids.borrow_mut().extend(_taken));
         }
@@ -1132,13 +1165,14 @@ impl<'a> Search<'a, '_> {
     /// mutant (a grammar mutant's starts stay on the calling thread), with tier 1 on, where a
     /// program's outcome does not depend on the programs before it in the call (module
     /// documentation, step 2); `None`: the serial call.
-    fn pooled(&self, order: &[usize]) -> Option<crate::jobs::Jobs> {
+    fn pooled(&self, order: &[usize]) -> Option<std::sync::Arc<crate::jobs::Admission>> {
         self.jobs
+            .clone()
             .filter(|_| order.len() > 1 && self.starts.is_empty() && self.tier1.is_some())
     }
 
-    /// The mutant runs of the call over `order` (its tests `tests`, under `options` and the stop
-    /// sets `stops`) made on worker threads, each worker's taken into the command's session
+    /// The mutant runs of the call over `order` (its tests `tests`, under the search's call
+    /// options and the stop sets `stops`) made on worker threads, admitted by `admission`, each worker's taken into the command's session
     /// where it is inside k-rust's promise ([`mutant_run_inside_promise`]), for the call to take
     /// in place of making them (kink-campaign `BaselineSession::adopt_mutant_runs`).
     ///
@@ -1147,7 +1181,9 @@ impl<'a> Search<'a, '_> {
     /// job's programs, so that no baseline runs again, and no count). The first job, the lead,
     /// is the call over all of `order` that runs only the first test of the call's own order
     /// (the witness order under first-kill, `order` under `--full`), so its plan names that
-    /// order. Once the lead has run, the rest of the order is queued, one program per job,
+    /// order; `led` is the reading of the lead made ahead for this call ([`super::ahead::Leads`]),
+    /// whose run was already taken, in place of it. Once the lead has run, the rest of the order
+    /// is queued, one program per job,
     /// unless the mutant was refused before any test ran (every job would be refused alike) or,
     /// under first-kill, the lead killed: then the call runs no other test. Under first-kill a
     /// job whose program comes after a kill a job found, in the call's order, is not made, so
@@ -1157,94 +1193,77 @@ impl<'a> Search<'a, '_> {
     /// Nothing here writes a record, a row, a statistic or a progress line, and the command's
     /// session gains only the mutant runs, never a baseline run or a count, so the call that
     /// follows is the serial call: every run it takes is the run it would make.
+    /// Takes a lead's session (a worker's fork that ran the first test of a call): its mutant
+    /// runs inside k-rust's promise, and its mutant load where every run kept from it is
+    /// (kink-campaign `BaselineSession::adopt_mutant_runs`). Returns how many runs were taken.
+    fn adopt_lead(&self, session: kink_campaign::BaselineSession<'a>) -> usize {
+        #[cfg(test)]
+        let session = {
+            let mut session = session;
+            if crate::results::STACK_STOPPED_LOADS.with(std::cell::Cell::get) {
+                session.drop_mutant_loads();
+            }
+            session
+        };
+        self.runner
+            .adopt_mutant_runs(session, &mutant_run_inside_promise)
+    }
+
     fn run_ahead(
         &self,
-        jobs: &crate::jobs::Jobs,
+        admission: &crate::jobs::Admission,
         generation: &CandidateGeneration<'_>,
         order: &[usize],
         tests: &[TestCase],
-        options: &CampaignOptions,
         stops: &BTreeMap<String, BTreeSet<String>>,
+        led: Option<CallRead>,
     ) {
-        let (spec, manifest, depth) = self.runner.parts();
+        let parts = self.worker_parts();
         let candidates = &self.candidates;
-        let authors = self.runner.authors();
         let schedule = self.schedule;
-        let no_starts = kink_campaign::MutantStarts::new();
         // One job: the call over `positions` (indices into `order`), on a fresh runner with
-        // `session`, running at most `limit` tests; the call's order (the plan's) and whether
-        // its first run test killed, and the session, or `None` when no runner was made.
+        // `session`, running at most `limit` tests ([`worker_call`]).
         let call = |positions: &[usize],
                     session: kink_campaign::BaselineSession<'a>,
-                    limit: Option<usize>|
-         -> Option<(
-            Option<(Vec<String>, bool, bool)>,
-            kink_campaign::BaselineSession<'a>,
-        )> {
-            let session = match limit {
-                Some(limit) => session.with_mutant_test_limit(limit),
-                None => session,
-            };
-            let worker = BaselineRunner::with_depth(spec, manifest, depth)
-                .ok()?
-                .with_session(session);
-            let job_tests = positions
+                    limit: Option<usize>| {
+            let job_candidates = positions
                 .iter()
-                .map(|&p| tests[p].clone())
+                .map(|&p| &candidates[order[p]])
                 .collect::<Vec<_>>();
-            let mut first = |compiled: &CompiledEdit| {
-                let read = EditWitness::of(compiled, authors);
-                match schedule {
-                    ScheduleMode::FirstKill => positions
-                        .iter()
-                        .map(|&p| &candidates[order[p]])
-                        .filter(|candidate| witnesses(candidate, &read))
-                        .map(|candidate| candidate.id.to_owned())
-                        .collect(),
-                    ScheduleMode::Full => BTreeSet::new(),
-                }
-            };
-            let run = worker
-                .call_ordered(
-                    &job_tests,
-                    std::slice::from_ref(generation),
-                    options,
-                    &mut first,
-                    &no_starts,
-                    stops,
-                )
-                .ok();
-            let read = run.and_then(|run| {
-                let mutant = run.mutants.first()?;
-                let plan = &mutant.plan;
-                let ran = plan
-                    .tests
-                    .iter()
-                    .find(|test| test.run != kink_campaign::TestRun::SkippedAfterKill);
-                Some((
-                    plan.tests.iter().map(|test| test.test_id.clone()).collect(),
-                    plan.mutant_failure.is_some(),
-                    ran.is_some_and(|test| test.run.kills()),
-                ))
-            });
-            Some((read, worker.into_session()))
+            let job_tests = positions.iter().map(|&p| tests[p].clone()).collect();
+            worker_call(
+                &parts,
+                generation,
+                &job_candidates,
+                job_tests,
+                stops,
+                session,
+                limit,
+            )
         };
-        let all = (0..order.len()).collect::<Vec<_>>();
         let ids = self.ids(order);
-        let lead_session = self.runner.fork_session(&ids);
-        let lead = crate::jobs::run_all(jobs, vec![lead_session], &|session| {
-            call(&all, session, Some(1))
-        })
-        .pop()
-        .flatten();
-        let Some((read, session)) = lead else {
-            return;
+        // The lead made ahead for this call, its run already adopted ([`super::ahead::Leads`]), or made now.
+        let read = match led {
+            Some(read) => read,
+            None => {
+                let all = (0..order.len()).collect::<Vec<_>>();
+                let lead_session = self.runner.fork_session(&ids);
+                let lead = crate::jobs::run_admitted(admission, vec![lead_session], &|session| {
+                    call(&all, session, Some(1))
+                })
+                .pop()
+                .flatten();
+                let Some((read, session)) = lead else {
+                    return;
+                };
+                self.adopt_lead(session);
+                let Some(read) = read else {
+                    return;
+                };
+                read
+            }
         };
-        self.runner
-            .adopt_mutant_runs(session, &mutant_run_inside_promise);
-        let Some((call_order, refused, killed)) = read else {
-            return;
-        };
+        let (call_order, refused, killed) = read;
         if refused || (killed && schedule == ScheduleMode::FirstKill) {
             return;
         }
@@ -1261,7 +1280,7 @@ impl<'a> Search<'a, '_> {
             .enumerate()
             .map(|(place, &p)| (place, p, self.runner.fork_session(&[ids[p]])))
             .collect::<Vec<_>>();
-        let answers = crate::jobs::run_all(jobs, queued, &|(place, p, session)| {
+        let answers = crate::jobs::run_admitted(admission, queued, &|(place, p, session)| {
             if earliest.load(std::sync::atomic::Ordering::SeqCst) < place {
                 return None;
             }

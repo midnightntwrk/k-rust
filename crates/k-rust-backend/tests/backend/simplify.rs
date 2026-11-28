@@ -822,6 +822,10 @@ fn is_k_result_decides_ground_overloads_and_preserves_symbolic_cases() {
         ),
     ];
 
+    // Deciding the ground cases lowers `exps` to `vals` through its overload equation
+    // (overload-covered-arguments) or refutes the lowering by its distinctness at uncovered
+    // arguments (overload-uncovered-arguments): the simplification runs in a default-mode scope,
+    // as a run's, which takes and records those readings.
     for (list, expected) in cases {
         let input = term(
             &definition,
@@ -829,9 +833,17 @@ fn is_k_result_decides_ground_overloads_and_preserves_symbolic_cases() {
                 "isKResult{{}}(kseq{{}}(inj{{SortExps{{}}, SortKItem{{}}}}({list}), dotk{{}}()))"
             ),
         );
+        let scope = k_rust_backend::open_point::ReadingScope::enter(
+            k_rust_backend::open_point::ReadingMode::Default,
+        );
         let result = simplify(&definition, &input, SimplificationOptions::default())
             .expect("isKResult should simplify");
-        assert_eq!(result.term, expected.unwrap_or(&input).clone(), "{list}");
+        assert_eq!(
+            result.term,
+            expected.unwrap_or(&input).clone(),
+            "{list}: {:?}",
+            scope.readings()
+        );
     }
 }
 

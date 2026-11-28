@@ -507,6 +507,8 @@ inductive RefusalReason where
   :314): what an application of the alias stands for is not determined
   (kk:t419-alias-sentence (2)). -/
   | illFormedAlias
+  /-- The declared arguments or result do not carry the domains of the named local hook. -/
+  | localHookSignature
   deriving Repr, DecidableEq, Inhabited
 
 /-- The reason the reader refuses with, for a key `attrVerdict` refuses. -/
@@ -9822,6 +9824,51 @@ def Refusal.checkFunctionBound (r : Refusal) (k : Kore.Definition) : Refusal :=
 def selectedText (k : Kore.Definition) (root : Nat) : Kore.Definition :=
   { k with modules := (k.selectedModules root).map Prod.fst }
 
+/-- Names in declaration order, with their KORE spelling (including any leading `Sort`). -/
+structure DeclarationNames where
+  sorts : List String
+  symbols : List String
+  deriving Repr
+
+def DeclarationNames.ofText (text : Kore.Definition) : DeclarationNames :=
+  ⟨text.sortDecls.map (·.name), (Spec.symDecls text).map (·.name)⟩
+
+/-- Each own sort reserves its usual predicate number even when no predicate is declared. -/
+def DeclarationNames.sort? (n : DeclarationNames) (s : String) : Option Srt :=
+  (n.sorts.idxOf? s).map (nRegSorts + ·)
+
+def DeclarationNames.symbol? (n : DeclarationNames) (f : String) : Option KCore.Sym :=
+  (n.symbols.idxOf? f).map (nRegSyms + n.sorts.length + ·)
+
+/-- Ground sorts resolve through their declaration, including local registry spellings. -/
+def DeclarationNames.groundSort? (n : DeclarationNames) : Kore.KSort → Option Srt
+  | .ctor h [] => n.sort? h.ident.name
+  | _ => none
+
+def DeclarationNames.intCarriers (n : DeclarationNames) (text : Kore.Definition) : List Srt :=
+  (Spec.intSorts text).filterMap n.groundSort?
+
+def DeclarationNames.arity? (n : DeclarationNames) (f : Sym) (decl : Spec.SymDecl) : Option CtorSig := do
+  guard decl.params.isEmpty
+  return ⟨f, ← decl.args.mapM n.groundSort?, ← n.groundSort? decl.result⟩
+
+/-- The same hook-and-signature check as a configured own parameter, with the local
+sort numbers that the selected sort declarations bind to INT.Int. -/
+def DeclarationNames.intAddSig? (n : DeclarationNames) (text : Kore.Definition)
+    (decl : Spec.SymDecl) : Option CtorSig := do
+  let hk ← Spec.hookAttr? decl.attrs
+  let sig ← n.arity? (← n.symbol? decl.name) decl
+  let stands := (n.intCarriers text).map (·, Srt.int)
+  guard (hookImplAt stands hk sig == some intAdd)
+  return sig
+
+/-- Both type variables of the injection must occur in the declared positions. -/
+def localInjection (d : Spec.SymDecl) : Bool :=
+  match d.params with
+  | [a, b] => decide (a ≠ b ∧ d.args = [.var a] ∧ d.result = .var b) &&
+      d.attrs.any (fun a => decide (a = KoreAML.attr "sortInjection"))
+  | _ => false
+
 private abbrev Problem := RefusalReason × String
 
 /-- Source locations and the attributes ruled inert at this sentence class add no premise.
@@ -9839,25 +9886,54 @@ private def declarationAttrProblem (c : AttrClassE2) (unknown : AttrRefusalE2)
       else some (.unaccounted, s!"the scoped declaration reader has no reading for {key} at this shape")
     | .refused r detail => some (r.reason, s!"{key}: {detail}")
 
-/-- A bare symbol contributes its signature even when the text gives no functionality or
-constructor premise. Registry spellings, hooked declarations and sentences imposing further
-laws require their own readings. No lookup against a synthetic prelude is made here. -/
-private def declarationProblem : Kore.Sentence → Option Problem
-  | .sort s =>
-    let n := s.sort.ident.name
-    if !s.sortVars.isEmpty then some (.parametricSort, n)
-    else if (KoreAML.Parse.dropPrefix? "Sort" n).any regSortNames.contains then
-      some (.registrySortName, s!"local declaration of {n}")
-    else declarationAttrProblem .sort .sortAttribute s.attributes
-  | .symbol s =>
-    let f := s.symbol.ident.ident.name
-    if !s.symbol.sortVars.isEmpty then some (.parametricSymbol, f)
-    else if regHas f then some (.registrySymbolName, s!"local declaration of {f}")
-    else declarationAttrProblem .symbol .symbolAttribute s.attributes
-  | .hookedSort _ => some (.unaccounted, "local hooked sort")
-  | .hookedSymbol _ => some (.unaccounted, "local hooked symbol")
+private def localSortProblem (name : String) (params : List Kore.SortVar) (attrs : List Kore.AppPattern)
+    (hooked : Bool) : Option Problem :=
+  if !params.isEmpty then some (.parametricSort, name)
+  else if hooked || hasAttr attrs "hook" then
+    if attrs.filter (·.head.ident.name == "hook") = [KoreAML.attrStr "hook" "INT.Int"] then
+      declarationAttrProblem .sort .sortAttribute (attrs.filter (·.head.ident.name != "hook"))
+    else some (.userHookedSort, s!"{name}: expected one INT.Int sort hook")
+  else declarationAttrProblem .sort .sortAttribute attrs
+
+private def localSymbolProblem (text : Kore.Definition) (n : DeclarationNames) (d : Spec.SymDecl) :
+    Option Problem := Id.run do
+  let check := declarationAttrProblem .symbol .symbolAttribute
+  if d.hooked || hasAttr d.attrs "hook" then
+    unless d.attrs.filter (·.head.ident.name == "hook") = [KoreAML.attrStr "hook" "INT.add"] do
+      return some (.hookAttribute, s!"{d.name}: expected one INT.add hook")
+    if (n.intAddSig? text d).isNone then
+      return some (.localHookSignature, s!"{d.name}: INT.add requires two INT.Int arguments and an INT.Int result")
+    return check (d.attrs.filter fun a => a.head.ident.name != "hook" && decide (a ≠ KoreAML.attr "total"))
+  if hasAttr d.attrs "sortInjection" || d.name == "inj" then
+    if localInjection d && Spec.injName? text == some d.name then
+      return check (d.attrs.filter fun a => decide (a ≠ KoreAML.attr "sortInjection"))
+    return some (.registrySymbolName, s!"{d.name}: expected a declared injection from its first sort parameter to its second")
+  if !d.params.isEmpty then return some (.parametricSymbol, d.name)
+  if regHas d.name then return some (.registrySymbolName, s!"local declaration of {d.name}")
+  return check d.attrs
+
+/-- Keep bare written axioms in their text-side translation. A rewrite is accounted for
+only when its restricted rule sentence exists in the settled step convention. -/
+private def localAxioms (text : Kore.Definition) : List Kore.Axiom :=
+  let rules := Spec.rules text
+  let settled := rules.filter fun r => Spec.noCompetitor rules r && (Spec.ruleAxiom? rules .appliedBlocks r).isSome
+  (Spec.keptAxioms text).map (·.ax) ++ settled.map (·.ad.ax)
+
+private def localAxiomProblem (accepted : List Kore.Axiom) (a : Kore.Axiom) : Option Problem :=
+  if a.attributes.isEmpty then
+    match a.pattern with
+    | .equals .. | .exist .. | .not .. | .rewrites .. =>
+      if accepted.any (fun ax => decide (ax = a)) then none else some (.axiomShape, "no settled sentence for this axiom")
+    | _ => some (.unaccounted, s!"scoped axiom: {connective a.pattern}")
+  else some (.unaccounted, s!"scoped axiom attributes: {connective a.pattern}")
+
+private def declarationProblem (text : Kore.Definition) (n : DeclarationNames) (accepted : List Kore.Axiom) : Kore.Sentence → Option Problem
+  | .sort s => localSortProblem s.sort.ident.name s.sortVars s.attributes false
+  | .hookedSort s => localSortProblem s.sort.ident.name s.sortVars s.attributes true
+  | .symbol s => localSymbolProblem text n ⟨s.symbol.ident.ident.name, s.symbol.sortVars, s.sorts, s.sort, false, s.attributes⟩
+  | .hookedSymbol s => localSymbolProblem text n ⟨s.symbol.ident.ident.name, s.symbol.sortVars, s.sorts, s.sort, true, s.attributes⟩
+  | .axiom a => localAxiomProblem accepted a
   | .alias _ => some (.aliasDeclaration, "local alias")
-  | .axiom a => some (.unaccounted, s!"scoped axiom: {connective a.pattern}")
   | .claim _ => some (.unaccounted, "scoped claim")
   | .import i => some (.unaccounted, s!"import {i.module.ident.name}")
 
@@ -9873,8 +9949,11 @@ def scanDeclarations (k : Kore.Definition) (m : Kore.Module) : List Refusal :=
   let priority := match priorityGuard m with
     | .ok () => []
     | .error f => [f.toRefusal 0 m]
+  let text := selectedText k 0
+  let names := DeclarationNames.ofText text
+  let accepted := localAxioms text
   let sentences := (k.selectedSentences 0).filterMap fun at_ =>
-    (declarationProblem at_.sentence).map fun (r, why) =>
+    (declarationProblem text names accepted at_.sentence).map fun (r, why) =>
       ⟨some at_.fileIndex, headOf at_.sentence, r, why⟩
   (attrs ++ priority ++ sentences).map (·.checkFunctionBound (selectedText k 0))
 

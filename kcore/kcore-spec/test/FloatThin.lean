@@ -60,7 +60,7 @@ example : [enc 3 1 (tnNearest? 3 1 3 (-2)), enc 3 1 (tnNearest? 3 1 5 (-2)), enc
 zero; 7/4 is above the largest finite datum. -/
 example : [enc 3 1 (tnNearest? 3 1 1 (-2)), enc 3 1 (tnNearest? 3 1 7 (-2))] = [none, none] := by decide +kernel
 
-/-! ## No arithmetic result at `p1x1` -/
+/-! ## Finite rounding and signed zeros at `p1x1` -/
 
 example : [tnNearest? 1 1 1 0, tnNearest? 1 1 1 (-1), tnHeld? 1 1 1 0].map (enc 1 1) = [none, none, none] := by
   decide +kernel
@@ -82,12 +82,13 @@ example : enc 1 3 (sumBy (tnHeld? 1 3) (a 3) (a 3)) = some 4 ∧
     enc 3 1 (tnQuot? 3 1 (s 3) (s 2)) = some 3 ∧
     enc 3 1 (tnQuotNearest? 3 1 (s 1) (s 3)) = some 1 ∧
     tnQuot? 3 1 (s 1) (s 3) = none := by decide +kernel
-/-- No value: 4 · 4 is above the largest finite datum; 1 − 1 is a zero the text gives no sign;
-1 + 2 = 3 is no datum of `p1x3`; a division by a zero; an infinite operand; 1 + 8 = 9, no datum. -/
+/-- Exact cancellation gives positive zero. The other calls have no finite result:
+4 · 4 is above the largest finite datum;
+1 + 2 = 3 is no datum of `p1x3`; the finite quotient helper at a zero divisor; an infinite operand; 1 + 8 = 9, no datum. -/
 example : [prodBy (tnHeld? 1 3) (a 5) (a 5), diffBy (tnHeld? 1 3) (a 3) (a 3),
     sumBy (tnHeld? 1 3) (a 3) (a 4), tnQuot? 1 3 (a 3) (a 0), sumBy (tnHeld? 1 3) (a 7) (a 3),
     sumBy (tnHeld? 1 3) (a 3) (a 6)].map (enc 1 3) =
-    [none, none, none, none, none, none] := by decide +kernel
+    [none, some 0, none, none, none, none] := by decide +kernel
 /-- `0.0 -Float 0.0` is positive zero. -/
 example : enc 1 3 (diffBy (tnHeld? 1 3) (a 0) (a 0)) = some 0 := by decide +kernel
 /-- `1 %Float 4` is 1 (the quotient 1/4 is nearest 0); `4 %Float 1` is a zero, of no given sign. -/

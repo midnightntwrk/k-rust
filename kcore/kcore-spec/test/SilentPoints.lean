@@ -9,7 +9,7 @@
     `silentTable` calls silent, two interpretations (the one giving nothing, `HookParams.none`, and
     one giving a value `v` of the result sort) both have models of Γ, and the models differ there:
     the application is ⊥ in every model of the first and `v` in every model of the second.
-  - The schema at one point of every key of `silentTable` (`pts`; the six Float comparisons and
+  - The schema at one point of every key of `silentTable` (`pts`; the six Float comparisons, negation and
     `isNaN` have a value at every Float literal and are no keys: `fltValued`), in the semantics of
     `f2-examples/strbytes.kompile.kore` (`coreOK`, no function): `hook` gives no value, the point is
     silent, its arguments have the signature's sorts and `v` has exactly the result sort (decided),
@@ -208,7 +208,7 @@ def f18 (n : Nat) : GroundTerm := .dv Srt.float (.float 1 8 n)
 def be : GroundTerm := .ctor bigEndianBytes []
 /-- `0.0p1x1` and `NaNp1x1` (codes 0 and 4), values of the format of precision 1 and one exponent
 bit, whose finite data are the two zeros: `maxValueFloat(1, 1)`, and with it `isInfinite`, has no
-value there (`thinAt`, `tflInf`); `--Float` and the roundings to an integer have none at a NaN. -/
+value there (`thinAt`, `tflInf`); the roundings to an integer have none at a NaN. -/
 def z11 : GroundTerm := .dv Srt.float (.float 1 1 0)
 def n11 : GroundTerm := .dv Srt.float (.float 1 1 4)
 def sig (f : Sym) : CtorSig := (lookupSig hookSigs f).getD default
@@ -257,7 +257,7 @@ def pts : List Pt :=
    ⟨bytesMemset, [b "abc", int 0, int 1, int 200], b ""⟩,
    ⟨int2Bytes, [int (-1), int 0, be], b ""⟩,
    ⟨floatSqrt, [f64 0x8000000000000000], f64 0⟩, ⟨floatSqrt, [f64 0], f64 0⟩,
-   ⟨floatNeg, [n11], f64 0⟩, ⟨floatAbs, [n11], f64 0⟩, ⟨floatFloor, [n11], f64 0⟩,
+   ⟨floatAbs, [z11], f64 0⟩, ⟨floatFloor, [n11], f64 0⟩,
    ⟨floatCeil, [n11], f64 0⟩, ⟨floatTrunc, [n11], f64 0⟩,
    ⟨floatIsInfinite, [z11], bool true⟩,
    ⟨intPowMod, [int 2, int (-1), int 5], int 0⟩,
@@ -270,9 +270,9 @@ def pts : List Pt :=
 /-- RANGEMAP's seven keys of `silentTable`. -/
 def rmKeysSilent : List Sym := [rmElem, rmConcat, rmLookup, rmFindRange, rmUpdate, rmRemove, rmRemoveAll]
 
-/-- The six Float comparisons and `isNaN`: a value at every Float literal (`asDatum` has a datum at
+/-- The six Float comparisons, negation and `isNaN`: a value at every Float literal (`asDatum` has a datum at
 every format), and no key of `silentTable`. -/
-def fltValued : List Sym := [floatLe, floatLt, floatGe, floatGt, floatEq, floatNe, floatIsNaN]
+def fltValued : List Sym := [floatLe, floatLt, floatGe, floatGt, floatEq, floatNe, floatIsNaN, floatNeg]
 
 theorem fltValued_notKey : fltValued.all (fun f => !silentKey f) = true := by decide +kernel
 
@@ -305,13 +305,16 @@ theorem pts_undetermined : ∀ p ∈ pts,
 
 /-! ## `Bytes2Int` and `Int2Bytes` at an Endianness that is no constructor of BYTES -/
 
-/-- The next symbol number of `strbytes`. -/
-noncomputable def midN : Sym := c.symBase + (c.symNames.length - c.sortNames.length)
+/-- The next constructor number of `strbytes`, before its two `ite` parameters (`idsOK`). -/
+noncomputable def midN : Sym := c.symBase + (c.ctors.filter fun k => nRegSyms ≤ k.name).length
 
 /-- `strbytes` with one more constructor of sort Endianness: `coreOK` admits it (`c2_coreOK`), and
 `enumShapesOK` does not (the deciders count on `Bytes2Int`'s totality only under it). -/
 noncomputable def c2 : Semantics :=
-  { c with ctors := c.ctors ++ [⟨midN, [], Srt.endianness⟩], symNames := c.symNames ++ ["LblmidEndianBytes"] }
+  { c with ctors := c.ctors ++ [⟨midN, [], Srt.endianness⟩]
+           symNames := c.symNames.insertIdx (midN - nRegSyms) "LblmidEndianBytes"
+           params := c.params.map fun p =>
+             if midN ≤ p.sig.name then { p with sig.name := p.sig.name + 1 } else p }
 
 theorem c2_coreOK : c2.coreOK = true := by decide_cheap
 theorem c2_enumShapes : c2.enumShapesOK = false := by decide +kernel

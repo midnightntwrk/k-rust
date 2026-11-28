@@ -780,10 +780,27 @@ fn ground_non_result_overload_heats_without_a_remainder_branch() {
         constraints: Vec::new(),
     };
 
+    // That `exps(fun(), .Vals)` is no `KResult` is its distinctness at arguments no lesser
+    // production covers (overload-uncovered-arguments, a family closed under meets), which a
+    // run takes: the step runs in a default-mode scope, as a run's step does
+    // (`rewrite_step` opens none of its own).
+    let scope = k_rust_backend::open_point::ReadingScope::enter(
+        k_rust_backend::open_point::ReadingMode::Default,
+    );
     let result = rewrite_step(&definition, &subject, &mut FreshCounter::default());
     let RewriteResult::Finished(applied) = result else {
         panic!("the ground heating condition must be decided: {result:?}");
     };
+    assert!(
+        scope
+            .readings()
+            .contains(&k_rust_backend::open_point::ParameterReading {
+                parameter: "overload-uncovered-arguments",
+                reading: "overload-equal",
+            }),
+        "{:?}",
+        scope.readings()
+    );
     assert_eq!(applied.unique_id, "heat-non-result");
     assert_eq!(
         applied.pattern.term,

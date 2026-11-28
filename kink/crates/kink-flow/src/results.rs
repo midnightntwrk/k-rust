@@ -876,6 +876,13 @@ impl<'a> BaselineRunner<'a> {
         self.session.borrow_mut().adopt_mutant_runs(session, inside)
     }
 
+    /// How many mutant loads given to this runner's session its calls took in place of loading
+    /// (kink-campaign `BaselineSession::mutant_loads_taken`); the kill search's tests read it.
+    #[cfg(test)]
+    pub(crate) fn mutant_loads_taken(&self) -> usize {
+        self.session.borrow().mutant_loads_taken()
+    }
+
     /// Drops every mutant run this runner's session was given; returns the programs they were
     /// of, in the order they were taken.
     pub(crate) fn clear_mutant_runs(&self) -> Vec<String> {
@@ -2974,6 +2981,15 @@ thread_local! {
     /// program, call after call.
     pub(crate) static ADOPTED_MUTANT_RUNS: std::cell::RefCell<Vec<String>> =
         const { std::cell::RefCell::new(Vec::new()) };
+    /// How many leads made ahead across mutations (`run --jobs`, `search::ahead::Leads`) a call
+    /// of the kill search adopted a run of.
+    pub(crate) static ADOPTED_LEADS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// How many mutant loads of leads made ahead across mutations (`run --jobs`) a call of the
+    /// kill search took in place of loading and checking the mutant again.
+    pub(crate) static ADOPTED_LOADS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// Every worker's mutant load is read as one that met a stack stop, so none is adopted.
+    pub(crate) static STACK_STOPPED_LOADS: std::cell::Cell<bool> =
+        const { std::cell::Cell::new(false) };
 }
 
 impl<'r> BaselineAnswer<'r> {
