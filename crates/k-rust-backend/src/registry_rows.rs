@@ -296,9 +296,12 @@ pub fn is_known_row(name: &str) -> bool {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Disposition {
     /// krust answers the row's point as its decided reading (or its policy's pick); at a row
-    /// whose default is `rest`, which names no value, it concludes only what holds under every
-    /// interpretation, recording `rest` where a step reads the point
-    /// (replaceat-empty-off-range) and nothing where no step does
+    /// whose default is `rest`, which names no value, a default-mode run takes krust's own
+    /// value where it picks one (`open_point::Parameter::krust_pick`, owner ruling relayed by
+    /// a8 2026-11-28) and records it by name, as no decided reading (replaceat-empty-off-range's
+    /// `letter`), while a strict run stops and work that must hold in every reading concludes
+    /// only what holds under every interpretation; where krust picks nothing it records `rest`
+    /// where a step reads the point and nothing where no step does
     /// (function-application-without-equation); at an undecided row, it takes no reading there
     /// in any mode.
     Follows,
@@ -460,7 +463,7 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     row(
         "replaceat-empty-off-range",
         "follows",
-        "builtin::bytes reads rest at replaceAtBytes of an empty src off range and records it (OpenPoint::REPLACEAT_EMPTY_OFF_RANGE, empty_off_range): rest names no value, so nothing is computed and the application stays unevaluated with its definedness unknown, which holds under every interpretation; strict mode stops there",
+        "decided rest: at replaceAtBytes of an empty src off range a default-mode run takes krust's own pick letter, records it by name (not decided) and gives \\bottom, Stated (OpenPoint::REPLACEAT_EMPTY_OFF_RANGE, bytes.rs:340-349 empty_off_range, open_point::chosen_or_picked); at a symbol declared total the declaration excludes letter and the application is left unevaluated, defined, naming the point, with nothing recorded (builtin::at_open_points); a strict run stops there; work in no scope withholds, unevaluated with its definedness unknown; an Explore assignment keeps its reading (rest: recorded, unevaluated)",
     ),
     row(
         "rangemap-off-domain",
@@ -610,17 +613,17 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     row(
         "find-negative-index",
         "follows",
-        "builtin::string reads rest at findString from a negative start, records it and computes nothing: the application stays unevaluated, its definedness unknown (OpenPoint::FIND_NEGATIVE_INDEX, string::rest_at); findChar has no evaluator and reaches it through its domains.md equation",
+        "decided rest: at findString from a negative start a default-mode run takes krust's own pick from-start, search(S, N, 0), and records it by name (not decided), with search-at-length's pick occurs-at-length at the empty haystack and needle (OpenPoint::FIND_NEGATIVE_INDEX, string.rs:513-527 find, string::rest_at); a strict run stops there; work in no scope withholds, unevaluated; an Explore assignment of rest is recorded and computes nothing; findChar has no evaluator and reaches it through its domains.md equation",
     ),
     row(
         "count-empty-needle",
         "follows",
-        "builtin::string reads rest at countAllOccurrences(S, \"\"), every S, with search-at-length's rest, records both and computes nothing: the application stays unevaluated, defined where its arguments are (OpenPoint::COUNT_EMPTY_NEEDLE, string::empty_needle)",
+        "decided rest: at countAllOccurrences(S, \"\") of a value S a default-mode run takes krust's own pick description, n + 1, with search-at-length's pick occurs-at-length, and records both by name (not decided) (OpenPoint::COUNT_EMPTY_NEEDLE, string.rs:284-301 count_all_occurrences, string::empty_needle); a strict run stops there; work in no scope withholds, unevaluated, defined where its arguments are; at a symbolic S, and under an Explore assignment of rest, the rows' rest is recorded and nothing is computed",
     ),
     row(
         "replace-empty-needle",
         "refuses",
-        "STRING.replace has no evaluator (builtin::evaluated NOT_EVALUATED): on values where no equation of the definition applies the step is the unsupported-hook refusal, naming this row; where domains.md's replace equations are loaded they run, and at the empty needle on a nonempty haystack at k >= 2 they give the equation mutant, unrecorded. replaceAll(S, \"\", R) has an evaluator, which reads the policy's rest (no description states a value at the count, itself rest) with count-empty-needle's rest and search-at-length's rest, records the three and computes nothing (string::empty_needle)",
+        "STRING.replace has no evaluator (builtin::evaluated NOT_EVALUATED): on values where no equation of the definition applies the step is the unsupported-hook refusal, naming this row; where domains.md's replace equations are loaded they run, and at the empty needle on a nonempty haystack at k >= 2 they give the equation mutant, unrecorded. replaceAll(S, \"\", R) has an evaluator: the policy picks rest there (no description states a value at the count, itself rest), and at values a default-mode run takes krust's own pick description-past-length, R before each code point and after the last, with count-empty-needle's description and search-at-length's occurs-at-length, records the three by name (not decided) and gives that string under the result bound (OpenPoint::REPLACE_EMPTY_NEEDLE, string.rs:307-320 replace_all, string::empty_needle); a strict run stops there; work in no scope withholds; at a symbolic S the three rows' rest is recorded and nothing is computed",
     ),
     row(
         "rfind-direction",
@@ -630,12 +633,12 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     row(
         "search-at-length",
         "follows",
-        "builtin::string reads rest at findString(S, \"\", n) and rfindString(S, \"\", I) at I >= n (with rfind-direction's at-or-before), and beside count-empty-needle and replace-empty-needle at countAllOccurrences and replaceAll at the empty needle, records it and computes nothing (OpenPoint::SEARCH_AT_LENGTH, string::rest_at, string::empty_needle); replaceFirst(\"\", \"\", R) and replace(\"\", \"\", R, K) reach it through findString(\"\", \"\", 0) in domains.md's equations",
+        "decided rest: at findString(S, \"\", n) and rfindString(S, \"\", I) at I >= n (with rfind-direction's at-or-before), and beside count-empty-needle and replace-empty-needle at countAllOccurrences and replaceAll at the empty needle, a default-mode run takes krust's own pick occurs-at-length, \"\" found at the length (n), records it by name (not decided) and gives what it gives (OpenPoint::SEARCH_AT_LENGTH, string.rs:529-549 find, string::rest_at, string::empty_needle); a strict run stops there; work in no scope withholds, unevaluated; an Explore assignment of rest is recorded and computes nothing; replaceFirst(\"\", \"\", R) and replace(\"\", \"\", R, K) reach it through findString(\"\", \"\", 0) in domains.md's equations",
     ),
     row(
         "rfind-below-zero",
         "follows",
-        "builtin::string reads rest at rfindString from a negative start, records it and computes nothing: the application stays unevaluated, its definedness unknown (OpenPoint::RFIND_BELOW_ZERO, string::rest_at); rfindChar reaches it through its domains.md equations",
+        "decided rest: at rfindString from a negative start a default-mode run takes krust's own pick bound-at-or-before, -1 (no position at or before I < 0), and records it by name (not decided) (OpenPoint::RFIND_BELOW_ZERO, string.rs:502-512 find, string::rest_at); a strict run stops there; work in no scope withholds, unevaluated, its definedness unknown; an Explore assignment of rest is recorded and computes nothing; rfindChar reaches it through its domains.md equations",
     ),
     row(
         "float-infinity-token-order",
@@ -790,17 +793,17 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     row(
         "encodebytes-surrogate",
         "follows",
-        "builtin::bytes encode_bytes reads its String through string::read_string, a UTF-8 text (bytes.rs:122-128, string.rs:891-898), which holds no surrogate, and chrChar of a surrogate is left Unspecified (string.rs:682-702): an application at a String holding a surrogate is left unevaluated with its definedness condition on every route, which is rest's answer; no step reads the point, so nothing is recorded",
+        "builtin::bytes encode_bytes reads its String through string::read_string, a UTF-8 text (bytes.rs:122-128, string.rs:891-898), which holds no surrogate, and chrChar makes none (at a surrogate's number it is the point chrchar-surrogate-number, string.rs:816-837 chr, no value in default mode, unevaluated elsewhere): an application at a String holding a surrogate is left unevaluated with its definedness condition on every route, which is rest's answer; no step reads the point, so nothing is recorded",
     ),
     row(
         "string-surrogate-code-points",
         "follows",
-        "a String value is a Rust str, UTF-8 text of scalar values (string::read_string), so none holds a surrogate: a \\dv String whose literal escapes a surrogate is rejected as no String (k_rust_kore kore::string read_code_point, invalid Unicode scalar value), as is a K literal (outer::parser, names no Unicode scalar value), and no hook makes one (chrChar at a surrogate's number is left unevaluated, string.rs chr; decodeBytes gives none at a lone surrogate unit, bytes.rs decode_bytes; Bytes2String gives U+0000..U+00FF); no answer rests on a surrogate character, so no reading is recorded",
+        "a String value is a Rust str, UTF-8 text of scalar values (string::read_string), so none holds a surrogate: a \\dv String whose literal escapes a surrogate is rejected as no String (k_rust_kore kore::string read_code_point, invalid Unicode scalar value), as is a K literal (outer::parser, names no Unicode scalar value), and no hook makes one (chrChar at a surrogate's number is the point chrchar-surrogate-number, no value in default mode and unevaluated elsewhere, string.rs chr; decodeBytes gives none at a lone surrogate unit, bytes.rs decode_bytes; Bytes2String gives U+0000..U+00FF); no answer rests on a surrogate character, so no reading is recorded",
     ),
     row(
         "chrchar-surrogate-number",
-        "weaker",
-        "builtin::string chr leaves chrChar at 0xD800..0xDFFF unevaluated, Unspecified with its definedness unknown and point None (string.rs:682-702), on every route and in every mode, computing no value and no bottom, rest's answer; but the leaf names no row, so a run records no rest and strict mode does not stop there, and the application is noted as an unsupported hook (as at float-to-int-non-finite; replaceat-empty-off-range is the recorded shape)",
+        "follows",
+        "decided rest: at chrChar of 0xD800..0xDFFF a default-mode run takes krust's own pick no-value, records it by name (not decided) and gives \\bottom, Stated (OpenPoint::CHRCHAR_SURROGATE_NUMBER, string.rs:816-837 chr, open_point::chosen_or_picked); at a symbol declared total the declaration excludes no-value and the application is left unevaluated, defined, naming the point, with nothing recorded (builtin::at_open_points); a strict run stops there; work in no scope withholds, unevaluated, naming the point; an Explore assignment keeps its reading (rest: recorded, unevaluated)",
     ),
     row(
         "constructor-cycle-through-injection",
@@ -872,7 +875,7 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     row(
         FLOAT_TO_INT_NON_FINITE,
         "weaker",
-        "withheld on every route: left unevaluated, Unspecified (float.rs, float2int)",
+        "decided rest at a total symbol: Float2Int of NaN or an infinity is left unevaluated on every route and in every reading mode, Unspecified naming OpenPoint::FLOAT_TO_INT_NON_FINITE (float.rs:990-997 float_to_int), the value the declaration gives and no reading names, which is what a default-mode run should give there; but the leaf is returned directly, not through builtin::at_open_point, so its definedness is left unknown (the declaration would make it defined), nothing is recorded (a readings report lists no reading for it, rightly: rest is not what krust did) and a strict run does not stop there",
     ),
     row(
         FLOAT_REM_OFF_DOMAIN,
