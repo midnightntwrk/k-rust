@@ -13895,8 +13895,18 @@ fn matching_injective_function_heads_is_indeterminate_in_rewriting() {
     );
 }
 
+/// The rule `overloadState(upper(X)) => overloadResult(X)` at
+/// `overloadState(inj(lower(token("value"))))`: the match lifts `inj(lower(..))` to
+/// `upper(inj(..))` and decomposes the two applications of `upper`, binding `X`, which the right
+/// side reads. The rule applies by that binding in every reading; that `X = inj(token("value"))`
+/// is the only binding, and so the step's successor the only one, is `upper`'s injectivity,
+/// kk:t407-overload-uncovered's row overload-uncovered-arguments (`X` may be an application
+/// no production more specific than `upper` covers). So a default-mode step reads the row and
+/// records overload-equal, and a step outside every reading scope, which takes no reading, ends
+/// undecided at the point. (Before, the match's binding was read as forced outside every scope.)
 #[test]
 fn rewrites_through_a_direct_symbol_overload() {
+    use k_rust_backend::open_point::{OpenPoint, ReadingMode, ReadingScope};
     let definition = overload_rewrite_definition();
     let value = r#"token{}(\dv{SortToken{}}("value"))"#;
     let subject = Pattern {
@@ -13908,9 +13918,31 @@ fn rewrites_through_a_direct_symbol_overload() {
     };
     let mut fresh = FreshCounter::default();
 
+    let withheld = rewrite_step(&definition, &subject, &mut fresh);
+    assert!(
+        matches!(
+            &withheld,
+            RewriteResult::Indeterminate {
+                reason: IndeterminateReason::OpenPoint { point, .. },
+                ..
+            } if *point == OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS
+        ),
+        "{withheld:?}"
+    );
+
+    let scope = ReadingScope::enter(ReadingMode::Default);
     let RewriteResult::Finished(applied) = rewrite_step(&definition, &subject, &mut fresh) else {
         panic!("directly overloaded constructors should match during rewriting");
     };
+    assert!(
+        scope.readings().iter().any(
+            |reading| reading.parameter == "overload-uncovered-arguments"
+                && reading.reading == "overload-equal"
+        ),
+        "{:?}",
+        scope.readings()
+    );
+    drop(scope);
 
     assert_eq!(
         applied.pattern.term,

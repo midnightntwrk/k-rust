@@ -29,20 +29,6 @@
 //!   krust-equation-requires-readings.
 //! - `constructor-terms-finite`: generated, at the occurs check's refutation of `X = c(..X..)`;
 //!   ticket krust-constructor-attribute-sites.
-//! - `overload-uncovered-arguments`: injective, wherever a rewrite-mode match through two
-//!   applications of one overloaded production at uncovered arguments succeeds `Sufficient` with
-//!   no instance and its caller drops the `Bindings` (`match_rule_in_definition`,
-//!   `match_rule_reporting_instance`, which reports only the instance, the
-//!   `match_terms_in_definition` calls of `rewrite::recover`): the attempt by it refutes and
-//!   completes as if forced. Shown at a rule's initial match (`rewrite::apply`'s
-//!   `initial_match`): `hd(l(X, E)) => got(X)` at `hd(l(one(), c()))` in the family without `m`
-//!   steps to `got(one())` in both modes. A claim's collection solution
-//!   (`proof::apply_claim_noting_instance`) withholds a not-applicable verdict under an instance
-//!   only, not under an overloaded decomposition (`CollectionSolution::overloaded`). A rule's
-//!   collection solutions ask the row
-//!   (`a_collection_match_through_an_overloaded_production_asks_the_row`); ticket
-//!   krust-rule-match-overload-uncovered (a name proposed by the lane that fixed the collection
-//!   site).
 //! - `string-code-point-above-255`: code-points, still taken silently at these sites; ticket
 //!   krust-string-code-point-term-layer:
 //!   - `rfindString` where its directions differ (`builtin::string`'s `directed`), which records
@@ -948,6 +934,100 @@ fn a_collection_match_through_an_overloaded_production_asks_the_row() {
                         && !leaf.readings().contains(&OVERLOAD_EQUAL)
                 ),
                 "{family}, drop, {mode:?}: {leaves:#?}"
+            );
+        }
+    }
+}
+
+/// [`a_collection_match_through_an_overloaded_production_asks_the_row`]'s rules outside a
+/// collection, `ELEMENT` standing for the decomposed pattern: `head`, `hd(ELEMENT) => got(X)`,
+/// whose right side reads `X`, and `tail`, `tl(ELEMENT) => done()`, which reads neither `X` nor
+/// `E`.
+const OVERLOADED_DIRECT: &str = r#"
+  symbol hd{}(SortExp{}) : SortExp{} [constructor{}(), functional{}(), injective{}()]
+  symbol tl{}(SortExp{}) : SortExp{} [constructor{}(), functional{}(), injective{}()]
+  symbol got{}(SortInt{}) : SortExp{} [constructor{}(), functional{}(), injective{}()]
+  axiom{} \rewrites{SortExp{}}(
+      \and{SortExp{}}(hd{}(ELEMENT), \top{SortExp{}}()),
+      \and{SortExp{}}(got{}(X:SortInt{}), \top{SortExp{}}())
+  ) [label{}("head")]
+  axiom{} \rewrites{SortExp{}}(
+      \and{SortExp{}}(tl{}(ELEMENT), \top{SortExp{}}()),
+      \and{SortExp{}}(done{}(), \top{SortExp{}}())
+  ) [label{}("tail")]
+"#;
+
+/// overload-uncovered-arguments at a rule's direct match (`rewrite::apply`'s `initial_match`),
+/// as [`a_collection_match_through_an_overloaded_production_asks_the_row`] at a collection's:
+/// the rule `head`, `hd(p(X, E)) => got(X)`, at `hd(p(one(), a))`, with `p(X, E)` the same
+/// pattern at the same subject in each family. The match decomposes the two applications of
+/// `p`: `X = one()`, `E = a` make them equal, so the rule applies by them in every reading, but
+/// `got(one())` is the only successor only by `p`'s injectivity at `(one(), a)`, which no more
+/// specific production covers. In the family closed by `m` a default run steps to `got(one())`
+/// and records overload-equal; a strict run stops at the subject, taking none. In the family
+/// without `m` both runs stop there, taking no reading of the row. (Before, the match's bindings
+/// were read as forced: both runs stepped to `got(one())` with no reading, strict included.)
+/// Contrast: `tail`, `tl(p(X, E)) => done()`, reads neither variable, so its step asks nothing:
+/// both runs in both families step to `done()` with no reading of the row.
+#[test]
+fn a_direct_match_through_an_overloaded_production_asks_the_row() {
+    let families = [
+        (
+            "closed",
+            overload_family_text_with(
+                true,
+                &OVERLOADED_DIRECT.replace("ELEMENT", "m{}(X:SortInt{}, E:SortInt{})"),
+            ),
+            "m{}(one{}(), one{}())",
+        ),
+        (
+            "open",
+            overload_family_text_with(
+                false,
+                &OVERLOADED_DIRECT.replace("ELEMENT", "l{}(X:SortInt{}, E:SortExp{})"),
+            ),
+            "l{}(one{}(), c{}())",
+        ),
+    ];
+    for (family, definition, element) in &families {
+        let head = format!("hd{{}}({element})");
+        let subject = internal_term(definition, &head);
+        let leaves = run(definition, &head, ReadingMode::Default);
+        if *family == "closed" {
+            let got = internal_term(definition, "got{}(one{}())");
+            assert!(
+                matches!(
+                    leaves.as_slice(),
+                    [leaf] if leaf.pattern.term == got
+                        && matches!(leaf.halt_reason, HaltReason::Stuck)
+                        && leaf.readings() == [COVERED_OVERLOAD_EQUAL, OVERLOAD_EQUAL]
+                ),
+                "{family}, Default: {leaves:#?}"
+            );
+        } else {
+            assert!(
+                open_at_overload_row_reading(&leaves, &subject, &[COVERED_OVERLOAD_EQUAL]),
+                "{family}, Default: {leaves:#?}"
+            );
+        }
+        let leaves = run(definition, &head, ReadingMode::Strict);
+        assert!(
+            open_at_overload_row(&leaves, &subject),
+            "{family}, Strict: {leaves:#?}"
+        );
+
+        let tail = format!("tl{{}}({element})");
+        let done = internal_term(definition, "done{}()");
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let leaves = run(definition, &tail, mode);
+            assert!(
+                matches!(
+                    leaves.as_slice(),
+                    [leaf] if leaf.pattern.term == done
+                        && matches!(leaf.halt_reason, HaltReason::Stuck)
+                        && !leaf.readings().contains(&OVERLOAD_EQUAL)
+                ),
+                "{family}, tail, {mode:?}: {leaves:#?}"
             );
         }
     }
