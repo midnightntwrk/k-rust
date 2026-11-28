@@ -1560,6 +1560,131 @@ mod tests {
         }
     }
 
+    /// The seven decided points of kk:t143-float-special-operands read at the hooks, each in the
+    /// three scopes: a strict run stops at the point, a default-mode run takes the decided reading
+    /// (the default, or at zero-divisor and zero-result-sign the `per-case` pick the instance's
+    /// case names) and records it, giving that reading's value, and work in no scope takes no
+    /// reading and leaves the application unevaluated, its definedness unknown.
+    #[test]
+    fn the_seven_decided_special_operand_points_read_in_every_scope() {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::open_point::{
+            ABS_INFINITY, ABS_NAN, NAN_AND_NEGATIVE_ZERO, NEG_INFINITY, NEG_NAN, OpenPoint,
+            ParameterReading, ReadingMode, SIGNED_LIMITS,
+        };
+        /// The hook, its operands, the point, the reading, and the value read back (`None` for a
+        /// NaN).
+        type Case = (
+            &'static str,
+            &'static [&'static str],
+            OpenPoint,
+            &'static str,
+            Option<KFloat>,
+        );
+        let cases: [Case; 10] = [
+            (
+                "FLOAT.abs",
+                &["-Infinity"],
+                OpenPoint::FLOAT_ABS_INFINITY,
+                ABS_INFINITY,
+                Some(KFloat::Binary64(f64::INFINITY)),
+            ),
+            ("FLOAT.abs", &["NaNf"], OpenPoint::FLOAT_ABS_NAN, ABS_NAN, None),
+            (
+                "FLOAT.neg",
+                &["Infinityf"],
+                OpenPoint::FLOAT_NEG_INFINITY,
+                NEG_INFINITY,
+                Some(KFloat::Binary32(f32::NEG_INFINITY)),
+            ),
+            ("FLOAT.neg", &["NaN"], OpenPoint::FLOAT_NEG_NAN, NEG_NAN, None),
+            (
+                "FLOAT.floor",
+                &["-Infinity"],
+                OpenPoint::FLOAT_FLOOR_INFINITY,
+                SIGNED_LIMITS,
+                Some(KFloat::Binary64(f64::NEG_INFINITY)),
+            ),
+            (
+                "FLOAT.div",
+                &["-1.0", "0.0"],
+                OpenPoint::FLOAT_ZERO_DIVISOR,
+                SIGNED_LIMITS,
+                Some(KFloat::Binary64(f64::NEG_INFINITY)),
+            ),
+            (
+                "FLOAT.div",
+                &["0.0f", "-0.0f"],
+                OpenPoint::FLOAT_ZERO_DIVISOR,
+                NAN_AND_NEGATIVE_ZERO,
+                None,
+            ),
+            (
+                "FLOAT.sub",
+                &["1.0f", "1.0f"],
+                OpenPoint::FLOAT_ZERO_RESULT_SIGN,
+                SIGNED_LIMITS,
+                Some(KFloat::Binary32(0.0)),
+            ),
+            (
+                "FLOAT.add",
+                &["-0.0", "-0.0"],
+                OpenPoint::FLOAT_ZERO_RESULT_SIGN,
+                NAN_AND_NEGATIVE_ZERO,
+                Some(KFloat::Binary64(-0.0)),
+            ),
+            (
+                "FLOAT.sub",
+                &["-0.0", "0.0"],
+                OpenPoint::FLOAT_ZERO_RESULT_SIGN,
+                NAN_AND_NEGATIVE_ZERO,
+                Some(KFloat::Binary64(-0.0)),
+            ),
+        ];
+        let bits = |value: KFloat| match value {
+            KFloat::Binary32(value) => (32, u64::from(value.to_bits())),
+            KFloat::Binary64(value) => (64, value.to_bits()),
+        };
+        for (hook, operands, point, reading, expected) in cases {
+            let arguments = operands.iter().map(|token| float(token)).collect::<Vec<_>>();
+            let evaluation = || evaluate(hook, &arguments);
+            assert_eq!(
+                in_mode(ReadingMode::Strict, evaluation),
+                Err(point),
+                "{hook}{operands:?}: strict"
+            );
+            match in_mode(ReadingMode::Default, evaluation) {
+                Ok((BuiltinResult::Value(value), readings)) => {
+                    assert_eq!(
+                        readings,
+                        vec![ParameterReading::of(point, reading)],
+                        "{hook}{operands:?}: default"
+                    );
+                    let value = computed(&value);
+                    match expected {
+                        Some(expected) => {
+                            assert_eq!(bits(value), bits(expected), "{hook}{operands:?}: default")
+                        }
+                        None => assert!(value.is_nan(), "{hook}{operands:?}: default: {value:?}"),
+                    }
+                }
+                other => panic!("{hook}{operands:?}: default: {other:?}"),
+            }
+            assert!(
+                matches!(
+                    evaluation(),
+                    Ok(BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                        defined: false,
+                        point: Some(stopped),
+                        ..
+                    })) if stopped == point
+                ),
+                "{hook}{operands:?} in no scope: {:?}",
+                evaluation()
+            );
+        }
+    }
+
     /// At `p1x1`, whose finite data are the two zeros, `minValueFloat` is the open point
     /// float-min-value-off-domain: a strict run stops, and a default-mode run takes `no-value`,
     /// records it, and gives no value. At every other positive pair it is refused at a format
