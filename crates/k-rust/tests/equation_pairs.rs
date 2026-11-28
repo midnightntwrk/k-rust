@@ -1171,3 +1171,22 @@ fn an_off_range_list_index_guard_refutes_the_in_range_one() {
         ]
     );
 }
+
+/// A form of three atoms, one with a negative coefficient, is bounded by the upper bound of
+/// that atom: `0 <=Int X andBool 0 <=Int Y andBool Z <=Int 0` beside `X +Int Y -Int Z <Int 0`
+/// holds on no instance (`X`, `Y` and `-Z` are at least 0, so is their sum), and the pair is
+/// refuted. With `0 <=Int Z` instead, `Z` has no upper bound and the pair holds at `X` and `Y`
+/// 0 and `Z` 1, where the results differ: it stays open.
+#[test]
+fn a_form_with_a_negative_coefficient_is_bounded_by_its_atoms() {
+    let declaration = "  syntax Int ::= sm(Int, Int, Int) [function, symbol(sm)]";
+    let reasons = |bound: &str| {
+        reasons_between_a_and_b(&format!(
+            "{declaration}
+  rule [a]: sm(X, Y, Z) => 1 requires 0 <=Int X andBool 0 <=Int Y andBool {bound}
+  rule [b]: sm(X, Y, Z) => 2 requires X +Int Y -Int Z <Int 0"
+        ))
+    };
+    assert_eq!(reasons("Z <=Int 0"), []);
+    assert_eq!(reasons("0 <=Int Z"), [UnjoinedReason::ConditionOpen]);
+}
