@@ -774,7 +774,9 @@ pub(crate) fn predicate_truth(predicate: &Predicate) -> Truth {
         // arguments, which its family's reading of kk:t407-overload-uncovered decides
         // (`Term::constructor_like_terms_separate`). With a hookless literal they are apart only
         // under kk:t440-hookless-token-dv's sentence (a), which the apartness search reads where
-        // no other pair separates them.
+        // no other pair separates them. A constructor-like term is defined (the `Ceil` arm
+        // below); two other apart terms refute their equality only where one is defined
+        // (`Term::structurally_distinct_after_normalization`): both are `\bottom` otherwise.
         Predicate::Equals(left, right)
             if (left.attributes().constructor_like
                 && right.attributes().constructor_like

@@ -1057,12 +1057,18 @@ fn maximum_value(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
 /// `MIN_POSITIVE`, the smallest normal value). The format arguments are read as `maxValueFloat`
 /// reads them: a field that is not positive is the open point [`nonpositive_field`].
 ///
-/// One format with positive fields has no positive finite value: `p1x1`. One exponent bit leaves
-/// no biased exponent for a normal value (0 encodes the zeros and subnormals, 1 the infinities),
-/// and a precision of 1 leaves no trailing significand bit for a subnormal, so its finite values
-/// are the two zeros. There the text gives no value, the point of the registry row
-/// float-min-value-off-domain, which the refusal names; every other format the backend does not
-/// compute has a value, and its refusal names no row.
+/// One format with positive fields has no positive finite value: `p1x1`. On IEEE 754's binary
+/// encoding at those widths one exponent bit leaves no code for a normal value (the all-zeros
+/// code holds the zeros and the subnormal values, the all-ones code the infinities and NaN), and
+/// a precision of 1 leaves no trailing significand bit for a subnormal one, so its finite data
+/// are its two zeros, neither positive (kk:t525-float-bounds-no-positive-datum (3)). The
+/// sentence then describes a value no Float meets, which does not state that `minValueFloat`,
+/// not `total`, has no value there: the text is silent, the open point
+/// float-min-value-off-domain (point min-no-positive-datum, (4)). The reading `no-value` gives
+/// the application none, which a default-mode run takes and records and at which a strict run
+/// stops; `some-value` states a Float it does not name and `rest` names none, so both leave the
+/// application unevaluated (`super::absent_at_open_point`). Every other format the backend does
+/// not compute has a value, and its refusal names no row.
 fn minimum_value(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity(hook, arguments, 2)?;
     let format = match read_format(&arguments[0], &arguments[1]) {
@@ -1075,12 +1081,12 @@ fn minimum_value(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     } else if format.is_binary64() {
         KFloat::Binary64(f64::from_bits(1))
     } else if format == FloatFormat::of(1, 1) {
-        return Ok(out_of_range(format!(
-            "{hook} at the format {format} names no value: its finite values are the two zeros, \
-             so it has no positive finite value; krust refuses rather than reads the registry \
-             row {}, whose point this is",
-            crate::registry_rows::FLOAT_MIN_VALUE_OFF_DOMAIN
-        )));
+        return super::absent_at_open_point(
+            crate::open_point::OpenPoint::FLOAT_MIN_VALUE_OFF_DOMAIN,
+            crate::open_point::NO_VALUE,
+            &[],
+            &arguments[0],
+        );
     } else {
         return Ok(uncomputed_destination(hook, &format));
     };
@@ -1409,30 +1415,55 @@ mod tests {
         }
     }
 
-    /// At positive fields `minValueFloat` is refused at a format the backend does not compute,
-    /// naming no row, since the text gives that format a value; at `p1x1`, whose finite values
-    /// are the two zeros, the text gives none, and the refusal names the row
-    /// float-min-value-off-domain.
+    /// At `p1x1`, whose finite data are the two zeros, `minValueFloat` is the open point
+    /// float-min-value-off-domain: a strict run stops, and a default-mode run takes `no-value`,
+    /// records it, and gives no value. At every other positive pair it is refused at a format
+    /// the backend does not compute, naming no row and taking no reading, since the text gives
+    /// that format a value. `maxValueFloat(1, 1)` is 0, of a sign the text leaves open (point
+    /// max-zero-sign, no registry row): krust computes no datum of `p1x1`, so it is refused
+    /// naming the format and no row, taking no reading.
     #[test]
-    fn min_value_names_its_off_domain_row_at_p1x1_alone() {
-        use crate::registry_rows::FLOAT_MIN_VALUE_OFF_DOMAIN;
+    fn min_value_is_the_point_float_min_value_off_domain_at_p1x1_alone() {
+        use crate::builtin::Undefinedness;
+        use crate::builtin::open_point_scopes::{assert_reads, in_mode};
+        use crate::open_point::{NO_VALUE, OpenPoint, ReadingMode};
+        const ROW: &str = "float-min-value-off-domain";
         let int = |value: i64| int_term(BigInt::from(value));
-        let detail = |precision: i64, exponent_bits: i64| match evaluate(
-            "FLOAT.minValue",
-            &[int(precision), int(exponent_bits)],
-        ) {
-            Ok(BuiltinResult::Unsupported(UnsupportedHookReason::ArgumentOutOfRange {
-                detail,
-            })) => detail,
-            other => panic!("minValueFloat({precision}, {exponent_bits}): {other:?}"),
+        assert_reads(
+            OpenPoint::FLOAT_MIN_VALUE_OFF_DOMAIN,
+            NO_VALUE,
+            &BuiltinResult::Bottom(Undefinedness::Stated),
+            || evaluate("FLOAT.minValue", &[int(1), int(1)]),
+        );
+        let detail = |hook: &str, precision: i64, exponent_bits: i64| {
+            let arguments = [int(precision), int(exponent_bits)];
+            let mut details =
+                [ReadingMode::Default, ReadingMode::Strict].map(|mode| {
+                    match in_mode(mode, || evaluate(hook, &arguments)) {
+                        Ok((
+                            BuiltinResult::Unsupported(UnsupportedHookReason::ArgumentOutOfRange {
+                                detail,
+                            }),
+                            readings,
+                        )) if readings.is_empty() => detail,
+                        other => panic!("{hook}({precision}, {exponent_bits}) {mode:?}: {other:?}"),
+                    }
+                });
+            assert_eq!(
+                details[0], details[1],
+                "{hook}({precision}, {exponent_bits})"
+            );
+            std::mem::take(&mut details[0])
         };
-        let off_domain = detail(1, 1);
-        assert!(off_domain.contains(FLOAT_MIN_VALUE_OFF_DOMAIN), "{off_domain}");
-        assert!(off_domain.contains("p1x1"), "{off_domain}");
+        let maximum = detail("FLOAT.maxValue", 1, 1);
+        assert!(
+            !maximum.contains(ROW) && maximum.contains("p1x1"),
+            "{maximum}"
+        );
         for (precision, exponent_bits) in [(113, 15), (1, 8), (24, 1), (2, 1), (11, 5)] {
-            let uncomputed = detail(precision, exponent_bits);
+            let uncomputed = detail("FLOAT.minValue", precision, exponent_bits);
             assert!(
-                !uncomputed.contains(FLOAT_MIN_VALUE_OFF_DOMAIN),
+                !uncomputed.contains(ROW),
                 "{precision}x{exponent_bits}: {uncomputed}"
             );
             assert!(

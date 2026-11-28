@@ -1250,6 +1250,11 @@ fn row<'d>(document: &'d Value, implementation: &str, program: &str) -> &'d Valu
 mod kink_tier {
     use super::*;
 
+    /// The reading every leaf of a run from `CLAIMS_K`'s admitted start lists: the start writes
+    /// `<generatedCounter>`'s content itself (k-rust `KompiledStart::admit`, kink-native
+    /// `execution::admitted_start`), so the definition's side of every difference carries it.
+    const START_COUNTER: &str = "kk:t439-kompiled-start#initializer-value";
+
     /// The lock's `[compare]` section holds each check row (`[[compare.check]]`: the
     /// determination before any waiver, its classes), and `--locked` checks them: a row that
     /// moves while no row against the definition does is `stale`, also under `--only` naming
@@ -1410,7 +1415,7 @@ mod kink_tier {
         assert_eq!(again, status, "{locked:#}");
         assert_eq!(
             entry(&locked, "b", "print", "out")["difference"]["readings"],
-            json!({"definition": [], "implementation": [READING]}),
+            json!({"definition": [START_COUNTER], "implementation": [READING]}),
             "{locked:#}"
         );
         assert_eq!(
@@ -1555,7 +1560,10 @@ mod kink_tier {
         // definition's run recorded.
         assert_eq!(
             entry(&moved, "b", "splice", "accepts")["difference"]["readings"],
-            json!({"definition": ["kk:t447-replaceat-memset-negative-start#no-value"], "implementation": []}),
+            json!({
+                "definition": [START_COUNTER, "kk:t447-replaceat-memset-negative-start#no-value"],
+                "implementation": []
+            }),
             "{moved:#}"
         );
     }

@@ -64,9 +64,6 @@ pub const FLOAT_ZERO_DIVISOR: &str = "float-zero-divisor";
 pub const FLOAT_FLOOR_INFINITY: &str = "float-floor-infinity";
 /// `FLOAT.rem` where the text gives no value.
 pub const FLOAT_REM_OFF_DOMAIN: &str = "float-rem-off-domain";
-/// `FLOAT.minValue` where the text gives no value: at positive fields, the format `p1x1`, whose
-/// finite values are the two zeros (`builtin::float`, `minimum_value`).
-pub const FLOAT_MIN_VALUE_OFF_DOMAIN: &str = "float-min-value-off-domain";
 /// `LIST.fill` at a negative length alone.
 pub const LIST_FILL_NEGATIVE_LENGTH: &str = "list-fill-negative-length";
 /// `RANGEMAP.elementRng`, `updateRng`, `removeRng` and `removeAll` at an improper range.
@@ -139,10 +136,6 @@ pub const PENDING_ROWS: &[PendingRow] = &[
     PendingRow {
         name: FLOAT_REM_OFF_DOMAIN,
         point: "%Float where the text gives no value",
-    },
-    PendingRow {
-        name: FLOAT_MIN_VALUE_OFF_DOMAIN,
-        point: "minValueFloat where the text gives no value",
     },
     PendingRow {
         name: LIST_FILL_NEGATIVE_LENGTH,
@@ -402,8 +395,8 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     ),
     row(
         EQUATION_OWISE_BESIDE_PRIORITY,
-        "refuses",
-        "rule::classify_axiom refuses an equation of several numbers at load (AxiomError::EquationSeveralNumbers), naming this row where owise is one of them",
+        "follows",
+        "a function equation of owise beside one other number ranks at the less of the two, least-candidate's pick, its written premise kept (owise_premise); simplify::scan reads the pick where the equation that applied and an equation whose number lies between the two may both apply at an application, and records it (OpenPoint::EQUATION_OWISE_BESIDE_PRIORITY); strict mode stops there; the deferred single-step selection decides nothing at such a function",
     ),
     row(
         "mint-literal-out-of-range",
@@ -755,6 +748,11 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "follows",
         "nearest-even at every inexact result of one format's +Float, -Float, *Float and /Float, native f32 and f64 arithmetic (builtin/float.rs:566-603); no reading is recorded; operands of two formats are marked float-destination",
     ),
+    row(
+        "float-min-value-off-domain",
+        "follows",
+        "builtin::float reads no-value at minValueFloat(1, 1) and records it (OpenPoint::FLOAT_MIN_VALUE_OFF_DOMAIN, float::minimum_value, absent_at_open_point); a strict run stops there",
+    ),
     // The frontend rows, in FRONTEND_ROWS' order: the site is in crates/k-rust.
     row(
         LITERAL_EQUAL_PREC_REGEX,
@@ -831,11 +829,6 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         FLOAT_REM_OFF_DOMAIN,
         "refuses",
         "FLOAT.rem has no evaluator: on values the step is the unsupported-hook refusal, naming this row",
-    ),
-    row(
-        FLOAT_MIN_VALUE_OFF_DOMAIN,
-        "refuses",
-        "FLOAT.minValue evaluates binary32 and binary64 to the least subnormal; at p1x1, which has no positive finite value, the step is the ArgumentOutOfRange refusal naming this row (float::minimum_value); another format's refusal names no row",
     ),
     row(
         LIST_FILL_NEGATIVE_LENGTH,
@@ -1048,8 +1041,7 @@ pub fn disposition_problems(
         match Disposition::parse(entry.krust) {
             Ok(Disposition::Refuses)
                 if !REFUSALS.iter().any(|(_, named)| named.contains(&entry.row))
-                    && !LOAD_REFUSALS.contains(&entry.row)
-                    && !EVALUATOR_REFUSALS.contains(&entry.row) =>
+                    && !LOAD_REFUSALS.contains(&entry.row) =>
             {
                 problems.push(DispositionProblem::RefusalNamesNoRow(entry.row.to_owned()));
             }
@@ -1153,18 +1145,10 @@ pub const EQUATION_OWISE_BESIDE_PRIORITY: &str = "equation-owise-beside-priority
 /// only.
 pub const PRIORITY_NOT_A_NUMERAL: &str = "priority-not-a-numeral";
 
-/// The rows a load refusal names, outside the hooks: an equation whose marks state `owise`
-/// beside another number is refused at load naming [`EQUATION_OWISE_BESIDE_PRIORITY`]
-/// (`rule::AxiomError::EquationSeveralNumbers`), and an axiom whose priority attribute states no
-/// decimal numeral of digits only naming [`PRIORITY_NOT_A_NUMERAL`]
+/// The rows a load refusal names, outside the hooks: an axiom whose priority attribute states no
+/// decimal numeral of digits only is refused at load naming [`PRIORITY_NOT_A_NUMERAL`]
 /// (`rule::AxiomError::PriorityNotANumeral`).
-const LOAD_REFUSALS: &[&str] = &[EQUATION_OWISE_BESIDE_PRIORITY, PRIORITY_NOT_A_NUMERAL];
-
-/// The rows an evaluator's own refusal names, at the off-domain point alone: `minValueFloat` at
-/// `p1x1`, which has no positive finite value, is the `ArgumentOutOfRange` refusal naming
-/// [`FLOAT_MIN_VALUE_OFF_DOMAIN`] (`builtin::float`, `minimum_value`). Unlike [`REFUSALS`], the
-/// refusal at an in-domain argument (a format the backend does not compute) names no row.
-const EVALUATOR_REFUSALS: &[&str] = &[FLOAT_MIN_VALUE_OFF_DOMAIN];
+const LOAD_REFUSALS: &[&str] = &[PRIORITY_NOT_A_NUMERAL];
 
 /// The rows the unsupported-hook refusal of `hook` names ([`REFUSALS`]); empty for a hook whose
 /// refusal is about capability alone.
@@ -1424,16 +1408,13 @@ mod tests {
         };
         assert_eq!(refusal_text("LIST.fill", &other), "a detail");
         assert_eq!(refusal_rows("FLOAT.rem"), &[FLOAT_REM_OFF_DOMAIN]);
-        // `minValueFloat` has an evaluator, whose refusal names its row only at the off-domain
-        // point (`EVALUATOR_REFUSALS`), never through the missing-evaluator text.
+        // `minValueFloat` has an evaluator: its refusal at a format the backend does not compute
+        // names no row, and `p1x1` is the open point float-min-value-off-domain, read there.
         assert!(refusal_rows("FLOAT.minValue").is_empty());
         let format = UnsupportedHookReason::ArgumentOutOfRange {
             detail: "this backend does not evaluate FLOAT.minValue to the format p113x15".into(),
         };
-        assert!(!refusal_text("FLOAT.minValue", &format).contains(FLOAT_MIN_VALUE_OFF_DOMAIN));
-        for name in EVALUATOR_REFUSALS {
-            assert!(is_known_row(name), "{name}");
-        }
+        assert!(!refusal_text("FLOAT.minValue", &format).contains("float-min-value-off-domain"));
         // Every RANGEMAP hook, the unit a value's shape may make refused first included.
         for hook in ["RANGEMAP.unit", "RANGEMAP.elementRng", "RANGEMAP.lookup"] {
             assert_eq!(

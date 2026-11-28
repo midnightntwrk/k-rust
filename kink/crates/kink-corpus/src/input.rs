@@ -323,6 +323,13 @@ impl<'g> InputAssembler<'g> {
     ///
     /// The assembler is cleared first, so a configuration an earlier call abandoned on an error
     /// leaves nothing behind: each call gives what a fresh assembler gives.
+    ///
+    /// The configuration is the application of the top cell initializer to the configuration
+    /// map (k-rust `KompiledStart::pattern`), which readers of the variables' values read back
+    /// (kink-native `feasibility`'s initial variables among them). It is not the state a run
+    /// sends: each run admits it against its own side's definition in its own reading mode
+    /// (kink-native `execution::admitted_start`, k-rust `KompiledStart::admit`), since the
+    /// unfolding reads that definition's equations.
     pub fn assemble(
         &mut self,
         program: Option<(&str, Option<&str>)>,

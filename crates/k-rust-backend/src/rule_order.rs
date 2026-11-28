@@ -29,6 +29,24 @@
 //! 200 or above included (kk:t211, kk:t248), and any other is evaluated as written
 //! (`owise_premise`).
 //!
+//! A function equation marked owise beside one other number N (kk:t425-eq-owise-beside-another-
+//! priority, parameter equation-owise-beside-priority, policy `least-candidate`) ranks at
+//! min(N, 200), its [`crate::rule::RuleAttributes::priority`]: under kk:t12's restriction of an
+//! equation by the equations of smaller numbers, an equation's number restricts its premise as a
+//! rule's does, and the policy picks `priority-attribute` where N < 200 and `priority-owise`
+//! where N > 200 (at N = 200 the marks state one number, of no form, and nothing is read). The
+//! two readings give the function's equations one order except against an equation whose number
+//! q lies in [min(N, 200), max(N, 200)], both included (q at either end moves a tie to a strict
+//! order), and they give the function one value wherever the two do not both apply. So the
+//! point is met at an application where the scan applied one of the two and the other may apply
+//! ([`equation_pair_readings`], `simplify::scan`): a default-mode run takes the pick there and
+//! records it, a strict run stops (the `open(equation-owise-beside-priority)` halt), and work no
+//! run answers with leaves the application unevaluated. The equation keeps its written premise:
+//! where the load discharged it by trying the equation after every sibling group
+//! (`owise_premise`), the premise states that no sibling it names applies and every sibling it
+//! does not name has a number below the equation's, so the equation and a sibling never both
+//! apply and only another `owise` equation can meet it.
+//!
 //! The rewrite axioms of a sort with sort parameters stand for their instances, which this check
 //! does not form; they are left out of it.
 
@@ -40,8 +58,81 @@ use crate::definition::{SortInfo, internalize_sort};
 use crate::open_point::{
     OpenPoint, PRIORITY_ATTRIBUTE, PRIORITY_OWISE, ParameterReading, SMALLER_PRIORITY,
 };
-use crate::rule::{ClassifiedAxiom, OWISE_NUMBER, RuleNumbers, SeveralNumbers};
+use crate::rule::{ClassifiedAxiom, OWISE_NUMBER, RewriteRule, RuleNumbers, SeveralNumbers};
 use crate::term::{Name, Sort};
+
+/// The function symbols with an executable function equation marked owise beside one other
+/// number: the heads at whose applications [`equation_pair_readings`] may give readings.
+pub(crate) fn owise_beside_heads(axioms: &[ClassifiedAxiom]) -> BTreeSet<Name> {
+    axioms
+        .iter()
+        .filter_map(|axiom| match axiom {
+            ClassifiedAxiom::Function {
+                lhs: kore::Pattern::Application { symbol, .. },
+                attributes,
+                ..
+            } if attributes.executable
+                && attributes.numbers.several() == Some(SeveralNumbers::OwiseBeside) =>
+            {
+                Some(Name::from(symbol.name.as_str()))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// The readings of equation-owise-beside-priority that the order of two function equations of
+/// one function rests on where both may apply (module documentation): for each of the two marked
+/// owise beside one other number whose candidates meet the other's, its policy's pick; nothing
+/// where neither is of that form, where their candidates do not meet, or where they are rules of
+/// one axiom, which share its number. An equation whose premise the load discharged by trying it
+/// after every sibling group never applies together with a sibling (an equation not marked
+/// `owise`), so against one it reads nothing.
+pub(crate) fn equation_pair_readings(
+    first: &RewriteRule,
+    second: &RewriteRule,
+) -> Vec<ParameterReading> {
+    let (one, other) = (&first.attributes, &second.attributes);
+    if !one.origins.is_empty() && one.origins == other.origins {
+        return Vec::new();
+    }
+    let interval = |numbers: &RuleNumbers| {
+        let candidates = numbers.candidates();
+        (
+            *candidates.first().expect("an axiom has a number"),
+            *candidates.last().expect("an axiom has a number"),
+        )
+    };
+    let mut readings = Vec::new();
+    for (own, against) in [(first, second), (second, first)] {
+        let numbers = &own.attributes.numbers;
+        if numbers.several() != Some(SeveralNumbers::OwiseBeside)
+            || (own.computed_attributes.ranked_after_siblings && !against.attributes.numbers.owise)
+        {
+            continue;
+        }
+        let (least, most) = interval(numbers);
+        let (other_least, other_most) = interval(&against.attributes.numbers);
+        if other_most < least || most < other_least {
+            continue;
+        }
+        let stated = *numbers
+            .stated
+            .first()
+            .expect("owise beside a number states one");
+        readings.push(ParameterReading::of(
+            OpenPoint::EQUATION_OWISE_BESIDE_PRIORITY,
+            if stated < OWISE_NUMBER {
+                PRIORITY_ATTRIBUTE
+            } else {
+                PRIORITY_OWISE
+            },
+        ));
+    }
+    readings.sort();
+    readings.dedup();
+    readings
+}
 
 /// How a step from a sort answers where the order of the sort's rewrite axioms is an open point.
 #[derive(Clone, Debug, Eq, PartialEq)]

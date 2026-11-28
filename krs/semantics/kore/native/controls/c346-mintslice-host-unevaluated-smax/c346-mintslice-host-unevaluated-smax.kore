@@ -1,0 +1,17 @@
+[]
+module C346-MINTSLICE-HOST-UNEVALUATED-SMAX
+  sort SortS{} []
+  // M is MInt by its sort hook, at one parameter; its name says nothing
+  hooked-sort SortM{W} [hook{}("MINT.MInt")]
+  sort SortEight{} []
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortM{SortEight{}}) : SortS{} []
+  hooked-symbol Lblsmax{}(SortM{SortEight{}}, SortM{SortEight{}}) : SortM{SortEight{}} [function{}(), total{}(), hook{}("MINT.smax")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K1:SortM{SortEight{}}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X1:SortM{SortEight{}}))) []
+  // go steps to c(smax(1p8, 2p8))
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblsmax{}(\dv{SortM{SortEight{}}}("1p8"), \dv{SortM{SortEight{}}}("2p8")))) []
+endmodule []

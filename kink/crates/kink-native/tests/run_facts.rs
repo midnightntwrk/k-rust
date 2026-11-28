@@ -534,7 +534,24 @@ fn the_passages_the_short_circuit_judgement_rests_on_are_pinned() {
 /// `Choice::admits` (kink-native `reading_decided`), whose rows k-rust's own test
 /// `the_parameters_mirror_kcores_registry` (`crates/k-rust-backend/tests/backend/open_points.rs`)
 /// holds to `kcore/open-points.toml`; kink does not restate the registry.
-const RECORDING_PATH_PASSAGES: [passage::Passage; 14] = [
+///
+/// What kink rests on, and so what is pinned (narrowed 2026-11-28, from 14 passages to 4): kink
+/// checks every reading a leaf lists itself (`undecided_reading`, by `Choice::admits`), so it does
+/// not rest on how k-rust computes a decided reading (`chosen_reading`, `registry_reading`), on the
+/// scopes' prose (`enter`, `withholding`) or on the Explore and symbolic routes, which kink's
+/// default-mode runs do not take or which reach the funnel below. It rests on what it cannot check:
+/// `admits`'s contract, which it calls; that every reading work takes goes through one funnel,
+/// `answer_decided`, which in a run's scope answers by `answer_in`; that `answer_in` in default
+/// mode takes a decided reading only by adding it to the scope's `used` readings, and otherwise
+/// stops where the scope answers open or withholds (so a reading taken is a reading recorded); and
+/// that `note` carries it to the run record a leaf lists. What a leaf then lists is pinned by
+/// behaviour: kink-flow `tests/open_points.rs` and `tests/check.rs` (`a_start_with_no_value_*`).
+/// The re-pin that narrowed it (k-rust `0bfcdccb71` and earlier): `answer_decided`'s mode match
+/// moved into `answer_in`, which also answers a withholding scope inside a run in the run's mode
+/// (`rests_on_load_reading`), so load-time work that rests on the default reading now marks the
+/// rules a run's steps read; default mode still records a decided reading in `used`, and only
+/// there, so a run records at least what it recorded before, and kink's leaf check is unchanged.
+const RECORDING_PATH_PASSAGES: [passage::Passage; 4] = [
     passage::Passage {
         file: "crates/k-rust-backend/src/open_point.rs",
         anchor: "pub fn admits(",
@@ -544,87 +561,17 @@ const RECORDING_PATH_PASSAGES: [passage::Passage; 14] = [
     },
     passage::Passage {
         file: "crates/k-rust-backend/src/open_point.rs",
-        anchor: "pub(crate) fn chosen_reading(",
-        opening: "/// The reading a step at `point` reads where `stated` says whether a reading among the picks of",
-        lines: 17,
-        digest: "b0771ab53210a97d3bba9d3c5a8167b3a5d5f2f233fc85c2e995fef1a1a30fc7",
-    },
-    passage::Passage {
-        file: "crates/k-rust-backend/src/open_point.rs",
-        anchor: "fn registry_reading(",
-        opening: "/// The reading the choice of `point`'s parameter takes at an instance, in every mode",
-        lines: 12,
-        digest: "df7187804e1d0ad837256ae25dc94751263a0544d8eeaa4cfca355c3d9642660",
-    },
-    passage::Passage {
-        file: "crates/k-rust-backend/src/open_point.rs",
-        anchor: "pub fn enter(",
-        opening: "/// The scope of a run (an execution, a search, a proof) in `mode`: in strict mode its work",
-        lines: 13,
-        digest: "413221a95f35b54ed34d1e067fd0f1278fc35a5fbc3e70a10fe11c6c99705a4d",
-    },
-    passage::Passage {
-        file: "crates/k-rust-backend/src/open_point.rs",
-        anchor: "pub fn withholding(",
-        opening: "/// The scope of work that must hold in every reading and is no run's answer (the load, a",
-        lines: 15,
-        digest: "969c41b079000971f87087c19fa01c1e6487827d6db3aa37637cc368f50e3850",
-    },
-    passage::Passage {
-        file: "crates/k-rust-backend/src/open_point.rs",
-        anchor: "pub(crate) fn answer(",
-        opening: "/// How work answers `point`, where what it decides depends on the parameter `point` names and on",
-        lines: 11,
-        digest: "9ef98defc92dfa374899107703c0fb227ed0f16e12429fa344f38b5645c9c240",
-    },
-    passage::Passage {
-        file: "crates/k-rust-backend/src/open_point.rs",
-        anchor: "pub(crate) fn answer_readings(",
-        opening: "/// How work answers `point` where the choice of its parameter takes the readings `readings`",
-        lines: 15,
-        digest: "b2d75c2b2ba3eaa129b1c1c5acb6978b9754edc987069e3f51a5c808f14ee3b2",
-    },
-    passage::Passage {
-        file: "crates/k-rust-backend/src/open_point.rs",
-        anchor: "pub(crate) fn decides_symbolically(",
-        opening: "/// Whether a symbolic decider of `point` takes `readings` there ([`answer_readings`]): a",
-        lines: 17,
-        digest: "a7547c9673856dd075b15d02e458cdda23488566236d394cd90e6976f64b9718",
-    },
-    passage::Passage {
-        file: "crates/k-rust-backend/src/open_point.rs",
         anchor: "fn answer_decided(",
         opening: "fn answer_decided(point: OpenPoint, decided: bool, readings: &[ParameterReading]) -> Answer {",
-        lines: 20,
-        digest: "c971702dc9de5bc455b018205042d6b15756ccbb12e410d7cd80dd44e86de8ac",
+        lines: 16,
+        digest: "53b1ec2c2ceb731858423313e5f8f299a3204049b02b176e648f7e34878ae9cd",
     },
     passage::Passage {
         file: "crates/k-rust-backend/src/open_point.rs",
-        anchor: "fn stop(",
-        opening: "/// A stop of the work in `record` at `point`, taking no reading ([`Answer::Open`]).",
-        lines: 6,
-        digest: "38d26c5da3cef773615e41033268fdaf4b5ca0baf5f157ff60eab328ca71b8ce",
-    },
-    passage::Passage {
-        file: "crates/k-rust-backend/src/open_point.rs",
-        anchor: "fn explore_answer(",
-        opening: "/// How work in the Explore scope `record` answers `point`, where it would take `readings`: the",
-        lines: 45,
-        digest: "9cc72e4c353754ffd0d91057eb1aff13d965f7304bf90b7c79a8dd6f98722edb",
-    },
-    passage::Passage {
-        file: "crates/k-rust-backend/src/open_point.rs",
-        anchor: "pub(crate) fn decides_by_reading(",
-        opening: "/// Whether a symbolic decider of `point` whose statement is computed from the readings",
-        lines: 14,
-        digest: "6234819e27f67dd80b465b70a8456b5e04b73b93deb369e564061719b9cacd23",
-    },
-    passage::Passage {
-        file: "crates/k-rust-backend/src/open_point.rs",
-        anchor: "pub(crate) fn takes_readings(",
-        opening: "/// Whether a step takes `readings` at `point` ([`answer`] is [`Answer::Read`]); a rewrite step",
-        lines: 6,
-        digest: "36ce3814dfabd63f6254ec6bdab885b71db6bab6ab5363c27d5b3aea28d83d56",
+        anchor: "fn answer_in(",
+        opening: "/// How work recorded in `record` answers `point` as a scope of `mode` that stops at a point",
+        lines: 21,
+        digest: "8d19da9ba7e9cae836206ad692c269456b1820a92daa0b094e94a59b9296d8e3",
     },
     passage::Passage {
         file: "crates/k-rust-backend/src/path_facts.rs",
