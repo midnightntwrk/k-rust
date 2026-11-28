@@ -1,0 +1,21 @@
+[]
+module C425-ND-CHOICE-UNNAMED
+  sort SortS{} []
+  sort SortKItem{} []
+  sort SortP{} []
+  // N is Int's domain by its sort hook; T is Set's domain by its sort hook, its element it at KItem
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortT{} [concat{}(Lblcat{}()), element{}(Lblit{}()), hook{}("SET.Set"), unit{}(Lblnil{}())]
+  // r, k and j are constructors; f is a function with one value at its one argument list and no
+  // equation, so the text names no element of f()
+  symbol Lblr{}(SortKItem{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblk{}(SortN{}) : SortKItem{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblj{}(SortP{}) : SortKItem{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblf{}() : SortP{} [function{}(), functional{}()]
+  // cat, it, nil and ch are SET.concat, SET.element, SET.unit and SET.choice by their hooks; their
+  // names say nothing
+  hooked-symbol Lblcat{}(SortT{}, SortT{}) : SortT{} [function{}(), hook{}("SET.concat")]
+  hooked-symbol Lblit{}(SortKItem{}) : SortT{} [function{}(), functional{}(), hook{}("SET.element"), total{}()]
+  hooked-symbol Lblnil{}() : SortT{} [function{}(), functional{}(), hook{}("SET.unit"), total{}()]
+  hooked-symbol Lblch{}(SortT{}) : SortKItem{} [function{}(), hook{}("SET.choice")]
+endmodule []

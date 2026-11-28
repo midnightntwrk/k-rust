@@ -1,0 +1,13 @@
+[]
+module C441-PARAM-OTHER-SYMBOL
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  // f: a symbol declared with a sort parameter, no injection (no sortInjection{}() attribute)
+  symbol Lblf{A}(A) : A []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  // r: a => b at SortS{}
+  axiom{} \rewrites{SortS{}} (Lbla{}(), Lblb{}()) []
+endmodule []

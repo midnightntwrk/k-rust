@@ -1,0 +1,33 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c404-setvar-lhs-under-symbol.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: at the one sort SortS{}, the constants a and b, each stated to denote exactly one element,
+#   and stated to share none, and the binary symbol c, each application of which to elements is stated
+#   to denote exactly one element, none of them b's; one rewrite axiom r = c(@X, @X) => b, the set
+#   variable @X free twice in its left side, under c, and not in its right side. The start is c(a, b).
+#   The point. r is of kk:t411-rewrite-free-set-variable's form, and KCore's registry decides it
+#   (parameter rewrite-free-set-variable, default model-condition; KDROWS3, k-rust-a8's ruling (A)): r
+#   is a rule of the step, a step an instance of it at some valuation, @X included.
+#   The theory's step. A symbol applied to sets denotes the union of its applications to their
+#   elements, so r's left side at @X = V is every c(x, y) with x and y in V, each occurrence of @X
+#   taking its own element. At V = {a's element, b's element} it holds c(a, b), and r's right side is
+#   b's element at every valuation: c(a, b) steps to b, and b is final (r's left side holds only
+#   applications of c, none of them b's element; kk:t06-final-configuration). The end the default gives is
+#   {b}, where a reading of @X as one element variable would require the two arguments to be one
+#   element, and leave c(a, b), a and b apart, final.
+#   What kore.k computes. Its reading of set variables (kore.k section 2a) takes a set variable that
+#   only passes beside the left side; one under a symbol needs a pattern that matches any term at each
+#   occurrence, which kore.k's matcher, shared with the equations, does not have. The answer is the
+#   construct ticket unsupported("KK-SETVAR-LHS") (prepareAt, setVarTicket; native/TICKETS.toml), until
+#   that reading is built (SETVARSLICE, increment 2), when this control's end becomes {b}.
+
+[inputs]
+DEF = { "$file" = "c404-setvar-lhs-under-symbol.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C404-SETVAR-LHS-UNDER-SYMBOL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-SETVAR-LHS\\\"\",\"String\"))" } }]

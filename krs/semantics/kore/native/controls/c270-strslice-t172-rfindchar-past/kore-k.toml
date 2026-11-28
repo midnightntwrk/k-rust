@@ -8,15 +8,16 @@
 #   go => c(rfch("ab", "b", 3)). rfch passes kk:t405-hook-attribute [ruling.kore] (2)'s test at the
 #   sorts K's text states STRING.rfindChar at, (String, String, Int) : Int (domains.md:1780).
 #   The value of rfch("ab", "b", 3). The search string is not empty, so 1894 does not apply, and by 1893
-#   rfindChar applies rfindString at its own index, rfindString("ab", "b", 3). 3 is past the length of
-#   "ab", 2: kk:t494-rfind-out-of-range's point, whose reason (4) gives rfindChar its readings. They give
-#   different ends at go's step: read as a bound, at-or-before's gives the last position of b, {c(1)},
-#   and at-or-after's {c(-1)}; no-value gives go no successor, {}; some-value and rest no one end in every
-#   interpretation. So the point is open, and no registry row decides it: kore.k answers the point's
-#   ticket, KK-WAVE0-S2-RFIND-RANGE (kore.k section 11, STRSLICE, rfindCharDom). (The directory keeps
-#   the name it had when t172 was read to rule this point.)
-#   What this control tells. A host rfindChar clamping the index would give {c(1)}, and a reader that
-#   took t172's not-found here {c(-1)}; neither is the ticket.
+#   rfindChar applies rfindString at its own index. 3 is past the length of "ab", 2:
+#   kk:t494-rfind-out-of-range's index past the length, whose reason (4) gives rfindChar its answer. No
+#   character starts at a position at or past the length, so the positions at most 3 are those of "ab",
+#   and under rfind's decided direction at-or-before (KCore's staged registry row rfind-direction;
+#   kore.k section 11, [t245-direction-at-or-before], rfindCharDom) the value is the last position of
+#   "ab" holding a character of "b", 1. So go steps to c(1), a c-term no rule rewrites: the end is that
+#   one final (kk:t06-final-configuration). (The directory keeps the name it had when t172 was read to
+#   rule this point.)
+#   What this control tells. t245-direction-at-or-after-taken gives {c(-1)}, and a reader that took t172's
+#   not-found here {c(-1)} too; neither is {c(1)}.
 
 [inputs]
 DEF = { "$file" = "c270-strslice-t172-rfindchar-past.kore" }
@@ -25,4 +26,4 @@ MODULE = "C270-STRSLICE-T172-RFINDCHAR-PAST"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-RFIND-RANGE\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

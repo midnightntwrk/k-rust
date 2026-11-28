@@ -255,7 +255,15 @@ pub fn load_reason(error: &DefinitionError) -> Reason {
         | DefinitionError::CollectionHookMisfit { .. }
         | DefinitionError::CollectionRoleMisfit { .. }
         | DefinitionError::SortWithoutDomainValues { .. }
-        | DefinitionError::InvalidDomainValue { .. } => Reason::Unsupported(tickets::DECLARATION),
+        | DefinitionError::InvalidDomainValue { .. }
+        // A domain value at a sort with no hook and sort arguments: outside the scope of
+        // kk:t440-hookless-token-dv, so no value is built in any reading mode.
+        | DefinitionError::HooklessParametricDomainValue { .. }
+        // A sort under a builtin's name declared with another hook: valid KORE whose values the
+        // backend's by-name readers would take for the builtin's.
+        | DefinitionError::BuiltinNameWithOtherHook { .. } => {
+            Reason::Unsupported(tickets::DECLARATION)
+        }
         DefinitionError::DuplicateRewriteOrderId(_)
         | DefinitionError::MissingRewriteOrderIds(_)
         | DefinitionError::AliasCycle(_)
@@ -1011,7 +1019,7 @@ pub fn direct_record(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use k_rust_backend::open_point::{Choice, Parameter};
+    use k_rust_backend::open_point::{Choice, Parameter, RowKind};
 
     /// A reading of a registry parameter of an entry of one point is `kk:<entry>#<reading>`; a
     /// reading of a parameter with a point is `kk:<entry>/<point>#<reading>`, spelled by the
@@ -1028,6 +1036,7 @@ mod tests {
             entry: "kk:t900-two-points",
             point: Some("neg-special"),
             readings: &["neg-flips", "rest"],
+            kind: RowKind::Choice,
             choice: Choice::Undecided,
         };
         assert_eq!(

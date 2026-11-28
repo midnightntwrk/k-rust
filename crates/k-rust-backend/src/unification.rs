@@ -290,6 +290,15 @@ impl Unifier<'_> {
             ) => {
                 if left_sort == right_sort && left_value == right_value {
                     Ok(())
+                } else if left_sort == right_sort
+                    && (left.holds_hookless_literal() || right.holds_hookless_literal())
+                {
+                    // Two hookless literals of different texts share no element only under
+                    // sentence (a) of kk:t440-hookless-token-dv: the equation is kept, and the
+                    // predicate layer that decides it reads the point there
+                    // (`definedness::terms_apart`).
+                    self.equations.push((left, right));
+                    Ok(())
                 } else {
                     Err(UnificationFailure::DifferentValues(left, right))
                 }
@@ -355,12 +364,31 @@ impl Unifier<'_> {
                 let same_symbol = one_symbol(&left, &right).is_some();
                 let (left_head, right_head) = self.classify(&left, &right, same_symbol);
                 match unification_root_policy(left_head, right_head) {
+                    // Two applications of one overloaded production have equal arguments only
+                    // by its injectivity at uncovered arguments (kk:t407-overload-uncovered):
+                    // where the family's reading does not separate, the pair stays an equation.
+                    UnifierStep::Decompose(Decomposition::SameApplication(_))
+                        if !crate::open_point::separates_overloaded(&left, &right) =>
+                    {
+                        self.equations.push((left, right));
+                        Ok(())
+                    }
                     UnifierStep::Decompose(decomposition) => {
                         self.decompose(decomposition);
                         Ok(())
                     }
                     UnifierStep::ArgumentLengthsDiffer => {
                         Err(UnificationFailure::ArgumentLengthsDiffer(left, right))
+                    }
+                    // Two fixed roots one of which is an overloaded production: their clash is
+                    // `overload-equal`'s distinctness at uncovered arguments
+                    // (kk:t407-overload-uncovered), and where the family's reading does not
+                    // separate them the pair stays an equation.
+                    UnifierStep::Refute(_)
+                        if !crate::open_point::separates_overloaded(&left, &right) =>
+                    {
+                        self.equations.push((left, right));
+                        Ok(())
                     }
                     UnifierStep::Refute(witness) => Err(UnificationFailure::DifferentSymbols(
                         HeadClash::new(witness, left, right),

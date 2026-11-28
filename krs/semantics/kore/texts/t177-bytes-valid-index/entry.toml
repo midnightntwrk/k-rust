@@ -11,6 +11,7 @@ kompile = "not-run"
 [ruling]
 status = "settled"
 form = "means"
+hook = ["BYTES.update", "BYTES.get"]
 statement = "A valid index of a Bytes of length L is an integer i with 0 <= i < L. The sentences on lookup, replaceAtBytes and memsetBytes use the term as defined: an index equal to L is not valid."
 reason = '''
 (1) The update sentence defines the term: an index is not valid when it is less than zero or greater than or equal to the length of the Bytes term (domains.md:2101-2105).

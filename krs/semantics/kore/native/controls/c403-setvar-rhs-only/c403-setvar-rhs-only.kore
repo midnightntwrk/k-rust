@@ -1,0 +1,13 @@
+[]
+module C403-SETVAR-RHS-ONLY
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  // each constant denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  // no two constants denote one element
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  // r: a => b /\ @X, the set variable @X free in the right side alone
+  axiom{} \rewrites{SortS{}} (Lbla{}(), \and{SortS{}} (Lblb{}(), @X:SortS{})) []
+endmodule []

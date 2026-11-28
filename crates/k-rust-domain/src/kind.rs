@@ -77,9 +77,18 @@ pub enum DomainKind {
     /// ([`crate::canonical_float_text`]): the hooks' text for binary32 and binary64, the exact
     /// decimal for every other format.
     Float,
-    /// Every other sort with domain values (an unhooked token sort, `Id`, an unhooked
-    /// `SortFloat`, ...): a text is its own value.
+    /// A sort declared with domain values and no hook (an unhooked token sort, `Id`,
+    /// `KConfigVar`, an unhooked `SortFloat`, ...): a text is its own value. What such a value
+    /// denotes, whether two of different texts are apart and whether each is one element, is the
+    /// open point of kk:t440-hookless-token-dv; a value built at this kind is marked, and a step
+    /// whose outcome rests on that point reads it (the backend's `hookless`). At a sort with
+    /// sort arguments it is outside that entry's scope and no text is read as a value of it
+    /// ([`crate::TextRejection::HooklessParametricSort`]).
     Token,
+    /// A sort declared with domain values and a hook krust does not know: a text is its own
+    /// value, as at [`Self::Token`], but such a value is not marked. Its denotation is the hook's
+    /// (kk:t405-hook-attribute D), outside kk:t440-hookless-token-dv.
+    UnknownHook,
 }
 
 impl DomainKind {
@@ -99,12 +108,6 @@ impl DomainKind {
         if !has_domain_values {
             return None;
         }
-        if is_nullary(sort, INT_SORT) {
-            return Some(Self::Int);
-        }
-        if is_nullary(sort, BOOL_SORT) {
-            return Some(Self::Bool);
-        }
         Some(match hook {
             Some("INT.Int") => Self::Int,
             Some("BOOL.Bool") => Self::Bool,
@@ -115,7 +118,8 @@ impl DomainKind {
                 MIntWidth::NoWidth => return None,
                 width => Self::MInt(width),
             },
-            _ => Self::Token,
+            Some(_) => Self::UnknownHook,
+            None => Self::Token,
         })
     }
 
@@ -126,7 +130,7 @@ impl DomainKind {
     pub fn identifies_texts(self) -> bool {
         match self {
             Self::Int | Self::MInt(_) | Self::Float => true,
-            Self::Bool | Self::String | Self::Bytes | Self::Token => false,
+            Self::Bool | Self::String | Self::Bytes | Self::Token | Self::UnknownHook => false,
         }
     }
 
@@ -137,11 +141,11 @@ impl DomainKind {
     /// is still a sort variable included: no reader reads a literal of one.
     ///
     /// It is the kind the definition gives the sort only where the definition declares the
-    /// sort with its builtin's hook ([`Self::of_declared_sort`]; `SortInt` and `SortBool` take
-    /// their kinds from their names). Where this kind identifies texts
-    /// ([`Self::identifies_texts`]) and the definition gives the sort another, the evaluation
-    /// entry refuses the application before any reader sees the argument
-    /// (the backend's `misread_by_name`).
+    /// sort with its builtin's hook ([`Self::of_declared_sort`]): a sort named `SortInt` or
+    /// `SortBool` without its hook is a sort like any other, whose kind is its hook's. Where the
+    /// definition gives the sort another kind, the evaluation entry refuses the application
+    /// before any reader sees the argument (the backend's `misread_by_name`), and a reader with
+    /// the definition at hand asks for both (the backend's `BackendDefinition::reads_as`).
     pub fn named<S: DomainSort>(sort: &S) -> Option<Self> {
         let (name, arguments) = sort.as_application()?;
         if !arguments.is_empty() {
