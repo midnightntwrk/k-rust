@@ -13,9 +13,10 @@
 #   kk:t02-step-successors's conventions), so at go(z) its instance, requires included, asks nothing.
 #   So r2 is not tried at go(z), and its requires is no part of the step there. go(z) steps to b alone.
 #   b is in no left side: it is final (kk:t06-final-configuration).
-#   The end: {b}. A step that judges the requires of the rules of every number before the least applying
-#   number is known (the edit t01-requires-judged-eagerly, README.md, KDREQ2) evaluates loop(z) and
-#   gives no end: each application of loop is at new arguments, s(z), s(s(z)), ..., so it is no
+#   The end: {b}. This is a termination control (README.md, KDREQ2): a step that judges the requires
+#   of the rules of every number before the least applying number is known gives kore.k's answers
+#   wherever both end, and differs only here, where it evaluates loop(z) and gives no end, which is no
+#   answer where the decision answers {b}: each application of loop is at new arguments, s(z), s(s(z)), ..., so it is no
 #   KK-EQ-CYCLE, and no equation gives one a value. The loop is over a constructor, not Int: at an
 #   argument of a hooked INT sort, loop(X +Int 1) answers KK-EQ-S1 at once, which the step reads as an
 #   undecided verdict of r2, above r1's number and so irrelevant, and does not tell the two apart.

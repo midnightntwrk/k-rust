@@ -197,25 +197,6 @@ cites = "kk:t405-hook-attribute"
 ticket = "KK-WAVE0-S2-DV"
 reason = "depends on c80-h1-unhooked-sortint's waived expectation (ticket KK-WAVE0-S2-DV) and expires with it: c80, the one program with a sort named SortInt, kills the mutant once its expectation holds, and until then counts towards no kill; by t405 [ruling.kore] (1) to (3) a sort is a hook's domain by its sort hook, never its name"
 
-# A survivor no terminating program can kill (KDREQ2, a8's ruling 2026-11-28): the probe
-# t01-requires-judged-eagerly judges the requires of a rule above the least applying number, which
-# kore.k leaves unjudged. Every verdict it adds stands above that number, where relevantWhy and
-# reqStopsAt (kore.k section 5) read nothing, and a judgment is a function of no state, so wherever
-# the extra judgments end, the mutant's end is kore.k's: measured on c711 ({b}, two requires above
-# r1 whose judgments are undecided verdicts, KK-EQ-S1 and KK-WAVE0-L3-UNSTATED) and c712 (the
-# stepEmpty re-entry). The resStop path (a fork or no model) is argued, not measured: relevantAt
-# drops it above the least number as it drops an undecided verdict. It differs only where a judgment
-# does not end: c710-req-larger-not-judged, {b} under kore.k, where the mutant evaluates loop(z) and
-# reaches no end, a run at the bound, which is no answer and so no kill. No ticket: no work makes a
-# terminating killer possible. The loop is inside one step, so only time_ms stops the mutant's c710
-# run: if kink's row is timeout rather than survived, this waiver is not-waived (kink-flow README,
-# "Every survivor is accounted for"), an open question for the batch run.
-[[waiver]]
-check = "mutation"
-mutation = "t01-requires-judged-eagerly"
-cites = "kk:t01-rule-applies"
-reason = "no terminating program tells the mutant from kore.k: the verdicts it adds stand above the least applying number and bear on no end (c711, c712 end as written under it); its one difference is non-termination, on c710-req-larger-not-judged (kk:c46-prio-nonterm-requires's shape), where kore.k ends {b} and the mutant does not end, which is no kill; by t01 [ruling] and reason (1) the rule of a larger number is not tried, so its requires is no part of the step"
-
 # t396-stated-laws-only-taken-apart (t396-stated-laws-only-apart before KDINTEG Q1's rename) had a
 # mutation waiver here (ticket NOMODEL): no program could kill it while kore.k did not detect a
 # theory with no model at a fact. NOMODEL built that check (kore.k section 3, "no model under the

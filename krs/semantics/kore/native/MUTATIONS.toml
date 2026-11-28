@@ -8,9 +8,10 @@
 # its killer from counting (h1-domain-sort-by-name, while c80's KK-WAVE0-S2-DV waiver stands), or
 # one with no `while_waived` where no killer can be written yet, the waiver naming the work that
 # makes one possible (none stands: t396-stated-laws-only-taken-apart's, ticket NOMODEL, went when
-# NOMODEL built kore.k's no-model check under the unit law and c170 killed it), or one with no
-# `while_waived` and no ticket where no terminating program can kill it, its only difference being a
-# run that does not end (t01-requires-judged-eagerly, KDREQ2: c710). The
+# NOMODEL built kore.k's no-model check under the unit law and c170 killed it). An edit that gives
+# kore.k's answers wherever both end and differs only in whether a run ends is no alternative answer
+# and is not listed here: its difference is measured by a termination control (KDREQ2: the eager
+# judgment of a larger number's requires, control c710; README.md). The
 # premises below are the rulings kore.k reads (README.md); which of them each mutation breaks is
 # carried by native/PREMISES.toml alone, keyed by mutation id and checked by native/tools/premises.ts
 # (a8's ruling, 2026-11-27). The prose `[premise: ...]` tags the misunderstandings once ended with
@@ -1721,11 +1722,3 @@ misunderstanding = "A rule's requires is read as no part of its left side: the r
   file = "kore.k"
   find = '''reqRes(I, req(Q:KorePattern), matched(Th), R:KorePattern) => pend(I, Q, Th, R)'''
   replace = '''reqRes(I, req(_:KorePattern), matched(Th), R:KorePattern) => res(I, matched(Th), R)'''
-
-[[mutation]]
-id = "t01-requires-judged-eagerly"
-misunderstanding = "A probe, no reading: the requires of a rule of a larger number is judged at T although a rule of a smaller number applies there. No sentence states it and no measured run reads it: the priority text tries a rule of a larger number only after every rule of a smaller number has been shown not to apply (kk:t01-rule-applies [ruling] and reason (1), \"so the rule of priority 50 is not tried\"), and in the written axioms the larger rule's instance is guarded by the negation of the smaller rules' left sides, requires included (t01 [ruling.kore]), so at T it asks nothing. The edit is the clause of settledBelow (kore.k section 5) that stops the walk at a matched rule below N, which then looks further, so a pend above the least applying number is judged (t01-requires-judged). The verdicts it adds stand above that number and bear on no end (relevantWhy and reqStopsAt read only the numbers no larger than the least bound), so the mutant ends as kore.k does wherever its judgment ends: native/controls/c711-req-larger-undecided-unjudged ({b} under both: a requires answering KK-EQ-S1 and one answering KK-WAVE0-L3-UNSTATED, beside r1 at 50) and c712-req-judged-after-empty ({} strict, {c} under undefined-rhs-does-not-block, under both) do not kill it. It differs only where the judgment does not end: c710-req-larger-not-judged ({b}; the mutant evaluates loop(z) and does not end), a run at a bound, which is no answer (measured: kore.k {b} in 4 s; the mutant cut by a 60 s krun timeout). FLOW.toml states a mutation waiver for it; a waiver accepts a survived row, and since the mutant's c710 run loops inside one step, only time_ms stops it, so whether kink's row is survived or timeout (which no waiver accounts for) is the batch run's to show"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''  rule settledBelow(ListItem(res(J, matched(_), _)) _, N) => true requires numLess(J, N)'''
-  replace = '''  rule settledBelow(ListItem(res(J, matched(_), _)) Rs, N) => settledBelow(Rs, N) requires numLess(J, N)'''

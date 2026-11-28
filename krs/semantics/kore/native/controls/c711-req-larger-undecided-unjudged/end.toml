@@ -17,11 +17,12 @@ kk:t02-step-successors's conventions), so at go(0) their instances, requires inc
 So neither requires is part of the step at go(0), whatever loop(0) or f(0) denotes, and go(0)
 steps to b alone. b is in no left side: it is final (kk:t06-final-configuration).
 The end: {b}. Where r2 or r3 stands alone at S, its requires bears, and kore.k answers an
-unsupported verdict there quickly (KK-EQ-S1 at loop's equation, KK-WAVE0-L3-UNSTATED at f(0)). The
-edit t01-requires-judged-eagerly (MUTATIONS.toml, KDREQ2) judges both requires here too, and its
-end is {b} as well: their verdicts stand at 60, above the applying number 50, and bear on no end. So
-c711 does not kill that mutant; it guards that an open verdict above the least applying number
-leaves the answer {b}.
+unsupported verdict there quickly (KK-EQ-S1 at loop's equation, KK-WAVE0-L3-UNSTATED at f(0)).
+c711 guards that an open verdict above the least applying number leaves the answer {b}
+(settledBelow's matched clause, KDREQ2). A step that judges both requires here too ends {b} as
+well (measured): their verdicts stand at 60, above the applying number 50, and bear on no end. The
+same argument covers a judgment that forks or has no model (resStop): it is argued, not measured,
+since no cheap requires reaches it.
 '''
 
 [[end]]

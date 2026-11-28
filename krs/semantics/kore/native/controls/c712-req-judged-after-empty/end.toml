@@ -24,8 +24,8 @@ kk:t03-applied-rule-blocks's point, whose two [[reading]]s part on whether r1 ap
   decided by its left side and its requires. So r1 applies at go(1) and blocks r2 and r3, and go(1)
   has no successor; a rule applies to it, so it is no final configuration (t06). The end is {}.
 The reading's end is reached only where r2's requires, not judged while r1 stood below it (r1
-applies, KDREQ2), is judged once r1 has failed. The edit t01-requires-judged-eagerly
-(MUTATIONS.toml) judges it before, to the same verdict, and ends as written under both blocks.
+applies, KDREQ2), is judged once r1 has failed. A step that judges it before, to the same
+verdict, ends as written under both blocks (measured).
 '''
 
 [[end]]
