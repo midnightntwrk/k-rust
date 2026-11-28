@@ -1423,12 +1423,18 @@ pub struct ChainMatches {
 }
 
 /// A completed chain of a [`ChainMatches`]: each step's match in step order, the diagnostics of
-/// the path up to the last step's state, and whether a step state's term holds a term-level
-/// `\and`.
+/// the path up to the last step's state, the readings the path took, and whether a step state's
+/// term holds a term-level `\and`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ChainCompletion {
     pub steps: Vec<ChainStepMatch>,
     pub diagnostics: Vec<BackendDiagnosticOutput<Pattern>>,
+    /// The readings of KCore's open parameters the path's steps took up to the last step's
+    /// state, as k-rust lists them (sorted, each once; a chain's match takes none): the
+    /// completion exists under those readings, so a hit read from it holds only where each is
+    /// decided ([`reading_decided`]). A run from an admitted start does not list the start's
+    /// readings here ([`admitted_start`]); its leaves list them.
+    pub readings: Vec<ReadingOutput>,
     pub term_conjunction: bool,
 }
 
@@ -1463,12 +1469,20 @@ pub struct ChainUndecided {
 }
 
 /// One matched state of a [`StateMatches`]: its depth, the state, the diagnostics of the path
-/// that reached it up to it, and whether its term holds a term-level `\and`.
+/// that reached it up to it, the readings its verdict holds under, and whether its term holds a
+/// term-level `\and`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MatchedState {
     pub depth: u64,
     pub state: Pattern,
     pub diagnostics: Vec<BackendDiagnosticOutput<Pattern>>,
+    /// The readings of KCore's open parameters the state's verdict holds under, as k-rust lists
+    /// them (sorted, each once): those the path's steps took up to the state and those the
+    /// state's own match took (a chain step's match takes none). A reach exists and matches
+    /// under those readings, so a hit read from it holds only where each is decided
+    /// ([`reading_decided`]). A run from an admitted start does not list the start's readings
+    /// here ([`admitted_start`]); its leaves list them.
+    pub readings: Vec<ReadingOutput>,
     pub term_conjunction: bool,
 }
 
@@ -1619,14 +1633,13 @@ impl ChainCompletion {
         let ChainCompletionOutput {
             steps,
             diagnostics,
-            // A chain's completion is read only for whether it holds; what it rests on is not
-            // reported per verdict yet ([`READING_MODE`] records readings on the run's leaves).
-            readings: _,
+            readings,
             term_conjunction,
         } = output;
         Self {
             steps: steps.into_iter().map(ChainStepMatch::of).collect(),
             diagnostics,
+            readings,
             term_conjunction,
         }
     }
@@ -1683,15 +1696,14 @@ impl MatchedState {
             depth,
             state,
             diagnostics,
-            // A chain step's match is read only for whether it holds; what it rests on is not
-            // reported per verdict yet ([`READING_MODE`] records readings on the run's leaves).
-            readings: _,
+            readings,
             term_conjunction,
         } = output;
         Self {
             depth,
             state,
             diagnostics,
+            readings,
             term_conjunction,
         }
     }

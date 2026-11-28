@@ -2335,10 +2335,13 @@ fn a_function_dividing_by_a_nonzero_literal_equals_its_body() {
     }
 }
 
+/// `fl` is an ordinary constructor, with its one-value sentence (form F1) written as a kompiled
+/// text writes it.
 fn flag_rows() -> String {
     let declarations = r#"
       sort SortFlags{} []
       symbol fl{}(SortBool{},SortBool{}) : SortFlags{} [constructor{}(),functional{}()]
+      axiom{R} \exists{R}(Val:SortFlags{}, \equals{SortFlags{}, R}(Val:SortFlags{}, fl{}(B:SortBool{}, C:SortBool{}))) []
       symbol pick{}(SortFlags{}) : SortInt{} [function{}(),total{}()]
       symbol pickOf{}(SortInt{},SortFlags{}) : SortInt{} [function{}(),total{}()]
     "#;

@@ -181,7 +181,8 @@
 //! costs a second match and changes no verdict); kink-campaign `judge_matches` answers it, and [`judge`] then applies
 //! the premises both routes share (the load's facts, data, the initial state, the baseline
 //! class). Like a search's, its answer rests on the readings of the program's start ("The
-//! start"): a hit or a `no` only where each is decided. A hit's witness is the reached state and
+//! start"): a hit or a `no` only where each is decided. A hit also rests on the readings its
+//! reach's path and match took (kink-campaign `MatchUnknown::UndecidedReading`). A hit's witness is the reached state and
 //! its depth, the bindings of an unconditional match of the pattern against that state (a search
 //! of depth 0 from it, bounded work under no clock), or `{absent: reason}`, and `rules` null: the
 //! run reports no path to the state. A witness lists no reading, on any route.
@@ -2641,6 +2642,15 @@ fn run_cause<R: Reach>(
              equal, which kink does not decide",
             state,
         ),
+        MatchUnknown::UndecidedReading { reach, reading } => format!(
+            "{} would be a hit, but {} ({name})",
+            reach.lead(words),
+            undecided_reading_note(reading)
+        ),
+        MatchUnknown::UndecidedRefutation(reading) => format!(
+            "the run found no match, but a refutation {} ({name})",
+            undecided_reading_note(reading)
+        ),
         MatchUnknown::UnevaluatedHook => {
             let hooks = execution
                 .map(|execution| {
@@ -2980,8 +2990,9 @@ fn rest_on_start(
 /// [`Searcher::run_chain`]), resting on those readings as a search's answer does
 /// ([`rest_on_start`]): a hit and a `no` hold under every reading their computation took, the
 /// start's included, so one no choice of KCore's registry takes makes either open, with the
-/// cause a search gives ([`undecided_reading_note`]). The run's own matcher reads no reading
-/// of a reach (kink-native `MatchedState`), so without this a hit would stand on its start
+/// cause a search gives ([`undecided_reading_note`]). A reach's readings, which the run's judge
+/// reads (kink-campaign `MatchUnknown::UndecidedReading`), are those its path and match took and
+/// not the start's (kink-native `MatchedState`), so without this a hit would stand on its start
 /// unread; a `no` is open there already, since every leaf lists the start's readings
 /// (kink-native `rest_on_start`) and a leaf that lists an undecided one is no end. Every other
 /// outcome is no answer and keeps its own cause, and a decided start reading leaves the

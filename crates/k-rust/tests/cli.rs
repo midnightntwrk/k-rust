@@ -25129,8 +25129,20 @@ fn krun_completes_star_cell_heating_with_one_or_two_cells() {
         r"\bottom{SortGeneratedTopCell{}}()",
         "{stderr}"
     );
-    // The run takes the reading at many steps; the report lists it once.
-    assert_eq!(readings, [SET_CELL_READING], "{stderr}");
+    // The run takes the reading at many steps; the report lists it once. The run also reads cell
+    // terms holding `dotk` as at most one element: no sentence of a kompiled text states `dotk`'s
+    // one value (form F1), so that rests on constructor-term-value-count's `one-value`
+    // (kk:t400-ctor-functional), and with it on `functional-axiom` for `dotk`'s
+    // `functional{}()`; the default run takes and records both.
+    assert_eq!(
+        readings,
+        [
+            CONSTRUCTOR_ONE_VALUE_READING,
+            FUNCTIONAL_AXIOM_READING,
+            SET_CELL_READING
+        ],
+        "{stderr}"
+    );
     assert!(!stderr.contains("took the reading"), "{stderr}");
     // The contrast: a strict run takes no reading of the point, so it halts at the first step
     // that depends on it, naming the parameter, and gives no configuration: strict's contract of
@@ -25158,6 +25170,13 @@ fn krun_completes_star_cell_heating_with_one_or_two_cells() {
 /// The readings report's row of the default reading of hook-at-declared-sort, which a default run
 /// takes over an overlapping Set-cell collection.
 const SET_CELL_READING: &str = "hook-at-declared-sort=hook-carries";
+
+/// The readings report's rows of the default readings a default run takes where it reads a term
+/// holding `dotk` or `kseq` as at most one element: no sentence of a kompiled text states their
+/// one value (form F1), so it rests on constructor-term-value-count's `one-value`
+/// (kk:t400-ctor-functional) and on functional-attribute-meaning's `functional-axiom`.
+const CONSTRUCTOR_ONE_VALUE_READING: &str = "constructor-term-value-count=one-value";
+const FUNCTIONAL_AXIOM_READING: &str = "functional-attribute-meaning=functional-axiom";
 
 #[test]
 fn krun_surface_pattern_projects_set_typed_star_cell() {
@@ -25364,9 +25383,14 @@ fn krun_solves_map_keys_bound_by_a_star_set_cell_before_nested_sets() {
         let (output, readings) = run_readings(program, &[]);
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(output.status.success(), "{program}: {stderr}");
+        // The run also reads cell terms holding `dotk` as at most one element, which rests on
+        // `one-value` and `functional-axiom` ([`CONSTRUCTOR_ONE_VALUE_READING`]); the default run
+        // takes and records both.
         assert_eq!(
             readings,
             [
+                CONSTRUCTOR_ONE_VALUE_READING,
+                FUNCTIONAL_AXIOM_READING,
                 "hook-at-declared-sort=hook-carries",
                 "hookless-token-literal=distinct-elements"
             ],

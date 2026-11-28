@@ -4753,6 +4753,7 @@ mod cell_set_overlap {
      unit{}(Lbl'Stop'XCellSet{}())]
   symbol Lbl'-LT-'x'-GT-'{}(SortInt{}) : SortXCell{}
     [cell{}(), constructor{}(), functional{}(), injective{}()]
+  axiom{R} \exists{R}(Val:SortXCell{}, \equals{SortXCell{}, R}(Val:SortXCell{}, Lbl'-LT-'x'-GT-'{}(K0:SortInt{}))) []
   symbol Lbl'-LT-'xs'-GT-'{}(SortXCellSet{}) : SortXsCell{}
     [cell{}(), constructor{}(), functional{}(), injective{}()]
   symbol Lbl'-LT-'t'-GT-'{}(SortCmd{}, SortXsCell{}) : SortTCell{}
