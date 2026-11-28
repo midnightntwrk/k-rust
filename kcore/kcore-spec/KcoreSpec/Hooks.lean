@@ -872,6 +872,7 @@ the argument lists that a semantics meeting `coreOK` has. Every value of sort Fl
 literal there (`floatShapeOK_of_coreOK`, LibAdmitted.lean), so an argument of sort Float that is
 no literal makes no symbol a key. The comparisons, `isNaN`, `precisionFloat` and `exponentBitsFloat`
 have a value at every Float literal, as does `--Float` under float-neg-nan.
+The table has 43 keys (40 registry hooks and 3 library symbols without a registry hook).
 Line numbers are domains.md's (K 7.1.337).
 - `L[I]`, `range`: the text describes an index of the list (960-963) and removing that many elements
   from the front and the back (1012-1013); an index off the list, or more elements than there are, is
@@ -902,22 +903,23 @@ Line numbers are domains.md's (K 7.1.337).
   a sign, no positive one).
 - `ordChar`, `chrChar`: a string of one code point (1738-1739), a code point 0 … 0x10ffff (1702-1703);
   another string or Int is not described; at a surrogate the string is not a value here.
-- `substrString`: "only defined on valid indices" (1753-1755), declared `total` (1758): a value exists
-  and none is given off `0 ≤ start ≤ end ≤ length`, nor at an empty range strictly inside
-  (`0 < start = end < length`); at an empty range at 0 or at the length the value is the empty
-  string (`KStr.substrString`).
-- `findString`, `rfindString`, `findChar`, `rfindChar`: a search "starting at a certain `index`"
-  (1763-1765, 1774-1776); an index that is no position of the string is not described. Of
-  `rfindString` the "last occurrence, starting at" the index is the last at a position at most the
-  index, or the last at a position at least it (kk:t245-rfind-direction); it is stated only where
-  the two agree: −1 where the needle occurs nowhere, the index where its last occurrence is there
-  (`KStr.rfind`); `rfindChar` is its equations over that (1893-1894, `KStr.rfindChar`).
+- `substrString` (1751-1758): rows `substr-start-after-end` and `substr-empty-range-inside` give
+  the empty string for end ≤ start. Rows `substr-negative-start` and `substr-end-past-length`
+  clip the range to the characters present. Every pair of indices has a value.
+- `findString` (1763-1765): forward search gives −1 past the length. At a negative index
+  the hook is silent. `findChar` follows the single-character searches
+  (1891-1892), with −1 for the empty search string at every index.
+- Reverse search takes the last occurrence at or before the index (1763-1765).
+  A negative index is silent for a nonempty character set and for rfindString.
+  Beyond the length a nonempty needle searches the whole source and an empty needle is silent.
+  Equations 1893-1894 define rfindChar from single-character searches.
 - `String2Int` has no value off INT's syntax. A radix numeral needs at least one digit,
   and every digit must belong to the radix (kk:t466-string-int-conversions-off-syntax (5), (8)).
   `String2Base` reads an optional sign and has no value outside radixes 2 … 36
   (kk:t173-string2base-sign (2)–(3)).
 - `replace` at a negative count: "undefined … This allows different backends to implement their own
-  behavior" (1908-1910).
+  behavior" (1908-1910). An empty needle inserts before the first k characters for 0 ≤ k ≤ length,
+  and is silent beyond the length.
 - `String2Bool`: two equations, at `"true"` and `"false"` (1792-1794), and no `total`.
 - `countAllOccurrences`, `replaceAll` at the empty needle: both are declared `total` (1852, 1855), so
   a value exists. The prose speaks of "the number of times a string occurs within another string"
@@ -979,7 +981,7 @@ def silentTable : List (Sym × (List GroundTerm → Bool)) :=
    (floatDiv, fun _ => true), (floatRem, fun _ => true),
    (floatRound, fun _ => true), (int2Float, fun _ => true),
    (floatMaxValue, fun _ => true), (floatMinValue, fun _ => true),
-   (stringOrd, fun _ => true), (stringChr, fun _ => true), (stringSubstr, fun _ => true),
+   (stringOrd, fun _ => true), (stringChr, fun _ => true),
    (stringFind, fun _ => true), (stringRfind, fun _ => true),
    (stringFindChar, fun _ => true), (stringRfindChar, fun _ => true),
    (stringReplace, fun _ => true),

@@ -37,48 +37,40 @@ def isPos (s : List Char) (i : Int) : Bool := decide (0 ≤ i ∧ i ≤ s.length
 def substr (s : List Char) (a b : Int) : Option (List Char) :=
   if 0 ≤ a ∧ a ≤ b ∧ b ≤ s.length then some ((s.drop a.toNat).take (b - a).toNat) else none
 
-/-- `substrString(S, a, b)`: as `substr`, and none also at an empty range strictly inside the string,
-0 < a = b < length. domains.md STRING-COMMON (1751-1755) gives the range `[startIndex..endIndex)` and
-says the function "is only defined on valid indices (i.e., it is defined when `startIndex < endIndex`
-…)"; the module's equations apply an empty range only at 0 and at the length (`findChar`,
-`countAllOccurrences`, `replaceFirst`), where the two sentences are both read as the empty string. -/
+/-- `substrString(S, a, b)` takes the range `[a..b)` (domains.md 1751-1755).
+Rows `substr-start-after-end` and `substr-empty-range-inside` give the empty string whenever b ≤ a.
+Rows `substr-negative-start` and `substr-end-past-length` keep only characters whose indices exist:
+a negative endpoint acts as zero and an endpoint past the length acts as the length. -/
 def substrString (s : List Char) (a b : Int) : Option (List Char) :=
-  if 0 < a ∧ a = b ∧ b < s.length then none else substr s a b
+  some ((s.drop a.toNat).take (b.toNat - a.toNat))
 
-/-- `findString(S, N, I)`: the first position p ≥ I at which N occurs, −1 if none; none unless I is a
-position of S. -/
+/-- `findString(S, N, I)` gives the first occurrence at or after I, or −1 if there is none
+(domains.md 1763-1765). Past the length the result is −1. A negative index stays silent. -/
 def find (s n : List Char) (i : Int) : Option Int :=
-  if isPos s i then some (firstOr ((positions s).filter fun p => decide (i ≤ p) && occursAt n s p)) else none
+  if isPos s i then some (firstOr ((positions s).filter fun p => decide (i ≤ p) && occursAt n s p))
+  else if i < 0 then none else some (-1)
 
-/-- `rfindString(S, N, I)` at a position I of S (domains.md 1763-1765: "the … last occurrence of a
-substring, starting at a certain `index`"; returns −1 "if the substring is not found"), where the
-two readings of "last occurrence, starting at I" agree, the last occurrence at a position ≤ I and
-the last at a position ≥ I (kk:t245-rfind-direction): −1 where N occurs at no position of S, and I
-where the last position at which N occurs is I. None elsewhere: at a position that is no position
-of S, and where N occurs and its last occurrence is not at I (there the first reading gives the
-last position ≤ I or −1, the second the last occurrence or −1, and the two differ). -/
+/-- Reverse search takes the last occurrence at or before the index.
+A nonempty needle can be sought from any nonnegative index.
+The empty needle retains the endpoint value and the fallback beyond the endpoint. -/
 def rfind (s n : List Char) (i : Int) : Option Int :=
-  if isPos s i then
-    let l := lastOr ((positions s).filter (occursAt n s))
-    if l = -1 then some (-1) else if l = i then some i else none
-  else none
+  if i < 0 then none
+  else if n = [] then (if i ≤ s.length then some i else none)
+  else some (lastOr ((positions s).filter fun p => decide ((p : Int) ≤ i) && occursAt n s p))
 
 /-- The character at position p is one of `cs`. -/
 def charIn (s cs : List Char) (p : Nat) : Bool := s[p]?.any cs.contains
 
-/-- `findChar(S, C, I)`: −1 if C is empty; else the first position p ≥ I whose character is one of
-C's, −1 if none, and none unless I is a position of S (STRING-COMMON's equations: the least `findString` of
-C's characters). -/
+/-- `findChar(S, C, I)` gives −1 for empty C. For nonempty C it takes the first match among
+the single-character searches (domains.md 1891-1892), giving −1 past the end and silence at a negative index. -/
 def findChar (s cs : List Char) (i : Int) : Option Int :=
   if cs.isEmpty then some (-1)
   else if isPos s i then some (firstOr ((List.range s.length).filter fun p => decide (i ≤ p) && charIn s cs p))
-  else none
+  else if i < 0 then none else some (-1)
 
 /-- `rfindChar(S, C, I)`: its two equations (domains.md 1893-1894) over `rfind`: −1 at the empty C;
 at C = c :: t the greater of `rfindString(S, c, I)` and `rfindChar(S, t, I)`, where both have a
-value. So −1 where no character of C occurs in S, I where the one character of C that occurs is the
-one at I and occurs at no later position, none elsewhere (and at an I that is no position of S, C
-not empty). -/
+value. This gives the last match of any character at or before I. -/
 def rfindChar (s : List Char) : List Char → Int → Option Int
   | [], _ => some (-1)
   | c :: t, i => (rfind s [c] i).bind fun a => (rfindChar s t i).map fun b => max a b
@@ -100,9 +92,14 @@ def replaceN (n r : List Char) : Nat → List Char → List Char
     | some p => s.take p ++ r ++ replaceN n r k (s.drop (p + n.length))
     | none => s
 
-/-- `replace(S, N, R, K)`: the first K occurrences replaced; none for K < 0. -/
+/-- `replace-empty-needle` inserts R before the first K characters when 0 ≤ K ≤ length S.
+Beyond the length the value at an empty needle is silent. Nonempty needles use equation 1911. -/
 def replace (s n r : List Char) (k : Int) : Option (List Char) :=
-  if 0 ≤ k then some (replaceN n r k.toNat s) else none
+  if 0 ≤ k then
+    if n = [] then
+      if (s.length : Int) < k then none else some ((s.take k.toNat).flatMap (fun ch => r ++ [ch]) ++ s.drop k.toNat)
+    else some (replaceN n r k.toNat s)
+  else none
 
 /-- The occurrences of `n` in `s` counted left to right, the search going on behind each one (none
 overlapping), at most `fuel` of them. -/
@@ -192,10 +189,14 @@ theorem substr_mem {s r : List Char} {a b : Int} {ch : Char} (h : substr s a b =
 
 theorem substrString_mem {s r : List Char} {a b : Int} {ch : Char} (h : substrString s a b = some r)
     (hc : ch ∈ r) : ch ∈ s := by
-  unfold substrString at h
-  split at h
-  · cases h
-  · exact substr_mem h hc
+  cases h
+  exact List.mem_of_mem_drop (List.mem_of_mem_take hc)
+
+/-- A substring within bounds consists of the indicated characters, including at equal indices. -/
+theorem substrString_of_bounds {s : List Char} {a b : Int} (h : 0 ≤ a ∧ a ≤ b ∧ b ≤ s.length) :
+    substrString s a b = some ((s.drop a.toNat).take (b - a).toNat) := by
+  have hlen : b.toNat - a.toNat = (b - a).toNat := by omega
+  simp [substrString, hlen]
 
 theorem take_drop_mem {s r : List Char} {p q : Nat} {ch : Char} (hc : ch ∈ s.take p ++ r ++ s.drop q) :
     ch ∈ s ∨ ch ∈ r := by
@@ -227,7 +228,18 @@ theorem replace_mem {s n r x : List Char} {k : Int} {ch : Char} (h : replace s n
     ch ∈ s ∨ ch ∈ r := by
   unfold replace at h
   split at h
-  · cases h; exact replaceN_mem n r _ s hc
+  · split at h
+    · split at h
+      · cases h
+      · cases h
+        rcases List.mem_append.mp hc with hpre | htail
+        · obtain ⟨c, hin, hr⟩ := List.mem_flatMap.mp hpre
+          rcases List.mem_append.mp hr with hr | hc
+          · exact Or.inr hr
+          · have he := List.mem_singleton.mp hc
+            exact Or.inl (he.symm ▸ List.mem_of_mem_take hin)
+        · exact Or.inl (List.mem_of_mem_drop htail)
+    · cases h; exact replaceN_mem n r _ s hc
   · cases h
 
 theorem replaceAll_mem {s n r x : List Char} {ch : Char} (h : replaceAll s n r = some x) (hc : ch ∈ x) :

@@ -18,19 +18,20 @@
   throw an exception"). The conversion domain sentences and their no-value readings are tested in
   `test/SilentPoints.lean` (`bots_entailed`).
 
-  The ten everywhere-valued rows (none is a key of `silentTable`, `plain_no_key`; each has a
+  The eleven everywhere-valued rows (none is a key of `silentTable`, `plain_no_key`; each has a
   value at every argument list of its sorts under every interpretation, `plain_covered`):
 
   | row | prose |
   |---|---|
   | `STRING.concat` | DOM 1721 "concatenate two strings"; `total` 1725 |
+  | `STRING.substr` | DOM 1751-1758, characters in `[start..end)` (`substr_at`) |
   | `STRING.length` | DOM 1730 "the length of a string"; `total` 1733 |
   | `STRING.eq`, `STRING.ne` | DOM 1860 "equal or unequal"; `total` 1865, 1866; equation 1867 |
   | `STRING.lt`, `le`, `gt`, `ge` | DOM 1860-1862 "the natural lexicographic ordering of strings"; `total` 1869-1872; equations 1887-1889 |
   | `STRING.int2string` | DOM 1820-1823; `total` 1835 |
   | `STRING.replaceFirst` | DOM 1842-1845; `total` 1854; equations 1901-1905 |
 
-  The thirteen rows below have points where `hook` gives no value. For ten of them every such
+  The twelve rows below have points where `hook` gives no value. For nine of them every such
   point is silent (`keys_silent`). The three conversions have no silent points
   (`string2Int_no_key`, `string2Base_no_key`, `base2String_no_key`).
 
@@ -38,13 +39,12 @@
   |---|---|---|
   | `STRING.ord` | DOM 1738-1739 "a string containing a single code point"; 1743, no `total` | a string of no or of several code points |
   | `STRING.chr` | DOM 1738-1739, code points 0 … 0x10ffff (1702-1703); 1742, no `total` | I < 0, I > 0x10FFFF, and 0xD800 ≤ I ≤ 0xDFFF (finding 2) |
-  | `STRING.substr` | DOM 1751-1755; `total` 1758 | start < 0, end < start, end > length, and 0 < start = end < length (finding 1) |
-  | `STRING.find`, `STRING.rfind` | DOM 1763-1765; 1768, 1769, no `total` | index < 0, index > length (finding 3); for `rfindString` also, at an index of the string, a needle that occurs with its last occurrence not at the index (finding 5) |
-  | `STRING.findChar`, `STRING.rfindChar` | DOM 1774-1776; equations 1891-1894; 1779, 1780, no `total` | the same, where the search string is not empty (1892, 1894 give -1 at the empty one); `rfindChar` through 1893 over `rfindString` (`rfindChar_cons`) |
+  | `STRING.find`, `STRING.rfind` | DOM 1763-1765; 1768, 1769, no `total` | index < 0; for reverse search with an empty needle, also index > length |
+  | `STRING.findChar`, `STRING.rfindChar` | DOM 1774-1776; equations 1891-1894; 1779, 1780, no `total` | index < 0 with a nonempty search string (1892, 1894 give -1 at the empty one); `rfindChar` through 1893 over `rfindString` (`rfindChar_cons`) |
   | `STRING.string2int` | DOM 1820-1822 "a nonempty sequence of digits optionally prefixed by a sign"; 1834, no `total` | a string off that syntax |
   | `STRING.string2base` | DOM 1825-1829 radix 2 … 36 and its digits; 1837, no `total` | radix < 2, radix > 36, a string off the radix's syntax |
   | `STRING.base2string` | DOM 1825-1829 radix 2 … 36; 1836, no `total` | radix < 2 or radix > 36 |
-  | `STRING.replace` | DOM 1845; 1908-1910 "undefined when Count < 0. This allows different backends to implement their own behavior"; 1853, no `total` | count < 0 |
+  | `STRING.replace` | DOM 1845; 1908-1910 "undefined when Count < 0. This allows different backends to implement their own behavior"; 1853, no `total` | count < 0, or an empty needle at count > length |
   | `STRING.countAllOccurrences` | DOM 1848-1849 "count the number of times a string occurs within another string"; equations 1896-1899; `total` 1855 | the empty needle (finding 4) |
   | `STRING.replaceAll` | DOM 1847 "`replaceAll` replaces every occurrence"; equation 1917; `total` 1852 | the empty needle (finding 4) |
 
@@ -56,7 +56,7 @@
     `ne_at`, `le_at`, `gt_at`, `ge_at`); `replaceFirst` against its equation 1901-1902 (`rule1901`).
   - **(2)** `pts`: one point of each part of each region; Γ over all interpretations entails neither
     ⊥ nor a value there (`pts_undetermined`).
-  - **(3)** `keys_silent`, `string2Int_no_key`, `string2Base_no_key` and `base2String_no_key` with the thirteen `*_none`
+  - **(3)** `keys_silent`, `string2Int_no_key`, `string2Base_no_key` and `base2String_no_key` with the twelve `*_none`
     theorems; `plain_no_key`, `plain_covered`.
     `String2Bool` (DOM 1792-1794), a key of `silentTable` that no registry hook names (the row
     `symbol:STRING-COMMON:…String2Bool…`, not among `rows`): `string2Bool_silent` with
@@ -68,19 +68,9 @@
 
   Findings (prose against `hook` and `silentTable`), none of which makes a statement here
   unprovable:
-  1. `substrString`, two readings. DOM 1753-1755: "this function is only defined on valid indices
-     (i.e., it is defined when `startIndex < endIndex` and `endIndex` is less than or equal to the
-     string length)", and DOM 1758 declares it `total`. (A) "only defined on" states that there is no
-     value off the valid indices: Γ would state ⊥ there under every interpretation. (B) `total`
-     states that a value exists, and the prose names none: unstated. `silentTable` takes (B)
-     (`pts_undetermined` at four points; `totalSilentKeys`, test/SilentTotal.lean). Under (A) the
-     `total` of 1758 is contradicted at `substrString("abc", 2, 1)`. Apart from the two readings, the
-     sentence's condition `startIndex < endIndex` excludes every empty range and says nothing of
-     `startIndex ≥ 0`, while `hook` gives `""` at an empty range at 0 and at the length
-     (`empty_range`): the equations 1901-1902 apply `substrString(Source, 0, 0)` and
-     `substrString(Source, length, length)` (`rule1901` at `("ab", "a", "x")` and
-     `("ab", "b", "x")`), and `replaceFirst` is `total` (1854) with "replaces exactly one
-     occurrence" (1844-1845), which needs `""` there.
+  1. `substrString` (DOM 1751-1758) returns the characters at existing indices in [start, end).
+     Rows `substr-start-after-end` and `substr-empty-range-inside` give the empty string for end ≤ start.
+     Rows `substr-negative-start` and `substr-end-past-length` clip the interval to the string.
   2. Code points. DOM 1700-1703 gives code points 0x0000 … 0x10ffff, the surrogates 0xD800 … 0xDFFF
      among them; a String of the carrier holds none (`KStr.chr`, `chr_none`), so `chrChar(55296)` is
      silent where the prose describes a string (test/SilentPoints.lean `ord_not_surrogate`). DOM
@@ -88,12 +78,9 @@
      code points beyond the initial 256 code points …"; `hook` gives values there and no predicate
      of `silentTable` reads a code point (`beyond_latin1`): Γ states `ordChar("Ā") = 256` and
      `lengthString` of one code point above 0xFFFF as 1 under every interpretation.
-  3. `findString`, `rfindString`, `findChar`, `rfindChar` at an index above the length, two readings.
-     DOM 1763-1765: "starting at a certain `index` … Returns `-1` if the substring is not found".
-     (A) no occurrence starts at or after such an index, so the value is the stated -1. (B) the
-     index is no position of the string, which the sentence does not describe: unstated.
-     `silentTable` takes (B) (`pts_undetermined` at index 4 of `"abc"`). A negative index is
-     unstated in both.
+  3. Forward searches past the source give −1. Reverse search for a nonempty needle
+     covers the whole source there. A negative index is silent, except that an empty
+     character set gives −1.
   4. `countAllOccurrences` and `replaceAll` at the empty needle. DOM 1898-1899 at the empty needle
      reads `c = 1 +Int c` (`findString(S, "", 0)` is 0, and the rest after the occurrence is S), and
      1855 declares the symbol `total`: with Int the integers no value meets both. The prose (1848-1849)
@@ -102,13 +89,8 @@
      where a value exists (`total`) and none is given: unstated (`pts_undetermined` at `("a", "")`).
      Under the letter of the text no interpretation is admitted at all. `replaceAll` follows the
      count through 1917.
-  5. `rfindString`, `rfindChar`: the direction of "the last occurrence, starting at a certain
-     `index`" (DOM 1763-1765, 1774-1776), two readings (kk:t245-rfind-direction): the last
-     occurrence at or before the index, or the last at or after it. At an index of the string the
-     two agree where the needle occurs nowhere (-1) and where its last occurrence is at the index
-     (the index), and differ elsewhere: `rfindString("abc", "b", 3)` is 1 or -1. `hook` states the
-     common part only (`KStr.rfind`), and `rfindChar` is its equations over it (1893-1894):
-     `rfindChar("abc", "ab", 2)` is 1 or -1, unstated (`pts_undetermined`).
+  5. Reverse search takes the last occurrence starting at or before the given index.
+     At an empty needle the answer is the index through the length, and silent beyond it.
   Readings, marked: a position is 0 … length (the empty string occurs at the length); the length and
   the positions count code points (the points of `vals` are below 128);
   `String2Base` takes a sign as `String2Int` does (DOM 1825 "You can also convert … in a particular
@@ -225,51 +207,28 @@ theorem chr_none (i : Int) : hook stringChr [int i] = some none ↔
   · rename_i h; exact ⟨fun h' => (nomatch h'), fun h' => by omega⟩
   · rename_i h; exact ⟨fun _ => by omega, fun _ => rfl⟩
 
-theorem substr_none (t : String) (a b : Int) : hook stringSubstr [sv t, int a, int b] = some none ↔
-    (a < 0 ∨ b < a ∨ (t.toList.length : Int) < b ∨ (0 < a ∧ a = b ∧ b < t.toList.length)) := by
-  rw [hook_at (h := fun vs => match vs with
-     | [a, i, j] => (asStr a).bind fun x => (asInt i).bind fun i => (asInt j).bind fun j => (KStr.substrString x i j).map strV
-     | _ => none) rfl]
-  simp only [asStr_sv, asInt_int, Option.bind_some, Option.some.injEq, Option.map_eq_none_iff, KStr.substrString,
-    KStr.substr]
-  split
-  · rename_i h1; exact ⟨fun _ => Or.inr (Or.inr (Or.inr h1)), fun _ => rfl⟩
-  · rename_i h1
-    split
-    · rename_i h2; exact ⟨fun h' => (nomatch h'), fun h' => by omega⟩
-    · rename_i h2; exact ⟨fun _ => by omega, fun _ => rfl⟩
+/-- The hook returns exactly the characters whose indices lie in [a, b), for all integer endpoints. -/
+theorem substr_at (t : String) (a b : Int) :
+    hook stringSubstr [sv t, int a, int b] =
+      some (some (strV ((t.toList.drop a.toNat).take (b.toNat - a.toNat)))) := rfl
 
 theorem find_none (t n : String) (i : Int) : hook stringFind [sv t, sv n, int i] = some none ↔
-    (i < 0 ∨ (t.toList.length : Int) < i) := by
+    i < 0 := by
   rw [hook_at (h := fun vs => match vs with
      | [a, b, i] => (asStr a).bind fun x => (asStr b).bind fun y => (asInt i).bind fun i => (KStr.find x y i).map int
      | _ => none) rfl]
   simp only [asStr_sv, asInt_int, Option.bind_some, Option.some.injEq, Option.map_eq_none_iff, KStr.find, KStr.isPos]
-  by_cases h : 0 ≤ i ∧ i ≤ t.toList.length
-  · simp [h]; all_goals omega
-  · simp [h]; all_goals omega
+  by_cases hp : 0 ≤ i ∧ i ≤ t.toList.length <;> by_cases hn : i < 0 <;> simp [hp, hn] <;> omega
 
-/-- `rfindString`: no value off the positions of the string, and at a position where the needle
-occurs and its last occurrence is not at the index (finding 5). -/
 theorem rfind_none (t n : String) (i : Int) : hook stringRfind [sv t, sv n, int i] = some none ↔
-    (i < 0 ∨ (t.toList.length : Int) < i ∨
-      (KStr.lastOr ((KStr.positions t.toList).filter (KStr.occursAt n.toList t.toList)) ≠ -1 ∧
-        KStr.lastOr ((KStr.positions t.toList).filter (KStr.occursAt n.toList t.toList)) ≠ i)) := by
-  rw [hook_at (h := fun vs => match vs with
-     | [a, b, i] => (asStr a).bind fun x => (asStr b).bind fun y => (asInt i).bind fun i => (KStr.rfind x y i).map int
-     | _ => none) rfl]
-  simp only [asStr_sv, asInt_int, Option.bind_some, Option.some.injEq, Option.map_eq_none_iff, KStr.rfind, KStr.isPos]
-  generalize KStr.lastOr ((KStr.positions t.toList).filter (KStr.occursAt n.toList t.toList)) = l
-  by_cases h : 0 ≤ i ∧ i ≤ t.toList.length
-  · by_cases h1 : l = -1
-    · simp [h, h1] <;> omega
-    · by_cases h2 : l = i
-      · subst h2; simp [h, h1] <;> omega
-      · simp [h, h1, h2] <;> omega
-  · simp [h] <;> omega
+    i < 0 ∨ (n.toList = [] ∧ (t.toList.length : Int) < i) := by
+  change some ((KStr.rfind t.toList n.toList i).map int) = some none ↔ _
+  simp only [Option.some.injEq, Option.map_eq_none_iff]
+  by_cases hi : i < 0 <;> by_cases hn : n.toList = [] <;>
+    by_cases he : i ≤ (t.toList.length : Int) <;> simp [KStr.rfind, hi, hn, he] <;> omega
 
 theorem findChar_none (t n : String) (i : Int) : hook stringFindChar [sv t, sv n, int i] = some none ↔
-    (n.toList ≠ [] ∧ (i < 0 ∨ (t.toList.length : Int) < i)) := by
+    (n.toList ≠ [] ∧ i < 0) := by
   rw [hook_at (h := fun vs => match vs with
      | [a, b, i] => (asStr a).bind fun x => (asStr b).bind fun y => (asInt i).bind fun i =>
          (KStr.findChar x y i).map int
@@ -277,9 +236,7 @@ theorem findChar_none (t n : String) (i : Int) : hook stringFindChar [sv t, sv n
   simp only [asStr_sv, asInt_int, Option.bind_some, Option.some.injEq, Option.map_eq_none_iff, KStr.findChar, KStr.isPos]
   by_cases h0 : n.toList = []
   · simp [h0]
-  · by_cases h : 0 ≤ i ∧ i ≤ t.toList.length
-    · simp [h0, h]; all_goals omega
-    · simp [h0, h]; all_goals omega
+  · by_cases hp : 0 ≤ i ∧ i ≤ t.toList.length <;> by_cases hn : i < 0 <;> simp [h0, hp, hn] <;> omega
 
 /-- `rfindChar`: no value exactly where `KStr.rfindChar`, 1893-1894 over `KStr.rfind`, has none
 (`rfindChar_nil`, `rfindChar_cons`). -/
@@ -317,15 +274,15 @@ theorem replaceAll_none (t n r : String) :
   by_cases h : n.toList = [] <;> simp [h]
 
 theorem replace_none (t n r : String) (k : Int) :
-    hook stringReplace [sv t, sv n, sv r, int k] = some none ↔ k < 0 := by
+    hook stringReplace [sv t, sv n, sv r, int k] = some none ↔
+    k < 0 ∨ (n.toList = [] ∧ (t.toList.length : Int) < k) := by
   rw [hook_at (h := fun vs => match vs with
      | [a, b, r, k] => (asStr a).bind fun x => (asStr b).bind fun y => (asStr r).bind fun z => (asInt k).bind fun k =>
          (KStr.replace x y z k).map strV
      | _ => none) rfl]
   simp only [asStr_sv, asInt_int, Option.bind_some, Option.some.injEq, Option.map_eq_none_iff, KStr.replace]
-  by_cases h : 0 ≤ k
-  · simp [h]
-  · simp [h]; omega
+  by_cases h : 0 ≤ k <;> by_cases hn : n.toList = [] <;>
+    by_cases he : (t.toList.length : Int) < k <;> simp [h, hn, he] <;> omega
 
 /-! INT's syntax in a radix -/
 
@@ -460,14 +417,14 @@ def rows : List (Sym × String) :=
    (stringGt, "STRING.gt"), (stringGe, "STRING.ge"),
    (stringCountAll, "STRING.countAllOccurrences"), (stringReplaceAll, "STRING.replaceAll")]
 
-/-- The ten everywhere-valued rows. -/
+/-- The eleven everywhere-valued rows. -/
 def plain : List Sym :=
-  [stringConcat, stringLength, int2String, stringReplaceFirst, stringEq, stringNe, stringLt, stringLe,
+  [stringConcat, stringLength, stringSubstr, int2String, stringReplaceFirst, stringEq, stringNe, stringLt, stringLe,
    stringGt, stringGe]
 
-/-- The ten rows with a silent point. -/
+/-- The nine rows with a silent point. -/
 def keys : List Sym :=
-  [stringChr, stringOrd, stringSubstr, stringFind, stringRfind, stringFindChar, stringRfindChar,
+  [stringChr, stringOrd, stringFind, stringRfind, stringFindChar, stringRfindChar,
    stringReplace, stringCountAll, stringReplaceAll]
 
 /-- The STRING hooks partition into the everywhere-valued rows, the partial conversions and the silent keys. -/
@@ -481,7 +438,7 @@ theorem rows_registry :
 
 /-! ## Statement 3 -/
 
-/-- **None of the ten plain rows is a key of `silentTable`**, and none is among `partialHooks`. -/
+/-- **None of the eleven plain rows is a key of `silentTable`**, and none is among `partialHooks`. -/
 theorem plain_no_key : plain.all (fun f => !silentKey f && !partialHooks.contains f &&
     decide (sig f ∈ hookSigs) && (sig f).name == f) = true := by
   decide +kernel
@@ -502,7 +459,7 @@ theorem plain_covered (c : Semantics) (H : HookParams) (hs : (c.withHooks H).sha
 theorem keys_silent : ∀ f ∈ keys, ∀ vs : List GroundTerm, silent f vs = true := by
   intro f hf vs
   simp only [keys, List.mem_cons, List.not_mem_nil, or_false] at hf
-  rcases hf with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
+  rcases hf with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
 
 /-- String2Int has no value off INT's syntax (kk:t466-string-int-conversions-off-syntax (5)) and admits no fallback. -/
 theorem string2Int_no_key : silentKey string2Int = false := by decide +kernel
@@ -625,8 +582,7 @@ structure Pt where
 - `chrChar`, `ordChar` (1738-1739): the character `a` is code point 97 (0x61).
 - `substrString` (1751-1752): of `"hello"`, the range `[1..3)` holds the characters at 1 and 2, `el`.
 - `findString` (1763-1765): in `"abcb"` from 0 the first `b` is at 1; `"x"` is not found in `"abc"`,
-  -1. `rfindString`: in `"abcb"` the last `b` is at 3, and the index is 3 (both readings of the
-  direction, finding 5).
+  -1. `rfindString`: in `"abcb"` the last `b` is at 3, and the index is 3.
 - `findChar` (1774-1775): in `"abc"` from 0, of the characters `c` and `b` the first to occur is `b`,
   at 1; at the empty search string -1 (1892). `rfindChar` (1893): in `"abc"` at 2, `c` occurs last at
   2 and `x` nowhere, so the greater of 2 and -1, 2; -1 at the empty search string (1894).
@@ -653,8 +609,13 @@ def vals : List Pt :=
    ⟨stringLength, [s "abc"], int 3⟩,
    ⟨stringChr, [int 97], s "a"⟩, ⟨stringOrd, [s "a"], int 97⟩,
    ⟨stringSubstr, [s "hello", int 1, int 3], s "el"⟩,
+   ⟨stringSubstr, [s "abc", int (-1), int 2], s "ab"⟩, ⟨stringSubstr, [s "abc", int 0, int 4], s "abc"⟩,
+   ⟨stringSubstr, [s "abc", int 2, int 1], s ""⟩, ⟨stringSubstr, [s "abc", int 1, int 1], s ""⟩,
+   ⟨stringFind, [s "abc", s "b", int 4], int (-1)⟩, ⟨stringFindChar, [s "abc", s "b", int 4], int (-1)⟩,
    ⟨stringFind, [s "abcb", s "b", int 0], int 1⟩, ⟨stringFind, [s "abc", s "x", int 0], int (-1)⟩,
-   ⟨stringRfind, [s "abcb", s "b", int 3], int 3⟩,
+   ⟨stringRfind, [s "abcb", s "b", int 3], int 3⟩, ⟨stringRfind, [s "abab", s "ab", int 3], int 2⟩,
+   ⟨stringRfind, [s "abc", s "b", int 4], int 1⟩, ⟨stringRfindChar, [s "abc", s "ab", int 2], int 1⟩,
+   ⟨stringReplace, [s "ab", s "", s "x", int 2], s "xaxb"⟩,
    ⟨stringFindChar, [s "abc", s "cb", int 0], int 1⟩, ⟨stringFindChar, [s "abc", s "", int 0], int (-1)⟩,
    ⟨stringRfindChar, [s "abc", s "cx", int 2], int 2⟩, ⟨stringRfindChar, [s "abc", s "", int 2], int (-1)⟩,
    ⟨string2Int, [s "-12"], int (-12)⟩,
@@ -751,24 +712,18 @@ theorem beyond_latin1 : ∀ p ∈ beyond, ∀ H : HookParams,
 /-! ## Statement 2: a point of each part of each unstated region -/
 
 /-- `ordChar` at no and at two code points; `chrChar` below 0, above 0x10FFFF and at a surrogate;
-`substrString("abc", …)` at start < 0, end < start, end > length and an empty range strictly inside;
-the four searches in `"abc"` at index -1 and at index 4; `rfindString("abc", "b", 3)`,
-`rfindString("abab", "ab", 3)` and `rfindChar("abc", "ab", 2)`, where the two readings of the
-direction part (finding 5);
-`replace` at count -1; `countAllOccurrences` and `replaceAll` at the empty needle. The
+the four searches at index -1 and reverse search at an empty needle past the length;
+`replace` at count -1 and at an excess count on the empty needle; `countAllOccurrences` and `replaceAll` at the empty needle. The
 value `v` has the result sort. -/
 def pts : List Pt :=
   [⟨stringOrd, [s ""], int 0⟩, ⟨stringOrd, [s "ab"], int 0⟩,
    ⟨stringChr, [int (-1)], s ""⟩, ⟨stringChr, [int 0x110000], s ""⟩, ⟨stringChr, [int 55296], s ""⟩,
-   ⟨stringSubstr, [s "abc", int (-1), int 2], s ""⟩, ⟨stringSubstr, [s "abc", int 2, int 1], s ""⟩,
-   ⟨stringSubstr, [s "abc", int 0, int 4], s ""⟩, ⟨stringSubstr, [s "abc", int 1, int 1], s ""⟩,
-   ⟨stringFind, [s "abc", s "b", int (-1)], int 0⟩, ⟨stringFind, [s "abc", s "b", int 4], int 0⟩,
-   ⟨stringRfind, [s "abc", s "b", int (-1)], int 0⟩, ⟨stringRfind, [s "abc", s "b", int 4], int 0⟩,
-   ⟨stringRfind, [s "abc", s "b", int 3], int 0⟩, ⟨stringRfind, [s "abab", s "ab", int 3], int 0⟩,
-   ⟨stringFindChar, [s "abc", s "b", int (-1)], int 0⟩, ⟨stringFindChar, [s "abc", s "b", int 4], int 0⟩,
-   ⟨stringRfindChar, [s "abc", s "b", int (-1)], int 0⟩, ⟨stringRfindChar, [s "abc", s "b", int 4], int 0⟩,
-   ⟨stringRfindChar, [s "abc", s "ab", int 2], int 0⟩,
+   ⟨stringFind, [s "abc", s "b", int (-1)], int 0⟩,
+   ⟨stringRfind, [s "abc", s "b", int (-1)], int 0⟩, ⟨stringRfind, [s "abc", s "", int 4], int 0⟩,
+   ⟨stringFindChar, [s "abc", s "b", int (-1)], int 0⟩,
+   ⟨stringRfindChar, [s "abc", s "b", int (-1)], int 0⟩,
    ⟨stringReplace, [s "a", s "a", s "b", int (-1)], s ""⟩,
+   ⟨stringReplace, [s "a", s "", s "b", int 2], s ""⟩,
    ⟨stringCountAll, [s "a", s ""], int 0⟩, ⟨stringReplaceAll, [s "a", s "", s "b"], s ""⟩]
 
 /-- Every key has a point, and every point is of a key. -/
@@ -799,7 +754,7 @@ theorem pts_undetermined : ∀ p ∈ pts,
 #print axioms keys_silent
 #print axioms ord_none
 #print axioms chr_none
-#print axioms substr_none
+#print axioms substr_at
 #print axioms countAll_none
 #print axioms replaceAll_none
 #print axioms find_none
