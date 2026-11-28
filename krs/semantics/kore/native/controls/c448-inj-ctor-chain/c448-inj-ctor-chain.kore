@@ -1,0 +1,17 @@
+[]
+module C448-INJ-CTOR-CHAIN
+  sort SortA{} []
+  sort SortB{} []
+  sort SortM{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lbla{}() : SortA{} []
+  symbol Lblc{}() : SortM{} []
+  // each constant denotes exactly one element
+  axiom{R} \exists{R} (Val:SortA{}, \equals{SortA{}, R} (Val:SortA{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortM{}, \equals{SortM{}, R} (Val:SortM{}, Lblc{}())) []
+  // the subsort pairs A < B and B < M; A < M is in the closure only
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, inj{SortA{}, SortB{}} (From:SortA{}))) [subsort{SortA{}, SortB{}}()]
+  axiom{R} \exists{R} (Val:SortM{}, \equals{SortM{}, R} (Val:SortM{}, inj{SortB{}, SortM{}} (From:SortB{}))) [subsort{SortB{}, SortM{}}()]
+  // r: inj{A,M}(a) => c at SortM{}
+  axiom{} \rewrites{SortM{}} (inj{SortA{}, SortM{}} (Lbla{}()), Lblc{}()) []
+endmodule []

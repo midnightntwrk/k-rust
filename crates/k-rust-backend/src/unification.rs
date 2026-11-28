@@ -29,9 +29,11 @@
 //! symbol have equal arguments on every instance: two fixed roots of one symbol (a free
 //! constructor, by the constructor readings kk:t396 constructors-for-sort and kk:t400 one-value,
 //! or an equation head whose two applications are both instance-normal). A function declared
-//! `injective{}()` is not decomposed: the attribute states one value per application (the
-//! decided unique-output reading of kk:t493), and that equal values have equal arguments is the
-//! alternative injectivity-axiom reading, which krust does not take. An equation head's equations
+//! `injective{}()` is not decomposed: at a function written without `anywhere{}()` the row
+//! kk:t493 does not reach the attribute and krust reads nothing from it; beside `anywhere{}()`
+//! the row's decided unique-output states one value per application; and that equal values
+//! have equal arguments is the alternative injectivity-axiom reading, which krust does not
+//! take. An equation head's equations
 //! may identify applications with different arguments (`wrap(s(z)) = wrap(z)` makes
 //! `wrap(s(X)) = wrap(z)` true for `X = z`), so decomposing such a pair could turn a
 //! satisfiable equation into a false clash; it stays a residual equation instead. The
@@ -161,9 +163,10 @@ pub enum UnificationFailure {
 /// pair is replaced by its argument pairs when its head is a free constructor (kk:t396
 /// constructors-for-sort, kk:t400 one-value) or an equation head whose two applications are
 /// normal on every instance (derived from the definition's equations). The `injective`
-/// attribute is never read: under the decided unique-output reading (kk:t493) it states one
-/// value per application, so two applications of a function declared `injective` keep their
-/// equation. Sort injections are also decomposed (injection injectivity,
+/// attribute is never read: at a function written without `anywhere` the row kk:t493 does not
+/// reach it and krust reads nothing from it, and beside `anywhere` the row's unique-output
+/// states one value per application, so two applications of a function declared `injective`
+/// keep their equation. Sort injections are also decomposed (injection injectivity,
 /// `docs/compatibility.md`). Only distinct free-constructor, domain-value
 /// and injection roots clash; other equations are retained as constraints. AC collections are
 /// returned as unsupported so their dedicated multi-solution solvers can run.
@@ -523,8 +526,9 @@ enum Decomposition<'t> {
 /// arguments are by the constructor readings krust takes (kk:t396 constructors-for-sort,
 /// kk:t400 one-value); an instance-normal equation head's by its normal forms. A function
 /// application, declared `injective{}()` or not, is no fixed root, so it keeps its equation
-/// (kk:t493 unique-output). A collection is left to the collection solvers, and every other
-/// pair, among them a macro or alias root, keeps its equation.
+/// (krust reads no injectivity from the attribute, kk:t493). A collection is left to the
+/// collection solvers, and every other pair, among them a macro or alias root, keeps its
+/// equation.
 #[must_use]
 #[deny(clippy::wildcard_enum_match_arm)]
 fn unification_root_policy<'t>(left: Head<'t>, right: Head<'t>) -> UnifierStep<'t> {
@@ -560,12 +564,15 @@ fn unification_root_policy<'t>(left: Head<'t>, right: Head<'t>) -> UnifierStep<'
             Head::Open(_) | Head::Residual => UnifierStep::Keep,
         },
         // A function application keeps its equation against every root, its own symbol's
-        // included: a declared `injective{}()` states one value per application (the decided
-        // unique-output reading of kk:t493), not that equal values have equal arguments, so
+        // included: krust reads no injectivity from a declared `injective{}()`, so
         // `f(a) = f(b)` is no `a = b`, and `f(a)` against `f(b, c)` is no ill-formed pair either.
-        // This is the registry row `injective-attribute-meaning` (kcore/open-points.toml, entry
-        // kk:t493-injective-attribute-alone, default `unique-output`). One value per application
-        // says nothing of the values at two distinct arguments, so `state("l") = state("x")` with
+        // The registry row `injective-attribute-meaning` (kcore/open-points.toml, entry
+        // kk:t493-injective-attribute-alone, default `unique-output`) does not reach the
+        // attribute at a function written without `anywhere{}()` (its scope, ruling a8
+        // 2026-11-28), and krust reads nothing from it there; beside `anywhere{}()` the row's
+        // default states one value per application, not that equal values have equal
+        // arguments. Neither says anything of the values at two distinct arguments, so
+        // `state("l") = state("x")` with
         // `"l"` and `"x"` distinct has models: those where `state` takes one value at both. The
         // equation is then neither refuted nor decomposed, and a rule whose left side is
         // `state("l")` applies to `state("x")` under it as a path condition, which is exact
@@ -795,9 +802,10 @@ mod tests {
     }
 
     /// `injective{}()` alone on a declared function licenses no decomposition and no clash: the
-    /// decided reading of the registry row `injective-attribute-meaning` (kk:t493,
-    /// unique-output) states exactly one value per application, and `f(a) = f(b)` implies
-    /// `a = b` only under the alternative injectivity-axiom reading, which krust does not take.
+    /// registry row `injective-attribute-meaning` (kk:t493) does not reach the attribute at a
+    /// function written without `anywhere{}()` (ruling a8, 2026-11-28), and krust reads nothing
+    /// from it there; `f(a) = f(b)` implies `a = b` only if the attribute is read as
+    /// injectivity, which krust does nowhere.
     /// Cause: `f` (`function`, `total`, `injective`) keeps every equation exactly as `g`, the same
     /// declaration without `injective`, does; `f(a) = f(b)` over two distinct constructors is
     /// neither decomposed nor refuted. Contrast: a free constructor `c` (kk:t396
@@ -1225,8 +1233,9 @@ mod tests {
             ),
             UnificationResult::Bottom(UnificationFailure::ArgumentLengthsDiffer(left, right))
         );
-        // A function declared `injective` is never compared by its arguments (kk:t493
-        // unique-output), so the pair is not even read as ill-formed: it keeps its equation.
+        // A function declared `injective` is never compared by its arguments (krust reads no
+        // injectivity from the attribute, kk:t493), so the pair is not even read as ill-formed:
+        // it keeps its equation.
         let (left, right) = (
             injective_application(vec![var("X")]),
             injective_application(vec![var("Y"), var("Z")]),
@@ -1390,8 +1399,9 @@ mod tests {
                     && definition.instance_normal(right).is_some()
             }
             // Second departure: the base decomposed two applications of a function declared
-            // `injective`, which is the injectivity-axiom reading of kk:t493; under the decided
-            // unique-output reading the pair keeps its equation.
+            // `injective`, which reads the attribute as injectivity; krust reads no injectivity
+            // from it (kk:t493 does not reach a function without `anywhere`, and its
+            // unique-output beside `anywhere` states one value), so the pair keeps its equation.
             HeadRole::Function { .. } => false,
             HeadRole::Uninterpreted | HeadRole::Plain | HeadRole::Residual => false,
         };

@@ -193,7 +193,7 @@ type KorePattern = { tag: string; name?: string; sorts?: unknown[]; args?: KoreP
 // (SCHEMA 2.3 CONDNF) and the wait is now on the end normaliser; the message below is what --check
 // and the waiting list print, and changes when the wait is lifted.
 const CONDITIONED_END_WAITS =
-  "a conditioned finals end waits for the normal-form ruling (../SCHEMA.md 2.3, \"The patterns\")";
+  "a conditioned finals end waits on the end normaliser, e1's k-rust-kore op, until the binding gives it (../SCHEMA.md 2.3 CONDNF, \"Until the form is in the binding\")";
 
 // The rule that reads the control programs (the head of this file), and their directory.
 const CONTROLS_ARGUE_THEIR_END =

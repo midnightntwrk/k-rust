@@ -538,7 +538,7 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     row(
         "injective-attribute-meaning",
         "weaker",
-        "term.rs SymbolAttributes::head_role reads neither injectivity nor one value from injective{}(): attribute-only, weaker than the default unique-output, recorded by BackendDefinition::load_readings wherever an injective symbol has no exactly-one-value fact (open_point::INJECTIVE_ALONE_ATTRIBUTE_ONLY); no application is decomposed or refuted by its arguments on the attribute, and a match at a non-free head is one instance whose exactness a step withholds (MissingFact::Injectivity)",
+        "term.rs SymbolAttributes::head_role reads neither injectivity nor one value from injective{}(): in the row's scope (a symbol written without function{}() or with anywhere{}(), SymbolAttributes::injective_in_attribute_row_scope) attribute-only, weaker than the default unique-output, recorded by BackendDefinition::load_readings wherever such a symbol has no exactly-one-value fact (open_point::INJECTIVE_ALONE_ATTRIBUTE_ONLY); at a function{}() without anywhere{}(), which the row does not reach, krust reads nothing from the attribute and records nothing of the row; no application is decomposed or refuted by its arguments on the attribute, and a match at a non-free head is one instance whose exactness a step withholds (MissingFact::Injectivity)",
     ),
     row(
         "anywhere-production-value",

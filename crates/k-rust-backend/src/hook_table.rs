@@ -223,9 +223,10 @@ static UNIDENTIFIED: Resolution = Resolution::Unidentified;
 ///   (`confluence::certified_root`), by which apartness and structural distinctness separate two
 ///   applications with different arguments, which is sound only when they have different values.
 ///
-/// `injective` is not among them: the backend reads no law from it (the decided unique-output
-/// reading of kk:t493 states one value per application, which krust records as attribute-only
-/// and never uses to decompose), so a served symbol declaring it binds.
+/// `injective` is not among them: the backend reads no law from it (at a function without
+/// `anywhere` kk:t493 does not reach it and krust reads nothing from it; elsewhere the row's
+/// unique-output states one value per application, which krust records as attribute-only and
+/// never uses to decompose), so a served symbol declaring it binds.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum LawAttribute {
     Overload,
@@ -1874,8 +1875,9 @@ mod tests {
         }
     }
 
-    /// `injective` on a served symbol states no law the backend reads (kk:t493 unique-output,
-    /// recorded as attribute-only), so binding accepts it, served or not, aliased or not.
+    /// `injective` on a served symbol states no law the backend reads (krust reads nothing from
+    /// it at a function without `anywhere`, which kk:t493 does not reach), so binding accepts
+    /// it, served or not, aliased or not.
     #[test]
     fn binding_accepts_injective_on_a_served_symbol() {
         let overloads = OverloadGraph::default();

@@ -3988,7 +3988,7 @@ A store publishes a record by renaming a file over its path, which replaces the 
 A manifest or specification that is refused, a declared `krs` patterns package that cannot be compiled, and a query the command could not ask refuse the command (`refusal: {stage, detail}`, exit 2).
 Otherwise it exits 1 where a candidate's expectation is `does-not-hold`, else 3 where an outcome is `unknown` or an expectation `inconclusive`, else 0, each joined with what `--compare` could not ask (2) or did not decide (3).
 
-## Comparing implementations: `kink-flow compare FLOW.toml [--only NAME]... [--lock FILE [--locked]] [--cache DIR] [--explain [--mutations MUTATIONS]] [--output json|text|verdicts]`
+## Comparing implementations: `kink-flow compare FLOW.toml [--only NAME]... [--lock FILE [--locked]] [--jobs N] [--cache DIR] [--explain [--mutations MUTATIONS]] [--output json|text|verdicts]`
 
 A corpus states what its system does on each of its programs.
 Another implementation of the system (an emulator, a hardware model, a port) is compared with the definition over the same programs, inputs and `[stop]` by declaring it in `FLOW.toml`; a program added to the corpus is compared with no other edit.
@@ -4384,6 +4384,17 @@ An answer whose `refused` names an incomplete end with no `reason`, or a blank o
 A `different` a view waiver covers is 0, and a waiver whose verdict is `equal` (`lapsed`) is 1 whether or not its view is required ("Waived views").
 A check row's status is its own ("Checks between subjects"): a required check's `does-not-hold` is 1, its `inconclusive` has its reason's status (`too-few-answers` 0, `undecided` and `domain-undecided` 3, `compared-nothing` 2), a check reported only gives 0, `holds` and `waived` are 0, and a lapsed check waiver is 1 whether or not the check is required.
 The command exits with the join of its rows, of its check rows, of its lock ("Exit status"; `stale` 1, `undecided` 3, a lock that does not decode or cannot be written 2) and of its answer records (a record `--locked` finds missing 1, one that cannot be written or an unreadable file 2), 2 for a refusal: an implementation the front end cannot compare (`unsupported-front-end`: under kink-flow's own, which reads K terms, one that needs typed values ("Comparing implementations on a K flow"); run `krs kink compare`), a check whose implementations the front end cannot compare with each other (stage `check`, `unsupported-front-end`), a manifest with no `[[implementation]]` (`no-implementation`), an `--only` name it does not declare (`unknown-implementation`), a declaration the definition refutes (`declaration`), an unreadable `identity` file (`identity`), and a refused specification.
+
+### Runs at once: `--jobs N`
+
+`--jobs N`, a positive integer (default 1), lets up to N runs of the implementations be in flight at once; anything else is refused, naming the option.
+The caller chooses N, from the memory the runs need (an implementation that runs a reference toolchain may need gigabytes per run): compare never caps it or picks it.
+A run's answer is a function of its command, its directory, its request and its `time_ms`, so a run made before its row is judged gives the row what a run made at the row would: with N above one, compare first builds every request and queues each run that no committed record and no cached answer answers (such a request starts no process and takes no slot), then judges the rows in manifest order exactly as with N one, taking each queued run's answer in its turn.
+Of several requests under one answer key only the first is queued, since one run after another answers the later ones from the cache the first one's answer is written to.
+So the document, its `--output` renderings, the committed answer records, the answer cache and the lock are those N one gives, in the same order, but for each row's `wall_ms`, which is host time.
+Each run's clock (`time_ms`) starts when the run starts, not when it is queued, so no row is charged for the wait, and a `timeout`, a failure, `unavailable` and `clock_stopped` are each that row's own.
+What N changes is the host: the runs share its processors and memory, and run in the manifest's directory at the same time, so a run near its `time_ms` can time out at a larger N where it ended at a smaller one, as on any loaded host, and an implementation that writes files in that directory must not collide with another run of itself.
+The definition's own runs (the baselines, a program's start and a trace view's value run) are made one after another in the command, as with N one; only the implementations' runs are made at once.
 
 ### Explaining a difference: `--explain`
 
