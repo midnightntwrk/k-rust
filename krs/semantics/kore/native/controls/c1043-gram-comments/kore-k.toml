@@ -11,7 +11,7 @@
 #   function is to break the text into tokens (kk:t106-kore-comments, reason (1), quoting
 #   kore-syntax.md:9-15). So the line comment is whitespace and go => d in it is no sentence; the block
 #   comment, not nested, ends at the first "*/", so go => e inside it is no sentence and go => c after it
-#   is one (t106 (2): a comment is no sentence and part of none). Read as nested, the block comment would
+#   is one (t106 reason (2): a comment is no sentence and part of none). Read as nested, the block comment would
 #   be unclosed and the text would not parse.
 #   The run. The theory's one rewrite axiom go => c has no condition and applies at go
 #   (kk:t01-rule-applies), giving c, one element (kk:t02-step-successors); no point of

@@ -15,11 +15,12 @@
 #   M_S where [P] is the whole of M_T and empty otherwise (kk:t746-definedness-equality-membership (1)), so
 #   the \floor is M_S. X:T denotes one element at every valuation, so \ceil{T,S}(X:T) is M_S at every
 #   valuation (t746 (1)), and \forall{S}(X:T, P), the intersection over every element of M_T of [P]
-#   (t745 (2)), is M_S. The \and of the two is M_S and the left side denotes [go] (t745 (2), \and is
-#   intersection): (1) applies at go (kk:t01-rule-applies) and gives c1.
+#   (t745 (2)), is M_S. So the predicate, the \and of the two, holds at every valuation, and go with a
+#   predicate denotes [go] where the predicate holds and nothing where it does not (kk:t234-lhs-and-pred
+#   [ruling] (1)): (1) applies at go and gives c1.
 #   The left side of (2). [a] is one element, and M_T holds b apart from a (the no-confusion axiom), so [a]
-#   is not the whole of M_T and \floor{T,S}(a) is empty (t746 (1)); the left side denotes the empty set and
-#   (2) applies at no configuration.
+#   is not the whole of M_T and \floor{T,S}(a) is empty (t746 (1)); the predicate holds nowhere, so the left
+#   side denotes nothing (t234 [ruling] (1)) and (2) applies at no configuration.
 #   So go has the one successor c1 (kk:t02-step-successors). No left side holds c1 (c1 is apart from go),
 #   so c1 is final (kk:t06-final-configuration). Every result is a constructor term with one value, so no
 #   point of kk:t03-applied-rule-blocks is met. The end is {c1}, unconditioned.
