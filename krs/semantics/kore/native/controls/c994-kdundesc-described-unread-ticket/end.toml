@@ -13,8 +13,9 @@ and kk:t405-hook-attribute reason (14) does not reach it: kore.k's set of such h
 HOOK-UNDESCRIBED, undClass) holds no row for it, and it is not read as one. Its results are t741's
 point, which kore.k does not read: no row of the hook table reads printKORE.
 The end: unsupported("KK-WAVE0-S2-HOOK"), the interim answer of a hooked symbol whose hook kore.k does
-not read (native/HOOK-PLAN.md section 1, rule 1), as before KKUNDESC. No catalogue end is stated for
-this point, so the ticket stands until one is.
+not read (native/HOOK-PLAN.md section 1, rule 1), as before KKUNDESC. t741's point is decided rest by
+t468's registry row, whose [default] names printKORE a member, and kore.k does not read it yet: the
+ticket stands until it does.
 What this control tells. A reading of "undescribed" as any hook kore.k does not read would give pk(a)
 rest here and end {c(pk(a))}: a gap of kore.k's masked as a decided answer.
 '''
