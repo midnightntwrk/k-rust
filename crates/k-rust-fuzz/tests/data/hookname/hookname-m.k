@@ -17,12 +17,14 @@
 //
 // `which(N)` reads an implementation-chosen value of a different hook by the sign of N: the
 // rounding of the tie `Float2Int(2.5)` (`FLOAT.float2int`, class `float-rounding`) for N > 0, the
-// sign of the NaN `signFloat(NaN)` (`FLOAT.sign`, class `nan-sign`) otherwise. Both end with 2 in
-// <out> whichever value the model gives, marked. (Moved: they read the letter case of
-// `Base2String`, now the open point base2string-letter-case, and `substrString` over an empty
-// range strictly inside its string, now the open point substr-empty-range-inside, both recorded
-// readings that mark nothing; before that the listing orders of `MAP.keys_list` and
-// `SET.set2list`, now the open point collection-member-order.)
+// zero `minFloat(0.0, --Float 0.0)` gives of the two zeros (`FLOAT.min`, class `signed-zero`)
+// otherwise, read by `Float2Int`, which is 0 at either zero. Both end with 2 in <out> whichever
+// value the model gives, marked. (Moved: the N <= 0 half read the sign of the NaN
+// `signFloat(NaN)`, now the decided point float-nan-literal-identity, a recorded reading that
+// marks nothing; before that they read the letter case of `Base2String`, now the open point
+// base2string-letter-case, and `substrString` over an empty range strictly inside its string, now
+// the open point substr-empty-range-inside, both recorded readings; before that the listing orders
+// of `MAP.keys_list` and `SET.set2list`, now the open point collection-member-order.)
 
 module HOOKNAME-SYNTAX
   imports INT-SYNTAX
@@ -57,6 +59,6 @@ module HOOKNAME
                       <out> _ => Float2Int(2.5) /Int 2 +Int 1 </out>
     requires N >Int 0
   rule [which-range]: <k> which(N) => .K ... </k>
-                      <out> _ => (#if signFloat(NaN) #then 4 #else 5 #fi) /Int 2 </out>
+                      <out> _ => Float2Int(minFloat(0.0, --Float 0.0)) +Int 2 </out>
     requires N <=Int 0
 endmodule
