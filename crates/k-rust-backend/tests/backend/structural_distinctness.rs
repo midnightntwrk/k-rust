@@ -720,7 +720,8 @@ fn collision_implications_are_not_valid_with_z3() {
     check_collision_implications(&definition, &solver);
 }
 
-/// Library Map, Set and List sorts over `KItem`, the constructors `z` and `s`, and `tag`, an
+/// Library Map, Set and List sorts over `KItem`, the library `Int` (a map's keys of two different
+/// integer literals share one header), the constructors `z` and `s`, and `tag`, an
 /// `anywhere` production declared `functional{}()` with no equation and no one-value sentence:
 /// its one value rests on that attribute alone (kk:t397-functional-attribute-alone), so its
 /// applications owe definedness, which the reading `functional-axiom` states. Each collection
@@ -731,6 +732,7 @@ module MAIN
   sort SortNat{} []
   sort SortKItem{} []
   sort SortR{} []
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
   hooked-sort SortMap{} [hook{}("MAP.Map"), unit{}(mapUnit{}()), element{}(mapItem{}()), concat{}(mapConcat{}())]
   hooked-sort SortSet{} [hook{}("SET.Set"), unit{}(setUnit{}()), element{}(setItem{}()), concat{}(setConcat{}())]
   hooked-sort SortList{} [hook{}("LIST.List"), unit{}(listUnit{}()), element{}(listItem{}()), concat{}(listConcat{}())]
@@ -738,6 +740,9 @@ module MAIN
   axiom{R} \exists{R}(Value:SortKItem{},
       \equals{SortKItem{}, R}(Value:SortKItem{}, inj{SortNat{}, SortKItem{}}(From:SortNat{})))
       [subsort{SortNat{}, SortKItem{}}()]
+  axiom{R} \exists{R}(Value:SortKItem{},
+      \equals{SortKItem{}, R}(Value:SortKItem{}, inj{SortInt{}, SortKItem{}}(From:SortInt{})))
+      [subsort{SortInt{}, SortKItem{}}()]
   symbol z{}() : SortNat{} [constructor{}(), functional{}(), injective{}()]
   symbol s{}(SortNat{}) : SortNat{} [constructor{}(), functional{}(), injective{}()]
   symbol tag{}(SortNat{}) : SortNat{} [anywhere{}(), functional{}()]
@@ -770,10 +775,12 @@ fn tag(n: &str) -> String {
 /// Collections of [`FUNCTIONAL_ALONE_COLLECTIONS`] with the wrapper suffix of their sort, built
 /// of `item`'s applications: [`tag`] for the functional-alone cases, the identity for the
 /// functional-free controls. In each the collection's own condition holds without the reading:
-/// a list owes nothing of its own, a map whose keys are the free constructors `z` and `s(z)` has
-/// keys apart in every reading, and a map or set of one key has no pair.
+/// a list owes nothing of its own, a map whose keys are the integers `0` and `1` has keys of one
+/// header that differ at a literal, so apart in every reading and decided by the stored
+/// `ceil_free` itself, and a map or set of one key has no pair.
 fn defined_collections(item: impl Fn(&str) -> String) -> Vec<(&'static str, String)> {
     let item = |n: &str| kitem(&item(n));
+    let int = |n: &str| format!("inj{{SortInt{{}}, SortKItem{{}}}}(\\dv{{SortInt{{}}}}(\"{n}\"))");
     vec![
         (
             "Map",
@@ -783,9 +790,9 @@ fn defined_collections(item: impl Fn(&str) -> String) -> Vec<(&'static str, Stri
             "Map",
             format!(
                 "mapConcat{{}}(mapItem{{}}({}, {}), mapItem{{}}({}, {}))",
-                kitem("z{}()"),
+                int("0"),
                 item("z{}()"),
-                kitem("s{}(z{}())"),
+                int("1"),
                 item("s{}(z{}())"),
             ),
         ),

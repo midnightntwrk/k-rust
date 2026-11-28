@@ -2663,7 +2663,9 @@ impl Term {
                         && elements.lacking(Flag::CeilFree).all(defined)
                 }
                 TermKind::And(left, right) => {
-                    defined(left) && defined(right) && left.first_conjunct() == right.first_conjunct()
+                    defined(left)
+                        && defined(right)
+                        && left.first_conjunct() == right.first_conjunct()
                 }
                 TermKind::DomainValue { .. } | TermKind::Variable(_) => false,
             }
