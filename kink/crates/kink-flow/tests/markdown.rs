@@ -706,6 +706,8 @@ fn search(manifest: &Path, mutations: &Path, only: &[&str]) -> (Value, bool) {
         &manifest,
         &list,
         &RunOptions {
+            programs: Vec::new(),
+            programs_from: None,
             jobs: None,
             memory_reserve_kib: None,
             only: only.iter().map(|id| (*id).to_owned()).collect(),

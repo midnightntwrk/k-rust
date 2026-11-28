@@ -2227,7 +2227,7 @@ Each text is quoted as Rust's `{:?}` prints it, which a TOML basic string holds 
 A search longer than 16 million cells (characters of `find` times characters searched) is not made, and the detail says so.
 The detail is the document's free text: a lock and the `verdicts` rendering keep the reason alone, so neither changes with it.
 
-## `kink-flow run FLOW.toml MUTATIONS [--only ID]... [--verify] [--full] [--lock FILE [--locked]] [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] [--no-memo] [--progress] [--cache DIR] [--output json|verdicts]`
+## `kink-flow run FLOW.toml MUTATIONS [--only ID]... [--verify] [--full [--program ID]... [--programs-from SUMMARY]] [--lock FILE [--locked]] [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] [--no-memo] [--progress] [--cache DIR] [--output json|verdicts]`
 
 Runs the kill search: for each mutation of the list (in file order; with `--only`, only the named ones),
 is there a program of the corpus whose result the mutation changes?
@@ -2320,6 +2320,14 @@ The killer is a function of the lock and of the same inputs under both schedules
 A first-kill row's `killed_by` is null, not a one-element list, because first-kill establishes one killer, not every one.
 A grammar mutation's full row has the first-kill row's status and killer by construction, its reparse deciding first, and its cells are its cases' (`killed_by` every case whose cell kills, "Grammar edits").
 `run --verify --full` runs the cold call over every comparable program under the full schedule, so every cached outcome is compared with a live cell, and the status the cache would have given is the fold of every cached outcome with the live outcomes of the others (no killed-outcome shortcut).
+
+**A selection of programs (`--full --program ID`, `--programs-from SUMMARY`).** On a corpus whose runs take minutes per program, the whole matrix takes far longer than the cells a reader needs, such as those `compare --explain` lacks ("Explaining a difference").
+`--program ID` (repeatable) runs the mutants on the named programs only, and `--programs-from SUMMARY` on every program a saved `compare --summary` document (format `kink-compare-summary/1`) lists under its `unexplained` and `open` differences; given together they select the union.
+Both need `--full` (they select cells of the kill matrix), and neither takes `--verify` (it re-proves every record, of every program) or `--locked`; an id that names no program of the corpus refuses the run before anything runs, as does a summary that does not read, is no summary, or was made from a document without `--explain` (exit 2).
+- Every program's baseline still runs or is read from the result cache, and every comparable program stays one: the floor of the bound of polls (`poll_floor`, the corpus's largest baseline polls), the stop sets and every key are the unfiltered run's. O holds the selected comparable programs, in corpus order, and a live call is the full call restricted to them, through the same `--jobs` pools. A program's outcome does not depend on which programs ran before it in the call (step 3), so every outcome record and mutant ends record the run writes is, byte for byte and under the same key, the one an unfiltered `run --full` writes for that cell, and no other cell is written: a later unfiltered run reads them as its own.
+- A mutation some selected program kills is `killed`, `killed_by` naming the selected killers. One none of them kills is `not-killed-on-selection`, never `survived`, since a program left out may kill it, in its status and under each listed projection; its kill check is not run (exit 0) and its expectation is not checked. Where no selected program is comparable but the corpus has comparable programs, a row is `not-killed-on-selection` with reason `no-selected-comparable-program`. `timeout` and `unknown` keep their meaning, of the selected cells.
+- The lock is read (each row's `recorded_killer`, and the killer where that program is selected and kills) and left unwritten, uncompared: its verdicts are of the whole corpus (`lock: {status: "not-written", reason: "programs"}`). `--lock` itself is accepted, since a front end names it by default (`krs kink run`).
+- The document names the selection (`programs_selected: {programs, from}`, the ids in corpus order and the summary read), counts `not-killed-on-selection` in `counts`, and its `matrix` lists the selected programs alone, each member of the selection.
 
 ### Kills under each projection
 
@@ -4436,7 +4444,7 @@ The entry's `explain` is `{outcome, matching, unread: [{mutation, reason}], read
 | --- | --- |
 | `explained` | Some mutant matches; `matching` names each, in the list's order. |
 | `unexplained` | Every mutant of the list was read and differs. |
-| `open` | No mutant read matches, and some are not read: run `run --full` to record them. |
+| `open` | No mutant read matches, and some are not read: run `run --full` to record them, or `run --full --programs-from` on its summary to record only the programs it lacks (below). |
 | `not-recorded` | A trace view: the store keeps no channel values. |
 | `no-answer` | The difference rests on no answer (a crash). |
 
@@ -4444,6 +4452,17 @@ A check row's `explain` holds one such object per class without the specificatio
 A waived difference keeps its waiver and is explained beside it: the ruling is the decision, and the matching mutant the reading it accepts.
 The document's `explanations` is `{mutations, mutation_count, store, records_read, summary}` (`store`: why the store is off, else null), and `--output text` prints an entry's explanation on its verdict line.
 An explanation is derived evidence, a function of the cache: it changes no verdict, status, waiver outcome, lock row or answer record, and without `--explain` the document is as before.
+
+Where the whole kill matrix is too costly to run, the cells an explanation lacks are recorded for its programs alone:
+
+```sh
+kink-flow compare FLOW.toml --explain --output json > compare.json   # some differences are open
+kink-flow compare FLOW.toml --summary compare.json > summary.json    # the programs they are of
+kink-flow run FLOW.toml MUTATIONS --full --programs-from summary.json # their cells, no others
+kink-flow compare FLOW.toml --explain                                 # reads the cells recorded
+```
+
+`run --full --programs-from` runs the mutants on the summary's unexplained and open programs only ("A selection of programs", under `run`), and records each of their cells exactly as an unfiltered `run --full` records it, so the second `--explain` reads them as it would read a full run's.
 
 ### Summarizing a compare document: `kink-flow compare FLOW.toml --summary DOCUMENT [--output json|text]`
 

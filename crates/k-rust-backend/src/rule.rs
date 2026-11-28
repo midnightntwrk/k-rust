@@ -492,7 +492,9 @@ pub struct ComputedRuleAttributes {
     pub open_literal_in_lhs: bool,
     /// The variables an instance of the rule uses more than once outside its left side
     /// (`crate::hookless::repeated_variables`): a step binding one to a term holding a hookless
-    /// literal reads kk:t440-hookless-token-dv there. Set when the definition is loaded.
+    /// literal reads kk:t440-hookless-token-dv there, and one binding one to a term not known to
+    /// denote at most one element withholds (`crate::matching::instance_missing_one_value`).
+    /// Set when the definition is loaded.
     pub hookless_repeated: Arc<BTreeSet<Variable>>,
     /// The hookless literals the rule's right-hand side or `ensures` writes that its left side
     /// does not hold (`crate::hookless::written_literals`): a step of it reads
