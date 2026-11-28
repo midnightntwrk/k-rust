@@ -20,6 +20,7 @@ mod krypto;
 mod list;
 mod map;
 mod mint;
+mod rangemap;
 mod result_collection;
 mod set;
 mod string;
@@ -216,6 +217,11 @@ pub enum UnsupportedHookReason {
     /// An evaluator reports it only where the hook is defined (after its undefinedness checks),
     /// so the simplifier takes the application's `\ceil` to hold, unlike a partial
     /// [`NotImplemented`](Self::NotImplemented) application's.
+    ///
+    /// The `RANGEMAP` constructors report it too, at arguments their description gives a value
+    /// (`r|->` at a proper Int range, the concatenation of two ground range maps whose ranges do
+    /// not overlap): the value is a range map, for which the backend has no term of its own, so
+    /// the application is left as the term that denotes it (`builtin::rangemap`).
     ResultTooLarge {
         detail: String,
     },
@@ -1185,10 +1191,22 @@ pub(crate) fn evaluated_definedness(
     else {
         return Ok(Ok(HookDefinedness::Unknown));
     };
+    // A range map is the application of the `RANGEMAP` constructors, never constructor-like, and
+    // the `RANGEMAP` evaluator reads an argument only where it is a ground range map written
+    // with Int bounds and constructor-like values, answering `NotApplicable` (here `Unknown`)
+    // elsewhere (`rangemap`): its evaluation is the same one hook evaluation on literal
+    // arguments.
+    let range_map = symbol
+        .attributes
+        .hook
+        .as_deref()
+        .and_then(HookName::parse)
+        .is_some_and(|name| name.kind() == HookNamespace::RangeMap);
     if symbol.attributes.hook.is_none()
-        || !arguments
-            .iter()
-            .all(|argument| argument.attributes().constructor_like)
+        || !(range_map
+            || arguments
+                .iter()
+                .all(|argument| argument.attributes().constructor_like))
     {
         return Ok(Ok(HookDefinedness::Unknown));
     }
@@ -1637,6 +1655,7 @@ fn reads_builtin_values(hook: &str) -> bool {
                     | HookNamespace::List
                     | HookNamespace::Map
                     | HookNamespace::Set
+                    | HookNamespace::RangeMap
                     | HookNamespace::Substitution
             )
         )
@@ -1963,6 +1982,7 @@ fn evaluate_hook_with_context(
                 Some(HookNamespace::Substitution) => {
                     substitution::evaluate(hook, arguments, definition)
                 }
+                Some(HookNamespace::RangeMap) => rangemap::evaluate(hook, arguments, sort_graph),
                 _ => Ok(BuiltinResult::Unsupported(
                     UnsupportedHookReason::NotImplemented,
                 )),

@@ -470,8 +470,8 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     ),
     row(
         "rangemap-off-domain",
-        "refuses",
-        "RANGEMAP has no evaluator: on values lookup, find_range and concat (or the RangeMap value's own hook, refused first) are the unsupported-hook refusal, and every RANGEMAP refusal names this row",
+        "follows",
+        "builtin::rangemap reads no-value at lookup and find_range of a ground range map with Int bounds at a key it does not bind, and at the concatenation of two such maps whose ranges overlap, and records it (OpenPoint::RANGEMAP_OFF_DOMAIN); strict mode stops there; symbolic arguments are left unevaluated",
     ),
     row(
         "list-off-range",
@@ -745,28 +745,28 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     ),
     row(
         "rangemap-empty-range-element",
-        "weaker",
-        "no RANGEMAP hook has an evaluator (RANGEMAP is outside hook_table HOST_NAMESPACES): elementRng at an empty or reversed range is the unsupported-hook refusal, which names rangemap-off-domain and rangemap-improper-range, not this row",
+        "follows",
+        "builtin::rangemap reads empty-range-no-value at elementRng of an Int range that holds no key, empty or reversed, and records it (OpenPoint::RANGEMAP_EMPTY_RANGE_ELEMENT); strict mode stops there",
     ),
     row(
         "rangemap-element-injective",
         "weaker",
-        "injective{}() on r|-> is read by no algorithm (term.rs SymbolAttributes::head_role; injective-attribute-meaning's attribute-only), and r|-> is a hooked function no RANGEMAP evaluator serves, so no two applications are decomposed or refuted by their arguments: neither injective-word nor injective-gloss is taken",
+        "injective{}() on r|-> is read by no algorithm (term.rs SymbolAttributes::head_role; injective-attribute-meaning's attribute-only), and builtin::rangemap leaves r|-> at a proper range unevaluated, so no two applications are decomposed or refuted by their arguments: neither injective-word nor injective-gloss is taken",
     ),
     row(
         "rangemap-choice-key-or-range",
-        "weaker",
-        "no RANGEMAP hook has an evaluator (RANGEMAP is outside hook_table HOST_NAMESPACES): RANGEMAP.choice is the unsupported-hook refusal, which names rangemap-off-domain and rangemap-improper-range, not this row, so neither a key nor a range is taken",
+        "follows",
+        "builtin::rangemap reads choice-key at choice of a ground range map binding one key, giving the key, and at one binding two or more leaves which key as rest leaves it, unevaluated, recording choice-key (OpenPoint::RANGEMAP_CHOICE_KEY_OR_RANGE); strict mode stops there",
     ),
     row(
         "rangemap-choice-empty",
-        "weaker",
-        "no RANGEMAP hook has an evaluator (RANGEMAP is outside hook_table HOST_NAMESPACES): RANGEMAP.choice of .RangeMap is the unsupported-hook refusal, which names rangemap-off-domain and rangemap-improper-range, not this row",
+        "follows",
+        "builtin::rangemap reads empty-no-value at choice(.RangeMap) and records it (OpenPoint::RANGEMAP_CHOICE_EMPTY); strict mode stops there",
     ),
     row(
         "rangemap-contiguous-split-writing",
         "weaker",
-        "no RANGEMAP hook has an evaluator (RANGEMAP is outside hook_table HOST_NAMESPACES): concatenation and size of range maps are the unsupported-hook refusal, which names rangemap-off-domain and rangemap-improper-range, not this row, so no writing is taken",
+        "builtin::rangemap reads merged at size and find_range where contiguous written ranges of one value are fused, and records it (OpenPoint::RANGEMAP_CONTIGUOUS_SPLIT_WRITING); keys, keys_list and values, which observe the writing too, have no evaluator (builtin/evaluated.rs NOT_EVALUATED)",
     ),
     row(
         "string2json-invalid-json",
@@ -908,7 +908,7 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     row(
         RANGEMAP_IMPROPER_RANGE,
         "refuses",
-        "RANGEMAP has no evaluator: on values elementRng, updateRng, removeRng and removeAll are the unsupported-hook refusal, and every RANGEMAP refusal names this row",
+        "updateRng, removeRng and removeAll have no evaluator (builtin/evaluated.rs NOT_EVALUATED): on values they are the unsupported-hook refusal, and every RANGEMAP refusal names this row; elementRng at an improper range is rangemap-empty-range-element's point, which builtin::rangemap answers",
     ),
     row(
         ECDSA_OFF_DOMAIN,
@@ -1148,9 +1148,11 @@ fn outside_domain_row(hook: &str) -> Option<&'static str> {
 /// point is an application of the hook (or, for a namespace `NS.`, of a hook of the namespace)
 /// off its described arguments. The refusal itself is no reading of the rows, and krust refuses
 /// the in-domain applications too, for want of an evaluator. A `RangeMap` value is itself an
-/// application of a `RANGEMAP` hook, and which one a step refuses first depends on the value's
-/// shape (`rangeLookup(.RangeMap, K)` is refused at `RANGEMAP.unit`), so every `RANGEMAP`
-/// refusal names both of the namespace's rows.
+/// application of a `RANGEMAP` hook left unevaluated (`builtin::rangemap`), and which one a step
+/// refuses first depends on the value's shape (`updateRng(.RangeMap, R, V)` is refused at
+/// `RANGEMAP.unit`), so every `RANGEMAP` refusal names the row of the hooks still without an
+/// evaluator, rangemap-improper-range. rangemap-off-domain's points have an evaluator, and a
+/// refusal names it no longer.
 const REFUSALS: &[(&str, &[&str])] = &[
     ("LIST.fill", &["list-off-range", LIST_FILL_NEGATIVE_LENGTH]),
     (
@@ -1166,10 +1168,7 @@ const REFUSALS: &[(&str, &[&str])] = &[
         ],
     ),
     ("FLOAT.rem", &[FLOAT_REM_OFF_DOMAIN]),
-    (
-        "RANGEMAP.",
-        &["rangemap-off-domain", RANGEMAP_IMPROPER_RANGE],
-    ),
+    ("RANGEMAP.", &[RANGEMAP_IMPROPER_RANGE]),
 ];
 
 /// The registry row of an equation whose marks state `owise` beside another number.
@@ -1473,12 +1472,8 @@ mod tests {
         };
         assert!(!refusal_text("FLOAT.minValue", &format).contains("float-min-value-off-domain"));
         // Every RANGEMAP hook, the unit a value's shape may make refused first included.
-        for hook in ["RANGEMAP.unit", "RANGEMAP.elementRng", "RANGEMAP.lookup"] {
-            assert_eq!(
-                refusal_rows(hook),
-                &["rangemap-off-domain", RANGEMAP_IMPROPER_RANGE],
-                "{hook}"
-            );
+        for hook in ["RANGEMAP.unit", "RANGEMAP.elementRng", "RANGEMAP.updateRng"] {
+            assert_eq!(refusal_rows(hook), &[RANGEMAP_IMPROPER_RANGE], "{hook}");
         }
         // A namespace key matches no other namespace's hook.
         assert!(refusal_rows("RANGEMAPX.unit").is_empty());
