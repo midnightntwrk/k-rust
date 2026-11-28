@@ -671,11 +671,11 @@ pub fn mark_free_constructors(text: &str) -> Result<HypothesisRewritten, FormRew
 pub enum ShapeAddition {
     /// `constructor{}()` at the end of a constructor's declaration.
     ConstructorMark,
-    /// `functional{}()` at the end of a constructor's declaration.
+    /// `functional{}()` at the end of a constructor's or a total function's declaration.
     FunctionalMark,
     /// `injective{}()` at the end of a constructor's declaration.
     InjectiveMark,
-    /// A new axiom: the constructor's applications each denote one element.
+    /// A new axiom: the constructor's or total function's applications each denote one element.
     FunctionalAxiom,
     /// A new axiom: equal applications of the constructor have equal arguments.
     InjectivityAxiom,
@@ -725,13 +725,13 @@ pub struct ShapeAdded {
     /// written. Marks and attributes are added to sentences of the input, which keep their
     /// positions; new axioms follow the module's last sentence.
     pub sentence: usize,
-    /// The constructor it is about, `inj` for the injection composition axiom; `None` for a
-    /// no-junk axiom, which is about a sort.
+    /// The constructor or total function it is about, `inj` for the injection composition axiom;
+    /// `None` for a no-junk axiom, which is about a sort.
     pub symbol: Option<String>,
     /// For a no-confusion axiom, the other constructor; otherwise `None`.
     pub other: Option<String>,
-    /// The constructor's sort, or the no-junk axiom's; `S3`, its result sort, for the injection
-    /// composition axiom.
+    /// The constructor's or total function's sort, or the no-junk axiom's; `S3`, its result
+    /// sort, for the injection composition axiom.
     pub sort: String,
     pub added: ShapeAddition,
 }
@@ -760,6 +760,7 @@ pub struct KompileShaped {
 }
 
 const FUNCTIONAL: &str = "functional";
+const TOTAL: &str = "total";
 const INJECTIVE: &str = "injective";
 const INJ: &str = "inj";
 const SORT_INJECTION: &str = "sortInjection";
@@ -768,14 +769,20 @@ const SIMPLIFICATION: &str = "simplification";
 const SYMBOL_OVERLOAD: &str = "symbol-overload";
 
 /// `text`, a one-module KORE definition, converted into the control kompile writes for the same
-/// declarations, as far as its constructors go: every byte of the input kept, and added
+/// declarations, as far as its constructors and total functions go: every byte of the input kept,
+/// and added
 ///
 /// - to each constructor's declaration, the marks of kompile's constructor declarations it
 ///   lacks, `constructor{}()`, `functional{}()` and `injective{}()`, at the end of its list;
-/// - after the module's last sentence, the axioms kompile writes for constructors, in its order:
-///   per constructor in declaration order, its functional axiom
-///   `axiom{R} \exists{R}(Val:S, \equals{S, R}(Val:S, c(K0:S0, …))) [functional{}()]`, for one of
-///   arity > 0 its injectivity axiom
+/// - to each total function's declaration (marked `function{}()` and `total{}()`, hooked or
+///   not), `functional{}()` where it lacks it: kompile marks a total function `function`,
+///   `functional` and `total` (k2lean/tests/fixtures/peano, module PEANO, sentences 26 and 84);
+/// - after the module's last sentence, the axioms kompile writes for constructors and total
+///   functions, in its order: per constructor or total function in declaration order, its
+///   functional axiom
+///   `axiom{R} \exists{R}(Val:S, \equals{S, R}(Val:S, c(K0:S0, …))) [functional{}()]` (for a
+///   total function with sort parameters `P…`, `axiom{R, P…}` and `c{P…}(…)`); for a constructor
+///   of arity > 0 its injectivity axiom
 ///   `axiom{} \implies{S}(\and{S}(c(X0, …), c(Y0, …)), c(\and{S0}(X0, Y0), …)) [constructor{}()]`,
 ///   and with each constructor `d` of its sort declared after it the no-confusion axiom
 ///   `axiom{} \not{S}(\and{S}(c(X0, …), d(Y0, …))) [constructor{}()]`; then per sort with
@@ -801,6 +808,16 @@ const SYMBOL_OVERLOAD: &str = "symbol-overload";
 /// and the sort's elements are its constructors' applications and its subsorts' elements (no
 /// junk). A sort that may have other elements, domain values or elements the module does not
 /// describe, gets no no-junk axiom and is reported in `skipped`.
+///
+/// A total function is a symbol marked `function{}()` and `total{}()`. `total{}()` states that
+/// each application of the function denotes exactly one element, at every argument: its
+/// functional axiom says that sentence (`\exists Val. Val = f(K0, …)`, with `Val` an element
+/// variable). Kompile writes it in its declaration-order run with the constructors' axioms
+/// (peano PEANO 180-187: `plus`, `double`, then `tt`'s and `ff`'s, then `even`, `odd`, `pick`),
+/// for hooked total functions as well (PEANO 126 for 26, `_List_`), and for no function lacking
+/// `total{}()`; a total function takes part in no injectivity, no-confusion or no-junk axiom (its
+/// applications are values of the sort, not further elements, PEANO 226 for `SortNat{}` names `z`
+/// and `s` alone). A function without `total{}()` is left as it is.
 ///
 /// The sort injection is the declaration `symbol inj{From, To}(From) : To [sortInjection{}()]`,
 /// which kompile writes. The subsort relation is the one the text states, as kompile states it: an
@@ -831,7 +848,8 @@ const SYMBOL_OVERLOAD: &str = "symbol-overload";
 /// (`hooked-symbol`, or a mark of [`EVALUATED_MARKS`]: its class's kompile shape is not built
 /// here), a symbol carrying `sortInjection` declared otherwise than kompile declares the sort
 /// injection, a symbol carrying an attribute the classification does not know, a constructor with
-/// sort parameters or a sort holding a sort variable, or an axiom with an `\equals` on its spine
+/// sort parameters or a sort holding a sort variable, a total function with a sort parameter named
+/// `R` (the variable its functional axiom binds for the result sort), or an axiom with an `\equals` on its spine
 /// an operand of which is headed by a constructor, neither being headed by a function or an
 /// evaluated symbol: the text equates constructor applications, which the injectivity or
 /// no-confusion axioms would contradict. Refused as well, for the subsort relation is then not
@@ -871,6 +889,8 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
     let mut evaluated: Vec<&str> = Vec::new();
     // Each constructor: its declaration's position, name, argument sorts and sort.
     let mut constructors: Vec<(usize, &str, &[Sort], &Sort)> = Vec::new();
+    // The constructors and total functions, in declaration order: kompile's order of their axioms.
+    let mut declared: Vec<Declared<'_>> = Vec::new();
     // Whether the text declares the sort injection as kompile does.
     let mut injection = false;
     for (index, sentence) in module.sentences.iter().enumerate() {
@@ -902,55 +922,90 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
         }
         // A symbol marked `constructor{}()` that also carries a mark of evaluation is refused as
         // well: the axioms written here would contradict that mark.
-        let evaluated_mark = match symbol_class(*hooked, attributes) {
-            SymbolClass::Function => {
-                evaluated.push(symbol.name.as_str());
+        let class = symbol_class(*hooked, attributes);
+        let missing: Vec<(&str, ShapeAddition)> = if let SymbolClass::Function = class {
+            evaluated.push(symbol.name.as_str());
+            // A function with no `total{}()` gets nothing: kompile writes the functional axiom
+            // for the functions it marks total and for no other (KSEQ's `append`, marked
+            // `function` and `functional` alone, has none in every fixture).
+            if attribute(attributes, TOTAL).is_none() {
                 continue;
             }
-            SymbolClass::Evaluated(mark) => Some(mark),
-            SymbolClass::Unknown(unknown) => {
-                return Err(unknown_marks(&module.name, index, &symbol.name, &unknown));
+            if symbol
+                .sort_parameters
+                .iter()
+                .any(|parameter| !matches!(parameter, Sort::Variable(name) if name != "R"))
+            {
+                return Err(FormRewriteError::Refused {
+                    module: module.name.clone(),
+                    sentence: index,
+                    reason: format!(
+                        "total function {} has a sort parameter that is no sort variable or is \
+                         named R, the variable kompile's functional axiom binds for its result \
+                         sort, so its functional axiom is not determined",
+                        symbol.name
+                    ),
+                });
             }
-            SymbolClass::Constructor { .. } if *hooked => Some("hooked-symbol".to_owned()),
-            SymbolClass::Constructor { .. } => attribute_names(attributes)
-                .find(|name| EVALUATED_MARKS.contains(name))
-                .map(str::to_owned),
+            declared.push(Declared::Total {
+                name: symbol.name.as_str(),
+                parameters: &symbol.sort_parameters,
+                arguments: argument_sorts,
+                sort: result_sort,
+            });
+            [(FUNCTIONAL, ShapeAddition::FunctionalMark)]
+                .into_iter()
+                .filter(|(name, _)| attribute(attributes, name).is_none())
+                .collect()
+        } else {
+            let evaluated_mark = match class {
+                SymbolClass::Function => None,
+                SymbolClass::Evaluated(mark) => Some(mark),
+                SymbolClass::Unknown(unknown) => {
+                    return Err(unknown_marks(&module.name, index, &symbol.name, &unknown));
+                }
+                SymbolClass::Constructor { .. } if *hooked => Some("hooked-symbol".to_owned()),
+                SymbolClass::Constructor { .. } => attribute_names(attributes)
+                    .find(|name| EVALUATED_MARKS.contains(name))
+                    .map(str::to_owned),
+            };
+            if let Some(mark) = evaluated_mark {
+                return Err(FormRewriteError::Refused {
+                    module: module.name.clone(),
+                    sentence: index,
+                    reason: format!(
+                        "symbol {} is not marked function and carries {mark}, which shows its \
+                         applications evaluated, so it is no free constructor, and kompile's \
+                         shape for its class is not written here",
+                        symbol.name
+                    ),
+                });
+            }
+            if !symbol.sort_parameters.is_empty()
+                || !is_ground(result_sort)
+                || !argument_sorts.iter().all(is_ground)
+            {
+                return Err(FormRewriteError::Refused {
+                    module: module.name.clone(),
+                    sentence: index,
+                    reason: format!(
+                        "constructor {} has sort parameters or a sort holding a sort variable, \
+                         and its axioms are written here only for sorts with no variable",
+                        symbol.name
+                    ),
+                });
+            }
+            declared.push(Declared::Constructor(constructors.len()));
+            constructors.push((index, symbol.name.as_str(), argument_sorts, result_sort));
+            [
+                (CONSTRUCTOR, ShapeAddition::ConstructorMark),
+                (FUNCTIONAL, ShapeAddition::FunctionalMark),
+                (INJECTIVE, ShapeAddition::InjectiveMark),
+            ]
+            .into_iter()
+            .filter(|(name, _)| attribute(attributes, name).is_none())
+            .collect()
         };
-        if let Some(mark) = evaluated_mark {
-            return Err(FormRewriteError::Refused {
-                module: module.name.clone(),
-                sentence: index,
-                reason: format!(
-                    "symbol {} is not marked function and carries {mark}, which shows its \
-                     applications evaluated, so it is no free constructor, and kompile's shape \
-                     for its class is not written here",
-                    symbol.name
-                ),
-            });
-        }
-        if !symbol.sort_parameters.is_empty()
-            || !is_ground(result_sort)
-            || !argument_sorts.iter().all(is_ground)
-        {
-            return Err(FormRewriteError::Refused {
-                module: module.name.clone(),
-                sentence: index,
-                reason: format!(
-                    "constructor {} has sort parameters or a sort holding a sort variable, and \
-                     its axioms are written here only for sorts with no variable",
-                    symbol.name
-                ),
-            });
-        }
-        constructors.push((index, symbol.name.as_str(), argument_sorts, result_sort));
-        let missing: Vec<(&str, ShapeAddition)> = [
-            (CONSTRUCTOR, ShapeAddition::ConstructorMark),
-            (FUNCTIONAL, ShapeAddition::FunctionalMark),
-            (INJECTIVE, ShapeAddition::InjectiveMark),
-        ]
-        .into_iter()
-        .filter(|(name, _)| attribute(attributes, name).is_none())
-        .collect();
         if missing.is_empty() {
             continue;
         }
@@ -1017,9 +1072,26 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
             SIMPLIFICATION,
         ));
     }
-    for (position, &(_, name, arguments, sort)) in constructors.iter().enumerate() {
+    for declaration in &declared {
+        let position = match *declaration {
+            Declared::Total {
+                name,
+                parameters,
+                arguments,
+                sort,
+            } => {
+                axioms.push((
+                    functional_axiom(name, parameters, arguments, sort),
+                    entry(Some(name), None, sort, ShapeAddition::FunctionalAxiom),
+                    FUNCTIONAL,
+                ));
+                continue;
+            }
+            Declared::Constructor(position) => position,
+        };
+        let (_, name, arguments, sort) = constructors[position];
         axioms.push((
-            functional_axiom(name, arguments, sort),
+            functional_axiom(name, &[], arguments, sort),
             entry(Some(name), None, sort, ShapeAddition::FunctionalAxiom),
             FUNCTIONAL,
         ));
@@ -1241,16 +1313,40 @@ fn axiom(parameters: &[&str], pattern: Pattern, attribute_name: &str) -> Sentenc
     }
 }
 
-/// `axiom{R} \exists{R}(Val:S, \equals{S, R}(Val:S, c(K0:S0, …))) [functional{}()]`.
-fn functional_axiom(name: &str, arguments: &[Sort], sort: &Sort) -> Sentence {
+/// A symbol [`kompile_shape`] writes axioms for, in declaration order.
+enum Declared<'a> {
+    /// The constructor at this position of the constructors.
+    Constructor(usize),
+    /// A function marked `total{}()`, with its sort parameters (sort variables, none named `R`).
+    Total {
+        name: &'a str,
+        parameters: &'a [Sort],
+        arguments: &'a [Sort],
+        sort: &'a Sort,
+    },
+}
+
+/// `axiom{R, P…} \exists{R}(Val:S, \equals{S, R}(Val:S, c{P…}(K0:S0, …))) [functional{}()]`, `P…`
+/// the symbol's sort parameters, each a sort variable (k2lean/tests/fixtures/alias, module ALIAS,
+/// sentence 263: `axiom{R, SortSort}` for `Lblite{SortSort}`).
+fn functional_axiom(name: &str, parameters: &[Sort], arguments: &[Sort], sort: &Sort) -> Sentence {
     let r = Sort::Variable("R".to_owned());
     let value = Variable {
         kind: VariableKind::Element,
         name: "Val".to_owned(),
         sort: sort.clone(),
     };
+    let mut bound = vec!["R"];
+    bound.extend(parameters.iter().filter_map(|parameter| match parameter {
+        Sort::Variable(name) => Some(name.as_str()),
+        Sort::Application { .. } => None,
+    }));
+    let mut applied = applied_to(name, arguments, "K");
+    if let Pattern::Application { symbol, .. } = &mut applied {
+        symbol.sort_parameters = parameters.to_vec();
+    }
     axiom(
-        &["R"],
+        &bound,
         Pattern::Exists {
             sort: r.clone(),
             variable: Box::new(value.clone()),
@@ -1258,7 +1354,7 @@ fn functional_axiom(name: &str, arguments: &[Sort], sort: &Sort) -> Sentence {
                 operand_sort: Box::new(sort.clone()),
                 result_sort: r,
                 left: Box::new(Pattern::Variable(value)),
-                right: Box::new(applied_to(name, arguments, "K")),
+                right: Box::new(applied),
             }),
         },
         FUNCTIONAL,
@@ -2663,6 +2759,116 @@ endmodule []
         ]);
         assert_eq!(kinds(&result), expected_kinds);
         assert!(result.skipped.is_empty());
+    }
+
+    /// The peano fixture's `Nat`, `Pgm` and `B` sorts with their total functions
+    /// (k2lean/tests/fixtures/peano/peano.k), written by hand: no constructor marks, `plus`
+    /// lacking `functional{}()`, and two functions not marked total.
+    const PEANO_TOTAL: &str = "  sort SortB{} []\n  sort SortNat{} []\n  sort SortPgm{} []\n  \
+        symbol Lblz{}() : SortNat{} []\n  symbol Lbls{}(SortNat{}) : SortNat{} []\n  \
+        symbol Lblrun{}(SortNat{}) : SortPgm{} []\n  \
+        symbol Lbldone{}(SortNat{}) : SortPgm{} []\n  \
+        symbol Lblplus{}(SortNat{}, SortNat{}) : SortNat{} [function{}(), total{}()]\n  \
+        symbol Lbldouble{}(SortNat{}) : SortNat{} [function{}(), functional{}(), total{}()]\n  \
+        symbol Lbltt{}() : SortB{} []\n  symbol Lblff{}() : SortB{} []\n  \
+        symbol Lbleven{}(SortNat{}) : SortB{} [function{}(), functional{}(), total{}()]\n  \
+        symbol Lblodd{}(SortNat{}) : SortB{} [function{}(), functional{}(), total{}()]\n  \
+        symbol Lblpick{}(SortB{}, SortNat{}) : SortNat{} [function{}(), functional{}(), total{}()]\n  \
+        symbol Lblproject{}(SortNat{}) : SortNat{} [function{}()]\n  \
+        symbol Lblappend{}(SortNat{}, SortNat{}) : SortNat{} [function{}(), functional{}()]";
+
+    /// What kompile wrote for them (k2lean/tests/fixtures/peano/definition.kore, module PEANO,
+    /// sentences 167-175, 180-187, 215, 226 and 227), the labels shortened: the total functions'
+    /// functional axioms in the constructors' declaration-order run, none for the others.
+    const PEANO_TOTAL_KOMPILED: &str = r"[]
+module M
+  axiom{R} \exists{R}(Val:SortNat{}, \equals{SortNat{}, R}(Val:SortNat{}, Lblz{}())) [functional{}()]
+  axiom{} \not{SortNat{}}(\and{SortNat{}}(Lblz{}(), Lbls{}(Y0:SortNat{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortNat{}, \equals{SortNat{}, R}(Val:SortNat{}, Lbls{}(K0:SortNat{}))) [functional{}()]
+  axiom{} \implies{SortNat{}}(\and{SortNat{}}(Lbls{}(X0:SortNat{}), Lbls{}(Y0:SortNat{})), Lbls{}(\and{SortNat{}}(X0:SortNat{}, Y0:SortNat{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortPgm{}, \equals{SortPgm{}, R}(Val:SortPgm{}, Lblrun{}(K0:SortNat{}))) [functional{}()]
+  axiom{} \implies{SortPgm{}}(\and{SortPgm{}}(Lblrun{}(X0:SortNat{}), Lblrun{}(Y0:SortNat{})), Lblrun{}(\and{SortNat{}}(X0:SortNat{}, Y0:SortNat{}))) [constructor{}()]
+  axiom{} \not{SortPgm{}}(\and{SortPgm{}}(Lblrun{}(X0:SortNat{}), Lbldone{}(Y0:SortNat{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortPgm{}, \equals{SortPgm{}, R}(Val:SortPgm{}, Lbldone{}(K0:SortNat{}))) [functional{}()]
+  axiom{} \implies{SortPgm{}}(\and{SortPgm{}}(Lbldone{}(X0:SortNat{}), Lbldone{}(Y0:SortNat{})), Lbldone{}(\and{SortNat{}}(X0:SortNat{}, Y0:SortNat{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortNat{}, \equals{SortNat{}, R}(Val:SortNat{}, Lblplus{}(K0:SortNat{}, K1:SortNat{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortNat{}, \equals{SortNat{}, R}(Val:SortNat{}, Lbldouble{}(K0:SortNat{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(Val:SortB{}, Lbltt{}())) [functional{}()]
+  axiom{} \not{SortB{}}(\and{SortB{}}(Lbltt{}(), Lblff{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(Val:SortB{}, Lblff{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(Val:SortB{}, Lbleven{}(K0:SortNat{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(Val:SortB{}, Lblodd{}(K0:SortNat{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortNat{}, \equals{SortNat{}, R}(Val:SortNat{}, Lblpick{}(K0:SortB{}, K1:SortNat{}))) [functional{}()]
+  axiom{} \or{SortB{}}(Lbltt{}(), Lblff{}(), \bottom{SortB{}}()) [constructor{}()]
+  axiom{} \or{SortNat{}}(Lblz{}(), \exists{SortNat{}}(X0:SortNat{}, Lbls{}(X0:SortNat{})), \bottom{SortNat{}}()) [constructor{}()]
+  axiom{} \or{SortPgm{}}(\exists{SortPgm{}}(X0:SortNat{}, Lblrun{}(X0:SortNat{})), \exists{SortPgm{}}(X0:SortNat{}, Lbldone{}(X0:SortNat{})), \bottom{SortPgm{}}()) [constructor{}()]
+endmodule []
+";
+
+    #[test]
+    fn total_functions_get_kompiles_functional_axiom_in_declaration_order_and_others_nothing() {
+        let text = module(PEANO_TOTAL);
+        let result = shaped(&text);
+        let written = sentences(&result.text);
+        let input = sentences(&text);
+        assert_eq!(written[input.len()..], sentences(PEANO_TOTAL_KOMPILED)[..]);
+        // `plus` gains `functional{}()`; the functions not marked total are kept as they are.
+        assert!(result.text.contains(
+            "symbol Lblplus{}(SortNat{}, SortNat{}) : SortNat{} [function{}(), total{}(), \
+             functional{}()]\n"
+        ));
+        assert_eq!(written[14..16], input[14..16]);
+        let added = kinds(&result);
+        assert!(added.contains(&(7, Some("Lblplus"), None, "functional-mark")));
+        assert!(
+            !added
+                .iter()
+                .any(|(index, ..)| *index == 8 || (11..16).contains(index))
+        );
+        let axioms: Vec<_> = added.iter().filter(|(index, ..)| *index >= 16).collect();
+        assert_eq!(axioms.len(), 20);
+        assert_eq!(*axioms[9], (25, Some("Lblplus"), None, "functional-axiom"));
+        assert_eq!(*axioms[16], (32, Some("Lblpick"), None, "functional-axiom"));
+        assert_eq!(shaped(&result.text).text, result.text);
+        assert!(shaped(&result.text).applied.is_empty());
+    }
+
+    /// Hooked and parametric total functions as kompile declares them (peano PEANO 39 and
+    /// alias ALIAS 124, their locations dropped), and their functional axioms (PEANO 131,
+    /// ALIAS 263).
+    #[test]
+    fn hooked_and_parametric_total_functions_get_the_functional_axiom() {
+        let text = module(
+            "  hooked-symbol LblsizeList{}(SortList{}) : SortInt{} [function{}(), functional{}(), \
+             hook{}(\"LIST.size\"), smtlib{}(\"smt_seq_len\"), symbol'Kywd'{}(\"sizeList\"), \
+             total{}()]\n  \
+             hooked-symbol Lblite{SortSort}(SortBool{}, SortSort, SortSort) : SortSort \
+             [function{}(), functional{}(), hook{}(\"KEQUAL.ite\"), smt-hook{}(\"ite\"), \
+             symbol'Kywd'{}(\"ite\"), total{}()]",
+        );
+        let result = shaped(&text);
+        let expected = sentences(
+            r"[]
+module M
+  axiom{R} \exists{R}(Val:SortInt{}, \equals{SortInt{}, R}(Val:SortInt{}, LblsizeList{}(K0:SortList{}))) [functional{}()]
+  axiom{R, SortSort} \exists{R}(Val:SortSort, \equals{SortSort, R}(Val:SortSort, Lblite{SortSort}(K0:SortBool{}, K1:SortSort, K2:SortSort))) [functional{}()]
+endmodule []
+",
+        );
+        assert_eq!(sentences(&result.text)[2..], expected[..]);
+        assert_eq!(
+            kinds(&result),
+            [
+                (2, Some("LblsizeList"), None, "functional-axiom"),
+                (3, Some("Lblite"), None, "functional-axiom"),
+            ]
+        );
+        let refused = kompile_shape(&module("  symbol f{R}(R) : R [function{}(), total{}()]"));
+        assert!(
+            matches!(&refused, Err(FormRewriteError::Refused { sentence: 0, reason, .. })
+                if reason.contains("named R")),
+            "{refused:?}"
+        );
     }
 
     #[test]

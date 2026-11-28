@@ -404,6 +404,7 @@ fn every_native_control_is_shaped_to_a_fixed_point_or_refused_for_a_known_reason
     let mut refused: std::collections::BTreeMap<&str, Vec<String>> =
         std::collections::BTreeMap::new();
     let mut mismatched = Vec::new();
+    let mut total_functions = Vec::new();
     for dir in &ids {
         let id = dir.file_name().unwrap().to_string_lossy().into_owned();
         let case: toml::Value =
@@ -435,6 +436,26 @@ fn every_native_control_is_shaped_to_a_fixed_point_or_refused_for_a_known_reason
                     *added
                         .entry(entry["added"].as_str().unwrap().to_owned())
                         .or_default() += 1;
+                }
+                // The total functions given a mark or an axiom, by control.
+                let written = read(text_of(&result));
+                let functions: Vec<&str> = written.modules[0]
+                    .sentences
+                    .iter()
+                    .filter_map(|sentence| match sentence {
+                        Sentence::SymbolDeclaration {
+                            symbol, attributes, ..
+                        } if attribute(attributes, "function").is_some() => {
+                            Some(symbol.name.as_str())
+                        }
+                        _ => None,
+                    })
+                    .collect();
+                if applied
+                    .iter()
+                    .any(|entry| functions.contains(&entry["symbol"].as_str().unwrap_or("")))
+                {
+                    total_functions.push(id.clone());
                 }
                 for entry in result["skipped"].as_array().unwrap() {
                     *skipped
@@ -488,8 +509,8 @@ fn every_native_control_is_shaped_to_a_fixed_point_or_refused_for_a_known_reason
         .collect();
     eprintln!(
         "{} controls: {shaped} shaped, {unchanged} unchanged, {} refused ({}); added {added:?}; \
-         no-junk skipped {skipped:?}; refused {refused:?}; differing from markFreeConstructors' \
-         stops {mismatched:?}",
+         no-junk skipped {skipped:?}; refused {refused:?}; total functions shaped in \
+         {total_functions:?}; differing from markFreeConstructors' stops {mismatched:?}",
         ids.len(),
         refused.values().map(Vec::len).sum::<usize>(),
         counts.join(", ")

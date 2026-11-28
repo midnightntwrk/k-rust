@@ -113,7 +113,8 @@ pub fn mark_free_constructors(text: &str) -> Result<String, String> {
 
 /// [`form_rewrites::kompile_shape`] as JSON. A conversion, not a rewrite of the input: the text
 /// written is a new control, the one kompile writes for the same declarations as far as their
-/// constructors go, and it states the marks and axioms added itself, so no hypothesis is taken.
+/// constructors and total functions go, and it states the marks and axioms added itself, so no
+/// hypothesis is taken.
 /// The object holds:
 ///
 /// - `text`;
