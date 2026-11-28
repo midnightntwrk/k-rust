@@ -1067,6 +1067,27 @@ pub(super) fn program_checks(
                 .collect::<Vec<_>>()
         );
         row["unstated"] = json!(unstated);
+        // Each implementation subject whose answer picked a value where the definition names
+        // none, with its picks ([`super::read_picks`]): reported beside the classes, deciding no
+        // class, verdict or status, and never in the lock's row ([`check_rows`]).
+        let registry = subjects
+            .iter()
+            .filter_map(|subject| match subject {
+                Subject::Implementation(position, implementation, _) => sides[*position]
+                    .as_ref()
+                    .filter(|(stated, _)| !stated.picks.is_empty())
+                    .map(|(stated, _)| {
+                        (
+                            implementation.name.clone(),
+                            Value::Array(stated.picks.iter().map(super::Pick::value).collect()),
+                        )
+                    }),
+                Subject::Specification => None,
+            })
+            .collect::<serde_json::Map<_, _>>();
+        if !registry.is_empty() {
+            row[super::REGISTRY] = Value::Object(registry);
+        }
         let (verdict, reason, detail) = if answering.len() < 2 {
             (
                 "inconclusive",
@@ -1854,6 +1875,7 @@ mod tests {
     use crate::manifest::{Given, ImplementationSection, Program, ViewSection, WaiverOutcome};
     use k_rust::kore::ast::Pattern;
     use serde_json::{Value, json};
+    use std::collections::BTreeSet;
 
     /// The specification stands beside the classes where the definition's run gives no end:
     /// `no-end` for a class with none, whatever its cause (here `unknown`, the class of a run
@@ -2004,6 +2026,7 @@ mod tests {
                 observations: None,
                 metrics: None,
                 readings: Default::default(),
+                picks: Default::default(),
             },
             None,
         )
@@ -2020,6 +2043,7 @@ mod tests {
                 observations: None,
                 metrics: None,
                 readings: Default::default(),
+                picks: Default::default(),
             },
             Some(refused),
         )
@@ -2366,6 +2390,16 @@ mod tests {
         reasons: [Option<Value>; 2],
         judged: &std::cell::RefCell<Vec<Value>>,
     ) -> Result<Vec<Value>, String> {
+        checked_with_picks(vocabulary, reasons, judged, Default::default())
+    }
+
+    /// [`checked`], `a`'s and `b`'s answers stating `picks`.
+    fn checked_with_picks(
+        vocabulary: &dyn Vocabulary,
+        reasons: [Option<Value>; 2],
+        judged: &std::cell::RefCell<Vec<Value>>,
+        picks: [BTreeSet<crate::compare::Pick>; 2],
+    ) -> Result<Vec<Value>, String> {
         let implementation = |name: &str| {
             format!(
                 "[[implementation]]\nname = \"{name}\"\ncommand = [\"x\"]\ngiven = \
@@ -2393,7 +2427,9 @@ mod tests {
             })
             .to_vec();
         let sides = reasons
-            .map(|reason| {
+            .into_iter()
+            .zip(picks)
+            .map(|(reason, picks)| {
                 let mut refused = json!({"end": "e"});
                 if let Some(reason) = reason {
                     refused["reason"] = reason;
@@ -2402,10 +2438,11 @@ mod tests {
                 if canonical.get("reason").is_none() {
                     canonical["reason"] = Value::Null;
                 }
-                let (stated, _) = rejected(refused);
+                let (mut stated, _) = rejected(refused);
+                stated.picks = picks;
                 Some((stated, Some(canonical)))
             })
-            .to_vec();
+            .collect::<Vec<_>>();
         let definition = crate::compare::Definition::Ends {
             ends: std::collections::BTreeSet::new(),
             words: std::collections::BTreeSet::new(),
@@ -2475,6 +2512,46 @@ mod tests {
             [json!({"end": "rejected", "reason": null, "message": null,
                     "refused": {"end": "e"}})],
             "{row:#}"
+        );
+    }
+
+    /// A check row names, per implementation subject whose answer states picks, those picks
+    /// (`registry: {<subject>: [{row, pick}]}`), deciding nothing: the row is the one the same
+    /// answers without picks give, but for the member. A row none of whose subjects picks has
+    /// no `registry`.
+    #[test]
+    fn a_check_row_names_each_subject_s_picks() {
+        let pick = |row: &str, pick: &str| crate::compare::Pick {
+            row: row.to_owned(),
+            pick: pick.to_owned(),
+        };
+        let judged = std::cell::RefCell::new(Vec::new());
+        let plain = checked(&Refusals, [Some(json!(1)), Some(json!(1))], &judged).unwrap();
+        assert!(plain[0].get("registry").is_none(), "{:#}", plain[0]);
+        let picked = checked_with_picks(
+            &Refusals,
+            [Some(json!(1)), Some(json!(1))],
+            &judged,
+            [
+                BTreeSet::new(),
+                [
+                    pick("find-negative-index", "from-start"),
+                    pick("chrchar-surrogate-number", "no-value"),
+                ]
+                .into_iter()
+                .collect(),
+            ],
+        )
+        .unwrap();
+        let mut expected = plain[0].clone();
+        expected["registry"] = json!({"b": [
+            {"row": "chrchar-surrogate-number", "pick": "no-value"},
+            {"row": "find-negative-index", "pick": "from-start"},
+        ]});
+        assert_eq!(picked[0], expected);
+        assert_eq!(
+            super::check_rows(&json!({"checks": picked})),
+            super::check_rows(&json!({"checks": plain}))
         );
     }
 

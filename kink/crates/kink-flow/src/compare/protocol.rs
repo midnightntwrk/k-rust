@@ -94,6 +94,28 @@ pub struct Stated {
     /// says it rested on. A difference of two subjects whose lists differ carries both
     /// ([`with_readings`]).
     pub readings: BTreeSet<String>,
+    /// Its `picks` ([`read_picks`]): the registry rows at which its run picked a value of its own
+    /// where the definition names none, each with the reading it picked, each once, sorted; empty
+    /// where it states none. Like `readings`, no comparison reads them, nor the row's `answer`
+    /// nor a snapshot; a view row annotates them where the definition gives the program no value
+    /// or the answer differs from it ([`with_registry`]).
+    pub picks: BTreeSet<Pick>,
+}
+
+/// One entry of an answer's `picks` ([`read_picks`]): at the registry row `row`, where the
+/// definition names no value, the implementation's run took its own reading `pick`.
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub struct Pick {
+    pub row: String,
+    pub pick: String,
+}
+
+impl Pick {
+    /// The pick as a view row's `registry` lists it: `{row, pick}`.
+    #[must_use]
+    pub fn value(&self) -> Value {
+        json!({"row": self.row, "pick": self.pick})
+    }
 }
 
 impl Stated {
@@ -143,8 +165,9 @@ pub const UNAVAILABLE: &str = "unavailable";
 pub const EXHAUSTED: &str = "exhausted";
 
 /// Read an answer document ([`crate::compare::PROTOCOL`]): a JSON object of `end`, `readings`,
-/// `cells`, `reason`, `observations`, `message`, `refused` and `metrics`, and no other key.
-/// `readings` is required in every answer, whatever its `end` ([`read_readings`]). `end` is:
+/// `picks`, `cells`, `reason`, `observations`, `message`, `refused` and `metrics`, and no other
+/// key. `readings` is required in every answer, whatever its `end` ([`read_readings`]); `picks`
+/// is optional in every answer, its absence no picks ([`read_picks`]). `end` is:
 /// - `stopped` or `final`: the answer states its end's `cells` where the implementation declares
 ///   an end view, and may state them otherwise;
 /// - `horizon`: only to a request with `observe`, with no `cells`: it has no end;
@@ -213,16 +236,20 @@ fn read_answer_of(bytes: &[u8], asked: Asked) -> Result<AnswerRead, String> {
                 | "message"
                 | "refused"
                 | "metrics"
+                | "picks"
         )
     }) {
         return Err(format!(
-            "the answer has the key `{key}`; an answer holds `end`, `readings`, `cells`, \
-             `reason`, `observations`, `message`, `refused` and `metrics` only ({PROTOCOL})"
+            "the answer has the key `{key}`; an answer holds `end`, `readings`, `picks`, \
+             `cells`, `reason`, `observations`, `message`, `refused` and `metrics` only \
+             ({PROTOCOL})"
         ));
     }
     // Read before `end`, so that every end word, the ones that return early below included,
     // requires it.
     let readings = read_readings(object.remove("readings"))?;
+    // Read beside `readings`, so that a malformed `picks` is refused whatever the end word.
+    let picks = read_picks(object.remove("picks"))?;
     let words = "`stopped`, `final`, `horizon`, `rejected`, `could-not-apply`, `unavailable` or \
                  `exhausted`";
     let end = object
@@ -297,6 +324,7 @@ fn read_answer_of(bytes: &[u8], asked: Asked) -> Result<AnswerRead, String> {
                 observations: None,
                 metrics: None,
                 readings,
+                picks,
             }));
         }
         // No answer about the program: it states nothing of a run, so nothing but its reason.
@@ -390,6 +418,7 @@ fn read_answer_of(bytes: &[u8], asked: Asked) -> Result<AnswerRead, String> {
         observations,
         metrics,
         readings,
+        picks,
     }))
 }
 
@@ -458,6 +487,121 @@ pub fn read_readings(member: Option<Value>) -> Result<BTreeSet<String>, String> 
         readings.insert(id);
     }
     Ok(readings)
+}
+
+/// Read an answer's `picks` (`member`, the value of the key where the answer has it): a JSON
+/// array of `{row, pick}` objects, each `row` the name of a row of KCore's registry and each
+/// `pick` the name of the reading the run took there, both nonblank strings, no other key, and no
+/// entry twice. A registry row whose point the definition decides `rest` names no value there: an
+/// implementation that answers such a program picks one of its own, and says which by this
+/// member. So a pick is never a reading of the definition's text, and an entry by itself says the
+/// definition names no value at that row. kink checks the form, never that the registry holds the
+/// row or the reading: the registry is the implementation's front end's.
+///
+/// The member is optional, in every answer whatever its `end`: absent, the answer states no pick,
+/// which is what an adapter that never picks (or was written before the member) means, so such an
+/// answer reads as it did. `[]` says the same. The picks are kept as a set: their order in the
+/// answer says nothing.
+///
+/// # Errors
+///
+/// Why the member is no such list, naming the element: the answer is then `malformed`, as for a
+/// malformed `readings`.
+pub fn read_picks(member: Option<Value>) -> Result<BTreeSet<Pick>, String> {
+    let Some(member) = member else {
+        return Ok(BTreeSet::new());
+    };
+    let Value::Array(elements) = member else {
+        return Err("`picks` is not a JSON array".to_owned());
+    };
+    let mut picks = BTreeSet::new();
+    for (index, element) in elements.into_iter().enumerate() {
+        let Value::Object(entry) = element else {
+            return Err(format!("`picks[{index}]` is not a JSON object"));
+        };
+        if let Some(key) = entry
+            .keys()
+            .find(|key| !matches!(key.as_str(), "row" | "pick"))
+        {
+            return Err(format!(
+                "`picks[{index}]` has the key `{key}`; an entry holds `row` (a registry row) and \
+                 `pick` (the reading the run took there) only"
+            ));
+        }
+        let name = |key: &str| {
+            entry
+                .get(key)
+                .and_then(Value::as_str)
+                .filter(|name| !name.trim().is_empty())
+                .map(str::to_owned)
+                .ok_or_else(|| format!("`picks[{index}].{key}` is not a nonblank string"))
+        };
+        let pick = Pick {
+            row: name("row")?,
+            pick: name("pick")?,
+        };
+        if picks.contains(&pick) {
+            return Err(format!(
+                "`picks[{index}]`: `{}` at `{}` is listed twice",
+                pick.pick, pick.row
+            ));
+        }
+        picks.insert(pick);
+    }
+    Ok(picks)
+}
+
+/// The member of a view row or a check row that lists an answer's picks ([`with_registry`]).
+pub const REGISTRY: &str = "registry";
+
+/// The clause a gap row's `detail` gains for one pick ([`with_registry`]).
+#[must_use]
+pub fn pick_clause(pick: &Pick) -> String {
+    format!(
+        "the definition names no value; the answer picks {} ({})",
+        pick.pick, pick.row
+    )
+}
+
+/// `views`, the rows of an answer judged against the definition's side, each annotated with the
+/// answer's picks (`stated.picks`, [`read_picks`]) where they bear on it, as `registry: [{row,
+/// pick}, ...]`, sorted:
+/// - a gap the definition leaves ([`super::INCOMPLETE_VERDICT`], its `incomplete` naming the
+///   definition and not the implementation): the definition gives the program no value, and the
+///   answer gives one, picked where the definition names none. The row's `detail` also says so,
+///   one clause per pick ([`pick_clause`]).
+/// - a `different` row: the answer rests in part on values the definition does not name, which
+///   may or may not be why it differs; the annotation says no more, so the detail is unchanged.
+///
+/// Nothing else moves: the verdict, the status, the difference and an explanation are what they
+/// were, since a pick decides none of them. A row's `registry` is beside its `difference`, so a
+/// lock, which records named members of a row ([`super::verdict_rows`]), never records it. A row
+/// of any other verdict, and every row of an answer without picks, is left as it is.
+pub fn with_registry(views: &mut [Value], stated: &Stated) {
+    if stated.picks.is_empty() {
+        return;
+    }
+    let registry = Value::Array(stated.picks.iter().map(Pick::value).collect());
+    for row in views.iter_mut() {
+        let gap = row["verdict"] == super::INCOMPLETE_VERDICT
+            && row["incomplete"].get("definition").is_some()
+            && row["incomplete"].get("implementation").is_none();
+        if gap {
+            let clauses = stated
+                .picks
+                .iter()
+                .map(pick_clause)
+                .collect::<Vec<_>>()
+                .join("; ");
+            row["detail"] = match row["detail"].as_str() {
+                Some(detail) => json!(format!("{detail}; {clauses}")),
+                None => json!(clauses),
+            };
+        } else if row["verdict"] != "different" {
+            continue;
+        }
+        row[REGISTRY] = registry.clone();
+    }
 }
 
 /// Whether `point` is a point's name as KCore's registry writes one: lower-case words and digits

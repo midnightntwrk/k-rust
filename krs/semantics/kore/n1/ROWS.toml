@@ -1,17 +1,26 @@
 # N1's hand rows (README.md beside this file): the grammar rows and the validity rows of the universe
-# ledger, written from haskell-backend/docs/kore-syntax.md (K 7.1.337), and the attribute names of
-# user_manual.md's Attribute Index; the W hook names and the hook-value entries' hand ties (at the
-# end). The attribute-key, hook and declaration rows are not here: n1.ts generates them.
+# ledger, written from haskell-backend/docs/kore-syntax.md (K 7.1.337), the attribute names of
+# user_manual.md's Attribute Index, and the W hook names (at the end). The attribute-key, hook and
+# declaration rows are not here: n1.ts generates them.
 #
 # A row: `id`, `group` (grammar | validity), `family`, `construct` (a label, not a pattern),
-# `locator` (kore-syntax.md:LINES), and what ties entries to it:
+# `locator` (kore-syntax.md:LINES), and:
+#   name        (grammar rows) the construct's spelling in kore-syntax.md: the keyword of a form that
+#               has one (\iff, claim, \t, //), else its nonterminal (<element-variable>,
+#               <attributes>), and "sort constructor" for a sort constructor applied to parameters
+#               (kore-syntax.md:142). An entry rules the row by naming it in [rules].grammar
+#               (../SCHEMA.md, "What an entry rules");
+#   entries     hand ties of the ruled kind, by entry id, written before [rules] existed: the
+#               validity rows, the comments, the raw character, \mu, \nu, the assoc forms and claim.
+#               They count as [rules] claims do; moving them into the entries is pending.
+# and what ties an entry to the row as exercised (its own text holds the construct; this moves no
+# coverage):
 #   tags        the binding's JSON tags (kore::json) whose occurrence in an entry's sentences ties it;
 #   kinds       sentence kinds: the binding's sentence tag, with Sort and Symbol split by `hooked`
 #               into HookedSort and HookedSymbol;
 #   structure   "definition", "module" or "attributes": a hand-written KORE text has the first two;
 #               "attributes" ties an entry any of whose sentences carries an attribute;
-#   conditions  the binding's validity condition names (validity()'s `condition`) of this row;
-#   entries     hand ties, by entry id, where no computed fact ties the row. No entry.toml is edited.
+#   conditions  the binding's validity condition names (validity()'s `condition`) of this row.
 # A validity row's `state` is "ruled refusal": its entries rule that a text failing it is refused;
 # so is the state of a grammar row that carries `conditions` (g-string-literal-raw-character).
 # Every other row's state is computed by n1.ts (README.md, "State").
@@ -22,6 +31,7 @@ id = "g-pattern-element-variable"
 group = "grammar"
 family = "pattern"
 construct = "element variable"
+name = '<element-variable>'
 locator = "kore-syntax.md:171-176"
 tags = ["EVar"]
 
@@ -30,6 +40,7 @@ id = "g-pattern-set-variable"
 group = "grammar"
 family = "pattern"
 construct = "set variable"
+name = '<set-variable>'
 locator = "kore-syntax.md:171-179"
 tags = ["SVar"]
 
@@ -38,6 +49,7 @@ id = "g-pattern-application"
 group = "grammar"
 family = "pattern"
 construct = "application"
+name = '<application-pattern>'
 locator = "kore-syntax.md:181-182"
 tags = ["App"]
 
@@ -46,6 +58,7 @@ id = "g-pattern-string-literal"
 group = "grammar"
 family = "pattern"
 construct = "string literal"
+name = '<string-literal>'
 locator = "kore-syntax.md:166, 17-29"
 tags = ["String"]
 
@@ -54,6 +67,7 @@ id = "g-pattern-top"
 group = "grammar"
 family = "pattern"
 construct = "top"
+name = '\top'
 locator = "kore-syntax.md:187"
 tags = ["Top"]
 
@@ -62,6 +76,7 @@ id = "g-pattern-bottom"
 group = "grammar"
 family = "pattern"
 construct = "bottom"
+name = '\bottom'
 locator = "kore-syntax.md:188"
 tags = ["Bottom"]
 
@@ -70,6 +85,7 @@ id = "g-pattern-not"
 group = "grammar"
 family = "pattern"
 construct = "not"
+name = '\not'
 locator = "kore-syntax.md:189"
 tags = ["Not"]
 
@@ -78,6 +94,7 @@ id = "g-pattern-and"
 group = "grammar"
 family = "pattern"
 construct = "and"
+name = '\and'
 locator = "kore-syntax.md:190"
 tags = ["And"]
 
@@ -86,6 +103,7 @@ id = "g-pattern-or"
 group = "grammar"
 family = "pattern"
 construct = "or"
+name = '\or'
 locator = "kore-syntax.md:191"
 tags = ["Or"]
 
@@ -94,6 +112,7 @@ id = "g-pattern-implies"
 group = "grammar"
 family = "pattern"
 construct = "implies"
+name = '\implies'
 locator = "kore-syntax.md:192"
 tags = ["Implies"]
 
@@ -102,6 +121,7 @@ id = "g-pattern-iff"
 group = "grammar"
 family = "pattern"
 construct = "iff"
+name = '\iff'
 locator = "kore-syntax.md:193"
 tags = ["Iff"]
 
@@ -110,6 +130,7 @@ id = "g-pattern-exists"
 group = "grammar"
 family = "pattern"
 construct = "exists"
+name = '\exists'
 locator = "kore-syntax.md:195"
 tags = ["Exists"]
 
@@ -118,6 +139,7 @@ id = "g-pattern-forall"
 group = "grammar"
 family = "pattern"
 construct = "forall"
+name = '\forall'
 locator = "kore-syntax.md:196-197"
 tags = ["Forall"]
 
@@ -126,6 +148,7 @@ id = "g-pattern-mu"
 group = "grammar"
 family = "pattern"
 construct = "mu"
+name = '\mu'
 locator = "kore-syntax.md:199"
 tags = ["Mu"]
 entries = ["t690-mu-nu-meaning"]
@@ -135,6 +158,7 @@ id = "g-pattern-nu"
 group = "grammar"
 family = "pattern"
 construct = "nu"
+name = '\nu'
 locator = "kore-syntax.md:200"
 tags = ["Nu"]
 entries = ["t690-mu-nu-meaning"]
@@ -144,6 +168,7 @@ id = "g-pattern-ceil"
 group = "grammar"
 family = "pattern"
 construct = "ceil"
+name = '\ceil'
 locator = "kore-syntax.md:202"
 tags = ["Ceil"]
 
@@ -152,6 +177,7 @@ id = "g-pattern-floor"
 group = "grammar"
 family = "pattern"
 construct = "floor"
+name = '\floor'
 locator = "kore-syntax.md:203"
 tags = ["Floor"]
 
@@ -160,6 +186,7 @@ id = "g-pattern-equals"
 group = "grammar"
 family = "pattern"
 construct = "equals"
+name = '\equals'
 locator = "kore-syntax.md:204"
 tags = ["Equals"]
 
@@ -168,6 +195,7 @@ id = "g-pattern-in"
 group = "grammar"
 family = "pattern"
 construct = "in"
+name = '\in'
 locator = "kore-syntax.md:205"
 tags = ["In"]
 
@@ -176,6 +204,7 @@ id = "g-pattern-next"
 group = "grammar"
 family = "pattern"
 construct = "next"
+name = '\next'
 locator = "kore-syntax.md:207"
 tags = ["Next"]
 
@@ -184,6 +213,7 @@ id = "g-pattern-rewrites"
 group = "grammar"
 family = "pattern"
 construct = "rewrites"
+name = '\rewrites'
 locator = "kore-syntax.md:208"
 tags = ["Rewrites"]
 
@@ -192,6 +222,7 @@ id = "g-pattern-dv"
 group = "grammar"
 family = "pattern"
 construct = "domain value"
+name = '\dv'
 locator = "kore-syntax.md:210"
 tags = ["DV"]
 
@@ -200,6 +231,7 @@ id = "g-pattern-left-assoc"
 group = "grammar"
 family = "pattern"
 construct = "left-assoc"
+name = '\left-assoc'
 locator = "kore-syntax.md:212, 216-219"
 tags = ["LeftAssoc"]
 entries = ["t691-assoc-chain"]
@@ -209,6 +241,7 @@ id = "g-pattern-right-assoc"
 group = "grammar"
 family = "pattern"
 construct = "right-assoc"
+name = '\right-assoc'
 locator = "kore-syntax.md:213, 216-219"
 tags = ["RightAssoc"]
 entries = ["t691-assoc-chain"]
@@ -219,6 +252,7 @@ id = "g-sort-variable"
 group = "grammar"
 family = "sort"
 construct = "sort variable"
+name = '<sort-variable>'
 locator = "kore-syntax.md:146, 152-156"
 tags = ["SortVar"]
 
@@ -227,6 +261,7 @@ id = "g-sort-application"
 group = "grammar"
 family = "sort"
 construct = "sort constructor applied to sort parameters"
+name = 'sort constructor'
 locator = "kore-syntax.md:147-150"
 tags = ["SortApp"]
 
@@ -236,6 +271,7 @@ id = "g-sentence-import"
 group = "grammar"
 family = "sentence"
 construct = "import"
+name = 'import'
 locator = "kore-syntax.md:246, 255-256"
 kinds = ["Import"]
 
@@ -244,6 +280,7 @@ id = "g-sentence-sort"
 group = "grammar"
 family = "sentence"
 construct = "sort"
+name = 'sort'
 locator = "kore-syntax.md:247, 258-259"
 kinds = ["Sort"]
 
@@ -252,6 +289,7 @@ id = "g-sentence-hooked-sort"
 group = "grammar"
 family = "sentence"
 construct = "hooked-sort"
+name = 'hooked-sort'
 locator = "kore-syntax.md:248, 261-262"
 kinds = ["HookedSort"]
 
@@ -260,6 +298,7 @@ id = "g-sentence-symbol"
 group = "grammar"
 family = "sentence"
 construct = "symbol"
+name = 'symbol'
 locator = "kore-syntax.md:249, 264-265"
 kinds = ["Symbol"]
 
@@ -268,6 +307,7 @@ id = "g-sentence-hooked-symbol"
 group = "grammar"
 family = "sentence"
 construct = "hooked-symbol"
+name = 'hooked-symbol'
 locator = "kore-syntax.md:250, 267-268"
 kinds = ["HookedSymbol"]
 
@@ -276,6 +316,7 @@ id = "g-sentence-alias"
 group = "grammar"
 family = "sentence"
 construct = "alias"
+name = 'alias'
 locator = "kore-syntax.md:251, 270-271"
 kinds = ["Alias"]
 
@@ -284,6 +325,7 @@ id = "g-sentence-axiom"
 group = "grammar"
 family = "sentence"
 construct = "axiom"
+name = 'axiom'
 locator = "kore-syntax.md:252, 273-274"
 kinds = ["Axiom"]
 
@@ -292,6 +334,7 @@ id = "g-sentence-claim"
 group = "grammar"
 family = "sentence"
 construct = "claim"
+name = 'claim'
 locator = "kore-syntax.md:253, 276-277"
 kinds = ["Claim"]
 entries = ["t692-claim-sentence"]
@@ -302,6 +345,7 @@ id = "g-attributes"
 group = "grammar"
 family = "attributes"
 construct = "attribute list"
+name = '<attributes>'
 locator = "kore-syntax.md:231-237"
 structure = "attributes"
 
@@ -310,6 +354,7 @@ id = "g-definition"
 group = "grammar"
 family = "definition"
 construct = "definition"
+name = '<definition>'
 locator = "kore-syntax.md:286-290, 295-296"
 structure = "definition"
 
@@ -318,16 +363,18 @@ id = "g-module"
 group = "grammar"
 family = "definition"
 construct = "module"
+name = '<module>'
 locator = "kore-syntax.md:292-293"
 structure = "module"
 
 # String-literal escapes, kore-syntax.md:31-77. The binding gives a literal's decoded value, so no
-# computed fact sees an escape; hand ties were not sought, so each row is untied.
+# computed fact sees an escape: an entry rules each by naming it in [rules].grammar, its `name`.
 [[row]]
 id = "g-escape-tab"
 group = "grammar"
 family = "lexical"
 construct = "escape \\t"
+name = '\t'
 locator = "kore-syntax.md:42-43"
 
 [[row]]
@@ -335,6 +382,7 @@ id = "g-escape-line-feed"
 group = "grammar"
 family = "lexical"
 construct = "escape \\n"
+name = '\n'
 locator = "kore-syntax.md:46-47"
 
 [[row]]
@@ -342,6 +390,7 @@ id = "g-escape-form-feed"
 group = "grammar"
 family = "lexical"
 construct = "escape \\f"
+name = '\f'
 locator = "kore-syntax.md:50-51"
 
 [[row]]
@@ -349,6 +398,7 @@ id = "g-escape-carriage-return"
 group = "grammar"
 family = "lexical"
 construct = "escape \\r"
+name = '\r'
 locator = "kore-syntax.md:54-55"
 
 [[row]]
@@ -356,6 +406,7 @@ id = "g-escape-double-quote"
 group = "grammar"
 family = "lexical"
 construct = "escape \\\""
+name = '\"'
 locator = "kore-syntax.md:58-59"
 
 [[row]]
@@ -363,6 +414,7 @@ id = "g-escape-backslash"
 group = "grammar"
 family = "lexical"
 construct = "escape \\\\"
+name = '\\'
 locator = "kore-syntax.md:62-63"
 
 [[row]]
@@ -370,6 +422,7 @@ id = "g-escape-8-bit"
 group = "grammar"
 family = "lexical"
 construct = "escape \\xhh"
+name = '\xhh'
 locator = "kore-syntax.md:66-67"
 
 [[row]]
@@ -377,6 +430,7 @@ id = "g-escape-utf-16"
 group = "grammar"
 family = "lexical"
 construct = "escape \\uhhhh"
+name = '\uhhhh'
 locator = "kore-syntax.md:70-71, 33"
 
 [[row]]
@@ -384,6 +438,7 @@ id = "g-escape-utf-32"
 group = "grammar"
 family = "lexical"
 construct = "escape \\Uhhhhhhhh"
+name = '\Uhhhhhhhh'
 locator = "kore-syntax.md:74-75, 33-34"
 
 # Comments, kore-syntax.md:7-15. Hand ties: t106's text holds both forms (its lines 2 and 7-9).
@@ -392,6 +447,7 @@ id = "g-comment-line"
 group = "grammar"
 family = "lexical"
 construct = "line comment"
+name = '//'
 locator = "kore-syntax.md:11"
 entries = ["t106-kore-comments"]
 
@@ -400,6 +456,7 @@ id = "g-comment-block"
 group = "grammar"
 family = "lexical"
 construct = "block comment (non-nested)"
+name = '/*'
 locator = "kore-syntax.md:12"
 entries = ["t106-kore-comments"]
 
@@ -412,6 +469,7 @@ id = "g-string-literal-raw-character"
 group = "grammar"
 family = "lexical"
 construct = "a string literal holds no character outside printable ASCII written as itself"
+name = '<char>'
 locator = "kore-syntax.md:17-29"
 conditions = ["RawCharacterInLiteral"]
 entries = ["t492-raw-non-ascii-literal"]
@@ -653,372 +711,3 @@ hooks = [
   "KREFLECTION.configuration", "KREFLECTION.fresh", "KREFLECTION.getenv",
   "KREFLECTION.kompiledDir", "KREFLECTION.argv",
 ]
-
-# Hand ties of the hook rows: each entry whose [ruling] carries `hook = [..]`, a list of whole names
-# (a single string where the entry writes one), transcribed from its entry.toml [ruling], read with
-# Read. A hook-value entry (`form = "hook-value"`) carries the field by its form; an entry of another
-# form or an unsettled one carries it where its sentences or its ruling state the hook's value at
-# some argument (KDHOOKTIE, 2026-11-28: the entry is judged by its words, a bare mention ties nothing).
-[[hookValue]]
-entry = "t200-int-shift-log2"
-hooks = ["INT.shl", "INT.shr", "INT.log2"]
-
-[[hookValue]]
-entry = "t201-int-bitrange"
-hooks = ["INT.bitRange", "INT.signExtendBitRange"]
-
-[[hookValue]]
-entry = "t203-int-powmod"
-hooks = ["INT.powmod"]
-
-[[hookValue]]
-entry = "t205-set-inclusion-equal"
-hooks = ["SET.inclusion"]
-
-[[hookValue]]
-entry = "t31-int-division"
-hooks = ["INT.tdiv", "INT.tmod", "INT.ediv", "INT.emod"]
-
-[[hookValue]]
-entry = "t32-keq-ite"
-hooks = ["KEQUAL.eq", "KEQUAL.ne", "KEQUAL.ite"]
-
-[[hookValue]]
-entry = "t33-string-bool-compare"
-hooks = ["STRING.eq", "STRING.lt", "BOOL.eq"]
-
-[[hookValue]]
-entry = "t35-set-concat-overlap"
-hooks = ["SET.concat"]
-
-[[hookValue]]
-entry = "t36-map-concat"
-hooks = ["MAP.concat"]
-
-[[hookValue]]
-entry = "t37-map-lookup-missing"
-hooks = ["MAP.lookup"]
-
-[[hookValue]]
-entry = "t180-int2bytes-length"
-hooks = ["BYTES.int2bytes"]
-
-[[hookValue]]
-entry = "t247-float-round-integral"
-hooks = ["FLOAT.floor", "FLOAT.ceil", "FLOAT.trunc"]
-
-[[hookValue]]
-entry = "t449-memset-end-bound"
-hooks = ["BYTES.memset"]
-
-[[hookValue]]
-entry = "t452-int-bitwise-twos-complement"
-hooks = ["INT.not", "INT.and", "INT.xor", "INT.or"]
-
-[[hookValue]]
-entry = "t455-map-inclusion"
-hooks = ["MAP.inclusion"]
-
-[[hookValue]]
-entry = "t185-find-empty-needle"
-hooks = ["STRING.find"]
-
-[[hookValue]]
-entry = "t173-string2base-sign"
-hooks = ["STRING.string2base"]
-
-[[hookValue]]
-entry = "t177-bytes-valid-index"
-hooks = ["BYTES.update", "BYTES.get"]
-
-[[hookValue]]
-entry = "t178-replaceat-end-bound"
-hooks = ["BYTES.replaceAt"]
-
-[[hookValue]]
-entry = "t441-mint-division-by-zero"
-hooks = ["MINT.sdiv", "MINT.srem", "MINT.udiv", "MINT.urem"]
-
-[[hookValue]]
-entry = "t202-int-pow-negative"
-hooks = ["INT.pow"]
-
-[[hookValue]]
-entry = "t140-float-ieee-references"
-hooks = ["FLOAT.add", "FLOAT.sub", "FLOAT.mul", "FLOAT.div", "FLOAT.eq"]
-
-[[hookValue]]
-entry = "t144-float-comparisons"
-hooks = ["FLOAT.le", "FLOAT.lt", "FLOAT.ge", "FLOAT.gt", "FLOAT.eq"]
-
-[[hookValue]]
-entry = "t145-float-arith-two-formats"
-hooks = ["FLOAT.add"]
-
-[[hookValue]]
-entry = "t142-float-inexact-rounding"
-hooks = ["FLOAT.int2float", "FLOAT.round"]
-
-[[hookValue]]
-entry = "t442-float-nonpositive-format-field"
-hooks = ["FLOAT.round", "FLOAT.int2float", "FLOAT.maxValue", "FLOAT.minValue"]
-
-[[hookValue]]
-entry = "t447-replaceat-memset-negative-start"
-hooks = ["BYTES.replaceAt", "BYTES.memset"]
-
-[[hookValue]]
-entry = "t448-replaceat-empty-off-range"
-hooks = ["BYTES.replaceAt"]
-
-[[hookValue]]
-entry = "t181-pad-at-least"
-hooks = ["BYTES.padLeft", "BYTES.padRight"]
-
-[[hookValue]]
-entry = "t174-chr-off-range"
-hooks = ["STRING.chr", "STRING.ord"]
-
-[[hookValue]]
-entry = "t245-rfind-direction"
-hooks = ["STRING.rfind", "STRING.rfindChar"]
-
-[[hookValue]]
-entry = "t494-rfind-out-of-range"
-hooks = ["STRING.rfind", "STRING.rfindChar"]
-
-[[hookValue]]
-entry = "t466-string-int-conversions-off-syntax"
-hooks = ["STRING.string2int", "STRING.base2string", "STRING.string2base"]
-
-[[hookValue]]
-entry = "t206-collection-order-choice"
-hooks = ["MAP.choice", "SET.choice", "MAP.keys_list", "MAP.values", "SET.set2list"]
-
-[[hookValue]]
-entry = "t451-collection-member-order"
-hooks = ["SET.set2list", "MAP.keys_list", "MAP.values", "MAP.choice", "SET.choice"]
-
-[[hookValue]]
-entry = "t356-list-off-range"
-hooks = ["LIST.range", "LIST.get", "LIST.update", "LIST.make", "LIST.updateAll", "LIST.fill"]
-
-[[hookValue]]
-entry = "t476-substitution-capture-aware"
-hooks = ["SUBSTITUTION.substOne", "SUBSTITUTION.substMany"]
-
-[[hookValue]]
-entry = "t172-find-out-of-range"
-hooks = ["STRING.find"]
-
-[[hookValue]]
-entry = "t184-find-negative-index"
-hooks = ["STRING.find"]
-
-[[hookValue]]
-entry = "t359-rangemap-remove-absent"
-hooks = ["RANGEMAP.removeRng", "RANGEMAP.removeAll"]
-
-[[hookValue]]
-entry = "t467-rangemap-inclusion"
-hooks = ["RANGEMAP.inclusion"]
-
-[[hookValue]]
-entry = "t470-string2float-off-syntax"
-hooks = ["STRING.string2float"]
-
-[[hookValue]]
-entry = "t473-mint-bytes-conversion"
-hooks = ["MINT.MInt2bytes", "MINT.bytes2MInt"]
-
-[[hookValue]]
-entry = "t474-stringbuffer-modules"
-hooks = ["BUFFER.StringBuffer", "BUFFER.empty", "BUFFER.concat", "BUFFER.toString"]
-
-[[hookValue]]
-entry = "t475-json-string-conversions"
-hooks = ["JSON.json2string", "JSON.string2json"]
-
-[[hookValue]]
-entry = "t477-bytes2hex-letter-case"
-hooks = ["BYTES.bytes2hex"]
-
-[[hookValue]]
-entry = "t496-mint-bitwidth"
-hooks = ["MINT.bitwidth"]
-
-[[hookValue]]
-entry = "t497-mint-bitwise"
-hooks = ["MINT.not", "MINT.and", "MINT.xor", "MINT.or"]
-
-[[hookValue]]
-entry = "t498-mint-comparisons"
-hooks = ["MINT.slt", "MINT.ult", "MINT.sle", "MINT.ule", "MINT.sgt", "MINT.ugt", "MINT.sge", "MINT.uge", "MINT.eq", "MINT.ne"]
-
-[[hookValue]]
-entry = "t499-mint-result-outside-width"
-hooks = ["MINT.add", "MINT.sub", "MINT.mul", "MINT.neg", "MINT.shl"]
-
-[[hookValue]]
-entry = "t500-mint-right-shifts"
-hooks = ["MINT.ashr", "MINT.lshr"]
-
-[[hookValue]]
-entry = "t501-map-difference-removeall"
-hooks = ["MAP.difference", "MAP.removeAll", "MAP.keys"]
-
-[[hookValue]]
-entry = "t502-map-update-all"
-hooks = ["MAP.updateAll"]
-
-[[hookValue]]
-entry = "t503-set-difference-intersection"
-hooks = ["SET.difference", "SET.intersection"]
-
-[[hookValue]]
-entry = "t504-list-membership-list2set"
-hooks = ["LIST.in", "SET.list2set"]
-
-[[hookValue]]
-entry = "t520-bytes-substr"
-hooks = ["BYTES.substr"]
-
-[[hookValue]]
-entry = "t521-mint-to-int"
-hooks = ["MINT.svalue", "MINT.uvalue"]
-
-[[hookValue]]
-entry = "t522-float-root"
-hooks = ["FLOAT.root"]
-
-[[hookValue]]
-entry = "t523-float-max-min"
-hooks = ["FLOAT.max", "FLOAT.min"]
-
-[[hookValue]]
-entry = "t524-io-log-string"
-hooks = ["IO.logString"]
-
-[[hookValue]]
-entry = "t525-float-bounds-no-positive-datum"
-hooks = ["FLOAT.minValue", "FLOAT.maxValue"]
-
-[[hookValue]]
-entry = "t526-int-to-mint"
-hooks = ["MINT.integer"]
-
-[[hookValue]]
-entry = "t539-bytes-encode-decode-wellformed"
-hooks = ["BYTES.encodeBytes", "BYTES.decodeBytes"]
-
-[[hookValue]]
-entry = "t540-bytes-encoding-unlisted-name"
-hooks = ["BYTES.encodeBytes", "BYTES.decodeBytes"]
-
-[[hookValue]]
-entry = "t541-decodebytes-ill-formed"
-hooks = ["BYTES.decodeBytes"]
-
-[[hookValue]]
-entry = "t542-decodebytes-partial-code-unit"
-hooks = ["BYTES.decodeBytes"]
-
-[[hookValue]]
-entry = "t543-encodebytes-surrogate"
-hooks = ["BYTES.encodeBytes"]
-
-[[hookValue]]
-entry = "t533-findchar-ordinary"
-hooks = ["STRING.findChar"]
-
-[[hookValue]]
-entry = "t534-replace-ordinary"
-hooks = ["STRING.replace"]
-
-[[hookValue]]
-entry = "t175-replace-negative-count"
-hooks = ["STRING.replace"]
-
-[[hookValue]]
-entry = "t186-replace-empty-needle"
-hooks = ["STRING.replace"]
-
-[[hookValue]]
-entry = "t146-float-rem-tie"
-hooks = ["FLOAT.rem"]
-
-[[hookValue]]
-entry = "t535-float-pow-exact"
-hooks = ["FLOAT.pow"]
-
-[[hookValue]]
-entry = "t536-float-rem-non-tie"
-hooks = ["FLOAT.rem"]
-
-[[hookValue]]
-entry = "t537-rat2float-nearest"
-hooks = ["FLOAT.rat2float"]
-
-[[hookValue]]
-entry = "t538-bytes-mint-signedness"
-hooks = ["BYTES.getMInt", "BYTES.updateMInt", "BYTES.substrMInt", "BYTES.replaceAtMInt", "BYTES.padLeftMInt", "BYTES.padRightMInt", "BYTES.lengthMInt"]
-
-[[hookValue]]
-entry = "t472-floatformat-mpfr-precision"
-hooks = ["STRING.floatFormat"]
-
-[[hookValue]]
-entry = "t468-rand-uuid-results"
-hooks = ["INT.rand", "INT.srand", "STRING.uuid"]
-
-[[hookValue]]
-entry = "t530-string-category-directionality"
-hooks = ["STRING.category", "STRING.directionality"]
-
-[[hookValue]]
-entry = "t531-float-log-tan-asin-acos"
-hooks = ["FLOAT.log", "FLOAT.tan", "FLOAT.asin", "FLOAT.acos"]
-
-[[hookValue]]
-entry = "t532-float-atan2"
-hooks = ["FLOAT.atan2"]
-
-[[hookValue]]
-entry = "t560-mint-min-max"
-hooks = ["MINT.smax", "MINT.smin", "MINT.umax", "MINT.umin"]
-
-[[hookValue]]
-entry = "t561-mint-pow"
-hooks = ["MINT.pow"]
-
-[[hookValue]]
-entry = "t562-mint-round"
-hooks = ["MINT.round"]
-
-[[hookValue]]
-entry = "t563-mint-sext"
-hooks = ["MINT.sext"]
-
-[[hookValue]]
-entry = "t564-list-push"
-hooks = ["LIST.push"]
-
-[[hookValue]]
-entry = "t565-rangemap-lookup-update"
-hooks = ["RANGEMAP.lookup", "RANGEMAP.find_range", "RANGEMAP.updateRng"]
-
-[[hookValue]]
-entry = "t566-rangemap-keys-list-values"
-hooks = ["RANGEMAP.keys_list", "RANGEMAP.values"]
-
-[[hookValue]]
-entry = "t456-list-mint-variants-off-range"
-hooks = ["LIST.getMInt", "LIST.updateMInt", "LIST.sizeMInt"]
-
-[[hookValue]]
-entry = "t469-rangemap-element-choice-writings"
-hooks = ["RANGEMAP.choice"]
-
-[[hookValue]]
-entry = "t712-chrchar-surrogate"
-hooks = ["STRING.chr"]

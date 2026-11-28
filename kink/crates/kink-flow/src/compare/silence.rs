@@ -269,6 +269,7 @@ mod tests {
             observations: None,
             metrics: None,
             readings: BTreeSet::new(),
+            picks: BTreeSet::new(),
         }
     }
 
