@@ -1,0 +1,86 @@
+id = "t785-replace-overlap"
+kind = "text"
+family = "strings"
+subject = '''replaceAll, and replace at a count of at least 0, at a non-empty needle two of whose occurrences in the haystack overlap, here replaceAll("aaa", "aa", "b"), replaceAll("aaaa", "aa", "b"), replaceAll("abababa", "aba", "X"), replace("aaa", "aa", "b", 2) and replace("aaaaa", "aa", "b", 2): "replaceAll replaces every occurrence", and the library equations replace left to right, resuming past each occurrence replaced. The count countAllOccurrences passes, open at kk:t733-string-count-overlap, does not move the value.'''
+rests_on = ["kk:t11-eq-applies", "kk:t172-find-out-of-range", "kk:t185-find-empty-needle", "kk:t534-replace-ordinary", "kk:t730-string-concat", "kk:t732-string-count-replace-ordinary"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1852 (K 7.1.337)", quote = '''  syntax String ::= "replaceAll" "(" haystack: String "," needle: String "," replacement: String ")"      [function, total, hook(STRING.replaceAll)]''' }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["STRING.replaceAll", "STRING.replace"]
+statement = '''For a haystack S, a non-empty needle T and a replacement R, take the occurrences of T in S left to right: the first at the least index at which T occurs, and each next one at the least index at or past the end of the one before; call them the left-to-right occurrences, m' in number. Then, overlapping occurrences of T in S included, replace(S, T, R, k) at a count k >= 0 is S with its first min(k, m') left-to-right occurrences each replaced by R in place, and replaceAll(S, T, R) is S with all m' of them replaced: replaceAll("aaa", "aa", "b") = "ba", replaceAll("aaaa", "aa", "b") = "bb", replaceAll("abababa", "aba", "X") = "XbX", replace("aaa", "aa", "b", 2) = "ba", replace("aaaaa", "aa", "b", 2) = "bba". The value of replaceAll is the same under both readings of kk:t733-string-count-overlap's count. An occurrence that overlaps one replaced before it is not replaced: no sentence of K's text names a string in which two overlapping occurrences are both replaced.'''
+points = [
+  { at = 'replaceAll("aaa", "aa", "b"), replaceAll("aaaa", "aa", "b")', value = '"ba", "bb"' },
+  { at = 'replaceAll("abababa", "aba", "X")', value = '"XbX"' },
+  { at = 'replace("aaa", "aa", "b", 1), replace("aaa", "aa", "b", 2)', value = '"ba", "ba"' },
+  { at = 'replace("aaaa", "aa", "b", 1), replace("aaaaa", "aa", "b", 2)', value = '"baa", "bba"' },
+]
+reason = '''
+A bare line number is a line of domains.md.
+(1) What is stated. "The `replaceAll`, `replace`, and `replaceFirst` methods are identical, except `replaceFirst` replaces exactly one ocurrence of the string, the first occurrence. `replace` replaces the first `times` occurrences. And `replaceAll` replaces every occurrence" (1842-1846). replaceAll is declared total, hooked STRING.replaceAll (1852), so it has a value at every argument (user_manual.md:546-548); replace is hooked STRING.replace and is not total (1853). The module's own equations (1877-1879), plain rules with no simplification mark: replace at 1911-1916, replaceAll at 1917, replaceAll(S, T, R) = replace(S, T, R, countAllOccurrences(S, T)). An equation states that the application equals its right side where its requires evaluates to true (kk:t11-eq-applies). This entry is of a non-empty needle T two of whose occurrences in S overlap; where none overlap, kk:t534-replace-ordinary and kk:t732-string-count-replace-ordinary (5) rule the same values, and the empty needle, whose occurrences never overlap, is kk:t186-replace-empty-needle's and kk:t176-count-empty-needle's.
+(2) Occurrence. T occurs in S at i exactly when S is u T v with u of length i (kk:t185-find-empty-needle (2)). "aa" occurs in "aaa" at 0 and 1, which share the character at 1; in "aaaa" at 0, 1 and 2; "aba" in "abababa" at 0, 2 and 4. The left-to-right occurrences of the statement are j1 < j2 < ... < jm', j1 the least index at which T occurs and j(l+1) the least index at or past jl + |T| at which it occurs: at "aaa", "aa" only 0 (m' = 1); at "aaaa", 0 and 2; at "aaaaa", 0 and 2; at "abababa", "aba", 0 and 4. Each is an index at which T occurs, so m' is at most m, the number of indices at which T occurs. Where the first k occurrences by index overlap none of one another, they are j1, ..., jk.
+(3) The equations of replace. findString(S, T, 0) is the least index at which T occurs in S, or -1 where it occurs at none (1763-1765; kk:t185-find-empty-needle (3), kk:t172-find-out-of-range (2)); on the empty haystack a non-empty T occurs nowhere, so findString("", T, 0) = -1 (kk:t732-string-count-replace-ordinary (2)). At k > 0 and T occurring first at f = j1, 1911-1914 state replace(S, T, R, k) = substrString(S, 0, f) +String R +String replace(substrString(S, f + |T|, n), T, R, k - 1), n the length of S: the part of S before the occurrence, R, then replace on the tail, the part of S after the occurrence. Each empty range there is at the start or at the end of a non-empty string, the empty string by kk:t534-replace-ordinary (4), and none is inside a string, since f + |T| > f. T occurs in the tail at i exactly when it occurs in S at f + |T| + i (the tail is S from f + |T| on, and (2)): so the left-to-right occurrences of T in the tail are j2, ..., jm', shifted. Where k = 0, or T occurs nowhere (findString -1, the empty tail among those), the owise equation 1915-1916 states S. So, by induction on k, the equations state that replace(S, T, R, k) is S with j1, ..., j(min(k, m')) each replaced by R in place: an occurrence that overlaps j1 begins before f + |T|, outside the tail, and is not met. At every k >= m' this is one string, L(S, T, R), S with all of j1, ..., jm' replaced.
+(4) replaceAll's equation. 1917 states replaceAll(S, T, R) = replace(S, T, R, c), c = countAllOccurrences(S, T). kk:t733-string-count-overlap leaves c open between every-index, c = m, and left-to-right, c = m'. Both are at least m' ((2)), so by (3) replace(S, T, R, c) = L(S, T, R) under either: replaceAll("aaa", "aa", "b") is replace at 2 or at 1, each "ba" (replace("aaa", "aa", "b", 2) = "b" +String replace("a", "aa", "b", 1), and "aa" does not occur in "a", so the owise equation states "a"); replaceAll("aaaa", "aa", "b") is replace at 3 or 2, each "b" +String "b" +String "" = "bb"; replaceAll("abababa", "aba", "X") is replace at 3 or 2: "X", then replace("baba", "aba", "X", k - 1) = "b" +String "X" +String "", so "XbX".
+(5) The prose. "Every occurrence" (1846), and "the first `times` occurrences" (1845), carry the two senses of occurrence that kk:t733-string-count-overlap (4) reads in 1848-1849. In its second sense an occurrence is one apart from those already met. The order in which they are met is the one "the first occurrence" and "the first `times` occurrences" (1844-1845) give them, from the start of the haystack: the first is the one at the least index, and each next is the first that overlaps none before it. So the occurrences are j1, ..., jm', and replacing every one of them, or the first k, each in place, gives the strings of (3) and (4). In its first sense each index at which T occurs is an occurrence. Replacing an occurrence at i in place takes S = u T v, u of length i, to u R v. Two overlapping occurrences at i < i' (i' < i + |T|) are no two disjoint parts of S: S is u T w T v for no u of length i and w, so no string is S with both replaced by R in place. So in that sense, at a haystack in which two of the occurrences to be replaced overlap, 1845-1846 name no string: they describe no value of replace or replaceAll there, and state none other than (3)'s. Where the first k occurrences by index overlap none of one another, they are j1, ..., jk ((2)) and the sense agrees with (3).
+(6) So every sentence that names a value names L(S, T, R) for replaceAll and (3)'s string for replace: the equations ((3), (4)), given by library rules and cited as builtin-module, and the prose in its second sense ((5)). No sentence states another value, or that replaceAll or replace has none there; replaceAll is total. 1911-1917 are plain rules, not simplifications, so whether a library rule is read as an equation or as a claim (kk:t217-simp-ens) does not arise. This gives kk:t534-replace-ordinary (6)'s overlapping needle a value, and the replaceAll that kk:t733-string-count-overlap (6) leaves unruled.
+(7) The step most open to reversal. (5)'s first sense is read as naming no string, so giving no value. If it is held to state that the result has every occurrence of T replaced, which no string has where two overlap, then at such a haystack it and replaceAll's total declaration have no model together, and the entry would be unsettled between (3)'s value and that sense holding, replaceAll then having no value there. No sentence of K's text states that replaceAll or replace has no value at an overlapping needle. And if the second sense is held not to fix the order of (5), "the first" of 1844-1845 not reaching replaceAll's "every occurrence", that sense too names no single string at replaceAll, and the value is the library rules' alone ((3), (4)).
+(8) A KORE text: the entry has no [ruling.kore]. Read: domains.md 1719-1770, 1840-1856 and 1877-1917.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1842-1846 (K 7.1.337)"
+quote = '''You can replace one, some, or all occurrences of a string within another
+string in O(N*M) time. The `replaceAll`, `replace`, and `replaceFirst` methods
+are identical, except `replaceFirst` replaces exactly one ocurrence of the
+string, the first occurrence. `replace` replaces the first `times` occurrences.
+And `replaceAll` replaces every occurrence.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1848-1849 (K 7.1.337)"
+quote = "You can also count the number of times a string occurs within another string using `countAllOccurrences`."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1852 (K 7.1.337)"
+quote = '''  syntax String ::= "replaceAll" "(" haystack: String "," needle: String "," replacement: String ")"      [function, total, hook(STRING.replaceAll)]'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1853 (K 7.1.337)"
+quote = 'syntax String ::= "replace" "(" haystack: String "," needle: String "," replacement: String "," times: Int ")" [function, hook(STRING.replace)]'
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1877-1879 (K 7.1.337)"
+quote = "What follows is a few String hooks which are deprecated and only are supported on certain outdated backends of K, as well as an implementation of several of the above operations in K."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1911-1917 (K 7.1.337)"
+quote = '''  rule replace(Source:String, ToReplace:String, Replacement:String, Count:Int) =>
+       substrString(Source, 0, findString(Source, ToReplace, 0)) +String Replacement +String
+       replace(substrString(Source, findString(Source, ToReplace, 0) +Int lengthString(ToReplace), lengthString(Source)), ToReplace, Replacement, Count -Int 1)
+        requires Count >Int 0 andBool findString(Source, ToReplace, 0) >=Int 0
+  rule replace(Source:String, _, _, Count) => Source
+        requires Count >=Int 0 [owise]
+  rule replaceAll(Source:String, ToReplace:String, Replacement:String) => replace(Source, ToReplace, Replacement, countAllOccurrences(Source, ToReplace))'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1763-1765 (K 7.1.337)"
+quote = "You can find the first (respectively, last) occurrence of a substring, starting at a certain `index`, in another string in O(N*M) time. Returns `-1` if the substring is not found."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1751-1755 (K 7.1.337)"
+quote = "1. the range generated includes the character at `startIndex` but excludes the character at `endIndex`, i.e., the range is `[startIndex..endIndex)`. 2. this function is only defined on valid indices (i.e., it is defined when `startIndex < endIndex` and `endIndex` is less than or equal to the string length)."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-548 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments."
