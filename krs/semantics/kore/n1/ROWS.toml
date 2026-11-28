@@ -893,3 +893,11 @@ hooks = ["FLOAT.max", "FLOAT.min"]
 [[hookValue]]
 entry = "t524-io-log-string"
 hooks = ["IO.logString"]
+
+[[hookValue]]
+entry = "t525-float-bounds-no-positive-datum"
+hooks = ["FLOAT.minValue", "FLOAT.maxValue"]
+
+[[hookValue]]
+entry = "t526-int-to-mint"
+hooks = ["MINT.integer"]

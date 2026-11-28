@@ -208,6 +208,10 @@ use std::{
 
 /// The schema of the `compare` document.
 pub const COMPARE_SCHEMA: &str = "kink-flow-compare";
+/// The compare document's member naming, with `--jobs` above one, each selected implementation
+/// that declares no `memory_mb`: its runs are admitted on the memory reserve alone, nothing
+/// held for their own peak. Absent with one run at a time, and where every one declares it.
+pub const ADMITTED_ON_RESERVE: &str = "admitted_on_reserve";
 /// The protocol every request names (`protocol`) and every answer is read by
 /// ([`read_answer`]): the one protocol kink speaks with implementations. An adapter checks the name
 /// to refuse a request of another build's protocol; it is also in every answer record's key, so a

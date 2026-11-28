@@ -1,0 +1,25 @@
+[]
+module C340-MINTSLICE-VALUES
+  sort SortS{} []
+  // M is MInt by its sort hook, at one parameter; N is Int's domain and B Bool's; their names say nothing
+  hooked-sort SortM{W} [hook{}("MINT.MInt")]
+  sort SortEight{} []
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortM{SortEight{}}, SortN{}, SortN{}, SortN{}, SortB{}, SortM{SortEight{}}, SortM{SortEight{}}) : SortS{} []
+  // each MINT hook by its attribute, at one instance M{Eight}
+  hooked-symbol Lbland{}(SortM{SortEight{}}, SortM{SortEight{}}) : SortM{SortEight{}} [function{}(), total{}(), hook{}("MINT.and")]
+  hooked-symbol Lbluv{}(SortM{SortEight{}}) : SortN{} [function{}(), total{}(), hook{}("MINT.uvalue")]
+  hooked-symbol Lblsv{}(SortM{SortEight{}}) : SortN{} [function{}(), total{}(), hook{}("MINT.svalue")]
+  hooked-symbol Lblbw{}(SortM{SortEight{}}) : SortN{} [function{}(), total{}(), hook{}("MINT.bitwidth")]
+  hooked-symbol Lblslt{}(SortM{SortEight{}}, SortM{SortEight{}}) : SortB{} [function{}(), total{}(), hook{}("MINT.slt")]
+  hooked-symbol Lbludiv{}(SortM{SortEight{}}, SortM{SortEight{}}) : SortM{SortEight{}} [function{}(), hook{}("MINT.udiv")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortM{SortEight{}}, K1:SortN{}, K2:SortN{}, K3:SortN{}, K4:SortB{}, K5:SortM{SortEight{}}, K6:SortM{SortEight{}}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortM{SortEight{}}, X1:SortN{}, X2:SortN{}, X3:SortN{}, X4:SortB{}, X5:SortM{SortEight{}}, X6:SortM{SortEight{}}))) []
+  // go steps to c(12 & 10, uvalue(-1), svalue(255), bitwidth(007P8), 255 <s 0, 200 /u 7, +300) at width 8
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbland{}(\dv{SortM{SortEight{}}}("12p8"), \dv{SortM{SortEight{}}}("10p8")), Lbluv{}(\dv{SortM{SortEight{}}}("-1p8")), Lblsv{}(\dv{SortM{SortEight{}}}("255p8")), Lblbw{}(\dv{SortM{SortEight{}}}("007P8")), Lblslt{}(\dv{SortM{SortEight{}}}("255p8"), \dv{SortM{SortEight{}}}("0p8")), Lbludiv{}(\dv{SortM{SortEight{}}}("200p8"), \dv{SortM{SortEight{}}}("7p8")), \dv{SortM{SortEight{}}}("+300p8"))) []
+endmodule []

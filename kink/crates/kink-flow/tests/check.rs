@@ -3173,7 +3173,15 @@ variables = { ENTRY = "go", N = "2 ^Int -1", ROM = 'b""' }
                     .leaves()
                     .iter()
                     .all(|leaf| leaf.halt == HaltClass::Vacuous
-                        && leaf.readings == ["kk:t202-int-pow-negative#no-value"]),
+                        && leaf
+                            .readings
+                            .iter()
+                            .any(|r| r == "kk:t202-int-pow-negative#no-value")
+                        && leaf
+                            .readings
+                            .iter()
+                            .all(|r| r == "kk:t202-int-pow-negative#no-value"
+                                || r == HOOKLESS_DISTINCT)),
             "{:?}",
             run.leaves()
         );
@@ -3258,12 +3266,27 @@ variables = { ENTRY = "go", N = 'lengthBytes(replaceAtBytes(b"abc", -1, b"xy"))'
         assert!(
             !run.leaves().is_empty()
                 && run.leaves().iter().all(|leaf| leaf.cause.is_none()
-                    && leaf.readings == ["kk:t447-replaceat-memset-negative-start#no-value"]),
+                    && leaf
+                        .readings
+                        .iter()
+                        .any(|r| r == "kk:t447-replaceat-memset-negative-start#no-value")
+                    && leaf
+                        .readings
+                        .iter()
+                        .all(|r| r == "kk:t447-replaceat-memset-negative-start#no-value"
+                            || r == HOOKLESS_DISTINCT)),
             "{:?}",
             run.leaves()
         );
     });
 }
+
+/// The reading a default-mode start of `CASES_K` may also record beside its own decided one (since
+/// k-rust's hookless-dv series): two hookless tokens of different texts read as distinct elements
+/// (`kk:t440-hookless-token-dv`, decided `distinct-elements`). A recorded reading the leaf does
+/// not rest on only narrows what it is claimed to hold under, so the leaf stays true; the tests
+/// pin that the start's own decided reading is recorded and that no other reading is.
+const HOOKLESS_DISTINCT: &str = "kk:t440-hookless-token-dv#distinct-elements";
 
 #[track_caller]
 fn refusal_detail(admission: &FlowAdmission, id: &str) -> String {

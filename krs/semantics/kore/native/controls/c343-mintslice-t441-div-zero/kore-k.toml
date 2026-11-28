@@ -1,0 +1,35 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c343-mintslice-t441-div-zero.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort M{W} declared with hook{}("MINT.MInt") and a sort Eight with no attribute; a symbol
+#   udiv declared with hook{}("MINT.udiv") at (M{Eight}, M{Eight}) : M{Eight}, function{}() and no
+#   total{}(); constants go and c of one argument at M{Eight}; the one-value axioms of go and of every
+#   c-term; the apart axiom \not(\and(go, c(X0))); and the one rewrite axiom go => c(udiv(7p8, 0p8)).
+#   The run starts at go. No name is read (kk:t405-hook-attribute [ruling.kore] (1)).
+#   The signature. K's text states /uMInt at (MInt{W}, MInt{W}) : MInt{W} at every width (domains.md:3007;
+#   kk:t454-sort-parametric-hook-signature), and udiv's sorts are the one instance M{Eight}, so it passes
+#   kk:t405-hook-attribute [ruling.kore] (2)'s test.
+#   The literals. 7p8 and 0p8 are the machine integers of value 7 and 0 at width 8 under every reading
+#   (kk:t427-mint-literal-width (2)).
+#   The value. kk:t441-mint-division-by-zero leaves the four at a zero divisor open in the text. The
+#   registry decides the point (parameter mint-division-by-zero, policy stated-value-else-none): at
+#   /sMInt and /uMInt the pick is no-value, since no integer is a quotient by 0 and the pick names no
+#   MInt no sentence names, the four being function and not total. So udiv(7p8, 0p8) has no value, and
+#   c(udiv(7p8, 0p8)) denotes nothing (kk:t10-fn-innermost; kk:t07-undefined-initial-term reason (2)).
+#   The step at go. The rule's left side holds go and its right side has no value:
+#   kk:t03-applied-rule-blocks's point, decided by the registry (parameter
+#   rule-blocks-with-undefined-result, default applied-blocks): the rule applies at go and gives it no
+#   successor, so go is no final configuration (kk:t06-final-configuration), and the end is {}, done of
+#   the empty set, as at c46-h2-int-div-zero. Under rest, or modulus-dividend at the quotients (which
+#   leaves them as rest does), the run would go on from c(V), V an element no sentence names.
+
+[inputs]
+DEF = { "$file" = "c343-mintslice-t441-div-zero.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C343-MINTSLICE-T441-DIV-ZERO"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]
