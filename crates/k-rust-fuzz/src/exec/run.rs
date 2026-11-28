@@ -15,7 +15,7 @@ use k_rust::{
         definedness::{application_owes_nothing, ceil_term},
         definition::BackendDefinition,
         evaluation::{EvaluationMode, with_evaluation},
-        open_point::{ParameterReading, ReadingMode, ReadingScope},
+        open_point::{ParameterReading, ReadingMode, ReadingScope, read_request},
         rewrite::Pattern,
         rule::Predicate,
         search::{PatternMatch, PatternMatchError, match_disjunction_with_solver},
@@ -687,36 +687,45 @@ impl Executor {
     /// It internalizes here, is decided, and [`BackendDefinition::is_data`] holds with this
     /// definition's own heads. Any failure reads as not data.
     pub(crate) fn is_data_here(&mut self, state: &KorePattern) -> bool {
-        self.data_here(state) == DataHere::Data
+        self.data_here(state).0 == DataHere::Data
     }
 
     /// [`Self::is_data_here`], telling apart a state that names a symbol or sort this
-    /// definition does not declare ([`DataHere::Foreign`]) from one that is not data here.
-    pub(crate) fn data_here(&mut self, state: &KorePattern) -> DataHere {
+    /// definition does not declare ([`DataHere::Foreign`]) from one that is not data here, with
+    /// the readings the judgement took.
+    ///
+    /// The judgement is part of a campaign's case, whose runs read in k-rust's default mode, so
+    /// it reads in that mode too ([`decided_data`]): a step of it that rests on a decided
+    /// reading takes it (an irreducible application of a symbol whose one value rests on
+    /// `functional{}()` alone is an element under kk:t397's `functional-axiom`), and the state
+    /// is data only where every reading it took is decided. Its readings are the case's.
+    pub(crate) fn data_here(&mut self, state: &KorePattern) -> (DataHere, Vec<ParameterReading>) {
         if self.data_heads().is_err() {
-            return DataHere::NotData;
+            return (DataHere::NotData, Vec::new());
         }
         let heads = self.data_heads.as_ref().expect("computed just above");
         self.backend
             .with_solver_over(None, &[state], |definition, _| {
                 if names_undeclared(definition, state) {
-                    return Ok::<_, BackendError>(DataHere::Foreign);
+                    return Ok::<_, BackendError>((DataHere::Foreign, Vec::new()));
                 }
-                let data = definition
+                let Ok(pattern) = definition
                     .admit_unverified(state, &[])
                     .internalize_pattern()
-                    .is_ok_and(|pattern| {
-                        pattern.constraints.is_empty()
-                            && pattern.term.attributes().variables.is_empty()
-                            && definition.is_data(&pattern.term, heads)
-                    });
-                Ok(if data {
-                    DataHere::Data
-                } else {
-                    DataHere::NotData
+                else {
+                    return Ok((DataHere::NotData, Vec::new()));
+                };
+                if !pattern.constraints.is_empty()
+                    || !pattern.term.attributes().variables.is_empty()
+                {
+                    return Ok((DataHere::NotData, Vec::new()));
+                }
+                Ok(match decided_data(definition, &pattern.term, heads) {
+                    Some(readings) => (DataHere::Data, readings),
+                    None => (DataHere::NotData, Vec::new()),
                 })
             })
-            .unwrap_or(DataHere::NotData)
+            .unwrap_or((DataHere::NotData, Vec::new()))
     }
 
     /// The definition's data heads and the findings of its full critical-pair check
@@ -1500,7 +1509,13 @@ impl Judge<'_> {
         }
         internal.term_conjunction = holds_term_conjunction(&pattern.term);
         if let Some(heads) = self.data_heads {
-            internal.data_end = Some(definition.is_data(&pattern.term, heads));
+            // Under decided readings, as the case's other definition judges it (`decided_data`):
+            // the readings it takes join the leaves' judgement's on leaving its scope.
+            internal.data_end = Some(if self.reading_mode == ReadingModeArg::Default {
+                decided_data(definition, &pattern.term, heads).is_some()
+            } else {
+                definition.is_data(&pattern.term, heads)
+            });
         }
         // Only a `stuck` leaf and an undefined step, whose configuration has no successor either
         // and is compared as an end (`LeafReport::is_compared_end`), are judged against the
@@ -1691,6 +1706,28 @@ fn term_exists(definition: &BackendDefinition, term: &Term, decided: bool) -> bo
                 .all(|obligation| matches!(obligation, Predicate::True))
         },
     )
+}
+
+/// The readings under which the ground `term` is data in `definition`
+/// ([`BackendDefinition::is_data`] with that definition's own `heads`), judged in k-rust's
+/// default reading mode as a campaign's runs are (`open_point::read_request`); `None` where it
+/// is not data. An answer that took a reading no registry choice takes (krust's own pick at a
+/// row whose choice gives `rest`), or that met a point it takes no reading of, is `None` too
+/// (`RequestAnswer::decided`): ends compared across two definitions must be data in both, and a
+/// comparison resting on an open choice would compare what the semantics leaves open. A decided
+/// reading is the semantics' answer and is taken: under kk:t397's `functional-axiom` an
+/// irreducible application of a symbol whose one value rests on `functional{}()` alone is an
+/// element, which work outside every reading scope withholds.
+fn decided_data(
+    definition: &BackendDefinition,
+    term: &Term,
+    heads: &DataHeads,
+) -> Option<Vec<ParameterReading>> {
+    read_request(ReadingMode::Default, definition, &[], || {
+        definition.is_data(term, heads)
+    })
+    .decided()
+    .and_then(|(data, readings)| data.then_some(readings))
 }
 
 /// The note of [`UncleanReason::NotCeilFree`] for a term-level `\and` whose sides' first
