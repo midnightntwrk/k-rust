@@ -377,9 +377,17 @@ pub(super) enum GeneralUnificationRecovery {
     /// the rule applies by it, and its other instances are not shown not to match. An instance
     /// whose open variables the rule reads none of gives every instance's conditions and
     /// successor, and names no head.
+    ///
+    /// With them, where some collection solution among them was matched through a
+    /// decomposition of an overloaded production whose open variables the rule reads
+    /// (`CollectionSolution::read_overloaded_family`), whether every family so decomposed is
+    /// closed under meets: the solutions are every way the rule matches only by that
+    /// production's injectivity at uncovered arguments, whose row the attempt asks
+    /// (`rewrite::apply`'s `overloaded_answer`).
     Unified {
         solutions: Vec<(Substitution, Vec<Predicate>)>,
         instance_head: Option<crate::term::Name>,
+        overloaded: Option<bool>,
     },
     /// A solution's definedness depends on an impure application in an operand a conditional
     /// never evaluates (`crate::deferred`): the attempt's unsupported-hook outcome.
@@ -414,14 +422,18 @@ pub(super) fn solve_collection_remainders_with_narrowing(
         remainder,
         Some(&mut narrowing),
     );
-    // In `Rewrite` mode only a pair compared as one instance leaves bindings that merely
-    // suffice (an equation's algebraic decomposition is `Evaluate` mode's), so each such
-    // solution names the head its caller reports as the missing fact.
+    // In `Rewrite` mode only a pair compared as one instance, or two applications of one
+    // overloaded production decomposed, leave bindings that merely suffice (an equation's
+    // algebraic decomposition is `Evaluate` mode's), so each such solution names the cause its
+    // caller withholds or asks under: the instance's head, reported as the missing fact, or the
+    // overloaded decomposition, whose row it asks (`rewrite::apply`'s `overloaded_answer`).
     debug_assert!(
         solutions.iter().flatten().all(|solution| {
-            solution.bindings == Bindings::Forced || solution.instance.is_some()
+            solution.bindings == Bindings::Forced
+                || solution.instance.is_some()
+                || solution.overloaded.is_some()
         }),
-        "a rewrite collection solution whose bindings only suffice names its instance's head"
+        "a rewrite collection solution whose bindings only suffice names what they rest on"
     );
     solutions
 }
@@ -456,10 +468,9 @@ pub(super) fn recover_general_unification(
             if solutions.is_empty() {
                 return GeneralUnificationRecovery::Bottom;
             }
-            let instance_head = CollectionSolution::read_instance_head(
-                &solutions,
-                &rule.computed_attributes.unread_variables,
-            );
+            let unread = &rule.computed_attributes.unread_variables;
+            let instance_head = CollectionSolution::read_instance_head(&solutions, unread);
+            let overloaded = CollectionSolution::read_overloaded_family(&solutions, unread);
             match finalize_general_unification(
                 definition,
                 rule,
@@ -473,6 +484,7 @@ pub(super) fn recover_general_unification(
                 Ok(solutions) => GeneralUnificationRecovery::Unified {
                     solutions,
                     instance_head,
+                    overloaded,
                 },
                 Err(outcome) => GeneralUnificationRecovery::Outcome(outcome),
             }
@@ -487,6 +499,7 @@ pub(super) fn recover_general_unification(
                     fresh: BTreeSet::new(),
                     bindings: Bindings::Forced,
                     instance: None,
+                    overloaded: None,
                 }],
                 &unified.constraints,
                 &[],
@@ -496,6 +509,7 @@ pub(super) fn recover_general_unification(
                 Ok(solutions) => GeneralUnificationRecovery::Unified {
                     solutions,
                     instance_head: None,
+                    overloaded: None,
                 },
                 Err(outcome) => GeneralUnificationRecovery::Outcome(outcome),
             }

@@ -224,6 +224,7 @@ fn symmetrically_unifies_a_closed_list_with_an_open_list() {
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
             instance: None,
+            overloaded: None,
         }])
     );
 }
@@ -255,6 +256,7 @@ fn symmetrically_enumerates_set_selections_from_a_closed_set() {
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
             instance: None,
+            overloaded: None,
         },
         CollectionSolution {
             matched: MatchSolution::new(Substitution::from([
@@ -267,6 +269,7 @@ fn symmetrically_enumerates_set_selections_from_a_closed_set() {
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
             instance: None,
+            overloaded: None,
         },
     ];
     expected.sort();
@@ -313,6 +316,7 @@ fn symmetrically_enumerates_map_selections_from_a_closed_map() {
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
             instance: None,
+            overloaded: None,
         },
         CollectionSolution {
             matched: MatchSolution::new(Substitution::from([
@@ -329,6 +333,7 @@ fn symmetrically_enumerates_map_selections_from_a_closed_map() {
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
             instance: None,
+            overloaded: None,
         },
     ];
     expected.sort();
@@ -511,6 +516,7 @@ fn cancels_common_opaque_set_chunks_before_solving_the_residual_frame() {
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
             instance: None,
+            overloaded: None,
         }])
     );
 }
@@ -547,6 +553,7 @@ fn cancels_common_opaque_map_chunks_before_solving_the_residual_frame() {
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
             instance: None,
+            overloaded: None,
         }])
     );
 }
@@ -854,6 +861,7 @@ fn solves_a_closed_map_pattern_into_a_variable_frame() {
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
             instance: None,
+            overloaded: None,
         }])
     );
 
@@ -869,6 +877,7 @@ fn solves_a_closed_map_pattern_into_a_variable_frame() {
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
             instance: None,
+            overloaded: None,
         }])
     );
 
@@ -905,6 +914,7 @@ fn solves_a_closed_list_pattern_into_a_variable_frame() {
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
             instance: None,
+            overloaded: None,
         }])
     );
 
@@ -930,6 +940,7 @@ fn solves_a_closed_list_pattern_into_a_variable_frame() {
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
             instance: None,
+            overloaded: None,
         }])
     );
 
@@ -982,6 +993,7 @@ fn solves_one_sided_residuals_between_variable_list_frames() {
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
             instance: None,
+            overloaded: None,
         }])
     );
 

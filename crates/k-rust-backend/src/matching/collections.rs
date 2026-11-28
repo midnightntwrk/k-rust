@@ -72,8 +72,9 @@ use crate::{
 };
 
 use super::{
-    Bindings, Instances, MatchFailed, MatchMode, MatchResult, SortGraph, TakenInstance,
-    UndecidedReason, match_terms_with_context, match_terms_with_context_reporting_bindings,
+    Bindings, Instances, MatchFailed, MatchMode, MatchResult, OverloadedDecomposition, SortGraph,
+    TakenInstance, UndecidedReason, Unforced, match_terms_with_context,
+    match_terms_with_context_reporting_bindings,
 };
 /// One solution for a set of deferred collection pairs.
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -97,14 +98,43 @@ pub(crate) struct CollectionSolution {
     /// set as every way the pattern holds, and names the head as the fact it misses; one that
     /// reads none of them gets the same conditions and result at every instance.
     pub instance: Option<TakenInstance>,
+    /// The decomposition of applications of one production of a ruled overload family this
+    /// solution was matched through (kk:t407-overload-uncovered,
+    /// [`OverloadedDecomposition`]); `None` where it made none. Where it is set the bindings are
+    /// [`Bindings::Sufficient`]: the pattern holds at the subject under them, but they are the
+    /// only ones only by the production's injectivity at uncovered arguments. A caller that
+    /// reads one of its open variables ([`OverloadedDecomposition::read`]) and would read the
+    /// solutions as every way the pattern holds asks the row
+    /// ([`CollectionSolution::read_overloaded_family`]).
+    pub overloaded: Option<OverloadedDecomposition>,
 }
 
 impl CollectionSolution {
-    /// Merge a later part's [`Bindings`] and instance into this solution's: the weaker reading
-    /// of the bindings, and the instances of both ([`TakenInstance::merge`]).
-    fn take_reading(&mut self, bindings: Bindings, instance: Option<TakenInstance>) {
+    /// Merge a later part's [`Bindings`] and what they rest on into this solution's: the weaker
+    /// reading of the bindings, and the instances and overloaded decompositions of both
+    /// ([`TakenInstance::merge`], [`OverloadedDecomposition::merge`]).
+    fn take_reading(&mut self, bindings: Bindings, unforced: Unforced) {
         self.bindings = self.bindings.max(bindings);
-        TakenInstance::merge(&mut self.instance, instance);
+        TakenInstance::merge(&mut self.instance, unforced.instance);
+        OverloadedDecomposition::merge(&mut self.overloaded, unforced.overloaded);
+    }
+
+    /// Where some of `solutions` was matched through an overloaded decomposition whose open
+    /// variables the sentence applied by them reads ([`OverloadedDecomposition::read`],
+    /// `unread` as at [`CollectionSolution::read_instance_head`]), whether every family so
+    /// decomposed is closed under meets: the closure the row's reading is asked at
+    /// ([`crate::open_point::separates_overload_family`]). `None` where none was, so the
+    /// solutions' bindings rest on no overload family's injectivity as far as the sentence goes.
+    pub(crate) fn read_overloaded_family(
+        solutions: &[Self],
+        unread: &BTreeSet<Variable>,
+    ) -> Option<bool> {
+        solutions
+            .iter()
+            .filter_map(|solution| solution.overloaded.as_ref())
+            .filter(|overloaded| overloaded.read(unread))
+            .map(|overloaded| overloaded.meet_closed)
+            .reduce(|left, right| left && right)
     }
 
     /// The head of the first of `solutions` matched by an instance whose open variables the
@@ -265,6 +295,7 @@ fn solve_collection_pairs(
         fresh: BTreeSet::new(),
         bindings: Bindings::Forced,
         instance: None,
+        overloaded: None,
     };
     let mut solved = solve_collection_pairs_from_solution(
         mode,
@@ -282,11 +313,17 @@ fn solve_collection_pairs(
     }
     solutions.sort();
     // One solution reached both ways keeps the weaker reading of its bindings, and the instance
-    // of either way that took one, with the open variables of both.
+    // and overloaded decomposition of either way that made one, with the open variables of both.
     solutions.dedup_by(|later, earlier| {
         let same = later.matched == earlier.matched && later.fresh == earlier.fresh;
         if same {
-            earlier.take_reading(later.bindings, later.instance.take());
+            earlier.take_reading(
+                later.bindings,
+                Unforced {
+                    instance: later.instance.take(),
+                    overloaded: later.overloaded.take(),
+                },
+            );
         }
         same
     });
@@ -522,12 +559,12 @@ fn solve_term_pair_as_bound(
     let pattern = substitute(pattern, solution.matched.substitution());
     let subject = substitute(subject, solution.matched.substitution());
     let instances = instances_beside(narrowing);
-    let (matched, bindings, instance) =
+    let (matched, bindings, unforced) =
         match_collection_part(mode, definition, &pattern, &subject, instances);
     match matched {
         MatchResult::Success(found) => {
             solution.matched.bind(&found);
-            solution.take_reading(bindings, instance);
+            solution.take_reading(bindings, unforced);
             PairSolution::Solved(vec![solution])
         }
         MatchResult::Failed(_) => PairSolution::NoSolution,
@@ -588,9 +625,9 @@ fn solve_term_pair_by_instance(
     subject: &Term,
 ) -> PairSolution {
     match match_collection_part(mode, definition, pattern, subject, Instances::Taken) {
-        (MatchResult::Success(found), bindings, instance) => {
+        (MatchResult::Success(found), bindings, unforced) => {
             solution.matched.bind(&found);
-            solution.take_reading(bindings, instance);
+            solution.take_reading(bindings, unforced);
             PairSolution::Solved(vec![solution])
         }
         // The instance run repeats the run that left the pair open before it tries an instance,
@@ -664,6 +701,7 @@ fn narrow_term_pair(
                     fresh: solution.fresh,
                     bindings: solution.bindings,
                     instance: solution.instance,
+                    overloaded: solution.overloaded,
                 });
             }
             MatchUnification::Bottom(_) => {}
@@ -685,14 +723,16 @@ fn narrow_term_pair(
 /// depends on the pair's terms, not on which names they share.
 ///
 /// Where `instances` allows it, a pair of applications of one non-free symbol may match by one
-/// instance, its bindings `Sufficient`, with the instance ([`CollectionSolution::instance`]).
+/// instance, its bindings `Sufficient`, with the instance ([`CollectionSolution::instance`]);
+/// a decomposition of an overloaded production goes with a success too
+/// ([`CollectionSolution::overloaded`]).
 pub(super) fn match_collection_part(
     mode: MatchMode,
     definition: &BackendDefinition,
     pattern: &Term,
     subject: &Term,
     instances: Instances,
-) -> (MatchResult, Bindings, Option<TakenInstance>) {
+) -> (MatchResult, Bindings, Unforced) {
     match match_terms_with_context_reporting_bindings(
         mode,
         definition.sort_graph(),
@@ -731,7 +771,7 @@ fn match_sharing_subject_variables(
     subject: &Term,
     shared: &BTreeSet<Variable>,
     instances: Instances,
-) -> (MatchResult, Bindings, Option<TakenInstance>) {
+) -> (MatchResult, Bindings, Unforced) {
     let undecided = || {
         (
             MatchResult::Indeterminate {
@@ -739,7 +779,7 @@ fn match_sharing_subject_variables(
                 remainder: vec![(pattern.clone(), subject.clone())],
             },
             Bindings::Forced,
-            None,
+            Unforced::default(),
         )
     };
     let taken = |name: &str| {
@@ -766,7 +806,7 @@ fn match_sharing_subject_variables(
         .iter()
         .map(|(variable, apart)| (variable.clone(), Term::variable(apart.clone())))
         .collect::<Substitution>();
-    let (matched, bindings, mut instance) = match_terms_with_context_reporting_bindings(
+    let (matched, bindings, mut unforced) = match_terms_with_context_reporting_bindings(
         MatchMode::Evaluate,
         definition.sort_graph(),
         Some(definition),
@@ -779,10 +819,18 @@ fn match_sharing_subject_variables(
     let mut found = match matched {
         MatchResult::Success(found) => found,
         MatchResult::Failed(reason) => {
-            return (MatchResult::Failed(reason), Bindings::Forced, None);
+            return (
+                MatchResult::Failed(reason),
+                Bindings::Forced,
+                Unforced::default(),
+            );
         }
         MatchResult::Undecided(reason) => {
-            return (MatchResult::Undecided(reason), Bindings::Forced, None);
+            return (
+                MatchResult::Undecided(reason),
+                Bindings::Forced,
+                Unforced::default(),
+            );
         }
         MatchResult::Indeterminate { .. } => return undecided(),
     };
@@ -791,10 +839,15 @@ fn match_sharing_subject_variables(
             return undecided();
         };
         // An open variable renamed apart is the shared one under its own name.
-        if let Some(instance) = &mut instance
+        if let Some(instance) = &mut unforced.instance
             && instance.open.remove(&apart)
         {
             instance.open.insert(variable.clone());
+        }
+        if let Some(overloaded) = &mut unforced.overloaded
+            && overloaded.open.remove(&apart)
+        {
+            overloaded.open.insert(variable.clone());
         }
         if value.attributes().variables.contains(&variable) {
             if value != Term::variable(variable) {
@@ -804,7 +857,7 @@ fn match_sharing_subject_variables(
             found.insert(variable, value);
         }
     }
-    (MatchResult::Success(found), bindings, instance)
+    (MatchResult::Success(found), bindings, unforced)
 }
 
 /// Re-run each residual AC-candidate pair in rewrite mode before symbolic unification.
@@ -865,7 +918,7 @@ fn solve_list_pair(
     // As for a term pair, narrowing's exact answer comes first, and one instance of the pattern
     // only where narrowing finds none ([`instances_beside`]).
     let instances = instances_beside(narrowing);
-    let (matched, bindings, instance) =
+    let (matched, bindings, unforced) =
         match_collection_part(mode, definition, pattern, subject, instances);
     let by_instance = |solution| match solve_term_pair_by_instance(
         mode, definition, solution, pattern, subject,
@@ -876,7 +929,7 @@ fn solve_list_pair(
     let unnarrowed = match matched {
         MatchResult::Success(found) => {
             solution.matched.bind(&found);
-            solution.take_reading(bindings, instance);
+            solution.take_reading(bindings, unforced);
             return Some(vec![solution]);
         }
         MatchResult::Failed(_) => return Some(Vec::new()),
@@ -3071,10 +3124,13 @@ fn match_ways(
         bounded: false,
     };
     // A list scan is pattern matching's (`ListPlacements::Scanned`, in `Implies` mode), which
-    // compares no pair as one instance, so no way has an instance head to carry.
-    let (matched, bindings, instance) =
+    // compares no pair as one instance, so no way has an instance head to carry. Nor does a way
+    // carry an overloaded decomposition: its `Sufficient` bindings are all that pattern
+    // matching reads, and no rule or claim applies by a scanned list (rule application keeps
+    // the frame split, `ListPlacements::Framed`).
+    let (matched, bindings, unforced) =
         match_collection_part(mode, definition, pattern, subject, Instances::Taken);
-    debug_assert!(instance.is_none(), "a list scan takes no instance");
+    debug_assert!(unforced.instance.is_none(), "a list scan takes no instance");
     match matched {
         MatchResult::Success(found) => Ways {
             found: vec![(found, bindings)],
@@ -3097,6 +3153,7 @@ fn match_ways(
                 fresh: BTreeSet::new(),
                 bindings,
                 instance: None,
+                overloaded: None,
             };
             let solved = solve_collection_pairs_from_solution(
                 mode,

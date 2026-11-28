@@ -31,11 +31,15 @@
 //!   krust-equation-requires-readings.
 //! - `constructor-terms-finite`: generated, at the occurs check's refutation of `X = c(..X..)`;
 //!   ticket krust-constructor-attribute-sites.
-//! - `overload-uncovered-arguments`: injective, in a rewrite-mode collection match through an
-//!   overloaded production at uncovered arguments, whose solution is `Sufficient` with no
-//!   instance: the rule and claim applications by it read only the instance and so refute and
-//!   complete as if forced (`rewrite::apply`, `rewrite::recover`); ticket
-//!   krust-collection-overload-uncovered.
+//! - `overload-uncovered-arguments`: injective, at a rule's initial match outside a collection
+//!   through two applications of one overloaded production at uncovered arguments, whose success
+//!   is `Sufficient` with no instance: `matching::match_rule_reporting_instance` reports only the
+//!   instance, so the attempt by it refutes and completes as if forced (`rewrite::apply`'s
+//!   `initial_match`), and a strict run steps on (`hd(l(X, E)) => got(X)` at
+//!   `hd(l(one(), c()))` in the family without `m` steps to `got(one())` in both modes). A
+//!   collection match's solutions ask the row
+//!   (`a_collection_match_through_an_overloaded_production_asks_the_row`); ticket
+//!   krust-rule-match-overload-uncovered (proposed).
 //! - `string-code-point-above-255`: code-points, still taken silently at these sites; ticket
 //!   krust-string-code-point-term-layer:
 //!   - `rfindString` where its directions differ (`builtin::string`'s `directed`), which records
@@ -821,6 +825,129 @@ fn a_run_at_uncovered_arguments_of_an_open_family_is_open() {
     );
     let leaves = run(&open, UNCOVERED, ReadingMode::Strict);
     assert!(open_at_overload_row(&leaves, &subject), "Strict: {leaves:#?}");
+}
+
+/// The library's `Set` (of `KItem`s), holding the overload family's terms under `Exp < KItem`
+/// and `tag()` of the unrelated sort `Tag`, and two rules that pick an element `element`, an
+/// application of a production of the family over `X:Int` and `E`, out of a bag of them:
+/// `pick`, whose right side reads `X`, and `drop` under `bin`, whose right side reads neither
+/// `X` nor `E`.
+fn overloaded_set(element: &str) -> String {
+    OVERLOADED_SET.replace("ELEMENT", element)
+}
+
+/// [`overloaded_set`]'s sentences, `ELEMENT` standing for the picked element.
+const OVERLOADED_SET: &str = r#"
+  sort SortKItem{} []
+  sort SortTag{} []
+  symbol tag{}() : SortTag{} [constructor{}(), functional{}()]
+  axiom{R} \exists{R}(Val:SortKItem{},
+      \equals{SortKItem{}, R}(Val:SortKItem{}, inj{SortExp{}, SortKItem{}}(From:SortExp{})))
+      [subsort{SortExp{}, SortKItem{}}()]
+  axiom{R} \exists{R}(Val:SortKItem{},
+      \equals{SortKItem{}, R}(Val:SortKItem{}, inj{SortTag{}, SortKItem{}}(From:SortTag{})))
+      [subsort{SortTag{}, SortKItem{}}()]
+  hooked-sort SortSet{}
+    [hook{}("SET.Set"), unit{}(setUnit{}()), element{}(setItem{}()), concat{}(setConcat{}())]
+  hooked-symbol setUnit{}() : SortSet{} [function{}(), total{}(), hook{}("SET.unit")]
+  hooked-symbol setItem{}(SortKItem{}) : SortSet{} [function{}(), total{}(), hook{}("SET.element")]
+  hooked-symbol setConcat{}(SortSet{}, SortSet{}) : SortSet{}
+    [function{}(), hook{}("SET.concat"), assoc{}(), comm{}(), idem{}()]
+  symbol bag{}(SortSet{}) : SortExp{} [constructor{}(), functional{}(), injective{}()]
+  symbol bin{}(SortSet{}) : SortExp{} [constructor{}(), functional{}(), injective{}()]
+  symbol got{}(SortInt{}) : SortExp{} [constructor{}(), functional{}(), injective{}()]
+  axiom{} \rewrites{SortExp{}}(
+      \and{SortExp{}}(bag{}(setConcat{}(
+          setItem{}(inj{SortExp{}, SortKItem{}}(ELEMENT)), Rest:SortSet{})),
+        \top{SortExp{}}()),
+      \and{SortExp{}}(got{}(X:SortInt{}), \top{SortExp{}}())
+  ) [label{}("pick")]
+  axiom{} \rewrites{SortExp{}}(
+      \and{SortExp{}}(bin{}(setConcat{}(
+          setItem{}(inj{SortExp{}, SortKItem{}}(ELEMENT)), Rest:SortSet{})),
+        \top{SortExp{}}()),
+      \and{SortExp{}}(done{}(), \top{SortExp{}}())
+  ) [label{}("drop")]
+"#;
+
+/// overload-uncovered-arguments in a rewrite-mode collection match: the rule `pick`,
+/// `bag(SetItem(p(X, E)) Rest) => got(X)`, at `bag(SetItem(p(one(), a)) SetItem(tag()))`, `p` a
+/// constructor production of the family no equation is headed by, so that nothing but the
+/// rule's match asks the row: `m(X:Int, E:Int)` at `a = one()` in the family closed by `m`, and
+/// `l(X:Int, E:Exp)` at `a = c()` in the family without it. The collection solver places
+/// `p(X, E)` at `p(one(), a)` and decomposes the two applications of `p`: `X = one()`, `E = a`
+/// make them equal, so the rule applies by those bindings in every reading, but they are the
+/// only ones (so `got(one())` the only successor) only by `p`'s injectivity at `(one(), a)`,
+/// which no more specific production covers: overload-equal's. In the closed family the policy
+/// picks overload-equal: a default run steps to `got(one())` and records it; a strict run stops
+/// at the subject, open(overload-uncovered-arguments), taking none. In the other the policy
+/// picks overload-equal-covered-only, which does not give it: both runs stop there, taking no
+/// reading of the row. (Before, the solution's bindings were read as forced: the run stepped
+/// with no reading.) Contrast: `drop`, `bin(..) => done()`, reads neither `X` nor `E`, so every
+/// assignment of `p`'s arguments gives its successor, and its step asks nothing: both runs in
+/// both families step to `done()` with no reading of the row.
+#[test]
+fn a_collection_match_through_an_overloaded_production_asks_the_row() {
+    let bag = |root: &str, element: &str| {
+        format!(
+            "{root}{{}}(setConcat{{}}(setItem{{}}(inj{{SortExp{{}}, SortKItem{{}}}}({element})), \
+             setItem{{}}(inj{{SortTag{{}}, SortKItem{{}}}}(tag{{}}()))))"
+        )
+    };
+    let families = [
+        (
+            "closed",
+            overload_family_text_with(true, &overloaded_set("m{}(X:SortInt{}, E:SortInt{})")),
+            "m{}(one{}(), one{}())",
+        ),
+        (
+            "open",
+            overload_family_text_with(false, &overloaded_set("l{}(X:SortInt{}, E:SortExp{})")),
+            "l{}(one{}(), c{}())",
+        ),
+    ];
+    for (family, definition, element) in &families {
+        let pick = bag("bag", element);
+        let subject = internal_term(definition, &pick);
+        let leaves = run(definition, &pick, ReadingMode::Default);
+        if *family == "closed" {
+            let got = internal_term(definition, "got{}(one{}())");
+            assert!(
+                matches!(
+                    leaves.as_slice(),
+                    [leaf] if leaf.pattern.term == got
+                        && matches!(leaf.halt_reason, HaltReason::Stuck)
+                        && leaf.readings() == [COVERED_OVERLOAD_EQUAL, OVERLOAD_EQUAL]
+                ),
+                "{family}, Default: {leaves:#?}"
+            );
+        } else {
+            assert!(
+                open_at_overload_row_reading(&leaves, &subject, &[COVERED_OVERLOAD_EQUAL]),
+                "{family}, Default: {leaves:#?}"
+            );
+        }
+        let leaves = run(definition, &pick, ReadingMode::Strict);
+        assert!(
+            open_at_overload_row(&leaves, &subject),
+            "{family}, Strict: {leaves:#?}"
+        );
+
+        let drop = bag("bin", element);
+        let done = internal_term(definition, "done{}()");
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let leaves = run(definition, &drop, mode);
+            assert!(
+                matches!(
+                    leaves.as_slice(),
+                    [leaf] if leaf.pattern.term == done
+                        && matches!(leaf.halt_reason, HaltReason::Stuck)
+                        && !leaf.readings().contains(&OVERLOAD_EQUAL)
+                ),
+                "{family}, drop, {mode:?}: {leaves:#?}"
+            );
+        }
+    }
 }
 
 /// kk:t332-ovl-fun-lhs-int's shape: the constructor `dblExp(Exp)` overloading the function
