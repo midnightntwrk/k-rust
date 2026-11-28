@@ -3136,6 +3136,102 @@ endmodule
         );
     }
 
+    /// `[budget] baseline_max_polls` bounds a baseline's work inside its steps, which
+    /// `baseline_max_work`, a count of states, does not see: the inner-work fixture's `heavy` and
+    /// `light` each visit two states, and `heavy` applies its function's equations hundreds of
+    /// times inside its one step. Under a bound of polls between the two runs' counts, `heavy` is
+    /// `unknown`, its cause names the bound of polls, and, the count being a function of the
+    /// request and the definition, the record is written with the bound in its key, carries no
+    /// polls (an incomplete run is no program's `P`), and is read back with no live and no
+    /// diagnostic run; `light`, which the bound does not stop, is the run without it. Without
+    /// the key the budget has no such member.
+    #[test]
+    #[ignore = "kink"]
+    fn a_poll_bound_baseline_is_a_cached_unknown_that_names_the_bound_of_polls() {
+        let dir = fixture("inner-work", "baseline-polls");
+        let unbounded = dir.join("FLOW.toml");
+        let (first, _) = run(&unbounded, false);
+        assert_eq!(
+            rows(&first),
+            expect(&[
+                ("heavy", "comparable", false),
+                ("light", "comparable", false)
+            ]),
+            "{first:#}"
+        );
+        let record = |manifest: &Path, document: &Value, id: &str| {
+            read_json(&record_path(manifest, document, id))
+        };
+        let (heavy, light) = (
+            record(&unbounded, &first, "heavy"),
+            record(&unbounded, &first, "light"),
+        );
+        assert!(heavy["key"]["budget"].get("baseline_max_polls").is_none());
+        let polls = |record: &Value| record["polls"].as_u64().unwrap();
+        assert!(
+            polls(&heavy) > 2 * polls(&light),
+            "heavy {} light {}",
+            polls(&heavy),
+            polls(&light)
+        );
+        // At least light's count, so light's run is the run without the bound, and far below
+        // heavy's.
+        let bound = polls(&light) + (polls(&heavy) - polls(&light)) / 2;
+
+        // Written here, not kept beside the fixture: every manifest there is a case of the
+        // modality differential, which bounds runs by the manifest's time and depth only.
+        let bounded = dir.join("FLOW-polls.toml");
+        fs::write(
+            &bounded,
+            format!(
+                "{}\n[budget]\ntime_ms = 600000\nbaseline_max_polls = {bound}\n",
+                fs::read_to_string(&unbounded).unwrap()
+            ),
+        )
+        .unwrap();
+        let (cut, status) = run(&bounded, false);
+        assert_eq!(status, EXIT_UNANSWERED, "{cut:#}");
+        assert_eq!(
+            rows(&cut),
+            expect(&[("heavy", "unknown", false), ("light", "comparable", false)])
+        );
+        let program = &cut["programs"][0];
+        let cause = program["cause"].as_str().unwrap();
+        assert!(
+            cause.starts_with(&format!(
+                "the run reached its bound of polls, baseline_max_polls = {bound}; k-rust \
+                 returned "
+            )),
+            "{cause}"
+        );
+        assert!(program.get("not_cached").is_none(), "{program:#}");
+        assert_eq!(cut["baseline_runs"]["diagnostic"], 0);
+        let cut_heavy = record(&bounded, &cut, "heavy");
+        assert_eq!(cut_heavy["class"], "unknown");
+        assert!(cut_heavy["polls"].is_null(), "{cut_heavy:#}");
+        assert_eq!(cut_heavy["key"]["budget"]["baseline_max_polls"], bound);
+        assert!(
+            cut_heavy["key"]["budget"]
+                .get("baseline_max_work")
+                .is_none()
+        );
+        let cut_light = record(&bounded, &cut, "light");
+        assert_eq!(cut_light["run_sha256"], light["run_sha256"]);
+        assert_eq!(cut_light["polls"], light["polls"]);
+
+        let (again, status) = run(&bounded, false);
+        assert_eq!(status, EXIT_UNANSWERED, "{again:#}");
+        assert_eq!(
+            rows(&again),
+            expect(&[("heavy", "unknown", true), ("light", "comparable", true)])
+        );
+        assert_eq!(
+            again["baseline_runs"],
+            json!({"live": 0, "reused": 0, "diagnostic": 0})
+        );
+        assert_eq!(again["programs"][0]["cause"], program["cause"]);
+    }
+
     /// The admitted specification of `manifest`'s digests: the specification digest, the
     /// execution digest and k-rust's KORE execution digest of the compiled definition.
     fn admitted_digests(manifest: &FlowManifest) -> (String, ExecutionDigest, String) {
