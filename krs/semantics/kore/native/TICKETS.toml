@@ -476,7 +476,7 @@ ticket = "KK-WAVE0-S2-STR-SURROGATE"
 family = "KK-WAVE0-S2"
 construct = "STRING point"
 function = "ticketStrSurrogate"
-prose = "chrChar at a surrogate's number (U+D800 to U+DFFF): whether a String holds one is kk:t405-hook-attribute reason (12)'s open point (kore.k section 11, STRSLICE; HOOK-PLAN 6.1 (c))."
+prose = "chrChar at a surrogate's number (U+D800 to U+DFFF), kk:t712-chrchar-surrogate's point (its registry row, chrchar-surrogate-number, is not on main yet); whether a String holds a surrogate is kk:t405-hook-attribute reason (12)'s open point, a separate one (kore.k section 11, STRSLICE; HOOK-PLAN 6.1 (c))."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-STRING2INT-SYNTAX"
@@ -839,7 +839,7 @@ ticket = "KK-WAVE0-S2-FLOAT-RANGE"
 family = "KK-WAVE0-S2"
 construct = "FLOAT literal"
 function = "ticketFloatRange"
-prose = "A Float literal whose rational value is above its format's largest value, kk:t90-float-literal-forms's point out-of-range-literal, decided rest as a departure (registry parameter float-literal-above-range): in each interpretation the literal names some datum of its format, which kore.k does not carry, and the implementations part (a finite value outside the format, an infinity, no value; KCore's PROBE3). kore.k tests it in K before any host call (fClass). Re-scoped by FLOAT4: below half the least datum the text states 0 (t90 (2); the row's reason), the zero of the literal's written sign (fcZero, c504). Control c324-floatslice-literal-range."
+prose = "A Float literal whose rational value is at or above its format's rounding threshold T (the largest finite value MAX plus half a unit in its last place, T included), kk:t90-float-literal-forms's point out-of-range-literal; a literal whose rational lies in (MAX, T) takes MAX by every sense (t90 (3)), and is outside the point. kore.k's test is still above MAX (fClassQ), so it answers this ticket in (MAX, T) too, where t90 states MAX: a lag of kore.k. The point is decided rest as a departure (registry parameter float-literal-above-range): in each interpretation the literal names some datum of its format, which kore.k does not carry, and the implementations part (a finite value outside the format, an infinity, no value; KCore's PROBE3). kore.k tests it in K before any host call (fClass). Re-scoped by FLOAT4: below half the least datum the text states 0 (t90 (2); the row's reason), the zero of the literal's written sign (fcZero, c504). Control c324-floatslice-literal-range."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-FLOAT-FIELD"

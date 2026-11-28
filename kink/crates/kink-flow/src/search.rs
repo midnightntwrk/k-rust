@@ -171,10 +171,35 @@
 //! is adopted, in corpus order, into the command's baseline session, so the kill search reuses
 //! it as it reuses the serial run's. Every record is written and every row judged on the calling
 //! thread, so the document (but its wall-clock members and `admitted_on_reserve`), the records
-//! and the lock are the serial run's. The mutations still run one at a time, as above: their
-//! loads, checks and executions on the calling thread. `--jobs 1` and no `--jobs` are the serial
-//! run exactly. The compile workers compose with it: they compile ahead within the kill search,
-//! after the pool has drained.
+//! and the lock are the serial run's.
+//!
+//! The mutants' runs are jobs too (`Search::run_ahead`). The mutations still run one at a time,
+//! in list order, and every campaign call is still made on the calling thread, resolution, patch
+//! application, load, consistency check, judgement, drift check and every write included; but
+//! before a call over more than one program of a rule mutant, with tier 1 on (where a program's
+//! outcome does not depend on the programs before it in the call, step 2), the mutant's run of
+//! each program is made on a worker thread, on a runner whose session is a fork of the
+//! command's (its stored baseline runs of the job's programs, so no baseline runs again), and
+//! the call takes the worker's run in place of making it (kink-campaign `MutantRuns`). A run is
+//! a function of its key there by the same promise, so it is taken only where the worker's
+//! load and check and the calling thread's met no stack stop and no definition-level exclusion,
+//! and where the run itself is inside the promise (no stack stop, refused segment, allowance
+//! refusal, failure or undecided stop condition, nothing unjudged); otherwise the call makes
+//! that run itself, alone, at its turn, as the serial call does. The jobs are queued as a lead
+//! and the rest: the lead runs the first program of the call's own order alone (the witness
+//! order under first-kill, so the recorded killer of a call over k alone is the call itself;
+//! corpus order under `--full`), and only once it did not kill (under `--full`: once the mutant
+//! was not refused) is each other program of the call queued, one job each. Under first-kill a
+//! queued job whose program comes after one a worker found killing, in the call's order, is not
+//! started, so the runs made past the call's first kill are at most those in flight when it was
+//! found; the call stops at its first kill as the serial call does and never takes them. What
+//! the workers made serves only the call it was made for. No worker writes a record, a memo, an
+//! end, a row, a statistic or a progress line, and the command's session gains only the mutant
+//! runs, never a baseline run or a count, so each call, and so the document (but its wall-clock
+//! members and `admitted_on_reserve`), every record and the lock, is the serial run's; a
+//! mismatch or a corpus error is the serial call's, found at the same call. `--jobs 1` and no
+//! `--jobs` are the serial run exactly. The compile workers compose with it: they compile ahead
+//! within the kill search, after the baseline pool has drained.
 //!
 //! `run --verify` ([`RunMode::Verify`]) decides nothing from tier 1: it runs step 4 with tier 1
 //! off for every mutation (under first-kill k alone when k is in O, then the cold call over O
@@ -619,6 +644,10 @@ struct Search<'a, 's> {
     /// The judgement under each listed projection ([`crate::projected`]); `None` for a flow that
     /// declares no projection, under `--verify`, and in the searches of `coverage` and `prune`.
     projected: Option<Projected<'a>>,
+    /// `run --jobs` above one ([`crate::jobs`]): the mutant runs of a call over several programs
+    /// are made ahead on worker threads ([`Search::run_ahead`]); `None`: every run is made by the
+    /// call itself, on the calling thread.
+    jobs: Option<crate::jobs::Jobs>,
     /// The start of each program's mutant side, by program id, while a grammar mutation's search
     /// runs ([`Search::search_grammar`]): the mutant's own term of each program its grammar
     /// parses to another configuration. Empty otherwise, so every rule mutant runs the

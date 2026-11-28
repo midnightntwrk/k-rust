@@ -1,0 +1,6 @@
+=== 005 ordinalOf(Ā) (exit 134, SIGABRT) ===
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_ord]: Input must be a string of length 1: Ā
+=== 010 ordinalOf(aĀb) (exit 134, SIGABRT) ===
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_ord]: Input must be a string of length 1: aĀb
