@@ -931,13 +931,7 @@ mod tests {
                         [ParameterReading::of(point, reading)],
                         "{case} default"
                     );
-                    if reading == NO_VALUE {
-                        assert_eq!(
-                            result,
-                            BuiltinResult::Bottom(Undefinedness::Stated),
-                            "{case} default"
-                        );
-                    } else if reading == "letter" {
+                    if reading == NO_VALUE || reading == "letter" {
                         assert_eq!(
                             result,
                             BuiltinResult::Bottom(Undefinedness::Stated),
