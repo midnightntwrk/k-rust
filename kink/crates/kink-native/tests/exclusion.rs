@@ -717,25 +717,25 @@ const DECIDED_BYTE_CONVERSIONS: [&str; 2] = ["BYTES.string2bytes", "BYTES.bytes2
 /// definition-exclusion v11's premise: KCore's registry decides the map between a byte and a
 /// character, row `bytes-string-char-map`, `status = "decided"` with the default `latin1` (each
 /// byte the character whose code point is its value, each character of code point at most 255
-/// the byte of its value). This test checks the row and the lists; that k-rust evaluates exactly
+/// the byte of its value). This test checks the row through k-rust's own by-name lookup of a
+/// parameter's decision (the one kink-native's `reading_decided` uses, which k-rust holds to the
+/// registry), so kink reads no registry text of its own, and the lists; that k-rust evaluates exactly
 /// that map (`Bytes2String` of the byte 0xe9 is "é", `String2Bytes` of "é" the byte 0xe9, and
 /// `String2Bytes` of "Ā", U+0100, to which the map gives no byte, no value but an entry on the
 /// run's `unsupportedHooks`) is `run_facts.rs`'s `the_decided_bytes_string_map_is_judged_per_run`.
 /// If the row is reopened, or k-rust's evaluation leaves it, the pair goes back on the census.
 #[test]
 fn the_registry_decides_the_byte_conversions_map() {
-    let registry: toml::Value = toml::from_str(
-        &std::fs::read_to_string(k_rust_backend().join("../../kcore/open-points.toml")).unwrap(),
-    )
-    .unwrap();
-    let row = registry["parameter"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|row| row["name"].as_str() == Some("bytes-string-char-map"))
+    let parameter = k_rust_backend::open_point::Parameter::named("bytes-string-char-map")
         .expect("the registry row");
-    assert_eq!(row["status"].as_str(), Some("decided"), "{row}");
-    assert_eq!(row["default"].as_str(), Some("latin1"), "{row}");
+    assert!(
+        matches!(
+            parameter.choice,
+            k_rust_backend::open_point::Choice::Default("latin1")
+        ),
+        "{}",
+        parameter.name
+    );
     for hook in DECIDED_BYTE_CONVERSIONS {
         assert!(!IMPLEMENTATION_CHOSEN_HOOKS.contains(&hook), "{hook}");
         assert!(!census_hook(hook), "{hook}");
