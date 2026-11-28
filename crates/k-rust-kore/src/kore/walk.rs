@@ -103,7 +103,9 @@ pub fn rebuild<T>(root: &Pattern, mut build: impl FnMut(&Pattern, Vec<T>) -> T) 
     }
 }
 
-pub(crate) fn clone_node(pattern: &Pattern, children: Vec<Pattern>) -> Pattern {
+/// `pattern`'s own node with `children` in place of its children, in [`children`]'s order: the
+/// step [`rebuild`] takes at a node it leaves as it is.
+pub fn clone_node(pattern: &Pattern, children: Vec<Pattern>) -> Pattern {
     let mut children = children.into_iter();
     let mut child = || {
         Box::new(

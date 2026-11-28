@@ -1341,6 +1341,35 @@ fn by_instance(
     }
 }
 
+/// The attempt by collection solutions of which some was matched through a decomposition of
+/// two applications of one production of a ruled overload family whose open variables the rule
+/// reads (`overloaded`, whether every family so decomposed is closed under meets:
+/// `matching::CollectionSolution::read_overloaded_family`), where it ends before applying by
+/// them; `None` where it goes on and reads them as forced.
+///
+/// The decomposition binds the pattern application's arguments to the subject's, which makes
+/// the two equal: the rule applies by those bindings in every reading. Other arguments may make
+/// them equal too, unless the production is injective at the arguments no more specific
+/// production covers, which is `overload-equal`'s injectivity (kk:t407-overload-uncovered). A
+/// refutation by a condition false under the bindings, and the completeness of the step's
+/// successors, rest on it. Where the attempt already applies by one instance ([`by_instance`]),
+/// it claims neither, and nothing is asked. Otherwise the row is asked
+/// ([`crate::open_point::separates_overload_family`]): where its policy picks `overload-equal`
+/// (a family closed under meets) a default-mode run reads the bindings as the only ones and
+/// records the reading; elsewhere (a family not closed under meets, a strict run, work that
+/// takes no reading) the attempt ends undecided at the point, claiming no refutation and no
+/// completeness, and a run stops there (`open(overload-uncovered-arguments)`).
+fn overloaded_answer(context: RuleContext<'_>, overloaded: Option<bool>) -> Option<RuleAttempt> {
+    let meet_closed = overloaded?;
+    if context.instance_taken() || crate::open_point::separates_overload_family(meet_closed) {
+        return None;
+    }
+    Some(RuleAttempt::Indeterminate(IndeterminateReason::OpenPoint {
+        rule_id: context.rule.attributes.unique_id.clone(),
+        point: crate::open_point::OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS,
+    }))
+}
+
 /// P2: `path_knowledge` is the path (plus `ceil(subject)` when the initial subject is assumed
 /// defined); `inherited_knowledge` adds the inherited conditions; both duplicate-free.
 fn knowledge(
@@ -1644,10 +1673,18 @@ fn recover_by_split(
         // in its open variables, so where the rule reads none of them (each among its
         // `unread_variables`) every instance gives the same conditions and successor, and the
         // solutions decide the attempt as forced ones do.
+        let unread = &rule.computed_attributes.unread_variables;
         context.take_instance(crate::matching::CollectionSolution::read_instance_head(
-            &matches,
-            &rule.computed_attributes.unread_variables,
+            &matches, unread,
         ));
+        // A solution through a decomposition of an overloaded production: as by an instance,
+        // but its bindings are the only ones by a row of the registry, which is asked.
+        if let Some(attempt) = overloaded_answer(
+            context,
+            crate::matching::CollectionSolution::read_overloaded_family(&matches, unread),
+        ) {
+            return Some(Ok(attempt));
+        }
         return Some(combine_rule_attempts(matches.into_iter().map(|solution| {
             let (substitution, solution_conditions) = solution.matched.into_parts();
             let (substitution, _) = freshen_unbound_rule_variables(
@@ -1717,10 +1754,15 @@ fn recover_by_unification(
         GeneralUnificationRecovery::Unified {
             mut solutions,
             instance_head,
+            overloaded,
         } => {
             // A collection solution by one instance: the attempt applies by it, at this level
             // whether its one solution goes on here or each re-enters ([`by_instance`]).
             context.take_instance(instance_head);
+            // One through a decomposition of an overloaded production asks its row.
+            if let Some(attempt) = overloaded_answer(context, overloaded) {
+                return Err(PhaseExit::Attempt(attempt));
+            }
             if solutions.len() == 1 {
                 Ok(solutions.pop().expect("one unification solution"))
             } else {
