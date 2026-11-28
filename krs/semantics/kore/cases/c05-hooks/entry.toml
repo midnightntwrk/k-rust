@@ -8,6 +8,9 @@ rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t06-final-confi
 files = ["def.k", "pgm"]
 kompile = "accepts"
 
+[rules]
+hook = ["INT.add", "INT.sub", "INT.mul", "INT.lt", "INT.le", "INT.gt", "INT.ge", "INT.eq", "INT.ne", "BOOL.and", "BOOL.or", "BOOL.not"]
+
 [ruling]
 status = "settled"
 finals = ["q(false, false, false, false, false, true, false, true, true)"]

@@ -8,6 +8,9 @@ rests_on = ["kk:t140-float-ieee-references", "kk:t141-float-thin-formats", "kk:t
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1662 (K 7.1.337)", quote = "syntax Int ::= Float2Int(Float)    [function, total, hook(FLOAT.float2int)]" }
 kompile = "not-run"
 
+[rules]
+hook = ["FLOAT.float2int"]
+
 [ruling]
 status = "settled"
 form = "means"

@@ -9,6 +9,9 @@ rests_on = ["kk:t140-float-ieee-references", "kk:t141-float-thin-formats", "kk:t
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1566 (K 7.1.337)", quote = '| Float "/Float" Float [function, left, smt-hook((fp.div roundNearestTiesToEven #1 #2)), hook(FLOAT.div)]' }
 kompile = "not-run"
 
+[rules]
+hook = ["FLOAT.abs", "FLOAT.neg"]
+
 [ruling]
 status = "unsettled"
 reason = '''
