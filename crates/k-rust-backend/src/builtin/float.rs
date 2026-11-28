@@ -2194,7 +2194,7 @@ mod tests {
                 OpenPoint::FLOAT_INFINITY_TOKEN_ORDER,
                 ENDS,
                 &BuiltinResult::Value(bool_term(holds)),
-                &evaluation,
+                evaluation,
             );
             assert!(
                 matches!(
@@ -2237,7 +2237,7 @@ mod tests {
                 OpenPoint::FLOAT_INFINITY_TOKEN_ORDER,
                 ENDS,
                 &BuiltinResult::Value(bool_term(false)),
-                &evaluation,
+                evaluation,
             );
             assert!(
                 matches!(
