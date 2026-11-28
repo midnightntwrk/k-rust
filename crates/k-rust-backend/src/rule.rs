@@ -4392,7 +4392,11 @@ fn visit_condition_encodings(pattern: &kore::Pattern, positive: bool, reads: &mu
             let Some(condition) = encoded_condition(left, right) else {
                 return;
             };
-            if denotes_at_most_one_value(condition) {
+            // `#Not(B)` of a term `B` is ruled (kk:t235-req-not-term, settled): the condition
+            // holds exactly where `B` denotes `false`, no point of these rows.
+            if denotes_at_most_one_value(condition)
+                || matches!(condition, kore::Pattern::Not { argument, .. } if is_term_pattern(argument))
+            {
                 return;
             }
             if has_term_in_predicate_position(condition) {

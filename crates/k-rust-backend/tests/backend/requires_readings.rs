@@ -41,9 +41,20 @@ const GP_PLAIN: &str = r#"axiom{} \rewrites{SortCmd{}}(\and{SortCmd{}}(gp{}(X:So
 /// `can-evaluate-to-true` as a built result does.
 const GB_BOTTOM: &str = r#"axiom{} \rewrites{SortCmd{}}(\and{SortCmd{}}(gb{}(X:SortInt{}), \equals{SortBool{}, SortCmd{}}(\top{SortBool{}}(), \dv{SortBool{}}("true"))), \bottom{SortCmd{}}()) [label{}("gb-bottom")]"#;
 
+/// `gn(X) => done() requires #Not(X >Int 0)`, kk:t235-req-not-term's rule, settled: it holds
+/// exactly where the comparison is `false`, and reads no row.
+const GN_NOT: &str = r#"axiom{} \rewrites{SortCmd{}}(\and{SortCmd{}}(gn{}(X:SortInt{}), \equals{SortBool{}, SortCmd{}}(\not{SortBool{}}(gtInt{}(X:SortInt{}, \dv{SortInt{}}("0"))), \dv{SortBool{}}("true"))), done{}()) [label{}("gn-not")]"#;
+
+/// `gq(X) => done()` whose requires negates the encoding of `#Top`: the slot's reading refutes it
+/// everywhere, the written equality holding nowhere makes it hold everywhere, so the attempt
+/// rests on the row wherever the left side matches.
+const GQ_NEGATED: &str = r#"axiom{} \rewrites{SortCmd{}}(\and{SortCmd{}}(gq{}(X:SortInt{}), \not{SortCmd{}}(\equals{SortBool{}, SortCmd{}}(\top{SortBool{}}(), \dv{SortBool{}}("true")))), done{}()) [label{}("gq-negated")]"#;
+
 /// `h(X) => other()` at priority 60 for each head `h`, tried where the rule of priority 50 does
 /// not apply.
-const OTHERS: [&str; 6] = [
+const OTHERS: [&str; 8] = [
+    r#"axiom{} \rewrites{SortCmd{}}(\and{SortCmd{}}(gn{}(X:SortInt{}), \top{SortCmd{}}()), other{}()) [priority{}("60"), label{}("gn-other")]"#,
+    r#"axiom{} \rewrites{SortCmd{}}(\and{SortCmd{}}(gq{}(X:SortInt{}), \top{SortCmd{}}()), other{}()) [priority{}("60"), label{}("gq-other")]"#,
     r#"axiom{} \rewrites{SortCmd{}}(\and{SortCmd{}}(gb{}(X:SortInt{}), \top{SortCmd{}}()), other{}()) [priority{}("60"), label{}("gb-other")]"#,
     r#"axiom{} \rewrites{SortCmd{}}(\and{SortCmd{}}(gt{}(X:SortInt{}), \top{SortCmd{}}()), other{}()) [priority{}("60"), label{}("gt-other")]"#,
     r#"axiom{} \rewrites{SortCmd{}}(\and{SortCmd{}}(gc{}(X:SortInt{}), \top{SortCmd{}}()), other{}()) [priority{}("60"), label{}("gc-other")]"#,
@@ -65,6 +76,8 @@ module M
   symbol gk{}(SortInt{}) : SortCmd{} [constructor{}(), functional{}()]
   symbol gp{}(SortInt{}) : SortCmd{} [constructor{}(), functional{}()]
   symbol gb{}(SortInt{}) : SortCmd{} [constructor{}(), functional{}()]
+  symbol gn{}(SortInt{}) : SortCmd{} [constructor{}(), functional{}()]
+  symbol gq{}(SortInt{}) : SortCmd{} [constructor{}(), functional{}()]
   symbol done{}() : SortCmd{} [constructor{}(), functional{}()]
   symbol other{}() : SortCmd{} [constructor{}(), functional{}()]
   hooked-symbol divInt{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), hook{}("INT.tdiv"), smt-hook{}("div")]
@@ -74,9 +87,11 @@ module M
   axiom{R} \implies{R}(\top{R}(), \equals{R, R}(\ceil{SortInt{}, R}(divInt{}(I1:SortInt{}, I2:SortInt{})), \and{R}(\equals{SortBool{}, R}(neInt{}(I2:SortInt{}, \dv{SortInt{}}("0")), \dv{SortBool{}}("true")), \top{R}()))) [label{}("ceil-div"), simplification{}()]
 "#,
     );
-    for rule in [GT_TOP, GC_CEIL, GO_OR, GK_OR_FREE, GP_PLAIN, GB_BOTTOM]
-        .into_iter()
-        .chain(OTHERS)
+    for rule in [
+        GT_TOP, GC_CEIL, GO_OR, GK_OR_FREE, GP_PLAIN, GB_BOTTOM, GN_NOT, GQ_NEGATED,
+    ]
+    .into_iter()
+    .chain(OTHERS)
     {
         text.push_str("  ");
         text.push_str(rule);
@@ -192,8 +207,37 @@ fn a_predicate_requires_whose_rule_builds_bottom_reads_requires_predicate_at_boo
     let other = printed(&definition, "other{}()");
     let default = run(&definition, &subject, ReadingMode::Default, &solver);
     assert!(
-        default.iter().all(|(term, _, _)| *term != other),
+        !default.is_empty()
+            && default
+                .iter()
+                .all(|(term, readings, _)| *term != other && readings.contains(&PREDICATE_AT_BOOL)),
         "{default:#?}"
+    );
+    assert_eq!(
+        run(&definition, &subject, ReadingMode::Strict, &solver),
+        [(
+            printed(&definition, &subject),
+            vec![],
+            Halt::Open(OpenPoint::REQUIRES_PREDICATE_AT_BOOL)
+        )]
+    );
+}
+
+/// `gq(0)`: the negated encoding is refuted by the slot's reading, so the rule of priority 60
+/// gives `other()`; that the rule of priority 50 does not apply rests on the row, recorded on the
+/// leaf, and a strict run stops at the subject.
+#[test]
+fn a_negated_predicate_requires_reads_the_row_wherever_its_rule_matches() {
+    let definition = load();
+    let solver = k_rust_backend::smt::NoSolver;
+    let subject = at("gq", 0);
+    assert_eq!(
+        run(&definition, &subject, ReadingMode::Default, &solver),
+        [(
+            printed(&definition, "other{}()"),
+            vec![PREDICATE_AT_BOOL],
+            Halt::Other
+        )]
     );
     assert_eq!(
         run(&definition, &subject, ReadingMode::Strict, &solver),
@@ -246,6 +290,8 @@ fn a_refuted_or_one_valued_requires_reads_nothing() {
         (at("go", 0), &other),
         (at("gp", 1), &done),
         (at("gp", 0), &other),
+        (at("gn", 0), &done),
+        (at("gn", 1), &other),
     ] {
         for mode in [ReadingMode::Default, ReadingMode::Strict] {
             assert_eq!(
@@ -408,7 +454,9 @@ mod symbolic {
                 "{leaves:#?}"
             );
             assert!(
-                leaves.iter().any(|(term, _, _)| *term == printed(&definition, "done{}()")),
+                leaves
+                    .iter()
+                    .any(|(term, _, _)| *term == printed(&definition, "done{}()")),
                 "{leaves:#?}"
             );
         }
