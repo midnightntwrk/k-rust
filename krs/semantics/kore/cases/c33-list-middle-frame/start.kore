@@ -1,0 +1,22 @@
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      inj{SortS{}, SortKItem{}}(
+        Lblc'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'List{}(
+          Lbl'Unds'List'Unds'{}(
+            Lbl'Unds'List'Unds'{}(
+              Lbl'Unds'List'Unds'{}(
+                LblListItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1"))),
+                LblListItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("2")))
+              ),
+              LblListItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("3")))
+            ),
+            LblListItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("4")))
+          )
+        )
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
