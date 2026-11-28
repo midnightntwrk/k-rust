@@ -5,11 +5,12 @@
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), plain sorts E and
 #   G with the constants LE, BE, Sg, Us declared with the symbol attributes of K's LE, BE, Signed and
-#   Unsigned (domains.md:2044, 2054); emp declared with hook{}("BYTES.empty") at () : B and b2i with
+#   Unsigned (domains.md:2044, 2054), their KORE ids the ones kompile writes for those constants
+#   (LbllittleEndianBytes, LblbigEndianBytes, LblsignedBytes, LblunsignedBytes); emp declared with hook{}("BYTES.empty") at () : B and b2i with
 #   hook{}("BYTES.bytes2int") at (B, E, G) : N; the one-value axioms of go, every c-term and the four
 #   constants; go and c apart; and the one rewrite axiom go => c(b2i(emp, BE, Us), b2i(emp, LE, Sg)).
 #   The run starts at go.
-#   The values. emp is .Bytes, the array of length zero (domains.md:2030-2033). Bytes2Int is total
+#   The values. emp is .Bytes, the array of length zero (domains.md:2030-2033; kk:t720-bytes-empty-length-concat-reverse). Bytes2Int is total
 #   (2082), and what integer the empty array represents is kk:t445-bytes2int-empty's point: no sentence
 #   says. The registry decides it, parameter bytes-to-int-empty, default zero (kcore/open-points.toml),
 #   which kore.k computes in every run (rule t445-bytes2int-zero): 0 at every order and signedness.

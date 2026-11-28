@@ -6,7 +6,8 @@ module = "C800-MINTHOOKS-GETMINT-HOST"
 argument = '''
 The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), M{W} with
 hook{}("MINT.MInt") at one parameter and a plain sort 64; a plain sort E with BE declared with the
-symbol attribute of K's BE; i2b and gm declared with the hooks BYTES.int2bytes and getMInt, gm at
+symbol attribute of K's BE, its KORE id LblbigEndianBytes, the one kompile writes for that constant;
+i2b and gm declared with the hooks BYTES.int2bytes and getMInt, gm at
 (B, M{64}) : M{64}, an instance of K's {Width} declaration (domains.md:2119;
 kk:t454-sort-parametric-hook-signature, per instance); the one-value axioms of go, every c-term and
 BE; go and c apart; and the one rewrite axiom go => c(gm(i2b(3, 6382179, BE), 1p64)). The run

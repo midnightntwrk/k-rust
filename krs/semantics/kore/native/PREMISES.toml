@@ -172,6 +172,8 @@ t356-rest-taken = ["defaults"]
 c1-collection-value-operand-unread = ["collections"]
 c1-collection-value-stands-as-written = ["collections"]
 c1-list-get-counts-from-one = ["collections"]
+t791-back-zero-indexed-taken = ["collections"]
+t791-back-from-front-taken = ["collections"]
 t356-range-rest-taken = ["defaults"]
 c1-list-push-at-back = ["collections"]
 c1-list-range-sum-only = ["collections"]
@@ -321,5 +323,11 @@ t90-nan-literal-identity-occurrence-distinct-taken = ["defaults"]
 t90-nan-literal-identity-spelling-distinct-taken = ["defaults"]
 t90-nan-literal-identity-negative-nan-taken = ["defaults"]
 # KDNANK: t143's point nan-sign-after-negation, decided rest (a departure); sign-kept a probe, no
-# reading claimed (t143's kore.k note); sign-flips not built (no negative NaN in kore.k).
+# reading claimed (t143's kore.k note); sign-flips likewise, built at signFloat over the unnamed NaN
+# (KDUNNAMED, an edit of t296-hook-arg-unnamed: kore.k holds no negative NaN to write).
 t143-nan-sign-after-negation-sign-kept-taken = ["defaults"]
+t143-nan-sign-after-negation-sign-flips-taken = ["defaults"]
+# KDUNNAMED: a total hook at an unnamed argument, and ==K over one, the unnamed application by the
+# settled kk:t296-total-silent-hook. Both are probes (the tickets kept), no reading claimed.
+t296-hook-arg-unnamed-unread = ["hooks"]
+t296-keq-unnamed-unread = ["hooks"]

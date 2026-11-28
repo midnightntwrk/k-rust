@@ -5,7 +5,8 @@
 module = "C304-BYTESSLICE-T179-MEMSET-BOUNDS"
 argument = '''
 The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), a plain sort E
-with BE declared with the symbol attribute of K's BE; i2b, len and mset declared with the hooks
+with BE declared with the symbol attribute of K's BE, its KORE id LblbigEndianBytes, the one kompile
+writes for that constant; i2b, len and mset declared with the hooks
 BYTES.int2bytes, length and memset at the sorts K's text states them at, mset function{}() and no
 total{}(); the one-value axioms of go, every c-term and BE; go and c apart; and the one rewrite axiom
 go => c(len(mset(i2b(4, 0, BE), 3, 2, 0))). The run starts at go.

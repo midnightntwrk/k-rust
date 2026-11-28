@@ -1544,6 +1544,22 @@ misunderstanding = "L[I] at a non-negative index counts from 1, the first item a
   replace = '''rule getAt(idx(I), Es) => vals(ListItem(Es:List [ I -Int 1 ])) requires 0 <=Int I andBool I <Int size(Es)'''
 
 [[mutation]]
+id = "t791-back-zero-indexed-taken"
+misunderstanding = "L[I] at a negative index is read 0-indexed from the end, as the front is 0-indexed from the front, so -1 is the element one place before the last, the item at size(L) + I - 1 (against kk:t791-list-get-in-range, settled: negative indices are -1-indexed from the end, -1 the last element and -n the first, so at -size(L) <= I <= -1 L[I] is the item at size(L) + I, its statement and reasons (2) and (3), domains.md:960-963). The edit is at getAt's rule for -size(L) <= I < 0 (kore.k section 12). native/controls/c970-cases4-t791-list-get-in-range kills it: at the sequence k(1), k(2), k(3) its fourth argument, L[-1], is k(3); taken, k(2)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule getAt(idx(I), Es) => vals(ListItem(Es:List [ size(Es) +Int I ])) requires I <Int 0 andBool 0 <=Int size(Es) +Int I'''
+  replace = '''rule getAt(idx(I), Es) => vals(ListItem(Es:List [ size(Es) +Int I -Int 1 ])) requires I <Int 0 andBool 0 <=Int size(Es) +Int I'''
+
+[[mutation]]
+id = "t791-back-from-front-taken"
+misunderstanding = "L[I] at a negative index counts from the front, -1 the first element and -i the i-th, the item at offset -I - 1 (against kk:t791-list-get-in-range, settled: negative indices are -1-indexed from the end, -1 the last element, so at -size(L) <= I <= -1 L[I] is the item at size(L) + I, its statement and reasons (2) and (3), domains.md:960-963). The two readings agree only at a list's middle offset, or where the items they name are equal. The edit is at getAt's rule for -size(L) <= I < 0 (kore.k section 12). native/controls/c970-cases4-t791-list-get-in-range kills it: at the sequence k(1), k(2), k(3) its fourth and sixth arguments, L[-1] and L[-3], are k(3) and k(1); taken, k(1) and k(3)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule getAt(idx(I), Es) => vals(ListItem(Es:List [ size(Es) +Int I ])) requires I <Int 0 andBool 0 <=Int size(Es) +Int I'''
+  replace = '''rule getAt(idx(I), Es) => vals(ListItem(Es:List [ 0 -Int I -Int 1 ])) requires I <Int 0 andBool 0 <=Int size(Es) +Int I'''
+
+[[mutation]]
 id = "t427-no-value-taken"
 misunderstanding = "kk:t427-mint-literal-width's reading no-value is taken: an MInt literal whose integer is the value of no machine integer of its width, under some reading of \"value\", denotes nothing, read as a \\dv with no literal (dvLitNone), against the registry's decided default (parameter mint-literal-out-of-range, default residue: the machine integer of its residue modulo 2^N). The edit is at mintIn's labelled rule (kore.k section 11, MINTSLICE). native/controls/c341-mintslice-t427-residue kills it: under the default a(0p64) meets the left side a(1180591620717411303424p64), one element, and steps to b, ending {b}; taken, the left side's literal has no stated fact and the match answers KK-WAVE0-L3-UNSTATED. native/controls/c340-mintslice-values kills it too: MInt2Unsigned(-1p8) is 255 under the default; taken, its argument is no literal (KK-WAVE0-S2-HOOK-LIT)"
   [[mutation.edit]]
@@ -2630,8 +2646,32 @@ misunderstanding = "A probe, no reading (kk:t90-float-literal-forms's kore.k not
 
 [[mutation]]
 id = "t143-nan-sign-after-negation-sign-kept-taken"
-misunderstanding = "A probe, no reading (kk:t143-float-special-operands's kore.k note): --Float of a NaN literal is the literal's element, so signFloat(--Float NaN) is false and (--Float NaN) ==K NaN true, against t143's point nan-sign-after-negation, decided rest (parameter float-nan-sign-after-negation, a departure): one NaN datum of the operand's format that no sentence names. The edit is at the rule t143-nan-sign-after-negation-rest (kore.k, FLOATSLICE, fNeg): the literal's element written in kore.k's spelling. native/controls/c933-kdnank-t143-nan-neg-rest kills it: {c(neg(NaN))} under kore.k; taken, {c(NaNp53x11)} (krust krun of the mutant's own kcompile, KDNANK). sign-flips, the other probe, is not built: kore.k holds no negative NaN to write"
+misunderstanding = "A probe, no reading (kk:t143-float-special-operands's kore.k note): --Float of a NaN literal is the literal's element, so signFloat(--Float NaN) is false and (--Float NaN) ==K NaN true, against t143's point nan-sign-after-negation, decided rest (parameter float-nan-sign-after-negation, a departure): one NaN datum of the operand's format that no sentence names. The edit is at the rule t143-nan-sign-after-negation-rest (kore.k, FLOATSLICE, fNeg): the literal's element written in kore.k's spelling. native/controls/c933-kdnank-t143-nan-neg-rest kills it: {c(neg(NaN))} under kore.k; taken, {c(NaNp53x11)} (krust krun of the mutant's own kcompile, KDNANK). sign-flips, the other probe, is t143-nan-sign-after-negation-sign-flips-taken (KDUNNAMED)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t143-nan-sign-after-negation-rest]: fNeg(fNaN(_, _)) => hUnnamed'''
   replace = '''rule [t143-nan-sign-after-negation-rest]: fNeg(fNaN(N, M)) => hStr("NaN" +String fSuf(N, M))'''
+
+[[mutation]]
+id = "t143-nan-sign-after-negation-sign-flips-taken"
+misunderstanding = "A probe, no reading (kk:t143-float-special-operands's kore.k note): --Float of a NaN is a new element, the operand's NaN with its sign set, so signFloat(--Float NaN) is true, against t143's point nan-sign-after-negation, decided rest (parameter float-nan-sign-after-negation, a departure): one NaN datum of the operand's format that no sentence names, whose sign no sentence states. kore.k holds no negative NaN to write, so the probe is built where it shows: the edit is at the rule t296-hook-arg-unnamed (kore.k, section 11, KDUNNAMED, unnValue), signFloat over an unnamed value answering true. native/controls/c950-kdunnamed-sign-of-neg-nan kills it (PROBE14's case 012, hooks/README.md:1185): {c(sign(neg(NaN)))} under kore.k; taken, {c(true)} (krust krun of the mutant's own kcompile, KDUNNAMED)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t296-hook-arg-unnamed]: unnValue(H) => hUnnamed requires unnamedThrough(H) andBool notBool isKequal(H)'''
+  replace = '''rule [t296-hook-arg-unnamed]: unnValue(H) => #if H ==String "FLOAT.sign" #then hBool(true) #else hUnnamed #fi requires unnamedThrough(H) andBool notBool isKequal(H)'''
+
+[[mutation]]
+id = "t296-hook-arg-unnamed-unread"
+misunderstanding = "A probe, no reading: a total hook at an unnamed argument (the unnamed application of a hook whose value at its arguments is hUnnamed) keeps the ticket KK-WAVE0-S2-HOOK-ARG, as before KDUNNAMED, against the settled kk:t296-total-silent-hook applied to the outer application: a hooked symbol declared total has exactly one value at every argument (its (1)), and where its value differs between the data the unnamed argument may be no sentence names it, so the application is the unnamed one. The edit is at the rule t296-hook-arg-unnamed (kore.k, section 11, unnValue). native/controls/c950-kdunnamed-sign-of-neg-nan ({c(sign(neg(NaN)))} under kore.k) and c952-kdunnamed-not-of-range-sign ({c(not(sign(1.0e39f)))}) kill it: taken, KK-WAVE0-S2-HOOK-ARG at each (krust krun of the mutant's own kcompile, KDUNNAMED)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t296-hook-arg-unnamed]: unnValue(H) => hUnnamed requires unnamedThrough(H) andBool notBool isKequal(H)'''
+  replace = '''rule [t296-hook-arg-unnamed]: unnValue(H) => hTicket(argTicket(H)) requires unnamedThrough(H) andBool notBool isKequal(H)'''
+
+[[mutation]]
+id = "t296-keq-unnamed-unread"
+misunderstanding = "A probe, no reading: ==K at two operands of one value each, an unnamed value held in one, whose match the matcher's facts leave undecided, keeps the ticket KK-WAVE0-S2-DV-MATCH, as before KDUNNAMED, against the settled kk:t296-total-silent-hook applied to ==K's application: KEQUAL.eq is declared total (domains.md:2325), so its application is one element, and no sentence states whether the unnamed datum is the other operand's element, so the application is the unnamed one. The edit is at the rule t296-keq-unnamed (kore.k, section 11, unnValue). native/controls/c951-kdunnamed-keq-neg-nan kills it (PROBE14's case 017, hooks/README.md:1187): {c(eqk(kseq(k(neg(NaN)), dotk), kseq(k(NaN), dotk)))} under kore.k; taken, KK-WAVE0-S2-DV-MATCH (krust krun of the mutant's own kcompile, KDUNNAMED)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t296-keq-unnamed]: unnValue(H) => hUnnamed requires isKequal(H)'''
+  replace = '''rule [t296-keq-unnamed]: unnValue(H) => hTicket(ticketDvMatch()) requires isKequal(H)'''

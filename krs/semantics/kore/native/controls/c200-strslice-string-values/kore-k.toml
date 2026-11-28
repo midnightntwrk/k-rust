@@ -8,7 +8,7 @@
 #   both function and total; constants go and c of two arguments; the one-value axioms of go and of
 #   every c-term; the apart axiom of go and the c-terms; and the one rewrite axiom
 #   go => c(cat(L1, L2), len(L3)). The run starts at go. No name is read (kk:t405-hook-attribute
-#   [ruling.kore] (1) to (3)): T is String's domain and N Int's by their sort hooks, and both symbols
+#   [ruling.kore] (1) to (3)): T is String's domain and N Int's by their sort hooks, whichever keyword declares them (kk:t752-sort-declarations (2)), and both symbols, whichever keyword declares them (kk:t753-sentence-kinds-definition (2)),
 #   pass t405 (2)'s test at the sorts K's text states them at (domains.md:1725, 1733).
 #   The literals. A \dv of String's domain is the string its literal decodes to (t405 (12)), by KORE's
 #   lexical syntax (kore-syntax.md:17-77): a printable ASCII character but the quote and the backslash
@@ -16,7 +16,7 @@
 #   points 97, 65 and 10. L2 is \", \\ and \xE9: 34, 92 and 233. L3 is \t and \x7f: 9 and 127, two code
 #   points. Each literal is one element (t405 [ruling.kore] (3)).
 #   The values. cat's value is the concatenation (domains.md:1725), the code points 97, 65, 10, 34, 92,
-#   233; len's is the number of code points of L3, 2 (domains.md:1733). Both are total and described at
+#   233; len's is the number of code points of L3, 2 (domains.md:1733; a length counts the code points at every code point an escape names, kk:t713-string-code-point-above-255). Both are total and described at
 #   every argument, so the right side is c of two values, one element by c's one-value axiom.
 #   The end. go steps to that c-term and nothing steps from it; it is final (kk:t02-step-successors,
 #   kk:t06-final-configuration). A value in an end is written in the one spelling of it that the

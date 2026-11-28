@@ -1,0 +1,64 @@
+//! The two form rewrites of a KORE definition's text (`kore::form_rewrites`), as the JSON the
+//! binding returns: `{ text, applied }`.
+//!
+//! - `wrapRewriteSides`: each side `φ` of each rewrite axiom becomes `\and{S}(\top{S}(), φ)`, `S`
+//!   the rewrite's sort, which denotes what `φ` denotes in every model.
+//! - `addHasDomainValues`: `hasDomainValues{}()` is added to each sort declaration that carries a
+//!   `hook` attribute and lacks it; a hookless sort is never touched.
+//!
+//! Every byte outside the change is kept, and the text written is parsed again and checked.
+//!
+//! The module uses no Node-API item, so `tests/form_rewrites.rs` compiles it on its own: this
+//! crate's library has no test harness (its code links against Node's symbols).
+
+use k_rust::kore::form_rewrites::{self, DomainValuesAdded, RewriteWrap};
+use serde_json::{Value, json};
+
+/// [`form_rewrites::wrap_rewrite_sides`] as JSON: `text`, and `applied`, one object per rewrite
+/// reached, in module and sentence order: `module`, `sentence` (its index among the module's
+/// sentences, every kind counted), `rewrite` (its index among the axiom's rewrites, 0 for an axiom
+/// that is one rewrite), `sort` (the rewrite's sort as KORE writes it), and `left` and `right`,
+/// each `"wrapped"` or `"already-wrapped"`.
+///
+/// # Errors
+///
+/// A text that does not parse; an axiom holding a `\rewrites` off its spine, refused with a
+/// reason naming the module and sentence; and a text written that does not read back as asked.
+pub fn wrap_rewrite_sides(text: &str) -> Result<String, String> {
+    let rewritten = form_rewrites::wrap_rewrite_sides(text).map_err(|error| error.to_string())?;
+    let applied: Vec<Value> = rewritten.applied.iter().map(wrap_json).collect();
+    Ok(json!({ "text": rewritten.text, "applied": applied }).to_string())
+}
+
+/// [`form_rewrites::add_has_domain_values`] as JSON: `text`, and `applied`, one object per sort
+/// declaration given the attribute, in module and sentence order: `module`, `sentence` (its index
+/// among the module's sentences, every kind counted), and `sort` (the sort's name).
+///
+/// # Errors
+///
+/// A text that does not parse, and a text written that does not read back as asked.
+pub fn add_has_domain_values(text: &str) -> Result<String, String> {
+    let rewritten =
+        form_rewrites::add_has_domain_values(text).map_err(|error| error.to_string())?;
+    let applied: Vec<Value> = rewritten.applied.iter().map(added_json).collect();
+    Ok(json!({ "text": rewritten.text, "applied": applied }).to_string())
+}
+
+fn wrap_json(wrap: &RewriteWrap) -> Value {
+    json!({
+        "module": wrap.module,
+        "sentence": wrap.sentence,
+        "rewrite": wrap.rewrite,
+        "sort": wrap.sort,
+        "left": wrap.left.as_str(),
+        "right": wrap.right.as_str(),
+    })
+}
+
+fn added_json(added: &DomainValuesAdded) -> Value {
+    json!({
+        "module": added.module,
+        "sentence": added.sentence,
+        "sort": added.sort,
+    })
+}

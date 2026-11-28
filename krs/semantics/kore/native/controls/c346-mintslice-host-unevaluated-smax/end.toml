@@ -12,7 +12,7 @@ rewrite axiom go => c(smax(\dv{M{Eight}}("1p8"), \dv{M{Eight}}("2p8"))). No name
 What K's text states. smax's declaration is an instance of sMaxMInt's, (MInt{W}, MInt{W}) : MInt{W}
 (kk:t454-sort-parametric-hook-signature, settled). 1p8 and 2p8 are machine integers of width 8
 under both readings (kk:t427-mint-literal-width (2), (3)), one width at the one sort, so t427 (4)'s
-point is not met. Their signed maximum is 2p8, and K's text gives the end {c(2p8)}.
+point is not met. Their signed maximum is 2p8 (kk:t560-mint-min-max), and K's text gives the end {c(2p8)}.
 What kore.k answers. krust's backend, kore.k's host, does not evaluate MINT.smax (e1's E4
 inventory), and such a gap is a kore.k ticket at that hook, never a reason to compute the hook in K
 (a8, 2026-11-28). The width guard passes (one width), so smax's application answers its own ticket,

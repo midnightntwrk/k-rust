@@ -3671,8 +3671,7 @@ fn execute_with_watchdog(
 ///
 /// Where the constructor start cannot be built, admission decides by `mode` as its docs direct:
 /// in default mode, kink's ([`READING_MODE`]), the start is the application, whose evaluation
-/// the run reads and records, with no content reading; in strict mode, and in an Explore mode
-/// that does not read the point `distinct-elements`, it is refused, and the run with it
+/// the run reads and records, with no content reading; in strict mode it is refused, and the run with it
 /// ([`ExecutionAdapterFailure::InvalidState`], with the refusal's reason).
 ///
 /// # Errors

@@ -1,0 +1,50 @@
+orig.kore
+  SortEndianness  LblbigEndianBytes  "bigEndianBytes"
+  SortEndianness  LbllittleEndianBytes  "littleEndianBytes"
+  SortSignedness  LblsignedBytes  "signedBytes"
+  SortSignedness  LblunsignedBytes  "unsignedBytes"
+ids.kore
+  SortEndianness  LblzzEndA  "bigEndianBytes"
+  SortEndianness  LblzzEndB  "littleEndianBytes"
+  SortSignedness  LblzzSgnA  "signedBytes"
+  SortSignedness  LblzzSgnB  "unsignedBytes"
+kywd.kore
+  SortEndianness  LblbigEndianBytes  "zzEndA"
+  SortEndianness  LbllittleEndianBytes  "zzEndB"
+  SortSignedness  LblsignedBytes  "zzSgnA"
+  SortSignedness  LblunsignedBytes  "zzSgnB"
+swapid.kore
+  SortEndianness  LbllittleEndianBytes  "bigEndianBytes"
+  SortEndianness  LblbigEndianBytes  "littleEndianBytes"
+  SortSignedness  LblsignedBytes  "signedBytes"
+  SortSignedness  LblunsignedBytes  "unsignedBytes"
+swapkw.kore
+  SortEndianness  LblbigEndianBytes  "littleEndianBytes"
+  SortEndianness  LbllittleEndianBytes  "bigEndianBytes"
+  SortSignedness  LblsignedBytes  "signedBytes"
+  SortSignedness  LblunsignedBytes  "unsignedBytes"
+sswapid.kore
+  SortEndianness  LblbigEndianBytes  "bigEndianBytes"
+  SortEndianness  LbllittleEndianBytes  "littleEndianBytes"
+  SortSignedness  LblunsignedBytes  "signedBytes"
+  SortSignedness  LblsignedBytes  "unsignedBytes"
+sswapkw.kore
+  SortEndianness  LblbigEndianBytes  "bigEndianBytes"
+  SortEndianness  LbllittleEndianBytes  "littleEndianBytes"
+  SortSignedness  LblsignedBytes  "unsignedBytes"
+  SortSignedness  LblunsignedBytes  "signedBytes"
+ll-orig.kore
+  SortEndianness  LblbigEndianBytes  "bigEndianBytes"
+  SortEndianness  LbllittleEndianBytes  "littleEndianBytes"
+  SortSignedness  LblsignedBytes  "signedBytes"
+  SortSignedness  LblunsignedBytes  "unsignedBytes"
+ll-ids.kore
+  SortEndianness  LblzzEndA  "bigEndianBytes"
+  SortEndianness  LblzzEndB  "littleEndianBytes"
+  SortSignedness  LblzzSgnA  "signedBytes"
+  SortSignedness  LblzzSgnB  "unsignedBytes"
+ll-kywd.kore
+  SortEndianness  LblbigEndianBytes  "zzEndA"
+  SortEndianness  LbllittleEndianBytes  "zzEndB"
+  SortSignedness  LblsignedBytes  "zzSgnA"
+  SortSignedness  LblunsignedBytes  "zzSgnB"

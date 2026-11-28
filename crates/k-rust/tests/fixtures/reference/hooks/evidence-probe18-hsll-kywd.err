@@ -1,0 +1,18 @@
+kore-exec: [565386] Error (ErrorException):
+    Expecting hook 'BYTES.int2bytes' to reduce concrete pattern:
+        LblInt2Bytes'LParUndsCommUndsCommUndsRParUnds'BYTES-HOOKED'Unds'Bytes'Unds'Int'Unds'Int'Unds'Endianness{}(
+            \dv{SortInt{}}("2"),
+            \dv{SortInt{}}("258"),
+            LblbigEndianBytes{}()
+        )
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Axiom/EvaluationStrategy.hs:193:26 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Axiom.EvaluationStrategy
+Expecting hook 'BYTES.int2bytes' to reduce concrete pattern:
+    LblInt2Bytes'LParUndsCommUndsCommUndsRParUnds'BYTES-HOOKED'Unds'Bytes'Unds'Int'Unds'Int'Unds'Endianness{}(
+        \dv{SortInt{}}("2"),
+        \dv{SortInt{}}("258"),
+        LblbigEndianBytes{}()
+    )
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Axiom/EvaluationStrategy.hs:193:26 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Axiom.EvaluationStrategy
+Created bug report: kore-exec.tar.gz

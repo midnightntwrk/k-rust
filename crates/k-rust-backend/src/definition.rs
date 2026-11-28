@@ -3325,7 +3325,7 @@ impl BackendDefinition {
     /// `open_point::rests_on_load_reading`: the load answers by it and marks each rule whose
     /// discharge rested on it (`ComputedRuleAttributes::discharge_rests_on_production_value`),
     /// which does not withhold the discharge as another open point would; a strict run stops
-    /// there, naming the parameter, and an Explore run that does not assign it needs it.
+    /// there, naming the parameter.
     ///
     /// Such heads come from krust's from-source frontend, which emits `value-production` without
     /// a functional axiom where kompile writes `functional` and the axiom: a translation mutant
