@@ -1,0 +1,34 @@
+[
+ {
+  "call": "open",
+  "reply": {
+   "listening": true
+  }
+ },
+ {
+  "call": "simplify",
+  "reply": {
+   "result": {
+    "state": {
+     "format": "KORE",
+     "version": 1,
+     "term": {
+      "tag": "App",
+      "name": "Lbla",
+      "sorts": [],
+      "args": []
+     }
+    }
+   }
+  }
+ },
+ {
+  "call": "search",
+  "reply": {
+   "exit": 1,
+   "output": null,
+   "stderr": "kore-exec: Error (ErrorException):\n    Expected function-like term, but found:\n        Lbla{}()\n    CallStack (from HasCallStack):\n      error, called at src/Kore/Rewrite/Step.hs:241:25 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Step\nExpected function-like term, but found:\n    Lbla{}()\nCallStack (from HasCallStack):\n  error, called at src/Kore/Rewrite/Step.hs:241:25 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Step\nCreated bug report: kore-exec.tar.gz\n",
+   "bugReport": true
+  }
+ }
+]
