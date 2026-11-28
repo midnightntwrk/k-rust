@@ -13,7 +13,6 @@ use super::{
     expect_arity, int_term, read_int,
 };
 use crate::{
-    choice_sampling,
     definition::DomainValueBound,
     externalize,
     term::{
@@ -593,18 +592,13 @@ fn parse_integer(value: &str, radix: u32) -> Option<BigInt> {
         .flatten()
 }
 
-/// Whether `value`, `Base2String`'s value on `arguments`, holds a letter digit: a radix above 10
-/// writes the digits from 10 up as letters, whose case the definition leaves to the backend
-/// (`super::chosen_value`, `LetterCase`). Decimal digits and the sign read the same in either
-/// case.
-pub(super) fn writes_a_letter_digit(arguments: &[Term], value: &Term) -> bool {
-    let radix_above_ten = matches!(arguments, [_, radix]
-        if read_int(radix).is_some_and(|radix| radix > BigInt::from(10)));
-    radix_above_ten
-        && read_string(value)
-            .is_some_and(|text| text.chars().any(|digit| digit.is_ascii_alphabetic()))
-}
-
+/// `Base2String(I, N)`, `N` in `2..=36`, writes `I` in radix `N`. At a radix above 10 the digits
+/// from 10 up are letters, whose case is the open point base2string-letter-case
+/// (kk:t466-string-int-conversions-off-syntax): a result that holds one rests on it, and a
+/// default-mode run takes `lowercase` and records it, a strict run stops, and work that must hold
+/// in every reading leaves the application unevaluated (`super::at_open_point`); `uppercase`
+/// gives the same digits in upper case. A result of the digits 0 to 9 and the sign alone reads
+/// the same in either case and takes no reading.
 fn base_to_string(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("STRING.base2string", arguments, 2)?;
     let Some(value) = read_int(&arguments[0]) else {
@@ -618,22 +612,20 @@ fn base_to_string(arguments: &[Term]) -> HookResult<BuiltinResult> {
     let Some(base) = read_base(&base) else {
         return Ok(BuiltinResult::Bottom(Undefinedness::Undescribed));
     };
-    if let Some(seed) = choice_sampling::seed() {
-        // The letter case the seed chooses, one per model: digits and the sign read the same in
-        // both, so only a text with a letter digit takes an open value.
-        let text = value.to_str_radix(base);
-        if text.bytes().any(|byte| byte.is_ascii_alphabetic()) {
-            choice_sampling::taken(super::ChosenClass::LetterCase);
-        }
-        return Ok(BuiltinResult::Value(string_term(
-            if choice_sampling::bit(seed) {
-                text.to_ascii_uppercase()
-            } else {
-                text
-            },
-        )));
+    let text = value.to_str_radix(base);
+    if !text.bytes().any(|byte| byte.is_ascii_alphabetic()) {
+        return Ok(BuiltinResult::Value(string_term(text)));
     }
-    Ok(BuiltinResult::Value(string_term(value.to_str_radix(base))))
+    let point = crate::open_point::OpenPoint::BASE2STRING_LETTER_CASE;
+    let reading = crate::open_point::chosen_reading(point, false);
+    super::at_open_point(point, &[reading], &arguments[0], || {
+        let text = match reading? {
+            crate::open_point::LOWERCASE => text,
+            crate::open_point::UPPERCASE => text.to_ascii_uppercase(),
+            _ => return None,
+        };
+        Some(Stated::Answer(BuiltinResult::Value(string_term(text))))
+    })
 }
 
 fn string_to_int(arguments: &[Term]) -> HookResult<BuiltinResult> {
@@ -1140,17 +1132,91 @@ mod tests {
             ),
             BuiltinResult::Value(int_term(BigInt::from(-255)))
         );
-        assert_eq!(
-            evaluate(
-                "STRING.base2string",
-                vec![int_term((-255).into()), int_term(16.into())]
-            ),
-            BuiltinResult::Value(string_term("-ff"))
-        );
+        // A result of the digits 0 to 9 and the sign alone reads no letter case
+        // (`base_to_string_reads_the_letter_case_at_a_letter_digit`).
+        for (value, base, text) in [(-255, 10, "-255"), (-255, 2, "-11111111"), (9, 16, "9")] {
+            assert_eq!(
+                evaluate(
+                    "STRING.base2string",
+                    vec![int_term(value.into()), int_term(base.into())]
+                ),
+                BuiltinResult::Value(string_term(text)),
+                "Base2String({value}, {base})"
+            );
+        }
         assert_eq!(
             evaluate("STRING.string2int", vec![string_term("4x")]),
             BuiltinResult::Bottom(Undefinedness::Undescribed)
         );
+    }
+
+    /// kk:t466-string-int-conversions-off-syntax, point base2string-letter-case: a result of
+    /// `Base2String` that holds a digit from 10 up rests on the letters' case. A strict run stops
+    /// there, a default-mode run takes `lowercase`, records it, and gives the lower-case letters,
+    /// an Explore assignment of `uppercase` gives the upper-case ones, and outside a run's scope
+    /// the application is left unevaluated. A result of the digits 0 to 9 and the sign alone,
+    /// a radix above 10 included, takes no reading in any mode.
+    #[test]
+    fn base_to_string_reads_the_letter_case_at_a_letter_digit() {
+        use crate::builtin::open_point_scopes::{assert_reads, in_mode};
+        use crate::open_point::{Assignment, LOWERCASE, OpenPoint, ReadingMode, UPPERCASE};
+        let point = OpenPoint::BASE2STRING_LETTER_CASE;
+        let base_to_string = |value: i64, base: i64| {
+            move || {
+                super::evaluate(
+                    "STRING.base2string",
+                    &[int_term(value.into()), int_term(base.into())],
+                    declared(None),
+                )
+            }
+        };
+        for (value, base, lower) in [(255, 16, "ff"), (-255, 16, "-ff"), (10, 11, "a"), (35, 36, "z")]
+        {
+            assert_reads(
+                point,
+                LOWERCASE,
+                &BuiltinResult::Value(string_term(lower)),
+                base_to_string(value, base),
+            );
+            let upper = Assignment::empty()
+                .with(point.parameter, UPPERCASE)
+                .expect("uppercase is a reading");
+            assert_eq!(
+                in_mode(ReadingMode::explore(upper), base_to_string(value, base)).map(
+                    |(result, readings)| {
+                        let readings = readings
+                            .iter()
+                            .map(|taken| (taken.parameter, taken.reading))
+                            .collect::<Vec<_>>();
+                        (result, readings)
+                    }
+                ),
+                Ok((
+                    BuiltinResult::Value(string_term(lower.to_ascii_uppercase())),
+                    vec![(point.parameter, UPPERCASE)]
+                )),
+                "Base2String({value}, {base}) uppercase"
+            );
+            assert!(
+                matches!(
+                    base_to_string(value, base)(),
+                    Ok(BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                        point: Some(stopped),
+                        ..
+                    })) if stopped == point
+                ),
+                "Base2String({value}, {base}) outside a scope"
+            );
+        }
+        for (value, base, text) in [(9, 16, "9"), (-9, 36, "-9"), (255, 36, "73"), (5, 2, "101")] {
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                assert_eq!(
+                    in_mode(mode, base_to_string(value, base)),
+                    Ok((BuiltinResult::Value(string_term(text)), vec![])),
+                    "Base2String({value}, {base}) {mode:?}"
+                );
+            }
+        }
     }
 
     #[test]

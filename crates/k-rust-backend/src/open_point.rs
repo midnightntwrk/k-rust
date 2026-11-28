@@ -156,6 +156,21 @@ impl OpenPoint {
         parameter: "chr-ord-off-range",
     };
 
+    /// kk:t466-string-int-conversions-off-syntax, point base2string-letter-case: the case of the
+    /// letters `Base2String` writes at a radix in `11..=36`, read where its result holds a digit
+    /// from 10 up (`builtin::string`). A result of the digits 0 to 9 alone reads the same in
+    /// either case and is no instance.
+    pub const BASE2STRING_LETTER_CASE: Self = Self {
+        parameter: "base2string-letter-case",
+    };
+
+    /// kk:t461-bytes-string-char-map: the map `Bytes2String` and `String2Bytes` take between
+    /// bytes and code points, read at every application to a value but `String2Bytes` of a
+    /// string holding a code point above 255, which no reading names (`builtin::bytes`).
+    pub const BYTES_STRING_CHAR_MAP: Self = Self {
+        parameter: "bytes-string-char-map",
+    };
+
     /// kk:t206-collection-order-choice (4): `choice` of an empty `Set` or `Map`
     /// (`builtin::set`, `builtin::map`).
     pub const COLLECTION_ORDER_AND_CHOICE: Self = Self {
@@ -709,6 +724,15 @@ pub(crate) const EMPTY_NO_VALUE: &str = "empty-no-value";
 pub(crate) const VALUE_ORDER: &str = "value-order";
 /// kk:t445-bytes2int-empty's reading `zero`: `Bytes2Int(.Bytes, E, S)` is 0.
 pub(crate) const ZERO: &str = "zero";
+/// kk:t466-string-int-conversions-off-syntax's reading `lowercase` (point
+/// base2string-letter-case): every letter `Base2String` writes is lower case.
+pub(crate) const LOWERCASE: &str = "lowercase";
+/// kk:t466-string-int-conversions-off-syntax's reading `uppercase` (point
+/// base2string-letter-case): every letter `Base2String` writes is upper case.
+pub(crate) const UPPERCASE: &str = "uppercase";
+/// kk:t461-bytes-string-char-map's reading `latin1`: `Bytes2String` sends each byte to the code
+/// point of its value, and `String2Bytes` each code point at most 255 to the byte of its value.
+pub(crate) const LATIN1: &str = "latin1";
 /// kk:t178-replaceat-end-bound's reading `description`: the description holds where each
 /// replaced position is a valid index, so a replacement that ends at the length of `DEST` is
 /// `DEST` with its last `N` bytes replaced. kk:t176-count-empty-needle's and
@@ -3401,6 +3425,13 @@ const VALUED_IN_EVERY_READING: &[OpenPoint] = &[
     // `rest` (:75-77): "Bytes2Int is total, so in each interpretation Bytes2Int(.Bytes, E, S)
     // is some integer".
     OpenPoint::BYTES_TO_INT_EMPTY,
+    // t466-string-int-conversions-off-syntax/entry.toml, point base2string-letter-case:
+    // `lowercase` and `uppercase` each name the letters' case, and both readings' `value` is
+    // `some`; the radix and the integer are in range at every instance.
+    OpenPoint::BASE2STRING_LETTER_CASE,
+    // t461-bytes-string-char-map/entry.toml: `latin1` names the value, and `rest` says
+    // Bytes2String and String2Bytes are "some total maps"; both readings' `value` is `some`.
+    OpenPoint::BYTES_STRING_CHAR_MAP,
 ];
 
 /// Whether some reading of `point`'s entry leaves the application at the point with no value:

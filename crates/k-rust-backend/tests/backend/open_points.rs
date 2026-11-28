@@ -906,8 +906,6 @@ fn the_blocked_rows_are_exactly_the_known_ones() {
             // Recorded nowhere on main, exposed by KK-REG releases 1-3 and 5.
             // Ticket krust-float-zero-literal-sign.
             "float-zero-literal-sign",
-            // Ticket krust-bytes-latin1-map.
-            "bytes-string-char-map",
             // Ticket krust-hookless-dv-reading: the frontend's #token lowering.
             "hookless-token-beyond-regex",
             // Ticket krust-bytes-pad-fewest.

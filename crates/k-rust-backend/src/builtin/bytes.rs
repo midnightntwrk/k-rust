@@ -59,16 +59,31 @@ fn bytes_to_string(arguments: &[Term]) -> HookResult<BuiltinResult> {
     let Some(bytes) = read_bytes(&arguments[0]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    // Each byte is the code point of its value (AM-1 of `docs/amendments.md`).
-    Ok(BuiltinResult::Value(string_term(decode_8_bit(&bytes))))
+    char_map(&arguments[0], || string_term(decode_8_bit(&bytes)))
 }
 
-/// `String2Bytes` is the inverse of `Bytes2String`: each code point `b` in `0..=255` maps to the
-/// byte `b`, as amendment AM-1 of `docs/amendments.md` reads the conversions, so every value is
-/// determined. The String domain supports the code points 0 to 255 (`domains.md`, "Strings"),
-/// and AM-1 states the encoding there only; the hook is `total`, so on a string holding a code
-/// point above 255, to which the reading gives no byte sequence, the application is left
-/// unevaluated on every route.
+/// `Bytes2String` and `String2Bytes` at an argument the reading `latin1` maps (`at`): the open
+/// point bytes-string-char-map (kk:t461-bytes-string-char-map). `latin1` gives `latin1()`, each
+/// byte the code point of its value or each code point the byte of its value; `rest` names no
+/// value, at an empty argument or at bytes and code points below 128 too: each interpretation
+/// gives its own map. So every application to a value rests on the row. A default-mode run takes
+/// `latin1` and records it; a strict run stops; work that must hold in every reading leaves the
+/// application unevaluated (`super::at_open_point`).
+fn char_map(at: &Term, latin1: impl FnOnce() -> Term) -> HookResult<BuiltinResult> {
+    let point = crate::open_point::OpenPoint::BYTES_STRING_CHAR_MAP;
+    let reading = crate::open_point::chosen_reading(point, false);
+    super::at_open_point(point, &[reading], at, || {
+        (reading? == crate::open_point::LATIN1)
+            .then(|| super::Stated::Answer(BuiltinResult::Value(latin1())))
+    })
+}
+
+/// `String2Bytes` of a string whose code points are each at most 255 is the open point
+/// bytes-string-char-map ([`char_map`]): under its default `latin1` each code point `b` maps to
+/// the byte `b`. On a string holding a code point above 255 no reading names a value
+/// (kk:t461-bytes-string-char-map (3)); the hook is `total`, so the application is left
+/// unevaluated on every route, taking no reading (the registry's pending row
+/// string-to-bytes-wide-char).
 fn string_to_bytes(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("BYTES.string2bytes", arguments, 1)?;
     let Some(value) = super::string::read_string(&arguments[0]) else {
@@ -88,7 +103,7 @@ fn string_to_bytes(arguments: &[Term]) -> HookResult<BuiltinResult> {
             },
         ));
     };
-    Ok(BuiltinResult::Value(bytes_term(&bytes)))
+    char_map(&arguments[0], || bytes_term(&bytes))
 }
 
 fn decode_bytes(arguments: &[Term]) -> HookResult<BuiltinResult> {
@@ -1449,20 +1464,78 @@ mod tests {
         }
     }
 
-    /// One byte per code point (AM-1; see `string_to_bytes`): every code point up to 255 is the
-    /// byte of the same number, and a string with a code point above 255 has no byte sequence
-    /// `Bytes2String` maps to it.
+    /// kk:t461-bytes-string-char-map: `Bytes2String` of every `Bytes`, and `String2Bytes` of every
+    /// string of code points at most 255, the empty ones and those below 128 included, is the
+    /// open point bytes-string-char-map (`rest` names no value at any of them): a strict run stops
+    /// there, a default-mode run takes `latin1`, records it, and gives each byte the code point of
+    /// its value and each code point the byte of its value; outside a run's scope the
+    /// application is left unevaluated.
+    #[test]
+    fn the_byte_string_conversions_read_latin1() {
+        use crate::builtin::open_point_scopes::assert_reads;
+        use crate::open_point::{LATIN1, OpenPoint};
+        let point = OpenPoint::BYTES_STRING_CHAR_MAP;
+        for (bytes, text) in [
+            (&b""[..], ""),
+            (b"a", "a"),
+            (&[0xc3, 0xa9], "\u{c3}\u{a9}"),
+            (&[0xff], "\u{ff}"),
+            (&[b'a', 0xe9, 0xff], "aé\u{ff}"),
+        ] {
+            let (bytes, text) = ([bytes_term(bytes)], [string_term(text)]);
+            assert_reads(
+                point,
+                LATIN1,
+                &BuiltinResult::Value(text[0].clone()),
+                || bytes_to_string(&bytes),
+            );
+            assert_reads(
+                point,
+                LATIN1,
+                &BuiltinResult::Value(bytes[0].clone()),
+                || string_to_bytes(&text),
+            );
+            for result in [bytes_to_string(&bytes), string_to_bytes(&text)] {
+                assert!(
+                    matches!(
+                        result,
+                        Ok(BuiltinResult::Unsupported(
+                            UnsupportedHookReason::Unspecified {
+                                point: Some(stopped),
+                                ..
+                            }
+                        )) if stopped == point
+                    ),
+                    "{text:?}: {result:?}"
+                );
+            }
+        }
+    }
+
+    /// A string with a code point above 255 has no byte sequence `latin1` names (the pending row
+    /// string-to-bytes-wide-char): `String2Bytes` of it is left unevaluated in every mode, taking
+    /// no reading.
     #[test]
     fn string_to_bytes_above_255_is_unspecified() {
-        assert_eq!(
-            string_to_bytes(&[string_term("a\u{ff}")]),
-            Ok(BuiltinResult::Value(bytes_term(&[b'a', 0xff])))
-        );
-        // Each code point up to 255 is the byte of its value, `é` (U+00E9) included.
-        assert_eq!(
-            string_to_bytes(&[string_term("aé\u{ff}")]),
-            Ok(BuiltinResult::Value(bytes_term(&[b'a', 0xe9, 0xff])))
-        );
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::open_point::ReadingMode;
+        for text in ["\u{100}", "a🦀"] {
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                assert!(
+                    matches!(
+                        in_mode(mode, || string_to_bytes(&[string_term(text)])),
+                        Ok((
+                            BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                                point: None,
+                                ..
+                            }),
+                            readings
+                        )) if readings.is_empty()
+                    ),
+                    "String2Bytes({text:?}) {mode:?}"
+                );
+            }
+        }
         // A payload that is not UTF-8 is no `String` value.
         assert_eq!(
             string_to_bytes(&[Term::raw_domain_value(

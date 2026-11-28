@@ -76,9 +76,6 @@ pub const MINT_SORT_WITHOUT_WIDTH: &str = "mint-sort-without-width";
 pub const FLOAT_DESTINATION: &str = "float-destination";
 /// The chosen class `nan-sign`.
 pub const NAN_SIGN: &str = "nan-sign";
-/// The case of `STRING.base2string`'s letter digits, the row of the chosen class `letter-case`
-/// (kk:t466-string-int-conversions-off-syntax, point base2string-letter-case).
-pub const BASE2STRING_LETTER_CASE: &str = "base2string-letter-case";
 /// The chosen class `signed-zero`.
 pub const SIGNED_ZERO: &str = "signed-zero";
 /// The chosen class `fresh-name`.
@@ -484,9 +481,9 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "builtin::string reads no-value and records it (OpenPoint::CHR_ORD_OFF_RANGE)",
     ),
     row(
-        BASE2STRING_LETTER_CASE,
-        "weaker",
-        "an execution takes lowercase, the decided reading (builtin::string base_to_string, to_str_radix), and marks the leaf ImplementationChosenValue naming this row (builtin::chosen_value, chosen_row); a choice_sampling seed may take uppercase; every other route leaves the application unevaluated",
+        "base2string-letter-case",
+        "follows",
+        "builtin::string reads lowercase and records it where Base2String's result holds a letter digit (base_to_string: OpenPoint::BASE2STRING_LETTER_CASE); a result of the digits 0 to 9 reads nothing",
     ),
     row(
         "collection-order-and-choice",
@@ -677,6 +674,11 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "memset-negative-count",
         "weaker",
         "BYTES.memset has no evaluator (builtin::evaluated NOT_EVALUATED): on values the step is the unsupported-hook refusal, which names memset-bounds, memset-value-range and bytes-negative-start, not this row, so no value is taken at a negative count",
+    ),
+    row(
+        "bytes-string-char-map",
+        "follows",
+        "builtin::bytes reads latin1 and records it at every Bytes2String and every String2Bytes of code points at most 255 (bytes_to_string, string_to_bytes, char_map: OpenPoint::BYTES_STRING_CHAR_MAP); String2Bytes above 255 is left unevaluated, the pending row string-to-bytes-wide-char",
     ),
     row(
         "memset-empty-value-range",
@@ -979,10 +981,6 @@ pub const BLOCKED: &[BlockedRow] = &[
         problem: "written-sign, the default, read and recorded at the FLOAT hooks (builtin::float float_sign, at_zero_operand_signs and negation_or_absolute_value read OpenPoint::FLOAT_ZERO_LITERAL_SIGN at signFloat of a zero token and at a result whose datum rests on a zero operand's sign; a strict run stops there), but still silent in the term layer: a positive and a negative zero token of one format are distinct domain values, so Apart::of_domain_values (term/head.rs) separates them and ==K, the matcher, the unifier and the rule index decide 0.0 against -0.0 with no reading; and the canonicalizer writes every zero literal of one sign as one token (k-rust-domain float canonical_float_text), identifying -0.0 with a hook's negative zero (ticket krust-float-zero-literal-sign)",
     },
     BlockedRow {
-        row: "bytes-string-char-map",
-        problem: "latin1, the default, but silent and in every reading mode: Bytes2String maps each byte to the code point of its value (builtin/bytes.rs:661-663 decode_8_bit, char::from(byte)) and String2Bytes each code point at most 255 to its byte (bytes.rs:72-81), and no open point records it (ticket krust-bytes-latin1-map)",
-    },
-    BlockedRow {
         row: "hookless-token-beyond-regex",
         problem: "element, the default, but silent and in every reading mode, in the frontend: the row is K level only (kk:t443 (6)), and k-rust's rule parser lowers #token(t, S) to the token of S whose text is t at every text, one no production of S parses included (inner/parser.rs, InternalLabel::KToken), with no record; the backend holds no token regex, and what the written \\dv denotes there is hookless-token-literal's, which crate::hookless reads and records at every site (ticket krust-hookless-dv-reading)",
     },
@@ -1111,8 +1109,8 @@ pub fn disposition_problems(
 }
 
 /// The row a recorded implementation-chosen value of class `class` at `hook` names: a class
-/// names its own row, except `order` and `item` (collection-member-order), `letter-case`
-/// (base2string-letter-case) and `outside-domain`, whose row is the hook's. `None` for an `outside-domain` value of a hook the shared set has no
+/// names its own row, except `order` and `item` (collection-member-order) and `outside-domain`,
+/// whose row is the hook's. `None` for an `outside-domain` value of a hook the shared set has no
 /// row for: a hook a definition's own table serves outside krust's default table.
 pub fn chosen_row(hook: &str, class: ChosenClass) -> Option<&'static str> {
     Some(match class {
@@ -1125,7 +1123,6 @@ pub fn chosen_row(hook: &str, class: ChosenClass) -> Option<&'static str> {
             "FLOAT.neg" => FLOAT_NEG_NAN,
             _ => NAN_SIGN,
         },
-        ChosenClass::LetterCase => BASE2STRING_LETTER_CASE,
         ChosenClass::SignedZero => match hook {
             "FLOAT.sub" => FLOAT_ZERO_RESULT_SIGN,
             _ => SIGNED_ZERO,
@@ -1357,7 +1354,6 @@ mod tests {
             ChosenClass::Item,
             ChosenClass::FloatDestination,
             ChosenClass::NanSign,
-            ChosenClass::LetterCase,
             ChosenClass::SignedZero,
             ChosenClass::FreshName,
             ChosenClass::EffectOrder,
@@ -1367,11 +1363,8 @@ mod tests {
             let named = chosen_row("ANY.hook", class).expect("a class names its row");
             assert!(is_known_row(named), "{class:?}: {named}");
             // A class of its own row is spelled as the row, so a warning naming the class
-            // names the row; `letter-case`'s row is the registry's base2string-letter-case.
-            if !matches!(
-                class,
-                ChosenClass::Order | ChosenClass::Item | ChosenClass::LetterCase
-            ) {
+            // names the row.
+            if !matches!(class, ChosenClass::Order | ChosenClass::Item) {
                 assert_eq!(named, class.name(), "{class:?}");
             }
         }
@@ -1415,11 +1408,6 @@ mod tests {
                 "{hook}"
             );
         }
-        // base2string's letter digits are its own row, told apart by class.
-        assert_eq!(
-            chosen_row("STRING.base2string", ChosenClass::LetterCase),
-            Some(BASE2STRING_LETTER_CASE)
-        );
         assert_eq!(
             chosen_row("STRING.length", ChosenClass::OutsideDomain),
             None

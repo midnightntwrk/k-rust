@@ -513,8 +513,6 @@ pub enum ChosenClass {
     FloatDestination,
     /// The sign bit of a format's one NaN (`signFloat`).
     NanSign,
-    /// The case of `Base2String`'s letter digits (one case per model, "consistently").
-    LetterCase,
     /// `minFloat` and `maxFloat` of `+0.0` and `-0.0`, which `fp.min` and `fp.max` leave open.
     SignedZero,
     /// The names of the binders `substOne` traverses, which `substitution.md` does not fix.
@@ -552,7 +550,6 @@ impl ChosenClass {
             Self::Item => "item",
             Self::FloatDestination => "float-destination",
             Self::NanSign => "nan-sign",
-            Self::LetterCase => "letter-case",
             Self::SignedZero => "signed-zero",
             Self::FreshName => "fresh-name",
             Self::EffectOrder => "effect-order",
@@ -677,22 +674,13 @@ pub enum HookOutcome<'a> {
     Served(Option<ChosenClass>),
 }
 
-impl<'a> HookOutcome<'a> {
-    fn value(self) -> Option<&'a Term> {
-        match self {
-            Self::Value(value) => Some(value),
-            Self::Unknown | Self::Bottom(_) | Self::Served(_) => None,
-        }
-    }
-}
-
 /// Whether the application of `hook` to `arguments`, whose evaluator gave `outcome` (when it is
 /// known), may have one of several values the definition admits, and of which class: `Some`
 /// when it may (an over-approximation for `values(M)` of bindings with equal values, whose
 /// listing is the same in every order), `None` when every model gives it the same value. `total`
 /// says whether the applied symbol is declared `total`, which gives [`ChosenValue::defined`]. The
-/// fold and the evaluation entry read it; a class that needs the value (`LetterCase`,
-/// `rootFloat`) does not fire without it. Of a `\bottom` outcome only an
+/// fold and the evaluation entry read it; a class that needs the value (`rootFloat`'s) does not
+/// fire without it. Of a `\bottom` outcome only an
 /// [`Undescribed`](Undefinedness::Undescribed) one of the scoped sites (`OutsideDomain`) is
 /// classified.
 ///
@@ -729,8 +717,6 @@ impl<'a> HookOutcome<'a> {
 ///   (`float::nan_sign`); and `absFloat` and `--Float` of a NaN of binary32 or binary64, whose
 ///   value no sentence states (the points abs-nan and neg-nan of kk:t143-float-special-operands,
 ///   rows `float-abs-nan` and `float-neg-nan`).
-/// - `LetterCase`: `Base2String` with a radix above 10 whose result holds a letter digit; the
-///   case "is determined by the backend", one case for every application in a model.
 /// - `SignedZero`: `minFloat` and `maxFloat` of `+0.0` and `-0.0` in either order, one format,
 ///   which their `smt-hook`s `fp.min` and `fp.max` leave unspecified (`float::signed_zeros`); and
 ///   `-Float` of two equal finite operands of one format but binary64's `0.0 -Float 0.0`, whose
@@ -766,8 +752,8 @@ impl<'a> HookOutcome<'a> {
 ///
 /// The application is defined in every class but `OutsideDomain` whatever its symbol's
 /// declaration says: a defined collection has a listing and, when non-empty, an item; a Float
-/// operation has a result in some format; a NaN has a sign bit; `Base2String`,
-/// `minFloat`/`maxFloat` and the conversions have a value on these arguments; a substitution the
+/// operation has a result in some format; a NaN has a sign bit; `minFloat`/`maxFloat` and the
+/// conversions have a value on these arguments; a substitution the
 /// evaluator computes has a result under some naming of the binders. An `OutsideDomain`
 /// application is defined in every model only at a `total` symbol. `withheld_in_proof` is set
 /// for every class: an evaluation outside an execution leaves those applications unevaluated.
@@ -781,7 +767,6 @@ pub fn chosen_value(
         return class.map(|class| ChosenValue::of_application(hook.into(), class, total));
     }
     let fires = |class: ChosenClass, fires: bool| fires.then_some(class);
-    let value = || outcome.value().map(peel_injection);
     let class = match hook {
         // The scoped sites, each argued at its evaluator: the description covers only some
         // arguments, so `\bottom` is one model's answer outside them.
@@ -802,10 +787,6 @@ pub fn chosen_value(
         "SET.set2list" => fires(ChosenClass::Order, set::lists_several_items(arguments)),
         "MAP.choice" => fires(ChosenClass::Item, map::lists_several_items(arguments)),
         "SET.choice" => fires(ChosenClass::Item, set::lists_several_items(arguments)),
-        "STRING.base2string" => fires(
-            ChosenClass::LetterCase,
-            string::writes_a_letter_digit(arguments, value()?),
-        ),
         "SUBSTITUTION.substOne" => fires(
             ChosenClass::FreshName,
             substitution::substitutes_under_a_binder(arguments),
@@ -828,15 +809,6 @@ pub fn chosen_value(
         ),
     }?;
     Some(ChosenValue::of_application(hook.into(), class, total))
-}
-
-/// `value` without the injection into its declared sort a hook value of a strict subsort of
-/// that sort carries.
-fn peel_injection(value: &Term) -> &Term {
-    match value.kind() {
-        TermKind::Injection { term, .. } => term,
-        _ => value,
-    }
 }
 
 /// The detail of the `Unspecified` outcome of an application whose value the evaluation does not
@@ -911,7 +883,7 @@ pub(crate) fn implementation_chosen(term: &Term) -> Option<ChosenValue> {
 /// class its provider's outcome carries ([`HookOutcome::Served`], [`composed_outcome`]). The
 /// `\bottom` outside the arguments a description covers at a `total` symbol has no class in
 /// either. Unlike [`implementation_chosen`], it reads the outcome, so the classes that need one
-/// (`letter-case`, the ECDSA failure value, the scoped sites' and the BN128 hooks' `\bottom`)
+/// (the ECDSA failure value, the scoped sites' and the BN128 hooks' `\bottom`)
 /// are found too. The two routes differ only under a `choice_sampling` seed, which may replace
 /// that `\bottom` by a value where no mode is given.
 pub fn withheld_in_proof(
@@ -1518,7 +1490,7 @@ fn evaluate_composed(
         // An outcome the definition leaves to the implementation (every class of `chosen_value`:
         // the order of `keys_list`, `values` and `Set2List` of two or more items, the item
         // `choice` gives, the result format of a Float operation over a binary32 and a binary64
-        // operand, the sign of a NaN, `Base2String`'s letter case, `minFloat` and `maxFloat` of
+        // operand, the sign of a NaN, `minFloat` and `maxFloat` of
         // the two zeros, the names `substOne` gives, a Float rounding, a value outside a
         // described domain) is
         // computed only inside an execution, which runs a program and may take any outcome the
@@ -7505,21 +7477,12 @@ mod tests {
             .and_then(|outcome| chosen_value(hook, arguments, outcome, total))
     }
 
-    /// `Base2String` writes its letter digits in a case the definition leaves to the backend
-    /// (`domains.md`: "determined by the backend"), so a result that holds a letter digit is
-    /// `letter-case`; a radix of 10 or below has no letter digits, and a result of decimal digits
-    /// only is the same in either case.
+    /// `Base2String`'s letter case is the open point base2string-letter-case
+    /// (`string::base_to_string`), no class: no result in a radix inside `2..=36` is classified,
+    /// one with a letter digit or not.
     #[test]
-    fn base_to_string_with_a_letter_digit_is_letter_case() {
-        assert_eq!(
-            chosen_class("STRING.base2string", &[Term::int(255), Term::int(16)]),
-            Some(ChosenClass::LetterCase)
-        );
-        assert_eq!(
-            chosen_class("STRING.base2string", &[Term::int(-10), Term::int(36)]),
-            Some(ChosenClass::LetterCase)
-        );
-        for (value, radix) in [(9, 16), (255, 10), (-9, 36), (5, 2)] {
+    fn base_to_string_in_its_radices_is_no_class() {
+        for (value, radix) in [(255, 16), (-10, 36), (9, 16), (255, 10), (-9, 36), (5, 2)] {
             assert_eq!(
                 chosen_class("STRING.base2string", &[Term::int(value), Term::int(radix)]),
                 None,
@@ -7608,18 +7571,6 @@ mod tests {
         let sign = chosen_value("FLOAT.sign", &nan, HookOutcome::Unknown, false).unwrap();
         assert_eq!(sign.class, ChosenClass::NanSign);
         assert!(sign.withheld_in_proof);
-        let letter = [Term::int(255), Term::int(16)];
-        let letter_value = evaluator_value("STRING.base2string", &letter);
-        assert!(
-            chosen_value(
-                "STRING.base2string",
-                &letter,
-                HookOutcome::Value(&letter_value),
-                false
-            )
-            .unwrap()
-            .withheld_in_proof
-        );
         let zeros = [float_term("0.0"), float_term("-0.0")];
         let zero_value = evaluator_value("FLOAT.min", &zeros);
         assert!(
@@ -7651,7 +7602,6 @@ mod tests {
                 ChosenClass::Item,
                 ChosenClass::FloatDestination,
                 ChosenClass::NanSign,
-                ChosenClass::LetterCase,
                 ChosenClass::SignedZero,
                 ChosenClass::FreshName,
                 ChosenClass::EffectOrder,
@@ -7665,7 +7615,6 @@ mod tests {
                 "item",
                 "float-destination",
                 "nan-sign",
-                "letter-case",
                 "signed-zero",
                 "fresh-name",
                 "effect-order",

@@ -1150,7 +1150,6 @@ fn chosen_value_met(
         | k_rust_backend::builtin::ChosenClass::Item
         | k_rust_backend::builtin::ChosenClass::FloatDestination
         | k_rust_backend::builtin::ChosenClass::NanSign
-        | k_rust_backend::builtin::ChosenClass::LetterCase
         | k_rust_backend::builtin::ChosenClass::SignedZero
         | k_rust_backend::builtin::ChosenClass::FreshName
         | k_rust_backend::builtin::ChosenClass::FloatRounding

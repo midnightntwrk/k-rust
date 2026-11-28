@@ -925,7 +925,6 @@ export type ChosenClass =
   | 'item'
   | 'float-destination'
   | 'nan-sign'
-  | 'letter-case'
   | 'signed-zero'
   | 'fresh-name'
   | 'effect-order'
