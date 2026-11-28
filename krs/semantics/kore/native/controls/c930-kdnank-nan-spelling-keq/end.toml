@@ -1,0 +1,45 @@
+# The end the native kore.k must give the control c930-kdnank-nan-spelling-keq (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C930-KDNANK-NAN-SPELLING-KEQ"
+argument = '''
+The text: a sort F declared with hook{}("FLOAT.Float"), B with hook{}("BOOL.Bool"), and sorts K and
+KItem; eqk declared with hook{}("KEQUAL.eq") at (K, K) : B and sign with hook{}("FLOAT.sign") at
+(F) : B, each a function and total, at the sorts K's text declares ==K and signFloat
+(domains.md:2325, 1536); kseq, dotk and k, constructors of the text's own; constants go and c of five
+arguments; the one-value axioms of go, of every c-term, of every kseq-term, of dotk and of every
+k-term; the apart axiom of go and the c-terms; the one-way axioms of kseq and of k in each argument;
+and the one rewrite axiom go => c(eqk([k(NaN)], [k(NaNd)]), eqk([k(NaNf)], [k(NaNp24x8)]),
+eqk([k(NaNf)], [k(NaNd)]), eqk([k(NaN)], [k(NaN)]), sign(NaND)), each NaN literal a \dv of F. No name
+is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The literals. Each is a string of FLOAT-SYNTAX's third production, NaN and an optional suffix
+(domains.md:1497), whose suffix names its format (1484-1490): NaN, NaNd and NaND are of binary64,
+NaNf and NaNp24x8 of binary32. Which NaN datum a NaN literal names, and whether two NaN literals
+denote one element, is kk:t90-float-literal-forms's point nan-literal-identity ((3)), which the
+registry decides one-positive-nan (parameter float-nan-literal-identity): every NaN literal of a
+format denotes one element of that format, whatever its spelling, a NaN whose sign is positive, and
+NaN literals of different formats are different elements. The reading's evidence is measured
+behaviour where the text is silent (PROBE14, crates/k-rust/tests/fixtures/reference/hooks/README.md:1163;
+PROBE14b, README.md:1250), not a sentence of the text.
+==K (kk:t32-keq-ite): at arguments that each denote one element, true where they denote one element
+and false where they denote two. Each argument is a kseq of a k-term and dotk, one element by the
+one-value axioms and the literal's one element. eqk([k(NaN)], [k(NaNd)]): NaN and NaNd are one
+element of binary64, so the two sequences are one: true. eqk([k(NaNf)], [k(NaNp24x8)]): one element
+of binary32: true. eqk([k(NaNf)], [k(NaNd)]): NaN literals of two formats are two elements, and kseq
+and k are one-way, so the sequences are two: false. eqk([k(NaN)], [k(NaN)]): one literal, one
+element: true. sign(NaND): signFloat retrieves the sign bit (1532-1536), and the element NaND
+denotes is the positive NaN of binary64: false. Each Bool is written \dv{SortB{}}("true") or
+("false"); c's one-value axiom gives the c-term one value, nothing applies to c-terms, so the end is
+{c(true, true, false, true, false)}.
+What this control tells. Each of nan-literal-identity's probe alternatives (t90's kore.k note) moves
+the end: spelling-distinct (each spelling of a format its own element; mutation
+t90-nan-literal-identity-spelling-distinct-taken) answers c(false, false, false, true, false);
+negative-nan (the literal the negative NaN; t90-nan-literal-identity-negative-nan-taken) answers
+c(true, true, false, true, true); occurrence-distinct (two occurrences of one literal may differ, so
+the literal is not one element; t90-nan-literal-identity-occurrence-distinct-taken) leaves ==K
+without its one-value facts, KK-WAVE0-S2-FLOAT-NAN.
+'''
+
+[[end]]
+finals = ['Lblc{}(\dv{SortB{}}("true"), \dv{SortB{}}("true"), \dv{SortB{}}("false"), \dv{SortB{}}("true"), \dv{SortB{}}("false"))']

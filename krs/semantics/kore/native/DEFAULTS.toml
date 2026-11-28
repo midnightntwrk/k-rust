@@ -766,3 +766,19 @@ labels = ["KORE-NATIVE.t407-overload-equal-uncovered"]
 [default.controls]
 overload-equal = ["c381-ovl-uncovered-ticket"]
 overload-equal-covered-only = ["c640-ovl-not-meet-closed", "c113-t407-not-meet-closed"]
+
+# KDNANK: t90's nan-literal-identity, decided one-positive-nan (controls c930-c932), and t143's
+# nan-sign-after-negation, decided rest (control c933).
+[[default]]
+entry = "kk:t90-float-literal-forms"
+parameter = "float-nan-literal-identity"
+point = "nan-literal-identity"
+reading = "kk:t90-float-literal-forms/nan-literal-identity#one-positive-nan"
+labels = ["KORE-NATIVE.t90-nan-literal-one-element", "KORE-NATIVE.t90-nan-literal-spellings-one", "KORE-NATIVE.t90-nan-literal-sign-positive"]
+
+[[default]]
+entry = "kk:t143-float-special-operands"
+parameter = "float-nan-sign-after-negation"
+point = "nan-sign-after-negation"
+reading = "kk:t143-float-special-operands/nan-sign-after-negation#rest"
+labels = ["KORE-NATIVE.t143-nan-sign-after-negation-rest"]

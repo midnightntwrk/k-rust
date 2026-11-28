@@ -314,3 +314,12 @@ t542-rest-taken = ["defaults"]
 t539-utf8-non-shortest-taken = ["hooks"]
 t539-utf8-surrogates-taken = ["hooks"]
 t539-utf16-adjacent-surrogates-taken = ["hooks"]
+# KDNANK: t90's point nan-literal-identity, decided one-positive-nan (registry parameter
+# float-nan-literal-identity). The three are probes, no reading claimed (t90's kore.k note):
+# occurrence-distinct, spelling-distinct and negative-nan, each against the decided default.
+t90-nan-literal-identity-occurrence-distinct-taken = ["defaults"]
+t90-nan-literal-identity-spelling-distinct-taken = ["defaults"]
+t90-nan-literal-identity-negative-nan-taken = ["defaults"]
+# KDNANK: t143's point nan-sign-after-negation, decided rest (a departure); sign-kept a probe, no
+# reading claimed (t143's kore.k note); sign-flips not built (no negative NaN in kore.k).
+t143-nan-sign-after-negation-sign-kept-taken = ["defaults"]

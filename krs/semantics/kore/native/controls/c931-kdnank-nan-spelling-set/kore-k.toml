@@ -1,0 +1,41 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c931-kdnank-nan-spelling-set.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: KItem declared with hook{}("FLOAT.Float"); T with hook{}("SET.Set"), its element{}()
+#   attribute naming item; sunit, item and sconcat with hook{}("SET.unit"), ("SET.element") and
+#   ("SET.concat") at () : T, (KItem) : T and (T, T) : T, sconcat also carrying idem{}(); a constant c of
+#   one argument at T; no axiom. The start is c(sconcat(item(NaN), item(NaNd))).
+#   The signatures. kk:t405-hook-attribute [ruling.kore] (2): each place is SortKItem{}, where K's text
+#   states these hooks at KItem (domains.md:721-737), or a sort declared with SET.Set whose element symbol
+#   is declared at (SortKItem{}). So T is the finite sets of elements of KItem (kk:t34-collection-values),
+#   and sconcat is SET.concat there.
+#   The literals. NaN and NaNd are strings of FLOAT-SYNTAX's third production of one format, binary64
+#   (domains.md:1497, 1484-1490). kk:t90-float-literal-forms's point nan-literal-identity ((3)) is decided
+#   one-positive-nan (registry parameter float-nan-literal-identity): every NaN literal of a format
+#   denotes one element of the format, whatever its spelling. So \dv{KItem}("NaN") and \dv{KItem}("NaNd")
+#   are one element. The reading's evidence is measured behaviour where the text is silent (PROBE14,
+#   crates/k-rust/tests/fixtures/reference/hooks/README.md:1163; PROBE14b, README.md:1250, whose Set
+#   observation used |Set; this control reads SET.concat, which kore.k reads), not a sentence of the text.
+#   The value. item(NaN) and item(NaNd) are the set of one item, twice (kk:t34-collection-values). The two
+#   sets have that item in common, so sconcat has no value there: the sets are nilpotent
+#   (kk:t35-set-concat-overlap; domains.md:705-709). The idem{}() attribute states no value where the two
+#   sets share an item (kk:t35-set-concat-overlap [ruling] and reason (3)), and no axiom states one. c at
+#   an argument with no value has none (kk:t10-fn-innermost (2)): the start denotes nothing.
+#   The end: done of the empty set (kk:t07-undefined-initial-term).
+#   What this control tells. Under nan-literal-identity's probe alternative spelling-distinct (NaN and
+#   NaNd two elements of binary64; mutation t90-nan-literal-identity-spelling-distinct-taken) the two
+#   items are apart and the concatenation is the set of both, so the start has one value and the end
+#   holds the c-term. Under occurrence-distinct (the literal not one element;
+#   t90-nan-literal-identity-occurrence-distinct-taken) the pair of items is undecided:
+#   KK-WAVE0-S2-FLOAT-NAN.
+
+[inputs]
+DEF = { "$file" = "c931-kdnank-nan-spelling-set.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C931-KDNANK-NAN-SPELLING-SET"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]
