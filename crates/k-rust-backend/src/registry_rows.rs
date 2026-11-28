@@ -313,9 +313,11 @@ fn outside_domain_row(hook: &str) -> Option<&'static str> {
 /// point is an application of the hook (or, for a namespace `NS.`, of a hook of the namespace)
 /// off its described arguments. The refusal itself is no reading of the rows, and krust refuses
 /// the in-domain applications too, for want of an evaluator. A `RangeMap` value is itself an
-/// application of a `RANGEMAP` hook, and which one a step refuses first depends on the value's
-/// shape (`rangeLookup(.RangeMap, K)` is refused at `RANGEMAP.unit`), so every `RANGEMAP`
-/// refusal names both of the namespace's rows.
+/// application of a `RANGEMAP` hook left unevaluated (`builtin::rangemap`), and which one a step
+/// refuses first depends on the value's shape (`updateRng(.RangeMap, R, V)` is refused at
+/// `RANGEMAP.unit`), so every `RANGEMAP` refusal names the row of the hooks still without an
+/// evaluator, rangemap-improper-range. rangemap-off-domain's points have an evaluator, and a
+/// refusal names it no longer.
 const REFUSALS: &[(&str, &[&str])] = &[
     ("LIST.fill", &["list-off-range", LIST_FILL_NEGATIVE_LENGTH]),
     (
@@ -331,10 +333,7 @@ const REFUSALS: &[(&str, &[&str])] = &[
         ],
     ),
     ("FLOAT.rem", &[FLOAT_REM_OFF_DOMAIN]),
-    (
-        "RANGEMAP.",
-        &["rangemap-off-domain", RANGEMAP_IMPROPER_RANGE],
-    ),
+    ("RANGEMAP.", &[RANGEMAP_IMPROPER_RANGE]),
 ];
 
 /// The registry row of an equation whose marks state `owise` beside another number.
@@ -558,12 +557,8 @@ mod tests {
         };
         assert!(!refusal_text("FLOAT.minValue", &format).contains("float-min-value-off-domain"));
         // Every RANGEMAP hook, the unit a value's shape may make refused first included.
-        for hook in ["RANGEMAP.unit", "RANGEMAP.elementRng", "RANGEMAP.lookup"] {
-            assert_eq!(
-                refusal_rows(hook),
-                &["rangemap-off-domain", RANGEMAP_IMPROPER_RANGE],
-                "{hook}"
-            );
+        for hook in ["RANGEMAP.unit", "RANGEMAP.elementRng", "RANGEMAP.updateRng"] {
+            assert_eq!(refusal_rows(hook), &[RANGEMAP_IMPROPER_RANGE], "{hook}");
         }
         // A namespace key matches no other namespace's hook.
         assert!(refusal_rows("RANGEMAPX.unit").is_empty());

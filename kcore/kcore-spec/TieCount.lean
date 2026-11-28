@@ -91,7 +91,7 @@ import KcoreSpec.KItemWritten
 import KcoreSpec.TieCheck
 import KcoreSpec.ReverseSchema
 import KcoreSpec.SchemaObligations
-import KcoreSpec.FnObligations
+import KcoreSpec.ClausePredicateWitness
 import Lean.Data.Json
 
 open Lean KCore KCore.TieCheck
@@ -471,7 +471,7 @@ def hypothesisReport (k : Kore.Definition) (c : Semantics) (accepted : Bool) : L
   let silent := silentHooksDetached k
   let covered := functionsCovered c
   let rules := c.owedRules
-  let clauses := c.owedClauses
+  let clauses := c.remainingOwedClauses
   let arity := (true, "schemaDvArity (all pairs)")
   let localSchemas : List (String × Bool × String) := [
     ("SchemaDvArity", arity),
@@ -484,7 +484,7 @@ def hypothesisReport (k : Kore.Definition) (c : Semantics) (accepted : Bool) : L
     ("coreOK", core, "Semantics.coreOK"),
     ("FnDet", fnDetEvidence c core),
     ("ruleDecision", rules.isEmpty, s!"openRules_of_owed (owedRules={rules})"),
-    ("clauseDecision", clauses.isEmpty, s!"openClauses_of_owed (owedClauses={clauses})")]
+    ("clauseDecision", clauses.isEmpty, s!"openClauses_of_remainingOwed (remainingOwedClauses={clauses})")]
   let remaining := fun (xs : List (String × Bool × String)) => (xs.filter fun p => !p.2.1).map (·.1)
   let openNames := remaining checks
   let ownGoals := remaining localSchemas
