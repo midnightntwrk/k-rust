@@ -4,7 +4,6 @@
 use k_rust_backend::{
     definition::BackendDefinition,
     diagnostic::{self, BackendDiagnostic},
-    externalize::constrained_pattern,
     rewrite::{ExecutionOptions, Pattern, TraceKind, execute},
     rule::Predicate,
     search::{
@@ -17,10 +16,9 @@ use k_rust_backend::{
     smt::{NoSolver, SmtSolver},
     term::TermKind,
 };
-use k_rust_kore::kore::{
-    ast as kore,
-    parser::{parse_definition, parse_pattern},
-};
+use k_rust_kore::kore::parser::parse_definition;
+#[cfg(feature = "z3")]
+use k_rust_kore::kore::{ast as kore, parser::parse_pattern};
 
 use crate::support::{
     ceil_div_definition, condition_exhausted, internal_term, rule, search_definition,
@@ -745,6 +743,11 @@ fn a_state_set_execution_merges_leaves_equal_up_to_introduced_names() {
 /// `c` are plain: a sentence states that each denotes exactly one element, and none states two
 /// of them apart, nor any attribute their applications free. `start` and `s` are constructors.
 fn cycle_definition(rules: &[(&str, &str, &str)]) -> BackendDefinition {
+    cycle_definition_stating("", rules)
+}
+
+/// [`cycle_definition`] with the further sentences `stated` written before its rules.
+fn cycle_definition_stating(stated: &str, rules: &[(&str, &str, &str)]) -> BackendDefinition {
     let source = format!(
         r#"[]
             module MAIN
@@ -757,6 +760,7 @@ fn cycle_definition(rules: &[(&str, &str, &str)]) -> BackendDefinition {
                 axiom{{R}} \exists{{R}}(V:SortS{{}}, \equals{{SortS{{}}, R}}(V:SortS{{}}, a{{}}())) []
                 axiom{{R}} \exists{{R}}(V:SortS{{}}, \equals{{SortS{{}}, R}}(V:SortS{{}}, b{{}}())) []
                 axiom{{R}} \exists{{R}}(V:SortS{{}}, \equals{{SortS{{}}, R}}(V:SortS{{}}, c{{}}())) []
+                {stated}
                 {rules}
             endmodule []"#,
         rules = rules
@@ -789,14 +793,16 @@ fn bounded_final_search(
 }
 
 /// The finals of `result`, each as its constrained KORE pattern.
+#[cfg(feature = "z3")]
 fn final_patterns(result: &SearchResult) -> Vec<kore::Pattern> {
     result
         .states
         .iter()
-        .map(|state| constrained_pattern(&state.pattern))
+        .map(|state| k_rust_backend::externalize::constrained_pattern(&state.pattern))
         .collect()
 }
 
+#[cfg(feature = "z3")]
 fn kore_pattern(source: &str) -> kore::Pattern {
     parse_pattern(source).expect("pattern should parse")
 }
@@ -836,6 +842,62 @@ fn a_final_search_closes_a_conditional_branch_that_re_derives_its_state() {
         [kore_pattern(
             r"\and{SortS{}}(b{}(), \not{SortS{}}(\equals{SortS{}, SortS{}}(a{}(), b{}())))"
         )]
+    );
+    assert_eq!(result.incomplete, []);
+    assert!(
+        matches!(result.end, SearchEnd::Exhausted(_)),
+        "{:?}",
+        result.end
+    );
+}
+
+/// The contrast of [`a_final_search_closes_a_conditional_branch_that_re_derives_its_state`]
+/// that differs only in a sentence stating `a` and `b` apart (kk:t410's line 12): `a` and `b`
+/// are then two elements in every model, the rule `a => b` does not apply at `b`, and the one
+/// final is bare `b`.
+#[cfg(feature = "z3")]
+#[test]
+fn a_final_search_reads_two_constants_stated_apart_as_two_elements() {
+    let definition = cycle_definition_stating(
+        r"axiom{} \not{SortS{}}(\and{SortS{}}(a{}(), b{}())) []",
+        &[("r", "a{}()", "b{}()")],
+    );
+    let solver = k_rust_backend::smt::Z3Solver::new(&definition).expect("Z3 should initialize");
+    let result = bounded_final_search(&definition, "a{}()", 50, &solver);
+
+    assert_eq!(final_patterns(&result), [kore_pattern("b{}()")]);
+    assert_eq!(result.incomplete, []);
+    assert!(
+        matches!(result.end, SearchEnd::Exhausted(_)),
+        "{:?}",
+        result.end
+    );
+}
+
+/// kk:t423-unstated-fact-conditional-end: `a` and `c` stated apart, `a => c`, from `b`. Where
+/// `a` and `b` are one element `b` steps to `c`, which is no `a`, so `c ∧ a = b` is final;
+/// where they are two, `b` is. No sentence decides which, so both finals hold the condition,
+/// and the `c` final holds no `¬(a = c)`: the text states it.
+#[cfg(feature = "z3")]
+#[test]
+fn a_final_search_reads_a_stated_disjointness_beside_an_unstated_equation() {
+    let definition = cycle_definition_stating(
+        r"axiom{} \not{SortS{}}(\and{SortS{}}(a{}(), c{}())) []",
+        &[("r", "a{}()", "c{}()")],
+    );
+    let solver = k_rust_backend::smt::Z3Solver::new(&definition).expect("Z3 should initialize");
+    let result = bounded_final_search(&definition, "b{}()", 50, &solver);
+
+    let finals = final_patterns(&result);
+    let expected = [
+        kore_pattern(
+            r"\and{SortS{}}(b{}(), \not{SortS{}}(\equals{SortS{}, SortS{}}(a{}(), b{}())))",
+        ),
+        kore_pattern(r"\and{SortS{}}(c{}(), \equals{SortS{}, SortS{}}(a{}(), b{}()))"),
+    ];
+    assert!(
+        finals.len() == expected.len() && expected.iter().all(|end| finals.contains(end)),
+        "{finals:#?}"
     );
     assert_eq!(result.incomplete, []);
     assert!(

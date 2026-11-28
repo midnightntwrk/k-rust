@@ -12,14 +12,20 @@ use k_rust::{
     builtin::embedded,
     direct_answer::{
         Budget, DirectAnswer, DirectFailure, RecordDocument, direct_answer, direct_record,
-        search_answer, tickets,
+        normal_end, search_answer, tickets,
     },
     kast::Sort,
     kompile::{
         CompilationBackend, CompileOptions, ConfigurationAssembler, ProgramGrammar,
         compile_loaded_definition,
     },
-    kore::{ast::Pattern, parser::parse_pattern, printer::Printer},
+    kore::{
+        ast::Pattern,
+        canonical::CollectionLaws,
+        end_form,
+        parser::{parse_definition, parse_pattern},
+        printer::Printer,
+    },
     outer::{LoadOptions, ResolvedSource, load_with_options},
 };
 use serde_json::{Value, json};
@@ -490,10 +496,10 @@ fn state(term: &str) -> Value {
     json!({"state": term, "depth": 1, "trace": []})
 }
 
+/// The answer of `response` in a strict search, its end taken as it is: the stage of the end is
+/// [`normal_end`]'s, tested on KORE patterns below.
 fn classify(response: &SearchResponse) -> Result<DirectAnswer<Value>, DirectFailure> {
-    search_answer(response, ReadingModeArg::Strict, |state| {
-        state != "conditioned"
-    })
+    search_answer(response, ReadingModeArg::Strict, Ok)
 }
 
 fn open_point(parameter: &str) -> Value {
@@ -570,8 +576,7 @@ fn a_stop_of_the_host_gives_no_answer() {
 }
 
 /// A reading taken in a strict search is a defect, no answer; a value the definition leaves open
-/// that the run read, a contradicted claim and a final that is no term each answer their
-/// ticket. Each contrast is the same finals without the member, which answer finals.
+/// that the run read and a contradicted claim each answer their ticket. Each contrast is the same finals without the member, which answer finals.
 #[test]
 fn every_mark_of_the_response_has_its_answer() {
     let plain = response(json!([state("a")]), json!([]), json!({}));
@@ -583,7 +588,7 @@ fn every_mark_of_the_response_has_its_answer() {
     );
     assert!(classify(&read).is_err());
     assert_eq!(
-        search_answer(&read, ReadingModeArg::Default, |_| true),
+        search_answer(&read, ReadingModeArg::Default, Ok),
         Ok(DirectAnswer::Finals(vec![json!("a")])),
         "a default search's readings are its record's, no reason"
     );
@@ -603,10 +608,28 @@ fn every_mark_of_the_response_has_its_answer() {
     let marked = json!([{"state": "a", "depth": 1, "trace": [],
         "diagnostics": [{"kind": "implementation-chosen-value", "hook": "H", "class": "c"}]}]);
     assert_eq!(ticket(json!({}), marked), tickets::CHOSEN_VALUE);
+}
+
+/// The stage of the end decides the answer of finals only: an end it rejects is a defect, no
+/// answer, never a refusal or `unsupported`; an end it rewrites is answered rewritten. The
+/// contrast, an answer that is no `finals`, is not taken to the stage at all.
+#[test]
+fn the_stage_of_the_end_decides_only_an_answer_of_finals() {
+    let plain = response(json!([state("a")]), json!([]), json!({}));
+    let defect = |_: Vec<Value>| Err(DirectFailure("an end the search may not report".to_owned()));
     assert_eq!(
-        ticket(json!({}), json!([state("conditioned")])),
-        tickets::END_FORM
+        search_answer(&plain, ReadingModeArg::Strict, defect),
+        Err(DirectFailure("an end the search may not report".to_owned()))
     );
+    assert_eq!(
+        search_answer(&plain, ReadingModeArg::Strict, |_| Ok(vec![json!("b")])),
+        Ok(DirectAnswer::Finals(vec![json!("b")]))
+    );
+    let spent = response(json!([state("a")]), json!([depth_bound()]), json!({}));
+    assert!(matches!(
+        search_answer(&spent, ReadingModeArg::Strict, defect),
+        Ok(DirectAnswer::Exhausted { .. })
+    ));
 }
 
 /// A mark's answer names the registry row the mark carries, on a path and in the run's list; a
@@ -749,6 +772,118 @@ fn a_start_with_a_raw_character_is_refused_by_its_entry() {
     let escaped = r#"Lblbox{}(\dv{SortString{}}("caf\xe9"))"#;
     match answer(BOXED_STRING, "M", escaped) {
         DirectAnswer::Finals(finals) => assert_eq!(printed(&finals), [compact(escaped)]),
+        other => panic!("{other:?}"),
+    }
+}
+
+// A symbolic run: `f(a)` rewrites to `b`, and `f(X)` with `X` unknown is either.
+const SYMBOLIC: &str = r"
+[]
+module M
+  sort SortS{} []
+  sort SortW{} []
+  symbol Lbla{}() : SortS{} [constructor{}()]
+  symbol Lblb{}() : SortS{} [constructor{}()]
+  symbol Lblf{}(SortS{}) : SortS{} [constructor{}()]
+  symbol Lblw{}() : SortW{} [constructor{}()]
+  axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lblf{}(Lbla{}()), \top{SortS{}}()), Lblb{}()) []
+endmodule []
+";
+
+fn sort_s() -> k_rust::kore::ast::Sort {
+    k_rust::kore::ast::Sort::Application {
+        name: "SortS".to_owned(),
+        arguments: Vec::new(),
+    }
+}
+
+/// `normal_end` of the finals written `finals` over `SYMBOLIC`.
+fn end_of(finals: &[&str]) -> Result<Vec<Pattern>, DirectFailure> {
+    let definition = parse_definition(SYMBOLIC).unwrap();
+    let finals: Vec<_> = finals
+        .iter()
+        .map(|text| parse_pattern(text).unwrap())
+        .collect();
+    normal_end(&definition, "M", &sort_s(), &finals)
+}
+
+/// A conditioned end, a final whose state carries the condition under which it is reached, is
+/// answered, in normal form: the end's own normal form is itself, and every final has the shape
+/// of one. The written final applies a law (a `\top` operand), so the answer is not the text as
+/// written. A ground end is answered too, and an `\or` at the end's sort is two finals.
+#[test]
+fn a_conditioned_end_is_answered_in_normal_form() {
+    let definition = parse_definition(SYMBOLIC).unwrap();
+    let laws = CollectionLaws::of(&definition);
+    let written =
+        r"\and{SortS{}}(\top{SortS{}}(), \not{SortS{}}(Lblf{}(Lbla{}())), Lblf{}(X:SortS{}))";
+    let normal = end_of(&[written]).expect("a conditioned end is answered");
+    assert_eq!(normal.len(), 1);
+    assert!(end_form::is_normal_end(&sort_s(), &normal, &laws));
+    assert_eq!(end_form::end_shape_violation(&sort_s(), &normal), None);
+    assert_ne!(normal, [parse_pattern(written).unwrap()]);
+    assert_eq!(
+        end_of(&["Lblb{}()"]).unwrap(),
+        [parse_pattern("Lblb{}()").unwrap()]
+    );
+    let split = end_of(&[r"\or{SortS{}}(Lbla{}(), Lblb{}())"]).unwrap();
+    assert!(end_form::is_normal_end(&sort_s(), &split, &laws));
+    assert_eq!(split.len(), 2);
+}
+
+/// Each final is sort-checked as the search wrote it, before the normal form is taken: the
+/// normal form of `\and(\bottom, w)` is `\bottom`, which the end drops, so the ill-sorted `w`
+/// (of sort W in a conjunction at S) would leave no trace after it. It is a defect. So is a
+/// final at a sort other than the start's.
+#[test]
+fn a_final_is_sort_checked_before_its_normal_form() {
+    let definition = parse_definition(SYMBOLIC).unwrap();
+    let absorbed = parse_pattern(r"\and{SortS{}}(\bottom{SortS{}}(), Lblw{}())").unwrap();
+    let after = end_form::normalize_end(
+        &sort_s(),
+        std::slice::from_ref(&absorbed),
+        &CollectionLaws::of(&definition),
+    );
+    assert!(after.is_empty(), "the normal form drops it: {after:?}");
+    assert_eq!(end_form::end_shape_violation(&sort_s(), &after), None);
+    let failure = end_of(&[r"\and{SortS{}}(\bottom{SortS{}}(), Lblw{}())"]).unwrap_err();
+    assert!(failure.0.contains("final 0"), "{failure}");
+    let other_sort = end_of(&["Lblb{}()", "Lblw{}()"]).unwrap_err();
+    assert!(other_sort.0.contains("final 1"), "{other_sort}");
+}
+
+/// A well-sorted final whose normal form fails the shape of a final (a conjunction of two
+/// states) is a defect, no answer.
+#[test]
+fn a_final_that_fails_the_shape_is_a_defect() {
+    let failure = end_of(&[r"\and{SortS{}}(Lbla{}(), Lblb{}())"]).unwrap_err();
+    assert!(failure.0.contains("shape"), "{failure}");
+}
+
+/// A run from a start with a variable, whose one rule applies only where `X` is `a`, ends in
+/// conditioned finals (the untaken branch keeps `f(X)` under the condition that the rule's left
+/// side does not hold): krust answers them, in normal form, where it answered `unsupported`
+/// before.
+#[test]
+fn a_symbolic_run_answers_its_end_in_normal_form() {
+    let definition = parse_definition(SYMBOLIC).unwrap();
+    let laws = CollectionLaws::of(&definition);
+    match answer(SYMBOLIC, "M", "Lblf{}(X:SortS{})") {
+        DirectAnswer::Finals(finals) => {
+            assert!(
+                finals
+                    .iter()
+                    .any(|pattern| matches!(pattern, Pattern::And { .. })),
+                "a conditioned final: {:?}",
+                printed(&finals)
+            );
+            assert!(
+                end_form::is_normal_end(&sort_s(), &finals, &laws),
+                "{:?}",
+                printed(&finals)
+            );
+            assert_eq!(end_form::end_shape_violation(&sort_s(), &finals), None);
+        }
         other => panic!("{other:?}"),
     }
 }
