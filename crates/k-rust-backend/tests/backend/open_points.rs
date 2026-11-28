@@ -307,7 +307,7 @@ fn reading_problems(parameter: &Parameter, entry: &toml::Table) -> Vec<String> {
                 }))
     };
     let chosen: Vec<&str> = match &parameter.choice {
-        Choice::Default(default) => vec![default],
+        Choice::Default(default) => vec![*default],
         Choice::Policy { picks, .. } => picks.to_vec(),
         Choice::Undecided => Vec::new(),
     }
