@@ -226,5 +226,47 @@ mod kink_tier {
         // `--explain` with no list, on a flow that names none, is refused.
         let (refused, _) = command(&dir, "compare", CommandFiles::default(), &["--explain"]);
         assert_eq!(refused["refusal"]["reason"], "no-mutations", "{refused:#}");
+
+        // The same leg answering with picks: each `different` entry carries them as `registry`,
+        // an annotation only. Its verdict, status, detail and explanation, every other entry,
+        // the lock's rows and the summary's other counts are the picks-less leg's.
+        fs::write(
+            dir.join("leg.sh"),
+            "cat > /dev/null\nprintf '%s\\n' '{\"end\": \"final\", \"readings\": [], \
+             \"picks\": [{\"row\": \"find-negative-index\", \"pick\": \"from-start\"}], \
+             \"cells\": {\"out\": \"7\"}}'\n",
+        )
+        .unwrap();
+        let (picked, picked_status) = command(
+            &dir,
+            "compare",
+            CommandFiles::default(),
+            &["--explain", "--mutations", list],
+        );
+        assert!(picked["refusal"].is_null(), "{picked:#}");
+        assert_eq!(picked_status, status, "a pick changes no status");
+        let registry = json!([{"row": "find-negative-index", "pick": "from-start"}]);
+        for program in ["three", "five"] {
+            let mut expected = entry(&document, program).clone();
+            expected["registry"] = registry.clone();
+            assert_eq!(entry(&picked, program), &expected, "{picked:#}");
+        }
+        assert_eq!(entry(&picked, "seven"), entry(&document, "seven"));
+        assert_eq!(
+            kink_flow::compare::verdict_rows(&picked),
+            kink_flow::compare::verdict_rows(&document),
+            "no lock row records a pick"
+        );
+        let mut summary_of_picked = reconciled(&picked);
+        assert_eq!(
+            summary_of_picked["legs"][0]["registry"],
+            json!({"different": 2}),
+            "{summary_of_picked:#}"
+        );
+        summary_of_picked["legs"][0]
+            .as_object_mut()
+            .unwrap()
+            .remove("registry");
+        assert_eq!(summary_of_picked, summarized);
     }
 }

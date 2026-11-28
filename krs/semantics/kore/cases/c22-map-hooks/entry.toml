@@ -8,6 +8,9 @@ rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t06-final-confi
 files = ["def.k", "pgm"]
 kompile = "accepts"
 
+[rules]
+hook = ["MAP.lookupOrDefault", "MAP.update", "MAP.remove", "MAP.in_keys", "MAP.size"]
+
 [ruling]
 status = "settled"
 finals = ["r(2, 2, 0, 1 |-> 7 3 |-> 4, 1 |-> 2 2 |-> 9 3 |-> 4, 3 |-> 4, 1 |-> 2 3 |-> 4, true, false, 2)"]

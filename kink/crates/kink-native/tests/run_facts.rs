@@ -1217,6 +1217,11 @@ mod kink_tier {
     /// negate the zero difference, `+0.0` by k-rust's marked pick: binary64's `--Float 0.0`,
     /// whose value `-0.0` :1554 states, is no point `float-neg-zero`, so they record no reading
     /// (where the pick were `-0.0` the negation would be that point).
+    /// Decided t143 rows (k-rust `f403d88f2c`, `ba3909cd60`): `float-zero-result-sign` and
+    /// `float-zero-divisor` are decided registry readings read in every scope, so `1.0 -Float 1.0`
+    /// and `nan(1)`'s zero divisor are recorded readings, not marks: `nan(1)`, `mz(1)` and `mx(1)`
+    /// list only their own class (`FLOAT.sign` `nan-sign`, `FLOAT.min` and `FLOAT.max`
+    /// `signed-zero`), still excluded by the list, so no verdict moves.
     #[test]
     #[ignore = "kink"]
     fn every_k_rust_class_is_judged_per_run() {
@@ -1230,24 +1235,12 @@ mod kink_tier {
             );
             assert_eq!(exclusions.definition_exclusion(), None);
             let base2string = ("STRING.base2string", "letter-case");
-            // floatrows: `1.0 -Float 1.0`, the zero `nan`, `mz` and `mx` build at N = 1, is the
-            // marked zero difference (`signed-zero`, listed once per run), and `nan`'s quotient
-            // the marked zero divisor (`outside-domain`).
-            let zero_difference = ("FLOAT.sub", "signed-zero");
             let probes: [(_, _, &[(&str, &str)]); 26] = [
                 ("mixed", 1, &[("FLOAT.add", "float-destination")]),
                 ("mdiv", 1, &[("FLOAT.div", "float-destination")]),
-                (
-                    "nan",
-                    1,
-                    &[
-                        zero_difference,
-                        ("FLOAT.div", "outside-domain"),
-                        ("FLOAT.sign", "nan-sign"),
-                    ],
-                ),
-                ("mz", 1, &[zero_difference, ("FLOAT.min", "signed-zero")]),
-                ("mx", 1, &[zero_difference, ("FLOAT.max", "signed-zero")]),
+                ("nan", 1, &[("FLOAT.sign", "nan-sign")]),
+                ("mz", 1, &[("FLOAT.min", "signed-zero")]),
+                ("mx", 1, &[("FLOAT.max", "signed-zero")]),
                 ("b2s", 255, &[base2string]),
                 ("lit", 0, &[base2string]),
                 ("cond", 255, &[base2string]),
@@ -1727,6 +1720,46 @@ fn a_guard_at_an_open_point_stops_and_neither_guard_lists_an_unsupported_hook() 
                     "{symbol}(7) {mode}"
                 );
             }
+        }
+    });
+}
+
+/// krust's picks at the registry rows decided `rest` (k-rust `c440d33d52`): a default-mode run,
+/// kink's mode, takes krust's own value there and records it by its pick name, which the row's
+/// choice does not admit, so the leaf rests on a reading that is not decided
+/// (`execution::reading_decided`) and is an open-point leaf, never an end a verdict compares.
+/// `find(-1)` reads `findString("abc", "c", -1)`, row `find-negative-index`, krust's pick
+/// `from-start` (2). `chr(55296)` reads `chrChar` of a surrogate, row
+/// `chrchar-surrogate-number`, krust's pick `no-value` (`\bottom`), on the rule `[chr]`, beside
+/// `[zero]`, which reads nothing: under the decision `[chr]`'s application names no value and
+/// rules no successor out, so the run must not look decided with `[zero]`'s leaf alone.
+#[test]
+#[ignore = "kink"]
+fn krusts_picks_at_rest_rows_are_not_decided() {
+    on_a_big_stack(|| {
+        let (side, module) = fixture("restpicks");
+        let find = run(&side, &module, call("find", -1));
+        let [leaf] = find.leaves() else {
+            panic!("find(-1): one leaf: {find:?}")
+        };
+        assert_eq!(leaf.halt, HaltClass::Indeterminate, "{leaf:?}");
+        assert_eq!(leaf.readings, ["kk:t184-find-negative-index#from-start"]);
+        assert!(holds_value(leaf, "2"), "{leaf:?}");
+        // The pick's `\bottom` leaves `[chr]` no successor; the leaf that stays (`[zero]`'s)
+        // carries the pick, so the run is not read as decided.
+        let chr = run(&side, &module, call("chr", 55296));
+        let [leaf] = chr.leaves() else {
+            panic!("chr(55296): one leaf: {chr:?}")
+        };
+        assert_eq!(leaf.halt, HaltClass::Indeterminate, "{leaf:?}");
+        assert_eq!(leaf.readings, ["kk:t712-chrchar-surrogate#no-value"]);
+        assert!(holds_value(leaf, "0"), "{leaf:?}");
+        // Control: a number that is no surrogate reads nothing, and both rules end.
+        let control = run(&side, &module, call("chr", 65));
+        assert_eq!(control.leaves().len(), 2, "{control:?}");
+        for leaf in control.leaves() {
+            assert_eq!(leaf.halt, HaltClass::Stuck, "{leaf:?}");
+            assert!(leaf.readings.is_empty(), "{leaf:?}");
         }
     });
 }

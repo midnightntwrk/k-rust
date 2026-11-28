@@ -32,6 +32,7 @@ import KcoreSpec.Kore.Read
 import KcoreSpec.FaithOK
 import KcoreSpec.RightHeld
 import KcoreSpec.OvlHeldDefs
+import KcoreSpec.OvlMeet
 import KcoreSpec.ParseAttr
 import KcoreSpec.CellCollectionForm
 import KcoreSpec.TopFunctionConflict
@@ -190,6 +191,10 @@ inductive RefusalReason where
   (`ReadingNote.overloadFunction`), the overloads acyclic. The detail names what the axiom has
   that this form has not. -/
   | overloadForm
+  /-- The overload-uncovered-arguments policy selects covered-only for this family, but
+  the constructor theory would state distinctness at uncovered arguments. The detail names
+  the family head. See also `UnreadReason.overloadConfusion` for a family the reader admits. -/
+  | overloadMeetMissing
   /-- A projection with a selector-domain axiom (`ReadingNote.projectionDomainAsClause`) read as a
   function whose equations are not the one equation `project:X(kseq(inj{X,KItem}(V), dotk)) = V`
   without `requires`, or with more than one such axiom: the axiom then says more than the read
@@ -648,7 +653,8 @@ inductive UnreadReason where
   is a restriction of one of the other). Where those argument sorts have elements the two have no
   common model, and the reading is a choice between them: the overload axiom is kept, and of this
   axiom what remains beside it, the distinctness at uncovered arguments only
-  (`KoreAML.Cons.distUncItem`). Stated by the text and not read (`Parse.overloadConfusions`). -/
+  (`KoreAML.Cons.distUncItem`). Stated by the text and not read (`Parse.overloadConfusions`).
+  The reader refuses a family missing an argument meet (`RefusalReason.overloadMeetMissing`). -/
   | overloadConfusion
   /-- The sort predicate `isX` of a registry sort X to which the registry gives no predicate
   symbol (`predOf X = none`) and that is itself no registry symbol (`isNoPredName`). K and KItem
@@ -8987,6 +8993,11 @@ so a text whose equations of one are others is a text one of whose sentences the
 state. -/
 def coreOf (S : Scan) (E : Env) (prods : List Prod) (rules : List (Rule × RulePres)) : Rd Semantics := do
   let (core, pfs) ← predCoreOfPR S E prods rules
+  if let some (head :: _) := core.ovlFamilies.find? (!core.ovlMeetClosed ·) then
+    let n := core.symName head.name
+    let site := (S.syms.find? (·.symbol.ident.ident.name == n)).map (Site.sentence <| .symbol ·)
+    Rd.within (site.getD .unset) (fail .overloadMeetMissing
+      s!"{n}: overload-uncovered-arguments selects overload-equal-covered-only because the family lacks an argument meet")
   -- the names' test of Bool (`Names.boolLits`, on which `exRead` is entered) against the built
   -- definition's: reading `\exists B:Bool` by cases states the text only where Bool's values are
   -- its literals, so an equation so read is refused where they are not

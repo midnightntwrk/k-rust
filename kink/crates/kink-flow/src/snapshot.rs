@@ -323,6 +323,7 @@ mod tests {
             observations: None,
             metrics: None,
             readings: Default::default(),
+            picks: Default::default(),
         }
     }
 
@@ -392,6 +393,7 @@ mod tests {
             observations: Some(json!({"ticks": []})),
             metrics: None,
             readings: Default::default(),
+            picks: Default::default(),
         };
         assert_eq!(
             observed(SnapshotKind::Acceptance, &accepted),
@@ -411,6 +413,7 @@ mod tests {
             observations: None,
             metrics: None,
             readings: Default::default(),
+            picks: Default::default(),
         };
         assert_eq!(observed(SnapshotKind::Acceptance, &declined), None);
         let exited = Failure {

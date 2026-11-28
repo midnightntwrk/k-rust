@@ -25,7 +25,16 @@
 //     the catalogue's cache root (so no host path is written here), as
 //     <root>/<pin>/<key>/definition.kore;
 //   - native/kompiled.toml's current kore-k row (native kore.k, N3's text), read by n3.ts;
-//   - n1/ROWS.toml, the hand rows; the entry directories cases/* and texts/*, by file name only.
+//   - n1/ROWS.toml, the hand rows; the entry directories cases/* and texts/*, by file name, and
+//     each entry.toml's claims (below).
+//
+// Two ties (README.md, "Ties"). A row is ruled by an entry that names it: [rules].hook, .grammar,
+// .attribute or .sort, or [ruling].hook, each a list of strings spelled as the row's key is
+// (../SCHEMA.md, "What an entry rules"), joined by whole-value equality; or a ROWS.toml `entries`
+// hand tie. Only a ruled tie covers a row. A row is exercised by an entry whose own text holds
+// the construct (a computed fact below); that moves no coverage, and checks the claims: a claim
+// an entry with a text does not exercise is listed. Of entry.toml only those string lists are
+// read: no prose, no K and no KORE field.
 //
 // An entry's text. A kompiled entry's sentences are those of its main module (the last) that
 //   (1) carry no Source attribute, or one whose string is a member of no builtin compile's set of
@@ -198,14 +207,42 @@ function keyCounts(p: Parsed): Map<string, number> {
 }
 
 type HandRow = {
-  id: string; group: string; family: string; construct: string; locator: string
+  id: string; group: string; family: string; construct: string; locator: string; name?: string
   tags?: string[]; kinds?: string[]; structure?: string; conditions?: string[]; entries?: string[]; state?: string
 }
 type HandRows = {
   row: HandRow[]
   manual: { locator: string; attributes: string[]; internal: string[] }
   world: { locator: string; hooks: string[] }
-  hookValue: { entry: string; hooks: string[] }[]
+}
+
+/** What an entry claims to rule: [rules]'s four lists, with [ruling].hook joined to `hook`. */
+const CLAIM_FIELDS = ['hook', 'grammar', 'attribute', 'sort'] as const
+type ClaimField = typeof CLAIM_FIELDS[number]
+type Claims = Record<ClaimField, Set<string>>
+
+function stringList(v: Json | undefined, where: string): string[] {
+  if (v === undefined) return []
+  if (typeof v === 'string') return [v]
+  if (Array.isArray(v) && v.every(x => typeof x === 'string')) return v as string[]
+  throw new Error(`${where}: not a string or a list of strings`)
+}
+
+function claimsOf(dir: string): Claims {
+  const claims = Object.fromEntries(CLAIM_FIELDS.map(f => [f, new Set<string>()])) as Claims
+  const path = join(PACKAGE, dir, 'entry.toml')
+  if (!existsSync(path)) return claims
+  const t = readToml<Obj>(path)
+  if (t.ruling !== undefined && isObj(t.ruling)) for (const h of stringList(t.ruling.hook, `${dir} [ruling].hook`)) claims.hook.add(h)
+  if (t.rules !== undefined) {
+    if (!isObj(t.rules)) throw new Error(`${dir}: [rules] is not a table`)
+    for (const k of Object.keys(t.rules)) {
+      if (!(CLAIM_FIELDS as readonly string[]).includes(k)) throw new Error(`${dir} [rules]: unknown key ${k}`)
+      if (!Array.isArray(t.rules[k])) throw new Error(`${dir} [rules].${k}: not a list`)
+      for (const n of stringList(t.rules[k], `${dir} [rules].${k}`)) claims[k as ClaimField].add(n)
+    }
+  }
+  return claims
 }
 
 type HookParts = { family: string; dispatched: boolean | 'unknown' }
@@ -224,7 +261,7 @@ function hookParts(b: Native, hooks: string[]): Map<string, HookParts> {
   }))
 }
 
-type Entry = { id: string; kind: 'case' | 'text'; dir: string; cls: string; facts: Facts | null; residueSources?: number; note?: string }
+type Entry = { id: string; kind: 'case' | 'text'; dir: string; cls: string; facts: Facts | null; claims: Claims; residueSources?: number; note?: string }
 
 const sorted = (s: Iterable<string>) => [...s].sort()
 
@@ -301,7 +338,7 @@ function generate(b: Native): Obj {
       if (row) rowByDir.delete(dir)
       const kText = [...files].some(f => f.endsWith('.k'))
       const koreText = kind === 'text' && files.has(`${id}.kore`)
-      const e: Entry = { id, kind, dir, cls: '', facts: null }
+      const e: Entry = { id, kind, dir, cls: '', facts: null, claims: claimsOf(dir) }
       entries.push(e)
       if (!row && koreText) {
         let p: Parsed
@@ -370,14 +407,23 @@ function generate(b: Native): Obj {
   for (const r of hand.row) for (const id of r.entries ?? []) {
     if (!entryIds.has(id)) throw new Error(`ROWS.toml row ${r.id}: hand tie ${id} names no entry`)
   }
-  const tieOf = (r: HandRow, e: Entry): string | null => {
+  const grammarNames = new Map<string, string>()
+  for (const r of hand.row) {
+    if (r.group !== 'grammar') continue
+    if (r.name === undefined) throw new Error(`ROWS.toml grammar row ${r.id}: no name`)
+    if (grammarNames.has(r.name)) throw new Error(`ROWS.toml: two grammar rows named ${r.name}`)
+    grammarNames.set(r.name, r.id)
+  }
+  // Exercised: the entry's own text holds the construct. Ruled: the entry names it, or a hand tie.
+  const exercisedOf = (r: HandRow, e: Entry): boolean => {
     const f = e.facts
-    if (f) {
-      if (r.tags?.some(t => f.tags.has(t))) return 'tag'
-      if (r.kinds?.some(k => f.kinds.has(k))) return 'kind'
-      if (r.structure !== undefined && f.structure.has(r.structure)) return 'structure'
-      if (r.conditions !== undefined && f.validity !== null && r.conditions.includes(f.validity)) return 'condition'
-    }
+    if (!f) return false
+    return (r.tags?.some(t => f.tags.has(t)) ?? false) || (r.kinds?.some(k => f.kinds.has(k)) ?? false)
+      || (r.structure !== undefined && f.structure.has(r.structure))
+      || (r.conditions !== undefined && f.validity !== null && r.conditions.includes(f.validity))
+  }
+  const ruledOf = (r: HandRow, e: Entry): string | null => {
+    if (r.name !== undefined && e.claims.grammar.has(r.name)) return 'claim'
     if (r.entries?.includes(e.id)) return 'hand'
     return null
   }
@@ -385,47 +431,58 @@ function generate(b: Native): Obj {
     try { return b.decodeKoreLabelNative(k) } catch { return null }
   }
 
-  type Ledger = { id: string; group: string; family: string; construct: string; locator: string; entries: string[]; byTie: Record<string, number>; detail?: Obj; cases: number; texts: number; state: string; done: Obj }
+  // A row's `entries` are the entries that rule it (`byTie` counts them by claim or hand tie), and
+  // its `exercisedBy` the entries whose own text holds it. Only `entries` covers the row.
+  type Ledger = { id: string; group: string; family: string; construct: string; locator: string; entries: string[]; byTie: Record<string, number>; exercisedBy: string[]; detail?: Obj; cases: number; texts: number; state: string; done: Obj }
   const ledger: Ledger[] = []
-  const tiedRows = new Map<string, string[]>(entries.map(e => [e.id, []]))
+  const ruledRows = new Map<string, string[]>(entries.map(e => [e.id, []]))
+  const exercisedRows = new Map<string, string[]>(entries.map(e => [e.id, []]))
   const finish = (r: Omit<Ledger, 'cases' | 'texts' | 'state' | 'done'>, handState: string | undefined): Ledger => {
     const tied = entries.filter(e => r.entries.includes(e.id))
     const cases = tied.filter(e => e.kind === 'case').length
     const texts = tied.length - cases
-    for (const e of tied) tiedRows.get(e.id)!.push(r.id)
+    for (const e of tied) ruledRows.get(e.id)!.push(r.id)
+    for (const id of r.exercisedBy) exercisedRows.get(id)!.push(r.id)
     const state = handState !== undefined && tied.length > 0 ? handState : 'open'
     return {
       ...r, cases, texts, state,
       done: {
-        ruled: tied.length > 0 ? `tied to ${tied.length} entries (${cases} cases, ${texts} texts)` : 'no entry',
+        ruled: tied.length > 0 ? `ruled by ${tied.length} entries (${cases} cases, ${texts} texts)` : 'no entry',
         mutations: 'unknown', kcore: 'unknown', compare: 'unknown',
       },
     }
   }
-  for (const r of hand.row) {
+  /** The ruled ties of a row: each entry with a tie, counted by its kind. */
+  const ruledTies = (tie: (e: Entry) => string | null) => {
     const byTie: Record<string, number> = {}
     const ids: string[] = []
     for (const e of entries) {
-      const t = tieOf(r, e)
+      const t = tie(e)
       if (t === null) continue
       ids.push(e.id)
       byTie[t] = (byTie[t] ?? 0) + 1
     }
-    ledger.push(finish({ id: r.id, group: r.group, family: r.family, construct: r.construct, locator: r.locator, entries: ids, byTie }, r.state))
+    return { ids, byTie }
+  }
+  for (const r of hand.row) {
+    const { ids, byTie } = ruledTies(e => ruledOf(r, e))
+    const exercisedBy = entries.filter(e => exercisedOf(r, e)).map(e => e.id)
+    ledger.push(finish({ id: r.id, group: r.group, family: r.family, construct: r.construct, locator: r.locator, entries: ids, byTie, exercisedBy }, r.state))
   }
   const attributeRows: Obj[] = []
   for (const key of sorted(seen.keys())) {
-    const ids = entries.filter(e => e.facts?.attributeKeys.has(key)).map(e => e.id)
+    const { ids, byTie } = ruledTies(e => (e.claims.attribute.has(key) ? 'claim' : null))
+    const exercisedBy = entries.filter(e => e.facts?.attributeKeys.has(key)).map(e => e.id)
     const name = decode(key)
-    const l = finish({ id: `a:${key}`, group: 'attribute-key', family: 'attribute', construct: name ?? key, locator: 'compiled texts', entries: ids, byTie: ids.length > 0 ? { key: ids.length } : {} }, undefined)
+    const l = finish({ id: `a:${key}`, group: 'attribute-key', family: 'attribute', construct: name ?? key, locator: 'compiled texts', entries: ids, byTie, exercisedBy }, undefined)
     ledger.push(l)
-    attributeRows.push({ key, decoded: name, seenIn: seen.get(key)! as unknown as Json, entries: ids.length })
+    attributeRows.push({ key, decoded: name, seenIn: seen.get(key)! as unknown as Json, entries: ids.length, exercisedBy: exercisedBy.length })
   }
 
   // Hook rows: one per hook name the universe's compile declares (a sort's or symbol's hook{}("H"),
   // whole), with its declarations and whether each carries `total` (an attribute key whose
-  // decoding is "total"). An entry is tied by the census's hook facts (a hook its own sentences
-  // declare or apply) or by a hand tie: a hook-value entry whose `hook = [..]` lists the name.
+  // decoding is "total"). An entry rules it by naming it ([rules].hook or [ruling].hook) and
+  // exercises it by the census's hook facts (a hook its own sentences declare or apply).
   const isTotal = (s: Obj) => attributeKeys(s.attributes).some(k => decode(k) === 'total')
   const declarationsOf = new Map<string, Obj[]>()
   for (const s of universe.located) {
@@ -436,47 +493,31 @@ function generate(b: Native): Obj {
   const hookNames = sorted(declarationsOf.keys())
   const world = new Set(hand.world.hooks)
   for (const h of world) if (!declarationsOf.has(h)) throw new Error(`ROWS.toml [world]: ${h} is no hook name of the universe's compile`)
-  const handHooks = new Map<string, Set<string>>()
-  for (const t of hand.hookValue) {
-    if (!entryIds.has(t.entry)) throw new Error(`ROWS.toml [[hookValue]]: ${t.entry} names no entry`)
-    if (handHooks.has(t.entry)) throw new Error(`ROWS.toml [[hookValue]]: two tables for ${t.entry}`)
-    handHooks.set(t.entry, new Set(t.hooks))
-  }
-  const hookTie = (h: string, e: Entry): string | null => {
-    if (e.facts && (e.facts.hooksDeclared.has(h) || e.facts.hooksApplied.has(h))) return 'census'
-    if (handHooks.get(e.id)?.has(h)) return 'hand'
-    return null
-  }
-  const tiesOf = (hooks: string[]) => {
-    const byTie: Record<string, number> = {}
-    const ids: string[] = []
-    for (const e of entries) {
-      const t = hooks.map(h => hookTie(h, e)).find(x => x !== null) ?? null
-      if (t === null) continue
-      ids.push(e.id)
-      byTie[t] = (byTie[t] ?? 0) + 1
-    }
-    return { ids, byTie }
-  }
+  const hookExercised = (h: string, e: Entry) => e.facts !== null && (e.facts.hooksDeclared.has(h) || e.facts.hooksApplied.has(h))
   const parts = hookParts(b, hookNames)
   for (const h of hookNames) {
-    const { ids, byTie } = tiesOf([h])
+    const { ids, byTie } = ruledTies(e => (e.claims.hook.has(h) ? 'claim' : null))
     const p = parts.get(h)!
     ledger.push(finish({
       id: `h:${h}`, group: 'hook', family: p.family, construct: h, locator: 'the universe compile', entries: ids, byTie,
+      exercisedBy: entries.filter(e => hookExercised(h, e)).map(e => e.id),
       detail: { dispatched: p.dispatched, class: world.has(h) ? 'W' : 'P', declarations: declarationsOf.get(h)! },
     }, undefined))
   }
 
-  // Declaration rows: one per sort the universe's compile declares, with its sort hook if any, tied
-  // as its hook's row is.
+  // Declaration rows: one per sort the universe's compile declares, with its sort hook if any. An
+  // entry rules it by naming the sort ([rules].sort, its KORE name) or by ruling its sort hook, and
+  // exercises it as it exercises the sort hook.
   const sortDeclarations = universe.located.filter(s => s.sentence.tag === 'Sort')
+  const sortNames = new Set(sortDeclarations.map(s => String(s.sentence.name)))
   for (const s of sortDeclarations) {
     const name = String(s.sentence.name)
-    const { ids, byTie } = s.hook === undefined ? { ids: [], byTie: {} } : tiesOf([s.hook])
+    const hook = s.hook
+    const { ids, byTie } = ruledTies(e => (e.claims.sort.has(name) ? 'claim' : hook !== undefined && e.claims.hook.has(hook) ? 'hook' : null))
     ledger.push(finish({
       id: `d:${name}`, group: 'declaration', family: 'sort', construct: name, locator: `the universe compile, module ${s.module}`, entries: ids, byTie,
-      detail: { hook: s.hook ?? null },
+      exercisedBy: hook === undefined ? [] : entries.filter(e => hookExercised(hook, e)).map(e => e.id),
+      detail: { hook: hook ?? null },
     }, undefined))
   }
   const rowIds = new Set<string>()
@@ -500,20 +541,46 @@ function generate(b: Native): Obj {
       rec.hooksApplied = sorted(e.facts.hooksApplied)
       if (e.cls === 'kore-text') { rec.structure = sorted(e.facts.structure); rec.validity = e.facts.validity }
     }
-    rec.rows = tiedRows.get(e.id)!
+    const claims = Object.fromEntries(CLAIM_FIELDS.filter(f => e.claims[f].size > 0).map(f => [f, sorted(e.claims[f])]))
+    if (Object.keys(claims).length > 0) rec.claims = claims
+    rec.rules = ruledRows.get(e.id)!
+    rec.exercises = exercisedRows.get(e.id)!
     return rec
   })
+
+  // The claims: each claimed name's row, or none (listed), and whether the entry exercises it.
+  const rowOfClaim = (f: ClaimField, n: string): string | null => {
+    if (f === 'hook') return declarationsOf.has(n) ? `h:${n}` : null
+    if (f === 'grammar') return grammarNames.get(n) ?? null
+    if (f === 'attribute') return seen.has(n) ? `a:${n}` : null
+    return sortNames.has(n) ? `d:${n}` : null
+  }
+  const ledgerRow = new Map(ledger.map(r => [r.id, r]))
+  // Rows no computed fact can exercise: a hand row with no tags, kinds, structure or conditions (the
+  // escapes and comments: the binding gives a literal's decoded value and drops comments), and a
+  // sort with no sort hook. A claim of one is not checked.
+  const uncomputed = new Set([
+    ...hand.row.filter(r => r.tags === undefined && r.kinds === undefined && r.structure === undefined && r.conditions === undefined).map(r => r.id),
+    ...sortDeclarations.filter(s => s.hook === undefined).map(s => `d:${String(s.sentence.name)}`),
+  ])
+  const claimsWithNoRow: Obj[] = []
+  const claimsNotExercised: Obj[] = []
+  for (const e of entries) for (const f of CLAIM_FIELDS) for (const n of sorted(e.claims[f])) {
+    const id = rowOfClaim(f, n)
+    if (id === null) { claimsWithNoRow.push({ entry: e.id, field: f, name: n }); continue }
+    // An entry with no text of its own (a declaration entry, a rejected text) exercises nothing.
+    if (e.facts !== null && !uncomputed.has(id) && !ledgerRow.get(id)!.exercisedBy.includes(e.id)) claimsNotExercised.push({ entry: e.id, field: f, name: n, row: id })
+  }
 
   // The uncovered list.
   const decodedNames = new Set(attributeRows.map(r => r.decoded).filter((n): n is string => typeof n === 'string'))
   const manualMissing = [...hand.manual.attributes, ...hand.manual.internal].filter(n => !decodedNames.has(n))
-  const entriesWithNoRow = entries.filter(e => tiedRows.get(e.id)!.length === 0).map(e => ({ id: e.id, class: e.cls }))
-  const rowsWithNoEntry = ledger.filter(r => r.entries.length === 0).map(r => r.id)
+  const entriesWithNoRow = entries.filter(e => ruledRows.get(e.id)!.length === 0 && exercisedRows.get(e.id)!.length === 0).map(e => ({ id: e.id, class: e.cls }))
+  const rowsNotRuled = ledger.filter(r => r.entries.length === 0)
+  const rowsWithNoTie = rowsNotRuled.filter(r => r.exercisedBy.length === 0)
   const notSeparated = entries.filter(e => e.residueSources !== undefined && e.residueSources > 1).map(e => e.id)
-  const hookValueHooksWithNoRow = hand.hookValue.flatMap(t => t.hooks.filter(h => !declarationsOf.has(h)).map(h => ({ entry: t.entry, hook: h })))
   const censusHooksWithNoRow = entries.flatMap(e => e.facts === null ? [] : sorted(new Set([...e.facts.hooksDeclared, ...e.facts.hooksApplied])).filter(h => !declarationsOf.has(h)).map(h => ({ entry: e.id, hook: h })))
   const allDeclarations = [...declarationsOf.values()].flat()
-  const groupOf = new Map(ledger.map(r => [r.id, r.group]))
 
   const count = <T>(xs: T[], f: (x: T) => string) => {
     const m: Record<string, number> = {}
@@ -521,7 +588,7 @@ function generate(b: Native): Obj {
     return m
   }
   return {
-    n1: 'the universe ledger, slice 2 (partial): grammar, validity, attribute-key, hook and declaration rows, hook families and dispatch from the binding\'s hookParts, the census tie and the uncovered list; the comparison with HOOK-PLAN section 2 pending (n1/README.md)',
+    n1: 'the universe ledger, slice 2 (partial): grammar, validity, attribute-key, hook and declaration rows, hook families and dispatch from the binding\'s hookParts, ruled ties from the entries\' claims and exercised ties from the census, and the uncovered list; the comparison with HOOK-PLAN section 2 pending (n1/README.md)',
     source: {
       pin: manifest.pin,
       universe: { pin: n1Table.pin, key: universeRow.key, definition_kore_sha256: universeRow.definition_kore_sha256 },
@@ -532,17 +599,19 @@ function generate(b: Native): Obj {
     counts: {
       rows: count(ledger, r => r.group),
       rowStates: count(ledger, r => `${r.group}: ${r.state}`),
+      rowsRuled: ledger.length - rowsNotRuled.length,
+      rowsNotRuled: rowsNotRuled.length,
+      rowsRuledByGroup: count(ledger.filter(r => r.entries.length > 0), r => r.group),
+      rowsNotRuledByGroup: count(rowsNotRuled, r => r.group),
+      rowsExercisedOnly: rowsNotRuled.length - rowsWithNoTie.length,
+      rowsWithNoTie: rowsWithNoTie.length,
       entries: entries.length,
       entryClasses: count(entries, e => `${e.kind} ${e.cls}`),
-      entriesTied: entries.length - entriesWithNoRow.length,
+      entriesRuling: entries.filter(e => ruledRows.get(e.id)!.length > 0).length,
       entriesWithNoRow: entriesWithNoRow.length,
-      rowsTied: ledger.length - rowsWithNoEntry.length,
-      rowsWithNoEntry: rowsWithNoEntry.length,
-      rowsWithNoEntryByGroup: count(ledger.filter(r => r.entries.length === 0), r => r.group),
-      entriesTiedOnlyByHookRows: entries.filter(e => {
-        const rs = tiedRows.get(e.id)!
-        return rs.length > 0 && rs.every(id => groupOf.get(id) === 'hook' || groupOf.get(id) === 'declaration')
-      }).length,
+      claims: count(entries.flatMap(e => CLAIM_FIELDS.flatMap(f => [...e.claims[f]].map(() => f))), f => f),
+      claimsWithNoRow: claimsWithNoRow.length,
+      claimsNotExercised: claimsNotExercised.length,
       manualAttributesInNoText: manualMissing.length,
       notSeparated: notSeparated.length,
       universe: { sentences: count(universe.located, s => String(s.sentence.tag)), hooks: hookNames.length, attributeKeys: keyCounts(universe).size },
@@ -558,7 +627,8 @@ function generate(b: Native): Obj {
           const names = rows.map(r => r.construct)
           return [fam, {
             names: rows.length,
-            tied: rows.filter(r => r.entries.length > 0).length,
+            ruled: rows.filter(r => r.entries.length > 0).length,
+            exercised: rows.filter(r => r.exercisedBy.length > 0).length,
             dispatched: names.filter(h => parts.get(h)!.dispatched === true).length,
             notDispatched: names.filter(h => parts.get(h)!.dispatched === false).length,
             W: names.filter(h => world.has(h)).length,
@@ -567,15 +637,16 @@ function generate(b: Native): Obj {
         unknownFamily: hookNames.filter(h => parts.get(h)!.family === 'unknown'),
       },
       sortDeclarations: { sorts: sortDeclarations.length, hooked: sortDeclarations.filter(s => s.hook !== undefined).length },
-      hookValueHooksWithNoRow: hookValueHooksWithNoRow.length,
       censusHooksWithNoRow: censusHooksWithNoRow.length,
     },
     uncovered: {
-      rowsWithNoEntry,
+      rowsNotRuled: rowsNotRuled.map(r => r.id),
+      rowsWithNoTie: rowsWithNoTie.map(r => r.id),
       entriesWithNoRow: entriesWithNoRow as unknown as Json,
+      claimsWithNoRow,
+      claimsNotExercised,
       manualAttributesInNoText: manualMissing,
       notSeparated,
-      hookValueHooksWithNoRow,
       censusHooksWithNoRow,
     },
     rows: ledger as unknown as Json,
