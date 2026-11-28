@@ -1,0 +1,23 @@
+[]
+module C850-CASES1-T714-BOOL-TABLE
+  sort SortS{} []
+  // B is Bool's domain by its sort hook; its name says nothing
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortB{}, SortB{}, SortB{}, SortB{}, SortB{}, SortB{}, SortB{}, SortB{}, SortB{}, SortB{}, SortB{}, SortB{}, SortB{}, SortB{}, SortB{}, SortB{}, SortB{}, SortB{}, SortB{}, SortB{}) : SortS{} []
+  // athen, oelse, impl, bxor and neq are BOOL.andThen, BOOL.orElse, BOOL.implies, BOOL.xor and
+  // BOOL.ne by their hooks, each at (B, B) : B
+  hooked-symbol Lblathen{}(SortB{}, SortB{}) : SortB{} [function{}(), total{}(), hook{}("BOOL.andThen")]
+  hooked-symbol Lbloelse{}(SortB{}, SortB{}) : SortB{} [function{}(), total{}(), hook{}("BOOL.orElse")]
+  hooked-symbol Lblimpl{}(SortB{}, SortB{}) : SortB{} [function{}(), total{}(), hook{}("BOOL.implies")]
+  hooked-symbol Lblbxor{}(SortB{}, SortB{}) : SortB{} [function{}(), total{}(), hook{}("BOOL.xor")]
+  hooked-symbol Lblneq{}(SortB{}, SortB{}) : SortB{} [function{}(), total{}(), hook{}("BOOL.ne")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortB{}, K1:SortB{}, K2:SortB{}, K3:SortB{}, K4:SortB{}, K5:SortB{}, K6:SortB{}, K7:SortB{}, K8:SortB{}, K9:SortB{}, K10:SortB{}, K11:SortB{}, K12:SortB{}, K13:SortB{}, K14:SortB{}, K15:SortB{}, K16:SortB{}, K17:SortB{}, K18:SortB{}, K19:SortB{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortB{}, X1:SortB{}, X2:SortB{}, X3:SortB{}, X4:SortB{}, X5:SortB{}, X6:SortB{}, X7:SortB{}, X8:SortB{}, X9:SortB{}, X10:SortB{}, X11:SortB{}, X12:SortB{}, X13:SortB{}, X14:SortB{}, X15:SortB{}, X16:SortB{}, X17:SortB{}, X18:SortB{}, X19:SortB{}))) []
+  // go steps to c of the twenty points of kk:t714-bool-andthen-orelse-implies-xor-ne: each of the
+  // five operations, in that order, at (true, true), (true, false), (false, true), (false, false)
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblathen{}(\dv{SortB{}}("true"), \dv{SortB{}}("true")), Lblathen{}(\dv{SortB{}}("true"), \dv{SortB{}}("false")), Lblathen{}(\dv{SortB{}}("false"), \dv{SortB{}}("true")), Lblathen{}(\dv{SortB{}}("false"), \dv{SortB{}}("false")), Lbloelse{}(\dv{SortB{}}("true"), \dv{SortB{}}("true")), Lbloelse{}(\dv{SortB{}}("true"), \dv{SortB{}}("false")), Lbloelse{}(\dv{SortB{}}("false"), \dv{SortB{}}("true")), Lbloelse{}(\dv{SortB{}}("false"), \dv{SortB{}}("false")), Lblimpl{}(\dv{SortB{}}("true"), \dv{SortB{}}("true")), Lblimpl{}(\dv{SortB{}}("true"), \dv{SortB{}}("false")), Lblimpl{}(\dv{SortB{}}("false"), \dv{SortB{}}("true")), Lblimpl{}(\dv{SortB{}}("false"), \dv{SortB{}}("false")), Lblbxor{}(\dv{SortB{}}("true"), \dv{SortB{}}("true")), Lblbxor{}(\dv{SortB{}}("true"), \dv{SortB{}}("false")), Lblbxor{}(\dv{SortB{}}("false"), \dv{SortB{}}("true")), Lblbxor{}(\dv{SortB{}}("false"), \dv{SortB{}}("false")), Lblneq{}(\dv{SortB{}}("true"), \dv{SortB{}}("true")), Lblneq{}(\dv{SortB{}}("true"), \dv{SortB{}}("false")), Lblneq{}(\dv{SortB{}}("false"), \dv{SortB{}}("true")), Lblneq{}(\dv{SortB{}}("false"), \dv{SortB{}}("false")))) []
+endmodule []

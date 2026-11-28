@@ -1,0 +1,35 @@
+# The end the native kore.k must give the control c850-cases1-t714-bool-table (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file. It kills t714-xor-as-or-taken (MUTATIONS.toml).
+module = "C850-CASES1-T714-BOOL-TABLE"
+argument = '''
+The text: a sort B declared with hook{}("BOOL.Bool"); symbols athen, oelse, impl, bxor and neq
+declared with hook{}("BOOL.andThen"), hook{}("BOOL.orElse"), hook{}("BOOL.implies"),
+hook{}("BOOL.xor") and hook{}("BOOL.ne"), each at (B, B) : B; constants go and c of twenty arguments
+at B; the one-value axioms of go and of every c-term; the apart axiom \not(\and(go, c(X0, .., X19)));
+and the rewrite axiom go => c(..), whose twenty arguments are each of the five operations, in that
+order, at (true, true), (true, false), (false, true) and (false, false), each argument a \dv{B}. No
+name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The signatures. K's text states the five hooks at (Bool, Bool) : Bool (domains.md:1122-1129), and
+every sort of the five symbols is declared with BOOL.Bool's sort hook, so each passes
+kk:t405-hook-attribute [ruling.kore] (2)'s test, and the theory holds the hook's value, one element,
+at every pair of values (t405 [ruling.kore] (2)).
+The literals. "true" and "false" are the literals of Bool, their values true and false (t405
+[ruling] (D); reason (13); domains.md:1084).
+The values, by kk:t714-bool-andthen-orelse-implies-xor-ne, settled, its points: andThenBool true,
+false, false, false (its reason (5)); orElseBool true, true, true, false (5); impliesBool true, false,
+true, true (4); xorBool false, true, true, false, its value at (true, false) the prose's (3), whether
+or not the simplification B xorBool false => B (domains.md:1152) is read as a sentence, which t714 (3)
+leaves undecided and which changes nothing; and =/=Bool false, true, true, false (3). Every argument
+of every application has a value, so no short circuit bears (t714 (7)).
+The step. go steps to c(true, false, false, false, true, true, true, false, true, false, true, true,
+false, true, true, false, false, true, true, false), one element by c's one-value axiom, and to no
+other (kk:t02-step-successors [ruling.kore] (2) and (3)); no c-term is go's element by the apart
+axiom, so it is final (kk:t06-final-configuration).
+The end: that finals pattern. No unsettled entry bears: the end is the same in every model, and no
+ticket is answered, the five hooks having a value at every pair of Bool values.
+'''
+
+[[end]]
+finals = ['''Lblc{}(\dv{SortB{}}("true"), \dv{SortB{}}("false"), \dv{SortB{}}("false"), \dv{SortB{}}("false"), \dv{SortB{}}("true"), \dv{SortB{}}("true"), \dv{SortB{}}("true"), \dv{SortB{}}("false"), \dv{SortB{}}("true"), \dv{SortB{}}("false"), \dv{SortB{}}("true"), \dv{SortB{}}("true"), \dv{SortB{}}("false"), \dv{SortB{}}("true"), \dv{SortB{}}("true"), \dv{SortB{}}("false"), \dv{SortB{}}("false"), \dv{SortB{}}("true"), \dv{SortB{}}("true"), \dv{SortB{}}("false"))''']
