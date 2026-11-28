@@ -364,7 +364,11 @@ pub fn clock_lines(document: &Value) -> Vec<String> {
 /// snapshot or a metric view (`snapshots`, `metrics`), since only those have that verdict, and `improved`, `regressed`,
 /// `stayed` and `measured` only in one with a metric view; `agree-incomplete` and `incomplete`
 /// only in one of a flow that declares an incomplete end (`incomplete`).
-fn counted(snapshots: bool, metrics: bool, incomplete: bool) -> impl Iterator<Item = &'static str> {
+pub(super) fn counted(
+    snapshots: bool,
+    metrics: bool,
+    incomplete: bool,
+) -> impl Iterator<Item = &'static str> {
     [
         "equal",
         "agree-up-to",

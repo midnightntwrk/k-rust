@@ -547,7 +547,8 @@ impl<'d> Catalog<'d> {
             return Ok(Err(Rejected::Unsupported));
         }
         let declared_total = matches!(formal.kind(), TermKind::Application { symbol, .. }
-            if symbol.attributes.is_total_function());
+            if symbol.attributes.is_computed()
+                && symbol.attributes.has_one_value(crate::term::OneValue::Exactly));
         let mut domains = BTreeMap::new();
         let mut rows = Vec::new();
         let mut source_rules = Vec::new();
@@ -791,7 +792,11 @@ impl<'d> Catalog<'d> {
                         // call-site assumption supplies global totality here.
                         let obligations = if allow_partial {
                             Ok(Vec::new())
-                        } else if symbol.attributes.is_total_function() {
+                        } else if symbol.attributes.is_computed()
+                            && symbol
+                                .attributes
+                                .has_one_value(crate::term::OneValue::Exactly)
+                        {
                             // Strict children are checked separately below. A full ceil walk
                             // here would lose a child's source-derived globally true domain.
                             Ok(Vec::new())

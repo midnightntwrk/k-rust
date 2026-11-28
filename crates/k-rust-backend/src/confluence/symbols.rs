@@ -61,7 +61,7 @@ impl Class {
             return Self::Collection;
         }
         let role = attributes.head_role();
-        let total = !attributes.owes_definedness();
+        let total = attributes.has_one_value(crate::term::OneValue::Exactly);
         match role {
             HeadRole::FreeConstructor => return Self::Constructor,
             HeadRole::EquationHead => return Self::EquationHead,
@@ -114,7 +114,9 @@ impl Class {
         match self {
             Self::Constructor => true,
             Self::Collection | Self::EquationHead | Self::Hooked { .. } | Self::Total { .. } => {
-                !symbol.attributes.owes_definedness()
+                symbol
+                    .attributes
+                    .has_one_value(crate::term::OneValue::Exactly)
             }
             Self::PartialFunction | Self::OtherPartial => false,
         }

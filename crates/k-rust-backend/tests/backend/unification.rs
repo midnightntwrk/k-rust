@@ -69,6 +69,9 @@ fn a_symbolic_anywhere_application_an_equation_reaches_is_not_refuted() {
 
 #[test]
 fn anywhere_applications_no_equation_reaches_are_refuted() {
+    // The anywhere heads' rigid normal forms rest on `functional{}()` alone: outside a run they
+    // withhold (krust-load-claims-carry-readings); a default run takes `functional-axiom`.
+    let _run = crate::support::default_run_taking_functional_axiom();
     for left in ["wrap{}(s{}(s{}(X:SortNat{})))", "wrap{}(s{}(s{}(z{}())))"] {
         assert!(matches!(
             unify(left, "wrap{}(z{}())"),

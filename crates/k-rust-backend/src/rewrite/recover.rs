@@ -732,7 +732,9 @@ fn is_collection_term(term: &Term) -> bool {
 /// The caller must also establish this property for every immediate subterm.
 pub(crate) fn functional_pattern_node(term: &Term) -> bool {
     match term.kind() {
-        TermKind::Application { symbol, .. } => symbol.attributes.at_most_one_value(),
+        TermKind::Application { symbol, .. } => symbol
+            .attributes
+            .has_one_value(crate::term::OneValue::AtMost),
         TermKind::Variable(variable) => variable.kind == VariableKind::Element,
         TermKind::And(..) => false,
         // A hookless literal denotes at most one element only under kk:t440-hookless-token-dv's

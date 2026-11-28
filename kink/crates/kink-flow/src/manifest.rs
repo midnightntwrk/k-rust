@@ -691,7 +691,9 @@ pub struct Budget {
     pub baseline_max_work: Option<u64>,
     /// `baseline_max_polls`: the most polls one baseline result run of a program may count
     /// (k-rust `max_polls`: the backend's interruption points, every stop check inside a step
-    /// included, each solver query once), so it bounds the work inside a step too, which
+    /// included, each solver query once), and so `query`'s stopped run of a program, which is
+    /// that run matching its states (`crate::pattern`, the stopped route; a chain's run has its
+    /// own bound of polls, `work_factor`'s), so it bounds the work inside a step too, which
     /// [`Self::baseline_max_work`], a count of states, does not see: a step whose equations loop
     /// visits no new state. The count is a function of the request and the definition, the same
     /// on every host and on a fresh or a used backend, so the bound stops a run at the same poll

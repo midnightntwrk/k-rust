@@ -161,6 +161,7 @@ mod report;
 mod rows;
 mod silence;
 mod store;
+pub mod summary;
 mod vocabulary;
 
 pub use command::*;
