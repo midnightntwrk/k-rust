@@ -54,7 +54,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use k_rust_kore::kore::ast as kore;
 
 use crate::rule::{
-    ArgumentBinder, ClassifiedAxiom, EquationPremise, PremiseReading, VariableRenaming, flatten_and,
+    ArgumentBinder, ClassifiedAxiom, EquationPremise, PremiseReading, SeveralNumbers,
+    VariableRenaming, flatten_and,
 };
 
 /// One of a function equation's applicability components.
@@ -77,6 +78,9 @@ struct Equation<'a> {
     head: Vec<Option<&'a kore::Variable>>,
     components: Vec<Component<'a>>,
     owise: bool,
+    /// Whether the marks state `owise{}()` beside one other number ([`SeveralNumbers`]): its
+    /// `priority` is the least of the two, equation-owise-beside-priority's pick.
+    owise_beside: bool,
     executable: bool,
     priority: u64,
 }
@@ -155,6 +159,7 @@ fn by_head(axioms: &[ClassifiedAxiom]) -> BTreeMap<&kore::Symbol, Vec<Equation<'
             head,
             components: parts,
             owise: attributes.numbers.owise,
+            owise_beside: attributes.numbers.several() == Some(SeveralNumbers::OwiseBeside),
             executable: attributes.executable,
             priority: attributes.priority,
         });
@@ -294,6 +299,22 @@ pub(crate) fn read_premises(axioms: &mut [ClassifiedAxiom]) -> BTreeMap<usize, V
                         && named.contains(&sibling.index)
                         && sibling.priority >= own.priority
                 })
+            })
+            // An equation of owise beside another number ranks at the less of the two (its
+            // `priority`, equation-owise-beside-priority's pick), so under kk:t12 it restricts
+            // every equation of a larger number where it applies, another `owise` equation
+            // included. Tried after every sibling group it would be tried after such an equation
+            // too, an order its premise, which is about the siblings alone, does not state: its
+            // premise is then evaluated as written, at its rank.
+            .filter(|&after_siblings| {
+                !(own.owise_beside
+                    && after_siblings
+                    && equations.iter().any(|other| {
+                        other.index != own.index
+                            && other.owise
+                            && other.executable
+                            && other.priority >= own.priority
+                    }))
             });
             let nonexecutable = siblings
                 .iter()

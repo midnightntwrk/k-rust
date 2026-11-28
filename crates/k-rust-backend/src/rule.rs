@@ -1424,11 +1424,11 @@ pub enum AxiomError {
     /// A stated number larger than [`MAX_RULE_PRIORITY`], which the wire does not carry exactly
     /// (ticket krust-priority-numbers); the text is valid KORE.
     UnsupportedPriority(String),
-    /// An equation whose marks state several numbers ([`SeveralNumbers`]). KCore's registry
-    /// names owise beside one other number on an equation as the parameter
-    /// equation-owise-beside-priority (kk:t425-eq-owise-beside-another-priority), whose policy
-    /// k-rust does not read yet, and no entry rules an equation of two stated numbers: both are
-    /// refused as unsupported.
+    /// An equation whose marks state several numbers ([`SeveralNumbers`]) where no entry rules
+    /// them: two stated numbers, on any equation, and owise beside one other number on a
+    /// simplification or ceil equation. On a function equation owise beside one other number is
+    /// the parameter equation-owise-beside-priority (kk:t425-eq-owise-beside-another-priority),
+    /// which the function's scan reads (`simplify::scan`), so it loads.
     EquationSeveralNumbers(Vec<u64>),
     InvalidConcreteness(String),
     ConcretenessOverlap(String),
@@ -1501,22 +1501,13 @@ impl std::fmt::Display for AxiomError {
                     .map(u64::to_string)
                     .collect::<Vec<_>>()
                     .join(", ");
-                if numbers.len() == 2 && numbers.contains(&OWISE_NUMBER) {
-                    write!(
-                        formatter,
-                        "unsupported: the marks of an equation state the numbers {stated}: \
-                         owise beside another number is the registry row {}, whose policy \
-                         k-rust does not read, so it refuses the equation; the text is valid KORE",
-                        crate::registry_rows::EQUATION_OWISE_BESIDE_PRIORITY
-                    )
-                } else {
-                    write!(
-                        formatter,
-                        "unsupported: the marks of an equation state the numbers {stated}, and no \
-                         catalogue entry rules an equation of several numbers (ticket \
-                         equation-several-priorities); the text is valid KORE"
-                    )
-                }
+                write!(
+                    formatter,
+                    "unsupported: the marks of an equation state the numbers {stated}, and no \
+                     catalogue entry rules such an equation (owise beside one other number is \
+                     ruled on a function equation alone; ticket equation-several-priorities); \
+                     the text is valid KORE"
+                )
             }
             Self::InvalidConcreteness(text) => write!(
                 formatter,
@@ -1591,14 +1582,48 @@ pub fn classify_axiom(
     if let Some(facts) = algebraic_axiom_roots(pattern, syntax_attributes) {
         return facts.map(|_| None);
     }
-    // Marks that state several numbers are ruled for rewrite axioms (`RuleNumbers`); an
-    // equation's are ruled by no entry.
-    if !matches!(pattern, kore::Pattern::Rewrites { .. }) && attributes.numbers.several().is_some()
+    // Marks that state several numbers are ruled for rewrite axioms (`RuleNumbers`). On an
+    // equation, owise beside one other number is the registry row equation-owise-beside-priority
+    // (kk:t425-eq-owise-beside-another-priority), ruled for function equations: such an equation
+    // ranks at the least of the two (its `priority`), and where that order bears the function's
+    // scan takes the row's pick or stops (`simplify::scan`). No entry rules an equation of two
+    // stated numbers, nor owise beside a number on an equation of another kind.
+    let several = attributes.numbers.several();
+    let refused = || {
+        AxiomError::EquationSeveralNumbers(attributes.numbers.candidates().into_iter().collect())
+    };
+    if !matches!(pattern, kore::Pattern::Rewrites { .. })
+        && several == Some(SeveralNumbers::TwoNumbers)
     {
-        return Err(AxiomError::EquationSeveralNumbers(
-            attributes.numbers.candidates().into_iter().collect(),
-        ));
+        return Err(refused());
     }
+    let classified = classify_axiom_of(
+        module,
+        sort_parameters,
+        pattern,
+        syntax_attributes,
+        attributes.clone(),
+    )?;
+    if several == Some(SeveralNumbers::OwiseBeside)
+        && matches!(
+            classified,
+            Some(ClassifiedAxiom::Simplification { .. } | ClassifiedAxiom::Ceil { .. })
+        )
+    {
+        return Err(refused());
+    }
+    Ok(classified)
+}
+
+/// [`classify_axiom`] past its check of the marks' numbers, with the axiom's parsed
+/// `attributes`.
+fn classify_axiom_of(
+    module: Name,
+    sort_parameters: Vec<Name>,
+    pattern: &kore::Pattern,
+    syntax_attributes: &kore::Attributes,
+    attributes: RuleAttributes,
+) -> Result<Option<ClassifiedAxiom>, AxiomError> {
     match pattern {
         kore::Pattern::Rewrites { sort, left, right } => {
             let lhs = match left.as_ref() {
@@ -6871,8 +6896,10 @@ mod tests {
 
     /// The numbers each mark states (kk:t02-step-successors [ruling.kore] (1)): a rewrite axiom
     /// whose marks state several keeps them all and ranks by the least
-    /// (`rule_order` answers where the readings differ); an equation's several numbers are
-    /// unsupported; a priority beside `simplification` is unsupported.
+    /// (`rule_order` answers where the readings differ); a function equation of owise beside one
+    /// other number ranks by the less (`simplify::scan` answers where the readings differ); two
+    /// stated numbers on an equation are unsupported; a priority beside `simplification` is
+    /// unsupported.
     #[test]
     fn several_numbers_are_kept_on_a_rewrite_and_unsupported_on_an_equation() {
         let rewrite = |attributes: &str| {
@@ -6924,19 +6951,30 @@ mod tests {
             (attributes.priority, attributes.numbers.several()),
             (OWISE_NUMBER, None)
         );
+        // A function equation of owise beside another number loads and ranks at the less of the
+        // two, equation-owise-beside-priority's pick (40 here, 200 beside 300).
+        for (stated, rank) in [(40, 40), (300, OWISE_NUMBER)] {
+            let classified = classify(&format!(
+                r#"axiom{{R}} \implies{{R}}(
+                    \and{{R}}(\top{{R}}(), \and{{R}}(\in{{S{{}}, R}}(X:S{{}}, arg{{}}()), \top{{R}}())),
+                    \equals{{S{{}}, R}}(f{{}}(X:S{{}}), \and{{S{{}}}}(result{{}}(), \top{{S{{}}}}()))
+                ) [priority{{}}("{stated}"), owise{{}}()]"#
+            ));
+            let Ok(Some(ClassifiedAxiom::Function { attributes, .. })) = classified else {
+                panic!("expected a function equation: {classified:?}")
+            };
+            assert_eq!(
+                (attributes.priority, attributes.numbers.several()),
+                (rank, Some(SeveralNumbers::OwiseBeside))
+            );
+        }
+        // Two stated numbers on an equation are ruled by no entry.
         assert_eq!(
             classify(
                 r#"axiom{R} \implies{R}(\top{R}(), \equals{S{}, R}(f{}(), g{}()))
-                    [priority{}("40"), owise{}()]"#
+                    [priority{}("40"), priority{}("60")]"#
             ),
-            Err(AxiomError::EquationSeveralNumbers(vec![40, OWISE_NUMBER]))
-        );
-        // The refusal of owise beside another number names its registry row; two stated
-        // numbers without owise are no row's point, and the refusal names none.
-        let owise = AxiomError::EquationSeveralNumbers(vec![40, OWISE_NUMBER]).to_string();
-        assert!(
-            owise.contains("registry row equation-owise-beside-priority"),
-            "{owise}"
+            Err(AxiomError::EquationSeveralNumbers(vec![40, 60]))
         );
         let numbers = AxiomError::EquationSeveralNumbers(vec![40, 60]).to_string();
         assert!(!numbers.contains("registry row"), "{numbers}");

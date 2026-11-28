@@ -20,8 +20,9 @@
 //   c100-one-step-search-from-final.kore   kore-exec --searchType ONE --depth 1 from c100's final,
 //                               recorded: why the no-successor check is not a one-step search.
 // The c100, c21 and c49 tests read each case's definition.kore by kompiled.toml's path rule
-// (/artifacts/kk-kompiled/<pin>/<key>/definition.kore, not committed), checked against the row's
-// definition_kore_sha256, and are skipped, saying so, where it is absent. Every term is read,
+// ($KK_KOMPILED_ROOT/<pin>/<key>/definition.kore, not committed), checked against the row's
+// definition_kore_sha256, and are skipped, saying so, where KK_KOMPILED_ROOT is unset or the file
+// is absent. Every term is read,
 // printed and compared by the binding.
 //
 // The live test, REFERENCE_K_DIRECT_LIVE=1 with K_KOMPILE set to the pinned kompile, runs the
@@ -58,7 +59,12 @@ const index = Bun.TOML.parse(fs.readFileSync(path.join(native, "../kompiled.toml
 function definitionOf(id: string): string | null {
   const row = index.entry.find((e) => e.id === id);
   if (!row) throw new Error(`kompiled.toml has no row ${id}`);
-  const file = path.join(process.env.KK_KOMPILED_ROOT ?? "/artifacts/kk-kompiled", index.pin, row.key, "definition.kore");
+  const root = process.env.KK_KOMPILED_ROOT;
+  if (!root) {
+    console.warn(`reference-k-direct.test: SKIPPING ${id}: KK_KOMPILED_ROOT is unset`);
+    return null;
+  }
+  const file = path.join(root, index.pin, row.key, "definition.kore");
   if (!fs.existsSync(file)) {
     console.warn(`reference-k-direct.test: SKIPPING ${id}: ${file} is not on this host`);
     return null;
@@ -120,8 +126,10 @@ async function replay(name: string, def: string, pgm: string, module = "CASE"): 
 // Two answer cells are one term: each K text read back by the binding, compared as KAST.
 const sameCell = (left: string, right: string) =>
   binding.kastFirstDifferenceNative(binding.parseKastNative(left).json, binding.parseKastNative(right).json) === null;
+// A kompiled case's end is at its top cell's sort, the start's, at the module CASE.
+const TOP = { module: "CASE", sort: JSON.stringify({ tag: "SortApp", name: "SortGeneratedTopCell", args: [] }) };
 const doneOf = (def: string, ...finals: string[]) =>
-  doneAnswer(binding, koreK(), binding.parseKoreDefinitionNative(def), finals.map((name) => ({ text: fixture(name) }))).text;
+  doneAnswer(binding, koreK(), binding.parseKoreDefinitionNative(def), TOP, finals.map((name) => ({ text: fixture(name) }))).text;
 const cell = (a: Answer) => {
   if (a.end !== "final") throw new Error(`the answer is ${JSON.stringify(a)}, not final`);
   return a.cells.answer;
@@ -257,7 +265,7 @@ describe("the request", () => {
 
 test.skipIf(process.env.REFERENCE_K_DIRECT_LIVE !== "1" || !definitions.c100)("live: c100 end to end on the reference", async () => {
   const row = index.entry.find((e) => e.id === CASES.c100)!;
-  const def = path.join(process.env.KK_KOMPILED_ROOT ?? "/artifacts/kk-kompiled", index.pin, row.key, "definition.kore");
+  const def = path.join(process.env.KK_KOMPILED_ROOT!, index.pin, row.key, "definition.kore");
   const r = run(request("kink-implementation/6", fs.readFileSync(def, "utf8"), fixture("c100.init.kore"), "CASE"));
   expect(r.status).toBe(0);
   const answer = JSON.parse(r.stdout) as Answer;

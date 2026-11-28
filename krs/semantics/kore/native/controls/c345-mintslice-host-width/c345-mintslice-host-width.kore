@@ -1,0 +1,18 @@
+[]
+module C345-MINTSLICE-HOST-WIDTH
+  sort SortS{} []
+  // M is MInt by its sort hook, at one parameter; N is Int's domain; their names say nothing
+  hooked-sort SortM{W} [hook{}("MINT.MInt")]
+  sort SortThirteen{} []
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortN{}) : SortS{} []
+  hooked-symbol Lbluv{}(SortM{SortThirteen{}}) : SortN{} [function{}(), total{}(), hook{}("MINT.uvalue")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K1:SortN{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X1:SortN{}))) []
+  // go steps to c(uvalue(5p13)), a literal of width 13
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbluv{}(\dv{SortM{SortThirteen{}}}("5p13")))) []
+endmodule []

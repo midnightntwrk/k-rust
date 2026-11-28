@@ -36,7 +36,7 @@
     the text (`spec_rules`) and of the semantics (`rules`), and of distinct priorities among the
     latter (`priorities`).
   - `conditioned`: every constructor item proved only under the listed missing subsort sentences
-    and their applicable injection conventions (kk:t241, kk:t423). A written path suffices for
+    and their applicable injection conventions (kk:t241-kitem-nojunk-sort-left-out, kk:t423-unstated-fact-conditional-end). A written path suffices for
     the pair. The part counts these items separately from certified and uncertified items.
     `accepted_if_conditioned` reports whether the remaining finite checks pass.
   - `first_uncertified`: the first remaining uncertified item with its part, rule and label.
@@ -273,7 +273,7 @@ private def partJsonWithOwn (isOwn : KoreAML.P → Bool) (w : KoreAML.Item → O
     Json.mkObj [("kind", toJson "conditioned"), ("part", toJson p.1), ("label", toJson it.label),
       ("rule", toJson it.rule), ("subsorts", toJson (ps.map fun (a, b) =>
         Json.mkObj [("from", toJson ("Sort" ++ a)), ("to", toJson ("Sort" ++ b))])),
-      ("condition", toJson "subsort sentences with the kk:t399 injection laws and kk:t401 apartness at these pairs"),
+      ("condition", toJson "subsort sentences with the kk:t399-inj-coherence-convention injection laws and kk:t401-inj-ctor-distinct apartness at these pairs"),
       ("citations", toJson ["kk:t241-kitem-nojunk-sort-left-out", "kk:t423-unstated-fact-conditional-end"])]
   let reasons := bad.filterMap fun it =>
     (overlapItems.lookup it.pat).map fun name => Json.mkObj [("label", toJson it.label),

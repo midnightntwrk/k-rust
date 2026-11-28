@@ -1,0 +1,28 @@
+=== 06 integer(plus(hi(2,1),0.0p2x1)) (exit 255) ===
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_FLOAT_float2int]: Not a finite number: Infinityp2x1
+<scratch-target>/k/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 3127583 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter <scratch-target>/.krun/tmp.in -1 <scratch-target>/.krun/result.kore
+Syntax error at <scratch-target>/.krun/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty <scratch-target>/.krun/result.kore --color off
+=== 28 integer(times(hi(2,1),1.0p2x1)) (exit 255) ===
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_FLOAT_float2int]: Not a finite number: Infinityp2x1
+<scratch-target>/k/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 3139244 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter <scratch-target>/.krun/tmp.in -1 <scratch-target>/.krun/result.kore
+Syntax error at <scratch-target>/.krun/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty <scratch-target>/.krun/result.kore --color off
+=== 34 integer(plus(hi(3,1),0.0p3x1)) (exit 255) ===
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_FLOAT_float2int]: Not a finite number: Infinityp3x1
+<scratch-target>/k/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 3145791 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter <scratch-target>/.krun/tmp.in -1 <scratch-target>/.krun/result.kore
+Syntax error at <scratch-target>/.krun/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty <scratch-target>/.krun/result.kore --color off
+=== 56 integer(times(hi(3,1),1.0p3x1)) (exit 255) ===
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_FLOAT_float2int]: Not a finite number: Infinityp3x1
+<scratch-target>/k/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 3158402 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter <scratch-target>/.krun/tmp.in -1 <scratch-target>/.krun/result.kore
+Syntax error at <scratch-target>/.krun/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty <scratch-target>/.krun/result.kore --color off
