@@ -248,6 +248,8 @@ t90-out-of-range-match-unread = ["defaults"]
 t296-range-sign-unread = ["hooks"]
 t296-range-isnan-unread = ["hooks"]
 t296-range-neg-unread = ["hooks"]
+# KDFLOAT10: absFloat there too (a8's ruling: declared total, domains.md:1608); a probe.
+t296-range-abs-unread = ["hooks"]
 t296-range-total-some-unread = ["hooks"]
 t440-unconstrained-taken = ["defaults"]
 t440-distinct-texts-taken = ["defaults"]

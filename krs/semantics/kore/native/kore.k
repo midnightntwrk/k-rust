@@ -9514,8 +9514,7 @@ module KORE-NATIVE
   // At a past-range literal: --Float is declared total (1562), so by kk:t296-total-silent-hook it
   // has one value there; the literal names one datum no sentence names (t90's rest), so neither is
   // the value of its negation named: the unnamed application, as fSign's (alternatives
-  // t296-range-neg-unread, t296-range-total-some-unread). absFloat at such a literal keeps the
-  // ticket for now: its controls c324 and c761 pin KK-WAVE0-S2-FLOAT-RANGE there, a8's to move.
+  // t296-range-neg-unread, t296-range-total-some-unread). absFloat there likewise (fAbs's).
   rule [t296-range-neg-unnamed]: fNeg(fSome(T)) => hUnnamed requires T ==String ticketFloatRange()
   rule fNeg(fSome(T)) => hTicket(T) requires notBool T ==String ticketFloatRange()
   rule fNeg(fMaybe(T)) => hTicket(T)
@@ -9531,7 +9530,13 @@ module KORE-NATIVE
   // (absFloat is total, 1608): the unnamed application, as fNeg's. Alternative: the reading
   // abs-infinity, the token Infinity of the format (t143-abs-infinity-abs-infinity-taken).
   rule [t143-abs-infinity-rest]: fAbs(fInf(_, _, _)) => hUnnamed
-  rule fAbs(fSome(T)) => hTicket(T)
+  // At a past-range literal (KDFLOAT10; a8's ruling of 2026-11-28): absFloat is declared total
+  // (1608), so by kk:t296-total-silent-hook it has one value there; the literal names one datum no
+  // sentence names (t90's rest), so neither is the value of its magnitude named: the unnamed
+  // application, as fSign's, decided with no host read (alternatives t296-range-abs-unread,
+  // t296-range-total-some-unread). A tie keeps its ticket, as at fSign.
+  rule [t296-range-abs-unnamed]: fAbs(fSome(T)) => hUnnamed requires T ==String ticketFloatRange()
+  rule fAbs(fSome(T)) => hTicket(T) requires notBool T ==String ticketFloatRange()
   rule fAbs(fMaybe(T)) => hTicket(T)
 
   // The comparisons (1631-1648; kk:t144-float-comparisons (1) to (3)): the relation between the two
