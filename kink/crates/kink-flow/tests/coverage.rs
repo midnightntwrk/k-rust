@@ -3148,8 +3148,18 @@ endmodule
     #[test]
     #[ignore = "kink"]
     fn a_poll_bound_baseline_is_a_cached_unknown_that_names_the_bound_of_polls() {
+        // Both manifests are written here, none kept beside the fixture: every manifest there is
+        // a case of the modality differential, whose corpus list names each.
         let dir = fixture("inner-work", "baseline-polls");
         let unbounded = dir.join("FLOW.toml");
+        fs::write(
+            &unbounded,
+            "[spec]\nentry = \"inner.k\"\nmain_module = \"INNER\"\nsyntax_module = \
+             \"INNER-SYNTAX\"\n\n[[program]]\nid = \"heavy\"\nfile = \
+             \"programs/heavy.inner\"\n\n[[program]]\nid = \"light\"\nfile = \
+             \"programs/light.inner\"\n",
+        )
+        .unwrap();
         let (first, _) = run(&unbounded, false);
         assert_eq!(
             rows(&first),
@@ -3178,8 +3188,6 @@ endmodule
         // heavy's.
         let bound = polls(&light) + (polls(&heavy) - polls(&light)) / 2;
 
-        // Written here, not kept beside the fixture: every manifest there is a case of the
-        // modality differential, which bounds runs by the manifest's time and depth only.
         let bounded = dir.join("FLOW-polls.toml");
         fs::write(
             &bounded,
