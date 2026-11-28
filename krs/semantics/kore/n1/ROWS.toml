@@ -817,3 +817,11 @@ hooks = ["MINT.not", "MINT.and", "MINT.xor", "MINT.or"]
 [[hookValue]]
 entry = "t498-mint-comparisons"
 hooks = ["MINT.slt", "MINT.ult", "MINT.sle", "MINT.ule", "MINT.sgt", "MINT.ugt", "MINT.sge", "MINT.uge", "MINT.eq", "MINT.ne"]
+
+[[hookValue]]
+entry = "t499-mint-result-outside-width"
+hooks = ["MINT.add", "MINT.sub", "MINT.mul", "MINT.neg", "MINT.shl"]
+
+[[hookValue]]
+entry = "t500-mint-right-shifts"
+hooks = ["MINT.ashr", "MINT.lshr"]
