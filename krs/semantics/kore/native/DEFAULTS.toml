@@ -512,6 +512,38 @@ parameter = "find-negative-index"
 reading = "kk:t184-find-negative-index#rest"
 labels = ["KORE-NATIVE.t184-find-negative-rest"]
 
+# countDom (KDSTR4): countAllOccurrences(S, "") at every S, decided rest (the registry row departs
+# from both sentences, the prose's n + 1 and the second equation's no value), the application
+# staying a residual; replaceAll(S, "", R) through it (replaceAllAt), a residual too. Alternatives,
+# the registry row's departing columns: description, t176-description-taken (n + 1);
+# below-length, t176-below-length-taken (n); 1898-holds, t176-1898-holds-taken (no value). Controls:
+#   c207-strslice-t176-count-empty:      cnt("ab", ""), the residual, which kills all three;
+#   c264-strslice-t176-replaceall-empty: rpa("ab", "", "x"), the residual, which kills below-length
+#                                        (replace at 2, "xaxb") and 1898-holds (no value).
+[[default]]
+entry = "kk:t176-count-empty-needle"
+parameter = "count-empty-needle"
+reading = "kk:t176-count-empty-needle#rest"
+labels = ["KORE-NATIVE.t176-count-empty-rest"]
+
+# replaceEmptyPick (KDSTR4): replace(S, "", R, k) at k > 0, S of length n. Each pick taken where it
+# is not the policy's: t186-rest-taken (c562); the readings and columns no pick takes:
+# t186-equation-taken (c562, c563), t186-description-past-length-taken (c563),
+# t186-not-past-length-taken (c563). description-within-length-else-rest: one replaceEmptyPick rule
+# per pick, description at k <= n, rest at k > n (the empty S at every k >= 1 included). Controls,
+# by the count and haystack each text applies (read in each control's end argument):
+#   c562: rpl("ab", "", "x", 1) and rpl("ab", "", "x", 2), k <= n = 2;
+#   c563: rpl("ab", "", "x", 3), k > n = 2, and rpl("", "", "x", 1), the empty S.
+[[default]]
+entry = "kk:t186-replace-empty-needle"
+parameter = "replace-empty-needle"
+policy = "description-within-length-else-rest"
+picks = ["description", "rest"]
+labels = ["KORE-NATIVE.t186-replace-empty-description", "KORE-NATIVE.t186-replace-empty-rest"]
+[default.controls]
+description = ["c562-strslice-t186-replace-empty-description"]
+rest = ["c563-strslice-t186-replace-empty-rest"]
+
 # OVLSLICE increment 1 (kore.k section 3b, and section 4's two match rules): the overload
 # restriction at covered arguments of a constructor family. Alternatives: distinct,
 # t197-distinct-taken (c380-ovl-covered-lower); as-written, t197-as-written-taken (c380). The row
