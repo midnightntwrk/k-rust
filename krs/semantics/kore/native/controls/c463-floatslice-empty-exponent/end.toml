@@ -1,0 +1,26 @@
+# The end the native kore.k must give the control c463-floatslice-empty-exponent (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C463-FLOATSLICE-EMPTY-EXPONENT"
+argument = '''
+The text: a sort F declared with hook{}("FLOAT.Float"); abs declared with hook{}("FLOAT.abs") at the
+sorts K's text declares it (domains.md:1608); constants go and c of one argument; the one-value
+axioms of go and of every c-term; the apart axiom; and the one rewrite axiom go => c(abs(1.5e)),
+the literal a \dv of F. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The string. 1.5e is a mantissa and the exponent's letter with no integer after it. The productions'
+exponent is e or E, an optional sign, and one or more digits (domains.md:1495;
+kk:t90-float-literal-forms (1)), and the prose's an e or E, an optional sign, and an integer
+(1469-1476). So 1.5e is a string of neither of t90's readings, and no sentence gives it a value
+(t90 (4)'s kind). So abs's argument has no value any entry states, and abs's value there is stated
+by no sentence either.
+The end: the interim answer of the hook slices (native/HOOK-PLAN.md section 4 (a)): a hook applied
+at a \dv whose string is no literal of its hooked sort answers its ticket, KK-WAVE0-S2-HOOK-LIT
+(native/TICKETS.toml), and no host operation is applied. No catalogue end is stated for this point,
+so the ticket stands until one is. The exponent's text is the empty string, which is neither digits
+nor a sign and digits.
+'''
+
+[[end]]
+unsupported = "KK-WAVE0-S2-HOOK-LIT"

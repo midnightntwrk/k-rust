@@ -7636,21 +7636,35 @@ module KORE-NATIVE
   // Dispatched by Bool (fmtBy), so that its three cases are apart by their patterns.
   syntax FmtOf ::= fmtBy(Bool, Bool, String) [function, total, symbol(fmtBy)]   // binary64's, binary32's, the suffix
                  | fmtP(String)              [function, total, symbol(fmtP)]
+                 | fmtPAt(String, Int)       [function, total, symbol(fmtPAt)]   // the suffix, the index of its x or X (-1 none)
+                 | fmtPN(String, String, String) [function, total, symbol(fmtPN)]   // its first character, N's digits, M's digits
   rule fmtOf(X) => fmtBy(X ==String "" orBool X ==String "d" orBool X ==String "D", X ==String "f" orBool X ==String "F", X)
   rule fmtBy(true, _, _) => fmt(53, 11)
   rule fmtBy(false, true, _) => fmt(24, 8)
   rule fmtBy(false, false, X) => fmtP(X)
-  rule fmtP(X) => fmt(String2Int(substrString(X, 1, fFirst(findString(X, "x", 0), findString(X, "X", 0)))),
-                       String2Int(substrString(X, fFirst(findString(X, "x", 0), findString(X, "X", 0)) +Int 1, lengthString(X))))
-    requires lengthString(X) >Int 1
-     andBool (substrString(X, 0, 1) ==String "p" orBool substrString(X, 0, 1) ==String "P")
-     andBool fFirst(findString(X, "x", 0), findString(X, "X", 0)) >Int 1
-     andBool fDigits(substrString(X, 1, fFirst(findString(X, "x", 0), findString(X, "X", 0))))
-     andBool fDigits(substrString(X, fFirst(findString(X, "x", 0), findString(X, "X", 0)) +Int 1, lengthString(X)))
-  rule fmtP(_) => noFmt [owise]
+  // pNxM: the suffix is cut at its x into three strings, each a substring that exists, and only
+  // those are tested. The two cases of fmtPAt are apart by the one condition under which the cuts
+  // exist (an x after the first character), so no test reads a substring of an index outside X;
+  // where there is none, the suffix has no N and M (noFmt).
+  rule fmtP(X) => fmtPAt(X, fFirst(findString(X, "x", 0), findString(X, "X", 0)))
+  rule fmtPAt(X, I) => fmtPN(substrString(X, 0, 1), substrString(X, 1, I), substrString(X, I +Int 1, lengthString(X)))
+    requires I >=Int 1 andBool I <Int lengthString(X)
+  rule fmtPAt(X, I) => noFmt requires notBool (I >=Int 1 andBool I <Int lengthString(X))
+  rule fmtPN(P, N, M) => fmt(String2Int(N), String2Int(M))
+    requires (P ==String "p" orBool P ==String "P") andBool fDigits(N) andBool fDigits(M)
+  rule fmtPN(P, N, M) => noFmt
+    requires notBool ((P ==String "p" orBool P ==String "P") andBool fDigits(N) andBool fDigits(M))
   syntax Bool ::= fDigits(String)         [function, total, symbol(fDigits)]      // one decimal digit or more
                 | fDigitsFrom(String, Int) [function, total, symbol(fDigitsFrom)]
   rule fDigits(S) => S =/=String "" andBool fDigitsFrom(S, 0)
+  // A string's first character and the rest after it, each "" at the empty string: total, its two
+  // cases apart by S's emptiness, so a test of either is defined wherever it is read.
+  syntax String ::= fHead(String) [function, total, symbol(fHead)]
+                  | fTail(String) [function, total, symbol(fTail)]
+  rule fHead(S) => substrString(S, 0, 1) requires lengthString(S) >Int 0
+  rule fHead(S) => "" requires lengthString(S) <=Int 0
+  rule fTail(S) => substrString(S, 1, lengthString(S)) requires lengthString(S) >Int 0
+  rule fTail(S) => "" requires lengthString(S) <=Int 0
   rule fDigitsFrom(S, I) => true requires I >=Int lengthString(S)
   rule fDigitsFrom(S, I) => findString("0123456789", substrString(S, I, I +Int 1), 0) >=Int 0 andBool fDigitsFrom(S, I +Int 1)
     requires I <Int lengthString(S)
@@ -7673,9 +7687,12 @@ module KORE-NATIVE
   rule fTkDat(T) => fMaybe(T) requires T ==String ticketFloatForm()
   rule fTkDat(T) => fSome(T) requires notBool T ==String ticketFloatForm()
   rule fFmt(_, noFmt) => dvLitNone
-  rule fFmt(B, fmt(N, M)) => fBody(true, substrString(B, 0, 1) ==String "-", substrString(B, 1, lengthString(B)), N, M)
-    requires lengthString(B) >Int 0 andBool (substrString(B, 0, 1) ==String "+" orBool substrString(B, 0, 1) ==String "-")
-  rule fFmt(B, fmt(N, M)) => fBody(false, false, B, N, M) [owise]
+  // A sign is the body's first character, read by fHead, which is "" at the empty body: so the two
+  // cases are apart by one condition, every operand of which is defined at every B.
+  rule fFmt(B, fmt(N, M)) => fBody(true, fHead(B) ==String "-", fTail(B), N, M)
+    requires fHead(B) ==String "+" orBool fHead(B) ==String "-"
+  rule fFmt(B, fmt(N, M)) => fBody(false, false, B, N, M)
+    requires notBool (fHead(B) ==String "+" orBool fHead(B) ==String "-")
   // Infinity, after an optional sign; NaN, with none (1496-1497): the host reads the token kore.k
   // writes, with the suffix pNxM, at a format it computes.
   rule fBody(_, Neg, R, N, M) => dvLitFloat(fInfAt(fFmtTk(N, M), Neg, N, M)) requires R ==String "Infinity"
@@ -7693,7 +7710,8 @@ module KORE-NATIVE
   rule fBody(_, _, _, _, _) => dvLitNone [owise]
   // The mantissa and the exponent (a signed integer of one digit or more).
   syntax Bool ::= fExpOk(String) [function, total, symbol(fExpOk)]
-  rule fExpOk(X) => fDigits(X) orBool (lengthString(X) >Int 1 andBool (substrString(X, 0, 1) ==String "+" orBool substrString(X, 0, 1) ==String "-") andBool fDigits(substrString(X, 1, lengthString(X))))
+  // Digits, or a sign and then digits: fHead and fTail are defined at every X, "" at the empty one.
+  rule fExpOk(X) => fDigits(X) orBool (lengthString(X) >Int 1 andBool (fHead(X) ==String "+" orBool fHead(X) ==String "-") andBool fDigits(fTail(X)))
   syntax Int ::= fExp(String) [function, total, symbol(fExp)]
   rule fExp(X) => String2Int(substrString(X, 1, lengthString(X))) requires substrString(X, 0, 1) ==String "+"
   rule fExp(X) => 0 -Int String2Int(substrString(X, 1, lengthString(X))) requires substrString(X, 0, 1) ==String "-"
