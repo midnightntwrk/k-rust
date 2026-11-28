@@ -10,15 +10,24 @@ sentence more: \implies(\top, \equals(ite{N}(true, X, Y), X)), which applies ite
 read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
 The signature. ite{N} passes kk:t405-hook-attribute [ruling.kore] (2)'s test per instance
 (kk:t454-sort-parametric-hook-signature [ruling.kore] (2)).
-The sentence. It is no equation axiom of kk:t12-eq-priority-owise [ruling.kore]'s form, whose head is
-a function symbol with no sort parameters, and kore.k reads no such sentence. What a text's own
-sentence beside a hook states is kk:t193-hook-eq-user's and kk:t341-hook-eq-owise's point, which
-kore.k does not read at any hook: kk:t336-ite-own-hook settles that this one adds no value at its
-own text, and kore.k does not tell such a sentence from one that would.
-The end: the interim answer of the hook slices (native/HOOK-PLAN.md section 4 (a)): a hook applied
-where a sentence of the text applies its symbol answers KK-WAVE0-S2-HOOK-EQ (native/TICKETS.toml),
-and no value is given. Were the sentence not read as one that applies ite, go would step to c(1).
+The values. The theory holds ite's value at N as kk:t32-keq-ite states it at every instance (t454
+[ruling]): ite{N}(c, x, y) is x where c is true and y where c is false. \dv{B}("true") is Bool's
+literal and \dv{N}("1"), \dv{N}("2") Int's (t405 [ruling.kore] (3)), each one element, so
+ite{N}(true, 1, 2) is 1 and the right side denotes c(1), one element by c's one-value axiom.
+The sentence. It states ite{N}(true, x, y) = x at every x and y of N (kk:t11-eq-applies), which is
+true of that value: a sentence of the text's own beside the hook, true of the hook's value, adds no
+value, and the text has a model in which ite at N is the conditional (kk:t336-ite-own-hook
+[ruling] and reason (4), the same sentence at Foo). So the theory states no other value of
+ite{N}(true, 1, 2) than 1.
+The step. go is go's left side, so go steps to c(1) and to no other (kk:t02-step-successors); no
+c-term is go's element by the apart axiom, so c(1) is final (kk:t06-final-configuration).
+The end: the finals pattern c(\dv{N}("1")). No unsettled entry bears.
+kore.k does not read a sentence that applies a hook beside it (kk:t193-hook-eq-user's and
+kk:t341-hook-eq-owise's points), and does not tell one true of the hook's value from one that is
+not: it answers the interim ticket KK-WAVE0-S2-HOOK-EQ (eqTicket, at iteStrict), as at every hook of
+the table (native/TICKETS.toml), under an expectation waiver in native/FLOW.toml citing
+kk:t336-ite-own-hook (native/HOOK-PLAN.md section 4 (a)), closed by KK-ITE-SENTENCE-PER-INSTANCE.
 '''
 
 [[end]]
-unsupported = "KK-WAVE0-S2-HOOK-EQ"
+finals = ['''Lblc{}(\dv{SortN{}}("1"))''']
