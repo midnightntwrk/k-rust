@@ -1,0 +1,238 @@
+## 01 add8(255p8,1p8) (exit 0)
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblresult8'LParUndsCommUndsCommUndsRParUnds'EVIDENCE-MINT4-CASES'Unds'KItem'Unds'MInt'Unds'Int'Unds'Int{}(
+        \dv{SortMInt{Sort8{}}}("0p8"),
+        \dv{SortInt{}}("0"),
+        \dv{SortInt{}}("0")
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+## 02 add8(64p8,64p8) (exit 0)
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblresult8'LParUndsCommUndsCommUndsRParUnds'EVIDENCE-MINT4-CASES'Unds'KItem'Unds'MInt'Unds'Int'Unds'Int{}(
+        \dv{SortMInt{Sort8{}}}("128p8"),
+        \dv{SortInt{}}("128"),
+        \dv{SortInt{}}("-128")
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+## 03 sub8(2p8,7p8) (exit 0)
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblresult8'LParUndsCommUndsCommUndsRParUnds'EVIDENCE-MINT4-CASES'Unds'KItem'Unds'MInt'Unds'Int'Unds'Int{}(
+        \dv{SortMInt{Sort8{}}}("251p8"),
+        \dv{SortInt{}}("251"),
+        \dv{SortInt{}}("-5")
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+## 04 mul8(16p8,16p8) (exit 0)
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblresult8'LParUndsCommUndsCommUndsRParUnds'EVIDENCE-MINT4-CASES'Unds'KItem'Unds'MInt'Unds'Int'Unds'Int{}(
+        \dv{SortMInt{Sort8{}}}("0p8"),
+        \dv{SortInt{}}("0"),
+        \dv{SortInt{}}("0")
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+## 05 neg8(1p8) (exit 0)
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblresult8'LParUndsCommUndsCommUndsRParUnds'EVIDENCE-MINT4-CASES'Unds'KItem'Unds'MInt'Unds'Int'Unds'Int{}(
+        \dv{SortMInt{Sort8{}}}("255p8"),
+        \dv{SortInt{}}("255"),
+        \dv{SortInt{}}("-1")
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+## 06 shl8(1p8,8p8) (exit 0)
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblresult8'LParUndsCommUndsCommUndsRParUnds'EVIDENCE-MINT4-CASES'Unds'KItem'Unds'MInt'Unds'Int'Unds'Int{}(
+        \dv{SortMInt{Sort8{}}}("0p8"),
+        \dv{SortInt{}}("0"),
+        \dv{SortInt{}}("0")
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+## 07 shl8(1p8,9p8) (exit 0)
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblresult8'LParUndsCommUndsCommUndsRParUnds'EVIDENCE-MINT4-CASES'Unds'KItem'Unds'MInt'Unds'Int'Unds'Int{}(
+        \dv{SortMInt{Sort8{}}}("0p8"),
+        \dv{SortInt{}}("0"),
+        \dv{SortInt{}}("0")
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+## 08 shl8(128p8,1p8) (exit 0)
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblresult8'LParUndsCommUndsCommUndsRParUnds'EVIDENCE-MINT4-CASES'Unds'KItem'Unds'MInt'Unds'Int'Unds'Int{}(
+        \dv{SortMInt{Sort8{}}}("0p8"),
+        \dv{SortInt{}}("0"),
+        \dv{SortInt{}}("0")
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+## 09 add8(2p8,3p8) (exit 0)
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblresult8'LParUndsCommUndsCommUndsRParUnds'EVIDENCE-MINT4-CASES'Unds'KItem'Unds'MInt'Unds'Int'Unds'Int{}(
+        \dv{SortMInt{Sort8{}}}("5p8"),
+        \dv{SortInt{}}("5"),
+        \dv{SortInt{}}("5")
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+## 10 sub8(7p8,2p8) (exit 0)
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblresult8'LParUndsCommUndsCommUndsRParUnds'EVIDENCE-MINT4-CASES'Unds'KItem'Unds'MInt'Unds'Int'Unds'Int{}(
+        \dv{SortMInt{Sort8{}}}("5p8"),
+        \dv{SortInt{}}("5"),
+        \dv{SortInt{}}("5")
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+## 11 mul8(3p8,5p8) (exit 0)
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblresult8'LParUndsCommUndsCommUndsRParUnds'EVIDENCE-MINT4-CASES'Unds'KItem'Unds'MInt'Unds'Int'Unds'Int{}(
+        \dv{SortMInt{Sort8{}}}("15p8"),
+        \dv{SortInt{}}("15"),
+        \dv{SortInt{}}("15")
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+## 12 neg8(0p8) (exit 0)
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblresult8'LParUndsCommUndsCommUndsRParUnds'EVIDENCE-MINT4-CASES'Unds'KItem'Unds'MInt'Unds'Int'Unds'Int{}(
+        \dv{SortMInt{Sort8{}}}("0p8"),
+        \dv{SortInt{}}("0"),
+        \dv{SortInt{}}("0")
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+## 13 shl8(3p8,2p8) (exit 0)
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblresult8'LParUndsCommUndsCommUndsRParUnds'EVIDENCE-MINT4-CASES'Unds'KItem'Unds'MInt'Unds'Int'Unds'Int{}(
+        \dv{SortMInt{Sort8{}}}("12p8"),
+        \dv{SortInt{}}("12"),
+        \dv{SortInt{}}("12")
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+## 14 add64(18446744073709551615p64,1p64) (exit 0)
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblresult64'LParUndsCommUndsCommUndsRParUnds'EVIDENCE-MINT4-CASES'Unds'KItem'Unds'MInt'Unds'Int'Unds'Int{}(
+        \dv{SortMInt{Sort64{}}}("0p64"),
+        \dv{SortInt{}}("0"),
+        \dv{SortInt{}}("0")
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+## 15 sub64(0p64,1p64) (exit 0)
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblresult64'LParUndsCommUndsCommUndsRParUnds'EVIDENCE-MINT4-CASES'Unds'KItem'Unds'MInt'Unds'Int'Unds'Int{}(
+        \dv{SortMInt{Sort64{}}}("18446744073709551615p64"),
+        \dv{SortInt{}}("18446744073709551615"),
+        \dv{SortInt{}}("-1")
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+## 16 shl64(1p64,64p64) (exit 0)
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblresult64'LParUndsCommUndsCommUndsRParUnds'EVIDENCE-MINT4-CASES'Unds'KItem'Unds'MInt'Unds'Int'Unds'Int{}(
+        \dv{SortMInt{Sort64{}}}("0p64"),
+        \dv{SortInt{}}("0"),
+        \dv{SortInt{}}("0")
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+## 17 literalShift() (exit 0)
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblresult64'LParUndsCommUndsCommUndsRParUnds'EVIDENCE-MINT4-CASES'Unds'KItem'Unds'MInt'Unds'Int'Unds'Int{}(
+        \dv{SortMInt{Sort64{}}}("0p64"),
+        \dv{SortInt{}}("0"),
+        \dv{SortInt{}}("0")
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
