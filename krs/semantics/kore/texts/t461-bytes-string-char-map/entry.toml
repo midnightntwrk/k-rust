@@ -8,6 +8,9 @@ rests_on = ["kk:t296-total-silent-hook", "kk:t405-hook-attribute"]
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:2094-2096 (K 7.1.337)", quote = "syntax String ::= Bytes2String(Bytes) [function, total, hook(BYTES.bytes2string)] ... syntax Bytes ::= String2Bytes(String) [function, total, hook(BYTES.string2bytes)]" }
 kompile = "not-run"
 
+[rules]
+hook = ["BYTES.string2bytes"]
+
 [ruling]
 status = "unsettled"
 reason = '''

@@ -9,6 +9,9 @@ rests_on = ["kk:t296-total-silent-hook", "kk:t405-hook-attribute"]
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1758 (K 7.1.337)", quote = "syntax String ::= substrString ( String , startIndex: Int , endIndex: Int ) [function, total, hook(STRING.substr)]" }
 kompile = "not-run"
 
+[rules]
+hook = ["STRING.substr"]
+
 [ruling]
 status = "unsettled"
 reason = '''

@@ -8,6 +8,9 @@ retro = ["FL2"]
 declaration = { source = "domains", locator = "k-distribution/include/kframework/builtin/domains.md:1474-1476 (K 7.1.337)", quote = "and an integer. The expoennt is followed by an optional suffix, which can be either `f`, `F`, `d`, `D`, or `pNxM` where `N` and `M` are positive integers. `p` and `x` can be either upper or lowercase." }
 kompile = "not-run"
 
+[rules]
+hook = ["FLOAT.isNaN"]
+
 [ruling]
 status = "settled"
 form = "means"

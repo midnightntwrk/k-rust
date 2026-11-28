@@ -20,6 +20,12 @@
 //!   `inconclusive`, with its `reasons`. A check of N subjects is not split into its N(N-1)/2
 //!   pairs: a row's classes state every pairwise fact once, and its explanations are of classes.
 //!
+//! **Picks.** A leg or check some of whose rows carry `registry` (an answer's picks where the
+//! definition names no value, [`super::with_registry`]) has `registry`, those rows counted by
+//! verdict; they are counted apart from the explanations' outcomes and stay in their verdicts'
+//! counts. Where no row carries one the member is absent, so a document without picks is
+//! summarized as before.
+//!
 //! **Differences.** Where the document was made with `--explain` (it has `explanations`), each
 //! entry also counts its explanations by outcome (`explanations`: `explained`, `unexplained`,
 //! `open`, `not-recorded`, `no-answer`, and `without-explain`, the differences the document gives
@@ -86,11 +92,31 @@ struct Tally {
     verdicts: BTreeMap<String, Count>,
     reasons: BTreeMap<String, Count>,
     outcomes: BTreeMap<String, u64>,
+    /// The entries carrying `registry` (an answer's picks where the definition names no value,
+    /// [`super::with_registry`]), by verdict: counted apart from every other count.
+    registry: BTreeMap<String, u64>,
 }
 
 impl Tally {
     fn outcome(&mut self, outcome: &str) {
         *self.outcomes.entry(outcome.to_owned()).or_default() += 1;
+    }
+
+    /// Count `entry` (a view entry or a check row of verdict `verdict`) where it carries
+    /// `registry`.
+    fn registry(&mut self, entry: &Value, verdict: &str) {
+        if entry
+            .get(REGISTRY)
+            .is_some_and(|registry| !registry.is_null())
+        {
+            *self.registry.entry(verdict.to_owned()).or_default() += 1;
+        }
+    }
+
+    /// `{<verdict>: n}`, the entries carrying `registry` by verdict; `None` where none does, so
+    /// that a document without picks is summarized as it was.
+    fn registry_value(&self) -> Option<Value> {
+        (!self.registry.is_empty()).then(|| json!(self.registry))
     }
 
     /// `{agree, different, non_comparable}`, the verdicts of `agree` and `different` in theirs
@@ -279,6 +305,7 @@ pub fn summary(document: &Value) -> Result<Value, String> {
                     if verdict == "different" && view["waiver"]["outcome"] == "waived" {
                         waived.add(required);
                     }
+                    tally.registry(view, verdict);
                     let explained = view["explain"].is_object();
                     if explain && (explained || verdict == "different") {
                         let outcome = if explained {
@@ -316,6 +343,9 @@ pub fn summary(document: &Value) -> Result<Value, String> {
         });
         if explain {
             leg[EXPLANATIONS] = tally.outcomes();
+        }
+        if let Some(registry) = tally.registry_value() {
+            leg[REGISTRY] = registry;
         }
         legs.push(leg);
     }
@@ -358,6 +388,7 @@ pub fn summary(document: &Value) -> Result<Value, String> {
                 if row["specification_apart"] == true {
                     apart.add(required);
                 }
+                tally.registry(row, verdict);
                 if !explain {
                     continue;
                 }
@@ -414,6 +445,9 @@ pub fn summary(document: &Value) -> Result<Value, String> {
         });
         if explain {
             check[EXPLANATIONS] = tally.outcomes();
+        }
+        if let Some(registry) = tally.registry_value() {
+            check[REGISTRY] = registry;
         }
         checks.push(check);
     }
@@ -837,6 +871,16 @@ pub fn text(summary: &Value) -> Result<String, String> {
             if !array(&entry[group]["verdicts"]).is_empty() {
                 text.push_str(&format!("  {name}: {}\n", verdicts(&entry[group])));
             }
+        }
+        if let Some(registry) = entry[REGISTRY].as_object() {
+            text.push_str(&format!(
+                "  picks where the definition names no value (counted apart): {}\n",
+                registry
+                    .iter()
+                    .map(|(verdict, count)| format!("{count} {verdict}"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
         }
         if explain {
             text.push_str(&format!(
@@ -1279,6 +1323,44 @@ mod tests {
             crate::cli::text(&summary).as_deref(),
             Ok(text.as_str()),
             "--output text renders a summary document"
+        );
+    }
+
+    /// Rows carrying `registry` (an answer's picks where the definition names no value) are
+    /// counted apart, by verdict, for each leg and check where some does: every other count, the
+    /// explanations' included, is the one the same document without them gives, and the counts
+    /// still reconcile. A leg or check none of whose rows carries one has no `registry`.
+    #[test]
+    fn a_summary_counts_the_rows_that_carry_picks_apart() {
+        let plain = document(true);
+        let mut picked = plain.clone();
+        let registry = json!([{"row": "find-negative-index", "pick": "from-start"}]);
+        // `b` on p3, `cost`: a gap the definition leaves; `b` on p1, `out`: a difference.
+        picked["rows"][5]["views"][2]["registry"] = registry.clone();
+        picked["rows"][1]["views"][0]["registry"] = registry.clone();
+        picked["checks"][0]["registry"] = json!({"b": registry});
+        let summary = summary(&picked).unwrap();
+        assert_eq!(discrepancies(&summary, &picked), Vec::<String>::new());
+        assert_eq!(
+            summary["legs"][1][REGISTRY],
+            json!({"different": 1, "incomplete": 1})
+        );
+        assert!(summary["legs"][0].get(REGISTRY).is_none(), "{summary:#}");
+        assert_eq!(summary["checks"][0][REGISTRY], json!({"does-not-hold": 1}));
+        let mut without = summary.clone();
+        without["legs"][1].as_object_mut().unwrap().remove(REGISTRY);
+        without["checks"][0]
+            .as_object_mut()
+            .unwrap()
+            .remove(REGISTRY);
+        assert_eq!(without, super::summary(&plain).unwrap());
+        let text = text(&summary).unwrap();
+        assert!(
+            text.contains(
+                "  picks where the definition names no value (counted apart): 1 different, 1 \
+                 incomplete\n"
+            ),
+            "{text}"
         );
     }
 

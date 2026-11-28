@@ -836,6 +836,31 @@ pub fn reading_decided(reading: &ReadingOutput) -> bool {
         .is_some_and(|parameter| parameter.choice.admits(&reading.reading))
 }
 
+/// `work`, a request that is no run (a relation, a definedness question), read in k-rust's
+/// default mode as kink's runs are (`open_point::read_request`, with no literal of its own):
+/// its value where every reading it took, and every reading `definition`'s load rests on, is
+/// decided (its registry row's choice admits it), and `None` where one is not (a krust pick at a
+/// row decided `rest`, an undecided parameter's) or where the work met a point it takes no
+/// reading of. Outside a scope k-rust takes no reading and withholds every step that would read
+/// one, so an answer of this is no less decided than a verdict of a kink run.
+pub fn under_decided_readings<T>(
+    definition: &k_rust_backend::definition::BackendDefinition,
+    work: impl FnOnce() -> T,
+) -> Option<T> {
+    use k_rust_backend::open_point::{Parameter, ReadingMode, RequestAnswer, read_request};
+    match read_request(ReadingMode::Default, definition, &[], work) {
+        RequestAnswer::Answered { value, readings }
+            if readings.iter().all(|taken| {
+                Parameter::named(taken.parameter)
+                    .is_some_and(|parameter| parameter.choice.admits(taken.reading))
+            }) =>
+        {
+            Some(value)
+        }
+        RequestAnswer::Answered { .. } | RequestAnswer::Open(_) => None,
+    }
+}
+
 /// The first reading of `readings` that is not decided ([`reading_decided`]), if any.
 #[must_use]
 pub fn undecided_reading(readings: &[ReadingOutput]) -> Option<&ReadingOutput> {
@@ -883,9 +908,9 @@ impl AdaptedLeaf {
         // an end under a reading that is not decided, a kore.k mutant's, not the definition's.
         // It is open, as a stop at that parameter is: never a kill and never a survivor, and,
         // beside settled leaves, a path whose end under the decided readings is unknown, which
-        // can only add ends. k-rust's default mode records no such reading (`open_point::answer`
-        // takes and records a reading only where `Choice::admits` it), so this answers a result
-        // of another mode or build, never a run kink requests. A probe's leaf and a mark's are no
+        // can only add ends. k-rust's default mode records such a reading where it takes krust's
+        // own pick at a row decided `rest` (`Parameter::krust_pick`, since k-rust `c440d33d52`),
+        // which no row's choice admits; any other is a result of another mode or build. A probe's leaf and a mark's are no
         // end of a path, so none is read as one either way, and each keeps its halt.
         let probe = matches!(
             halt,

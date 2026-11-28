@@ -245,7 +245,7 @@ REFUSED = 'refused'
 UNSUPPORTED = 'unsupported'
 
 TOP_KEYS = {'id', 'kind', 'family', 'subject', 'retro', 'rests_on', 'origin', 'text', 'ruling',
-            'reading', 'default', 'disposition', 'observe', 'note'}
+            'reading', 'default', 'disposition', 'observe', 'note', 'rules'}
 # an entry's family (a8, graph v81; SCHEMA.md 2.1, "The families"): the subject matter its point is
 # of, one value of this closed list, written by hand. Outside the ruling hash (ruling_hash reads
 # [ruling] and [[reading]] only) and outside the answer hash. A value outside the list is a schema
