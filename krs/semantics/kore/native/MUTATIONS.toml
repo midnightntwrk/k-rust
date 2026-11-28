@@ -1182,24 +1182,73 @@ misunderstanding = "kk:t183-substr-negative-start's reading rest is taken: the r
   find = '''substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Str(prefixOf(S, minInt(E, lengthString(S))))'''
   replace = '''substrDom(ListItem(hStr(_)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Open(ticketStrUnnamed())'''
 
-[[mutation]]
-id = "t176-letter-taken"
-misunderstanding = "kk:t176-count-empty-needle's reading letter is taken: the library's equations hold as written, and at the empty needle the second states c = 1 + c, which no integer satisfies, so the text has no model; t176 is unsettled, so no settled id names that no model, and by k-rust-a8's ruling (a), 2026-11-25, as at native/controls/c72-nomodel-ids-differ, the answer is the interim unsupported(KK-EQ-NO-MODEL) (against the point being open: under rest the value is one integer no sentence names, the readings do not all end in no model, and no registry row decides the point, so kore.k answers its ticket KK-WAVE0-S2-COUNT-EMPTY). native/controls/c207-strslice-t176-count-empty kills it: go => c(cnt(\"ab\", \"\")) ends unsupported(KK-WAVE0-S2-COUNT-EMPTY); taken, unsupported(KK-EQ-NO-MODEL). replaceAll at the empty needle shares the point (t176's reason; rule 1917) and meets the same rule (kore.k's replaceAllDom through countDom): native/controls/c264-strslice-t176-replaceall-empty, go => c(rpa(\"ab\", \"\", \"x\")), kills it the same way"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''rule countDom(ListItem(hStr(_)) ListItem(hStr(T))) => h2Open(ticketCountEmpty()) requires T ==String ""'''
-  replace = '''rule countDom(ListItem(hStr(_)) ListItem(hStr(T))) => h2Open("KK-EQ-NO-MODEL") requires T ==String ""'''
+# --- the empty needle (KDSTR4): kk:t176-count-empty-needle's row count-empty-needle (decided rest,
+# kind depart) and kk:t186-replace-empty-needle's row replace-empty-needle (policy
+# description-within-length-else-rest, kind depart). Each alternative is a -taken mutant of the
+# labelled rule it edits; rest, t176's default, is no mutant.
 
 [[mutation]]
-id = "t176-rest-taken"
-misunderstanding = "kk:t176-count-empty-needle's reading rest is taken: the equation is not read at the empty needle, and countAllOccurrences, total, has there one integer no sentence names; kore.k carries no such value, so it answers KK-WAVE0-S2-STR-UNNAMED (against the point being open: under letter the text has no model, the readings give different ends, and no registry row decides the point, so kore.k answers its ticket KK-WAVE0-S2-COUNT-EMPTY). native/controls/c207-strslice-t176-count-empty kills it: the end is unsupported(KK-WAVE0-S2-COUNT-EMPTY); taken, unsupported(KK-WAVE0-S2-STR-UNNAMED). At replaceAll's empty needle (the same rule, through countDom) the count is that unnamed integer and the replacement one string no sentence names, replaceAll being total: native/controls/c264-strslice-t176-replaceall-empty kills it the same way"
+id = "t176-description-taken"
+misunderstanding = "kk:t176-count-empty-needle's reading description is taken: the prose with the total declaration holds at the empty needle, and countAllOccurrences(S, \"\") is n + 1, the occurrences of the empty string at each index 0 to n of S of length n (kk:t185-find-empty-needle (5)) (against the registry's decided default, row count-empty-needle, rest: the application stays a residual). native/controls/c207-strslice-t176-count-empty kills it: go => c(cnt(\"ab\", \"\")) ends at the residual {c(cnt(\"ab\", \"\"))}; taken, {c(3)}. At replaceAll's empty needle (replaceAllDom through countDom, then replace at the count 3 > n, t186's pick rest) the end stays the residual: c264 does not kill it"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule countDom(ListItem(hStr(_)) ListItem(hStr(T))) => h2Open(ticketCountEmpty()) requires T ==String ""'''
-  replace = '''rule countDom(ListItem(hStr(_)) ListItem(hStr(T))) => h2Open(ticketStrUnnamed()) requires T ==String ""'''
+  find = '''rule [t176-count-empty-rest]: countDom(ListItem(hStr(_)) ListItem(hStr(T))) => h2Rest requires T ==String ""'''
+  replace = '''rule [t176-count-empty-rest]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Val(lengthString(S) +Int 1) requires T ==String ""'''
+
+[[mutation]]
+id = "t176-below-length-taken"
+misunderstanding = "the registry row count-empty-needle's departing column below-length is taken (an implementation's count: the empty string counted at each index below n, so countAllOccurrences(S, \"\") = n at S of length n) (against the decided default rest: the application stays a residual). native/controls/c207-strslice-t176-count-empty kills it: the end is the residual; taken, {c(2)}. At replaceAll it is replace(\"ab\", \"\", \"x\", 2), t186's pick description at 2 <= n: native/controls/c264-strslice-t176-replaceall-empty kills it too, its end the residual {c(rpa(\"ab\", \"\", \"x\"))}, taken {c(\"xaxb\")}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t176-count-empty-rest]: countDom(ListItem(hStr(_)) ListItem(hStr(T))) => h2Rest requires T ==String ""'''
+  replace = '''rule [t176-count-empty-rest]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Val(lengthString(S)) requires T ==String ""'''
+
+[[mutation]]
+id = "t176-1898-holds-taken"
+misunderstanding = "kk:t176-count-empty-needle's reading 1898-holds is taken: the second equation holds as written and the total declarations of countAllOccurrences and replaceAll yield at the empty needle, so countAllOccurrences(S, \"\") has no value, nor replaceAll(S, \"\", R) (1917) (against the registry's decided default, row count-empty-needle, rest: the application stays a residual). native/controls/c207-strslice-t176-count-empty kills it: the end is the residual; taken, go's rule applies and gives no successor (t03's decided default applied-blocks), {}. native/controls/c264-strslice-t176-replaceall-empty kills it the same way (replaceAllAt carries the count's no value)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t176-count-empty-rest]: countDom(ListItem(hStr(_)) ListItem(hStr(T))) => h2Rest requires T ==String ""'''
+  replace = '''rule [t176-count-empty-rest]: countDom(ListItem(hStr(_)) ListItem(hStr(T))) => h2None requires T ==String ""'''
+
+[[mutation]]
+id = "t186-rest-taken"
+misunderstanding = "kk:t186-replace-empty-needle's pick rest is taken at the whole point: replace(S, \"\", R, k) stays a residual at 1 <= k <= n too (against the registry's policy description-within-length-else-rest, row replace-empty-needle, which picks description there). native/controls/c562-strslice-t186-replace-empty-description kills it: go => c(rpl(\"ab\", \"\", \"x\", 1), rpl(\"ab\", \"\", \"x\", 2)) ends {c(\"xab\", \"xaxb\")}; taken, the two residuals"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t186-replace-empty-description]: replaceEmptyPick(S, K) => repDescription'''
+  replace = '''rule [t186-replace-empty-description]: replaceEmptyPick(S, K) => repRest'''
+
+[[mutation]]
+id = "t186-equation-taken"
+misunderstanding = "kk:t186-replace-empty-needle's reading equation is taken at the whole point: the library's equations (1911-1916) hold at the empty needle, each step finding \"\" at index 0, so replace(S, \"\", R, k) is R repeated k times, then S, at every k > 0 (against the registry's policy description-within-length-else-rest: description at 1 <= k <= n, rest at k > n). native/controls/c562-strslice-t186-replace-empty-description kills it: the end is {c(\"xab\", \"xaxb\")}; taken, {c(\"xab\", \"xxab\")}. native/controls/c563-strslice-t186-replace-empty-rest kills it too: the end is the residuals; taken, {c(\"xxxab\", \"x\")}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t186-replace-empty-description]: replaceEmptyPick(S, K) => repDescription'''
+  replace = '''rule [t186-replace-empty-description]: replaceEmptyPick(S, K) => repEquation'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t186-replace-empty-rest]: replaceEmptyPick(S, K) => repRest'''
+  replace = '''rule [t186-replace-empty-rest]: replaceEmptyPick(S, K) => repEquation'''
+
+[[mutation]]
+id = "t186-description-past-length-taken"
+misunderstanding = "the registry row replace-empty-needle's departing text column description-past-length is taken: past the length the prose holds too, replacing every occurrence of \"\" at 0 to n, so at k > n replace(S, \"\", R, k) puts R before each character of S and after the last, R alone at the empty S (against the policy's pick rest at k > n, whose occurrence at n is the length point's). native/controls/c563-strslice-t186-replace-empty-rest kills it: go => c(rpl(\"ab\", \"\", \"x\", 3), rpl(\"\", \"\", \"x\", 1)) ends at the two residuals; taken, {c(\"xaxbx\", \"x\")}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t186-replace-empty-rest]: replaceEmptyPick(S, K) => repRest'''
+  replace = '''rule [t186-replace-empty-rest]: replaceEmptyPick(S, K) => repDescPast'''
+
+[[mutation]]
+id = "t186-not-past-length-taken"
+misunderstanding = "the registry row replace-empty-needle's departing column not-past-length is taken (an implementation's value: R before each index below min(k, n), none after the last character, so S's characters each after one R at k > n, and the empty S unchanged) (against the policy's pick rest at k > n). native/controls/c563-strslice-t186-replace-empty-rest kills it: the end is the two residuals; taken, {c(\"xaxb\", \"\")}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t186-replace-empty-rest]: replaceEmptyPick(S, K) => repRest'''
+  replace = '''rule [t186-replace-empty-rest]: replaceEmptyPick(S, K) => repNotPast'''
 
 # --- the decided points at STRING.find, rfind, findChar and rfindChar (KDSTRLAG; HOOK-PLAN 6.1 (c)).
-# KCore's staged registry rows decide them: rfind-direction (at-or-before), find-negative-index,
+# KCore's registry rows decide them (native/DEFAULTS.toml): rfind-direction (at-or-before), find-negative-index,
 # search-at-length and rfind-below-zero (each rest: the application stays a residual of unknown
 # definedness, h2Rest). Each decided answer is one labelled rule, shared by every hook that meets
 # it, and each alternative reading is a -taken mutant of that rule, but t494's bound-at-or-after:
@@ -1208,11 +1257,12 @@ misunderstanding = "kk:t176-count-empty-needle's reading rest is taken: the equa
 
 [[mutation]]
 id = "t245-direction-at-or-after-taken"
-misunderstanding = "kk:t245-rfind-direction's reading at-or-after is taken at its point direction: the last occurrence, starting at the index, is the last at a position at least the index, -1 where there is none (against the decided default at-or-before, KCore's staged row rfind-direction: the last at a position at most the index). L is the last position in the haystack, so the last at or after I is L where L >= I, else none. One rule serves rfindString and rfindChar, at every index from 0, past the length included. native/controls/c260-strslice-t245-rfind-direction kills it: go => c(rfnd(\"abab\", \"ab\", 3)) ends {c(2)}; taken, {c(-1)}. c263 (rfnd(\"abc\", \"c\", 5), {c(2)}), c270 (rfch(\"ab\", \"b\", 3), {c(1)}) and c275 (rfch(\"ab\", \"b\", 2), {c(1)}) kill it the same way, each taken {c(-1)}"
+misunderstanding = "kk:t245-rfind-direction's reading at-or-after is taken at its point direction: the last occurrence, starting at the index, is the last at a position at least the index, -1 where there is none (against the decided default at-or-before, KCore's staged row rfind-direction: the last at a position at most the index). L is the last position in the haystack, so the last at or after I is L where L >= I, else none. One rule serves rfindString and rfindChar, at every index from 0, past the length included, but the empty needle's I >= n. At the empty needle and 0 <= I < n, L is the length point's answer (rfindAtLength at n): n or n - 1 under its readings, and under its decided rest a residual, which the edit carries (the second rule). native/controls/c260-strslice-t245-rfind-direction kills it: go => c(rfnd(\"abab\", \"ab\", 3)) ends {c(2)}; taken, {c(-1)}. c263 (rfnd(\"abc\", \"c\", 5), {c(2)}), c270 (rfch(\"ab\", \"b\", 3), {c(1)}) and c275 (rfch(\"ab\", \"b\", 2), {c(1)}) kill it the same way, each taken {c(-1)}. native/controls/c272-strslice-rfind-empty-needle kills it too: rfnd(\"ab\", \"\", 1) ends {c(1)}; taken, the residual {c(rfnd(\"ab\", \"\", 1))}"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t245-direction-at-or-before]: rfindDir(_, B, _) => h2Val(B)'''
-  replace = '''rule [t245-direction-at-or-before]: rfindDir(L, _, I) => h2Val(#if L >=Int I #then L #else -1 #fi)'''
+  replace = '''rule [t245-direction-at-or-before]: rfindDir(h2Val(L), _, I) => h2Val(#if L >=Int I #then L #else -1 #fi)
+  rule rfindDir(L, _, _) => L [owise]'''
 
 [[mutation]]
 id = "t184-from-start-taken"

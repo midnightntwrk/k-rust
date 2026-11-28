@@ -5684,18 +5684,18 @@ module KORE-NATIVE
   //     index n. It is one choice, shared by every application it fixes (searchAtLength, below), not
   //     a silence at each: an interpretation that has "" occur at n for findString and not for
   //     countAllOccurrences breaks the equations relating them (domains.md:1896, 1904, 1915) at
-  //     ("", ""). Decided rest (KCore's staged row search-at-length, not yet a native/DEFAULTS.toml
-  //     row): findString(S, "", n) is the interpretation's, for every S, ("", "", 0) included.
+  //     ("", ""). Decided rest (registry row search-at-length; native/DEFAULTS.toml): findString(S,
+  //     "", n) is the interpretation's, for every S, ("", "", 0) included.
   //   - I < 0: kk:t184-find-negative-index. The text's reading is from-start: read as a bound, the
   //     first occurrence at or after a negative index is the first from 0. The registry row departs
-  //     from it to rest (KCore's staged row find-negative-index, kind depart, not yet a DEFAULTS
-  //     row): each interpretation gives its own value or none. Rest asserts no value, so it
-  //     contradicts no reading, and the application stays (h2Rest). The
-  //     alternatives, taken (MUTATIONS.toml): t184-from-start-taken (the answer at 0, h2From) and
-  //     t184-no-value-taken (h2None). findChar takes the same answer through its equation (1891,
-  //     findCharDom).
-  // The empty needle at an index of S, 0 <= I < n, is kk:t185-find-empty-needle's, settled at I,
-  // and not yet computed here: ticketStrEmptyNeedle.
+  //     from it to rest (row find-negative-index, kind depart; native/DEFAULTS.toml): each
+  //     interpretation gives its own value or none. Rest asserts no value, so it contradicts no
+  //     reading, and the application stays (h2Rest). The alternatives, taken (MUTATIONS.toml):
+  //     t184-from-start-taken (the answer at 0, h2From) and t184-no-value-taken (h2None). findChar
+  //     takes the same answer through its equation (1891, findCharDom).
+  //   - 0 <= I < n, T empty: kk:t185-find-empty-needle, settled: the empty string occurs in S at
+  //     every index 0 to n (t185 (2)), so the first occurrence at or after I is at I, and
+  //     findString(S, "", I) = I (t185 (3)). A value, not the host's findString: no choice is made.
   rule [t184-find-negative-rest]: findDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(I))) => h2Rest requires I <Int 0
   rule findDom(ListItem(hStr(S)) ListItem(hStr(_)) ListItem(hInt(I))) => h2Val(-1)
     requires I >Int lengthString(S)
@@ -5703,7 +5703,7 @@ module KORE-NATIVE
     requires I ==Int lengthString(S) andBool T ==String ""
   rule findDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I))) => h2Val(-1)
     requires I ==Int lengthString(S) andBool T =/=String ""
-  rule findDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I))) => h2Open(ticketStrEmptyNeedle())
+  rule findDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I))) => h2Val(I)
     requires I >=Int 0 andBool I <Int lengthString(S) andBool T ==String ""
   rule findDom(_) => h2In [owise]
   // The length point (kk:t245-rfind-direction (4), (5)), one choice for every application it fixes:
@@ -5713,13 +5713,15 @@ module KORE-NATIVE
   // a value no sentence gives at n > 0), and rest. What each fixes here: findString(S, "", n), n or
   // -1 (0 under un-rebased-offset); rfindString(S, "", I) at I >= n, the last index at or before I
   // where "" occurs (rfind's decided direction), n or n - 1 (which is -1 at the empty S, where ""
-  // occurs at no index of S). Decided rest (KCore's staged row search-at-length, not yet a
-  // native/DEFAULTS.toml row): no interpretation's choice is every interpretation's, so each
-  // application stays (h2Rest). The readings, taken (MUTATIONS.toml), each one edit of this rule:
-  // t245-length-occurs-at-length-taken, t245-length-not-at-length-taken and
-  // t245-length-un-rebased-offset-taken (which names no rfind value: rfind stays a residual).
-  // countAllOccurrences(S, "") and the replacements at the empty needle are fixed by the same
-  // choice and are not read here (ticketCountEmpty, ticketStrEmptyNeedle).
+  // occurs at no index of S); replaceFirst("", "", R), R where "" occurs at 0 = n in "", else ""
+  // (replaceFirstAtLength). Decided rest (registry row search-at-length; native/DEFAULTS.toml): no
+  // interpretation's choice is every interpretation's, so each application stays (h2Rest). The
+  // readings, taken (MUTATIONS.toml), each one edit of this rule: t245-length-occurs-at-length-taken,
+  // t245-length-not-at-length-taken and t245-length-un-rebased-offset-taken (which names no rfind
+  // value: rfind stays a residual). countAllOccurrences(S, "") and replace(S, "", R, k) at k > n
+  // turn on the same choice, but each has its own registry row (count-empty-needle,
+  // replace-empty-needle), decided rest there too, and is read by that row's rule (countDom,
+  // replaceEmptyPick), not through this one.
   syntax LenPick ::= "lenOccurs" [symbol(lenOccurs)]
                    | "lenNotAt"  [symbol(lenNotAt)]
                    | "lenOffset" [symbol(lenOffset)]
@@ -5727,6 +5729,7 @@ module KORE-NATIVE
   syntax LenPick ::= searchAtLength() [function, total, symbol(searchAtLength)]
   syntax HDom ::= findAtLength(LenPick, Int)  [function, total, symbol(findAtLength)]    // the reading, n
                 | rfindAtLength(LenPick, Int) [function, total, symbol(rfindAtLength)]   // the reading, n
+                | replaceFirstAtLength(LenPick, String) [function, total, symbol(replaceFirstAtLength)]   // the reading, R
   rule [t245-search-at-length-rest]: searchAtLength() => lenRest
   rule findAtLength(lenOccurs, N) => h2Val(N)
   rule findAtLength(lenNotAt, _) => h2Val(-1)
@@ -5736,20 +5739,78 @@ module KORE-NATIVE
   rule rfindAtLength(lenNotAt, N) => h2Val(N -Int 1)
   rule rfindAtLength(lenOffset, _) => h2Rest
   rule rfindAtLength(lenRest, _) => h2Rest
+  // replaceFirst("", "", R): findString("", "", 0) is the length point's at n = 0, so the first
+  // occurrence of "" in "" is at 0 (occurs-at-length, and un-rebased-offset, whose offset at 0 is 0),
+  // replaced by R; or there is none (not-at-length), and replaceFirst is "" (1843-1845; 1901-1905).
+  rule replaceFirstAtLength(lenOccurs, R) => h2Str(R)
+  rule replaceFirstAtLength(lenNotAt, _) => h2Str("")
+  rule replaceFirstAtLength(lenOffset, R) => h2Str(R)
+  rule replaceFirstAtLength(lenRest, _) => h2Rest
   // kk:t175-replace-negative-count, parameter replace-negative-count, decided default no-value:
   // replace has no value at a negative count. The alternatives: some-value (t175-some-value-taken,
-  // ticketStrUnnamed) and rest (t175-rest-taken, ticketReplaceNeg). The empty needle at a positive
-  // count is read by no entry here: ticketStrEmptyNeedle.
+  // ticketStrUnnamed) and rest (t175-rest-taken, ticketReplaceNeg).
+  // The empty needle at a count k > 0, S of length n: kk:t186-replace-empty-needle, row
+  // replace-empty-needle, policy description-within-length-else-rest (replaceEmpty, below).
   rule [t175-replace-no-value]: replaceDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(N))) => h2None
     requires N <Int 0
-  rule replaceDom(ListItem(hStr(_)) ListItem(hStr(T)) ListItem(hStr(_)) ListItem(hInt(N))) => h2Open(ticketStrEmptyNeedle())
+  rule replaceDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hStr(R)) ListItem(hInt(N))) => replaceEmpty(S, R, N)
     requires N >Int 0 andBool T ==String ""
   rule replaceDom(_) => h2In [owise]
-  // countAllOccurrences(S, ""): kk:t176-count-empty-needle's point (letter, rest; undecided):
-  // ticketCountEmpty. No registry row decides it. Its readings, taken: t176-letter-taken (no model,
-  // which no settled id names: the interim KK-EQ-NO-MODEL, as at c72) and t176-rest-taken (one
-  // integer no sentence names: ticketStrUnnamed).
-  rule countDom(ListItem(hStr(_)) ListItem(hStr(T))) => h2Open(ticketCountEmpty()) requires T ==String ""
+  // replace(S, "", R, k), k >= 0 (replace's own domain gives k < 0 its value first; replaceAll
+  // reaches here at the count, never below 0). At k = 0 both sentences give S (the owise equation,
+  // 1915-1916; the prose replaces no occurrence). At k > 0, t186's two readings: description (the
+  // prose, 1845: the first k occurrences of "", at 0 to k - 1, or at 0 to n where k > n, each
+  // replaced by R, so R before each of the first k characters, and after the last too where
+  // k > n) and equation (1911-1916: R repeated k times, then S). They agree at k = 1 (R +String S)
+  // and part at k >= 2. The registry's policy (kcore/open-points.toml; native/DEFAULTS.toml) picks,
+  // one labelled rule each, the guards apart by k <= n against k > n:
+  //   - 1 <= k <= n: description ([t186-replace-empty-description]): the occurrences replaced are
+  //     those at 0 to k - 1 whether or not "" occurs at n, so no reading of the length point bears.
+  //   - k > n, the empty S at every k >= 1 included: rest ([t186-replace-empty-rest]): description
+  //     adds R after the last character, which is the occurrence at n, kk:t245-rfind-direction's
+  //     length point (decided rest); replace is not total (1853), and the application stays a
+  //     residual of unknown definedness (h2Rest).
+  // The alternatives, taken (MUTATIONS.toml), the registry row's departing columns:
+  // t186-equation-taken (both rules: R^k then S), t186-description-past-length-taken (k > n: R
+  // before each character and after the last), t186-not-past-length-taken (k > n: R before each
+  // character, none after the last); and the pick rest at the whole point, t186-rest-taken
+  // (1 <= k <= n too). The values of every pick are computed by replaceEmptyBy.
+  syntax RepPick ::= "repDescription" [symbol(repDescription)]
+                   | "repRest"        [symbol(repRest)]
+                   | "repEquation"    [symbol(repEquation)]
+                   | "repDescPast"    [symbol(repDescPast)]
+                   | "repNotPast"     [symbol(repNotPast)]
+  syntax RepPick ::= replaceEmptyPick(String, Int) [function, total, symbol(replaceEmptyPick)]    // S, k
+  syntax HDom ::= replaceEmpty(String, String, Int)            [function, total, symbol(replaceEmpty)]     // S, R, k
+                | replaceEmptyBy(RepPick, String, String, Int) [function, total, symbol(replaceEmptyBy)]   // the pick, S, R, k
+  syntax String ::= beforeEach(String, String, Int) [function, total, symbol(beforeEach)]   // R before each of S's first k characters
+                  | repeatStr(String, Int)           [function, total, symbol(repeatStr)]    // R repeated k times
+  rule replaceEmpty(S, _, K) => h2Str(S) requires K <=Int 0
+  rule replaceEmpty(S, R, K) => replaceEmptyBy(replaceEmptyPick(S, K), S, R, K) requires K >Int 0
+  rule [t186-replace-empty-description]: replaceEmptyPick(S, K) => repDescription requires K <=Int lengthString(S)
+  rule [t186-replace-empty-rest]: replaceEmptyPick(S, K) => repRest requires K >Int lengthString(S)
+  rule replaceEmptyBy(repDescription, S, R, K) => h2Str(beforeEach(S, R, K))
+  rule replaceEmptyBy(repRest, _, _, _) => h2Rest
+  rule replaceEmptyBy(repEquation, S, R, K) => h2Str(repeatStr(R, K) +String S)
+  rule replaceEmptyBy(repDescPast, S, R, _) => h2Str(beforeEach(S, R, lengthString(S)) +String R)
+  rule replaceEmptyBy(repNotPast, S, R, _) => h2Str(beforeEach(S, R, lengthString(S)))
+  rule beforeEach(S, _, K) => S requires K <=Int 0 orBool S ==String ""
+  rule beforeEach(S, R, K) => R +String prefixOf(S, 1) +String beforeEach(suffixFrom(S, 1), R, K -Int 1)
+    requires K >Int 0 andBool S =/=String ""
+  rule repeatStr(_, K) => "" requires K <=Int 0
+  rule repeatStr(R, K) => R +String repeatStr(R, K -Int 1) requires K >Int 0
+  // countAllOccurrences(S, ""): kk:t176-count-empty-needle, row count-empty-needle, decided rest
+  // (kind depart; native/DEFAULTS.toml). The entry's two sentences part at every S: the prose with
+  // the total declaration counts n + 1 occurrences (description), and the second equation states
+  // c = 1 + c, which holds only where the application has no value (1898-holds); where "" occurs
+  // at n is the length point too, decided rest. Rest asserts no value, so it contradicts no
+  // reading, and the application stays a residual ([t176-count-empty-rest], h2Rest). The symbol is
+  // total, so under rest it has exactly one value, but the residual hookRestBy builds is of unknown
+  // definedness (resUnknown): a weaker claim, which a defined residual would sharpen. The
+  // alternatives, taken (MUTATIONS.toml), the registry row's departing columns: t176-description-taken
+  // (n + 1), t176-below-length-taken (n, "" counted at each index below n) and t176-1898-holds-taken
+  // (no value). None reaches countN, whose recursion meets the empty needle at 0 without end.
+  rule [t176-count-empty-rest]: countDom(ListItem(hStr(_)) ListItem(hStr(T))) => h2Rest requires T ==String ""
   rule countDom(_) => h2In [owise]
 
   // The second STRING hooks (HOOK-PLAN 6.1 (c), "Left"): rfind, findChar, rfindChar, replaceAll and
@@ -5760,7 +5821,7 @@ module KORE-NATIVE
                 | rfindCharDom(List)    [function, total, symbol(rfindCharDom)]
                 | replaceAllDom(List)   [function, total, symbol(replaceAllDom)]
                 | replaceFirstDom(List) [function, total, symbol(replaceFirstDom)]
-                | rfindDir(Int, Int, Int) [function, total, symbol(rfindDir)]   // the last position, the last at or before the index, the index
+                | rfindDir(HDom, Int, Int) [function, total, symbol(rfindDir)]   // the last position, the last at or before the index, the index
   // findChar(S, T, I): by its equations (domains.md:1891-1892), -1 at the empty T at every S and I
   // (1892); else findString of T's characters at I, the least found (1891; findCharEq). So its
   // domain is findString's at I: an index of S, 0 <= I < the length, the needle being one character
@@ -5781,59 +5842,80 @@ module KORE-NATIVE
   // occurrences each a position; lastUpTo). n is the length.
   //   - The direction, t245's point "direction": the last occurrence starting at I is the last at a
   //     position at most I (at-or-before) or at least I (at-or-after); the sentence reads both ways.
-  //     Decided at-or-before (KCore's staged row rfind-direction, not yet a native/DEFAULTS.toml
-  //     row): rule [t245-direction-at-or-before], one rule for both hooks (rfindDir), at every
-  //     I >= 0. Its alternative, taken (MUTATIONS.toml): t245-at-or-after-taken.
+  //     Decided at-or-before (registry row rfind-direction; native/DEFAULTS.toml): rule
+  //     [t245-direction-at-or-before], one rule for both hooks (rfindDir), at every I >= 0 but the
+  //     empty T's I >= n (below). Its alternative, taken (MUTATIONS.toml):
+  //     t245-direction-at-or-after-taken. rfindDir's first argument, the last position in S, is
+  //     an answer (h2Val of it), since at the empty T it is the length point's.
   //   - I >= n, T not empty: no occurrence starts at n or after it, so the positions at most I are
   //     S's positions, and at-or-before gives the last occurrence in S, -1 where none (the bound
   //     taken at n, and at n - 1 for rfindChar's characters). kk:t494-rfind-out-of-range past the
   //     length is so answered by the direction, and needs no point of its own.
   //   - rfindChar: -1 at the empty T at every S and I (1894), an equation that holds under every
   //     reading; else the positions are those of any character of T (charLastUpTo), by 1893.
-  //   - The empty T in rfindString at 0 <= I < n is read by no entry here: ticketStrEmptyNeedle.
+  //   - The empty T in rfindString at 0 <= I < n: kk:t185-find-empty-needle (2), settled, places ""
+  //     at every index 0 to n, so the last position at most I is I itself, and at-or-before gives I
+  //     (rfindDir, B = I). The last position in S is n or n - 1 by the length point (rfindAtLength
+  //     at n), which only another direction reads.
   //   - The empty T in rfindString at I >= n: the last index at most I where "" occurs, which is
   //     the length point's (searchAtLength, at findDom): rfindAtLength.
   //   - I < 0, t494's point "below-zero" (rfindString at every T, rfindChar at a T not empty): the
   //     text's reading, under at-or-before, is -1, no occurrence starting at or before a negative
-  //     index. The registry row departs from it to rest (KCore's staged row rfind-below-zero, kind
-  //     depart, not yet a DEFAULTS row), which asserts no value and so contradicts no reading: one
-  //     rule for both hooks
-  //     ([t494-below-zero-rest], rfindBelowZero), the application stays a residual. Its
-  //     alternatives, taken: t494-below-zero-below-zero-not-found-taken (-1) and
-  //     t494-below-zero-below-zero-no-value-taken (no value).
+  //     index. The registry row departs from it to rest (row rfind-below-zero, kind depart;
+  //     native/DEFAULTS.toml), which asserts no value and so contradicts no reading: one rule for
+  //     both hooks ([t494-below-zero-rest], rfindBelowZero), the application stays a residual. Its
+  //     alternatives, taken: t494-below-zero-below-zero-not-found-taken (-1),
+  //     t494-below-zero-below-zero-no-value-taken (no value) and
+  //     t494-below-zero-bound-at-or-after-taken (the last occurrence in S).
   syntax HDom ::= rfindBelowZero() [function, total, symbol(rfindBelowZero)]
   rule rfindDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(I))) => rfindBelowZero() requires I <Int 0
   rule rfindDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I))) => rfindAtLength(searchAtLength(), lengthString(S))
     requires I >=Int lengthString(S) andBool T ==String ""
-  rule rfindDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I))) => h2Open(ticketStrEmptyNeedle())
+  rule rfindDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I))) => rfindDir(rfindAtLength(searchAtLength(), lengthString(S)), I, I)
     requires I >=Int 0 andBool I <Int lengthString(S) andBool T ==String ""
   rule rfindDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I)))
-    => rfindDir(lastUpTo(S, T, lengthString(S)), lastUpTo(S, T, minInt(I, lengthString(S))), I)
+    => rfindDir(h2Val(lastUpTo(S, T, lengthString(S))), lastUpTo(S, T, minInt(I, lengthString(S))), I)
     requires I >=Int 0 andBool T =/=String ""
   rule rfindDom(_) => h2In [owise]
   rule rfindCharDom(ListItem(hStr(_)) ListItem(hStr(T)) ListItem(hInt(_))) => h2Val(-1) requires T ==String ""
   rule rfindCharDom(ListItem(hStr(_)) ListItem(hStr(T)) ListItem(hInt(I))) => rfindBelowZero()
     requires T =/=String "" andBool I <Int 0
   rule rfindCharDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I)))
-    => rfindDir(charLastUpTo(S, T, lengthString(S) -Int 1), charLastUpTo(S, T, minInt(I, lengthString(S) -Int 1)), I)
+    => rfindDir(h2Val(charLastUpTo(S, T, lengthString(S) -Int 1)), charLastUpTo(S, T, minInt(I, lengthString(S) -Int 1)), I)
     requires T =/=String "" andBool I >=Int 0
   rule rfindCharDom(_) => h2In [owise]
   rule [t494-below-zero-rest]: rfindBelowZero() => h2Rest
-  // t245's direction, one rule for both hooks: L the last position in S, B the last at most I.
+  // t245's direction, one rule for both hooks: L the last position in S (an answer), B the last at
+  // most I.
   rule [t245-direction-at-or-before]: rfindDir(_, B, _) => h2Val(B)
   // replaceAll(S, T, R) is replace(S, T, R, countAllOccurrences(S, T)) (domains.md:1917): at a
-  // non-empty T the count's value, and replace's at it; at the empty T the count is
+  // non-empty T the count's value, and replace's at it (h2In). At the empty T the count is
   // kk:t176-count-empty-needle's point, which t176's reason names replaceAll's too ("shares the
-  // point"), so countDom answers, and t176's mutants take its readings here as well (letter: no
-  // model; rest: one string no sentence names, the count being one integer no sentence names).
+  // point"), so countDom answers, and replaceAllAt carries its answer to replace's at that count:
+  // under the decided rest the count is a residual, and replaceAll stays one (h2Rest); a count
+  // C that a reading states (t176's mutants) is replace(S, "", R, C), t186's point at C
+  // (replaceEmpty); no count, no replacement (h2None).
+  syntax HDom ::= replaceAllAt(HDom, String, String) [function, total, symbol(replaceAllAt)]   // the count's answer, S, R
   rule replaceAllDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hStr(_))) => countDom(ListItem(hStr(S)) ListItem(hStr(T)))
+    requires T =/=String ""
+  rule replaceAllDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hStr(R))) => replaceAllAt(countDom(ListItem(hStr(S)) ListItem(hStr(T))), S, R)
+    requires T ==String ""
   rule replaceAllDom(_) => h2In [owise]
+  rule replaceAllAt(h2Val(C), S, R) => replaceEmpty(S, R, C)
+  rule replaceAllAt(D, _, _) => D [owise]
   // replaceFirst(S, T, R) replaces exactly one occurrence, the first (domains.md:1843-1845), by its
   // equations (1901-1905): at a non-empty T, the prefix before T's first occurrence, R and the rest
   // after it, or S where T occurs in S nowhere (replaceN at the count 1, which writes those
-  // equations; the empty S holds no occurrence, firstAt). The empty T meets findString(S, "", 0),
-  // read by no entry here: ticketStrEmptyNeedle.
-  rule replaceFirstDom(ListItem(hStr(_)) ListItem(hStr(T)) ListItem(hStr(_))) => h2Open(ticketStrEmptyNeedle()) requires T ==String ""
+  // equations; the empty S holds no occurrence, firstAt). At the empty T and a non-empty S, the
+  // first occurrence of "" is at 0 (kk:t185-find-empty-needle, settled): the prose puts R before
+  // the character at 0, and the equation gives substrString(S, 0, 0) +String R +String
+  // substrString(S, 0, n), "" (t171's edge) then R then S, so R +String S under both sentences,
+  // kk:t186-replace-empty-needle (4)'s count 1, which no reading parts. At the empty S, whether ""
+  // occurs at 0 = n is the length point: replaceFirstAtLength.
+  rule replaceFirstDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hStr(R))) => h2Str(R +String S)
+    requires T ==String "" andBool S =/=String ""
+  rule replaceFirstDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hStr(R))) => replaceFirstAtLength(searchAtLength(), R)
+    requires T ==String "" andBool S ==String ""
   rule replaceFirstDom(_) => h2In [owise]
   // The positions: the last at most B at which T, not empty, occurs in S (-1 where none), by
   // findString at indices of S, each next search one past the last found, so that an occurrence
@@ -5978,11 +6060,6 @@ module KORE-NATIVE
                   | ticketReplaceNeg()     [function, total, symbol(ticketReplaceNeg)]      // t175's point, under its rest
                   | ticketStrUnnamed()     [function, total, symbol(ticketStrUnnamed)]      // a value no sentence names, under some-value
                   | ticketStrSurrogate()   [function, total, symbol(ticketStrSurrogate)]    // chrChar at a surrogate (t405 (12))
-                  | ticketFindNeg()        [function, total, symbol(ticketFindNeg)]         // t184; since KDSTRLAG no rule produces it (rest)
-                  | ticketStrEmptyNeedle() [function, total, symbol(ticketStrEmptyNeedle)]  // unruled here
-                  | ticketCountEmpty()     [function, total, symbol(ticketCountEmpty)]      // t176
-                  | ticketRfindDir()       [function, total, symbol(ticketRfindDir)]        // t245, the direction; since KDSTRLAG no rule produces it (at-or-before)
-                  | ticketRfindRange()     [function, total, symbol(ticketRfindRange)]      // t494; since KDSTRLAG no rule produces it (rest, the direction)
                   | ticketString2IntSyntax() [function, total, symbol(ticketString2IntSyntax)] // t466 (5)
                   | ticketConvZeros()        [function, total, symbol(ticketConvZeros)]        // t466 (9)
                   | ticketBase2StringCase()  [function, total, symbol(ticketBase2StringCase)]  // t466 (4)
@@ -5995,11 +6072,6 @@ module KORE-NATIVE
   rule ticketReplaceNeg()     => "KK-WAVE0-S2-REPLACE-NEG"
   rule ticketStrUnnamed()     => "KK-WAVE0-S2-STR-UNNAMED"
   rule ticketStrSurrogate()   => "KK-WAVE0-S2-STR-SURROGATE"
-  rule ticketFindNeg()        => "KK-WAVE0-S2-FIND-NEG"
-  rule ticketStrEmptyNeedle() => "KK-WAVE0-S2-STR-EMPTY-NEEDLE"
-  rule ticketCountEmpty()     => "KK-WAVE0-S2-COUNT-EMPTY"
-  rule ticketRfindDir()       => "KK-WAVE0-S2-RFIND-DIRECTION"
-  rule ticketRfindRange()     => "KK-WAVE0-S2-RFIND-RANGE"
   rule ticketString2IntSyntax() => "KK-WAVE0-S2-STRING2INT-SYNTAX"
   rule ticketConvZeros()        => "KK-WAVE0-S2-CONV-ZEROS"
   rule ticketBase2StringCase()  => "KK-WAVE0-S2-BASE2STRING-CASE"

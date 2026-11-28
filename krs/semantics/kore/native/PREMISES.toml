@@ -127,15 +127,18 @@ t171-prose-holds-taken = ["defaults"]
 t171-rest-taken = ["defaults"]
 t182-rest-taken = ["defaults"]
 t183-rest-taken = ["defaults"]
-# The undecided STRING points have no registry row: their -taken mutants break the hooks premise's
-# "its point's ticket where an unsettled entry leaves the point open". Each is classed by what the
-# mutated rule computes (k-rust-a8's ruling, 2026-11-28): every one edits a hook's domain rule, so
-# a hook's value, and is `hooks`; t176-letter-taken too, though its taken answer is the no-model
-# interim, since the rule it edits is countDom's.
 # kk:t172-find-out-of-range's rest has no mutation and so no entry: it answers the point's ticket,
 # the strict answer (native/UNMUTATED.toml).
-t176-letter-taken = ["hooks"]
-t176-rest-taken = ["hooks"]
+# The empty-needle points KCore's rows decide (KDSTR4): count-empty-needle (rest) and
+# replace-empty-needle (policy); their -taken mutants edit a labelled rule of a decided default and
+# are `defaults`.
+t176-description-taken = ["defaults"]
+t176-below-length-taken = ["defaults"]
+t176-1898-holds-taken = ["defaults"]
+t186-rest-taken = ["defaults"]
+t186-equation-taken = ["defaults"]
+t186-description-past-length-taken = ["defaults"]
+t186-not-past-length-taken = ["defaults"]
 # The STRING points KCore's staged rows decide (KDSTRLAG): their -taken mutants edit a labelled
 # rule of a decided default, as t174's and t175's do, and are `defaults`;
 # t494-below-zero-bound-at-or-after-taken edits the two rules that reach t494's labelled rule, which

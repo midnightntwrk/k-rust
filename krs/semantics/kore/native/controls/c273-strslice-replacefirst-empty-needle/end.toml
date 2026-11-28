@@ -8,18 +8,18 @@ The text: c264-strslice-t176-replaceall-empty's, with rpf declared with hook{}("
 at (T, T, T) : T, function{}() and total{}(), in rpa's place, and the rewrite axiom
 go => c(rpf("ab", "", "x")). rpf passes kk:t405-hook-attribute [ruling.kore] (2)'s test at the sorts
 K's text states STRING.replaceFirst at, (String, String, String) : String (domains.md:1854).
-The value of rpf("ab", "", "x"). replaceFirst replaces the first occurrence of the needle
-(1843-1845), and its equations (1901-1905) take the prefix before findString(S, T, 0) and the rest
-after it. At the empty needle that is findString("ab", "", 0), at an index of "ab", whose value no
-sentence of K's text states and no settled entry rules: kk:t176-count-empty-needle's reason asserts
-findString(S, "", 0) = 0 from its occurrence premise, which would make the value "xab", but t176 is
-unsettled and rules countAllOccurrences alone, so that is not read here. replaceFirst is total, so
-the value is one string, and which one is the empty needle's point: kore.k answers its ticket,
-KK-WAVE0-S2-STR-EMPTY-NEEDLE, as at findString's empty needle (kore.k section 11, STRSLICE,
-replaceFirstDom).
-What this control tells. Reading t176's premise gives {c("xab")}; the equations' prefix taken at a
-not-found -1 gives {c("ab")}; neither is the ticket.
+The value of rpf("ab", "", "x"). replaceFirst replaces exactly one occurrence, the first
+(1843-1845). The empty string occurs in "ab" at every index 0 to 2 (kk:t185-find-empty-needle (2),
+settled), so its first occurrence is at 0, and replacing it puts "x" before the character at 0:
+"xab". Its equation (1901-1903) states the same: findString("ab", "", 0) = 0 (t185 (3)), so it is
+substrString("ab", 0, 0) +String "x" +String substrString("ab", 0, 2), the first "" under every
+reading of kk:t171-substr-empty-range (its edge empty ranges) and the second "ab", a valid pair.
+This is kk:t186-replace-empty-needle (4)'s count 1, where its readings agree, so no default is read
+(kore.k section 11, STRSLICE, replaceFirstDom). go's rule applies at go (no requires) and gives
+c("xab"), a c-term no rule rewrites: the end is {c("xab")} (kk:t06-final-configuration).
+What this control tells. The equations' prefix taken at a not-found -1 gives {c("ab")}; a host
+replaceFirst asked at the empty needle gives what the host gives, not a value derived here.
 '''
 
 [[end]]
-unsupported = "KK-WAVE0-S2-STR-EMPTY-NEEDLE"
+finals = ['Lblc{}(\dv{SortT{}}("xab"))']
