@@ -1,0 +1,69 @@
+id = "t690-mu-nu-meaning"
+kind = "text"
+family = "connectives"
+subject = "The fixpoint patterns \\mu{}(@X:S, P) and \\nu{}(@X:S, P) of a KORE text: the sort of the pattern, which the grammar leaves to the implicits' table because \\mu and \\nu carry no sort parameter; what the pattern denotes; and whether the body must be positive in the set variable, which no validity condition states."
+
+[text]
+declaration = { source = "kore-syntax", locator = "haskell-backend/docs/kore-syntax.md:199-200 (K 7.1.337)", quote = '| "\mu" "{" "}" "(" <set-variable> "," <pattern> ")" | "\nu" "{" "}" "(" <set-variable> "," <pattern> ")"' }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = '''The text column is settled on what the read text says of \mu and \nu, and records where it is silent (no readings are named at a silent point: nothing in the text carries one).
+(1) The sort. The grammar gives \mu and \nu an empty sort-parameter list. The table of the implicits gives their signature, \mu{}(@X:S, S) : S: the set variable, the body and the pattern are all of one sort S, the sort of the variable. So \mu{}(@X:SortA{}, P) is a pattern of SortA{} where P is a pattern of SortA{}. The validity condition on binders (kore-syntax.md:331) states that the sort of the variable agrees with its free occurrences in the body; the condition on matching logic patterns (kore-syntax.md:330) speaks of the sort parameter, and \mu has none, so the implicits' S is what fixes the body's sort.
+(2) The meaning. The text names \mu a smallest fixpoint and \nu a greatest fixpoint: the one-path and weak-eventually operators are defined by the alias formulas "mu X. phi or next X" and "nu X. phi or next X" and described as "a smallest fixpoint" and "a greatest fixpoint" (reachability-symbols.md:35, 48). The matching logic text says that a pattern e yields a function e_M on the powerset of the carrier, monotone with respect to inclusion, so that by Knaster-Tarski it has a fixed point; that the intended denotation of the mu binder is the least fixed point of e_M (the "least fixed-point nature", axiomatized by a Knaster-Tarski schema); that nu is the dual, the greatest fixed point, with nu x . e defined as the negation of mu x . (the dual of e with respect to x) (introduction-to-matching-logic.tex:1424-1436, 1445-1451, 1458-1469, 1490-1494).
+(3) What the text does not state.
+  (a) Positivity. No validity condition (kore-syntax.md:301-331) requires the body to be positive in the set variable (no occurrence under an odd number of \not, nor in the left argument of \implies, nor in either of \iff, nor in a way that makes the function non-monotone). The matching logic text's monotonicity sentence is said of a pattern e "corresponding to a term in the original calculus" (introduction-to-matching-logic.tex:1416-1421, 1427-1428), not of every pattern. So the text states no denotation of \mu or \nu whose body is not monotone in the variable, and does not state that such a text is invalid. A text with such a body is valid by the conditions as written (the conditions name no polarity), and its fixpoint is unruled. This is recorded as an open point of the text with no reading, since no sentence of the text gives one.
+  (b) The bridge. The matching logic text writes the binder over a variable of its own calculus and encodes it by an existential and a symbol mu^0 (introduction-to-matching-logic.tex:1413); the KORE grammar's binder takes a set variable. No sentence says that KORE's \mu{}(@X:S, P) is that binder. The reasons for reading (2) as KORE's meaning are the names, the alias formulas of reachability-symbols.md, which are written with KORE's set variable, and the implicits' table; no sentence of the text identifies the two.
+  (c) Whether \nu is a primitive of the theory or an abbreviation for \not \mu \not: the text gives both definitions of the same denotation (introduction-to-matching-logic.tex:1463-1469, 1492), and under (2) they denote the same set where the body is monotone; where it is not, (a) applies.
+  (d) The element variable: \mu's variable is a set variable by the grammar, so the condition "the variable is an element variable" of \exists and \forall does not apply to it; how a set variable that is free in P and bound by \mu is renamed is not stated.'''
+reason = '''(1) The grammar of kore-syntax.md:199-200 fixes only the shape: no sort parameters, a set variable, a pattern. The implicits' signature \mu{}(@X:S, S) : S fixes the sort: S is the sort in the variable's annotation, so the pattern has the variable's sort, as the matching logic patterns' sorts do under condition 4 for the connectives that have a parameter (kore-implicits.md:5-35; kore-syntax.md:330-331).
+(2) The denotation of \mu as the smallest and \nu as the greatest fixpoint is said in reachability-symbols.md at the alias formulas that use KORE's own notation, and in the matching logic text as the least and greatest fixed point of a monotone function on sets. The two agree where the body is monotone. Both are sentences of the text read, neither is an implementation, so (2) is a ruling of the text column for a monotone body.
+(3) Where the body is not monotone in the variable, no sentence of the text gives a denotation, and the conditions of validity as written do not exclude it. A reading would be an invention; the point is recorded as unstated. The point of (3)(b) is a bridge not stated, recorded the same way, so (2) stands as what the text says of the construct under its name, not as a derivation of KORE's \mu from the matching logic binder.
+(4) What this settles for the catalogue's rows: g-pattern-mu and g-pattern-nu have a ruling on the sort and on the denotation at a monotone body, and an open point at a non-monotone body and at the bridge.'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:199-200 (K 7.1.337)"
+quote = '| "\mu" "{" "}" "(" <set-variable> "," <pattern> ")" | "\nu" "{" "}" "(" <set-variable> "," <pattern> ")"'
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-implicits.md:33-34 (K 7.1.337)"
+quote = '\mu{}(@X:S, S) : S \nu{}(@X:S, S) : S'
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:330-331 (K 7.1.337)"
+quote = "4. In any matching logic pattern, the sort of pattern arguments agrees with the specified argument sort parameter. 5. In any binder (quantifier or fixpoint), the sort of the variable argument agrees with its free occurrences in the pattern argument."
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/reachability-symbols.md:35 (K 7.1.337)"
+quote = "In mML `◇` is defined as a smallest fixpoint (guaranteeing finite paths) by the alias formula"
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/reachability-symbols.md:48 (K 7.1.337)"
+quote = "In mML `◇w ` is defined as a greatest fixpoint by the alias formula"
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:1427-1429 (K 7.1.337)"
+quote = '''It is easy to see that its point-wise extension $e_M : {\cal P}(M) \rightarrow {\cal P}(M)$ is monotone w.r.t. $\subseteq$, so by the Knaster-Tarski theorem it has a fixed point\footnote{'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:1436 (K 7.1.337)"
+quote = '''We want, however, $X$ to be the \emph{least} fixed-point of $e_M$.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:1490-1494 (K 7.1.337)"
+quote = '''An alternative way to define greatest fixed-point is using the least fixed-point construct: \begin{align*} \nu x . e \equiv \neg \mu x . (\neg e[\neg x / x]) \end{align*} where the pattern $\neg e[\neg x / x]$ is called the \emph{dual of pattern $e$ w.r.t. the variable $x$}.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:1416-1418 (K 7.1.337)"
+quote = '''& \textrm{where $e$ is a pattern corresponding to a term} \\ & \textrm{in the original calculus (i.e., constructed with variables,}'''
