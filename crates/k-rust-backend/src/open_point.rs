@@ -341,6 +341,36 @@ impl OpenPoint {
         parameter: "overload-uncovered-arguments",
     };
 
+    /// kk:t197-overload-ctor: whether an application of a constructor production is the
+    /// application of the constructor production it overloads at the arguments it covers, as the
+    /// overload equation states (`overload-equal`), or another element (`distinct`). Work that
+    /// lifts a term to a greater production of its family, or lowers one to a lesser
+    /// constructor, through that equation takes `overload-equal` (`matching`'s overload
+    /// resolution and lowering, [`covered_overload_point`]).
+    pub const OVERLOAD_COVERED_ARGUMENTS: Self = Self {
+        parameter: "overload-covered-arguments",
+    };
+
+    /// kk:t330-ovl-fun-ctor: a constructor production overloading a function production: whether
+    /// the constructor takes the function's value at the arguments the overload covers, its
+    /// constructor sentences holding elsewhere (`overload-equal`), or builds terms of its own
+    /// everywhere (`distinct`). Work that equates the two through the overload equation, or
+    /// separates a subject's application of the constructor by its root, takes `overload-equal`
+    /// ([`covered_overload_point`], `matching`).
+    pub const CONSTRUCTOR_OVERLOADING_FUNCTION: Self = Self {
+        parameter: "constructor-overloading-function",
+    };
+
+    /// kk:t332-ovl-fun-lhs-int, a departure whose default is `rest`: whether a left side's
+    /// application of a constructor production that overloads a function production matches a
+    /// term of another root, which turns on whether some element of an argument sort the text
+    /// leaves unconfined is taken by the constructor to it. No reading gives krust a value
+    /// there: the matcher neither refutes nor matches such a pair and names the point
+    /// ([`separates_overloading_constructor_pattern`]).
+    pub const OVERLOADING_CONSTRUCTOR_IN_LEFT_SIDE: Self = Self {
+        parameter: "overloading-constructor-in-left-side",
+    };
+
     /// The registry's parameter this point names.
     pub fn parameter(self) -> &'static Parameter {
         Parameter::named(self.parameter).expect("an open point names a registry parameter")
@@ -3229,6 +3259,56 @@ pub(crate) fn ruled_overload_family(terms: &[&crate::term::Term]) -> Option<bool
 /// records the reading or names the point); elsewhere the row has no say and nothing is read.
 pub(crate) fn separates_overloaded(left: &crate::term::Term, right: &crate::term::Term) -> bool {
     ruled_overload_family(&[left, right]).is_none_or(separates_overload_family)
+}
+
+/// Whether `symbol` is a production declared `function{}()`, which is no constructor
+/// production of its overload family.
+pub(crate) fn declared_function(symbol: &crate::term::Symbol) -> bool {
+    matches!(
+        symbol.attributes.head_role(),
+        crate::term::HeadRole::Function { declared: true, .. }
+    )
+}
+
+/// The row whose reading the overload equation of `greater` over `lesser` is, at the arguments
+/// `lesser` covers: equating a constructor production's application with a lesser
+/// constructor's is kk:t197-overload-ctor's `overload-equal`
+/// ([`OpenPoint::OVERLOAD_COVERED_ARGUMENTS`]), with a lesser function's value
+/// kk:t330-ovl-fun-ctor's ([`OpenPoint::CONSTRUCTOR_OVERLOADING_FUNCTION`]). A greater
+/// production declared a function has the equation as one of its own equations, which no
+/// constructor sentence opposes: `None`.
+pub(crate) fn covered_overload_point(
+    greater: &crate::term::Symbol,
+    lesser: &crate::term::Symbol,
+) -> Option<OpenPoint> {
+    if declared_function(greater) {
+        None
+    } else if declared_function(lesser) {
+        Some(OpenPoint::CONSTRUCTOR_OVERLOADING_FUNCTION)
+    } else {
+        Some(OpenPoint::OVERLOAD_COVERED_ARGUMENTS)
+    }
+}
+
+/// Whether work may equate terms through overload equations whose rows are `points`
+/// ([`covered_overload_point`]): each row's decided reading is `overload-equal`, which a
+/// default-mode run takes and records; a strict run stops at the first, and work that takes no
+/// reading withholds, leaving the terms neither equated nor apart.
+pub(crate) fn takes_overload_equations(points: &[OpenPoint]) -> bool {
+    points
+        .iter()
+        .all(|&point| answer(point, &[ParameterReading::of(point, OVERLOAD_EQUAL)]) == Answer::Read)
+}
+
+/// Whether a matcher may refute a left side's application of a constructor production that
+/// overloads a function production against a term of another root
+/// ([`OpenPoint::OVERLOADING_CONSTRUCTOR_IN_LEFT_SIDE`]): never. The row's default is `rest`,
+/// no value, so the pair is left undecided and the point named: a run stops there in every mode
+/// and work that takes no reading withholds; an Explore scope that assigns the parameter notes
+/// a gap, krust computing no reading's answer there.
+pub(crate) fn separates_overloading_constructor_pattern() -> bool {
+    let _ = answer_readings(OpenPoint::OVERLOADING_CONSTRUCTOR_IN_LEFT_SIDE, &[None]);
+    false
 }
 
 /// Whether a step takes `readings` at `point` ([`answer`] is [`Answer::Read`]); a rewrite step

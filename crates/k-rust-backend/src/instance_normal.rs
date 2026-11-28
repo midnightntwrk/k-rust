@@ -489,11 +489,15 @@ impl<'a> SyntacticUnifier<'a> {
             | (TermKind::Application { .. }, TermKind::Injection { .. }) => !self
                 .fixed(left)
                 .zip(self.fixed(right))
-                .is_some_and(|(left, right)| separated(compare_roots(left, right))),
+                .is_some_and(|(left, right)| separated(compare_roots(left, right)))
+                || !crate::open_point::separates_overloaded(left.1, right.1),
             // Two different fixed roots have no common instance. This test separates an
             // injection only from an application (the arm above) and a collection from no root:
             // answering "may unify" is always sound here, and equation matching, the scan's
             // second test, compares those pairs with the sort graph and the collection axioms.
+            // Separating an application of a ruled overload family's production from another
+            // root is `overload-equal`'s distinctness at uncovered arguments
+            // (kk:t407-overload-uncovered), asked last, only where the roots alone separate.
             _ => !self
                 .fixed(left)
                 .zip(self.fixed(right))
@@ -501,7 +505,8 @@ impl<'a> SyntacticUnifier<'a> {
                     compared_by_root(left)
                         && compared_by_root(right)
                         && separated(compare_roots(left, right))
-                }),
+                })
+                || !crate::open_point::separates_overloaded(left.1, right.1),
         }
     }
 
