@@ -33,8 +33,9 @@
 #
 # tools/check.py reads this file as TOML alone (PREMCHECK): the reading must be the reading id the
 # entry, the point and the registry row's default compose, and the entry's [default] there (for a
-# policy row, the policy and picks the registry row's and the entry's [default]'s); a row of the
-# wrong form, or one that disagrees, fails the run. A row cites its default for condition (i) of
+# policy row, the policy and picks the registry row's and the entry's [default]'s); at a settled
+# entry whose registry row is a departure, which has no [default], the registry row's alone. A row
+# of the wrong form, or one that disagrees, fails the run. A row cites its default for condition (i) of
 # the coverage rule (check.py, "the readings"); a decided registry row (of a default or a policy)
 # that no row cites is reported, and its default stays uncovered.
 # native/tools/defaults.ts checks, through the napi binding, that every label is the label of a
@@ -432,13 +433,18 @@ point = "below-zero"
 reading = "kk:t494-rfind-out-of-range/below-zero#rest"
 labels = ["KORE-NATIVE.t494-below-zero-rest"]
 
-# find-negative-index has no row yet. Its rule is KORE-NATIVE.t184-find-negative-rest (findDom, and
-# findChar through findCharDom, at I < 0, decided rest: the application stays a residual); its
-# alternatives are the registry row's departing columns, from-start (t184-from-start-taken) and
-# no-value (t184-no-value-taken), both killed by c268-strslice-findchar-neg (fch("ab", "b", -1), the
-# residual). kk:t184-find-negative-index is settled and carries no [default], the registry row
-# deciding it by a departure, and tools/check.py's row check requires the entry's [default]: the row
-# waits until that check admits a settled departure, as open_point_faults does.
+# findDom, and findChar through findCharDom: findString and findChar at I < 0, decided rest (the
+# registry row departs from the settled text's from-start, findString(S, T, I) = findString(S, T, 0)),
+# the application staying a residual. kk:t184-find-negative-index is settled and has no [default]:
+# the registry row carries the decision, its text column citing the entry, so this row's reading is
+# the registry's default alone. Alternatives, the registry row's departing columns: from-start,
+# t184-from-start-taken; no-value, t184-no-value-taken; both killed by c268-strslice-findchar-neg
+# (fch("ab", "b", -1), the residual).
+[[default]]
+entry = "kk:t184-find-negative-index"
+parameter = "find-negative-index"
+reading = "kk:t184-find-negative-index#rest"
+labels = ["KORE-NATIVE.t184-find-negative-rest"]
 
 # OVLSLICE increment 1 (kore.k section 3b, and section 4's two match rules): the overload
 # restriction at covered arguments of a constructor family. Alternatives: distinct,
