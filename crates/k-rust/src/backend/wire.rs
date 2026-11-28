@@ -1272,6 +1272,11 @@ pub struct SearchResponse<K = Value> {
     /// search's end holds under them. Absent when none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub readings: Vec<ReadingOutput>,
+    /// The distinct values among `readings` that krust picks for itself at a row whose choice
+    /// gives `rest` ([`PickOutput`]), each `{row, pick}`; `readings` lists them too. Absent when
+    /// none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub picks: Vec<PickOutput>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -1306,6 +1311,11 @@ pub struct PathSearchResponse<K = Value> {
     /// search's end holds under them. Absent when none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub readings: Vec<ReadingOutput>,
+    /// The distinct values among `readings` that krust picks for itself at a row whose choice
+    /// gives `rest` ([`PickOutput`]), each `{row, pick}`; `readings` lists them too. Absent when
+    /// none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub picks: Vec<PickOutput>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -1361,6 +1371,11 @@ pub struct PatternSearchResponse<K = Value> {
     /// search's end holds under them. Absent when none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub readings: Vec<ReadingOutput>,
+    /// The distinct values among `readings` that krust picks for itself at a row whose choice
+    /// gives `rest` ([`PickOutput`]), each `{row, pick}`; `readings` lists them too. Absent when
+    /// none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub picks: Vec<PickOutput>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -1415,6 +1430,11 @@ pub struct PathPatternSearchResponse<K = Value> {
     /// search's end holds under them. Absent when none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub readings: Vec<ReadingOutput>,
+    /// The distinct values among `readings` that krust picks for itself at a row whose choice
+    /// gives `rest` ([`PickOutput`]), each `{row, pick}`; `readings` lists them too. Absent when
+    /// none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub picks: Vec<PickOutput>,
 }
 
 pub(super) trait WireKore: Sized {
@@ -1975,6 +1995,62 @@ impl From<k_rust_backend::open_point::ParameterReading> for ReadingOutput {
             reading: reading.reading.to_owned(),
         }
     }
+}
+
+/// A value krust picks for itself at a registry row whose choice gives `rest`
+/// (`k_rust_backend::open_point::Parameter::krust_pick`, `unspecified` included): `row` the
+/// row's registry name, `pick` the pick's name. Beside a list of `readings`, which names a pick
+/// as it names any reading, a list of `picks` names those of them krust chose itself, so that a
+/// consumer tells a pick from a decided reading of the same name at another row (`no-value` at
+/// chrchar-surrogate-number, a pick, and at int-pow-negative, a decided reading).
+#[derive(Clone, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct PickOutput {
+    pub row: String,
+    pub pick: String,
+}
+
+/// The distinct picks among `readings`, sorted ([`PickOutput`]), each read as a reading a
+/// default-mode run took ([`k_rust_backend::open_point::is_recorded_krust_pick`]). Every surface
+/// of this crate runs in default or strict mode alone ([`ReadingModeArg`], the command line),
+/// and a strict run takes no pick, so a pick's name at its row is the pick a default run took;
+/// none of an Explore scope reaches them.
+pub fn picks_output(
+    readings: impl IntoIterator<Item = k_rust_backend::open_point::ParameterReading>,
+) -> Vec<PickOutput> {
+    picks_named(
+        readings
+            .into_iter()
+            .map(|reading| (reading.parameter, reading.reading)),
+    )
+}
+
+/// The distinct picks among the wire's `readings` ([`picks_output`]).
+pub fn picks_of_readings(readings: &[ReadingOutput]) -> Vec<PickOutput> {
+    picks_named(
+        readings
+            .iter()
+            .map(|reading| (reading.parameter.as_str(), reading.reading.as_str())),
+    )
+}
+
+fn picks_named<'a>(readings: impl IntoIterator<Item = (&'a str, &'a str)>) -> Vec<PickOutput> {
+    readings
+        .into_iter()
+        .filter(|(row, pick)| {
+            k_rust_backend::open_point::is_recorded_krust_pick(
+                k_rust_backend::open_point::ReadingMode::Default,
+                row,
+                pick,
+            )
+        })
+        .map(|(row, pick)| PickOutput {
+            row: row.to_owned(),
+            pick: pick.to_owned(),
+        })
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .collect()
 }
 
 /// The readings `readings` on the wire, in their order.
@@ -2626,6 +2702,7 @@ fn execution_leaf<K: WireKore, S: WireState<K>>(
     Ok(ExecutionLeaf {
         state: S::of_leaf(leaf.pattern)?,
         diagnostics,
+        picks: picks_of_readings(&readings),
         readings,
         candidates,
         remainder,
@@ -3070,6 +3147,7 @@ pub(super) fn search_response<K: WireKore>(
             .iter()
             .map(short_circuit_reading_output)
             .collect::<Result<_, _>>()?,
+        picks: picks_output(result.readings.iter().copied()),
         readings: readings_output(result.readings),
     })
 }
@@ -3106,6 +3184,7 @@ pub(super) fn path_search_response<K: WireKore>(
             .iter()
             .map(short_circuit_reading_output)
             .collect::<Result<_, _>>()?,
+        picks: picks_output(result.readings.iter().copied()),
         readings: readings_output(result.readings),
     })
 }
@@ -3152,6 +3231,7 @@ pub(super) fn pattern_search_response<K: WireKore>(
             .iter()
             .map(short_circuit_reading_output)
             .collect::<Result<_, _>>()?,
+        picks: picks_output(result.readings.iter().copied()),
         readings: readings_output(result.readings),
     })
 }
@@ -3198,6 +3278,7 @@ pub(super) fn path_pattern_search_response<K: WireKore>(
             .iter()
             .map(short_circuit_reading_output)
             .collect::<Result<_, _>>()?,
+        picks: picks_output(result.readings.iter().copied()),
         readings: readings_output(result.readings),
     })
 }

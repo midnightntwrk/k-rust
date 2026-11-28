@@ -781,6 +781,7 @@ mod tests {
                 state: int(2),
                 diagnostics: Vec::new(),
                 readings: Vec::new(),
+                picks: Vec::new(),
                 candidates: None,
                 remainder: None,
                 depth: 2,

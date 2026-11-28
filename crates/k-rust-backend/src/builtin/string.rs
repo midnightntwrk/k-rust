@@ -434,9 +434,24 @@ fn replace_all(arguments: &[Term]) -> HookResult<BuiltinResult> {
             in_bytes.extend_from_slice(&bytes[from..]);
             byte_spelling(&replaced) != in_bytes
         };
-    above_255(rests, &arguments[0], || {
-        Ok(BuiltinResult::Value(string_term(replaced)))
-    })
+    // Where two occurrences of the needle share a code point, the String the hook gives rests on
+    // string-replace-overlapping-occurrences (kk:t785-replace-overlap, decided `rest`): krust
+    // takes the occurrences from the left without overlap, the row's mutant
+    // `consume-disjoint-matches`, which a default-mode run records. Two occurrences overlap
+    // exactly where the occurrences at every index outnumber those found from the left.
+    let overlapping =
+        occurrences_at_every_index(haystack, needle)? != haystack.matches(needle).count();
+    at_own_pick(
+        crate::open_point::OpenPoint::STRING_REPLACE_OVERLAPPING_OCCURRENCES,
+        CONSUME_DISJOINT_MATCHES,
+        overlapping,
+        &arguments[0],
+        || {
+            above_255(rests, &arguments[0], || {
+                Ok(BuiltinResult::Value(string_term(replaced)))
+            })
+        },
+    )
 }
 
 /// `replaceAll(S, "", R)` under krust's picks ([`empty_needle`]): `R` at each of the `n + 1`
@@ -713,6 +728,10 @@ const OCCURS_AT_LENGTH: &str = "occurs-at-length";
 /// string-code-point-above-255's krust pick (the mutant id of its text, haskell and krust
 /// columns): a String is a sequence of code points, and a hook answers on them.
 const CODE_POINTS: &str = "code-points";
+/// string-replace-overlapping-occurrences' krust pick (the mutant id of its text and haskell
+/// columns): `replaceAll` replaces the occurrences found from the left, each search after the
+/// previous match, so of two occurrences sharing a code point only the first is replaced.
+const CONSUME_DISJOINT_MATCHES: &str = "consume-disjoint-matches";
 
 /// The application at `point`, whose parameter is decided `rest`, beside the parameters of
 /// `also`, whose readings the outcome rests on as well (`at` the argument holding the point). A
@@ -908,14 +927,36 @@ fn above_255(
     at: &Term,
     answer: impl FnOnce() -> HookResult<BuiltinResult>,
 ) -> HookResult<BuiltinResult> {
-    use crate::open_point::{OpenPoint, REST, chosen_or_picked, is_krust_pick};
+    at_own_pick(
+        crate::open_point::OpenPoint::STRING_CODE_POINT_ABOVE_255,
+        CODE_POINTS,
+        rests,
+        at,
+        answer,
+    )
+}
+
+/// A `STRING` hook's `answer`, krust's own value `pick`, where `rests` says whether it rests on
+/// `point`, a row decided `rest` whose senses differ at the instance; as at [`above_255`], which
+/// is this at string-code-point-above-255: where it does not rest nothing is read, and where it
+/// does a default-mode run takes `pick`, records it by that name and gives `answer`, a strict
+/// run stops there, work that must hold in every reading leaves the application unevaluated,
+/// and an Explore run takes its assigned reading.
+fn at_own_pick(
+    point: crate::open_point::OpenPoint,
+    pick: &'static str,
+    rests: bool,
+    at: &Term,
+    answer: impl FnOnce() -> HookResult<BuiltinResult>,
+) -> HookResult<BuiltinResult> {
+    use crate::open_point::{REST, chosen_or_picked, is_krust_pick};
     if !rests {
         return answer();
     }
-    let point = OpenPoint::STRING_CODE_POINT_ABOVE_255;
-    let reading = chosen_or_picked(point, false, CODE_POINTS);
-    // Only krust's pick computes the code-point answer; every caller's `answer` is a value
-    // already computed, so taking it first reads no other point.
+    let reading = chosen_or_picked(point, false, pick);
+    // Only krust's pick computes krust's answer; a caller's `answer` is a value already
+    // computed, or one that reads only points of its own, which a pick taken here records with
+    // it.
     let picked = if is_krust_pick(point, reading) {
         Some(answer()?)
     } else {
@@ -1342,7 +1383,10 @@ mod tests {
 
     /// `countAllOccurrences` and `replaceAll` take the occurrences found from the left, each
     /// search after the previous match; with an empty needle the `domains.md` equations give
-    /// `count = 1 + count`, so neither value is determined, whatever the haystack.
+    /// `count = 1 + count`, so neither value is determined, whatever the haystack. Moved:
+    /// `replaceAll("aaa", "aa", "x")` gave `"xa"` here, outside a run's scope; its two
+    /// occurrences share a code point, so it rests on string-replace-overlapping-occurrences
+    /// and is withheld here ([`replace_all_at_overlapping_occurrences_rests_on_the_row`]).
     #[test]
     fn count_and_replace_all_take_leftmost_disjoint_matches_and_no_empty_needle() {
         let count = |haystack: Term, needle: &str| {
@@ -1375,19 +1419,21 @@ mod tests {
             );
         }
         // Overlapping occurrences: the count is string-count-overlapping-occurrences' point
-        // (every index 2, from the left 1), which work outside a reading scope withholds;
-        // `replaceAll` reads nothing of it.
-        assert!(
-            matches!(
-                count(string_term("aaa"), "aa"),
-                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified { .. })
-            ),
-            "countAllOccurrences(\"aaa\", \"aa\")"
-        );
-        assert_eq!(
-            replace_all(string_term("aaa"), "aa", "x"),
-            BuiltinResult::Value(string_term("xa"))
-        );
+        // (every index 2, from the left 1), and `replaceAll` is
+        // string-replace-overlapping-occurrences' point; work outside a reading scope withholds
+        // both.
+        for (hook, result) in [
+            ("countAllOccurrences", count(string_term("aaa"), "aa")),
+            ("replaceAll", replace_all(string_term("aaa"), "aa", "x")),
+        ] {
+            assert!(
+                matches!(
+                    result,
+                    BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified { .. })
+                ),
+                "{hook}(\"aaa\", \"aa\"): {result:?}"
+            );
+        }
         let symbolic = Term::variable(crate::term::Variable::new(
             "S",
             Sort::builtin(BuiltinSort::String),
@@ -1409,6 +1455,72 @@ mod tests {
             );
         }
         assert_eq!(count(symbolic, "a"), BuiltinResult::NotApplicable);
+    }
+
+    /// `replaceAll(S, N, R)` where two occurrences of `N` in `S` share a code point rests on
+    /// string-replace-overlapping-occurrences (decided `rest`): a default-mode run gives krust's
+    /// disjoint matches and records them as its pick `consume-disjoint-matches`, a strict run
+    /// stops at the row, and work outside a run's scope leaves the application unevaluated;
+    /// `"aaaa"` with `"aa"` is such an instance, its occurrences at 0, 1 and 2 overlapping,
+    /// although its disjoint matches leave nothing over. Where no two occurrences overlap
+    /// (`"abab"` with `"ab"`), nothing is read.
+    #[test]
+    fn replace_all_at_overlapping_occurrences_rests_on_the_row() {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::open_point::{OpenPoint, ParameterReading, ReadingMode};
+        let point = OpenPoint::STRING_REPLACE_OVERLAPPING_OCCURRENCES;
+        let replace_all = |haystack: &str, needle: &str, replacement: &str| {
+            vec![
+                string_term(haystack),
+                string_term(needle),
+                string_term(replacement),
+            ]
+        };
+        for (arguments, expected) in [
+            (replace_all("aaa", "aa", "b"), "ba"),
+            (replace_all("aaaa", "aa", "b"), "bb"),
+            (replace_all("xababay", "aba", ""), "xbay"),
+            (replace_all("🦀🦀🦀", "🦀🦀", "c"), "c🦀"),
+        ] {
+            let evaluation = || super::evaluate("STRING.replaceAll", &arguments, declared(None));
+            assert_eq!(
+                in_mode(ReadingMode::Default, evaluation),
+                Ok((
+                    BuiltinResult::Value(string_term(expected)),
+                    vec![ParameterReading::of(point, CONSUME_DISJOINT_MATCHES)]
+                )),
+                "{arguments:?}: default"
+            );
+            assert_eq!(
+                in_mode(ReadingMode::Strict, evaluation),
+                Err(point),
+                "{arguments:?}: strict"
+            );
+            assert!(
+                matches!(
+                    evaluation(),
+                    Ok(BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                        point: Some(at),
+                        ..
+                    })) if at == point
+                ),
+                "{arguments:?}: withheld outside a run"
+            );
+        }
+        for (arguments, expected) in [
+            (replace_all("abab", "ab", "x"), "xx"),
+            (replace_all("aXa", "a", "b"), "bXb"),
+            (replace_all("aa", "aa", "b"), "b"),
+        ] {
+            let evaluation = || super::evaluate("STRING.replaceAll", &arguments, declared(None));
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                assert_eq!(
+                    in_mode(mode, evaluation),
+                    Ok((BuiltinResult::Value(string_term(expected)), vec![])),
+                    "{arguments:?}: {mode:?}"
+                );
+            }
+        }
     }
 
     /// In a default-mode run, as at [`evaluates_string_operations_by_code_point`].

@@ -3361,8 +3361,10 @@ fn output_with_readings(command: &mut Command) -> (Output, Vec<String>) {
     (output, readings_of_report(&text))
 }
 
-/// The rows of a readings report (`--report-readings`) as `parameter=reading`, checking that
-/// each names its parameter's registry entry.
+/// The rows of a readings report (`--report-readings`) as `parameter=reading`, and as
+/// `parameter=reading (krust pick)` for a row marked `"pick":true`, krust's own pick at a row
+/// whose choice gives `rest`; checking that each names its parameter's registry entry and that
+/// the mark, where present, is `true`.
 fn readings_of_report(text: &str) -> Vec<String> {
     let rows: Vec<serde_json::Value> = serde_json::from_str(text)
         .unwrap_or_else(|error| panic!("the readings report is no JSON array ({error}): {text}"));
@@ -3375,7 +3377,13 @@ fn readings_of_report(text: &str) -> Vec<String> {
                 k_rust_backend::open_point::Parameter::named(parameter).map(|named| named.entry),
                 "{text}"
             );
-            format!("{parameter}={reading}")
+            match row.get("pick") {
+                None => format!("{parameter}={reading}"),
+                Some(serde_json::Value::Bool(true)) => {
+                    format!("{parameter}={reading} (krust pick)")
+                }
+                Some(other) => panic!("a pick mark {other} in {text}"),
+            }
         })
         .collect()
 }
@@ -9010,7 +9018,11 @@ fn reference_hook_string_index_boundaries_follow_domains_md() {
     // 2026-11-28, that krust picks its own value at a `rest` row in default mode); each is
     // recorded by name (the report; no decided reading, so `readings::warns` holds of each).
     assert_eq!(actual, expected, "{stdout}");
-    for reading in ["search-at-length=occurs-at-length", "find-negative-index=from-start"] {
+    // Each is marked a pick in the report (`"pick":true`).
+    for reading in [
+        "search-at-length=occurs-at-length (krust pick)",
+        "find-negative-index=from-start (krust pick)",
+    ] {
         assert!(
             readings.contains(&reading.to_owned()),
             "{reading}: {readings:?}"
@@ -9130,7 +9142,7 @@ fn krun_takes_krusts_pick_no_value_at_chr_of_a_surrogate() {
     );
     assert_eq!(
         readings,
-        ["chrchar-surrogate-number=no-value"],
+        ["chrchar-surrogate-number=no-value (krust pick)"],
         "{stdout}"
     );
 }
@@ -9243,7 +9255,7 @@ endmodule
     assert!(stdout.contains("LblFloat2Int"), "{stdout}");
     assert_eq!(
         readings,
-        ["float-to-int-non-finite=unspecified"],
+        ["float-to-int-non-finite=unspecified (krust pick)"],
         "{stdout}"
     );
     let (strict, strict_readings) = run(&["--strict-readings"]);
@@ -9323,20 +9335,23 @@ endmodule
             readings,
         )
     };
-    // Each pick is reported by name; none is a decided reading.
+    // Each pick is reported by name, marked a pick (`"pick":true`); none is a decided reading.
     for (program, value, picks) in [
         (
             "count",
             r#"inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("3"))"#,
-            &["count-empty-needle=description", "search-at-length=occurs-at-length"][..],
+            &[
+                "count-empty-needle=description (krust pick)",
+                "search-at-length=occurs-at-length (krust pick)",
+            ][..],
         ),
         (
             "replace",
             r#"inj{SortString{}, SortKItem{}}(\dv{SortString{}}("xaxbx"))"#,
             &[
-                "count-empty-needle=description",
-                "replace-empty-needle=description-past-length",
-                "search-at-length=occurs-at-length",
+                "count-empty-needle=description (krust pick)",
+                "replace-empty-needle=description-past-length (krust pick)",
+                "search-at-length=occurs-at-length (krust pick)",
             ][..],
         ),
     ] {
@@ -10959,6 +10974,12 @@ fn folded_and_evaluated_applications_agree() {
 /// - string-count-overlapping-occurrences (decided `rest`), where counting at every index and
 ///   counting disjoint matches left to right differ: `countAllOccurrences("aaaa", "aa")`, 3 or 2;
 ///   a run takes krust's pick left-to-right, 2.
+/// - string-replace-overlapping-occurrences (decided `rest`), where two occurrences of the needle
+///   share a character: `replaceAll("aaa", "aa", "")`; a run takes the text's sense,
+///   consume-disjoint-matches, `"a"`.
+///
+/// The readings at the three rows decided `rest` are krust's picks, so the report marks them
+/// `(krust pick)`.
 const FOLD_LEAVES: &[(&str, &[&str], &str, &str)] = &[
     (
         "FLOAT.mul",
@@ -10981,20 +11002,26 @@ const FOLD_LEAVES: &[(&str, &[&str], &str, &str)] = &[
     (
         "STRING.chr",
         &["955"],
-        "string-code-point-above-255=code-points",
+        "string-code-point-above-255=code-points (krust pick)",
         r#"\dv{SortString{}}("λ")"#,
     ),
     (
         "STRING.ord",
         &[r#""\U0001f980""#],
-        "string-code-point-above-255=code-points",
+        "string-code-point-above-255=code-points (krust pick)",
         r#"\dv{SortInt{}}("129408")"#,
     ),
     (
         "STRING.countAllOccurrences",
         &[r#""aaaa""#, r#""aa""#],
-        "string-count-overlapping-occurrences=left-to-right",
+        "string-count-overlapping-occurrences=left-to-right (krust pick)",
         r#"\dv{SortInt{}}("2")"#,
+    ),
+    (
+        "STRING.replaceAll",
+        &[r#""aaa""#, r#""aa""#, r#""""#],
+        "string-replace-overlapping-occurrences=consume-disjoint-matches (krust pick)",
+        r#"\dv{SortString{}}("a")"#,
     ),
 ];
 
@@ -16352,8 +16379,9 @@ endmodule
         ("bytes-negative-start", "no-value"),
         ("substr-empty-range-inside", "empty-range"),
         ("rfind-direction", "at-or-before"),
-        ("find-negative-index", "from-start"),
-        ("rfind-below-zero", "bound-at-or-before"),
+        // krust's two picks, which the report marks as such.
+        ("find-negative-index", "from-start (krust pick)"),
+        ("rfind-below-zero", "bound-at-or-before (krust pick)"),
     ] {
         assert!(
             readings.contains(&format!("{parameter}={reading}")),

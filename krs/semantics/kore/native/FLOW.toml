@@ -316,6 +316,21 @@ cites = "kk:t477-bytes2hex-letter-case"
 ticket = "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-BYTES2HEX"
 reason = "the ruling gives Bytes2Hex each byte in order as two hexadecimal digits, the more significant first, so bh(i2b(2, 4660, BE)) is \"1234\" and the end is c(\"1234\"); kore.k answers the host ticket of BYTES.bytes2hex, which its host krust does not evaluate"
 
+# An unnamed value whose data the text bounds (KDWEAKER; k-rust-a8's ruling of 2026-11-29): where
+# the text settles a value through which data an unnamed value can be, the control states the text's
+# end, and kore.k's unnamed application there is a waiver under KK-UNNAMED-DATA (TICKETS.toml), never
+# the decided end. c980: (--Float NaN) ==K 1.0. neg-nan, decided, makes --Float NaN a NaN of binary64,
+# and isNaN parts every NaN from the number 1, so ==K is false; kore.k's matcher leaves the unnamed NaN
+# against the \dv undecided and rule t296-keq-unnamed writes the application. `reaches` is kore.k's
+# answer by krust krun of main's kompiled kore.k at 5c7f85ba78 (2026-11-29), read with answer.ts.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c980-kdweaker-keq-neg-nan-number/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbleqk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"kseq\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblneg\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"NaN\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"dotk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"kseq\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1.0p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"dotk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }] }
+cites = "kk:t143-float-special-operands"
+ticket = "KK-UNNAMED-DATA"
+reason = "neg-nan, decided neg-nan, makes --Float NaN a NaN of binary64, which NaN not said; isNaN, a total function, is true at every NaN and false at 1.0, a number (t90 (2)), so the two are two elements and ==K is false under every choice nan-sign-after-negation's rest leaves: the end is c(false); kore.k answers the unnamed application of ==K (rule t296-keq-unnamed), not reading which data the unnamed NaN can be"
+
 # The reference leg (README.md, "The reference leg"): kore.k kompiled by reference K on the Haskell
 # backend (reference-k.pin), run by reference krun on each program's four inputs, its answer cell
 # read back through the k-rust binding. Its identity is the adapter, the pin and kore.k's two files,
@@ -336,12 +351,20 @@ identity = { files = ["adapters/reference-k-kore-k.mts", "reference-k.pin", "kor
 answers = "answers/"
 views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
 
-# L2, reference K run directly (adapters/reference-k-direct.mts): a case's kompiled definition.kore
-# run by the pinned Haskell backend from the reference's own initialization of PGM, no kore.k in
-# between, its finals written as kore.k's answer cell (adapters/finals-answer.mts). Its identity is
-# the two adapter files, the pin, and kore-syntax.k, whose grammar reads each final at KorePattern
-# (through KORE_K_KRUST_DEFINITION), so the answer's text is a function of it; kore.k's own
-# sentences do not enter the answer. time_ms is 300000: a reference run of a kompiled case takes
+# L2, reference K run directly (adapters/reference-k-direct.mts): a program's KORE text (a case's
+# kompiled definition.kore, or a native text) run by the pinned Haskell backend, no kore.k in
+# between, its finals written as kore.k's answer cell (adapters/finals-answer.mts). The server is
+# the plain kore-rpc (not the booster, whose loader requires every symbol to be declared a
+# constructor or a function), and the start is that server's simplify of PGM. DEF reaches the
+# server and kore-exec after two rewrites of its form that keep its meaning (a8, 2026-11-29): each
+# rewrite side φ written \and{S}(\top{S}(), φ), and hasDomainValues{}() on each sort declaration
+# that carries hook{}(..), never on a hookless sort; a final's `metrics` counts them. The binding
+# (KORE_K_BINDING) makes both rewrites and reads every term. Its identity is the two adapter files,
+# the pin, kore-syntax.k, whose grammar reads each final at KorePattern (through
+# KORE_K_KRUST_DEFINITION), so the answer's text is a function of it, and `env` KORE_K_BINDING,
+# whose file kink digests (as krust-direct's row does), so a rebuilt binding is another build of the
+# leg and its answers are asked again; kore.k's own sentences do not enter the answer. time_ms is
+# 300000: a reference run of a kompiled case takes
 # minutes. It is given the inputs as every implementation here is: DEF is the text the
 # case document's `$file` names (tools/expect.ts), which the adapter writes to its own temporary
 # directory. Its pair claim with reference-k-kore-k is the [[check]] l2-agrees-with-l1 below.
@@ -351,23 +374,27 @@ command = ["bun", "adapters/reference-k-direct.mts"]
 given = "inputs"
 time_ms = 300000
 memory_mb = 16384
-identity = { files = ["adapters/reference-k-direct.mts", "adapters/finals-answer.mts", "reference-k.pin", "kore-syntax.k"] }
+identity = { files = ["adapters/reference-k-direct.mts", "adapters/finals-answer.mts", "reference-k.pin", "kore-syntax.k"], env = ["KORE_K_BINDING"] }
 answers = "answers-l2/"
 views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
 
 # L3, krust run directly (adapters/krust-direct.mts): a case's own KORE text read, checked and run
-# by krust's KORE parser and backend through the binding (KORE_K_BINDING), no kore.k in between, its
+# by krust's KORE parser and backend through the binding (KRUST_DIRECT_BINDING), no kore.k in between, its
 # finals written as kore.k's answer cell (adapters/finals-answer.mts, through
 # KORE_K_KRUST_DEFINITION) and krust's refusals answered by k-rust's refusal-reason table. It runs in
 # krust's default reading mode, the command's first argument (kink's manifest has no key for a mode):
 # gates compare decided answers, so at a decided open point (two priority attributes on one rule,
 # owise beside a priority) the run takes the registry's default or policy and lists the readings it
 # took in the answer's `readings`, which no comparison reads; at an undecided one it stops, and the
-# adapter answers krust's open-set ticket. Its identity names krust's build by the binding's own
-# bytes (k-rust-a8's ruling, 2026-11-28): `env` names KORE_K_BINDING, and kink digests the file it
+# adapter answers krust's open-set ticket. At a row whose choice gives `rest` it takes a value of
+# krust's own, which the answer states in `picks` (left out where there is none), which no
+# comparison reads either. Its identity names krust's build by the binding's own
+# bytes (k-rust-a8's ruling, 2026-11-28): `env` names KRUST_DIRECT_BINDING, and kink digests the file it
 # points to (an absolute path; unset, empty, relative or unreadable refuses the command at reason
 # `identity`), so a rebuilt binding is another build and its answers are asked again; the lock
-# records the variable's name, never the path. krust-direct.pin describes that build (its features
+# records the variable's name, never the path. The variable is this leg's own, apart from the
+# KORE_K_BINDING that reference-k-direct's identity names, so that a binding rebuilt for one leg
+# re-keys that leg's answers alone. krust-direct.pin describes that build (its features
 # and its Z3) for a reader and keeps no digest. With the two adapter files and kore-syntax.k, whose
 # grammar reads each final at KorePattern (as L2's identity has it).
 # No committed answers: krust answers a case in about a second (measured 2026-11-28). time_ms
@@ -392,7 +419,7 @@ name = "krust-direct"
 command = ["bash", "adapters/krust-direct-capped.sh", "default", "100"]
 memory_mb = 8192
 given = "inputs"
-identity = { files = ["adapters/krust-direct-capped.sh", "adapters/krust-direct.mts", "adapters/finals-answer.mts", "krust-direct.pin", "kore-syntax.k"], env = ["KORE_K_BINDING"] }
+identity = { files = ["adapters/krust-direct-capped.sh", "adapters/krust-direct.mts", "adapters/finals-answer.mts", "krust-direct.pin", "kore-syntax.k"], env = ["KRUST_DIRECT_BINDING"] }
 views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
 
 # KCore reports acceptance under its own reading IDs. Run the configured oracle

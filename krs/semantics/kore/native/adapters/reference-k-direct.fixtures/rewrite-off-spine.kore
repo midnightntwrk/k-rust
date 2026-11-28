@@ -1,0 +1,9 @@
+[]
+module REWRITE-OFF-SPINE
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} [constructor{}()]
+  symbol Lblb{}() : SortS{} [constructor{}()]
+  // a \rewrites under \not, off the axiom's spine (neither its pattern, an \implies's right operand
+  // nor an operand of an \and there): step 0 has no side to write, so the binding refuses the axiom
+  axiom{} \not{SortS{}} (\rewrites{SortS{}} (Lbla{}(), Lblb{}())) []
+endmodule []

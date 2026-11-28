@@ -210,6 +210,16 @@ impl OpenPoint {
         parameter: "string-count-overlapping-occurrences",
     };
 
+    /// kk:t785-replace-overlap: `replaceAll(S, N, R)` at a nonempty `N` two of whose occurrences
+    /// in `S` share a code point, where taking the occurrences from the left without overlap and
+    /// sizing the result from every occurrence give different Strings (`builtin::string`'s
+    /// `replace_all`). A departure decided `rest`: a default-mode run takes krust's own value,
+    /// the disjoint matches (the mutant `consume-disjoint-matches`), and records it; a strict run
+    /// stops there, and work that must hold in every reading withholds.
+    pub const STRING_REPLACE_OVERLAPPING_OCCURRENCES: Self = Self {
+        parameter: "string-replace-overlapping-occurrences",
+    };
+
     /// kk:t469-rangemap-element-choice-writings (5): whether contiguous ranges of one value,
     /// written apart, are one range, as `size` and `find_range` observe (`builtin::rangemap`).
     pub const RANGEMAP_CONTIGUOUS_SPLIT_WRITING: Self = Self {
@@ -598,6 +608,15 @@ impl OpenPoint {
     /// ([`separates_overloading_constructor_pattern`]).
     pub const OVERLOADING_CONSTRUCTOR_IN_LEFT_SIDE: Self = Self {
         parameter: "overloading-constructor-in-left-side",
+    };
+
+    /// kk:t790-hook-constant-recognition, decided `rest`: which mark of a symbol declaration, its
+    /// name or its `symbol'Kywd'` attribute, makes it one of `BYTES`' constants `LE`, `BE`,
+    /// `Signed` and `Unsigned` at `BYTES.bytes2int` and `BYTES.int2bytes`. The marks part only in
+    /// a written text. No site records the point yet: `builtin::bytes` recognises the constants
+    /// by name alone (`by-id`), silently (ticket krust-hook-constant-recognition).
+    pub const HOOK_CONSTANT_RECOGNITION: Self = Self {
+        parameter: "hook-constant-recognition",
     };
 
     /// The registry's parameter this point names.
@@ -1194,6 +1213,20 @@ pub(crate) fn chosen_or_picked(
 /// than a reading the registry's choice gives.
 pub(crate) fn is_krust_pick(point: OpenPoint, reading: Option<&'static str>) -> bool {
     reading.is_some_and(|reading| point.parameter().krust_pick(reading))
+}
+
+/// Whether `reading` of the row named `parameter`, recorded by work whose reading scope was in
+/// `mode`, is krust's own pick ([`Parameter::krust_pick`]) rather than a reading the registry's
+/// choice gives: what a readings report marks as a pick, by the row's name and the pick's. A row
+/// the registry does not name has no pick.
+///
+/// Only a default-mode scope takes a pick ([`chosen_or_picked`]), so [`is_krust_pick`] at the
+/// point reduces to [`Parameter::krust_pick`] of the recorded pair: at a row whose choice gives
+/// `rest`, a name the choice does not admit, so a decided reading of the same name at another row
+/// (`no-value` at int-pow-negative) is never one. A strict scope records no pick.
+pub fn is_recorded_krust_pick(mode: ReadingMode, parameter: &str, reading: &str) -> bool {
+    mode == ReadingMode::Default
+        && Parameter::named(parameter).is_some_and(|parameter| parameter.krust_pick(reading))
 }
 
 /// The reading a step at `point` reads where the instance's case names `pick` under a `per-case`
@@ -2980,6 +3013,110 @@ pub const PARAMETERS: &[Parameter] = &[
         },
         choice: Choice::Default("rest"),
     },
+    Parameter {
+        name: "string-replace-large-count",
+        entry: "kk:t534-replace-ordinary",
+        point: None,
+        // The entry is settled and has no reading: the row departs from its answer to `rest`,
+        // the decision's reserved outcome.
+        readings: &[],
+        kind: RowKind::Departure {
+            columns: &[
+                Column {
+                    source: "text",
+                    outcome: "\"b\" at replace(\"a\",\"a\",\"b\",2^64)",
+                    relation: Some("departs"),
+                    evidence: Some("krs/semantics/kore/texts/t534-replace-ordinary/entry.toml:15"),
+                    mutant: Some("replace-through-last-match"),
+                },
+                Column {
+                    source: "llvm",
+                    outcome: "no value at count 2^64, error in gs [measured]",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe17-cases.llvm.err:5",
+                    ),
+                    mutant: Some("reject-large-count"),
+                },
+                Column {
+                    source: "haskell",
+                    outcome: "\"b\" at count 2^64 [measured]",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe17-cases.haskell.out:8",
+                    ),
+                    mutant: Some("replace-through-last-match"),
+                },
+                Column::unmeasured("kompile"),
+                Column::unmeasured("krust"),
+            ],
+        },
+        choice: Choice::Default("rest"),
+    },
+    Parameter {
+        name: "hookless-token-sort-inhabitants",
+        entry: "kk:t766-token-sort-only-tokens",
+        point: None,
+        readings: &["inhabited-includes-dvs", "only-dvs"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("inhabited-includes-dvs"),
+    },
+    Parameter {
+        name: "io-result-sort-membership",
+        entry: "kk:t770-io-result-error-sorts",
+        point: None,
+        readings: &["inclusive", "exhaustive"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("inclusive"),
+    },
+    Parameter {
+        name: "string-replace-overlapping-occurrences",
+        entry: "kk:t785-replace-overlap",
+        point: None,
+        // The entry is settled and has no reading: the row departs from its answer to `rest`,
+        // the decision's reserved outcome.
+        readings: &[],
+        kind: RowKind::Departure {
+            columns: &[
+                Column {
+                    source: "text",
+                    outcome: "\"ba\" at replaceAll(\"aaa\",\"aa\",\"b\") and replace(\"aaa\",\"aa\",\"b\",2)",
+                    relation: Some("departs"),
+                    evidence: Some("krs/semantics/kore/texts/t785-replace-overlap/entry.toml:15"),
+                    mutant: Some("consume-disjoint-matches"),
+                },
+                Column {
+                    source: "llvm",
+                    outcome: "\"b\" at both calls [measured]",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe17-cases.llvm.out:5",
+                    ),
+                    mutant: Some("size-from-overlapping-matches"),
+                },
+                Column {
+                    source: "haskell",
+                    outcome: "\"ba\" at both calls [measured]",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe17-cases.haskell.out:5",
+                    ),
+                    mutant: Some("consume-disjoint-matches"),
+                },
+                Column::unmeasured("kompile"),
+                Column::unmeasured("krust"),
+            ],
+        },
+        choice: Choice::Default("rest"),
+    },
+    Parameter {
+        name: "hook-constant-recognition",
+        entry: "kk:t790-hook-constant-recognition",
+        point: None,
+        readings: &["by-kywd", "by-id", "rest"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("rest"),
+    },
 ];
 
 /// How a run reads the parameters it meets (module documentation).
@@ -4670,5 +4807,46 @@ mod tests {
         assert!(!decided.krust_pick("at-or-after"));
         let policy = Parameter::named("replace-empty-needle").expect("a registry row");
         assert!(!policy.krust_pick(DESCRIPTION));
+    }
+
+    /// A readings report marks a recorded reading as a pick exactly where a default-mode scope
+    /// took krust's own value: a pick's name at its row, never a decided reading of the same
+    /// name at another row, `rest`, a load reading, or anything a strict scope recorded.
+    #[test]
+    fn a_recorded_reading_is_a_pick_only_where_a_default_scope_took_krusts_value() {
+        let reading = |parameter, reading| ParameterReading { parameter, reading };
+        let default = ReadingMode::Default;
+        for pick in [
+            reading("find-negative-index", "from-start"),
+            reading("chrchar-surrogate-number", NO_VALUE),
+            reading("chrchar-surrogate-number", UNSPECIFIED),
+            reading("float-to-int-non-finite", UNSPECIFIED),
+            reading("replaceat-empty-off-range", "letter"),
+        ] {
+            let ParameterReading { parameter, reading } = pick;
+            assert!(is_recorded_krust_pick(default, parameter, reading), "{pick:?}");
+            assert!(
+                !is_recorded_krust_pick(ReadingMode::Strict, parameter, reading),
+                "{pick:?}"
+            );
+        }
+        for decided in [
+            reading("int-pow-negative", NO_VALUE),
+            reading("replaceat-empty-off-range", REST),
+            reading("chrchar-surrogate-number", REST),
+            reading("mint-literal-out-of-range", "residue"),
+            TOTAL_ALONE_STATES_NOTHING,
+            INJECTIVE_ALONE_ATTRIBUTE_ONLY,
+            reading(
+                OpenPoint::ANYWHERE_PRODUCTION_VALUE.parameter,
+                IS_VALUE,
+            ),
+            reading("no-such-row", NO_VALUE),
+        ] {
+            assert!(
+                !is_recorded_krust_pick(default, decided.parameter, decided.reading),
+                "{decided:?}"
+            );
+        }
     }
 }

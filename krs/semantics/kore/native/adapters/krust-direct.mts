@@ -46,6 +46,16 @@
 // decided readings it took. `unavailable`, where nothing ran, states `[]`. A record from the
 // binding without the list is refused (exit 1).
 //
+// Picks (kink-flow README, "The protocol": an answer's optional `picks`): at a registry row whose
+// choice gives `rest` the definition names no value, so a default run that steps there takes a
+// value of krust's own; krust's record lists each such pick as `{row, pick}` (the registry row and
+// the name of the reading taken; k_rust::direct_answer::picks), distinct, beside `readings`. The
+// answer states them as `picks`, each entry `{row, pick}` and nothing else, in the record's order,
+// and leaves the member out where the record lists none, which the protocol reads as `[]`: an
+// answer whose run picked nothing keeps the form it had before the member existed. A record
+// without `picks`, or with an entry that is not such a pair of nonblank strings or repeats one, is
+// refused (exit 1): a binding that does not report picks would make an answer that hides them.
+//
 // A request of another protocol, /5 among them, is refused as reference-k-kore-k.mts refuses one:
 // exit 2, naming the protocol, with no answer. A /5 answer has no `readings`, so none is given.
 //
@@ -54,12 +64,15 @@
 // request exits 2. A final of krust's that does not read against MODULE (the binding's
 // patternViolation) is such a defect: exit 1, naming the final's index and its violation.
 //
-// Not set up on this host, answered {"end": "unavailable"}: KORE_K_BINDING (the binding's
+// Not set up on this host, answered {"end": "unavailable"}: KRUST_DIRECT_BINDING (the binding's
 // k-rust.linux-x64-gnu.node) or KORE_K_KRUST_DEFINITION (`krust kcompile kore.k --main-module
 // KORE-NATIVE --syntax-module KORE-NATIVE-SYNTAX -o DIR`) unset or unreadable, or a binding without
 // krustDirectAnswerNative. The binding's build is not checked here: the FLOW.toml row's identity
-// names KORE_K_BINDING in `env`, so kink digests the file it names before the leg runs and keys
-// the leg's answers by those bytes (krust-direct.pin only describes the build).
+// names KRUST_DIRECT_BINDING in `env`, so kink digests the file it names before the leg runs and
+// keys the leg's answers by those bytes (krust-direct.pin only describes the build). The variable
+// is this leg's own, not the KORE_K_BINDING the other legs read (reference-k-direct among them):
+// each leg's identity digests the file its variable names, so a binding rebuilt for one leg asks
+// that leg's answers again and leaves the other legs' answers as they are.
 //
 // No KORE or K is read, composed or compared here as text: the binding reads, builds and prints
 // every term, and the adapter routes its answers.
@@ -96,7 +109,8 @@ interface Binding extends FinalsBinding {
 
 // k_rust::direct_answer::RecordDocument.
 type Reason = { value: string; kast: string; text: string };
-type Answer = { readings: string[] } & (
+type Pick = { row: string; pick: string };
+type Answer = { readings: string[]; picks?: Pick[] } & (
   | { answer: "finals"; finals: string[] }
   | { answer: "refused" | "unsupported"; reason: Reason; cause: string }
   | { answer: "exhausted"; cause: string }
@@ -131,9 +145,9 @@ function readRequest(stdin: string): Map<string, string> {
 }
 
 function setup(): { binding: Binding; krust: string } {
-  const bindingPath = process.env.KORE_K_BINDING;
+  const bindingPath = process.env.KRUST_DIRECT_BINDING;
   const krust = process.env.KORE_K_KRUST_DEFINITION;
-  if (!bindingPath || !fs.existsSync(bindingPath)) throw new Unavailable("KORE_K_BINDING does not name the binding's .node file");
+  if (!bindingPath || !fs.existsSync(bindingPath)) throw new Unavailable("KRUST_DIRECT_BINDING does not name the binding's .node file");
   if (!krust || !fs.existsSync(path.join(krust, "definition.kore"))) {
     throw new Unavailable("KORE_K_KRUST_DEFINITION does not name a krust kcompile directory of kore.k");
   }
@@ -176,6 +190,20 @@ function respond(mode: Mode, depth: number, stdin: string): unknown {
     fail(1, "krust's record states no readings list");
   }
   const readings = answer.readings;
+  if (!Array.isArray(answer.picks)) fail(1, "krust's record states no picks list");
+  const seen = new Set<string>();
+  const picks = answer.picks.map((entry, index) => {
+    const { row, pick } = (entry ?? {}) as Partial<Pick>;
+    if (typeof row !== "string" || row.trim() === "" || typeof pick !== "string" || pick.trim() === "") {
+      fail(1, `krust's record's picks[${index}] is no {row, pick} of nonblank strings`);
+    }
+    const key = JSON.stringify([row, pick]);
+    if (seen.has(key)) fail(1, `krust's record lists the pick ${pick} at ${row} twice`);
+    seen.add(key);
+    return { row, pick };
+  });
+  // The members every answer ends with: `readings`, and `picks` where the run picked any.
+  const rests = picks.length > 0 ? { readings, picks } : { readings };
   if ((answer.answer === "refused" || answer.answer === "unsupported") && typeof answer.reason?.text !== "string") {
     fail(1, `krust's ${answer.answer} record names no reason`);
   }
@@ -204,14 +232,14 @@ function respond(mode: Mode, depth: number, stdin: string): unknown {
       } catch (e) {
         fail(1, e instanceof Error ? e.message : String(e));
       }
-      return { end: "final", cells: { answer: done.text }, readings };
+      return { end: "final", cells: { answer: done.text }, ...rests };
     }
     case "refused":
-      return { end: "rejected", message: answer.cause, refused: { end: "answerRefused", reason: answer.reason.text }, readings };
+      return { end: "rejected", message: answer.cause, refused: { end: "answerRefused", reason: answer.reason.text }, ...rests };
     case "unsupported":
-      return { end: "rejected", message: answer.cause, refused: { end: "answerUnsupported", reason: answer.reason.text }, readings };
+      return { end: "rejected", message: answer.cause, refused: { end: "answerUnsupported", reason: answer.reason.text }, ...rests };
     case "exhausted":
-      return { end: "exhausted", reason: answer.cause, readings };
+      return { end: "exhausted", reason: answer.cause, ...rests };
   }
 }
 
