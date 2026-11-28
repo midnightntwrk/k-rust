@@ -1,0 +1,65 @@
+id = "t535-float-pow-exact"
+kind = "text"
+family = "float"
+subject = '''^Float (FLOAT.pow, function and not total): which operand is the base, and what K's text states of the value where the real power of the operands, the left one the base, is the value of a datum of their format, here 2.0 ^Float 2.0, 3.0 ^Float 3.0, 2.0 ^Float 4.0, 4.0 ^Float 2.0, 2.0 ^Float 3.0 and 3.0 ^Float 2.0.'''
+rests_on = ["kk:t140-float-ieee-references", "kk:t247-float-round-integral", "kk:t522-float-root", "kk:t203-int-powmod"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1563 (K 7.1.337)", quote = 'Float "^Float" Float        [function, left, hook(FLOAT.pow)]' }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["FLOAT.pow"]
+statement = '''For floats F and G of one format whose values are f > 0 and g > 0, F ^Float G is the exponentiation with the left operand as the base: where the real power f^g is the value of a datum D of that format, F ^Float G = D. 2.0 ^Float 2.0 is 4.0, 3.0 ^Float 3.0 is 27.0, 2.0 ^Float 4.0 and 4.0 ^Float 2.0 are 16.0, 2.0 ^Float 3.0 is 8.0 and 3.0 ^Float 2.0 is 9.0.'''
+points = [
+  { at = "2.0 ^Float 2.0, 3.0 ^Float 3.0", value = "4.0, 27.0" },
+  { at = "2.0 ^Float 4.0, 4.0 ^Float 2.0", value = "16.0, 16.0" },
+  { at = "2.0 ^Float 3.0, 3.0 ^Float 2.0", value = "8.0, 9.0" },
+]
+reason = '''
+A bare line number is a line of domains.md.
+(1) The sentence. "Compute the exponentation `^Float` of two floats." (1555). The declaration carries the hook FLOAT.pow, function and not total, left associative, two Float arguments and a Float result, and no smt-hook (1563): at most one value at each argument (user_manual.md:540-544), and no sentence asks for one at every argument. An operation's value is stated by its own sentence (kk:t140-float-ieee-references (7)); this sentence is the one for ^Float.
+(2) Which operand is the base. The sentence names the operation by its sign, "the exponentation `^Float`", and the declaration writes it between its operands, X ^Float Y (1563). It does not name the base in words; the sign does, as K's text writes it. Where the text writes exponentiation with that sign it puts the base on the left: the natural exponential is "e^x" (1589), e the base. The item of INT of the same form, "Compute the exponentiation `^Int` of two integers" (1228), is used so in the next item, "`A ^%Int B C` is equal in value to `(A ^Int B) %Int C`" (1229-1231), the exponentiation of A modulo C, which kk:t203-int-powmod reads as the remainder of A to the power B. In words, the literal sentence's "multiplied by 10 to the power of the exponent" (1479-1480) names the base first too. No sentence of the text carries the sense with the right operand as the base. So the sentence carries one sense: X ^Float Y is the value of X to the power of the value of Y. This is a sense of its sign, not a silence: a silence there would leave unstated the order of ^Int, of which kk:t203-int-powmod states values.
+(3) The value. The power of a positive real number f to a positive real exponent g is one real number, f^g. Where F and G name f and g, the sentence's exponentiation is that power. Where it is the value of a datum D of the operands' format, the sentence names D, and F ^Float G is D, as kk:t522-float-root (3) reads rootFloat, and by the same reading of the result as the datum of the operands' format (kk:t247-float-round-integral (4)): a nonzero real value is the value of at most one datum of a format, and the sentence names no rounding (kk:t140-float-ieee-references (3)). The points, each in binary64: 2.0 ^Float 2.0 is 2^2 = 4, the datum 4.0; 3.0 ^Float 3.0 is 3^3 = 27, 27.0; 2.0 ^Float 4.0 is 2^4 = 16 and 4.0 ^Float 2.0 is 4^2 = 16, 16.0; 2.0 ^Float 3.0 is 2^3 = 8, 8.0; and 3.0 ^Float 2.0 is 3^2 = 9, 9.0. Each is an integer of small magnitude, the value of a datum of binary64.
+(4) The step most open to reversal is (2): that the sign carries the order. If the sign were held to name no operand as the base, the text would state a value only where f^g = g^f (the first four points), 2.0 ^Float 3.0 and 3.0 ^Float 2.0 would be stated by no sentence, and the same would follow for ^Int at 1228, whose values kk:t203-int-powmod states with A the base. Next is (3)'s datum of the operands' format, as kk:t522-float-root reads it.
+(5) Not ruled here: a negative or zero base or exponent, an infinite or NaN operand, operands of two formats, a power that is the value of no datum of the format (2.0 ^Float 0.5, whose value is irrational, or a power beyond the format's range), and nothing of rounding (kk:t140-float-ieee-references (3)). A KORE text: the entry has no [ruling.kore].
+(6) Coverage. Read: domains.md 1461-1676 (FLOAT whole) and 1225-1246 (INT arithmetic's list).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1555 (K 7.1.337)"
+quote = "* Compute the exponentation `^Float` of two floats."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1563 (K 7.1.337)"
+quote = '> Float "^Float" Float        [function, left, hook(FLOAT.pow)]'
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1589 (K 7.1.337)"
+quote = "* Compute the natural exponential `expFloat` of a float (i.e. e^x)."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1228-1231 (K 7.1.337)"
+quote = '''* Compute the exponentiation `^Int` of two integers.
+* Compute the exponentiation of two integers modulo another integer (`^%Int`).
+  `A ^%Int B C` is equal in value to `(A ^Int B) %Int C`, but has a better
+  asymptotic complexity.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1478-1482 (K 7.1.337)"
+quote = '''The value of a floating-point literal is computed as follows: First the
+mantissa is read as a rational number. Then it is multiplied by 10 to the
+power of the exponent, which is interpreted as an integer, and defaults to
+zero if it is not present. Finally, it is rounded to the nearest possible
+value in a floating-point type represented like an IEEE754 floating-point type,'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."

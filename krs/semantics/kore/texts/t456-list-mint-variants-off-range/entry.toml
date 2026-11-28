@@ -10,6 +10,7 @@ kompile = "not-run"
 
 [ruling]
 status = "unsettled"
+hook = ["LIST.getMInt", "LIST.updateMInt", "LIST.sizeMInt"]
 reason = '''
 What is stated, under every reading. A bare line number is a line of domains.md; "manual" is user_manual.md.
 (1) MInt's values. MInt{W} is the sort of machine integers of W bits in 2's complement (2872-2873, 2878-2882, 2886-2888). An MInt has no sign: an operator reads its value as a signed or as an unsigned integer (2911-2915), so a machine integer of W bits has one unsigned value in 0 to 2^W - 1 and one signed value in -2^(W-1) to 2^(W-1) - 1, the two equal where its top bit is 0. The points here are stated at machine integers. 0p64, 1p8 and 2p64 are literals whose integer v has 0 <= v < 2^(N-1), each one machine integer of its width (2878-2882, 2890-2891), as kk:t427-mint-literal-width (2) finds under every reading of its point; a machine integer whose top bit is 1 is written m8(k) or m64(k) by its unsigned value, since kk:t427-mint-literal-width (9) leaves the literals with 2^(N-1) <= v < 2^N, such as 255p8, unruled. Whether MInt{W} has an element that is no machine integer is not ruled there (its (1)); at such an element, if any, nothing is stated here. Which width a sort of a KORE text writes is kk:t454-sort-parametric-hook-signature (4)'s, unruled; this entry is of K's text.

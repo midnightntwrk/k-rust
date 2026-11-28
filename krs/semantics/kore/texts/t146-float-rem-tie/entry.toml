@@ -10,6 +10,7 @@ kompile = "not-run"
 
 [ruling]
 status = "unsettled"
+hook = ["FLOAT.rem"]
 reason = '''
 What is stated. The remainder is computed based on rounding the quotient of the two floats to the nearest integer (domains.md:1556-1558): x - y * n with n the integer nearest to x / y. 5.0 / 2.0 is 2.5, and the integers 2 and 3 are equally near it.
 The sentence names no tie rule. The attribute's roundNearestTiesToEven (1567) is a mode of the operation, as on the four rows beside it (1565-1570), where it is the rounding of the operation's result to the format; its words do not say that it rounds the quotient to an integer.
