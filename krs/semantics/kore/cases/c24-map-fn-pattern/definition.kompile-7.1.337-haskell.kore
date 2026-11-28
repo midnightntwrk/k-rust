@@ -1396,9 +1396,9 @@ module CASE
       Val:SortS{},
       \equals{SortS{}, R}(
         Val:SortS{},
-        Lblr'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Int{}(
+        Lblr'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Bool{}(
           K0:SortInt{},
-          K1:SortInt{}
+          K1:SortBool{}
         )
       )
     )
@@ -1415,23 +1415,23 @@ module CASE
             X0:SortMap{},
             Lbl'Unds'Map'Unds'{}(
               Lbl'UndsPipe'-'-GT-Unds'{}(
-                inj{SortInt{}, SortKItem{}}(VarK:SortInt{}),
+                inj{SortInt{}, SortKItem{}}(Var'Unds'Gen0:SortInt{}),
                 inj{SortInt{}, SortKItem{}}(VarV:SortInt{})
               ),
-              Var'Unds'Gen0:SortMap{}
+              Var'Unds'Gen1:SortMap{}
             )
           ),
           \top{R}()
         )
       ),
-      \equals{SortInt{}, R}(
-        LblkeyOfBig'LParUndsRParUnds'CASE-SYNTAX'Unds'Int'Unds'Map{}(X0:SortMap{}),
-        \and{SortInt{}}(VarK:SortInt{}, \top{SortInt{}}())
+      \equals{SortBool{}, R}(
+        LblhasBig'LParUndsRParUnds'CASE-SYNTAX'Unds'Bool'Unds'Map{}(X0:SortMap{}),
+        \and{SortBool{}}(\dv{SortBool{}}("true"), \top{SortBool{}}())
       )
     )
     [
-      UNIQUE'Unds'ID{}("71db2fff245ceb7c1029d28e8e5ce336bbec3e97ee97ecd8552b4183ba0f8ef4"),
-      org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(19,8,19,63)"),
+      UNIQUE'Unds'ID{}("87a8e57c40b779f760f696bce8ca90b556f67a18a59ef977000b7187c7316558"),
+      org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(21,8,21,64)"),
       org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(SOURCE-ROOT/def.k)")
     ]
   axiom{R}
@@ -1820,14 +1820,14 @@ module CASE
           \and{R}(\in{SortMap{}, R}(X0:SortMap{}, Var'Unds'Gen3:SortMap{}), \top{R}())
         )
       ),
-      \equals{SortInt{}, R}(
-        LblkeyOfBig'LParUndsRParUnds'CASE-SYNTAX'Unds'Int'Unds'Map{}(X0:SortMap{}),
-        \and{SortInt{}}(\dv{SortInt{}}("0"), \top{SortInt{}}())
+      \equals{SortBool{}, R}(
+        LblhasBig'LParUndsRParUnds'CASE-SYNTAX'Unds'Bool'Unds'Map{}(X0:SortMap{}),
+        \and{SortBool{}}(\dv{SortBool{}}("false"), \top{SortBool{}}())
       )
     )
     [
-      UNIQUE'Unds'ID{}("de86c21bebd7be87ed9dfd4856748d75c4454938a57779bd6777f19d77629e47"),
-      org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(20,8,20,24)"),
+      UNIQUE'Unds'ID{}("c0dc9dbc098230fc37955b499575010c132f32f57e179a29f6c03b2f793b221e"),
+      org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(22,8,22,26)"),
       org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(SOURCE-ROOT/def.k)"),
       owise{}()
     ]
@@ -3174,7 +3174,7 @@ module CASE
     )
     [
       UNIQUE'Unds'ID{}("62d66c695191a9a694bcb4be6e5d8807d27f629302754b1300ff5a927295e9a9"),
-      org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(18,8,18,55)"),
+      org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(20,8,20,55)"),
       org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(SOURCE-ROOT/def.k)")
     ]
   axiom{R}
@@ -3187,7 +3187,7 @@ module CASE
     )
     [
       UNIQUE'Unds'ID{}("1a10e8d2c752bfbafeced44663c958c9060c712eeb40c291fecb90d4db4ddcd8"),
-      org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(17,8,17,24)"),
+      org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(19,8,19,24)"),
       org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(SOURCE-ROOT/def.k)")
     ]
   axiom{R}
@@ -4046,18 +4046,18 @@ module CASE
   axiom{}
     \implies{SortS{}}(
       \and{SortS{}}(
-        Lblr'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Int{}(
+        Lblr'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Bool{}(
           X0:SortInt{},
-          X1:SortInt{}
+          X1:SortBool{}
         ),
-        Lblr'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Int{}(
+        Lblr'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Bool{}(
           Y0:SortInt{},
-          Y1:SortInt{}
+          Y1:SortBool{}
         )
       ),
-      Lblr'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Int{}(
+      Lblr'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Bool{}(
         \and{SortInt{}}(X0:SortInt{}, Y0:SortInt{}),
-        \and{SortInt{}}(X1:SortInt{}, Y1:SortInt{})
+        \and{SortBool{}}(X1:SortBool{}, Y1:SortBool{})
       )
     )
     [constructor{}()]
@@ -4065,9 +4065,9 @@ module CASE
     \not{SortS{}}(
       \and{SortS{}}(
         Lblgo'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Map{}(X0:SortMap{}),
-        Lblr'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Int{}(
+        Lblr'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Bool{}(
           Y0:SortInt{},
-          Y1:SortInt{}
+          Y1:SortBool{}
         )
       )
     )
@@ -4178,10 +4178,10 @@ module CASE
       \exists{SortS{}}(
         X0:SortInt{},
         \exists{SortS{}}(
-          X1:SortInt{},
-          Lblr'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Int{}(
+          X1:SortBool{},
+          Lblr'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Bool{}(
             X0:SortInt{},
-            X1:SortInt{}
+            X1:SortBool{}
           )
         )
       ),
@@ -4209,9 +4209,9 @@ module CASE
           Lbl'-LT-'k'-GT-'{}(
             kseq{}(
               inj{SortS{}, SortKItem{}}(
-                Lblr'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Int{}(
+                Lblr'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Bool{}(
                   Lbltotal'LParUndsRParUnds'CASE-SYNTAX'Unds'Int'Unds'Map{}(VarM:SortMap{}),
-                  LblkeyOfBig'LParUndsRParUnds'CASE-SYNTAX'Unds'Int'Unds'Map{}(VarM:SortMap{})
+                  LblhasBig'LParUndsRParUnds'CASE-SYNTAX'Unds'Bool'Unds'Map{}(VarM:SortMap{})
                 )
               ),
               dotk{}()
@@ -4223,8 +4223,8 @@ module CASE
       )
     )
     [
-      UNIQUE'Unds'ID{}("88f94a9925c84ed29dac53351b8eff821341e85c93ef4fdadea101874a7ac78f"),
-      org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(21,8,21,50)"),
+      UNIQUE'Unds'ID{}("7d55917f5bb62f817462bf345420ac0e1a150d7b6d7002f19095b5aff6ef4ae8"),
+      org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(23,8,23,48)"),
       org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(SOURCE-ROOT/def.k)")
     ]
   axiom{} \or{SortBool{}}(\top{SortBool{}}(), \bottom{SortBool{}}()) [constructor{}()]
@@ -5333,7 +5333,7 @@ module CASE
     constructor{}(),
     functional{}(),
     injective{}(),
-    org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(16,17,16,32)"),
+    org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(18,17,18,32)"),
     org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(SOURCE-ROOT/def.k)")
   ]
   symbol Lbl'Unds'dividesInt'UndsUnds'INT-COMMON'Unds'Bool'Unds'Int'Unds'Int{}(SortInt{}, SortInt{}) : SortBool{}
@@ -5362,7 +5362,13 @@ module CASE
     constructor{}(),
     functional{}(),
     injective{}(),
-    org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(7,16,7,23)"),
+    org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(9,16,9,23)"),
+    org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(SOURCE-ROOT/def.k)")
+  ]
+  symbol LblhasBig'LParUndsRParUnds'CASE-SYNTAX'Unds'Bool'Unds'Map{}(SortMap{}) : SortBool{}
+  [
+    function{}(),
+    org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(11,19,11,41)"),
     org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(SOURCE-ROOT/def.k)")
   ]
   symbol LblinitGeneratedCounterCell{}() : SortGeneratedCounterCell{}
@@ -5386,12 +5392,6 @@ module CASE
   symbol LblisMap{}(SortK{}) : SortBool{} [function{}(), functional{}(), total{}()]
   symbol LblisSet{}(SortK{}) : SortBool{} [function{}(), functional{}(), total{}()]
   symbol LblisS{}(SortK{}) : SortBool{} [function{}(), functional{}(), total{}()]
-  symbol LblkeyOfBig'LParUndsRParUnds'CASE-SYNTAX'Unds'Int'Unds'Map{}(SortMap{}) : SortInt{}
-  [
-    function{}(),
-    org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(9,18,9,42)"),
-    org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(SOURCE-ROOT/def.k)")
-  ]
   symbol LblnoGeneratedCounterCell{}() : SortGeneratedCounterCellOpt{}
   [constructor{}(), functional{}(), injective{}()]
   symbol LblnoKCell{}() : SortKCellOpt{} [constructor{}(), functional{}(), injective{}()]
@@ -5411,21 +5411,24 @@ module CASE
   symbol Lblproject'Coln'Map{}(SortK{}) : SortMap{} [function{}()]
   symbol Lblproject'Coln'Set{}(SortK{}) : SortSet{} [function{}()]
   symbol Lblproject'Coln'S{}(SortK{}) : SortS{} [function{}()]
-  symbol Lblr'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Int{}(SortInt{}, SortInt{}) : SortS{}
+  symbol Lblr'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Bool{}(
+    SortInt{},
+    SortBool{}
+  ) : SortS{}
   [
     constructor{}(),
     functional{}(),
     injective{}(),
-    org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(7,26,7,37)"),
+    org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(9,26,9,38)"),
     org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(SOURCE-ROOT/def.k)")
   ]
   symbol Lbltotal'LParUndsRParUnds'CASE-SYNTAX'Unds'Int'Unds'Map{}(SortMap{}) : SortInt{}
   [
     function{}(),
-    org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(8,18,8,39)"),
+    org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(10,18,10,39)"),
     org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(SOURCE-ROOT/def.k)")
   ]
 endmodule [
-  org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(11,1,22,10)"),
+  org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(13,1,24,10)"),
   org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(SOURCE-ROOT/def.k)")
 ]
