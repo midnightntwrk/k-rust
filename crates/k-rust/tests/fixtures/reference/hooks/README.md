@@ -924,6 +924,8 @@ The definition captures contain the verbatim axiom lines selected by the binding
 In case 002, `kparse` and `krun --no-expand-macros --dry-run` on the LLVM definition both retained `"\u0100"`.
 Default `krun` invokes `kore-expand-macros` on the assembled configuration. That tool loads the pattern and prints it even with an empty macro list. Its printer writes each nonprintable byte as a separate hex escape. [Program parser output](evidence-str13-cases.kore/002-kparse.kore) · [Before expansion](evidence-str13-cases.kore/002-before-expand.kore) · [LLVM input](evidence-str13-cases.kore/002-krun-llvm.kore) · [Haskell input](evidence-str13-cases.kore/002-krun-haskell.kore) · [Driver][p11-driver] · [Expander][p13-expand] · [Printer][p11-printer]
 
+**Consequence for every reference run through `krun`.** Any K program run through default `krun` whose String literal holds a character above U+00FF reaches both reference backends as that character's UTF-8 bytes, one code point per byte. The bytes come from `kore-expand-macros`, not from `kompile`, which writes the literal as its code point. So a reference result at such a literal, on LLVM or Haskell, answers a different KORE text than the K program's. It is no evidence on what the K text's String holds. Measure such points on hand-written KORE, as cases 004–013 do, or with `krun --no-expand-macros` where the definition has no macros. Registry row string-code-point-above-255 cites this.
+
 ### What do the backends read from the same KORE pattern?
 
 Cases 004–013 bypass `krun`. All three runners use the LLVM kompilation's `definition.kore` and the same ten hand-written top-cell configurations.
