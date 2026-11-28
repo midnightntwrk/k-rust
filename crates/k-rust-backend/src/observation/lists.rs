@@ -188,7 +188,11 @@ impl Operations {
         let TermKind::Application { symbol, .. } = term.kind() else {
             unreachable!();
         };
-        (symbol.attributes.is_total_function()).then_some(term)
+        (symbol.attributes.is_computed()
+            && symbol
+                .attributes
+                .has_one_value(crate::term::OneValue::Exactly))
+        .then_some(term)
     }
 
     fn scalar(
@@ -202,8 +206,12 @@ impl Operations {
         let TermKind::Application { symbol, .. } = term.kind() else {
             unreachable!();
         };
-        (symbol.attributes.is_total_function()
-            && matches!(&symbol.attributes.smt, Some(SmtType::Hook(SExpr::Atom(op))) if op == operator)).then_some(term)
+        (symbol.attributes.is_computed()
+            && matches!(&symbol.attributes.smt, Some(SmtType::Hook(SExpr::Atom(op))) if op == operator)
+            && symbol
+                .attributes
+                .has_one_value(crate::term::OneValue::Exactly))
+        .then_some(term)
     }
 
     fn length_at_least(&self, list: Term, count: usize) -> Option<Predicate> {

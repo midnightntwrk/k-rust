@@ -817,8 +817,10 @@ fn membership_defined(
         TermKind::Application {
             symbol, arguments, ..
         } => {
-            !symbol.attributes.owes_definedness()
-                && symbol.attributes.collection.is_none()
+            symbol.attributes.collection.is_none()
+                && symbol
+                    .attributes
+                    .has_one_value(crate::term::OneValue::Exactly)
                 && arguments
                     .iter()
                     .all(|argument| membership_defined(memberships, facts, items, argument))
@@ -1005,8 +1007,10 @@ impl Definedness {
                         self.nonzero.contains(divisor) && arguments_defined()
                     }
                     _ => {
-                        !symbol.attributes.owes_definedness()
-                            && symbol.attributes.collection.is_none()
+                        symbol.attributes.collection.is_none()
+                            && symbol
+                                .attributes
+                                .has_one_value(crate::term::OneValue::Exactly)
                             && arguments_defined()
                     }
                 }

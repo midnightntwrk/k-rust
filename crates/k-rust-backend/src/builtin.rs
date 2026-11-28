@@ -891,7 +891,10 @@ pub(crate) fn implementation_chosen(term: &Term) -> Option<ChosenValue> {
         hook,
         arguments,
         HookOutcome::Unknown,
-        symbol.attributes.is_total_function(),
+        symbol.attributes.is_computed()
+            && symbol
+                .attributes
+                .has_one_value(crate::term::OneValue::Exactly),
     )
     .filter(|chosen| chosen.withheld_in_proof)
 }
@@ -945,7 +948,10 @@ pub fn withheld_in_proof(
         hook,
         arguments,
         outcome,
-        symbol.attributes.is_total_function(),
+        symbol.attributes.is_computed()
+            && symbol
+                .attributes
+                .has_one_value(crate::term::OneValue::Exactly),
     )
     .filter(|chosen| chosen.withheld_in_proof))
 }
@@ -1278,7 +1284,10 @@ fn evaluate_with_context(
         hook,
         arguments,
         &term.sort(),
-        symbol.attributes.is_total_function(),
+        symbol.attributes.is_computed()
+            && symbol
+                .attributes
+                .has_one_value(crate::term::OneValue::Exactly),
         definition.map(|definition| definition as &dyn DeclarationFacts<Sort = Sort>),
         Loaded {
             sort_graph,

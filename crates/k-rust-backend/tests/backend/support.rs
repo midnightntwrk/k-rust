@@ -65,6 +65,7 @@ pub fn search_definition(rules: &str) -> BackendDefinition {
                 symbol check{{}}(SortS{{}}) : SortS{{}} [function{{}}()]
                 symbol norm{{}}(SortS{{}}) : SortS{{}} [function{{}}()]
                 symbol stall{{}}(SortS{{}}) : SortS{{}} [function{{}}()]
+                axiom{{R}} \exists{{R}}(V:SortS{{}}, \equals{{SortS{{}}, R}}(V:SortS{{}}, g{{}}(X:SortS{{}}))) []
                 axiom{{R}} \implies{{R}}(
                     \top{{R}}(),
                     \equals{{SortS{{}}, R}}(

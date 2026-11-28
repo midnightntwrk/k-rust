@@ -213,6 +213,16 @@ impl Variable {
     }
 }
 
+/// How many values a step concludes every application of a symbol has wherever its arguments do
+/// (`SymbolAttributes::has_one_value`).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum OneValue {
+    /// Exactly one: the application is defined, and owes no definedness.
+    Exactly,
+    /// At most one: the application denotes no more than one element.
+    AtMost,
+}
+
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum FunctionType {
     Partial,
@@ -626,13 +636,56 @@ impl SymbolAttributes {
     /// Every application has at most one value. For a constructor or a function this is the
     /// convention of a `function{}()` symbol (kk:t244-eq-many-valued-no-functional), built in
     /// for every constructed or computed symbol; a plain symbol carries no `function{}()` to key
-    /// it on, so it has at most one value only where a sentence states exactly one (F1).
+    /// it on, so it has at most one value only where a sentence states exactly one (F1). Not a
+    /// symbol written `functional{}()` without `function{}()` whose one value rests on that
+    /// attribute alone: its at most one value is the same reading of kk:t397 as its one value
+    /// ([`Self::one_value_rests_on_functional_axiom`]), asked where a step uses it.
     #[must_use]
     pub fn at_most_one_value(&self) -> bool {
         match self.symbol_type {
-            SymbolType::Constructor | SymbolType::Function(_) => true,
+            SymbolType::Constructor => true,
+            SymbolType::Function(_) => !self.at_most_one_value_rests_on_functional_axiom(),
             SymbolType::Plain => self.stated.one_value,
         }
+    }
+
+    /// The symbol's at most one value at every argument is kk:t397's reading `functional-axiom`
+    /// and nothing else: its one value rests on `functional{}()` alone, and no `function{}()`
+    /// gives it at most one value by that attribute's convention.
+    fn at_most_one_value_rests_on_functional_axiom(&self) -> bool {
+        self.functional_axiom_alone && !self.declared_function
+    }
+
+    /// Whether a step may conclude that every application of the symbol has `count` values
+    /// wherever its arguments do: the one accessor every step that concludes something from a
+    /// symbol's value count asks (data heads and data terms, the critical-pair check,
+    /// coverage, matching and unification, simplification, rewriting, SMT encoding).
+    ///
+    /// Where the attributes state the count ([`Self::exactly_one_value`],
+    /// [`Self::at_most_one_value`]) it holds and nothing is recorded. Where it rests on
+    /// `functional{}()` alone (kk:t397-functional-attribute-alone,
+    /// [`Self::one_value_rests_on_functional_axiom`]; for at most one value, at a symbol written
+    /// without `function{}()`), the reading `functional-axiom` is asked where the step uses it
+    /// (`open_point::rests_on_functional_axiom`): a default-mode run takes it and records it on
+    /// the result that rests on it, a strict run stops there (`open(functional-attribute-meaning)`),
+    /// and work that must hold in every reading withholds, answering as if the count were
+    /// unknown. Elsewhere it does not hold.
+    ///
+    /// The attribute forms ([`Self::exactly_one_value`], [`Self::owes_definedness`],
+    /// [`Self::is_total_function`], ...) answer as the attributes state, asking nothing: they
+    /// serve classification that concludes nothing, and attributes stored with a term or a rule
+    /// (`ceil_free`, a rule's undefined symbols), whose obligation is discharged later by a step
+    /// that asks here.
+    #[must_use]
+    pub fn has_one_value(&self, count: OneValue) -> bool {
+        let (stated, rests) = match count {
+            OneValue::Exactly => (self.exactly_one_value(), self.functional_axiom_alone),
+            OneValue::AtMost => (
+                self.at_most_one_value(),
+                self.at_most_one_value_rests_on_functional_axiom(),
+            ),
+        };
+        stated || (rests && crate::open_point::rests_on_functional_axiom())
     }
 
     /// An equation may replace an application by another term: a function, a macro or alias,

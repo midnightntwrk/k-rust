@@ -2900,10 +2900,16 @@ impl BackendDefinition {
                             // the rule relies on in place of the obligations it removes
                             // (`crate::coverage`).
                             let answered = crate::open_point::rested_mark();
-                            let ((is_defined, coverage), stops) =
-                                crate::confluence::budgeted(|| {
-                                    crate::coverage::collect(|| {
-                                        crate::definedness::rule_is_defined(definition, &rule.rule)
+                            // Inside the marking, so that a step resting on kk:t397's reading
+                            // answers by it here and marks the rule below.
+                            let (((is_defined, coverage), stops), _) =
+                                crate::open_point::marking_functional_axiom(|| {
+                                    crate::confluence::budgeted(|| {
+                                        crate::coverage::collect(|| {
+                                            crate::definedness::rule_is_defined(
+                                                definition, &rule.rule,
+                                            )
+                                        })
                                     })
                                 });
                             // A discharge that met an open point withheld it (the load takes

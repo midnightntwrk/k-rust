@@ -1357,7 +1357,10 @@ fn power_region(definition: &BackendDefinition, term: &Term) -> Option<OpenRegio
     let at_least = definition.symbols().values().find(|candidate| {
         candidate.sort_variables.is_empty()
             && candidate.attributes.hook.as_deref() == Some("INT.ge")
-            && candidate.attributes.is_total_function()
+            && candidate.attributes.is_computed()
+            && candidate
+                .attributes
+                .has_one_value(crate::term::OneValue::Exactly)
             && matches!(&candidate.attributes.smt,
                 Some(crate::smt::SmtType::Hook(crate::smt::SExpr::Atom(operator))) if operator == ">=")
             && candidate.argument_sorts == [exponent.sort(), exponent.sort()]

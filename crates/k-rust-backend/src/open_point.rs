@@ -2705,12 +2705,29 @@ thread_local! {
     /// How often the load's work on this thread answered by [`FUNCTIONAL_AXIOM`]
     /// ([`rests_on_functional_axiom`]), apart from [`RESTED`]'s count of kk:t491's reading.
     static FUNCTIONAL_RESTED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    /// How many [`marking_functional_axiom`] calls enclose the work on this thread.
+    static MARKING_FUNCTIONAL: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+/// Run `action`, work outside every run whose result records what rests on
+/// [`FUNCTIONAL_AXIOM`] (the load's discharge of a rule's definedness, which marks the rule;
+/// `BackendDefinition::data_heads`, which lists the reading), and say whether it rested on it:
+/// inside it, work outside a run answers [`rests_on_functional_axiom`] by the reading and counts
+/// it, where elsewhere it withholds, since nothing would record the reading.
+pub(crate) fn marking_functional_axiom<R>(action: impl FnOnce() -> R) -> (R, bool) {
+    let mark = rested_mark();
+    MARKING_FUNCTIONAL.set(MARKING_FUNCTIONAL.get() + 1);
+    let result = action();
+    MARKING_FUNCTIONAL.set(MARKING_FUNCTIONAL.get() - 1);
+    (result, mark.rested_on_functional_axiom())
 }
 
 /// Whether work that uses the one value of a symbol whose one value rests on `functional{}()`
 /// alone (`term::SymbolAttributes::one_value_rests_on_functional_axiom`) answers by the reading
 /// [`FUNCTIONAL_AXIOM`], the default of kk:t397-functional-attribute-alone, and so rests on it.
-/// The reading is recorded where it is used (a8 ruling 2026-11-28), as a point of the registry:
+/// The reading is recorded where it is used (a8 ruling 2026-11-28), as a point of the registry;
+/// every step that concludes from such a symbol's value count asks it through
+/// `term::SymbolAttributes::has_one_value`:
 ///
 /// - A run's scope answers as at any other point ([`answer`]): default mode takes it and records
 ///   it on the path, strict mode stops there, taking no reading (the
@@ -2722,9 +2739,11 @@ thread_local! {
 ///   observer's work) withholds: its answer must hold in every reading, and nothing would record
 ///   the reading on the run's results.
 /// - No scope, and a withholding scope no run encloses (the load), answer by it and count it
-///   ([`RestedMark::rested_on_functional_axiom`]): the load's discharge of a rule's definedness
-///   marks each rule whose discharge rested on it, and a step by that rule asks again here,
-///   inside the run (`rewrite::apply`).
+///   ([`RestedMark::rested_on_functional_axiom`]) only inside [`marking_functional_axiom`],
+///   whose caller records it: the load's discharge of a rule's definedness marks each rule whose
+///   discharge rested on it, and a step by that rule asks again here, inside the run
+///   (`rewrite::apply`). Elsewhere they withhold: a fact of the definition kept past every run
+///   (the load's critical-pair check behind the value claims) must hold in every reading.
 ///
 /// Where the answer is no, the caller keeps the weaker statement, which holds in every reading:
 /// the application's definedness stays an obligation.
@@ -2744,6 +2763,10 @@ pub(crate) fn rests_on_functional_axiom() -> bool {
                 answer_in(record, run, true, point, true, &[reading])
             });
             answer == Answer::Read
+        }
+        Some((false, None)) | None if MARKING_FUNCTIONAL.get() == 0 => {
+            ANSWERED.set(ANSWERED.get().wrapping_add(1));
+            false
         }
         Some((false, None)) | None => {
             ANSWERED.set(ANSWERED.get().wrapping_add(1));

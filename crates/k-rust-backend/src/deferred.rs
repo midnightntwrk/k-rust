@@ -588,7 +588,10 @@ pub(crate) fn deferred_obligations(
                 symbol, arguments, ..
             } => {
                 children.extend(arguments);
-                if symbol.attributes.owes_definedness() {
+                if !symbol
+                    .attributes
+                    .has_one_value(crate::term::OneValue::Exactly)
+                {
                     match console_domain(definition, term) {
                         Some(true) => {}
                         Some(false) => {
@@ -686,9 +689,12 @@ pub(crate) fn fold_hooks_for_definedness(
 }
 
 /// Whether an application of `symbol` is defined wherever its arguments are: a constructor, or a
-/// function declared `total`.
+/// function declared `total` (one whose one value rests on `functional{}()` alone where the
+/// scope takes kk:t397's reading, `term::SymbolAttributes::has_one_value`).
 fn preserves_definedness(symbol: &Symbol) -> bool {
-    !symbol.attributes.owes_definedness()
+    symbol
+        .attributes
+        .has_one_value(crate::term::OneValue::Exactly)
 }
 
 /// [`fold_hooks`], where a ground application of a function that no hook folds also takes the
@@ -1502,7 +1508,10 @@ fn hook_arithmetic(definition: &BackendDefinition, term: &Term) -> bool {
             TermKind::Injection { term, .. } => pending.push(term),
             TermKind::Application {
                 symbol, arguments, ..
-            } if symbol.attributes.is_total_function()
+            } if symbol.attributes.is_computed()
+                && symbol
+                    .attributes
+                    .has_one_value(crate::term::OneValue::Exactly)
                 && symbol
                     .attributes
                     .hook

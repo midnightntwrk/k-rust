@@ -114,6 +114,12 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                         // `SymbolAttributes::overload_family`, added later: these pins'
                         // definitions have no overload relation, so it is None at every symbol.
                         | "overload_family: None,"
+                        // `SymbolAttributes::functional_axiom_alone` and
+                        // `ComputedRuleAttributes::discharge_rests_on_functional_axiom`, added
+                        // later: no symbol of these pins' definitions has its one value from
+                        // `functional{}()` alone, so both are false everywhere.
+                        | "functional_axiom_alone: false,"
+                        | "discharge_rests_on_functional_axiom: false,"
                 )
         })
         .collect::<Vec<_>>()
@@ -6208,6 +6214,7 @@ pub(crate) fn growing_equation_definition(branching: bool) -> BackendDefinition 
                 symbol b{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
                 symbol held{{}}(SortS{{}}) : SortS{{}} [constructor{{}}(), functional{{}}()]
                 symbol g{{}}(SortS{{}}) : SortS{{}} [function{{}}(), functional{{}}()]
+                axiom{{R}} \exists{{R}}(V:SortS{{}}, \equals{{SortS{{}}, R}}(V:SortS{{}}, g{{}}(X:SortS{{}}))) []
                 axiom{{R}} \implies{{R}}(
                     \top{{R}}(),
                     \equals{{SortS{{}}, R}}(
