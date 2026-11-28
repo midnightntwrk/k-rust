@@ -9655,11 +9655,18 @@ module KORE-NATIVE
   rule fNegBy(true, true, F) => hFloat(--Float F)
   rule [t143-neg-flip-zero]: fNegBy(true, false, F) => hFloat(--Float F)
   // At a NaN literal: kk:t143's point neg-nan, decided neg-nan (parameter float-neg-nan, measured):
-  // a NaN of the operand's format, which NaN datum not said. The operand, a NaN literal, is one
-  // element since KDNANK (t90-nan-literal-one-element); the result's sign, and whether it is the
-  // literal's element, is t143's point nan-sign-after-negation (registry parameter
-  // float-nan-sign-after-negation, decided rest), not read yet, so the ticket stands.
-  rule fNeg(fNaN(_, _)) => hTicket(ticketFloatNaN())
+  // a NaN of the operand's format, which NaN datum not said. Which one is the refinement
+  // nan-sign-after-negation (t143 (c)): the sign of that NaN, as signFloat observes it, and whether
+  // it is the literal's element, as ==K observes it. No sentence states either, and the registry
+  // decides rest (parameter float-nan-sign-after-negation, a departure: no measured sense survives),
+  // whose value is some: --Float is declared total (domains.md:1562) and the operand is one element
+  // (t90-nan-literal-one-element, KDNANK), so the result is one datum, a NaN of the operand's format
+  // by neg-nan, which no sentence names. That is the unnamed application (hUnnamed, as at
+  // t296-range-neg-unnamed), never the host's --Float, whose sign would be its own choice. The probe
+  // alternative sign-kept (the literal's element) is t143-nan-sign-after-negation-sign-kept-taken;
+  // sign-flips (a new element with the sign set) has no carrier in kore.k, which holds no negative
+  // NaN (a signed NaN is no literal, fBody), so it is not built.
+  rule [t143-nan-sign-after-negation-rest]: fNeg(fNaN(_, _)) => hUnnamed
   // At a token Infinity: kk:t143-float-special-operands's point neg-infinity, decided neg-infinity
   // (parameter float-neg-infinity, measured): the datum with the other sign, the one the token of
   // the other sign of the operand's format writes (domains.md:1496, whose tokens carry an optional
