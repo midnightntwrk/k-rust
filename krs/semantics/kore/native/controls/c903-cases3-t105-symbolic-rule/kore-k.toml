@@ -1,0 +1,32 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c903-cases3-t105-symbolic-rule.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   kk:t105-concrete-rule at the attribute symbolic (and concrete) on a rewrite axiom.
+#   The text: a sort S; symbols a at (S) : S, b at () : S and c at (S) : S; the one-value axioms of every
+#   a-term, b and every c-term; the apart axioms of the a-terms and b, the a-terms and the c-terms, and
+#   the c-terms and b; and two rewrite axioms, a(X) => X carrying symbolic{}() and c(X) => X carrying
+#   concrete{}(), each with no priority attribute. The start is a(c(b)), a ground term.
+#   The attributes. By t105's ruling, the attribute concrete on a rewrite rule gives no sentence of its
+#   own, and the same holds of symbolic: the rule states what it states without the attribute, and a(b)
+#   steps to b with concrete, with symbolic and with neither (t105 [ruling]). The manual's account of the
+#   two attributes is of a simplification rule's matching (t105 reason (1)); an attribute is a hint, and
+#   the text holds no axiom beside the rule's that the attribute brings (reason (2)). So the theory is that
+#   of the two axioms a(X) => X and c(X) => X as written without their attributes (reason (3)), and
+#   neither attribute keeps its rule from applying at a ground term.
+#   The step. At a(c(b)) the a-rule matches, X being c(b), and the c-rule does not (a c-term is no a-term,
+#   by the apart axiom): a(c(b)) steps to c(b), one element by c's one-value axiom (kk:t02-step-successors
+#   [ruling.kore] (2) and (3)). At c(b) the c-rule matches, X being b, and the a-rule does not: c(b) steps
+#   to b. At b neither left side matches, by the apart axioms, so b is final
+#   (kk:t06-final-configuration).
+#   The end: the one final b. No unsettled entry bears: the end is the same in every model.
+
+[inputs]
+DEF = { "$file" = "c903-cases3-t105-symbolic-rule.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C903-CASES3-T105-SYMBOLIC-RULE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
