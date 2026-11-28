@@ -36,6 +36,15 @@ fn definition() -> BackendDefinition {
                 symbol t0{}() : SortT{} [constructor{}()]
                 symbol t1{}() : SortT{} [constructor{}()]
                 symbol t2{}() : SortT{} [constructor{}()]
+                axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, c1{}(K0:SortS{}))) []
+                axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, c2{}(K0:SortS{}, K1:SortS{}))) []
+                axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, d1{}(K0:SortT{}))) []
+                axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, s0{}())) []
+                axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, s1{}())) []
+                axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, s2{}())) []
+                axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, t0{}())) []
+                axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, t1{}())) []
+                axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, t2{}())) []
                 axiom{R} \exists{R}(Value:SortS{},
                     \equals{SortS{}, R}(Value:SortS{}, inj{SortT{}, SortS{}}(From:SortT{})))
                     [subsort{SortT{}, SortS{}}()]

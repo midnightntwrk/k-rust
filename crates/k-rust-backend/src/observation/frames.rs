@@ -321,6 +321,7 @@ mod tests {
     #[test]
     fn typed_domains_and_values_establish_the_entire_original_map_match_region() {
         use crate::smt::{SmtSolver, Validity, Z3Solver};
+        let run = one_value_scope();
         let definition = load(SOURCE);
         let pattern = fixed_pattern(&definition);
         let subject = term(&definition, "M:SortMap{}");
@@ -385,6 +386,26 @@ mod tests {
                 .unwrap(),
             Validity::Valid
         );
+        took_one_value(&run);
+    }
+
+    /// A default-mode scope for work over [`SOURCE`], whose `kseq` and `dotk` are the
+    /// prelude's, with no one-value sentence (F1): reading `project(kseq(t, dotk))` as `t`'s one
+    /// element rests on `one-value` of constructor-term-value-count (kk:t400-ctor-functional),
+    /// which work outside a run withholds. Checked by [`took_one_value`].
+    #[cfg(feature = "z3")]
+    fn one_value_scope() -> crate::open_point::ReadingScope {
+        crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default)
+    }
+
+    /// The work in `scope` ([`one_value_scope`]) took `one-value` and recorded it.
+    #[cfg(feature = "z3")]
+    fn took_one_value(scope: &crate::open_point::ReadingScope) {
+        let readings = scope.readings();
+        assert!(
+            readings.contains(&crate::open_point::ONE_VALUE),
+            "{readings:?}"
+        );
     }
 
     #[cfg(feature = "z3")]
@@ -395,6 +416,7 @@ mod tests {
             simplify::SimplificationOptions,
             smt::{SmtSolver, Validity, Z3Solver},
         };
+        let run = one_value_scope();
         let definition = load(SOURCE);
         let original = pattern(
             &definition,
@@ -461,6 +483,7 @@ mod tests {
                 "a supplied value's equality is still an obligation"
             );
         }
+        took_one_value(&run);
     }
 
     #[cfg(feature = "z3")]
@@ -471,6 +494,7 @@ mod tests {
           hooked-symbol aGet{}(SortMap{},SortInt{}) : SortKItem{} [function{}(),hook{}("MAP.lookup")]
           hooked-symbol aMember{}(SortInt{},SortMap{}) : SortBool{} [function{}(),total{}(),hook{}("MAP.in_keys")]
         endmodule"#);
+        let run = one_value_scope();
         let definition = load(&source);
         let pattern = fixed_pattern(&definition);
         let subject = term(&definition, "M:SortMap{}");
@@ -501,6 +525,7 @@ mod tests {
                 .unwrap(),
             Validity::Valid
         );
+        took_one_value(&run);
     }
 
     /// R1-SIMPLE: a known-key pattern whose pair one-way matching decides (here a stored map of

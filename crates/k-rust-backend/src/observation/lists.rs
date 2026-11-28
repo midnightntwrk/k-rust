@@ -684,7 +684,10 @@ mod tests {
 
     /// A defined `L[i]` puts `i` within the list only under list-off-range's `no-value`
     /// (kk:t356-list-off-range), which the solver's domain does not take: the path condition
-    /// states the length the prefix needs.
+    /// states the length the prefix needs. `typed_source`'s `kseq` and `dotk` are the prelude's,
+    /// with no one-value sentence (F1), so reading `project(kseq(t, dotk))` as `t`'s one element
+    /// rests on `one-value` of constructor-term-value-count (kk:t400-ctor-functional): the work
+    /// runs in a default-mode scope, which takes it and records it.
     #[cfg(feature = "z3")]
     #[test]
     fn typed_head_values_transport_into_concrete_prefixes_without_explicit_inverse_syntax() {
@@ -692,6 +695,7 @@ mod tests {
             smt::{SmtSolver, Validity, Z3Solver},
             substitution::Substitution,
         };
+        let run = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         let definition = load(&typed_source());
         let ops = definition
             .list_operations(&Sort::simple("SortList"))
@@ -734,6 +738,11 @@ mod tests {
                 "prefix {count}"
             );
         }
+        let readings = run.readings();
+        assert!(
+            readings.contains(&crate::open_point::ONE_VALUE),
+            "{readings:?}"
+        );
     }
 
     #[test]

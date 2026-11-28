@@ -6411,6 +6411,14 @@ mod tests {
                     symbol e{}() : SortS{} [constructor{}()]
                     symbol other{}() : SortT{} [constructor{}()]
                     symbol result{}() : SortS{} [constructor{}()]
+                    axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, wrap{}(K0:SortS{}))) []
+                    axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, a{}())) []
+                    axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, b{}())) []
+                    axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, c{}())) []
+                    axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, d{}())) []
+                    axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, e{}())) []
+                    axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, other{}())) []
+                    axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, result{}())) []
                 endmodule []"#,
             )
             .expect("definition should parse"),
