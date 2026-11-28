@@ -3340,8 +3340,8 @@ module KORE-NATIVE
   // takes and drops within itself does not reach this point: an equation's argument that is a
   // residual falls to its gap or ticket (apply, termsValuesWhy), an H1 hook's to argTicket, and a
   // collection hook whose one value does not hold a residual its evaluated arguments hold answers
-  // silentAnswer there (keptOf, section 12), so no right side holds a value computed from one that
-  // drops it.
+  // silentAnswer there (keptOf, section 12): along these routes no right side holds a value computed
+  // from one that drops it. (KEQUAL's ite and ==K over a residual are not argued here.)
   syntax Why ::= steppedWhy(Facts, Map, KorePattern, List)  [function, total, symbol(steppedWhy)]
                | residsKeptWhy(List, List)                    [function, total, symbol(residsKeptWhy)]
   syntax List ::= unknownResids(Map, KorePattern)            [function, total, symbol(unknownResids)]
