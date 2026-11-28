@@ -461,7 +461,11 @@ fn implementation_chosen_hooks_are_k_rusts() {
     let zeros = function(&float, "signed_zeros");
     // The decided t143 rows: floatrows' two helpers are gone from `builtin/float.rs`; rel22:
     // `nan_sign` is gone too.
-    for gone in ["special_operand_outside_domain", "zero_difference", "nan_sign"] {
+    for gone in [
+        "special_operand_outside_domain",
+        "zero_difference",
+        "nan_sign",
+    ] {
         assert!(!float.contains(&format!("fn {gone}(")), "{gone}");
     }
     // The exact texts at k-rust 8f8ad57c5, `chosen_value`'s at GAP A1 on A2 (e3a79aae ->
@@ -573,7 +577,6 @@ fn implementation_chosen_hooks_are_k_rusts() {
                 && !K_RUST_LIST_OFF_RANGE_HOOKS.contains(*hook)
                 && !K_RUST_SILENT_POINT_HOOKS.contains(*hook)
                 && !K_RUST_STRING_ROWS_HOOKS.contains(*hook)
-                && !K_RUST_NAN_LITERAL_HOOKS.contains(*hook)
         })
         .map(|hook| (*hook).to_owned())
         .collect::<BTreeSet<_>>();
@@ -587,14 +590,15 @@ fn implementation_chosen_hooks_are_k_rusts() {
             - K_RUST_LIST_OFF_RANGE_HOOKS.len()
             - K_RUST_SILENT_POINT_HOOKS.len()
             - K_RUST_STRING_ROWS_HOOKS.len()
-            - K_RUST_NAN_LITERAL_HOOKS.len()
     );
-    // rel22: the hook it removed is on k-rust's list, judged by the run's list and no census
-    // hook, so no definition-level status moves; kink's list keeps it (as GAP A1's `IO.read`)
-    // until kink re-derives it, and a run that reads it now lists no mark.
+    // rel22: the hook it removed is a decided registry point a run records, on none of kink's
+    // lists and no census hook; it was no census hook before either, and k-rust's classes are
+    // not read by the initial-state check, so its leaving moves no definition-level status.
     for hook in K_RUST_NAN_LITERAL_HOOKS {
         assert!(
-            K_RUST_IMPLEMENTATION_CHOSEN_HOOKS.contains(&hook) && !census_hook(hook),
+            !K_RUST_IMPLEMENTATION_CHOSEN_HOOKS.contains(&hook)
+                && !IMPLEMENTATION_CHOSEN_HOOKS.contains(&hook)
+                && !census_hook(hook),
             "{hook}"
         );
     }
@@ -675,7 +679,8 @@ fn implementation_chosen_hooks_are_k_rusts() {
     // would let a definition that reads it be compared), but the hooks a judged change took out:
     // since rtb2 RTB2-1 the crypto hooks k-rust's contract determines, since definition-exclusion
     // v11 the byte conversions whose map the registry decides, since the RANGEMAP sweep
-    // `RangeMap`'s `choice`, which the registry decides too, and no other.
+    // `RangeMap`'s `choice`, which the registry decides too, since rel22 `signFloat`, a decided
+    // point a run records, and no other.
     let census = IMPLEMENTATION_CHOSEN_HOOKS
         .iter()
         .copied()
@@ -690,6 +695,7 @@ fn implementation_chosen_hooks_are_k_rusts() {
     let decided = DECIDED_BYTE_CONVERSIONS
         .into_iter()
         .chain(DECIDED_RANGEMAP_CHOICE)
+        .chain(K_RUST_NAN_LITERAL_HOOKS)
         .collect::<BTreeSet<_>>();
     assert!(decided.is_subset(&at_501f18b9));
     assert_eq!(
@@ -841,9 +847,10 @@ const K_RUST_STRING_ROWS_HOOKS: [&str; 3] = ["STRING.substr", "STRING.find", "ST
 /// `signFloat` of a NaN, its arm and `float::nan_sign` gone, the class `nan-sign` with them. Each
 /// such application is now a decided registry point, which a strict run stops at and a
 /// default-mode run, as kink's are, takes and records; a run that read it carried the mark and
-/// was excluded by its list, and now goes on under the recorded reading. The hook stays on
-/// kink's run-list `K_RUST_IMPLEMENTATION_CHOSEN_HOOKS` (`src/exclusion.rs`; no census hook) until
-/// kink re-derives it (`implementation_chosen_hooks_are_k_rusts`).
+/// was excluded by its list, and now goes on under the recorded reading. kink re-derived its
+/// lists from it: the hook is off `K_RUST_IMPLEMENTATION_CHOSEN_HOOKS` and so off
+/// `IMPLEMENTATION_CHOSEN_HOOKS` (`src/exclusion.rs`), and the census, which never read it, is
+/// the 501f18b9 one less it (`implementation_chosen_hooks_are_k_rusts`).
 const K_RUST_NAN_LITERAL_HOOKS: [&str; 1] = ["FLOAT.sign"];
 
 /// The hooks floatrows (k-rust `d5ed006fc3`, krust t143) added to k-rust's `chosen_value`: the
