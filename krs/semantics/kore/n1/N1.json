@@ -288,8 +288,17 @@
    "sorts": 37,
    "hooked": 12
   },
-  "censusHooksWithNoRow": 0
+  "censusHooksWithNoRow": 0,
+  "hooksUndescribed": 6
  },
+ "hooksUndescribed": [
+  {"hook":"KREFLECTION.getKLabel","entries":["t792-kreflection-sort-getsymbol"]},
+  {"hook":"KREFLECTION.sort","entries":["t792-kreflection-sort-getsymbol"]},
+  {"hook":"MINT.bytes2MInt","entries":["t473-mint-bytes-conversion"]},
+  {"hook":"MINT.sext","entries":["t563-mint-sext"]},
+  {"hook":"STRING.category","entries":["t530-string-category-directionality","t793-string-category-results"]},
+  {"hook":"STRING.directionality","entries":["t530-string-category-directionality","t793-string-category-results"]}
+ ],
  "uncovered": {
   "rowsNotRuled": [],
   "rowsWithNoTie": [],
