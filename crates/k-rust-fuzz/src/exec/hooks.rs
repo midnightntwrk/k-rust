@@ -385,7 +385,7 @@ mod tests {
     #[test]
     fn each_reason_reads_the_facts_it_rests_on() {
         let marked = LeafHooks {
-            chosen: vec![ReasonHook::chosen("STRING.base2string", "letter-case")],
+            chosen: vec![ReasonHook::chosen("FLOAT.float2int", "float-rounding")],
             ..LeafHooks::default()
         };
         let run = result(
@@ -403,7 +403,7 @@ mod tests {
                 UnjudgedReason::ImplementationChosenValue
             )),
             [
-                "STRING.base2string [letter-case]",
+                "FLOAT.float2int [float-rounding]",
                 "STRING.substr [outside-domain]"
             ]
         );
@@ -414,7 +414,7 @@ mod tests {
         assert_eq!(
             names(&reason_hooks(&run, UnjudgedReason::KillWithoutEvidence)),
             [
-                "STRING.base2string [letter-case]",
+                "FLOAT.float2int [float-rounding]",
                 "STRING.find [outside-domain]"
             ]
         );
@@ -493,11 +493,11 @@ mod tests {
         assert!(listed.describe().starts_with("hooks H.00, H.01"));
         assert!(listed.describe().ends_with(" and 2 more"));
         let one = ReasonHooks::of(&BTreeSet::from([ReasonHook::chosen(
-            "STRING.base2string",
-            "letter-case",
+            "FLOAT.float2int",
+            "float-rounding",
         )]))
         .expect("a hook");
-        assert_eq!(one.describe(), "hook STRING.base2string [letter-case]");
+        assert_eq!(one.describe(), "hook FLOAT.float2int [float-rounding]");
         assert!(ReasonHooks::of(&BTreeSet::new()).is_none());
     }
 }
