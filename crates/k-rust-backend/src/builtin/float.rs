@@ -1710,15 +1710,11 @@ fn overflowed_arguments(arguments: &[Term]) -> Option<Vec<Term>> {
             if !is_above_range_operand(argument) {
                 return Some(argument.clone());
             }
-            // `float_text` holds only at `SortFloat`, so the infinity is a value of the `FLOAT`
-            // hooks' own sort and is built by their one route, `float_term`. Only binary32 and
-            // binary64 read a literal as above range, so its infinity is a computed value.
+            // `float_text` holds only at `SortFloat`, so the infinity, of any format, is a value
+            // of the `FLOAT` hooks' own sort, built by their one route, `canonical_float_term`.
             let text = canonical_float_text(float_text(argument)?).ok()?;
             let infinity = k_rust_domain::float::above_range_overflow_text(&text)?;
-            let Ok(Some(Operand::Computed(value))) = KFloat::parse("", &infinity) else {
-                return None;
-            };
-            Some(float_term(value))
+            Some(canonical_float_term(infinity))
         })
         .collect()
 }
@@ -1729,11 +1725,14 @@ fn overflowed_arguments(arguments: &[Term]) -> Option<Vec<Term>> {
 /// `canonical_f64`, is the canonical text of its value by construction, so the canonicalizer is
 /// not run again.
 fn float_term(value: KFloat) -> Term {
-    Term::domain_value_of_canonical(
-        DomainKind::Float,
-        Sort::builtin(BuiltinSort::Float),
-        value.token(),
-    )
+    canonical_float_term(value.token())
+}
+
+/// The `Float` value of the hooks whose text `canonical` is canonical already (a `KFloat`'s
+/// token, or the canonicalizer's infinity of an above-range literal of any format), at
+/// `SortFloat` with the `Float` kind, as at [`float_term`].
+fn canonical_float_term(canonical: String) -> Term {
+    Term::domain_value_of_canonical(DomainKind::Float, Sort::builtin(BuiltinSort::Float), canonical)
 }
 
 fn invalid_token(hook: &str, token: &str) -> BuiltinError {
