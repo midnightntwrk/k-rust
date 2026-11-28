@@ -2353,7 +2353,7 @@ enum ClaimApplication {
 /// Apply `claim` to `subject` as a circularity.
 ///
 /// A match whose collection pairs were solved by one instance at a non-free head
-/// (`CollectionSolution::instance_head`) binds the claim's variables so that its left-hand side
+/// (`CollectionSolution::instance`) binds the claim's variables so that its left-hand side
 /// is the subject's term, but another instance may do so too. A claim is applied as an
 /// implication from its left-hand side, so one instance justifies the application: the covered
 /// sub-case, where the claim's conditions hold at this instance, reaches the claim's right-hand
@@ -2363,7 +2363,10 @@ enum ClaimApplication {
 /// remainder of an earlier application): the search reads it as leaving the state to the
 /// semantics alone, and grades the state stuck or tries its terminal instance on that reading.
 /// Under an instance each such verdict is withheld as undecided, naming the head's missing
-/// injectivity.
+/// injectivity. Another instance differs from the one taken only in its open variables
+/// (`matching::TakenInstance::open`); where the claim reads none of them (each occurs once in
+/// its left-hand side and nowhere else, [`claim_unread_variables`]), every instance gives the
+/// same conditions and the same right-hand sides, so the verdicts stand as at a forced match.
 fn apply_claim(
     definition: &BackendDefinition,
     claim: &ReachabilityClaim,
@@ -2516,7 +2519,10 @@ fn apply_claim_noting_instance(
                                     // binding the subject's variables, or a symbolic
                                     // configuration at the initial match. That case is left
                                     // withholding (ticket krust-proof-initial-instance).
-                                    instance.clone_from(&collection.instance_head);
+                                    *instance =
+                                        collection.instance.as_ref().and_then(|taken| {
+                                            taken.read_head(&claim_unread_variables(&claim))
+                                        });
                                     let mut matched = MatchSolution::from_parts(
                                         collection.matched.substitution().clone(),
                                         solution.into_parts().1,
@@ -2894,6 +2900,20 @@ fn variables_of_claim(claim: &ReachabilityClaim) -> BTreeSet<crate::term::Variab
         }))
         .chain(claim.existentials.iter().cloned())
         .collect()
+}
+
+/// The variables of `claim`'s left-hand side term whose binding no part of the claim reads: each
+/// occurs once in that term and nowhere in its `requires`, its right-hand sides or their
+/// constraints, or its existentials (`rule::variables_once_and_unread`). A claim states no
+/// concreteness, so none is constrained otherwise.
+fn claim_unread_variables(claim: &ReachabilityClaim) -> BTreeSet<crate::term::Variable> {
+    let mut read = claim.existentials.clone();
+    crate::rule::collect_all_variables(&claim.lhs.constraints, &mut read);
+    for rhs in &claim.rhs {
+        read.extend(rhs.term.attributes().variables.iter().cloned());
+        crate::rule::collect_all_variables(&rhs.constraints, &mut read);
+    }
+    crate::rule::variables_once_and_unread(&claim.lhs.term, &read, |_| false)
 }
 
 /// ```toml algorithm-site
@@ -3813,14 +3833,24 @@ mod tests {
         head: &str,
         refuted: bool,
     ) -> ReachabilityClaim {
-        let constraints = if refuted {
-            vec![crate::rule::Predicate::Equals(
-                term(definition, "X:SortS{}"),
-                term(definition, "d{}()"),
-            )]
-        } else {
-            Vec::new()
-        };
+        let requires = refuted.then_some(("X:SortS{}", "d{}()"));
+        instance_claim_reading(definition, head, requires, "done{}(X:SortS{})")
+    }
+
+    /// The one-path claim `mapState(K |-> w(head(X)) REST) => rhs`, `requires left = right`
+    /// where `requires` names the two sides.
+    fn instance_claim_reading(
+        definition: &BackendDefinition,
+        head: &str,
+        requires: Option<(&str, &str)>,
+        rhs: &str,
+    ) -> ReachabilityClaim {
+        let constraints = requires
+            .map(|(left, right)| {
+                crate::rule::Predicate::Equals(term(definition, left), term(definition, right))
+            })
+            .into_iter()
+            .collect();
         ReachabilityClaim {
             lhs: Pattern {
                 term: term(
@@ -3832,7 +3862,7 @@ mod tests {
                 constraints,
             },
             rhs: vec![Pattern {
-                term: term(definition, "done{}(X:SortS{})"),
+                term: term(definition, rhs),
                 constraints: Vec::new(),
             }],
             existentials: BTreeSet::new(),
@@ -3919,6 +3949,64 @@ mod tests {
             };
             assert_eq!(verdict, expected, "{head}");
         }
+    }
+
+    /// The instance `X = a` of `mapState(K |-> w(f(X)) REST)` at `mapState(k1 |-> w(f(a)) k2 |->
+    /// v(c))` differs from another instance only in `X`; `K = k1` and `REST` are bound by the
+    /// entry the solution places. The claim `... => done(d) requires K = k2` reads no `X`: every
+    /// instance gives the same false `requires`, so the false `requires` is `NotApplicable`, as at
+    /// a forced match, and names no missing injectivity. Contrast: `... => done(X) requires K = k2`
+    /// reads `X` in its right-hand side, and its false `requires` is still withheld as
+    /// `UnstatedFact(Injectivity(f))` (as is `requires X = d`,
+    /// `a_claim_matched_by_one_instance_withholds_its_not_applicable_verdict`).
+    #[test]
+    fn a_claim_reading_no_variable_another_instance_binds_is_refuted_at_its_instance() {
+        let definition = instance_claim_definition();
+        let subject = Pattern {
+            term: term(
+                &definition,
+                r#"mapState{}(mapConcat{}(mapItem{}(\dv{SortKey{}}("k1"), w{}(f{}(a{}()))), mapItem{}(\dv{SortKey{}}("k2"), v{}(c{}()))))"#,
+            ),
+            constraints: Vec::new(),
+        };
+        let verdict = |requires: Option<(&str, &str)>, rhs: &str| {
+            let mut fresh = crate::fresh::FreshCounter::default();
+            match apply_claim(
+                &definition,
+                &instance_claim_reading(&definition, "f", requires, rhs),
+                &subject,
+                ProofOptions::default(),
+                &NoSolver,
+                &mut fresh,
+            )
+            .expect("no stop is armed")
+            {
+                ClaimApplication::Applied { patterns, .. } => format!(
+                    "applied {:?}",
+                    patterns
+                        .iter()
+                        .map(|pattern| &pattern.term)
+                        .collect::<Vec<_>>()
+                ),
+                ClaimApplication::NotApplicable => "not applicable".to_owned(),
+                ClaimApplication::Indeterminate(reason) => format!("{reason:?}"),
+            }
+        };
+        let key = ("K:SortKey{}", r#"\dv{SortKey{}}("k2")"#);
+        assert_eq!(
+            verdict(None, "done{}(d{}())"),
+            format!("applied {:?}", vec![&term(&definition, "done{}(d{}())")]),
+        );
+        assert_eq!(verdict(Some(key), "done{}(d{}())"), "not applicable");
+        assert_eq!(
+            verdict(Some(key), "done{}(X:SortS{})"),
+            format!(
+                "{:?}",
+                ClaimIndeterminateReason::UnstatedFact(crate::matching::MissingFact::Injectivity(
+                    "f".into()
+                ))
+            ),
+        );
     }
 
     fn claim_requires_definition() -> BackendDefinition {

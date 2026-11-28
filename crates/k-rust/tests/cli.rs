@@ -10460,6 +10460,12 @@ const FOLDED_HOOK_CASES: &[FoldedHookCase] = &[
         &[&["1.0", "2.0"], &["-1.7976931348623157e308", "0.0"]],
     ),
     (
+        "FLOAT.minValue",
+        &["Int", "Int"],
+        "Float",
+        &[&["53", "11"], &["24", "8"]],
+    ),
+    (
         "FLOAT.mul",
         &["Float", "Float"],
         "Float",
