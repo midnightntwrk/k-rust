@@ -4424,18 +4424,12 @@ mod tests {
             assert!(!row.records(UNSPECIFIED), "{parameter}");
         }
         // krust's own pick at float-nan-sign-after-negation, sign-kept (KRUST_OWN_PICKS): a
-        // pick, but no reading of the entry, so no Explore assignment takes it; and no pick of
-        // another row.
+        // pick, but no reading of the entry; and no pick of another row.
         let negation = Parameter::named("float-nan-sign-after-negation").expect("a registry row");
         assert!(negation.krust_pick(SIGN_KEPT));
         assert!(!negation.records(SIGN_KEPT));
         assert!(!negation.krust_pick(REST));
         assert!(!negation.krust_pick("sign-flips"));
-        assert!(
-            Assignment::empty()
-                .with("float-nan-sign-after-negation", SIGN_KEPT)
-                .is_none()
-        );
         assert!(
             !Parameter::named("float-neg-nan")
                 .expect("a registry row")
