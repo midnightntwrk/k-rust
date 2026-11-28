@@ -203,6 +203,14 @@ impl OpenPoint {
         parameter: "float-zero-literal-sign",
     };
 
+    /// kk:t90-float-literal-forms, point `out-of-range-literal`: a Float literal whose exact
+    /// value lies above its format's largest finite value names no value (`rest`), so an
+    /// answer that compares, identifies or separates it with another value rests on the row
+    /// (`term::float_class`).
+    pub const FLOAT_LITERAL_ABOVE_RANGE: Self = Self {
+        parameter: "float-literal-above-range",
+    };
+
     /// kk:t445-bytes2int-empty: `Bytes2Int` at `.Bytes` (`builtin::bytes`).
     pub const BYTES_TO_INT_EMPTY: Self = Self {
         parameter: "bytes-to-int-empty",
@@ -327,6 +335,49 @@ impl OpenPoint {
     /// default-mode run records it as krust's pick [`UNSPECIFIED`], and a strict run stops.
     pub const FLOAT_TO_INT_NON_FINITE: Self = Self {
         parameter: "float-to-int-non-finite",
+    };
+
+    /// kk:t143-float-special-operands, point abs-infinity: `absFloat` of `Infinity` or
+    /// `-Infinity`, of either format krust computes (`builtin::float`).
+    pub const FLOAT_ABS_INFINITY: Self = Self {
+        parameter: "float-abs-infinity",
+    };
+
+    /// kk:t143-float-special-operands, point abs-nan: `absFloat` of a NaN, of either format krust
+    /// computes (`builtin::float`).
+    pub const FLOAT_ABS_NAN: Self = Self {
+        parameter: "float-abs-nan",
+    };
+
+    /// kk:t143-float-special-operands, point neg-infinity: `--Float` of `Infinity` or
+    /// `-Infinity`, of either format krust computes (`builtin::float`).
+    pub const FLOAT_NEG_INFINITY: Self = Self {
+        parameter: "float-neg-infinity",
+    };
+
+    /// kk:t143-float-special-operands, point neg-nan: `--Float` of a NaN, of either format krust
+    /// computes (`builtin::float`).
+    pub const FLOAT_NEG_NAN: Self = Self {
+        parameter: "float-neg-nan",
+    };
+
+    /// kk:t143-float-special-operands, point zero-result-sign: the sign of a zero result of
+    /// `+Float` or `-Float` over two finite operands of one format krust computes, but binary64's
+    /// `0.0 -Float 0.0`, whose positive zero `domains.md`:1553 states (`builtin::float`).
+    pub const FLOAT_ZERO_RESULT_SIGN: Self = Self {
+        parameter: "float-zero-result-sign",
+    };
+
+    /// kk:t143-float-special-operands, point zero-divisor: `/Float` at `0.0` or `-0.0`, both
+    /// operands of one format krust computes (`builtin::float`).
+    pub const FLOAT_ZERO_DIVISOR: Self = Self {
+        parameter: "float-zero-divisor",
+    };
+
+    /// kk:t143-float-special-operands, point floor-infinity: `floorFloat` of `Infinity` or
+    /// `-Infinity`, of either format krust computes (`builtin::float`).
+    pub const FLOAT_FLOOR_INFINITY: Self = Self {
+        parameter: "float-floor-infinity",
     };
 
     /// kk:t411-rewrite-free-set-variable: a step through a rewrite axiom whose left side holds a
@@ -876,6 +927,31 @@ pub(crate) const NEG_FLIP_ZERO: &str = "neg-flip-zero";
 /// kk:t143-float-special-operands' reading `neg-keeps-zero` (point neg-zero): `--Float` gives
 /// back the zero itself where the text does not state its negation.
 pub(crate) const NEG_KEEPS_ZERO: &str = "neg-keeps-zero";
+/// kk:t143-float-special-operands' reading `abs-infinity` (point abs-infinity): `absFloat` of
+/// either infinity is the infinity the token `Infinity` of the operand's format writes.
+pub(crate) const ABS_INFINITY: &str = "abs-infinity";
+/// kk:t143-float-special-operands' reading `abs-nan` (point abs-nan): `absFloat` of a NaN is a NaN
+/// of the operand's format.
+pub(crate) const ABS_NAN: &str = "abs-nan";
+/// kk:t143-float-special-operands' reading `neg-infinity` (point neg-infinity): `--Float` of
+/// either infinity is the infinity of the other sign of the operand's format.
+pub(crate) const NEG_INFINITY: &str = "neg-infinity";
+/// kk:t143-float-special-operands' reading `neg-nan` (point neg-nan): `--Float` of a NaN is a NaN
+/// of the operand's format.
+pub(crate) const NEG_NAN: &str = "neg-nan";
+/// kk:t143-float-special-operands' reading `signed-limits` (points zero-result-sign,
+/// zero-divisor, floor-infinity): a zero divisor gives the infinity of the quotient's sign, an
+/// infinite operand of `floorFloat` gives itself, and a zero result of `+Float` or `-Float` is
+/// positive zero.
+pub(crate) const SIGNED_LIMITS: &str = "signed-limits";
+/// kk:t143-float-special-operands' reading `nan-and-negative-zero` (points zero-result-sign,
+/// zero-divisor, floor-infinity): a zero divisor and an infinite operand of `floorFloat` give
+/// NaN, and a zero result of `+Float` or `-Float` is negative zero.
+pub(crate) const NAN_AND_NEGATIVE_ZERO: &str = "nan-and-negative-zero";
+/// The policy `per-case` (kk:t143-float-special-operands, points zero-result-sign and
+/// zero-divisor): per instance, the one pick the instance's case names. The site that computes
+/// the instance names the case's pick ([`per_case_reading`]).
+const PER_CASE: &str = "per-case";
 /// The policy `stated-value-else-none` (kk:t202-int-pow-negative, kk:t208-int-powmod-negative,
 /// kk:t441-mint-division-by-zero):
 /// the reading that states a value where one of its picks states one at the instance, and
@@ -948,6 +1024,22 @@ pub(crate) fn is_krust_pick(point: OpenPoint, reading: Option<&'static str>) -> 
     reading.is_some_and(|reading| {
         assigned(point) != Some(reading) && point.parameter().krust_pick(reading)
     })
+}
+
+/// The reading a step at `point` reads where the instance's case names `pick` under a `per-case`
+/// policy: in an [`ReadingMode::Explore`] scope that assigns the parameter, its assigned reading;
+/// elsewhere `pick` where the parameter's choice is `per-case` with `pick` among its picks, and
+/// otherwise what [`chosen_reading`] gives (a default, or `None`, which no step reads).
+pub(crate) fn per_case_reading(point: OpenPoint, pick: &'static str) -> Option<&'static str> {
+    if let Some(reading) = assigned(point) {
+        return Some(reading);
+    }
+    match &point.parameter().choice {
+        Choice::Policy { name, picks } if *name == PER_CASE => {
+            picks.iter().copied().find(|candidate| *candidate == pick)
+        }
+        _ => registry_reading(point, false),
+    }
 }
 
 /// The reading the choice of `point`'s parameter takes at an instance, in every mode
@@ -1393,7 +1485,7 @@ pub const PARAMETERS: &[Parameter] = &[
         point: Some("abs-infinity"),
         readings: &["rest", "abs-infinity"],
         kind: RowKind::Choice,
-        choice: Choice::Default("rest"),
+        choice: Choice::Default("abs-infinity"),
     },
     Parameter {
         name: "float-abs-nan",
@@ -1401,7 +1493,7 @@ pub const PARAMETERS: &[Parameter] = &[
         point: Some("abs-nan"),
         readings: &["rest", "abs-nan"],
         kind: RowKind::Choice,
-        choice: Choice::Default("rest"),
+        choice: Choice::Default("abs-nan"),
     },
     Parameter {
         name: "float-neg-zero",
@@ -1417,7 +1509,7 @@ pub const PARAMETERS: &[Parameter] = &[
         point: Some("neg-infinity"),
         readings: &["rest", "neg-infinity"],
         kind: RowKind::Choice,
-        choice: Choice::Default("rest"),
+        choice: Choice::Default("neg-infinity"),
     },
     Parameter {
         name: "float-neg-nan",
@@ -1425,7 +1517,7 @@ pub const PARAMETERS: &[Parameter] = &[
         point: Some("neg-nan"),
         readings: &["rest", "neg-nan"],
         kind: RowKind::Choice,
-        choice: Choice::Default("rest"),
+        choice: Choice::Default("neg-nan"),
     },
     Parameter {
         name: "float-zero-result-sign",
@@ -1433,7 +1525,10 @@ pub const PARAMETERS: &[Parameter] = &[
         point: Some("zero-result-sign"),
         readings: &["rest", "signed-limits", "nan-and-negative-zero"],
         kind: RowKind::Choice,
-        choice: Choice::Default("rest"),
+        choice: Choice::Policy {
+            name: "per-case",
+            picks: &["signed-limits", "nan-and-negative-zero"],
+        },
     },
     Parameter {
         name: "float-zero-divisor",
@@ -1441,7 +1536,10 @@ pub const PARAMETERS: &[Parameter] = &[
         point: Some("zero-divisor"),
         readings: &["rest", "signed-limits", "nan-and-negative-zero"],
         kind: RowKind::Choice,
-        choice: Choice::Default("rest"),
+        choice: Choice::Policy {
+            name: "per-case",
+            picks: &["signed-limits", "nan-and-negative-zero"],
+        },
     },
     Parameter {
         name: "float-floor-infinity",
@@ -1449,7 +1547,7 @@ pub const PARAMETERS: &[Parameter] = &[
         point: Some("floor-infinity"),
         readings: &["rest", "signed-limits", "nan-and-negative-zero"],
         kind: RowKind::Choice,
-        choice: Choice::Default("rest"),
+        choice: Choice::Default("signed-limits"),
     },
     Parameter {
         name: "substr-start-after-end",
@@ -2242,7 +2340,7 @@ pub const PARAMETERS: &[Parameter] = &[
             columns: &[
                 Column {
                     source: "text",
-                    outcome: "no rounding of an out-of-range decimal is stated",
+                    outcome: "no rounding stated where IEEE 754 overflows",
                     relation: Some("unsettled"),
                     evidence: Some("krs/semantics/kore/texts/t90-float-literal-forms/entry.toml"),
                     mutant: None,
@@ -3506,6 +3604,22 @@ const VALUED_IN_EVERY_READING: &[OpenPoint] = &[
     // and `rest` says each zero literal names "one of the two zeros of its format", a value
     // under every choice (both readings' `value` is `some`).
     OpenPoint::FLOAT_ZERO_LITERAL_SIGN,
+    // t143-float-special-operands/entry.toml, points abs-infinity, abs-nan, neg-infinity,
+    // neg-nan: `abs-infinity` (:141-147) "one value at each infinity", `abs-nan` (:149-155) "a NaN
+    // of binary64 [or] binary32", `neg-infinity` (:173-179) "one value at each infinity",
+    // `neg-nan` (:181-187) "a NaN of binary64 [or] binary32", each `value` "some", and `rest`
+    // (:117-123), whose `value` is "some" at each of these points.
+    OpenPoint::FLOAT_ABS_INFINITY,
+    OpenPoint::FLOAT_ABS_NAN,
+    OpenPoint::FLOAT_NEG_INFINITY,
+    OpenPoint::FLOAT_NEG_NAN,
+    // t143-float-special-operands/entry.toml, points floor-infinity and zero-result-sign:
+    // `signed-limits` (:101-107) "one value, an infinity or a positive zero",
+    // `nan-and-negative-zero` (:109-115) "one value, NaN or a negative zero", and `rest`
+    // (:117-123), whose `value` is "some" at both points (at zero-divisor it is "some-or-none",
+    // so that point is not here).
+    OpenPoint::FLOAT_FLOOR_INFINITY,
+    OpenPoint::FLOAT_ZERO_RESULT_SIGN,
     // t445-bytes2int-empty/entry.toml: `zero` (:69-71) "an array of no byte represents 0", and
     // `rest` (:75-77): "Bytes2Int is total, so in each interpretation Bytes2Int(.Bytes, E, S)
     // is some integer".
