@@ -41,8 +41,8 @@ use k_rust::{
         Backend, BackendError, BackendOptions, SmtBudget, SolverReport,
         execution::{BackendRunOptions, SearchRunOptions},
         proving::{
-            ClaimFilter, ClaimSettlement, ProvidedHook, ProvidedHooks, ProviderIdentity,
-            SavedProofs, filter_claims,
+            ClaimFilter, ClaimSettlement, ProofDependence, ProvidedHook, ProvidedHooks,
+            ProviderIdentity, SavedProofs, filter_claims,
         },
         simplification::model_substitution,
     },
@@ -4414,10 +4414,25 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
                 ClaimSettlement::Saved(
                     supporting
                         .iter()
-                        .flat_map(|(_, hooks)| hooks.iter().cloned())
+                        .flat_map(|(_, dependence)| dependence.hooks.iter().cloned())
                         .collect(),
                 )
             };
+            // A saved proof holds under the decided readings it lists, as when it was made: the
+            // claim is proven under them, and so is every claim of the run that may apply it as a
+            // circularity (`run_readings`), so a reuse cannot launder them away.
+            let saved_readings = supporting
+                .iter()
+                .filter(|(proven, _)| saved_ids.contains_key(*proven))
+                .flat_map(|(_, dependence)| dependence.readings.iter().copied())
+                .collect::<BTreeSet<_>>();
+            for reading in &saved_readings {
+                eprintln!(
+                    "warning: the saved proof of claim {name} rests on the reading {} of the open parameter {}, a decided reading; under another reading the status may differ",
+                    reading.reading, reading.parameter
+                );
+            }
+            run_readings.extend(saved_readings);
             settlements.push((name.clone(), settlement));
             timings.claims.push(ClaimTiming {
                 label: name,
@@ -4521,13 +4536,20 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
             );
         }
         if result.status == ProofStatus::Proven {
-            // A proof that rests on a reading is no proof of the claim under every reading, so
-            // its claim is not saved for reuse.
-            if result.readings.is_empty() {
+            // A proof that rests only on decided readings proves the claim under the semantics'
+            // answers at those points (the saved-proof digest keys the registry), and is saved
+            // listing them; one that rests on a reading no registry choice admits (an Explore
+            // assignment, a load reading that only withholds) is no such proof, and its claim is
+            // not saved (a8 ruling 2026-11-28).
+            if result
+                .readings
+                .iter()
+                .all(|reading| k_rust::backend::proving::is_decided(*reading))
+            {
                 disjuncts_proven += 1;
             }
             if disjuncts_proven == disjuncts && reusable.contains(&claim.attributes.unique_id) {
-                proven_ids.insert(identity.clone(), ProvidedHooks::new());
+                proven_ids.insert(identity.clone(), ProofDependence::default());
                 proven_in_run_ids.push((identity, settlements.len() - 1));
                 proven_in_run.push(label);
             }
@@ -4640,18 +4662,29 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
             dependent.push(name.as_str());
         }
     }
-    // A claim this run proves rests on the readings any proof of the run took, through the
-    // circularities it may apply: each is named, and none of them is saved, since its proof is
-    // no proof under every reading.
-    if !run_readings.is_empty() {
-        for name in &proven_in_run {
-            for reading in &run_readings {
+    // A claim this run proves rests on the readings any proof of the run took, and those of the
+    // saved proofs it reused, through the circularities it may apply: each is named. When all
+    // are decided, each such claim is saved listing them all; when one is not, none is saved,
+    // since its proof is no proof under the semantics' answers (a8 ruling 2026-11-28).
+    let undecided = run_readings
+        .iter()
+        .any(|reading| !k_rust::backend::proving::is_decided(*reading));
+    for name in &proven_in_run {
+        for reading in &run_readings {
+            if undecided {
                 eprintln!(
-                    "warning: claim {name} is proven through circularities whose proofs took the reading {} of the open parameter {}; it is not saved",
+                    "warning: claim {name} is proven through circularities whose proofs took the reading {} of the open parameter {}; it is not saved, since the run rests on a reading no registry choice admits",
+                    reading.reading, reading.parameter
+                );
+            } else {
+                eprintln!(
+                    "warning: claim {name} is proven through circularities whose proofs took the reading {} of the open parameter {}, a decided reading; a saved proof of it lists the reading",
                     reading.reading, reading.parameter
                 );
             }
         }
+    }
+    if undecided {
         for (identity, _) in &proven_in_run_ids {
             proven_ids.remove(identity);
         }
@@ -4659,9 +4692,15 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
         proven_in_run.clear();
     }
     // A claim this run proves is saved with what it depends on, to which the claims proven after
-    // it may have added.
+    // it may have added, and with every reading the run rests on.
     for (identity, index) in proven_in_run_ids {
-        proven_ids.insert(identity, dependence[index].clone());
+        proven_ids.insert(
+            identity,
+            ProofDependence {
+                hooks: dependence[index].clone(),
+                readings: run_readings.clone(),
+            },
+        );
     }
     // Every claim of the run is a circularity of every proof of it, so a proof is sound on its
     // own only when every claim it could assume is proven, saved or trusted: otherwise none of
@@ -7897,7 +7936,10 @@ mod tests {
                     id: "second".into(),
                     mode: ReachabilityMode::AllPath,
                 },
-                ProvidedHooks::from(["KRYPTO.keccak256".to_owned()]),
+                ProofDependence {
+                    hooks: ProvidedHooks::from(["KRYPTO.keccak256".to_owned()]),
+                    readings: Default::default(),
+                },
             )]),
             "digest",
         );

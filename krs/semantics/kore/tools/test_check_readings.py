@@ -383,6 +383,65 @@ class Premcheck(unittest.TestCase):
         self.assertTrue(any(line.startswith('premcheck: FAIL ') for line in check.readings_lines(report, verdict)))
 
 
+SETTLED = '''id = "t95-settled"
+kind = "text"
+[ruling]
+status = "settled"
+'''
+
+
+def depart_row(evidence='krs/semantics/kore/texts/t95-settled/entry.toml', kind='depart'):
+    """A decided registry row of t95-settled, default rest, of `kind` (none where None), whose column of
+    source text has `evidence`."""
+    out = row('negative-meaning', 'kk:t95-settled', 'rest')
+    out += f'kind = "{kind}"\n' if kind else ''
+    return out + ('[[parameter.columns]]\nsource = "text"\nrelation = "departs"\noutcome = "a value"\n'
+                  f'mutant = "from-start"\nevidence = "{evidence}"\n')
+
+
+class SettledDeparture(unittest.TestCase):
+    """A DEFAULTS.toml row at a settled entry the registry decides by a departure (a8, 2026-11-28):
+    the entry has no [default], the registry row carrying the decision, so the row's reading agrees
+    with the registry row alone; wherever that row is not a departure from the settled text, the
+    entry's [default] is required as before."""
+    CITE = cite('kk:t95-settled', 'negative-meaning', 'kk:t95-settled#rest')
+    NO_DEFAULT = 'DEFAULTS.toml [[default]] 1: kk:t95-settled has no [default] reading'
+
+    def premcheck(self, registry, entry=SETTLED, defaults=CITE, pending=None):
+        return Package([entry], defaults=defaults, registry=registry, pending=pending).report()['premcheck']
+
+    def test_settled_departure_is_cited(self):
+        prem = self.premcheck(depart_row())
+        self.assertEqual(prem['faults'], [])
+        self.assertEqual(prem['cites'], {'kk:t95-settled#rest': ['KORE-NATIVE.choice']})
+        self.assertEqual(prem['decided_without_row'], [])
+
+    def test_reading_is_still_the_registry_default(self):
+        prem = self.premcheck(depart_row(), defaults=cite('kk:t95-settled', 'negative-meaning',
+                                                          'kk:t95-settled#from-start'))
+        self.assertEqual(prem['faults'], ['DEFAULTS.toml [[default]] 1: reading kk:t95-settled#from-start is '
+                                          'not the registry default kk:t95-settled#rest'])
+
+    def test_non_departure_row_needs_the_entry_default(self):
+        self.assertEqual(self.premcheck(depart_row(kind=None))['faults'], [self.NO_DEFAULT])
+
+    def test_text_column_citing_another_entry_needs_the_entry_default(self):
+        prem = self.premcheck(depart_row(evidence='krs/semantics/kore/texts/t97-other/entry.toml'))
+        self.assertEqual(prem['faults'], [self.NO_DEFAULT])
+
+    def test_unsettled_entry_needs_its_default(self):
+        unsettled = SETTLED.replace('status = "settled"', 'status = "unsettled"')
+        self.assertEqual(self.premcheck(depart_row(), entry=unsettled)['faults'], [self.NO_DEFAULT])
+
+    def test_without_a_registry_the_entry_default_is_required(self):
+        self.assertEqual(self.premcheck(None)['faults'], [self.NO_DEFAULT])
+
+    def test_a_pending_row_needs_the_entry_default(self):
+        prem = self.premcheck(REGISTRY, pending=['negative-meaning'])
+        self.assertEqual(prem['faults'], [self.NO_DEFAULT])
+        self.assertEqual(prem['pending'], {})
+
+
 class PendingRow(unittest.TestCase):
     """A DEFAULTS.toml row whose parameter no registry row has and krust's PENDING_ROWS lists is
     pending (a8, 2026-11-28): not a fault, not covered. The pending rows come from the registry

@@ -13418,27 +13418,33 @@ fn kprove_saves_a_disjunctive_claim_once_every_disjunct_is_proven() {
          claim DISJ-SPEC.disj (disjunct 2 of 2): proven (saved)\n"
     );
 
-    let mut earlier = parse_definition(&fs::read_to_string(&saved).unwrap()).unwrap();
-    earlier.modules[0].attributes =
-        k_rust::kore::ast::Attributes(vec![k_rust::kore::ast::Pattern::Application {
-            symbol: k_rust::kore::ast::Symbol {
-                name: "kRustModalitySafeProofsV1".into(),
-                sort_parameters: Vec::new(),
-            },
-            arguments: Vec::new(),
-        }]);
-    fs::write(
-        &saved,
-        k_rust::kore::printer::Printer::pretty(100).print_definition(&earlier),
-    )
-    .unwrap();
-    let rejected = kprove();
-    assert!(!rejected.status.success(), "{rejected:?}");
-    assert!(
-        String::from_utf8_lossy(&rejected.stderr)
-            .contains("is in the earlier saved-proof format kRustModalitySafeProofsV1"),
-        "{rejected:?}"
-    );
+    // Every earlier format is refused with a message naming it, V2 included: a V2 file lists no
+    // decided readings, and V3 is the format that carries them.
+    let written = fs::read_to_string(&saved).unwrap();
+    for marker in ["kRustModalitySafeProofsV1", "kRustSavedProofsV2"] {
+        let mut earlier = parse_definition(&written).unwrap();
+        earlier.modules[0].attributes =
+            k_rust::kore::ast::Attributes(vec![k_rust::kore::ast::Pattern::Application {
+                symbol: k_rust::kore::ast::Symbol {
+                    name: marker.into(),
+                    sort_parameters: Vec::new(),
+                },
+                arguments: Vec::new(),
+            }]);
+        fs::write(
+            &saved,
+            k_rust::kore::printer::Printer::pretty(100).print_definition(&earlier),
+        )
+        .unwrap();
+        let rejected = kprove();
+        assert!(!rejected.status.success(), "{marker}: {rejected:?}");
+        let stderr = String::from_utf8_lossy(&rejected.stderr);
+        assert!(
+            stderr.contains(&format!("is in the earlier saved-proof format {marker}"))
+                && stderr.contains("remove the file and rerun kprove"),
+            "{marker}: {rejected:?}"
+        );
+    }
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -16140,8 +16146,9 @@ endmodule
 }
 
 /// kk:t427-mint-literal-width: a default-mode proof takes the reading `residue` (`256p8` is
-/// `0p8`), proves the claim that rests on it, warns which reading it took, and does not save the
-/// proof; under `--strict-readings` the claim is undecided and nothing is warned.
+/// `0p8`), proves the claim that rests on it and warns which reading it took, a decided one, which
+/// a saved proof of it lists (`kprove_saves_a_proof_resting_on_decided_readings_listing_them`);
+/// under `--strict-readings` the claim is undecided and nothing is warned.
 #[test]
 fn kprove_takes_the_residue_in_default_mode_and_warns() {
     let source = format!(
@@ -16171,7 +16178,7 @@ endmodule
     // circularities, whose proofs took one.
     assert!(
         output.contains(
-            "plain is proven through circularities whose proofs took the reading residue of the open parameter mint-literal-out-of-range; it is not saved"
+            "plain is proven through circularities whose proofs took the reading residue of the open parameter mint-literal-out-of-range, a decided reading; a saved proof of it lists the reading"
         ),
         "{output}"
     );
@@ -16190,6 +16197,185 @@ endmodule
         "{output}"
     );
     assert!(!output.contains("took the reading"), "{output}");
+}
+
+/// The claims of a saved-proof file, each with the readings its `kRustDecidedReadings` lists
+/// (`None` when they are not decided readings).
+fn saved_claim_readings(
+    saved: &Path,
+) -> Vec<Option<std::collections::BTreeSet<k_rust::k_rust_backend::open_point::ParameterReading>>> {
+    let file = parse_definition(&fs::read_to_string(saved).unwrap()).unwrap();
+    file.modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter(|sentence| matches!(sentence, k_rust::kore::ast::Sentence::Claim { .. }))
+        .map(k_rust::backend::proving::saved_claim_readings)
+        .collect()
+}
+
+/// The claims of `LIT` proven here: `big-zero` through `256p8`, whose proof takes the decided
+/// reading `residue` of mint-literal-out-of-range, and `plain`, whose own proof takes none.
+const DECIDED_READING_CLAIMS: &str = "
+module LIT-SPEC
+  imports LIT
+  claim [big-zero]: <k> big(1) => r(0p8) </k>
+  claim [plain]: <k> plain(1) => r(1p8) </k>
+endmodule
+";
+
+/// a8 ruling 2026-11-28: a decided reading is the semantics' answer at its point, and the
+/// saved-proof digest keys the reading mode and the registry, so a proof resting only on decided
+/// readings is saved, listing them. `big-zero`'s proof takes `residue` and is saved listing it; a
+/// later run reuses it, warns of the reading again, and proves `plain`, which may apply the saved
+/// claim as a circularity, so `plain` is saved listing the reading too, although its own proof
+/// takes none; a run reusing both keeps both lists, so no reuse launders the reading away.
+#[test]
+fn kprove_saves_a_proof_resting_on_decided_readings_listing_them() {
+    let (root, definition) = fixture();
+    fs::write(
+        &definition,
+        format!("{OPEN_LITERALS}{DECIDED_READING_CLAIMS}"),
+    )
+    .unwrap();
+    let compiled = root.join("compiled");
+    kcompile_for_proving(&definition, "LIT-SPEC", "LIT", &compiled);
+    let saved = root.join("proofs.kore");
+    let save = saved.to_str().unwrap();
+    let residue =
+        k_rust::backend::proving::decided_reading("mint-literal-out-of-range", "residue").unwrap();
+    let listed = Some(std::collections::BTreeSet::from([residue]));
+    let reading_warning = "rests on the reading residue of the open parameter mint-literal-out-of-range, a decided reading";
+
+    let first = kprove_compiled(
+        &compiled,
+        "LIT-SPEC",
+        &["--claim", "big-zero", "--save-proofs", save],
+    );
+    assert!(first.status.success(), "{:?}", claim_lines(&first));
+    assert_eq!(saved_claim_readings(&saved), std::slice::from_ref(&listed));
+
+    let both = [
+        "--claim",
+        "big-zero",
+        "--claim",
+        "plain",
+        "--save-proofs",
+        save,
+    ];
+    let second = kprove_compiled(&compiled, "LIT-SPEC", &both);
+    let lines = claim_lines(&second);
+    assert!(second.status.success(), "{lines:?}");
+    assert_eq!(
+        lines[0], "claim LIT-SPEC.big-zero: proven (saved)",
+        "{lines:?}"
+    );
+    assert!(
+        lines[1].starts_with("claim LIT-SPEC.plain: proven ("),
+        "{lines:?}"
+    );
+    let stderr = String::from_utf8_lossy(&second.stderr);
+    assert!(
+        stderr.contains(&format!(
+            "the saved proof of claim LIT-SPEC.big-zero {reading_warning}"
+        )),
+        "{stderr}"
+    );
+    assert!(
+        stderr.contains("claim LIT-SPEC.plain is proven through circularities whose proofs took the reading residue of the open parameter mint-literal-out-of-range, a decided reading"),
+        "{stderr}"
+    );
+    assert_eq!(
+        saved_claim_readings(&saved),
+        [listed.clone(), listed.clone()]
+    );
+
+    let third = kprove_compiled(&compiled, "LIT-SPEC", &both);
+    assert_eq!(
+        claim_lines(&third),
+        [
+            "claim LIT-SPEC.big-zero: proven (saved)",
+            "claim LIT-SPEC.plain: proven (saved)"
+        ]
+    );
+    let stderr = String::from_utf8_lossy(&third.stderr);
+    for claim in ["big-zero", "plain"] {
+        assert!(
+            stderr.contains(&format!(
+                "the saved proof of claim LIT-SPEC.{claim} {reading_warning}"
+            )),
+            "{stderr}"
+        );
+    }
+    assert_eq!(saved_claim_readings(&saved), [listed.clone(), listed]);
+
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// The contrast of [`kprove_saves_a_proof_resting_on_decided_readings_listing_them`]: a
+/// definition with a symbol declared `total{}()` alone records, at load, the weakest reading of
+/// kk:t464-total-attribute-alone, `states-nothing`, which only withholds and which no registry
+/// choice admits, and every default-mode proof over it rests on that reading. Such a proof is no
+/// proof under the semantics' answers, so it warns and nothing is saved.
+#[test]
+fn kprove_saves_no_proof_resting_on_a_reading_no_registry_choice_admits() {
+    let (root, definition) = fixture();
+    fs::write(
+        &definition,
+        format!("{OPEN_LITERALS}{DECIDED_READING_CLAIMS}"),
+    )
+    .unwrap();
+    let compiled = root.join("compiled");
+    kcompile_for_proving(&definition, "LIT-SPEC", "LIT", &compiled);
+    let path = compiled.join("definition.kore");
+    let mut kore = parse_definition(&fs::read_to_string(&path).unwrap()).unwrap();
+    // A sort and the symbol of its own, declared in the compiled definition's first module, which
+    // every other imports.
+    let declarations = parse_definition(
+        "[] module ALONE sort SortKrustAlone{} [] \
+         symbol krustTotalAlone{}() : SortKrustAlone{} [total{}()] endmodule []",
+    )
+    .unwrap()
+    .modules
+    .remove(0)
+    .sentences;
+    kore.modules
+        .first_mut()
+        .expect("the compiled definition has a module")
+        .sentences
+        .extend(declarations);
+    fs::write(
+        &path,
+        k_rust::kore::printer::Printer::pretty(100).print_definition(&kore),
+    )
+    .unwrap();
+    let saved = root.join("proofs.kore");
+    let output = kprove_compiled(
+        &compiled,
+        "LIT-SPEC",
+        &["--save-proofs", saved.to_str().unwrap()],
+    );
+    let lines = claim_lines(&output);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{lines:?}\n{stderr}");
+    assert!(
+        lines.len() == 2
+            && lines
+                .iter()
+                .all(|line| line.contains(": proven (") && !line.contains("(saved)")),
+        "{lines:?}"
+    );
+    assert!(
+        stderr.contains(
+            "took the reading states-nothing of the open parameter total-attribute-meaning"
+        ),
+        "{stderr}"
+    );
+    assert!(
+        saved_claim_readings(&saved).is_empty(),
+        "a claim was saved: {stderr}"
+    );
+
+    fs::remove_dir_all(root).unwrap();
 }
 
 /// A rule whose condition reads a function equation holding an out-of-range literal on its
