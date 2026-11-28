@@ -5225,9 +5225,9 @@ module KORE-NATIVE
   syntax MInt{8}   ::= mi8(Int)   [function, total, symbol(mi8)]
   syntax MInt{64}  ::= mi64(Int)  [function, total, symbol(mi64)]
   syntax MInt{256} ::= mi256(Int) [function, total, symbol(mi256)]
-  rule mi8(U) => Int2MInt(U)::MInt{8}
-  rule mi64(U) => Int2MInt(U)::MInt{64}
-  rule mi256(U) => Int2MInt(U)::MInt{256}
+  rule mi8(U) => Int2MInt(U)
+  rule mi64(U) => Int2MInt(U)
+  rule mi256(U) => Int2MInt(U)
   syntax HVal ::= mint1(String, Int, Int)       [function, total, symbol(mint1)]   // the hook, the width, the unsigned reading
                 | mint2(String, Int, Int, Int)  [function, total, symbol(mint2)]   // the hook, the width, the two unsigned readings
   rule mint1(H, 8, U) => mintAt8(H, mi8(U), mi8(U)) requires MInt2Unsigned(mi8(U)) ==Int U
@@ -5242,71 +5242,71 @@ module KORE-NATIVE
   syntax HVal ::= mintAt8(String, MInt{8}, MInt{8})       [function, total, symbol(mintAt8)]
                 | mintAt64(String, MInt{64}, MInt{64})    [function, total, symbol(mintAt64)]
                 | mintAt256(String, MInt{256}, MInt{256}) [function, total, symbol(mintAt256)]
-  rule mintAt8("MINT.bitwidth", A, _) => hInt(bitwidthMInt(A:MInt{8}))
-  rule mintAt8("MINT.uvalue", A, _)   => hInt(MInt2Unsigned(A:MInt{8}))
-  rule mintAt8("MINT.svalue", A, _)   => hInt(MInt2Signed(A:MInt{8}))
-  rule mintAt8("MINT.and", A, B)  => hMInt(8, MInt2Unsigned(A:MInt{8} &MInt B:MInt{8}))
-  rule mintAt8("MINT.xor", A, B)  => hMInt(8, MInt2Unsigned(A:MInt{8} xorMInt B:MInt{8}))
-  rule mintAt8("MINT.or", A, B)   => hMInt(8, MInt2Unsigned(A:MInt{8} |MInt B:MInt{8}))
-  rule mintAt8("MINT.eq", A, B)   => hBool(A:MInt{8} ==MInt B:MInt{8})
-  rule mintAt8("MINT.ne", A, B)   => hBool(A:MInt{8} =/=MInt B:MInt{8})
-  rule mintAt8("MINT.ult", A, B)  => hBool(A:MInt{8} <uMInt B:MInt{8})
-  rule mintAt8("MINT.ule", A, B)  => hBool(A:MInt{8} <=uMInt B:MInt{8})
-  rule mintAt8("MINT.ugt", A, B)  => hBool(A:MInt{8} >uMInt B:MInt{8})
-  rule mintAt8("MINT.uge", A, B)  => hBool(A:MInt{8} >=uMInt B:MInt{8})
-  rule mintAt8("MINT.slt", A, B)  => hBool(A:MInt{8} <sMInt B:MInt{8})
-  rule mintAt8("MINT.sle", A, B)  => hBool(A:MInt{8} <=sMInt B:MInt{8})
-  rule mintAt8("MINT.sgt", A, B)  => hBool(A:MInt{8} >sMInt B:MInt{8})
-  rule mintAt8("MINT.sge", A, B)  => hBool(A:MInt{8} >=sMInt B:MInt{8})
-  rule mintAt8("MINT.udiv", A, B) => hMInt(8, MInt2Unsigned(A:MInt{8} /uMInt B:MInt{8}))
-  rule mintAt8("MINT.urem", A, B) => hMInt(8, MInt2Unsigned(A:MInt{8} %uMInt B:MInt{8}))
-  rule mintAt8("MINT.sdiv", A, B) => hMInt(8, MInt2Unsigned(A:MInt{8} /sMInt B:MInt{8})) requires MInt2Signed(A:MInt{8}) >=Int 0 andBool MInt2Signed(B:MInt{8}) >=Int 0
-  rule mintAt8("MINT.srem", A, B) => hMInt(8, MInt2Unsigned(A:MInt{8} %sMInt B:MInt{8})) requires MInt2Signed(A:MInt{8}) >=Int 0 andBool MInt2Signed(B:MInt{8}) >=Int 0
-  rule mintAt8(H, A, B) => hTicket(ticketMIntSignedNeg()) requires (H ==String "MINT.sdiv" orBool H ==String "MINT.srem") andBool notBool (MInt2Signed(A:MInt{8}) >=Int 0 andBool MInt2Signed(B:MInt{8}) >=Int 0)
+  rule mintAt8("MINT.bitwidth", A, _) => hInt(bitwidthMInt(A))
+  rule mintAt8("MINT.uvalue", A, _)   => hInt(MInt2Unsigned(A))
+  rule mintAt8("MINT.svalue", A, _)   => hInt(MInt2Signed(A))
+  rule mintAt8("MINT.and", A, B)  => hMInt(8, MInt2Unsigned(A &MInt B))
+  rule mintAt8("MINT.xor", A, B)  => hMInt(8, MInt2Unsigned(A xorMInt B))
+  rule mintAt8("MINT.or", A, B)   => hMInt(8, MInt2Unsigned(A |MInt B))
+  rule mintAt8("MINT.eq", A, B)   => hBool(A ==MInt B)
+  rule mintAt8("MINT.ne", A, B)   => hBool(A =/=MInt B)
+  rule mintAt8("MINT.ult", A, B)  => hBool(A <uMInt B)
+  rule mintAt8("MINT.ule", A, B)  => hBool(A <=uMInt B)
+  rule mintAt8("MINT.ugt", A, B)  => hBool(A >uMInt B)
+  rule mintAt8("MINT.uge", A, B)  => hBool(A >=uMInt B)
+  rule mintAt8("MINT.slt", A, B)  => hBool(A <sMInt B)
+  rule mintAt8("MINT.sle", A, B)  => hBool(A <=sMInt B)
+  rule mintAt8("MINT.sgt", A, B)  => hBool(A >sMInt B)
+  rule mintAt8("MINT.sge", A, B)  => hBool(A >=sMInt B)
+  rule mintAt8("MINT.udiv", A, B) => hMInt(8, MInt2Unsigned(A /uMInt B))
+  rule mintAt8("MINT.urem", A, B) => hMInt(8, MInt2Unsigned(A %uMInt B))
+  rule mintAt8("MINT.sdiv", A, B) => hMInt(8, MInt2Unsigned(A /sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0
+  rule mintAt8("MINT.srem", A, B) => hMInt(8, MInt2Unsigned(A %sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0
+  rule mintAt8(H, A, B) => hTicket(ticketMIntSignedNeg()) requires (H ==String "MINT.sdiv" orBool H ==String "MINT.srem") andBool notBool (MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0)
   rule mintAt8(_, _, _) => hNone [owise]
-  rule mintAt64("MINT.bitwidth", A, _) => hInt(bitwidthMInt(A:MInt{64}))
-  rule mintAt64("MINT.uvalue", A, _)   => hInt(MInt2Unsigned(A:MInt{64}))
-  rule mintAt64("MINT.svalue", A, _)   => hInt(MInt2Signed(A:MInt{64}))
-  rule mintAt64("MINT.and", A, B)  => hMInt(64, MInt2Unsigned(A:MInt{64} &MInt B:MInt{64}))
-  rule mintAt64("MINT.xor", A, B)  => hMInt(64, MInt2Unsigned(A:MInt{64} xorMInt B:MInt{64}))
-  rule mintAt64("MINT.or", A, B)   => hMInt(64, MInt2Unsigned(A:MInt{64} |MInt B:MInt{64}))
-  rule mintAt64("MINT.eq", A, B)   => hBool(A:MInt{64} ==MInt B:MInt{64})
-  rule mintAt64("MINT.ne", A, B)   => hBool(A:MInt{64} =/=MInt B:MInt{64})
-  rule mintAt64("MINT.ult", A, B)  => hBool(A:MInt{64} <uMInt B:MInt{64})
-  rule mintAt64("MINT.ule", A, B)  => hBool(A:MInt{64} <=uMInt B:MInt{64})
-  rule mintAt64("MINT.ugt", A, B)  => hBool(A:MInt{64} >uMInt B:MInt{64})
-  rule mintAt64("MINT.uge", A, B)  => hBool(A:MInt{64} >=uMInt B:MInt{64})
-  rule mintAt64("MINT.slt", A, B)  => hBool(A:MInt{64} <sMInt B:MInt{64})
-  rule mintAt64("MINT.sle", A, B)  => hBool(A:MInt{64} <=sMInt B:MInt{64})
-  rule mintAt64("MINT.sgt", A, B)  => hBool(A:MInt{64} >sMInt B:MInt{64})
-  rule mintAt64("MINT.sge", A, B)  => hBool(A:MInt{64} >=sMInt B:MInt{64})
-  rule mintAt64("MINT.udiv", A, B) => hMInt(64, MInt2Unsigned(A:MInt{64} /uMInt B:MInt{64}))
-  rule mintAt64("MINT.urem", A, B) => hMInt(64, MInt2Unsigned(A:MInt{64} %uMInt B:MInt{64}))
-  rule mintAt64("MINT.sdiv", A, B) => hMInt(64, MInt2Unsigned(A:MInt{64} /sMInt B:MInt{64})) requires MInt2Signed(A:MInt{64}) >=Int 0 andBool MInt2Signed(B:MInt{64}) >=Int 0
-  rule mintAt64("MINT.srem", A, B) => hMInt(64, MInt2Unsigned(A:MInt{64} %sMInt B:MInt{64})) requires MInt2Signed(A:MInt{64}) >=Int 0 andBool MInt2Signed(B:MInt{64}) >=Int 0
-  rule mintAt64(H, A, B) => hTicket(ticketMIntSignedNeg()) requires (H ==String "MINT.sdiv" orBool H ==String "MINT.srem") andBool notBool (MInt2Signed(A:MInt{64}) >=Int 0 andBool MInt2Signed(B:MInt{64}) >=Int 0)
+  rule mintAt64("MINT.bitwidth", A, _) => hInt(bitwidthMInt(A))
+  rule mintAt64("MINT.uvalue", A, _)   => hInt(MInt2Unsigned(A))
+  rule mintAt64("MINT.svalue", A, _)   => hInt(MInt2Signed(A))
+  rule mintAt64("MINT.and", A, B)  => hMInt(64, MInt2Unsigned(A &MInt B))
+  rule mintAt64("MINT.xor", A, B)  => hMInt(64, MInt2Unsigned(A xorMInt B))
+  rule mintAt64("MINT.or", A, B)   => hMInt(64, MInt2Unsigned(A |MInt B))
+  rule mintAt64("MINT.eq", A, B)   => hBool(A ==MInt B)
+  rule mintAt64("MINT.ne", A, B)   => hBool(A =/=MInt B)
+  rule mintAt64("MINT.ult", A, B)  => hBool(A <uMInt B)
+  rule mintAt64("MINT.ule", A, B)  => hBool(A <=uMInt B)
+  rule mintAt64("MINT.ugt", A, B)  => hBool(A >uMInt B)
+  rule mintAt64("MINT.uge", A, B)  => hBool(A >=uMInt B)
+  rule mintAt64("MINT.slt", A, B)  => hBool(A <sMInt B)
+  rule mintAt64("MINT.sle", A, B)  => hBool(A <=sMInt B)
+  rule mintAt64("MINT.sgt", A, B)  => hBool(A >sMInt B)
+  rule mintAt64("MINT.sge", A, B)  => hBool(A >=sMInt B)
+  rule mintAt64("MINT.udiv", A, B) => hMInt(64, MInt2Unsigned(A /uMInt B))
+  rule mintAt64("MINT.urem", A, B) => hMInt(64, MInt2Unsigned(A %uMInt B))
+  rule mintAt64("MINT.sdiv", A, B) => hMInt(64, MInt2Unsigned(A /sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0
+  rule mintAt64("MINT.srem", A, B) => hMInt(64, MInt2Unsigned(A %sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0
+  rule mintAt64(H, A, B) => hTicket(ticketMIntSignedNeg()) requires (H ==String "MINT.sdiv" orBool H ==String "MINT.srem") andBool notBool (MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0)
   rule mintAt64(_, _, _) => hNone [owise]
-  rule mintAt256("MINT.bitwidth", A, _) => hInt(bitwidthMInt(A:MInt{256}))
-  rule mintAt256("MINT.uvalue", A, _)   => hInt(MInt2Unsigned(A:MInt{256}))
-  rule mintAt256("MINT.svalue", A, _)   => hInt(MInt2Signed(A:MInt{256}))
-  rule mintAt256("MINT.and", A, B)  => hMInt(256, MInt2Unsigned(A:MInt{256} &MInt B:MInt{256}))
-  rule mintAt256("MINT.xor", A, B)  => hMInt(256, MInt2Unsigned(A:MInt{256} xorMInt B:MInt{256}))
-  rule mintAt256("MINT.or", A, B)   => hMInt(256, MInt2Unsigned(A:MInt{256} |MInt B:MInt{256}))
-  rule mintAt256("MINT.eq", A, B)   => hBool(A:MInt{256} ==MInt B:MInt{256})
-  rule mintAt256("MINT.ne", A, B)   => hBool(A:MInt{256} =/=MInt B:MInt{256})
-  rule mintAt256("MINT.ult", A, B)  => hBool(A:MInt{256} <uMInt B:MInt{256})
-  rule mintAt256("MINT.ule", A, B)  => hBool(A:MInt{256} <=uMInt B:MInt{256})
-  rule mintAt256("MINT.ugt", A, B)  => hBool(A:MInt{256} >uMInt B:MInt{256})
-  rule mintAt256("MINT.uge", A, B)  => hBool(A:MInt{256} >=uMInt B:MInt{256})
-  rule mintAt256("MINT.slt", A, B)  => hBool(A:MInt{256} <sMInt B:MInt{256})
-  rule mintAt256("MINT.sle", A, B)  => hBool(A:MInt{256} <=sMInt B:MInt{256})
-  rule mintAt256("MINT.sgt", A, B)  => hBool(A:MInt{256} >sMInt B:MInt{256})
-  rule mintAt256("MINT.sge", A, B)  => hBool(A:MInt{256} >=sMInt B:MInt{256})
-  rule mintAt256("MINT.udiv", A, B) => hMInt(256, MInt2Unsigned(A:MInt{256} /uMInt B:MInt{256}))
-  rule mintAt256("MINT.urem", A, B) => hMInt(256, MInt2Unsigned(A:MInt{256} %uMInt B:MInt{256}))
-  rule mintAt256("MINT.sdiv", A, B) => hMInt(256, MInt2Unsigned(A:MInt{256} /sMInt B:MInt{256})) requires MInt2Signed(A:MInt{256}) >=Int 0 andBool MInt2Signed(B:MInt{256}) >=Int 0
-  rule mintAt256("MINT.srem", A, B) => hMInt(256, MInt2Unsigned(A:MInt{256} %sMInt B:MInt{256})) requires MInt2Signed(A:MInt{256}) >=Int 0 andBool MInt2Signed(B:MInt{256}) >=Int 0
-  rule mintAt256(H, A, B) => hTicket(ticketMIntSignedNeg()) requires (H ==String "MINT.sdiv" orBool H ==String "MINT.srem") andBool notBool (MInt2Signed(A:MInt{256}) >=Int 0 andBool MInt2Signed(B:MInt{256}) >=Int 0)
+  rule mintAt256("MINT.bitwidth", A, _) => hInt(bitwidthMInt(A))
+  rule mintAt256("MINT.uvalue", A, _)   => hInt(MInt2Unsigned(A))
+  rule mintAt256("MINT.svalue", A, _)   => hInt(MInt2Signed(A))
+  rule mintAt256("MINT.and", A, B)  => hMInt(256, MInt2Unsigned(A &MInt B))
+  rule mintAt256("MINT.xor", A, B)  => hMInt(256, MInt2Unsigned(A xorMInt B))
+  rule mintAt256("MINT.or", A, B)   => hMInt(256, MInt2Unsigned(A |MInt B))
+  rule mintAt256("MINT.eq", A, B)   => hBool(A ==MInt B)
+  rule mintAt256("MINT.ne", A, B)   => hBool(A =/=MInt B)
+  rule mintAt256("MINT.ult", A, B)  => hBool(A <uMInt B)
+  rule mintAt256("MINT.ule", A, B)  => hBool(A <=uMInt B)
+  rule mintAt256("MINT.ugt", A, B)  => hBool(A >uMInt B)
+  rule mintAt256("MINT.uge", A, B)  => hBool(A >=uMInt B)
+  rule mintAt256("MINT.slt", A, B)  => hBool(A <sMInt B)
+  rule mintAt256("MINT.sle", A, B)  => hBool(A <=sMInt B)
+  rule mintAt256("MINT.sgt", A, B)  => hBool(A >sMInt B)
+  rule mintAt256("MINT.sge", A, B)  => hBool(A >=sMInt B)
+  rule mintAt256("MINT.udiv", A, B) => hMInt(256, MInt2Unsigned(A /uMInt B))
+  rule mintAt256("MINT.urem", A, B) => hMInt(256, MInt2Unsigned(A %uMInt B))
+  rule mintAt256("MINT.sdiv", A, B) => hMInt(256, MInt2Unsigned(A /sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0
+  rule mintAt256("MINT.srem", A, B) => hMInt(256, MInt2Unsigned(A %sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0
+  rule mintAt256(H, A, B) => hTicket(ticketMIntSignedNeg()) requires (H ==String "MINT.sdiv" orBool H ==String "MINT.srem") andBool notBool (MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0)
   rule mintAt256(_, _, _) => hNone [owise]
 
   // ---- the decided default at a zero divisor (kk:t441-mint-division-by-zero, unsettled in the text)
