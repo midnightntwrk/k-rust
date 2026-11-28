@@ -1,0 +1,76 @@
+=== 01 raw(hi(2,1)) (exit 1) ===
+=== 02 facts(hi(2,1),0.0p2x1,Infinityp2x1) (exit 1) ===
+=== 03 integer(hi(2,1)) (exit 1) ===
+=== 04 raw(plus(hi(2,1),0.0p2x1)) (exit 1) ===
+=== 05 facts(plus(hi(2,1),0.0p2x1),0.0p2x1,Infinityp2x1) (exit 1) ===
+=== 06 integer(plus(hi(2,1),0.0p2x1)) (exit 1) ===
+=== 07 raw(literal(2.0p2x1)) (exit 1) ===
+=== 08 facts(literal(2.0p2x1),0.0p2x1,Infinityp2x1) (exit 1) ===
+=== 09 integer(literal(2.0p2x1)) (exit 1) ===
+=== 10 versus(literal(2.0p2x1),2,1) (exit 1) ===
+=== 11 raw(literal(1.0p2x1)) (exit 1) ===
+=== 12 facts(literal(1.0p2x1),0.0p2x1,Infinityp2x1) (exit 1) ===
+=== 13 integer(literal(1.0p2x1)) (exit 1) ===
+=== 14 versus(literal(1.0p2x1),2,1) (exit 1) ===
+=== 15 raw(literal(0.5p2x1)) (exit 1) ===
+=== 16 facts(literal(0.5p2x1),0.0p2x1,Infinityp2x1) (exit 1) ===
+=== 17 integer(literal(0.5p2x1)) (exit 1) ===
+=== 18 versus(literal(0.5p2x1),2,1) (exit 1) ===
+=== 19 raw(literal(0.25p2x1)) (exit 1) ===
+=== 20 facts(literal(0.25p2x1),0.0p2x1,Infinityp2x1) (exit 1) ===
+=== 21 integer(literal(0.25p2x1)) (exit 1) ===
+=== 22 versus(literal(0.25p2x1),2,1) (exit 1) ===
+=== 23 raw(plus(literal(0.5p2x1),0.5p2x1)) (exit 1) ===
+=== 24 facts(plus(literal(0.5p2x1),0.5p2x1),0.0p2x1,Infinityp2x1) (exit 1) ===
+=== 25 integer(plus(literal(0.5p2x1),0.5p2x1)) (exit 1) ===
+=== 26 raw(times(hi(2,1),1.0p2x1)) (exit 1) ===
+=== 27 facts(times(hi(2,1),1.0p2x1),0.0p2x1,Infinityp2x1) (exit 1) ===
+=== 28 integer(times(hi(2,1),1.0p2x1)) (exit 1) ===
+=== 29 raw(hi(3,1)) (exit 1) ===
+=== 30 facts(hi(3,1),0.0p3x1,Infinityp3x1) (exit 1) ===
+=== 31 integer(hi(3,1)) (exit 1) ===
+=== 32 raw(plus(hi(3,1),0.0p3x1)) (exit 1) ===
+=== 33 facts(plus(hi(3,1),0.0p3x1),0.0p3x1,Infinityp3x1) (exit 1) ===
+=== 34 integer(plus(hi(3,1),0.0p3x1)) (exit 1) ===
+=== 35 raw(literal(2.0p3x1)) (exit 1) ===
+=== 36 facts(literal(2.0p3x1),0.0p3x1,Infinityp3x1) (exit 1) ===
+=== 37 integer(literal(2.0p3x1)) (exit 1) ===
+=== 38 versus(literal(2.0p3x1),3,1) (exit 1) ===
+=== 39 raw(literal(1.0p3x1)) (exit 1) ===
+=== 40 facts(literal(1.0p3x1),0.0p3x1,Infinityp3x1) (exit 1) ===
+=== 41 integer(literal(1.0p3x1)) (exit 1) ===
+=== 42 versus(literal(1.0p3x1),3,1) (exit 1) ===
+=== 43 raw(literal(0.5p3x1)) (exit 1) ===
+=== 44 facts(literal(0.5p3x1),0.0p3x1,Infinityp3x1) (exit 1) ===
+=== 45 integer(literal(0.5p3x1)) (exit 1) ===
+=== 46 versus(literal(0.5p3x1),3,1) (exit 1) ===
+=== 47 raw(literal(0.25p3x1)) (exit 1) ===
+=== 48 facts(literal(0.25p3x1),0.0p3x1,Infinityp3x1) (exit 1) ===
+=== 49 integer(literal(0.25p3x1)) (exit 1) ===
+=== 50 versus(literal(0.25p3x1),3,1) (exit 1) ===
+=== 51 raw(plus(literal(0.5p3x1),0.5p3x1)) (exit 1) ===
+=== 52 facts(plus(literal(0.5p3x1),0.5p3x1),0.0p3x1,Infinityp3x1) (exit 1) ===
+=== 53 integer(plus(literal(0.5p3x1),0.5p3x1)) (exit 1) ===
+=== 54 raw(times(hi(3,1),1.0p3x1)) (exit 1) ===
+=== 55 facts(times(hi(3,1),1.0p3x1),0.0p3x1,Infinityp3x1) (exit 1) ===
+=== 56 integer(times(hi(3,1),1.0p3x1)) (exit 1) ===
+=== 57 raw(hi(2,2)) (exit 1) ===
+=== 58 facts(hi(2,2),0.0p2x2,Infinityp2x2) (exit 1) ===
+=== 59 integer(hi(2,2)) (exit 1) ===
+=== 60 raw(literal(2.0p2x2)) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortFloat{}, SortKItem{}}(\dv{SortFloat{}}("2e0p2x2")), dotk{}())),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 61 facts(literal(2.0p2x2),0.0p2x2,Infinityp2x2) (exit 1) ===
+=== 62 integer(literal(2.0p2x2)) (exit 1) ===
+=== 63 versus(literal(2.0p2x2),2,2) (exit 1) ===
+=== 64 greater(literal(2.0p2x2),0.0p2x2) (exit 1) ===
+=== 65 less(literal(2.0p2x2),Infinityp2x2) (exit 1) ===
+=== 66 equal(literal(2.0p2x2),Infinityp2x2) (exit 1) ===
+=== 67 infinite(literal(2.0p2x2)) (exit 1) ===
+=== 68 nan(literal(2.0p2x2)) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortBool{}, SortKItem{}}(\dv{SortBool{}}("false")), dotk{}())),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
