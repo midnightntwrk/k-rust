@@ -983,6 +983,11 @@ pub const BLOCKED: &[BlockedRow] = &[
         row: "float-literal-above-range",
         problem: "overflow-to-infinity, a value where the default is rest, silent and in every reading mode: k-rust-domain float.rs parse_f32 and parse_f64 read a decimal above the format's range by str::parse, which gives the infinity of its sign, and no open point records it (ticket krust-float-literal-above-range)",
     },
+    // KK-REG release 12: the same, exposed by a row newly shared.
+    BlockedRow {
+        row: "constructor-terms-finite",
+        problem: "generated, the default, but silent and in every reading mode: the unifier's bind and the matcher's binding refute X = c(..X..) at a free constructor (unification.rs:460 and matching/mod.rs:3529, term::head::rigid_occurrence, VariableRecursion(RigidCycle)), and no open point records it; a claim's guard \\equals(Y, s(Y)) is kept rather than refuted, which is only weaker (ticket krust-constructor-attribute-sites, which records t710's reading at the occurs-check sites)",
+    },
 ];
 
 /// The disposition krust states at `row`, if the table has one.

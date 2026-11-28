@@ -2115,6 +2115,14 @@ pub const PARAMETERS: &[Parameter] = &[
         kind: RowKind::Choice,
         choice: Choice::Default("ordinate-first"),
     },
+    Parameter {
+        name: "constructor-terms-finite",
+        entry: "kk:t710-ctor-terms-finite",
+        point: None,
+        readings: &["one-step", "generated"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("generated"),
+    },
 ];
 
 /// How a run reads the parameters it meets (module documentation).
