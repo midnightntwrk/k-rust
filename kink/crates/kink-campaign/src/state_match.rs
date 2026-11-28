@@ -193,6 +193,11 @@ pub enum MatchUnknown<R = MatchedState> {
     /// no other reach the run reports would be one: the reach exists under a reading that is not
     /// the definition's, so in the definition it may not.
     UndecidedReading { reach: R, reading: ReadingOutput },
+    /// Every reached state was refuted, but a refutation rests on `reading`, a reading the
+    /// matches of the refuted states took (kink-native `CountReadings::refuted`) that no choice
+    /// of KCore's registry takes: under the definition's own readings the state may match, so
+    /// the run's `no` holds under no reading of the definition's.
+    UndecidedRefutation(ReadingOutput),
     /// The run left an application unevaluated, as an unsupported hook or a `Bytes` result the
     /// memory allowance refused: where it is undefined, the state holding it denotes no
     /// configuration, which k-rust did not compute.
@@ -251,7 +256,7 @@ impl<R> MatchUnknown<R> {
             Self::PassedStop(_) => "passed-stop",
             Self::DirtyReach(_) => "dirty-reach",
             Self::TermConjunction(_) => "term-conjunction",
-            Self::UndecidedReading { .. } => "undecided-reading",
+            Self::UndecidedReading { .. } | Self::UndecidedRefutation(_) => "undecided-reading",
             Self::UnevaluatedHook => "unevaluated-hook",
             Self::UndecidedMatch(_) => "undecided-match",
             Self::ChainPartialCap(_) => "chain-partial-cap",
@@ -610,6 +615,10 @@ pub fn judge_matches(
     }
     if !matches.proof_agreement {
         return unknown(MatchUnknown::ExecutionModeRefutation);
+    }
+    // A refutation rests on the readings its match took, as a hit rests on its reach's.
+    if let Some(reading) = undecided_reading(&matches.count_readings.refuted) {
+        return unknown(MatchUnknown::UndecidedRefutation(reading.clone()));
     }
     MatchAnswer::No
 }
@@ -991,6 +1000,23 @@ mod tests {
             readings,
             ..reach(depth, diagnostics)
         }
+    }
+
+    /// A `no` rests on the readings its refutations took (k-rust `countReadings.refuted`), as a
+    /// hit rests on its reach's: refutations on decided readings leave it a `no`, and one on a
+    /// reading no registry choice takes makes it open, named with the reading.
+    #[test]
+    fn a_no_rests_on_the_readings_its_refutations_took() {
+        let mut result = refuted();
+        matches(&mut result).count_readings.refuted = vec![decided()];
+        assert_eq!(judge(result), MatchAnswer::No);
+        let open = reading("start-counter", "counter-unstated");
+        let mut result = refuted();
+        matches(&mut result).count_readings.refuted = vec![decided(), open.clone()];
+        assert_eq!(
+            judge(result),
+            MatchAnswer::Unknown(MatchUnknown::UndecidedRefutation(open))
+        );
     }
 
     /// A reach is a hit only under readings that are all decided: one on a decided reading is a

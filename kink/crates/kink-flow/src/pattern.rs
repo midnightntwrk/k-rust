@@ -2647,6 +2647,10 @@ fn run_cause<R: Reach>(
             reach.lead(words),
             undecided_reading_note(reading)
         ),
+        MatchUnknown::UndecidedRefutation(reading) => format!(
+            "the run found no match, but a refutation {} ({name})",
+            undecided_reading_note(reading)
+        ),
         MatchUnknown::UnevaluatedHook => {
             let hooks = execution
                 .map(|execution| {
