@@ -10849,12 +10849,12 @@ fn folded_and_evaluated_applications_agree() {
 }
 
 /// The cases of [`FOLDED_HOOK_CASES`] whose result rests on which zero a zero token names
-/// (kk:t290-float-literal-neg-zero, the point float-zero-literal-sign): `-0.0 +Float 0.0` (+0
-/// at the written zeros, -0 were `0.0` the negative zero), `-0.0 *Float 1.0`,
+/// (kk:t290-float-literal-neg-zero, the point float-zero-literal-sign): `-0.0 *Float 1.0`,
 /// `roundFloat(-0.0, 24, 8)` and `signFloat(-0.0)` (each of the zero's sign). The fold takes no
-/// reading, so it leaves them as written; a run takes written-sign.
+/// reading, so it leaves them as written; a run takes written-sign. (`-0.0 +Float 0.0` is no
+/// case: it is also the t143 point zero-result-sign, and `FLOAT.add`'s cases replace it by
+/// `-0.0 +Float 1.5`, which rests on no zero's sign.)
 const FOLD_LEAVES_AT_ZERO_LITERAL_SIGN: &[(&str, &[&str])] = &[
-    ("FLOAT.add", &["-0.0", "0.0"]),
     ("FLOAT.mul", &["-0.0", "1.0"]),
     ("FLOAT.round", &["-0.0", "24", "8"]),
     ("FLOAT.sign", &["-0.0"]),
@@ -16814,14 +16814,18 @@ module LIT
 endmodule
 "#;
 
-/// GAP A2: every Float literal names one element, its rational rounded as IEEE 754's correctly
-/// rounded decimal-to-binary conversion under roundTiesToEven, an overflow to the infinity of the
-/// sign, a nonzero value rounding to a zero to the zero of its sign, and `Infinity` the infinity
-/// of its sign (`docs/amendments.md`, AM-8). So the claims K3 left undecided through `1.0e400`
-/// are proven on that one element: through a rule (`big-inf`) and an equation (`eq-inf`) holding
-/// it, a claim holding it (`id-lit`, refused at K3), and the solver summary of `g`, whose
-/// `g(1.0e400) = 1` does not apply at the largest finite value (`gidx`, `grhs`, `gctor`); and the
-/// zero `-1.0e-400` rounds to is negative (`tiny`).
+/// GAP A2: a nonzero Float literal rounding to a zero names the zero of its sign, so the zero
+/// `-1.0e-400` rounds to is negative and `tiny` is proven.
+///
+/// float-literal-above-range re-pin: `1.0e400`, where IEEE 754 overflows, is the open point
+/// float-literal-above-range (kk:t90-float-literal-forms, decided `rest`): the senses of the
+/// value sentence part there (the format's nearest value, the largest finite one, against
+/// +Infinity), and a proof takes no reading of the point that separates such a literal from
+/// another Float, so every claim through it is open, neither proven nor disproved: the
+/// destination check at `r(1.0e400)` against `r(Infinity)` is undecided (`big-inf`, `eq-inf`,
+/// `id-lit`), and so is whether `g(1.0e400) = 1` applies at the largest finite value (`gidx`,
+/// `grhs`, `gctor`). The follow-up converting an above-range literal to krust's pick in a
+/// default-mode run moves these claims again.
 #[test]
 fn kprove_proves_claims_through_every_float_literal_on_its_one_element() {
     let source = format!(
@@ -16839,14 +16843,13 @@ endmodule
 "
     );
     let (verdicts, output) = order_claim_verdicts(&source, "LIT", "LIT-SPEC");
-    for claim in [
-        "big-inf", "eq-inf", "id-lit", "tiny", "gidx", "grhs", "gctor",
-    ] {
-        assert_eq!(
-            claim_verdict(&verdicts, claim, &output),
-            "proven",
-            "{claim}: {output}"
-        );
+    assert_eq!(
+        claim_verdict(&verdicts, "tiny", &output),
+        "proven",
+        "{output}"
+    );
+    for claim in ["big-inf", "eq-inf", "id-lit", "gidx", "grhs", "gctor"] {
+        assert_undecided(&verdicts, claim, &output);
     }
 }
 
