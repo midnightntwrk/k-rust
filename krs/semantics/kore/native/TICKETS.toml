@@ -459,7 +459,7 @@ ticket = "KK-WAVE0-S2-STR-UNNAMED"
 family = "KK-WAVE0-S2"
 construct = "STRING point"
 function = "ticketStrUnnamed"
-prose = "a String value of a hook that no sentence names, which kore.k does not carry. Of the STRING hooks no rule of kore.k as written produces it: what the -some-value-taken mutations of t174 and t175 answer, and the -rest-taken mutations of t170, t171, t176, t182 and t183, whose operations are total so that rest states one unnamed value (t176's at replaceAll's empty needle too) (kore.k section 11, STRSLICE; HOOK-PLAN 6.1 (c)). Since BYTESSLICE's host tickets an unmutated run answers it at Bytes2Hex of a Bytes holding a hexadecimal digit a to f: kk:t477-bytes2hex-letter-case (4) (settled) gives one String there whose letter case no sentence names (hookValue BYTES.bytes2hex, hexLetter; control c309-bytesslice-t477-bytes2hex-letter)."
+prose = "a String value of a hook that no sentence names, which kore.k does not carry. Of the STRING hooks no rule of kore.k as written produces it: what the -some-value-taken mutations of t174 and t175 answer, and the -rest-taken mutations of t170, t171, t182 and t183, whose operations are total so that rest states one unnamed value (kore.k section 11, STRSLICE; HOOK-PLAN 6.1 (c)). Since BYTESSLICE's host tickets an unmutated run answers it at Bytes2Hex of a Bytes holding a hexadecimal digit a to f: kk:t477-bytes2hex-letter-case (4) (settled) gives one String there whose letter case no sentence names (hookValue BYTES.bytes2hex, hexLetter; control c309-bytesslice-t477-bytes2hex-letter)."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-STR-SURROGATE"
