@@ -193,7 +193,13 @@ fn the_free_constructor_json_names_its_hypothesis_on_each_mark_and_only_where_on
     assert_eq!(marked["hypothesis"], hypothesis);
     assert_eq!(
         marked["applied"],
-        json!([{ "module": "M", "sentence": 1, "symbol": "a", "hypothesis": hypothesis }])
+        json!([{
+            "module": "M",
+            "sentence": 1,
+            "symbol": "a",
+            "marks": ["constructor", "functional", "injective"],
+            "hypothesis": hypothesis,
+        }])
     );
     assert_eq!(
         marked["left"],
@@ -201,7 +207,10 @@ fn the_free_constructor_json_names_its_hypothesis_on_each_mark_and_only_where_on
     );
     assert_eq!(
         text_of(&marked),
-        text.replace("a{}() : S{} []", "a{}() : S{} [constructor{}()]")
+        text.replace(
+            "a{}() : S{} []",
+            "a{}() : S{} [constructor{}(), functional{}(), injective{}()]"
+        )
     );
     let again = call(form_rewrites::mark_free_constructors, text_of(&marked));
     assert_eq!(again["hypothesis"], Value::Null);
@@ -210,7 +219,9 @@ fn the_free_constructor_json_names_its_hypothesis_on_each_mark_and_only_where_on
 }
 
 /// All three rewrites over a real control: only the symbol declarations reported marked differ
-/// from the meaning-preserving rewrites' text, each by `constructor{}()` at the end of its list.
+/// from the meaning-preserving rewrites' text, each by those of `constructor{}()`,
+/// `functional{}()` and `injective{}()` it lacked, in that order, at the end of its list, as its
+/// entry's `marks` reports.
 #[test]
 fn over_a_native_control_marking_changes_only_the_listed_declarations() {
     let wrapped = call(form_rewrites::wrap_rewrite_sides, CONTROL);
@@ -220,13 +231,19 @@ fn over_a_native_control_marking_changes_only_the_listed_declarations() {
     let after = read(text_of(&marked));
     let marked_places = places(&marked);
     assert!(!marked_places.is_empty());
-    let constructor = Pattern::Application {
-        symbol: Symbol {
-            name: "constructor".to_owned(),
-            sort_parameters: Vec::new(),
-        },
-        arguments: Vec::new(),
-    };
+    let reported_marks: Vec<Vec<&str>> = marked["applied"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| {
+            entry["marks"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|mark| mark.as_str().unwrap())
+                .collect()
+        })
+        .collect();
     for (before_module, after_module) in before.modules.iter().zip(&after.modules) {
         for (index, (was, now)) in before_module
             .sentences
@@ -234,10 +251,13 @@ fn over_a_native_control_marking_changes_only_the_listed_declarations() {
             .zip(&after_module.sentences)
             .enumerate()
         {
-            if !marked_places.contains(&(before_module.name.clone(), index)) {
+            let Some(place) = marked_places
+                .iter()
+                .position(|place| *place == (before_module.name.clone(), index))
+            else {
                 assert_eq!(was, now, "sentence {index} of {}", before_module.name);
                 continue;
-            }
+            };
             let (
                 Sentence::SymbolDeclaration {
                     attributes: was_attributes,
@@ -252,8 +272,22 @@ fn over_a_native_control_marking_changes_only_the_listed_declarations() {
                 panic!("sentence {index} of {} is no symbol", before_module.name);
             };
             assert!(attribute(was_attributes, "function").is_none());
+            assert!(attribute(was_attributes, "constructor").is_none());
+            let lacking: Vec<&str> = ["constructor", "functional", "injective"]
+                .into_iter()
+                .filter(|name| attribute(was_attributes, name).is_none())
+                .collect();
+            assert_eq!(reported_marks[place], lacking, "sentence {index}");
             let mut expected = was_attributes.clone();
-            expected.0.push(constructor.clone());
+            expected
+                .0
+                .extend(lacking.iter().map(|name| Pattern::Application {
+                    symbol: Symbol {
+                        name: (*name).to_owned(),
+                        sort_parameters: Vec::new(),
+                    },
+                    arguments: Vec::new(),
+                }));
             assert_eq!(*now_attributes, expected);
         }
     }

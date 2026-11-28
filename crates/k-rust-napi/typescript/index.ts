@@ -3966,14 +3966,19 @@ export function addKPrelude(definitionText: string): KoreFormRewrite<KoreSentenc
 /** The name of the hypothesis `markFreeConstructors` takes. */
 export const FREE_CONSTRUCTOR_HYPOTHESIS = 'every-non-function-symbol-is-a-free-constructor'
 
-/** One symbol declaration `markFreeConstructors` gave `constructor{}()`. */
+/** One symbol declaration `markFreeConstructors` marked a free constructor. */
 export interface KoreConstructorMarked {
   module: string
   /** The declaration's index among the module's sentences, from 0, every kind counted. */
   sentence: number
   /** The symbol's name. */
   symbol: string
-  /** The hypothesis the mark takes. */
+  /**
+   * The attributes added, in the order written: those of `constructor`, `functional` and
+   * `injective` the declaration lacked, `constructor` always first.
+   */
+  marks: Array<'constructor' | 'functional' | 'injective'>
+  /** The hypothesis the marks take. */
   hypothesis: typeof FREE_CONSTRUCTOR_HYPOTHESIS
 }
 
@@ -4008,11 +4013,14 @@ export interface KoreHypothesisRewrite {
 }
 
 /**
- * The KORE definition `definitionText` with `constructor{}()` added at the end of the attribute
+ * The KORE definition `definitionText` with `constructor{}()`, `functional{}()` and
+ * `injective{}()`, those of them it lacks and in that order, added at the end of the attribute
  * list of each symbol declaration that carries neither `function{}()` nor `constructor{}()` and
  * whose own marks show no evaluation. This does NOT keep the text's meaning: it takes the named
  * hypothesis "every non-function symbol is a free constructor" (`FREE_CONSTRUCTOR_HYPOTHESIS`),
- * and the result names it. A declaration with the `hooked-symbol` keyword, or an attribute
+ * and the result names it. The three marks state that one hypothesis: a free constructor's
+ * application denotes exactly one element (`functional`), and distinct argument tuples give
+ * distinct elements (`injective`). A declaration with the `hooked-symbol` keyword, or an attribute
  * `hook`, `sortInjection`, `anywhere`, `assoc`, `comm`, `idem`, `unit`, `macro`, `macro-rec`,
  * `alias` or `alias-rec`, is left and listed in `left`; one whose attributes are all `total`,
  * `functional`, `injective` or marks of how it is written is marked. A second run marks nothing

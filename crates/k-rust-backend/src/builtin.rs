@@ -758,8 +758,8 @@ pub enum HookOutcome<'a> {
 ///
 /// The application is defined in every class but `OutsideDomain` whatever its symbol's
 /// declaration says: a defined collection has a listing and, when non-empty, an item; a Float
-/// operation has a result in some format; a NaN has a sign bit; `minFloat`/`maxFloat` and the
-/// conversions have a value on these arguments; a substitution the
+/// operation has a result in some format; `minFloat`/`maxFloat` and the conversions have a value
+/// on these arguments; a substitution the
 /// evaluator computes has a result under some naming of the binders. An `OutsideDomain`
 /// application is defined in every model only at a `total` symbol. `withheld_in_proof` is set
 /// for every class: an evaluation outside an execution leaves those applications unevaluated.

@@ -359,10 +359,13 @@ text written again, which must read as the definition with exactly the reported 
 
 `markFreeConstructors(definitionText)` is a third rewrite of another kind: it does not keep the
 text's meaning but takes a named hypothesis, `FREE_CONSTRUCTOR_HYPOTHESIS`
-(`every-non-function-symbol-is-a-free-constructor`). It appends `constructor{}()` to each symbol
-declaration marked neither `function` nor `constructor` whose own marks show no evaluation, and
-returns `{ text, hypothesis, applied, left }`: `applied` lists each declaration marked
-(`module`, `sentence`, `symbol`, `hypothesis`); `hypothesis` is the hypothesis's name exactly when
+(`every-non-function-symbol-is-a-free-constructor`). It appends those of `constructor{}()`,
+`functional{}()` and `injective{}()` it lacks, in that order, to each symbol declaration marked
+neither `function` nor `constructor` whose own marks show no evaluation: a free constructor's
+application denotes exactly one element and distinct argument tuples give distinct elements, so
+all three state the one hypothesis. It returns `{ text, hypothesis, applied, left }`: `applied`
+lists each declaration marked (`module`, `sentence`, `symbol`, `marks`, the attributes added in
+order, and `hypothesis`); `hypothesis` is the hypothesis's name exactly when
 `applied` is not empty, so an answer on `text` is recorded as holding under it, and `null` when
 `text` is the input. `left` lists each unmarked declaration it left (`mark`: `hooked-symbol`, or
 the attribute `hook`, `sortInjection`, `anywhere`, `assoc`, `comm`, `idem`, `unit`, `macro`,
