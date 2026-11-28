@@ -1886,7 +1886,8 @@ impl<'v> BaselineSession<'v> {
     /// The session, each mutant of its calls running at most `limit` tests of its order, the
     /// rest left skipped (a fork's lead call, kink-flow `run --jobs`: the first test of the
     /// caller's order, whose plan then names that order). A call made under a limit is no
-    /// mutant's verdict: only its kept runs and its order are read.
+    /// mutant's verdict: only its kept runs and its order are read, and its report is of the
+    /// tests it ran alone ([`limited_report`]), so that a lead that did not kill is read too.
     #[must_use]
     pub fn with_mutant_test_limit(mut self, limit: usize) -> Self {
         self.mutants.limit = Some(limit);
@@ -3074,8 +3075,11 @@ fn run_campaign_session(
             inconsistent_pairs: execution.inconsistent_pairs,
             selection: execution.selection,
         };
-        let report = derive_mutant_report(&plan, manifest, schedule)?;
-        if let Some(earlier) = same_as {
+        let report = match session.mutants.limit {
+            None => derive_mutant_report(&plan, manifest, schedule)?,
+            Some(_) => limited_report(&plan, manifest, schedule)?,
+        };
+        if let Some(earlier) = same_as.filter(|_| session.mutants.limit.is_none()) {
             assert_eq!(
                 report.status, runs[earlier.0].report.status,
                 "STOP: same_as statuses differ"
@@ -3106,6 +3110,56 @@ fn run_campaign_session(
             .all(CandidateGeneration::scored)
             .then(|| score(&statuses)),
     })
+}
+
+/// The report of a mutant of a call made under a mutant test limit
+/// ([`BaselineSession::with_mutant_test_limit`]), whose `plan` lists the tests past the limit as
+/// skipped although none of the tests before them may have killed. No schedule admits such a skip
+/// ([`derive_mutant_report`] refuses it as fabricated), and none should: those tests never ran,
+/// so the call is no mutant's verdict, and its caller reads only the plan's order, whether the
+/// mutant was refused and what the tests it ran gave. The report is the one of the tests that ran
+/// alone: the plan cut before its first skip, over the manifest's same tests in the plan's order,
+/// checked under `schedule` as every plan is. A plan with no skip, or whose skips follow a
+/// first-kill kill, is a plan the call could make with no limit, and is derived as such.
+fn limited_report(
+    plan: &MutantPlan,
+    manifest: &[ManifestTest],
+    schedule: ScheduleMode,
+) -> Result<MutantReport, CampaignFailure> {
+    let ran = plan
+        .tests
+        .iter()
+        .take_while(|test| test.run != TestRun::SkippedAfterKill)
+        .count();
+    let killed = plan.tests[..ran].iter().any(|test| test.run.kills());
+    if ran == plan.tests.len() || (schedule == ScheduleMode::FirstKill && killed) {
+        return derive_mutant_report(plan, manifest, schedule);
+    }
+    let tests = plan.tests[..ran].to_vec();
+    let cut = tests
+        .iter()
+        .map(|test| {
+            manifest
+                .iter()
+                .find(|declared| declared.test_id == test.test_id)
+                .cloned()
+                .ok_or_else(|| {
+                    CampaignFailure::new(
+                        CampaignFailureKind::InvalidManifest,
+                        "mutant tests differ from the selected-test manifest",
+                    )
+                })
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    derive_mutant_report(
+        &MutantPlan {
+            selection: None,
+            tests,
+            ..plan.clone()
+        },
+        &cut,
+        schedule,
+    )
 }
 
 /// The campaign's observation declaration `observe` as every side's runs observe it, on the
