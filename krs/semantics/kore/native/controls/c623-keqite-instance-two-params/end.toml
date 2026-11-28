@@ -17,7 +17,9 @@ kk:t405-hook-attribute [ruling.kore] (2)'s test is passed or failed by each inst
 Sort, Sort given N at its three positions and B declared with BOOL.Bool's sort hook at Bool's, so
 the instance passes, and K's text states KEQUAL.ite there: the conditional at N (t454 [ruling];
 kk:t32-keq-ite). That the declaration is not of the library's form, its two branches of two sort
-parameters, does not bear: the test is the instance's.
+parameters, does not bear: the test is the instance's, and t454 [ruling.kore] (2) names this
+declaration's form, {S1, S2}(SortBool{}, S1, S2) : S1 hooked KEQUAL.ite, as passing at the instances
+where S1 and S2 are one sort.
 The value. #if false #then 1 #else 2 #fi is 2 (t32's point), so the right side denotes c(2), one
 element by c's one-value axiom.
 The step. go steps to c(2) and to no other (kk:t02-step-successors); no c-term is go's element by
