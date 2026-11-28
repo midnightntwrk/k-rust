@@ -123,4 +123,4 @@ decided_by = "KCore"
 reason = "Both backends take latin1 at every point it names [source]. Haskell: Bytes2String is decode8Bit, each byte the code point of its value, and String2Bytes is encode8Bit, each code point at most 255 the byte of its value (kore/src/Kore/Builtin/InternalBytes.hs:230-252; kore/src/Kore/Builtin/Encoding.hs:46-56, 82-86). LLVM: both are a copy of the stored bytes (llvm-backend runtime/strings/bytes.cpp:151-164), and a code point 127 to 255 is stored as one byte of its value: kompile writes it \\xHH (k-frontend StringUtil.java:219-229) and the KORE scanner stores \\xHH as that byte (llvm-backend lib/parser/KOREScanner.l:84). So Bytes2String of 0xc3, 0xa9 is the two-character \"\\xc3\\xa9\" and String2Bytes(\"\\xe9\") the byte 0xe9 in both. At a code point above 255, latin1 names no Bytes; there Haskell fails (Encoding.hs:55) and LLVM gives the stored UTF-8 bytes (KOREScanner.l:85), neither a reading. A default names a hypothesis; it discharges nothing."
 
 [rules]
-hook = ["BYTES.string2bytes"]
+hook = ["BYTES.string2bytes", "BYTES.bytes2string"]
