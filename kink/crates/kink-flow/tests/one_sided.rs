@@ -180,6 +180,7 @@ const fn options(work: WorkBudget) -> CampaignOptions {
             smt_resource_limit: kink_native::SMT_RESOURCE_LIMIT,
             stop: kink_campaign::Stop::NONE,
             observe: kink_campaign::Observe::NONE,
+            determinacy: false,
         },
         compile_workers: 1,
     }

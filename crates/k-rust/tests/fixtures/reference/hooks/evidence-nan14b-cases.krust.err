@@ -1,0 +1,14 @@
+=== 019 probe(19) (exit 0) ===
+warning: a path to a result read a value of FLOAT.sign the definition leaves open (nan-sign); in another model of the definition such a result may differ or be absent
+=== 020 probe(20) (exit 0) ===
+warning: a path to a result read a value of FLOAT.sign the definition leaves open (nan-sign); in another model of the definition such a result may differ or be absent
+=== 021 probe(21) (exit 0) ===
+warning: a path to a result read a value of FLOAT.sign the definition leaves open (nan-sign); in another model of the definition such a result may differ or be absent
+=== 022 probe(22) (exit 0) ===
+warning: a path to a result read a value of FLOAT.sign the definition leaves open (nan-sign); in another model of the definition such a result may differ or be absent
+=== 023 probe(23) (exit 0) ===
+warning: a path to a result read a value of FLOAT.sign the definition leaves open (nan-sign); in another model of the definition such a result may differ or be absent
+=== 024 probe(24) (exit 0) ===
+warning: a path to a result read a value of FLOAT.sign the definition leaves open (nan-sign); in another model of the definition such a result may differ or be absent
+=== 025 probe(25) (exit 0) ===
+warning: a path to a result read a value of FLOAT.sign the definition leaves open (nan-sign); in another model of the definition such a result may differ or be absent

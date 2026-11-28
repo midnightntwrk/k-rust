@@ -312,13 +312,7 @@ fn fields_of_zero_name_no_format_and_fields_of_one_are_not_computed() {
     }
     // p2x1 and p1x1 among them: their above-range test is not reached either.
     for token in [
-        "1.0p1x8",
-        "1.0p8x1",
-        "NaNp1x1",
-        "1.0p01x8",
-        "1.25p2x1",
-        "1.26p2x1",
-        "1.0p1x1",
+        "1.0p1x8", "1.0p8x1", "NaNp1x1", "1.0p01x8", "1.25p2x1", "1.26p2x1", "1.0p1x1",
     ] {
         let refusal = canonical_float_text(token).expect_err(token);
         assert_eq!(refusal, FloatTextRefusal::UncomputedFormat, "{token}");
@@ -686,12 +680,13 @@ fn the_above_range_boundary_is_the_overflow_condition() {
         "0.340282347e39f",
     ] {
         assert_eq!(canonical(token), canonical_f32(f32::MAX), "{token}");
-        assert_eq!(parse_f32(&token[..token.len() - 1]), Some(f32::MAX), "{token}");
+        assert_eq!(
+            parse_f32(&token[..token.len() - 1]),
+            Some(f32::MAX),
+            "{token}"
+        );
     }
-    assert_eq!(
-        canonical("1.7976931348623158e308"),
-        canonical_f64(f64::MAX)
-    );
+    assert_eq!(canonical("1.7976931348623158e308"), canonical_f64(f64::MAX));
     assert_eq!(parse_f64("1.7976931348623158e308"), Some(f64::MAX));
     assert_eq!(parse_f64("1.0e400"), None);
     assert_eq!(parse_f64("-1.0e400"), None);

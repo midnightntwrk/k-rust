@@ -1006,3 +1006,278 @@ kore-exec llvm/definition.kore --module "$main" --pattern "$pattern" --disable-l
 [p13-heq]: https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Builtin/String.hs#L423-L432
 [p13-rslice]: ../../../../../k-rust-backend/src/builtin/string.rs#L181-L197
 [p13-rfind]: ../../../../../k-rust-backend/src/builtin/string.rs#L525-L561
+
+## PROBE15 · `lengthBytes` at result sort `MInt{W}`
+
+`BYTES.lengthMInt` is declared `function, total`.
+The BYTES text names widths 64 and 256 and leaves the result unspecified when the length reaches or exceeds 2^W.
+The LIST text for `sizeMInt` gives an explicit upper bound of 2^64 − 1.
+Catalogue items t538 (1) and t454 (6) discuss the result width. [BYTES declaration and text](https://github.com/runtimeverification/k/blob/4a46d1231473b599c699160132fd6e76a5c46406/k-distribution/include/kframework/builtin/domains.md#L2200-L2207) · [LIST bound](https://github.com/runtimeverification/k/blob/4a46d1231473b599c699160132fd6e76a5c46406/k-distribution/include/kframework/builtin/domains.md#L1032-L1040) · [t538 (1)][p10-t538] · [t454 (6)](../../../../../../krs/semantics/kore/texts/t454-sort-parametric-hook-signature/entry.toml)
+
+Each width has its own main module in the same K file.
+`measure(B)` passes `lengthBytes(B)` to an observer whose argument sort fixes W.
+Its result pair is `(MInt2Unsigned(X), MInt2Signed(X))` for that one word X.
+`padded(N)` first pads the empty Bytes on the right to N bytes with the Int overload of `padRightBytes`. [K fixture](evidence-lengthbytes15-cases.k)
+
+| Case | W | Program | LLVM | Haskell | krust (default mode) |
+|---|---:|---|---|---|---|
+| 001 | 64 | `measure(b"")` | (0, 0) | Missing hook | (0, 0) |
+| 002 | 64 | `measure(b"a")` | (1, 1) | Missing hook | (1, 1) |
+| 003 | 64 | `measure(b"abc")` | (3, 3) | Missing hook | (3, 3) |
+| 004 | 8 | `padded(0)` | Compile failure | Missing hook | (0, 0) |
+| 005 | 8 | `padded(127)` | Compile failure | Missing hook | (127, 127) |
+| 006 | 8 | `padded(128)` | Compile failure | Missing hook | (128, −128) |
+| 007 | 8 | `padded(255)` | Compile failure | Missing hook | (255, −1) |
+| 008 | 8 | `padded(256)` | Compile failure | Missing hook | Unevaluated |
+| 009 | 8 | `padded(300)` | Compile failure | Missing hook | Unevaluated |
+| 010 | 256 | `measure(b"abc")` | (3, 3) | Missing hook | (3, 3) |
+
+**LLVM 0.1.140 (K 7.1.337).** Both conversions returned the byte count on all four controls.
+At each of widths 8, 16 and 32, code generation aborted with `BYTES.lengthMInt: unsupported size W` for that width.
+`llvm-kompile` exited 134 and `kompile` exited 113, before any input ran.
+Widths 64 and 256 were measured only below 2^W. [LLVM stdout](evidence-lengthbytes15-cases.llvm.out) · [LLVM stderr](evidence-lengthbytes15-cases.llvm.err)
+
+**Haskell 0.1.155 (K 7.1.337).** Widths 8, 64 and 256 compiled.
+Default `kore-exec` reported `Error: missing hook` naming `BYTES.lengthMInt` at the requested width on each of the ten inputs.
+Each `krun` exited 1 with empty stdout. [Haskell stdout](evidence-lengthbytes15-cases.haskell.out) · [Haskell stderr](evidence-lengthbytes15-cases.haskell.err)
+
+**krust 0.8.0 at `b0125d473b`.** The unsigned result equalled the byte count on all eight in-range inputs.
+At width 8 and lengths 256 and 300, krust exited 0 with the `lengthBytes` application still present under both conversions.
+It produced neither a wrapped nor a saturated word, and each run wrote `[]` to its readings report.
+The stdout labels include the report from each individual run.
+In `bytes.rs`, `length_mint` returns the length as a word when it fits. Its overflow branch returns `Unsupported(Unspecified)`, preserves definedness at defined arguments for the total hook, and sets `point: None`.
+No measured pair contradicted itself. [krust stdout and readings](evidence-lengthbytes15-cases.krust.out) · [krust stderr](evidence-lengthbytes15-cases.krust.err) · [length_mint](../../../../../k-rust-backend/src/builtin/bytes.rs#L687-L719)
+
+**Reproduction.** From the repository root, build krust once and select a width and its programs from the table.
+`kompile --backend` selects the reference backend and `krun -d` runs that compiled definition.
+Run each command separately to reproduce its exit status.
+
+```bash
+export PROBE15_ROOT=$PWD
+export K_KOMPILE="$PWD/k/result/bin/kompile" PATH="$PWD/k/result/bin:$PATH"
+scratch=$(mktemp -d)
+export CARGO_TARGET_DIR="$scratch/target" CARGO_BUILD_JOBS=4 CARGO_PROFILE_DEV_DEBUG=0 RUSTC_WRAPPER=
+cat > "$scratch/guard" <<'SH'
+set -eo pipefail
+source "$PROBE15_ROOT/scripts/reference-memory-guard.sh"
+reference_enter_whole_job "$@"
+free -g | awk '{print > "/dev/stderr"} /^Mem:/ {ok=($4 >= 20)} END {exit !ok}' || exit 125
+export K_OPTS="$reference_default_k_opts -XX:ActiveProcessorCount=2" KRUST_READING_MODE=default
+ulimit -c 0
+exec "$@"
+SH
+guard=(bash "$scratch/guard")
+"${guard[@]}" with-z3-static-5.3.3 cargo build -p k-rust --no-default-features --features cli --locked
+krust="$CARGO_TARGET_DIR/debug/krust"
+fixture="$PWD/crates/k-rust/tests/fixtures/reference/hooks/evidence-lengthbytes15-cases.k"
+cd "$scratch"
+width=8
+program='padded(256)'
+modules=(--main-module "LENGTHBYTES15-W$width" --syntax-module LENGTHBYTES15-SYNTAX)
+printf '%s\n' "$program" > INPUT
+
+backend=llvm  # Repeat with haskell.
+"${guard[@]}" "$K_KOMPILE" "$fixture" --backend "$backend" "${modules[@]}" -o "$backend-$width" &&
+  "${guard[@]}" krun --temp-dir . --no-exc-wrap --color off -d "$backend-$width" INPUT
+
+"${guard[@]}" "$krust" kcompile "$fixture" "${modules[@]}" -o "krust-$width" &&
+  KRUST_REPORT_READINGS="$scratch/readings.json" "${guard[@]}" "$krust" krun \
+    --definition "krust-$width" --sort Pgm --expression "$program"
+cat "$scratch/readings.json"
+```
+
+## PROBE14 · NaN literal identity
+
+For `float-nan-literal-identity` in `kk:t90-float-literal-forms`, the probe compares two literal occurrences, observes the sign, and counts Set elements and Map keys.
+K 7.1.337 (`4a46d12314`) supplied LLVM 0.1.140 and Haskell `kore-exec` 0.1.155. krust 0.8.0 ran in default reading mode at `1550ffd91c`.
+Each program `probe(n)` selects one rule. The NaN operands occur in the definition. [K fixture](evidence-nan14-cases.k)
+
+The napi binding found two Float domain values in each labeled equality axiom of both kompilations.
+In cases 001, 004 and 007 the operands were identical pairs of `\dv{SortFloat{}}("NaN")`, `\dv{SortFloat{}}("NaNf")` and `\dv{SortFloat{}}("NaNd")`, respectively.
+Case 010 retained `"NaNf"` on the left and `"NaNd"` on the right.
+The measurements leave the payload bits undetermined. [Binding reader](evidence-nan14-cases.inspect.ts) · [Binding output](evidence-nan14-cases.binding.out) · [LLVM axioms](evidence-nan14-cases.kore/definition.llvm.kore) · [Haskell axioms](evidence-nan14-cases.kore/definition.haskell.kore)
+
+The rule `operand(F) => F` keeps literal Float arithmetic, comparisons and conversions from being evaluated by the Java frontend during kompilation.
+For example, the binding verified the nested `FLOAT.sign`, `FLOAT.neg` and `FLOAT.div` calls in case 015 in both definitions.
+In the table, `Q` is `0.0 /Float 0.0`, and “negated” uses the `--Float` operator.
+`T` and `F` are Boolean results. “Missing” and “unsupported” both record exit 1 with empty stdout. Bottom records a backend result with exit 0.
+
+| Cases | Observation, in case order | LLVM | Haskell | krust |
+|---|---|---|---|---|
+| 001–003 | `NaN` twice, `==K` / `==Float` / `=/=Float` | T / F / T | T / missing / missing | T / F / T |
+| 004–006 | `NaNf` twice (p24x8), same comparisons | T / F / T | T / missing / missing | T / F / T |
+| 007–009 | `NaNd` twice (p53x11), same comparisons | T / F / T | T / missing / missing | T / F / T |
+| 010 | `NaNf ==K NaNd` | F | F | F |
+| 011–013 | `signFloat` of literal / negated literal / absolute literal | F / T / F | missing ×3 | F / F / F |
+| 014–015 | `signFloat` of Q / negated Q | F / T | missing ×2 | F / F |
+| 016–017 | Q / negated literal, each `==K NaN` | T / T | missing / missing | T / T |
+| 018–020 | `Float2String` of literal / negated literal / Q | `"NaN"` ×3 | missing ×3 | unsupported ×3 |
+| 021–022 | Size after duplicate `SetItem` concatenation / two insertions with `\|Set` | 1 / 1 | bottom / 1 | bottom / 1 |
+| 023–024 | Map after updating key `NaN` to 1 then 2 / size | NaN ↦ 2 / 1 | NaN ↦ 2 / 1 | NaN ↦ 2 / 1 |
+| 025–027 | `isNaN` of `NaN` / `NaNf` / `NaNd` | T ×3 | missing ×3 | T ×3 |
+| 028–031 | `isNaN` of negated literal / absolute literal / Q / negated Q | T ×4 | missing ×4 | T ×4 |
+
+**LLVM.** Each same-spelling literal pair was `==K`-equal, and both Set constructions held one element.
+The quotient and the negated literal each compared equal to the literal under `==K`.
+The literal, its absolute value and the quotient had sign false. The negated literal and negated quotient had sign true.
+**LLVM equality defect.** Case 017 returned true for `(--Float NaN) ==K NaN`, yet `signFloat` distinguished those operands in cases 012 and 011.
+All 31 cases exited 0 with empty stderr. [LLVM stdout](evidence-nan14-cases.llvm.out) · [LLVM stderr](evidence-nan14-cases.llvm.err)
+
+**Haskell.** Each same-spelling literal pair was `==K`-equal. Repeated union held one element, and concatenating duplicate singleton Sets returned `#Bottom`.
+The five sign tests and both computed-to-literal comparisons stopped at missing hooks, so they yielded no sign or equality result.
+The diagnostics named `FLOAT.eq` for both Float comparison operators, `FLOAT.sign`, `FLOAT.neg`, `FLOAT.abs`, `FLOAT.div`, `STRING.float2string` or `FLOAT.isNaN` at the first missing call in each failed case.
+The stderr capture normalizes the temporary input and output paths in the driver command. [Haskell stdout](evidence-nan14-cases.haskell.out) · [Haskell stderr](evidence-nan14-cases.haskell.err)
+
+**krust.** Each same-spelling literal pair was `==K`-equal. Repeated union held one element, and duplicate singleton concatenation returned bottom with an undefined-result warning.
+All five signs were false. Both the quotient and the negated literal were `==K`-equal to the literal.
+All three string conversions stopped at the unsupported `STRING.float2string` hook. The Map output spelled its single key `NaNp53x11`. [krust stdout](evidence-nan14-cases.krust.out) · [krust stderr](evidence-nan14-cases.krust.err)
+
+**Reproduction.** Run from the worktree root. The preflight uses the GiB in the `free` column of `free -g`.
+K 7.1.337's `krun -d` selects the backend recorded by `kompile --backend`.
+
+```bash
+root=$PWD
+scratch=$(mktemp -d "$root/.probe14.XXXXXX")
+fixture="$root/crates/k-rust/tests/fixtures/reference/hooks/evidence-nan14-cases"
+export PATH="$root/k/result/bin:$PATH" K_KOMPILE="$root/k/result/bin/kompile"
+export K_OPTS='-Xmx2048m -Xss1m -XX:+UseSerialGC -XX:ActiveProcessorCount=2'
+export KORE_EXEC_OPTS='--disable-log-timestamps --no-bug-report' KRUST_READING_MODE=default
+export CARGO_TARGET_DIR="$scratch/target" CARGO_BUILD_JOBS=4 CARGO_PROFILE_DEV_DEBUG=0 RUSTC_WRAPPER=
+run() {
+  free -g | awk '{print > "/dev/stderr"} /^Mem:/ {ok=($4 >= 20)} END {exit !ok}' || exit 125
+  systemd-run --user --scope -q -p MemoryMax=16G -p MemorySwapMax=0 "$@"
+}
+run with-z3-static-5.3.3 cargo build --locked --no-default-features -p k-rust -p k-rust-napi --features k-rust/cli || exit 1
+cd "$scratch"
+main=EVIDENCE-NAN14-CASES
+modules=(--main-module "$main" --syntax-module "$main-SYNTAX")
+for backend in llvm haskell; do
+  run "$K_KOMPILE" "$fixture.k" --backend "$backend" "${modules[@]}" -o "$backend" || exit 1
+done
+krust="$CARGO_TARGET_DIR/debug/krust"
+run "$krust" kcompile "$fixture.k" "${modules[@]}" -o krust || exit 1
+ln "$CARGO_TARGET_DIR/debug/libk_rust_napi.so" probe.node
+export PROBE14_NAPI="$scratch/probe.node"
+bun_host=(/usr/lib/ld-linux-x86-64.so.2 --library-path /usr/lib "$(command -v bun)")
+for backend in llvm haskell; do
+  run "${bun_host[@]}" "$fixture.inspect.ts" "$backend/definition.kore" "definition.$backend.kore" || exit 1
+done
+ulimit -c 0
+for ((n=1; n<=31; n++)); do
+  program="probe($n)"
+  printf '%s\n' "$program" > INPUT
+  for backend in llvm haskell; do
+    run krun --temp-dir . --no-exc-wrap --color off -d "$backend" INPUT
+  done
+  run "$krust" krun --definition krust --sort Pgm --expression "$program"
+done
+```
+
+## PROBE14b · NaN spellings within one format
+
+Each pair occupies three consecutive cases in the K fixture.
+The first compares the two literals with `==K`, the second takes the size of `SetItem(a) |Set SetItem(b)`, and the third takes the size of `(.Map [a <- 1]) [b <- 2]`.
+Cases 019–025 apply `signFloat` to each spelling through the same `operand(F) => F` rule as PROBE14.
+The reference runs used K 7.1.337 (`4a46d12314`), and krust 0.8.0 ran in default reading mode at `d1b4b1389a`. [K fixture](evidence-nan14b-cases.k)
+
+The napi binding found `\dv{SortFloat{}}("NaN")` for the bare literal in the LLVM, Haskell and krust equality axioms.
+All three definitions also retained the six suffixed spellings verbatim, including the case of each suffix.
+In the same definitions the binding read `\dv{SortInt{}}("53")` and `\dv{SortInt{}}("11")` on the right-hand sides of `precisionFloat(NaN)` and `exponentBitsFloat(NaN)` (026–027), establishing p53x11 (binary64) at kompilation. [Binding reader](evidence-nan14b-cases.inspect.ts) · [Binding output](evidence-nan14b-cases.binding.out) · [LLVM axioms](evidence-nan14b-cases.kore/definition.llvm.kore) · [Haskell axioms](evidence-nan14b-cases.kore/definition.haskell.kore) · [krust axioms](evidence-nan14b-cases.kore/definition.krust.kore)
+
+Each triple gives `==K` / Set size / Map size. T and F denote true and false.
+All 68 NaN executions exited 0.
+
+| Cases | Literal pair or sign test | LLVM | Haskell | krust |
+|---|---|---|---|---|
+| 001–003 | `NaN`, `NaNd` | T / 2 / 2 | F / 2 / 2 | T / 1 / 1 |
+| 004–006 | `NaN`, `NaNp53x11` | T / 1 / 1 | F / 2 / 2 | T / 1 / 1 |
+| 007–009 | `NaNd`, `NaND` | T / 2 / 2 | F / 2 / 2 | T / 1 / 1 |
+| 010–012 | `NaNf`, `NaNp24x8` | T / 2 / 2 | F / 2 / 2 | T / 1 / 1 |
+| 013–015 | `NaNf`, `NaNF` | T / 2 / 2 | F / 2 / 2 | T / 1 / 1 |
+| 016–018 | `NaN`, `NaN` (control) | T / 1 / 1 | T / 1 / 1 | T / 1 / 1 |
+| 019–025 | `signFloat` of `NaN`, `NaNd`, `NaNp53x11`, `NaND`, `NaNf`, `NaNp24x8`, `NaNF`, in order | F ×7 | skipped | F ×7 |
+
+**LLVM self-contradiction.** In 001–003 and 007–015, LLVM reported `==K` true and counted two Set elements and two Map keys for the same pair.
+Both sizes were one for the bare/explicit-p53 pair and the control. [LLVM stdout](evidence-nan14b-cases.llvm.out) · [LLVM stderr](evidence-nan14b-cases.llvm.err)
+
+**Haskell.** Each different-spelling pair compared unequal and gave two Set elements and two Map keys.
+The control compared equal and gave one of each. The run omitted `signFloat` because Haskell lacks the FLOAT evaluator. [Haskell stdout](evidence-nan14b-cases.haskell.out) · [Haskell stderr](evidence-nan14b-cases.haskell.err)
+
+**krust.** Every pair compared equal and gave one Set element and one Map key.
+All seven signs were false in default reading mode. Each sign case emitted a warning that the definition leaves `FLOAT.sign` open for NaN (`nan-sign`). [krust stdout](evidence-nan14b-cases.krust.out) · [krust stderr](evidence-nan14b-cases.krust.err)
+
+### Non-NaN spelling controls
+
+Cases 028–051 repeat the three operations on same-format pairs of finite ones and positive infinities.
+The finite literals in each pair denote the value 1 in the same format under t90 entry (2), including the mantissas `1.0` and `1.00`. [Float literal formats](https://github.com/runtimeverification/k/blob/4a46d1231473b599c699160132fd6e76a5c46406/k-distribution/include/kframework/builtin/domains.md#L1478-L1490) · [t90 entry](../../../../../../krs/semantics/kore/texts/t90-float-literal-forms/entry.toml)
+
+The napi binding checked both Float domain-value strings in each labeled equality axiom against the spellings in the table. All eight pairs survived verbatim in the LLVM, Haskell and krust definitions.
+All 72 control executions exited 0 with empty stderr. The reference toolchain was K 7.1.337, and krust ran in default mode at `bf90823e0a`. [Binding output](evidence-nan14b-cases.binding.out)
+
+| Cases | Literal pair | LLVM | Haskell | krust |
+|---|---|---|---|---|
+| 028–030 | `1.0`, `1.0d` | T / 1 / 1 | F / 2 / 2 | T / 1 / 1 |
+| 031–033 | `1.0`, `1.0p53x11` | T / 1 / 1 | F / 2 / 2 | T / 1 / 1 |
+| 034–036 | `1.0d`, `1.0D` | T / 1 / 1 | F / 2 / 2 | T / 1 / 1 |
+| 037–039 | `1.0f`, `1.0p24x8` | T / 1 / 1 | F / 2 / 2 | T / 1 / 1 |
+| 040–042 | `Infinity`, `Infinityd` | T / 2 / 2 | F / 2 / 2 | T / 1 / 1 |
+| 043–045 | `Infinityf`, `Infinityp24x8` | T / 2 / 2 | F / 2 / 2 | T / 1 / 1 |
+| 046–048 | `1.0`, `1.0` (control) | T / 1 / 1 | T / 1 / 1 | T / 1 / 1 |
+| 049–051 | `1.0`, `1.00` | T / 1 / 1 | F / 2 / 2 | T / 1 / 1 |
+
+**LLVM.** All six finite pairs compared equal and gave one Set element and one Map key.
+Both infinity pairs showed a self-contradiction. Each compared equal under `==K`, yet the Set and Map each had size two. [LLVM stdout](evidence-nan14b-cases.llvm.out)
+
+**Haskell.** All three operations distinguished every different-spelling pair, including `1.0` and `1.00`. Only the identical-spelling control compared equal and gave one Set element and one Map key.
+Across the NaN, finite and infinity pairs tested, all three operations agreed with equality of the compiled Float strings. [Haskell stdout](evidence-nan14b-cases.haskell.out)
+
+**krust.** All eight pairs compared equal and gave one Set element and one Map key. [krust stdout](evidence-nan14b-cases.krust.out)
+
+**Reproduction.** Run from the worktree root. The guard checks the free and available columns before each invocation.
+
+```bash
+set -e
+export root=$PWD
+scratch=$(mktemp -d "$root/.probe14b.XXXXXX")
+fixture="$root/crates/k-rust/tests/fixtures/reference/hooks/evidence-nan14b-cases"
+export K_KOMPILE=$PWD/k/result/bin/kompile PATH="$PWD/k/result/bin:$PATH"
+export KORE_EXEC_OPTS='--disable-log-timestamps --no-bug-report' KRUST_READING_MODE=default
+export CARGO_TARGET_DIR="$scratch/target" CARGO_BUILD_JOBS=5 CARGO_PROFILE_DEV_DEBUG=0
+cat > "$scratch/guard" <<'GUARD'
+set -eu
+source "$root/scripts/reference-memory-guard.sh"
+reference_enter_whole_job "$@"
+free -g | awk '/^Mem:/ {ok=($4 >= 20 && $7 >= 20)} END {exit !ok}' || exit 125
+export K_OPTS="${REFERENCE_DIFFERENTIAL_K_OPTS:-$reference_default_k_opts} -XX:ActiveProcessorCount=2"
+ulimit -c 0
+exec "$@"
+GUARD
+run() { bash "$scratch/guard" "$@"; }
+run with-z3-static-5.3.3 cargo build --locked --no-default-features -p k-rust -p k-rust-napi --features k-rust/cli
+cd "$scratch"
+main=EVIDENCE-NAN14B-CASES
+modules=(--main-module "$main" --syntax-module "$main-SYNTAX")
+ln target/debug/libk_rust_napi.so probe.node
+export PROBE14B_NAPI="$scratch/probe.node"
+bun_host=(/usr/lib/ld-linux-x86-64.so.2 --library-path /usr/lib "$(command -v bun)")
+for backend in llvm haskell; do
+  run "$K_KOMPILE" "$fixture.k" --backend "$backend" "${modules[@]}" -o "$backend"
+  run "${bun_host[@]}" "$fixture.inspect.ts" "$backend/definition.kore" "definition.$backend.kore"
+done
+krust="$CARGO_TARGET_DIR/debug/krust"
+run "$krust" kcompile "$fixture.k" "${modules[@]}" -o krust
+run "${bun_host[@]}" "$fixture.inspect.ts" krust/definition.kore definition.krust.kore
+for backend in llvm haskell krust; do
+  cases=({1..25} {28..51})
+  if [[ $backend == haskell ]]; then cases=({1..18} {28..51}); fi
+  for n in "${cases[@]}"; do
+    program="probe($n)"
+    printf '%s\n' "$program" > INPUT
+    if [[ $backend == krust ]]; then
+      run "$krust" krun --definition krust --sort Pgm --expression "$program"
+    else
+      run krun --temp-dir . --no-exc-wrap --color off -d "$backend" INPUT
+    fi
+  done
+done
+```

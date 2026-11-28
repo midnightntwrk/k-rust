@@ -260,6 +260,7 @@ const fn options(max_polls: Option<u64>, one_sided: OneSided) -> RunOptions {
         smt_resource_limit: kink_native::SMT_RESOURCE_LIMIT,
         stop: kink_campaign::Stop::NONE,
         observe: kink_campaign::Observe::NONE,
+        determinacy: false,
     }
 }
 

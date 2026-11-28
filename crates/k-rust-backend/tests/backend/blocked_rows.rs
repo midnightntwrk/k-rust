@@ -5,8 +5,10 @@
 //!
 //! The rows where krust still takes a reading without recording it, each with its ticket (a
 //! strict run does not stop at any of them):
-//! - `constructor-term-value-count`: one-value at every constructor
-//!   (`SymbolAttributes::exactly_one_value`); ticket krust-ctor-value-count-load-reading.
+//! - `constructor-term-value-count`: read where a step uses a constructor's at most one value
+//!   (`SymbolAttributes::constructor_one_value_read`), not yet at the collection hooks that
+//!   decide by term identity (`SET.in`, `SET.union`, `MAP.inclusion`, ...; no count rests on it,
+//!   ruling a8); ticket krust-ctor-value-count-load-reading.
 //! - `constructor-attribute-meaning`: no confusion at a free constructor a unit law or an
 //!   equation headed by it equates (`term::head::compare_roots`); same ticket.
 //! - `start-counter`: initializer-value at a run's start; ticket krust-start-counter-reading.
@@ -1016,6 +1018,9 @@ const SET_CELLS: &str = r#"
   symbol x{}() : SortXCell{} [constructor{}(), functional{}(), cell{}()]
   symbol y{}() : SortXCell{} [constructor{}(), functional{}(), cell{}()]
   symbol xs{}(SortXCellSet{}) : SortXsCell{} [constructor{}(), functional{}(), cell{}()]
+  axiom{R} \exists{R}(Val:SortXCell{}, \equals{SortXCell{}, R}(Val:SortXCell{}, x{}())) []
+  axiom{R} \exists{R}(Val:SortXCell{}, \equals{SortXCell{}, R}(Val:SortXCell{}, y{}())) []
+  axiom{R} \exists{R}(Val:SortXsCell{}, \equals{SortXsCell{}, R}(Val:SortXsCell{}, xs{}(K0:SortXCellSet{}))) []
   hooked-sort SortXCellSet{}
     [hook{}("SET.Set"), unit{}(cellSetUnit{}()), element{}(cellSetItem{}()),
      concat{}(cellSetConcat{}())]
@@ -1227,6 +1232,11 @@ const MAP_CELLS: &str = r#"
     [constructor{}(), functional{}(), injective{}(), cell{}()]
   symbol accts{}(SortAcctCellMap{}) : SortAcctsCell{}
     [constructor{}(), functional{}(), injective{}(), cell{}()]
+  axiom{R} \exists{R}(Val:SortIdCell{}, \equals{SortIdCell{}, R}(Val:SortIdCell{}, ida{}())) []
+  axiom{R} \exists{R}(Val:SortIdCell{}, \equals{SortIdCell{}, R}(Val:SortIdCell{}, idb{}())) []
+  axiom{R} \exists{R}(Val:SortBalCell{}, \equals{SortBalCell{}, R}(Val:SortBalCell{}, bal{}())) []
+  axiom{R} \exists{R}(Val:SortAcctCell{}, \equals{SortAcctCell{}, R}(Val:SortAcctCell{}, acct{}(K0:SortIdCell{}, K1:SortBalCell{}))) []
+  axiom{R} \exists{R}(Val:SortAcctsCell{}, \equals{SortAcctsCell{}, R}(Val:SortAcctsCell{}, accts{}(K0:SortAcctCellMap{}))) []
   hooked-sort SortAcctCellMap{}
     [hook{}("MAP.Map"), unit{}(acctMapUnit{}()), element{}(acctMapItem{}()),
      concat{}(acctMapConcat{}())]
@@ -1491,6 +1501,9 @@ const LIST_CELLS: &str = r#"
   symbol a{}() : SortItemCell{} [constructor{}(), functional{}(), cell{}()]
   symbol b{}() : SortItemCell{} [constructor{}(), functional{}(), cell{}()]
   symbol items{}(SortItemCellList{}) : SortItemsCell{} [constructor{}(), functional{}(), cell{}()]
+  axiom{R} \exists{R}(Val:SortItemCell{}, \equals{SortItemCell{}, R}(Val:SortItemCell{}, a{}())) []
+  axiom{R} \exists{R}(Val:SortItemCell{}, \equals{SortItemCell{}, R}(Val:SortItemCell{}, b{}())) []
+  axiom{R} \exists{R}(Val:SortItemsCell{}, \equals{SortItemsCell{}, R}(Val:SortItemsCell{}, items{}(K0:SortItemCellList{}))) []
   hooked-sort SortItemCellList{}
     [hook{}("LIST.List"), unit{}(itemListUnit{}()), element{}(itemListItem{}()),
      concat{}(itemListConcat{}())]

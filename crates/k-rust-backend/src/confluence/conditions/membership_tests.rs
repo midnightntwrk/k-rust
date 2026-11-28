@@ -42,6 +42,15 @@ fn sort(name: &str) -> String {
     format!("Sort{name}{{}}")
 }
 
+/// The one-value sentence (form F1) of the nullary constructor `symbol` of sort `sort_name`, as
+/// a kompiled text writes it for an ordinary constructor.
+fn one_value(symbol: &str, sort_name: &str) -> String {
+    format!(
+        r"axiom{{R}} \exists{{R}}(Val:{sort}, \equals{{{sort}, R}}(Val:{sort}, {symbol}{{}}())) []",
+        sort = sort(sort_name)
+    )
+}
+
 /// `axiom sub < sup`.
 fn subsort(sub: &str, sup: &str) -> String {
     format!(
@@ -488,8 +497,9 @@ impl Case {
             predicates.push(predicate);
             if has_constructor {
                 body.push_str(&format!(
-                    "symbol c{name}{{}}() : {} [constructor{{}}(), functional{{}}(), injective{{}}()]\n",
-                    sort(&name)
+                    "symbol c{name}{{}}() : {} [constructor{{}}(), functional{{}}(), injective{{}}()]\n{}\n",
+                    sort(&name),
+                    one_value(&format!("c{name}"), &name)
                 ));
             }
         }
@@ -531,8 +541,9 @@ impl Case {
         let rule = load(&body);
         for index in 0..count {
             body.push_str(&format!(
-                "symbol w{name}{{}}() : {} [constructor{{}}(), functional{{}}(), injective{{}}()]\n",
+                "symbol w{name}{{}}() : {} [constructor{{}}(), functional{{}}(), injective{{}}()]\n{}\n",
                 sort(&sort_name(index)),
+                one_value(&format!("w{}", sort_name(index)), &sort_name(index)),
                 name = sort_name(index)
             ));
         }
@@ -731,7 +742,10 @@ impl Rendering<'_> {
     }
 }
 
-/// The value of a ground predicate by the simplifier, `None` when it is not decided.
+/// The value of a ground predicate by the simplifier, `None` when it is not decided. It is
+/// evaluated outside any run, taking no reading: the witnesses and the sorts' constructors state
+/// their one value (F1, [`one_value`]), so no binding of a witness rests on
+/// constructor-term-value-count (kk:t400-ctor-functional).
 fn evaluate(definition: &BackendDefinition, predicate: &Predicate) -> Option<bool> {
     let simplified = simplify_predicate_with_solver(
         definition,

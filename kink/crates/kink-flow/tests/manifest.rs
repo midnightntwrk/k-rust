@@ -787,6 +787,32 @@ fn run_lists_the_projections_it_judges_under() {
     assert_eq!(names(&only), Vec::<String>::new());
 }
 
+/// `[run] determinacy` gives every pair a determinacy slot (README "Determinacy kills"): `false`
+/// without the key or the table, a boolean only, and on its own it leaves the projections `run`
+/// judges under as without it.
+#[test]
+fn run_determinacy_is_a_boolean_and_leaves_the_projections_as_they_are() {
+    let without = decode(SPEC).unwrap();
+    assert!(!without.run_determinacy);
+    let only = decode(&format!("{SPEC}[run]\ndeterminacy = true\n")).unwrap();
+    assert!(only.run_determinacy);
+    assert_eq!(only.run_projections, None);
+    assert_eq!(only.run_projections(), without.run_projections());
+    let off = decode(&format!("{SPEC}[run]\ndeterminacy = false\n")).unwrap();
+    assert!(!off.run_determinacy);
+    let both = decode(&format!(
+        "{SPEC}[run]\nprojections = [\"default\"]\ndeterminacy = true\n"
+    ))
+    .unwrap();
+    assert!(both.run_determinacy);
+    assert_eq!(both.run_projections, Some(vec!["default".to_owned()]));
+    assert_error(
+        &format!("{SPEC}[run]\ndeterminacy = \"yes\"\n"),
+        "run.determinacy",
+        "expected a boolean",
+    );
+}
+
 #[test]
 fn projection_errors_name_the_key() {
     let p = "[[projection]]\nname = \"p\"\n";
