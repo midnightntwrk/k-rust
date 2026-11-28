@@ -1,0 +1,29 @@
+[]
+module C781-ND-CHOICE-INJ-SOURCE-BELOW
+  sort SortS{} []
+  sort SortKItem{} []
+  sort SortA{} []
+  sort SortC{} []
+  sort SortZ{} []
+  // N is Int's domain by its sort hook; T is Set's domain by its sort hook, its element it at KItem
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortT{} [concat{}(Lblcat{}()), element{}(Lblit{}()), hook{}("SET.Set"), unit{}(Lblnil{}())]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  // r2, a and z are constructors
+  symbol Lblr2{}(SortKItem{}, SortKItem{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbla{}() : SortA{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblz{}() : SortZ{} [constructor{}(), functional{}(), injective{}()]
+  // cat, it, nil and ch are SET.concat, SET.element, SET.unit and SET.choice by their hooks; their
+  // names say nothing
+  hooked-symbol Lblcat{}(SortT{}, SortT{}) : SortT{} [function{}(), hook{}("SET.concat")]
+  hooked-symbol Lblit{}(SortKItem{}) : SortT{} [function{}(), functional{}(), hook{}("SET.element"), total{}()]
+  hooked-symbol Lblnil{}() : SortT{} [function{}(), functional{}(), hook{}("SET.unit"), total{}()]
+  hooked-symbol Lblch{}(SortT{}) : SortKItem{} [function{}(), hook{}("SET.choice")]
+  // the subsort pairs C < A, C < Z, A < KItem, Z < KItem and N < KItem: C is below both A and Z, no
+  // sort is below N or C, and no sort is below both A and N, or both Z and N
+  axiom{R} \exists{R} (Val:SortA{}, \equals{SortA{}, R} (Val:SortA{}, inj{SortC{}, SortA{}} (From:SortC{}))) [subsort{SortC{}, SortA{}}()]
+  axiom{R} \exists{R} (Val:SortZ{}, \equals{SortZ{}, R} (Val:SortZ{}, inj{SortC{}, SortZ{}} (From:SortC{}))) [subsort{SortC{}, SortZ{}}()]
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortA{}, SortKItem{}} (From:SortA{}))) [subsort{SortA{}, SortKItem{}}()]
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortZ{}, SortKItem{}} (From:SortZ{}))) [subsort{SortZ{}, SortKItem{}}()]
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortN{}, SortKItem{}} (From:SortN{}))) [subsort{SortN{}, SortKItem{}}()]
+endmodule []

@@ -1,0 +1,37 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c762-kdfloat6-t144-infinity-ends.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort F declared with hook{}("FLOAT.Float"), B with hook{}("BOOL.Bool"); lt, gt and eq
+#   declared with hook{}("FLOAT.lt"), ("FLOAT.gt") and ("FLOAT.eq"), functions, and isNaN with
+#   hook{}("FLOAT.isNaN"), function and total, at the sorts K's text declares them (domains.md:1541,
+#   1641-1648); constants go and c of seven arguments; the one-value axioms of go and of every c-term;
+#   the apart axiom; and the one rewrite axiom go => c(gt(Infinity, 1.0), lt(-Infinityf, 1.0),
+#   lt(-Infinity, Infinityf), eq(Infinity, Infinity), eq(Infinityf, +Infinityd), eq(Infinity, 1.0),
+#   isNaN(Infinity)), each token a \dv of F written inside its application. No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   Which value the token Infinity names is kk:t144-float-comparisons's point, which the registry decides
+#   ends (parameter float-infinity-token-order): Infinity, with or without + and a suffix, names the value
+#   above every other Float value, of every format, and -Infinity the value below every other; each is
+#   an infinite value of the suffix's format. No operand is a NaN, so t144 (2) does not decide, and no
+#   comparison is < or > of a token with itself, so t144 (4) does not either: each is the extended
+#   order's. Infinity > 1 is true; -Infinityf < 1 is true (1 is a value of binary64, and -Infinityf is
+#   below every other value, of every format); -Infinity < Infinityf is true. Infinity ==Float Infinity
+#   is true, the reading's own answer. Infinityf ==Float +Infinityd: each names the value above every
+#   other Float value, so neither is above the other, and the two infinite values of one sign compare
+#   equal across formats as within one; true. Infinity ==Float 1.0 is false. isNaN at a token: the
+#   token names an infinite value, which is no NaN (domains.md:1541 names the two kinds apart; the
+#   reading's consequence, "isNaN false"); false. Each Bool is written \dv{SortB{}}("true") or ("false").
+#   So the end is {c(true, true, true, true, true, false, false)}.
+#   What this control tells. Under t144's rest, the text's own column, no comparison here and not isNaN
+#   is stated: KK-WAVE0-S2-FLOAT-INFINITY (mutation t144-rest-taken).
+
+[inputs]
+DEF = { "$file" = "c762-kdfloat6-t144-infinity-ends.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C762-KDFLOAT6-T144-INFINITY-ENDS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"false\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"false\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))))))))" } }]

@@ -1,0 +1,32 @@
+# The ends the native kore.k must give the control c795-resid-defined-kept-by-ite (README.md,
+# "Controls"): the module whose theory is read, one [[end]] block per assignment of readings, and the
+# argument for them from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C795-RESID-DEFINED-KEPT-BY-ITE"
+argument = '''
+The text: at the one sort SortS{}, constants a, b, c and d, r of one argument, and f a function
+symbol; a sort B declared with hook{}("BOOL.Bool"); ite declared with hook{}("KEQUAL.ite") at the
+library's signature {Sort} (Bool, Sort, Sort) : Sort, applied at S, which passes t405 [ruling.kore]
+(2)'s test per instance (kk:t454-sort-parametric-hook-signature [ruling.kore] (2)); e, f(X0) = b
+where X0 is a, with priority{}("-1"); e', f(X0) = c where X0 is a, with no priority mark; the rewrite
+axiom d => r(ite(true, a, f(a))). Each constant and every r-term denotes one element; no two
+constants share one, and no r-term is d. No name is read (kk:t405-hook-attribute [ruling.kore] (1)
+to (3)).
+At f(a), as in native/controls/c21-t409-equation: e's priority is kk:t409-priority-not-numeral's
+form, decided unstated, and the text's models are those whose number for e is other than 50; in
+each, f(a) denotes one element, b below 50 and c above. So f(a) is defined in every model, which
+value no sentence names: the application stays as a residual of decided definedness (resDefined).
+The end. #if C #then X #else Y #fi has no value where an argument has none (kk:t30-hooks-strict),
+and here each has one in every model: the condition is true, so the value is a in every model
+(kk:t32-keq-ite), and d steps to r(a). No left side holds r(a) (no r-term is d), so it is final
+(kk:t06-final-configuration): {r(a)}, the same in every model, and no condition on f(a) is needed,
+since f(a) has a value wherever the text has a model.
+What this control tells. Read a residual of decided definedness as one of unknown definedness at the
+value that drops it (mutation resid-defined-read-unknown), the end is KK-EQ-SILENT, though the end is
+{r(a)} in every model. It stands beside native/controls/c794-resid-dropped-by-ite, whose residual's
+definedness is not known.
+'''
+
+[[end]]
+defaults = {priority-not-a-numeral = "unstated"}
+finals = ["Lblr{}(Lbla{}())"]

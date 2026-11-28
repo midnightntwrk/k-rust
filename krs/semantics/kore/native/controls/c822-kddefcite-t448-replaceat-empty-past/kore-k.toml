@@ -1,0 +1,26 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c822-kddefcite-t448-replaceat-empty-past.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c821-kddefcite-t448-replaceat-empty-below's, with the index 3 in place of -1:
+#   go => c(rat(i2b(2, 0, BE), 3, i2b(0, 0, BE))) and c(X) => d.
+#   The value of rat(..). dest is two zero bytes and src no bytes (kk:t180-int2bytes-length (2)). replaceAt
+#   of an empty src at index 3, past dest's length 2 (at index 2 = the length the point would be
+#   kk:t178-replaceat-end-bound's, row replaceat-end-bound): kk:t448-replaceat-empty-off-range's point
+#   above the length, decided rest by the registry row replaceat-empty-off-range, the application a
+#   residual of unknown definedness ([t448-replaceat-empty-rest], replAtDom), as at c821.
+#   The end is c821's by the same argument: {d} where the residual has a value and {} where it has none
+#   under t03's decided default applied-blocks, so conditioned on its definedness, and kore.k answers
+#   KK-EQ-SILENT at the c-term's step (../SCHEMA.md 2.3, "A value the text names none of").
+#   What this control tells. The other side of the point from c821 (I > L, not I < 0): t448-letter-taken
+#   gives {}, t448-description-taken {d}.
+
+[inputs]
+DEF = { "$file" = "c822-kddefcite-t448-replaceat-empty-past.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C822-KDDEFCITE-T448-REPLACEAT-EMPTY-PAST"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }]

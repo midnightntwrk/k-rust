@@ -1,0 +1,21 @@
+[]
+module C762-KDFLOAT6-T144-INFINITY-ENDS
+  sort SortS{} []
+  // F is Float's domain and B Bool's, by their sort hooks; their names say nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortB{}, SortB{}, SortB{}, SortB{}, SortB{}, SortB{}, SortB{}) : SortS{} []
+  // the FLOAT hooks, by their hook attributes, at the sorts K's text declares them (domains.md:1511-1645)
+  hooked-symbol Lbllt{}(SortF{}, SortF{}) : SortB{} [function{}(), hook{}("FLOAT.lt")]
+  hooked-symbol Lblgt{}(SortF{}, SortF{}) : SortB{} [function{}(), hook{}("FLOAT.gt")]
+  hooked-symbol Lbleq{}(SortF{}, SortF{}) : SortB{} [function{}(), hook{}("FLOAT.eq")]
+  hooked-symbol LblisNaN{}(SortF{}) : SortB{} [function{}(), total{}(), hook{}("FLOAT.isNaN")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortB{}, K1:SortB{}, K2:SortB{}, K3:SortB{}, K4:SortB{}, K5:SortB{}, K6:SortB{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortB{}, X1:SortB{}, X2:SortB{}, X3:SortB{}, X4:SortB{}, X5:SortB{}, X6:SortB{}))) []
+  // go steps to c of seven hook applications at the token Infinity, each token inside its application
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblgt{}(\dv{SortF{}}("Infinity"), \dv{SortF{}}("1.0")), Lbllt{}(\dv{SortF{}}("-Infinityf"), \dv{SortF{}}("1.0")), Lbllt{}(\dv{SortF{}}("-Infinity"), \dv{SortF{}}("Infinityf")), Lbleq{}(\dv{SortF{}}("Infinity"), \dv{SortF{}}("Infinity")), Lbleq{}(\dv{SortF{}}("Infinityf"), \dv{SortF{}}("+Infinityd")), Lbleq{}(\dv{SortF{}}("Infinity"), \dv{SortF{}}("1.0")), LblisNaN{}(\dv{SortF{}}("Infinity")))) []
+endmodule []

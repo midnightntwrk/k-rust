@@ -1,0 +1,25 @@
+[]
+module C709-REQ-UNDEFINED-NEXT
+  sort SortS{} []
+  // N is Int's domain and B Bool's, by their sort hooks; their names say nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}(SortN{}) : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblc{}() : SortS{} []
+  // gt is INT.gt by its hook, at (N, N) : B; tdiv is INT.tdiv, declared function, not total
+  hooked-symbol Lblgt{}(SortN{}, SortN{}) : SortB{} [function{}(), total{}(), hook{}("INT.gt")]
+  hooked-symbol Lbltdiv{}(SortN{}, SortN{}) : SortN{} [function{}(), hook{}("INT.tdiv")]
+  // every go-term, b and c denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}(K0:SortN{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}())) []
+  // no element is two of a go-term, b and c
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(X0:SortN{}), Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(X0:SortN{}), Lblc{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblb{}(), Lblc{}())) []
+  // r1: go(X) => b requires 10 /Int X >Int 0, as kompile writes it (no priority attribute: 50)
+  axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lblgo{}(X:SortN{}), \equals{SortB{}, SortS{}} (Lblgt{}(Lbltdiv{}(\dv{SortN{}}("10"), X:SortN{}), \dv{SortN{}}("0")), \dv{SortB{}}("true"))), Lblb{}()) []
+  // r2: go(X) => c, of priority 60
+  axiom{} \rewrites{SortS{}} (Lblgo{}(X:SortN{}), Lblc{}()) [priority{}("60")]
+endmodule []

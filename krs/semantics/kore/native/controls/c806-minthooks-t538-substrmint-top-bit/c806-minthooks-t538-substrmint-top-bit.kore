@@ -1,0 +1,22 @@
+[]
+module C806-MINTHOOKS-T538-SUBSTRMINT-TOP-BIT
+  sort SortS{} []
+  hooked-sort SortB{} [hook{}("BYTES.Bytes")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  // M is MInt by its sort hook, at one parameter; the names say nothing
+  hooked-sort SortM{W} [hook{}("MINT.MInt")]
+  sort Sort8{} []
+  sort SortE{} []
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortN{}) : SortS{} []
+  symbol LblBE{}() : SortE{} [constructor{}(), symbol'Kywd'{}("bigEndianBytes")]
+  hooked-symbol Lbli2b{}(SortN{}, SortN{}, SortE{}) : SortB{} [function{}(), total{}(), hook{}("BYTES.int2bytes")]
+  hooked-symbol Lbllen{}(SortB{}) : SortN{} [function{}(), total{}(), hook{}("BYTES.length")]
+  hooked-symbol Lblsm{}(SortB{}, SortM{Sort8{}}, SortM{Sort8{}}) : SortB{} [function{}(), hook{}("BYTES.substrMInt")]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) []
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, LblBE{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
+  // substrMInt at 8-bit bounds whose top bits are 1 (unsigned 150 and 180, signed -106 and -76): bytes 150 to 179 of 200
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbllen{}(Lblsm{}(Lbli2b{}(\dv{SortN{}}("200"), \dv{SortN{}}("0"), LblBE{}()), \dv{SortM{Sort8{}}}("150p8"), \dv{SortM{Sort8{}}}("180p8"))))) []
+endmodule []

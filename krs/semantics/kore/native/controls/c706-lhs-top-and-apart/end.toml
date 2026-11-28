@@ -1,0 +1,21 @@
+# The end the native kore.k must give the control c706-lhs-top-and-apart (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C706-LHS-TOP-AND-APART"
+argument = '''
+The text: c705-lhs-top-step's symbols and facts, renamed: a and b at Exp, c and r at S, each a, b,
+r and c-term one element, a and b apart, c-terms and r apart, c one way. One rewrite axiom at S:
+r1 = c(\and(\top{Exp}, a)) => r. The start is c(b).
+\top denotes the whole carrier of Exp (kk:t124-rule-lhs-top [ruling], reason (2)), and \and the
+intersection of what its operands denote (kk:t234-lhs-and-pred [ruling] (3), reason (1)): \and(\top,
+a) denotes what a denotes. b is in \top, and in a at no valuation, a and b being apart; so b is in
+the conjunction at none, and c being one way, c(b) is in r1's left side at none. No rule applies:
+the start is final (kk:t02-step-successors [ruling.kore] (2); kk:t06-final-configuration).
+The end: {c(b)}. The mutation lhs-and-second-operand-unread, which reads the conjunction as what
+its first operand matches, here \top, applies r1 and ends {r}. Before KDSIDE kore.k answered the
+side-form ticket KK-WAVE0-S2-SIDE at the conjunction's \top operand.
+'''
+
+[[end]]
+finals = ["Lblc{}(Lblb{}())"]
