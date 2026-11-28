@@ -57,9 +57,11 @@
 // the end under exactly those readings, and krust has no input that takes a named reading: its
 // reading modes, `default` and `strict` (the binding's readingMode, k_rust::backend::ReadingModeArg),
 // read every open point by the registry or by none, never by a reading the request names. An end
-// krust gives in either mode is an end under its own readings, not under the request's, so it is
-// no answer to the request, even where the two sets happen to coincide (the run would have to be
-// told the readings for its record to be the request's). Such a request is answered could-not-apply,
+// krust gives in either mode is an end under the readings it took, which the request did not
+// choose, so it is no answer to the request. Nor can the record show that a run happened to take
+// the request's readings: on c75-dd-t03-applied-blocks the default run lists no reading although
+// its step is at kk:t03-applied-rule-blocks's point (2026-11-29, binding 0f1e262260), so the record
+// does not attest which reading a run took there. Such a request is answered could-not-apply,
 // `class` adapter-refused, before krust runs, listing `readings: []` (none was taken); its reason
 // names the hypotheses and is a function of the request alone.
 //
