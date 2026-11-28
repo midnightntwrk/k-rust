@@ -1200,7 +1200,7 @@ mod tests {
                 "{mint_hook}: {result:?}"
             );
             assert_eq!(readings, [ParameterReading::of(point, UNSIGNED)]);
-            let explored = in_mode(signed.clone(), || evaluate(mint_hook, &mint(0)));
+            let explored = in_mode(signed, || evaluate(mint_hook, &mint(0)));
             assert_eq!(
                 explored.map(|(result, _)| result),
                 Ok(BuiltinResult::Bottom(Undefinedness::Stated)),
@@ -1275,7 +1275,7 @@ mod tests {
         for (hook, arguments, unsigned) in cases {
             assert_reads(point, UNSIGNED, &unsigned, || evaluate(hook, &arguments));
             assert_eq!(
-                in_mode(signed.clone(), || evaluate(hook, &arguments)).map(|(result, _)| result),
+                in_mode(signed, || evaluate(hook, &arguments)).map(|(result, _)| result),
                 Ok(BuiltinResult::Bottom(Undefinedness::Stated)),
                 "{hook} signed"
             );
