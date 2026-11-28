@@ -436,11 +436,11 @@ fn a_repeated_hookless_key_reads_the_point() {
 
 /// A map binding one constructor term twice is `\bottom` only where the term denotes at most one
 /// element, which kk:t400-ctor-functional's `one-value` states of a constructor no written
-/// sentence gives one value (`Term::at_most_one_element_read`, beside the hookless literal's
-/// sentence (b) above): a strict run stops at constructor-term-value-count and a default-mode
-/// run records `one-value`; with the constructor's one-value sentence (F1) written, neither.
+/// sentence gives one value (the simplifier's repeated-collection step asks it, beside the
+/// hookless literal's sentence (b) above): a strict run stops at constructor-term-value-count
+/// and a default-mode run records `one-value`; with the constructor's one-value sentence (F1)
+/// written, neither.
 #[test]
-#[ignore = "WIP: the strict run leaves doneM(box(1) |-> 1 box(1) |-> 2) with no stop; the start's repeated key is not decided by MAP.concat's evaluator, so find the site that reads it"]
 fn a_repeated_constructor_key_reads_one_value() {
     const BOX: &str = "symbol box{}(SortInt{}) : SortP{} [constructor{}()]";
     const F1: &str = r#"axiom{R} \exists{R}(Val:SortP{}, \equals{SortP{}, R}(Val:SortP{}, box{}(X:SortInt{}))) []"#;

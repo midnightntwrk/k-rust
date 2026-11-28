@@ -9782,6 +9782,21 @@ fn root_builtin(
                 crate::open_point::Answer::Withhold => return Ok(ControlFlow::Continue(None)),
             }
         }
+        // So does one holding a constructor no written sentence states one value of, only under
+        // kk:t400-ctor-functional's `one-value` (`Term::constructor_resting_on_one_value`).
+        if let Some(symbol) = repeated.constructor_resting_on_one_value() {
+            match symbol.attributes.constructor_one_value_answer() {
+                crate::open_point::Answer::Read => {}
+                crate::open_point::Answer::Open => {
+                    return Err(SimplificationError::OpenPoint {
+                        point: crate::open_point::OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
+                        term: term.clone(),
+                    }
+                    .into());
+                }
+                crate::open_point::Answer::Withhold => return Ok(ControlFlow::Continue(None)),
+            }
+        }
         return Ok(ControlFlow::Break((
             Simplification::repeated_collection(term),
             RootStep::Other,

@@ -648,6 +648,18 @@ impl SymbolAttributes {
             || crate::open_point::rests_on_constructor_one_value(self.functional_constructor)
     }
 
+    /// [`Self::constructor_one_value_read`]'s answer itself
+    /// ([`crate::open_point::Answer::Read`] where nothing is
+    /// asked), for a caller that reports a stop apart from a withheld decision.
+    #[must_use]
+    pub(crate) fn constructor_one_value_answer(&self) -> crate::open_point::Answer {
+        if self.one_value_rests_on_constructor_reading() {
+            crate::open_point::constructor_one_value_answer(self.functional_constructor)
+        } else {
+            crate::open_point::Answer::Read
+        }
+    }
+
     /// The symbol carries `injective{}()` where the registry row `injective-attribute-meaning`
     /// (kk:t493-injective-attribute-alone) reaches it: at a symbol written without
     /// `function{}()`, or written with `anywhere{}()` (the constructor-like and anywhere symbols;

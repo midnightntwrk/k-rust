@@ -2854,13 +2854,19 @@ pub(crate) fn rests_on_functional_axiom() -> bool {
 /// one) withholds. Where the answer is no, the caller keeps the weaker statement, which holds
 /// in every reading: the term may denote several elements.
 pub(crate) fn rests_on_constructor_one_value(functional: bool) -> bool {
+    constructor_one_value_answer(functional) == Answer::Read
+}
+
+/// [`rests_on_constructor_one_value`]'s answer itself, for a caller that reports a stop
+/// ([`Answer::Open`]) apart from a withheld decision ([`Answer::Withhold`]).
+pub(crate) fn constructor_one_value_answer(functional: bool) -> Answer {
     let readings: &[ParameterReading] = if functional {
         &[ONE_VALUE, FUNCTIONAL_AXIOM]
     } else {
         &[ONE_VALUE]
     };
-    let read = answer(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT, readings) == Answer::Read;
-    if !read {
+    let read = answer(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT, readings);
+    if read != Answer::Read {
         CONSTRUCTOR_UNREAD.set(CONSTRUCTOR_UNREAD.get().wrapping_add(1));
     }
     read
