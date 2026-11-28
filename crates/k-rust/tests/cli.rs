@@ -10714,6 +10714,11 @@ endmodule
 /// occurrence at or before the start and the last at or after it differ) as written; each is
 /// replaced by a neighbour every reading determines alike: `""` below the length, and `rfind`
 /// where both directions give one occurrence or none.
+///
+/// float-zero-literal-sign re-pin: the fold is work that must hold in every reading, so it leaves
+/// as written the cases whose result rests on which zero a zero token names
+/// ([`FOLD_LEAVES_AT_ZERO_LITERAL_SIGN`]), and only those; the run evaluates them to the same
+/// values, taking written-sign and recording it (`--report-readings`).
 #[test]
 fn folded_and_evaluated_applications_agree() {
     let manifest: toml::Value =
@@ -10767,15 +10772,38 @@ fn folded_and_evaluated_applications_agree() {
         .iter()
         .flat_map(|module| &module.sentences)
         .filter_map(|sentence| match sentence {
-            k_rust::kore::ast::Sentence::Axiom { pattern, .. } => Some(pattern.to_string()),
+            k_rust::kore::ast::Sentence::Axiom { pattern, .. } => Some(pattern),
             _ => None,
         })
-        .find(|axiom| axiom.contains("Lbllits{}()") && axiom.contains("Lblres{}("))
+        .find(|axiom| {
+            let text = axiom.to_string();
+            text.contains("Lbllits{}()") && text.contains("Lblres{}(")
+        })
         .expect("the rule for lits is emitted");
-    assert!(
-        !literal_rule.contains("Lblhk"),
+    // Each `res` of the rule, in the order the definition writes them, beside its case: the fold
+    // leaves a hooked application in exactly the cases at float-zero-literal-sign.
+    let mut left = Vec::new();
+    hooked_results(literal_rule, &mut left);
+    let cases = FOLDED_HOOK_CASES
+        .iter()
+        .flat_map(|(hook, _, _, cases)| cases.iter().map(move |case| (*hook, *case)))
+        .collect::<Vec<_>>();
+    assert_eq!(left.len(), cases.len(), "{literal_rule}");
+    let left = cases
+        .iter()
+        .zip(&left)
+        .filter(|(_, hooked)| **hooked)
+        .map(|(case, _)| *case)
+        .collect::<BTreeSet<_>>();
+    assert_eq!(
+        left,
+        FOLD_LEAVES_AT_ZERO_LITERAL_SIGN
+            .iter()
+            .copied()
+            .collect::<BTreeSet<_>>(),
         "the fold leaves a hooked application in {literal_rule}"
     );
+    let report = root.join("readings.json");
     let run = |program: &str| {
         let output = Command::new(env!("CARGO_BIN_EXE_krust"))
             .args([
@@ -10788,18 +10816,73 @@ fn folded_and_evaluated_applications_agree() {
                 program,
                 "--io",
                 "off",
+                "--report-readings",
             ])
+            .arg(&report)
             .stdin(Stdio::null())
             .output()
             .unwrap();
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(output.status.success(), "{program}: {stderr}");
-        String::from_utf8(output.stdout).unwrap()
+        let readings = readings_of_report(&fs::read_to_string(&report).unwrap());
+        (String::from_utf8(output.stdout).unwrap(), readings)
     };
     let (literal, runtime) = (run("lits"), run("rts"));
-    assert!(literal.contains("Lblres{}("), "{literal}");
-    assert_eq!(literal, runtime);
+    assert!(literal.0.contains("Lblres{}("), "{}", literal.0);
+    assert_eq!(literal.0, runtime.0);
+    // Both runs evaluate the cases the fold leaves, taking written-sign, the default reading, and
+    // recording it, and take the same readings.
+    assert!(
+        literal
+            .1
+            .iter()
+            .any(|reading| reading == "float-zero-literal-sign=written-sign"),
+        "{:?}",
+        literal.1
+    );
+    assert_eq!(literal.1, runtime.1);
     fs::remove_dir_all(root).unwrap();
+}
+
+/// The cases of [`FOLDED_HOOK_CASES`] whose result rests on which zero a zero token names
+/// (kk:t290-float-literal-neg-zero, the point float-zero-literal-sign): `-0.0 +Float 0.0` (+0
+/// at the written zeros, -0 were `0.0` the negative zero), `-0.0 *Float 1.0`,
+/// `roundFloat(-0.0, 24, 8)` and `signFloat(-0.0)` (each of the zero's sign). The fold takes no
+/// reading, so it leaves them as written; a run takes written-sign.
+const FOLD_LEAVES_AT_ZERO_LITERAL_SIGN: &[(&str, &[&str])] = &[
+    ("FLOAT.add", &["-0.0", "0.0"]),
+    ("FLOAT.mul", &["-0.0", "1.0"]),
+    ("FLOAT.round", &["-0.0", "24", "8"]),
+    ("FLOAT.sign", &["-0.0"]),
+];
+
+/// For each `res` application in `pattern`, in preorder, whether it holds an application of one
+/// of [`folded_hook_definition`]'s hooked functions `hk<n>`.
+fn hooked_results(pattern: &Pattern, results: &mut Vec<bool>) {
+    fn hooked(pattern: &Pattern) -> bool {
+        match pattern {
+            Pattern::Application { symbol, arguments } => {
+                symbol.name.starts_with("Lblhk") || arguments.iter().any(hooked)
+            }
+            Pattern::And { arguments, .. } => arguments.iter().any(hooked),
+            _ => false,
+        }
+    }
+    match pattern {
+        Pattern::Application { symbol, arguments } if symbol.name == "Lblres" => {
+            results.push(arguments.iter().any(hooked));
+        }
+        Pattern::Application { arguments, .. } | Pattern::And { arguments, .. } => {
+            for argument in arguments {
+                hooked_results(argument, results);
+            }
+        }
+        Pattern::Rewrites { left, right, .. } => {
+            hooked_results(left, results);
+            hooked_results(right, results);
+        }
+        _ => {}
+    }
 }
 
 /// Hooks declared at `Val`, a strict supersort of `Int`, the sort of their values: `INT.add` and

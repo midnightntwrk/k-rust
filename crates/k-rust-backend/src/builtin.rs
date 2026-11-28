@@ -6088,6 +6088,42 @@ mod tests {
         Term::raw_domain_value(Sort::simple("SortFloat"), value)
     }
 
+    /// `hook` at `arguments`, whose value rests on which zero a zero token among them names
+    /// (float-zero-literal-sign, kk:t290-float-literal-neg-zero): a default-mode run takes
+    /// `written-sign`, records it and gives `expected`, and work in no scope leaves the
+    /// application unevaluated at that point.
+    fn assert_written_sign(hook: &str, arguments: &[Term], expected: BuiltinResult) {
+        use crate::open_point::{
+            OpenPoint, ParameterReading, ReadingMode, ReadingScope, WRITTEN_SIGN,
+        };
+        const POINT: OpenPoint = OpenPoint::FLOAT_ZERO_LITERAL_SIGN;
+        {
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            assert_eq!(
+                evaluate_hook(hook, arguments),
+                Ok(Ok(expected)),
+                "{hook}{arguments:?}"
+            );
+            assert_eq!(
+                scope.readings(),
+                [ParameterReading::of(POINT, WRITTEN_SIGN)],
+                "{hook}{arguments:?}"
+            );
+        }
+        assert!(
+            matches!(
+                evaluate_hook(hook, arguments),
+                Ok(Ok(BuiltinResult::Unsupported(
+                    UnsupportedHookReason::Unspecified {
+                        point: Some(POINT),
+                        ..
+                    }
+                )))
+            ),
+            "{hook}{arguments:?} in no scope"
+        );
+    }
+
     #[test]
     fn float_representation_hooks_use_canonical_k_tokens() {
         // `--Float 0.0f` is the point neg-zero, whose default `neg-flip-zero` a default-mode
@@ -6181,7 +6217,6 @@ mod tests {
             ("FLOAT.sign", "NaNp113x15", boolean(false)),
             ("FLOAT.isNaN", "NaNp113x15", boolean(true)),
             ("FLOAT.sign", "-1e-30p11x5", boolean(true)),
-            ("FLOAT.sign", "0e0p2x2", boolean(false)),
             ("FLOAT.precision", "1.0p2x2", int(2)),
             ("FLOAT.precision", "1.0p053x011", int(53)),
             ("FLOAT.exponentBits", "1.0p024x008", int(8)),
@@ -6193,6 +6228,9 @@ mod tests {
                 "{hook}({token})"
             );
         }
+        // The sign of a zero token of a format the evaluator reads from the token alone is that
+        // of the zero it names.
+        assert_written_sign("FLOAT.sign", &[float_term("0e0p2x2")], boolean(false));
         assert_eq!(
             evaluate_hook("FLOAT.precision", &[float_term("1.0p99999999999x8")]),
             Ok(Ok(BuiltinResult::Value(int_term(BigInt::from(
@@ -6384,7 +6422,6 @@ mod tests {
                 "0.0f",
                 "1.40129846e-45p24x8",
             ),
-            ("FLOAT.div", "1.0", "0.0", "Infinityp53x11"),
             ("FLOAT.div", "0.0", "0.0", "NaNp53x11"),
             ("FLOAT.mul", "Infinityf", "0.0f", "NaNp24x8"),
         ];
@@ -6396,6 +6433,12 @@ mod tests {
                 "{hook}({left}, {right})"
             );
         }
+        // 1/+0 is +inf and 1/-0 is -inf: the quotient rests on which zero `0.0` names.
+        assert_written_sign(
+            "FLOAT.div",
+            &[float_term("1.0"), float_term("0.0")],
+            BuiltinResult::Value(float_term("Infinityp53x11")),
+        );
     }
 
     /// `rootFloat(F, N)` is IEEE 754 rootn(F, N) for every degree. Degree 2 is the square root,
@@ -6414,9 +6457,6 @@ mod tests {
             ("NaN", 2, "NaNp53x11"),
             ("Infinityf", 2, "Infinityp24x8"),
             ("-Infinity", 2, "NaNp53x11"),
-            ("0.0", 2, "0e+00p53x11"),
-            ("-0.0f", 2, "0e+00p24x8"),
-            ("-0.0", 2, "0e+00p53x11"),
             ("8.0f", 3, "2.00000000e+00p24x8"),
             ("-8.0", 3, "-2.0000000000000000e+00p53x11"),
             ("27.0", 3, "3.0000000000000000e+00p53x11"),
@@ -6425,10 +6465,6 @@ mod tests {
             ("2.0", 0, "NaNp53x11"),
             ("2.0", 1, "2.0000000000000000e+00p53x11"),
             ("4.0", -1, "2.5000000000000000e-01p53x11"),
-            ("-0.0", 3, "-0e+00p53x11"),
-            ("-0.0", -3, "-Infinityp53x11"),
-            ("-0.0", -2, "Infinityp53x11"),
-            ("0.0f", -3, "Infinityp24x8"),
             ("Infinity", -3, "0e+00p53x11"),
             ("-Infinity", 3, "-Infinityp53x11"),
             ("-Infinity", -3, "-0e+00p53x11"),
@@ -6444,6 +6480,25 @@ mod tests {
                 "root({value}, {degree})"
             );
         }
+        // The root of a zero token rests on which zero it names: in an odd degree the root has
+        // the zero's sign; in an even positive degree +0's root is +0 and -0's is left open
+        // (outside the described domain), and in a degree of 0 or below both are left open, so
+        // the two zeros have no one datum every model gives.
+        for (value, degree, expected) in [
+            ("0.0", 2, "0e+00p53x11"),
+            ("-0.0f", 2, "0e+00p24x8"),
+            ("-0.0", 2, "0e+00p53x11"),
+            ("-0.0", -2, "Infinityp53x11"),
+            ("-0.0", 3, "-0e+00p53x11"),
+            ("-0.0", -3, "-Infinityp53x11"),
+            ("0.0f", -3, "Infinityp24x8"),
+        ] {
+            assert_written_sign(
+                "FLOAT.root",
+                &[float_term(value), int_term(BigInt::from(degree))],
+                BuiltinResult::Value(float_term(expected)),
+            );
+        }
     }
 
     #[test]
@@ -6451,14 +6506,24 @@ mod tests {
         let float_cases = [
             ("FLOAT.min", "NaNf", "2.0f", "2.00000000e+00p24x8"),
             ("FLOAT.max", "2.0", "NaN", "2.0000000000000000e+00p53x11"),
-            ("FLOAT.min", "-0.0f", "0.0f", "-0e+00p24x8"),
-            ("FLOAT.max", "-0.0", "0.0", "0e+00p53x11"),
         ];
         for (hook, left, right, expected) in float_cases {
             assert_eq!(
                 evaluate_hook(hook, &[float_term(left), float_term(right)]),
                 Ok(Ok(BuiltinResult::Value(float_term(expected)))),
                 "{hook}({left}, {right})"
+            );
+        }
+        // Were both tokens to name one zero, min and max would be that zero: the evaluator's
+        // -0 and +0 rest on the written signs.
+        for (hook, left, right, expected) in [
+            ("FLOAT.min", "-0.0f", "0.0f", "-0e+00p24x8"),
+            ("FLOAT.max", "-0.0", "0.0", "0e+00p53x11"),
+        ] {
+            assert_written_sign(
+                hook,
+                &[float_term(left), float_term(right)],
+                BuiltinResult::Value(float_term(expected)),
             );
         }
 
@@ -6506,17 +6571,27 @@ mod tests {
             ("FLOAT.max", "2.0", "0.1f", "2.0000000000000000e+00p53x11"),
             ("FLOAT.min", "0.1f", "2.0", "1.0000000149011612e-01p53x11"),
             ("FLOAT.min", "2.0", "0.1f", "1.0000000149011612e-01p53x11"),
-            ("FLOAT.min", "-0.0f", "0.0", "-0e+00p53x11"),
-            ("FLOAT.min", "0.0", "-0.0f", "-0e+00p53x11"),
             ("FLOAT.max", "NaNf", "2.0", "2.0000000000000000e+00p53x11"),
             ("FLOAT.add", "Infinityf", "1.0", "Infinityp53x11"),
-            ("FLOAT.div", "1.0p24x8", "0.0p53x11", "Infinityp53x11"),
         ];
         for (hook, left, right, expected) in cases {
             assert_eq!(
                 evaluate_hook(hook, &[float_term(left), float_term(right)]),
                 Ok(Ok(BuiltinResult::Value(float_term(expected)))),
                 "{hook}({left}, {right})"
+            );
+        }
+        // Results that rest on which zero a zero token names: the minimum of the two zeros, and
+        // 1 over a zero.
+        for (hook, left, right, expected) in [
+            ("FLOAT.min", "-0.0f", "0.0", "-0e+00p53x11"),
+            ("FLOAT.min", "0.0", "-0.0f", "-0e+00p53x11"),
+            ("FLOAT.div", "1.0p24x8", "0.0p53x11", "Infinityp53x11"),
+        ] {
+            assert_written_sign(
+                hook,
+                &[float_term(left), float_term(right)],
+                BuiltinResult::Value(float_term(expected)),
             );
         }
         // Comparisons need no destination: they compare the exact values.
@@ -6552,7 +6627,6 @@ mod tests {
                 "1.00000024e+00p24x8",
             ),
             ("0.1f", 53, 11, "1.0000000149011612e-01p53x11"),
-            ("-0.0", 24, 8, "-0e+00p24x8"),
             ("Infinity", 24, 8, "Infinityp24x8"),
             ("NaN", 24, 8, "NaNp24x8"),
         ];
@@ -6570,6 +6644,16 @@ mod tests {
                 "round({value}, {precision}, {exponent_bits})"
             );
         }
+        // A zero converts to the zero of its sign: the result rests on which zero `-0.0` names.
+        assert_written_sign(
+            "FLOAT.round",
+            &[
+                float_term("-0.0"),
+                int_term(BigInt::from(24)),
+                int_term(BigInt::from(8)),
+            ],
+            BuiltinResult::Value(float_term("-0e+00p24x8")),
+        );
     }
 
     /// A format argument names a format when both its fields are positive: binary32 and
@@ -6626,7 +6710,6 @@ mod tests {
             ),
             ("FLOAT.int2float", vec![int(1), int(11), int(5)], "p11x5"),
             ("FLOAT.maxValue", vec![int(113), int(15)], "p113x15"),
-            ("FLOAT.maxValue", vec![int(1), int(1)], "p1x1"),
             ("FLOAT.minValue", vec![int(113), int(15)], "p113x15"),
             ("FLOAT.minValue", vec![int(1), int(8)], "p1x8"),
         ];
@@ -7479,8 +7562,12 @@ mod tests {
     }
 
     /// The value `hook` gives `arguments` in the context-free evaluation, which computes the
-    /// evaluator's own value in every class.
+    /// evaluator's own value in every class, in a default-mode run: at an open point it takes
+    /// the default reading (a zero token's `written-sign` of float-zero-literal-sign, among
+    /// them), where work in no scope would leave the application unevaluated.
     fn evaluator_value(hook: &str, arguments: &[Term]) -> Term {
+        let _default =
+            crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         match evaluate_hook(hook, arguments) {
             Ok(Ok(BuiltinResult::Value(value))) => value,
             other => panic!("{hook} is evaluated: {other:?}"),

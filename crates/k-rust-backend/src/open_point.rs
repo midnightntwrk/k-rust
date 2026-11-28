@@ -194,6 +194,15 @@ impl OpenPoint {
         parameter: "float-infinity-token-order",
     };
 
+    /// kk:t290-float-literal-neg-zero: which zero a Float token of value 0 names, where an answer
+    /// rests on it: `signFloat` of a zero token, and a hook result whose datum differs between
+    /// the two zeros an operand token may name (`builtin::float`, `at_zero_operand_signs`).
+    /// Comparisons with `==Float` and the orders at a zero, and the value 0, are stated under
+    /// every reading and read nothing.
+    pub const FLOAT_ZERO_LITERAL_SIGN: Self = Self {
+        parameter: "float-zero-literal-sign",
+    };
+
     /// kk:t445-bytes2int-empty: `Bytes2Int` at `.Bytes` (`builtin::bytes`).
     pub const BYTES_TO_INT_EMPTY: Self = Self {
         parameter: "bytes-to-int-empty",
@@ -679,6 +688,9 @@ pub(crate) const REST: &str = "rest";
 /// kk:t144-float-comparisons' reading `ends`: the token `Infinity` names the value above every
 /// other Float value, of every format, and `-Infinity` the value below every other.
 pub(crate) const ENDS: &str = "ends";
+/// kk:t290-float-literal-neg-zero's reading `written-sign`: a Float token of value 0 names the
+/// zero of its written sign, `-0.0` the negative zero and `0.0` the positive one.
+pub(crate) const WRITTEN_SIGN: &str = "written-sign";
 /// kk:t170-substr-invalid-indices' reading `empty-string`: `substrString(S, START, END)` at
 /// `START > END` is `""`, the interval `[START..END)` holding no index.
 pub(crate) const EMPTY_STRING: &str = "empty-string";
@@ -3449,6 +3461,10 @@ const VALUED_IN_EVERY_READING: &[OpenPoint] = &[
     // (:114-117, points neg-zero among them): "in each interpretation each such point takes
     // some value, or for /Float none".
     OpenPoint::FLOAT_NEG_ZERO,
+    // t290-float-literal-neg-zero/entry.toml: `written-sign` names the zero of the written sign,
+    // and `rest` says each zero literal names "one of the two zeros of its format", a value
+    // under every choice (both readings' `value` is `some`).
+    OpenPoint::FLOAT_ZERO_LITERAL_SIGN,
     // t445-bytes2int-empty/entry.toml: `zero` (:69-71) "an array of no byte represents 0", and
     // `rest` (:75-77): "Bytes2Int is total, so in each interpretation Bytes2Int(.Bytes, E, S)
     // is some integer".

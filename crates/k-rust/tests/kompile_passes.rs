@@ -4565,6 +4565,12 @@ module MAIN
 /// GAP A3: in a positive degree, the root of a NaN, of a zero or an infinity but `-0.0` and
 /// `-Infinity` in an even degree, and an odd root of a negative value are IEEE 754's `rootn`
 /// (`docs/amendments.md`, AM-11), so they fold; an even root of `-0.0` and a degree of 0 stay.
+///
+/// kk:t290-float-literal-neg-zero: which zero the token `-0.0` names is open
+/// (float-zero-literal-sign), so a result of the zero's sign, `roundFloat(-0.0, 24, 8)`,
+/// `ceilFloat(-0.0)` and the odd root `rootFloat(-0.0, 3)`, stays; so does the even root
+/// `rootFloat(0.0, 2)`: +0 at the positive zero, and left open at the negative zero (an even root
+/// of -0.0), so it is no one datum at both.
 #[test]
 fn leaves_conversions_roots_and_encodings_the_definition_leaves_open_unfolded() {
     let open = [
@@ -4572,15 +4578,17 @@ fn leaves_conversions_roots_and_encodings_the_definition_leaves_open_unfolded() 
         "rootFloat(-4.0, 2)",
         "rootFloat(-0.0, 2)",
         "rootFloat(4.0, 0)",
+        "roundFloat(-0.0, 24, 8)",
+        "ceilFloat(-0.0)",
+        "rootFloat(-0.0, 3)",
+        "rootFloat(0.0, 2)",
     ];
     let determined = [
         "Int2Float(3, 24, 8)",
         "roundFloat(0.5, 24, 8)",
-        "roundFloat(-0.0, 24, 8)",
         "Float2Int(2.4)",
         "rootFloat(4.0, 2)",
         "floorFloat(-0.5)",
-        "ceilFloat(-0.0)",
         "truncFloat(2.7)",
         "Int2Float(16777217, 24, 8)",
         "Int2Float(0, 53, 11)",
@@ -4590,8 +4598,6 @@ fn leaves_conversions_roots_and_encodings_the_definition_leaves_open_unfolded() 
         "ceilFloat(-0.5)",
         "truncFloat(Infinity)",
         "rootFloat(-8.0, 3)",
-        "rootFloat(-0.0, 3)",
-        "rootFloat(0.0, 2)",
         "rootFloat(NaN, 2)",
         "rootFloat(Infinity, 2)",
         "rootFloat(-Infinity, 3)",
@@ -4663,7 +4669,6 @@ fn the_fold_reads_no_open_literal_and_folds_every_float_literal() {
         "1.0e400 *Float 0.5",
         "-1.0e400 *Float 0.5",
         "Infinity *Float 0.5",
-        "signFloat(-1.0e-400)",
         "1.0e308 *Float 1.5",
         "--Float 0.0",
     ];
@@ -4675,6 +4680,11 @@ fn the_fold_reads_no_open_literal_and_folds_every_float_literal() {
         // t143 float-abs-zero: decided, recorded only in a default-mode run, so the fold leaves
         // it as written.
         "absFloat(-0.0)",
+        // t290 float-zero-literal-sign: an expected loss. AM-8 determines -1.0e-400 as the
+        // negative zero, but its canonical text is the token -0.0 also has, so the hook reads
+        // which zero that token names. The fold leaves it as written until the term layer
+        // tells the two apart.
+        "signFloat(-1.0e-400)",
         // t143 float-neg-zero: decided, recorded only in a default-mode run (binary64's `0.0`,
         // whose negation `domains.md`:1554 states, folds above).
         "--Float -0.0",
@@ -4771,7 +4781,8 @@ fn right_hand_sides(source: &str, fold: bool) -> Vec<String> {
 
 /// A definition whose rules apply hooks to literals where the definition leaves the value open
 /// (`c0` to `c3`: `Base2String` with a letter digit, `minFloat` and `maxFloat` of the two zeros)
-/// and where it determines it (`d0` to `d4`); `n0` and `n1` reach an open application only after
+/// and where it determines it (`d0`, `d1` and `d4`; `d2` and `d3` are the zero a zero token
+/// names, open under kk:t290-float-literal-neg-zero); `n0` and `n1` reach an open application only after
 /// their arguments fold, and `n2` and `n3` apply a determined hook to an open argument.
 const OPEN_VALUES: &str = r#"
 module MAIN-SYNTAX
@@ -4818,15 +4829,17 @@ fn leaves_values_the_definition_leaves_open_unfolded() {
         assert!(!open.starts_with("res(#token("), "{open}");
     }
     assert_eq!(
-        folded[4..9],
+        [&folded[4], &folded[5], &folded[8]],
         [
             r#"res(#token("\"9\"","String"))"#,
             r#"res(#token("\"9\"","String"))"#,
-            r#"res(#token("-0e+00p53x11","Float"))"#,
-            r#"res(#token("0e+00p53x11","Float"))"#,
             r#"res(#token("\"255\"","String"))"#,
         ]
     );
+    // `minFloat(1.0, -0.0)` and `maxFloat(0.0, 0.0)` are the zero a zero token names, which
+    // kk:t290-float-literal-neg-zero leaves open (float-zero-literal-sign): they are emitted as
+    // written too.
+    assert_eq!(folded[6..8], written[6..8]);
     // After their arguments fold, `n0` and `n1` are the open applications over the folded
     // tokens, and are not folded themselves.
     assert_eq!(folded[9], folded[0], "{folded:?}");

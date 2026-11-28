@@ -975,7 +975,7 @@ pub const BLOCKED: &[BlockedRow] = &[
     // reading taken silently, in the registry's order.
     BlockedRow {
         row: "float-zero-literal-sign",
-        problem: "written-sign, the default, but silent and in every reading mode: KFloat::parse keeps a literal's written sign, so -0.0 is negative zero (builtin/float.rs:437-454, parse_f32 and parse_f64), and no open point records it (ticket krust-float-zero-literal-sign)",
+        problem: "written-sign, the default, read and recorded at the FLOAT hooks (builtin::float float_sign, at_zero_operand_signs and negation_or_absolute_value read OpenPoint::FLOAT_ZERO_LITERAL_SIGN at signFloat of a zero token and at a result whose datum rests on a zero operand's sign; a strict run stops there), but still silent in the term layer: a positive and a negative zero token of one format are distinct domain values, so Apart::of_domain_values (term/head.rs) separates them and ==K, the matcher, the unifier and the rule index decide 0.0 against -0.0 with no reading; and the canonicalizer writes every zero literal of one sign as one token (k-rust-domain float canonical_float_text), identifying -0.0 with a hook's negative zero (ticket krust-float-zero-literal-sign)",
     },
     BlockedRow {
         row: "bytes-string-char-map",
