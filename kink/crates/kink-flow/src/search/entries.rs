@@ -27,18 +27,24 @@ pub(super) fn mutant_run_sha256(run: &MutantRun, test_id: &str) -> Option<String
 /// The kill evidence of each test of a live call some slot of which distinguished (CF-16,
 /// [`crate::evidence`]): the first differing cell path of its two sides' ends and both values,
 /// computed from the call's own evidence, by test id. A test whose sides hold no whole-term value
-/// to compare has none.
+/// to compare has none, and nor has one only its determinacy slot distinguished (`slots`, every
+/// slot's name, [`crate::report::slot_names`]): what differs there is whether the run reached a
+/// value the definition leaves open, not its ends, which the mutant's run may not have.
 pub(super) fn kill_differences<'a>(
     mutant: &'a MutantRun,
     baseline: &'a [TestEvidence],
     reader: &EndReader,
+    slots: &[&str],
 ) -> BTreeMap<String, Value> {
     mutant
         .plan
         .tests
         .iter()
         .filter(|test| {
-            matches!(&test.run, TestRun::Compared(outcomes) if outcomes.contains(&OracleOutcome::Distinguish))
+            matches!(&test.run, TestRun::Compared(outcomes) if outcomes.iter().enumerate().any(|(slot, outcome)| {
+                *outcome == OracleOutcome::Distinguish
+                    && slots.get(slot) != Some(&crate::report::DETERMINACY_SLOT)
+            }))
         })
         .filter_map(|test| {
             let of = |evidence: &'a [TestEvidence]| {
@@ -61,7 +67,7 @@ pub(super) fn kill_differences<'a>(
 pub(super) fn executed_entries(
     live: &LiveCall,
     reader: &EndReader,
-    slots: [&str; 2],
+    slots: &[&str],
     budget: Budget,
     killer: Option<&str>,
 ) -> Vec<Value> {
@@ -98,7 +104,7 @@ pub(super) fn executed_entries(
                     "program": test.test_id,
                     "outcome": compared_outcome(outcomes),
                     "slots": slots_value(
-                        &slots,
+                        slots,
                         outcomes,
                         baseline,
                         evidence,
@@ -183,7 +189,7 @@ pub(super) fn executed_entries(
 fn entry_cause(
     live: &LiveCall,
     reader: &EndReader,
-    slots: [&str; 2],
+    slots: &[&str],
     budget: Budget,
     test: &kink_campaign::TestPlan,
 ) -> Option<String> {
@@ -196,7 +202,7 @@ fn entry_cause(
         .recording
         .mutant_run(mutant.plan.mutant_id, &test.test_id);
     let cause = executed_cause(
-        &slots,
+        slots,
         &test.run,
         found.map(|evidence| &evidence.run),
         found.map_or(&[][..], |evidence| evidence.notes.across.as_slice()),
@@ -251,7 +257,7 @@ fn poll_cut(
 pub(super) fn entry_causes(
     live: &LiveCall,
     reader: &EndReader,
-    slots: [&str; 2],
+    slots: &[&str],
     budget: Budget,
 ) -> BTreeMap<String, String> {
     live.mutant

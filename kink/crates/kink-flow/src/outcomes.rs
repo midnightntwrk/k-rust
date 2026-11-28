@@ -895,9 +895,12 @@ impl OutcomeStore {
             .iter()
             .map(|slot| parse_slot(slot.as_str()?))
             .collect::<Option<Vec<_>>>()?;
-        // Under `[observe]` (the context names it) the observation slot follows the end slots.
+        // Under `[observe]` (the context names it) the observation slot follows the end slots,
+        // and under `[run] determinacy` (the context names it too) the determinacy slot every
+        // other.
         let observed = self.context.get("observe").is_some();
-        if slots.len() != ORACLE_SLOTS.len() + usize::from(observed) {
+        let determinacy = self.context.get("determinacy").is_some();
+        if slots.len() != ORACLE_SLOTS.len() + usize::from(observed) + usize::from(determinacy) {
             return None;
         }
         let outcome = CachedOutcome::parse(&field("outcome")?)?;

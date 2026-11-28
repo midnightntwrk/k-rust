@@ -27,8 +27,10 @@
 //! with the instance-normal scan as the evidence for an equation-head root). An equal-name
 //! application pair is decomposed into its argument pairs only when equal applications of the
 //! symbol have equal arguments on every instance: two fixed roots of one symbol (a free
-//! constructor, by the constructor readings kk:t396 constructors-for-sort and kk:t400 one-value,
-//! or an equation head whose two applications are both instance-normal). A function declared
+//! constructor, by no-confusion, which rests on no count of its values, or an equation head
+//! whose two applications are both instance-normal). A binding `X := t` reads `t` as one
+//! element, which at a constructor no written sentence states one value of is
+//! kk:t400-ctor-functional's `one-value`, asked there (`Unifier::bind`). A function declared
 //! `injective{}()` is not decomposed: at a function written without `anywhere{}()` the row
 //! kk:t493 does not reach the attribute and krust reads nothing from it; beside `anywhere{}()`
 //! the row's decided unique-output states one value per application; and that equal values
@@ -469,6 +471,18 @@ impl Unifier<'_> {
             self.equations.push((Term::variable(variable), term));
             return Ok(());
         }
+        // The element variable `X` equals `t` only where `t` is one element, so the binding
+        // `X := t` reads `t` as at most one element, which a term holding a constructor no
+        // written sentence states one value of is only under kk:t400-ctor-functional's
+        // `one-value` (`Term::constructor_resting_on_one_value`): asked here; not read, the
+        // equation is kept, which holds in every reading.
+        if term
+            .constructor_resting_on_one_value()
+            .is_some_and(|symbol| !symbol.attributes.constructor_one_value_read())
+        {
+            self.equations.push((Term::variable(variable), term));
+            return Ok(());
+        }
         let binding = Substitution::from([(variable, term)]);
         self.substitution = compose(&binding, &self.substitution);
         Ok(())
@@ -662,13 +676,48 @@ mod tests {
         Term::variable(variable(name))
     }
 
+    /// An ordinary constructor's application, its one value stated (form F1) as a kompiled text
+    /// states it, so no binding to it rests on kk:t400-ctor-functional's reading.
     fn constructor(name: &str, arguments: Vec<Term>) -> Term {
         let sorts = vec![sort(); arguments.len()];
-        Term::application(
-            Arc::new(Symbol::constructor(name, sorts, sort())),
+        let mut symbol = Symbol::constructor(name, sorts, sort());
+        symbol.attributes = symbol.attributes.with_stated_facts(
+            crate::term::StatedSymbolFacts::new(true, false, Default::default()),
+        );
+        Term::application(Arc::new(symbol), Vec::new(), arguments)
+    }
+
+    /// `X = dotk`, `dotk` a constructor no written sentence states one value of: the binding
+    /// `X := dotk` reads `dotk` as one element, kk:t400-ctor-functional's `one-value`, which a
+    /// default-mode scope takes and records; outside a run the equation is kept.
+    #[test]
+    fn a_binding_to_a_constructor_without_a_one_value_sentence_reads_one_value() {
+        use crate::open_point::{ONE_VALUE, ReadingMode, ReadingScope};
+        let dotk = Term::application(
+            Arc::new(Symbol::constructor("dotk", Vec::new(), sort())),
             Vec::new(),
-            arguments,
-        )
+            Vec::new(),
+        );
+        let definition = definition();
+        let unify = || {
+            unify_term_pairs(
+                &definition,
+                Substitution::new(),
+                [(var("X"), dotk.clone())],
+            )
+        };
+        let UnificationResult::Unified(kept) = unify() else {
+            panic!("the equation is kept");
+        };
+        assert!(kept.substitution.is_empty());
+        assert_eq!(kept.constraints.len(), 1);
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        let UnificationResult::Unified(bound) = unify() else {
+            panic!("X is bound");
+        };
+        assert_eq!(bound.substitution.get(&variable("X")), Some(&dotk));
+        assert!(bound.constraints.is_empty());
+        assert_eq!(scope.readings(), [ONE_VALUE]);
     }
 
     fn function(name: &str, arguments: Vec<Term>) -> Term {
@@ -1158,6 +1207,8 @@ mod tests {
                 sort SortAddress{} []
                 symbol z{}() : SortNat{} [constructor{}(), functional{}(), injective{}()]
                 symbol s{}(SortNat{}) : SortNat{} [constructor{}(), functional{}(), injective{}()]
+                axiom{R} \exists{R}(Val:SortNat{}, \equals{SortNat{}, R}(Val:SortNat{}, z{}())) []
+                axiom{R} \exists{R}(Val:SortNat{}, \equals{SortNat{}, R}(Val:SortNat{}, s{}(K0:SortNat{}))) []
                 symbol f{}(SortNat{}) : SortNat{} [function{}(), total{}(), no-evaluators{}()]
                 symbol wrap{}(SortNat{}) : SortAddress{}
                     [anywhere{}(), functional{}(), injective{}()]

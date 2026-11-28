@@ -630,7 +630,10 @@ fn untried_instances<'r>(
             Instance::Conditional(substitution) => {
                 (at >= tried || !decided).then(|| subject_equalities(&rule, substitution))
             }
-            Instance::Unused | Instance::NonFunctionalBinding | Instance::Undecided => None,
+            Instance::Unused
+            | Instance::NonFunctionalBinding
+            | Instance::Open { .. }
+            | Instance::Undecided => None,
         })
         .collect::<Vec<_>>();
     (!untried.is_empty()).then_some((rule, untried))

@@ -302,6 +302,20 @@ impl OpenPoint {
         parameter: "functional-attribute-meaning",
     };
 
+    /// kk:t400-ctor-functional: whether a constructor term denotes exactly one value
+    /// (`one-value`, the decided default) or at least one (`at-least-one`). Both give a
+    /// constructor term a value, so definedness asks nothing; at most one value is the reading's
+    /// alone where no written sentence states it
+    /// (`term::SymbolAttributes::one_value_rests_on_constructor_reading`), and a step that uses
+    /// it asks the reading there ([`rests_on_constructor_one_value`]): a variable bound twice to
+    /// one such term on a left side, a variable bound to one used more than once outside it, and
+    /// a functional-pattern test. A default-mode run records it on the result that rests on it,
+    /// a strict run stops there (the `open(constructor-term-value-count)` halt), and work that
+    /// must hold in every reading answers as if the term might denote several elements.
+    pub const CONSTRUCTOR_TERM_VALUE_COUNT: Self = Self {
+        parameter: "constructor-term-value-count",
+    };
+
     /// kk:t491-anywhere-production-value: whether an application of a `value-production`
     /// symbol that no equation reduces denotes a value of its sort (`is-value`) or may denote
     /// nothing (`may-denote-nothing`). The definedness discharge of such an application at a
@@ -326,6 +340,15 @@ impl OpenPoint {
     /// `0.0`, whose negation `domains.md`:1554 states (`builtin::float`).
     pub const FLOAT_NEG_ZERO: Self = Self {
         parameter: "float-neg-zero",
+    };
+
+    /// kk:t143-float-special-operands, point float2int-non-finite: `Float2Int` of a NaN or an
+    /// infinity (`builtin::float`), decided `rest`. `FLOAT.float2int` is `total` (the row cites
+    /// kk:t296, a total hooked symbol having exactly one value), so the application there is an
+    /// integer the definition does not name, left unevaluated and named by this point: a
+    /// default-mode run records it as krust's pick [`UNSPECIFIED`], and a strict run stops.
+    pub const FLOAT_TO_INT_NON_FINITE: Self = Self {
+        parameter: "float-to-int-non-finite",
     };
 
     /// kk:t143-float-special-operands, point abs-infinity: `absFloat` of `Infinity` or
@@ -455,6 +478,13 @@ impl OpenPoint {
     /// `rfindChar` reaches it through its equations (`builtin::string`).
     pub const RFIND_BELOW_ZERO: Self = Self {
         parameter: "rfind-below-zero",
+    };
+
+    /// kk:t712-chrchar-surrogate: `chrChar(N)` at a surrogate's number, `0xD800 <= N <= 0xDFFF`
+    /// (`builtin::string`). Decided `rest`; at a symbol not declared `total` (the library's
+    /// `chrChar`) a default-mode run takes krust's pick `no-value` and records it.
+    pub const CHRCHAR_SURROGATE_NUMBER: Self = Self {
+        parameter: "chrchar-surrogate-number",
     };
 
     /// kk:t407-overload-uncovered: whether an application of a production of an overload family
@@ -655,8 +685,47 @@ impl Parameter {
     /// that a measured implementation column shows and agrees with ([`Column::shows_and_agrees`]),
     /// either of which the row may name with no `[[reading]]` of that name
     /// ([`RowKind::Departure`]).
+    ///
+    /// At a row whose choice gives `rest` ([`Self::gives_rest`]), a departure row's own column
+    /// mutant ids are recordable too: they are the names of the values krust picks for itself
+    /// there ([`Self::krust_pick`]), each naming an existing mutant and claiming no reading of the
+    /// entry (find-negative-index's `from-start`, search-at-length's `occurs-at-length`).
     pub fn records(&self, reading: &str) -> bool {
-        self.readings.contains(&reading) || self.departure_value(reading).is_some()
+        self.readings.contains(&reading)
+            || self.departure_value(reading).is_some()
+            || self.column_mutant(reading)
+    }
+
+    /// Whether this row's choice gives `rest` at some instance: a default of `rest`, or a policy
+    /// with `rest` among its picks.
+    pub fn gives_rest(&self) -> bool {
+        match &self.choice {
+            Choice::Default(default) => *default == REST,
+            Choice::Policy { picks, .. } => picks.contains(&REST),
+            Choice::Undecided => false,
+        }
+    }
+
+    /// Whether `reading` names a value krust picks for itself where this row's choice gives
+    /// `rest` (owner ruling, relayed by a8, 2026-11-28): a name the row records
+    /// ([`Self::records`]) that its choice does not admit, or [`UNSPECIFIED`], at a row whose
+    /// choice gives `rest`. A default-mode run takes such a pick and records it ([`answer`]);
+    /// being no registry decision, it is not decided (`k_rust::backend::proving::is_decided`). A
+    /// strict run stops there, and work that must hold in every reading withholds, as at any
+    /// `rest`.
+    pub fn krust_pick(&self, reading: &str) -> bool {
+        self.gives_rest()
+            && !self.choice.admits(reading)
+            && (self.records(reading) || reading == UNSPECIFIED)
+    }
+
+    /// Whether `reading` is the mutant id of one of this departure row's own columns, at a row
+    /// whose choice gives `rest`.
+    fn column_mutant(&self, reading: &str) -> bool {
+        let RowKind::Departure { columns } = self.kind else {
+            return false;
+        };
+        self.gives_rest() && columns.iter().any(|column| column.mutant == Some(reading))
     }
 
     /// `reading` as a value of this departure row that is no reading of its entry: `rest`, or
@@ -738,6 +807,15 @@ pub(crate) const IN_ORDER: &str = "in-order";
 /// Explore assignment alike (`UNNAMED_VALUE_READINGS`). On a departure row it is also the
 /// decision's reserved outcome ([`RowKind::Departure`]).
 pub(crate) const REST: &str = "rest";
+/// krust's answer at a row whose choice gives `rest` where the symbol is declared `total` and
+/// krust computes no value the declaration gives (owner ruling, relayed by a8, 2026-11-28): the
+/// application left unevaluated, defined at defined arguments, a value no reading names. It is
+/// no reading of the row's entry, so no Explore assignment takes it ([`Parameter::records`]),
+/// and no registry choice admits it: a krust pick ([`Parameter::krust_pick`]), recorded by this
+/// name so that an explanation names the row. replaceat-empty-off-range and
+/// chrchar-surrogate-number at a `total` symbol (`builtin::at_open_points`), and
+/// float-to-int-non-finite (`builtin::float`).
+pub(crate) const UNSPECIFIED: &str = "unspecified";
 /// kk:t144-float-comparisons' reading `ends`: the token `Infinity` names the value above every
 /// other Float value, of every format, and `-Infinity` the value below every other.
 pub(crate) const ENDS: &str = "ends";
@@ -852,6 +930,13 @@ pub(crate) const FUNCTIONAL_AXIOM: ParameterReading = ParameterReading {
     parameter: OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.parameter,
     reading: "functional-axiom",
 };
+/// kk:t400-ctor-functional's reading `one-value`, the registry's decided default: a constructor
+/// term denotes exactly one element. Asked where a step uses the at most one value of a
+/// constructor no written sentence states one value of ([`rests_on_constructor_one_value`]).
+pub(crate) const ONE_VALUE: ParameterReading = ParameterReading {
+    parameter: OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.parameter,
+    reading: "one-value",
+};
 /// kk:t442-float-nonpositive-format-field's reading `productions`: a zero field names a format
 /// of the literal syntax, of which the value at a zero field is to be a datum; the value at a
 /// zero or a negative field is as `rest` leaves it.
@@ -941,6 +1026,33 @@ pub(crate) fn chosen_reading(point: OpenPoint, stated: bool) -> Option<&'static 
         return Some(reading);
     }
     registry_reading(point, stated)
+}
+
+/// The reading a step at `point` passes to its open point where krust's own value there is the
+/// one `pick` names ([`Parameter::krust_pick`]): `pick` where the choice gives `rest` at the
+/// instance (`stated`, as at [`chosen_reading`]) and the innermost scope is a default-mode one,
+/// which takes it and records it ([`answer`]); [`chosen_reading`] everywhere else, so that a
+/// strict run stops there, an Explore run reads its assignment, and work that must hold in every
+/// reading withholds, as at any `rest`.
+pub(crate) fn chosen_or_picked(
+    point: OpenPoint,
+    stated: bool,
+    pick: &'static str,
+) -> Option<&'static str> {
+    let chosen = chosen_reading(point, stated);
+    if chosen == Some(REST) && current() == Some(ReadingMode::Default) {
+        debug_assert!(point.parameter().krust_pick(pick), "{pick} is no pick of {point}");
+        return Some(pick);
+    }
+    chosen
+}
+
+/// Whether `reading`, given at `point` by [`chosen_or_picked`], is krust's own pick there rather
+/// than a reading the registry's choice or an Explore assignment gives.
+pub(crate) fn is_krust_pick(point: OpenPoint, reading: Option<&'static str>) -> bool {
+    reading.is_some_and(|reading| {
+        assigned(point) != Some(reading) && point.parameter().krust_pick(reading)
+    })
 }
 
 /// The reading a step at `point` reads where the instance's case names `pick` under a `per-case`
@@ -2670,8 +2782,10 @@ impl ParameterReading {
     /// `reading` of the parameter `point` names.
     pub(crate) fn of(point: OpenPoint, reading: &'static str) -> Self {
         debug_assert!(
-            point.parameter().choice.admits(reading) || assigned(point) == Some(reading),
-            "{reading} is no reading {point}'s choice takes or the scope assigns"
+            point.parameter().choice.admits(reading)
+                || point.parameter().krust_pick(reading)
+                || assigned(point) == Some(reading),
+            "{reading} is no reading {point}'s choice takes, krust picks or the scope assigns"
         );
         Self {
             parameter: point.parameter,
@@ -3231,6 +3345,53 @@ pub(crate) fn rests_on_functional_axiom() -> bool {
     }
 }
 
+/// Whether work that uses the at most one value of a constructor no written sentence states
+/// one value of (`term::SymbolAttributes::one_value_rests_on_constructor_reading`) takes
+/// [`ONE_VALUE`], the default of kk:t400-ctor-functional, and so rests on it; at a constructor
+/// also declared `functional{}()` (`functional`) the use rests on [`FUNCTIONAL_AXIOM`] beside
+/// it, and both are recorded (ruling a8). The reading is recorded where it is used, never at
+/// load: a run's scope answers as at any other point ([`answer`]), so default mode records it
+/// on the path, strict mode stops there (the `open(constructor-term-value-count)` halt), and
+/// Explore mode as its assignment says; work no run answers with (no scope, or a withholding
+/// one) withholds. Where the answer is no, the caller keeps the weaker statement, which holds
+/// in every reading: the term may denote several elements.
+pub(crate) fn rests_on_constructor_one_value(functional: bool) -> bool {
+    constructor_one_value_answer(functional) == Answer::Read
+}
+
+/// [`rests_on_constructor_one_value`]'s answer itself, for a caller that reports a stop
+/// ([`Answer::Open`]) apart from a withheld decision ([`Answer::Withhold`]).
+pub(crate) fn constructor_one_value_answer(functional: bool) -> Answer {
+    let readings: &[ParameterReading] = if functional {
+        &[ONE_VALUE, FUNCTIONAL_AXIOM]
+    } else {
+        &[ONE_VALUE]
+    };
+    let read = answer(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT, readings);
+    if read != Answer::Read {
+        CONSTRUCTOR_UNREAD.set(CONSTRUCTOR_UNREAD.get().wrapping_add(1));
+    }
+    read
+}
+
+thread_local! {
+    /// How many times work on this thread took no reading where it asked
+    /// [`rests_on_constructor_one_value`]: it stopped there or withheld the decision.
+    static CONSTRUCTOR_UNREAD: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// A mark of the unread answers of [`rests_on_constructor_one_value`] on this thread so far
+/// ([`constructor_unread_since`]).
+pub(crate) fn constructor_unread_mark() -> u64 {
+    CONSTRUCTOR_UNREAD.get()
+}
+
+/// Whether work on this thread took no reading of [`rests_on_constructor_one_value`] since
+/// `mark` ([`constructor_unread_mark`]): what it left undecided may be decided by that reading.
+pub(crate) fn constructor_unread_since(mark: u64) -> bool {
+    CONSTRUCTOR_UNREAD.get() != mark
+}
+
 /// A mark of the answers on this thread so far, and of how many of them rested on a reading of
 /// a definition's load ([`rested_mark`], [`rests_on_load_reading`]): the load's discharge of a
 /// rule's definedness reads one around each rule.
@@ -3402,12 +3563,14 @@ pub(crate) enum Answer {
 
 /// How work answers `point`, where what it decides depends on the parameter `point` names and on
 /// the parameters of `readings`, what their choices give there ([`Answer`]). An undecided
-/// parameter is never read.
+/// parameter is never read. In default mode a reading is taken where its choice admits it or
+/// it names krust's own pick at a row whose choice gives `rest` ([`Parameter::krust_pick`]).
 pub(crate) fn answer(point: OpenPoint, readings: &[ParameterReading]) -> Answer {
     let decided = point.parameter().choice != Choice::Undecided
         && readings.iter().all(|reading| {
-            Parameter::named(reading.parameter)
-                .is_some_and(|parameter| parameter.choice.admits(reading.reading))
+            Parameter::named(reading.parameter).is_some_and(|parameter| {
+                parameter.choice.admits(reading.reading) || parameter.krust_pick(reading.reading)
+            })
         });
     answer_decided(point, decided, readings)
 }
@@ -4587,8 +4750,13 @@ mod tests {
     }
 
     /// A departure row whose entry has no `rest` reading records `rest`, its reserved outcome,
-    /// and still records no other name outside its readings; a row of the same shape without
-    /// `kind` records no `rest`, which is then no reading of its entry.
+    /// and, its default being `rest`, its own columns' mutant ids, the names of krust's picks
+    /// there, and no other name outside its readings; a row of the same shape without `kind`
+    /// records no `rest` and no mutant id, which are then no readings of its entry.
+    ///
+    /// Moved: `no-value`, the llvm column's mutant, was not recorded (cause: the owner's ruling,
+    /// relayed by a8, 2026-11-28, that a row's own column mutant ids name krust's picks at a
+    /// `rest` row).
     #[test]
     fn only_a_departure_records_rest_beyond_its_readings() {
         const COLUMNS: &[Column] = &[Column {
@@ -4608,12 +4776,62 @@ mod tests {
         };
         assert!(departure.records(REST));
         assert!(departure.records("from-start"));
-        assert!(!departure.records("no-value"));
+        assert!(departure.records("no-value"));
+        assert!(!departure.records("not-a-mutant"));
+        let decided = Parameter {
+            choice: Choice::Default("from-start"),
+            ..departure
+        };
+        assert!(!decided.records("no-value"));
         let choice = Parameter {
             kind: RowKind::Choice,
             ..departure
         };
         assert!(!choice.records(REST));
         assert!(choice.records("from-start"));
+        assert!(!choice.records("no-value"));
+    }
+
+    /// krust's picks at the rows the owner ruled (a8, 2026-11-28): each is recorded, not
+    /// admitted by the row's choice, and so taken in default mode as krust's own value, not the
+    /// registry's; `rest` itself and a decided default are no pick.
+    #[test]
+    fn krust_picks_at_rest_rows_are_recorded_and_not_admitted() {
+        for (parameter, pick) in [
+            ("find-negative-index", "from-start"),
+            ("rfind-below-zero", "bound-at-or-before"),
+            ("search-at-length", "occurs-at-length"),
+            ("count-empty-needle", DESCRIPTION),
+            ("replaceat-empty-off-range", "letter"),
+            ("chrchar-surrogate-number", NO_VALUE),
+            ("replace-empty-needle", "description-past-length"),
+        ] {
+            let row = Parameter::named(parameter).expect("a registry row");
+            assert!(row.krust_pick(pick), "{parameter} {pick}");
+            assert!(row.records(pick), "{parameter} {pick}");
+            assert!(!row.choice.admits(pick), "{parameter} {pick}");
+            assert!(!row.krust_pick(REST), "{parameter}");
+        }
+        // krust's value at a `total` symbol, recorded by name: a pick, but no reading of the
+        // entry, so no Explore assignment takes it.
+        for parameter in [
+            "replaceat-empty-off-range",
+            "chrchar-surrogate-number",
+            "float-to-int-non-finite",
+        ] {
+            let row = Parameter::named(parameter).expect("a registry row");
+            assert!(row.krust_pick(UNSPECIFIED), "{parameter}");
+            assert!(!row.records(UNSPECIFIED), "{parameter}");
+            assert!(
+                Assignment::empty().with(parameter, UNSPECIFIED).is_none(),
+                "{parameter}"
+            );
+        }
+        let decided = Parameter::named("rfind-direction").expect("a registry row");
+        assert!(!decided.krust_pick(UNSPECIFIED));
+        assert!(!decided.krust_pick(AT_OR_BEFORE));
+        assert!(!decided.krust_pick("at-or-after"));
+        let policy = Parameter::named("replace-empty-needle").expect("a registry row");
+        assert!(!policy.krust_pick(DESCRIPTION));
     }
 }

@@ -335,13 +335,24 @@ impl<'a> Search<'a, '_> {
     /// The lead of the mutation at `turn` ([`Leads`]), given the stores now: `None` unless the
     /// search would make a live call for it that a worker may make ahead, as
     /// [`Search::live_compiles`] guesses one (`run` with tier 1 on, a resolved rule mutation that
-    /// is not unkillable, a non-empty O not gated, tier 1 not deciding it), and every program of
-    /// the call has its test built already: a test is built only at its turn (building one may
-    /// refuse it, a corpus error of the call that asks), so a lead never builds one. The call is
+    /// is not unkillable, a non-empty O not gated, tier 1 not deciding it), every program of the
+    /// call has its live baseline run stored, and every test of the call is built. The call is
     /// the lock's killer alone under first-kill when it has no valid record (README 5.6, tier
     /// 2), else every program of O with no valid record. A guess the search then does not follow
     /// costs a worker's run, never a row: a call adopts only a lead made for its own programs,
     /// and only runs of its own key.
+    ///
+    /// A test the call needs and no call has built yet is built here, on the calling thread
+    /// ([`Search::test`]), so no worker builds one. Building a test writes nothing a row,
+    /// record, lock or count reads: it only fills the search's store of built tests, which only
+    /// [`Search::test`] and this function read. The test is a function of the program's row and
+    /// inputs and of the specification, its value check a depth-0 run of the baseline that k-rust
+    /// promises is the same on a used backend (a run the clock stopped is outside that promise, in
+    /// the serial run as here); so the call at its turn takes the test the serial call builds
+    /// then. A refusal (a corpus error of the call that asks) is not kept: the lead is not made,
+    /// and the call builds the test again at its turn and meets the refusal there, as the serial
+    /// call does, whatever was built before it. A guess the search does not follow costs only
+    /// the build.
     pub(super) fn lead_job<'r>(
         &mut self,
         turn: usize,
@@ -385,10 +396,22 @@ impl<'a> Search<'a, '_> {
         if call.is_empty() {
             return None;
         }
-        let tests = call
+        // The worker runs no baseline, so that taking its lead never waits for one: every program
+        // of the call has its live baseline run stored already (by `run`'s records, or by a call
+        // before), which the fork holds.
+        if !call
             .iter()
-            .map(|&c| self.tests[c].clone())
-            .collect::<Option<Vec<_>>>()?;
+            .all(|&c| self.runner.holds_baseline_run_of(self.candidates[c].id))
+        {
+            return None;
+        }
+        // Each test not built yet is built here, on the calling thread, in the call's order, as
+        // the call builds them ([`Search::test`]); a refusal is not kept, so the call meets it
+        // again at its turn.
+        let mut tests = Vec::with_capacity(call.len());
+        for &c in &call {
+            tests.push(self.test(c).ok()?);
+        }
         let stops = call
             .iter()
             .filter_map(|&c| {

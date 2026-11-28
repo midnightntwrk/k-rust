@@ -681,6 +681,15 @@ impl RequestLiterals {
 /// as a constraint on the one set variable it holds ([`Admitted::as_match_target`]): an equation
 /// `t = v` (either way round) of terms of total symbols ([`denotes_one_element`]) where `t` holds
 /// one set variable once and `v` holds none.
+///
+/// Each `t[e]` has a value, which every reading of kk:t400-ctor-functional gives a constructor
+/// term, so `⋃_{e ∈ S} t[e] = v` gives `t[e] = v` at each `e` exactly where `v` is at most one
+/// element: were `v` the two elements `{a, b}`, `t[e1] = {a}` and `t[e2] = {b}` would satisfy
+/// it at `S = {e1, e2}` and neither element alone. So `v` holding a constructor no written
+/// sentence states one value of (`Term::constructor_resting_on_one_value`) would rest on the
+/// reading `one-value`; the admission is decided where the pattern is internalized, outside a
+/// run, where no reading is taken, so such an equation is not admitted, which holds in every
+/// reading.
 fn holds_at_each_element(predicate: &crate::rule::Predicate) -> bool {
     let crate::rule::Predicate::Equals(left, right) = predicate else {
         return false;
@@ -699,6 +708,7 @@ fn holds_at_each_element(predicate: &crate::rule::Predicate) -> bool {
         && occurrences.values().all(|count| *count == 1)
         && denotes_one_element(with)
         && denotes_one_element(without)
+        && without.constructor_resting_on_one_value().is_none()
 }
 
 /// Whether `term` denotes exactly one element when each of its set variables is read at one
@@ -1471,8 +1481,11 @@ fn load_readings(
 ///   writes one for every K production it marks `functional`, so in a kompiled text this leaves
 ///   the prelude's symbols declared without it;
 /// - `constructor{}()` or `sortInjection{}()`: krust reads the one value of a constructed symbol
-///   from that role (`term::SymbolAttributes::exactly_one_value`, the reading `one-value` of
-///   `constructor-term-value-count`, and injections' embedding), not from `functional{}()`;
+///   from that role (`term::SymbolAttributes::exactly_one_value`, and injections' embedding),
+///   not from `functional{}()` alone; where no sentence states a constructor's one value, a
+///   step that uses its at most one value records `one-value` of
+///   `constructor-term-value-count`, and `functional-axiom` beside it where the constructor is
+///   declared `functional{}()` (`term::SymbolAttributes::one_value_rests_on_constructor_reading`);
 /// - `function{}()` beside `total{}()`, which states exactly one value by itself
 ///   (kk:t465-total-with-function, settled).
 fn functional_attribute_alone(symbol: &Symbol, declared_total: bool) -> bool {
@@ -4023,12 +4036,17 @@ impl BackendDefinition {
         // Before any term is built from these symbols, as above: a symbol whose one value rests
         // on `functional{}()` alone states no one value in its attributes, and the step that
         // uses that one value asks kk:t397's reading where it does
-        // (`SymbolAttributes::one_value_rests_on_functional_axiom`).
+        // (`SymbolAttributes::one_value_rests_on_functional_axiom`). A constructor declared
+        // `functional{}()` too gives a step that uses its at most one value both rows' readings
+        // to record (`SymbolAttributes::one_value_rests_on_constructor_reading`).
         for name in declared_with(KoreAttribute::Functional) {
-            if let Some(symbol) = symbols.get_mut(&name)
-                && functional_attribute_alone(symbol, totals.contains(&name))
-            {
-                Arc::make_mut(symbol).attributes.functional_axiom_alone = true;
+            if let Some(symbol) = symbols.get_mut(&name) {
+                if functional_attribute_alone(symbol, totals.contains(&name)) {
+                    Arc::make_mut(symbol).attributes.functional_axiom_alone = true;
+                }
+                if symbol.attributes.declares_constructor() {
+                    Arc::make_mut(symbol).attributes.functional_constructor = true;
+                }
             }
         }
         let load_readings = load_readings(&value_productions, &totals, &symbols, &overloads);
