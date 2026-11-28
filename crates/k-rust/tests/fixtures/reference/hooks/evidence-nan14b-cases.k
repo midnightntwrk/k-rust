@@ -49,4 +49,36 @@ module EVIDENCE-NAN14B-CASES
   // Let kompile evaluate the two format queries on the bare literal.
   rule <k> probe(26) => precisionFloat(NaN) </k> [label(default-precision)]
   rule <k> probe(27) => exponentBitsFloat(NaN) </k> [label(default-exponent-bits)]
+
+  rule <k> probe(28) => 1.0 ==K 1.0d </k> [label(eq-one-default-d)]
+  rule <k> probe(29) => size(SetItem(1.0) |Set SetItem(1.0d)) </k>
+  rule <k> probe(30) => size((.Map [1.0 <- 1]) [1.0d <- 2]) </k>
+
+  rule <k> probe(31) => 1.0 ==K 1.0p53x11 </k> [label(eq-one-default-p53)]
+  rule <k> probe(32) => size(SetItem(1.0) |Set SetItem(1.0p53x11)) </k>
+  rule <k> probe(33) => size((.Map [1.0 <- 1]) [1.0p53x11 <- 2]) </k>
+
+  rule <k> probe(34) => 1.0d ==K 1.0D </k> [label(eq-one-d-upper)]
+  rule <k> probe(35) => size(SetItem(1.0d) |Set SetItem(1.0D)) </k>
+  rule <k> probe(36) => size((.Map [1.0d <- 1]) [1.0D <- 2]) </k>
+
+  rule <k> probe(37) => 1.0f ==K 1.0p24x8 </k> [label(eq-one-f-p24)]
+  rule <k> probe(38) => size(SetItem(1.0f) |Set SetItem(1.0p24x8)) </k>
+  rule <k> probe(39) => size((.Map [1.0f <- 1]) [1.0p24x8 <- 2]) </k>
+
+  rule <k> probe(40) => Infinity ==K Infinityd </k> [label(eq-inf-default-d)]
+  rule <k> probe(41) => size(SetItem(Infinity) |Set SetItem(Infinityd)) </k>
+  rule <k> probe(42) => size((.Map [Infinity <- 1]) [Infinityd <- 2]) </k>
+
+  rule <k> probe(43) => Infinityf ==K Infinityp24x8 </k> [label(eq-inf-f-p24)]
+  rule <k> probe(44) => size(SetItem(Infinityf) |Set SetItem(Infinityp24x8)) </k>
+  rule <k> probe(45) => size((.Map [Infinityf <- 1]) [Infinityp24x8 <- 2]) </k>
+
+  rule <k> probe(46) => 1.0 ==K 1.0 </k> [label(eq-one-control)]
+  rule <k> probe(47) => size(SetItem(1.0) |Set SetItem(1.0)) </k>
+  rule <k> probe(48) => size((.Map [1.0 <- 1]) [1.0 <- 2]) </k>
+
+  rule <k> probe(49) => 1.0 ==K 1.00 </k> [label(eq-one-mantissa)]
+  rule <k> probe(50) => size(SetItem(1.0) |Set SetItem(1.00)) </k>
+  rule <k> probe(51) => size((.Map [1.0 <- 1]) [1.00 <- 2]) </k>
 endmodule

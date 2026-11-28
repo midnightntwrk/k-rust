@@ -1185,7 +1185,7 @@ All three definitions also retained the six suffixed spellings verbatim, includi
 In the same definitions the binding read `\dv{SortInt{}}("53")` and `\dv{SortInt{}}("11")` on the right-hand sides of `precisionFloat(NaN)` and `exponentBitsFloat(NaN)` (026–027), establishing p53x11 (binary64) at kompilation. [Binding reader](evidence-nan14b-cases.inspect.ts) · [Binding output](evidence-nan14b-cases.binding.out) · [LLVM axioms](evidence-nan14b-cases.kore/definition.llvm.kore) · [Haskell axioms](evidence-nan14b-cases.kore/definition.haskell.kore) · [krust axioms](evidence-nan14b-cases.kore/definition.krust.kore)
 
 Each triple gives `==K` / Set size / Map size. T and F denote true and false.
-All 68 backend executions exited 0.
+All 68 NaN executions exited 0.
 
 | Cases | Literal pair or sign test | LLVM | Haskell | krust |
 |---|---|---|---|---|
@@ -1206,7 +1206,34 @@ The control compared equal and gave one of each. The run omitted `signFloat` bec
 **krust.** Every pair compared equal and gave one Set element and one Map key.
 All seven signs were false in default reading mode. Each sign case emitted a warning that the definition leaves `FLOAT.sign` open for NaN (`nan-sign`). [krust stdout](evidence-nan14b-cases.krust.out) · [krust stderr](evidence-nan14b-cases.krust.err)
 
-**Reproduction.** Run from the worktree root. The guard checks the free column before each invocation.
+### Non-NaN spelling controls
+
+Cases 028–051 repeat the three operations on same-format pairs of finite ones and positive infinities.
+The finite literals in each pair denote the value 1 in the same format under t90 entry (2), including the mantissas `1.0` and `1.00`. [Float literal formats](../../../../builtin/domains.md#L1478-L1490) · [t90 entry](../../../../../../krs/semantics/kore/texts/t90-float-literal-forms/entry.toml)
+
+The napi binding checked both Float domain-value strings in each labeled equality axiom against the spellings in the table. All eight pairs survived verbatim in the LLVM, Haskell and krust definitions.
+All 72 control executions exited 0 with empty stderr. The reference toolchain was K 7.1.337, and krust ran in default mode at `bf90823e0a`. [Binding output](evidence-nan14b-cases.binding.out)
+
+| Cases | Literal pair | LLVM | Haskell | krust |
+|---|---|---|---|---|
+| 028–030 | `1.0`, `1.0d` | T / 1 / 1 | F / 2 / 2 | T / 1 / 1 |
+| 031–033 | `1.0`, `1.0p53x11` | T / 1 / 1 | F / 2 / 2 | T / 1 / 1 |
+| 034–036 | `1.0d`, `1.0D` | T / 1 / 1 | F / 2 / 2 | T / 1 / 1 |
+| 037–039 | `1.0f`, `1.0p24x8` | T / 1 / 1 | F / 2 / 2 | T / 1 / 1 |
+| 040–042 | `Infinity`, `Infinityd` | T / 2 / 2 | F / 2 / 2 | T / 1 / 1 |
+| 043–045 | `Infinityf`, `Infinityp24x8` | T / 2 / 2 | F / 2 / 2 | T / 1 / 1 |
+| 046–048 | `1.0`, `1.0` (control) | T / 1 / 1 | T / 1 / 1 | T / 1 / 1 |
+| 049–051 | `1.0`, `1.00` | T / 1 / 1 | F / 2 / 2 | T / 1 / 1 |
+
+**LLVM.** All six finite pairs compared equal and gave one Set element and one Map key.
+Both infinity pairs showed a self-contradiction. Each compared equal under `==K`, yet the Set and Map each had size two. [LLVM stdout](evidence-nan14b-cases.llvm.out)
+
+**Haskell.** All three operations distinguished every different-spelling pair, including `1.0` and `1.00`. Only the identical-spelling control compared equal and gave one Set element and one Map key.
+Across the NaN, finite and infinity pairs tested, all three operations agreed with equality of the compiled Float strings. [Haskell stdout](evidence-nan14b-cases.haskell.out)
+
+**krust.** All eight pairs compared equal and gave one Set element and one Map key. [krust stdout](evidence-nan14b-cases.krust.out)
+
+**Reproduction.** Run from the worktree root. The guard checks the free and available columns before each invocation.
 
 ```bash
 set -e
@@ -1220,7 +1247,7 @@ cat > "$scratch/guard" <<'GUARD'
 set -eu
 source "$root/scripts/reference-memory-guard.sh"
 reference_enter_whole_job "$@"
-free -g | awk '/^Mem:/ {ok=($4 >= 20)} END {exit !ok}' || exit 125
+free -g | awk '/^Mem:/ {ok=($4 >= 20 && $7 >= 20)} END {exit !ok}' || exit 125
 export K_OPTS="${REFERENCE_DIFFERENTIAL_K_OPTS:-$reference_default_k_opts} -XX:ActiveProcessorCount=2"
 ulimit -c 0
 exec "$@"
@@ -1241,9 +1268,9 @@ krust="$CARGO_TARGET_DIR/debug/krust"
 run "$krust" kcompile "$fixture.k" "${modules[@]}" -o krust
 run "${bun_host[@]}" "$fixture.inspect.ts" krust/definition.kore definition.krust.kore
 for backend in llvm haskell krust; do
-  last=25
-  if [[ $backend == haskell ]]; then last=18; fi
-  for ((n=1; n<=last; n++)); do
+  cases=({1..25} {28..51})
+  if [[ $backend == haskell ]]; then cases=({1..18} {28..51}); fi
+  for n in "${cases[@]}"; do
     program="probe($n)"
     printf '%s\n' "$program" > INPUT
     if [[ $backend == krust ]]; then
