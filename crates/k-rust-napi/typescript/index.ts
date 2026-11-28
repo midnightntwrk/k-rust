@@ -3984,7 +3984,9 @@ export interface KoreHypothesisRewrite {
  * and returns `hypothesis: null`. Only the inserted bytes are new. Throws, naming the sentence,
  * where the text does not parse, where an unmarked declaration carries an attribute the
  * classification does not know, and where a symbol to be marked heads an operand of an `\equals`
- * on an axiom's spine (the text equates its applications, so the hypothesis would contradict it).
+ * on an axiom's spine (the text equates its applications, so the hypothesis would contradict it);
+ * an equation whose other operand is headed by a `function` symbol, or one left, is about that
+ * symbol's value and refuses nothing.
  */
 export function markFreeConstructors(definitionText: string): KoreHypothesisRewrite {
   return JSON.parse(markFreeConstructorsNative(definitionText)) as KoreHypothesisRewrite

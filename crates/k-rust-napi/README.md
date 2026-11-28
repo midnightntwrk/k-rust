@@ -362,7 +362,9 @@ returns `{ text, hypothesis, applied, left }`: `applied` lists each declaration 
 the attribute `hook`, `sortInjection`, `anywhere`, `assoc`, `comm`, `idem`, `unit`, `macro`,
 `macro-rec`, `alias` or `alias-rec`). It throws, naming the sentence, at an unmarked declaration
 with an attribute it does not classify, and where a symbol it would mark heads an operand of an
-`\equals` on an axiom's spine, since the text then equates that symbol's applications.
+`\equals` on an axiom's spine, since the text then equates that symbol's applications; an
+equation whose other operand is headed by a `function` symbol, or one left, states that symbol's
+value and refuses nothing.
 
 Three exports serve running a native case on the LLVM backend (`k_rust::llvm_wrap`).
 `addKPrelude(definitionText)` returns `{ text, applied }` with the declarations of `SortK`,
