@@ -729,26 +729,152 @@ pub(crate) fn declared_refusal(
 /// The digest of an implementation's `identity`, its files relative to `root`: for `{ file }` the
 /// digest of the file's bytes; for `{ files }` the digest of the canonical JSON array of the
 /// files' digests, in the order written, so the build is renamed by a change of any file or of
-/// their order, and never by a file's name.
+/// their order, and never by a file's name. With `env`, the digest of the canonical JSON object
+/// `{files, env}`: `files` that digest, `env` the array of the digests of the files the variables
+/// name, in the order written ([`IdentitySection::env`]); without it the digest is the files'
+/// alone, as it was before `env` existed.
 ///
 /// # Errors
 ///
-/// Why a file cannot be read, naming it as the key does.
+/// Why a file cannot be read, naming it as the key does; for a variable, also that it is unset,
+/// empty or not valid Unicode, or names a relative path (an adapter runs in the manifest's
+/// directory, kink in its own, so a relative path could name two files).
 fn identity_digest(root: &Path, identity: &IdentitySection) -> Result<String, String> {
-    let read = |key: &str, file: &str| {
-        std::fs::read(root.join(file))
+    identity_digest_in(root, identity, &|name| std::env::var(name))
+}
+
+/// [`identity_digest`] with the environment `var` (`std::env::var` in a command).
+fn identity_digest_in(
+    root: &Path,
+    identity: &IdentitySection,
+    var: &dyn Fn(&str) -> Result<String, std::env::VarError>,
+) -> Result<String, String> {
+    let read = |key: &str, file: &Path, named: &str| {
+        std::fs::read(file)
             .map(|bytes| digest(&bytes))
-            .map_err(|error| format!("{key} `{file}` cannot be read: {error}"))
+            .map_err(|error| format!("{key} `{named}` cannot be read: {error}"))
     };
-    match identity {
-        IdentitySection::File(file) => read("identity.file", file),
-        IdentitySection::Files(files) => {
+    let files = match &identity.files {
+        IdentityFiles::File(file) => read("identity.file", &root.join(file), file)?,
+        IdentityFiles::Files(files) => {
             let digests = files
                 .iter()
                 .enumerate()
-                .map(|(index, file)| read(&format!("identity.files[{index}]"), file))
+                .map(|(index, file)| {
+                    read(&format!("identity.files[{index}]"), &root.join(file), file)
+                })
                 .collect::<Result<Vec<_>, _>>()?;
-            Ok(digest(canonical_json(&json!(digests)).as_bytes()))
+            digest(canonical_json(&json!(digests)).as_bytes())
         }
+    };
+    if identity.env.is_empty() {
+        return Ok(files);
+    }
+    let env = identity
+        .env
+        .iter()
+        .enumerate()
+        .map(|(index, name)| {
+            let key = format!("identity.env[{index}]");
+            let path = match var(name) {
+                Ok(path) if !path.is_empty() => PathBuf::from(path),
+                Ok(_) => return Err(format!("{key} `{name}` is empty: it names no file")),
+                Err(std::env::VarError::NotPresent) => {
+                    return Err(format!("{key} `{name}` is unset: it names no file"));
+                }
+                Err(std::env::VarError::NotUnicode(_)) => {
+                    return Err(format!("{key} `{name}` is not valid Unicode"));
+                }
+            };
+            if !path.is_absolute() {
+                return Err(format!(
+                    "{key} `{name}` names the relative path `{}`: an adapter runs in the \
+                     manifest's directory, so the variable must name an absolute path",
+                    path.display()
+                ));
+            }
+            read(&format!("{key} `{name}`"), &path, &path.display().to_string())
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(digest(
+        canonical_json(&json!({"files": files, "env": env})).as_bytes(),
+    ))
+}
+
+#[cfg(test)]
+mod identity_tests {
+    use super::{IdentityFiles, IdentitySection, identity_digest_in};
+    use std::env::VarError;
+
+    /// An identity with `env` digests the files the variables name, by their bytes: the digest
+    /// moves with the named file's bytes and not with its path; an identity without `env` keeps
+    /// the files' digest; an unset, empty or relative variable refuses the identity.
+    #[test]
+    fn an_identity_digests_the_files_its_variables_name() {
+        let dir = std::env::temp_dir().join(format!("kink-identity-env-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("flow")).unwrap();
+        let root = dir.join("flow");
+        std::fs::write(root.join("adapter.mts"), b"adapter").unwrap();
+        for (name, bytes) in [
+            ("one.node", "build 1"),
+            ("two.node", "build 1"),
+            ("three.node", "build 2"),
+        ] {
+            std::fs::write(dir.join(name), bytes).unwrap();
+        }
+        let files = IdentityFiles::File("adapter.mts".to_owned());
+        let plain = IdentitySection {
+            files: files.clone(),
+            env: Vec::new(),
+        };
+        let with_env = IdentitySection {
+            files,
+            env: vec!["BINDING".to_owned()],
+        };
+        let at = |path: std::path::PathBuf| {
+            move |name: &str| {
+                assert_eq!(name, "BINDING");
+                Ok(path.display().to_string())
+            }
+        };
+        let unset = |_: &str| Err(VarError::NotPresent);
+        let without = identity_digest_in(&root, &plain, &unset).unwrap();
+        assert_eq!(
+            without,
+            super::digest(b"adapter"),
+            "an identity without env is the file's digest"
+        );
+        let one = identity_digest_in(&root, &with_env, &at(dir.join("one.node"))).unwrap();
+        let two = identity_digest_in(&root, &with_env, &at(dir.join("two.node"))).unwrap();
+        let three = identity_digest_in(&root, &with_env, &at(dir.join("three.node"))).unwrap();
+        assert_eq!(
+            one, two,
+            "the same bytes at another path are the same build"
+        );
+        assert_ne!(one, three, "other bytes are another build");
+        assert_ne!(one, without, "the named file is in the digest");
+        for (var, expected) in [
+            (
+                Box::new(unset) as Box<dyn Fn(&str) -> Result<String, VarError>>,
+                "identity.env[0] `BINDING` is unset",
+            ),
+            (
+                Box::new(|_: &str| Ok(String::new())),
+                "identity.env[0] `BINDING` is empty",
+            ),
+            (
+                Box::new(|_: &str| Ok("one.node".to_owned())),
+                "identity.env[0] `BINDING` names the relative path `one.node`",
+            ),
+            (
+                Box::new(move |_: &str| Ok("/nonexistent/kink-identity.node".to_owned())),
+                "identity.env[0] `BINDING` `/nonexistent/kink-identity.node` cannot be read",
+            ),
+        ] {
+            let error = identity_digest_in(&root, &with_env, &*var).unwrap_err();
+            assert!(error.starts_with(expected), "{error}");
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
