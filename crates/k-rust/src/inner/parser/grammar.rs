@@ -952,7 +952,6 @@ impl Grammar {
     /// scaffolding placeholder denotes no set of terms, so it is left out. The sorts a position
     /// is only recognized at (`Production::item_sort_ids`) are not read: they describe what the
     /// recognizer accepts, not what a term is.
-    #[cfg(feature = "z3-inference")]
     #[expect(
         clippy::wildcard_enum_match_arm,
         reason = "Item is not a sentence kind; only the listed variants are special here"
