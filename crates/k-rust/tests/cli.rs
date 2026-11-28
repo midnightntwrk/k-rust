@@ -10975,6 +10975,9 @@ fn folded_and_evaluated_applications_agree() {
 /// - string-replace-overlapping-occurrences (decided `rest`), where two occurrences of the needle
 ///   share a character: `replaceAll("aaa", "aa", "")`; a run takes the text's sense,
 ///   consume-disjoint-matches, `"a"`.
+///
+/// The readings at the three rows decided `rest` are krust's picks, so the report marks them
+/// `(krust pick)`.
 const FOLD_LEAVES: &[(&str, &[&str], &str, &str)] = &[
     (
         "FLOAT.mul",
@@ -10997,25 +11000,25 @@ const FOLD_LEAVES: &[(&str, &[&str], &str, &str)] = &[
     (
         "STRING.chr",
         &["955"],
-        "string-code-point-above-255=code-points",
+        "string-code-point-above-255=code-points (krust pick)",
         r#"\dv{SortString{}}("λ")"#,
     ),
     (
         "STRING.ord",
         &[r#""\U0001f980""#],
-        "string-code-point-above-255=code-points",
+        "string-code-point-above-255=code-points (krust pick)",
         r#"\dv{SortInt{}}("129408")"#,
     ),
     (
         "STRING.countAllOccurrences",
         &[r#""aaaa""#, r#""aa""#],
-        "string-count-overlapping-occurrences=left-to-right",
+        "string-count-overlapping-occurrences=left-to-right (krust pick)",
         r#"\dv{SortInt{}}("2")"#,
     ),
     (
         "STRING.replaceAll",
         &[r#""aaa""#, r#""aa""#, r#""""#],
-        "string-replace-overlapping-occurrences=consume-disjoint-matches",
+        "string-replace-overlapping-occurrences=consume-disjoint-matches (krust pick)",
         r#"\dv{SortString{}}("a")"#,
     ),
 ];
