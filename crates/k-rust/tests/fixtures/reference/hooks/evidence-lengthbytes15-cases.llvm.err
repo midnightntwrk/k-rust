@@ -1,0 +1,18 @@
+=== compile W8 exit 113 ===
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  BYTES.lengthMInt: unsupported size 8
+/nix/store/p7hjh21dj4bc1s6kfcdwk45knp5n4cc0-llvm-backend-0.1.140/bin/../lib/kllvm/scripts/utils.sh: line 25: 2706904 Aborted                 (core dumped) "$@"
+[Error] Critical: llvm-kompile returned nonzero exit code: 134
+Examine output to see errors.
+=== compile W16 exit 113 ===
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  BYTES.lengthMInt: unsupported size 16
+/nix/store/p7hjh21dj4bc1s6kfcdwk45knp5n4cc0-llvm-backend-0.1.140/bin/../lib/kllvm/scripts/utils.sh: line 25: 2715927 Aborted                 (core dumped) "$@"
+[Error] Critical: llvm-kompile returned nonzero exit code: 134
+Examine output to see errors.
+=== compile W32 exit 113 ===
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  BYTES.lengthMInt: unsupported size 32
+/nix/store/p7hjh21dj4bc1s6kfcdwk45knp5n4cc0-llvm-backend-0.1.140/bin/../lib/kllvm/scripts/utils.sh: line 25: 2719374 Aborted                 (core dumped) "$@"
+[Error] Critical: llvm-kompile returned nonzero exit code: 134
+Examine output to see errors.
