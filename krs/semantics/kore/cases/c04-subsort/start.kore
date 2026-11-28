@@ -1,0 +1,15 @@
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      inj{SortExp{}, SortKItem{}}(
+        Lblwrap'LParUndsRParUnds'CASE-SYNTAX'Unds'Exp'Unds'Exp{}(
+          Lblneg'LParUndsRParUnds'CASE-SYNTAX'Unds'Exp'Unds'Exp{}(
+            inj{SortInt{}, SortExp{}}(\dv{SortInt{}}("5"))
+          )
+        )
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)

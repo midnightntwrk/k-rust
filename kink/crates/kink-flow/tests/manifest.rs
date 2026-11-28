@@ -43,6 +43,7 @@ fn a_minimal_manifest_takes_every_default() {
             max_depth: 100_000,
             work_factor: 5,
             baseline_max_work: None,
+            baseline_max_polls: None,
             smt_resource_limit: kink_native::SMT_RESOURCE_LIMIT,
         }
     );
@@ -92,6 +93,7 @@ time_ms = 250
 max_depth = 7
 work_factor = 3
 baseline_max_work = 20000
+baseline_max_polls = 3000000
 smt_resource_limit = 50000
 
 [[program]]
@@ -117,6 +119,7 @@ text = "1 + 2"
             max_depth: 7,
             work_factor: 3,
             baseline_max_work: Some(20_000),
+            baseline_max_polls: Some(3_000_000),
             smt_resource_limit: std::num::NonZeroU32::new(50_000).unwrap(),
         }
     );
@@ -483,6 +486,21 @@ fn required_keys_types_and_bounds_are_checked() {
         &format!("{SPEC}[budget]\nbaseline_max_work = 0\n"),
         "budget.baseline_max_work",
         "must be positive",
+    );
+    assert_error(
+        &format!("{SPEC}[budget]\nbaseline_max_polls = 0\n"),
+        "budget.baseline_max_polls",
+        "must be positive",
+    );
+    assert_error(
+        &format!("{SPEC}[budget]\nbaseline_max_polls = 1.5\n"),
+        "budget.baseline_max_polls",
+        "expected an integer",
+    );
+    assert_error(
+        &format!("{SPEC}[budget]\nbaseline_max_polls = \"100\"\n"),
+        "budget.baseline_max_polls",
+        "expected an integer",
     );
     assert_error(
         &format!("{SPEC}[budget]\nsmt_resource_limit = 0\n"),
@@ -2076,5 +2094,42 @@ fn a_mutation_waiver_names_a_mutation_the_list_holds_that_states_no_expectation(
         assert_eq!(error.key, format!("waiver of mutation \"{id}\""));
         assert!(error.message.contains(refusal), "{id}: {error:?}");
         assert_eq!(list.check_flow(&manifest).unwrap_err(), error);
+    }
+}
+
+/// `[[implementation]] memory_mb`, the declared peak of one run in MiB that `compare --jobs`
+/// admits it by: absent where undeclared (and then not in the declaration's value), a positive
+/// integer where written, and refused, naming the key, as zero, negative or not an integer.
+#[test]
+fn an_implementation_declares_its_peak_memory_in_mib() {
+    let implementation = |keys: &str| {
+        format!(
+            "{SPEC}[[implementation]]\nname = \"x\"\ncommand = [\"x\"]\ngiven = \
+             \"inputs\"\n{keys}views = [{{ name = \"end\" }}]\n"
+        )
+    };
+    let absent = decode(&implementation(""))
+        .unwrap()
+        .implementations
+        .remove(0);
+    assert_eq!(absent.memory_mb, None);
+    assert!(absent.value().get("memory_mb").is_none());
+    let set = decode(&implementation("memory_mb = 43008\n"))
+        .unwrap()
+        .implementations
+        .remove(0);
+    assert_eq!(set.memory_mb, Some(43_008));
+    assert_eq!(set.value()["memory_mb"], 43_008);
+    for (keys, message) in [
+        ("memory_mb = 0\n", "must be positive"),
+        ("memory_mb = -4\n", "must be positive"),
+        ("memory_mb = 2.5\n", "expected an integer"),
+        ("memory_mb = \"16G\"\n", "expected an integer"),
+    ] {
+        assert_error(
+            &implementation(keys),
+            "implementation[0].memory_mb",
+            message,
+        );
     }
 }

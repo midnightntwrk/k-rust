@@ -114,8 +114,8 @@ zz_unknown = 1
 [[table]]
 file = "FLOW.toml"
 path = "budget"
-meaning = "The bounds of every run: time, depth, the mutant's work factor, the baseline's work and the solver's resource units."
-keys = ["time_ms", "max_depth", "work_factor", "baseline_max_work", "smt_resource_limit"]
+meaning = "The bounds of every run: time, depth, the mutant's work factor, the baseline's work in states and in polls, and the solver's resource units."
+keys = ["time_ms", "max_depth", "work_factor", "baseline_max_work", "baseline_max_polls", "smt_resource_limit"]
 refused_at = "budget.zz_unknown"
 probe = '''
 [spec]
@@ -288,7 +288,7 @@ zz_unknown = 1
 file = "FLOW.toml"
 path = "implementation[]"
 meaning = "An implementation subject: its command, inputs, identity and views."
-keys = ["name", "command", "given", "omits", "identity", "answers", "time_ms", "views"]
+keys = ["name", "command", "given", "omits", "identity", "answers", "time_ms", "memory_mb", "views"]
 refused_at = "implementation[0].zz_unknown"
 probe = '''
 [spec]
@@ -315,8 +315,8 @@ zz_unknown = 1
 [[table]]
 file = "FLOW.toml"
 path = "implementation[].identity"
-meaning = "The files whose bytes are the implementation's build identity."
-keys = ["file", "files"]
+meaning = "The files whose bytes are the implementation's build identity: the flow's own, and those environment variables name."
+keys = ["file", "files", "env"]
 refused_at = "implementation[0].identity.zz_unknown"
 probe = '''
 [spec]

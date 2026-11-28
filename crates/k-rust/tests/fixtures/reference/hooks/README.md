@@ -173,7 +173,7 @@ The three line numbers locate the LLVM result, the Haskell exit status and the f
 
 **Native-width shift.** With the default LLVM build on x86-64, both the program `shl64(1p64,64p64)` and the rule containing the literal expression `1p64 <<MInt 64p64` gave `1p64`.
 At `-O2`, the program with runtime operands again gave `1p64`, but the literal expression gave `94012435387464p64` and then `94877822297160p64` in fresh runs of the same compiled definition. Both integer conversions agreed with the MInt on each run.
-This is an LLVM defect independent of the catalogue's open choice of a value for an oversized shift. A K function has at most one value at the same arguments. [Runtime operands](evidence-mint4-cases.llvm.out#L71) · [First literal run](evidence-mint4-cases.llvm.out#L75) · [Second literal run](evidence-mint4-cases.llvm.out#L79)
+kk:t499-mint-result-outside-width is settled at wrap, so 1p64 <<MInt 64p64 is 0p64, as krust gives and as LLVM itself gives at width 8 (case 06, 1p8 <<MInt 8p8 = 0p8). LLVM's 1p64 at the native width contradicts that answer of its own, and at `-O2` one application gives two values, while a K function has at most one value at the same arguments: a recorded LLVM defect, not a reading. [Runtime operands](evidence-mint4-cases.llvm.out#L71) · [First literal run](evidence-mint4-cases.llvm.out#L75) · [Second literal run](evidence-mint4-cases.llvm.out#L79)
 
 **Reproduction.** Build krust from the repository root with the locked dependencies. Replace `<scratch-target>` with a dedicated absolute build directory and put its `debug` directory on `PATH`.
 
@@ -263,4 +263,64 @@ CARGO_TARGET_DIR="$target" RUSTC_WRAPPER= with-z3-static-5.3.3 cargo build -p k-
 krust="$target/debug/krust"
 "$krust" kcompile "$fixture" --main-module "$main" --syntax-module "$main-SYNTAX" -o "$target/krust"
 KRUST_READING_MODE=default "$krust" krun --definition "$target/krust" --sort Pgm --expression "$program"
+```
+
+## PROBE6 · Does the width-1 maximum survive arithmetic?
+
+At **both p2x1 and p3x1**, LLVM gives `maxValueFloat(N,1)` (M) and the literal 2.0 the same finite value.
+M compares strictly below the same-format infinity, yet adding zero or multiplying by one produces a value equal to that infinity.
+These failures of the additive and multiplicative identities establish a defect at the two measured formats using LLVM’s own answers, independently of the subnormal scale one assigns to the width-1 encoding. [Literal specification, domains.md lines 1478–1483](https://github.com/runtimeverification/k/blob/4a46d1231473b599c699160132fd6e76a5c46406/k-distribution/include/kframework/builtin/domains.md#L1478-L1483)
+
+The five flags in capture order are `>Float 0.0`, `<Float Infinity`, `==Float Infinity`, `isInfinite` and `isNaN`, using same-format operands.
+Every finite row returned `true, true, false, false, false`. Each infinity row returned `true, false, true, true, false`.
+Each “vs M” entry reports the sole true comparison among `<Float`, `==Float` and `>Float`.
+The linked capture gives the predicates and conversions immediately after each value.
+
+| Input | LLVM p2x1 | LLVM p3x1 | Float2Int at both | Literal vs M at both |
+|---|---|---|---|---|
+| M | [`0.20e1p2x1`](evidence-float6-cases.llvm.out#L3) | [`0.20e1p3x1`](evidence-float6-cases.llvm.out#L109) | 2 | |
+| M +Float 0.0 | [`Infinityp2x1`](evidence-float6-cases.llvm.out#L15) | [`Infinityp3x1`](evidence-float6-cases.llvm.out#L121) | abort | |
+| 2.0 | [`0.20e1p2x1`](evidence-float6-cases.llvm.out#L24) | [`0.20e1p3x1`](evidence-float6-cases.llvm.out#L130) | 2 | == |
+| 1.0 | [`0.10e1p2x1`](evidence-float6-cases.llvm.out#L40) | [`0.10e1p3x1`](evidence-float6-cases.llvm.out#L146) | 1 | < |
+| 0.5 | [`0.50e0p2x1`](evidence-float6-cases.llvm.out#L56) | [`0.50e0p3x1`](evidence-float6-cases.llvm.out#L162) | 0 | < |
+| 0.25 | [`0.25e0p2x1`](evidence-float6-cases.llvm.out#L72) | [`0.25e0p3x1`](evidence-float6-cases.llvm.out#L178) | 0 | < |
+| 0.5 +Float 0.5 | [`0.10e1p2x1`](evidence-float6-cases.llvm.out#L88) | [`0.10e1p3x1`](evidence-float6-cases.llvm.out#L194) | 1 | |
+| M *Float 1.0 | [`Infinityp2x1`](evidence-float6-cases.llvm.out#L100) | [`Infinityp3x1`](evidence-float6-cases.llvm.out#L206) | abort | |
+
+The four literal comparisons agree with a maximum of 2, and adding the two halves prints the same 1 as the literal with the same predicates and integer conversion.
+Converting M to an integer gives 2, but all four conversions of M +Float 0.0 or M *Float 1.0 abort with `[hook_FLOAT_float2int]: Not a finite number` and krun exits 255. [LLVM stderr](evidence-float6-cases.llvm.err#L1)
+
+At **p2x2**, LLVM prints M as `0.30e1p2x2` and literal 2.0 as `0.20e1p2x2`.
+They have the finite predicates above, convert to 3 and 2, and only `2.0p2x2 <Float M` is true. [Maximum](evidence-float6-cases.llvm.out#L215) · [Literal](evidence-float6-cases.llvm.out#L227) · [Comparison](evidence-float6-cases.llvm.out#L239)
+
+**krust 0.8.0** at `f817a673c3` in default reading mode refused `FLOAT.maxValue` at all three formats and refused every input literal with exponent width 1.
+Those errors give no width-1 value or arithmetic evidence. [p2x1 maximum](evidence-float6-cases.krust.err#L2) · [p2x1 literal](evidence-float6-cases.krust.err#L22) · [p3x1 maximum](evidence-float6-cases.krust.err#L66) · [p3x1 literal](evidence-float6-cases.krust.err#L86) · [p2x2 maximum](evidence-float6-cases.krust.err#L130)
+At p2x2 krust printed `2e0p2x2` and returned `false` for `isNaN` when asked separately.
+The separate `>Float`, `<Float` and `==Float` calls and `Float2Int` each reported an unsupported hook.
+Both `isInfinite` and the comparison with M stopped at `FLOAT.maxValue`. [Literal](evidence-float6-cases.krust.out#L62) · [isNaN](evidence-float6-cases.krust.out#L74) · [Conversion and comparisons](evidence-float6-cases.krust.err#L154)
+Haskell was skipped because the same K 7.1.337 release (`4a46d12314`) reported missing FLOAT hooks in PROBE5, including `FLOAT.maxValue` at these formats. [PROBE5 Haskell stderr](evidence-float5-cases.haskell.err#L167)
+
+**Reproduction.** Both implementations compile the [same definition](evidence-float6-cases.k).
+Each stdout label gives the input and exit status of a fresh run. [LLVM stdout](evidence-float6-cases.llvm.out) · [krust stdout](evidence-float6-cases.krust.out)
+Cases 64–68 ask for the control literal’s five predicates separately because krust stops at the first unsupported hook in the combined call.
+In LLVM stderr, local installation and temporary paths use `<scratch-target>`.
+From the repository root, put the reference binaries on `PATH` and use a fresh absolute scratch directory.
+Check `free -g` immediately before LLVM kompile and proceed with at least 20 GiB available.
+Run reference commands one at a time and set `program` to the input from each label.
+
+```bash
+target='<scratch-target>'
+fixture="$PWD/crates/k-rust/tests/fixtures/reference/hooks/evidence-float6-cases.k"
+main=EVIDENCE-FLOAT6-CASES
+modules=(--main-module "$main" --syntax-module "$main-SYNTAX")
+guard=(systemd-run --user --scope -q -p MemoryMax=16G -p MemorySwapMax=0)
+export K_OPTS='-Xmx2048m -Xss1m -XX:+UseSerialGC -XX:ActiveProcessorCount=2'
+CARGO_TARGET_DIR="$target" RUSTC_WRAPPER= with-z3-static-5.3.3 cargo build -p k-rust --no-default-features --features cli --locked
+cd "$target"
+free -g
+"${guard[@]}" kompile "$fixture" --backend llvm "${modules[@]}" -o llvm
+debug/krust kcompile "$fixture" "${modules[@]}" -o krust
+printf '%s\n' "$program" > INPUT
+"${guard[@]}" krun --temp-dir . --no-exc-wrap --color off -d llvm INPUT
+KRUST_READING_MODE=default debug/krust krun --definition krust --sort Pgm --expression "$program"
 ```

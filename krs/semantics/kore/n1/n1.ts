@@ -71,7 +71,7 @@ const N1_FUNCTIONS = ['parseKoreDefinitionNative', 'koreSentenceAttributeStringN
 
 type Row = {
   id: string; dir?: string; key: string; command: string; files: string[]; file_sha256: string[]
-  exit: number; definition_kore_sha256: string; text?: string
+  exit: number; definition_kore_sha256: string; text?: string; backend?: string
 }
 type Manifest = { pin: string; entry: Row[] }
 
@@ -231,8 +231,10 @@ const sorted = (s: Iterable<string>) => [...s].sort()
 function generate(b: Native): Obj {
   const manifest = readToml<Manifest>(join(PACKAGE, 'kompiled.toml'))
   const loc = { pin: manifest.pin, rows: new Map() }
-  const rowById = new Map(manifest.entry.map(r => [r.id, r]))
-  const rowByDir = new Map(manifest.entry.filter(r => r.dir !== undefined).map(r => [r.dir!, r]))
+  // By id alone, an id's haskell row where it has two (kompiled.toml's header): later rows win a Map.
+  const byIdOrder = [...manifest.entry.filter(r => r.backend !== 'haskell'), ...manifest.entry.filter(r => r.backend === 'haskell')]
+  const rowById = new Map(byIdOrder.map(r => [r.id, r]))
+  const rowByDir = new Map(byIdOrder.filter(r => r.dir !== undefined).map(r => [r.dir!, r]))
   const cached = (row: Row) => readCached(definitionPath(loc, row as never), row, 'kompiled.toml')
   const one = (id: string) => {
     const r = rowById.get(id)

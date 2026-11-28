@@ -1,0 +1,22 @@
+[]
+module C341-MINTSLICE-T427-RESIDUE
+  sort SortS{} []
+  // M is MInt by its sort hook, at one parameter; the names say nothing
+  hooked-sort SortM{W} [hook{}("MINT.MInt")]
+  sort Sort64{} []
+  symbol Lblgo{}() : SortS{} []
+  symbol Lbla{}(SortM{Sort64{}}) : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  // go, every a-term and b denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}(K0:SortM{Sort64{}}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  // go, the a-terms and b are pairwise apart
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbla{}(X0:SortM{Sort64{}}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(X0:SortM{Sort64{}}), Lblb{}())) []
+  // go steps to a(0p64)
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbla{}(\dv{SortM{Sort64{}}}("0p64"))) []
+  // the literal of 2^70 at width 64 on a left side: kk:t427-mint-literal-width's point
+  axiom{} \rewrites{SortS{}} (Lbla{}(\dv{SortM{Sort64{}}}("1180591620717411303424p64")), Lblb{}()) []
+endmodule []

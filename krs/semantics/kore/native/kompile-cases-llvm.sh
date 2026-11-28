@@ -16,8 +16,8 @@
 # (the two roots are the machine's, named by ../kompiled.toml's header; the key and the canonical
 # text do not depend on them, since the source root is stripped)
 # (../SCHEMA.md 1). Each case's row for ../kompiled.toml is printed on stdout; this script edits no
-# TOML. Where that row goes is open (a8): kompiled.toml has one row per entry id and
-# tools/excerpt.ts looks rows up by id, so an llvm row beside the haskell one needs a ruling.
+# TOML. The row carries backend = "llvm" and goes beside the case's haskell row: ../kompiled.toml's
+# rows are keyed (id, backend), and a lookup by id alone takes the haskell row (its header).
 # A run directory is removed only by the invocation that made it. One kompile runs at a time.
 # Nothing here reads K or KORE: files are hashed, copied and handed to kompile and krs-gate whole.
 set -u
@@ -65,7 +65,7 @@ for dir in "$@"; do
   fi
   ((made)) && rm -rf "$run"
   sha=$(sha256sum "$out/definition.kore" | cut -c1-64)
-  printf '\n[[entry]]\nid = "%s"\ndir = "%s"\nkey = "%s"\ncommand = "%s"\nfiles = ["def.k", "pgm"]\nfile_sha256 = ["%s", "%s"]\nexit = %s\ndefinition_kore_sha256 = "%s"\n' \
+  printf '\n[[entry]]\nid = "%s"\ndir = "%s"\nkey = "%s"\ncommand = "%s"\nbackend = "llvm"\nfiles = ["def.k", "pgm"]\nfile_sha256 = ["%s", "%s"]\nexit = %s\ndefinition_kore_sha256 = "%s"\n' \
     "$id" "$dir" "$key" "$command" "$sha_def" "$sha_pgm" "$rc" "$sha"
 done
 exit $status

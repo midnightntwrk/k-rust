@@ -50,7 +50,12 @@
 //!   and exact on the unbounded integers, so the form denotes the comparison exactly where its
 //!   atoms are defined), compared with 0. A constant form decides its conjunct; a form `a + k`,
 //!   `-a + k` or `a - b + k` is a difference constraint `x - y <= w` (strict comparisons tighten
-//!   by 1 over the integers); any other form is ignored. The atoms' range facts, theorems of their
+//!   by 1 over the integers); any other form (`a + b + k`, say) bounds its *key* `Σ c·a`, the
+//!   same key for forms equal up to the sign of every coefficient (`size(L) +Int I <Int 0` and
+//!   `0 <=Int I +Int size(L)`), and after the closure each key is also bounded by the closed
+//!   bounds of its atoms (`Σ c·b`, `b` the lower bound of `a` for a positive `c`, the upper for
+//!   a negative one): a key left no integer refutes the conjunction (`I >=Int 0` and a size at
+//!   least 0 leave `size(L) +Int I` no value below 0). The atoms' range facts, theorems of their
 //!   hooks wherever the atom is defined, are added: `STRING.length`, `BYTES.length`, `LIST.size`,
 //!   `MAP.size`, `SET.size` and `INT.abs` are at least 0, `INT.abs(x)` and `INT.max(x, y)` at
 //!   least each operand of the form `atom + k` or a literal `k`, `INT.min(x, y)` at most each
@@ -75,6 +80,16 @@
 //!   refuted when, for every choice of one disjunct per such conjunct, the choices with the other
 //!   conjuncts are refuted by the rules above; at most three such conjuncts and 16 choices are
 //!   split, beyond that the disjunctions are not read;
+//! - **nested conjunctions**: a conjunct requiring `a andBool b` or `a andThenBool b` true, or
+//!   `a orBool b` or `a orElseBool b` false (through `notBool`, not under `\not`), holds only
+//!   where both operands are defined and have that value (the strict connectives are total on
+//!   defined operands; the short-circuit ones reach that value only through both operands), so
+//!   it states `a` and `b` with that value, and each of those states its own operands in turn:
+//!   a conjunction implies each of its operands at every depth. The conjuncts are read as they
+//!   are and, when this adds conjuncts, with them too ([`with_conjunction_operands`]); an added
+//!   disjunction may push the cases past 16, and the conjuncts as they are keep every refutation
+//!   they have. `(notBool C andBool D) andBool E` required true thus states `C` false beside a
+//!   conjunct requiring `C` true, however the connectives nest;
 //! - **equality classes**: the terms the conjuncts require equal form classes: the operands of an
 //!   equality atom (`INT.eq`, `KEQUAL.eq`, `BOOL.eq`, `STRING.eq`, or a negated `ne`) required
 //!   true, and the two sides of an ML `\equals(t, u)` neither of which is a Boolean literal. Such
@@ -164,7 +179,8 @@
 //! `requires` instantiated by the pair's unifier, with its definedness stated, before the
 //! simplifier rewrites their conjunction ([`complementary_as_written`]). Only the literal rules
 //! above are applied to them (complementary literals, and atoms true or false on every instance
-//! where they are defined), with the same reading of `notBool` and the same caveat for `\not`;
+//! where they are defined), to the guards with the operands of their nested conjunctions (the
+//! rule above), with the same reading of `notBool` and the same caveat for `\not`;
 //! stating definedness keeps a guard `\equals(C, true)` as written (its side `true` is defined)
 //! and adds conjuncts beside it. The two guards of a function split on a condition `C` and its
 //! negation (`requires C` beside `requires notBool C`) are then one written term `C` required
@@ -238,11 +254,18 @@ pub(super) fn contradictory_in(
         contradictory_without_cases(definition, memberships, conjuncts)
             || cases_contradictory(definition, memberships, conjuncts)
     };
-    match collection_memberships(definition, conjuncts) {
-        Expansion::Refuted => true,
-        Expansion::Unchanged => contradictory(conjuncts),
-        Expansion::Added(expanded) => contradictory(conjuncts) || contradictory(&expanded),
-    }
+    let memberships_read =
+        |conjuncts: &[Predicate]| match collection_memberships(definition, conjuncts) {
+            Expansion::Refuted => true,
+            Expansion::Unchanged => contradictory(conjuncts),
+            Expansion::Added(expanded) => contradictory(conjuncts) || contradictory(&expanded),
+        };
+    // The conjuncts as they are first, then with the operands their conjunctions state (module
+    // documentation, "nested conjunctions"): an added disjunction may push the cases past
+    // [`DISJUNCT_CASES`], so the conjuncts as they are keep every refutation they have.
+    memberships_read(conjuncts)
+        || with_conjunction_operands(definition, conjuncts)
+            .is_some_and(|expanded| memberships_read(&expanded))
 }
 
 /// What the collection memberships among the conjuncts add (module documentation, "collection
@@ -459,6 +482,66 @@ fn disjuncts(definition: &BackendDefinition, conjunct: &Predicate) -> Option<Vec
     Some(vec![side(left)?, side(right)?])
 }
 
+/// The operands a conjunct states by itself: for `a andBool b` or `a andThenBool b` required true,
+/// or `a orBool b` or `a orElseBool b` required false (read through `notBool`, not under `\not`),
+/// each operand required that value, and the operands each of those states in turn (module
+/// documentation, "nested conjunctions"). Nothing for any other conjunct.
+fn conjunction_operands(
+    definition: &BackendDefinition,
+    conjunct: &Predicate,
+    into: &mut Vec<Predicate>,
+) {
+    if matches!(conjunct, Predicate::Not(_)) {
+        return;
+    }
+    let Some((mut term, mut polarity)) = literal(definition, conjunct) else {
+        return;
+    };
+    while let Some(("BOOL.not", [inner])) = hooked(&term) {
+        let inner = inner.clone();
+        term = inner;
+        polarity = !polarity;
+    }
+    let operands = match hooked(&term) {
+        Some(("BOOL.and" | "BOOL.andThen", operands)) if polarity => operands,
+        Some(("BOOL.or" | "BOOL.orElse", operands)) if !polarity => operands,
+        _ => return,
+    };
+    let [left, right] = operands else {
+        return;
+    };
+    let value = if polarity { "true" } else { "false" };
+    for operand in [left, right] {
+        let Ok(literal) = definition.domain_value(operand.sort(), value) else {
+            continue;
+        };
+        let stated = Predicate::Equals(operand.clone(), literal);
+        conjunction_operands(definition, &stated, into);
+        into.push(stated);
+    }
+}
+
+/// The conjuncts, then the operands their conjunctions state at every depth
+/// ([`conjunction_operands`]) that are not among them already; `None` when there is none. Each
+/// added conjunct holds wherever the conjunct it is read from does, so the conjunction with them
+/// holds exactly where the conjuncts do.
+fn with_conjunction_operands(
+    definition: &BackendDefinition,
+    conjuncts: &[Predicate],
+) -> Option<Vec<Predicate>> {
+    let mut operands = Vec::new();
+    for conjunct in conjuncts {
+        conjunction_operands(definition, conjunct, &mut operands);
+    }
+    let mut expanded = conjuncts.to_vec();
+    for operand in operands {
+        if !expanded.contains(&operand) {
+            expanded.push(operand);
+        }
+    }
+    (expanded.len() > conjuncts.len()).then_some(expanded)
+}
+
 /// Whether the conjuncts are contradictory by cases: for at most [`DISJUNCTIONS`] disjunctive
 /// conjuncts and [`DISJUNCT_CASES`] combinations of their disjuncts, every combination with the
 /// other conjuncts is contradictory ([`contradictory_without_cases`]). A disjunctive conjunct
@@ -533,6 +616,10 @@ pub(super) fn complementary_as_written(
     if super::switches::active().drop_guards_as_written {
         return false;
     }
+    // A written guard is read with the operands its conjunctions state at every depth: more
+    // conjuncts only give more literals to contradict, so nothing refuted without them is lost.
+    let expanded = with_conjunction_operands(definition, conjuncts);
+    let conjuncts = expanded.as_deref().unwrap_or(conjuncts);
     let facts = Definedness::of(definition, conjuncts);
     literals_contradictory(definition, &facts, conjuncts)
 }
@@ -1776,6 +1863,9 @@ impl Differences {
             bound: vec![vec![None]],
         };
         let mut apart = Vec::new();
+        // The usable constraints whose forms are no difference form: a sum of two atoms, more
+        // than two atoms, or a coefficient other than 1 and -1.
+        let mut forms = Vec::new();
         for (form, relation, shows) in constraints {
             let usable = shows
                 || !guard
@@ -1802,6 +1892,12 @@ impl Differences {
                 continue;
             }
             let Some((x, y, k)) = differences.difference(&form) else {
+                // Its atoms take part in the closure, with their range facts, so that their
+                // bounds bound the form after it ([`Self::forms_empty`]).
+                for atom in form.atoms.keys() {
+                    differences.index(atom);
+                }
+                forms.push((form, relation));
                 continue;
             };
             // x - y + k <relation> 0.
@@ -1845,7 +1941,79 @@ impl Differences {
                 return None;
             }
         }
+        if differences.forms_empty(forms) {
+            return None;
+        }
         Some(differences)
+    }
+
+    /// Whether the constraints `form <relation> 0` that are no difference constraints leave some
+    /// form no integer value (module documentation, "linear integer arithmetic"). The forms with
+    /// the same atoms and coefficients, up to the sign of all of them, are one key `Σ c·a`, an
+    /// integer wherever its atoms are defined. Each constraint bounds the key by its negated
+    /// constant, and the closed bounds of the atoms bound it by `Σ c·b`, with `b` the lower bound
+    /// of `a` for a positive `c` and the upper bound for a negative one (that side of the key is
+    /// unbounded unless every such `b` is known). Each bound holds wherever the conjunction does,
+    /// so a key left no integer refutes it.
+    fn forms_empty(&self, forms: Vec<(Linear, Relation)>) -> bool {
+        let zero = BigInt::from(0);
+        let mut keys = std::collections::BTreeMap::<Vec<(Term, BigInt)>, Bounds>::new();
+        for (form, relation) in forms {
+            let negative = form
+                .atoms
+                .values()
+                .next()
+                .is_some_and(|coefficient| *coefficient < zero);
+            let sign = BigInt::from(if negative { -1 } else { 1 });
+            let key = form
+                .atoms
+                .iter()
+                .map(|(atom, coefficient)| (atom.clone(), &sign * coefficient))
+                .collect::<Vec<_>>();
+            // `sign·key + constant <relation> 0`: `key <relation> -constant`, the relation
+            // mirrored when `sign` is -1 (both sides negated).
+            let relation = if negative {
+                relation.mirrored()
+            } else {
+                relation
+            };
+            let value = -(&sign * &form.constant);
+            keys.entry(key)
+                .or_insert_with_key(|key| self.bounds(key))
+                .constrain(relation, value);
+        }
+        keys.values().any(Bounds::empty)
+    }
+
+    /// The bounds of the key `Σ c·a` that the closed bounds of its atoms give: `a <= w` from the
+    /// edge of `a` to the zero node, `a >= -w` from the edge of the zero node to `a`.
+    fn bounds(&self, key: &[(Term, BigInt)]) -> Bounds {
+        let zero = BigInt::from(0);
+        let mut lower = Some(zero.clone());
+        let mut upper = Some(zero.clone());
+        for (atom, coefficient) in key {
+            let Some(position) = self.atoms.iter().position(|known| known == atom) else {
+                return Bounds::default();
+            };
+            let node = position + 1;
+            let at_most = self.bound[node][0].clone();
+            let at_least = self.bound[0][node].clone().map(|weight| -weight);
+            let (low, high) = if *coefficient > zero {
+                (at_least, at_most)
+            } else {
+                (at_most, at_least)
+            };
+            lower = lower.zip(low).map(|(sum, low)| sum + coefficient * low);
+            upper = upper.zip(high).map(|(sum, high)| sum + coefficient * high);
+        }
+        let mut bounds = Bounds::default();
+        if let Some(lower) = lower {
+            bounds.constrain(Relation::GreaterEqual, lower);
+        }
+        if let Some(upper) = upper {
+            bounds.constrain(Relation::LessEqual, upper);
+        }
+        bounds
     }
 
     /// The range facts of the atoms (module documentation): each holds wherever its atom is

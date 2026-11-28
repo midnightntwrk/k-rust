@@ -281,3 +281,47 @@ fn a_guard_beside_the_negation_of_another_stays_open() {
         pairs[0]
     );
 }
+
+/// `(notBool C andBool symHas(F)) andBool symHas(G)`, the left-nested conjunction K writes for
+/// `notBool C andBool symHas(F) andBool symHas(G)`: the negated guard is two operands
+/// deep, and the conjunction holds only where it does, so beside `C` the pair is refuted by the
+/// guards as written (the simplified reading leaves it open, as above). With `notBool D` nested in
+/// its place, nothing contradicts `C` and the pair stays open on its condition.
+#[test]
+fn a_guard_beside_its_negation_nested_in_a_conjunction_is_refuted() {
+    let nested = |guard: &str| {
+        app(
+            "andBool",
+            &[
+                &app(
+                    "andBool",
+                    &[&app("notBool", &[guard]), &app("symHas", &[F])],
+                ),
+                &app("symHas", &[G]),
+            ],
+        )
+    };
+    let first = guard("ctorApart");
+    let pairs = why_pairs(&definition(&apart_unit_tests(), &first, &nested(&first)));
+    assert!(pairs.is_empty(), "{pairs:#?}");
+    let without_written = switches::Switches {
+        drop_guards_as_written: true,
+        ..Default::default()
+    };
+    let open = switches::with(without_written, || {
+        why_pairs(&definition(&apart_unit_tests(), &first, &nested(&first)))
+            .iter()
+            .map(|pair| pair.reason.clone())
+            .collect::<Vec<_>>()
+    });
+    assert_eq!(open, [UnjoinedReason::ConditionOpen]);
+    let other = definition(&apart_unit_tests(), &first, &nested(&guard("otherApart")));
+    let pairs = why_pairs(&other);
+    assert_eq!(pairs.len(), 1, "{pairs:#?}");
+    assert_eq!(
+        pairs[0].reason,
+        UnjoinedReason::ConditionOpen,
+        "{:#?}",
+        pairs[0]
+    );
+}
