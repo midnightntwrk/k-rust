@@ -246,6 +246,7 @@ fn an_answer_is_read_by_the_protocol() {
         observations: None,
         metrics: None,
         readings: Default::default(),
+        picks: Default::default(),
     };
     assert_eq!(
         read_answer(
@@ -1156,6 +1157,7 @@ fn a_view_judged_by_acceptance_compares_accept_and_reject() {
         observations: None,
         metrics: None,
         readings: Default::default(),
+        picks: Default::default(),
     };
     let verdict = |row: &Value| {
         (
@@ -1370,6 +1372,7 @@ fn a_program_rejected_before_it_runs_is_rejected_on_the_definition_side() {
         observations: None,
         metrics: None,
         readings: Default::default(),
+        picks: Default::default(),
     };
     let equal = || ("equal".to_owned(), Value::Null, Value::Null);
     let different = || ("different".to_owned(), Value::Null, Value::Null);
@@ -1493,6 +1496,7 @@ fn a_definition_reads_its_acceptance_from_its_ends_alone_beside_an_undefined_ste
         observations: None,
         metrics: None,
         readings: Default::default(),
+        picks: Default::default(),
     };
     let no_trace = NotCompared::RejectedBeforeRun("no run".to_owned());
     let rows = answered_rows(
@@ -1534,6 +1538,7 @@ fn an_answer_is_read_by_what_its_request_asked() {
                 observations: Some(observations.clone()),
                 metrics: None,
                 readings: Default::default(),
+                picks: Default::default(),
             })
         );
     assert_eq!(
@@ -1547,6 +1552,7 @@ fn an_answer_is_read_by_what_its_request_asked() {
                 observations: Some(observations),
                 metrics: None,
                 readings: Default::default(),
+                picks: Default::default(),
             })
         );
     // Without an end view the end's cells may be left out.
@@ -1566,6 +1572,7 @@ fn an_answer_is_read_by_what_its_request_asked() {
             observations: None,
             metrics: None,
             readings: Default::default(),
+            picks: Default::default(),
         })
     );
     assert_eq!(
@@ -1579,6 +1586,7 @@ fn an_answer_is_read_by_what_its_request_asked() {
             observations: None,
             metrics: None,
             readings: Default::default(),
+            picks: Default::default(),
         })
     );
     for (bytes, asked, expected) in [
@@ -1714,6 +1722,7 @@ fn stated(end: StatedEnd, cells: bool, observations: bool) -> Stated {
         observations: observations.then(|| json!({"channels": [{"name": "ticks"}]})),
         metrics: None,
         readings: Default::default(),
+        picks: Default::default(),
     }
 }
 
@@ -2991,6 +3000,249 @@ fn the_definition_s_readings_are_its_ends_readings() {
         ]),
         readings(&["kk:t1-a#x", "kk:t2-b#y"])
     );
+}
+
+// ---- picks: where the definition names no value ----
+
+/// The picks of `entries` (row, pick), as a set.
+fn picks(entries: &[(&str, &str)]) -> BTreeSet<Pick> {
+    entries
+        .iter()
+        .map(|(row, pick)| Pick {
+            row: (*row).to_owned(),
+            pick: (*pick).to_owned(),
+        })
+        .collect()
+}
+
+/// `picks` is read as a set of `{row, pick}`, in every answer whatever its end; absent or `[]`
+/// it states none, and an answer without it reads exactly as before. The row's `answer` shows
+/// no picks.
+#[test]
+fn an_answer_lists_the_picks_its_run_took() {
+    let asked = Asked {
+        observe: false,
+        end_view: false,
+    };
+    let plain = read_answer(br#"{"end": "final", "readings": []}"#, asked).unwrap();
+    assert!(plain.picks.is_empty());
+    assert_eq!(
+        plain,
+        Stated {
+            end: StatedEnd::Ended(EndWord::Final),
+            cells: None,
+            observations: None,
+            metrics: None,
+            readings: BTreeSet::new(),
+            picks: BTreeSet::new(),
+        }
+    );
+    assert_eq!(
+        read_answer(br#"{"end": "final", "readings": [], "picks": []}"#, asked).unwrap(),
+        plain
+    );
+    let two = read_answer(
+        br#"{"end": "final", "readings": [], "picks": [
+            {"row": "find-negative-index", "pick": "from-start"},
+            {"pick": "no-value", "row": "chrchar-surrogate-number"}]}"#,
+        asked,
+    )
+    .unwrap();
+    assert_eq!(
+        two.picks,
+        picks(&[
+            ("chrchar-surrogate-number", "no-value"),
+            ("find-negative-index", "from-start"),
+        ])
+    );
+    assert_eq!(two.value(), plain.value());
+    for end in [
+        r#""end": "rejected""#,
+        r#""end": "could-not-apply", "reason": "x""#,
+    ] {
+        let bytes = format!(
+            r#"{{{end}, "readings": [], "picks": [{{"row": "find-negative-index", "pick": "from-start"}}]}}"#
+        );
+        let read = read_answer(bytes.as_bytes(), asked).unwrap();
+        assert_eq!(read.picks, picks(&[("find-negative-index", "from-start")]));
+    }
+}
+
+/// Every shape of `picks` that is no list of distinct `{row, pick}` of nonblank names makes the
+/// answer `malformed`, naming what is wrong, whatever its `end`, as a malformed `readings` does.
+#[test]
+fn an_ill_shaped_picks_member_is_malformed() {
+    let asked = Asked {
+        observe: false,
+        end_view: false,
+    };
+    for (member, expected) in [
+        (r#""picks": {}"#, "`picks` is not a JSON array"),
+        (r#""picks": null"#, "`picks` is not a JSON array"),
+        (
+            r#""picks": ["find-negative-index"]"#,
+            "`picks[0]` is not a JSON object",
+        ),
+        (
+            r#""picks": [{"row": "find-negative-index", "pick": "from-start", "point": "x"}]"#,
+            "`picks[0]` has the key `point`",
+        ),
+        (
+            r#""picks": [{"pick": "from-start"}]"#,
+            "`picks[0].row` is not a nonblank string",
+        ),
+        (
+            r#""picks": [{"row": "find-negative-index", "pick": "  "}]"#,
+            "`picks[0].pick` is not a nonblank string",
+        ),
+        (
+            r#""picks": [{"row": 1, "pick": "from-start"}]"#,
+            "`picks[0].row` is not a nonblank string",
+        ),
+        (
+            r#""picks": [{"row": "find-negative-index", "pick": "from-start"},
+                {"row": "chrchar-surrogate-number", "pick": "no-value"},
+                {"row": "find-negative-index", "pick": "from-start"}]"#,
+            "`picks[2]`: `from-start` at `find-negative-index` is listed twice",
+        ),
+    ] {
+        for end in [
+            r#""end": "final""#,
+            r#""end": "rejected""#,
+            r#""end": "could-not-apply", "reason": "x""#,
+            r#""end": "exhausted", "reason": "x""#,
+            r#""end": "unavailable", "reason": "x""#,
+        ] {
+            let bytes = format!(r#"{{{end}, "readings": [], {member}}}"#);
+            let failure = read_answer(bytes.as_bytes(), asked).unwrap_err();
+            assert_eq!(failure.kind, "malformed", "{bytes}: {}", failure.detail);
+            assert!(
+                failure.detail.starts_with(expected),
+                "{bytes}: {}",
+                failure.detail
+            );
+        }
+    }
+}
+
+/// A gap the definition leaves (`incomplete`, the definition silent and the answer answering)
+/// carries the answer's picks as `registry`, sorted, and its detail names each; its verdict and
+/// status are unchanged. Without picks, or where the implementation is the silent side, or both
+/// are, nothing is added.
+#[test]
+fn a_gap_the_definition_leaves_names_the_answer_s_picks() {
+    let implementation = second(END);
+    let view = &implementation.views[0];
+    let picked = Stated {
+        picks: picks(&[
+            ("find-negative-index", "from-start"),
+            ("chrchar-surrogate-number", "no-value"),
+        ]),
+        ..stated(StatedEnd::Ended(EndWord::Final), true, false)
+    };
+    let plain = stated(StatedEnd::Ended(EndWord::Final), true, false);
+    let definition_silent = Silence {
+        definition: Some(json!("\"KK-7\"")),
+        implementation: None,
+    };
+    let gap = definition_silent.row(view, "krust-direct");
+    let mut rows = vec![gap.clone()];
+    with_registry(&mut rows, &picked);
+    assert_eq!(rows[0]["verdict"], INCOMPLETE_VERDICT);
+    assert_eq!(rows[0]["status"], gap["status"]);
+    assert_eq!(rows[0]["incomplete"], gap["incomplete"]);
+    assert_eq!(
+        rows[0]["registry"],
+        json!([
+            {"row": "chrchar-surrogate-number", "pick": "no-value"},
+            {"row": "find-negative-index", "pick": "from-start"},
+        ])
+    );
+    assert_eq!(
+        rows[0]["detail"],
+        json!(format!(
+            "{}; kore.k names no value; krust picks no-value (chrchar-surrogate-number); \
+             kore.k names no value; krust picks from-start (find-negative-index)",
+            gap["detail"].as_str().unwrap()
+        ))
+    );
+    // Without picks the gap is as it was.
+    let mut rows = vec![gap.clone()];
+    with_registry(&mut rows, &plain);
+    assert_eq!(rows[0], gap);
+    // The implementation's silence, and two silences, are no value of the answer to annotate.
+    for silence in [
+        Silence {
+            definition: None,
+            implementation: Some(json!("\"KK-9\"")),
+        },
+        Silence {
+            definition: Some(json!("\"KK-7\"")),
+            implementation: Some(json!("\"KK-9\"")),
+        },
+    ] {
+        let row = silence.row(view, "krust-direct");
+        let mut rows = vec![row.clone()];
+        with_registry(&mut rows, &picked);
+        assert_eq!(rows[0], row);
+    }
+}
+
+/// A `different` row of an answer with picks carries them as `registry`, an annotation only:
+/// its verdict, status, detail and difference are unchanged. An `equal` row carries nothing.
+#[test]
+fn a_difference_of_an_answer_with_picks_is_annotated_only() {
+    let implementation = second("{ name = \"accepts\", kind = \"accepts\", required = true }");
+    let view = &implementation.views[0];
+    let picked = Stated {
+        picks: picks(&[("find-negative-index", "from-start")]),
+        ..stated(StatedEnd::Ended(EndWord::Final), true, false)
+    };
+    let different = acceptance_row(view, &Acceptance::Rejected, &picked, None);
+    assert_eq!(different["verdict"], "different");
+    let mut rows = vec![different.clone()];
+    with_registry(&mut rows, &picked);
+    let mut expected = different.clone();
+    expected["registry"] = json!([{"row": "find-negative-index", "pick": "from-start"}]);
+    assert_eq!(rows[0], expected);
+    let equal = acceptance_row(view, &Acceptance::Accepted, &picked, None);
+    assert_eq!(equal["verdict"], "equal");
+    let mut rows = vec![equal.clone()];
+    with_registry(&mut rows, &picked);
+    assert_eq!(rows[0], equal);
+}
+
+/// A row's `registry` enters no lock row: the verdict rows and the check rows of a document are
+/// the same with and without it, so an answer whose picks alone change moves no lock row.
+#[test]
+fn a_lock_records_no_registry() {
+    let registry = json!([{"row": "find-negative-index", "pick": "from-start"}]);
+    let document = |registry: Option<&Value>| {
+        let mut gap = json!({"view": "answer", "required": true, "verdict": "incomplete",
+            "difference": null, "reason": null, "detail": "a gap", "status": 0,
+            "incomplete": {"definition": "\"KK-7\""}});
+        let mut different = json!({"view": "kore-text", "required": true,
+            "verdict": "different", "difference": {"format": "kink-end/1", "at": "end"},
+            "reason": null, "detail": null, "status": 1});
+        let mut check = json!({"check": "same", "program": "p", "verdict": "does-not-hold",
+            "classes": [{"subjects": ["specification"]}, {"subjects": ["krust-direct"]}],
+            "beside": [], "reason": null});
+        if let Some(registry) = registry {
+            gap["registry"] = registry.clone();
+            different["registry"] = registry.clone();
+            check["registry"] = json!({"krust-direct": registry});
+        }
+        json!({
+            "implementations": [{"name": "krust-direct"}],
+            "rows": [{"implementation": "krust-direct", "program": "p",
+                      "request_sha256": "r", "views": [gap, different]}],
+            "checks": [check],
+        })
+    };
+    let (with, without) = (document(Some(&registry)), document(None));
+    assert_eq!(verdict_rows(&with), verdict_rows(&without));
+    assert_eq!(verdict_rows(&with).len(), 2);
+    assert_eq!(claims::check_rows(&with), claims::check_rows(&without));
 }
 
 // ---- `--jobs N` ----

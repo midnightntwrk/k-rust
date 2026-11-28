@@ -1239,6 +1239,9 @@ fn compared_selected(
                                             &definition_readings,
                                             &stated,
                                         );
+                                        // Nor a value the definition names, so no pick of the
+                                        // answer bears on them either.
+                                        with_registry(&mut views, &stated);
                                         with_snapshot_rows(snapshots, views)
                                     })
                                 });
