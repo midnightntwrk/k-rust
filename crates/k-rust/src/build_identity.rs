@@ -6,9 +6,10 @@ pub const UNVERIFIED_BUILD: &str = "+unverified";
 
 /// This build of k-rust: its package version, then `+src.` and the digest of the sources it was
 /// built from (the build script's `K_RUST_SOURCE_DIGEST`; `build/source_digest.rs` lists the
-/// files: the non-test Rust sources of k-rust and of its workspace path dependencies, and the
-/// files they embed). Builds whose sources differ, committed or not, have different identities;
-/// crates.io dependency versions, features and the profile are not part of it.
+/// files: the non-test Rust sources of k-rust and of its workspace path dependencies, the files
+/// they embed, and the registry table k-rust-backend generates from `kcore/open-points.toml` and
+/// the catalogue's entries). Builds whose sources differ, committed or not, have different
+/// identities; crates.io dependency versions, features and the profile are not part of it.
 ///
 /// Outside the workspace layout the build script cannot read those sources, and the identity
 /// is the version followed by [`UNVERIFIED_BUILD`]: two such builds of one version cannot be

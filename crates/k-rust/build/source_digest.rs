@@ -8,7 +8,13 @@
 //! and for the workspace crates they are built from ([`MEMBERS`]):
 //! - every `.rs` file under each member's `src`, except the modules declared test-only;
 //! - every file such a source embeds with `include_str!`, `include_bytes!` or `include!`
-//!   (k-rust's `builtin/*.md`, `cparser/*`, `prelude.kore`).
+//!   (k-rust's `builtin/*.md`, `cparser/*`, `prelude.kore`);
+//! - for k-rust's digest ([`source_digest`]), the registry table k-rust-backend's build script
+//!   generates and `open_point` includes from `$OUT_DIR`, which this scan cannot resolve: it is
+//!   generated again here by the same code (`k-rust-backend/build/registry.rs`) and hashed as
+//!   text, so an edit of `kcore/open-points.toml` or of an entry file a row names moves the
+//!   identity exactly when it changes the table. A registry that cannot be read as expected (the
+//!   backend's build fails on it too) makes the identity unverified.
 //!
 //! A module is test-only when its declaration sits at the start of a line of a hashed file
 //! (outside any inline module) under an attribute line that is exactly `#[cfg(test)]`, with
@@ -27,8 +33,10 @@
 //! regular file (symlinks, such as Emacs's dangling `.#name` locks), other files in the source
 //! directories, tests, manifests and `Cargo.lock`.
 //!
-//! **Triggers.** Every hashed file is a `rerun-if-changed` trigger, and nothing else is. Each of
-//! them already recompiles the library when it changes, so the build script adds no rebuild:
+//! **Triggers.** Every hashed file is a `rerun-if-changed` trigger, and so is every file the
+//! registry table is generated from; nothing else is. Each of them already recompiles the
+//! library when it changes (the table's inputs through the backend's build script), so the build
+//! script adds no rebuild:
 //! a rerun recompiles k-rust and its dependents even when the digest comes out unchanged, which
 //! is why the manifests and the lockfile are neither hashed nor triggers.
 //!
@@ -46,6 +54,13 @@ use std::{
     fs,
     path::{Component, Path, PathBuf},
 };
+
+#[path = "../../k-rust-backend/build/registry.rs"]
+mod registry;
+
+/// The name the backend's generated registry table (`build/registry.rs`) is hashed under: the
+/// file the backend's build script writes it to, which `open_point` includes.
+const REGISTRY_TABLE: &str = "crates/k-rust-backend/$OUT_DIR/registry_parameters.rs";
 
 /// The crates whose sources make up k-rust: k-rust and its normal path dependencies,
 /// transitively, target-specific and optional ones included (`k-rust-hook-wasmtime`, the
@@ -80,7 +95,7 @@ pub fn source_digest(manifest: &Path) -> SourceDigest {
         .iter()
         .map(|member| format!("crates/{member}"))
         .collect();
-    source_digest_of(manifest, &members)
+    digest_members(manifest, &members, true)
 }
 
 /// The digest of the sources of `members`, each a crate directory relative to the workspace of
@@ -89,6 +104,12 @@ pub fn source_digest(manifest: &Path) -> SourceDigest {
 /// path dependencies k-rust's digest does not cover. An embed naming `CARGO_MANIFEST_DIR` is
 /// resolved against `manifest`, as for k-rust's members.
 pub fn source_digest_of(manifest: &Path, members: &[String]) -> SourceDigest {
+    digest_members(manifest, members, false)
+}
+
+/// The digest of `members`' sources ([`source_digest_of`]), and with `registry` that of the
+/// backend's generated registry table ([`REGISTRY_TABLE`]), whose inputs are triggers too.
+fn digest_members(manifest: &Path, members: &[String], registry: bool) -> SourceDigest {
     let unverified = SourceDigest {
         digest: None,
         triggers: Vec::new(),
@@ -151,10 +172,20 @@ pub fn source_digest_of(manifest: &Path, members: &[String]) -> SourceDigest {
             hashed.insert(target);
         }
     }
-    let triggers: Vec<PathBuf> = hashed.into_iter().collect();
+    let files: Vec<PathBuf> = hashed.iter().cloned().collect();
+    let mut generated = Vec::new();
+    let mut readable = true;
+    if registry {
+        let table = registry::parameters(workspace);
+        hashed.extend(table.inputs);
+        match table.text {
+            Ok(text) => generated.push((REGISTRY_TABLE, text)),
+            Err(_) => readable = false,
+        }
+    }
     SourceDigest {
-        digest: Some(digest(workspace, &triggers)),
-        triggers,
+        digest: readable.then(|| digest(workspace, &files, &generated)),
+        triggers: hashed.into_iter().collect(),
     }
 }
 
@@ -318,9 +349,9 @@ fn normalize(path: &Path) -> Option<PathBuf> {
 }
 
 /// A 128-bit FNV-1a digest of each file's path relative to `workspace` (with `/` separators)
-/// and its bytes, in hexadecimal. It only needs to tell different sources apart, not to resist
-/// an adversary.
-fn digest(workspace: &Path, files: &[PathBuf]) -> String {
+/// and its bytes, then of each generated text's name and bytes, in hexadecimal. It only needs to
+/// tell different sources apart, not to resist an adversary.
+fn digest(workspace: &Path, files: &[PathBuf], generated: &[(&str, String)]) -> String {
     const OFFSET: u128 = 0x6c62_272e_07bb_0142_62b8_2175_6295_c58d;
     const PRIME: u128 = 0x0000_0000_0100_0000_0000_0000_0000_013b;
     let mut hash = OFFSET;
@@ -342,6 +373,12 @@ fn digest(workspace: &Path, files: &[PathBuf]) -> String {
         feed(&[0]);
         feed(&(bytes.len() as u64).to_le_bytes());
         feed(&bytes);
+    }
+    for (name, text) in generated {
+        feed(name.as_bytes());
+        feed(&[0]);
+        feed(&(text.len() as u64).to_le_bytes());
+        feed(text.as_bytes());
     }
     format!("{hash:032x}")
 }
