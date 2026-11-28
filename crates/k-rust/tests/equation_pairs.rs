@@ -1190,3 +1190,30 @@ fn a_form_with_a_negative_coefficient_is_bounded_by_its_atoms() {
     assert_eq!(reasons("Z <=Int 0"), []);
     assert_eq!(reasons("0 <=Int Z"), [UnjoinedReason::ConditionOpen]);
 }
+
+/// A form with a scaled atom and a constant is bounded by its atoms' bounds times their
+/// coefficients, plus the constant: beside `0 <=Int X andBool 0 <=Int Y`,
+/// `2 *Int X +Int Y +Int 1 <Int 1` holds on no instance (`2X + Y + 1` is at least 1), so the pair
+/// is refuted; `2 *Int X +Int Y +Int 1 <Int 2` holds at `X` and `Y` 0, where the results differ,
+/// so it stays open; and `2 *Int X -Int Y <Int 0` stays open, since `Y` has no upper bound, so the
+/// form has no lower one.
+#[test]
+fn a_form_with_a_scaled_atom_and_a_constant_is_bounded_by_its_atoms() {
+    let declaration = "  syntax Int ::= sc(Int, Int) [function, symbol(sc)]";
+    let reasons = |guard: &str| {
+        reasons_between_a_and_b(&format!(
+            "{declaration}
+  rule [a]: sc(X, Y) => 1 requires 0 <=Int X andBool 0 <=Int Y
+  rule [b]: sc(X, Y) => 2 requires {guard}"
+        ))
+    };
+    assert_eq!(reasons("2 *Int X +Int Y +Int 1 <Int 1"), []);
+    assert_eq!(
+        reasons("2 *Int X +Int Y +Int 1 <Int 2"),
+        [UnjoinedReason::ConditionOpen]
+    );
+    assert_eq!(
+        reasons("2 *Int X -Int Y <Int 0"),
+        [UnjoinedReason::ConditionOpen]
+    );
+}
