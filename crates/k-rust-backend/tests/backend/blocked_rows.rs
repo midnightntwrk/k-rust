@@ -29,20 +29,6 @@
 //!   krust-equation-requires-readings.
 //! - `constructor-terms-finite`: generated, at the occurs check's refutation of `X = c(..X..)`;
 //!   ticket krust-constructor-attribute-sites.
-//! - `overload-uncovered-arguments`: injective, wherever a rewrite-mode match through two
-//!   applications of one overloaded production at uncovered arguments succeeds `Sufficient` with
-//!   no instance and its caller drops the `Bindings` (`match_rule_in_definition`,
-//!   `match_rule_reporting_instance`, which reports only the instance, the
-//!   `match_terms_in_definition` calls of `rewrite::recover`): the attempt by it refutes and
-//!   completes as if forced. Shown at a rule's initial match (`rewrite::apply`'s
-//!   `initial_match`): `hd(l(X, E)) => got(X)` at `hd(l(one(), c()))` in the family without `m`
-//!   steps to `got(one())` in both modes. A claim's collection solution
-//!   (`proof::apply_claim_noting_instance`) withholds a not-applicable verdict under an instance
-//!   only, not under an overloaded decomposition (`CollectionSolution::overloaded`). A rule's
-//!   collection solutions ask the row
-//!   (`a_collection_match_through_an_overloaded_production_asks_the_row`); ticket
-//!   krust-rule-match-overload-uncovered (a name proposed by the lane that fixed the collection
-//!   site).
 //! - `string-code-point-above-255`: code-points, still taken silently at these sites; ticket
 //!   krust-string-code-point-term-layer:
 //!   - `rfindString` where its directions differ (`builtin::string`'s `directed`), which records
@@ -948,6 +934,279 @@ fn a_collection_match_through_an_overloaded_production_asks_the_row() {
                         && !leaf.readings().contains(&OVERLOAD_EQUAL)
                 ),
                 "{family}, drop, {mode:?}: {leaves:#?}"
+            );
+        }
+    }
+}
+
+/// [`a_collection_match_through_an_overloaded_production_asks_the_row`]'s rules outside a
+/// collection, `ELEMENT` standing for the decomposed pattern: `head`, `hd(ELEMENT) => got(X)`,
+/// whose right side reads `X`, and `tail`, `tl(ELEMENT) => done()`, which reads neither `X` nor
+/// `E`.
+const OVERLOADED_DIRECT: &str = r#"
+  symbol hd{}(SortExp{}) : SortExp{} [constructor{}(), functional{}(), injective{}()]
+  symbol tl{}(SortExp{}) : SortExp{} [constructor{}(), functional{}(), injective{}()]
+  symbol got{}(SortInt{}) : SortExp{} [constructor{}(), functional{}(), injective{}()]
+  axiom{} \rewrites{SortExp{}}(
+      \and{SortExp{}}(hd{}(ELEMENT), \top{SortExp{}}()),
+      \and{SortExp{}}(got{}(X:SortInt{}), \top{SortExp{}}())
+  ) [label{}("head")]
+  axiom{} \rewrites{SortExp{}}(
+      \and{SortExp{}}(tl{}(ELEMENT), \top{SortExp{}}()),
+      \and{SortExp{}}(done{}(), \top{SortExp{}}())
+  ) [label{}("tail")]
+"#;
+
+/// overload-uncovered-arguments at a rule's direct match (`rewrite::apply`'s `initial_match`),
+/// as [`a_collection_match_through_an_overloaded_production_asks_the_row`] at a collection's:
+/// the rule `head`, `hd(p(X, E)) => got(X)`, at `hd(p(one(), a))`, with `p(X, E)` the same
+/// pattern at the same subject in each family. The match decomposes the two applications of
+/// `p`: `X = one()`, `E = a` make them equal, so the rule applies by them in every reading, but
+/// `got(one())` is the only successor only by `p`'s injectivity at `(one(), a)`, which no more
+/// specific production covers. In the family closed by `m` a default run steps to `got(one())`
+/// and records overload-equal; a strict run stops at the subject, taking none. In the family
+/// without `m` both runs stop there, taking no reading of the row. (Before, the match's bindings
+/// were read as forced: both runs stepped to `got(one())` with no reading, strict included.)
+/// Contrast: `tail`, `tl(p(X, E)) => done()`, reads neither variable, so its step asks nothing:
+/// both runs in both families step to `done()` with no reading of the row.
+#[test]
+fn a_direct_match_through_an_overloaded_production_asks_the_row() {
+    let families = [
+        (
+            "closed",
+            overload_family_text_with(
+                true,
+                &OVERLOADED_DIRECT.replace("ELEMENT", "m{}(X:SortInt{}, E:SortInt{})"),
+            ),
+            "m{}(one{}(), one{}())",
+        ),
+        (
+            "open",
+            overload_family_text_with(
+                false,
+                &OVERLOADED_DIRECT.replace("ELEMENT", "l{}(X:SortInt{}, E:SortExp{})"),
+            ),
+            "l{}(one{}(), c{}())",
+        ),
+    ];
+    for (family, definition, element) in &families {
+        let head = format!("hd{{}}({element})");
+        let subject = internal_term(definition, &head);
+        let leaves = run(definition, &head, ReadingMode::Default);
+        if *family == "closed" {
+            let got = internal_term(definition, "got{}(one{}())");
+            assert!(
+                matches!(
+                    leaves.as_slice(),
+                    [leaf] if leaf.pattern.term == got
+                        && matches!(leaf.halt_reason, HaltReason::Stuck)
+                        && leaf.readings() == [COVERED_OVERLOAD_EQUAL, OVERLOAD_EQUAL]
+                ),
+                "{family}, Default: {leaves:#?}"
+            );
+        } else {
+            assert!(
+                open_at_overload_row_reading(&leaves, &subject, &[COVERED_OVERLOAD_EQUAL]),
+                "{family}, Default: {leaves:#?}"
+            );
+        }
+        let leaves = run(definition, &head, ReadingMode::Strict);
+        assert!(
+            open_at_overload_row(&leaves, &subject),
+            "{family}, Strict: {leaves:#?}"
+        );
+
+        let tail = format!("tl{{}}({element})");
+        let done = internal_term(definition, "done{}()");
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let leaves = run(definition, &tail, mode);
+            assert!(
+                matches!(
+                    leaves.as_slice(),
+                    [leaf] if leaf.pattern.term == done
+                        && matches!(leaf.halt_reason, HaltReason::Stuck)
+                        && !leaf.readings().contains(&OVERLOAD_EQUAL)
+                ),
+                "{family}, tail, {mode:?}: {leaves:#?}"
+            );
+        }
+    }
+}
+
+/// The claims of [`a_claims_not_applicable_verdict_through_an_overloaded_production_asks_the_row`],
+/// `ELEMENT` standing for the decomposed pattern and `GROUND` for the element the subject holds:
+/// the rule `enter`, `begin() => held(GROUND)`, into the state `held(GROUND)`, which no rule
+/// steps; the all-path goal `begin() => got(one())`; and two all-path circularities over
+/// `held(ELEMENT)`: `refuted`, `held(ELEMENT) ∧ ¬(X = one()) => got(X)`, whose `requires` reads
+/// `X` and is false at the binding `X = one()`, and `covers`, `held(ELEMENT) => got(X)`.
+const OVERLOADED_CLAIMS: &str = r#"
+  symbol two{}() : SortInt{} [constructor{}(), functional{}()]
+  symbol begin{}() : SortExp{} [constructor{}(), functional{}()]
+  symbol held{}(SortExp{}) : SortExp{} [constructor{}(), functional{}(), injective{}()]
+  symbol got{}(SortInt{}) : SortExp{} [constructor{}(), functional{}(), injective{}()]
+  alias weakAlwaysFinally{S}(S) : S where weakAlwaysFinally{S}(@X:S) := @X:S []
+  axiom{} \rewrites{SortExp{}}(
+      \and{SortExp{}}(begin{}(), \top{SortExp{}}()),
+      \and{SortExp{}}(held{}(GROUND), \top{SortExp{}}())
+  ) [label{}("enter")]
+  claim{} \implies{SortExp{}}(
+      \and{SortExp{}}(begin{}(), \top{SortExp{}}()),
+      weakAlwaysFinally{SortExp{}}(got{}(one{}()))
+  ) [label{}("goal")]
+  claim{} \implies{SortExp{}}(
+      \and{SortExp{}}(held{}(ELEMENT),
+        \not{SortExp{}}(\equals{SortInt{}, SortExp{}}(X:SortInt{}, one{}()))),
+      weakAlwaysFinally{SortExp{}}(got{}(X:SortInt{}))
+  ) [label{}("refuted")]
+  claim{} \implies{SortExp{}}(
+      \and{SortExp{}}(held{}(ELEMENT), \top{SortExp{}}()),
+      weakAlwaysFinally{SortExp{}}(got{}(X:SortInt{}))
+  ) [label{}("covers")]
+"#;
+
+/// The proof of `definition`'s claim `goal` in `mode`, with the claim labelled `circularity`, if
+/// any, as its one circularity.
+fn prove_goal(
+    definition: &BackendDefinition,
+    circularity: Option<&str>,
+    mode: ReadingMode,
+) -> k_rust_backend::proof::ProofResult {
+    let claim = |label: &str| {
+        definition
+            .reachability_claims()
+            .iter()
+            .find(|claim| claim.attributes.label.as_deref() == Some(label))
+            .unwrap_or_else(|| panic!("the claim {label} exists"))
+    };
+    let circularities = circularity.map(claim).into_iter().collect::<Vec<_>>();
+    k_rust_backend::proof::prove_claim(
+        definition,
+        claim("goal"),
+        &circularities,
+        k_rust_backend::proof::ProofOptions {
+            reading_mode: mode,
+            ..k_rust_backend::proof::ProofOptions::default()
+        },
+        &k_rust_backend::smt::NoSolver,
+    )
+    .expect("the proof runs")
+}
+
+/// overload-uncovered-arguments at a claim's not-applicable verdict (`proof::apply_claim`), as
+/// [`a_direct_match_through_an_overloaded_production_asks_the_row`] at a rule's match: the
+/// circularity `refuted`, `held(p(X, E)) ∧ ¬(X = one()) => got(X)`, at the state
+/// `held(p(one(), a))` the goal's proof reaches from `begin()` in one step, with `p(X, E)` and
+/// `p(one(), a)` that test's pattern and element in each family. The match decomposes the two
+/// applications of `p` and binds `X = one()`, `E = a`, at which the `requires` is false. That
+/// the circularity applies under no other binding, so that the verdict not-applicable holds, is
+/// `p`'s injectivity at `(one(), a)`, which no more specific production covers: the row's
+/// question. In the family closed by `m` a default proof reads it, keeps the verdict and records
+/// overload-equal: no circularity applies, the state has no step, and its leaf is a stuck
+/// refutation, `Disproved` (`held(..)` is no instance of `got(one())`). A strict proof takes no
+/// reading and withholds the verdict, so the state's leaf is
+/// `open(overload-uncovered-arguments)`, attributed to `refuted`, and the proof `Indeterminate`.
+/// In the family without `m` the policy picks overload-equal-covered-only, which does not give
+/// the injectivity: both proofs end there, the default one taking no reading of the row.
+/// Contrasts: the goal's proof with no circularity takes no reading of the row in either family,
+/// so the reading above is the verdict's; and `covers`, `held(p(X, E)) => got(X)`, applies by
+/// the binding `X = one()`, which suffices whatever other bindings exist, so it asks nothing:
+/// every proof is `Proven`, with no reading of the row. (No proof runs outside every reading
+/// scope: `prove_claim` always enters one, so that case of `apply_claim`, which answers as a
+/// strict proof does, is not reachable from the public API.)
+#[test]
+fn a_claims_not_applicable_verdict_through_an_overloaded_production_asks_the_row() {
+    use k_rust_backend::proof::{
+        ClaimIndeterminateReason, ProofIndeterminateReason, ProofLeafOutcome, ProofStatus,
+    };
+    use k_rust_backend::simplify::SimplificationError;
+    let claims = |element: &str, ground: &str| {
+        OVERLOADED_CLAIMS
+            .replace("ELEMENT", element)
+            .replace("GROUND", ground)
+    };
+    let families = [
+        (
+            "closed",
+            overload_family_text_with(
+                true,
+                &claims("m{}(X:SortInt{}, E:SortInt{})", "m{}(one{}(), one{}())"),
+            ),
+            "m{}(one{}(), one{}())",
+        ),
+        (
+            "open",
+            overload_family_text_with(
+                false,
+                &claims("l{}(X:SortInt{}, E:SortExp{})", "l{}(one{}(), c{}())"),
+            ),
+            "l{}(one{}(), c{}())",
+        ),
+    ];
+    for (family, definition, element) in &families {
+        let refuted = definition
+            .reachability_claims()
+            .iter()
+            .find(|claim| claim.attributes.label.as_deref() == Some("refuted"))
+            .expect("the claim refuted exists");
+        assert!(
+            !refuted.lhs.constraints.is_empty(),
+            "{family}: the requires stays a condition: {refuted:#?}"
+        );
+        let state = internal_term(definition, &format!("held{{}}({element})"));
+        let withheld = |result: &k_rust_backend::proof::ProofResult| {
+            result.status == ProofStatus::Indeterminate
+                && matches!(
+                    result.leaves.as_slice(),
+                    [leaf] if leaf.pattern.term == state
+                        && matches!(
+                            &leaf.outcome,
+                            ProofLeafOutcome::Indeterminate(ProofIndeterminateReason::Claim {
+                                claim_id,
+                                reason: ClaimIndeterminateReason::Simplification(
+                                    SimplificationError::OpenPoint { point, term },
+                                ),
+                            }) if claim_id == &refuted.attributes.unique_id
+                                && *point == OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS
+                                && *term == state
+                        )
+                )
+        };
+
+        let default = prove_goal(definition, Some("refuted"), ReadingMode::Default);
+        if *family == "closed" {
+            assert!(
+                default.status == ProofStatus::Disproved
+                    && matches!(
+                        default.leaves.as_slice(),
+                        [leaf] if leaf.pattern.term == state
+                            && matches!(leaf.outcome, ProofLeafOutcome::Stuck)
+                    )
+                    && default.readings == [COVERED_OVERLOAD_EQUAL, OVERLOAD_EQUAL],
+                "{family}, Default: {default:#?}"
+            );
+        } else {
+            assert!(
+                withheld(&default) && default.readings == [COVERED_OVERLOAD_EQUAL],
+                "{family}, Default: {default:#?}"
+            );
+        }
+        let strict = prove_goal(definition, Some("refuted"), ReadingMode::Strict);
+        assert!(
+            withheld(&strict) && strict.readings.is_empty(),
+            "{family}, Strict: {strict:#?}"
+        );
+
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let alone = prove_goal(definition, None, mode);
+            assert!(
+                !alone.readings.contains(&OVERLOAD_EQUAL),
+                "{family}, no circularity, {mode:?}: {alone:#?}"
+            );
+            let covered = prove_goal(definition, Some("covers"), mode);
+            assert!(
+                covered.status == ProofStatus::Proven
+                    && !covered.readings.contains(&OVERLOAD_EQUAL),
+                "{family}, covers, {mode:?}: {covered:#?}"
             );
         }
     }

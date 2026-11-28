@@ -40,7 +40,8 @@ use crate::{
     ite::{IteSplit, SplitSide, split_ite_pair},
     matching::{
         Bindings, CollectionSolution, FailReason, MatchMode, MatchResult, Narrowing,
-        UndecidedReason, match_terms_in_definition, solve_collection_pairs_in_definition,
+        OverloadedDecomposition, UndecidedReason, match_terms_in_definition,
+        match_terms_noting_overloads, solve_collection_pairs_in_definition,
     },
     rule::{Predicate, RewriteRule},
     simplify::{SimplificationError, SimplificationOptions, simplify_with_solver},
@@ -84,6 +85,13 @@ pub(crate) enum RecoveredMatch {
 ///
 /// A failed simplification of a pair is the recovery's failure; a stop leaves the match without
 /// an answer and is returned on the outer layer.
+///
+/// A pair matched one way through two applications of one production of a ruled overload family
+/// binds what suffices; that the bindings are the only ones is the production's injectivity at
+/// uncovered arguments (`matching::OverloadedDecomposition`). Each such decomposition is merged
+/// into `overloaded`, whatever the recovery's answer (a later pair refuted under those bindings
+/// rests on it too), for the caller to ask the row by.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn recover_indeterminate_match(
     definition: &BackendDefinition,
     pattern_variables: &Variables,
@@ -92,6 +100,7 @@ pub(crate) fn recover_indeterminate_match(
     known_predicates: &[Predicate],
     options: SimplificationOptions,
     solver: &dyn SmtSolver,
+    overloaded: &mut Option<OverloadedDecomposition>,
 ) -> Stoppable<Result<RecoveredMatch, SimplificationError>> {
     let _span = measure::algorithm_span(Algorithm::BackendRewriteRecover);
     measure::bump(Counter::RewriteIndeterminateRecoveries);
@@ -103,10 +112,12 @@ pub(crate) fn recover_indeterminate_match(
         known_predicates,
         options,
         solver,
+        overloaded,
     )
     .layered()
 }
 
+#[allow(clippy::too_many_arguments)]
 fn recover_by_simplifying_pairs(
     definition: &BackendDefinition,
     pattern_variables: &Variables,
@@ -115,6 +126,7 @@ fn recover_by_simplifying_pairs(
     known_predicates: &[Predicate],
     options: SimplificationOptions,
     solver: &dyn SmtSolver,
+    overloaded: &mut Option<OverloadedDecomposition>,
 ) -> Result<RecoveredMatch, Unwind<SimplificationError>> {
     let mut unresolved = Vec::new();
     let mut matched = MatchSolution::new(substitution);
@@ -147,11 +159,12 @@ fn recover_by_simplifying_pairs(
             .variables
             .is_disjoint(&simplified_subject.attributes().variables);
         let mut plain = disjoint.then(|| {
-            match_terms_in_definition(
+            match_terms_noting_overloads(
                 MatchMode::Rewrite,
                 definition,
                 &simplified_pattern,
                 &simplified_subject,
+                overloaded,
             )
         });
         if let Some(MatchResult::Success(found)) = &plain {
@@ -193,11 +206,12 @@ fn recover_by_simplifying_pairs(
                     }
                 });
             };
-            let found = match match_terms_in_definition(
+            let found = match match_terms_noting_overloads(
                 MatchMode::Implies,
                 definition,
                 &simplified_pattern,
                 &witness,
+                overloaded,
             ) {
                 MatchResult::Success(mut found) => {
                     retain_pattern_bindings(&mut found);
@@ -285,11 +299,12 @@ fn recover_by_simplifying_pairs(
         // A disjoint pair's matching result is the one computed above: nothing since has
         // changed the pair.
         let pair_remainder = match plain.take().unwrap_or_else(|| {
-            match_terms_in_definition(
+            match_terms_noting_overloads(
                 MatchMode::Rewrite,
                 definition,
                 &simplified_pattern,
                 &simplified_subject,
+                overloaded,
             )
         }) {
             MatchResult::Success(found) => {
@@ -347,11 +362,12 @@ fn recover_by_simplifying_pairs(
         )??
         .into_parts();
         matched.conjoin(candidate_pattern.conditions);
-        match match_terms_in_definition(
+        match match_terms_noting_overloads(
             MatchMode::Rewrite,
             definition,
             &candidate_pattern.term,
             &simplified_subject,
+            overloaded,
         ) {
             MatchResult::Success(found) => {
                 matched.bind(&witness);
@@ -823,10 +839,14 @@ fn contains_function_pattern(term: &Term) -> bool {
 /// so the rule's key equals at most one of them: each possible key selection becomes an applied
 /// branch guarded by equality, and ordinary rule remainder construction preserves the
 /// complementary disequalities on the original configuration, the case that it equals none.
+///
+/// The decompositions of overloaded productions the branches' one-way matches make are merged
+/// into `overloaded` (as [`recover_indeterminate_match`]).
 pub(super) fn recover_symbolic_map_key_matches(
     definition: &BackendDefinition,
     substitution: Substitution,
     remainder: &[(Term, Term)],
+    overloaded: &mut Option<OverloadedDecomposition>,
 ) -> Option<Vec<PartialRuleMatch>> {
     let protected_variables = substitution
         .values()
@@ -911,6 +931,7 @@ pub(super) fn recover_symbolic_map_key_matches(
         Vec::new(),
         branch_remainder,
         &mut matches,
+        overloaded,
     );
     Some(matches)
 }
@@ -927,29 +948,35 @@ fn search_symbolic_map_key_matches(
     conditions: Vec<Predicate>,
     unresolved: Vec<(Term, Term)>,
     matches: &mut Vec<PartialRuleMatch>,
+    overloaded: &mut Option<OverloadedDecomposition>,
 ) {
     if index == pattern_entries.len() {
         let rest = substitute(pattern_rest, &substitution);
         let subject_rest = Term::map_of_items(map_definition.clone(), remaining_subject, None);
-        let (substitution, unresolved) =
-            match match_terms_in_definition(MatchMode::Rewrite, definition, &rest, &subject_rest) {
-                MatchResult::Failed(_) => return,
-                // Not refuted: the branch keeps the pair, which the attempt leaves undecided.
-                MatchResult::Undecided(_) => {
-                    let mut unresolved = unresolved;
-                    unresolved.push((rest, subject_rest));
-                    (substitution, unresolved)
-                }
-                MatchResult::Success(found) => (compose(&found, &substitution), unresolved),
-                MatchResult::Indeterminate {
-                    substitution: found,
-                    remainder,
-                } => {
-                    let mut unresolved = unresolved;
-                    unresolved.extend(remainder);
-                    (compose(&found, &substitution), unresolved)
-                }
-            };
+        let (substitution, unresolved) = match match_terms_noting_overloads(
+            MatchMode::Rewrite,
+            definition,
+            &rest,
+            &subject_rest,
+            overloaded,
+        ) {
+            MatchResult::Failed(_) => return,
+            // Not refuted: the branch keeps the pair, which the attempt leaves undecided.
+            MatchResult::Undecided(_) => {
+                let mut unresolved = unresolved;
+                unresolved.push((rest, subject_rest));
+                (substitution, unresolved)
+            }
+            MatchResult::Success(found) => (compose(&found, &substitution), unresolved),
+            MatchResult::Indeterminate {
+                substitution: found,
+                remainder,
+            } => {
+                let mut unresolved = unresolved;
+                unresolved.extend(remainder);
+                (compose(&found, &substitution), unresolved)
+            }
+        };
         matches.push(PartialRuleMatch {
             substitution,
             conditions,
@@ -974,11 +1001,12 @@ fn search_symbolic_map_key_matches(
             continue;
         }
         let pattern_value = substitute(pattern_value, &substitution);
-        let (next_substitution, next_unresolved) = match match_terms_in_definition(
+        let (next_substitution, next_unresolved) = match match_terms_noting_overloads(
             MatchMode::Rewrite,
             definition,
             &pattern_value,
             subject_value,
+            overloaded,
         ) {
             MatchResult::Failed(_) => continue,
             MatchResult::Undecided(_) => {
@@ -1013,6 +1041,7 @@ fn search_symbolic_map_key_matches(
             next_conditions,
             next_unresolved,
             matches,
+            overloaded,
         );
     }
 }
@@ -1265,6 +1294,10 @@ fn map_in_keys_arguments(term: &Term) -> Option<(Arc<Symbol>, Sorts, Term, Term)
 /// `\equals(\bottom, \bottom)` is `\top`. So the condition states both operands' definedness
 /// (`ceil_term`, nothing for a `ceil_free` operand), as the step does for what it binds. Where
 /// `ceil_term` cannot state it (`crate::deferred`), the strategy declines.
+///
+/// The decomposition of an overloaded production the true case's one-way match makes is merged
+/// into `overloaded` (as [`recover_indeterminate_match`]).
+#[allow(clippy::too_many_arguments)]
 pub(super) fn recover_equality_matches(
     definition: &BackendDefinition,
     rule: &RewriteRule,
@@ -1273,6 +1306,7 @@ pub(super) fn recover_equality_matches(
     remainder: &[(Term, Term)],
     fresh_counter: &mut FreshCounter,
     one_state: bool,
+    overloaded: &mut Option<OverloadedDecomposition>,
 ) -> Option<Vec<PartialRuleMatch>> {
     let (index, split) = remainder
         .iter()
@@ -1291,11 +1325,12 @@ pub(super) fn recover_equality_matches(
 
     if split.value && matches!(split.side, SplitSide::Pattern) {
         return Some(
-            match match_terms_in_definition(
+            match match_terms_noting_overloads(
                 MatchMode::Implies,
                 definition,
                 &split.left,
                 &split.right,
+                overloaded,
             ) {
                 MatchResult::Failed(_) => Vec::new(),
                 MatchResult::Undecided(_) => {
@@ -1438,11 +1473,15 @@ fn bool_domain_value(definition: &BackendDefinition, term: &Term) -> Option<bool
 /// is defined), so each branch of a subject-side split also states the conditional's definedness
 /// (`ceil_term`, whose obligations for the operands it does not evaluate are deferred atoms,
 /// `crate::deferred`); where `ceil_term` cannot state it, the strategy declines.
+///
+/// The decompositions of overloaded productions the branches' one-way matches make are merged
+/// into `overloaded` (as [`recover_indeterminate_match`]).
 pub(super) fn recover_ite_matches(
     definition: &BackendDefinition,
     substitution: Substitution,
     remainder: &[(Term, Term)],
     refuted: &mut dyn FnMut(&Predicate) -> Stoppable<bool>,
+    overloaded: &mut Option<OverloadedDecomposition>,
 ) -> Option<Stoppable<Vec<PartialRuleMatch>>> {
     let (index, side, condition, then_pair, else_pair, subject) = remainder
         .iter()
@@ -1483,7 +1522,13 @@ pub(super) fn recover_ite_matches(
                 Err(stop) => return Some(Err(stop)),
             }
         }
-        let matched = match_terms_in_definition(MatchMode::Rewrite, definition, &pattern, &subject);
+        let matched = match_terms_noting_overloads(
+            MatchMode::Rewrite,
+            definition,
+            &pattern,
+            &subject,
+            overloaded,
+        );
         let (found, mut branch_remainder) = match matched {
             MatchResult::Failed(_) => continue,
             MatchResult::Undecided(_) => (Substitution::new(), vec![(pattern, subject)]),
@@ -1499,7 +1544,13 @@ pub(super) fn recover_ite_matches(
         let mut condition = substitute(&condition, &substitution);
         let mut conditions = Vec::new();
         if matches!(side, SplitSide::Pattern) {
-            match match_terms_in_definition(MatchMode::Rewrite, definition, &condition, &value) {
+            match match_terms_noting_overloads(
+                MatchMode::Rewrite,
+                definition,
+                &condition,
+                &value,
+                overloaded,
+            ) {
                 MatchResult::Failed(_) => continue,
                 MatchResult::Undecided(_) => branch_remainder.push((condition.clone(), value)),
                 MatchResult::Success(found) => {
@@ -1627,6 +1678,11 @@ pub(super) fn recover_overload_symbolic_match(
     } else {
         Term::injection(candidate.result_sort, *target, candidate_term)
     };
+    // The candidate's arguments are fresh existentials, so a decomposition of an overloaded
+    // production here binds the rule's variables to them: the narrowed configuration is every
+    // application of the candidate, and each assignment of the arguments that makes it equal the
+    // configuration's value is one instance of those existentials. That the bindings are the only
+    // ones is not read, and no row is asked.
     let found = match match_terms_in_definition(MatchMode::Rewrite, definition, &rule_term, &lifted)
     {
         MatchResult::Success(found) => found,
