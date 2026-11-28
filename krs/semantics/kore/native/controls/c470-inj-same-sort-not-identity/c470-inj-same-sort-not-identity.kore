@@ -1,0 +1,10 @@
+[]
+module C470-INJ-SAME-SORT-NOT-IDENTITY
+  sort SortS{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lbla{}() : SortS{} []
+  // a denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  // inj{SortS{}, SortS{}} gives each element of S one element of S; no subsort sentence is written
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, inj{SortS{}, SortS{}} (From:SortS{}))) []
+endmodule []

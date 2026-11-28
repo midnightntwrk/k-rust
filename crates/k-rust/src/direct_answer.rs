@@ -3,7 +3,9 @@
 //! `Answer` sort, `krs/semantics/kore/native/README.md`, "The interface", (c) and (e)).
 //!
 //! The answer is one of
-//! - the final configurations from the start, a list of KORE patterns ([`DirectAnswer::Finals`]);
+//! - the final configurations from the start, a list of KORE patterns in the normal form of a
+//!   conditioned end (`krs/semantics/kore/SCHEMA.md` 2.3, "The normal form of a conditioned
+//!   end", k-rust-a8's CONDNF) ([`DirectAnswer::Finals`], [`normal_end`]);
 //! - `refused(<entry>)`, the text is no valid KORE definition, naming the catalogue entry that
 //!   rules the condition it breaks, or the request is one a valid text cannot answer (a
 //!   `$MODULE` none of its modules has, a start that is no valid pattern of the module's
@@ -31,6 +33,18 @@
 //! [`DirectFailure`], a failure of the run, since an answer must be a function of the case and
 //! the build.
 //!
+//! **The end.** A final need not be a term: a final of a symbolic run carries the conditions
+//! under which it is reached (`\and{S}(T, C1, ..)`). An end denotes the union of what its finals
+//! denote, and its normal form is ruled (SCHEMA.md 2.3), so krust answers every end of a run
+//! whose search gave no other reason, conditioned or not, in that form ([`normal_end`]): each
+//! final is read against `$MODULE` and must be a valid pattern at the start's sort, then the
+//! end's normal form is taken (`kore::end_form::normalize_end`, under the text's collection
+//! laws), then each normal final must have the shape of a final
+//! (`kore::end_form::end_shape_violation`). The sort check comes first because the normal form
+//! may drop an operand, and with it an ill-sorted one. A final that fails either check is no
+//! end the search may report: it is a defect of krust, a [`DirectFailure`], never a refusal of
+//! the text and never `unsupported`.
+//!
 //! **The record.** Beside the answer, never inside it, a [`DirectRecord`] names the readings of
 //! open parameters the run used, by their full ids ([`reading_ids`]); its JSON document
 //! ([`RecordDocument`]) requires the list. A strict run (the native flow's leg) uses none.
@@ -45,7 +59,9 @@ use crate::backend::{
 };
 use k_rust_backend::definition::{BackendDefinition, DefinitionError};
 use k_rust_backend::session::BackendSession;
-use k_rust_kore::kore::ast::Pattern;
+use k_rust_kore::kore::ast::{Definition, Pattern, Sort};
+use k_rust_kore::kore::canonical::CollectionLaws;
+use k_rust_kore::kore::end_form::{end_shape_violation, normalize_end};
 use k_rust_kore::kore::parser::parse_definition;
 use k_rust_kore::kore::validity::{Condition, PatternTextError, pattern_from_text, read_pattern};
 
@@ -119,20 +135,16 @@ pub mod tickets {
     pub const SHORT_CIRCUIT: &str = "KK-KRUST-L3-SHORT-CIRCUIT";
     /// The run performed console or other effects, which no KORE text of the catalogue states.
     pub const EFFECTS: &str = "KK-KRUST-L3-EFFECTS";
-    /// A final that is no term: it carries a condition or is a connective. The normal form of a
-    /// conditioned end is ruled (k-rust-a8's CONDNF, `krs/semantics/kore/SCHEMA.md` 2.3, "The
-    /// normal form of a conditioned end") and implemented by `kore::end_form`; krust-direct
-    /// answers `unsupported` here until it writes its ends in that form through
-    /// `kore::end_form::normalize_end`.
-    pub const END_FORM: &str = "KK-KRUST-L3-END-FORM";
     /// A refusal of a kind this table has no row for (a kind a `#[non_exhaustive]` enum adds, or
     /// an error of the facade that carries no kind).
     pub const UNMAPPED: &str = "KK-KRUST-L3-UNMAPPED";
 
     /// Every ticket above, so that a test checks each is a whole name of the tickets' alphabet:
     /// an `unsupported` answer always names one of these ([`super::Reason::Unsupported`] and
-    /// [`super::DirectAnswer::Unsupported`] hold a ticket by construction).
-    pub const ALL: [&str; 18] = [
+    /// [`super::DirectAnswer::Unsupported`] hold a ticket by construction). A final that is no
+    /// term has no ticket: it is answered in the normal form of a conditioned end
+    /// ([`super::normal_end`]), or, failing its checks, is a defect.
+    pub const ALL: [&str; 17] = [
         STRICT_STOP,
         START,
         UNPARSED,
@@ -149,7 +161,6 @@ pub mod tickets {
         NO_MODEL,
         SHORT_CIRCUIT,
         EFFECTS,
-        END_FORM,
         UNMAPPED,
     ];
 }
@@ -181,7 +192,9 @@ pub enum Reason {
 /// krust's answer to a native case.
 #[derive(Clone, Debug, PartialEq)]
 pub enum DirectAnswer<K = Pattern> {
-    /// Every final configuration from the start, each once, in the search's order.
+    /// Every final configuration from the start: for a KORE run, the end's normal form
+    /// ([`normal_end`]), each final once with its variables renamed in order of first
+    /// occurrence, in [`Pattern`]'s order.
     Finals(Vec<K>),
     Refused {
         entry: &'static str,
@@ -468,32 +481,61 @@ fn indeterminacy_reason<K>(reason: &ConditionIndeterminacyOutput<K>) -> Reason {
     }
 }
 
-/// Whether a final is a term, as kore.k's ends are (native/README.md, "The interface", (c),
-/// "Terms only, ground" and "No conditions"): an application, a domain value or a string.
-#[must_use]
-pub fn end_is_term(pattern: &Pattern) -> bool {
-    match pattern {
-        Pattern::Application { .. } | Pattern::DomainValue { .. } | Pattern::String(_) => true,
-        Pattern::Variable(_)
-        | Pattern::Top { .. }
-        | Pattern::Bottom { .. }
-        | Pattern::And { .. }
-        | Pattern::Or { .. }
-        | Pattern::Not { .. }
-        | Pattern::Next { .. }
-        | Pattern::Implies { .. }
-        | Pattern::Iff { .. }
-        | Pattern::Rewrites { .. }
-        | Pattern::Exists { .. }
-        | Pattern::Forall { .. }
-        | Pattern::Mu { .. }
-        | Pattern::Nu { .. }
-        | Pattern::Ceil { .. }
-        | Pattern::Floor { .. }
-        | Pattern::Equals { .. }
-        | Pattern::In { .. }
-        | Pattern::AssociativeApplication { .. } => false,
+/// The end `finals` of a run in the theory of the module `module` of `definition`, from a start
+/// of sort `sort`, in the normal form of a conditioned end (SCHEMA.md 2.3; the module
+/// documentation's "The end"), in three stages, in this order:
+/// 1. each final is read against the module (`validity::read_pattern`): it must be a valid
+///    pattern there, at `sort`, since a final is a state the start's sort holds;
+/// 2. the end's normal form is taken (`end_form::normalize_end` at `sort`, under the text's
+///    collection laws), which may drop an operand, so the sort check is taken before it on the
+///    finals as the search wrote them;
+/// 3. each normal final must have the shape of a final (`end_form::end_shape_violation`).
+///
+/// # Errors
+/// [`DirectFailure`] where a final fails stage 1 or 3: an end the search may not report, a
+/// defect of krust.
+pub fn normal_end(
+    definition: &Definition,
+    module: &str,
+    sort: &Sort,
+    finals: &[Pattern],
+) -> Result<Vec<Pattern>, DirectFailure> {
+    for (index, pattern) in finals.iter().enumerate() {
+        let reading = read_pattern(definition, module, pattern).map_err(|error| {
+            DirectFailure(format!(
+                "final {index} could not be read against the module {module}: {error}"
+            ))
+        })?;
+        if let Some(violation) = reading.violation {
+            return Err(DirectFailure(format!(
+                "the search reports final {index}, no valid pattern of the module {module}: \
+                 pattern node {}: {} ({})",
+                violation.node,
+                violation.message,
+                violation.citation()
+            )));
+        }
+        match reading.sort {
+            Some(found) if found == *sort => {}
+            Some(found) => {
+                return Err(DirectFailure(format!(
+                    "the search reports final {index} at the sort {found}, not the start's {sort}"
+                )));
+            }
+            None => {
+                return Err(DirectFailure(format!(
+                    "the search reports final {index} at no known sort, not the start's {sort}"
+                )));
+            }
+        }
     }
+    let normal = normalize_end(sort, finals, &CollectionLaws::of(definition));
+    if let Some(violation) = end_shape_violation(sort, &normal) {
+        return Err(DirectFailure(format!(
+            "the end's normal form fails the shape of a final: {violation}"
+        )));
+    }
+    Ok(normal)
 }
 
 /// Combines the reasons of one case into its answer, whatever their order:
@@ -548,8 +590,10 @@ fn combine<K>(
     Ok(DirectAnswer::Finals(finals))
 }
 
-/// The answer of a `final` search's `response` in reading mode `mode`; `is_term` tells whether a
-/// final is a term ([`end_is_term`] for KORE patterns).
+/// The answer of a `final` search's `response` in reading mode `mode`; `end` takes the finals of
+/// an answer that is `finals` to the end answered, or to a defect ([`normal_end`] for KORE
+/// patterns). It is taken only where every other member of the response gives no reason: an
+/// `unsupported`, `exhausted` or failed answer states no finals.
 ///
 /// Every member of the response has a row: each incomplete entry, each diagnostic of a state's
 /// path (finals and entries alike), and the response's own lists: the values the definition
@@ -563,7 +607,7 @@ fn combine<K>(
 pub fn search_answer<K: Clone>(
     response: &SearchResponse<K>,
     mode: ReadingModeArg,
-    is_term: impl Fn(&K) -> bool,
+    end: impl FnOnce(Vec<K>) -> Result<Vec<K>, DirectFailure>,
 ) -> Result<DirectAnswer<K>, DirectFailure> {
     if mode == ReadingModeArg::Strict && !response.readings.is_empty() {
         return Err(DirectFailure(format!(
@@ -645,18 +689,17 @@ pub fn search_answer<K: Clone>(
             format!("{} effect(s)", response.effects.len()),
         ));
     }
-    if response.states.iter().any(|state| !is_term(&state.state)) {
-        reasons.push((
-            Reason::Unsupported(tickets::END_FORM),
-            "a final that is no term".to_owned(),
-        ));
-    }
     let finals = response
         .states
         .iter()
         .map(|state| state.state.clone())
         .collect();
-    combine(reasons, finals)
+    match combine(reasons, finals)? {
+        DirectAnswer::Finals(finals) => end(finals).map(DirectAnswer::Finals),
+        answer @ (DirectAnswer::Refused { .. }
+        | DirectAnswer::Unsupported { .. }
+        | DirectAnswer::Exhausted { .. }) => Ok(answer),
+    }
 }
 
 fn incomplete_cause<K>(entry: &IncompleteSearchOutput<K>) -> String {
@@ -1045,7 +1088,7 @@ pub fn direct_record(
     // connective's operand or a binder's occurrence at another sort) denotes no state to run
     // from, so the request is refused naming kk:t463-start-not-valid-pattern, whichever
     // condition it fails; the text, valid, is not said to be invalid (that entry's (4) and (7)).
-    match read_pattern(&definition, module_name, &start) {
+    let start_sort = match read_pattern(&definition, module_name, &start) {
         Ok(reading) => {
             if let Some(violation) = reading.violation {
                 return before_search(reason_answer(
@@ -1059,6 +1102,9 @@ pub fn direct_record(
                     ),
                 ));
             }
+            // The end's sort, the sort every final of the run holds ([`normal_end`]); a start
+            // that reads has one, since an unknown root sort is a violation.
+            reading.sort
         }
         // The load found the module once in a valid text, so this is a defect of krust.
         Err(error) => {
@@ -1066,7 +1112,7 @@ pub fn direct_record(
                 "the start could not be read against the module the load found: {error}"
             )));
         }
-    }
+    };
     let mut backend = match Backend::from_session(
         BackendSession::with_definition(loaded),
         BackendOptions::DEFAULT,
@@ -1097,7 +1143,12 @@ pub fn direct_record(
         }
     };
     Ok(DirectRecord {
-        answer: search_answer(&response, mode, end_is_term)?,
+        answer: search_answer(&response, mode, |finals| {
+            let sort = start_sort.ok_or_else(|| {
+                DirectFailure("a start that reads against the module has no sort".to_owned())
+            })?;
+            normal_end(&definition, module_name, &sort, &finals)
+        })?,
         readings: reading_ids(&response)?,
     })
 }
