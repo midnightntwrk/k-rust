@@ -45,8 +45,12 @@
 //! 8. A6: `\and{S}` with no operand is `\top{S}()`, with one is that operand; `\or{S}` with none
 //!    is `\bottom{S}()`, with one is that operand.
 //!
-//! A law whose two sides carry sorts fires only where those sorts are one: the form changes no
-//! sort parameter, and it never repairs an ill-sorted pattern into a well-sorted one.
+//! A law fires only where the sorts its own nodes write are one (the connective's and its
+//! operand's `\top`, `\bottom`, `\and`, `\or` or `\not`, a `\ceil`'s result sort and its
+//! `\and`'s), and the form changes no sort parameter. It reads no signature, so it does not
+//! check the sorts of what a law drops: absorption drops `\ceil{W, S}(t)` whatever `W` is, E1
+//! makes `\equals{W, S}(t, t)` `\top{S}()`, and A3 drops every other operand. An end is
+//! sort-checked as written (`validity::read_pattern`), before its normal form is taken.
 //!
 //! What stays out: no condition is distributed over an `\or`, there is no De Morgan law, no
 //! fact of the text's theory is used (one-element facts, constructor apartness, a hooked
