@@ -597,7 +597,24 @@ fn compared_selected(
             return head(&record, None);
         }
     };
-    let update = update_results(&spec, manifest, &mut inputs, &runner, &cache, false, None);
+    // The definition's baselines, with `--jobs` above one made on worker threads under the
+    // declared peak of one baseline run (`[budget] memory_mb`), as `run --jobs` makes them
+    // ([`crate::results::update_results_with`]): every row and record is the serial update's.
+    let baseline_jobs = crate::jobs::Jobs::of(
+        options.jobs,
+        options.memory_reserve_kib,
+        manifest.budget.memory_mb,
+    );
+    let update = crate::results::update_results_with(
+        &spec,
+        manifest,
+        &mut inputs,
+        &runner,
+        &cache,
+        false,
+        None,
+        baseline_jobs.as_ref(),
+    );
     let not_compared = spec.result.not_compared.clone();
     // `--explain`: the mutants whose recorded ends explain each difference (`explain`).
     let mut explainer = if options.explain {
