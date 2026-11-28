@@ -74,3 +74,4 @@ text = "This entry's point is kk:t468-rand-uuid-results's at two further hooks, 
 
 [rules]
 hook = ["STRING.category", "STRING.directionality"]
+undescribed = ["STRING.category", "STRING.directionality"]

@@ -92,3 +92,4 @@ text = "This entry's point is kk:t468-rand-uuid-results's at two further hooks, 
 
 [rules]
 hook = ["KREFLECTION.sort", "KREFLECTION.getKLabel"]
+undescribed = ["KREFLECTION.sort", "KREFLECTION.getKLabel"]
