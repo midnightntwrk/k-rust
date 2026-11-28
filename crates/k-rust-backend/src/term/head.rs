@@ -1062,6 +1062,62 @@ impl RigidCycle {
     pub fn term(&self) -> &Term {
         &self.term
     }
+
+    /// Whether an occurrence of the variable that makes the cycle lies below a `kseq`
+    /// application. That `X = kseq(I, X)`, or a cycle through `kseq` beside other roots, has no
+    /// solution rests on sentence (c) of kk:t104-kseq-attributes, every element of `SortK{}` a
+    /// finite sequence, which no attribute of the written KORE carries: injectivity and
+    /// distinctness from `dotk` hold of infinite sequences too.
+    #[must_use]
+    pub(crate) fn through_k_sequence(&self) -> bool {
+        occurs_rigidly_below_k_sequence(&self.variable, &self.term, false)
+    }
+
+    /// Whether a step may refute `variable = term` by this cycle. A cycle through `kseq` reads
+    /// `k-sequence-freeness` (`open_point::OpenPoint::K_SEQUENCE_FREENESS`): a default-mode run
+    /// takes `free-sequences` and records it, a strict run stops there, and work no run answers
+    /// with withholds, leaving the pair to its caller.
+    #[must_use]
+    pub(crate) fn refutes(&self) -> bool {
+        !self.through_k_sequence()
+            || crate::open_point::answer(
+                crate::open_point::OpenPoint::K_SEQUENCE_FREENESS,
+                &[crate::open_point::K_SEQUENCE_FREE_SEQUENCES],
+            ) == crate::open_point::Answer::Read
+    }
+}
+
+/// Whether `variable` occurs in `term` through free-constructor applications and injections
+/// only, below at least one `kseq` application (`below` if one is above `term` already).
+#[deny(clippy::wildcard_enum_match_arm)]
+fn occurs_rigidly_below_k_sequence(variable: &Variable, term: &Term, below: bool) -> bool {
+    if !term.attributes().variables.contains(variable) {
+        return false;
+    }
+    match term.kind() {
+        TermKind::Variable(found) => below && found == variable,
+        TermKind::Injection { term, .. } => occurs_rigidly_below_k_sequence(variable, term, below),
+        TermKind::Application {
+            symbol, arguments, ..
+        } => match symbol.attributes.head_role() {
+            HeadRole::FreeConstructor => {
+                let below = below || symbol.is(k_rust_kore::names::WellKnownSymbol::KSeq);
+                arguments
+                    .iter()
+                    .any(|argument| occurs_rigidly_below_k_sequence(variable, argument, below))
+            }
+            HeadRole::EquationHead
+            | HeadRole::Function { .. }
+            | HeadRole::Uninterpreted
+            | HeadRole::Plain
+            | HeadRole::Residual => false,
+        },
+        TermKind::And(..)
+        | TermKind::DomainValue { .. }
+        | TermKind::Map { .. }
+        | TermKind::List { .. }
+        | TermKind::Set { .. } => false,
+    }
 }
 
 /// A [`RigidCycle`] when `variable` occurs in `term` below a free-constructor application or an

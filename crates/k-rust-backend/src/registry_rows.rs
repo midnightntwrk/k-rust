@@ -544,6 +544,11 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "BackendDefinition::irreducible_application_is_defined reads is-value, load_readings records it, and a strict run halts where a step rests on it (OpenPoint::ANYWHERE_PRODUCTION_VALUE)",
     ),
     row(
+        "k-sequence-freeness",
+        "follows",
+        "what rests on (c), every sequence finite, is the refutation of X = t by a rigid cycle through kseq (term::head::RigidCycle::refutes, read by the matcher's and the unifier's bind): it takes free-sequences and records it in default mode, a strict run stops, and work no run answers with keeps the pair (OpenPoint::K_SEQUENCE_FREENESS); kseq's and dotk's clash and componentwise comparison in compare_roots are (b), which constructor{}() states under every reading of kk:t396 where no sentence equates their terms (constructor-attribute-meaning's otherwise), and their one value is functional-attribute-meaning's",
+    ),
+    row(
         FLOAT_ABS_ZERO,
         "follows",
         "builtin::float reads abs-positive-zero at absFloat of either zero of binary32 and binary64 and records it (OpenPoint::FLOAT_ABS_ZERO); another format is the ArgumentOutOfRange refusal",
@@ -907,7 +912,7 @@ pub const BLOCKED: &[BlockedRow] = &[
     // which functional-attribute-meaning is now recorded by the load and disposed follows.
     BlockedRow {
         row: "constructor-attribute-meaning",
-        problem: "constructors-for-sort, the default, but silent and in every reading mode: two free constructors' distinct roots clash in term::head::compare_roots (RootComparison::Distinct), read by matching/mod.rs refutation (matcher_root_policy) and unification.rs unification_root_policy, and in rewrite::step clashes_at_every_instance, so every match, unification and refutation resting on such a clash (a right side's, an ensures' or a binding's definedness, a selector's domain) takes no confusion, built in on every route, and no open point records it; to be recorded as a per-definition load reading through the load's recorded readings (definition::load_readings; ticket krust-ctor-value-count-load-reading)",
+        problem: "the default's no confusion, silent and in every reading mode, at the pairs a sentence equates: two free constructors' roots clash in term::head::compare_roots (RootComparison::Distinct) and one's applications decompose (SameApplication), which holds under every reading wherever no sentence of the theory equates their terms (kk:t396 reason (4); kseq and dotk in every kompiled text), so an ordinary clash rests on nothing; but krust reads a constructor{}() symbol c : S, S -> S with unit{}(e()) as HeadRole::FreeConstructor (definition.rs symbol_attributes: a declared unit states no algebraic axiom), and loads an executable equation headed by a free constructor (confluence P5 ConstructorHeaded), and at a pair such a unit law or equation equates stated-laws-only gives no no confusion, yet every separation and decomposition of c (matcher_root_policy, unification_root_policy, rewrite::step clashes_at_every_instance, simplify::decompose_free_application, Term::apart_with, predicate_truth, KEQUAL, the rule index, instance_normal) takes it with no record; no junk is read only from a written no-junk axiom (definition.rs FiniteConstructorDomain::complete), weaker than the default, and nothing rests on it; to be recorded by a per-symbol fact of the load that every such site reads (ticket krust-ctor-value-count-load-reading)",
     },
     BlockedRow {
         row: "start-counter",
@@ -932,12 +937,8 @@ pub const BLOCKED: &[BlockedRow] = &[
         problem: "latin1, the default, but silent and in every reading mode: Bytes2String maps each byte to the code point of its value (builtin/bytes.rs:661-663 decode_8_bit, char::from(byte)) and String2Bytes each code point at most 255 to its byte (bytes.rs:72-81), and no open point records it (ticket krust-bytes-latin1-map)",
     },
     BlockedRow {
-        row: "k-sequence-freeness",
-        problem: "free-sequences, the default, but silent and in every reading mode: kseq and dotk are read as free constructors of SortK, their roots clashing in term::head::compare_roots and their arguments compared componentwise by the matcher and the unifier, and no open point records it; to be recorded as a per-definition load reading through the load's recorded readings (definition::load_readings; ticket krust-ctor-value-count-load-reading)",
-    },
-    BlockedRow {
         row: "hookless-token-beyond-regex",
-        problem: "element, the default, but silent and in every reading mode: a domain value of a sort with no hook is read as an element at any text, one the sort's token regex does not match included, and compared as such (term::head::compare_roots RootComparison::DomainValues), and no open point records it (ticket krust-hookless-dv-reading)",
+        problem: "element, the default, but silent and in every reading mode, in the frontend: the row is K level only (kk:t443 (6)), and k-rust's rule parser lowers #token(t, S) to the token of S whose text is t at every text, one no production of S parses included (inner/parser.rs, InternalLabel::KToken), with no record; the backend holds no token regex, and what the written \\dv denotes there is hookless-token-literal's, which crate::hookless reads and records at every site (ticket krust-hookless-dv-reading)",
     },
     BlockedRow {
         row: "overload-covered-arguments",

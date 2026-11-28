@@ -1433,6 +1433,28 @@ pub enum AxiomError {
     InvalidConcreteness(String),
     ConcretenessOverlap(String),
     MalformedAttribute(String),
+    /// A next axiom `\implies{S}(φ, \next{S}(ψ))` ([`next_axiom_sides`]) that the load does not
+    /// show the rest of the theory to entail, for the reason given. It is valid KORE and no rule
+    /// (kk:t421-next-control [ruling] (2)): a constraint on the models, which may leave the
+    /// theory fewer models than its other sentences, or none, so k-rust refuses it.
+    NextNotEntailed(NextNotEntailed),
+}
+
+/// Why the load does not show a next axiom entailed by the rest of the theory
+/// ([`AxiomError::NextNotEntailed`]).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum NextNotEntailed {
+    /// No rewrite axiom of the text has the axiom's two sides.
+    NoRewriteAxiom,
+    /// Another rewrite axiom of the same sort may have a smaller number than the one of the
+    /// axiom's sides, so the priority restriction may cut that one's left side.
+    Competitor,
+    /// The rewrite axiom of the axiom's sides is not executable, or carries a `concrete` or
+    /// `symbolic` constraint, so the load does not take every instance of its left side.
+    Restricted,
+    /// The load does not show the rewrite axiom's right side, with its ensures, defined wherever
+    /// its left side holds, so the result restriction may cut its left side.
+    RightSideNotShownDefined,
 }
 
 impl AxiomError {
@@ -1446,6 +1468,7 @@ impl AxiomError {
                 | Self::UnsupportedPriority(_)
                 | Self::PriorityNotANumeral(_)
                 | Self::EquationSeveralNumbers(_)
+                | Self::NextNotEntailed(_)
         )
     }
 }
@@ -1520,6 +1543,31 @@ impl std::fmt::Display for AxiomError {
             ),
             Self::MalformedAttribute(attribute) => {
                 write!(formatter, "malformed attribute: {attribute}")
+            }
+            Self::NextNotEntailed(why) => {
+                let why = match why {
+                    NextNotEntailed::NoRewriteAxiom => "no rewrite axiom of the text has its sides",
+                    NextNotEntailed::Competitor => {
+                        "a rewrite axiom of its sort may have a smaller number than the rewrite \
+                         axiom of its sides"
+                    }
+                    NextNotEntailed::Restricted => {
+                        "the rewrite axiom of its sides is not executable or carries a concrete \
+                         or symbolic constraint"
+                    }
+                    NextNotEntailed::RightSideNotShownDefined => {
+                        "the load does not show the right side of the rewrite axiom of its sides \
+                         defined wherever its left side holds"
+                    }
+                };
+                write!(
+                    formatter,
+                    "unsupported: the axiom \\implies(φ, \\next(ψ)) is no rule but a constraint on \
+                     the models (kk:t421-next-control); k-rust reads it only where the rewrite \
+                     axiom φ => ψ, by which every element of φ steps, states it too, and here \
+                     {why}, so the theory may have fewer models than without it, or none; the \
+                     text is valid KORE"
+                )
             }
         }
     }
@@ -1613,6 +1661,86 @@ pub fn classify_axiom(
         return Err(refused());
     }
     Ok(classified)
+}
+
+/// The two sides of a next axiom, `\implies{S}(φ, \next{S}(ψ))`, as the rewrite axiom
+/// `\rewrites{S}(φ, ψ)` classifies them (its left side wrapped as a bare one is, its right
+/// side's `\exists` binders taken as existentials), or `None` for any other axiom.
+///
+/// Such an axiom holds in a model exactly where every element of φ has a successor in ψ
+/// (introduction-to-matching-logic.tex:1965-1970), what φ => ψ states; but it is no rewrite
+/// axiom, so it is no rule of the step and no competitor in a guard (kk:t421-next-control
+/// [ruling] (2); kk:t02-step-successors [ruling.kore] (2)). The load reads it only as a sentence
+/// the rest of the theory entails (`BackendDefinition::check_next_axioms`), and refuses it
+/// otherwise. An axiom carrying `simplification{}()` is a claim, no sentence of the theory
+/// (kk:t217-simp-ens), and is not one.
+pub(crate) fn next_axiom_sides(
+    module: Name,
+    sort_parameters: Vec<Name>,
+    pattern: &kore::Pattern,
+    syntax_attributes: &kore::Attributes,
+) -> Option<Result<ClassifiedAxiom, AxiomError>> {
+    let kore::Pattern::Implies { sort, left, right } = pattern else {
+        return None;
+    };
+    let kore::Pattern::Next { argument, .. } = right.as_ref() else {
+        return None;
+    };
+    if syntax_attributes.has(KoreAttribute::Simplification) {
+        return None;
+    }
+    let sides = kore::Pattern::Rewrites {
+        sort: sort.clone(),
+        left: left.clone(),
+        right: argument.clone(),
+    };
+    Some(
+        RuleAttributes::parse(syntax_attributes).and_then(|attributes| {
+            classify_axiom_of(
+                module,
+                sort_parameters,
+                &sides,
+                syntax_attributes,
+                attributes,
+            )?
+            .ok_or(AxiomError::Unexpected)
+        }),
+    )
+}
+
+/// Whether two classified rewrite axioms have one sort parameter list and the same two sides,
+/// existentials included, under one renaming of their variables ([`collapse_equal_axioms`]'s
+/// comparison of the patterns, without the attributes): every element of the one's left side
+/// has a successor in its right side exactly where the other's has.
+pub(crate) fn same_rewrite_sides(left: &ClassifiedAxiom, right: &ClassifiedAxiom) -> bool {
+    let (
+        ClassifiedAxiom::Rewrite {
+            sort_parameters: left_parameters,
+            lhs: left_lhs,
+            rhs: left_rhs,
+            existentials: left_existentials,
+            ..
+        },
+        ClassifiedAxiom::Rewrite {
+            sort_parameters: right_parameters,
+            lhs: right_lhs,
+            rhs: right_rhs,
+            existentials: right_existentials,
+            ..
+        },
+    ) = (left, right)
+    else {
+        return false;
+    };
+    let mut renaming = VariableRenaming::default();
+    left_parameters == right_parameters
+        && left_existentials.len() == right_existentials.len()
+        && left_existentials
+            .iter()
+            .zip(right_existentials)
+            .all(|(left, right)| renaming.variable(left, right))
+        && renaming.pattern(left_lhs, right_lhs)
+        && renaming.pattern(left_rhs, right_rhs)
 }
 
 /// [`classify_axiom`] past its check of the marks' numbers, with the axiom's parsed

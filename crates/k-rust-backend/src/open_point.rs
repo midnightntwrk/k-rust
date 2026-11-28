@@ -203,6 +203,17 @@ impl OpenPoint {
         parameter: "hookless-token-literal",
     };
 
+    /// kk:t104-kseq-attributes: whether K's sequences are free, and in particular (c), whether
+    /// every element of `SortK{}` is a finite sequence. The written KORE carries (b), kseq's
+    /// injectivity and its distinctness from dotk, through `constructor{}()` under every reading
+    /// of kk:t396-ctor-attribute-alone wherever no sentence equates their terms, and no attribute
+    /// carries (c) ([ruling.kore]). A step that refutes `X = t` by a rigid cycle through a `kseq`
+    /// application (`term::head::RigidCycle::through_k_sequence`) rests on (c), and reads it
+    /// ([`K_SEQUENCE_FREE_SEQUENCES`]).
+    pub const K_SEQUENCE_FREENESS: Self = Self {
+        parameter: "k-sequence-freeness",
+    };
+
     /// kk:t464-total-attribute-alone: what `total{}()` on a symbol without `function{}()`,
     /// `functional{}()` or `constructor{}()` states of its applications. krust takes the weakest
     /// reading, `states-nothing` (`definition::symbol_attributes`), which claims nothing the
@@ -639,6 +650,13 @@ pub(crate) const IS_VALUE: &str = "is-value";
 pub(crate) const ANYWHERE_PRODUCTION_IS_VALUE: ParameterReading = ParameterReading {
     parameter: OpenPoint::ANYWHERE_PRODUCTION_VALUE.parameter,
     reading: IS_VALUE,
+};
+/// kk:t104-kseq-attributes's reading `free-sequences`, the registry's default of
+/// `k-sequence-freeness`: the elements of `SortK{}` are the finite sequences of KItems, so no
+/// sequence holds itself below a `kseq` (its sentence (c)).
+pub(crate) const K_SEQUENCE_FREE_SEQUENCES: ParameterReading = ParameterReading {
+    parameter: OpenPoint::K_SEQUENCE_FREENESS.parameter,
+    reading: "free-sequences",
 };
 /// kk:t464-total-attribute-alone's reading `states-nothing`: `total{}()` without `function{}()`
 /// states nothing of a symbol's applications. It is not the registry's default (`at-least-one`);

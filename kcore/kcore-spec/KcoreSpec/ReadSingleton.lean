@@ -20,9 +20,11 @@ def readSingleton? (k : Kore.Definition) :
     | [] =>
       let names := DeclarationNames.ofText text
       let items := (KoreAML.Theory.ofDefinition text).signature
-      if h : declarationsInScope names items then
-        return ⟨names, items, rfl, rfl, h⟩
-      else throw (⟨none, m.name.ident.name, .unaccounted, "signature premise outside the selected declarations"⟩, [])
+      if h : declarationsInScope names items && declarationsInScope names (declarationLawItems text) then
+        if hh : declarationsHookless text then
+          return ⟨names, items, rfl, rfl, (Bool.and_eq_true_iff.mp h).1, (Bool.and_eq_true_iff.mp h).2, hh⟩
+        else throw (⟨none, m.name.ident.name, .unaccounted, "local hook dispatch"⟩, [])
+      else throw (⟨none, m.name.ident.name, .unaccounted, "premise outside the selected declarations"⟩, [])
   | none => none
 
 /-- A read with a configured executable semantics or a configuration-free declaration theory. -/

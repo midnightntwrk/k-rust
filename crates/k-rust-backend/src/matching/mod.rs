@@ -3527,10 +3527,11 @@ impl<'a> Matcher<'a> {
             // when that root is evaluated, and `variable` itself is no cycle, so the pair is left
             // to the caller. The two sides share variables in `Implies` mode, and in the other
             // modes once a pattern variable bound to a subject variable is substituted into a
-            // map key or set element.
+            // map key or set element. A cycle through `kseq` refutes only where the step reads
+            // `k-sequence-freeness` (`RigidCycle::refutes`); otherwise the pair is left so.
             return match rigid_occurrence(&variable, &term) {
-                Some(cycle) => Err(FailReason::VariableRecursion(cycle)),
-                None => self.defer(Term::variable(variable), term),
+                Some(cycle) if cycle.refutes() => Err(FailReason::VariableRecursion(cycle)),
+                Some(_) | None => self.defer(Term::variable(variable), term),
             };
         }
         // Only a value that mentions `variable` changes under the singleton substitution;

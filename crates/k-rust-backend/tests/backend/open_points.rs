@@ -915,9 +915,7 @@ fn the_blocked_rows_are_exactly_the_known_ones() {
             "float-zero-literal-sign",
             // Ticket krust-bytes-latin1-map.
             "bytes-string-char-map",
-            // Ticket krust-ctor-value-count-load-reading.
-            "k-sequence-freeness",
-            // Ticket krust-hookless-dv-reading.
+            // Ticket krust-hookless-dv-reading: the frontend's #token lowering.
             "hookless-token-beyond-regex",
             // Ticket krust-overload-resolve; the last row's default is rest.
             "overload-covered-arguments",
