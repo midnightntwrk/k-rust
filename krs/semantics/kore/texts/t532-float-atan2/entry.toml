@@ -2,31 +2,26 @@ id = "t532-float-atan2"
 kind = "text"
 family = "float"
 subject = "atan2Float(Float, Float) (FLOAT.atan2, function and not total): what K's text states of its value, and whether it states which argument plays which part. Here atan2Float(0.0, 1.0), atan2Float(1.0, 0.0), atan2Float(1.0, 1.0) and atan2Float(0.0, 0.0)."
-rests_on = ["kk:t140-float-ieee-references", "kk:t522-float-root", "kk:t523-float-max-min"]
+rests_on = ["kk:t140-float-ieee-references", "kk:t247-float-round-integral", "kk:t522-float-root"]
 
 [text]
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1621 (K 7.1.337)", quote = "| atan2Float(Float, Float) [function, hook(FLOAT.atan2)]" }
 kompile = "not-run"
 
 [ruling]
-status = "settled"
-form = "hook-value"
+status = "unsettled"
 hook = ["FLOAT.atan2"]
-statement = "K's text states no value of atan2Float at any argument pair. Its one sentence is \"Compute the arctangent `atan2Float` of two floats.\" and its declaration names two Float arguments with no names; no sentence says which of the two is the numerator of the ratio the arctangent is taken of, or the ordinate of the point whose angle is computed, and which the denominator or abscissa. So atan2Float(0.0, 1.0) is 0 if the first argument is the ordinate and a quarter turn if it is the abscissa, and the text names neither: at atan2Float(0.0, 1.0) and atan2Float(1.0, 0.0) no value is stated. At atan2Float(1.0, 1.0) either order gives the real value of the same angle, pi/4, which is no datum of a binary format and for which no rounding is stated. At atan2Float(0.0, 0.0) the angle is undefined in the arctangent of a ratio and no sentence gives a value. The order of the arguments is recorded as left open by the sentence and gets no reading."
-points = [
-  { at = "atan2Float(0.0, 1.0), atan2Float(1.0, 0.0)", value = "unstated" },
-  { at = "atan2Float(1.0, 1.0)", value = "unstated" },
-  { at = "atan2Float(0.0, 0.0)", value = "unstated" },
-]
 reason = '''
 A bare line number is a line of domains.md.
+What every reading shares:
 (1) The sentence. "Compute the arctangent `atan2Float` of two floats." (1597), beside "Compute the arctangent `atanFloat` of a float." (1596). The declaration carries the hook FLOAT.atan2, function and not total, with two unnamed Float arguments and a Float result (1621): at most one value at each argument pair (user_manual.md:540-544), and no sentence asks for one at every pair. An operation's value is stated by its own sentence (kk:t140-float-ieee-references (7)).
-(2) What the sentence names. "The arctangent of two floats" names a function of two floats whose name says arctangent. It does not say which float is which. The arctangent of a ratio y / x takes the two as numerator and denominator; the angle of a point (x, y) takes them as its two coordinates; each assigns the two arguments different parts, and the declaration (1621), unlike the declarations of substrString and findString (1758, 1768), names neither argument. The sentence of the one-argument arctangent (1596) does not help: it has one argument.
-(3) Which pairs have a value under every assignment. Take the assignment in which the first argument is the ordinate and the second the abscissa, and the one with the two swapped. The function at (a, b) under one equals the function at (b, a) under the other. At (0.0, 1.0) the first gives the angle 0 and the second the angle of the point (0, 1), a quarter turn (pi/2), which is no datum of binary64; the two values differ, so at (0.0, 1.0) and at (1.0, 0.0) no one value is stated. At (1.0, 1.0) both give pi/4, an irrational real, no datum of binary64, and the sentences name no rounding (kk:t140-float-ieee-references (3)), so no value is stated there either. At (0.0, 0.0) the ratio and the point's angle are both undefined in the mathematics the sentence names, and no sentence states a value or its absence. So no argument pair has a stated value, and the entry records the order of the arguments as a silence.
-(4) Why there is no reading. A reading is a sense K's sentences carry. The words "the arctangent of two floats" carry no assignment of the two floats to roles: neither the sentence nor the declaration names the roles, so neither assignment is a sense of any sentence, and recording one as a reading would supply what the text lacks. The point is a silence of the form of kk:t522-float-root (4) and is recorded with no reading.
-(5) The step most open to reversal is (4). If the arctangent of two floats is held to carry the usual order of the two-argument arctangent of mathematics libraries, the first argument the ordinate, then atan2Float(0.0, 1.0) would be a zero (sign stated by no sentence, kk:t523-float-max-min (5)) and the entry would be unsettled between two assignments; no sentence of K's text says the library's convention is the one meant, and the entry rules only what the sentences say. It is the one point of this entry that a reviewer may wish to open as two readings, with a registry row to decide the default.
-(6) Not ruled here: an infinite or NaN operand, the tokens Infinity and -Infinity, and operands of different formats. A KORE text: the entry has no [ruling.kore].
-(7) Coverage. Read: domains.md 1461-1676 (FLOAT whole).'''
+(2) What the sentence names. The sentence names a mathematical function, as its fellows do (kk:t522-float-root (3) reads rootFloat's so): the arctangent of two floats, the angle of the point the two give as its coordinates. The name says the same: an operation's name carries a sense (kk:t247-float-round-integral (3)), and atan2Float, beside atanFloat, says an arctangent of two, no more than the sentence. The angle of a point gives its two coordinates different parts, the ordinate and the abscissa, and neither the sentence nor the name says which float is which: the declaration (1621), unlike those of substrString and findString (1758, 1768), names neither argument, and the sentence of the one-argument arctangent (1596) has one argument.
+(3) The pairs where the two readings agree. Under ordinate-first atan2Float(a, b) is the angle of the point (b, a), under abscissa-first that of the point (a, b): the one at (a, b) is the other at (b, a). At (1.0, 1.0) both give pi/4, an irrational real, the value of no datum of binary64 (a finite datum's value is rational), and the sentences name no rounding (kk:t140-float-ieee-references (3)): no value is stated there under either reading. At (0.0, 0.0) the point is the origin, whose angle the mathematics the sentence names does not define, and no sentence states a value or its absence: a silence under both readings, with no reading of its own.
+What the text does not determine:
+(4) The order of the arguments. The sentence names the angle under each assignment of the two floats to the two coordinates, and under each it gives a value wherever that angle is the value of a datum: these are two senses its words carry, and it does not choose between them. This is no silence of the form of kk:t522-float-root (4), where the sentence names no candidate datum at all. The name does not choose either: its sense, an arctangent of two, holds under both assignments, and an order of the arguments would be a fact of a specification that K's text does not cite for this operation. At (0.0, 1.0) the readings part: ordinate-first gives the angle of the point (1, 0), the real 0, a zero of binary64, the operands' format, whose sign no sentence names (kk:t247-float-round-integral (4)); abscissa-first gives the angle of the point (0, 1), pi/2, irrational, no datum, with no rounding stated. At (1.0, 0.0) they exchange.
+(5) The step most open to reversal is (4)'s claim that the order is a choice between two senses and not a silence. If it were held a silence, no pair here would have a stated value and the entry would be settled with each value unstated; but the sentence names a candidate value at each assignment, which a silence does not.
+(6) Not ruled here: a negative operand, where the arctangent of a ratio and the angle of a point part, a sense of "arctangent of two floats" beyond the order that this entry does not separate; a zero operand of negative sign; an infinite or NaN operand; the tokens Infinity and -Infinity; and operands of different formats. A KORE text: the entry has no [ruling.kore].
+(7) Coverage. Read: domains.md 1461-1676 (FLOAT whole), 1758 and 1768.'''
 
 [[ruling.basis]]
 source = "domains"
@@ -44,3 +39,25 @@ quote = '''                 | atanFloat(Float)             [function, total, hoo
 source = "manual"
 locator = "docs/user_manual.md:540-544 (K 7.1.337)"
 quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1758 (K 7.1.337)"
+quote = "  syntax String ::= substrString ( String , startIndex: Int , endIndex: Int ) [function, total, hook(STRING.substr)]"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1768 (K 7.1.337)"
+quote = "  syntax Int ::= findString ( haystack: String , needle: String , index: Int )   [function, hook(STRING.find)]"
+
+[[reading]]
+name = "ordinate-first"
+statement = "The first float is the ordinate and the second the abscissa: atan2Float(Y, X) is the angle of the point (X, Y). A reading of 1597's \"the arctangent `atan2Float` of two floats\", the two floats taken as coordinates with the ordinate first ((2), (4))."
+answer = "atan2Float(0.0, 1.0) is a zero of binary64, its sign unstated; atan2Float(1.0, 0.0), the angle pi/2, has no stated value; atan2Float(1.0, 1.0) and atan2Float(0.0, 0.0) have no stated value ((3))."
+consequence = "At (0.0, X), X a positive finite float, the value is a zero of X's format, its sign unstated; at (X, 0.0) the angle is pi/2 and no value is stated."
+
+[[reading]]
+name = "abscissa-first"
+statement = "The first float is the abscissa and the second the ordinate: atan2Float(X, Y) is the angle of the point (X, Y). A reading of the same words of 1597, the two floats taken as coordinates with the abscissa first ((2), (4))."
+answer = "atan2Float(1.0, 0.0) is a zero of binary64, its sign unstated; atan2Float(0.0, 1.0), the angle pi/2, has no stated value; atan2Float(1.0, 1.0) and atan2Float(0.0, 0.0) have no stated value ((3))."
+consequence = "At (X, 0.0), X a positive finite float, the value is a zero of X's format, its sign unstated; at (0.0, X) the angle is pi/2 and no value is stated."
