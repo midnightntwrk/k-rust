@@ -285,12 +285,15 @@ reason = "the ruling gives Bytes2Hex each byte in order as two hexadecimal digit
 # Both projections are required: the answer cell, and acceptance. time_ms is 600000: reference K
 # running a kompiled catalogue case under kore.k takes 1.5 to 4.5 minutes, and a run stopped by the
 # clock is never cached and compares nothing. An implementation's run is an outside command, which
-# [budget] baseline_max_work does not bound; only its own time_ms stops it.
+# [budget] baseline_max_work does not bound; only its own time_ms stops it. memory_mb (here and on
+# reference-k-direct) is 16384, the MemoryMax of the reference memory guard's scope
+# (scripts/reference-memory-guard.sh), so `compare --jobs` admits a run only where that fits.
 [[implementation]]
 name = "reference-k-kore-k"
 command = ["bun", "adapters/reference-k-kore-k.mts"]
 given = "inputs"
 time_ms = 600000
+memory_mb = 16384
 identity = { files = ["adapters/reference-k-kore-k.mts", "reference-k.pin", "kore.k", "kore-syntax.k"] }
 answers = "answers/"
 views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
@@ -309,6 +312,7 @@ name = "reference-k-direct"
 command = ["bun", "adapters/reference-k-direct.mts"]
 given = "inputs"
 time_ms = 300000
+memory_mb = 16384
 identity = { files = ["adapters/reference-k-direct.mts", "adapters/finals-answer.mts", "reference-k.pin", "kore-syntax.k"] }
 answers = "answers-l2/"
 views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
@@ -317,7 +321,7 @@ views = [{ projection = "answer", required = true }, { projection = "kore-text",
 # by krust's KORE parser and backend through the binding (KORE_K_BINDING), no kore.k in between, its
 # finals written as kore.k's answer cell (adapters/finals-answer.mts, through
 # KORE_K_KRUST_DEFINITION) and krust's refusals answered by k-rust's refusal-reason table. It runs in
-# krust's default reading mode, the command's one argument (kink's manifest has no key for a mode):
+# krust's default reading mode, the command's first argument (kink's manifest has no key for a mode):
 # gates compare decided answers, so at a decided open point (two priority attributes on one rule,
 # owise beside a priority) the run takes the registry's default or policy and lists the readings it
 # took in the answer's `readings`, which no comparison reads; at an undecided one it stops, and the
@@ -331,11 +335,26 @@ views = [{ projection = "answer", required = true }, { projection = "kore-text",
 # No committed answers: krust answers a case in about a second (measured 2026-11-28). time_ms
 # defaults to [budget] time_ms; krust's own depth and breadth bounds (the adapter's DEPTH and
 # BREADTH) stop a run that keeps stepping. Its pair claim with reference-k-kore-k is the [[check]] l3-agrees-with-l1 below.
+# The memory bound: the command is adapters/krust-direct-capped.sh, which runs the adapter in a user
+# systemd scope of MemoryMax=8G (no swap), so a run of krust that keeps growing is killed alone and
+# reported a failed run, instead of starving the host (2026-11-28: two runs reached 43G and 48G at
+# a looping `\equals` branch); where no scope can be made it fails closed. memory_mb is that bound.
+# The identity names the wrapper, since the bound is part of what the leg runs.
+# DEPTH, the command's second argument, is krust's step bound for the search, 100 here rather than
+# the adapter's default 100000. Measured 2026-11-28 by capped `compare --only krust-direct` runs of
+# the whole corpus (269 rows) at several bounds: with the binding at 56d858ba62, every row's end,
+# refusal end and verdict at depth 10 equal those at depth 100 (at depth 2, ten rows are still
+# exhausted), so the deepest finishing case takes between 3 and 10 steps, and 100 is at least ten
+# times that; with the binding at f817a673c3, depths 2, 3, 10 and 1000 equal 100000 on every row
+# but c94-alias-capture-read. That case answers unsupported within seconds at depth 100, while at
+# depth 1000 and 100000 it keeps stepping under the memory bound until the clock stops it at
+# time_ms: a larger bound buys no answer of this corpus and costs ten minutes of a slot.
 [[implementation]]
 name = "krust-direct"
-command = ["bun", "adapters/krust-direct.mts", "default"]
+command = ["bash", "adapters/krust-direct-capped.sh", "default", "100"]
+memory_mb = 8192
 given = "inputs"
-identity = { files = ["adapters/krust-direct.mts", "adapters/finals-answer.mts", "krust-direct.pin", "kore-syntax.k"], env = ["KORE_K_BINDING"] }
+identity = { files = ["adapters/krust-direct-capped.sh", "adapters/krust-direct.mts", "adapters/finals-answer.mts", "krust-direct.pin", "kore-syntax.k"], env = ["KORE_K_BINDING"] }
 views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
 
 # KCore reports acceptance under its own reading IDs. Run the configured oracle
