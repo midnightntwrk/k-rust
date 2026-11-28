@@ -899,10 +899,9 @@ fn the_blocked_rows_are_exactly_the_known_ones() {
             // decomposition, the overload sort lowering, the instance-normal scan's root test);
             // branch krust-blocked-overload.
             "overload-uncovered-arguments",
-            // Read where a step uses a constructor's at most one value, not yet at the unifier's
-            // X = t and the load's set-variable admission (no count rests on it, ruling a8);
-            // branch
-            // krust-ctor-value-count-recorded.
+            // Read where a step uses a constructor's at most one value, not yet at the collection
+            // hooks that decide by term identity (SET.in, SET.union, MAP.inclusion, ...; no
+            // count rests on it, ruling a8); branch krust-ctor-value-count-recorded.
             "constructor-term-value-count",
             // Recorded nowhere on main, found by the follows audit; the first shares ticket
             // krust-ctor-value-count-load-reading, the last is krust-start-counter-reading
