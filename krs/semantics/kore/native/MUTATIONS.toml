@@ -609,7 +609,7 @@ misunderstanding = "kk:t03-applied-rule-blocks's reading undefined-rhs-does-not-
 
 [[mutation]]
 id = "eq-self-application-is-cycle"
-misunderstanding = "an equation whose right side is exactly the application evaluated is a cycle with no reading (against kk:t13-fn-no-equation (6), widened 2026-11-25: it applies, fixes no value, and the point is t13's). native/controls/c24-self-equation kills it"
+misunderstanding = "an equation whose right side is exactly the application evaluated is a cycle with no reading (against kk:t13-fn-no-equation (6), widened 2026-11-25: it applies, fixes no value, and the point is t13's). native/controls/c840-selfcyc-self-application-final kills it: f(a) = f(a) at the start f(a) with no rewrite axiom, the end {f(a)} under t13's decided default rest, the mutant's unsupported(KK-EQ-CYCLE). c24-self-equation reaches the edit too (the mutant answers KK-EQ-CYCLE there), but kore.k answers the waived KK-EQ-SILENT there, where d's left side meets the residual, and two unsupported ends agree"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule memberValBy(true, _, _, _, _, _) => evNoMember"
