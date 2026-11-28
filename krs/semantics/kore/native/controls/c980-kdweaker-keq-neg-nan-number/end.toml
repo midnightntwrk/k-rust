@@ -1,0 +1,43 @@
+# The end the native kore.k must give the control c980-kdweaker-keq-neg-nan-number (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C980-KDWEAKER-KEQ-NEG-NAN-NUMBER"
+argument = '''
+The text: c951's, with the second operand 1.0 in place of NaN. Sorts K and KItem by the names t405
+[ruling.kore] (2) gives them; F declared with hook{}("FLOAT.Float"), B with hook{}("BOOL.Bool"); kseq
+and dotk, a K sequence; k, a constructor of the text's own making an item of a Float; eqk declared with
+hook{}("KEQUAL.eq") at (K, K) : B and neg with hook{}("FLOAT.neg") at the sorts of --Float
+(domains.md:2325, 1562), each a function and total, with the functional axioms kompile writes for a
+symbol declared total; the one-value axioms of go, every c-term, every kseq-term, dotk and every
+k-term; the apart axiom; the one-way axioms of kseq and k; and the one rewrite axiom
+go => c(eqk(kseq(k(neg(NaN)), dotk), kseq(k(1.0), dotk))), each literal a \dv of F. No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)). In K: (--Float NaN) ==K 1.0.
+The operands. 1.0 is 1 in binary64 (kk:t90-float-literal-forms (2): a literal with no suffix is of
+binary64, and its value is exact), a number. neg(NaN) is a NaN of binary64 by
+kk:t143-float-special-operands's point neg-nan, decided neg-nan (registry parameter float-neg-nan):
+"--Float NaN is a NaN of binary64 ... which NaN datum is not said". Which NaN it is, its sign and
+whether it is the literal NaN's element, is the refinement nan-sign-after-negation, decided rest; it
+does not bear here, since every NaN datum is a NaN.
+They are two elements. isNaN checks whether a Float value is Not-a-Number (domains.md:1541, 1544;
+kk:t141-float-thin-formats (4)), and it is a function, declared total: one value at each element. At
+neg(NaN), a NaN, it is true; at 1.0, a number, false. One element would give isNaN two values, so the
+datum of neg(NaN), whichever NaN it is, is not the datum of 1.0. (t144 (2) says the same of the order:
+a NaN is no number.)
+eqk. ==K is the equality between two terms, true where they are equal and false where they are not
+(domains.md:2312-2313), declared function and total (2325). The two sequences are equal only where
+their items are, and the items only where their Floats are (the one-way axioms of kseq and k); the
+Floats are two elements, so the sequences are two elements and eqk is false there, under every choice
+nan-sign-after-negation's rest leaves. So the end is {c(false)}.
+What this control tells. It is the input a8 named (2026-11-29): the text settles the value of ==K
+over an unnamed value through which data that value can be. kore.k does not read that: its matcher
+leaves neg(NaN) against the \dv 1.0 undecided, and rule t296-keq-unnamed writes the unnamed application
+c(eqk(kseq(k(neg(NaN)), dotk), kseq(k(1.0p53x11), dotk))), true as a denotation and weaker than the
+text's end. That answer is an expectation waiver in FLOW.toml under the ticket KK-UNNAMED-DATA
+(TICKETS.toml), never the decided end. Under the probe mutant sign-kept
+(t143-nan-sign-after-negation-sign-kept-taken) neg(NaN) is the literal NaN's element, still a NaN, so
+the text's end is unchanged there.
+'''
+
+[[end]]
+finals = ['Lblc{}(\dv{SortB{}}("false"))']
