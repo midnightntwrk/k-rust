@@ -14,7 +14,8 @@
 #   its digits writing 7 in base ten (t466 (2), (9)). Whether it writes leading zeros is no point of
 #   t466: no sentence reads either way (t466 (9)), and the numeral with leading zeros ("07") is a probe,
 #   no reading (t466 (10)). With no point inside the value, kore.k has nothing of its own to decide
-#   there and answers the host's Int2String (kore.k section 11, STRSLICE; HOOK-PLAN rule 2), which
+#   there and answers the host's Int2String, as at every argument where K's text states the value and
+#   no entry names a point (kore.k section 11, STRSLICE; HOOK-PLAN rule 2, 6.2 (a)), which
 #   writes "7" (krust krun of this control, KDSTR6). So go steps to c("7"), a c-term no rule rewrites,
 #   and the end is that one final (kk:t06-final-configuration).
 #   What this control tells. A numeral with a leading 0 (the probe) gives {c("07")}, a string apart

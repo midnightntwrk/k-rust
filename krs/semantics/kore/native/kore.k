@@ -6461,7 +6461,8 @@ module KORE-NATIVE
   //     rule t173-string2base-sign-signed), so the host never reads a sign.
   //   - Int2String(I) is the host's Int2String at every integer: it is total (1835), and t466 names
   //     no point inside it, (9) the leading zeros included (no sentence reads either way; the padded
-  //     numeral is a probe), so kore.k has nothing of its own to decide there (HOOK-PLAN rule 2).
+  //     numeral is a probe), so kore.k has nothing of its own to decide there: the host's hook at
+  //     arguments where K's text states the value (HOOK-PLAN rule 2, 6.2 (a)).
   //   - Base2String(I, N) outside 2 to 36 no value, t466 (6), the same radix sentence (rule
   //     t466-base2string-radix-no-value); at I < 0 the sign - before the numeral of -I, t466 (7) on the
   //     reach premise (rule t466-base2string-negative-signed), so the host is asked only at I >= 0 and
