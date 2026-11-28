@@ -911,6 +911,7 @@ fn a_final_search_reads_a_stated_disjointness_beside_an_unstated_equation() {
 /// (krs/semantics/kore/native/controls/c94-alias-capture-read), whose rule reads an alias with
 /// a binder of its argument's name: `cap(Y)` is `∃Y'. Y`, which is `Y`, so `c => cap(Y)` steps
 /// `c` to every element of `SortT`.
+#[cfg(feature = "z3")]
 const ALIAS_CAPTURE_READ: &str = r"[]
 module C94-ALIAS-CAPTURE-READ
   sort SortS{} []

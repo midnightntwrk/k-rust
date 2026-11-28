@@ -1,0 +1,17 @@
+[]
+module C840-SELFCYC-SELF-APPLICATION-FINAL
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblf{}(SortS{}) : SortS{} [function{}()]
+  // each constant denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  // no two constants denote one element
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  // e: f(a) = f(a), with no priority mark (50)
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lbla{}()), \top{R} ())), \equals{SortS{}, R} (Lblf{}(X0:SortS{}), \and{SortS{}} (Lblf{}(X0:SortS{}), \top{SortS{}} ()))) []
+  // e': f(X0) = b for every X0, with owise{}()
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Y:SortS{}), \top{R} ())), \equals{SortS{}, R} (Lblf{}(X0:SortS{}), \and{SortS{}} (Lblb{}(), \top{SortS{}} ()))) [owise{}()]
+  // no rewrite axiom: the start f(a) is final wherever it denotes, and no left side meets it
+endmodule []

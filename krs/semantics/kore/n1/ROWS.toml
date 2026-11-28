@@ -8,11 +8,15 @@
 #   name        (grammar rows) the construct's spelling in kore-syntax.md: the keyword of a form that
 #               has one (\iff, claim, \t, //), else its nonterminal (<element-variable>,
 #               <attributes>), and "sort constructor" for a sort constructor applied to parameters
-#               (kore-syntax.md:142). An entry rules the row by naming it in [rules].grammar
-#               (../SCHEMA.md, "What an entry rules");
-#   entries     hand ties of the ruled kind, by entry id, written before [rules] existed: the
-#               validity rows, the comments, the raw character, \mu, \nu, the assoc forms and claim.
-#               They count as [rules] claims do; moving them into the entries is pending.
+#               (kore-syntax.md:142). An entry rules the row by naming it in [rules].grammar;
+#               (validity rows) kore-syntax.md's own label of the condition: "definition" or
+#               "pattern" (the list it is in, kore-syntax.md:303-318 or :325-331), a space, and its
+#               list number with its letter where it has one ('definition 1a', 'pattern 4'). Where
+#               N1 split one condition kore-syntax.md does not letter (definition condition 3), the
+#               part's word follows after a space ('definition 3 unique', 'definition 3
+#               categories'). An entry rules the row by naming it in [rules].validity. Each name is
+#               unique within its group (../SCHEMA.md, "What an entry rules"). An entry's [rules]
+#               is the only ruled tie: no row lists entries;
 # and what ties an entry to the row as exercised (its own text holds the construct; this moves no
 # coverage):
 #   tags        the binding's JSON tags (kore::json) whose occurrence in an entry's sentences ties it;
@@ -21,8 +25,9 @@
 #   structure   "definition", "module" or "attributes": a hand-written KORE text has the first two;
 #               "attributes" ties an entry any of whose sentences carries an attribute;
 #   conditions  the binding's validity condition names (validity()'s `condition`) of this row.
-# A validity row's `state` is "ruled refusal": its entries rule that a text failing it is refused;
-# so is the state of a grammar row that carries `conditions` (g-string-literal-raw-character).
+# A validity row's `state` is "ruled refusal": the entries that rule it rule that a text failing it
+# is refused; so is the state of a grammar row that carries `conditions`
+# (g-string-literal-raw-character). A row's `state` applies only while some entry rules it.
 # Every other row's state is computed by n1.ts (README.md, "State").
 
 # Pattern forms, kore-syntax.md:161-213.
@@ -151,7 +156,6 @@ construct = "mu"
 name = '\mu'
 locator = "kore-syntax.md:199"
 tags = ["Mu"]
-entries = ["t690-mu-nu-meaning"]
 
 [[row]]
 id = "g-pattern-nu"
@@ -161,7 +165,6 @@ construct = "nu"
 name = '\nu'
 locator = "kore-syntax.md:200"
 tags = ["Nu"]
-entries = ["t690-mu-nu-meaning"]
 
 [[row]]
 id = "g-pattern-ceil"
@@ -234,7 +237,6 @@ construct = "left-assoc"
 name = '\left-assoc'
 locator = "kore-syntax.md:212, 216-219"
 tags = ["LeftAssoc"]
-entries = ["t691-assoc-chain"]
 
 [[row]]
 id = "g-pattern-right-assoc"
@@ -244,7 +246,6 @@ construct = "right-assoc"
 name = '\right-assoc'
 locator = "kore-syntax.md:213, 216-219"
 tags = ["RightAssoc"]
-entries = ["t691-assoc-chain"]
 
 # Sorts, kore-syntax.md:140-157.
 [[row]]
@@ -337,7 +338,6 @@ construct = "claim"
 name = 'claim'
 locator = "kore-syntax.md:253, 276-277"
 kinds = ["Claim"]
-entries = ["t692-claim-sentence"]
 
 # Attributes, definition and modules, kore-syntax.md:221-237, 284-297.
 [[row]]
@@ -441,7 +441,7 @@ construct = "escape \\Uhhhhhhhh"
 name = '\Uhhhhhhhh'
 locator = "kore-syntax.md:74-75, 33-34"
 
-# Comments, kore-syntax.md:7-15. Hand ties: t106's text holds both forms (its lines 2 and 7-9).
+# Comments, kore-syntax.md:7-15. t106 rules both; its text holds both forms (its lines 2 and 7-9).
 [[row]]
 id = "g-comment-line"
 group = "grammar"
@@ -449,7 +449,6 @@ family = "lexical"
 construct = "line comment"
 name = '//'
 locator = "kore-syntax.md:11"
-entries = ["t106-kore-comments"]
 
 [[row]]
 id = "g-comment-block"
@@ -458,12 +457,11 @@ family = "lexical"
 construct = "block comment (non-nested)"
 name = '/*'
 locator = "kore-syntax.md:12"
-entries = ["t106-kore-comments"]
 
 # A string literal's characters, kore-syntax.md:17-29: a character outside printable ASCII is written
 # only as an escape. The binding's validity() names its failure RawCharacterInLiteral, a condition of
 # the grammar, not of the Validity section: its entry ranks first, before every validity entry, and
-# the text it refuses would have a definite theory (t492 (2), (5)). Hand tie: t492's text.
+# the text it refuses would have a definite theory (t492 (2), (5)). t492 rules it.
 [[row]]
 id = "g-string-literal-raw-character"
 group = "grammar"
@@ -472,20 +470,19 @@ construct = "a string literal holds no character outside printable ASCII written
 name = '<char>'
 locator = "kore-syntax.md:17-29"
 conditions = ["RawCharacterInLiteral"]
-entries = ["t492-raw-non-ascii-literal"]
 state = "ruled refusal"
 
 # Validity, kore-syntax.md:299-331: 13 definition conditions (condition 3 as two: one name per
-# declaration, and no name shared between categories) and 6 pattern conditions. The hand ties are
-# native/README.md:235-250's map.
+# declaration, and no name shared between categories) and 6 pattern conditions. The entries that
+# rule them name them in [rules].validity (native/README.md:235-250's map).
 [[row]]
 id = "v-definition-1a"
 group = "validity"
 family = "definition"
 construct = "a sort variable used in a sentence appears in its sort variable list"
+name = 'definition 1a'
 locator = "kore-syntax.md:303-304"
 conditions = ["UnlistedSortVariable"]
-entries = ["t418-variable-binding"]
 state = "ruled refusal"
 
 [[row]]
@@ -493,9 +490,9 @@ id = "v-definition-1b"
 group = "validity"
 family = "definition"
 construct = "a sentence's sort variable list has no duplicate"
+name = 'definition 1b'
 locator = "kore-syntax.md:303, 305"
 conditions = ["RepeatedSortVariable"]
-entries = ["t414-duplicate-declaration"]
 state = "ruled refusal"
 
 [[row]]
@@ -503,9 +500,9 @@ id = "v-definition-2a"
 group = "validity"
 family = "definition"
 construct = "a symbol's or alias's sort parameters are distinct sort variables"
+name = 'definition 2a'
 locator = "kore-syntax.md:306-307"
 conditions = ["DeclarationParameters"]
-entries = ["t414-duplicate-declaration"]
 state = "ruled refusal"
 
 [[row]]
@@ -513,9 +510,9 @@ id = "v-definition-2b"
 group = "validity"
 family = "definition"
 construct = "a symbol's or alias's argument and result sorts are declared in scope"
+name = 'definition 2b'
 locator = "kore-syntax.md:306, 308, 320"
 conditions = ["DeclarationSortNotInScope"]
-entries = ["t416-undeclared-in-scope"]
 state = "ruled refusal"
 
 [[row]]
@@ -523,9 +520,9 @@ id = "v-definition-3-unique"
 group = "validity"
 family = "definition"
 construct = "no sort, symbol or alias is declared more than once"
+name = 'definition 3 unique'
 locator = "kore-syntax.md:309"
 conditions = ["DifferingDuplicate", "IdenticalDuplicate"]
-entries = ["t414-duplicate-declaration"]
 state = "ruled refusal"
 
 [[row]]
@@ -533,9 +530,9 @@ id = "v-definition-3-categories"
 group = "validity"
 family = "definition"
 construct = "no name is shared between categories"
+name = 'definition 3 categories'
 locator = "kore-syntax.md:309"
 conditions = ["NameSharedAcrossCategories", "NameSharedBySymbolAndAlias"]
-entries = ["t414-duplicate-declaration"]
 state = "ruled refusal"
 
 [[row]]
@@ -543,9 +540,9 @@ id = "v-definition-4a"
 group = "validity"
 family = "definition"
 construct = "an alias's left-hand variables are distinct"
+name = 'definition 4a'
 locator = "kore-syntax.md:310-311"
 conditions = ["AliasLeftVariables"]
-entries = ["t419-alias-sentence"]
 state = "ruled refusal"
 
 [[row]]
@@ -553,9 +550,9 @@ id = "v-definition-4b"
 group = "validity"
 family = "definition"
 construct = "an alias's left-hand variables agree in number and sort with its declaration"
+name = 'definition 4b'
 locator = "kore-syntax.md:310, 312"
 conditions = ["AliasLeftSignature"]
-entries = ["t419-alias-sentence"]
 state = "ruled refusal"
 
 [[row]]
@@ -563,9 +560,9 @@ id = "v-definition-4c"
 group = "validity"
 family = "definition"
 construct = "an alias's pattern is valid and of its declared result sort"
+name = 'definition 4c'
 locator = "kore-syntax.md:310, 313"
 conditions = ["AliasResultSort"]
-entries = ["t419-alias-sentence"]
 state = "ruled refusal"
 
 [[row]]
@@ -573,9 +570,9 @@ id = "v-definition-4d"
 group = "validity"
 family = "definition"
 construct = "an alias's pattern has no free variable but the declared ones"
+name = 'definition 4d'
 locator = "kore-syntax.md:310, 314"
 conditions = ["AliasFreeVariable"]
-entries = ["t419-alias-sentence"]
 state = "ruled refusal"
 
 [[row]]
@@ -583,9 +580,9 @@ id = "v-definition-5"
 group = "validity"
 family = "definition"
 construct = "module names are unique"
+name = 'definition 5'
 locator = "kore-syntax.md:315"
 conditions = ["DuplicateModule"]
-entries = ["t414-duplicate-declaration"]
 state = "ruled refusal"
 
 [[row]]
@@ -593,9 +590,9 @@ id = "v-definition-6a"
 group = "validity"
 family = "definition"
 construct = "an imported module appears earlier in the definition"
+name = 'definition 6a'
 locator = "kore-syntax.md:316-317"
 conditions = ["ImportUndefined", "ImportNotEarlier"]
-entries = ["t415-import-order"]
 state = "ruled refusal"
 
 [[row]]
@@ -603,9 +600,9 @@ id = "v-definition-6b"
 group = "validity"
 family = "definition"
 construct = "an import precedes every non-import sentence of its module"
+name = 'definition 6b'
 locator = "kore-syntax.md:316, 318"
 conditions = ["ImportAfterDeclaration"]
-entries = ["t415-import-order"]
 state = "ruled refusal"
 
 [[row]]
@@ -613,9 +610,9 @@ id = "v-pattern-1a"
 group = "validity"
 family = "pattern"
 construct = "an application's number of sort parameters agrees with the declaration"
+name = 'pattern 1a'
 locator = "kore-syntax.md:325-326"
 conditions = ["SortArgumentCount"]
-entries = ["t412-ill-sorted-application"]
 state = "ruled refusal"
 
 [[row]]
@@ -623,9 +620,9 @@ id = "v-pattern-1b"
 group = "validity"
 family = "pattern"
 construct = "an application's arguments agree in number and sort with the declaration"
+name = 'pattern 1b'
 locator = "kore-syntax.md:325, 327"
 conditions = ["ArgumentCount", "ArgumentSort"]
-entries = ["t412-ill-sorted-application"]
 state = "ruled refusal"
 
 [[row]]
@@ -633,9 +630,9 @@ id = "v-pattern-2"
 group = "validity"
 family = "pattern"
 construct = "an occurrence of a sort has its declaration's number of parameters"
+name = 'pattern 2'
 locator = "kore-syntax.md:328"
 conditions = ["SortArity"]
-entries = ["t412-ill-sorted-application"]
 state = "ruled refusal"
 
 [[row]]
@@ -643,9 +640,9 @@ id = "v-pattern-3"
 group = "validity"
 family = "pattern"
 construct = "every sort, symbol and alias is declared before it is used"
+name = 'pattern 3'
 locator = "kore-syntax.md:329"
 conditions = ["UndeclaredSort", "UndeclaredHead"]
-entries = ["t417-undeclared-use"]
 state = "ruled refusal"
 
 [[row]]
@@ -653,9 +650,9 @@ id = "v-pattern-4"
 group = "validity"
 family = "pattern"
 construct = "a matching-logic pattern's arguments have its argument sort"
+name = 'pattern 4'
 locator = "kore-syntax.md:330"
 conditions = ["OperandSort"]
-entries = ["t412-ill-sorted-application"]
 state = "ruled refusal"
 
 [[row]]
@@ -663,9 +660,9 @@ id = "v-pattern-5"
 group = "validity"
 family = "pattern"
 construct = "a binder's variable agrees in sort with its free occurrences in the body"
+name = 'pattern 5'
 locator = "kore-syntax.md:331"
 conditions = ["BinderSort"]
-entries = ["t418-variable-binding"]
 state = "ruled refusal"
 
 # The attribute names of user_manual.md's Attribute Index (:3031-3100) and Internal Attribute Index

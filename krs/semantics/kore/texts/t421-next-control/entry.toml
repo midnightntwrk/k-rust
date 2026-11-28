@@ -81,3 +81,6 @@ finals = ["Lblb{}()"]
 [[note]]
 implementation = "krust"
 text = "k-rust's KORE parser and validity check (through the prebuilt napi binding's KoreDefinition.parse and validity(), 2026-11-24) read the text, one module of 8 sentences, and find it valid (validity() is null); start.kore and the end's one pattern parse as patterns (parseKore). Evidence only: the validity is argued in the reason, (0)."
+
+[rules]
+grammar = ['\next']

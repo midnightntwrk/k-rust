@@ -1,0 +1,102 @@
+id = "t732-string-count-replace-ordinary"
+kind = "text"
+family = "strings"
+subject = '''countAllOccurrences and replaceAll at a non-empty needle none of whose occurrences in the haystack overlap another, and replaceFirst at every non-empty needle and at the empty needle on a non-empty haystack: here countAllOccurrences("abcabc", "bc"), replaceAll("abcabc", "bc", "XY"), replaceFirst("abcabc", "bc", "XY"), replaceFirst("aaa", "aa", "b"), a needle that does not occur, the empty haystack, and replaceFirst("ab", "", "x"). Overlapping occurrences of the needle are kk:t733-string-count-overlap's point, and the empty needle of countAllOccurrences and replaceAll is kk:t176-count-empty-needle's.'''
+rests_on = ["kk:t185-find-empty-needle", "kk:t172-find-out-of-range", "kk:t534-replace-ordinary", "kk:t730-string-concat"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1855 (K 7.1.337)", quote = '''  syntax Int ::= "countAllOccurrences" "(" haystack: String "," needle: String ")"            [function, total, hook(STRING.countAllOccurrences)]''' }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["STRING.countAllOccurrences", "STRING.replaceAll", "STRING.replaceFirst"]
+statement = '''For a haystack S, a non-empty needle T none of whose occurrences in S overlap another, and a replacement R: countAllOccurrences(S, T) is the number of indices at which T occurs in S, and replaceAll(S, T, R) is S with every occurrence of T replaced by R in place; where T does not occur in S, the count is 0 and replaceAll gives S. For every non-empty needle T, overlapping occurrences included, replaceFirst(S, T, R) is S with its first occurrence of T, the one at the least index, replaced by R in place, and S itself where T does not occur in S. At the empty needle on a non-empty haystack, replaceFirst(S, "", R) is R +String S. On the empty haystack, at a non-empty needle, the count is 0 and both replacements give "".'''
+points = [
+  { at = 'countAllOccurrences("abcabc", "bc"), countAllOccurrences("aaa", "a"), countAllOccurrences("abc", "x"), countAllOccurrences("ab", "abc")', value = "2, 3, 0, 0" },
+  { at = 'replaceAll("abcabc", "bc", "XY"), replaceAll("aaa", "a", ""), replaceAll("abc", "x", "y")', value = '"aXYaXY", "", "abc"' },
+  { at = 'replaceFirst("abcabc", "bc", "XY"), replaceFirst("aaa", "aa", "b"), replaceFirst("abc", "x", "y")', value = '"aXYabc", "ba", "abc"' },
+  { at = 'replaceFirst("ab", "", "x")', value = '"xab"' },
+  { at = 'countAllOccurrences("", "a"), replaceAll("", "a", "b"), replaceFirst("", "a", "b")', value = '0, "", ""' },
+]
+reason = '''
+A bare line number is a line of domains.md.
+(1) What is stated. "The `replaceAll`, `replace`, and `replaceFirst` methods are identical, except `replaceFirst` replaces exactly one ocurrence of the string, the first occurrence. `replace` replaces the first `times` occurrences. And `replaceAll` replaces every occurrence" (1843-1846), and countAllOccurrences counts "the number of times a string occurs within another string" (1848-1849). countAllOccurrences, replaceAll and replaceFirst are declared total, hooked STRING.countAllOccurrences, STRING.replaceAll and STRING.replaceFirst (1852, 1854, 1855), so each has a value at every argument (user_manual.md:546-548). The module's own equations follow (1877-1879): countAllOccurrences at 1896-1899, replaceFirst at 1901-1905, replaceAll at 1917, each a plain rule with no simplification mark. The prose and the equations are two sentences of K's text on each operation; this entry is of the arguments at which they give one value, and states it.
+(2) Occurrence and search. T occurs in S at i exactly when S is u T v with u of length i (kk:t185-find-empty-needle (2)). A non-empty T occurs only at indices i with i + |T| <= n, n the length of S, so nowhere in the empty string. Two occurrences overlap where they share a character of S; at the arguments of countAllOccurrences and replaceAll here none does, so the occurrences are at i1 < ... < im with i(j+1) >= ij + |T| (kk:t534-replace-ordinary (3)). findString(S, T, 0) is the least index at which T occurs in S, or -1 where it occurs at none (1763-1765; kk:t185-find-empty-needle (3), kk:t172-find-out-of-range (2), as kk:t534-replace-ordinary (4) reads them), the search starting at 0 and the sentence returning -1 only where the substring is not found: findString("", T, 0) = -1 at a non-empty T.
+(3) The empty ranges the equations take. The equations apply substrString at (0, f) and at (f + |T|, n), f an index at which T occurs. A non-empty range holds the characters [startIndex..endIndex) (1751-1755). At a non-empty T each pair is valid or an empty range at the start or at the end of a non-empty string, never inside it, and at those edges substrString is the empty string by K's sentences alone, as kk:t534-replace-ordinary (4) derives through replaceFirst(S, S, "c") = "c". At the empty needle on a non-empty S, f = 0, and the pairs are (0, 0), an edge, and (0, n), valid, the whole of S. +String concatenates (kk:t730-string-concat).
+(4) countAllOccurrences. The prose's count is m, the number of indices at which T occurs (2); where occurrences do not overlap, no question of counting overlapping ones arises (kk:t185-find-empty-needle (5) records that the prose does not say whether they are counted). The equations give m too, by induction on m. Where T does not occur, findString(S, T, 0) = -1 and 1896-1897 state 0. Where it first occurs at f = i1, 1898-1899 state 1 + countAllOccurrences(substrString(S, i1 + |T|, n), T); the tail is the part of S after that occurrence ((3)), and since no other occurrence overlaps it, the occurrences of T in the tail are exactly those at i2, ..., im, shifted, a suffix holding no occurrence S does not: the count of the tail is m - 1. So countAllOccurrences("abcabc", "bc") = 2 (occurrences at 1 and 4), countAllOccurrences("aaa", "a") = 3, and countAllOccurrences("abc", "x") = 0. "abc" is longer than "ab" and occurs in it nowhere: 0. On the empty haystack a non-empty T occurs nowhere ((2)), the prose counts 0, and 1896 states 0.
+(5) replaceAll. "`replaceAll` replaces every occurrence" (1846): S with each of i1, ..., im replaced by R in place. 1917 states replaceAll(S, T, R) = replace(S, T, R, countAllOccurrences(S, T)), which is replace(S, T, R, m) by (4), and kk:t534-replace-ordinary rules replace at a non-empty needle with no overlapping occurrences and a count of at least 0: the first m occurrences replaced, that is all of them. So prose and equation agree: replaceAll("abcabc", "bc", "XY") = "aXYaXY", replaceAll("aaa", "a", "") = "", the three occurrences each replaced by the empty string, and replaceAll("abc", "x", "y") = "abc", replace at count 0 being S (kk:t534-replace-ordinary). On the empty haystack the count is 0 and replace("", "a", "b", 0) is "" (1915-1916): "".
+(6) replaceFirst where T occurs. The prose replaces exactly one occurrence, the first (1843-1845): the one at the least index f = findString(S, T, 0). S being u T v with u of length f, the replacement in place gives u R v. 1901-1903, whose requires holds, state substrString(S, 0, f) +String R +String substrString(S, f + |T|, n): u, R, then v ((3)). The two agree at every non-empty T, overlapping occurrences included, since only the first is replaced and nothing is said of the others: replaceFirst("abcabc", "bc", "XY") = "aXYabc", and replaceFirst("aaa", "aa", "b") = "ba", the occurrence at 0 replaced and the "a" after it kept.
+(7) replaceFirst where T does not occur. 1904-1905 state Source where findString(Source, ToReplace, 0) < 0: replaceFirst("abc", "x", "y") = "abc", and on the empty haystack replaceFirst("", "a", "b") = "". That value is given by the library rule 1904-1905, cited as builtin-module. The prose agrees: replaceFirst is identical to replace but for replacing one occurrence, the first (1843-1845), so it is replace at times 1, and where S holds fewer occurrences than the count, replace replaces all of them, here none (kk:t534-replace-ordinary (3), replace("abc", "x", "y", 1) = "abc"). Read so, "exactly one" names how many occurrences are replaced where there are some; no sentence gives a value other than S there, and replaceFirst is total.
+(8) replaceFirst at the empty needle on a non-empty haystack. The empty string occurs in S at 0, the least index, so findString(S, "", 0) = 0 (kk:t185-find-empty-needle (3)). Replacing the occurrence at 0, S being u v with u empty, gives R v, which is R +String S. 1901-1903 state substrString(S, 0, 0) +String R +String substrString(S, 0, n), that is "", R, then S ((3)). They agree: replaceFirst("ab", "", "x") = "xab". Only one occurrence is replaced, so the conflict of prose and equation at the empty needle, where a search resumes at the occurrence just replaced (kk:t176-count-empty-needle, kk:t186-replace-empty-needle (4)), does not reach replaceFirst.
+(9) What is not ruled. countAllOccurrences and replaceAll at a needle whose occurrences overlap, as ("aaa", "aa"), are kk:t733-string-count-overlap's point. The empty needle of countAllOccurrences and replaceAll is kk:t176-count-empty-needle's. replaceFirst("", "", R), the empty needle on the empty haystack, is not ruled here: K's sentences on it are read at kk:t186-replace-empty-needle (7) and kk:t245-rfind-direction (5), and its equation applies substrString("", 0, 0), an empty range of the empty string. Read: domains.md 1719-1770 and 1840-1917.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1842-1846 (K 7.1.337)"
+quote = '''You can replace one, some, or all occurrences of a string within another
+string in O(N*M) time. The `replaceAll`, `replace`, and `replaceFirst` methods
+are identical, except `replaceFirst` replaces exactly one ocurrence of the
+string, the first occurrence. `replace` replaces the first `times` occurrences.
+And `replaceAll` replaces every occurrence.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1848-1849 (K 7.1.337)"
+quote = "You can also count the number of times a string occurs within another string using `countAllOccurrences`."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1852 (K 7.1.337)"
+quote = '''  syntax String ::= "replaceAll" "(" haystack: String "," needle: String "," replacement: String ")"      [function, total, hook(STRING.replaceAll)]'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1854-1855 (K 7.1.337)"
+quote = '''  syntax String ::= "replaceFirst" "(" haystack: String "," needle: String "," replacement: String ")"    [function, total, hook(STRING.replaceFirst)]
+  syntax Int ::= "countAllOccurrences" "(" haystack: String "," needle: String ")"            [function, total, hook(STRING.countAllOccurrences)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1877-1879 (K 7.1.337)"
+quote = "What follows is a few String hooks which are deprecated and only are supported on certain outdated backends of K, as well as an implementation of several of the above operations in K."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1896-1899 (K 7.1.337)"
+quote = '''  rule countAllOccurrences(Source:String, ToCount:String) => 0
+            requires findString(Source, ToCount, 0) <Int 0
+  rule countAllOccurrences(Source:String, ToCount:String) => 1 +Int countAllOccurrences(substrString(Source, findString(Source, ToCount, 0) +Int lengthString(ToCount), lengthString(Source)), ToCount)
+            requires findString(Source, ToCount, 0) >=Int 0'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1901-1905 (K 7.1.337)"
+quote = '''  rule replaceFirst(Source:String, ToReplace:String, Replacement:String) => substrString(Source, 0, findString(Source, ToReplace, 0))
+                +String Replacement +String substrString(Source, findString(Source, ToReplace, 0) +Int lengthString(ToReplace), lengthString(Source))
+                requires findString(Source, ToReplace, 0) >=Int 0
+  rule replaceFirst(Source:String, ToReplace:String, _:String) => Source
+        requires findString(Source, ToReplace, 0) <Int 0'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1915-1917 (K 7.1.337)"
+quote = '''  rule replace(Source:String, _, _, Count) => Source
+        requires Count >=Int 0 [owise]
+  rule replaceAll(Source:String, ToReplace:String, Replacement:String) => replace(Source, ToReplace, Replacement, countAllOccurrences(Source, ToReplace))'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1763-1765 (K 7.1.337)"
+quote = "You can find the first (respectively, last) occurrence of a substring, starting at a certain `index`, in another string in O(N*M) time. Returns `-1` if the substring is not found."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1751-1755 (K 7.1.337)"
+quote = "1. the range generated includes the character at `startIndex` but excludes the character at `endIndex`, i.e., the range is `[startIndex..endIndex)`. 2. this function is only defined on valid indices (i.e., it is defined when `startIndex < endIndex` and `endIndex` is less than or equal to the string length)."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-548 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments."

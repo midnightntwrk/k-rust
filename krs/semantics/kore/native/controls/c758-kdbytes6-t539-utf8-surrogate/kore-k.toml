@@ -1,0 +1,26 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c758-kdbytes6-t539-utf8-surrogate.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: as c751-kdbytes5-t541-decode-ill-formed's, with the one rewrite axiom
+#   go => c(slen(dec("UTF-8", i2b(3, 15573120, BE)))). The run starts at go.
+#   The values. i2b(3, 15573120, BE) is the bytes ED A0 80 (kk:t180-int2bytes-length (2)), three whole
+#   UTF-8 code units. ED can start only Table 3-7's row ED 80..9F 80..BF, and A0 is not in 80..9F
+#   (kk:t539-bytes-encode-decode-wellformed external_quote[9]), so the sequence is ill-formed; by Table
+#   3-6's bits it would map to U+D800, and "any UTF-8 byte sequence that would otherwise map to code points
+#   U+D800..U+DFFF is ill-formed" (t539 external_quote[24]). That is kk:t541-decodebytes-ill-formed's
+#   point, decided no-value (rule t541-decodebytes-ill-formed-no-value): dec has no value, and neither
+#   has the right side. So go has no successor and the end is {} (kk:t06-final-configuration).
+#   What this control tells. Table 3-7's row ED, not Table 3-6's bit distribution alone, decides the
+#   domain at the surrogate code points (t539-utf8-surrogates-taken hands ED A0 80 to the host's
+#   decodeBytes, which has no value there: the run ends in \bottom with no answer).
+
+[inputs]
+DEF = { "$file" = "c758-kdbytes6-t539-utf8-surrogate.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C758-KDBYTES6-T539-UTF8-SURROGATE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]

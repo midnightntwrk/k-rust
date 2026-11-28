@@ -2967,7 +2967,7 @@ mod tests {
     fn report_bytes_are_stable_for_a_fixed_value() {
         let text = fixed_report().to_canonical_json();
         let expected = concat!(
-            r#"{"schema":"krust-fuzz-report","version":16,"identity":{"engine-version":10,"#,
+            r#"{"schema":"krust-fuzz-report","version":18,"identity":{"engine-version":10,"#,
             r#""k-rust-revision":"b322de1ab","fuzz-revision":"0.8.0+src.0","#,
             r#""definitions":[{"role":"baseline","#,
             r#""main-module":"IMP","syntax-module":"IMP-SYNTAX","#,
@@ -3013,7 +3013,9 @@ mod tests {
             r#""diverging":{"cases":2,"baseline-work":161},"coverage-last-grew":7},"#,
             r#""normal-end":{"baseline":"every-k"},"#,
             r#""load-records":[{"kind":"contradicted-claim","#,
-            r#""detail":"total"}],"sort-overrides":[{"hole":"X","sort":"Id","#,
+            r#""detail":"total"}],"#,
+            r#""readings":[{"parameter":"hookless-token-literal","reading":"distinct-elements"}],"#,
+            r#""sort-overrides":[{"hole":"X","sort":"Id","#,
             r#""refusal":"Token"}],"warnings":["statically-unreachable"],"#,
             r#""engine-defects":[{"case":7,"description":"confirmation disagreed"}]}"#,
         );

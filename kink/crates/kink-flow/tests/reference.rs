@@ -218,6 +218,7 @@ fn every_word_a_status_reads_is_in_the_checks_table() {
         listed("kill", status);
     }
     listed("kill", kink_flow::search::NOT_KILLED_ON_SELECTION);
+    listed("kill", kink_flow::search::UNDECIDED_ON_SELECTION);
     for word in [
         kink_flow::flips::DISTINGUISHED,
         kink_flow::flips::UNDISTINGUISHED,

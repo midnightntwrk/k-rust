@@ -24,3 +24,6 @@ quote = "Kore allows C-style comments: - `//` line comment - `/*` block comment 
 [[note]]
 implementation = "kompile"
 text = "kompile writes a // rule comment before each axiom it writes for a rule; with --disable-ceil-simplification-rules the comment of a #Ceil simplification stays without its axiom (kcore-spec fixture e8-disable-ceil-simplification-rules)."
+
+[rules]
+grammar = ['//', '/*']

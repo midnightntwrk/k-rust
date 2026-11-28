@@ -1,0 +1,18 @@
+[]
+module C870-CASES2-T730-STRING-CONCAT
+  sort SortS{} []
+  // T is String's domain by its sort hook; its name says nothing
+  hooked-sort SortT{} [hook{}("STRING.String")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortT{}, SortT{}, SortT{}, SortT{}, SortT{}) : SortS{} []
+  // cat is STRING.concat by its hook, at (T, T) : T
+  hooked-symbol Lblcat{}(SortT{}, SortT{}) : SortT{} [function{}(), total{}(), hook{}("STRING.concat")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortT{}, K1:SortT{}, K2:SortT{}, K3:SortT{}, K4:SortT{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortT{}, X1:SortT{}, X2:SortT{}, X3:SortT{}, X4:SortT{}))) []
+  // go steps to c of the points of kk:t730-string-concat: cat("ab", "cd"), cat("", "ab"),
+  // cat("ab", ""), cat("", ""), cat(cat("a", "b"), "c"), the chain grouped to the left
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblcat{}(\dv{SortT{}}("ab"), \dv{SortT{}}("cd")), Lblcat{}(\dv{SortT{}}(""), \dv{SortT{}}("ab")), Lblcat{}(\dv{SortT{}}("ab"), \dv{SortT{}}("")), Lblcat{}(\dv{SortT{}}(""), \dv{SortT{}}("")), Lblcat{}(Lblcat{}(\dv{SortT{}}("a"), \dv{SortT{}}("b")), \dv{SortT{}}("c")))) []
+endmodule []

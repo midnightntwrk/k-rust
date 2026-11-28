@@ -1,0 +1,114 @@
+id = "t745-propositional-connectives-quantifiers"
+kind = "text"
+family = "connectives"
+subject = "A hand-written KORE text whose five axioms hold \\top, \\bottom, \\not, \\and, \\or, \\implies, \\iff, \\exists and \\forall: what each of KORE's propositional connectives and quantifiers denotes and of which sort, what the text's theory is, and what the text says of \\and and \\or at other than two operands, which KORE's grammar admits."
+
+[text]
+files = ["t745-propositional-connectives-quantifiers.kore"]
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = '''The text column is settled on the sort and the denotation of each of the nine constructs at the operands the implicits' table gives them, and records where it is silent (no reading is named at a silent point: no sentence of the text speaks to it). [P] below is what the pattern P denotes at a valuation of its free variables in a model, M_S the carrier of the sort S in that model.
+(1) The text. Its signature is the sorts SortS and SortT, the constants Lbla and Lblb of SortS and Lblf from SortT to SortS (t745-propositional-connectives-quantifiers.kore:3-7). No axiom has a free variable, and each denotes the whole carrier of SortS in every model, so each holds in every model, and the text's models are all the models of its signature:
+  - \top{SortS{}}() (:9) denotes M_SortS;
+  - \not{SortS{}}(\bottom{SortS{}}()) (:11) denotes the complement of the empty set, M_SortS;
+  - \implies{SortS{}}(\and{SortS{}}(Lbla{}(), Lblb{}()), \or{SortS{}}(Lbla{}(), Lblb{}())) (:13) denotes the complement of [a] ∩ [b] joined with [a] ∪ [b], which is M_SortS since [a] ∩ [b] is inside [a] ∪ [b];
+  - \iff{SortS{}}(\not{SortS{}}(\not{SortS{}}(Lbla{}())), Lbla{}()) (:15): its two operands both denote [a], and \iff of two operands that denote one set denotes M_SortS;
+  - \implies{SortS{}}(\forall{SortS{}}(X:SortT{}, Lblf{}(X:SortT{})), \exists{SortS{}}(X:SortT{}, Lblf{}(X:SortT{}))) (:17): the \forall denotes the intersection of f(e) over every element e of SortT, the \exists their union, and the carrier of SortT is not empty, so the intersection is inside the union and the axiom denotes M_SortS.
+(2) The constructs. Each is a pattern of its sort parameter S, and each operand P, Q is a pattern of S:
+  - \top{S}() denotes M_S, and \bottom{S}() the empty set;
+  - \not{S}(P) denotes M_S without [P];
+  - \and{S}(P, Q) denotes [P] ∩ [Q], and \or{S}(P, Q) denotes [P] ∪ [Q];
+  - \implies{S}(P, Q) denotes (M_S without [P]) ∪ [Q], and \iff{S}(P, Q) the elements of M_S that are in both [P] and [Q] or in neither;
+  - \exists{S}(x:T, P), x an element variable of any sort T, binds x in P and denotes, at a valuation, the union over every element e of M_T of [P] at that valuation with x valued e; \forall{S}(x:T, P) binds x likewise and denotes the intersection of the same sets.
+(3) What the text does not state.
+  (a) \and and \or at other than two operands. KORE's grammar gives \and and \or a list of patterns, which may be empty, and the conditions of a valid pattern count the arguments of an application only and ask of a connective's operands only their sort. So \and{S}(), \and{S}(P), \and{S}(P, Q, R) and the same of \or are valid KORE patterns where their operands are patterns of S. The implicits' table gives \and and \or two operands only, and matching logic defines conjunction and disjunction of two patterns only. No sentence states what \and or \or denotes at zero, one, or three or more operands, nor of which sort it is there: a silence, with no reading. In particular the text states neither that \and{S}() denotes M_S nor that \or{S}() denotes the empty set, nor that \and at three operands denotes the intersection of all three.
+  (b) The bridge. No sentence says that KORE's \top, \bottom, \not, \and, \or, \implies, \iff, \exists and \forall are matching logic's top, bottom, complement, intersection, disjunction, implication, equivalence and quantifiers. (2) rests on the shared names, on KORE's class of these constructs (matching logic patterns, under the headings Connectives and Quantifiers), and on the implicits' signatures, which are matching logic's sorts for them. No sentence gives one of them another denotation, so this silence has no reading either.
+(4) Not ruled here: K's #Top, #Bottom, #Not, #And, #Or, #Exists and #Forall, which kk:t120-rule-rhs-exists through kk:t128-eq-rhs-bottom and kk:t305-floor-forall-in-rules rule where a rule or an equation holds them.'''
+reason = '''A bare line number is a line of introduction-to-matching-logic.tex (the tex).
+(1) The sorts. KORE's grammar writes each of the nine with one sort parameter (kore-syntax.md:187-197). The implicits' table gives the propositional connectives the signatures \top{S}() : S through \iff{S}(S, S) : S (kore-implicits.md:8-20): the operands and the pattern are of the sort parameter. It writes \exists{S}(x:T, S) and \forall{S}(x:T, S) with no result sort (:26-27): the body is of S and the variable of any sort T. Matching logic gives the result: the patterns of sort s are generated by a grammar in which the binder over x of sort s' forms a pattern of sort s from one of sort s (615-616, 632). Pattern condition 4 asks the same of every operand (kore-syntax.md:330). This agrees with kk:t412-ill-sorted-application statement (3), which names the one sort parameter of each of these connectives as its operands' sort and its own; that entry is not a premise here.
+(2) The denotations. A model has a non-empty carrier for each sort (705-707). A valuation extends to patterns by: a variable denotes the one element its valuation gives it, complement is the carrier without the operand, intersection is the intersection, and the binder is the union over every value of the variable (727-742). Top is the existential over a variable of the sort of that variable, bottom its complement, disjunction the complement of the intersection of the complements, implication the disjunction of the complement of the first operand with the second, equivalence the intersection of the two implications, and the universal the complement of the existential of the complement (679-685). So top denotes the union over every element of the carrier of that one element, the whole carrier; bottom the empty set; disjunction the union, by De Morgan; implication (M_S without [P]) ∪ [Q]; equivalence the intersection of (M_S without [P]) ∪ [Q] and (M_S without [Q]) ∪ [P], the elements in both or in neither; the universal the complement of the union of the complements, the intersection of [P] over every value of the variable. That is (2), each construct taken as matching logic's of the same name ((4)).
+(3) The text. A model satisfies a pattern when the pattern denotes the whole carrier at every valuation (767-768). The five axioms have no free variable; each is computed in the statement's (1) from (2). The fifth uses that the carrier of SortT is not empty (705-707): an intersection over a non-empty family of sets is inside its union. So every model of the signature satisfies all five, and the theory's models are those models.
+(4) Silences. (a) The list of patterns is the meta-notation sep-by, which admits the empty list (kore-syntax.md:131-133, 168-169), and \and and \or take one (:190-191), where \implies and \iff take exactly two (:192-193). A valid pattern is what conforms to the grammar and the five conditions (kore-syntax.md:323); of these only condition 1b counts arguments, those of an application pattern (:327), and condition 4 asks of a connective's operands their sort (:330), which holds of every operand of S and of none at zero operands. So the text admits \and and \or at any number of operands as valid patterns. The implicits' table, a description of the "sort signatures of the Kore implicits" (kore-implicits.md:3) states no condition of validity and gives \and and \or only at two operands (:17-18); the tex defines conjunction at two (626) and disjunction at two (684). Nothing in the text speaks of another number; a value at zero operands (top for \and, bottom for \or) or at three or more (the intersection or the union of all) would be a convention, which no sentence states, so the point is recorded as unstated, with no reading. (b) KORE's text classes these constructs as matching logic patterns (kore-syntax.md:164, 184) under the headings Connectives and Quantifiers (:186, 194), and its implicits' table is titled "Sorts of Kore implicits" (kore-implicits.md:1). No sentence of kore-syntax.md, kore-implicits.md or the tex names one of KORE's constructs as one of the tex's; the tex names no KORE construct. (2) is what the text says of the constructs under their names and class, as kk:t690-mu-nu-meaning (3)(b) records of \mu and \nu.
+(5) The step most open to reversal is (4)(a)'s validity at another number of operands: it reads the five pattern conditions as the whole of validity, as kore-syntax.md:323 states them, and the implicits' table as a description and no condition. Read as a condition, \and{S}() would be no pattern; no sentence reads it so.
+(6) K's #-forms. kk:t120-rule-rhs-exists through kk:t128-eq-rhs-bottom and kk:t305-floor-forall-in-rules rule K's connectives at a rule's or an equation's side, some of them writing KORE's spelling in steps toward their ruling. They are no premise here, and this entry states nothing of K's #-forms. Read: kore-syntax.md:126-210 and 299-331, kore-implicits.md whole, the tex 594-803.'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:184-197 (K 7.1.337)"
+quote = '''<matching-logic-pattern> ::= // Connectives "\top" "{" <sort> "}" "(" ")" | "\bottom" "{" <sort> "}" "(" ")" | "\not" "{" <sort> "}" "(" <pattern> ")" | "\and" "{" <sort> "}" "(" <patterns> ")" | "\or" "{" <sort> "}" "(" <patterns> ")" | "\implies" "{" <sort> "}" "(" <pattern> "," <pattern> ")" | "\iff" "{" <sort> "}" "(" <pattern> "," <pattern> ")" // Quantifiers | "\exists" "{" <sort> "}" "(" <element-variable> "," <pattern> ")" | "\forall" "{" <sort> "}" "(" <element-variable> "," <pattern> ")"'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:168-169 (K 7.1.337)"
+quote = '''<patterns> ::= <[pattern]-sep-by-[","]>'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:131-133 (K 7.1.337)"
+quote = '''<[$item]-sep-by-[$separator]> ::= "" | <[$item]-sep-by-1-[$separator]>'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:323 (K 7.1.337)"
+quote = "A valid Kore pattern conforms to the grammar of `<pattern>` described above and the following conditions:"
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:325-327 (K 7.1.337)"
+quote = "1.  In any application pattern, a. the number of sort parameters to the symbol or alias agrees with its declaration; b. the number and sort of pattern arguments to the symbol or alias agrees with its declaration."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:330-331 (K 7.1.337)"
+quote = "4.  In any matching logic pattern, the sort of pattern arguments agrees with the specified argument sort parameter. 5.  In any binder (quantifier or fixpoint), the sort of the variable argument agrees with its free occurrences in the pattern argument."
+
+[[ruling.basis]]
+source = "kore-implicits"
+locator = "haskell-backend/docs/kore-implicits.md:1-3 (K 7.1.337)"
+quote = "# Sorts of Kore implicits This document describes the sort signatures of the Kore implicits."
+
+[[ruling.basis]]
+source = "kore-implicits"
+locator = "haskell-backend/docs/kore-implicits.md:8-20 (K 7.1.337)"
+quote = '''\top{S}() : S \bottom{S}() : S ... \not{S}(S) : S ... \and{S}(S, S) : S \or{S}(S, S) : S \implies{S}(S, S) : S \iff{S}(S, S) : S'''
+
+[[ruling.basis]]
+source = "kore-implicits"
+locator = "haskell-backend/docs/kore-implicits.md:26-27 (K 7.1.337)"
+quote = '''\exists{S}(x:T, S) \forall{S}(x:T, S)'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:615-616 (K 7.1.337)"
+quote = '''The set $\Pattern_s$ of patterns of sort $s \in S$ is generated by the following grammar:'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:626-633 (K 7.1.337)"
+quote = '''\mid\ &\varphi_s \wedge_s \varphi_s & \textrm{// intersection} \\ \mid\ &\neg_s \,\varphi_s & \textrm{// complement} \\ \mid\ &\exists_s \,x \cln s' .\, \varphi_s \quad \text{where $x \in N$ and $s' \in S$} & \textrm{// binder}'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:677-685 (K 7.1.337)"
+quote = '''We adopt the following derived constructs (``syntactic sugar''): ... \top_{\!\!s} & \equiv & \exists x\!:\!s \,.\, x & \varphi_1 \ra \varphi_2 & \equiv & \neg\varphi_1 \vee \varphi_2 \\ \bot_{s} & \equiv & \neg \top_{\!\!s} & \varphi_1 \lra \varphi_2 & \equiv & (\varphi_1 \ra \varphi_2) \wedge (\varphi_2 \ra \varphi_1) \\ \varphi_1 \vee \varphi_2 & \equiv & \neg(\neg\varphi_1\wedge\neg\varphi_2) & \forall x . \varphi & \equiv & \neg(\exists x . \neg\varphi) \\'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:704-707 (K 7.1.337)"
+quote = '''A \emph{matching logic $(S,\Sigma)$-model} $M$ consists of: An $S$-sorted set $\{M_s\}_{s\in S}$, where each set $M_s$, called the \emph{carrier of sort $s$ of $M$}, is assumed non-empty;'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:727-742 (K 7.1.337)"
+quote = '''\item $\overline{\rho}(x) = \{\rho(x)\}$, for all $x\in\Var_s$ ... \item $\overline{\rho}(\neg\varphi) = M_s \ \backslash\ \overline{\rho}(\varphi)$ for all $\varphi\in\Pattern_s$ \item $\overline{\rho}(\varphi_1 \wedge \varphi_2) = \overline{\rho}(\varphi_1) \cap \overline{\rho}(\varphi_2)$ for all $\varphi_1, \varphi_2$ patterns of the same sort \item $\overline{\rho}(\exists x . \varphi) = \bigcup\{\overline{\rho'}(\varphi) \mid \rho':\Var\rightarrow M,\ \rho'\!\!\upharpoonright_{\Var\backslash\{x\}} = \rho\!\!\upharpoonright_{\Var\backslash\{x\}}\} = \bigcup_{a\in M} \overline{\rho[a/x]}(\varphi) $'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:767-768 (K 7.1.337)"
+quote = '''Model $M$ \emph{satisfies} $\varphi_s$, written ${M}\models \varphi_s$, iff $\overline{\rho}(\varphi_s) = M_s$ for all $\rho:\Var\rightarrow M$.'''
+
+[rules]
+grammar = ['\top', '\bottom', '\not', '\and', '\or', '\implies', '\iff', '\exists', '\forall']

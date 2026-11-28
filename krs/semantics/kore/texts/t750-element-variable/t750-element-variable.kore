@@ -1,0 +1,10 @@
+[]
+module T750-ELEMENT-VARIABLE
+  sort SortA{} []
+  symbol Lbla{}() : SortA{} []
+  symbol Lblf{}(SortA{}) : SortA{} []
+  // X:SortA{} is free in this axiom
+  axiom{} \equals{SortA{}, SortA{}}(Lblf{}(X:SortA{}), Lbla{}()) []
+  // Y:SortA{} is bound by the \exists
+  axiom{} \exists{SortA{}}(Y:SortA{}, \equals{SortA{}, SortA{}}(Y:SortA{}, Lbla{}())) []
+endmodule []

@@ -1,0 +1,28 @@
+# The end the native kore.k must give the control c760-kdfloat6-literal-below-threshold (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C760-KDFLOAT6-LITERAL-BELOW-THRESHOLD"
+argument = '''
+The text: a sort F declared with hook{}("FLOAT.Float"); abs declared with hook{}("FLOAT.abs") at the
+sorts K's text declares it (domains.md:1608); constants go and c of one argument; the one-value
+axioms of go and of every c-term; the apart axiom; and the one rewrite axiom go => c(abs(L)), L a
+\dv of F. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+L holds 3.4028235e38f, of both of kk:t90-float-literal-forms's readings' forms, in binary32 (the
+suffix f, domains.md:1484): binary32's shortest decimal spelling of its largest finite value. Its
+rational value is 34028235 * 10^31. binary32's largest finite value MAX is (2^24 - 1) * 2^104 =
+340282346638528859811704183484516925440, its unit in the last place 2^104, and its rounding
+threshold T = MAX + 2^103 = 2^128 - 2^103 = 340282356779733661637539395458142568448, so the rational
+lies in (MAX, T). There t90 (3) states the value under every sense of the literal sentence's
+"rounded to the nearest possible value" (1481-1483): MAX is less than half a unit in its last place
+from it, every other finite datum is farther, and an infinity is at no finite distance; rounded at
+the precision with the exponent unbounded it is MAX as well, the next value of that precision above
+MAX, 2^128, being farther. So it is not of the point out-of-range-literal, which is at or above T,
+and the literal is MAX. abs at a positive datum is that datum (domains.md:1608). So the end is
+{c(340282346638528859811704183484516925440.0p24x8)}, the datum's exact decimal and the suffix.
+What this control tells. A reader whose range test is above MAX rather than at or above T answers
+KK-WAVE0-S2-FLOAT-RANGE here (mutation float-literal-range-above-max-taken).
+'''
+
+[[end]]
+finals = ['Lblc{}(\dv{SortF{}}("340282346638528859811704183484516925440.0p24x8"))']

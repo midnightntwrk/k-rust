@@ -468,10 +468,14 @@ fn implementation_chosen_hooks_are_k_rusts() {
             .expect("BinaryOperation")..],
         "of",
     );
-    let nan = function(&float, "nan_sign");
     let zeros = function(&float, "signed_zeros");
-    // The decided t143 rows: floatrows' two helpers are gone from `builtin/float.rs`.
-    for gone in ["special_operand_outside_domain", "zero_difference"] {
+    // The decided t143 rows: floatrows' two helpers are gone from `builtin/float.rs`; rel22:
+    // `nan_sign` is gone too.
+    for gone in [
+        "special_operand_outside_domain",
+        "zero_difference",
+        "nan_sign",
+    ] {
         assert!(!float.contains(&format!("fn {gone}(")), "{gone}");
     }
     // The exact texts at k-rust 8f8ad57c5, `chosen_value`'s at GAP A1 on A2 (e3a79aae ->
@@ -482,19 +486,20 @@ fn implementation_chosen_hooks_are_k_rusts() {
     // outside an execution only; -> ca8c5b52 at floatrows, the `special_operand_outside_domain`
     // arm and the `zero_difference` disjunct; -> adce228c at the decided String rows, the
     // `STRING.substr` and `STRING.find`/`STRING.rfind` arms gone; -> 9ab42e4f at the decided t143
-    // rows, the `special_operand_outside_domain` arm and the `zero_difference` disjunct gone; ->
-    // 80b1853a at the decided hook readings, the `letter-case` arm gone; as the doc above says), and
+    // rows, the `special_operand_outside_domain` arm and the `zero_difference` disjunct gone;
+    // -> 1fa91a73 at rel22, the `nan_sign` arm gone, K_RUST_NAN_LITERAL_HOOKS; -> 4fa3611a at rel25,
+    // the `RANGEMAP.choice` arm (class `item`) added; -> 1bb0c8ce at the decided hook readings, the
+    // `letter-case` arm gone; as the doc above says), and
     // `float::nan_sign`'s at GAP K6 (c17041cf -> f7e3a96f: only its reason string changed,
     // "k-rust's reading, false" to "k-rust's pick, false", so it classifies the same hook on the
     // same arguments and the list derived from it is unchanged; -> f446cc37 at floatrows, which
     // adds `FLOAT.abs` and `FLOAT.neg` of a NaN; -> f7e3a96f again at the decided t143 rows,
-    // which removes them: GAP K6's text, `FLOAT.sign` alone); a changed text needs the hook list
-    // re-derived from it.
+    // which removes them: GAP K6's text, `FLOAT.sign` alone; gone at rel22, with `chosen_value`'s
+    // arm that called it); a changed text needs the hook list re-derived from it.
     let digests = [
         ("chosen_value", chosen),
         ("float::mixed_destination", mixed),
         ("BinaryOperation::of", of),
-        ("float::nan_sign", nan),
         ("float::signed_zeros", zeros),
     ]
     .map(|(name, text)| (name, kink_patch::sha256(text.as_bytes()).to_string()));
@@ -503,7 +508,7 @@ fn implementation_chosen_hooks_are_k_rusts() {
         [
             (
                 "chosen_value",
-                "80b1853a86251b523b926c622806a6562f539298619bfe0a7a16dc21e992a680".to_owned()
+                "1bb0c8cefabf54375c30770d5fdc5c9bbc55bdea073769e620c6cc7e66b75bf9".to_owned()
             ),
             (
                 "float::mixed_destination",
@@ -514,20 +519,16 @@ fn implementation_chosen_hooks_are_k_rusts() {
                 "7d79eac8ebb73ef293b15f4a731b339f576b74f29b3b93de85080b52d0b20eca".to_owned()
             ),
             (
-                "float::nan_sign",
-                "f7e3a96f5d8dc29cbfc5cc41ba43f23a173225448e6758d0604d21dd4ae3c25b".to_owned()
-            ),
-            (
                 "float::signed_zeros",
                 "4f3a6a28b4aa2a95fb9ef1d2c1b87a638bec25f8f459507ba5d48191a90566ff".to_owned()
             ),
         ]
     );
-    // The fallthrough arms are exactly the three Float helpers (floatrows added two more, and
-    // the decided t143 rows removed them).
+    // The fallthrough arms are exactly the two Float helpers (floatrows added two more, and
+    // the decided t143 rows removed them; rel22 removed `nan_sign`'s).
     assert!(
         chosen.contains("_ if float::mixed_destination(hook, arguments).is_some() =>")
-            && chosen.contains("_ if float::nan_sign(hook, arguments).is_some() =>")
+            && !chosen.contains("nan_sign")
             && !chosen.contains("special_operand_outside_domain")
             && !chosen.contains("zero_difference")
             && chosen.contains("            float::signed_zeros(hook, arguments),\n        ),"),
@@ -551,7 +552,8 @@ fn implementation_chosen_hooks_are_k_rusts() {
     let served = served_open_hooks();
     assert_eq!(
         hooks.len() + served.len(),
-        8 + K_RUST_GAP_K1_HOOKS.len() + K_RUST_GAP_K2_HOOKS.len()
+        // 9 since rel25: `RANGEMAP.choice`'s arm (class `item`) beside the eight.
+        9 + K_RUST_GAP_K1_HOOKS.len() + K_RUST_GAP_K2_HOOKS.len()
             - K_RUST_GAP_A1_HOOKS.len()
             - K_RUST_LIST_OFF_RANGE_HOOKS.len()
             - K_RUST_SILENT_POINT_HOOKS.len()
@@ -563,14 +565,8 @@ fn implementation_chosen_hooks_are_k_rusts() {
     let operations = arm_hooks(of);
     assert_eq!(operations.len(), 6, "{operations:?}");
     hooks.extend(operations);
-    // The decided t143 rows: `nan_sign` reads `FLOAT.sign` alone again.
-    assert!(
-        !nan.contains("FLOAT.abs")
-            && !nan.contains("FLOAT.neg")
-            && nan.contains(r#"if hook != "FLOAT.sign" {"#),
-        "{nan}"
-    );
-    hooks.insert("FLOAT.sign".to_owned());
+    // rel22: `FLOAT.sign` is classified nowhere ([`K_RUST_NAN_LITERAL_HOOKS`]).
+    assert!(!chosen.contains("FLOAT.sign"), "{chosen}");
     assert!(
         zeros.contains(r#"if !matches!(hook, "FLOAT.min" | "FLOAT.max") {"#),
         "{zeros}"
@@ -607,6 +603,17 @@ fn implementation_chosen_hooks_are_k_rusts() {
             - K_RUST_SILENT_POINT_HOOKS.len()
             - K_RUST_STRING_ROWS_HOOKS.len()
     );
+    // rel22: the hook it removed is a decided registry point a run records, on none of kink's
+    // lists and no census hook; it was no census hook before either, and k-rust's classes are
+    // not read by the initial-state check, so its leaving moves no definition-level status.
+    for hook in K_RUST_NAN_LITERAL_HOOKS {
+        assert!(
+            !K_RUST_IMPLEMENTATION_CHOSEN_HOOKS.contains(&hook)
+                && !IMPLEMENTATION_CHOSEN_HOOKS.contains(&hook)
+                && !census_hook(hook),
+            "{hook}"
+        );
+    }
     // floatrows: its hooks were on no list before, and none is a census hook, so their leaving
     // at the decided t143 rows moves no definition-level status either.
     for hook in K_RUST_FLOATROWS_HOOKS {
@@ -683,7 +690,9 @@ fn implementation_chosen_hooks_are_k_rusts() {
     // Re-pin L-1: the census is a superset of the one judged at 501f18b9 (a hook that left it
     // would let a definition that reads it be compared), but the hooks a judged change took out:
     // since rtb2 RTB2-1 the crypto hooks k-rust's contract determines, since definition-exclusion
-    // v11 the byte conversions whose map the registry decides, and no other.
+    // v11 the byte conversions whose map the registry decides, since rel22 `signFloat`, a
+    // decided point a run records, and no other (`RangeMap`'s `choice`, off from the RANGEMAP
+    // sweep, is back since rel25 as a k-rust class).
     let census = IMPLEMENTATION_CHOSEN_HOOKS
         .iter()
         .copied()
@@ -697,6 +706,7 @@ fn implementation_chosen_hooks_are_k_rusts() {
     assert!(crypto.is_subset(&at_501f18b9));
     let decided = DECIDED_BYTE_CONVERSIONS
         .into_iter()
+        .chain(K_RUST_NAN_LITERAL_HOOKS)
         .collect::<BTreeSet<_>>();
     assert!(decided.is_subset(&at_501f18b9));
     assert_eq!(
@@ -718,6 +728,41 @@ fn implementation_chosen_hooks_are_k_rusts() {
 /// The byte conversions definition-exclusion v11 took off the census: KCore's registry decides
 /// their map (`the_registry_decides_the_byte_conversions_map`).
 const DECIDED_BYTE_CONVERSIONS: [&str; 2] = ["BYTES.string2bytes", "BYTES.bytes2string"];
+
+/// `RangeMap`'s `choice` at two or more keys since k-rust rel25: KCore's registry decides `rest`
+/// for which key (row `rangemap-choice-which-key`, a departure), and a default-mode run takes
+/// krust's own pick, the least bound key, recorded by name as `least-first`, which no choice of the
+/// row admits, so a leaf that rests on it is an open-point leaf; k-rust classes the value `item`
+/// (`chosen_value`), so the hook is k-rust's own, judged by the run's list, no census hook and no
+/// run-list hook. The rows of the empty map and of a key or a range stay decided defaults, read
+/// through k-rust's by-name lookup, so kink reads no registry text of its own. From the RANGEMAP
+/// sweep until rel25 k-rust took no value at two or more keys and the hook was on no list.
+#[test]
+fn rangemap_choice_at_several_keys_is_krusts_pick_and_a_k_rust_class() {
+    use k_rust_backend::open_point::{Choice, Parameter};
+    for (row, default) in [
+        ("rangemap-choice-empty", "empty-no-value"),
+        ("rangemap-choice-key-or-range", "choice-key"),
+        ("rangemap-choice-which-key", "rest"),
+    ] {
+        let parameter = Parameter::named(row).expect("the registry row");
+        assert!(
+            matches!(parameter.choice, Choice::Default(d) if d == default),
+            "{row}"
+        );
+    }
+    let which = Parameter::named("rangemap-choice-which-key").expect("the registry row");
+    assert!(
+        !which.choice.admits("least-first"),
+        "krust's pick is admitted"
+    );
+    let hook = "RANGEMAP.choice";
+    assert!(K_RUST_IMPLEMENTATION_CHOSEN_HOOKS.contains(&hook));
+    assert!(IMPLEMENTATION_CHOSEN_HOOKS.contains(&hook));
+    assert!(!RUN_LIST_HOOKS.contains(&hook));
+    assert!(!census_hook(hook));
+    assert!(K_RUST_EVALUATED_HOOKS.contains(&hook));
+}
 
 /// definition-exclusion v11's premise: KCore's registry decides the map between a byte and a
 /// character, row `bytes-string-char-map`, `status = "decided"` with the default `latin1` (each
@@ -810,6 +855,17 @@ const K_RUST_SILENT_POINT_HOOKS: [&str; 2] = ["STRING.ord", "BYTES.replaceAt"];
 /// that a strict run stops at and a default-mode run records
 /// (`implementation_chosen_hooks_are_k_rusts`).
 const K_RUST_STRING_ROWS_HOOKS: [&str; 3] = ["STRING.substr", "STRING.find", "STRING.rfind"];
+
+/// The hook k-rust rel22 (KCore's row float-nan-literal-identity, kk:t90-float-literal-forms,
+/// point nan-literal-identity, decided `one-positive-nan`) removed from k-rust's `chosen_value`:
+/// `signFloat` of a NaN, its arm and `float::nan_sign` gone, the class `nan-sign` with them. Each
+/// such application is now a decided registry point, which a strict run stops at and a
+/// default-mode run, as kink's are, takes and records; a run that read it carried the mark and
+/// was excluded by its list, and now goes on under the recorded reading. kink re-derived its
+/// lists from it: the hook is off `K_RUST_IMPLEMENTATION_CHOSEN_HOOKS` and so off
+/// `IMPLEMENTATION_CHOSEN_HOOKS` (`src/exclusion.rs`), and the census, which never read it, is
+/// the 501f18b9 one less it (`implementation_chosen_hooks_are_k_rusts`).
+const K_RUST_NAN_LITERAL_HOOKS: [&str; 1] = ["FLOAT.sign"];
 
 /// The hooks floatrows (k-rust `d5ed006fc3`, krust t143) added to k-rust's `chosen_value`: the
 /// marked `rest` rows of `kk:t143-float-special-operands`, `absFloat`, `--Float` and `floorFloat`
@@ -1196,7 +1252,11 @@ fn builtin_files_leave_these_hook_values_open() {
 /// (`evaluated_hooks_no_builtin_file_documents_are_open` checks both). Their open points are the
 /// Int variants' and t538's `bytes-mint-argument-signedness`, how an argument's bits are read as
 /// an integer, which a run reads and records per run, not a class.
-const K_RUST_EVALUATED_HOOKS: [&str; 204] = [
+/// k-rust 91dfa947e3 added nine `RANGEMAP` observers (`choice`, `concat`, `elementRng`,
+/// `find_range`, `in_keys`, `inclusion`, `lookup`, `lookupOrDefault`, `size`), whose open points
+/// are KCore's `rangemap-*` rows, every one decided and recorded on the run; `keys_list` and
+/// `values` stay unevaluated, on the run list (`choice`: `rangemap_choice_at_several_keys_is_krusts_pick_and_a_k_rust_class`).
+const K_RUST_EVALUATED_HOOKS: [&str; 213] = [
     "BOOL.and",
     "BOOL.andThen",
     "BOOL.eq",
@@ -1365,6 +1425,15 @@ const K_RUST_EVALUATED_HOOKS: [&str; 204] = [
     "MINT.urem",
     "MINT.uvalue",
     "MINT.xor",
+    "RANGEMAP.choice",
+    "RANGEMAP.concat",
+    "RANGEMAP.elementRng",
+    "RANGEMAP.find_range",
+    "RANGEMAP.in_keys",
+    "RANGEMAP.inclusion",
+    "RANGEMAP.lookup",
+    "RANGEMAP.lookupOrDefault",
+    "RANGEMAP.size",
     "SECP256K1.ecdsaRecover",
     "SET.choice",
     "SET.concat",
@@ -2084,7 +2153,10 @@ fn the_run_list_hooks_are_k_rusts_unevaluated_open_hooks() {
         &std::fs::read_to_string(backend.join("../k-rust/tests/unsupported_hook_positions.rs"))
             .unwrap(),
     );
-    assert_eq!(cases.len(), 52, "{cases:?}");
+    // 51 since k-rust b654198851: `RANGEMAP.choice` has an evaluator, so it is no case there, and
+    // no run-list hook here (`rangemap_choice_at_several_keys_is_krusts_pick_and_a_k_rust_class`).
+    assert_eq!(cases.len(), 51, "{cases:?}");
+    assert!(!cases.iter().any(|case| case == "RANGEMAP.choice"));
     for hook in RUN_LIST_HOOKS {
         assert!(cases.iter().any(|case| case == hook), "{hook} has no case");
     }

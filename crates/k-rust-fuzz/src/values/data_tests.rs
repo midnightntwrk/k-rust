@@ -1377,13 +1377,14 @@ fn a_renamed_sort_without_its_own_literals_is_refused() {
     );
 }
 
-/// FZ-G6+09 review N4: the frontend reads a machine-integer literal (`w8(200p8)`) only with
-/// Z3's inference of the parametric sort `MInt{8}`. Without it, printing such a data value
-/// refuses (the frontend requires native Z3 sort inference) rather than return a text that does not read back, so a span
-/// or configuration-variable case of it is `rejected` (`print`); its KORE needs no frontend, so
-/// a KORE-template hole of the sort runs in every build. With Z3 the text reads back.
+/// FZ-G6+09 review N4: printing a data value holding a machine-integer literal (`w8(200p8)`)
+/// returns a text only when it reads back as the value. The literal's parametric sort is
+/// determined by its context (`w8`'s argument sort, `MInt{8}`), and the frontend decides an
+/// instance its constraints determine (a single declared instance within their bounds) without
+/// Z3's inference too, so the text prints and reads back in every build. Its KORE needs no
+/// frontend.
 #[test]
-fn a_machine_integer_inside_a_data_value_prints_only_with_z3_inference() {
+fn a_machine_integer_inside_a_data_value_prints_and_reads_back_in_every_build() {
     let definition = values();
     let syntax = values_syntax();
     let word = resolve(definition, &syntax, "Word", &none());
@@ -1395,16 +1396,9 @@ fn a_machine_integer_inside_a_data_value_prints_only_with_z3_inference() {
         }],
     };
     let kore = to_kore(&value, &word).expect("the KORE needs no frontend");
-    match (print_k_text(&value, &word), k_rust::Z3_INFERENCE) {
-        (Ok(text), true) => assert_eq!(parse_k_text(&text, &word), Ok(value)),
-        (Err(error), false) => assert!(
-            error
-                .to_string()
-                .contains("requires native Z3 sort inference"),
-            "{error:?}"
-        ),
-        (printed, inference) => panic!("with Z3 inference {inference}: {printed:?}"),
-    }
+    let text = print_k_text(&value, &word)
+        .unwrap_or_else(|error| panic!("with Z3 inference {}: {error:?}", k_rust::Z3_INFERENCE));
+    assert_eq!(parse_k_text(&text, &word), Ok(value));
     assert!(matches!(kore, Pattern::Application { .. }));
 }
 

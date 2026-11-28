@@ -2,7 +2,7 @@
  {
   "call": "open",
   "reply": {
-   "refused": "[proxy] Loading definition from /artifacts/worktrees/kink-l2a/krs/semantics/kore/texts/t410-two-priority-attributes/t410-two-priority-attributes.kore, main module \"T410-TWO-PRIORITY-ATTRIBUTES\"\nDefinitionAttributeError \"Invalid symbol type 'Lbla', attributes: []\"\nCallStack (from HasCallStack):\n  error, called at tools/booster/Server.hs:246:60 in main:Main\nCreated bug report: kore-rpc-booster.tar.gz\n"
+   "refused": "kore-rpc: Error (ErrorVerify):\n    Error:\n      module 'T410-TWO-PRIORITY-ATTRIBUTES':\n      axiom declaration:\n      attribute 'SymbolOrAlias {symbolOrAliasConstructor = InternedId {getInternedId = \"priority\", internedIdLocation = AstLocationFile (FileLocation {fileName = \"<workdir>/definition.kore\", line = 16, column = 70})}, symbolOrAliasParams = []}' (<workdir>/definition.kore 16:70):\n        duplicate attribute: priority\nError:\n  module 'T410-TWO-PRIORITY-ATTRIBUTES':\n  axiom declaration:\n  attribute 'SymbolOrAlias {symbolOrAliasConstructor = InternedId {getInternedId = \"priority\", internedIdLocation = AstLocationFile (FileLocation {fileName = \"<workdir>/definition.kore\", line = 16, column = 70})}, symbolOrAliasParams = []}' (<workdir>/definition.kore 16:70):\n    duplicate attribute: priority\nCreated bug report: kore-rpc.tar.gz\n"
   }
  }
 ]

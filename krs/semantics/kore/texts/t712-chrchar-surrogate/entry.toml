@@ -87,7 +87,7 @@ text = "PROBE10 cases 062 and 063 (crates/k-rust/tests/fixtures/reference/hooks/
 
 [[note]]
 implementation = "kore.k"
-text = "kore.k answers the point itself: chrDom at a number from 55296 to 57343 gives h2Open(ticketStrSurrogate()), the ticket KK-WAVE0-S2-STR-SURROGATE (native/kore.k:5634, read at 9dcd1a51a9, not run), naming kk:t405-hook-attribute (12)'s point; this entry's point is decided by the registry row chrchar-surrogate-number (kcore/open-points.toml, default rest), which krust mirrors."
+text = "kore.k answers the point by the registry row's decided default rest (chrchar-surrogate-number, kcore/open-points.toml): rule t712-chrchar-surrogate-rest (native/kore.k, chrDom) gives h2Rest at a number from 55296 to 57343, so chrChar there stays a residual of unknown definedness (native/controls/c820-kddefcite-t712-chrchar-surrogate). Before KDDEFCITE it answered the ticket KK-WAVE0-S2-STR-SURROGATE there, which is retired."
 
 [[note]]
 implementation = "kcore"

@@ -1,0 +1,21 @@
+[]
+module C833-KDFLOAT8-RANGE-MATCH-NUMBER
+  sort SortS{} []
+  // F is Float's domain, by its sort hook; its name says nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lble{}() : SortS{} []
+  // d is one way, by its constructor attribute
+  symbol Lbld{}(SortF{}) : SortS{} [constructor{}()]
+  // go, e and every d-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lble{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}(K0:SortF{}))) []
+  // no two of go, e and a d-term share an element
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lble{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbld{}(X0:SortF{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lble{}(), Lbld{}(X0:SortF{}))) []
+  // go steps to d of 10^39 at binary32; d of 1 at binary32 steps to e
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbld{}(\dv{SortF{}}("1.0e39f"))) []
+  axiom{} \rewrites{SortS{}} (Lbld{}(\dv{SortF{}}("1.0f")), Lble{}()) []
+endmodule []

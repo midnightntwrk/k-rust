@@ -745,6 +745,24 @@ pub fn action(status: &str, reason: Option<&str>) -> Option<&'static str> {
             "write a program whose final configuration under the mutant kink can compare: the \
              cause of each executed program says what stopped the comparison"
         }
+        crate::search::NOT_KILLED_ON_SELECTION
+            if reason == Some(crate::search::NO_SELECTED_PROGRAM) =>
+        {
+            "select a program whose baseline result is comparable, or run without --program and \
+             --programs-from: no selected program has a comparable result, so the mutants ran on \
+             none (detail)"
+        }
+        crate::search::NOT_KILLED_ON_SELECTION => {
+            "nothing to do for the selection: every selected program agreed, and the run asked \
+             nothing of the corpus (a program left out may kill it); run without --program and \
+             --programs-from for its verdict"
+        }
+        crate::search::UNDECIDED_ON_SELECTION => {
+            "nothing to do for the selection's verdict: no selected program killed it and some \
+             selected program's run of the mutant did not decide (selected_status, reason, the \
+             cause of each executed program), and the run asked nothing of the corpus (a program \
+             left out may kill it); run without --program and --programs-from for its verdict"
+        }
         "equivalent" if reason == Some(crate::search::VALID_CONDITION_REASON) => {
             "nothing can kill it: the edit only adds to a requires conditions that hold of every \
              value of their variables' sorts, such as the sort predicate of a variable of that \
@@ -1700,7 +1718,9 @@ pub fn implied_expectation(
             WaiverOutcome::NotWaived,
         ),
         // A run on a selection of programs asked nothing of the corpus: nothing to account for.
-        crate::search::NOT_KILLED_ON_SELECTION => return Value::Null,
+        crate::search::NOT_KILLED_ON_SELECTION | crate::search::UNDECIDED_ON_SELECTION => {
+            return Value::Null;
+        }
         _ if waiver.is_none() => return Value::Null,
         _ => (
             "inconclusive",
@@ -1741,8 +1761,11 @@ fn status_expectation(row: &Value, expect: crate::Expect) -> Value {
     };
     let status = row["status"].as_str().unwrap_or("no status");
     // A run on a selection of programs judged the mutant on some programs only: a kill there is
-    // a kill, but nothing confirms or refutes the expectation otherwise, and it is not checked.
-    if status == crate::search::NOT_KILLED_ON_SELECTION {
+    // a kill, but nothing confirms or refutes the expectation otherwise (agreeing or undecided
+    // cells alike), and it is not checked.
+    if status == crate::search::NOT_KILLED_ON_SELECTION
+        || status == crate::search::UNDECIDED_ON_SELECTION
+    {
         return Value::Null;
     }
     let (verdict, detail) = match status {

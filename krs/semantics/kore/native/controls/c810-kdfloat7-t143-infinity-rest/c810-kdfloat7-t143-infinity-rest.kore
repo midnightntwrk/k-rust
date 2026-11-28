@@ -1,0 +1,18 @@
+[]
+module C810-KDFLOAT7-T143-INFINITY-REST
+  sort SortS{} []
+  // F is Float's domain, by its sort hook; its name says nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortF{}, SortF{}) : SortS{} []
+  // --Float and absFloat, by their hook attributes, functions and total, as K's text declares them (domains.md:1562, 1608)
+  hooked-symbol Lblneg{}(SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.neg")]
+  hooked-symbol Lblabs{}(SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.abs")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortF{}, K1:SortF{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortF{}, X1:SortF{}))) []
+  // go steps to c of --Float Infinity (binary64) and absFloat(-Infinityf) (binary32)
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblneg{}(\dv{SortF{}}("Infinity")), Lblabs{}(\dv{SortF{}}("-Infinityf")))) []
+endmodule []

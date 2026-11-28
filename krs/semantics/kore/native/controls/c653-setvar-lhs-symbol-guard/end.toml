@@ -1,0 +1,31 @@
+# The end the native kore.k must give the control c653-setvar-lhs-symbol-guard (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C653-SETVAR-LHS-SYMBOL-GUARD"
+argument = '''
+The text: at the one sort SortS{}, the constants a, b and e, each stated to denote exactly one
+element, no two sharing one, and the binary symbol c, each application of which to elements is
+stated to denote exactly one element, none of them b's or e's; the rewrite axiom r = c(@X, @X) => b,
+the set variable @X free twice in its left side, under c, with no priority attribute (50), and the
+rewrite axiom q = c(X, Y) => e with priority{}("60"). The start is c(a, b).
+The point. r is of kk:t411-rewrite-free-set-variable's form, and KCore's registry decides it
+(parameter rewrite-free-set-variable, default model-condition): r is a rule of the step, a step an
+instance of it at some valuation, @X included, and its guard against a rule of a larger number
+(kk:t02-step-successors [ruling.kore] (1)) is the union of its left side's sets over the
+valuations.
+The step. A symbol applied to sets denotes the union of its applications to their elements, so r's
+left side at @X = V is every c(x, y) with x and y in V, each occurrence taking its own element; at
+V = {a's element, b's element} it holds c(a, b), and r's right side is b's element at every
+valuation. So c(a, b) steps to b by r. The union of r's left side over every V is every c(x, y), so
+q, of the larger number 60, is guarded at c(a, b) and gives no step there. b is final: r's and q's
+left sides hold only applications of c, none of them b's element (kk:t06-final-configuration).
+The end: {b}. Taken outside the step (t411's outside-step), r gives no step and guards nothing, so q
+steps c(a, b) to e, and the end is {e}; a reading of @X as one element at both occurrences would
+bind one variable to the apart a and b, r would give c(a, b) no step to b, and the end would not
+be {b}.
+'''
+
+[[end]]
+defaults = {rewrite-free-set-variable = "model-condition"}
+finals = ["Lblb{}()"]

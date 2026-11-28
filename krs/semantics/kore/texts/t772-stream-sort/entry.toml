@@ -1,0 +1,72 @@
+id = "t772-stream-sort"
+kind = "text"
+family = "sorts"
+subject = "The sort Stream that K-IO declares by four constructors, #buffer(K), #istream(Int), #parseInput(String, String) and #ostream(Int), for the library's implementation of the stream cell attributes in STDIN-STREAM and STDOUT-STREAM: what K's text states its elements are and what the constructors are used for, and what the advice not to refer to them states of a text that does."
+rests_on = ["kk:t228-ctor-distinct"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:2702-2705 (K 7.1.337)", quote = '''syntax Stream ::= #buffer(K) | #istream(Int) | #parseInput(String, String) | #ostream(Int)''' }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = """(1) Elements. Stream has the four constructors #buffer(_) at every K, #istream(_) and #ostream(_) at every Int, and #parseInput(_, _) at every two Strings. Two different constructors build no common element, and one constructor at different arguments builds different elements: #istream(0) and #ostream(0) are two elements, as are #buffer("a") and #buffer("b"). #noIO, which occurs only inside comments, is no constructor of Stream.
+(2) Use. The sort serves the library's implementation of the cell attributes stream="stdin" and stream="stdout": the configurations of STDIN-STREAM and STDOUT-STREAM hold #istream(#stdin) and #ostream(#stdout), a descriptor of standard input or output, and #buffer of a String, the text read and not yet consumed or the text to be written; #parseInput(Sort, Delimiters) stands in the stdin cell where input of the sort named is to be read up to one of the delimiters, as the rules stdinGetc, stdinParseString, stdinParseInt and stdinTrim use it. No sentence states more of the constructors than that use.
+(3) The advice. That a definition "should not refer to these symbols or modules directly" is advice to the writer of a definition: it states no meaning of a text that does refer to them, and does not make such a text other than a text in which (1) holds.
+(4) Not stated. K's text names no element of Stream beyond (1)'s and does not state that it has no other. What the stream modules' rules do when the compiler instantiates them, and which cells they are instantiated for, is not ruled here."""
+reason = """
+A bare line number is a line of domains.md.
+(1) Constructors. #buffer(K), #istream(Int), #parseInput(String, String) and #ostream(Int) (2702-2705) carry no function attribute and no attribute that equates terms (assoc, comm, idem, unit), no overload attribute and no anywhere rule: constructors in kk:t228-ctor-distinct's scope (its reasons (1)-(4)). So they are pairwise apart, and each is injective. #noIO is declared only inside /* */ comments of the two stream modules (2789-2794, 2848-2864), which are no declarations.
+(2) Use. "Below is an implementation of the `stream=\"stdin\"` and `stream=\"stdout\"` cell attributes in K. You should not refer to these symbols or modules directly in your definition. It is provided only so that the K compiler can make use of it" (2695-2698). The manual's attribute index says that stream = "_" specifies "that this cell should be hooked up to a stream, either `stdin`, `stdout`, or `stderr`" (user_manual.md:3100). STDIN-STREAM's configuration is <stdin> ListItem(#buffer($STDIN:String)) ListItem($IO:String) ListItem(#istream(#stdin)) </stdin> (2722) and STDOUT-STREAM's is <stdout> ListItem(#ostream(#stdout)) ListItem($IO:String) ListItem(#buffer("")) </stdout> (2803); #stdin is 0 and #stdout is 1 (2621-2622), the descriptors of standard input and output (2613-2614). The rules use the constructors so: stdinGetc appends to #buffer(S) the character #getc reads from #istream(N)'s descriptor while S holds no delimiter (2725-2733); stdinParseString and stdinParseInt replace #parseInput("String", D) or #parseInput("Int", D) by the buffered text or its integer once the buffer holds a delimiter (2736-2755); the stdout rules append each Float, Int or String to #buffer and write the buffer to #ostream(N)'s descriptor (2806-2846). The comment above STDIN-STREAM says that the modules "will be automatically instantiated and implicitly imported into the main module when `stream` attributes appear in configuration cells" (2709-2713). That is all K's text says of the constructors; their names are names.
+(3) The advice. "You should not refer to these symbols or modules directly in your definition" (2696-2697) tells the writer what to do; it names no meaning a referring text loses and states no condition on validity. The constructors are declared in K-IO itself (2417, 2702-2707), which DOMAINS imports (54), so a text that imports K-IO has them, and (1) holds of them there.
+(4) Not stated. No sentence says every element of Stream is built by its constructors (kk:t396-ctor-attribute-alone, reason (4), finds no no-junk sentence). What the compiler does with the stream modules, and what a run that uses them computes, involves #getc and #write, whose values are kk:t771-io-world-hooks's, and the frontend's instantiation; neither is ruled here.
+(5) Coverage. Read: domains.md 2693-2866; user_manual.md 3100. Located with grep -n over the builtin files, docs/ and the tutorial: the four constructors occur in domains.md alone; stream= occurs in the manual's attribute index alone outside domains.md."""
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2702-2705 (K 7.1.337)"
+quote = '''syntax Stream ::= #buffer(K) | #istream(Int) | #parseInput(String, String) | #ostream(Int)'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2695-2699 (K 7.1.337)"
+quote = '''Below is an implementation of the `stream="stdin"` and `stream="stdout"` cell attributes in K. You should not refer to these symbols or modules directly in your definition. It is provided only so that the K compiler can make use of it. For more information on how to use this feature, refer to IMP++ in the K tutorial.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2709-2713 (K 7.1.337)"
+quote = '''// NOTE: DO NOT DIRECTLY IMPORT *-STREAM MODULES // These stream modules will be automatically instantiated and implicitly imported // into the main module when `stream` attributes appear in configuration cells. // Only `Stream` productions and `[stream]` rules will be imported. // The cell name will be replaced with the one of the main configuration.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2722 (K 7.1.337)"
+quote = '''configuration <stdin> ListItem(#buffer($STDIN:String)) ListItem($IO:String) ListItem(#istream(#stdin)) </stdin>'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2803 (K 7.1.337)"
+quote = '''configuration <stdout> ListItem(#ostream(#stdout)) ListItem($IO:String) ListItem(#buffer("")) </stdout>'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2621-2622 (K 7.1.337)"
+quote = "rule #stdin => 0 rule #stdout => 1"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2736-2743 (K 7.1.337)"
+quote = '''rule [stdinParseString]: <stdin> (ListItem(#parseInput("String", Delimiters:String)) => ListItem(S)) ListItem(#buffer(S:String => "")) _:List </stdin> requires findChar(S, Delimiters, 0) =/=Int -1 // [stdin] [stream]'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2838-2846 (K 7.1.337)"
+quote = '''rule [stdoutWrite]: <stdout> ListItem(#ostream(N:Int => {#write(N, S) ~> N:Int}:>Int)) ListItem("on") ListItem(#buffer(S:String => "")) _:List </stdout> requires S =/=String "" // [stdout, stderr] [stream, priority(30)]'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:3100 (K 7.1.337)"
+quote = '''| `stream = "_"`         | cell  | all     | Specify that this cell should be hooked up to a stream, either `stdin`, `stdout`, or `stderr`.                                                  |'''
+
+[rules]
+sort = ["SortStream"]

@@ -1,0 +1,95 @@
+id = "t728-float-exponent"
+kind = "text"
+family = "float"
+subject = "exponentFloat (FLOAT.exponent, function and total): whether 'the value of the exponent bits of a Float as an integer' is the integer the exponent field of the datum's representation spells, a biased number, or the exponent those bits encode; here exponentFloat(1.0), exponentFloat(2.0), exponentFloat(0.5), exponentFloat(1.0f) and exponentFloat at the zeros, 0.0 and -0.0."
+rests_on = ["kk:t140-float-ieee-references", "kk:t296-total-silent-hook", "kk:t525-float-bounds-no-positive-datum"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1527 (K 7.1.337)", quote = "syntax Int ::= exponentFloat(Float) [function, total, hook(FLOAT.exponent)]" }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+reason = '''
+A bare line number is a line of domains.md.
+What is stated, under every reading.
+(1) The sentence. "You can retrieve the value of the exponent bits of a `Float` as an integer." (1524). The declaration carries the hook FLOAT.exponent, function and total (1527): exactly one Int at every Float (user_manual.md:540-544, 546-548). No other sentence of K's text speaks of exponentFloat; no library rule of FLOAT uses it (the rules of 1667-1673 are of sqrtFloat and isInfinite).
+(2) The representation. A Float is a datum of a format "represented like an IEEE754 floating-point type, with the number of bits of precision and exponent specified by the suffix" (1481-1483); a suffix pNxM gives M bits of exponent, no suffix binary64, p53x11, and f binary32, p24x8 (1484-1490); "The number of bits of precision is assumed to include any optional `1` that precedes the IEEE 754 mantissa" (1487-1488). The representation is a source of value (kk:t140-float-ieee-references (7)). So a datum of value v, finite and nonzero and not below the format's normal range, is written with a leading 1, v = (+ or -) 1.f x 2^e for one integer e, and its representation holds M exponent bits that record e. 1.0 is 1.0 x 2^0, 2.0 is 1.0 x 2^1, 0.5 is 1.0 x 2^-1.
+(3) exponentFloat is a total function to Int, so it has one value at every Float under every reading below; at a point where a reading names none, that value is one integer the text does not name (kk:t296-total-silent-hook).
+The open point: biased or not.
+(4) "the value of the exponent bits ... as an integer" reads two ways, and no other sentence chooses. These two senses are the readings; the text's not choosing between them is no further sense of the words, and so no reading of its own.
+(a) field: the bits are read as an integer: the value is the integer the M exponent bits of the datum's representation spell. In the IEEE 754 binary encoding the representation names (1481-1482, 1484-1486), that field holds e plus the format's bias, 2^(M-1) - 1, so the value is biased: 1023 at 1.0, 1024 at 2.0, 1022 at 0.5 (binary64, bias 1023), and 127 at 1.0f (binary32, bias 127). At a zero the field is all zeros, whichever zero it is, so exponentFloat(0.0) and exponentFloat(-0.0) are 0. The bias is the encoding's: K's text names the encoding by naming the formats binary32 and binary64 and the IEEE 754 mantissa, and does not write the bias, so the numbers this reading gives rest on the encoding the representation sentence names, read as kk:t525-float-bounds-no-positive-datum (3) reads it (a sign bit, an exponent field of M bits whose all-ones code is the infinities and NaN, the optional 1 not stored); no K sentence writes the bias, and no copy of IEEE 754 is pinned (SCHEMA.md 2.2, "A value stated by reference"), so this is the step of the reading most open to reversal.
+(b) exponent: "the exponent bits" names the exponent the representation records, and its value is that exponent, e of (2): 0 at 1.0, 1 at 2.0, -1 at 0.5, 0 at 1.0f. At a zero there is no e with 0 = 1.f x 2^e, so the reading names no value there, and exponentFloat(0.0) and exponentFloat(-0.0) are each one integer the text does not name, (3).
+(5) Neither sense is the other's reading of a further sentence: the words "value of the exponent bits" carry the first (the bits are what has the value, read as an integer), and "exponent bits" as the representation's name of the exponent carries the second. The prose for exponentBitsFloat, "the number of bits of exponent range" (1516), speaks of the field's width and decides neither. The readings share no value at a finite nonzero datum of a format with M > 1, the bias being positive there.
+(6) Not ruled here: subnormal data, the infinities and a NaN (under field the encoding's all-ones field, under exponent no exponent; which datum the tokens Infinity and NaN name is kk:t144-float-comparisons's and kk:t141-float-thin-formats's), formats with M = 1, and the suffix F (kk:t726-float-precision-exponent-bits (7)). A KORE text: the entry has no [ruling.kore].
+(7) Coverage. Read: domains.md 1461-1676 (FLOAT whole).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1524 (K 7.1.337)"
+quote = "You can retrieve the value of the exponent bits of a `Float` as an integer."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1527 (K 7.1.337)"
+quote = "syntax Int ::= exponentFloat(Float) [function, total, hook(FLOAT.exponent)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1516 (K 7.1.337)"
+quote = "You can retrieve the number of bits of exponent range in a `Float`."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1478-1490 (K 7.1.337)"
+quote = '''The value of a floating-point literal is computed as follows: First the
+mantissa is read as a rational number. Then it is multiplied by 10 to the
+power of the exponent, which is interpreted as an integer, and defaults to
+zero if it is not present. Finally, it is rounded to the nearest possible
+value in a floating-point type represented like an IEEE754 floating-point type,
+with the number of bits of precision and exponent specified by the suffix.
+A suffix of `f` or `f` represents the IEEE `binary32` format. A suffix of `d`
+or `D`, or no suffix, represents the IEEE `binary64` format. A suffix of
+`pNxM` (either upper or lowercase) specifies exactly `N` bits of precision and
+`M` bits of exponent. The number of bits of precision is assumed to include
+any optional `1` that precedes the IEEE 754 mantissa. In other words, `p24x8`
+is equal to the IEEE `binary32` format, and `p53x11` is equal to the IEEE
+`binary64` format.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1667-1668 (K 7.1.337)"
+quote = "The remainder of this section consists of an implementation in K of some of the operators above."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-548 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments."
+
+[[reading]]
+name = "field"
+statement = "exponentFloat gives the integer the exponent bits of the datum's representation spell: the biased field of the IEEE 754 binary encoding the representation sentence names, e plus 2^(M-1) - 1 at a normal datum, and 0 at either zero."
+answer = "exponentFloat(1.0) = 1023, exponentFloat(2.0) = 1024, exponentFloat(0.5) = 1022, exponentFloat(1.0f) = 127, exponentFloat(0.0) = exponentFloat(-0.0) = 0."
+consequence = "exponentFloat is never negative, and at a normal datum it depends on the format as well as on the value: exponentFloat(1.0) and exponentFloat(1.0f) differ."
+value = "some"
+
+[[reading]]
+name = "exponent"
+statement = "exponentFloat gives the exponent the representation records, the integer e with the datum's value (+ or -) 1.f x 2^e; at a zero, which has no such e, one integer the text does not name."
+answer = "exponentFloat(1.0) = 0, exponentFloat(2.0) = 1, exponentFloat(0.5) = -1, exponentFloat(1.0f) = 0; exponentFloat(0.0) and exponentFloat(-0.0) each an integer the text does not name."
+consequence = "At a normal datum exponentFloat depends on the value alone: exponentFloat(1.0) = exponentFloat(1.0f)."
+value = "some"
+
+[default]
+parameter = "float-exponent-value"
+reading = "exponent"
+decided_by = "KCore"
+reason = '''At K 4a46d12314, domains.md:1524-1527 gives the “value of the exponent bits” as an Int. This one sentence admits the field's unsigned integer and the exponent it encodes. The formats and widths at 1478-1490 name the representation. No pinned K sentence selects either result or writes the bias 2^(M-1)-1 used by field (kk:t525-float-bounds-no-positive-datum (3)). LLVM returns mpfr_get_exp minus one at normal inputs (runtime/arithmetic/float.cpp:225-241 [source]). It gives 0, 1, -1 and 0 at 1.0, 2.0, 0.5 and 1.0f (crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.llvm.out:4, cases 004–007 [measured]). Rule 2 picks exponent on that choice of sense. The field mutant would give 1023, 1024, 1022 and 127. The reading names no particular integer at zero, and the subnormal observation in case 009 is outside the entry's ruling. One sentence reads two ways and no other sentence selects between them, so the text leaves a choice, and the evaluating backend's sense decides it. A default names a hypothesis; it discharges nothing.'''
+
+[rules]
+hook = ["FLOAT.exponent"]

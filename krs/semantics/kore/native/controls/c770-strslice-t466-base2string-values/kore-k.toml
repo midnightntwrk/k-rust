@@ -1,0 +1,53 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c770-strslice-t466-base2string-values.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); b2s
+#   declared with hook{}("STRING.base2string") at (N, N) : T, function{}() and no total{}(), and i2s
+#   with hook{}("STRING.int2string") at (N) : T, function{}() and total{}(); constants go and c of six
+#   arguments at T; the one-value axioms of go and of every c-term; the apart axiom
+#   \not(\and(go, c(X0, ..., X5))); and the one rewrite axiom go => c(b2s(255, 16), b2s(10, 11),
+#   b2s(-5, 2), b2s(0, 2), i2s(-12), i2s(0)). The run starts at go. No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)): T is String's domain and N Int's by their sort
+#   hooks, and each symbol passes t405 (2)'s test at the sorts K's text states its hook at, Base2String
+#   (Int, Int) : String and Int2String (Int) : String (domains.md:1835, 1836).
+#   The values (kk:t466-string-int-conversions-off-syntax (3), (4), (7), (9)).
+#   - b2s(255, 16) = "ff" and b2s(10, 11) = "a". At a radix in 2 to 36 Base2String(I, N), I >= 0, is a
+#     string of the radix's digits writing I in radix N (t466 (3)); at radix 16 the digits of 255 are 15
+#     and 15, the letter f, and at radix 11 the digit of 10 is the first letter, a (1827-1828). Their
+#     case is t466 (4)'s one open point, base2string-letter-case, which KCore's registry row of that
+#     name decides, lowercase (kcore/open-points.toml): every letter Base2String writes is lower case, at
+#     every application (kore.k's rule t466-base2string-lowercase over the host's Base2String, which
+#     writes lower case). Leading zeros are no point (t466 (9)): the numeral is the host's, and the
+#     padded numeral a probe.
+#   - b2s(-5, 2) = "-101". t466 (7), settled on the reach premise (1820-1823's sign sentence carried
+#     into the radix paragraph, 1825-1831): the sign - followed by the numeral of 5 in radix 2.
+#   - b2s(0, 2) = "0": the numeral of 0 is one digit, 0.
+#   - i2s(-12) = "-12" and i2s(0) = "0". Int2String is total (1835), its string in INT's syntax with a
+#     sign only where the integer is negative (1820-1823), its digits writing the magnitude in base
+#     ten; t466 names no point inside it ((9), as above), and kore.k answers the host's Int2String.
+#   So the text's end is c("ff", "a", "-101", "0", "-12", "0"), a c-term no rule rewrites, one final
+#   (kk:t06-final-configuration).
+#   kore.k's answer on kdhostrev (a8's ruling, 2026-11-28, route (c)). The values above are decided, and
+#   kore.k's guards keep every b2s here inside Base2String's domain (radix 16, 11 and 2, all in 2 to 36),
+#   but the host's Base2String is on kink-native's implementation-chosen lists (a k-rust class, which
+#   kink-flow judges per run: a run that reads its value is excluded). So kore.k answers KK-WAVE0-S2-HOST-CHOSEN-WAIT at each b2s: at b2s(255,
+#   16), b2s(10, 11) and b2s(0, 2) directly, and at b2s(-5, 2) through the sign rule
+#   (t466-base2string-negative-signed), "-" before the numeral of 5, which is the ticket. A ticket stops
+#   the whole run, so the end is that ticket, not a c-term, and i2s's two values, still the host's
+#   Int2String (STRING.int2string is on no list), do not show in the end; c277 holds Int2String. The
+#   ticket waits on kink honouring decided rows (route (a)); the branch kdhostdec restores the host
+#   call, this control's c-term end and its mutant t466-base2string-letter-case-uppercase-taken.
+#   What this control tells. On kdhostrev, a Base2String read as having no value inside its domain (at
+#   any of the four) would end {} instead, and a Base2String still taking the host's value would end at
+#   a c-term, a run kink-flow may exclude for reading a class value.
+
+[inputs]
+DEF = { "$file" = "c770-strslice-t466-base2string-values.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C770-STRSLICE-T466-BASE2STRING-VALUES"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOST-CHOSEN-WAIT\\\"\",\"String\"))" } }]

@@ -611,6 +611,13 @@ fn printed_bindings(bindings: &Value) -> Vec<(String, String)> {
 }
 
 /// The chain fixture's obligations, on a corpus without `[stop]`.
+/// What a hit's witness lists on these corpora: each program's start writes
+/// `<generatedCounter>`'s content by the decided reading `initializer-value`, so every answer of
+/// a run from it rests on that reading (`crate::pattern`, "The start", "A witness").
+fn start_counter() -> Value {
+    json!(["kk:t439-kompiled-start#initializer-value"])
+}
+
 fn chain_obligations() -> Vec<(String, String, Option<String>)> {
     owed(&[
         ("doubled-after-pick", "hit", Some("fork")),
@@ -669,6 +676,7 @@ fn a_chain_is_answered_along_the_paths_of_a_run() {
     let witness = &row(&document, "doubled-after-pick", "fork")["witness"];
     assert_eq!(witness["depth"], 5, "{witness:#}");
     assert_eq!(witness["rules"], Value::Null);
+    assert_eq!(witness["readings"], start_counter(), "{witness:#}");
     assert_eq!(witness["rendering"], "k");
     assert_eq!(
         printed_bindings(&witness["bindings"]),
@@ -742,6 +750,7 @@ fn a_chain_is_answered_along_the_paths_of_a_run() {
     );
     assert!(hit["witness"].get("steps").is_none(), "{hit:#}");
     assert!(hit["witness"]["rules"].is_array(), "{hit:#}");
+    assert_eq!(hit["witness"]["readings"], start_counter(), "{hit:#}");
     let single_record = pattern_record(&dir, &document, "four-logged", "countdown");
     assert_eq!(
         fs::read(&single_record).unwrap(),
@@ -766,6 +775,7 @@ fn a_chain_is_answered_along_the_paths_of_a_run() {
     assert_eq!(record["key"]["stop"], Value::Null);
     assert_eq!(record["key"]["pattern"], document["patterns"][0]["digest"]);
     assert_eq!(record["witness"]["steps"][1]["depth"], 5);
+    assert_eq!(record["witness"]["readings"], start_counter(), "{record:#}");
     assert!(
         record["witness"]["steps"][0]["state"].is_string(),
         "{record:#}"
@@ -893,6 +903,7 @@ fn a_chain_takes_the_corpus_stop() {
         (&single["answer"], &single["route"]),
         (&json!("hit"), &json!("stopped-run"))
     );
+    assert_eq!(single["witness"]["readings"], start_counter(), "{single:#}");
     assert_eq!(
         obligation(&document, "doubled-after-pick")["status"],
         "open"
@@ -1199,6 +1210,7 @@ fn the_initial_and_the_final_states_count() {
     assert_eq!(start["claim"], "holds");
     assert_eq!(start["witness"]["depth"], 0);
     assert_eq!(start["witness"]["rules"], json!([]));
+    assert_eq!(start["witness"]["readings"], start_counter(), "{start:#}");
     // countdown(3) => countdown(2) => countdown(1) => countdown(0) => 0: only the final state.
     let end = row(&document, "zero", "countdown");
     assert_eq!(end["answer"], "hit");
@@ -1708,6 +1720,7 @@ fn a_stopped_no_needs_every_count_of_undecided_solver_answers_zero() {
         assert_eq!(one["answer"], "hit", "{one:#}");
         assert_eq!(one["witness"]["depth"], 1, "{one:#}");
         assert_eq!(one["witness"]["rules"], Value::Null, "{one:#}");
+        assert_eq!(one["witness"]["readings"], start_counter(), "{one:#}");
 
         let (units, status) = query(
             &dir.join("FLOW-units.toml"),

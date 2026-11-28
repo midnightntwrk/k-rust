@@ -1,0 +1,26 @@
+# The end the native kore.k must give the control c512-floatslice-t143-neg-zero (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C512-FLOATSLICE-T143-NEG-ZERO"
+argument = '''
+The text: a sort F declared with hook{}("FLOAT.Float"); neg and abs declared with hook{}("FLOAT.neg")
+and ("FLOAT.abs"), functions and total, at the sorts K's text declares --Float and absFloat
+(domains.md:1562, 1608); constants go and c of three arguments; the one-value axioms of go and of
+every c-term; the apart axiom; and the one rewrite axiom go => c(neg(0.0f), neg(-0.0), abs(-0.0f)),
+each literal a \dv of F. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+0.0f is binary32's positive zero, -0.0 binary64's negative zero and -0.0f binary32's negative zero
+(kk:t290-float-literal-neg-zero, decided written-sign).
+neg at a zero other than binary64's positive zero is kk:t143-float-special-operands's point
+neg-zero, decided neg-flip-zero (parameter float-neg-zero): the zero of the other sign. So neg(0.0f)
+is binary32's negative zero and neg(-0.0) binary64's positive zero. abs at a zero is the point
+abs-zero, decided abs-positive-zero (parameter float-abs-zero): abs(-0.0f) is binary32's positive
+zero. Each is written in its one spelling, so the end is {c(-0.0p24x8, 0.0p53x11, 0.0p24x8)}.
+What this control tells. Under neg-keeps-zero (mutation t143-neg-zero-neg-keeps-zero-taken) neg
+gives each zero back, c(0.0p24x8, -0.0p53x11, 0.0p24x8); under neg-zero's rest (mutation
+t143-neg-zero-rest-taken) KK-WAVE0-S2-FLOAT-UNNAMED; under abs-zero's keeps-zero (mutation
+t143-abs-zero-keeps-zero-taken) abs gives -0.0p24x8.
+'''
+
+[[end]]
+finals = ['Lblc{}(\dv{SortF{}}("-0.0p24x8"), \dv{SortF{}}("0.0p53x11"), \dv{SortF{}}("0.0p24x8"))']

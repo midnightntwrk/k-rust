@@ -1,0 +1,26 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c753-kdbytes5-codec-values.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: as c751-kdbytes5-t541-decode-ill-formed's, with len and enc declared with the hooks
+#   BYTES.length and encodeBytes, c of three N arguments, and the one rewrite axiom
+#   go => c(slen(dec("UTF-32BE", i2b(4, 65, BE))), len(enc("UTF-16LE", "AB")),
+#   slen(dec("UTF-16BE", i2b(4, 4259906, BE)))). The run starts at go.
+#   The values (kk:t539-bytes-encode-decode-wellformed, settled, at its five names). i2b(4, 65, BE) is
+#   00 00 00 41, one UTF-32 code unit read big-endian, 00000041, the scalar value U+0041 (D90): dec is
+#   "A", of length 1. enc("UTF-16LE", "AB") is 41 00 42 00, of length 4. i2b(4, 4259906, BE) is
+#   00 41 00 42, two UTF-16 code units read big-endian, 0041 and 0042, each outside D800..DFFF and so the
+#   scalar value of its own number (D91): dec is "AB", of length 2.
+#   So go steps to c(1, 4, 2), which no rule rewrites (kk:t06-final-configuration).
+#   What this control tells. The guards of kore.k's decodeBytes pass well-formed input to the host's
+#   hook, and encodeBytes at a listed name is the host's.
+
+[inputs]
+DEF = { "$file" = "c753-kdbytes5-codec-values.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C753-KDBYTES5-CODEC-VALUES"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"4\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]

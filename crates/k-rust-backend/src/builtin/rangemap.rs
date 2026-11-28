@@ -36,7 +36,9 @@
 //!   membership and inclusion read keys and values only and take no reading.
 //! - rangemap-choice-empty: `empty-no-value` at `choice(.RangeMap)`; rangemap-choice-key-or-range:
 //!   `choice-key` at a map that binds exactly one key, whose key it gives. At two or more keys
-//!   the reading leaves which key as `rest` leaves it, and the application stays unevaluated.
+//!   `choice-key` states a bound key and leaves which: rangemap-choice-which-key, decided `rest`,
+//!   where an execution in default mode takes krust's own pick `least-first`, the least key the
+//!   map binds, and records it ([`choice`]).
 //!
 //! kk:t467-rangemap-inclusion (settled) gives `<=RangeMap`: every key of the first map is a key
 //! of the second bound to the same value.
@@ -45,11 +47,11 @@ use num_bigint::BigInt;
 
 use super::{
     BuiltinResult, HookResult, Stated, UnsupportedHookReason, absent_at_open_point, at_open_point,
-    bool_term, evaluate_equality, expect_arity, int_term, read_int,
+    at_open_points, bool_term, evaluate_equality, expect_arity, int_term, read_int,
 };
 use crate::{
     matching::SortGraph,
-    open_point::{OpenPoint, chosen_reading},
+    open_point::{OpenPoint, REST, chosen_or_picked, chosen_reading},
     term::{Sorts, Symbol, Term, TermKind},
 };
 use std::sync::Arc;
@@ -62,6 +64,9 @@ const AS_WRITTEN: &str = "as-written";
 const CHOICE_KEY: &str = "choice-key";
 const CHOICE_RANGE: &str = "choice-range";
 const EMPTY_NO_VALUE: &str = "empty-no-value";
+/// rangemap-choice-which-key's krust pick, a reading of its entry the row's `rest` does not
+/// admit: the least key the map binds by Int's order, the lower bound of its lowest range.
+const LEAST_FIRST: &str = "least-first";
 
 pub(super) fn evaluate(
     hook: &str,
@@ -413,8 +418,9 @@ fn inclusion(arguments: &[Term], sorts: Option<&SortGraph>) -> HookResult<Builti
 
 /// `choice(M)`: at `.RangeMap`, no value under rangemap-choice-empty's `empty-no-value`. At a map
 /// that binds exactly one key, `choice-key` gives that key and `choice-range` its one range,
-/// `[K, K +Int 1)`, under either writing. At two or more keys `choice-key` states a key and
-/// leaves which as `rest` leaves it: the application is left unevaluated, the reading recorded.
+/// `[K, K +Int 1)`, under either writing. At two or more keys `choice-key` states a bound key,
+/// the same at every writing of the map, and leaves which: rangemap-choice-which-key, decided
+/// `rest` ([`chosen_key`]).
 fn choice(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("RANGEMAP.choice", arguments, 1)?;
     let Some(pieces) = read(&arguments[0]) else {
@@ -434,6 +440,9 @@ fn choice(arguments: &[Term]) -> HookResult<BuiltinResult> {
     };
     let point = OpenPoint::RANGEMAP_CHOICE_KEY_OR_RANGE;
     let reading = chosen_reading(point, false);
+    if single.is_none() && reading == Some(CHOICE_KEY) {
+        return chosen_key(reading, &pieces, &arguments[0]);
+    }
     at_open_point(point, &[reading], &arguments[0], || {
         match (reading?, single) {
             (CHOICE_KEY, Some(piece)) => Some(Stated::Answer(BuiltinResult::Value(
@@ -442,8 +451,63 @@ fn choice(arguments: &[Term]) -> HookResult<BuiltinResult> {
             (CHOICE_RANGE, Some(piece)) => Some(Stated::Answer(BuiltinResult::Value(
                 piece.range_term(),
             ))),
-            (CHOICE_KEY, None) => Some(Stated::Nothing),
             _ => None,
         }
+    })
+}
+
+/// `choice(M)` under rangemap-choice-key-or-range's `choice-key` (`key_or_range`, the reading
+/// taken there) at `M`, a map of the disjoint `pieces` sorted by their lower bounds that binds
+/// two or more keys: a key `M` binds, the same at every writing of `M`, which the text does not
+/// select (rangemap-choice-which-key, decided `rest`).
+///
+/// In an execution, a default-mode run takes krust's own pick `least-first`, the least key `M`
+/// binds by Int's order (the lower bound of its lowest range, the first piece's), records it with
+/// `choice-key`, and gives it; that key is the same at every writing of `M`, since it depends on
+/// the keys bound and not on how the pieces are written or grouped. A strict run stops at the row,
+/// and work that must hold in every reading leaves the application unevaluated, defined. An
+/// Explore assignment of `least-first` gives the same key, `rest` states nothing more, and
+/// `value-order` (an order on `KItem` krust does not fix) computes nothing, a gap.
+///
+/// Outside an execution the least key is the evaluator's own value, which no step takes: it is
+/// the class `item` of `super::chosen_value`, withheld as `MAP.choice`'s member is, so that only
+/// an execution reads it, and then at this row.
+fn chosen_key(
+    key_or_range: Option<&'static str>,
+    pieces: &[Piece],
+    at: &Term,
+) -> HookResult<BuiltinResult> {
+    let least = pieces
+        .first()
+        .expect("a map of two or more keys has a piece")
+        .low_term
+        .clone();
+    if crate::evaluation::current() != crate::evaluation::EvaluationMode::Execution {
+        return Ok(BuiltinResult::Value(least));
+    }
+    let point = OpenPoint::RANGEMAP_CHOICE_WHICH_KEY;
+    let which = chosen_or_picked(point, false, LEAST_FIRST);
+    let readings = [
+        (OpenPoint::RANGEMAP_CHOICE_KEY_OR_RANGE, key_or_range),
+        (point, which),
+    ];
+    at_open_points(point, &readings, at, || match which? {
+        LEAST_FIRST => Some(Stated::Answer(BuiltinResult::Value(least))),
+        REST => Some(Stated::Nothing),
+        _ => None,
+    })
+}
+
+/// Whether `choice` of `arguments` is at a ground range map that binds two or more keys, where
+/// `choice-key` gives one of them that the text does not select (rangemap-choice-which-key):
+/// the class `item` of `super::chosen_value`, read on the argument as `chosen_key` reads it.
+pub(super) fn chooses_among_several_keys(arguments: &[Term]) -> bool {
+    let [map] = arguments else {
+        return false;
+    };
+    read(map).is_some_and(|pieces| match pieces.as_slice() {
+        [] => false,
+        [piece] => &piece.high - &piece.low > BigInt::from(1),
+        _ => true,
     })
 }

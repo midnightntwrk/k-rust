@@ -70,3 +70,6 @@ text = "Read at e9f7098b80 (main, where e1's branch krust-small-fixes-1 landed; 
 [[note]]
 implementation = "kompile"
 text = "The pinned K's generated parsers write a raw non-ASCII character of a String token into their KORE output, so their KORE departs from this ruling: docs/compatibility.md:669 reads \"The pinned K's generated parsers copy a `String` token's text into the KORE output unchanged, so a raw non-ASCII or control character, or an octal escape, reaches the KORE reader as written; they copy a `Bytes` token's text after the `b` unchanged, so `b\"é\"` denotes the one code point U+00E9 instead of the two bytes of its encoding; and they write every other token byte by byte, so a token `é` becomes the two code points U+00C3 U+00A9.\" No kast run is recorded here: tools/case.py records kompile and kast only for an entry with a K text, and this entry's text is KORE (kompile = \"not-run\")."
+
+[rules]
+grammar = ['<char>']

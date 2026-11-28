@@ -855,6 +855,22 @@ fn float_and_mint_spellings_are_admitted_where_g_f_refused() {
 /// ends on the literal's own term or an unevaluated application under the recorded `rest`,
 /// instead of an infinity. Whether admission still takes such a literal on is the kink session's
 /// judgement (kink `trust.md`'s P-F1 and P-F2 read every literal as one element).
+///
+/// float-literal-above-range krust-pick re-pin (2026-11-28; k-rust
+/// krust-float-above-range-conversion, a8's design option 3). (1) The literal line of Backend
+/// scope (2423ddf8 -> af2e06af) and (2) the `Float` literal paragraph of Domain values
+/// (4862b1f4 -> 500453d9): an above-range literal names no value the text states and stays its
+/// own term, but a default-mode run, as kink's are, now reads it at each use (every `FLOAT` hook
+/// over it, and `==K`, matching, unification and apartness against a value of another text) as
+/// the infinity of its format and sign, krust's own pick `overflow-to-infinity`, and records the
+/// pick by that name; a strict run stops there and work no run answers withholds. A match of an
+/// above-range left-hand side against a different value fails under the pick (its `owise`
+/// sibling applies again), and one against the infinity the pick reads it as stays undecided.
+/// (2) also states kink's condition: krust treats the term as defined because every sense of
+/// the row is a value (the largest finite value, +Infinity, a finite value outside the format),
+/// which k-rust's `every_sense_of_float_literal_above_range_is_a_value` checks. So a run that
+/// recorded `rest` and left a hook over such a literal unevaluated now ends on the infinity's
+/// result with the pick recorded.
 #[test]
 fn the_domain_value_passages_float_and_mint_admission_rests_on_are_pinned() {
     let passage = |anchor, opening, digest| passage::Passage {
@@ -896,7 +912,7 @@ fn the_domain_value_passages_float_and_mint_admission_rests_on_are_pinned() {
             passage(
                 "## Backend scope",
                 "The arithmetic hooks are not affected: their `smt-hook`s name",
-                "2423ddf838d52f2fba13f90fb78ff0262a1b20043a0c7517c77d832187a861a5",
+                "af2e06af60b79f5e88e9c9141a377b685b078303e4b87f474a15d6bbb65dbba9",
             ),
             passage(
                 "## Backend scope",
@@ -922,7 +938,7 @@ fn the_domain_value_passages_float_and_mint_admission_rests_on_are_pinned() {
             passage(
                 "## Domain values",
                 "A `Float` literal names a rational number",
-                "4862b1f49826ddbbc2d5db1928107d49b573f9d887f1fb2367e6e8508d5454b2",
+                "500453d99995f96cb3688797327f5809e02216e9bc9506b3d0e939f38e971087",
             ),
             passage(
                 "## Constant folding",
