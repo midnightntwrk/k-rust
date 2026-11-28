@@ -124,7 +124,8 @@ t174-some-value-taken = ["defaults"]
 t174-rest-taken = ["defaults"]
 t175-some-value-taken = ["defaults"]
 t175-rest-taken = ["defaults"]
-t466-base2string-letter-case-uppercase-taken = ["defaults"]
+# t466-base2string-letter-case-uppercase-taken: removed on kdhostrev with its mutant (Base2String
+# answers KK-WAVE0-S2-HOST-CHOSEN-WAIT, a8 2026-11-28 route (c)); the branch kdhostdec restores it.
 # The substr points KCore's rows decide (KDSTR3): their -taken mutants edit a labelled rule of a
 # decided default, as t174's and t175's do, and are `defaults`.
 t170-rest-taken = ["defaults"]
@@ -195,7 +196,8 @@ t459-end-no-value-taken = ["defaults"]
 t459-off-description-taken = ["defaults"]
 t459-rest-taken = ["defaults"]
 t181-rest-taken = ["defaults"]
-t461-rest-taken = ["defaults"]
+# t461-rest-taken: removed on kdhostrev with its mutant (latin1's domain answers
+# KK-WAVE0-S2-HOST-CHOSEN-WAIT, a8 2026-11-28 route (c)); the branch kdhostdec restores it.
 t143-abs-zero-rest-taken = ["defaults"]
 float-literal-exponent-unread = ["hooks"]
 t442-some-value-taken = ["defaults"]
