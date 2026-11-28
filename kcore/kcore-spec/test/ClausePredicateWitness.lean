@@ -1,4 +1,6 @@
 import KcoreSpec.ClausePredicateWitness
+import KcoreSpec.ClauseWitnessObstructions
+import KcoreSpec.ParseCmd
 
 open KCore
 
@@ -32,6 +34,20 @@ example : guarded.hasPredicateWitness (sem [accepts, rejects 50]) = false ∧
 
 /-- An aside constructor case cannot block a later fallback. -/
 example : guarded.hasPredicateWitness (sem [{ accepts with aside := true }, rejects 200]) = false := by
+  decide +kernel
+
+set_option maxRecDepth 1000000
+
+definition_of genlessWit from "f2-examples/e2-clause-genless-wit.kompile.kore"
+definition_of genless from "f2-examples/clgenless.kompile.kore"
+definition_of oddProduct from "f2-examples/openh.kompile.kore"
+
+/-- The first clause of `f` is discharged by the constant `d` accepted by `isC`. -/
+example : genlessWit.sem.owedClauses = [(0, 0)] ∧ genlessWit.sem.remainingOwedClauses = [] := by
+  decide +kernel
+
+/-- The ungenerated sort and the failed divisibility test each leave a decision owed. -/
+example : genless.sem.remainingOwedClauses = [(0, 0)] ∧ oddProduct.sem.remainingOwedClauses = [(0, 0)] := by
   decide +kernel
 
 end ClausePredicateWitnessTest

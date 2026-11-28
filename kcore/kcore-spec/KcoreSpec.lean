@@ -110,6 +110,8 @@ import KcoreSpec.AgreeInst
 import KcoreSpec.ParamsTotal
 import KcoreSpec.TotalsG
 import KcoreSpec.FnObligations
+import KcoreSpec.ClausePredicateWitness
+import KcoreSpec.ClauseWitnessObstructions
 import KcoreSpec.Tie
 import KcoreSpec.Hooks
 import KcoreSpec.HooksApart
