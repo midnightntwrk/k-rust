@@ -28,7 +28,9 @@
   per sort; their order orders the items only), so `Γ c` and `Γ c0` have the same premises, and
   `c0` meets `coreOK` and `FnHyp`, whose theory has a model.
 -/
-import KcoreSpec
+import KcoreSpec.CoreDecide
+import KcoreSpec.Sound
+import KcoreSpec.WitnessCells
 
 set_option autoImplicit false
 set_option maxRecDepth 100000

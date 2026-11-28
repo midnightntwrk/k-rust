@@ -20,14 +20,12 @@
   of `coreOK`: `faithCoreOK` implies it (`Semantics.hooksApart_of_faithCoreOK`, HooksApart.lean),
   and `Definition.namesOK` asks it beside `predsApart`.
 -/
-import KcoreSpec
+import KcoreSpec.NamesApart
 
 set_option autoImplicit false
 set_option maxRecDepth 100000
 
 namespace KCore.Faithful.WitRestApart
-
-open Faithful.Model
 
 /-- A list without repetition keeps none under a map that is injective where it is defined. -/
 theorem nodup_filterMap {f : Nat → Option Nat} : ∀ {l : List Nat}, l.Nodup →
