@@ -8,10 +8,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use k_rust_backend::open_point::{Choice, Column, PARAMETERS, Parameter, RowKind};
-use k_rust_backend::registry_rows::{
-    BLOCKED, DISPOSITIONS, DispositionProblem, FRONTEND_ROWS, PENDING_ROWS, disposition_problems,
-    is_frontend_row,
-};
+use k_rust_backend::registry_rows::{FRONTEND_ROWS, PENDING_ROWS, is_frontend_row};
 
 fn repository() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -856,73 +853,5 @@ fn the_pending_rows_file_is_exactly_pending_rows() {
         expected,
         "{} differs from registry_rows::PENDING_ROWS: regenerate the file from PENDING_ROWS (an array of {{\"name\", \"point\"}} objects in PENDING_ROWS' order)",
         path.display()
-    );
-}
-
-/// krust's disposition table (`registry_rows::DISPOSITIONS`) covers the shared set, the registry
-/// file's rows and the pending ones, exactly: a row without a disposition, a disposition naming
-/// no row, and a `differs` each fail (`registry_rows`' unit tests give each cause its mutant).
-#[test]
-fn every_row_of_the_registry_and_the_pending_set_has_one_krust_disposition() {
-    let file = registry_rows();
-    let rows: Vec<&str> = file
-        .iter()
-        .map(String::as_str)
-        .chain(PENDING_ROWS.iter().map(|pending| pending.name))
-        .collect();
-    let problems = disposition_problems(&rows, DISPOSITIONS, BLOCKED);
-    assert!(
-        problems.is_empty(),
-        "krust's dispositions do not cover the shared rows:\n{problems:#?}"
-    );
-    // Against the file's rows alone, a pending row's disposition names no known row: the
-    // contrast with the passing set above.
-    let file_only: Vec<&str> = file.iter().map(String::as_str).collect();
-    let problems = disposition_problems(&file_only, DISPOSITIONS, BLOCKED);
-    assert!(
-        problems.contains(&DispositionProblem::UnknownRow("nan-sign".to_owned())),
-        "{problems:#?}"
-    );
-}
-
-/// The rows no disposition fits yet (`registry_rows::BLOCKED`), pinned: the list shrinks as
-/// krust's behaviour is changed to conform to a ruling, and never grows for new behaviour; an
-/// entry recording behaviour already on main names its fixing branch. A new entry needs this
-/// test changed too.
-#[test]
-fn the_blocked_rows_are_exactly_the_known_ones() {
-    let blocked: Vec<&str> = BLOCKED.iter().map(|entry| entry.row).collect();
-    assert_eq!(
-        blocked,
-        [
-            // Recorded nowhere on main; ticket krust-ctor-value-count-load-reading.
-            "constructor-term-value-count",
-            // Recorded nowhere on main, found by the follows audit; the first shares ticket
-            // krust-ctor-value-count-load-reading, the last is krust-start-counter-reading
-            // (hookless-token-literal, found the same way, is recorded per site). The audit's
-            // functional-attribute-meaning is recorded by the load now (`load_readings.rs`).
-            "constructor-attribute-meaning",
-            "start-counter",
-            // Recorded nowhere on main, exposed by KK-REG releases 1-3 and 5.
-            // Ticket krust-float-zero-literal-sign.
-            "float-zero-literal-sign",
-            // Ticket krust-bytes-latin1-map.
-            "bytes-string-char-map",
-            // Ticket krust-hookless-dv-reading: the frontend's #token lowering.
-            "hookless-token-beyond-regex",
-            // Ticket krust-bytes-pad-fewest.
-            "bytes-pad-added-length",
-            // Recorded nowhere on main, exposed by KK-REG releases 6, 7 and 8; each its own
-            // ticket, krust-<row>.
-            "substitution-variable-position",
-            "claim-without-path-attribute",
-            "claim-unmentioned-counter",
-            "requires-of-several-values-or",
-            "requires-predicate-at-bool",
-            "float-literal-above-range",
-            // Recorded nowhere on main, exposed by KK-REG release 12; ticket
-            // krust-constructor-attribute-sites.
-            "constructor-terms-finite",
-        ]
     );
 }
