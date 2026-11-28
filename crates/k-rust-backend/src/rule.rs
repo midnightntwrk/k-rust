@@ -475,6 +475,10 @@ pub struct ComputedRuleAttributes {
     /// any other form. False for every other rule. Set when the definition is loaded, on every
     /// route.
     pub association_open: bool,
+    /// For a rewrite rule, the registry rows its `requires` reads where its condition slot's
+    /// encoding `\equals{Bool, S}(P, true)` is read as "`P` holds" ([`RequiresReads`]). Empty for
+    /// every other rule. Set when the definition is loaded, on every route.
+    pub requires_reads: RequiresReads,
     /// The literals of the sentence whose element the literal rules leave open, as written, in
     /// first-read order (`crate::literal`): an execution marks every attempt of the rule, and
     /// every other evaluation stops it there. Set when the definition is loaded, for every rule
@@ -957,6 +961,9 @@ pub enum RuleKind {
     Ceil,
 }
 
+// A value of the load only, moved once into its theory: boxing the larger variant would cost an
+// allocation per rule and save nothing that lasts.
+#[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum InternalizedRule {
     Term(RuleKind, RewriteRule),
@@ -2453,6 +2460,7 @@ pub fn internalize_axiom(
             let split = lhs_alternatives.len() > 1;
             let mut live = Vec::new();
             for (index, lhs) in lhs_alternatives.into_iter().enumerate() {
+                let reads = requires_slot_reads(&lhs);
                 if let Some((lhs, requires)) =
                     live_matched(internalize_rule_pattern_with_position(
                         definition,
@@ -2464,7 +2472,7 @@ pub fn internalize_axiom(
                         PredicateReading::Written,
                     ))?
                 {
-                    live.push((index, lhs, requires));
+                    live.push((index, lhs, requires, reads));
                 }
             }
             if live.is_empty() {
@@ -2505,7 +2513,7 @@ pub fn internalize_axiom(
                 .map(|variable| renaming.rename(variable, VariableProvenance::Existential))
                 .collect::<BTreeSet<_>>();
             live.into_iter()
-                .map(|(index, lhs, requires)| {
+                .map(|(index, lhs, requires, reads)| {
                     let mut rule = make_rule(
                         rename_term(&lhs, rule_renaming),
                         rhs.clone(),
@@ -2536,6 +2544,7 @@ pub fn internalize_axiom(
                     }
                     rule.computed_attributes.association_open =
                         association_open(&rule.lhs, &rule.rhs);
+                    rule.computed_attributes.requires_reads = reads;
                     Ok(InternalizedRule::Term(RuleKind::Rewrite, rule))
                 })
                 .collect()
@@ -4437,6 +4446,15 @@ pub(crate) fn term_connective(component: &kore::Pattern) -> Option<&'static str>
 /// without the hook it is the equality of the hookless value `true` with itself
 /// (`internalize_predicate_reading`), which holds by identity; either way the `\iff` is `P`.
 fn is_condition_encoding(left: &kore::Pattern, right: &kore::Pattern) -> bool {
+    encoded_condition(left, right).is_some()
+}
+
+/// The condition `P` of `\equals(left, right)` where that is a frontend's encoding of "`P`
+/// holds" ([`is_condition_encoding`]), `None` elsewhere.
+fn encoded_condition<'p>(
+    left: &'p kore::Pattern,
+    right: &'p kore::Pattern,
+) -> Option<&'p kore::Pattern> {
     let is_true = |pattern: &kore::Pattern| {
         matches!(
             pattern,
@@ -4446,7 +4464,119 @@ fn is_condition_encoding(left: &kore::Pattern, right: &kore::Pattern) -> bool {
             } if name == "SortBool" && arguments.is_empty() && value.as_utf8().ok() == Some("true")
         )
     };
-    (is_true(right) && !is_term_pattern(left)) || (is_true(left) && !is_term_pattern(right))
+    if is_true(right) && !is_term_pattern(left) {
+        Some(left)
+    } else if is_true(left) && !is_term_pattern(right) {
+        Some(right)
+    } else {
+        None
+    }
+}
+
+/// The registry rows a rewrite rule's `requires` reads where its condition slot encodes a
+/// condition `P` as `\equals{Bool, S}(P, true)`, `P` not a term, and krust reads the encoding as
+/// "`P` holds" ([`PredicateReading::Slot`]), that is, as holding where `true` is among the values
+/// `P` denotes. The written equality holds where `P` denotes `true` and nothing else. The two
+/// agree where `P` denotes at most one value ([`denotes_at_most_one_value`]); where `P` may
+/// denote two, `true` and `false`, the slot's reading is the reading `can-evaluate-to-true` of:
+///
+/// - `requires-predicate-at-bool` (kk:t307-req-predicate-at-bool), where `P` has no term in a
+///   predicate position: a predicate at Bool, which denotes nothing or the whole of Bool, so the
+///   written equality holds nowhere and the slot's reading wherever `P` holds;
+/// - `requires-of-several-values-or` (kk:t125-req-or), where `P` is a connective with a term in a
+///   predicate position (`\or(X >Int 0, X <Int -5)`, which denotes `true` and `false` where
+///   exactly one comparison holds).
+///
+/// A rewrite step reads these rows only where the rule applies by the slot's reading
+/// (`rewrite::apply::requires_reading_answer`): where `P` is refuted, neither reading holds.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct RequiresReads {
+    /// An encoding of a predicate at Bool (`requires-predicate-at-bool`).
+    pub predicate_at_bool: bool,
+    /// An encoding of a connective over terms that may denote several values
+    /// (`requires-of-several-values-or`).
+    pub several_values: bool,
+    /// Whether one of those encodings stands in a position that is not positive: under a
+    /// `\not`, in an `\implies`' premise, or under an `\iff`. There the written equality's
+    /// failing makes the `requires` hold where the slot's reading may refute it, so an attempt
+    /// rests on the rows whatever it decides of its `requires`, not only where the rule applies.
+    pub negative: bool,
+}
+
+impl RequiresReads {
+    /// Whether the `requires` reads a row.
+    #[must_use]
+    pub fn any(self) -> bool {
+        self.predicate_at_bool || self.several_values
+    }
+}
+
+/// [`RequiresReads`] of a rewrite rule's left-hand side `lhs`, from its condition slot
+/// ([`ConditionSlot::Last`], [`side_components`]) as the load reads it.
+fn requires_slot_reads(lhs: &kore::Pattern) -> RequiresReads {
+    let mut reads = RequiresReads::default();
+    for (component, in_slot) in side_components(lhs, ConditionSlot::Last) {
+        if in_slot {
+            visit_condition_encodings(component, true, &mut reads);
+        }
+    }
+    reads
+}
+
+/// Note in `reads` each encoding [`PredicateReading::Slot`] reads as "`P` holds" in `pattern`,
+/// reached from the slot's root through connectives only, `positive` saying whether `pattern`
+/// stands in a positive position.
+fn visit_condition_encodings(pattern: &kore::Pattern, positive: bool, reads: &mut RequiresReads) {
+    match pattern {
+        kore::Pattern::Equals { left, right, .. }
+            if !(is_term_pattern(left) && is_term_pattern(right)) =>
+        {
+            let Some(condition) = encoded_condition(left, right) else {
+                return;
+            };
+            // `#Not(B)` of a term `B` is ruled (kk:t235-req-not-term, settled): the condition
+            // holds exactly where `B` denotes `false`, no point of these rows.
+            if denotes_at_most_one_value(condition)
+                || matches!(condition, kore::Pattern::Not { argument, .. } if is_term_pattern(argument))
+            {
+                return;
+            }
+            if has_term_in_predicate_position(condition) {
+                reads.several_values = true;
+            } else {
+                reads.predicate_at_bool = true;
+            }
+            reads.negative |= !positive;
+        }
+        kore::Pattern::Not { argument, .. } => visit_condition_encodings(argument, false, reads),
+        kore::Pattern::And { arguments, .. } | kore::Pattern::Or { arguments, .. } => {
+            for argument in arguments {
+                visit_condition_encodings(argument, positive, reads);
+            }
+        }
+        kore::Pattern::Implies { left, right, .. } => {
+            visit_condition_encodings(left, false, reads);
+            visit_condition_encodings(right, positive, reads);
+        }
+        kore::Pattern::Iff { left, right, .. } => {
+            visit_condition_encodings(left, false, reads);
+            visit_condition_encodings(right, false, reads);
+        }
+        kore::Pattern::Exists { body, .. } | kore::Pattern::Forall { body, .. } => {
+            visit_condition_encodings(body, positive, reads);
+        }
+        _ => {}
+    }
+}
+
+/// Whether `pattern`, read at Bool, denotes at most one value at every valuation: a term, or an
+/// `\and` with such an argument (an intersection with a set of at most one value). A term here is
+/// what [`is_term_pattern`] accepts, as the slot reads it; an alias application or a set variable,
+/// which may denote more, is taken as one too and reads no row (not yet covered).
+fn denotes_at_most_one_value(pattern: &kore::Pattern) -> bool {
+    is_term_pattern(pattern)
+        || matches!(pattern, kore::Pattern::And { arguments, .. }
+            if arguments.iter().any(denotes_at_most_one_value))
 }
 
 /// Whether `pattern` has a term pattern in a predicate position: `pattern` itself, or reached
@@ -5328,6 +5458,7 @@ where
             // A renaming of variables keeps the rule's id, label, origin and claim.
             identity: computed.identity.sharing(),
             association_open: computed.association_open,
+            requires_reads: computed.requires_reads,
             open_literals: Arc::clone(&computed.open_literals),
             open_literal_in_lhs: computed.open_literal_in_lhs,
             hookless_repeated: Arc::new(rename_set(computed.hookless_repeated.as_ref())),
