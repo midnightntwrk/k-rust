@@ -31,13 +31,15 @@ use k_rust::{
 use serde::Deserialize;
 
 /// Each hook with an application of it on constructor-like arguments, in K. `.RangeMap`
-/// applies `RANGEMAP.unit`, which has no evaluator either (no `RangeMap` value is
-/// constructor-like in this backend), so its cases list that hook too ([`expected`]).
+/// applies `RANGEMAP.unit`, which has no evaluator either (no `RangeMap` value has a term of its
+/// own in this backend), so its cases list that hook too ([`expected`]).
 ///
 /// The set is the console operations and every hook without an evaluator in this backend that
 /// kink-native's census of open hooks lists (`IMPLEMENTATION_CHOSEN_HOOKS`, kink-native
 /// `definition-exclusion/v2`): the hooks a client that reads `unsupportedHooks` instead of
-/// scanning the definition for them relies on this contract for.
+/// scanning the definition for them relies on this contract for. `RANGEMAP.choice`, which the
+/// census lists, has an evaluator over ground range maps (`choice(.RangeMap)` reads
+/// rangemap-choice-empty), so it is no case here.
 pub const CASES: &[(&str, &str)] = &[
     ("IO.getc", "#getc(0)"),
     ("IO.putc", "#putc(1, 65)"),
@@ -69,7 +71,6 @@ pub const CASES: &[(&str, &str)] = &[
     ("KREFLECTION.kompiledDir", "#kompiledDirectory()"),
     ("KREFLECTION.argv", "#argv()"),
     ("KREFLECTION.printKORE", "#unparseKORE(1)"),
-    ("RANGEMAP.choice", "choice(.RangeMap)"),
     ("RANGEMAP.keys_list", "keys_list(.RangeMap)"),
     ("RANGEMAP.values", "values(.RangeMap)"),
     ("SUBSTITUTION.substMany", "1 [ .Map ]"),

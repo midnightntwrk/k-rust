@@ -185,6 +185,35 @@ impl OpenPoint {
         parameter: "collection-member-order",
     };
 
+    /// kk:t355-rangemap-off-domain: `M [ K ]` and `find_range(M, K)` at a key `M` does not
+    /// bind, and the concatenation of two range maps whose ranges overlap (`builtin::rangemap`).
+    pub const RANGEMAP_OFF_DOMAIN: Self = Self {
+        parameter: "rangemap-off-domain",
+    };
+
+    /// kk:t469-rangemap-element-choice-writings (3): `R r|-> V` at a range that holds no key,
+    /// empty or reversed (`builtin::rangemap`).
+    pub const RANGEMAP_EMPTY_RANGE_ELEMENT: Self = Self {
+        parameter: "rangemap-empty-range-element",
+    };
+
+    /// kk:t469-rangemap-element-choice-writings (4): whether `choice(M)` gives a key or a range
+    /// (`builtin::rangemap`).
+    pub const RANGEMAP_CHOICE_KEY_OR_RANGE: Self = Self {
+        parameter: "rangemap-choice-key-or-range",
+    };
+
+    /// kk:t469-rangemap-element-choice-writings (4): `choice(.RangeMap)` (`builtin::rangemap`).
+    pub const RANGEMAP_CHOICE_EMPTY: Self = Self {
+        parameter: "rangemap-choice-empty",
+    };
+
+    /// kk:t469-rangemap-element-choice-writings (5): whether contiguous ranges of one value,
+    /// written apart, are one range, as `size` and `find_range` observe (`builtin::rangemap`).
+    pub const RANGEMAP_CONTIGUOUS_SPLIT_WRITING: Self = Self {
+        parameter: "rangemap-contiguous-split-writing",
+    };
+
     /// kk:t442-float-nonpositive-format-field: `roundFloat`, `Int2Float`, `maxValueFloat` and
     /// `minValueFloat` at a precision or an exponent width that is not positive
     /// (`builtin::float`).

@@ -161,6 +161,7 @@ def RefusalReason.kind : RefusalReason → RefusalKind
   | .unaccounted => .unsupported
   -- an overload of another form (cyclic, another lift) is a meaningful axiom KCore does not read
   | .overloadForm => .unsupported
+  | .overloadMeetMissing => .unsupported
   -- a selector-domain axiom of another form says more than the read clause; meaningful
   | .projectionDomainShape => .unsupported
   -- a generator with laws (a quotient of the free terms), which KCore's values do not represent
@@ -343,6 +344,8 @@ def RefusalReason.ticket : RefusalReason → String
   | .unaccounted => "reader-forms"
   -- read other overload forms
   | .overloadForm => "reader-forms"
+  -- condition constructor distinctness on the overload family's argument meets
+  | .overloadMeetMissing => "overload-uncovered-arguments"
   -- read further selector-domain axioms
   | .projectionDomainShape => "reader-generated"
   -- values of a generator with laws (a quotient)
@@ -434,7 +437,7 @@ def RefusalReason.all : List RefusalReason :=
    .unknownSort, .registrySortName, .unknownSymbol, .aliasApplication, .parametricSymbol,
    .injShape, .illSortedApplication, .iteShape, .patternConnective, .variableName, .variableSort, .literal,
    .requiresShape, .ruleShape, .exclusionShape, .owisePriority, .functionInPattern,
-   .sentenceInfo, .location, .hookAttribute, .collectionShape, .unaccounted, .overloadForm,
+   .sentenceInfo, .location, .hookAttribute, .collectionShape, .unaccounted, .overloadForm, .overloadMeetMissing,
    .projectionDomainShape, .openGenerator, .lawAxiom, .sortAttribute, .userHookedSort,
    .ruleAttribute, .priorityConflict, .openExtent, .openRequires, .existentialEquation, .openGeneratorPattern,
    .rangeMapPattern, .openLaw, .unheldVariable, .manyValuedRightSide, .functionBoundConflict, .setVariable, .openRight,
