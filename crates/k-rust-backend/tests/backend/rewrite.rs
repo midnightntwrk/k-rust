@@ -430,6 +430,10 @@ fn direct_rewrite_rejects_a_nested_surviving_macro_without_recovery() {
 
 #[test]
 fn spawning_a_distinct_normalized_ground_cell_has_no_residual_inequality() {
+    // The cells' values rest on `f`'s and `g`'s `functional{}()` alone: a step outside a run
+    // withholds them (krust-load-claims-carry-readings); a default run keeps the claim and
+    // records `functional-axiom`.
+    let _run = crate::support::default_run_taking_functional_axiom();
     let definition = ground_cell_set_definition();
     let value = r#"\dv{SortValue{}}("a")"#;
     let subject = Pattern {
@@ -469,6 +473,12 @@ fn spawning_a_distinct_normalized_ground_cell_has_no_residual_inequality() {
 /// has no value or is `SetItem(C)` is open, and the step that builds it stops, naming the entry.
 #[test]
 fn spawning_a_duplicate_ground_cell_reaches_an_open_point() {
+    // The cell's value, which makes `SetItem(C) SetItem(C)` a repeated element, rests on `f`'s
+    // `functional{}()` alone. A step outside every run withholds it, so it cannot tell the two
+    // elements one and stops at the instantiation (krust-load-claims-carry-readings); a default
+    // run takes `functional-axiom` and then hook-at-declared-sort's default `hook-carries`
+    // (Trivial); `a_duplicate_ground_cell_is_needed_or_a_gap_under_explore` reads the point
+    // under the scopes that take no reading of it.
     let definition = ground_cell_set_definition();
     let value = r#"\dv{SortValue{}}("a")"#;
     let subject = Pattern {
@@ -490,12 +500,10 @@ fn spawning_a_duplicate_ground_cell_reaches_an_open_point() {
             &result,
             RewriteResult::Indeterminate {
                 pattern,
-                reason: IndeterminateReason::OpenPoint { rule_id, point },
-            } if pattern == &subject
-                && rule_id == "spawn-duplicate"
-                && *point == k_rust_backend::open_point::OpenPoint::HOOK_AT_DECLARED_SORT
+                reason: IndeterminateReason::Instantiation { rule_id, .. },
+            } if pattern == &subject && rule_id == "spawn-duplicate"
         ),
-        "the duplicate set rule must reach open(hook-at-declared-sort): {result:#?}"
+        "outside a run the duplicate set rule stops at its instantiation: {result:#?}"
     );
 }
 
@@ -554,6 +562,8 @@ fn value_sort_beside_h_definition(h_attributes: &str) -> BackendDefinition {
 /// sort is hooked.
 #[test]
 fn spawning_beside_a_total_injective_function_into_the_value_sort_keeps_the_claim() {
+    // As in `spawning_a_distinct_normalized_ground_cell_has_no_residual_inequality`.
+    let _run = crate::support::default_run_taking_functional_axiom();
     let subject_text = r#"spawnDistinct{}(setItem{}(cell{}(f{}(\dv{SortValue{}}("a")))))"#;
     let solver = FixedSolver {
         satisfiability: Ok(Satisfiability::Sat),
@@ -618,7 +628,7 @@ fn a_duplicate_ground_cell_is_needed_or_a_gap_under_explore() {
         validity: Ok(Validity::Contingent),
     };
     let point = OpenPoint::HOOK_AT_DECLARED_SORT;
-    let stopped = |mode: ReadingMode| {
+    let stopped_at = |mode: ReadingMode, point: OpenPoint| {
         let scope = ReadingScope::enter(mode);
         let result =
             rewrite_step_with_solver(&definition, &subject, &mut FreshCounter::default(), &solver);
@@ -634,12 +644,26 @@ fn a_duplicate_ground_cell_is_needed_or_a_gap_under_explore() {
         );
         (scope.needed(), scope.gaps())
     };
-    assert_eq!(stopped(ReadingMode::Strict), (None, vec![]));
+    let stopped = |mode: ReadingMode| stopped_at(mode, point);
+    // The cell's value, which makes it a repeated element, rests on `f`'s `functional{}()`
+    // alone (kk:t397): the strict step stops there first, taking no reading (moved from
+    // hook-at-declared-sort, which it no longer reaches), and every Explore assignment below
+    // assigns that parameter its default `functional-axiom`, so that the step reaches the point.
     assert_eq!(
-        stopped(ReadingMode::explore(Assignment::empty())),
+        stopped_at(ReadingMode::Strict, OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING),
+        (None, vec![])
+    );
+    let functional = crate::support::FUNCTIONAL_AXIOM;
+    let assigned = || {
+        Assignment::empty()
+            .with(functional.parameter, functional.reading)
+            .expect("a reading of kk:t397-functional-attribute-alone")
+    };
+    assert_eq!(
+        stopped(ReadingMode::explore(assigned())),
         (Some(point), vec![])
     );
-    let dedup = Assignment::empty()
+    let dedup = assigned()
         .with(point.parameter, "dedup")
         .expect("a reading of kk:t207-hook-result-sort");
     assert_eq!(
@@ -653,7 +677,7 @@ fn a_duplicate_ground_cell_is_needed_or_a_gap_under_explore() {
             }]
         )
     );
-    let rest = Assignment::empty()
+    let rest = assigned()
         .with(point.parameter, "rest")
         .expect("a reading of kk:t207-hook-result-sort");
     {
@@ -678,11 +702,18 @@ fn a_duplicate_ground_cell_is_needed_or_a_gap_under_explore() {
                     .map(|reading| (reading.parameter, reading.reading))
                     .collect::<Vec<_>>()
             ),
-            (None, vec![], vec![(point.parameter, "rest")]),
+            (
+                None,
+                vec![],
+                vec![
+                    (functional.parameter, functional.reading),
+                    (point.parameter, "rest")
+                ]
+            ),
             "rest"
         );
     }
-    let carries = Assignment::empty()
+    let carries = assigned()
         .with(point.parameter, "hook-carries")
         .expect("a reading of kk:t207-hook-result-sort");
     let scope = ReadingScope::enter(ReadingMode::explore(carries));
@@ -705,16 +736,23 @@ fn a_duplicate_ground_cell_is_needed_or_a_gap_under_explore() {
         (
             None,
             vec![],
-            vec![k_rust_backend::open_point::ParameterReading {
-                parameter: point.parameter,
-                reading: "hook-carries",
-            }]
+            vec![
+                functional,
+                k_rust_backend::open_point::ParameterReading {
+                    parameter: point.parameter,
+                    reading: "hook-carries",
+                }
+            ]
         )
     );
 }
 
 #[test]
 fn ground_non_result_overload_heats_without_a_remainder_branch() {
+    // The ground condition's answer rests on a head declared `functional{}()` alone: a step
+    // outside a run withholds it (krust-load-claims-carry-readings); a default run takes
+    // `functional-axiom` and records it.
+    let _run = crate::support::default_run_taking_functional_axiom();
     let definition = ground_overload_definition();
     let subject = Pattern {
         term: internal_term(
@@ -9930,18 +9968,6 @@ fn pruned_to_growing_survivor_definition() -> BackendDefinition {
     BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
 }
 
-/// The contradicted `functional` claim of `dead` at `dead(a)`, observed by `to-dead`'s candidate.
-fn is_dead_contradiction(diagnostic: &BackendDiagnostic) -> bool {
-    let BackendDiagnostic::ContradictedClaim(claim) = diagnostic else {
-        return false;
-    };
-    claim.total().is_some_and(|total| total.symbol() == "dead")
-        && claim
-            .rule
-            .as_ref()
-            .is_some_and(|rule| rule.label.as_deref() == Some("to-dead"))
-        && claim.ground
-}
 
 fn execute_pruned_to_growing_survivor(
     definition: &BackendDefinition,
@@ -9993,16 +10019,26 @@ fn a_sole_branch_survivor_on_a_cut_point_rule_is_a_proposed_successor() {
     let [next] = next_states.as_slice() else {
         panic!("expected one proposed successor");
     };
-    let [contradiction] = leaf.diagnostics.as_slice() else {
-        panic!(
-            "expected the removed candidate's record: {:?}",
-            leaf.diagnostics
-        );
-    };
-    assert!(is_dead_contradiction(contradiction), "{contradiction:?}");
+    // `dead`'s claim (`functional{}()` alone) is kk:t397's reading `functional-axiom`: the
+    // contradiction of `dead(a)` that removes `to-dead` rests on that reading, so the path fact
+    // is dependent and not ground, and the leaf records the reading in place of a ground
+    // contradiction's record (moved from the `ContradictedClaim` of `dead` at `to-dead`).
+    assert_eq!(
+        leaf.diagnostics,
+        [BackendDiagnostic::ParameterReading(
+            crate::support::FUNCTIONAL_AXIOM
+        )]
+    );
     assert!(leaf.branch.is_empty());
     assert!(leaf.observations.is_empty(), "{:?}", leaf.observations);
-    assert_eq!(next.diagnostics, [term_budget_exhausted(3)]);
+    // The successor's normalization rests on the same reading (moved from the budget alone).
+    assert_eq!(
+        next.diagnostics,
+        [
+            BackendDiagnostic::ParameterReading(crate::support::FUNCTIONAL_AXIOM),
+            term_budget_exhausted(3)
+        ]
+    );
     let stream = observed_stream(&next.observations);
     assert_eq!(
         stream.first(),
@@ -10046,11 +10082,15 @@ fn a_sole_branch_survivor_on_a_terminal_rule_ends_the_path_after_it() {
         }
     );
     assert_eq!(leaf.depth, 1);
-    let [budget, contradiction] = leaf.diagnostics.as_slice() else {
-        panic!("expected the budget and the record: {:?}", leaf.diagnostics);
-    };
-    assert_eq!(*budget, term_budget_exhausted(3));
-    assert!(is_dead_contradiction(contradiction), "{contradiction:?}");
+    // As in `a_sole_branch_survivor_on_a_cut_point_rule_is_a_proposed_successor`: the reading
+    // the contradiction rests on, in place of the ground contradiction's record.
+    assert_eq!(
+        leaf.diagnostics,
+        [
+            BackendDiagnostic::ParameterReading(crate::support::FUNCTIONAL_AXIOM),
+            term_budget_exhausted(3)
+        ]
+    );
     assert_observations_anchor_into_branch(leaf);
     let stream = observed(leaf);
     assert_eq!(
