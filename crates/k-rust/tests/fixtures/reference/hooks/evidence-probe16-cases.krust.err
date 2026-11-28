@@ -1,0 +1,40 @@
+004 exit 1 | error: in-process backend halted at depth 2: unsupported hook 'FLOAT.exponent' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+004 exit 1 | LblexponentFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}(
+004 exit 1 |   \dv{SortFloat{}}("1.0000000000000000e+00p53x11")
+004 exit 1 | )
+005 exit 1 | error: in-process backend halted at depth 2: unsupported hook 'FLOAT.exponent' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+005 exit 1 | LblexponentFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}(
+005 exit 1 |   \dv{SortFloat{}}("2.0000000000000000e+00p53x11")
+005 exit 1 | )
+006 exit 1 | error: in-process backend halted at depth 2: unsupported hook 'FLOAT.exponent' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+006 exit 1 | LblexponentFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}(
+006 exit 1 |   \dv{SortFloat{}}("5.0000000000000000e-01p53x11")
+006 exit 1 | )
+007 exit 1 | error: in-process backend halted at depth 2: unsupported hook 'FLOAT.exponent' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+007 exit 1 | LblexponentFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}(
+007 exit 1 |   \dv{SortFloat{}}("1.00000000e+00p24x8")
+007 exit 1 | )
+008 exit 1 | error: in-process backend halted at depth 2: unsupported hook 'FLOAT.exponent' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+008 exit 1 | LblexponentFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}(
+008 exit 1 |   \dv{SortFloat{}}("2.2250738585072014e-308p53x11")
+008 exit 1 | )
+009 exit 1 | error: in-process backend halted at depth 2: unsupported hook 'FLOAT.exponent' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+009 exit 1 | LblexponentFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}(
+009 exit 1 |   \dv{SortFloat{}}("4.9406564584124654e-324p53x11")
+009 exit 1 | )
+012 exit 1 | error: in-process backend halted at depth 0: unsupported hook 'RANGEMAP.elementRng' on constructor-like arguments: a range map, for which this backend has no term of its own, is left as the application that denotes it
+012 exit 1 | Lbl'Unds'r'Pipe'-'-GT-Unds'{}(
+012 exit 1 |   LblRangeMap'Coln'Range{}(
+012 exit 1 |     inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("0")),
+012 exit 1 |     inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1"))
+012 exit 1 |   ),
+012 exit 1 |   inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1"))
+012 exit 1 | )
+013 exit 1 | error: in-process backend halted at depth 2: unsupported hook 'RANGEMAP.elementRng' on constructor-like arguments: a range map, for which this backend has no term of its own, is left as the application that denotes it
+013 exit 1 | Lbl'Unds'r'Pipe'-'-GT-Unds'{}(
+013 exit 1 |   LblRangeMap'Coln'Range{}(
+013 exit 1 |     inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1")),
+013 exit 1 |     inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("2"))
+013 exit 1 |   ),
+013 exit 1 |   inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1"))
+013 exit 1 | )
