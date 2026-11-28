@@ -1,0 +1,72 @@
+=== 001 probe(1) (exit 0) ===
+<k>
+  false ~> .K
+</k>
+=== 002 probe(2) (exit 0) ===
+<k>
+  2 ~> .K
+</k>
+=== 003 probe(3) (exit 0) ===
+<k>
+  2 ~> .K
+</k>
+=== 004 probe(4) (exit 0) ===
+<k>
+  false ~> .K
+</k>
+=== 005 probe(5) (exit 0) ===
+<k>
+  2 ~> .K
+</k>
+=== 006 probe(6) (exit 0) ===
+<k>
+  2 ~> .K
+</k>
+=== 007 probe(7) (exit 0) ===
+<k>
+  false ~> .K
+</k>
+=== 008 probe(8) (exit 0) ===
+<k>
+  2 ~> .K
+</k>
+=== 009 probe(9) (exit 0) ===
+<k>
+  2 ~> .K
+</k>
+=== 010 probe(10) (exit 0) ===
+<k>
+  false ~> .K
+</k>
+=== 011 probe(11) (exit 0) ===
+<k>
+  2 ~> .K
+</k>
+=== 012 probe(12) (exit 0) ===
+<k>
+  2 ~> .K
+</k>
+=== 013 probe(13) (exit 0) ===
+<k>
+  false ~> .K
+</k>
+=== 014 probe(14) (exit 0) ===
+<k>
+  2 ~> .K
+</k>
+=== 015 probe(15) (exit 0) ===
+<k>
+  2 ~> .K
+</k>
+=== 016 probe(16) (exit 0) ===
+<k>
+  true ~> .K
+</k>
+=== 017 probe(17) (exit 0) ===
+<k>
+  1 ~> .K
+</k>
+=== 018 probe(18) (exit 0) ===
+<k>
+  1 ~> .K
+</k>
