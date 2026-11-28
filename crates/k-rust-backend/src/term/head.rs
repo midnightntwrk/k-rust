@@ -528,9 +528,11 @@ pub(crate) enum Open {
     Variable,
     And,
     /// A function application. Equal applications need not have equal arguments: a declared
-    /// `injective{}()` states only that each application has exactly one value (the decided
-    /// unique-output reading of `injective-attribute-meaning`, kk:t493), so it never makes two
-    /// applications comparable by their arguments.
+    /// `injective{}()` is read as no injectivity: at a function without `anywhere{}()` the row
+    /// `injective-attribute-meaning` (kk:t493) does not reach it and krust reads nothing from it,
+    /// and beside `anywhere{}()` the row's decided unique-output states only that each
+    /// application has exactly one value, so it never makes two applications comparable by their
+    /// arguments.
     Function {
         refutable_arguments: bool,
     },

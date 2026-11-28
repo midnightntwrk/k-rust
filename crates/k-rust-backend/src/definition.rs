@@ -1215,18 +1215,22 @@ pub struct DischargeCounts {
 ///   beside it the symbol has exactly one value at every argument, and a written sentence that
 ///   states one value states its definedness too, so neither rests on what `total{}()` alone
 ///   means.
-/// - `kk:t493-injective-attribute-alone#attribute-only` where some symbol declared
-///   `injective{}()` is not known to have exactly one value at every argument
+/// - `kk:t493-injective-attribute-alone#attribute-only` where some symbol carries
+///   `injective{}()` in the row's scope, written without `function{}()` or with `anywhere{}()`
+///   (`term::SymbolAttributes::injective_in_attribute_row_scope`, ruling a8 2026-11-28), and is
+///   not known to have exactly one value at every argument
 ///   (`term::SymbolAttributes::exactly_one_value`). The default `unique-output` reads
-///   `injective{}()` as the functional pattern ∃y. σ(x̄) = y, exactly one value at every
+///   `injective{}()` there as the functional pattern ∃y. σ(x̄) = y, exactly one value at every
 ///   argument; krust's attribute-only states nothing. Exactly one value is known of a
 ///   constructor (the built-in one-value reading of kk:t400-ctor-functional), of a symbol
 ///   declared `functional{}()` or `function{}()` beside `total{}()`, and of a plain symbol a
 ///   written sentence states one of (F1); for those the default adds nothing, so no answer
-///   depends on the reading. Every other injective symbol records it: a plain symbol with no
-///   such sentence, and a partial function, whose role gives at most one value but no
-///   definedness, which the default would state and attribute-only does not. Beside a function
-///   role krust does not read `injective{}()` as injectivity either
+///   depends on the reading. Every other injective symbol in the scope records it: a plain
+///   symbol with no such sentence, and a partial function written with `anywhere{}()`, whose
+///   role gives at most one value but no definedness, which the default would state and
+///   attribute-only does not. At a symbol written with `function{}()` and without
+///   `anywhere{}()` the row does not reach the attribute, krust reads nothing from it, and
+///   nothing of the row is recorded. krust reads `injective{}()` as injectivity nowhere
 ///   (`term::SymbolAttributes::head_role`), so the row's `injectivity-axiom` reading is taken
 ///   nowhere.
 ///
@@ -1253,7 +1257,8 @@ fn load_readings(
         readings.push(crate::open_point::TOTAL_ALONE_STATES_NOTHING);
     }
     if symbols.values().any(|symbol| {
-        symbol.attributes.declaration().injective && !symbol.attributes.exactly_one_value()
+        symbol.attributes.injective_in_attribute_row_scope()
+            && !symbol.attributes.exactly_one_value()
     }) {
         readings.push(crate::open_point::INJECTIVE_ALONE_ATTRIBUTE_ONLY);
     }
@@ -3921,7 +3926,8 @@ impl BackendDefinition {
     /// `kk:t493-injective-attribute-alone#attribute-only`, the weakest readings of their rows,
     /// recorded where the signature has a symbol whose answers they could change (`total{}()` on
     /// a symbol that owes definedness; `injective{}()` on a plain symbol without a stated one
-    /// value): krust is weaker than those rows' defaults there, and the record says so. Every
+    /// value, or on a partial function written with `anywhere{}()`): krust is weaker than those
+    /// rows' defaults there, and the record says so. Every
     /// mode shows them here; no run stops at them (`open_point::load_reading_withholds_only`).
     ///
     /// Beside them is `is-value` of `anywhere-production-value`
@@ -5520,9 +5526,10 @@ fn symbol_attributes(
     // `injective{}()` alone it is plain too, with no injectivity and no one value: the reading
     // attribute-only of the row injective-attribute-meaning (kk:t493-injective-attribute-alone),
     // weaker than its default unique-output (the functional pattern, exactly one value at every
-    // argument). The load records it for every injective symbol with no exactly-one-value fact,
-    // a partial function among them (`load_readings`,
-    // `open_point::INJECTIVE_ALONE_ATTRIBUTE_ONLY`).
+    // argument). The load records it for every injective symbol in the row's scope (written
+    // without `function{}()` or with `anywhere{}()`) with no exactly-one-value fact, a partial
+    // anywhere function among them, and for no function written without `anywhere{}()`, which
+    // the row does not reach (`load_readings`, `open_point::INJECTIVE_ALONE_ATTRIBUTE_ONLY`).
     let evaluated_by_preprocessing = [
         KoreAttribute::Macro,
         KoreAttribute::MacroRec,
@@ -7892,7 +7899,8 @@ mod tests {
         let definition = definition();
 
         // The declaration keeps `injective` as written, and the role does not read it (kk:t493
-        // unique-output): it is that of `item`, a declared function without the attribute.
+        // does not reach a function without `anywhere`): it is that of `item`, a declared
+        // function without the attribute.
         let injective = &definition.symbols["injectiveFunction"].attributes;
         assert!(injective.declaration().injective);
         assert!(

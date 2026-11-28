@@ -360,12 +360,14 @@ pub enum HeadRole {
     /// symbol that is total only because it is `functional`; [`SymbolAttributes::head_role`]
     /// gives this role only to declared functions, so it is `true` wherever the role arises.
     ///
-    /// The role carries no injectivity. A declared `injective{}()` states that each application
-    /// has exactly one value (the decided unique-output reading of the registry row
-    /// `injective-attribute-meaning`, kk:t493); that two applications with different arguments
-    /// have different values is the alternative injectivity-axiom reading, which krust does not
-    /// take. So no consumer decomposes, refutes or separates two applications of a function by
-    /// their arguments on the attribute.
+    /// The role carries no injectivity. At a function written without `anywhere{}()` the
+    /// registry row `injective-attribute-meaning` (kk:t493) does not reach `injective{}()`
+    /// (`SymbolAttributes::injective_in_attribute_row_scope`), and krust reads nothing from it;
+    /// beside `anywhere{}()` the row's decided unique-output states that each application has
+    /// exactly one value, and that two applications with different arguments have different
+    /// values is the alternative injectivity-axiom reading, which krust does not take. So no
+    /// consumer decomposes, refutes or separates two applications of a function by their
+    /// arguments on the attribute.
     Function {
         declared: bool,
         /// A failed as-written argument match can refute the application match only when no
@@ -409,10 +411,13 @@ pub struct SymbolAttributes {
     /// total only because it is `functional`. Read through [`Self::head_role`].
     declared_function: bool,
     pub binder: bool,
-    /// The source symbol carries the KORE `injective` attribute. No algorithm reads it: under
-    /// the decided unique-output reading (kk:t493) it states exactly one value per application,
-    /// which licenses no decomposition or clash. It is kept as written for
-    /// [`Self::declaration`], from which the load records `kk:t493#attribute-only`.
+    /// The source symbol carries the KORE `injective` attribute. No decomposition, clash or role
+    /// reads it: where the registry row `injective-attribute-meaning` reaches it, its decided
+    /// unique-output reading states exactly one value per application, which licenses neither,
+    /// and at a `function{}()` without `anywhere{}()` the row does not reach it and krust reads
+    /// nothing from it. It is kept as written for [`Self::declaration`] and for
+    /// [`Self::injective_in_attribute_row_scope`], from which the load records
+    /// `kk:t493-injective-attribute-alone#attribute-only`.
     injective: bool,
     algebraic: AlgebraicAxioms,
     pub macro_or_alias: bool,
@@ -560,6 +565,21 @@ impl SymbolAttributes {
         }
     }
 
+    /// The symbol carries `injective{}()` where the registry row `injective-attribute-meaning`
+    /// (kk:t493-injective-attribute-alone) reaches it: at a symbol written without
+    /// `function{}()`, or written with `anywhere{}()` (the constructor-like and anywhere symbols;
+    /// ruling a8, 2026-11-28). The key is the attributes as written, never where an attribute
+    /// came from, so `functional{}()`, a macro or an alias does not count as `function{}()`
+    /// here. There the row's default unique-output states exactly one value at every argument.
+    /// At a symbol written with `function{}()` and without `anywhere{}()` unique-output would
+    /// add totality to a function the text declares partial, so the row does not reach it, and
+    /// what the attribute states there is that symbol's own catalogue entry's; krust reads
+    /// nothing from it there, and nothing of this row is recorded for it.
+    #[must_use]
+    pub(crate) fn injective_in_attribute_row_scope(&self) -> bool {
+        self.injective && (!self.declared_function || self.anywhere)
+    }
+
     /// An application may denote no element where its arguments are defined, so its
     /// definedness is an obligation: the negation of [`Self::exactly_one_value`].
     #[must_use]
@@ -685,7 +705,8 @@ impl SymbolAttributes {
     /// otherwise a plain symbol is [`HeadRole::Plain`];
     /// otherwise it is [`HeadRole::Uninterpreted`].
     ///
-    /// No algorithm reads the `anywhere`, `declared_function` or `injective` flags; outside this
+    /// No algorithm reads the `anywhere`, `declared_function` or `injective` flags but this role
+    /// and the load's record of kk:t493 (`Self::injective_in_attribute_row_scope`); outside this
     /// module they are private:
     ///
     /// ```compile_fail
@@ -724,9 +745,10 @@ impl SymbolAttributes {
         match self.symbol_type {
             SymbolType::Constructor => HeadRole::FreeConstructor,
             SymbolType::Function(_) => {
-                // `injective{}()` is not read: under the decided unique-output reading
-                // (kk:t493) it states exactly one value per application, which a function's
-                // role does not depend on and `functional` already states.
+                // `injective{}()` is not read. At a `function{}()` without `anywhere{}()` the
+                // row kk:t493 does not reach it ([`Self::injective_in_attribute_row_scope`]) and
+                // krust reads nothing from it; beside `anywhere{}()` the row's unique-output
+                // states exactly one value per application, which the role does not depend on.
                 if self.declared_function {
                     HeadRole::Function {
                         declared: true,
@@ -765,7 +787,7 @@ impl SymbolAttributes {
     /// The declaration as written, every field including the flags [`Self::head_role`] folds:
     /// for tests, and for a finding name's digest (`data_term::names::digest`), which hashes
     /// every field as the identity of the declaration and decides nothing from it. No algorithm
-    /// reads the flags.
+    /// reads the flags from it.
     pub(crate) fn declaration(&self) -> SymbolDeclaration {
         let Self {
             symbol_type,
@@ -5708,7 +5730,9 @@ mod tests {
         assert_eq!(role("constructorMacro"), HeadRole::Residual);
         assert_eq!(role("functionalMacro"), HeadRole::Residual);
         assert_eq!(role("anywhereAlias"), HeadRole::Residual);
-        // `injective{}()` changes no role (kk:t493 unique-output): a declared function has the
+        // `injective{}()` changes no role (kk:t493 does not reach it at a function without
+        // `anywhere`, and its unique-output states one value beside it): a declared function has
+        // the
         // role of one without the attribute, with or without `anywhere`, and `functional` with
         // `injective` has the role of `functional` alone.
         assert_eq!(
