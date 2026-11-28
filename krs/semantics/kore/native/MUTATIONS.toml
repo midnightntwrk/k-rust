@@ -1701,6 +1701,18 @@ misunderstanding = "A Float literal whose rational is exactly its format's round
   replace = '''rule fClassQ(A, B, N, M) => fClassAbove(2 *Int A >Int (2 *Int fMaxV(N, M) +Int fUlpMax(N, M)) *Int B, A, B, N, M)'''
 
 [[mutation]]
+id = "t144-rest-taken"
+misunderstanding = "kk:t144-float-comparisons's reading rest is taken, the text's own column: which value the token Infinity, or -Infinity, names is open per interpretation, so a comparison with a token and no NaN operand (but < and > of a token with itself) and isNaN at a token are stated by no sentence, against the registry's decided ends (parameter float-infinity-token-order: Infinity above every other Float value, of every format, -Infinity below, each an infinite value of its format). The edits are at the rules t144-infinity-token-order-ends (fCmpBy) and t144-infinity-isnan-ends (fIsNaN) (kore.k, FLOATSLICE). native/controls/c762-kdfloat6-t144-infinity-ends kills it: c(true, true, true, true, true, false, false) under the default; taken, KK-WAVE0-S2-FLOAT-INFINITY"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t144-infinity-token-order-ends]: fCmpBy(Op, A, B, T, false) => hBool(fRelRk(Op, fRk(A), fRk(B)))'''
+  replace = '''rule [t144-infinity-token-order-ends]: fCmpBy(_, A, B, T, false) => hTicket(ticketFloatInfinity())'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t144-infinity-isnan-ends]: fIsNaN(fInf(_, _, _)) => hBool(false)'''
+  replace = '''rule [t144-infinity-isnan-ends]: fIsNaN(fInf(_, _, _)) => hTicket(ticketFloatInfinity())'''
+
+[[mutation]]
 id = "t142-rest-taken"
 misunderstanding = "kk:t142-float-inexact-rounding's reading rest is taken, the text's own column: Int2Float at an integer that is no datum of the format is some Float or none per interpretation, so the application stays a residual of unknown definedness, against the registry's decided departure (parameter float-inexact-conversion, default nearest-even, an implementation's alternative). The edit is at the rule t142-inexact-conversion-nearest-even (kore.k, FLOATSLICE, fI2fBy). native/controls/c327-floatslice-t142-int2float-inexact kills it: i2f(16777217, 24, 8) is 2^24 under the default, the even of the tie 2^24 and 2^24 + 2; taken, the residual i2f(16777217, 24, 8). down and up, which no implementation shows, are probe mutants not written yet"
   [[mutation.edit]]

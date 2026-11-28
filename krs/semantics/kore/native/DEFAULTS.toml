@@ -482,6 +482,16 @@ parameter = "float-zero-literal-sign"
 reading = "kk:t290-float-literal-neg-zero#written-sign"
 labels = ["KORE-NATIVE.t290-written-sign"]
 
+# KDFLOAT6 (kore.k, FLOATSLICE, fCmpBy and fIsNaN): the token Infinity names the value above every
+# other Float value, of every format, and -Infinity the value below: a comparison with a token and no
+# NaN operand is the extended order's, and isNaN at a token is false. Alternative: rest,
+# t144-rest-taken, killed by native/controls/c762-kdfloat6-t144-infinity-ends.
+[[default]]
+entry = "kk:t144-float-comparisons"
+parameter = "float-infinity-token-order"
+reading = "kk:t144-float-comparisons#ends"
+labels = ["KORE-NATIVE.t144-infinity-token-order-ends", "KORE-NATIVE.t144-infinity-isnan-ends"]
+
 # FLOAT4 (kore.k, FLOATSLICE, fNoPoint and fPointFrac): t90's point literal-forms by its policy
 # either-form-value: productions at a mantissa with no decimal point (1e3 is 1000), prose-form at a
 # sign before a mantissa with no integer part (-.5 is -1/2). prose-form's third pick, no value at a

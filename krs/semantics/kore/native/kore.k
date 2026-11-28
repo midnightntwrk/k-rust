@@ -9057,10 +9057,12 @@ module KORE-NATIVE
   rule fSign(fSome(T)) => hTicket(T)
   rule fSign(fMaybe(T)) => hTicket(T)
   // isNaN: false at a number, true at a NaN literal, whichever NaN (1541); at a token,
-  // kk:t144-float-comparisons's rest states nothing.
+  // kk:t144-float-comparisons's point, decided ends (registry parameter float-infinity-token-order):
+  // the token names an infinite value of its format, no NaN, so false (the reading's consequence:
+  // "isNaN false"). Alternative: the text's rest, which states nothing there, t144-rest-taken.
   rule fIsNaN(fVal(F)) => hBool(isNaN(F))
   rule fIsNaN(fNaN(_, _)) => hBool(true)
-  rule fIsNaN(fInf(_, _, _)) => hTicket(ticketFloatInfinity())
+  rule [t144-infinity-isnan-ends]: fIsNaN(fInf(_, _, _)) => hBool(false)
   rule fIsNaN(fSome(T)) => hTicket(T)
   rule fIsNaN(fMaybe(T)) => hTicket(T)
 
@@ -9134,7 +9136,8 @@ module KORE-NATIVE
 
   // The comparisons (1631-1648; kk:t144-float-comparisons (1) to (3)): the relation between the two
   // numbers, of any formats, the zeros equal; at a NaN each is false. A literal of which the
-  // readings part on whether it has a value gives its ticket before a NaN decides; a token or a
+  // readings part on whether it has a value gives its ticket before a NaN decides; a token Infinity,
+  // against a number or a token and no NaN, the extended order (t144's decided ends, below); a
   // literal kore.k does not compute, against no NaN, its ticket (the lesser of two).
   // The host compares two numbers (fVal, of any formats: t144 (1)), and kore.k answers false at a
   // NaN literal against any operand (t144 (2)), before the host is asked.
@@ -9150,7 +9153,38 @@ module KORE-NATIVE
   rule fCmpBy(_, _, _, T, _) => hTicket(T) requires notBool T ==String ""
   rule fCmpBy(_, _, _, T, true) => hBool(false) requires T ==String ""
   rule fCmpBy(Op, fVal(X), fVal(Y), T, false) => hBool(fRel(Op, X, Y)) requires T ==String ""
-  rule fCmpBy(_, A, B, _, _) => hTicket(tLess(fTk(A), fTk(B))) [owise]
+  // A token Infinity against a number or a token, no NaN: kk:t144-float-comparisons's point, decided
+  // ends (registry parameter float-infinity-token-order): Infinity names the value above every other
+  // Float value, of every format, and -Infinity the value below every other, so each comparison is
+  // the extended order's. Its rank (fRk): -1 at -Infinity, 1 at Infinity, 0 at a number (fVal is a
+  // number the text states, finite: an infinity is never a literal's value). Two tokens of one sign
+  // are of one rank, of one format or of two: each is above (or below) every other value, so neither
+  // is above the other, and the reading's own answer has Infinity ==Float Infinity. Alternative: the
+  // text's rest, t144-rest-taken. A token against a literal kore.k does not compute: that literal's
+  // ticket (fCmpTk), the token's value being decided.
+  rule [t144-infinity-token-order-ends]: fCmpBy(Op, A, B, T, false) => hBool(fRelRk(Op, fRk(A), fRk(B)))
+    requires T ==String "" andBool fRankable(A) andBool fRankable(B) andBool (isFInf(A) orBool isFInf(B))
+  rule fCmpBy(_, A, B, _, _) => hTicket(tLess(fCmpTk(A), fCmpTk(B))) [owise]
+  syntax Bool ::= isFInf(FDat)    [function, total, symbol(isFInf)]
+                | fRankable(FDat) [function, total, symbol(fRankable)]   // a number or a token Infinity
+                | fRelRk(String, Int, Int) [function, total, symbol(fRelRk)]
+  rule isFInf(fInf(_, _, _)) => true
+  rule isFInf(_) => false [owise]
+  rule fRankable(fVal(_)) => true
+  rule fRankable(fInf(_, _, _)) => true
+  rule fRankable(_) => false [owise]
+  syntax Int ::= fRk(FDat) [function, total, symbol(fRk)]
+  rule fRk(fInf(Neg, _, _)) => #if Neg #then -1 #else 1 #fi
+  rule fRk(_) => 0 [owise]
+  rule fRelRk("le", I, J) => I <=Int J
+  rule fRelRk("lt", I, J) => I <Int J
+  rule fRelRk("ge", I, J) => I >=Int J
+  rule fRelRk("gt", I, J) => I >Int J
+  rule fRelRk("eq", I, J) => I ==Int J
+  rule fRelRk(_, _, _) => false [owise]
+  syntax String ::= fCmpTk(FDat) [function, total, symbol(fCmpTk)]   // fTk, but "" at a token Infinity (t144's decided ends)
+  rule fCmpTk(fInf(_, _, _)) => ""
+  rule fCmpTk(D) => fTk(D) [owise]
   syntax Bool ::= fRel(String, Float, Float) [function, total, symbol(fRel)]
   rule fRel("le", X, Y) => X <=Float Y
   rule fRel("lt", X, Y) => X <Float Y

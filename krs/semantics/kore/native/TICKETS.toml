@@ -853,7 +853,7 @@ ticket = "KK-WAVE0-S2-FLOAT-INFINITY"
 family = "KK-WAVE0-S2"
 construct = "FLOAT point"
 function = "ticketFloatInfinity"
-prose = "A FLOAT hook at the token Infinity (any sign or suffix) where its value depends on which value the token names: kk:t144-float-comparisons's point (ends, rest; no registry row), at the comparisons with no NaN operand, isNaN and signFloat; and kk:t143-float-special-operands's points neg-infinity and abs-infinity, decided rest (registry parameters float-neg-infinity, float-abs-infinity), whose strict answer this is."
+prose = "A FLOAT hook at the token Infinity (any sign or suffix) where its value depends on which value the token names and no rule of kore.k reads it: signFloat (the decided ends of kk:t144-float-comparisons, registry parameter float-infinity-token-order, states the order, isInfinite and isNaN, not the sign bit); the writer at a host infinity (floatDv: kore.k writes no infinity); and kk:t143-float-special-operands's points neg-infinity and abs-infinity, decided rest (registry parameters float-neg-infinity, float-abs-infinity), whose strict answer this is (rest at a total function is an unnamed value, which waits on the one-value fact of a decided row, as KK-WAVE0-S2-FLOAT-UNNAMED). Re-scoped by KDFLOAT6: the comparisons with no NaN operand and isNaN at a token are read by t144's decided ends (rules t144-infinity-token-order-ends, t144-infinity-isnan-ends; c762-kdfloat6-t144-infinity-ends; mutation t144-rest-taken); a token against a literal kore.k does not compute answers that literal's ticket."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-FLOAT-NAN"
