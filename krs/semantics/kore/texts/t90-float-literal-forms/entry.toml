@@ -54,6 +54,11 @@ source = "domains"
 locator = "k-distribution/include/kframework/builtin/domains.md:1541 (K 7.1.337)"
 quote = "You can check whether a `Float` value is infinite or Not-a-Number."
 
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1631-1638 (K 7.1.337)"
+quote = "Compute whether a float is less than or equasl to, less than, greater than or equal to, greater than, equal, or unequal to another float. Note that `X ==Float Y` and `X ==K Y` might yield different values. The latter should be used in cases where you want to compare whether two values of sort `Float` contain the same term. The former should be used when you want to implement the `==` operator of a programming language. In particular, `NaN =/=Float NaN` is true, because `NaN` compares unequal to all values, including itself, in IEEE 754 arithmetic. `0.0 ==Float -0.0` is also true."
+
 [ruling.kore]
 statement = "Each Float literal of the K text stands in the kompiled text as `\\dv{SortFloat{}}(\"S\")` with S the literal's characters unchanged: its sign, its exponent's letter and sign, and its suffix in the case written (kore.txt, the 27 axioms: \"1.0\", \"1.\", \"1e3\", \"1.5e-3\", \"1.5E+3\", \"+1.5\", \"-1.5\", \".5\", \".5e2\", \"1.0f\", \"1.0F\", \"1.0d\", \"1.0D\", \"1.0p24x8\", \"1.0P24X8\", \"1.0p53x11\", \".5f\", \"Infinity\", \"+Infinity\", \"-Infinity\", \"Infinityf\", \"-InfinityD\", \"-Infinityp24x8\", \"NaN\", \"NaNf\", \"NaNd\", \"NaNP24X8\"). So a `\\dv{SortFloat{}}` of a text written from a K text holds a string of one of the three productions, and denotes what that literal denotes. The KORE syntax document gives a domain value a sort and a string literal and says nothing of which strings a sort admits or what a string denotes; for a string outside the productions (`+.5`, `-.5`, `+NaN`, `1.0p24`), which no K text is written to, the only sentences that could give a value are those of the K text of the sort, as the readings below take them."
 
@@ -95,7 +100,7 @@ value = {out-of-range-literal = "some"}
 name = "one-positive-nan"
 points = ["nan-literal-identity"]
 statement = "Every NaN literal of a format, a string of the third production with that format's suffix (domains.md:1497), denotes one element of the format, a NaN whose sign is positive, and NaN literals of different formats are different elements. No sentence of the text carries this: (3) leaves which NaN a literal names, and whether two NaN literals denote one, unstated. It is the implementations' measured sense (PROBE14, crates/k-rust/tests/fixtures/reference/hooks/README.md:1089); under the standing decision an implementation's measured behaviour is evidence for a reading where the text is silent."
-answer = "NaN ==K NaN, NaNf ==K NaNf and NaNd ==K NaNd are true, and NaNf ==K NaNd is false; NaN and NaNd, both binary64 (domains.md:1485-1486), are one element. A Set built by two |Set insertions of NaN holds one element, and a Map updated at the key NaN to 1 and then to 2 holds one key, mapped to 2. signFloat(NaN) is false. NaN ==Float NaN stays false and NaN =/=Float NaN true (domains.md:1636-1638): that is Float equality, not identity of elements."
+answer = "NaN ==K NaN, NaNf ==K NaNf and NaNd ==K NaNd are true, and NaNf ==K NaNd is false. The statement also makes NaN and NaNd, both binary64 (domains.md:1485-1486), one element; PROBE14 compared no two spellings of one format, so that part is the statement's, not measured. A Set built by two |Set insertions of NaN holds one element, and a Map updated at the key NaN to 1 and then to 2 holds one key, mapped to 2. signFloat(NaN) is false. NaN ==Float NaN stays false and NaN =/=Float NaN true (domains.md:1636-1638): that is Float equality, not identity of elements."
 consequence = "Each NaN literal names one datum of its format. Its payload is named by no sentence and observed by no operation (Float2String gives \"NaN\" at every NaN), so the reading names the element, not its bits. Whether a NaN that an operation gives is that element is not of this point (for --Float, kk:t143-float-special-operands's nan-sign-after-negation)."
 value = {nan-literal-identity = "some"}
 
