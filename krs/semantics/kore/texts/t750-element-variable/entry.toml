@@ -1,0 +1,78 @@
+id = "t750-element-variable"
+kind = "text"
+family = "connectives"
+subject = "An element variable of a KORE text, X:SortA{}: what it is (a name with its sort), what it denotes at a valuation, what an axiom with it free states, and what it is under the \\exists that binds it."
+rests_on = ["kk:t418-variable-binding", "kk:t462-requested-module-absent"]
+
+[text]
+files = ["t750-element-variable.kore"]
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = '''(1) What an element variable is. X:SortA{} (t750-element-variable.kore:7) is the element variable of name X and sort SortA{}: KORE writes it as an element variable identifier, a colon and a sort, and it is matching logic's variable x:s, a name with its sort. Two occurrences are one variable exactly where they have one name and one sort: X:SortB{} would be another variable than X:SortA{} (kk:t418-variable-binding (3)). An element variable is not a set variable, whose identifier begins with @ and which kk:t91-set-variable-lemmas rules.
+(2) What it denotes. At a valuation ρ, which gives each variable an element of the carrier of its sort, an element variable denotes the one-element set {ρ(X)}. A carrier is non-empty, so there is always such an element, and an element variable denotes exactly one element at every valuation, where an application may denote none or several (a symbol is interpreted into sets of elements).
+(3) Free in an axiom. A model satisfies an axiom where the axiom denotes the whole carrier of its sort at every valuation. So a free element variable of an axiom ranges over every element of its sort. The first axiom, \equals{SortA{}, SortA{}}(Lblf{}(X:SortA{}), Lbla{}()) (t750-element-variable.kore:7), holds in a model M exactly where, for every element e of SortA's carrier, f's interpretation at e is the set Lbla denotes: at the valuation giving X the value e, \equals denotes the whole carrier of SortA where the two sides denote one set and nothing otherwise, and Lblf{}(X:SortA{}) denotes f's interpretation at e.
+(4) Bound by \exists. \exists{S}(Y:T, P) denotes the union, over every element a of T's carrier, of what P denotes at the valuation that gives Y the value a and agrees with the given one elsewhere; S is the sort of P and of the pattern, and the variable carries its own sort T. So the second axiom, \exists{SortA{}}(Y:SortA{}, \equals{SortA{}, SortA{}}(Y:SortA{}, Lbla{}())) (t750-element-variable.kore:9), denotes the whole carrier of SortA where some element a has {a} equal to the set Lbla denotes, and nothing otherwise. It has no free variable, so what it denotes is the same at every valuation, and it holds in M exactly where Lbla denotes exactly one element.
+(5) The theory of the text's one module, T750-ELEMENT-VARIABLE, is the sort SortA, the constant Lbla and the symbol Lblf, both of sort SortA, and the two axioms. Its models are those in which Lbla denotes one element a and f's interpretation at every element of SortA is {a}.
+(6) Not ruled here: \exists and \equals as constructs (their meaning is used here as matching logic's text states it, a premise), \forall, and an element variable whose sort holds a sort variable.'''
+reason = '''(1) The grammar. A variable pattern is an element variable or a set variable, an element variable is an element variable identifier, ":" and a sort (kore-syntax.md:171-176), and a set variable identifier is "@" before an identifier (kore-syntax.md:113-114). Matching logic's pattern grammar has the variable x:s, x a name and s a sort (introduction-to-matching-logic.tex:618), so a variable is the pair of its name and its sort, and kk:t418-variable-binding (3) already rules that X:SortB{} is another variable than X:SortA{}.
+(2) The denotation. A model has a non-empty carrier for each sort (tex:704-707), and a valuation ρ maps the variables to the model; its extension gives a variable x of sort s the set {ρ(x)} (tex:722-727). A symbol is interpreted as a function into the subsets of the carrier, a relation and not a function as in first-order logic (tex:707-713), so an application may denote no element or several, and a variable denotes one.
+(3) An axiom. M satisfies φ of sort s exactly where the extension of every valuation gives φ the carrier M_s (tex:767-768). Equality is a predicate: at ρ it denotes nothing where its two sides denote different sets and the carrier of its second sort where they denote the same set (tex:880-885), and \equals{S, R}(S, S) : R is KORE's form of it (kore-implicits.md:45). An application denotes the interpretation of its symbol applied to what its arguments denote (tex:728-730), so at ρ with ρ(X) = e, Lblf{}(X:SortA{}) denotes f_M at {e}. So the first axiom holds where, for every e, f_M(e) is what Lbla denotes.
+(4) The existential. The extension gives \exists x . φ the union of the extensions of φ at every valuation that differs from ρ at most at x (tex:737-741), and the implicits' signature \exists{S}(x:T, S) gives the variable its own sort T and the body the pattern's sort S (kore-implicits.md:26). The body \equals{SortA{}, SortA{}}(Y:SortA{}, Lbla{}()) denotes the carrier where {a} is the set Lbla denotes, by (2) and (3); the union is the carrier where some a so is, and empty otherwise. That some a has {a} equal to Lbla's set is that Lbla's set has exactly one element.
+(5) The module's theory is its declarations and its axioms (kk:t462-requested-module-absent (2) states the rule, cited here as a statement of K's text; the text has one module and no import). Its models follow from (3) and (4): (4) fixes Lbla to one element a, and (3) then gives f_M(e) = {a} at every e.
+(6) The step most open to reversal is the bridge of (1): kore-syntax.md gives the element variable a grammar and the validity conditions that speak of variables (kore-syntax.md:314, 331) and no denotation of its own, so (2)-(4) read KORE's element variable as matching logic's variable x:s, by their shared name and form, as every entry that reads a KORE axiom's variables does. No sentence gives KORE's element variable another denotation. Read: kore-syntax.md whole, kore-implicits.md whole, introduction-to-matching-logic.tex:600-786 and 868-885.'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:171-176 (K 7.1.337)"
+quote = '''<variable-pattern> ::= <element-variable> | <set-variable> <element-variable> ::= <element-variable-identifier> ":" <sort>'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:113-114 (K 7.1.337)"
+quote = '''<set-variable-identifier> ::= ['@'] <identifier>'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:618-619 (K 7.1.337)"
+quote = '''\varphi_s \Coloneqq\ &x \cln s \quad \text{where $x \in \Name$ and $s \in S$} & \textrm{// variable}'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:704-713 (K 7.1.337)"
+quote = '''A \emph{matching logic $(S,\Sigma)$-model} $M$ consists of: An $S$-sorted set $\{M_s\}_{s\in S}$, where each set $M_s$, called the \emph{carrier of sort $s$ of $M$}, is assumed non-empty; ... It is important to note that in matching logic symbols are interpreted as functions into power-set domains, that is, as \emph{relations}, and not as usual functions like in FOL.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:722-730 (K 7.1.337)"
+quote = '''Given a model $M$ and a map $\rho:\Var\rightarrow M$, called an \emph{$M$-valuation}, let its extension $\overline{\rho}:\Pattern\rightarrow{\cal P}(M)$ be inductively defined as follows:\vspace*{-2ex} \begin{itemize}\itemsep-1ex \item $\overline{\rho}(x) = \{\rho(x)\}$, for all $x\in\Var_s$ \item $\overline{\rho}(\sigma(\varphi_{1},\ldots,\varphi_{n}))= \sigma_M(\overline{\rho}(\varphi_1),\ldots \overline{\rho}(\varphi_n))$'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:737-741 (K 7.1.337)"
+quote = '''\item $\overline{\rho}(\exists x . \varphi) = \bigcup\{\overline{\rho'}(\varphi) \mid \rho':\Var\rightarrow M,\ \rho'\!\!\upharpoonright_{\Var\backslash\{x\}} = \rho\!\!\upharpoonright_{\Var\backslash\{x\}}\} = \bigcup_{a\in M} \overline{\rho[a/x]}(\varphi)'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:767-768 (K 7.1.337)"
+quote = '''Model $M$ \emph{satisfies} $\varphi_s$, written ${M}\models \varphi_s$, iff $\overline{\rho}(\varphi_s) = M_s$ for all $\rho:\Var\rightarrow M$.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:880-885 (K 7.1.337)"
+quote = '''Equality is also a predicate. if $\varphi,\varphi' \in \Pattern_{s_1}$ and $\rho : \Var \ra M$ then $\overline{\rho}(\varphi =_{s_1}^{s_2} \varphi') = \emptyset$ iff $\overline{\rho}(\varphi) \neq \overline{\rho}(\varphi')$, and $\overline{\rho}(\varphi =_{s_1}^{s_2} \varphi') = M_{s_2}$ iff $\overline{\rho}(\varphi) = \overline{\rho}(\varphi')$.'''
+
+[[ruling.basis]]
+source = "kore-implicits"
+locator = "haskell-backend/docs/kore-implicits.md:26 (K 7.1.337)"
+quote = '''\exists{S}(x:T, S)'''
+
+[[ruling.basis]]
+source = "kore-implicits"
+locator = "haskell-backend/docs/kore-implicits.md:45 (K 7.1.337)"
+quote = '''\equals{S, R}(S, S) : R'''
+
+[rules]
+grammar = ['<element-variable>']
