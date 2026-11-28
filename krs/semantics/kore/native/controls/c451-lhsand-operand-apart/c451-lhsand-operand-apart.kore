@@ -1,0 +1,35 @@
+[]
+module C451-LHSAND-OPERAND-APART
+  sort SortExp{} []
+  sort SortS{} []
+  symbol Lbla{}() : SortExp{} []
+  symbol Lblb{}() : SortExp{} []
+  symbol Lbld{}(SortExp{}, SortExp{}) : SortExp{} []
+  symbol Lble{}(SortExp{}) : SortS{} []
+  symbol Lblh{}(SortExp{}) : SortS{} []
+  symbol Lblr{}(SortExp{}) : SortS{} []
+  // a, b and every d-, e-, h- and r-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, Lbld{}(K0:SortExp{}, K1:SortExp{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lble{}(K0:SortExp{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblh{}(K0:SortExp{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblr{}(K0:SortExp{}))) []
+  // no element is both an a and a b, an a and a d-term, a b and a d-term
+  axiom{} \not{SortExp{}} (\and{SortExp{}} (Lbla{}(), Lblb{}())) []
+  axiom{} \not{SortExp{}} (\and{SortExp{}} (Lbla{}(), Lbld{}(X0:SortExp{}, X1:SortExp{}))) []
+  axiom{} \not{SortExp{}} (\and{SortExp{}} (Lblb{}(), Lbld{}(X0:SortExp{}, X1:SortExp{}))) []
+  // no element is both an e-term and an h-term, an e-term and an r-term, an h-term and an r-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lble{}(X0:SortExp{}), Lblh{}(Y0:SortExp{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lble{}(X0:SortExp{}), Lblr{}(Y0:SortExp{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblh{}(X0:SortExp{}), Lblr{}(Y0:SortExp{}))) []
+  // d, e, h and r are one way: two terms of one of them meet only in its term of their arguments' meets
+  axiom{} \implies{SortExp{}} (\and{SortExp{}} (Lbld{}(X0:SortExp{}, X1:SortExp{}), Lbld{}(Y0:SortExp{}, Y1:SortExp{})), Lbld{}(\and{SortExp{}} (X0:SortExp{}, Y0:SortExp{}), \and{SortExp{}} (X1:SortExp{}, Y1:SortExp{}))) []
+  axiom{} \implies{SortS{}} (\and{SortS{}} (Lble{}(X0:SortExp{}), Lble{}(Y0:SortExp{})), Lble{}(\and{SortExp{}} (X0:SortExp{}, Y0:SortExp{}))) []
+  axiom{} \implies{SortS{}} (\and{SortS{}} (Lblh{}(X0:SortExp{}), Lblh{}(Y0:SortExp{})), Lblh{}(\and{SortExp{}} (X0:SortExp{}, Y0:SortExp{}))) []
+  axiom{} \implies{SortS{}} (\and{SortS{}} (Lblr{}(X0:SortExp{}), Lblr{}(Y0:SortExp{})), Lblr{}(\and{SortExp{}} (X0:SortExp{}, Y0:SortExp{}))) []
+  // r1: e(d(X, _) #And d(_, b)) => h(d(X, X)), kk:t234-lhs-and-pred's two terms
+  axiom{} \rewrites{SortS{}} (Lble{}(\and{SortExp{}} (Lbld{}(VarX:SortExp{}, Var'Unds'Gen0:SortExp{}), Lbld{}(Var'Unds'Gen1:SortExp{}, Lblb{}()))), Lblh{}(Lbld{}(VarX:SortExp{}, VarX:SortExp{}))) []
+  // r2: h(d(X, _) #And d(_, X)) => r(X), the two operands sharing X
+  axiom{} \rewrites{SortS{}} (Lblh{}(\and{SortExp{}} (Lbld{}(VarX:SortExp{}, Var'Unds'Gen0:SortExp{}), Lbld{}(Var'Unds'Gen1:SortExp{}, VarX:SortExp{}))), Lblr{}(VarX:SortExp{})) []
+endmodule []

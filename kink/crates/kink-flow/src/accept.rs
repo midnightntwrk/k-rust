@@ -266,6 +266,7 @@ pub fn command(
         cache: options.cache.clone(),
         lock: None,
         locked: false,
+        jobs: None,
         explain: false,
         mutations: None,
     };

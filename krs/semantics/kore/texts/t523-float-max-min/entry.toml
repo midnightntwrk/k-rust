@@ -1,0 +1,75 @@
+id = "t523-float-max-min"
+kind = "text"
+family = "float"
+subject = "maxFloat(Float, Float) and minFloat(Float, Float) (FLOAT.max, FLOAT.min, function and not total): what K's text states of their values at two finite floats of one format whose values differ, or that are one datum. Here maxFloat(1.0, 2.0), minFloat(1.0, 2.0), maxFloat(-3.0, 2.5), minFloat(-3.0, 2.5), maxFloat(1.5f, 0.5f) and maxFloat(1.0, 1.0)."
+rests_on = ["kk:t140-float-ieee-references"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1622-1623 (K 7.1.337)", quote = "| maxFloat(Float, Float) [function, smt-hook(fp.max), hook(FLOAT.max)] | minFloat(Float, Float) [function, smt-hook(fp.min), hook(FLOAT.min)]" }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["FLOAT.max", "FLOAT.min"]
+statement = "At two finite floats X and Y of one format, neither a zero, whose values differ, maxFloat(X, Y) is the one of larger value and minFloat(X, Y) the one of smaller value: maxFloat(1.0, 2.0) is 2.0, minFloat(1.0, 2.0) is 1.0, maxFloat(-3.0, 2.5) is 2.5, minFloat(-3.0, 2.5) is -3.0, and maxFloat(1.5f, 0.5f) is 1.5f. At one finite datum twice, both are that datum: maxFloat(1.0, 1.0) and minFloat(1.0, 1.0) are 1.0. The other arguments are not ruled here."
+points = [
+  { at = "maxFloat(1.0, 2.0), minFloat(1.0, 2.0)", value = "2.0, 1.0" },
+  { at = "maxFloat(-3.0, 2.5), minFloat(-3.0, 2.5)", value = "2.5, -3.0" },
+  { at = "maxFloat(1.5f, 0.5f)", value = "1.5f" },
+  { at = "maxFloat(1.0, 1.0), minFloat(1.0, 1.0)", value = "1.0, 1.0" },
+]
+reason = '''
+A bare line number is a line of domains.md.
+(1) The sentences. "Compute the maximum `maxFloat` of two floats." and "Compute the minimum `minFloat` of two floats." (1598-1599). The declarations carry the hooks FLOAT.max and FLOAT.min, function and not total (1622-1623): at most one value at each pair of arguments (user_manual.md:540-544). An operation's value is stated by its own sentence (kk:t140-float-ieee-references (7)).
+(2) What a maximum of two is. The maximum of two numbers is the larger of them, and the minimum the smaller: each is one of the two, and where they differ it is the one whose value is the larger (the smaller). A finite float names a real value by its format's representation (1478-1490): 1.0 and 2.0 are 1 and 2 in binary64, -3.0 and 2.5 are -3 and 2.5, 1.5f and 0.5f are 1.5 and 0.5 in binary32. So where two finite floats have different values, the sentences name one of them, the operand itself, and no rounding or choice of format arises: the result is that datum. Where the two arguments are one datum, as 1.0 and 1.0, that datum is both the maximum and the minimum.
+(3) The step most open to reversal. (2) reads "the maximum of two floats" by the floats' values, the order of the reals. The section's comparisons (1631-1638) are said of floats too, and at the finite floats of these points they order them as their values do; but the entry rests on no reading of them. If "maximum" were held to rest on an order of floats the text does not state at these points, the values would be unstated there; no sentence gives the word another order.
+(4) Sentences checked against the ruling, none of which states another value: the smt-hook attributes fp.max and fp.min (1622-1623), which give the term a query encodes the production by and state nothing of its value (user_manual.md:2387-2389; kk:t140-float-ieee-references (6)).
+(5) Not ruled here: two floats of one value that are two data, 0.0 and -0.0 (0.0 ==Float -0.0 is true, 1638), where the sentences name no one of the two; a NaN operand, which "compares unequal to all values" (1636-1638); an infinite operand and the tokens Infinity and -Infinity; and two operands of different formats. A KORE text: the entry has no [ruling.kore].
+(6) Coverage. Read: domains.md 1461-1676 (FLOAT whole).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1598-1599 (K 7.1.337)"
+quote = '''* Compute the maximum `maxFloat` of two floats.
+* Compute the minimum `minFloat` of two floats.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1622-1623 (K 7.1.337)"
+quote = '''                 | maxFloat(Float, Float)       [function, smt-hook(fp.max), hook(FLOAT.max)]
+                 | minFloat(Float, Float)       [function, smt-hook(fp.min), hook(FLOAT.min)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1478-1490 (K 7.1.337)"
+quote = '''The value of a floating-point literal is computed as follows: First the
+mantissa is read as a rational number. Then it is multiplied by 10 to the
+power of the exponent, which is interpreted as an integer, and defaults to
+zero if it is not present. Finally, it is rounded to the nearest possible
+value in a floating-point type represented like an IEEE754 floating-point type,
+with the number of bits of precision and exponent specified by the suffix.
+A suffix of `f` or `f` represents the IEEE `binary32` format. A suffix of `d`
+or `D`, or no suffix, represents the IEEE `binary64` format. A suffix of
+`pNxM` (either upper or lowercase) specifies exactly `N` bits of precision and
+`M` bits of exponent. The number of bits of precision is assumed to include
+any optional `1` that precedes the IEEE 754 mantissa. In other words, `p24x8`
+is equal to the IEEE `binary32` format, and `p53x11` is equal to the IEEE
+`binary64` format.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1636-1638 (K 7.1.337)"
+quote = '''the `==` operator of a programming language. In particular, `NaN =/=Float NaN`
+is true, because `NaN` compares unequal to all values, including itself, in
+IEEE 754 arithmetic. `0.0 ==Float -0.0` is also true.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2387-2389 (K 7.1.337)"
+quote = "`smt-hook(...)` allows you to specify a term in SMTLIB2 format which should be used to encode that production, and assumes that all symbols appearing in the term are already declared by the SMT solver."

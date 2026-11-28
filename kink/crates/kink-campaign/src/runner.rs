@@ -18,9 +18,10 @@
 //!   A run the time bound cancelled is `Failed(TimeLimit)` (k-rust answers a cancellation with an
 //!   error and publishes no leaf), a mutant's run its work budget stopped ([`WorkBudget`], a bound
 //!   of polls) ends in a `poll-bound` leaf, and a baseline's result run
-//!   [`RunOptions::baseline_max_work`] stopped ends in a `work-bound` leaf; every other incomplete
-//!   run is `Unknown`, including a backend diagnostic. A baseline's `work-bound` side is
-//!   `Unknown`, so admission refuses the campaign (`BaselineOracleFailed`). A poll-bound mutant
+//!   [`RunOptions::baseline_max_work`] stopped ends in a `work-bound` leaf, and one
+//!   [`RunOptions::baseline_max_polls`] stopped in a `poll-bound` leaf; every other incomplete
+//!   run is `Unknown`, including a backend diagnostic. A baseline's `work-bound` or `poll-bound`
+//!   side is `Unknown`, so admission refuses the campaign (`BaselineOracleFailed`). A poll-bound mutant
 //!   side is `Unknown` too, but its slot can still distinguish one-sidedly from a clean, ground,
 //!   stuck leaf outside the baseline's complete set (re-pin L1-2, decision 6; [`OneSided`], off by
 //!   default).
@@ -632,6 +633,15 @@ pub struct RunOptions {
     /// ends in a `work-bound` leaf, whose side is `Unknown`. `None` (the default): baselines are
     /// bounded by the campaign's [`ExecutionBudget`] only.
     pub baseline_max_work: Option<u64>,
+    /// The `max_polls` of every baseline result run of the call (k-rust: the most polls a run may
+    /// count, every stop check inside a step included, each solver query once), never of a
+    /// stepped run, for [`WorkBudget`]'s reason. It bounds the work inside a step, which
+    /// [`Self::baseline_max_work`] (a count of states) does not see. A bound only stops a run: a
+    /// baseline run it does not stop is the run without it, and one it stops ends in a
+    /// `poll-bound` leaf, whose side is `Unknown`. The count is a function of the request and the
+    /// definition, so where the bound stops a run is too, on every host. `None` (the default):
+    /// no baseline is bounded by polls.
+    pub baseline_max_polls: Option<u64>,
     /// The first attempt's Z3 resource units of every backend the call's runs execute on, the
     /// baseline's and each mutant's ([`Self::backend_options`]): with the fixed retries, the
     /// bound of every Z3 attempt of a run, so whether a query is decided is a function of the
@@ -653,6 +663,7 @@ impl Default for RunOptions {
             work: WorkBudget::default(),
             one_sided: OneSided::default(),
             baseline_max_work: None,
+            baseline_max_polls: None,
             smt_resource_limit: kink_native::SMT_RESOURCE_LIMIT,
             stop: Stop::NONE,
             observe: Observe::NONE,
@@ -671,7 +682,7 @@ impl RunOptions {
     /// Every option as a JSON object, `{result_modality, work, one_sided}`: `work` is null
     /// without a work budget, else `{unit: "polls", factor, floor}`; `one_sided` is
     /// [`OneSided::name`]; and
-    /// `baseline_max_work` only when it is set, so the value of every option set without it, a
+    /// `baseline_max_work` and `baseline_max_polls` each only when it is set, so the value of every option set without it, a
     /// kink-corpus index entry's included, is the value it had before the option existed, and
     /// absence means exactly `None`; `stop` likewise only with a stop ([`Stop::value`]), and
     /// `observe` only with an observation declaration ([`Observe::value`]).
@@ -689,6 +700,7 @@ impl RunOptions {
             work,
             one_sided,
             baseline_max_work,
+            baseline_max_polls,
             smt_resource_limit,
             stop,
             observe,
@@ -706,6 +718,9 @@ impl RunOptions {
         });
         if let Some(max_work) = baseline_max_work {
             value["baseline_max_work"] = json!(max_work);
+        }
+        if let Some(max_polls) = baseline_max_polls {
+            value["baseline_max_polls"] = json!(max_polls);
         }
         if SolverProfile::BUILD == SolverProfile::Z3 {
             value["smt_resource_limit"] = json!(smt_resource_limit.get());
@@ -1353,6 +1368,9 @@ struct BaselineKey {
     /// The result run's work bound (`Runtime::execute`; [`RunOptions::baseline_max_work`]), so a
     /// session never answers a request with a run made under another bound.
     max_work: Option<u64>,
+    /// The result run's bound of polls (`Runtime::execute`; [`RunOptions::baseline_max_polls`]),
+    /// for the same reason.
+    max_polls: Option<u64>,
     /// The result run's stop (`Runtime::execute`; [`RunOptions::stop`]).
     stop: Stop,
     /// The result run's observation declaration (`Runtime::execute_against`;
@@ -1844,19 +1862,14 @@ impl<'v> BaselineSession<'v> {
         // judge, and a stored run keeps no values.
         if let Some(capture) = &mut self.capture {
             runtime.values = Some(capture.channels.clone());
-            let (evidence, mut executed) = runtime.run_keeping(
-                campaign,
-                test,
-                RunBounds::work(runtime.baseline_max_work),
-                None,
-            );
+            let (evidence, mut executed) =
+                runtime.run_keeping(campaign, test, runtime.baseline_bounds(), None);
             runtime.values = None;
             capture.taken = executed.values.take();
             return (evidence, executed.cache);
         }
         if !memoise {
-            let (evidence, cache) =
-                runtime.run_bounded(campaign, test, RunBounds::work(runtime.baseline_max_work));
+            let (evidence, cache) = runtime.run_bounded(campaign, test, runtime.baseline_bounds());
             self.record_baseline(&cache, false);
             return (evidence, cache);
         }
@@ -1870,6 +1883,7 @@ impl<'v> BaselineSession<'v> {
             solver: runtime.solver,
             modality: runtime.modality,
             max_work: runtime.baseline_max_work,
+            max_polls: runtime.baseline_max_polls,
             stop: runtime.stop,
             observe: runtime
                 .observe
@@ -1904,12 +1918,8 @@ impl<'v> BaselineSession<'v> {
             self.record_baseline(&cache, true);
             return (evidence, cache);
         }
-        let (evidence, executed) = runtime.run_keeping(
-            campaign,
-            test,
-            RunBounds::work(runtime.baseline_max_work),
-            None,
-        );
+        let (evidence, executed) =
+            runtime.run_keeping(campaign, test, runtime.baseline_bounds(), None);
         let cache = executed.cache.clone();
         self.record_baseline(&cache, false);
         self.live += 1;
@@ -2415,6 +2425,7 @@ fn prepare_call(
     }
     runtime.modality = options.run.result_modality;
     runtime.baseline_max_work = options.run.baseline_max_work;
+    runtime.baseline_max_polls = options.run.baseline_max_polls;
     runtime.stop = options.run.stop;
     if !options.run.stop.is_none() {
         // A stop ends result runs; a pattern oracle's stepped run has none, so its sides would be
@@ -3002,12 +3013,12 @@ fn capture_element(
         .map_err(|failure| failure.to_string())?;
     let trusted = observing.trusted && runtime.exclusions.collections_trusted();
     // The baseline's request (`Runtime::execute_against` on the runtime that reads coverage):
-    // its modality, work bound and stop; the guard outcomes and bindings it records do not move
+    // its modality, work bounds and stop; the guard outcomes and bindings it records do not move
     // the run.
     let run = ResultRun {
         modality: runtime.modality,
         max_work: options.baseline_max_work,
-        max_polls: None,
+        max_polls: options.baseline_max_polls,
         guards: true,
         bindings: false,
     };
@@ -5156,6 +5167,9 @@ struct Runtime {
     /// ([`RunOptions::baseline_max_work`]; the baseline's only, a mutant's runs take
     /// [`WorkBudget`]).
     baseline_max_work: Option<u64>,
+    /// The `max_polls` of the side's result runs a [`BaselineSession`] makes
+    /// ([`RunOptions::baseline_max_polls`]; the baseline's only).
+    baseline_max_polls: Option<u64>,
     /// What the side's definition contributes to the exclusions of each of its runs, read from
     /// its compiled KORE and from the definition its backend selected for the default module
     /// (the only module a request names), on the thread that runs it (re-pin R0b).
@@ -5318,6 +5332,7 @@ impl Runtime {
             one_sided: OneSided::Off,
             stop: Stop::NONE,
             baseline_max_work: None,
+            baseline_max_polls: None,
             exclusions,
             data: None,
             functions,
@@ -5346,6 +5361,15 @@ impl Runtime {
         Ok(facts)
     }
 
+    /// The counted bounds of the side's baseline result runs: [`RunOptions::baseline_max_work`]
+    /// and [`RunOptions::baseline_max_polls`], whichever the run reaches first.
+    const fn baseline_bounds(&self) -> RunBounds {
+        RunBounds {
+            max_work: self.baseline_max_work,
+            max_polls: self.baseline_max_polls,
+        }
+    }
+
     /// [`Runtime::run_bounded`] without a work budget (tests only: every campaign run names its
     /// bound).
     #[cfg(test)]
@@ -5353,8 +5377,8 @@ impl Runtime {
         self.run_bounded(campaign, test, RunBounds::NONE)
     }
 
-    /// [`Runtime::run`] with the counted bounds of a result run (a baseline's `max_work`,
-    /// [`RunOptions::baseline_max_work`]; a mutant's `max_polls`, [`WorkBudget`]).
+    /// [`Runtime::run`] with the counted bounds of a result run (a baseline's `max_work` and
+    /// `max_polls`, [`Self::baseline_bounds`]; a mutant's `max_polls`, [`WorkBudget`]).
     fn run_bounded(
         &mut self,
         campaign: &Campaign<'_>,
@@ -7327,6 +7351,7 @@ mod tests {
                             solver: kink_native::BACKEND_OPTIONS,
                             modality: ResultModality::default(),
                             max_work: None,
+                            max_polls: None,
                             stop: Stop::NONE,
                             observe: Observe::NONE,
                         },
@@ -7586,6 +7611,7 @@ mod tests {
                             solver: kink_native::BACKEND_OPTIONS,
                             modality: ResultModality::default(),
                             max_work: None,
+                            max_polls: None,
                             stop: Stop::NONE,
                             observe: Observe::NONE,
                         },
@@ -7658,6 +7684,7 @@ mod tests {
             },
             one_sided: OneSided::NoCrashClassifier,
             baseline_max_work: None,
+            baseline_max_polls: None,
             smt_resource_limit: kink_native::SMT_RESOURCE_LIMIT,
             stop: Stop::NONE,
             observe: Observe::NONE,
@@ -7689,6 +7716,20 @@ mod tests {
                 "baseline_max_work": 20_000,
             }))
         );
+        // So is a baseline bound of polls.
+        assert_eq!(
+            RunOptions {
+                baseline_max_polls: Some(3_000_000),
+                ..options
+            }
+            .value(),
+            solver(json!({
+                "result_modality": "path-set",
+                "work": {"unit": "polls", "factor": 4, "floor": 10_000},
+                "one_sided": "no-crash-classifier",
+                "baseline_max_polls": 3_000_000,
+            }))
+        );
         for changed in [
             RunOptions {
                 result_modality: ResultModality::StateSet,
@@ -7704,6 +7745,10 @@ mod tests {
             },
             RunOptions {
                 baseline_max_work: Some(1),
+                ..options
+            },
+            RunOptions {
+                baseline_max_polls: Some(1),
                 ..options
             },
             RunOptions {
@@ -9624,6 +9669,68 @@ mod tests {
                     let (again, _) = session.baseline_run(&mut runtime, campaign, test, true);
                     assert_eq!(again.run, bounded.run);
                     runtime.baseline_max_work = None;
+                    let (again, _) = session.baseline_run(&mut runtime, campaign, test, true);
+                    assert_eq!(again.run, unbounded.run);
+                    assert_eq!(
+                        (
+                            session.live_runs(),
+                            session.reused_runs(),
+                            session.stored_runs()
+                        ),
+                        (2, 2, 2)
+                    );
+                },
+            );
+        }
+
+        /// Likewise under another baseline bound of polls ([`RunOptions::baseline_max_polls`]):
+        /// two requests that differ only in the bound are two live runs, and each is reused only
+        /// for its own bound. A bound of one poll stops the run in a `poll-bound` leaf, whose side
+        /// is `Unknown`.
+        #[test]
+        #[ignore = "kink"]
+        fn a_baseline_run_is_reused_only_under_its_own_poll_bound() {
+            let z = || input_test_support::app("Lblz", vec![]);
+            let program = input_test_support::app(
+                "Lblcounter",
+                vec![z(), input_test_support::app("Lbls", vec![z()])],
+            );
+            with_one_test(
+                "counter.k",
+                "COUNTER",
+                program,
+                "SortCounter",
+                |validator, compiled, campaign| {
+                    let test = &campaign.tests[0];
+                    let mut session = BaselineSession::new(validator);
+                    let mut runtime =
+                        Runtime::prepare(campaign, compiled).unwrap_or_else(|_| panic!());
+                    let (unbounded, _) = session.baseline_run(&mut runtime, campaign, test, true);
+                    let normal = |run: &SideRun| {
+                        matches!(run, SideRun::Sides { sides }
+                            if matches!(sides.as_slice(), [OracleSide::Normal(_)]))
+                    };
+                    assert!(normal(&unbounded.run), "{:?}", unbounded.run);
+                    runtime.baseline_max_polls = Some(1);
+                    let (bounded, cache) = session.baseline_run(&mut runtime, campaign, test, true);
+                    assert_eq!((session.live_runs(), session.reused_runs()), (2, 0));
+                    assert_eq!(
+                        bounded.run,
+                        SideRun::Sides {
+                            sides: vec![OracleSide::Unknown]
+                        }
+                    );
+                    assert!(
+                        cache.recording.as_ref().is_some_and(|run| run
+                            .census
+                            .leaves
+                            .contains_key(&HaltClass::PollBound)),
+                        "{:?}",
+                        cache.recording
+                    );
+                    let (again, _) = session.baseline_run(&mut runtime, campaign, test, true);
+                    assert_eq!(again.run, bounded.run);
+                    runtime.baseline_max_polls = None;
                     let (again, _) = session.baseline_run(&mut runtime, campaign, test, true);
                     assert_eq!(again.run, unbounded.run);
                     assert_eq!(

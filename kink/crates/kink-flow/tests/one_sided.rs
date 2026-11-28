@@ -176,6 +176,7 @@ const fn options(work: WorkBudget) -> CampaignOptions {
             work,
             one_sided: OneSided::NoCrashClassifier,
             baseline_max_work: None,
+            baseline_max_polls: None,
             smt_resource_limit: kink_native::SMT_RESOURCE_LIMIT,
             stop: kink_campaign::Stop::NONE,
             observe: kink_campaign::Observe::NONE,

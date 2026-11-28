@@ -574,6 +574,46 @@ fn equal_texts_at_a_sort_hooked_in_one_definition_only_are_not_conflated() {
     }
 }
 
+/// A `SET.Set` sort of `KItem` elements, below `KItem`, so that a set is an element of another.
+const SETS: &str = r#"
+  hooked-sort SortSet{}
+    [hook{}("SET.Set"), unit{}(Lbl'Stop'Set{}()), element{}(LblSetItem{}()),
+     concat{}(Lbl'Unds'Set'Unds'{}())]
+  hooked-symbol Lbl'Stop'Set{}() : SortSet{} [function{}(), total{}(), hook{}("SET.unit")]
+  hooked-symbol LblSetItem{}(SortKItem{}) : SortSet{}
+    [function{}(), total{}(), hook{}("SET.element")]
+  hooked-symbol Lbl'Unds'Set'Unds'{}(SortSet{}, SortSet{}) : SortSet{}
+    [function{}(), hook{}("SET.concat"), assoc{}(), comm{}(), idem{}()]
+  axiom{R} \exists{R}(Value:SortKItem{},
+      \equals{SortKItem{}, R}(Value:SortKItem{}, inj{SortSet{}, SortKItem{}}(From:SortSet{})))
+      [subsort{SortSet{}, SortKItem{}}()]
+"#;
+
+/// `depth` one-element sets nested in one another as `KItem`s, the innermost holding the
+/// hookless literal `text`.
+fn nested_sets(depth: usize, text: &str) -> String {
+    (0..depth).fold(key(text), |inner, _| {
+        format!("inj{{SortSet{{}}, SortKItem{{}}}}(LblSetItem{{}}({inner}))")
+    })
+}
+
+/// `KEQUAL` of two one-element sets nested in one another, whose innermost elements are the
+/// hookless literals `k1` and `k2`, so that they differ only there, at every depth: a strict run
+/// stops, and a default-mode run gives `false` reading `distinct-elements`.
+#[test]
+fn kequal_of_hookless_sets_nested_in_one_another_reads_their_innermost_literals() {
+    let definition = definition(SETS);
+    for depth in [8, 9, 64] {
+        let (left, right) = (nested_sets(depth, "k1"), nested_sets(depth, "k2"));
+        assert_reads(
+            &definition,
+            &format!("eq{{}}({left}, {right})"),
+            &format!("done{{}}(eqK{{}}({left}, {right}))"),
+            r#"done{}(\dv{SortBool{}}("false"))"#,
+        );
+    }
+}
+
 /// Two rules that split `chkI(N)` on `N >Int 0` and `N <=Int 0`, over an uninterpreted total
 /// function of a `SortKey` (`fK`) or of a `SortOdd` (`fO`) value. Only the solver refutes the
 /// remainder `¬(N > 0) ∧ ¬(N <= 0)`, and it can only by reading `N` as one value.

@@ -1327,8 +1327,9 @@ pub enum ViolationKind {
     /// A total symbol the model cannot collapse (an algebraic or residual one) into a hooked
     /// sort whose argument sorts can hold equation heads: no model of the construction
     /// interprets it on new elements, so those heads get no value claims (the symbol table,
-    /// `symbols.rs`). The name is historical: a declared `injective` no longer pins (kk:t493
-    /// unique-output states one value per application, no injectivity).
+    /// `symbols.rs`). The name is historical: a declared `injective` no longer pins, since krust
+    /// reads no injectivity from it (kk:t493 does not reach a function without `anywhere`, and
+    /// its unique-output elsewhere states one value per application).
     PinnedByInjectiveTotal(Name),
 }
 

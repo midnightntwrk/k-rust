@@ -239,6 +239,22 @@ definition and taken apart, each as KORE JSON v1:
   `{configuration, predicate}` (`predicate` `null` for a bare binding). Every other form throws,
   naming the form and the disjunct.
 - `appliedSymbols(pattern)` gives the distinct names of the heads a pattern applies, sorted.
+- `definition.normalizeEnd(sort, finals)` gives the normal form of an end, a list of finals at the
+  end's sort (`krs/semantics/kore/SCHEMA.md` 2.3, "The normal form of a conditioned end",
+  CONDNF): each final under the collection laws the definition's hooks give, then A1 to A6, N1,
+  E1 and absorption, bottom-up; then an `\or` at `sort` is split into finals, `\bottom` at `sort`
+  dropped, each final's variables renamed on its own (`VarAlpha0`, ...), duplicate finals merged
+  and the list put in one order. Two ends agree where their normal forms are equal lists.
+- `definition.isNormalEnd(sort, finals)` tests that a written end is in normal form up to the
+  names of its variables (a8, 2026-11-28): `normalizeEnd` of it is the written finals each
+  renamed on its own with no law applied, the list's order not counted. A final written with `X`
+  need not say `VarAlpha0`; an `\or` or `\bottom` final at `sort`, a final written twice, or a
+  law left unapplied (`\and(t, \top)`) fails it. The renaming is per final, so it does not see an
+  end that relies on a variable shared between finals or with the start.
+- `endShapeViolation(sort, finals)` gives the first final that fails the shape of a final (a
+  term, or an `\and` of exactly one term and conditions), as `{index, kind, operand, first,
+  found, message}`, or `null`. It compares only the sorts connectives and predicates write; the
+  rest of a sort check is `patternViolation`'s. It repairs nothing.
 
 `definition.kompiledStart(module, pgmKore)` gives the start of a run of a kompiled text (a
 `definition.kore` a kompile writes for the haskell or llvm backend, with `$PGM` its one
