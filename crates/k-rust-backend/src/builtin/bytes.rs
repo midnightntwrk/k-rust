@@ -463,28 +463,39 @@ fn padded(
 /// its Int operation at the integer so read. BYTES' sentences do not say which
 /// (kk:t538-bytes-mint-signedness (5)): that is the open point bytes-mint-argument-signedness.
 /// Where every argument's top bit is 0, its two values are one integer, so the integers are
-/// those and nothing is read. Where some argument's top bit is 1, the integers rest on the
-/// reading, which is read as `super::at_open_point` says at the first such argument: a
-/// default-mode run takes `unsigned` and records it, a strict run stops, and work that must hold
-/// in every reading leaves the application unevaluated with its definedness unknown; an Explore
-/// assignment of `signed` gives the signed values.
+/// those and nothing is read.
 ///
-/// The site is the top bit, not a comparison of the two readings' answers: where both give no
-/// value (`B200[m8(255)]`, no valid index under either, kk:t538-bytes-mint-signedness (4)) the
-/// point is read all the same.
-fn mint_integers(words: &[(Word, &Term)]) -> HookResult<Result<Vec<BigInt>, BuiltinResult>> {
-    let unsigned = || {
+/// Where some argument's top bit is 1, the point is read only where the answer rests on it.
+/// `agree(unsigned, signed)`, which the caller decides from the two tuples of integers and the
+/// concrete `Bytes` lengths before any Int code runs, says whether the Int operation gives the
+/// same answer at both, by the Int operation's own domain checks. Where they agree (no value at
+/// both: `B200[m8(255)]`, kk:t538-bytes-mint-signedness (4)), the answer rests on no reading:
+/// the unsigned integers are taken and nothing is read. Elsewhere the point is read as
+/// `super::at_open_point` says, at the first top-bit argument: a default-mode run takes
+/// `unsigned` and records it, a strict run stops, and work that must hold in every reading
+/// leaves the application unevaluated with its definedness unknown; an Explore assignment of
+/// `signed` gives the signed values. Every caller reads its `Bytes` arguments as values first,
+/// so a length is always seen and no site falls back to the coarser top-bit read.
+fn mint_integers(
+    words: &[(Word, &Term)],
+    agree: impl FnOnce(&[BigInt], &[BigInt]) -> bool,
+) -> HookResult<Result<Vec<BigInt>, BuiltinResult>> {
+    let unsigned = || -> Vec<BigInt> {
         words
             .iter()
             .map(|(word, _)| BigInt::from(word.residue.clone()))
             .collect()
     };
+    let signed = || -> Vec<BigInt> { words.iter().map(|(word, _)| word.signed()).collect() };
     let Some((_, at)) = words
         .iter()
         .find(|(word, _)| word.signed().sign() == Sign::Minus)
     else {
         return Ok(Ok(unsigned()));
     };
+    if agree(&unsigned(), &signed()) {
+        return Ok(Ok(unsigned()));
+    }
     let point = OpenPoint::BYTES_MINT_ARGUMENT_SIGNEDNESS;
     let reading = chosen_reading(point, false);
     // Each reading names the integers, at which the Int operation then answers (the caller): the
@@ -497,11 +508,20 @@ fn mint_integers(words: &[(Word, &Term)]) -> HookResult<Result<Vec<BigInt>, Buil
         return Ok(Err(taken));
     }
     Ok(Ok(if reading == Some(SIGNED) {
-        words.iter().map(|(word, _)| word.signed()).collect()
+        signed()
     } else {
         unsigned()
     }))
 }
+
+// Where some argument's top bit is 1, `get`, `update`, `substr` and the pads give no value
+// under `signed`: such an argument is negative there, and each of these Int operations states
+// no value at a negative argument. An index below 0 is no valid index of `B[I]` and
+// `B[I <- V]` (kk:t177-bytes-valid-index), a value below 0 is outside `[0..255]` (the update,
+// and kk:t181-pad-at-least's pads), a negative length is `#False` (kk:t181-pad-at-least), and
+// `startIndex <Int 0`, or an `endIndex` below a nonnegative start, is `#Bottom`
+// (kk:t520-bytes-substr). So for them the two readings agree exactly where the unsigned
+// integers give no value either, which each caller's `agree` checks.
 
 /// The machine integer `term` holds, with `term`, when it is a literal of an `MInt` sort with a
 /// numeral width.
@@ -523,7 +543,9 @@ fn get_mint(arguments: &[Term]) -> HookResult<BuiltinResult> {
         return Ok(BuiltinResult::NotApplicable);
     };
     let (sort, width) = (index.0.sort, index.0.width);
-    let integers = match mint_integers(&[index])? {
+    // No valid index at the unsigned value (kk:t177-bytes-valid-index): no value either way.
+    let agree = |unsigned: &[BigInt], _: &[BigInt]| byte_at(bytes, &unsigned[0]).is_none();
+    let integers = match mint_integers(&[index], agree)? {
         Ok(integers) => integers,
         Err(answer) => return Ok(answer),
     };
@@ -557,7 +579,11 @@ fn update_mint(arguments: &[Term]) -> HookResult<BuiltinResult> {
     let Some((index, value)) = read_word(&arguments[1]).zip(read_word(&arguments[2])) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    Ok(match mint_integers(&[index, value])? {
+    // No valid index, or a value outside `[0..255]`, at the unsigned values: no value either way.
+    let agree = |unsigned: &[BigInt], _: &[BigInt]| {
+        byte_at(bytes, &unsigned[0]).is_none() || unsigned[1].to_u8().is_none()
+    };
+    Ok(match mint_integers(&[index, value], agree)? {
         Ok(integers) => updated(bytes, &integers[0], &integers[1]),
         Err(answer) => answer,
     })
@@ -573,7 +599,15 @@ fn substring_mint(arguments: &[Term]) -> HookResult<BuiltinResult> {
     let Some((start, end)) = read_word(&arguments[1]).zip(read_word(&arguments[2])) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    Ok(match mint_integers(&[start, end])? {
+    // Not `START <= END <= lengthBytes(B)` at the unsigned values (kk:t520-bytes-substr): no
+    // value either way.
+    let agree = |unsigned: &[BigInt], _: &[BigInt]| {
+        unsigned[0]
+            .to_usize()
+            .zip(unsigned[1].to_usize())
+            .is_none_or(|(start, end)| start > end || end > bytes.len())
+    };
+    Ok(match mint_integers(&[start, end], agree)? {
         Ok(integers) => substring_of(bytes, &integers[0], &integers[1]),
         Err(answer) => answer,
     })
@@ -592,7 +626,21 @@ fn replace_at_mint(arguments: &[Term]) -> HookResult<BuiltinResult> {
     let Some(replacement) = bytes_value(&arguments[2]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    match mint_integers(&[index])? {
+    // The two readings agree where the Int operation's regions ([`Replacement`]) at the two
+    // indices give one answer: no value at both (kk:t178-replaceat-end-bound's `#False`), or
+    // both an empty replacement off the range, the one point replaceat-empty-off-range
+    // (kk:t448-replaceat-empty-off-range), whose every reading answers alike at both. A negative
+    // start under `signed` is bytes-negative-start's point (kk:t447), whose readings differ, so
+    // there the answer rests on the signedness.
+    let agree = |unsigned: &[BigInt], signed: &[BigInt]| {
+        let region = |index: &BigInt| Replacement::of(bytes.len(), index, replacement.len());
+        matches!(
+            (region(&unsigned[0]), region(&signed[0])),
+            (Replacement::NoValue, Replacement::NoValue)
+                | (Replacement::EmptyOffRange, Replacement::EmptyOffRange)
+        )
+    };
+    match mint_integers(&[index], agree)? {
         Ok(integers) => replaced_at(bytes, &integers[0], replacement, &arguments[1]),
         Err(answer) => Ok(answer),
     }
@@ -614,7 +662,10 @@ fn pad_mint(arguments: &[Term], left: bool, allowance: &Allowance) -> HookResult
     let Some((length, value)) = read_word(&arguments[1]).zip(read_word(&arguments[2])) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    match mint_integers(&[length, value])? {
+    // A pad value outside `[0..255]` at the unsigned values (kk:t181-pad-at-least; an unsigned
+    // length is never negative): no value either way.
+    let agree = |unsigned: &[BigInt], _: &[BigInt]| unsigned[1].to_u8().is_none();
+    match mint_integers(&[length, value], agree)? {
         Ok(integers) => padded(
             hook,
             &arguments[0],
@@ -1119,43 +1170,57 @@ mod tests {
     }
 
     /// kk:t538-bytes-mint-signedness at width 64: `H`, the machine integer whose top bit alone is
-    /// set, is `2^63` unsigned and `-2^63` signed. `b"abc"[H]` reads the point: a default-mode
-    /// run takes `unsigned`, records it, and gives the Int operation's answer at `2^63`, no
-    /// value; a strict run stops there; work with no reading scope, which must hold in every
-    /// reading, takes none and leaves the application unevaluated, its definedness unknown.
+    /// set, is `2^63` unsigned and `-2^63` signed. `b"abc"[H]` has no value under both, the
+    /// index past the end and below 0 (kk:t177-bytes-valid-index), so the answer rests on no
+    /// reading: it is the Int operation's at `2^63`, no value, in every mode and with no scope,
+    /// recording nothing. `b"abc"[H <- 90p64]` and `substrBytes(b"abc", H, 2p64)` likewise.
     #[test]
-    fn a_top_bit_mint_index_is_the_point_bytes_mint_argument_signedness() {
-        use crate::builtin::open_point_scopes::assert_reads;
-        let point = OpenPoint::BYTES_MINT_ARGUMENT_SIGNEDNESS;
+    fn a_top_bit_mint_index_off_range_under_both_readings_reads_nothing() {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::open_point::ReadingMode;
         let top = BigUint::from(1_u8) << 63_u32;
-        let arguments = [bytes_term(b"abc"), word(64, top.clone())];
+        let h = word(64, top.clone());
         let at_unsigned = evaluate(
             "BYTES.get",
             &[bytes_term(b"abc"), int_term(BigInt::from(top))],
         )
         .unwrap();
         assert_eq!(at_unsigned, BuiltinResult::Bottom(Undefinedness::Stated));
-        assert_reads(point, UNSIGNED, &at_unsigned, || {
-            evaluate("BYTES.getMInt", &arguments)
-        });
-        assert!(matches!(
-            evaluate("BYTES.getMInt", &arguments),
-            Ok(BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                defined: false,
-                point: Some(at),
-                ..
-            })) if at == point
-        ));
+        for (hook, arguments) in [
+            ("BYTES.getMInt", vec![bytes_term(b"abc"), h.clone()]),
+            (
+                "BYTES.updateMInt",
+                vec![bytes_term(b"abc"), h.clone(), word(64, 90_u32)],
+            ),
+            (
+                "BYTES.substrMInt",
+                vec![bytes_term(b"abc"), h.clone(), word(64, 2_u32)],
+            ),
+        ] {
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                assert_eq!(
+                    in_mode(mode, || evaluate(hook, &arguments)),
+                    Ok((at_unsigned.clone(), vec![])),
+                    "{hook} {mode:?}"
+                );
+            }
+            assert_eq!(
+                evaluate(hook, &arguments),
+                Ok(at_unsigned.clone()),
+                "{hook}"
+            );
+        }
     }
 
-    /// The pads at `H = 2^63` under `unsigned`: a length above the length 2 of `b"ab"`, so the
-    /// Int operation's answer at `2^63`: with the pad byte 256 no value, the value being outside
-    /// `[0..255]`; with the byte 0 a value of `2^63` bytes, which exists and the backend does not
-    /// build (the refusal of the Int pad at the same integers). Both record `unsigned`. Under an
-    /// Explore assignment of `signed`, `H` is `-2^63`, a negative length: no value.
+    /// The pads at `H = 2^63` under `unsigned`: a length above the length 2 of `b"ab"`. With the
+    /// pad byte 256 there is no value under either reading (the byte is outside `[0..255]`), so
+    /// nothing is read. With the byte 0, `unsigned` gives a value of `2^63` bytes, which exists
+    /// and the backend does not build (the refusal of the Int pad at the same integers), and
+    /// `signed` a negative length, no value: a default-mode run records `unsigned`, a strict run
+    /// stops, and an Explore assignment of `signed` gives no value.
     #[test]
     fn the_pads_at_a_top_bit_length_are_the_int_pads_at_its_unsigned_value() {
-        use crate::builtin::open_point_scopes::{assert_reads, in_mode};
+        use crate::builtin::open_point_scopes::in_mode;
         use crate::open_point::{Assignment, ParameterReading, ReadingMode};
         let point = OpenPoint::BYTES_MINT_ARGUMENT_SIGNEDNESS;
         let top = BigUint::from(1_u8) << 63_u32;
@@ -1176,11 +1241,19 @@ mod tests {
                     integer(value),
                 ]
             };
-            assert_reads(
-                point,
-                UNSIGNED,
-                &BuiltinResult::Bottom(Undefinedness::Stated),
-                || evaluate(mint_hook, &mint(256)),
+            // The byte 256 is outside `[0..255]` and the length `-2^63` negative: no value under
+            // both readings, so nothing is read.
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                assert_eq!(
+                    in_mode(mode, || evaluate(mint_hook, &mint(256))),
+                    Ok((BuiltinResult::Bottom(Undefinedness::Stated), vec![])),
+                    "{mint_hook} {mode:?}"
+                );
+            }
+            assert_eq!(
+                in_mode(ReadingMode::Strict, || evaluate(mint_hook, &mint(0))),
+                Err(point),
+                "{mint_hook} strict"
             );
             let refused = evaluate(int_hook, &int(0)).unwrap();
             assert!(
@@ -1211,8 +1284,11 @@ mod tests {
 
     /// At width 8 (kk:t538-bytes-mint-signedness (6), `B200` the 200 zero bytes): `B200[150p8]`
     /// is the byte at 150, `0p8`, under `unsigned` and none under `signed` (-106); the same for
-    /// the update, the substrings and the replacement at 150. `B200[255p8]` has no value under
-    /// either, and reads the point all the same. At width 4 a byte above 15 is the value of no
+    /// the update, the substrings and the replacement at 150; `B256[200p8]` is the byte at 200
+    /// under `unsigned` (-56 under `signed`). A strict run stops at each, and a default-mode run
+    /// records `unsigned`. `B200[255p8]` has no value under either (255 past the end, -1 below
+    /// 0), and `replaceAtBytes(abc, 200p8, x)` neither (the end 201 past the length, -55 below 0), so
+    /// nothing is read there, in either mode. At width 4 a byte above 15 is the value of no
     /// element, so `getMInt` is left unevaluated there; `lengthMInt` of 300 bytes at width 8
     /// likewise, defined where the symbol is declared `total`.
     #[test]
@@ -1238,8 +1314,8 @@ mod tests {
             ),
             (
                 "BYTES.getMInt",
-                vec![zeros(200), m(255)],
-                BuiltinResult::Bottom(Undefinedness::Stated),
+                vec![zeros(256), m(200)],
+                BuiltinResult::Value(m(0)),
             ),
             (
                 "BYTES.updateMInt",
@@ -1279,6 +1355,21 @@ mod tests {
                 Ok(BuiltinResult::Bottom(Undefinedness::Stated)),
                 "{hook} signed"
             );
+        }
+        for (hook, arguments) in [
+            ("BYTES.getMInt", vec![zeros(200), m(255)]),
+            (
+                "BYTES.replaceAtMInt",
+                vec![bytes_term(b"abc"), m(200), bytes_term(b"x")],
+            ),
+        ] {
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                assert_eq!(
+                    in_mode(mode, || evaluate(hook, &arguments)),
+                    Ok((BuiltinResult::Bottom(Undefinedness::Stated), vec![])),
+                    "{hook} {mode:?}"
+                );
+            }
         }
         let mut left = vec![0; 198];
         left.extend_from_slice(b"ab");

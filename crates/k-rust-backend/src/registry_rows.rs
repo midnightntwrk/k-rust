@@ -706,7 +706,7 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     row(
         "bytes-conversion-added-enum-constructor",
         "weaker",
-        "builtin::bytes bytes_to_int and int_to_bytes read only BYTES' own Endianness and Signedness constructors (read_endianness, read_signedness; bytes.rs:876-908), so at a foreign value the application is NotApplicable and left unevaluated on every route, and Int2BytesNoLen, held only by BYTES' equations, is left as no equation fixes it",
+        "builtin::bytes bytes_to_int and int_to_bytes read only BYTES' own Endianness and Signedness constructors (read_endianness, read_signedness; bytes.rs:927-959), so at a foreign value the application is NotApplicable and left unevaluated on every route, and Int2BytesNoLen, held only by BYTES' equations, is left as no equation fixes it",
     ),
     row(
         "floatformat-input-precision",
@@ -796,7 +796,7 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     row(
         "bytes-mint-argument-signedness",
         "follows",
-        "builtin::bytes get_mint, update_mint, substring_mint, replace_at_mint and pad_mint (bytes.rs:517-628) take their MInt arguments' integers from mint_integers (bytes.rs:475-504) and answer through the Int operations' own code (byte_at, updated, substring_of, replaced_at, padded); where some argument's top bit is 1, mint_integers reads unsigned and records it (OpenPoint::BYTES_MINT_ARGUMENT_SIGNEDNESS, at_open_point) before the Int operation runs, and a strict run stops there; at low-bit arguments the two values are one integer and nothing is read",
+        "builtin::bytes get_mint, update_mint, substring_mint, replace_at_mint and pad_mint (bytes.rs:537-679) take their MInt arguments' integers from mint_integers (bytes.rs:479-515) and answer through the Int operations' own code (byte_at, updated, substring_of, replaced_at, padded); where some argument's top bit is 1 and the variant's agree check (the Int operation's domain checks at the unsigned and the signed integers and the Bytes lengths) finds the two answers differ, mint_integers reads unsigned and records it (OpenPoint::BYTES_MINT_ARGUMENT_SIGNEDNESS, at_open_point) before the Int operation runs, and a strict run stops there; where both give no value, and at low-bit arguments, nothing is read",
     ),
     row(
         "decodebytes-ill-formed-input",
@@ -806,7 +806,7 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     row(
         "decodebytes-partial-code-unit",
         "weaker",
-        "builtin::bytes decode_utf16 and decode_utf32 give none at a nonempty remainder (bytes.rs:933-972), and decode_bytes makes that an undecodable bottom (bytes.rs:110-136); builtin::chosen_value classes it outside-domain (builtin.rs:788-796), so an execution takes no-value's answer and marks the leaf ImplementationChosenValue naming the pending row decode-bytes-undecodable (outside_domain_row), not this one; every other route withholds it",
+        "builtin::bytes decode_utf16 and decode_utf32 give none at a nonempty remainder (bytes.rs:984-1023), and decode_bytes makes that an undecodable bottom (bytes.rs:110-136); builtin::chosen_value classes it outside-domain (builtin.rs:788-796), so an execution takes no-value's answer and marks the leaf ImplementationChosenValue naming the pending row decode-bytes-undecodable (outside_domain_row), not this one; every other route withholds it",
     ),
     row(
         "encodebytes-surrogate",
@@ -980,7 +980,7 @@ pub const BLOCKED: &[BlockedRow] = &[
     },
     BlockedRow {
         row: "bytes-string-char-map",
-        problem: "latin1, the default, but silent and in every reading mode: Bytes2String maps each byte to the code point of its value (builtin/bytes.rs:919-921 decode_8_bit, char::from(byte)) and String2Bytes each code point at most 255 to its byte (bytes.rs:88-97), and no open point records it (ticket krust-bytes-latin1-map)",
+        problem: "latin1, the default, but silent and in every reading mode: Bytes2String maps each byte to the code point of its value (builtin/bytes.rs:970-972 decode_8_bit, char::from(byte)) and String2Bytes each code point at most 255 to its byte (bytes.rs:88-97), and no open point records it (ticket krust-bytes-latin1-map)",
     },
     BlockedRow {
         row: "hookless-token-beyond-regex",
