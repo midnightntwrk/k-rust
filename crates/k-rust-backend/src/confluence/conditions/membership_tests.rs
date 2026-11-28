@@ -42,6 +42,15 @@ fn sort(name: &str) -> String {
     format!("Sort{name}{{}}")
 }
 
+/// The one-value sentence (form F1) of the nullary constructor `symbol` of sort `sort_name`, as
+/// a kompiled text writes it for an ordinary constructor.
+fn one_value(symbol: &str, sort_name: &str) -> String {
+    format!(
+        r"axiom{{R}} \exists{{R}}(Val:{sort}, \equals{{{sort}, R}}(Val:{sort}, {symbol}{{}}())) []",
+        sort = sort(sort_name)
+    )
+}
+
 /// `axiom sub < sup`.
 fn subsort(sub: &str, sup: &str) -> String {
     format!(
@@ -488,8 +497,9 @@ impl Case {
             predicates.push(predicate);
             if has_constructor {
                 body.push_str(&format!(
-                    "symbol c{name}{{}}() : {} [constructor{{}}(), functional{{}}(), injective{{}}()]\n",
-                    sort(&name)
+                    "symbol c{name}{{}}() : {} [constructor{{}}(), functional{{}}(), injective{{}}()]\n{}\n",
+                    sort(&name),
+                    one_value(&format!("c{name}"), &name)
                 ));
             }
         }
@@ -531,8 +541,9 @@ impl Case {
         let rule = load(&body);
         for index in 0..count {
             body.push_str(&format!(
-                "symbol w{name}{{}}() : {} [constructor{{}}(), functional{{}}(), injective{{}}()]\n",
+                "symbol w{name}{{}}() : {} [constructor{{}}(), functional{{}}(), injective{{}}()]\n{}\n",
                 sort(&sort_name(index)),
+                one_value(&format!("w{}", sort_name(index)), &sort_name(index)),
                 name = sort_name(index)
             ));
         }
@@ -732,16 +743,32 @@ impl Rendering<'_> {
 }
 
 /// The value of a ground predicate by the simplifier, `None` when it is not decided.
+///
+/// The ground truth is evaluated as a default-mode run evaluates it: the witnesses and the
+/// sorts' constructors state their one value (F1), but the prelude's `kseq` and `dotk`, like a
+/// kompiled text's, state none, so reading a sequence `kseq(inj(t), dotk)` as one element (at
+/// `eqK`/`neK`) rests on `one-value` of constructor-term-value-count (kk:t400-ctor-functional),
+/// which work outside a run withholds. The evaluation takes that reading and no other, and stops
+/// at no point. The reader's `contradictory` stays outside any run, taking no reading.
 fn evaluate(definition: &BackendDefinition, predicate: &Predicate) -> Option<bool> {
+    let scope = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
     let simplified = simplify_predicate_with_solver(
         definition,
         predicate,
         &[],
         SimplificationOptions::default(),
         &NoSolver,
-    )
-    .ok()?
-    .ok()?;
+    );
+    let readings = scope.readings();
+    assert!(
+        readings
+            .iter()
+            .all(|reading| *reading == crate::open_point::ONE_VALUE),
+        "the ground truth took another reading: {readings:?}"
+    );
+    assert_eq!(scope.opened(), None, "the ground truth stopped at a point");
+    drop(scope);
+    let simplified = simplified.ok()?.ok()?;
     match simplified {
         Predicate::True => Some(true),
         Predicate::False => Some(false),
