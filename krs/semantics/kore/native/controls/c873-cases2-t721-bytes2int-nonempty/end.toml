@@ -1,7 +1,7 @@
 # The end the native kore.k must give the control c873-cases2-t721-bytes2int-nonempty (README.md,
 # "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
 # rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
-# beside it from this file.
+# beside it from this file. It kills t721-sign-from-first-byte-taken (MUTATIONS.toml).
 module = "C873-CASES2-T721-BYTES2INT-NONEMPTY"
 argument = '''
 The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), plain sorts E and
