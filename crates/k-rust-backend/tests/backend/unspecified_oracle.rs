@@ -3,11 +3,14 @@
 //!
 //! Each case is a small generated definition over `String`: applications `U_i =
 //! substr("abc", 2 + i, 1)`, which the `STRING.substr` hook leaves `Unspecified` (reversed
-//! indices), with one to three function equations each; ordinary `total` functions defined by an
+//! indices: the open point substr-start-after-end, of which simplification outside a run takes no
+//! reading), with one to three function equations each; ordinary `total` functions defined by an
 //! equation and an `owise` one; and functions defined by `[simplification]` equations only. The
 //! sides and `requires` of every equation mention other `U_j`, the functions, `keep(X, Y) = Y`,
-//! `substr(X, 0, 0)` (`""` for every string `X`, which the hook computes only on a value) and
-//! literals.
+//! `drop(X) = substr(X ++ "a", 0, 0)` (`""` for every string `X`, the empty range at 0 of a
+//! non-empty string, which the hook computes only on a value) and literals. The `++ "a"` keeps
+//! the range off `(0, 0)` of `""`, the open point substr-empty-range-inside, which simplification
+//! outside a run leaves unevaluated too.
 //!
 //! The definition is generated from a model `M`: a value for every `U_i`, and every equation is
 //! true in `M` (an `Unspecified` application's equations state `M(U_i)`, a function's equations
@@ -121,7 +124,7 @@ enum Expr {
     Concat(Box<Expr>, Box<Expr>),
     /// `keep(X, Y) = Y`.
     Keep(Box<Expr>, Box<Expr>),
-    /// `substr(X, 0, 0)`, `""` for every string.
+    /// `substr(X ++ "a", 0, 0)`, `""` for every string.
     Drop(Box<Expr>),
     Call(usize, Box<Expr>),
 }
@@ -269,7 +272,7 @@ impl Generator<'_> {
     }
 
     /// An expression whose value in `M` is `value`, made by wrapping a random one so that its
-    /// value does not count (`keep(r, t)`, `substr(r, 0, 0) ++ t`).
+    /// value does not count (`keep(r, t)`, `drop(r) ++ t`).
     fn wrapped(&mut self, value: &str, apps: usize, functions: usize) -> Expr {
         let inner = self.expr(2, apps, functions, false);
         let target = self.target(value, apps, functions);
@@ -416,7 +419,7 @@ fn shapes() -> Vec<Case> {
     let lit = |value: &str| Lit(value.to_owned());
     let length_is = |expr: Expr, length: usize| Cond::LengthIs(expr, length);
     let mut shapes = Vec::new();
-    // Review 5 F1 (`ord1.k`): `A = U0 = A ++ X` gives no value; `X = U1` is `substr(A, 0, 0)`,
+    // Review 5 F1 (`ord1.k`): `A = U0 = A ++ X` gives no value; `X = U1` is `drop(A)`,
     // which fails for want of `A`, or `""`; `U = U2` fails through `keep(A, U)`, then is `X`.
     shapes.push(Case {
         name: "shape ord1".to_owned(),
@@ -687,7 +690,7 @@ fn expr_kore(expr: &Expr) -> String {
         }
         Expr::Keep(left, right) => format!("keep{{}}({}, {})", expr_kore(left), expr_kore(right)),
         Expr::Drop(inner) => format!(
-            r#"substr{{}}({}, \dv{{SortInt{{}}}}("0"), \dv{{SortInt{{}}}}("0"))"#,
+            r#"substr{{}}(concatString{{}}({}, \dv{{SortString{{}}}}("a")), \dv{{SortInt{{}}}}("0"), \dv{{SortInt{{}}}}("0"))"#,
             expr_kore(inner)
         ),
         Expr::Call(function, argument) => format!("f{function}{{}}({})", expr_kore(argument)),

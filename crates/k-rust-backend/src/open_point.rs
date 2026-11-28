@@ -80,6 +80,14 @@ impl OpenPoint {
         parameter: "rule-owise-beside-priority",
     };
 
+    /// kk:t425-eq-owise-beside-another-priority: the number of a function equation marked
+    /// `owise{}()` beside a priority of another number N, where at an application it and an
+    /// equation of its function whose number lies between N and 200 both may apply
+    /// (`simplify::scan`). Its policy `least-candidate` gives it the less of the two.
+    pub const EQUATION_OWISE_BESIDE_PRIORITY: Self = Self {
+        parameter: "equation-owise-beside-priority",
+    };
+
     /// kk:t427-mint-literal-width: the element of a machine-integer literal whose integer the
     /// width cannot hold, outside `[-2^(W-1), 2^W)` (`literal`, `term::mint_literal_open`).
     pub const MINT_LITERAL_OUT_OF_RANGE: Self = Self {
@@ -150,6 +158,13 @@ impl OpenPoint {
     /// (`builtin::float`).
     pub const FLOAT_FORMAT_NONPOSITIVE_FIELD: Self = Self {
         parameter: "float-format-nonpositive-field",
+    };
+
+    /// kk:t525-float-bounds-no-positive-datum, point min-no-positive-datum: `minValueFloat(1, 1)`,
+    /// the smallest positive finite value of `p1x1`, whose finite data are its two zeros
+    /// (`builtin::float`).
+    pub const FLOAT_MIN_VALUE_OFF_DOMAIN: Self = Self {
+        parameter: "float-min-value-off-domain",
     };
 
     /// kk:t445-bytes2int-empty: `Bytes2Int` at `.Bytes` (`builtin::bytes`).
@@ -545,8 +560,8 @@ pub(crate) const MODEL_CONDITION: &str = "model-condition";
 pub(crate) const INTEGER_POWER: &str = "integer-power";
 /// The reading `no-value` of kk:t202-int-pow-negative, kk:t208-int-powmod-negative,
 /// kk:t356-list-off-range, kk:t441-mint-division-by-zero, kk:t174-chr-off-range,
-/// kk:t442-float-nonpositive-format-field and kk:t447-replaceat-memset-negative-start: the
-/// application has no value at the point.
+/// kk:t442-float-nonpositive-format-field, kk:t447-replaceat-memset-negative-start and
+/// kk:t525-float-bounds-no-positive-datum: the application has no value at the point.
 pub(crate) const NO_VALUE: &str = "no-value";
 /// kk:t214-eq-nonexec-owise's reading `in-order`: a non-executable equation counts among the
 /// equations an `owise` one waits on, so where it may apply the `owise` equation states nothing.
@@ -2083,6 +2098,14 @@ pub const PARAMETERS: &[Parameter] = &[
             ],
         },
         choice: Choice::Default("rest"),
+    },
+    Parameter {
+        name: "float-min-value-off-domain",
+        entry: "kk:t525-float-bounds-no-positive-datum",
+        point: Some("min-no-positive-datum"),
+        readings: &["no-value", "some-value", "rest"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("no-value"),
     },
 ];
 
