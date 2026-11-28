@@ -784,6 +784,17 @@ pub fn text(document: &Value) -> Result<String, String> {
             refusal["detail"].as_str().unwrap_or("")
         ));
     }
+    if let Some(names) = document[ADMITTED_ON_RESERVE].as_array() {
+        let names = names
+            .iter()
+            .map(|name| format!("`{}`", name.as_str().unwrap_or("?")))
+            .collect::<Vec<_>>();
+        text.push_str(&format!(
+            "warning: --jobs admits the runs of {} on the memory reserve alone: declare \
+             `memory_mb`, the peak of one run in MiB\n",
+            names.join(", ")
+        ));
+    }
     if document["spec"]["outcome"] == "refused" {
         text.push_str(&format!(
             "specification refused at {} ({}): {}\n",

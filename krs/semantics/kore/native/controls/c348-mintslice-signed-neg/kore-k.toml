@@ -1,0 +1,33 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c348-mintslice-signed-neg.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort M{W} declared with hook{}("MINT.MInt"), a sort Eight with no attribute; sdiv
+#   (MINT.sdiv) at (M{Eight}, M{Eight}) : M{Eight}, an instance of /sMInt's signature (domains.md:3005;
+#   kk:t454-sort-parametric-hook-signature, settled); constants go and c of one argument at M{Eight};
+#   the one-value axioms of go and of every c-term; the apart axiom \not(\and(go, c(X1))); and the one
+#   rewrite axiom go => c(sdiv(\dv{M{Eight}}("-7p8"), \dv{M{Eight}}("2p8"))). No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1)).
+#   The literals (kk:t427-mint-literal-width (2), (3)). 2p8 is the machine integer 2 under both
+#   readings. -7p8 is out of range under one account of "value" (a negative unsigned reading): t427's
+#   point, decided by the registry (parameter mint-literal-out-of-range, default residue), the machine
+#   integer whose unsigned value is -7 modulo 2^8, 249, whose signed reading is -7. Any MInt whose signed
+#   reading is negative has its top bit set, so every literal that names one is out of range under one
+#   account, and this end rests on the residue default.
+#   The point. /sMInt is the quotient of the operands interpreted as signed integers
+#   (domains.md:2982). At a negative operand the rounding of the quotient (toward 0 or toward minus
+#   infinity: -3 or -4 here) is what kk:t441-mint-division-by-zero names as not ruled here, and no entry
+#   rules it, so K's text states no one value of sdiv(-7p8, 2p8) that every reading shares. kore.k reads
+#   the operands' signed readings on the host (MInt2Signed) before the host's signed division, and at a
+#   negative one answers KK-WAVE0-S2-MINT-SIGNED-NEG (native/TICKETS.toml), the ticket of that unruled
+#   point, until an entry rules it.
+
+[inputs]
+DEF = { "$file" = "c348-mintslice-signed-neg.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C348-MINTSLICE-SIGNED-NEG"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-MINT-SIGNED-NEG\\\"\",\"String\"))" } }]

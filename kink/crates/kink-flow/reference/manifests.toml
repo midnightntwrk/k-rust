@@ -288,7 +288,7 @@ zz_unknown = 1
 file = "FLOW.toml"
 path = "implementation[]"
 meaning = "An implementation subject: its command, inputs, identity and views."
-keys = ["name", "command", "given", "omits", "identity", "answers", "time_ms", "views"]
+keys = ["name", "command", "given", "omits", "identity", "answers", "time_ms", "memory_mb", "views"]
 refused_at = "implementation[0].zz_unknown"
 probe = '''
 [spec]

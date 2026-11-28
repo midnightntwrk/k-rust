@@ -1,0 +1,28 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c346-mintslice-host-unevaluated-smax.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort M{W} declared with hook{}("MINT.MInt"), a sort Eight with no attribute; smax
+#   (MINT.smax) at (M{Eight}, M{Eight}) : M{Eight}; constants go and c of one argument at M{Eight}; the
+#   one-value axioms of go and of every c-term; the apart axiom \not(\and(go, c(X1))); and the one
+#   rewrite axiom go => c(smax(\dv{M{Eight}}("1p8"), \dv{M{Eight}}("2p8"))). No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1)).
+#   What K's text states. smax's declaration is an instance of sMaxMInt's, (MInt{W}, MInt{W}) : MInt{W}
+#   (kk:t454-sort-parametric-hook-signature, settled). 1p8 and 2p8 are machine integers of width 8
+#   under both readings (kk:t427-mint-literal-width (2), (3)), one width at the one sort, so t427 (4)'s
+#   point is not met. Their signed maximum is 2p8, and K's text gives the end {c(2p8)}.
+#   What kore.k answers. krust's backend, kore.k's host, does not evaluate MINT.smax (e1's E4
+#   inventory), and such a gap is a kore.k ticket at that hook, never a reason to compute the hook in K
+#   (a8, 2026-11-28). The width guard passes (one width), so smax's application answers its own ticket,
+#   KK-WAVE0-S2-MINT-HOST-UNEVALUATED-SMAX (native/TICKETS.toml). This end is open work, never coverage:
+#   it moves to {c(2p8)} when krust evaluates MINT.smax.
+
+[inputs]
+DEF = { "$file" = "c346-mintslice-host-unevaluated-smax.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C346-MINTSLICE-HOST-UNEVALUATED-SMAX"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-MINT-HOST-UNEVALUATED-SMAX\\\"\",\"String\"))" } }]

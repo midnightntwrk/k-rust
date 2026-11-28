@@ -1,0 +1,52 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c344-mintslice-host-values-64-256.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort M{W} declared with hook{}("MINT.MInt"), sorts SixtyFour and TwoFiftySix with no
+#   attribute, a sort N declared with hook{}("INT.Int") and a sort B with hook{}("BOOL.Bool"); at the
+#   instance M{TwoFiftySix}, and (MINT.and) at (M{TwoFiftySix}, M{TwoFiftySix}) : M{TwoFiftySix}, bw
+#   (MINT.bitwidth) and svb (MINT.svalue) at (M{TwoFiftySix}) : N; at the instance M{SixtyFour}, uv
+#   (MINT.uvalue) and sv (MINT.svalue) at (M{SixtyFour}) : N, slt (MINT.slt) at (M{SixtyFour},
+#   M{SixtyFour}) : B, udiv (MINT.udiv) at (M{SixtyFour}, M{SixtyFour}) : M{SixtyFour}; constants go and
+#   c of eight arguments; the one-value axioms of go and of every c-term; the apart axiom
+#   \not(\and(go, c(..))); and the one rewrite axiom of go. No name is read (kk:t405-hook-attribute
+#   [ruling.kore] (1)).
+#   The signatures. K's text states each MINT hook at every width its declaration's parameter ranges
+#   over (kk:t454-sort-parametric-hook-signature, settled), and a declaration passes
+#   kk:t405-hook-attribute [ruling.kore] (2)'s test where its sorts are an instance of the library's
+#   (domains.md:2906, 2923-2924, 3007, 3017, 3032): each declaration here writes one instance in every
+#   MInt place and a sort of the hook's domain elsewhere, so all seven pass. Which width a sort argument
+#   writes is not ruled (t454 (6)); no width is read from it, and each instance holds literals of one
+#   width only, so t427 (4)'s point (a literal whose suffix differs from its sort's width) is not met.
+#   The literals (kk:t427-mint-literal-width (2), (3)): an Int literal, p or P, the width's digits.
+#   12p256, 10p256, 0p64, 200p64, 7p64 and +300p64 have 0 <= v < 2^(N-1): the machine integer of that
+#   value under both readings (t427 (2)); 007P256 is 7 at width 256. -1p64, 18446744073709551615p64 (2^64
+#   - 1) and the p256 literal of 2^256 - 1 are each out of range under one account of "value": t427's
+#   point, decided by the registry (parameter mint-literal-out-of-range, default residue), the machine
+#   integer whose unsigned value is v modulo 2^N: the 64 one-bits for the first two, the 256 one-bits
+#   for the third.
+#   The values, each from its operation's sentence (domains.md:2903-2915, 2975-2997, 3024-3041):
+#   - 12p256 &MInt 10p256: the bitwise and, 8 at width 256;
+#   - MInt2Unsigned(-1p64): the unsigned reading of the 64 one-bits, 18446744073709551615;
+#   - MInt2Signed(18446744073709551615p64): their signed reading in 2's complement, -1;
+#   - bitwidthMInt(007P256): 256;
+#   - MInt2Signed of the 256 one-bits: -1 (its top bit set, the signed reading is v - 2^256);
+#   - -1p64 <sMInt 0p64: -1 < 0, true;
+#   - 200p64 /uMInt 7p64: 28 at width 64 (a divisor not 0, kk:t441-mint-division-by-zero not met);
+#   - +300p64 as a value: 300 at width 64 (in range, unlike +300p8 in c340).
+#   Each value is written in its one spelling: an MInt as "<unsigned>p<width>", an Int as its numeral,
+#   a Bool as true or false.
+#   The step. go is go's left side, and the result c(..) denotes one element by c's one-value axiom, so
+#   go steps to it and to no other (kk:t02-step-successors [ruling.kore] (2) and (3)); no c-term is go's
+#   element by the apart axiom, so it is final (kk:t06-final-configuration). The end rests on t427's
+#   decided default; under t427's no-value -1p64 and the two all-ones literals would denote nothing.
+
+[inputs]
+DEF = { "$file" = "c344-mintslice-host-values-64-256.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C344-MINTSLICE-HOST-VALUES-64-256"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortTwoFiftySix\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"8p256\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"18446744073709551615\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-1\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"256\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-1\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortSixtyFour\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"28p64\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortSixtyFour\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"300p64\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))))))))" } }]
