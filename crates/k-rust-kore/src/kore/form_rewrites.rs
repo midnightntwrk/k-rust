@@ -355,7 +355,9 @@ pub fn prepend_sentences(
     // Before the module's first sentence, each new one followed by a line break and the first
     // sentence's own indentation; in an empty module, after its name, each on a new line.
     let insertion = if let Some(first) = spans.get(0, 0) {
-        let line_start = text[..first.start].rfind('\n').map_or(0, |offset| offset + 1);
+        let line_start = text[..first.start]
+            .rfind('\n')
+            .map_or(0, |offset| offset + 1);
         let indentation = &text[line_start..first.start];
         let indentation = if indentation.trim().is_empty() {
             indentation
@@ -892,7 +894,9 @@ mod tests {
     #[test]
     fn prepending_is_refused_at_a_reserved_name_and_off_one_module() {
         let added = [super::super::parser::parse_sentence("sort T{} []").unwrap()];
-        let clash = module("  sort S{} []\n  symbol T{}() : S{} []\n  alias U{}() : S{} where U{}() := T{}() []\n");
+        let clash = module(
+            "  sort S{} []\n  symbol T{}() : S{} []\n  alias U{}() : S{} where U{}() := T{}() []\n",
+        );
         match prepend_sentences(&clash, &added, &["T", "U", "V"]) {
             Err(FormRewriteError::RefusedText { reason }) => assert_eq!(
                 reason,

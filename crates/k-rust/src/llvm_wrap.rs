@@ -48,9 +48,9 @@ pub fn k_prelude_sentences() -> Vec<Sentence> {
         .filter(|sentence| match sentence {
             Sentence::SortDeclaration { name, .. } => name == SORT_K || name == SORT_K_ITEM,
             Sentence::SymbolDeclaration { symbol, .. } => symbol.name == INJ,
-            Sentence::Axiom { pattern, .. } => {
-                applied_symbols(pattern).into_iter().eq(std::iter::once(INJ))
-            }
+            Sentence::Axiom { pattern, .. } => applied_symbols(pattern)
+                .into_iter()
+                .eq(std::iter::once(INJ)),
             _ => false,
         })
         .collect()
@@ -267,7 +267,9 @@ mod tests {
             .iter()
             .map(|sentence| match sentence {
                 Sentence::SortDeclaration { name, .. } => ("sort", Some(name.as_str())),
-                Sentence::SymbolDeclaration { symbol, .. } => ("symbol", Some(symbol.name.as_str())),
+                Sentence::SymbolDeclaration { symbol, .. } => {
+                    ("symbol", Some(symbol.name.as_str()))
+                }
                 Sentence::Axiom { .. } => ("axiom", None),
                 _ => ("other", None),
             })
@@ -316,7 +318,10 @@ mod tests {
         let before = parse_definition(CASE).unwrap();
         let after = parse_definition(&result.text).unwrap();
         assert_eq!(after.modules[0].sentences[..4], k_prelude_sentences()[..]);
-        assert_eq!(after.modules[0].sentences[4..], before.modules[0].sentences[..]);
+        assert_eq!(
+            after.modules[0].sentences[4..],
+            before.modules[0].sentences[..]
+        );
         assert!(result.text.ends_with(&CASE["[]\nmodule M\n  ".len()..]));
     }
 
@@ -358,7 +363,10 @@ mod tests {
             ("-0.62500000000000000e-1", "-6.2500000000000000e-02p53x11"),
             // Not a binary64 datum: the canonical text is the nearest value's.
             ("0.25000000000000000e-2", "2.5000000000000001e-03p53x11"),
-            ("0.10000000000000000e1p53x11", "1.0000000000000000e+00p53x11"),
+            (
+                "0.10000000000000000e1p53x11",
+                "1.0000000000000000e+00p53x11",
+            ),
             ("0.0", "0e+00p53x11"),
             ("-0.0f", "-0e+00p24x8"),
             ("Infinity", "Infinityp53x11"),
@@ -366,10 +374,14 @@ mod tests {
             ("NaN", "NaNp53x11"),
             ("NaNf", "NaNp24x8"),
         ] {
-            let read = end(&format!("c{{}}(\\dv{{F{{}}}}(\"{written}\"), \\dv{{N{{}}}}(\"1\"))"));
+            let read = end(&format!(
+                "c{{}}(\\dv{{F{{}}}}(\"{written}\"), \\dv{{N{{}}}}(\"1\"))"
+            ));
             assert_eq!(
                 final_texts(&read),
-                [format!("c{{}}(\\dv{{F{{}}}}(\"{canonical}\"), \\dv{{N{{}}}}(\"1\"))")],
+                [format!(
+                    "c{{}}(\\dv{{F{{}}}}(\"{canonical}\"), \\dv{{N{{}}}}(\"1\"))"
+                )],
                 "{written}"
             );
             let respelled: Vec<(&str, &str)> = read

@@ -204,7 +204,10 @@ fn the_k_prelude_opens_c320_and_its_own_sentences_follow_unchanged() {
     let before = read(C320);
     let after = read(text_of(&added));
     assert_eq!(after.modules.len(), 1);
-    assert_eq!(after.modules[0].sentences[4..], before.modules[0].sentences[..]);
+    assert_eq!(
+        after.modules[0].sentences[4..],
+        before.modules[0].sentences[..]
+    );
     let prelude = k_rust::llvm_wrap::k_prelude_sentences();
     assert_eq!(after.modules[0].sentences[..4], prelude[..]);
     // A second run is refused: the text now declares the prelude's names.

@@ -67,8 +67,14 @@ fn c320s_llvm_end_is_its_expected_end() {
 fn duplicates_and_order_do_not_count_and_a_refusal_names_why() {
     let one = "Lblc{}(\\dv{SortF{}}(\"1.0\"),\\dv{SortF{}}(\"1.0\"),\\dv{SortF{}}(\"1.0\"),\\dv{SortB{}}(\"true\"),\\dv{SortB{}}(\"true\"),\\dv{SortB{}}(\"true\"),\\dv{SortN{}}(\"1\"),\\dv{SortN{}}(\"1\"))";
     let two = "Lblgo{}()";
-    let forward = normalized(C320, &format!("\\or{{SortGeneratedTopCell{{}}}}({one},{two},{one})"));
-    let backward = normalized(C320, &format!("\\or{{SortGeneratedTopCell{{}}}}({two},{one})"));
+    let forward = normalized(
+        C320,
+        &format!("\\or{{SortGeneratedTopCell{{}}}}({one},{two},{one})"),
+    );
+    let backward = normalized(
+        C320,
+        &format!("\\or{{SortGeneratedTopCell{{}}}}({two},{one})"),
+    );
     assert_eq!(finals(&forward).len(), 2);
     assert_eq!(forward, backward);
     let error = llvm_end::normalize_llvm_end(C320, "Lblc{}(\\dv{SortF{}}(\"x\"))").unwrap_err();
