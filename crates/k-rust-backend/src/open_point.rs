@@ -167,6 +167,16 @@ impl OpenPoint {
         parameter: "float-min-value-off-domain",
     };
 
+    /// kk:t144-float-comparisons: `<Float`, `<=Float`, `>Float`, `>=Float` and `==Float` with an
+    /// operand that is the token `Infinity` or `-Infinity` and no NaN operand, but `<Float` and
+    /// `>Float` of a token with itself: which value the token names (`builtin::float`).
+    /// `isInfinite`, which has no hook, reaches the point only through the comparisons of its
+    /// equation (kk:t147-float-defined-ops, the row float-isinfinite-at-infinity-tokens, whose
+    /// readings are this entry's).
+    pub const FLOAT_INFINITY_TOKEN_ORDER: Self = Self {
+        parameter: "float-infinity-token-order",
+    };
+
     /// kk:t445-bytes2int-empty: `Bytes2Int` at `.Bytes` (`builtin::bytes`).
     pub const BYTES_TO_INT_EMPTY: Self = Self {
         parameter: "bytes-to-int-empty",
@@ -574,6 +584,9 @@ pub(crate) const IN_ORDER: &str = "in-order";
 /// Explore assignment alike (`UNNAMED_VALUE_READINGS`). On a departure row it is also the
 /// decision's reserved outcome ([`RowKind::Departure`]).
 pub(crate) const REST: &str = "rest";
+/// kk:t144-float-comparisons' reading `ends`: the token `Infinity` names the value above every
+/// other Float value, of every format, and `-Infinity` the value below every other.
+pub(crate) const ENDS: &str = "ends";
 /// kk:t170-substr-invalid-indices' reading `empty-string`: `substrString(S, START, END)` at
 /// `START > END` is `""`, the interval `[START..END)` holding no index.
 pub(crate) const EMPTY_STRING: &str = "empty-string";
