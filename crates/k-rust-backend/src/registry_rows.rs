@@ -31,8 +31,6 @@ pub const STRING_TO_INT_OFF_SYNTAX: &str = "string-to-int-off-syntax";
 pub const RADIX_CONVERSION_OFF_DOMAIN: &str = "radix-conversion-off-domain";
 /// `STRING.string2token` of a text that names no element of the sort.
 pub const STRING_TO_TOKEN_NO_ELEMENT: &str = "string-to-token-no-element";
-/// `STRING.chr` at a surrogate code point.
-pub const CHR_SURROGATE: &str = "chr-surrogate";
 /// `BYTES.decodeBytes` of a byte sequence its encoding does not decode.
 pub const DECODE_BYTES_UNDECODABLE: &str = "decode-bytes-undecodable";
 /// `BYTES.string2bytes` of a string holding a code point above 255.
@@ -112,10 +110,6 @@ pub const PENDING_ROWS: &[PendingRow] = &[
     PendingRow {
         name: STRING_TO_TOKEN_NO_ELEMENT,
         point: "String2Token of a text that names no element of the sort",
-    },
-    PendingRow {
-        name: CHR_SURROGATE,
-        point: "chrChar at a surrogate code point U+D800..U+DFFF",
     },
     PendingRow {
         name: DECODE_BYTES_UNDECODABLE,
@@ -798,6 +792,16 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "follows",
         "builtin::bytes encode_bytes reads its String through string::read_string, a UTF-8 text (bytes.rs:122-128, string.rs:891-898), which holds no surrogate, and chrChar of a surrogate is left Unspecified (string.rs:682-702): an application at a String holding a surrogate is left unevaluated with its definedness condition on every route, which is rest's answer; no step reads the point, so nothing is recorded",
     ),
+    row(
+        "string-surrogate-code-points",
+        "follows",
+        "a String value is a Rust str, UTF-8 text of scalar values (string::read_string), so none holds a surrogate: a \\dv String whose literal escapes a surrogate is rejected as no String (k_rust_kore kore::string read_code_point, invalid Unicode scalar value), as is a K literal (outer::parser, names no Unicode scalar value), and no hook makes one (chrChar at a surrogate's number is left unevaluated, string.rs chr; decodeBytes gives none at a lone surrogate unit, bytes.rs decode_bytes; Bytes2String gives U+0000..U+00FF); no answer rests on a surrogate character, so no reading is recorded",
+    ),
+    row(
+        "chrchar-surrogate-number",
+        "weaker",
+        "builtin::string chr leaves chrChar at 0xD800..0xDFFF unevaluated, Unspecified with its definedness unknown and point None (string.rs:682-702), on every route and in every mode, computing no value and no bottom, rest's answer; but the leaf names no row, so a run records no rest and strict mode does not stop there, and the application is noted as an unsupported hook (as at float-to-int-non-finite; replaceat-empty-off-range is the recorded shape)",
+    ),
     // The frontend rows, in FRONTEND_ROWS' order: the site is in crates/k-rust.
     row(
         LITERAL_EQUAL_PREC_REGEX,
@@ -839,11 +843,6 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         STRING_TO_TOKEN_NO_ELEMENT,
         "weaker",
         "an execution takes the evaluator's bottom (Undescribed) and marks it outside-domain naming this row; withheld elsewhere, and on every route at a total symbol",
-    ),
-    row(
-        CHR_SURROGATE,
-        "weaker",
-        "withheld on every route: left unevaluated, Unspecified (string.rs, the surrogate check)",
     ),
     row(
         DECODE_BYTES_UNDECODABLE,
