@@ -3345,8 +3345,9 @@ identity_sha256 = "aa"
     /// A run that gave no answer decides no outcome: where its pair's rows are written anyway
     /// (a view whose definition has no end, judged beside a check's run that failed), each keeps
     /// the outcome its recorded row states, so a host that cannot run the implementation leaves
-    /// the record undecided, not stale. A crash is the run's end (projections D1), so its
-    /// outcome is decided and replaces the recorded one.
+    /// the record undecided, not stale. A crash no acceptance view judged is such a run too; one
+    /// its acceptance views judged is the run's end (projections D1), so its outcome is decided
+    /// and replaces the recorded one.
     #[test]
     fn a_run_that_gave_no_answer_keeps_the_recorded_outcome() {
         let final_end = json!({"end": "final", "reason": null});
@@ -3383,13 +3384,11 @@ identity_sha256 = "aa"
             answered("p2", "acc"),
         ]));
         let (value, _) = lock.settle(&store, &crashed, LOCKED);
-        assert_eq!(value["status"], "stale", "{value:#}");
-        let mut with_lock = crashed.clone();
-        with_lock["lock"] = value;
+        assert_eq!(value["status"], "undecided", "{value:#}");
+        assert_eq!(value["changes"], json!([]), "{value:#}");
         assert_eq!(
-            stale_lines(&with_lock)[0],
-            "kink.lock: cpu p1 whole: not-compared (definition): its outcome moved: recorded \
-             final, now failed (exit)"
+            crate::verdicts::lock_section(&crate::compare::keep(&lock, &crashed).document).unwrap(),
+            lock.section.clone().unwrap()
         );
     }
 

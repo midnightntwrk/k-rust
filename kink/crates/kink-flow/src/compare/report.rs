@@ -115,12 +115,13 @@ pub const FAILED: &str = "failed";
 pub const NOT_ASKED: &str = "not-asked";
 
 /// Whether the outcome of the implementation's run on a row is decided on this host: it gave an
-/// answer, or crashed (a failure of kind `exit`, which the acceptance views judge as the run's
-/// end, README D1). Another failure (the clock's cancellation, a host that does not have the
-/// implementation set up, a spent budget, a malformed answer), and a run the clock left unasked,
-/// say nothing of what the implementation answers ([`keep`]).
+/// answer, or crashed and its acceptance views judged the crash (the failure states `decided`,
+/// README D1), so the crash is the run's end. Another failure (a crash no view judged, the
+/// clock's cancellation, a host that does not have the implementation set up, a spent budget, a
+/// malformed answer), and a run the clock left unasked, say nothing of what the implementation
+/// answers ([`keep`]).
 fn outcome_decided(row: &Value) -> bool {
-    row["answer"].is_object() || (row["failure"].is_object() && row["failure"]["kind"] == "exit")
+    row["answer"].is_object() || row["failure"].get("decided").is_some()
 }
 
 /// A live row of a pair whose recorded rows [`keep`] keeps, written because its verdict is
