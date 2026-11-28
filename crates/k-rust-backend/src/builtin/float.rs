@@ -1193,22 +1193,14 @@ fn float_to_int(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
 /// (`crate::open_point::UNSPECIFIED`, not the registry's `rest`) and records it; a strict run
 /// stops there; work that must hold in every reading leaves the application so, taking no
 /// reading (`super::at_open_point`). An Explore assignment of `rest` takes `rest`, recorded,
-/// with the same answer; one of the row's mutant `no-value` gives `\bottom`, which a `total`
-/// declaration excludes.
+/// with the same answer (no assignment takes the row's mutant `no-value`, which is no value of
+/// the row, `crate::open_point::Assignment::with`).
 fn non_finite_to_int(at: &Term) -> HookResult<BuiltinResult> {
-    use crate::open_point::{NO_VALUE, OpenPoint, UNSPECIFIED, chosen_or_picked, is_krust_pick};
+    use crate::open_point::{OpenPoint, UNSPECIFIED, chosen_or_picked, is_krust_pick};
     let point = OpenPoint::FLOAT_TO_INT_NON_FINITE;
     let reading = chosen_or_picked(point, false, UNSPECIFIED);
     super::at_open_point(point, &[reading], at, || {
-        if is_krust_pick(point, reading) {
-            Some(super::Stated::Nothing)
-        } else if reading == Some(NO_VALUE) {
-            Some(super::Stated::Answer(BuiltinResult::Bottom(
-                super::Undefinedness::Stated,
-            )))
-        } else {
-            None
-        }
+        is_krust_pick(point, reading).then_some(super::Stated::Nothing)
     })
 }
 

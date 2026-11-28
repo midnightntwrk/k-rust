@@ -896,7 +896,7 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     row(
         FLOAT_TO_INT_NON_FINITE,
         "follows",
-        "decided rest at a total symbol: at Float2Int of NaN or an infinity a default-mode run leaves the application unevaluated, Unspecified naming OpenPoint::FLOAT_TO_INT_NON_FINITE, defined at a defined operand where the symbol is declared total: the integer the declaration gives and no reading names, krust's answer, recorded as its pick unspecified (open_point::UNSPECIFIED, not decided; float.rs:1198-1214 non_finite_to_int, open_point::chosen_or_picked, builtin::at_open_point); a strict run stops there; work in no scope withholds, unevaluated, naming the point; an Explore assignment keeps its reading (rest: recorded, unevaluated; the mutant no-value: \\bottom, which a total declaration excludes)",
+        "decided rest at a total symbol: at Float2Int of NaN or an infinity a default-mode run leaves the application unevaluated, Unspecified naming OpenPoint::FLOAT_TO_INT_NON_FINITE, defined at a defined operand where the symbol is declared total: the integer the declaration gives and no reading names, krust's answer, recorded as its pick unspecified (open_point::UNSPECIFIED, not decided; float.rs:1198-1205 non_finite_to_int, open_point::chosen_or_picked, builtin::at_open_point); a strict run stops there; work in no scope withholds, unevaluated, naming the point; an Explore assignment keeps its reading (rest: recorded, unevaluated; no assignment takes the mutant no-value)",
     ),
     row(
         FLOAT_REM_OFF_DOMAIN,
