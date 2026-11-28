@@ -17,7 +17,7 @@
 #   D800 then DF02, a unit of D800..DBFF then one of DC00..DFFF: one surrogate pair (Table 3-5,
 #   external_quote[21]), the code unit sequence of U+10302 (D91, external_quote[6]), so dec is the String
 #   of U+10302, of length 1. i2b(4, 14156511, BE) is 00 D8 02 DF, at UTF-16LE the same units D800 then
-#   DF02 (D97, external_quote[13]): length 1. So go steps to c(9, 1, 1), which no rule rewrites
+#   DF02 (D97, external_quote[12]): length 1. So go steps to c(9, 1, 1), which no rule rewrites
 #   (kk:t06-final-configuration).
 #   What this control tells. The UTF-8 recogniser admits each of Table 3-7's rows at the edges its rows
 #   state, and the UTF-16 recogniser a surrogate pair in either byte order; each is then the host's

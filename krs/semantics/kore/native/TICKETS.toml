@@ -830,7 +830,7 @@ ticket = "KK-WAVE0-S2-DECODEBYTES-SUBST"
 family = "KK-WAVE0-S2"
 construct = "decodeBytes at whole code units ill-formed in the named form, under t541's maximal-subparts"
 function = "ticketDecodeSubst (only under the mutation t541-maximal-subparts-taken)"
-prose = "No unmutated run answers it: the registry decides kk:t541-decodebytes-ill-formed (no-value), which kore.k computes (rule t541-decodebytes-ill-formed-no-value). It stands for the String the maximal-subparts reading names, which kore.k does not compute (native/MUTATIONS.toml, killed by c751)."
+prose = "No unmutated run answers it: the registry decides kk:t541-decodebytes-ill-formed (no-value), which kore.k computes (rule t541-decodebytes-ill-formed-no-value). It stands for the String the maximal-subparts reading names, which kore.k does not compute (native/MUTATIONS.toml, killed by c751 and c754)."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-REPLACEAT-END"
