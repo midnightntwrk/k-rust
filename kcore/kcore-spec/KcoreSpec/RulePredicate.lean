@@ -42,10 +42,10 @@ theorem under_sound {M : Type} {I : Interpretation KoreAML.Sym M} {e : Valuation
       (hg _ _ hm u ((TieRuleConnText.noRead_of_notFree hf.1 e v u).mp ha))
 
 /-- Sorted negation is already restricted to its carrier, independently of its operand. -/
-private def inside (k : Kore.Definition) (gs : Facts) (p : P) (s : String) :=
+def inside (k : Kore.Definition) (gs : Facts) (p : P) (s : String) :=
   ((notParts p).any fun (_,i) => i == inhOf (named s)) || RuleTyping.below acFuel k gs p (inhOf (named s))
 
-private theorem inside_sound {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} {k : Kore.Definition}
+theorem inside_sound {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} {k : Kore.Definition}
     (hI : I ⊧ᴵP Spec.specFull k) {e : Valuation M} {gs : Facts} (hg : RuleInclusion.Holds I e gs)
     {p : P} {s : String} (h : inside k gs p s = true) (u : M) :
     p.interpret I e u → (inhOf (named s)).interpret I e u := by

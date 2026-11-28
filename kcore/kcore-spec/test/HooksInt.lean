@@ -71,18 +71,16 @@
   `-2 ^%Int 3 5` = -3 among them). The prose states the value; `smt-hook((mod (^ #1 #2) #3))`
   (DOM 1251) is how a solver query encodes the production (MAN 2381-2389), which the same block
   says must "convert from Euclidian division operations" (DOM 1255), and states no value. At
-  `B < 0`, `C ≠ 0` `hook` gives none and the point is silent (`powmod_silent`): DOM 1228 says
-  nothing of a negative exponent. There the prose still says the two sides are equal in value, but
-  Γ leaves each to the interpretation separately, so Γ does not entail `A ^%Int B C = (A ^Int B)
-  %Int C` at a negative exponent; no statement here says that relation is undetermined by the text.
+  `B < 0`, `C ≠ 0` the integer-power reading gives the remainder for bases ±1. At other bases
+  the point is silent (`powmod_silent`), and Γ leaves the two sides to the interpretation separately.
   None of the three is a parameter symbol of a library module (`bit_not_param`).
 
   The row `INT.pow` (the last section), not declared `total` (DOM 1250): "Compute the
   exponentiation `^Int` of two integers" (DOM 1228). At `b ≥ 0` the one value is `a` to the power
-  `b` (`pow_at`, `pow_gamma`, `powVals`); at `b < 0` the sentence names no integer and writes no
-  `#False`, so `hook` gives none and the point is silent (`pow_neg`, `2 ^Int -1` among them).
+  `b` (`pow_at`, `pow_gamma`, `powVals`). At `b < 0` a unit is its own inverse. At other bases
+  the sentence names no integer and the point is silent (`pow_neg`, `2 ^Int -1` among them).
 
-  The two silent regions (a negative exponent of `^Int`; of `^%Int` off a zero modulus) have the
+  The two silent regions (negative exponents of nonunits, off a zero modulus for `^%Int`) have the
   `param_undetermined` shape at the points `powOpens`, in the semantics `cU`
   (`powOpens_undetermined`): the statement of step 2 for these two rows, which step 2 above, about
   the sixteen rows of `intRows`, does not cover.
@@ -815,13 +813,13 @@ theorem hook_signExt (x i l : Int) : hook intSignExtBitRange [int x, int i, int 
   rw [show hook intSignExtBitRange [int x, int i, int l] = some (intArgs3 [int x, int i, int l] fun x i l =>
     if i < 0 ∨ l < 1 then none else some (int (signExtVal x i l))) from rfl, intArgs3_at]
 
-/-- Where `^%Int` has a value: a non-negative exponent and a modulus other than 0. -/
-def powmodStated (_a b m : Int) : Prop := 0 ≤ b ∧ m ≠ 0
+/-- The truncating remainder needs an integer power and a nonzero modulus. -/
+def powmodStated (a b m : Int) : Prop := hasIntegerPower a b ∧ m ≠ 0
 
 theorem hook_powmod (a b m : Int) : hook intPowMod [int a, int b, int m] =
-    some (if b < 0 ∨ m = 0 then none else some (int ((a ^ b.toNat).tmod m))) := by
+    some (if m = 0 ∨ ¬ hasIntegerPower a b then none else some (int ((integerPowerVal a b).tmod m))) := by
   rw [show hook intPowMod [int a, int b, int m] = some (intArgs3 [int a, int b, int m] fun a b m =>
-    if b < 0 ∨ m = 0 then none else some (int ((a ^ b.toNat).tmod m))) from rfl, intArgs3_at]
+    if m = 0 ∨ ¬ hasIntegerPower a b then none else some (int ((integerPowerVal a b).tmod m))) from rfl, intArgs3_at]
 
 /-- `hook`'s value of an interpreted symbol at values, none where it has none: what Γ states of the
 application where the point is not silent. -/
@@ -947,26 +945,21 @@ theorem powmod_zero_gamma (c : Semantics) (H : HookParams) (a b : Int) :
 
 /-- **Where the text states the value** (`powmodStated`), `hook` gives `(A ^Int B) %Int C`. -/
 theorem powmod_at {a b m : Int} (h : powmodStated a b m) :
-    hook intPowMod [int a, int b, int m] = some (some (int ((a ^ b.toNat).tmod m))) := by
-  obtain ⟨hb, hm⟩ := h
-  rw [hook_powmod, if_neg (by omega)]
+    hook intPowMod [int a, int b, int m] = some (some (int ((a ^ b.natAbs).tmod m))) := by
+  rw [hook_powmod, ite_eq_right (not_or_intro h.2 (not_not_intro h.1)), integerPowerVal_eq h.1]
 
 /-- **There Γ of every semantics states that value under every interpretation.** -/
 theorem powmod_gamma (c : Semantics) (H : HookParams) {a b m : Int} (h : powmodStated a b m) :
     Γ (c.withHooks H) (appP (c.withHooks H) (sig intPowMod) [int a, int b, int m] ≡
-      den (c.withHooks H) (int ((a ^ b.toNat).tmod m))) := by
+      den (c.withHooks H) (int ((a ^ b.natAbs).tmod m))) := by
   obtain ⟨e, mm⟩ := bit_sigs
   exact gamma_val _ mm (by rw [e]; exact sortsOf_ints (c.withHooks H) [a, b, m]) (by rw [e]; exact powmod_at h)
 
-/-- **Off a zero modulus, every point where the text does not state the value (a negative
-exponent) is silent**: `hook` gives no value there, and Γ states the interpretation's. -/
+/-- Off a zero modulus, a negative exponent of a nonunit base is silent. -/
 theorem powmod_silent {a b m : Int} (hm : m ≠ 0) (h : ¬ powmodStated a b m) :
     hook intPowMod [int a, int b, int m] = some none ∧ silent intPowMod [int a, int b, int m] = true := by
   refine ⟨?_, ?_⟩
-  · rw [hook_powmod, if_pos]
-    by_cases hb : b < 0
-    · exact Or.inl hb
-    · exact absurd ⟨by omega, hm⟩ h
+  · rw [hook_powmod, ite_eq_left (Or.inr fun hp => h ⟨hp, hm⟩)]
   · show (asInt (int m)).any (· != 0) = true
     simp [asInt, int, hm]
 
@@ -1026,19 +1019,28 @@ theorem pow_row : regSymNames.getD intPow "" = "Lbl'UndsXor-'Int'Unds'" ∧
   decide +kernel
 
 theorem hook_pow (vs : List GroundTerm) :
-    hook intPow vs = some (int2 vs fun a b => if b < 0 then none else some (int (a ^ b.toNat))) := rfl
+    hook intPow vs = some (int2 vs fun a b =>
+      if ¬ hasIntegerPower a b then none else some (int (integerPowerVal a b))) := rfl
 
-/-- "Compute the exponentiation `^Int` of two integers" (DOM 1228), at `b ≥ 0`: `a` to the power `b`,
-the product of `b` factors `a` (1 at `b = 0`, the empty product). -/
-theorem pow_at (a : Int) {b : Int} (hb : 0 ≤ b) :
-    hook intPow [int a, int b] = some (some (int (a ^ b.toNat))) := by
-  rw [hook_pow, int2_at, if_neg (by omega)]
+/-- DOM 1228 under the integer-power reading. At a negative exponent the base is its own inverse. -/
+theorem pow_at {a b : Int} (h : hasIntegerPower a b) :
+    hook intPow [int a, int b] = some (some (int (a ^ b.natAbs))) := by
+  rw [hook_pow, int2_at, ite_eq_right (not_not_intro h), integerPowerVal_eq h]
 
-/-- At a negative exponent the sentence names no integer and writes no `#False`: `hook` gives no
-value, and the point is silent (Γ states the interpretation's value). -/
+/-- At a negative exponent exactly the nonunit bases reach silent fallback. -/
 theorem pow_neg (a : Int) {b : Int} (hb : b < 0) :
-    hook intPow [int a, int b] = some none ∧ silent intPow [int a, int b] = true :=
-  ⟨by rw [hook_pow, int2_at, if_pos hb], rfl⟩
+    (hook intPow [int a, int b] = some none ∧ silent intPow [int a, int b] = true) ↔
+      a ≠ 1 ∧ a ≠ -1 := by
+  constructor
+  · rintro ⟨hn, _⟩
+    have h : ¬ hasIntegerPower a b := by
+      intro hp
+      rw [pow_at hp] at hn
+      cases hn
+    exact ⟨fun e => h (.inr (.inl e)), fun e => h (.inr (.inr e))⟩
+  · rintro ⟨h₁, h₂⟩
+    have h : ¬ hasIntegerPower a b := by unfold hasIntegerPower; omega
+    exact ⟨by rw [hook_pow, int2_at, ite_eq_left h], rfl⟩
 
 /-- `2 ^Int -1`: silent, not without value. -/
 example : hook intPow [int 2, int (-1)] = some none ∧ silent intPow [int 2, int (-1)] = true := by
@@ -1053,15 +1055,14 @@ theorem powVals_ok : powVals.all (fun p => decide (sig p.f ∈ hookSigs) && (sig
     (sig p.f).args == p.xs.map (fun _ => Srt.int) && hook p.f (p.xs.map int) == some (some p.v)) = true := by
   decide +kernel
 
-/-- **At a non-negative exponent Γ of every semantics states the power under every
-interpretation.** -/
-theorem pow_gamma (c : Semantics) (H : HookParams) (a : Int) {b : Int} (hb : 0 ≤ b) :
-    Γ (c.withHooks H) (appP (c.withHooks H) (sig intPow) [int a, int b] ≡ den (c.withHooks H) (int (a ^ b.toNat))) := by
+/-- Γ of every semantics states each integer power under every hook interpretation. -/
+theorem pow_gamma (c : Semantics) (H : HookParams) {a b : Int} (h : hasIntegerPower a b) :
+    Γ (c.withHooks H) (appP (c.withHooks H) (sig intPow) [int a, int b] ≡ den (c.withHooks H) (int (a ^ b.natAbs))) := by
   obtain ⟨-, e, m, -⟩ := pow_row
-  exact gamma_val _ m (by rw [e]; exact sortsOf_ints (c.withHooks H) [a, b]) (by rw [e]; exact pow_at a hb)
+  exact gamma_val _ m (by rw [e]; exact sortsOf_ints (c.withHooks H) [a, b]) (by rw [e]; exact pow_at h)
 
 /-- `HookParams.lib` (LibAdmitted.lean) gives `^Int` no value at any point, as it gave none while
-`^Int` was a parameter symbol: at `b ≥ 0` the value is `hook`'s, and at `b < 0` it gives none still. -/
+`^Int` was a parameter symbol. Each integer power comes from the fixed hook. -/
 theorem lib_pow_none (vs : List GroundTerm) : HookParams.lib.app intPow vs = none := rfl
 
 #print axioms pow_at
@@ -1118,7 +1119,7 @@ theorem lib_pow_none (vs : List GroundTerm) : HookParams.lib.app intPow vs = non
 
 /-! ## The silent points of `^Int` and `^%Int` have the `param_undetermined` shape
 
-At a negative exponent (for `^%Int`, off a zero modulus) the prose names no value and writes no
+At a negative exponent of a nonunit base (for `^%Int`, off a zero modulus) the prose names no value and writes no
 `#False` (`pow_neg`, `powmod_silent`): the region is unstated, and Γ states there the
 interpretation's value. So over all interpretations Γ entails neither that the application has no
 value nor that it is a given integer. -/
@@ -1213,6 +1214,46 @@ theorem fnHypU (H : HookParams) : FnHyp (cU.withHooks H) := by
   refine ⟨?_, ?_, ?_, ?_, openDecided_of_readsConfined hrc, openLaws_of_plain (c := cU.withHooks H) cU_noRaw⟩ <;> intro fn hfn <;> rw [h] at hfn <;>
     exact absurd hfn List.not_mem_nil
 
+/-- The unit-base readings. A negative modulus preserves the sign of the dividend in
+truncating remainder, and a unit modulus gives the defined integer zero. -/
+def unitPowers : List (Sym × List Int × Int) :=
+  [(intPow, [1, -1], 1), (intPow, [-1, -1], -1), (intPow, [-1, -2], 1),
+   (intPowMod, [1, -1, 5], 1), (intPowMod, [-1, -1, 5], -1),
+   (intPowMod, [-1, -2, -5], 1), (intPowMod, [-1, -1, -1], 0)]
+
+/-- Each expected value is a fixed hook graph in Γ, independently of its hook parameters. -/
+theorem unitPowers_gamma (c : Semantics) {p : Sym × List Int × Int} (hp : p ∈ unitPowers) :
+    Γ c (appP c (sig p.1) (p.2.1.map int) ≡ den c (int p.2.2)) := by
+  have checked : unitPowers.all (fun q => decide (sig q.1 ∈ hookSigs) && (sig q.1).name == q.1 &&
+      (sig q.1).args == q.2.1.map (fun _ => Srt.int) &&
+      hook q.1 (q.2.1.map int) == some (some (int q.2.2))) = true := by decide +kernel
+  have h := List.all_eq_true.mp checked p hp
+  simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h
+  obtain ⟨⟨⟨hk, hn⟩, ha⟩, hv⟩ := h
+  exact gamma_val _ hk (by rw [ha]; exact sortsOf_ints _ _) (by rw [hn]; exact hv)
+
+private theorem not_bot_of_int_graph {c : Semantics} (hc : Consistent c)
+    {lhs : KoreAML.P} {v : Int} (hv : Γ c (lhs ≡ den c (int v))) :
+    ¬ (Γ c ⊧ (lhs ≡ ⊥)) := by
+  intro hbot
+  obtain ⟨M, _, I, hI⟩ := hc
+  have hΓ : I ⊧ᴵP Γ c := fun φ h => hI φ (Or.inl (Or.inl h))
+  obtain ⟨a, ha, _⟩ := den_single hΓ (c := c) (v := int v) (int_value c v) KoreAML.val0
+  have he := (KoreAML.interp_equal (defOK hΓ)).mp (hΓ _ hv KoreAML.val0 a) a
+  have hb := (KoreAML.interp_equal (defOK hΓ)).mp (hbot hΓ KoreAML.val0 a) a
+  exact absurd (hb.mp (he.mpr ((ha a).mpr rfl))) (by simp [Pattern.interpret])
+
+/-- A model of Γ witnesses non-entailment of bottom, including when the result is zero. -/
+theorem unitPowers_not_bot {c : Semantics} (hc : Consistent c)
+    {p : Sym × List Int × Int} (hp : p ∈ unitPowers) :
+    ¬ (Γ c ⊧ (appP c (sig p.1) (p.2.1.map int) ≡ ⊥)) :=
+  not_bot_of_int_graph hc (v := p.2.2) (unitPowers_gamma c hp)
+
+/-- In particular the contrast has a model under every parameter choice, including the parsed default. -/
+example (H : HookParams) {p : Sym × List Int × Int} (hp : p ∈ unitPowers) :
+    ¬ (Γ (cU.withHooks H) ⊧ (appP (cU.withHooks H) (sig p.1) (p.2.1.map int) ≡ ⊥)) :=
+  unitPowers_not_bot ((sound_hyp _ ((Semantics.coreOK_withHooks cU H).trans cU_coreOK) (fnHypU H)).1) hp
+
 /-- Points of the two regions; the value component is an integer, a value of the result sort:
 `2 ^Int -1`, `0 ^Int -3`; `2 ^%Int -1 5`, `-2 ^%Int -3 -4`. -/
 def powOpens : List (Sym × List Int × Int) :=
@@ -1225,7 +1266,8 @@ theorem powOpens_ok : powOpens.all (fun p => lookupSig hookSigs p.1 == some (sig
     silent p.1 (p.2.1.map int) && cU.sortOf (int p.2.2) == some (sig p.1).result) = true := by
   decide +kernel
 
-/-- The points lie in the regions: a negative exponent, and for `^%Int` a modulus other than 0. -/
+/-- Every witness has a negative exponent and every modular witness has a nonzero modulus.
+`powOpens_ok` checks that the fixed hook misses at these bases. -/
 theorem powOpens_regions : powOpens.all (fun p => match p.2.1 with
     | [_, b] => p.1 == intPow && decide (b < 0)
     | [_, b, m] => p.1 == intPowMod && decide (b < 0) && decide (m ≠ 0)

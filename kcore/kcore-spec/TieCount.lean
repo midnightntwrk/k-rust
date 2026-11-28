@@ -50,8 +50,11 @@
   - `accepted`: `tieCheck`, which is `complete` (`TieCheck.tieCheckComplete_eq`).
     For each successfully read text, `hypotheses` records the discharge status and check
     for each side condition of `own_of_tieCheck` and `specSound_tieCheck`.
+    `hypotheses.FnDet.status` is `proved`, `refuted` or `open`. A refutation records a
+    call and its two witnessed results. Only a proof sets `discharged` to true.
     `undischarged` names the outstanding side conditions and `guarantee` states the accepted model claim.
     `quantified` describes the carriers, interpretations and steps over which the claims hold.
+    Its `freeParameterGraphs` list names the declarations whose own graphs must agree with the model's H.
     The summary on stderr counts accepted rows by `verdict` (unconditional or conditional).
     Rejected rows carry no guarantee. When reading failed there is no semantics to check.
   - `kitem_omitted`: `Semantics.kitemOmitted` (KcoreSpec/KItemWritten.lean), the sorts `Γ` holds
@@ -92,6 +95,9 @@ import KcoreSpec.TieCheck
 import KcoreSpec.ReverseSchema
 import KcoreSpec.SchemaObligations
 import KcoreSpec.ClausePredicateWitness
+import KcoreSpec.FnObligations
+import KcoreSpec.FnDetCheck
+import KcoreSpec.FnResultConflict
 import Lean.Data.Json
 
 open Lean KCore KCore.TieCheck
@@ -448,10 +454,44 @@ def fixedGraphReadings (c : Semantics) (isOwn : KoreAML.P → Bool) : List Strin
     guard (isOwn (KoreAML.den (Faithful.symApp c p.head (GroundTerm.koreList c p.args)) ≡ rhs))
     return p.key).eraseDups
 
-/-- Sufficient checks for function determinism on the semantics of this row. -/
-private def fnDetEvidence (c : Semantics) (core : Bool) : Bool × String := Id.run do
+private inductive FnDetStatus where
+  | proved | refuted | unresolved
+  deriving BEq
+
+private def FnDetStatus.name : FnDetStatus → String
+  | .proved => "proved"
+  | .refuted => "refuted"
+  | .unresolved => "open"
+
+/-- Probe the two matches of a two-key map. Values at and next to integer literals
+in a requires can put both entries on the same side of its guard. -/
+private def mapProbes (fn : Fn) : List (List GroundTerm) := Id.run do
+  if fn.args != [Srt.map] then return []
+  let bounds := (fn.clauses.flatMap fun cl => subtermsList cl.req.toList).filterMap fun
+    | .dv _ (.int n) => some n
+    | _ => none
+  let item := fun n => GroundTerm.inj Srt.int Srt.kitem (int n)
+  return (0 :: bounds.flatMap (fun n => [n, n-1, n+1])).eraseDups.map fun n =>
+    [.map Srt.map [(item 1, item n), (item 2, item n)]]
+
+/-- Search exhibited argument tuples and map probes with finite fuel. A miss
+leaves the hypothesis open. A hit supplies the premises of `not_fnDet_of_conflictAt`. -/
+private def fnConflict? (c : Semantics) : Option String := do
+  guard (CExec.execReady c)
+  let fuel := 12
+  c.fns.findSome? fun fn => do
+    guard (!fn.clauses.isEmpty)
+    let tuples := (fn.args.mapM (Parse.exhibit? c)).toList ++ mapProbes fn
+    tuples.findSome? fun vs => do
+      let (r, r') ← CExec.conflictAt? c fuel fn.label vs
+      return s!"not_fnDet_of_conflictAt (fuel={fuel}, function={c.symName fn.label}, args={repr vs}, results={repr r}, {repr r'})"
+
+/-- Proofs and witnessed refutations of determinism on the semantics of this row. -/
+private def fnDetEvidence (c : Semantics) (core : Bool) : FnDetStatus × String := Id.run do
   if c.fns.all (·.clauses.isEmpty) then
-    return (true, "fnDet_of_agree (no user clauses)")
+    return (.proved, "fnDet_of_agree (no user clauses)")
+  if core && Det.fnDetCheck c then
+    return (.proved, "fnDet_of_check")
   -- coreOK supplies sortedOK, srReady and MatchCtxO even in the presence of overloads
   -- (the same construction as fnModel_noTotal in TiePairs).
   let sortedMatch := core || (c.sortedOK && c.srReady && c.matchReady)
@@ -459,15 +499,18 @@ private def fnDetEvidence (c : Semantics) (core : Bool) : Bool × String := Id.r
   let agree := c.agreeObligationsI
   let matchDebt := c.matchObligationsL
   if sortedMatch && noEx && agree.isEmpty && matchDebt.isEmpty then
-    return (true, "clausesAgree_of_IO + matchIndependentAll_of_L + fnDet_of_coherent")
+    return (.proved, "clausesAgree_of_IO + matchIndependentAll_of_L + fnDet_of_coherent")
   if c.okM && c.srReady && c.matchReady && c.clausesFixed && c.agreeObligations.isEmpty then
-    return (true, "coherentAll_of_nil_okM + fnDet_of_coherent")
-  return (false, s!"coherence checks open (sorted match context={sortedMatch}, FnsNoExs={noEx}, agreeObligationsI={agree.map c.symName}, matchObligationsL={matchDebt})")
+    return (.proved, "coherentAll_of_nil_okM + fnDet_of_coherent")
+  if let some witness := fnConflict? c then
+    return (.refuted, witness)
+  return (.unresolved, s!"coherence checks open (sorted match context={sortedMatch}, FnsNoExs={noEx}, agreeObligationsI={agree.map c.symName}, matchObligationsL={matchDebt})")
 
 /-- The model theorem takes schemas at this pair. The step theorem takes schemas at every
 accepted pair. A successful local fallback check supplies only the former premise. -/
 def hypothesisReport (k : Kore.Definition) (c : Semantics) (accepted : Bool) : List (String × Json) := Id.run do
   let core := c.coreOK
+  let (fnStatus, fnCheck) := fnDetEvidence c core
   let silent := silentHooksDetached k
   let covered := functionsCovered c
   let rules := c.owedRules
@@ -475,28 +518,33 @@ def hypothesisReport (k : Kore.Definition) (c : Semantics) (accepted : Bool) : L
   let arity := (true, "schemaDvArity (all pairs)")
   let localSchemas : List (String × Bool × String) := [
     ("SchemaDvArity", arity),
-    ("SchemaDomains", false, "nothing discharges the whole schema; graph and literal certificates cover instances"),
+    ("SchemaNonFreeDomains", false, "hook and implemented parameter graphs, value singletonhood and apartness"),
     ("SchemaFallback", silent && covered, s!"schemaFallback_of_checks (silentHooksDetached={silent}, functionsCovered={covered})")]
   let checks := [("tieCheck", accepted, "tieCheck_eq_witness")] ++ localSchemas ++ [
     ("SchemaDvArity_all", arity),
-    ("SchemaDomains_all", false, "no theorem for every accepted pair"),
+    ("SchemaNonFreeDomains_all", false, "no theorem for every accepted pair"),
     ("SchemaFallback_all", false, "no theorem for every accepted pair"),
     ("coreOK", core, "Semantics.coreOK"),
-    ("FnDet", fnDetEvidence c core),
+    ("FnDet", fnStatus == .proved, fnCheck),
     ("ruleDecision", rules.isEmpty, s!"openRules_of_owed (owedRules={rules})"),
     ("clauseDecision", clauses.isEmpty, s!"openClauses_of_remainingOwed (remainingOwedClauses={clauses})")]
   let remaining := fun (xs : List (String × Bool × String)) => (xs.filter fun p => !p.2.1).map (·.1)
   let openNames := remaining checks
   let ownGoals := remaining localSchemas
-  let guarantee := (if ownGoals.isEmpty then "Γown" else "Γown under " ++ " and ".intercalate ownGoals) ++
-    "; registry part by conservativity under FnDet" ++ (if core then "" else " and coreOK")
+  let registry := if fnStatus == .refuted then "registry conservativity inapplicable (FnDet refuted)"
+    else
+      let goals := remaining [("FnDet", fnStatus == .proved, fnCheck), ("coreOK", core, "")]
+      "registry part by conservativity" ++ (if goals.isEmpty then "" else " under " ++ " and ".intercalate goals)
+  let guarantee := "Γown at the model's H" ++ (if ownGoals.isEmpty then "" else " under " ++ " and ".intercalate ownGoals) ++ "; " ++ registry
   return [
     ("quantified", Json.mkObj [
       ("Inhabited", toJson "for every inhabited model carrier M"),
-      ("modelOfTheory", toJson "for every interpretation on M satisfying the selected text theory"),
-      ("StepBy", toJson "for every step from x to y by rule r with substitution σ")]),
+      ("modelOfTheory", toJson "for every model of the selected theory and H agreeing on its own free parameter graphs"),
+      ("freeParameterGraphs", toJson ((freeParameters c).map fun p => c.symName p.sig.name)),
+      ("StepBy", toJson "for every step under the same H from x to y by rule r with substitution σ")]),
     ("hypotheses", Json.mkObj (checks.map fun (name, discharged, evidence) =>
-      (name, Json.mkObj [("discharged", toJson discharged), ("check", toJson evidence)]))),
+      (name, Json.mkObj ([("discharged", toJson discharged), ("check", toJson evidence)] ++
+        (if name == "FnDet" then [("status", toJson fnStatus.name)] else []))))),
     ("undischarged", toJson openNames),
     ("verdict", toJson (if !accepted then "rejected" else if openNames.isEmpty then "unconditional" else "conditional")),
     ("guarantee", if accepted then toJson guarantee else Json.null)]

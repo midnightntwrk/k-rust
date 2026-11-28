@@ -46,6 +46,7 @@
     sorts: "f(v1, ..., vn) = w" as `axiom{R} \equals{S,R}(f(\dv(v̄)), \dv{S}(w))`; "\not(\ceil(f(v1,
     ..., vn)))" as `axiom{R} \not{R}(\ceil{S,R}(f(\dv(v̄))))` where the model has no value and the
     point is not `silent`; at a silent point "it holds nothing".
+    At the empty map, `emptyMapSizeItems` supplies A's finite graph in `domainSentences`.
   - SET.concat's nilpotence, (4)'s pattern (`nilpotentAxiom?`), `e` the sort's `element{}` symbol.
   - D at each sort declared with `hook{}("INT.Int")` by either keyword (`hookedSorts`, (3),
     entry.toml:376), at every literal of Int's token syntax (`intTok?`): each `\dv` one element
@@ -742,8 +743,38 @@ def domainAxioms (k : Kore.Definition) : List (String × Kore.Axiom) :=
        [mapSharedKeyAx c K V, mapDisjointAx c K V].map (c.ruling "kk:t36-map-concat", ·)
      else if c.dom = "SET.Set" then [("kk:t405-hook-attribute", setDisjointAx c K)] else []))
 
+/-- The declarations of MAP.size and MAP.unit at a common library map sort.
+The size declaration must pass t405's reach test at both its argument and its result.
+The unit must be nullary at that same map sort. -/
+def emptyMapSizePairs (k : Kore.Definition) : List (SymDecl × SymDecl) :=
+  (symDecls k).flatMap fun size =>
+    match size.args with
+    | [S] =>
+      if hookAttr? size.attrs == some "MAP.size" && hookReach? k size == some .spec &&
+          !k.aliasNames.contains size.name then
+        ((hookedAt k "MAP.unit" [] S).filter fun u => !k.aliasNames.contains u.name).map (size, ·)
+      else []
+    | _ => []
+
+/-- The integer returned by the frozen hook table on the result of the nullary map unit. -/
+def emptyMapSize? : Option Int := do
+  let empty ← (hook mapUnit []).join
+  asInt (← (hook mapSize [empty]).join)
+
+/-- The closed graph at the two declared heads, with the literal at the declared result sort. -/
+def emptyMapSizeItem (size unit : SymDecl) (n : Int) : Item :=
+  { label := s!"{size.name}({unit.name}())", rule := "kk:t405-hook-attribute", names := []
+    pat := KoreAML.den (app0 size.name [app0 unit.name []]) ≡ KoreAML.den (.dv size.result (intRepr n)) }
+
+/-- kk:t405-hook-attribute, entry.toml:375, gives the graph at each stated value.
+The MAP unit has zero bindings (domains.md:245) and MAP.size counts them (domains.md:370–373). -/
+def emptyMapSizeItems (k : Kore.Definition) : List Item :=
+  match emptyMapSize? with
+  | some n => (emptyMapSizePairs k).map fun p => emptyMapSizeItem p.1 p.2 n
+  | none => []
+
 def domainSentences (k : Kore.Definition) : List Item :=
-  (domainAxioms k).map fun (key, ax) => readingItem k key ax
+  ((domainAxioms k).map fun (key, ax) => readingItem k key ax) ++ emptyMapSizeItems k
 
 /-- t405 D's literal sentences at each String sort, `[ruling.kore]` (3), entry.toml:383: a `\dv`
 holds its decoded string (the parser decodes it), so the first sentence at every string and the

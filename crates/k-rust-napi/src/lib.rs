@@ -1550,6 +1550,19 @@ pub fn add_k_prelude_native(definition_text: String) -> Result<String> {
     form_rewrites::add_k_prelude(&definition_text).map_err(napi_error)
 }
 
+/// The KORE definition `definition_text` with `constructor{}()` added to each symbol declaration
+/// marked neither `function` nor `constructor` whose own marks show no evaluation, and every
+/// other byte unchanged; as JSON `{ text, hypothesis, applied, left }`
+/// (`form_rewrites::mark_free_constructors`). This takes the named hypothesis
+/// "every-non-function-symbol-is-a-free-constructor": `hypothesis` names it exactly when a symbol
+/// was marked. A text that does not parse, an unmarked declaration with an attribute the
+/// classification does not know, and a symbol to be marked that an axiom's `\equals` equates,
+/// are errors.
+#[napi]
+pub fn mark_free_constructors_native(definition_text: String) -> Result<String> {
+    form_rewrites::mark_free_constructors(&definition_text).map_err(napi_error)
+}
+
 /// Each axiom holding no `\rewrites` of the KORE definition `definition_text`, with what the
 /// stated-fact reader recognises it as, as a JSON array (`stated_facts::stated_fact_axioms`). A
 /// text that does not parse is an error.
