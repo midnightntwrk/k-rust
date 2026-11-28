@@ -1523,6 +1523,16 @@ impl<'a> Execution<'a> {
                 (undefined_term, contradicted_total, found_bottom)
             }
             Err(error) => {
+                if matches!(error, SimplificationError::OpenPoint { .. })
+                    && let Some(pattern) = halted_simplification_state(
+                        self.definition,
+                        &state.pattern,
+                        self.options.max_simplification_iterations,
+                        self.solver,
+                    )
+                {
+                    state.pattern = pattern;
+                }
                 return Err(Box::new(
                     state.leaf(HaltReason::Simplification(error), &self.observation_log),
                 ));
@@ -4130,6 +4140,58 @@ const fn ends_execution(cause: &StopCause) -> bool {
 
 fn pattern_supports_execution_io(pattern: &Pattern) -> bool {
     pattern.constraints.is_empty() && pattern.term.attributes().variables.is_empty()
+}
+
+/// The state a run halted at an open point while simplifying `pattern`'s term reports: the term
+/// simplified as work that must hold in every reading simplifies it
+/// ([`crate::open_point::ReadingScope::withholding`]), which takes no reading and leaves every
+/// application at an open point unevaluated, the one the halt names among them. Its surroundings
+/// have the same value in every reading of that point, so evaluating them answers nothing the
+/// halt left open: the leaf is the configuration the run reached, with the open application in
+/// place, rather than the term as it was before simplification (for a starting state, the
+/// unevaluated application that builds the configuration). The work decides nothing in the run
+/// ([`crate::path_facts::discarded`]), runs with no console (no effect is replayed or
+/// committed), and its applied rules join no trace. `None`, keeping the state as it was, where
+/// that simplification does not give a configuration of the same instances: it fails or is
+/// stopped, finds `\bottom`, conjoins a refuted condition, exhausts its budget or would take an
+/// effect.
+fn halted_simplification_state(
+    definition: &BackendDefinition,
+    pattern: &Pattern,
+    max_simplification_iterations: usize,
+    solver: &dyn SmtSolver,
+) -> Option<Pattern> {
+    let simplified = crate::path_facts::discarded(|| {
+        let _withholding = crate::open_point::ReadingScope::withholding();
+        simplify_with_solver(
+            definition,
+            &pattern.term,
+            &pattern.constraints,
+            SimplificationOptions::keep_partial(max_simplification_iterations),
+            solver,
+        )
+    });
+    let simplified = simplified.ok()?.ok()?;
+    if simplified.bottom.is_some() {
+        return None;
+    }
+    let simplified = simplified.into_parts();
+    if simplified.undefined_term.is_some()
+        || simplified.exhausted.is_some()
+        || !simplified.effects.is_empty()
+    {
+        return None;
+    }
+    let mut halted = Pattern {
+        term: simplified.term,
+        constraints: pattern.constraints.clone(),
+    };
+    halted.constraints.extend(simplified.conditions);
+    if predicates_truth(&halted.constraints) == Truth::False {
+        return None;
+    }
+    normalize_pattern_substitution(&mut halted, definition.sort_graph());
+    Some(halted)
 }
 
 /// The leaves a result reports under `modality`. A path-set result is the per-path leaves as
