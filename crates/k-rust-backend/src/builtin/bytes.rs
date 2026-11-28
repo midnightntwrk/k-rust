@@ -324,31 +324,27 @@ fn end_bound(at: &Term, replaced: impl FnOnce() -> BuiltinResult) -> HookResult<
 /// point replaceat-empty-off-range (kk:t448-replaceat-empty-off-range), whose default is `rest`.
 /// Two sentences conflict there (the `#False` gives no value, the description gives `DEST`), so
 /// the text states nothing and each interpretation gives its own value or none. `rest` names no
-/// value; `BYTES.replaceAt` is not `total`, so no value is excluded there, and krust picks the
-/// entry's reading `letter`, no value: a default-mode run takes it, records it
-/// (`kk:t448-replaceat-empty-off-range#letter`) and gives `\bottom`, which every model of that
-/// reading gives, the recorded reading naming the choice (`Undefinedness::Stated`, as a
-/// `no-value` reading's at `super::absent_at_open_point`: an undescribed `\bottom` is the
+/// value, and krust picks the entry's reading `letter`, no value: a default-mode run takes it,
+/// records it (`kk:t448-replaceat-empty-off-range#letter`) and gives `\bottom`, which every
+/// model of that reading gives, the recorded reading naming the choice (`Undefinedness::Stated`,
+/// as a `no-value` reading's at `super::absent_at_open_point`: an undescribed `\bottom` is the
 /// chosen-value class `outside-domain`'s, `super::chosen_value`); a strict run stops; work no
-/// run answers with leaves the
-/// application unevaluated, taking no reading (`super::at_open_point`). At a symbol a definition
-/// declares `total` krust picks nothing, the declaration excluding `letter`, and the run takes
-/// the row's `rest`, which names no value: the application left unevaluated is its answer.
-/// Under an Explore assignment the assigned reading is taken and, computing nothing here, is a
-/// gap of the run (`rest`'s is not).
+/// run answers with leaves the application unevaluated, taking no reading
+/// (`super::at_open_point`). At a symbol a definition declares `total` the declaration excludes
+/// `letter`, and gives the application a value no reading krust computes names: the
+/// application is left unevaluated, defined where its arguments are and naming the point, with
+/// no reading recorded, `rest` included, and no stop in default mode (`super::at_open_points`'s
+/// total rule); a strict run there still takes the row's `rest` and stops. Under an Explore
+/// assignment the assigned reading is taken and, computing nothing here, is a gap of the run
+/// (`rest`'s is not).
 fn empty_off_range(at: &Term) -> HookResult<BuiltinResult> {
-    use crate::open_point::{OpenPoint, chosen_or_picked, chosen_reading, is_krust_pick};
+    use crate::open_point::{OpenPoint, chosen_or_picked, is_krust_pick};
     let point = OpenPoint::REPLACEAT_EMPTY_OFF_RANGE;
-    let reading = if super::declared_total() {
-        chosen_reading(point, false)
-    } else {
-        chosen_or_picked(point, false, "letter")
-    };
+    let reading = chosen_or_picked(point, false, "letter");
     super::at_open_point(point, &[reading], at, || {
-        is_krust_pick(point, reading)
-            .then_some(super::Stated::Answer(BuiltinResult::Bottom(
-                Undefinedness::Stated,
-            )))
+        is_krust_pick(point, reading).then_some(super::Stated::Answer(BuiltinResult::Bottom(
+            Undefinedness::Stated,
+        )))
     })
 }
 

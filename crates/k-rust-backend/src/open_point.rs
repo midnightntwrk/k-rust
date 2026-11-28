@@ -390,8 +390,8 @@ impl OpenPoint {
     };
 
     /// kk:t712-chrchar-surrogate: `chrChar(N)` at a surrogate's number, `0xD800 <= N <= 0xDFFF`
-    /// (`builtin::string`). Decided `rest`; `STRING.chr` is not `total`, so a default-mode run
-    /// takes krust's pick `no-value` and records it.
+    /// (`builtin::string`). Decided `rest`; at a symbol not declared `total` (the library's
+    /// `chrChar`) a default-mode run takes krust's pick `no-value` and records it.
     pub const CHRCHAR_SURROGATE_NUMBER: Self = Self {
         parameter: "chrchar-surrogate-number",
     };

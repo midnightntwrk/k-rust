@@ -808,8 +808,11 @@ fn off_the_characters(at: &Term) -> HookResult<BuiltinResult> {
 /// (`Undefinedness::Stated`, as at [`off_the_characters`]: an undescribed `\bottom` is the
 /// chosen-value class `outside-domain`'s, `super::chosen_value`); a strict run stops there, and
 /// work that must hold in every reading leaves the application unevaluated
-/// (`super::at_open_point`). At a symbol a definition declares `total` krust picks nothing,
-/// the declaration excluding `no-value`, and the run takes the row's `rest`.
+/// (`super::at_open_point`). At a symbol a definition declares `total` the declaration excludes
+/// `no-value` and gives the application a value no reading krust computes names: it is left
+/// unevaluated, defined where its argument is and naming the point, with no reading recorded,
+/// `rest` included, and no stop in default mode (`super::at_open_points`'s total rule); a strict
+/// run there still takes the row's `rest` and stops.
 fn chr(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("STRING.chr", arguments, 1)?;
     // A symbolic code point may be valid on some instances and invalid on others.
@@ -822,13 +825,9 @@ fn chr(arguments: &[Term]) -> HookResult<BuiltinResult> {
     if let Some(value) = char::from_u32(value) {
         return Ok(BuiltinResult::Value(string_term(value.to_string())));
     }
-    use crate::open_point::{NO_VALUE, OpenPoint, chosen_or_picked, chosen_reading, is_krust_pick};
+    use crate::open_point::{NO_VALUE, OpenPoint, chosen_or_picked, is_krust_pick};
     let point = OpenPoint::CHRCHAR_SURROGATE_NUMBER;
-    let reading = if super::declared_total() {
-        chosen_reading(point, false)
-    } else {
-        chosen_or_picked(point, false, NO_VALUE)
-    };
+    let reading = chosen_or_picked(point, false, NO_VALUE);
     // Under `rest` (`None`) the application left unevaluated is the reading's answer; under an
     // Explore assignment of another reading krust computes nothing here, a gap.
     super::at_open_point(point, &[reading], &arguments[0], || {
@@ -1587,6 +1586,68 @@ mod tests {
         }
     }
 
+    /// Work that must hold in every reading (outside a run's reading scope: a proof, a probe)
+    /// takes no pick at a row decided `rest`: at every site where a default-mode run takes
+    /// krust's own value (`the_at_length_group_reads_one_shared_choice`,
+    /// `substr_and_find_read_their_open_points`, `chrChar` at a surrogate's number) the
+    /// application is left unevaluated, naming its point, and no reading is taken.
+    #[test]
+    fn krust_picks_are_withheld_outside_a_run() {
+        use crate::open_point::OpenPoint;
+        let s = |text: &str| string_term(text);
+        let i = |index: i64| int_term(index.into());
+        let find = |needle: &str, start: i64| vec![s("abc"), s(needle), i(start)];
+        for (site, hook, arguments, point) in [
+            (
+                "findString(abc, c, -1)",
+                "STRING.find",
+                find("c", -1),
+                OpenPoint::FIND_NEGATIVE_INDEX,
+            ),
+            (
+                "rfindString(abc, c, -1)",
+                "STRING.rfind",
+                find("c", -1),
+                OpenPoint::RFIND_BELOW_ZERO,
+            ),
+            (
+                "findString(abc, \"\", 3)",
+                "STRING.find",
+                find("", 3),
+                OpenPoint::SEARCH_AT_LENGTH,
+            ),
+            (
+                "countAllOccurrences(abc, \"\")",
+                "STRING.countAllOccurrences",
+                vec![s("abc"), s("")],
+                OpenPoint::COUNT_EMPTY_NEEDLE,
+            ),
+            (
+                "replaceAll(ab, \"\", x)",
+                "STRING.replaceAll",
+                vec![s("ab"), s(""), s("x")],
+                OpenPoint::REPLACE_EMPTY_NEEDLE,
+            ),
+            (
+                "chrChar(55296)",
+                "STRING.chr",
+                vec![i(0xd800)],
+                OpenPoint::CHRCHAR_SURROGATE_NUMBER,
+            ),
+        ] {
+            assert!(
+                matches!(
+                    evaluate(hook, arguments),
+                    BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                        point: Some(found),
+                        ..
+                    }) if found == point
+                ),
+                "{site}"
+            );
+        }
+    }
+
     /// The open points of `substrString` and `findString`, each read as `super::at_open_point`
     /// says: a strict run stops there, and a default-mode run takes the default, records it and
     /// gives its value. `substrString` at every `start > end` (below 0 and past the length
@@ -1775,7 +1836,8 @@ mod tests {
     /// is withheld as `Unspecified`, the open point chr-ord-off-range taking no reading
     /// (`a_conversion_off_the_characters_is_the_point_chr_ord_off_range`). Whether a String holds
     /// a surrogate code point the definition does not settle (K's string syntax writes one,
-    /// KORE's literals cannot), so `chrChar` of one stays unevaluated as `Unspecified`.
+    /// KORE's literals cannot), the open point chrchar-surrogate-number, so outside a run's scope
+    /// `chrChar` of one stays unevaluated as `Unspecified`, taking no reading.
     /// `ordChar(chrChar(N)) == N` wherever `chrChar(N)` is computed.
     #[test]
     fn chr_of_a_surrogate_or_a_non_code_point_is_unspecified() {
