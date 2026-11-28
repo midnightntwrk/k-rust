@@ -800,8 +800,10 @@ conventions' readings (`eqReading`) or neither (`eqOpen`).
 - **Its number** comes from `numOf`, as a rule's does (kk:t426-eq-owise-beside-numbered-sibling).
   For owise beside one explicit number N, the registry's decided equation policy selects min N 200.
 - **Its competitors** (`eqCompAt`, `eqState`) are the other equation axioms of `f` of a smaller
-  number (`below`) after the policy is applied to both equations. Other unresolved numbers
-  can still leave a sentence open. `eqNumberReading` also gives the sentences specific
+  number (`below`) after the policy is applied to both equations. Where several explicit numbers
+  leave the order open, `eqClashKeys` names kk:t410-two-priority-attributes for numbers alone and
+  kk:t425-eq-owise-beside-another-priority for numbers beside owise.
+  `eqNumberReading` also gives the sentences specific
   to either named catalogue reading of kk:t425-eq-owise-beside-another-priority.
 - **The sentence** (`eqAxiom?`): `\implies{R}(\and{R}(P, \not{R}(A_p)), \equals{S,R}(f(T̄), Q))`,
   `A_p` the disjunction over the competitors of `\exists x'. \and{R}(P', \in{Sᵢ,R}(Tᵢ, Tᵢ')…)`
@@ -945,14 +947,14 @@ def eqState (es : List EqAx) (r : EqAx) (number : Num → Num := Num.equationPol
     else .form)
   | none => .ok (es.filter fun c => eqCompAt r c number = .yes)
 
-/-- The readings of an equation axiom's number stated twice: owise beside one priority number is
-kk:t425-eq-owise-beside-another-priority's two readings. For two or more priority numbers the
-entry names the candidates by value and defines no `[[reading]]`: the entry alone is cited. -/
+/-- Explicit priority numbers alone have the same readings as a rewrite axiom's.
+With `owise`, kk:t425-eq-owise-beside-another-priority (3) names two readings for one explicit
+number and cites the entry alone for several explicit numbers. -/
 def eqClashKeys (ns : List Nat) (owise : Bool) : List String :=
-  if owise && ns.length == 1 then
-    ["kk:t425-eq-owise-beside-another-priority#priority-attribute",
-     "kk:t425-eq-owise-beside-another-priority#priority-owise"]
-  else ["kk:t425-eq-owise-beside-another-priority"]
+  if !owise then clashKeys ns false
+  else if ns.length == 1 then
+    [eqClashEntry true ++ "#priority-attribute", eqClashEntry true ++ "#priority-owise"]
+  else [eqClashEntry true]
 
 /-- `\exists x'. \and{R}(P', \in{S₁,R}(T₁, T₁'), …)`: the competitor `c` applies at `r`'s arguments
 under some matching. -/

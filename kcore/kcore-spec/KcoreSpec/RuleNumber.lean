@@ -66,6 +66,11 @@ inductive Num where
   | unread (neg : Bool)
   deriving Repr, DecidableEq
 
+/-- The catalogue entry for an equation's conflicting numbers, including the case of several
+explicit numbers beside `owise` (kk:t425-eq-owise-beside-another-priority (3)). -/
+def eqClashEntry (owise : Bool) : String :=
+  if owise then "kk:t425-eq-owise-beside-another-priority" else "kk:t410-two-priority-attributes"
+
 def numOf (as : List Kore.AppPattern) : Num :=
   let ps := prioMarks as
   if ps.any (·.isNone) then .unread (prioNeg as)

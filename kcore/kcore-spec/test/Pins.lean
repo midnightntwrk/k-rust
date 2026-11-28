@@ -461,10 +461,13 @@ example (s : String) : digitsNat s =
      if cs.isEmpty || !cs.all Char.isDigit then none
      else some (cs.foldl (fun a ch => a * 10 + (ch.toNat - 48)) 0)) := rfl
 
-example (as : List Kore.AppPattern) : prioOf as =
-    (if has as "owise" then (Spec.numOf as).equationPolicy.least else match (strArg as "priority").bind digitsNat with
-      | some n => n
-      | none => 50) := rfl
+example (as : List Kore.AppPattern) (h : (Spec.numOf as).cands.isSome) :
+    prioOf as = (Spec.numOf as).least := by
+  cases hn : Spec.numOf as <;> simp_all [prioOf, Spec.Num.cands]
+
+-- The tie reads a lone numeric string argument even on a sort-parameterized mark.
+example : let as := [{ (KoreAML.attrStr "priority" "40") with sorts := [KoreAML.srt "Int"] }]
+    prioOf as = 40 ∧ (Spec.numOf as).least = 50 := by decide
 
 example (s s' s'' : Kore.KSort) (prem rhs : Kore.Pattern) (h : Kore.SymbolIdent) (ss : List Kore.KSort)
     (ps : List Kore.Pattern) :
