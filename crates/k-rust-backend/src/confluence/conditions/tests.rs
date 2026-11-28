@@ -46,6 +46,18 @@ const DEFINITION: &str = r#"
     hooked-symbol mapItem{}(SortInt{}, SortInt{}) : SortMap{} [function{}(), total{}(), hook{}("MAP.element")]
     hooked-symbol mapConcat{}(SortMap{}, SortMap{}) : SortMap{} [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}()]
     hooked-symbol inKeys{}(SortInt{}, SortMap{}) : SortBool{} [function{}(), total{}(), hook{}("MAP.in_keys")]
+    hooked-symbol mapSize{}(SortMap{}) : SortInt{} [function{}(), total{}(), hook{}("MAP.size")]
+    hooked-sort SortList{}
+        [hook{}("LIST.List"), unit{}(listUnit{}()), element{}(listItem{}()), concat{}(listConcat{}())]
+    hooked-symbol listUnit{}() : SortList{} [function{}(), total{}(), hook{}("LIST.unit")]
+    hooked-symbol listItem{}(SortInt{}) : SortList{} [function{}(), total{}(), hook{}("LIST.element")]
+    hooked-symbol listConcat{}(SortList{}, SortList{}) : SortList{} [function{}(), total{}(), hook{}("LIST.concat"), assoc{}()]
+    hooked-symbol listSize{}(SortList{}) : SortInt{} [function{}(), total{}(), hook{}("LIST.size")]
+    hooked-symbol andBool{}(SortBool{}, SortBool{}) : SortBool{} [function{}(), total{}(), hook{}("BOOL.and")]
+    hooked-symbol orBool{}(SortBool{}, SortBool{}) : SortBool{} [function{}(), total{}(), hook{}("BOOL.or")]
+    symbol p{}(SortInt{}) : SortBool{} [function{}()]
+    symbol q{}(SortInt{}) : SortBool{} [function{}()]
+    symbol r{}(SortInt{}) : SortBool{} [function{}()]
 endmodule []
 "#;
 
@@ -870,6 +882,109 @@ fn complementary_guards_as_written_are_read_with_the_not_caveat() {
         d,
         &[requires(&b, "true"), requires(&not_c, "true")]
     ));
+}
+
+/// The guards as written are read as conjunctions at every depth: `(notBool p(X) andBool q(X))
+/// andBool r(X)` required true holds only where each operand is true, so beside `p(X)` it holds on
+/// no instance, as `notBool p(X) andBool q(X)` does. A nested conjunct that contradicts nothing
+/// (`(notBool q(X) andBool p(X)) andBool r(X)` beside `p(X)`) refutes nothing, nor does a
+/// conjunction required false (`notBool ((p(X) andBool q(X)) andBool r(X))` beside `p(X)` holds
+/// where `q(X)` is false). A disjunction required false states each operand false at every depth.
+#[test]
+fn guards_as_written_are_read_through_nested_conjunctions() {
+    use super::complementary_as_written;
+    let definition = definition();
+    let d = &definition;
+    let requires =
+        |text: &str| Predicate::Equals(term(d, text), term(d, r#"\dv{SortBool{}}("true")"#));
+    let p = "p{}(X:SortInt{})";
+    let q = "q{}(X:SortInt{})";
+    let r = "r{}(X:SortInt{})";
+    let not = |operand: &str| format!("notBool{{}}({operand})");
+    let and = |left: &str, right: &str| format!("andBool{{}}({left}, {right})");
+    let or = |left: &str, right: &str| format!("orBool{{}}({left}, {right})");
+    // One level deep: refuted.
+    assert!(complementary_as_written(
+        d,
+        &[requires(p), requires(&and(&not(p), q))]
+    ));
+    // Two levels deep, on either side of the outer conjunction.
+    assert!(complementary_as_written(
+        d,
+        &[requires(p), requires(&and(&and(&not(p), q), r))]
+    ));
+    assert!(complementary_as_written(
+        d,
+        &[requires(p), requires(&and(r, &and(q, &not(p))))]
+    ));
+    // Under `notBool`: a disjunction required false.
+    assert!(complementary_as_written(
+        d,
+        &[requires(r), requires(&not(&or(&or(p, q), r)))]
+    ));
+    // Nothing nested contradicts `p(X)`.
+    assert!(!complementary_as_written(
+        d,
+        &[requires(p), requires(&and(&and(&not(q), p), r))]
+    ));
+    // A conjunction required false is a disjunction: not split.
+    assert!(!complementary_as_written(
+        d,
+        &[requires(p), requires(&not(&and(&and(p, q), r)))]
+    ));
+    // A disjunction required true is not split either.
+    assert!(!complementary_as_written(
+        d,
+        &[requires(p), requires(&or(&or(&not(p), q), r))]
+    ));
+}
+
+/// A hooked collection size is a count, at least 0 on every instance where it is defined: `I <Int
+/// 0 andBool 0 <=Int size(Es) +Int I` beside `size(Es) <=Int I orBool size(Es) +Int I <Int 0`
+/// holds on no instance (the first disjunct puts the size below 0), for a list and a map. A
+/// conjunction that needs the size at least 1 to be refuted (`size(Es) <=Int I` beside `I <Int
+/// 1`, which holds where the collection is empty and `I` is 0) is not.
+#[test]
+fn hooked_collection_sizes_are_at_least_zero() {
+    let definition = definition();
+    let d = &definition;
+    let truth =
+        |text: &str| Predicate::Equals(term(d, text), term(d, r#"\dv{SortBool{}}("true")"#));
+    let i = "I:SortInt{}";
+    for size in ["listSize{}(Es:SortList{})", "mapSize{}(M:SortMap{})"] {
+        let sum = format!("addInt{{}}({size}, {i})");
+        let first = truth(&format!(
+            "andBool{{}}(ltInt{{}}({i}, {zero}), leInt{{}}({zero}, {sum}))",
+            zero = int("0")
+        ));
+        let second = truth(&format!(
+            "orBool{{}}(leInt{{}}({size}, {i}), ltInt{{}}({sum}, {zero}))",
+            zero = int("0")
+        ));
+        // The conjunction as the simplifier gives it: each operand of the `andBool` required true.
+        let split = [
+            required(d, "ltInt", i, &int("0"), true),
+            required(d, "leInt", &int("0"), &sum, true),
+            second.clone(),
+        ];
+        assert!(contradictory(d, &split), "{size}");
+        assert!(contradictory(d, &[first, second]), "{size}");
+        // Only the size below 0 is refuted.
+        assert!(contradictory(
+            d,
+            &[
+                required(d, "leInt", size, i, true),
+                required(d, "ltInt", i, &int("0"), true),
+            ]
+        ));
+        assert!(!contradictory(
+            d,
+            &[
+                required(d, "leInt", size, i, true),
+                required(d, "ltInt", i, &int("1"), true),
+            ]
+        ));
+    }
 }
 
 /// V7: merging the operands of a negative equality into one class refutes satisfiable

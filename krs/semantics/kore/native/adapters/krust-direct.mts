@@ -46,7 +46,8 @@
 //
 // A run that gives no answer (a stop of the host, a defect of krust, a final kore.k's grammar does
 // not read) exits 1 with its reason on stderr, which kink reports as a failed run; a malformed
-// request exits 2.
+// request exits 2. A final of krust's that does not read against MODULE (the binding's
+// patternViolation) is such a defect: exit 1, naming the final's index and its violation.
 //
 // Not set up on this host, answered {"end": "unavailable"}: KORE_K_BINDING (the binding's
 // k-rust.linux-x64-gnu.node) or KORE_K_KRUST_DEFINITION (`krust kcompile kore.k --main-module
@@ -82,7 +83,9 @@ interface Binding extends FinalsBinding {
     readingMode?: string,
   ): string;
   openRunnableDefinitionNative(directory: string): KoreKDefinition;
-  parseKoreDefinitionNative(source: string): ObjectDefinition;
+  parseKoreDefinitionNative(source: string): ObjectDefinition & {
+    patternViolation(module: string, patternJson: string, expectedSortJson?: string): string;
+  };
 }
 
 // k_rust::direct_answer::RecordDocument.
@@ -171,6 +174,14 @@ function respond(mode: Mode, stdin: string): unknown {
       let done;
       try {
         const object = s.binding.parseKoreDefinitionNative(inputs.get("DEF")!);
+        // Each final krust gives must read against MODULE (kore-syntax.md's pattern conditions):
+        // one that does not is a defect of krust's, no final of the text.
+        answer.finals.forEach((json, index) => {
+          const reading = JSON.parse(object.patternViolation(inputs.get("MODULE")!, json)) as { violation: unknown };
+          if (reading.violation !== null) {
+            throw new Error(`krust's final ${index} does not read against module ${inputs.get("MODULE")} of DEF: ${JSON.stringify(reading.violation)}`);
+          }
+        });
         done = doneAnswer(s.binding, koreK, object, answer.finals.map((json) => ({ json })));
       } catch (e) {
         fail(1, e instanceof Error ? e.message : String(e));

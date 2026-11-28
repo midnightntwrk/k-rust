@@ -1112,3 +1112,108 @@ fn membership_literals_refute_disjoint_sorts_and_keep_shared_ones() {
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
+
+/// The index pairs of a list semantics: `getAt(idx(I), Es)` (and `updAt`) reads the item at `I`
+/// for `0 <=Int I andBool I <Int size(Es)` (`gf`, `uf`), the item at `size(Es) +Int I` for
+/// `I <Int 0 andBool 0 <=Int size(Es) +Int I` (`gb`, `ub`), and gives `.List` off range,
+/// `size(Es) <=Int I orBool size(Es) +Int I <Int 0` (`go`, `uo`). Each in-range guard beside
+/// the off-range one holds on no instance, in every build, with Z3 or without: from the front,
+/// the first disjunct contradicts `I <Int size(Es)`, and in the second `I` and the size are at
+/// least 0, so their sum is; from the back, the first disjunct puts the size at most `I`, below
+/// 0, and the second contradicts `0 <=Int size(Es) +Int I`, also with the sum spelled
+/// `I +Int size(Es)`. Dropping `I <Int 0` from the back guard leaves `size(Es) <=Int I`
+/// satisfiable (`Es` empty and `I` 0), and those pairs stay open.
+#[test]
+fn an_off_range_list_index_guard_refutes_the_in_range_one() {
+    let declarations = "  syntax Idx ::= idx(Int) [symbol(idx)]
+  syntax Vals ::= vals(List) [symbol(vals)]
+  syntax Vals ::= getAt(Idx, List) [function, symbol(getAt)]
+  syntax Vals ::= updAt(Idx, List, KItem, KItem, KItem) [function, symbol(updAt)]";
+    let rules = |back: &str, off: &str| {
+        format!(
+            "{declarations}
+  rule [gf]: getAt(idx(I), Es) => vals(ListItem(Es[I])) requires 0 <=Int I andBool I <Int size(Es)
+  rule [gb]: getAt(idx(I), Es) => vals(ListItem(Es[size(Es) +Int I])) requires {back}
+  rule [go]: getAt(idx(I), Es) => vals(.List) requires {off}
+  rule [uf]: updAt(idx(I), Es, V, _, _) => vals(Es[I <- V]) requires 0 <=Int I andBool I <Int size(Es)
+  rule [ub]: updAt(idx(I), Es, V, _, _) => vals(Es[size(Es) +Int I <- V]) requires {back}
+  rule [uo]: updAt(idx(I), Es, _, _, _) => vals(.List) requires {off}"
+        )
+    };
+    let reasons = |back: &str, off: &str| {
+        let definition = definition(&rules(back, off), false);
+        let all = definition.value_claims_in_scope(CheckScope::All);
+        ["gf", "gb", "uf", "ub"]
+            .iter()
+            .zip(["go", "go", "uo", "uo"])
+            .map(|(first, second)| {
+                let reasons = pairs_between(&all, first, second)
+                    .iter()
+                    .map(|pair| pair.reason.clone())
+                    .collect::<Vec<_>>();
+                format!("{first}/{second}: {reasons:?}")
+            })
+            .collect::<Vec<_>>()
+    };
+    let back = "I <Int 0 andBool 0 <=Int size(Es) +Int I";
+    let off = "size(Es) <=Int I orBool size(Es) +Int I <Int 0";
+    let swapped = "size(Es) <=Int I orBool I +Int size(Es) <Int 0";
+    let refuted = ["gf/go: []", "gb/go: []", "uf/uo: []", "ub/uo: []"];
+    assert_eq!(reasons(back, off), refuted);
+    assert_eq!(reasons(back, swapped), refuted);
+    assert_eq!(
+        reasons("0 <=Int size(Es) +Int I", off),
+        [
+            "gf/go: []",
+            "gb/go: [ConditionOpen]",
+            "uf/uo: []",
+            "ub/uo: [ConditionOpen]"
+        ]
+    );
+}
+
+/// A form of three atoms, one with a negative coefficient, is bounded by the upper bound of
+/// that atom: `0 <=Int X andBool 0 <=Int Y andBool Z <=Int 0` beside `X +Int Y -Int Z <Int 0`
+/// holds on no instance (`X`, `Y` and `-Z` are at least 0, so is their sum), and the pair is
+/// refuted. With `0 <=Int Z` instead, `Z` has no upper bound and the pair holds at `X` and `Y`
+/// 0 and `Z` 1, where the results differ: it stays open.
+#[test]
+fn a_form_with_a_negative_coefficient_is_bounded_by_its_atoms() {
+    let declaration = "  syntax Int ::= sm(Int, Int, Int) [function, symbol(sm)]";
+    let reasons = |bound: &str| {
+        reasons_between_a_and_b(&format!(
+            "{declaration}
+  rule [a]: sm(X, Y, Z) => 1 requires 0 <=Int X andBool 0 <=Int Y andBool {bound}
+  rule [b]: sm(X, Y, Z) => 2 requires X +Int Y -Int Z <Int 0"
+        ))
+    };
+    assert_eq!(reasons("Z <=Int 0"), []);
+    assert_eq!(reasons("0 <=Int Z"), [UnjoinedReason::ConditionOpen]);
+}
+
+/// A form with a scaled atom and a constant is bounded by its atoms' bounds times their
+/// coefficients, plus the constant: beside `0 <=Int X andBool 0 <=Int Y`,
+/// `2 *Int X +Int Y +Int 1 <Int 1` holds on no instance (`2X + Y + 1` is at least 1), so the pair
+/// is refuted; `2 *Int X +Int Y +Int 1 <Int 2` holds at `X` and `Y` 0, where the results differ,
+/// so it stays open; and `2 *Int X -Int Y <Int 0` stays open, since `Y` has no upper bound, so the
+/// form has no lower one.
+#[test]
+fn a_form_with_a_scaled_atom_and_a_constant_is_bounded_by_its_atoms() {
+    let declaration = "  syntax Int ::= sc(Int, Int) [function, symbol(sc)]";
+    let reasons = |guard: &str| {
+        reasons_between_a_and_b(&format!(
+            "{declaration}
+  rule [a]: sc(X, Y) => 1 requires 0 <=Int X andBool 0 <=Int Y
+  rule [b]: sc(X, Y) => 2 requires {guard}"
+        ))
+    };
+    assert_eq!(reasons("2 *Int X +Int Y +Int 1 <Int 1"), []);
+    assert_eq!(
+        reasons("2 *Int X +Int Y +Int 1 <Int 2"),
+        [UnjoinedReason::ConditionOpen]
+    );
+    assert_eq!(
+        reasons("2 *Int X -Int Y <Int 0"),
+        [UnjoinedReason::ConditionOpen]
+    );
+}
