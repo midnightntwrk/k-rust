@@ -1,0 +1,25 @@
+[]
+module C653-SETVAR-LHS-SYMBOL-GUARD
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lble{}() : SortS{} []
+  symbol Lblc{}(SortS{}, SortS{}) : SortS{} []
+  // each constant denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lble{}())) []
+  // each application of c to elements denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(X:SortS{}, Y:SortS{}))) []
+  // no two constants denote one element
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lble{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblb{}(), Lble{}())) []
+  // no application of c denotes b's or e's element
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(X:SortS{}, Y:SortS{}), Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(X:SortS{}, Y:SortS{}), Lble{}())) []
+  // r: c(@X, @X) => b, no priority attribute: 50
+  axiom{} \rewrites{SortS{}} (Lblc{}(@X:SortS{}, @X:SortS{}), Lblb{}()) []
+  // q: c(X, Y) => e at 60
+  axiom{} \rewrites{SortS{}} (Lblc{}(X:SortS{}, Y:SortS{}), Lble{}()) [priority{}("60")]
+endmodule []

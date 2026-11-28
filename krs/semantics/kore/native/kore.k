@@ -1267,7 +1267,7 @@ module KORE-NATIVE
   rule owiseBeside()        => "kk:t424-rewrite-owise-beside-another-priority"
   // KK-SETVAR-RHS and KK-SETVAR-LHS: a rewrite axiom at the start's sort with a free set variable
   // that the set-variable reading (section 2a) does not read: in its right side, or in its left
-  // side other than as a conjunct beside a side free of set variables (prepareAt, setVarTicket).
+  // side under a construct other than symbol applications and \and (prepareAt, setVarTicket).
   rule ticketSetVarRhs()    => "KK-SETVAR-RHS"
   rule ticketSetVarLhs()    => "KK-SETVAR-LHS"
   // KK-T409-RULES: two or more rewrite axioms of t409's form at the start's sort (ruleOrders).
@@ -1574,11 +1574,24 @@ module KORE-NATIVE
   //     {n, m}), so the step is not fixed by the text; and at @X = {} R's set may be empty while
   //     L's is not, so the theory may have no model. Neither the successors nor that test are
   //     computed.
-  //   - in the left side otherwise, KK-SETVAR-LHS: under a symbol (a(@X) => b), more than once, or
-  //     under a connective. Where every occurrence is positive (under symbols and \and), L's union
-  //     over the valuations is L at @X = the whole carrier, a pattern matching any term at each
-  //     occurrence independently; the matcher has no such pattern for rules only (match is shared
-  //     with the equations, where a set variable states something else), so it is not built here.
+  //   - in the left side, where every free occurrence is reached from L's root through symbol
+  //     applications and \and alone (a(@X) => b, c(@X, @X) => b, \and(c(@X), @Y) => b; KDALSET,
+  //     rule [t411-model-condition-positive]): R is free of set variables, so its set is one set at
+  //     every valuation of them, and the axiom requires, and model-condition admits, a step from e
+  //     to R's set exactly where e is in L's set at some valuation. An application to sets denotes
+  //     the union of its applications to one element of each (pointwise extension), and \and is
+  //     intersection, which distributes over unions; so L's set at @X = V is the union, over every
+  //     choice of one element of V at each occurrence, of L with those elements in place, each
+  //     occurrence choosing apart from the others (c(@X, @X) holds c(a, b) at {a, b}; kk:t129's
+  //     reason (2) reads a set variable named twice so). At V = {} it is empty. The union over
+  //     every V is then L with each occurrence an element variable of its own, free and fresh, over
+  //     every valuation of them: the rule L' => R, which the matcher reads as any rule. The renaming
+  //     is a rule's only (setVarRules, in prepare): match is shared with the equations, where a
+  //     set variable is read otherwise. The fresh names are none of the element variable names L
+  //     or R writes, free or bound (occName, freeIndex).
+  //   - in the left side otherwise, KK-SETVAR-LHS: under \not, \implies, \or, a binder or any
+  //     other construct (\and(a, \not(@X)) => b). There L is not built of the occurrences by
+  //     applications and intersections alone, and the union over the valuations is not read here.
   syntax List ::= setVarRules(List) [function, total, symbol(setVarRules)]   // nrule items
                 | setVarRule(NRule) [function, total, symbol(setVarRule)]
   rule setVarRules(.List) => .List
@@ -1589,7 +1602,71 @@ module KORE-NATIVE
   rule [t411-model-condition]: setVarRule(nrule(N:Num, \and { S:KoreSort } ( `kore'Patterns`(P:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns)) ), R:KorePattern))
     => ListItem(nrule(N, \and { S } ( `kore'Patterns`(P, `kore'Patterns`(\top { S } ( ), .KorePatterns)) ), R))
     requires isSetVar(V) andBool notBool freeSetVar(P, .Set) andBool notBool freeSetVar(R, .Set)
+  // The default model-condition where every free occurrence in L is under symbols and \and alone
+  // and R holds none: each occurrence an element variable of its own (the comment above). The form
+  // the rule above reads is left to it (besideOnly), which reads it as \and(P, \top), the same set.
+  rule [t411-model-condition-positive]: setVarRule(nrule(N:Num, L:KorePattern, R:KorePattern))
+    => ListItem(nrule(N, renOf(occRen(elemNames(L) |Set elemNames(R), L, 0)), R))
+    requires freeSetVar(L, .Set) andBool notBool freeSetVar(R, .Set) andBool posOnly(L)
+             andBool notBool besideOnly(L, R)
   rule setVarRule(Q:NRule) => ListItem(Q) [owise]
+
+  syntax Bool ::= besideOnly(KorePattern, KorePattern) [function, total, symbol(besideOnly)]
+                | posOnly(KorePattern)                 [function, total, symbol(posOnly)]
+                | posOnlyAll(KorePatterns)             [function, total, symbol(posOnlyAll)]
+  rule besideOnly(\and { _:KoreSort } ( `kore'Patterns`(P:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns)) ), R:KorePattern)
+    => isSetVar(V) andBool notBool freeSetVar(P, .Set) andBool notBool freeSetVar(R, .Set)
+  rule besideOnly(_, _) => false [owise]
+  // Every free set variable of P is reached from P's root through applications and \and alone.
+  rule posOnly(`kore'SetVar`(_:KoreSetVarId, _:KoreSort)) => true
+  rule posOnly(`kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => posOnlyAll(Ps)
+  rule posOnly(\and { _:KoreSort } ( Ps:KorePatterns )) => posOnlyAll(Ps)
+  rule posOnly(P:KorePattern) => notBool freeSetVar(P, .Set) [owise]
+  rule posOnlyAll(.KorePatterns) => true
+  rule posOnlyAll(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => posOnly(P) andBool posOnlyAll(Ps)
+
+  // The element variable names a pattern writes, free or bound, as Strings.
+  syntax Set ::= elemNames(KorePattern) [function, total, symbol(elemNames)]
+               | elemNamesAll(List)     [function, total, symbol(elemNamesAll)]
+  rule elemNames(`kore'ElemVar`(X:KoreId, _:KoreSort)) => SetItem(idString(X))
+  rule elemNames(\exists { _:KoreSort } ( `kore'ElemVar`(X:KoreId, _:KoreSort) , P:KorePattern )) => SetItem(idString(X)) |Set elemNames(P)
+  rule elemNames(\forall { _:KoreSort } ( `kore'ElemVar`(X:KoreId, _:KoreSort) , P:KorePattern )) => SetItem(idString(X)) |Set elemNames(P)
+  rule elemNames(P:KorePattern) => elemNamesAll(subPatterns(P)) [owise]
+  rule elemNamesAll(.List) => .Set
+  rule elemNamesAll(ListItem(P:KorePattern) L) => elemNames(P) |Set elemNamesAll(L)
+  rule elemNamesAll(ListItem(_) L) => elemNamesAll(L) [owise]
+
+  // Each occurrence its own fresh element variable, of the set variable's sort: occName(I) for
+  // the least I from the counter whose name the rule does not write (U), then the counter past it.
+  // A walk under applications and \and only, where posOnly holds, so every set variable it meets
+  // is free.
+  syntax KoreId ::= koreIdOf(String) [function, total, hook(STRING.string2token), symbol(koreIdOf)]
+  syntax String ::= occName(Int) [function, total, symbol(occName)]
+  rule occName(I) => "VarSetOcc" +String Int2String(I)
+  syntax Int ::= freeIndex(Set, Int) [function, total, symbol(freeIndex)]
+  rule freeIndex(U, I) => freeIndex(U, I +Int 1) requires occName(I) in U
+  rule freeIndex(U, I) => I requires notBool occName(I) in U
+  syntax RenP  ::= renP(KorePattern, Int)   [symbol(renP)]
+  syntax RenPs ::= renPs(KorePatterns, Int) [symbol(renPs)]
+  syntax RenP  ::= occRen(Set, KorePattern, Int)                 [function, total, symbol(occRen)]
+                 | appRen(KoreSymbolId, KoreSorts, RenPs)        [function, total, symbol(appRen)]
+                 | andRen(KoreSort, RenPs)                       [function, total, symbol(andRen)]
+  syntax RenPs ::= occRenAll(Set, KorePatterns, Int)             [function, total, symbol(occRenAll)]
+                 | consRen(RenP, Set, KorePatterns)              [function, total, symbol(consRen)]
+                 | consRenTail(KorePattern, RenPs)               [function, total, symbol(consRenTail)]
+  syntax KorePattern ::= renOf(RenP) [function, total, symbol(renOf)]
+  rule occRen(U, `kore'SetVar`(_:KoreSetVarId, S:KoreSort), I)
+    => renP(`kore'ElemVar`(koreIdOf(occName(freeIndex(U, I))), S), freeIndex(U, I) +Int 1)
+  rule occRen(U, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), I) => appRen(F, Ss, occRenAll(U, Ps, I))
+  rule occRen(U, \and { S:KoreSort } ( Ps:KorePatterns ), I) => andRen(S, occRenAll(U, Ps, I))
+  rule occRen(_, P:KorePattern, I) => renP(P, I) [owise]
+  rule appRen(F:KoreSymbolId, Ss:KoreSorts, renPs(Qs:KorePatterns, J:Int)) => renP(`kore'App`(F, Ss, Qs), J)
+  rule andRen(S:KoreSort, renPs(Qs:KorePatterns, J:Int)) => renP(\and { S } ( Qs ), J)
+  rule occRenAll(_, .KorePatterns, I) => renPs(.KorePatterns, I)
+  rule occRenAll(U, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), I) => consRen(occRen(U, P, I), U, Ps)
+  rule consRen(renP(Q:KorePattern, J:Int), U, Ps:KorePatterns) => consRenTail(Q, occRenAll(U, Ps, J))
+  rule consRenTail(Q:KorePattern, renPs(Qs:KorePatterns, J:Int)) => renPs(`kore'Patterns`(Q, Qs), J)
+  rule renOf(renP(Q:KorePattern, _)) => Q
 
   // The ticket of a free set variable left in place: a right side's first, as t411's form.
   syntax Bool   ::= anySetVarRhs(List)  [function, total, symbol(anySetVarRhs)]
@@ -1728,7 +1805,10 @@ module KORE-NATIVE
   // A rule with a free set variable (kk:t411-rewrite-free-set-variable) is read first, by section
   // 2a (setVarRules, in prepare): the registry decides t411 (parameter rewrite-free-set-variable,
   // default model-condition), and where the set variable only passes beside the left side the
-  // axiom is the rule of its left side's other conjunct (rule [t411-model-condition]). A free set
+  // axiom is the rule of its left side's other conjunct (rule [t411-model-condition]); where every
+  // occurrence in the left side is under symbols and \and alone, and the right side holds none,
+  // the rule with each occurrence a fresh element variable (rule [t411-model-condition-positive],
+  // KDALSET). A free set
   // variable left in place is checked before these points and answers its construct ticket,
   // KK-SETVAR-RHS or KK-SETVAR-LHS (setVarTicket), whatever the numbers at S. Before KDROWS3's
   // rule-site ruling it answered open(kk:t411-rewrite-free-set-variable) here, and before
