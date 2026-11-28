@@ -1,0 +1,20 @@
+# The end the native kore.k must give the control c681-sortvar-rule-no-instance (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file. It is the mutant sortvar-rule-every-sort's control (MUTATIONS.toml): a
+# sort-parametric rewrite axiom with no instance at the start's sort is no competitor there (kore.k
+# section 2, rule t02-sort-no-instance).
+module = "C681-SORTVAR-RULE-NO-INSTANCE"
+argument = '''
+The text: sorts SortS{} and SortBox{X}, a constant a of SortS{} stated to denote one element, and
+one rewrite axiom with the sort variable X, axiom{X} \rewrites{SortBox{X}}(V:SortBox{X},
+V:SortBox{X}). The start is a.
+The end. A rewrite axiom with sort parameters stands for its instances, each at its own sort
+(kk:t02-step-successors [ruling]). Every instance of this one is of a sort SortBox{S}, and no such
+sort is SortS{}, so no instance is a rule of the start's sort: none competes at SortS{} or steps an
+element of it (t02 (2)). No rule applies to a, so a is final (kk:t06-final-configuration). The end
+is {a}.
+'''
+
+[[end]]
+finals = ["Lbla{}()"]

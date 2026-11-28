@@ -1,0 +1,18 @@
+[]
+module C521-MINTSLICE-T473-MINT2BYTES-HOST
+  sort SortS{} []
+  // M is MInt by its sort hook, at one parameter; B is Bytes by its sort hook; their names say nothing
+  hooked-sort SortM{W} [hook{}("MINT.MInt")]
+  hooked-sort SortB{} [hook{}("BYTES.Bytes")]
+  sort SortWord{} []
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortB{}) : SortS{} []
+  hooked-symbol Lblm2b{}(SortM{SortWord{}}) : SortB{} [function{}(), total{}(), hook{}("MINT.MInt2bytes")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K1:SortB{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X1:SortB{}))) []
+  // go steps to c(m2b(258p256))
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblm2b{}(\dv{SortM{SortWord{}}}("258p256")))) []
+endmodule []

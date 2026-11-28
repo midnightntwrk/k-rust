@@ -34,17 +34,17 @@
    "hook: open": 296,
    "declaration: open": 37
   },
-  "entries": 396,
+  "entries": 398,
   "entryClasses": {
    "case kompiled": 68,
    "text kompiled": 134,
    "text rejected": 31,
-   "text declaration": 133,
+   "text declaration": 134,
    "text kore-text": 28,
-   "text no-row": 2
+   "text no-row": 3
   },
-  "entriesTied": 322,
-  "entriesWithNoRow": 74,
+  "entriesTied": 323,
+  "entriesWithNoRow": 75,
   "rowsTied": 339,
   "rowsWithNoEntry": 104,
   "rowsWithNoEntryByGroup": {
@@ -53,7 +53,7 @@
    "hook": 53,
    "declaration": 33
   },
-  "entriesTiedOnlyByHookRows": 89,
+  "entriesTiedOnlyByHookRows": 90,
   "manualAttributesInNoText": 43,
   "notSeparated": 0,
   "universe": {
@@ -630,6 +630,10 @@
     "class": "no-row"
    },
    {
+    "id": "t711-ctor-cycle-through-inj",
+    "class": "no-row"
+   },
+   {
     "id": "t93-rhs-unbound-variable",
     "class": "rejected"
    }
@@ -1067,7 +1071,7 @@
   {"id":"h:STRING.String","group":"hook","family":"STRING","construct":"STRING.String","locator":"the universe compile","entries":[],"byTie":{},"detail":{"dispatched":false,"class":"P","declarations":[{"kind":"Sort","name":"SortString","total":false}]},"cases":0,"texts":0,"state":"open","done":{"ruled":"no entry","mutations":"unknown","kcore":"unknown","compare":"unknown"}},
   {"id":"h:STRING.base2string","group":"hook","family":"STRING","construct":"STRING.base2string","locator":"the universe compile","entries":["t466-string-int-conversions-off-syntax"],"byTie":{"hand":1},"detail":{"dispatched":true,"class":"P","declarations":[{"kind":"Symbol","name":"LblBase2String'LParUndsCommUndsRParUnds'STRING-COMMON'Unds'String'Unds'Int'Unds'Int","total":false}]},"cases":0,"texts":1,"state":"open","done":{"ruled":"tied to 1 entries (0 cases, 1 texts)","mutations":"unknown","kcore":"unknown","compare":"unknown"}},
   {"id":"h:STRING.category","group":"hook","family":"STRING","construct":"STRING.category","locator":"the universe compile","entries":["t530-string-category-directionality"],"byTie":{"hand":1},"detail":{"dispatched":false,"class":"P","declarations":[{"kind":"Symbol","name":"LblcategoryChar'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'String","total":false}]},"cases":0,"texts":1,"state":"open","done":{"ruled":"tied to 1 entries (0 cases, 1 texts)","mutations":"unknown","kcore":"unknown","compare":"unknown"}},
-  {"id":"h:STRING.chr","group":"hook","family":"STRING","construct":"STRING.chr","locator":"the universe compile","entries":["t174-chr-off-range"],"byTie":{"hand":1},"detail":{"dispatched":true,"class":"P","declarations":[{"kind":"Symbol","name":"LblchrChar'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Int","total":false}]},"cases":0,"texts":1,"state":"open","done":{"ruled":"tied to 1 entries (0 cases, 1 texts)","mutations":"unknown","kcore":"unknown","compare":"unknown"}},
+  {"id":"h:STRING.chr","group":"hook","family":"STRING","construct":"STRING.chr","locator":"the universe compile","entries":["t174-chr-off-range","t712-chrchar-surrogate"],"byTie":{"hand":2},"detail":{"dispatched":true,"class":"P","declarations":[{"kind":"Symbol","name":"LblchrChar'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Int","total":false}]},"cases":0,"texts":2,"state":"open","done":{"ruled":"tied to 2 entries (0 cases, 2 texts)","mutations":"unknown","kcore":"unknown","compare":"unknown"}},
   {"id":"h:STRING.concat","group":"hook","family":"STRING","construct":"STRING.concat","locator":"the universe compile","entries":["c49-string-bool-eq","c57-string-lt-prefix"],"byTie":{"census":2},"detail":{"dispatched":true,"class":"P","declarations":[{"kind":"Symbol","name":"Lbl'UndsPlus'String'UndsUnds'STRING-COMMON'Unds'String'Unds'String'Unds'String","total":true}]},"cases":2,"texts":0,"state":"open","done":{"ruled":"tied to 2 entries (2 cases, 0 texts)","mutations":"unknown","kcore":"unknown","compare":"unknown"}},
   {"id":"h:STRING.countAllOccurrences","group":"hook","family":"STRING","construct":"STRING.countAllOccurrences","locator":"the universe compile","entries":["c49-string-bool-eq","c57-string-lt-prefix"],"byTie":{"census":2},"detail":{"dispatched":true,"class":"P","declarations":[{"kind":"Symbol","name":"LblcountAllOccurrences'LParUndsCommUndsRParUnds'STRING-COMMON'Unds'Int'Unds'String'Unds'String","total":true}]},"cases":2,"texts":0,"state":"open","done":{"ruled":"tied to 2 entries (2 cases, 0 texts)","mutations":"unknown","kcore":"unknown","compare":"unknown"}},
   {"id":"h:STRING.directionality","group":"hook","family":"STRING","construct":"STRING.directionality","locator":"the universe compile","entries":["t530-string-category-directionality"],"byTie":{"hand":1},"detail":{"dispatched":false,"class":"P","declarations":[{"kind":"Symbol","name":"LbldirectionalityChar'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'String","total":false}]},"cases":0,"texts":1,"state":"open","done":{"ruled":"tied to 1 entries (0 cases, 1 texts)","mutations":"unknown","kcore":"unknown","compare":"unknown"}},
@@ -1582,6 +1586,8 @@
   {"id":"t691-assoc-chain","kind":"text","class":"declaration","rows":["g-pattern-left-assoc","g-pattern-right-assoc"]},
   {"id":"t692-claim-sentence","kind":"text","class":"declaration","rows":["g-sentence-claim"]},
   {"id":"t710-ctor-terms-finite","kind":"text","class":"no-row","rows":[]},
+  {"id":"t711-ctor-cycle-through-inj","kind":"text","class":"no-row","rows":[]},
+  {"id":"t712-chrchar-surrogate","kind":"text","class":"declaration","rows":["h:STRING.chr"]},
   {"id":"t90-float-literal-forms","kind":"text","class":"kompiled","sentences":99,"separated":true,"kinds":["Axiom","Sort","Symbol"],"tags":["And","App","Bottom","Ceil","DV","EVar","Equals","Exists","Implies","In","Not","Or","Rewrites","SVar","SortApp","SortVar","Top"],"attributeTags":["App","SortApp","String"],"attributeKeys":["UNIQUE'Unds'ID","constructor","function","functional","injective","org'Stop'kframework'Stop'attributes'Stop'Location","org'Stop'kframework'Stop'attributes'Stop'Source","owise","simplification","subsort","symbol'Kywd'","total"],"hooksDeclared":[],"hooksApplied":["BOOL.and","BOOL.andThen","BOOL.eq","BOOL.implies","BOOL.ne","BOOL.not","BOOL.or","BOOL.orElse","BOOL.xor","FLOAT.abs","FLOAT.atan","FLOAT.ceil","FLOAT.cos","FLOAT.exp","FLOAT.exponent","FLOAT.exponentBits","FLOAT.float2int","FLOAT.floor","FLOAT.isNaN","FLOAT.neg","FLOAT.precision","FLOAT.sign","FLOAT.sin","FLOAT.trunc","INT.abs","INT.add","INT.and","INT.eq","INT.ge","INT.gt","INT.le","INT.lt","INT.max","INT.min","INT.mul","INT.ne","INT.not","INT.or","INT.sub","INT.xor","KEQUAL.eq","KEQUAL.ite","KEQUAL.ne","MAP.concat","MAP.element","MAP.in_keys","MAP.lookup"],"rows":["g-pattern-element-variable","g-pattern-set-variable","g-pattern-application","g-pattern-top","g-pattern-bottom","g-pattern-not","g-pattern-and","g-pattern-or","g-pattern-implies","g-pattern-exists","g-pattern-ceil","g-pattern-equals","g-pattern-in","g-pattern-rewrites","g-pattern-dv","g-sort-variable","g-sort-application","g-sentence-sort","g-sentence-symbol","g-sentence-axiom","g-attributes","a:UNIQUE'Unds'ID","a:constructor","a:function","a:functional","a:injective","a:org'Stop'kframework'Stop'attributes'Stop'Location","a:org'Stop'kframework'Stop'attributes'Stop'Source","a:owise","a:simplification","a:subsort","a:symbol'Kywd'","a:total","h:BOOL.and","h:BOOL.andThen","h:BOOL.eq","h:BOOL.implies","h:BOOL.ne","h:BOOL.not","h:BOOL.or","h:BOOL.orElse","h:BOOL.xor","h:FLOAT.abs","h:FLOAT.atan","h:FLOAT.ceil","h:FLOAT.cos","h:FLOAT.exp","h:FLOAT.exponent","h:FLOAT.exponentBits","h:FLOAT.float2int","h:FLOAT.floor","h:FLOAT.isNaN","h:FLOAT.neg","h:FLOAT.precision","h:FLOAT.sign","h:FLOAT.sin","h:FLOAT.trunc","h:INT.abs","h:INT.add","h:INT.and","h:INT.eq","h:INT.ge","h:INT.gt","h:INT.le","h:INT.lt","h:INT.max","h:INT.min","h:INT.mul","h:INT.ne","h:INT.not","h:INT.or","h:INT.sub","h:INT.xor","h:KEQUAL.eq","h:KEQUAL.ite","h:KEQUAL.ne","h:MAP.concat","h:MAP.element","h:MAP.in_keys","h:MAP.lookup"]},
   {"id":"t91-set-variable-lemmas","kind":"text","class":"kompiled","sentences":35,"separated":true,"kinds":["Axiom","Symbol"],"tags":["And","App","Bottom","Ceil","DV","EVar","Equals","Exists","Implies","Or","Rewrites","SVar","SortApp","SortVar","Top"],"attributeTags":["App","String"],"attributeKeys":["UNIQUE'Unds'ID","constructor","functional","injective","org'Stop'kframework'Stop'attributes'Stop'Location","org'Stop'kframework'Stop'attributes'Stop'Source","simplification"],"hooksDeclared":[],"hooksApplied":["BOOL.and","BOOL.andThen","BOOL.eq","BOOL.implies","BOOL.ne","BOOL.not","BOOL.or","BOOL.orElse","BOOL.xor","INT.abs","INT.add","INT.and","INT.eq","INT.ge","INT.gt","INT.le","INT.lt","INT.max","INT.min","INT.mul","INT.ne","INT.not","INT.or","INT.sub","INT.tmod","INT.xor","KEQUAL.eq","KEQUAL.ite","KEQUAL.ne","MAP.concat","MAP.element","MAP.in_keys"],"rows":["g-pattern-element-variable","g-pattern-set-variable","g-pattern-application","g-pattern-top","g-pattern-bottom","g-pattern-and","g-pattern-or","g-pattern-implies","g-pattern-exists","g-pattern-ceil","g-pattern-equals","g-pattern-rewrites","g-pattern-dv","g-sort-variable","g-sort-application","g-sentence-symbol","g-sentence-axiom","g-attributes","a:UNIQUE'Unds'ID","a:constructor","a:functional","a:injective","a:org'Stop'kframework'Stop'attributes'Stop'Location","a:org'Stop'kframework'Stop'attributes'Stop'Source","a:simplification","h:BOOL.and","h:BOOL.andThen","h:BOOL.eq","h:BOOL.implies","h:BOOL.ne","h:BOOL.not","h:BOOL.or","h:BOOL.orElse","h:BOOL.xor","h:INT.abs","h:INT.add","h:INT.and","h:INT.eq","h:INT.ge","h:INT.gt","h:INT.le","h:INT.lt","h:INT.max","h:INT.min","h:INT.mul","h:INT.ne","h:INT.not","h:INT.or","h:INT.sub","h:INT.tmod","h:INT.xor","h:KEQUAL.eq","h:KEQUAL.ite","h:KEQUAL.ne","h:MAP.concat","h:MAP.element","h:MAP.in_keys"]},
   {"id":"t92-rule-ensures-axiom","kind":"text","class":"kompiled","sentences":48,"separated":true,"kinds":["Axiom","Sort","Symbol"],"tags":["And","App","Bottom","Ceil","DV","EVar","Equals","Exists","Implies","In","Not","Or","Rewrites","SVar","SortApp","SortVar","Top"],"attributeTags":["App","SortApp","String"],"attributeKeys":["UNIQUE'Unds'ID","constructor","function","functional","injective","org'Stop'kframework'Stop'attributes'Stop'Location","org'Stop'kframework'Stop'attributes'Stop'Source","owise","simplification","subsort","total"],"hooksDeclared":[],"hooksApplied":["BOOL.and","BOOL.andThen","BOOL.eq","BOOL.implies","BOOL.ne","BOOL.not","BOOL.or","BOOL.orElse","BOOL.xor","INT.abs","INT.add","INT.and","INT.eq","INT.ge","INT.gt","INT.le","INT.lt","INT.max","INT.min","INT.mul","INT.ne","INT.not","INT.or","INT.sub","INT.xor","KEQUAL.eq","KEQUAL.ite","KEQUAL.ne","MAP.concat","MAP.element","MAP.in_keys"],"rows":["g-pattern-element-variable","g-pattern-set-variable","g-pattern-application","g-pattern-top","g-pattern-bottom","g-pattern-not","g-pattern-and","g-pattern-or","g-pattern-implies","g-pattern-exists","g-pattern-ceil","g-pattern-equals","g-pattern-in","g-pattern-rewrites","g-pattern-dv","g-sort-variable","g-sort-application","g-sentence-sort","g-sentence-symbol","g-sentence-axiom","g-attributes","a:UNIQUE'Unds'ID","a:constructor","a:function","a:functional","a:injective","a:org'Stop'kframework'Stop'attributes'Stop'Location","a:org'Stop'kframework'Stop'attributes'Stop'Source","a:owise","a:simplification","a:subsort","a:total","h:BOOL.and","h:BOOL.andThen","h:BOOL.eq","h:BOOL.implies","h:BOOL.ne","h:BOOL.not","h:BOOL.or","h:BOOL.orElse","h:BOOL.xor","h:INT.abs","h:INT.add","h:INT.and","h:INT.eq","h:INT.ge","h:INT.gt","h:INT.le","h:INT.lt","h:INT.max","h:INT.min","h:INT.mul","h:INT.ne","h:INT.not","h:INT.or","h:INT.sub","h:INT.xor","h:KEQUAL.eq","h:KEQUAL.ite","h:KEQUAL.ne","h:MAP.concat","h:MAP.element","h:MAP.in_keys"]},

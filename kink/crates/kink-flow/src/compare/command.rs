@@ -177,7 +177,7 @@ fn lock_refused(manifest: &FlowManifest, path: &Path, detail: &str) -> Value {
 /// Whose programs a run of compare asks about, which decides what it reads and writes beside the
 /// result cache.
 #[derive(Clone, Copy)]
-enum Subjects<'a> {
+pub(super) enum Subjects<'a> {
     /// The flow's corpus: the committed answer records are read and written as the mode says
     /// ([`crate::answer_records`]), and each view waiver is read against its verdict
     /// ([`claims`]).
@@ -190,7 +190,7 @@ enum Subjects<'a> {
 }
 
 /// [`command`] without its lock.
-fn compared(
+pub(super) fn compared(
     manifest: &FlowManifest,
     options: &CompareOptions,
     vocabulary: Option<&dyn Vocabulary>,
@@ -279,13 +279,13 @@ pub(super) fn cached_values(
 /// otherwise the declaration with only those views, its trace views' channels and shapes (from
 /// `shapes`, `None` where none of its trace views holds the program), and per declared view its
 /// `outside-domain` row where its domain does not hold the program.
-type Applying = (
+pub(super) type Applying = (
     Option<ImplementationSection>,
     Option<Option<(Vec<String>, Vec<Value>)>>,
     Option<Vec<Option<Value>>>,
 );
 
-fn applying_views(
+pub(super) fn applying_views(
     implementation: &ImplementationSection,
     domains: &[Option<ProjectionSection>],
     shapes: &Option<(Vec<String>, Vec<Value>)>,
@@ -590,6 +590,23 @@ fn compared_selected(
     }
     let mut inputs = inputs.session(&spec);
     let cache = cache_directory(manifest, options.cache.as_deref());
+    // `--fill`: the requests are made and their answers kept, with no baseline of the
+    // definition run and nothing judged (`super::fill`).
+    if options.fill {
+        let filling = super::fill::Filling {
+            manifest,
+            options,
+            vocabulary,
+            front_end_given,
+            selected: &selected,
+            declared: &declared,
+            domains: &domains,
+            root: &root,
+            cases: &cases,
+            cache: &cache,
+        };
+        return super::fill::filled(&filling, records);
+    }
     let runner = match BaselineRunner::new(&spec, manifest) {
         Ok(runner) => runner,
         Err(error) => {
@@ -597,7 +614,24 @@ fn compared_selected(
             return head(&record, None);
         }
     };
-    let update = update_results(&spec, manifest, &mut inputs, &runner, &cache, false, None);
+    // The definition's baselines, with `--jobs` above one made on worker threads under the
+    // declared peak of one baseline run (`[budget] memory_mb`), as `run --jobs` makes them
+    // ([`crate::results::update_results_with`]): every row and record is the serial update's.
+    let baseline_jobs = crate::jobs::Jobs::of(
+        options.jobs,
+        options.memory_reserve_kib,
+        manifest.budget.memory_mb,
+    );
+    let update = crate::results::update_results_with(
+        &spec,
+        manifest,
+        &mut inputs,
+        &runner,
+        &cache,
+        false,
+        None,
+        baseline_jobs.as_ref(),
+    );
     let not_compared = spec.result.not_compared.clone();
     // `--explain`: the mutants whose recorded ends explain each difference (`explain`).
     let mut explainer = if options.explain {
@@ -963,56 +997,16 @@ fn compared_selected(
                     end_view: end_views,
                 };
                 let answer = stdout.and_then(|stdout| {
-                    // An `unavailable` answer is a failure here, before the cache is written: it is a
-                    // fact of this host, which a host where the implementation is set up must not read.
-                    let read = read_answer(&stdout, asks);
-                    // An `exhausted` answer is the build's answer to the request, its budget being
-                    // the implementation's own: it is cached as every answer is, and gives no verdict.
-                    if read
-                        .as_ref()
-                        .map_or_else(|failure| failure.kind == EXHAUSTED, |_| true)
-                    {
+                    let (keeps, answer) =
+                        read_whole_answer(&stdout, asks, vocabulary, front, asked, &incomplete);
+                    if keeps {
                         if fresh && let Some(key) = &key {
                             // A cache that cannot be written costs the next run a start, nothing else.
                             key.write(&answers, &stdout);
                         }
-                        readable = Some(stdout.clone());
+                        readable = Some(stdout);
                     }
-                    let stated = read?;
-                    if let Some(cells) = &stated.cells {
-                        vocabulary.read_answer(front, cells).map_err(|detail| {
-                            Failure::new("malformed", format!("`cells`: {detail}"))
-                        })?;
-                    }
-                    if let (Some(asked), Some(observations)) = (asked, &stated.observations) {
-                        stated_channels(observations, asked).map_err(|detail| {
-                            Failure::new("malformed", format!("`observations`: {detail}"))
-                        })?;
-                    }
-                    // A rejection's `refused` names a refusal of the definition, read in its
-                    // vocabulary: its canonical document, which a lock row holds.
-                    let refused = match &stated.end {
-                        StatedEnd::Rejected {
-                            refused: Some(refused),
-                            ..
-                        } => Some(vocabulary.read_refusal_of(front, refused).map_err(
-                            |detail| Failure::new("malformed", format!("`refused`: {detail}")),
-                        )?),
-                        _ => None,
-                    };
-                    // A rejection at an incomplete end names its ticket (`silence`).
-                    if let (
-                        StatedEnd::Rejected {
-                            refused: Some(written),
-                            ..
-                        },
-                        Some(canonical),
-                    ) = (&stated.end, &refused)
-                        && let Some(detail) = silence::unticketed(written, canonical, &incomplete)
-                    {
-                        return Err(Failure::new("malformed", detail));
-                    }
-                    Ok((stated, refused))
+                    answer
                 });
                 match answer {
                     // Asked only for a check: its answer is the check's, its failure the row's,
@@ -1447,6 +1441,67 @@ fn compared_selected(
         document["cache_error"] = json!(true);
     }
     document
+}
+
+/// The reading of `stdout`, an implementation's answer to a request that asked `asks` (and the
+/// channels `asked`, where it asked for a trace), by the protocol and then by the front end's
+/// `vocabulary` as `front` declares the implementation: the answer and its rejection's canonical
+/// `refused`, or the failure. The flag says whether the cache and a record keep the answer: one
+/// the protocol reads, or an `exhausted` one (the build's answer to the request within its own
+/// budget, which gives no verdict). An `unavailable` answer is a failure the protocol reads first,
+/// so it is never kept: it is a fact of this host, which a host where the implementation is set
+/// up must not read. `compare` and `compare --fill` read every answer by this one reading, so a
+/// record either writes is the one the other writes.
+pub(super) fn read_whole_answer(
+    stdout: &[u8],
+    asks: Asked,
+    vocabulary: &dyn Vocabulary,
+    front: &ImplementationSection,
+    asked: Option<&Vec<AskedChannel>>,
+    incomplete: &[&str],
+) -> (bool, Result<(Stated, Option<Value>), Failure>) {
+    let read = read_answer(stdout, asks);
+    let keeps = read
+        .as_ref()
+        .map_or_else(|failure| failure.kind == EXHAUSTED, |_| true);
+    let answer = read.and_then(|stated| {
+        if let Some(cells) = &stated.cells {
+            vocabulary
+                .read_answer(front, cells)
+                .map_err(|detail| Failure::new("malformed", format!("`cells`: {detail}")))?;
+        }
+        if let (Some(asked), Some(observations)) = (asked, &stated.observations) {
+            stated_channels(observations, asked)
+                .map_err(|detail| Failure::new("malformed", format!("`observations`: {detail}")))?;
+        }
+        // A rejection's `refused` names a refusal of the definition, read in its vocabulary: its
+        // canonical document, which a lock row holds.
+        let refused = match &stated.end {
+            StatedEnd::Rejected {
+                refused: Some(refused),
+                ..
+            } => Some(
+                vocabulary
+                    .read_refusal_of(front, refused)
+                    .map_err(|detail| Failure::new("malformed", format!("`refused`: {detail}")))?,
+            ),
+            _ => None,
+        };
+        // A rejection at an incomplete end names its ticket (`silence`).
+        if let (
+            StatedEnd::Rejected {
+                refused: Some(written),
+                ..
+            },
+            Some(canonical),
+        ) = (&stated.end, &refused)
+            && let Some(detail) = silence::unticketed(written, canonical, incomplete)
+        {
+            return Err(Failure::new("malformed", detail));
+        }
+        Ok((stated, refused))
+    });
+    (keeps, answer)
 }
 
 /// A compare document's `summary` over `rows`, the rows of the implementations `declared`
