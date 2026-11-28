@@ -215,16 +215,16 @@ reason = '''absFloat is function and total (domains.md:1608), so it has a value 
 [[default]]
 parameter = "float-abs-infinity"
 point = "abs-infinity"
-reading = "rest"
+reading = "abs-infinity"
 decided_by = "KCore"
-reason = '''Which value Infinity and -Infinity name is open (kk:t144-float-comparisons, ends or rest), and under neither does a sentence state the absolute value of an infinity (kk:t143-float-special-operands). Infinity is no datum common to the readings: under kk:t144-float-comparisons's rest a token may name a value whose absolute value is another datum, and reading the infinities as extended reals is the reading kk:t143-float-special-operands withdrew. Under rest a consumer computes nothing; the run records rest. A default names a hypothesis; it discharges nothing.'''
+reason = '''Row float-abs-infinity, decided on a measurement (HOOKPROBE, q-hookprobe 63e52f7ad; crates/k-rust/tests/fixtures/reference/hooks/evidence-probes.*): the LLVM backend of K 7.1.337 gives absFloat(Infinity) and absFloat(-Infinity) as Infinity [measured]. The Haskell backend has no FLOAT evaluator, and krust is no evidence here (a8's evidence ruling, 2026-11-28). The text states no value at an infinity (the reason, (b)), so the choice is the text's to leave and the measured sense is taken: abs-infinity, the first form's candidate, is the one reading with evidence and has a model. rest is the mutant. A default names a hypothesis; it discharges nothing.'''
 
 [[default]]
 parameter = "float-abs-nan"
 point = "abs-nan"
-reading = "rest"
+reading = "abs-nan"
 decided_by = "KCore"
-reason = '''At a NaN no sentence states a value (kk:t143-float-special-operands, "what a NaN gives"), and the text keeps a NaN's identity open (kk:t90-float-literal-forms, kk:t405-hook-attribute, row float-nan-literal-identity), so no datum is common to the readings. Under rest a consumer computes nothing; the run records rest. A default names a hypothesis; it discharges nothing.'''
+reason = '''Row float-abs-nan, decided on a measurement (HOOKPROBE, q-hookprobe 63e52f7ad; crates/k-rust/tests/fixtures/reference/hooks/evidence-probes.*): the LLVM backend of K 7.1.337 gives absFloat(NaN) as a NaN, isNaN true [measured]. The Haskell backend has no FLOAT evaluator, and krust is no evidence here (a8's evidence ruling, 2026-11-28). At a NaN no sentence states a value (the reason, (c)), so the measured sense is taken: abs-nan, a NaN of the operand's format, is the one reading with evidence and has a model. Which NaN datum it is stays open with a NaN's identity (row float-nan-literal-identity). rest is the mutant. A default names a hypothesis; it discharges nothing.'''
 
 [[default]]
 parameter = "float-neg-zero"
@@ -236,37 +236,39 @@ reason = '''--Float is function and total (domains.md:1562). --Float 0.0 at bina
 [[default]]
 parameter = "float-neg-infinity"
 point = "neg-infinity"
-reading = "rest"
+reading = "neg-infinity"
 decided_by = "KCore"
-reason = '''Which value Infinity and -Infinity name is open (kk:t144-float-comparisons) and no sentence states the negation of an infinity (kk:t143-float-special-operands): an order states no arithmetic of its ends, and reading --Float Infinity as -Infinity reads the infinities as extended reals, which kk:t143-float-special-operands withdrew. No datum is common to the readings. Under rest a consumer computes nothing; the run records rest. A default names a hypothesis; it discharges nothing.'''
+reason = '''Row float-neg-infinity, decided on a measurement (HOOKPROBE, q-hookprobe 63e52f7ad; crates/k-rust/tests/fixtures/reference/hooks/evidence-probes.*): the LLVM backend of K 7.1.337 gives --Float Infinity as -Infinity and --Float -Infinity as Infinity [measured]. The Haskell backend has no FLOAT evaluator, and krust is no evidence here (a8's evidence ruling, 2026-11-28). No sentence states the negation of an infinity (the reason, (b) of --Float), so the measured sense is taken: neg-infinity, the first form's candidate, is the one reading with evidence and has a model. rest is the mutant. A default names a hypothesis; it discharges nothing.'''
 
 [[default]]
 parameter = "float-neg-nan"
 point = "neg-nan"
-reading = "rest"
+reading = "neg-nan"
 decided_by = "KCore"
-reason = '''At a NaN no sentence states a value (kk:t143-float-special-operands) and a NaN's identity is open (row float-nan-literal-identity), so no datum is common to the readings. Under rest a consumer computes nothing; the run records rest. A default names a hypothesis; it discharges nothing.'''
+reason = '''Row float-neg-nan, decided on a measurement (HOOKPROBE, q-hookprobe 63e52f7ad; crates/k-rust/tests/fixtures/reference/hooks/evidence-probes.*): the LLVM backend of K 7.1.337 gives --Float NaN as a NaN, isNaN true [measured]. The Haskell backend has no FLOAT evaluator, and krust is no evidence here (a8's evidence ruling, 2026-11-28). At a NaN no sentence states a value (the reason, (c) of --Float), so the measured sense is taken: neg-nan, a NaN of the operand's format, is the one reading with evidence and has a model. Which NaN datum it is stays open with a NaN's identity (row float-nan-literal-identity). rest is the mutant. A default names a hypothesis; it discharges nothing.'''
 
 [[default]]
 parameter = "float-zero-result-sign"
 point = "zero-result-sign"
-reading = "rest"
+policy = "per-case"
+picks = ["signed-limits", "nan-and-negative-zero"]
 decided_by = "KCore"
-reason = '''At equal finite operands the difference has value zero (domains.md 1559), and the two zeros have that same value (1638). The example in 1553 gives the sign at two positive binary64 zeros only (1485–1486). At every other such difference the candidate readings select opposite signs. Neither sign is common to them. A default names a hypothesis; it discharges nothing.'''
+reason = '''Row float-zero-result-sign, decided per case on a measurement (HOOKPROBE, q-hookprobe 01bdbe053; crates/k-rust/tests/fixtures/reference/hooks/evidence-zero-sign.*): the LLVM backend of K 7.1.337 [measured]; the Haskell backend has no FLOAT evaluator, and krust is no evidence here (a8's evidence ruling, 2026-11-28). The point is the sign of every exact zero result of +Float and -Float, and at each case one reading survives. The policy picks signed-limits, the positive zero, at an exact cancellation of equal nonzero operands and at a sum of zeros of opposite sign: 1.0 -Float 1.0, (-1.0) -Float (-1.0), 1.0 +Float (-1.0), (-1.0) +Float 1.0, 0.0 -Float 0.0, -0.0 -Float -0.0, 0.0 +Float (-0.0), (-0.0) +Float 0.0 and 0.0 -Float (-0.0) are all +0.0. It picks nan-and-negative-zero, the negative zero, where both addends are negative zeros: (-0.0) +Float (-0.0) and (-0.0) -Float 0.0 are -0.0, at binary64 and binary32, which signed-limits does not give there. The text states the sign at binary64's 0.0 -Float 0.0 only (1553), where the pick agrees. A default names a hypothesis; it discharges nothing.'''
 
 [[default]]
 parameter = "float-zero-divisor"
 point = "zero-divisor"
-reading = "rest"
+policy = "per-case"
+picks = ["signed-limits", "nan-and-negative-zero"]
 decided_by = "KCore"
-reason = '''The quotient sentence (domains.md 1556–1558) supplies no quotient at a zero divisor. Unlike integer division (1233–1234), /Float writes no #False there. Its declaration (1566) is partial. The candidate infinity and NaN differ; an interpretation may also leave the application undefined. No one of those answers follows. A default names a hypothesis; it discharges nothing.'''
+reason = '''Row float-zero-divisor, decided per case on a measurement (HOOKPROBE, q-hookprobe 63e52f7ad; crates/k-rust/tests/fixtures/reference/hooks/evidence-probes.*): the LLVM backend of K 7.1.337 [measured]; the Haskell backend has no FLOAT evaluator, and krust is no evidence here (a8's evidence ruling, 2026-11-28). The quotient sentence (domains.md 1556-1558) supplies no quotient at a zero divisor and /Float writes no #False there, and at each case one reading survives. The policy picks signed-limits at a nonzero dividend x: x /Float 0.0 and x /Float -0.0 are the infinity of the quotient's sign (1/+0 = Infinity, -1/+0 = -Infinity, 1/-0 = -Infinity, -1/-0 = Infinity). It picks nan-and-negative-zero at a zero or NaN dividend (0/+0, 0/-0, NaN/+0, NaN/-0), where the result is NaN, a value signed-limits does not name, the quotient having no sign. A default names a hypothesis; it discharges nothing.'''
 
 [[default]]
 parameter = "float-floor-infinity"
 point = "floor-infinity"
-reading = "rest"
+reading = "signed-limits"
 decided_by = "KCore"
-reason = '''The next lowest integer (domains.md 1583–1584) supplies no datum at an infinity. Totality (1610) requires a value, but selects neither the operand nor NaN, the two candidate answers. The existence requirement holds independently of the choice. A default names a hypothesis; it discharges nothing.'''
+reason = '''Row float-floor-infinity, decided on a measurement (HOOKPROBE, q-hookprobe 63e52f7ad; crates/k-rust/tests/fixtures/reference/hooks/evidence-probes.*): the LLVM backend of K 7.1.337 gives floorFloat(Infinity) as Infinity and floorFloat(-Infinity) as -Infinity [measured]. The Haskell backend has no FLOAT evaluator, and krust is no evidence here (a8's evidence ruling, 2026-11-28). The next lowest integer (domains.md 1583-1584) supplies no datum at an infinity and totality (1610) requires a value without selecting one, so the measured sense is taken: signed-limits, the operand itself, is the one reading with evidence at this point and has a model. nan-and-negative-zero (NaN) is a probe mutant, and rest the departing reading. A default names a hypothesis; it discharges nothing.'''
 
 [[default]]
 parameter = "float-to-int-non-finite"

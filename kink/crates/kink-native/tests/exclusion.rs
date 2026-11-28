@@ -569,7 +569,10 @@ fn implementation_chosen_hooks_are_k_rusts() {
     // The decided t143 rows: the hooks floatrows added left the classifier's set again.
     // (`FLOAT.div` and `FLOAT.sub`, whose rows floatrows widened, stay `BinaryOperation::of`'s.)
     for hook in K_RUST_FLOATROWS_HOOKS {
-        assert!(!hooks.contains(hook), "{hook}: a registry reading, no class");
+        assert!(
+            !hooks.contains(hook),
+            "{hook}: a registry reading, no class"
+        );
     }
     let k_rust = K_RUST_IMPLEMENTATION_CHOSEN_HOOKS
         .iter()

@@ -1,0 +1,35 @@
+  axiom{} \rewrites{SortGeneratedTopCell{}} (
+      \and{SortGeneratedTopCell{}} (
+        Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortPgm{}, SortKItem{}}(Lblprobe'LParUndsRParUnds'EVIDENCE-NAN14-CASES-SYNTAX'Unds'Pgm'Unds'Int{}(\dv{SortInt{}}("1"))),dotk{}())),Var'Unds'DotVar0:SortGeneratedCounterCell{}),
+        \top{SortGeneratedTopCell{}}()),
+      \and{SortGeneratedTopCell{}} (
+      Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortBool{}, SortKItem{}}(Lbl'UndsEqlsEqls'K'Unds'{}(kseq{}(inj{SortFloat{}, SortKItem{}}(\dv{SortFloat{}}("NaN")),dotk{}()),kseq{}(inj{SortFloat{}, SortKItem{}}(\dv{SortFloat{}}("NaN")),dotk{}()))),dotk{}())),Var'Unds'DotVar0:SortGeneratedCounterCell{}), \top{SortGeneratedTopCell{}}()))
+  [UNIQUE'Unds'ID{}("747e1854408f7f774f2963921758dff851a031da0c2bd91ebc90ab1f0caa2645"), label{}("eq-default"), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(19,8,19,40)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(/artifacts/worktrees/k-rust-q-probe14/crates/k-rust/tests/fixtures/reference/hooks/evidence-nan14-cases.k)")]
+  axiom{} \rewrites{SortGeneratedTopCell{}} (
+      \and{SortGeneratedTopCell{}} (
+        Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortPgm{}, SortKItem{}}(Lblprobe'LParUndsRParUnds'EVIDENCE-NAN14-CASES-SYNTAX'Unds'Pgm'Unds'Int{}(\dv{SortInt{}}("4"))),dotk{}())),Var'Unds'DotVar0:SortGeneratedCounterCell{}),
+        \top{SortGeneratedTopCell{}}()),
+      \and{SortGeneratedTopCell{}} (
+      Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortBool{}, SortKItem{}}(Lbl'UndsEqlsEqls'K'Unds'{}(kseq{}(inj{SortFloat{}, SortKItem{}}(\dv{SortFloat{}}("NaNf")),dotk{}()),kseq{}(inj{SortFloat{}, SortKItem{}}(\dv{SortFloat{}}("NaNf")),dotk{}()))),dotk{}())),Var'Unds'DotVar0:SortGeneratedCounterCell{}), \top{SortGeneratedTopCell{}}()))
+  [UNIQUE'Unds'ID{}("25b07887d2e0bf8e58d774edb4932cb237f184ddf281620d4aeabe421d99a7ed"), label{}("eq-single"), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(22,8,22,42)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(/artifacts/worktrees/k-rust-q-probe14/crates/k-rust/tests/fixtures/reference/hooks/evidence-nan14-cases.k)")]
+  axiom{} \rewrites{SortGeneratedTopCell{}} (
+      \and{SortGeneratedTopCell{}} (
+        Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortPgm{}, SortKItem{}}(Lblprobe'LParUndsRParUnds'EVIDENCE-NAN14-CASES-SYNTAX'Unds'Pgm'Unds'Int{}(\dv{SortInt{}}("7"))),dotk{}())),Var'Unds'DotVar0:SortGeneratedCounterCell{}),
+        \top{SortGeneratedTopCell{}}()),
+      \and{SortGeneratedTopCell{}} (
+      Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortBool{}, SortKItem{}}(Lbl'UndsEqlsEqls'K'Unds'{}(kseq{}(inj{SortFloat{}, SortKItem{}}(\dv{SortFloat{}}("NaNd")),dotk{}()),kseq{}(inj{SortFloat{}, SortKItem{}}(\dv{SortFloat{}}("NaNd")),dotk{}()))),dotk{}())),Var'Unds'DotVar0:SortGeneratedCounterCell{}), \top{SortGeneratedTopCell{}}()))
+  [UNIQUE'Unds'ID{}("569aa2f3288222b04f0b5071e0f3c635b40e439002940e27883082cacf2ffa57"), label{}("eq-double"), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(25,8,25,42)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(/artifacts/worktrees/k-rust-q-probe14/crates/k-rust/tests/fixtures/reference/hooks/evidence-nan14-cases.k)")]
+  axiom{} \rewrites{SortGeneratedTopCell{}} (
+      \and{SortGeneratedTopCell{}} (
+        Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortPgm{}, SortKItem{}}(Lblprobe'LParUndsRParUnds'EVIDENCE-NAN14-CASES-SYNTAX'Unds'Pgm'Unds'Int{}(\dv{SortInt{}}("10"))),dotk{}())),Var'Unds'DotVar0:SortGeneratedCounterCell{}),
+        \top{SortGeneratedTopCell{}}()),
+      \and{SortGeneratedTopCell{}} (
+      Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortBool{}, SortKItem{}}(Lbl'UndsEqlsEqls'K'Unds'{}(kseq{}(inj{SortFloat{}, SortKItem{}}(\dv{SortFloat{}}("NaNf")),dotk{}()),kseq{}(inj{SortFloat{}, SortKItem{}}(\dv{SortFloat{}}("NaNd")),dotk{}()))),dotk{}())),Var'Unds'DotVar0:SortGeneratedCounterCell{}), \top{SortGeneratedTopCell{}}()))
+  [UNIQUE'Unds'ID{}("ef79d0f736f84fb6730439ae323d6c36c359eb958acd887517382c5ffb0582f0"), label{}("eq-cross"), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(28,8,28,43)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(/artifacts/worktrees/k-rust-q-probe14/crates/k-rust/tests/fixtures/reference/hooks/evidence-nan14-cases.k)")]
+  axiom{} \rewrites{SortGeneratedTopCell{}} (
+      \and{SortGeneratedTopCell{}} (
+        Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortPgm{}, SortKItem{}}(Lblprobe'LParUndsRParUnds'EVIDENCE-NAN14-CASES-SYNTAX'Unds'Pgm'Unds'Int{}(\dv{SortInt{}}("15"))),dotk{}())),Var'Unds'DotVar0:SortGeneratedCounterCell{}),
+        \top{SortGeneratedTopCell{}}()),
+      \and{SortGeneratedTopCell{}} (
+      Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortBool{}, SortKItem{}}(LblsignFloat'LParUndsRParUnds'FLOAT'Unds'Bool'Unds'Float{}(Lbl--Float'UndsUnds'FLOAT'Unds'Float'Unds'Float{}(Lbl'UndsSlsh'Float'UndsUnds'FLOAT'Unds'Float'Unds'Float'Unds'Float{}(Lbloperand'LParUndsRParUnds'EVIDENCE-NAN14-CASES'Unds'Float'Unds'Float{}(\dv{SortFloat{}}("0.0")),\dv{SortFloat{}}("0.0"))))),dotk{}())),Var'Unds'DotVar0:SortGeneratedCounterCell{}), \top{SortGeneratedTopCell{}}()))
+  [UNIQUE'Unds'ID{}("a47d7602be24b8901884a7cbd4229ee88c08f026d6391b81d2c028c31f99aef4"), label{}("sign-neg-quotient"), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(34,8,34,74)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(/artifacts/worktrees/k-rust-q-probe14/crates/k-rust/tests/fixtures/reference/hooks/evidence-nan14-cases.k)")]
