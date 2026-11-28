@@ -464,24 +464,38 @@
       "if-then": []
     },
     "krs-grammar-overload": {
-      "lval-access": [],
-      "value-access": []
+      "lval-access": [
+        "overload-uncovered-arguments = overload-equal"
+      ],
+      "value-access": [
+        "overload-uncovered-arguments = overload-equal"
+      ]
     },
     "krs-grammar-overload-ambiguous": {
       "value-access": []
     },
     "krs-grammar-visibility": {
       "inc": [],
-      "goto": []
+      "goto": [
+        "hookless-token-literal = distinct-elements"
+      ]
     },
     "krs-grammar-memo": {
       "compute": []
     },
     "krs-grammar-tokens": {
-      "call-main": [],
-      "call-foo": [],
-      "call-bar": [],
-      "call-dollar": [],
+      "call-main": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "call-foo": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "call-bar": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "call-dollar": [
+        "hookless-token-literal = distinct-elements"
+      ],
       "say-hi": []
     },
     "krs-grammar-token-id": {
@@ -489,8 +503,12 @@
       "jump-id": []
     },
     "krs-grammar-layout": {
-      "comment": [],
-      "multiline": []
+      "comment": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "multiline": [
+        "hookless-token-literal = distinct-elements"
+      ]
     },
     "krs-grammar-lists": {
       "sum-three": [],
@@ -498,15 +516,26 @@
       "count-three": []
     },
     "krs-grammar-strict-lists": {
-      "left-to-right": [],
-      "mixed": [],
-      "values": [],
+      "left-to-right": [
+        "overload-uncovered-arguments = overload-equal"
+      ],
+      "mixed": [
+        "overload-uncovered-arguments = overload-equal"
+      ],
+      "values": [
+        "overload-uncovered-arguments = overload-equal"
+      ],
       "empty": [],
-      "nested": []
+      "nested": [
+        "hookless-token-literal = distinct-elements",
+        "overload-uncovered-arguments = overload-equal"
+      ]
     },
     "krs-grammar-token-k-regex": {
       "foo": [],
-      "bar": []
+      "bar": [
+        "hookless-token-literal = distinct-elements"
+      ]
     }
   },
   "capability_refusals": {
