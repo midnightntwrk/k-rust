@@ -29,7 +29,7 @@
 #   What this control tells. Before KDUNNAMED kore.k answered KK-WAVE0-S2-HOOK-ARG here (a FLOAT hook
 #   over a value that is no \dv). The probe alternative sign-flips (--Float of a NaN sets its sign;
 #   mutation t143-nan-sign-after-negation-sign-flips-taken) answers {c(true)}, as K 7.1.337's LLVM backend
-#   measured (PROBE14 case 012, T); the ticket kept (mutation hook-arg-unnamed-ticket-kept) answers
+#   measured (PROBE14 case 012, T); the ticket kept (mutation t296-hook-arg-unnamed-unread) answers
 #   KK-WAVE0-S2-HOOK-ARG.
 
 [inputs]
