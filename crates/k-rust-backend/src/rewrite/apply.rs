@@ -2447,7 +2447,13 @@ fn instantiate(
                         &substitution,
                         &existential_substitution,
                         &condition_knowledge,
-                        (&match_conditions, residual_match),
+                        // A match that took one instance at a non-free head
+                        // (`RuleContext::instance`) states less than that the subject meets
+                        // the left side, so it records nothing.
+                        (
+                            &match_conditions,
+                            residual_match && !context.instance_taken(),
+                        ),
                         &unclear_requires,
                         &applicability,
                         context.simplification_options,

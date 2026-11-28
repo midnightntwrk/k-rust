@@ -185,6 +185,34 @@ module M
 endmodule []
 "#;
 
+/// W3 where the guard is an application: a hooked comparison of a symbolic integer.
+const COMPARED: &str = r#"
+[]
+module M
+  hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  sort SortS{} []
+  hooked-symbol Lblltint{}(SortInt{}, SortInt{}) : SortBool{} [function{}(), functional{}(), total{}(), hook{}("INT.lt")]
+  symbol Lblf{}(SortInt{}) : SortS{} [constructor{}()]
+  symbol Lblb{}() : SortS{} [constructor{}()]
+  axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lblf{}(N:SortInt{}), \equals{SortBool{}, SortS{}}(Lblltint{}(N:SortInt{}, \dv{SortInt{}}("5")), \dv{SortBool{}}("true"))), Lblb{}()) []
+endmodule []
+"#;
+
+#[test]
+fn an_undecided_application_guard_is_the_axioms_own_predicate() {
+    let (krust, written) = ends(
+        COMPARED,
+        "M",
+        r"Lblf{}(X:SortInt{})",
+        &[
+            r#"\and{SortS{}}(Lblf{}(X:SortInt{}), \not{SortS{}}(\equals{SortBool{}, SortS{}}(Lblltint{}(X:SortInt{}, \dv{SortInt{}}("5")), \dv{SortBool{}}("true"))))"#,
+            r#"\and{SortS{}}(Lblb{}(), \equals{SortBool{}, SortS{}}(Lblltint{}(X:SortInt{}, \dv{SortInt{}}("5")), \dv{SortBool{}}("true")))"#,
+        ],
+    );
+    assert_eq!(krust, written);
+}
+
 #[test]
 fn an_undecided_guard_is_the_axioms_own_predicate() {
     let (krust, written) = ends(
