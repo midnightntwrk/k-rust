@@ -662,10 +662,19 @@ fn a_duplicate_ground_cell_is_needed_or_a_gap_under_explore() {
         (None, vec![])
     );
     let functional = crate::support::FUNCTIONAL_AXIOM;
+    // The repeated cell is at most one element only under kk:t400-ctor-functional's `one-value`
+    // (the fixture writes no one-value sentence of the cell), which the `hook-carries` step reads
+    // where it reports the set `\bottom`: every assignment gives it its default too.
+    let one_value = k_rust_backend::open_point::ParameterReading {
+        parameter: "constructor-term-value-count",
+        reading: "one-value",
+    };
     let assigned = || {
         Assignment::empty()
             .with(functional.parameter, functional.reading)
             .expect("a reading of kk:t397-functional-attribute-alone")
+            .with(one_value.parameter, one_value.reading)
+            .expect("a reading of kk:t400-ctor-functional")
     };
     assert_eq!(
         stopped(ReadingMode::explore(assigned())),
@@ -745,6 +754,7 @@ fn a_duplicate_ground_cell_is_needed_or_a_gap_under_explore() {
             None,
             vec![],
             vec![
+                one_value,
                 functional,
                 k_rust_backend::open_point::ParameterReading {
                     parameter: point.parameter,
