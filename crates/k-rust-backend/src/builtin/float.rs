@@ -737,26 +737,26 @@ fn float_sign(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
         hook,
         arguments,
         |value| {
-                if let Some(seed) = choice_sampling::seed()
-                    && value.is_nan()
-                {
-                    choice_sampling::taken(super::ChosenClass::NanSign);
-                    bool_term(choice_sampling::bit(seed))
-                } else {
-                    bool_term(value.is_sign_negative())
-                }
-            },
-            |body, _| {
-                if let Some(seed) = choice_sampling::seed()
-                    && body == "NaN"
-                {
-                    choice_sampling::taken(super::ChosenClass::NanSign);
-                    bool_term(choice_sampling::bit(seed))
-                } else {
-                    bool_term(body.starts_with('-'))
-                }
-            },
-        )?;
+            if let Some(seed) = choice_sampling::seed()
+                && value.is_nan()
+            {
+                choice_sampling::taken(super::ChosenClass::NanSign);
+                bool_term(choice_sampling::bit(seed))
+            } else {
+                bool_term(value.is_sign_negative())
+            }
+        },
+        |body, _| {
+            if let Some(seed) = choice_sampling::seed()
+                && body == "NaN"
+            {
+                choice_sampling::taken(super::ChosenClass::NanSign);
+                bool_term(choice_sampling::bit(seed))
+            } else {
+                bool_term(body.starts_with('-'))
+            }
+        },
+    )?;
     let zero = match read_float(hook, &arguments[0])? {
         Some(Operand::Computed(value)) => value.as_f64() == 0.0,
         Some(Operand::Uncomputed { body, format }) => {
@@ -979,22 +979,32 @@ pub(crate) fn zero_difference(hook: &str, arguments: &[Term]) -> bool {
 /// `outside-domain`): k-rust's, or another value of the format, `+0.0` for k-rust's NaN and NaN
 /// otherwise.
 fn sampled_root(value: KFloat, degree: &BigInt) -> KFloat {
+    let (root, chosen) = seeded_root(value, degree);
+    if chosen {
+        choice_sampling::taken(super::ChosenClass::OutsideDomain);
+    }
+    root
+}
+
+/// [`sampled_root`]'s value, and whether the seed chose it (class `outside-domain`), recording
+/// nothing: the value the seed's model gives `rootFloat(value, degree)`.
+fn seeded_root(value: KFloat, degree: &BigInt) -> (KFloat, bool) {
     let root = value.root(degree);
     let Some(seed) = choice_sampling::seed() else {
-        return root;
+        return (root, false);
     };
     if root_described(value.as_f64(), degree) {
-        return root;
+        return (root, false);
     }
-    choice_sampling::taken(super::ChosenClass::OutsideDomain);
     if !choice_sampling::bit(seed) {
-        return root;
+        return (root, true);
     }
-    if root.is_nan() {
+    let other = if root.is_nan() {
         root.positive_zero()
     } else {
         root.nan()
-    }
+    };
+    (other, true)
 }
 
 fn root(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
@@ -1009,10 +1019,12 @@ fn root(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
         Operand::Computed(value) => value,
         Operand::Uncomputed { format, .. } => return Ok(uncomputed_operands(hook, &[&format])),
     };
+    // The other zero's root is the one the same model gives: under a seed, the seed's value
+    // wherever the description does not cover it, so `rootFloat(±0.0, -3)` is one NaN there.
     at_zero_operand_signs(
         &[(value, &arguments[0])],
         sampled_root(value, &degree),
-        |operands| operands[0].root(&degree),
+        |operands| seeded_root(operands[0], &degree).0,
     )
 }
 
@@ -1818,6 +1830,15 @@ mod tests {
             WRITTEN_SIGN,
         };
         const POINT: OpenPoint = OpenPoint::FLOAT_ZERO_LITERAL_SIGN;
+        // A hook's Float value is stored in the canonicalizer's text of its value.
+        let canonical = |token: &str| {
+            let text = crate::builtin::canonical_float_text(token).expect("a Float literal");
+            BuiltinResult::Value(Term::domain_value_of_canonical(
+                DomainKind::Float,
+                Sort::builtin(BuiltinSort::Float),
+                text,
+            ))
+        };
         let unevaluated = |result: HookResult<BuiltinResult>| {
             matches!(
                 result,
@@ -1827,31 +1848,35 @@ mod tests {
                 }))
             )
         };
+        let sign = |negative: bool| BuiltinResult::Value(bool_term(negative));
         let reads: [(&str, &[&str], BuiltinResult); 9] = [
-            ("FLOAT.sign", &["-0.0"], BuiltinResult::Value(bool_term(true))),
-            ("FLOAT.sign", &["0.0"], BuiltinResult::Value(bool_term(false))),
-            ("FLOAT.sign", &["-0.0f"], BuiltinResult::Value(bool_term(true))),
-            ("FLOAT.sign", &["-0.0p113x15"], BuiltinResult::Value(bool_term(true))),
-            ("FLOAT.add", &["-0.0", "0.0"], BuiltinResult::Value(float("0.0"))),
-            ("FLOAT.mul", &["0.0", "2.0"], BuiltinResult::Value(float("0.0"))),
-            ("FLOAT.div", &["1.0", "-0.0"], BuiltinResult::Value(float("-Infinity"))),
-            ("FLOAT.floor", &["-0.0"], BuiltinResult::Value(float("-0.0"))),
-            ("FLOAT.max", &["0.0", "-0.0"], BuiltinResult::Value(float("0.0"))),
+            ("FLOAT.sign", &["-0.0"], sign(true)),
+            ("FLOAT.sign", &["0.0"], sign(false)),
+            ("FLOAT.sign", &["-0.0f"], sign(true)),
+            ("FLOAT.sign", &["-0.0p113x15"], sign(true)),
+            ("FLOAT.add", &["-0.0", "0.0"], canonical("0.0")),
+            ("FLOAT.mul", &["0.0", "2.0"], canonical("0.0")),
+            ("FLOAT.div", &["1.0", "-0.0"], canonical("-Infinity")),
+            ("FLOAT.floor", &["-0.0"], canonical("-0.0")),
+            ("FLOAT.max", &["0.0", "-0.0"], canonical("0.0")),
         ];
         for (hook, operands, expected) in reads {
             let arguments: Vec<Term> = operands.iter().map(|token| float(token)).collect();
             let evaluation = || evaluate(hook, &arguments);
-            assert_reads(POINT, WRITTEN_SIGN, &expected, &evaluation);
+            assert_reads(POINT, WRITTEN_SIGN, &expected, evaluation);
             assert!(unevaluated(evaluation()), "{hook}{operands:?} in no scope");
         }
         // `--Float -0.0`: neg-zero's `neg-flip-zero` gives the other zero of the operand's, so
         // the answer rests on both points, read together.
         let negation = || evaluate("FLOAT.neg", &[float("-0.0")]);
-        assert_eq!(in_mode(ReadingMode::Strict, negation), Err(OpenPoint::FLOAT_NEG_ZERO));
+        assert_eq!(
+            in_mode(ReadingMode::Strict, negation),
+            Err(OpenPoint::FLOAT_NEG_ZERO)
+        );
         assert_eq!(
             in_mode(ReadingMode::Default, negation),
             Ok((
-                BuiltinResult::Value(float("0.0")),
+                canonical("0.0"),
                 vec![
                     ParameterReading::of(OpenPoint::FLOAT_NEG_ZERO, NEG_FLIP_ZERO),
                     ParameterReading::of(POINT, WRITTEN_SIGN),
@@ -1859,11 +1884,11 @@ mod tests {
             ))
         );
         let controls: [(&str, &[&str], BuiltinResult); 5] = [
-            ("FLOAT.eq", &["0.0", "-0.0"], BuiltinResult::Value(bool_term(true))),
-            ("FLOAT.add", &["0.0", "1.0"], BuiltinResult::Value(float("1.0"))),
-            ("FLOAT.sub", &["0.0", "0.0"], BuiltinResult::Value(float("0.0"))),
-            ("FLOAT.sign", &["1.0"], BuiltinResult::Value(bool_term(false))),
-            ("FLOAT.neg", &["0.0"], BuiltinResult::Value(float("-0.0"))),
+            ("FLOAT.eq", &["0.0", "-0.0"], sign(true)),
+            ("FLOAT.add", &["0.0", "1.0"], canonical("1.0")),
+            ("FLOAT.sub", &["0.0", "0.0"], canonical("0.0")),
+            ("FLOAT.sign", &["1.0"], sign(false)),
+            ("FLOAT.neg", &["0.0"], canonical("-0.0")),
         ];
         for (hook, operands, expected) in controls {
             let arguments: Vec<Term> = operands.iter().map(|token| float(token)).collect();
@@ -1877,10 +1902,16 @@ mod tests {
         }
         // `absFloat(-0.0)` under abs-positive-zero is the positive zero whichever zero is named.
         assert_eq!(
-            in_mode(ReadingMode::Default, || evaluate("FLOAT.abs", &[float("-0.0")])),
+            in_mode(ReadingMode::Default, || evaluate(
+                "FLOAT.abs",
+                &[float("-0.0")]
+            )),
             Ok((
-                BuiltinResult::Value(float("0.0")),
-                vec![ParameterReading::of(OpenPoint::FLOAT_ABS_ZERO, ABS_POSITIVE_ZERO)]
+                canonical("0.0"),
+                vec![ParameterReading::of(
+                    OpenPoint::FLOAT_ABS_ZERO,
+                    ABS_POSITIVE_ZERO
+                )]
             ))
         );
     }
@@ -1894,9 +1925,15 @@ mod tests {
     #[test]
     fn a_seed_takes_the_other_tie_integer_and_another_root_outside_the_domain() {
         use std::num::NonZeroU64;
-        let value = |hook: &str, arguments: &[Term]| match evaluate(hook, arguments) {
-            Ok(BuiltinResult::Value(value)) => value,
-            other => panic!("{hook} has a value: {other:?}"),
+        // In a default-mode run: a root of a zero token rests on which zero it names
+        // (float-zero-literal-sign), and the run takes `written-sign`.
+        let value = |hook: &str, arguments: &[Term]| {
+            let _default =
+                crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
+            match evaluate(hook, arguments) {
+                Ok(BuiltinResult::Value(value)) => value,
+                other => panic!("{hook} has a value: {other:?}"),
+            }
         };
         let number = |term: &Term| match read_float("test", term) {
             Ok(Some(Operand::Computed(value))) => value,
@@ -1973,6 +2010,8 @@ mod tests {
     /// direction, a NaN to a NaN, an infinity to itself, a zero result with the argument's sign.
     #[test]
     fn the_amended_conversions_roots_and_integral_roundings_are_ieee_754s() {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::open_point::{OpenPoint, ParameterReading, ReadingMode, WRITTEN_SIGN};
         let value = |hook: &str, arguments: &[Term]| match evaluate(hook, arguments) {
             Ok(BuiltinResult::Value(value)) => match read_float("test", &value) {
                 Ok(Some(Operand::Computed(value))) => value,
@@ -2060,7 +2099,37 @@ mod tests {
                 f64::NEG_INFINITY.to_bits(),
                 "{hook}"
             );
-            assert_eq!(bits64(unary(hook, "-0.0")), (-0.0_f64).to_bits(), "{hook}");
+            // A zero result with the argument's sign rests on which zero the token `-0.0`
+            // names: a default-mode run takes `written-sign` and gives -0, and work in no
+            // scope leaves the application unevaluated (float-zero-literal-sign).
+            let (zero, readings) = in_mode(ReadingMode::Default, || {
+                evaluate(hook, &[float("-0.0")])
+            })
+            .expect("a default-mode run takes a reading");
+            let BuiltinResult::Value(zero) = zero else {
+                panic!("{hook}(-0.0) has a value: {zero:?}");
+            };
+            assert_eq!(bits64(computed(&zero)), (-0.0_f64).to_bits(), "{hook}");
+            assert_eq!(
+                readings,
+                [ParameterReading::of(
+                    OpenPoint::FLOAT_ZERO_LITERAL_SIGN,
+                    WRITTEN_SIGN
+                )],
+                "{hook}"
+            );
+            assert!(
+                matches!(
+                    evaluate(hook, &[float("-0.0")]),
+                    Ok(BuiltinResult::Unsupported(
+                        UnsupportedHookReason::Unspecified {
+                            point: Some(OpenPoint::FLOAT_ZERO_LITERAL_SIGN),
+                            ..
+                        }
+                    ))
+                ),
+                "{hook}(-0.0) in no scope"
+            );
         }
         assert_eq!(bits64(unary("FLOAT.floor", "0.5")), 0.0_f64.to_bits());
         assert_eq!(bits64(unary("FLOAT.floor", "-0.5")), (-1.0_f64).to_bits());
