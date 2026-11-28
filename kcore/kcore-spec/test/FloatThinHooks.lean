@@ -33,10 +33,10 @@ example : [th floatAdd [t 4, t 4], th floatSub [t 5, t 4], th floatMul [t 4, t 5
     th floatRem [t 3, t 5]] = [some (some (t 5)), some (some (t 4)), some (some (t 6)), some (some (t 1)),
     some (some (t 3))] := by decide +kernel
 
-/-- No value: 1 + 2 = 3 is no datum (between 2 and 4); 4 · 4 = 16 is above the largest finite datum
-8; 1 / 0; two formats; 2 + 8 = 10, no datum (between 8 and the infinity). -/
+/-- The zero-divisor call gives +∞. The other calls are silent at an inexact sum, an
+overflowing product, mismatched formats, and a sum above the largest finite datum. -/
 example : [th floatAdd [t 3, t 4], th floatMul [t 5, t 5], th floatDiv [t 3, t 0],
-    th floatAdd [t 4, fv 1 4 4], th floatAdd [t 4, t 6]] = [some none, some none, some none, some none, some none] := by
+    th floatAdd [t 4, fv 1 4 4], th floatAdd [t 4, t 6]] = [some none, some none, some (some (t 7)), some none, some none] := by
   decide +kernel
 
 /-! ## One operand -/
@@ -47,11 +47,11 @@ example : [th floatNeg [t 4], th floatAbs [t 14], th floatCeil [t 2], th floatTr
     th floatSqrt [t 5]] = [some (some (t 12)), some (some (t 6)), some (some (t 3)), some (some (t 11)),
     some (some (t 4))] := by decide +kernel
 
-/-- No value: `--Float` of the NaN; `floorFloat 0.5`, a zero result of a nonzero operand;
+/-- Negation preserves NaN. No value: `floorFloat 0.5`, a zero result of a nonzero operand;
 `sqrtFloat 2`, which no datum is; `absFloat −0` and `floorFloat 0`, a zero, whose result's sign the
 text does not give. `--Float −0` is 0. -/
 example : [th floatNeg [t 16], th floatFloor [t 2], th floatSqrt [t 4], th floatAbs [t 8], th floatFloor [t 0]] =
-    [some none, some none, some none, some none, some none] := by
+    [some (some (t 16)), some none, some none, some none, some none] := by
   decide +kernel
 example : th floatNeg [t 8] = some (some (t 0)) := by decide +kernel
 

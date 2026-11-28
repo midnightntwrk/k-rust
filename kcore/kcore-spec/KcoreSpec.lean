@@ -17,6 +17,7 @@ import KcoreSpec.Kore.SelectedScope
 import KcoreSpec.ScopedInert
 import KcoreSpec.ScopedValues
 import KcoreSpec.ScopedExecution
+import KcoreSpec.ScopedNativeFinals
 import KcoreSpec.Kore.Signature
 import KcoreSpec.Kore.Translate
 import KcoreSpec.NoModel

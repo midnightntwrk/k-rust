@@ -30,14 +30,7 @@ use crate::{
 /// (`every_hook_of_the_builtin_modules_agrees_with_the_dispatch`).
 const NOT_EVALUATED: &[&str] = &[
     "BYTES.bytes2hex",
-    "BYTES.getMInt",
-    "BYTES.lengthMInt",
     "BYTES.memset",
-    "BYTES.padLeftMInt",
-    "BYTES.padRightMInt",
-    "BYTES.replaceAtMInt",
-    "BYTES.substrMInt",
-    "BYTES.updateMInt",
     "FLOAT.acos",
     "FLOAT.asin",
     "FLOAT.atan",

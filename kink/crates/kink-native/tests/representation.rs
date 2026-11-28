@@ -836,6 +836,25 @@ fn float_and_mint_spellings_are_admitted_where_g_f_refused() {
 /// applications left as written are evaluated by the run, which marks the former (excluded as
 /// `implementation-chosen-value`, kink-native `tests/exclusion.rs`) and records the reading of
 /// the latter. So admission reads the same.
+///
+/// float-literal-above-range re-pin (2026-11-28; k-rust krust-float-above-range-repr, KCore rel17,
+/// and the decided t143 rows; a8 re-records it again once above-range literals convert to krust's
+/// pick in a default-mode run). (1) The literal line of Backend scope (05e20b79 -> 2423ddf8) and
+/// (2) the `Float` literal paragraph of Domain values (834f4616 -> 4862b1f4) no longer say that
+/// every `Float` literal names one element: one in range does, a magnitude between the largest
+/// finite value and the overflow threshold naming that value, but a literal above range (where
+/// IEEE 754 overflows) names none. The registry row `float-literal-above-range` decides `rest`,
+/// k-rust stores such a literal as a term of its own (`[-]D.e<Q>p<N>x<M>`, never `Infinity`),
+/// and every `FLOAT` hook applied to one is at that open point: a default-mode run, as kink's are,
+/// records `rest` and leaves the application unevaluated, where it gave the infinity of the sign
+/// before. (3) The fold paragraph (e22d9ce7 -> 465a4918) leaves every point of
+/// `kk:t143-float-special-operands` as written as a recorded reading (none is marked any more),
+/// naming a zero result of `+Float` and `-Float` where it named `-Float`'s zero difference; that
+/// changes no folded value. The element of an in-range literal, and every value the fold writes, is
+/// unchanged; what moves is that a run reading an above-range literal (or a hook over one) now
+/// ends on the literal's own term or an unevaluated application under the recorded `rest`,
+/// instead of an infinity. Whether admission still takes such a literal on is the kink session's
+/// judgement (kink `trust.md`'s P-F1 and P-F2 read every literal as one element).
 #[test]
 fn the_domain_value_passages_float_and_mint_admission_rests_on_are_pinned() {
     let passage = |anchor, opening, digest| passage::Passage {
@@ -877,7 +896,7 @@ fn the_domain_value_passages_float_and_mint_admission_rests_on_are_pinned() {
             passage(
                 "## Backend scope",
                 "The arithmetic hooks are not affected: their `smt-hook`s name",
-                "05e20b79540ee9aa192c73c2ef007395573b1287df445a3012e0981bcd21890f",
+                "2423ddf838d52f2fba13f90fb78ff0262a1b20043a0c7517c77d832187a861a5",
             ),
             passage(
                 "## Backend scope",
@@ -903,12 +922,12 @@ fn the_domain_value_passages_float_and_mint_admission_rests_on_are_pinned() {
             passage(
                 "## Domain values",
                 "A `Float` literal names a rational number",
-                "834f461686cc5e5fc889e2b8feee18db5fe645a9a395ace8d9c496e7ebf57a25",
+                "4862b1f49826ddbbc2d5db1928107d49b573f9d887f1fb2367e6e8508d5454b2",
             ),
             passage(
                 "## Constant folding",
                 "The `FLOAT` hooks are folded exactly where the backend computes them",
-                "e22d9ce71dcfd73f04d932350a235e84ca1693e295abed516f9f90b9bbb17c7a",
+                "465a4918f50c635e391a2c8e6acd5de63a875bcd68aab2c8522f21814a9333f1",
             ),
             passage(
                 "## Hook values at the edges of their domains",

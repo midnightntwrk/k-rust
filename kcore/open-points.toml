@@ -405,19 +405,19 @@ lean = "KCore's frozen FLOAT layer gives no value at both zeros (FloatDomain.lea
 name = "float-abs-infinity"
 entry = "kk:t143-float-special-operands"
 point = "abs-infinity"
-default = "rest"
-reason = '''Which value Infinity and -Infinity name is open (kk:t144-float-comparisons, ends or rest), and under neither does a sentence state the absolute value of an infinity (kk:t143-float-special-operands). Infinity is no datum common to the readings: under kk:t144-float-comparisons's rest a token may name a value whose absolute value is another datum, and reading the infinities as extended reals is the reading kk:t143-float-special-operands withdrew. Under rest a consumer computes nothing; the run records rest. A default names a hypothesis; it discharges nothing.'''
+default = "abs-infinity"
+reason = "Measured (HOOKPROBE, q-hookprobe 63e52f7ad, crates/k-rust/tests/fixtures/reference/hooks/evidence-probes.*): LLVM backend of K 7.1.337 [measured]; the Haskell backend has no FLOAT evaluator; krust is excluded (owner's evidence ruling via a8, 2026-11-28). absFloat(Infinity) and absFloat(-Infinity) are Infinity. abs-infinity is the one reading with evidence and has a model. A default names a hypothesis; it discharges nothing."
 status = "decided"
-lean = "KCore computes Infinity at both infinities (FloatDomain.lean:219-226, u.abs) and test/SchemaDomainPoints.lean:55 pins absFloat(-Infinity) = Infinity: stronger than rest. SILENTFIX-C makes these points silent with rest's treatment."
+lean = "KCore returns positive infinity at either infinity of the input format. test/SchemaDomainPoints.lean checks the decided values."
 
 [[parameter]]
 name = "float-abs-nan"
 entry = "kk:t143-float-special-operands"
 point = "abs-nan"
-default = "rest"
-reason = '''At a NaN no sentence states a value (kk:t143-float-special-operands, "what a NaN gives"), and the text keeps a NaN's identity open (kk:t90-float-literal-forms, kk:t405-hook-attribute, row float-nan-literal-identity), so no datum is common to the readings. Under rest a consumer computes nothing; the run records rest. A default names a hypothesis; it discharges nothing.'''
+default = "abs-nan"
+reason = "Measured (HOOKPROBE, q-hookprobe 63e52f7ad, crates/k-rust/tests/fixtures/reference/hooks/evidence-probes.*): LLVM backend of K 7.1.337 [measured]; the Haskell backend has no FLOAT evaluator; krust is excluded (owner's evidence ruling via a8, 2026-11-28). absFloat(NaN) is a NaN (isNaN true). abs-nan is the one reading with evidence and has a model. A default names a hypothesis; it discharges nothing."
 status = "decided"
-lean = "KCore gives no value at NaN (FloatDomain.lean:219-226) and the point is silent (Hooks.lean:887): rest's answer once SILENTFIX-C makes silent points unconstrained rather than ⊥ under HookParams.none."
+lean = "KCore returns the input format's NaN. isNaN of the result is true. test/SchemaDomainPoints.lean checks the decided values."
 
 [[parameter]]
 name = "float-neg-zero"
@@ -432,46 +432,48 @@ lean = "KCore's frozen FLOAT layer computes the sign-flipped zero (Hooks.lean:88
 name = "float-neg-infinity"
 entry = "kk:t143-float-special-operands"
 point = "neg-infinity"
-default = "rest"
-reason = '''Which value Infinity and -Infinity name is open (kk:t144-float-comparisons) and no sentence states the negation of an infinity (kk:t143-float-special-operands): an order states no arithmetic of its ends, and reading --Float Infinity as -Infinity reads the infinities as extended reals, which kk:t143-float-special-operands withdrew. No datum is common to the readings. Under rest a consumer computes nothing; the run records rest. A default names a hypothesis; it discharges nothing.'''
+default = "neg-infinity"
+reason = "Measured (HOOKPROBE, q-hookprobe 63e52f7ad, crates/k-rust/tests/fixtures/reference/hooks/evidence-probes.*): LLVM backend of K 7.1.337 [measured]; the Haskell backend has no FLOAT evaluator; krust is excluded (owner's evidence ruling via a8, 2026-11-28). --Float Infinity is -Infinity and --Float -Infinity is Infinity. neg-infinity is the one reading with evidence and has a model. A default names a hypothesis; it discharges nothing."
 status = "decided"
-lean = "KCore computes the other infinity (Hooks.lean:885-892) and test/SchemaDomainPoints.lean:54 pins --Float Infinity = -Infinity: stronger than rest. SILENTFIX-C makes these points silent with rest's treatment."
+lean = "KCore returns the opposite infinity of the input format. test/SchemaDomainPoints.lean checks the decided values."
 
 [[parameter]]
 name = "float-neg-nan"
 entry = "kk:t143-float-special-operands"
 point = "neg-nan"
-default = "rest"
-reason = '''At a NaN no sentence states a value (kk:t143-float-special-operands) and a NaN's identity is open (row float-nan-literal-identity), so no datum is common to the readings. Under rest a consumer computes nothing; the run records rest. A default names a hypothesis; it discharges nothing.'''
+default = "neg-nan"
+reason = "Measured (HOOKPROBE, q-hookprobe 63e52f7ad, crates/k-rust/tests/fixtures/reference/hooks/evidence-probes.*): LLVM backend of K 7.1.337 [measured]; the Haskell backend has no FLOAT evaluator; krust is excluded (owner's evidence ruling via a8, 2026-11-28). --Float NaN is a NaN (isNaN true). neg-nan is the one reading with evidence and has a model. A default names a hypothesis; it discharges nothing."
 status = "decided"
-lean = "KCore gives no value for --Float at NaN and the point is silent (Hooks.lean:885-887): rest's answer once SILENTFIX-C makes silent points unconstrained rather than ⊥ under HookParams.none."
+lean = "KCore returns the input format's NaN. isNaN of the result is true. test/SchemaDomainPoints.lean checks the decided values."
 
 [[parameter]]
 name = "float-zero-result-sign"
 entry = "kk:t143-float-special-operands"
 point = "zero-result-sign"
-default = "rest"
-reason = '''At equal finite operands the difference has value zero (domains.md 1559), and the two zeros have that same value (1638). The example in 1553 gives the sign at two positive binary64 zeros only (1485–1486). At every other such difference the candidate readings select opposite signs. Neither sign is common to them. A default names a hypothesis; it discharges nothing.'''
+reason = "Measured (HOOKPROBE, q-hookprobe 01bdbe053, crates/k-rust/tests/fixtures/reference/hooks/evidence-zero-sign.*): LLVM backend of K 7.1.337 [measured]; the Haskell backend has no FLOAT evaluator; krust is excluded (owner's evidence ruling via a8, 2026-11-28). The point is the sign of every zero result of +Float and -Float, and one reading survives at each case. Exact cancellation of equal nonzero operands and a sum of zeros of opposite sign give +0.0: 1.0 -Float 1.0, (-1.0) -Float (-1.0), 1.0 +Float (-1.0), (-1.0) +Float 1.0, 0.0 -Float 0.0, -0.0 -Float -0.0, 0.0 +Float (-0.0), (-0.0) +Float 0.0, 0.0 -Float (-0.0) are all +0.0 (sign bit false): signed-limits' positive zero. A sum of two negative zeros, (-0.0) +Float (-0.0), and (-0.0) -Float 0.0 give -0.0 (sign bit true), at binary64 and binary32: nan-and-negative-zero's negative zero, which signed-limits does not give there. A default names a hypothesis; it discharges nothing."
+policy = "per-case"
+picks = ["signed-limits", "nan-and-negative-zero"]
 status = "decided"
-lean = "Keep the binary64 example. At another zero difference no sign is fixed, including at binary32 and at a format with a field of one."
+lean = "KCore adds the signed operands (negating the second for subtraction). An exact zero sum is negative only when both addends are negative zeros. test/SchemaDomainPoints.lean checks the decided values."
 
 [[parameter]]
 name = "float-zero-divisor"
 entry = "kk:t143-float-special-operands"
 point = "zero-divisor"
-default = "rest"
-reason = '''The quotient sentence (domains.md 1556–1558) supplies no quotient at a zero divisor. Unlike integer division (1233–1234), /Float writes no #False there. Its declaration (1566) is partial. The candidate infinity and NaN differ; an interpretation may also leave the application undefined. No one of those answers follows. A default names a hypothesis; it discharges nothing.'''
+policy = "per-case"
+picks = ["signed-limits", "nan-and-negative-zero"]
+reason = "Measured (HOOKPROBE, q-hookprobe 63e52f7ad, crates/k-rust/tests/fixtures/reference/hooks/evidence-probes.*): LLVM backend of K 7.1.337 [measured]; the Haskell backend has no FLOAT evaluator; krust is excluded (owner's evidence ruling via a8, 2026-11-28). Per case, one reading survives: at a nonzero dividend x, x /Float 0.0 and x /Float -0.0 are the infinity of the quotient's sign (1/+0 = +Infinity, -1/+0 = -Infinity, 1/-0 = -Infinity, -1/-0 = +Infinity), signed-limits; at a zero or NaN dividend (0/±0, NaN/±0) the result is NaN, nan-and-negative-zero's value there, which signed-limits does not name (the quotient has no sign). A default names a hypothesis; it discharges nothing."
 status = "decided"
-lean = "FLOAT.div at a zero divisor has no fixed graph. An interpretation can give a value or none."
+lean = "KCore returns the infinity with the quotient sign for a finite nonzero or infinite dividend, and NaN for a zero or NaN dividend, for either divisor sign. test/SchemaDomainPoints.lean checks the decided values."
 
 [[parameter]]
 name = "float-floor-infinity"
 entry = "kk:t143-float-special-operands"
 point = "floor-infinity"
-default = "rest"
-reason = '''The next lowest integer (domains.md 1583–1584) supplies no datum at an infinity. Totality (1610) requires a value, but selects neither the operand nor NaN, the two candidate answers. The existence requirement holds independently of the choice. A default names a hypothesis; it discharges nothing.'''
+default = "signed-limits"
+reason = "Measured (HOOKPROBE, q-hookprobe 63e52f7ad, crates/k-rust/tests/fixtures/reference/hooks/evidence-probes.*): LLVM backend of K 7.1.337 [measured]; the Haskell backend has no FLOAT evaluator; krust is excluded (owner's evidence ruling via a8, 2026-11-28). floorFloat(Infinity) is Infinity and floorFloat(-Infinity) is -Infinity. signed-limits is the one reading with evidence at this point and has a model; nan-and-negative-zero (NaN) is a probe mutant. A default names a hypothesis; it discharges nothing."
 status = "decided"
-lean = "FLOAT.floor at either infinity has no fixed value. The model supplies its graph subject to the symbol's totality."
+lean = "KCore returns the input infinity with its sign and format. test/SchemaDomainPoints.lean checks the decided values."
 
 [[parameter]]
 name = "substr-start-after-end"
@@ -1071,11 +1073,11 @@ entry = "kk:t90-float-literal-forms"
 point = "out-of-range-literal"
 default = "rest"
 kind = "depart"
-reason = "A Float literal whose decimal value lies above its format's largest finite value M (the literal H = 2^128 at p24x8, 2^1024 at p53x11). The text names the format's values (domains.md:1478-1490) and states no rounding of an out-of-range decimal (kk:t90-float-literal-forms (3)). The implementations give three answers [measured]: LLVM reads a finite value outside the format, which its own comparisons and Float2Int expose (H above M and equal to +Infinity at once, and Float2Int giving the integer H; cases 521-525); krust reads +Infinity; KCore's literal reader gives none. The text and the implementations share no value, so the decision is rest: a consumer computes no value for such a literal, and each column's answer is a mutant (finite-outside-format, overflow-to-infinity). LLVM's value is also a recorded divergence: no value outside the format is a Float of the format. Below the smallest subnormal the text gives 0 and kk:t290-float-literal-neg-zero decides which zero, so that case takes no row here. A default names a hypothesis; it discharges nothing."
+reason = "A Float literal whose decimal value x is above its format's largest finite value MAX and where IEEE 754 overflows: where x, rounded to the format's precision with an unbounded exponent and ties to even, exceeds MAX. For a format whose MAX is normal that is x at or above T = (2 - 2^-p) * 2^emax, the midpoint between MAX and the next power of two: (2 - 2^-24) * 2^127 at p24x8 and (2 - 2^-53) * 2^1023 at p53x11. At T itself ties-to-even rounds to that power of two, which overflows. At a thin format the grid at MAX's binade decides it: at p2x1, MAX = 1 and the next grid value is 1.5, so the threshold is the midpoint 1.25, exclusive, since ties-to-even there rounds to MAX. At p1x1, whose MAX is a zero (kk:t525-float-bounds-no-positive-datum (5)), every positive literal rounds to a positive power of two and overflows, so the row covers every positive literal of p1x1, as kk:t525-float-bounds-no-positive-datum (8) sends such a literal to kk:t90-float-literal-forms. Between MAX and that threshold every sense of the value sentence gives MAX: MAX is the format's nearest value, and IEEE 754 does not overflow there (a8, 2026-11-28, narrowing this row on reopen; also forced by kk:t471-float2string-spelling's settled round trip, since a spelling of binary32's MAX lies there). The implementations agree with that, so the band takes no row [measured: PROBE12, crates/k-rust/tests/fixtures/reference/hooks/evidence-floatband12-cases.llvm.out and .krust.out, cases 001-018 and 037-048]. LLVM and krust read 3.4028235e38f, 3.40282347e38f, 3.4028235677973366e38f and 1.7976931348623158e308 as MAX. LLVM's own Float2String spells binary32's MAX 0.340282347e39f, a value in the band, and reads it back as MAX (cases 097-102). Where IEEE 754 overflows the senses part: the nearest value of the format is still MAX, IEEE rounding gives +Infinity, and the text states no rounding there (kk:t90-float-literal-forms (3)). The implementations give three answers there [measured]. LLVM reads a finite value outside the format: the next power of two at T and above (2^128, 2^1024; PROBE12 cases 019-030, 049-060; and H = 2^128 above M and equal to +Infinity at once, Float2Int giving H, cases 521-525). krust reads +Infinity (PROBE12 cases 019-030, 049-060). KCore's literal reader gives none. The text and the implementations share no value, so the decision is rest: a consumer computes no value for such a literal, and each column's answer is a mutant (finite-outside-format, overflow-to-infinity). LLVM's value is also a recorded divergence, since no value outside the format is a Float of the format. At p2x1 LLVM reads 1.3p2x1 as 1.5 and gives maxValueFloat(2, 1) = 2, its known divergence at thin formats (kk:t141-float-thin-formats); krust refuses exponent-width-1 literals and is no evidence there. Below the smallest subnormal the text gives 0 and kk:t290-float-literal-neg-zero decides which zero, so that case takes no row here. Negative literals mirror all of this. A default names a hypothesis; it discharges nothing."
 status = "decided"
-lean = "KCore agrees: the literal reader gives none above M (Parse.lean, the Float literal reader; test/FloatProbe3.lean case 524). Below the smallest subnormal it also gives none, which is weaker than the text's 0 under kk:t290-float-literal-neg-zero's written-sign: a fix for the Lean follow-up lane."
+lean = "KCore agrees at and above T: the literal reader gives none above M (Parse.lean, the Float literal reader; test/FloatProbe3.lean case 524). Between MAX and the overflow threshold it also gives none, a differ: the text and both executors give MAX there (PROBE12). Below the smallest subnormal it gives none too, which is weaker than the text's 0 under kk:t290-float-literal-neg-zero's written-sign. Both are fixes for the Lean follow-up lane."
 columns = [
-  { source = "text", outcome = "no rounding of an out-of-range decimal is stated", relation = "unsettled", evidence = "krs/semantics/kore/texts/t90-float-literal-forms/entry.toml" },
+  { source = "text", outcome = "no rounding stated where IEEE 754 overflows", relation = "unsettled", evidence = "krs/semantics/kore/texts/t90-float-literal-forms/entry.toml" },
   { source = "llvm", outcome = "a finite value outside the format", relation = "departs", mutant = "finite-outside-format", evidence = "crates/k-rust/tests/fixtures/reference/hooks/README.md:92" },
   { source = "krust", outcome = "+Infinity", relation = "departs", mutant = "overflow-to-infinity", evidence = "crates/k-rust/tests/fixtures/reference/hooks/README.md:92" },
   { source = "haskell", outcome = "unmeasured" },
@@ -1144,7 +1146,7 @@ lean = "KCore executes ground configurations, where every term is a finite term 
 name = "bytes-mint-argument-signedness"
 entry = "kk:t538-bytes-mint-signedness"
 default = "unsigned"
-reason = '''The text leaves a choice (a8, 2026-11-28: where the text itself leaves a choice, take the sense the evaluating backend takes and make the other a mutant, as at base2string-letter-case, rfind-direction and atan2-argument-order). The sentences of BYTES say the six MInt variants (getMInt, updateMInt, substrMInt, replaceAtMInt, padLeftMInt, padRightMInt) take an MInt argument and do not say which integer value it has, and the MINT section names two ways an operator reads one, signed and unsigned (domains.md:2911-2915): unsigned and signed are the entry's two text readings (kk:t538-bytes-mint-signedness (7)). LLVM, the backend that evaluates these hooks, reads them unsigned at width 64: its hooks take uint64_t arguments (llvm-backend runtime/strings/bytes.cpp:202-365) [source], and padLeftBytes(b"ab", H, 256p64) and padRightBytes(b"ab", H, 256p64), with H the 64-bit machine integer whose top bit alone is set, pass the length check and abort on the byte 256, where at a length the Bytes already reaches the same hooks return b"ab" before checking the byte [measured: PROBE10 cases 19, 21, 23, 25, crates/k-rust/tests/fixtures/reference/hooks/evidence-bytes10-cases.llvm.out:57, :59, :61, :69]: H is a length above 2, so 2^63, not -2^63. At H as an index get reports offset 2^63 (case 13). The six low-bit MInt calls agree with their Int variants (cases 1-12). Width 8 does not compile on LLVM (BYTES.getMInt: unsupported size 8), so no width other than 64 is measured. The declarations range over {Width} and the sentences name no width, so the default holds at each. Haskell has no MInt evaluator for BYTES ("missing hook"), and krust refuses all six as unsupported, so neither is evidence. PROBE10 also records two LLVM defects that bear on no reading here: update's overflow diagnostic swaps offset and length (case 14), and both pads return b"ab" at an out-of-range byte when no padding is needed (cases 23, 25; the Int pads do the same, case 24), which is a kk:t181-pad-at-least matter. Default unsigned; signed is the text-reading mutant, killed by B200[m8(150)], the byte at index 150 under unsigned, #False under signed. The row decides how an MInt argument is read only: what the Int operation then states at that integer stays its own entries' points (kk:t177-bytes-valid-index, kk:t520-bytes-substr, kk:t181-pad-at-least, kk:t178-replaceat-end-bound). A default names a hypothesis; it discharges nothing.'''
+reason = '''The text leaves a choice (a8, 2026-11-28: where the text itself leaves a choice, take the sense the evaluating backend takes and make the other a mutant, as at base2string-letter-case, rfind-direction and atan2-argument-order). The sentences of BYTES say the six MInt variants (getMInt, updateMInt, substrMInt, replaceAtMInt, padLeftMInt, padRightMInt) take an MInt argument and do not say which integer value it has, and the MINT section names two ways an operator reads one, signed and unsigned (domains.md:2911-2915): unsigned and signed are the entry's two text readings (kk:t538-bytes-mint-signedness (7)). LLVM, the backend that evaluates these hooks, reads them unsigned at width 64: its hooks take uint64_t arguments (llvm-backend runtime/strings/bytes.cpp:202-365) [source], and padLeftBytes(b"ab", H, 256p64) and padRightBytes(b"ab", H, 256p64), with H the 64-bit machine integer whose top bit alone is set, pass the length check and abort on the byte 256, where at a length the Bytes already reaches the same hooks return b"ab" before checking the byte [measured: PROBE10 cases 19, 21, 23, 25, crates/k-rust/tests/fixtures/reference/hooks/evidence-bytes10-cases.llvm.out:57, :59, :61, :69]: H is a length above 2, so 2^63, not -2^63. At H as an index get reports offset 2^63 (case 13). The six low-bit MInt calls agree with their Int variants (cases 1-12). Width 8 does not compile on LLVM (BYTES.getMInt: unsupported size 8), so no width other than 64 is measured. The declarations range over {Width} and the sentences name no width, so the default holds at each. Haskell has no MInt evaluator for BYTES ("missing hook"), so it is no evidence. krust follows the default since 7170951b0a: builtin::bytes get_mint, update_mint, substring_mint, replace_at_mint and pad_mint (crates/k-rust-backend/src/builtin/bytes.rs:537-679) take each MInt argument through mint_integers (bytes.rs:479), which reads unsigned and records the reading only where the unsigned and signed integers give different answers; it takes the decided default, so it is no evidence for the decision. PROBE10 also records two LLVM defects that bear on no reading here: update's overflow diagnostic swaps offset and length (case 14), and both pads return b"ab" at an out-of-range byte when no padding is needed (cases 23, 25; the Int pads do the same, case 24), which is a kk:t181-pad-at-least matter. Default unsigned; signed is the text-reading mutant, killed by B200[m8(150)], the byte at index 150 under unsigned, #False under signed. The row decides how an MInt argument is read only: what the Int operation then states at that integer stays its own entries' points (kk:t177-bytes-valid-index, kk:t520-bytes-substr, kk:t181-pad-at-least, kk:t178-replaceat-end-bound). A default names a hypothesis; it discharges nothing.'''
 status = "decided"
 lean = "KCore is silent on the six MInt variants: no BYTES MInt hook has a registered name or evaluator in KcoreSpec, so none computes a value at any argument, which is weaker than the default. Fix: evaluate each one as its Int operation at MInt2Unsigned of each MInt argument, with getMInt's result the byte as an MInt of its width."
 

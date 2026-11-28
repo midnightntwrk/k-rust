@@ -685,8 +685,10 @@ fn a_root_pair_that_joins_taints_nothing_and_one_that_does_not_is_named() {
 /// (`q(nilE, 256p8) = 1`) whose left-hand side mentions an overloaded symbol seeds the equations
 /// rooted at every overloaded symbol (`consE`'s overload axiom among them), whose overlaps with it
 /// through the overload axioms its own seed need not reach; with a determined literal (`1p8`)
-/// nothing is seeded so, and `consE` keeps its claims. GAP A2: a Float literal is determined
-/// (AM-8), `1.0e400` the infinity, so it seeds nothing either.
+/// nothing is seeded so, and `consE` keeps its claims. A Float literal is no open literal: one in
+/// range is determined (AM-8), and `1.0e400`, above range, names no value
+/// (float-literal-above-range) and is kept as its own term, one of no several elements, so it
+/// seeds nothing either.
 #[test]
 fn an_open_literal_beside_an_overloaded_symbol_seeds_the_overloaded_equations() {
     let with_literal = |sort: &str, literal: &str| {

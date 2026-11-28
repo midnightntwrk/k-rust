@@ -1,4 +1,4 @@
-import KcoreSpec.TieCheck
+import KcoreSpec.SilentFallbackGraphs
 import KcoreSpec.TieUnion
 import KcoreSpec.ModelEmptyInhabited
 
@@ -206,6 +206,38 @@ theorem dvArity_of_writtenLiteral {lit : String} (h : writtenLiteral k lit = tru
 theorem schemaDvArity : SchemaDvArity Rs Cs Hs k c := by
   intro M _ I hI φ hφ _
   exact hI φ (.inl (.inr (.inr (.inr (.inl hφ)))))
+
+/-- The text entails the remaining own occurrences. Each model supplies just its
+selected registry graphs. Under agreement of execution at those calls this gives ΓownC. -/
+theorem ownC_of_registryGraphSchemas (H : HookParams) (R : RegistryRest.Reading k (c.withHooks H))
+    (ht : tieCheckSound Rs Cs k (c.withHooks H) = true) (agree : RestGraphsAgree k (c.withHooks H) R)
+    (remaining : EntailsOwn (theory Rs Cs Hs k) (fun φ => remainingGraphSchemas k (c.withHooks H) R φ ∧
+        ¬ tokenDomainPremise (c.withHooks H) (claimedTokenSorts k (c.withHooks H)) φ)
+      (detNames k (c.withHooks H)))
+    {M : Type} [hM : Inhabited M] (I : Interpretation KoreAML.Sym M)
+    (hI : I ⊧ᴵP theory Rs Cs Hs k) (graphs : I ⊧ᴵP quantifiedRestGraphs k (c.withHooks H) R) :
+    I ⊧ᴵP ΓownC (c.withHooks H) (detNames k (c.withHooks H)) := by
+  simp only [tieCheckSound, Bool.and_eq_true, List.all_eq_true] at ht
+  have registry : I ⊧ᴵP registryGraphSchemas k (c.withHooks H) R := by
+    rintro φ (selected | ⟨other, clean⟩)
+    · exact graphs _ selected
+    · by_cases token : tokenDomainPremise (c.withHooks H) (claimedTokenSorts k (c.withHooks H)) φ
+      · have witness := token
+        obtain ⟨s, hs, _⟩ := witness
+        have sel : .tokenDistinctElements ∈ Rs := by
+          simpa [tokenReadingOK, List.isEmpty_eq_false_iff.mpr (List.ne_nil_of_mem hs)] using ht.1.1.1
+        apply sat_tokenDomainPremise sel _ token hI
+        intro t ht'
+        simpa [List.any_eq_true] using (List.mem_filter.mp ht').2
+      · exact remaining M hM I hI _ ⟨other, token⟩ clean
+  obtain ⟨domains, fallback⟩ := schemas_of_quantifiedRestGraphs k c H R agree I registry
+  refine ownC_of_sound ?_ fallback
+  rintro φ ⟨hmem, clean⟩
+  rcases mem_itemsSound hmem with ⟨it, hit, rfl⟩ | ⟨x, rfl⟩ | arity | h
+  · exact sat_itemOK hI (ht.2 it hit) clean
+  · exact sat_definedness hI x
+  · exact schemaDvArity (c := c.withHooks H) M hM I hI _ arity clean
+  · exact domains _ h clean
 
 /-- Every fixed hook capable of a silent point has a detached head in this text. -/
 def silentHooksDetached (k : Kore.Definition) : Bool :=

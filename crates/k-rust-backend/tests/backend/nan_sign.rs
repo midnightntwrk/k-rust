@@ -11,6 +11,7 @@ use k_rust_backend::{
     definition::BackendDefinition,
     diagnostic::{self, BackendDiagnostic},
     evaluation::{EvaluationMode, current, with_evaluation},
+    open_point::{ReadingMode, ReadingScope},
     rule::Predicate,
     simplify::SimplificationOptions,
     smt::NoSolver,
@@ -110,15 +111,35 @@ fn every_other_sign_is_evaluated_in_every_mode() {
     let float = |token: &str| format!(r#"\dv{{SortFloat{{}}}}("{token}")"#);
     let product =
         |left: &str, right: &str| format!("mulFloat{{}}({}, {})", float(left), float(right));
+    // The sign of a zero token is which zero the token names, `float-zero-literal-sign`'s point:
+    // an execution takes `written-sign`, work that must hold in every reading takes nothing and
+    // leaves the application as written.
+    for (operand, negative) in [(float("-0.0"), true), (float("0.0"), false)] {
+        let source = format!("signFloat{{}}({operand})");
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        let (term, _) = with_evaluation(EvaluationMode::Execution, || simplified(&definition, &source));
+        assert_eq!(term, internal_term(&definition, &boolean(negative)), "Execution {operand}");
+        assert!(
+            scope
+                .readings()
+                .iter()
+                .any(|taken| taken.parameter == "float-zero-literal-sign" && taken.reading == "written-sign"),
+            "Execution {operand}: {:?}",
+            scope.readings()
+        );
+        drop(scope);
+        let (term, _) = with_evaluation(EvaluationMode::Proof, || simplified(&definition, &source));
+        for value in [true, false] {
+            assert_ne!(term, internal_term(&definition, &boolean(value)), "Proof {operand}");
+        }
+    }
     for mode in [EvaluationMode::Proof, EvaluationMode::Execution] {
         for (operand, negative) in [
-            (float("-0.0"), true),
             (product("-1.0e308", "10.0"), true),
             (product("-3.0e38f", "10.0f"), true),
             (float("-1e0p113x15"), true),
             (float("-Infinity"), true),
             (float("-Infinityf"), true),
-            (float("0.0"), false),
             (float("Infinityp113x15"), false),
             (product("1.0e308", "10.0"), false),
             (float("1e0p113x15"), false),

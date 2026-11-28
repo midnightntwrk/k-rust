@@ -968,6 +968,25 @@ fn blocking_entry<'t>(
 /// an application, and a sort variable. The walk reads no equation, rule or solver, and no
 /// variable binding, so a non-linear pattern is read as its linear generalization: it only
 /// over-approximates where a rule may apply.
+/// Whether two domain values of one sort and different texts clash in
+/// [`clashes_at_every_instance`]'s walk: in every reading, unless their separation rests on one
+/// (`head::ReadingPair`). Hookless literals clash where the walk takes `distinct-elements`, and
+/// the two zero tokens of a Float format where it takes `written-sign`, each in a default-mode
+/// scope, which records it (`open_point::decides_symbolically`); a pair with an above-range
+/// Float side never does, no reading separating it. "No clash" is the weaker answer.
+fn clash_of_domain_values(pattern: &Term, subject: &Term) -> bool {
+    use crate::term::head::ReadingPair;
+    match ReadingPair::of_domain_values(pattern, subject) {
+        None => true,
+        Some(ReadingPair::HooklessTexts) => crate::hookless::decides_symbolically(),
+        Some(pair @ ReadingPair::FloatZeroSigns) => crate::open_point::decides_symbolically(
+            pair.point(),
+            &[Some(crate::open_point::WRITTEN_SIGN)],
+        ),
+        Some(ReadingPair::FloatAboveRange) => false,
+    }
+}
+
 fn clashes_at_every_instance(
     definition: &BackendDefinition,
     pattern: &Term,
@@ -995,7 +1014,7 @@ fn clashes_at_every_instance(
             pattern_sort == subject_sort
                 && !pattern_sort.has_variable()
                 && pattern_value != subject_value
-                && (!pattern.holds_hookless_literal() || crate::hookless::decides_symbolically())
+                && clash_of_domain_values(pattern, subject)
         }
         (
             TermKind::Injection {

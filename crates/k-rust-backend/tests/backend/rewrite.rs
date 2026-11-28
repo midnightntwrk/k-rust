@@ -125,6 +125,10 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                         | "functional_axiom_alone: false,"
                         | "discharge_rests_on_functional_axiom: false,"
                         | "rigidity_reading: false,"
+                        // `TermAttributes`' `reading_float`, added later: whether a term holds
+                        // a Float domain value whose identity rests on a reading (a zero token or
+                        // an above-range literal); these pins' definitions have no Float value.
+                        | "reading_float: false,"
                 )
         })
         .collect::<Vec<_>>()
@@ -765,10 +769,27 @@ fn ground_non_result_overload_heats_without_a_remainder_branch() {
         constraints: Vec::new(),
     };
 
+    // That `exps(fun(), .Vals)` is no `KResult` is its distinctness at arguments no lesser
+    // production covers (overload-uncovered-arguments, a family closed under meets), which a
+    // run takes: the step runs in a default-mode scope, as a run's step does
+    // (`rewrite_step` opens none of its own).
+    let scope = k_rust_backend::open_point::ReadingScope::enter(
+        k_rust_backend::open_point::ReadingMode::Default,
+    );
     let result = rewrite_step(&definition, &subject, &mut FreshCounter::default());
     let RewriteResult::Finished(applied) = result else {
         panic!("the ground heating condition must be decided: {result:?}");
     };
+    assert!(
+        scope
+            .readings()
+            .contains(&k_rust_backend::open_point::ParameterReading {
+                parameter: "overload-uncovered-arguments",
+                reading: "overload-equal",
+            }),
+        "{:?}",
+        scope.readings()
+    );
     assert_eq!(applied.unique_id, "heat-non-result");
     assert_eq!(
         applied.pattern.term,
