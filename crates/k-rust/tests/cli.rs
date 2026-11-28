@@ -16024,9 +16024,14 @@ endmodule
 /// neither. That some result is reached is proven (`ss-some`); the empty range at the length,
 /// which `domains.md`'s `replaceFirst` rule fixes, is `""` (`ss-end`).
 /// `findString` and `rfindString` from a start below 0, and `findChar` through `findString`,
-/// are the open points find-negative-index and rfind-below-zero, decided `rest`: the application
-/// keeps a value of unknown definedness (`fnd-negative`, `rfnd-negative`, `fch-negative`).
-/// `findString` past the length is -1 with no reading (no occurrence starts there,
+/// are the open points find-negative-index and rfind-below-zero, decided `rest`: a default-mode
+/// proof takes krust's picks there, `from-start` (`findString("abc", "a", -1)` is 0) and
+/// `bound-at-or-before` (`rfindString("abc", "a", -1)` is -1), records them, warns of each (no
+/// registry choice admits them) and proves `fnd-negative`, `rfnd-negative` and `fch-negative`;
+/// a strict proof decides none of them. Moved: the three were undecided in both modes, the
+/// application keeping a value of unknown definedness (cause: krust's picks at the rows decided
+/// `rest`, owner ruling relayed by a8 2026-11-28); likewise `vac-fnd`, whose `requires` the pick
+/// `from-start` makes false. `findString` past the length is -1 with no reading (no occurrence starts there,
 /// kk:t172-find-out-of-range), proven in both modes (`fnd-past`), and from a start in
 /// `0..=length` it is determined (`fnd-end`, `*-in-range`). `rfindString` past the length and
 /// at it (`rfnd-past`, `rfnd-end`) is the open point rfind-direction, whose default
@@ -16035,10 +16040,11 @@ endmodule
 /// left it undecided (cause: findString past the length is -1 with no reading); `rfnd-past` was
 /// undecided, `outside-domain`, and `rfnd-end` proven in both modes (cause: KCore's row
 /// rfind-direction, default `at-or-before`, recorded where the last occurrence at or before the
-/// start and the last at or after it differ). The vacuous forms `vac-ss` and `vac-fnd` are
-/// undecided, and so is `vac-fnd-end`, whose `findString("abc", "", 3)` asks whether `""`
-/// occurs at the length (moved: proven; cause: KCore's row search-at-length, decided `rest`);
-/// `vac-rfnd` is proven, at-or-before giving `rfindString("abc", "a", 4)` 0 (moved: undecided,
+/// start and the last at or after it differ). The vacuous form `vac-fnd-end`, whose
+/// `findString("abc", "", 3)` asks whether `""` occurs at the length, is proven in default
+/// mode, krust's pick `occurs-at-length` giving 3 (moved: proven, then undecided under
+/// search-at-length's `rest`; cause: krust's picks at the rows decided `rest`); `vac-rfnd` is
+/// proven, at-or-before giving `rfindString("abc", "a", 4)` 0 (moved: undecided,
 /// `outside-domain`; cause: rfind-direction, as `rfnd-past`).
 ///
 /// GAP A1 re-pin: `replaceAtBytes` up to the end of its `Bytes` (`rpl-tail-*`, from index 1) was
@@ -16125,6 +16131,9 @@ endmodule
         "ss-empty",
         "rfnd-past",
         "rfnd-end",
+        "fnd-negative",
+        "rfnd-negative",
+        "fch-negative",
     ];
     for claim in read_in_default_mode {
         assert_eq!(
@@ -16140,14 +16149,23 @@ endmodule
         ("bytes-negative-start", "no-value"),
         ("substr-empty-range-inside", "empty-range"),
         ("rfind-direction", "at-or-before"),
+        ("find-negative-index", "from-start"),
+        ("rfind-below-zero", "bound-at-or-before"),
     ] {
         assert!(
             readings.contains(&format!("{parameter}={reading}")),
             "{parameter}: {readings:?}"
         );
     }
-    // Each is decided: warned of nowhere.
-    assert!(!output.contains("took the reading"), "{output}");
+    // The decided readings are warned of nowhere; krust's two picks, which no registry choice
+    // admits, are the only readings a proof is warned to have taken.
+    for line in output.lines().filter(|line| line.contains("took the reading")) {
+        assert!(
+            line.contains("from-start of the open parameter find-negative-index")
+                || line.contains("bound-at-or-before of the open parameter rfind-below-zero"),
+            "{line}: {output}"
+        );
+    }
     // The open-point stop stays the strict utility: a strict proof stops at each of these steps,
     // `rpl-negative`'s at bytes-negative-start included, and proves none of their claims.
     let (strict, strict_output) =
@@ -16165,9 +16183,6 @@ endmodule
         "b2s-radix",
         "dec-owise",
         "tok-owise",
-        "fnd-negative",
-        "rfnd-negative",
-        "fch-negative",
     ] {
         assert_undecided(&verdicts, claim, &output);
     }
@@ -16228,9 +16243,6 @@ endmodule
     );
     let (verdicts, output) =
         claim_verdicts_with(&vacuous, "OUTSIDE", "VACUOUS-SPEC", &["--allow-vacuous"]);
-    for claim in ["vac-fnd", "vac-fnd-end"] {
-        assert_undecided(&verdicts, claim, &output);
-    }
     // list-off-range's `no-value`, which a default-mode proof takes, makes these `requires`
     // false, as `L[5]`'s, and so does chr-ord-off-range's at `ordChar("ab")` (moved: `vac-ord`
     // was undecided, `outside-domain`), bytes-negative-start's at `replaceAtBytes(.., -1, ..)`
@@ -16238,10 +16250,10 @@ endmodule
     // substr-empty-range-inside's `empty-range` at `substrString("abc", 1, 1)`, `""` (moved:
     // `vac-ss` was undecided; cause: KCore's row substr-empty-range-inside), and
     // rfind-direction's `at-or-before` at `rfindString("abc", "a", 4)`, 0 (moved: `vac-rfnd` was
-    // undecided, `outside-domain`; cause: KCore's row rfind-direction). `vac-fnd-end` asks
-    // whether `""` occurs at the length, search-at-length's `rest`, which names no value (moved:
-    // proven while the search from the length took no reading; cause: KCore's row
-    // search-at-length, decided `rest`).
+    // undecided, `outside-domain`; cause: KCore's row rfind-direction), and krust's picks at the
+    // rows decided `rest`: find-negative-index's `from-start` at `findString("abc", "a", -1)`, 0,
+    // and search-at-length's `occurs-at-length` at `findString("abc", "", 3)`, 3 (moved: both
+    // undecided under the rows' `rest`; cause: the owner's ruling, relayed by a8 2026-11-28).
     for claim in [
         "vac-upd",
         "vac-rng",
@@ -16250,6 +16262,8 @@ endmodule
         "vac-ord",
         "vac-rpl",
         "vac-ss",
+        "vac-fnd",
+        "vac-fnd-end",
     ] {
         assert_eq!(
             claim_verdict(&verdicts, claim, &output),

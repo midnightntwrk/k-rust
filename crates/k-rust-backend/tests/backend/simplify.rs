@@ -926,13 +926,15 @@ fn unimplemented_partial_hook_on_constructor_like_arguments_stays_unevaluated() 
 
 /// A `total` hook whose value the definition does not give on its arguments, such as `chrChar`
 /// of a surrogate code point (which K's string syntax writes and KORE's string literals cannot),
-/// is not an unsupported hook: the application denotes that value and stays as it is, with a
-/// diagnostic, and a context that does not depend on the value still simplifies (`false andBool
-/// _` is `false`).
+/// is not an unsupported hook: the application denotes that value and stays as it is, and a
+/// context that does not depend on the value still simplifies (`false andBool _` is `false`).
 ///
 /// (Moved: the source was `substrString("hello", 3, 1)`, now the open point
 /// substr-start-after-end, whose remaining readings all give a value at a `total` symbol, so it
-/// is left unevaluated by design and warned of no more.)
+/// is left unevaluated by design and warned of no more. Moved again: `chrChar` of a surrogate is
+/// now the open point chrchar-surrogate-number, where outside a run's scope the application at a
+/// `total` symbol is left unevaluated, defined at defined arguments and naming the point, so it
+/// is warned of no more either.)
 #[test]
 fn an_unspecified_hook_value_stays_unevaluated_without_an_error() {
     let definition = definition(
@@ -958,16 +960,7 @@ fn an_unspecified_hook_value_stays_unevaluated_without_an_error() {
         result.expect("an unspecified value is not an error").term,
         input
     );
-    assert!(
-        matches!(
-            diagnostics.as_slice(),
-            [BackendDiagnostic::UnsupportedHookUnevaluated {
-                hook,
-                reason: UnsupportedHookReason::Unspecified { .. },
-            }] if hook == "STRING.chr"
-        ),
-        "{diagnostics:?}"
-    );
+    assert!(diagnostics.is_empty(), "{diagnostics:?}");
 
     let guarded = term(
         &definition,

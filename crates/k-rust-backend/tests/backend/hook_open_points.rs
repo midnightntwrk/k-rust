@@ -2772,56 +2772,6 @@ fn float_special_operands_with_a_rest_default_are_marked_naming_their_rows() {
     }
 }
 
-/// The strict gap at the same points: a strict execution takes krust's IEEE 754 value there as a
-/// default-mode one does, marking the leaf, and does not stop, although each row's default is
-/// `rest` and a strict run is to stop where a step depends on a value the registry does not
-/// name. The chosen-value path (`builtin`'s `chosen_value`) reads no reading mode. This pins the
-/// gap: the fix moves these points onto the open-point route, where a strict run stops.
-#[test]
-fn float_special_operands_with_a_rest_default_do_not_stop_a_strict_execution_yet() {
-    use k_rust_backend::diagnostic::BackendDiagnostic;
-    let unary = |hook: &str, operand: &str| format!("{hook}{{}}({})", float(operand));
-    let binary = |hook: &str, left: &str, right: &str| {
-        format!("{hook}{{}}({}, {})", float(left), float(right))
-    };
-    for (application, row) in [
-        (unary("absFloat", "-Infinity"), "float-abs-infinity"),
-        (unary("absFloat", "NaN"), "float-abs-nan"),
-        (unary("negFloat", "Infinity"), "float-neg-infinity"),
-        (unary("negFloat", "NaNf"), "float-neg-nan"),
-        (unary("floorFloat", "-Infinity"), "float-floor-infinity"),
-        (binary("divFloat", "1.0", "0.0"), "float-zero-divisor"),
-        (binary("subFloat", "1.0", "1.0"), "float-zero-result-sign"),
-    ] {
-        let definition = special_operand(&application);
-        let result = execution(&definition, "go{}()", ReadingMode::Strict);
-        let [leaf] = result.leaves.as_slice() else {
-            panic!("{application}: {:#?}", result.leaves);
-        };
-        assert!(
-            !matches!(
-                leaf.halt_reason,
-                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { .. })
-                    | HaltReason::Simplification(SimplificationError::OpenPoint { .. })
-            ),
-            "{application}: strict stopped: {:#?}",
-            leaf.halt_reason
-        );
-        assert!(leaf.readings().is_empty(), "{application}");
-        let rows = leaf
-            .diagnostics
-            .iter()
-            .filter_map(|diagnostic| match diagnostic {
-                BackendDiagnostic::ImplementationChosenValue { hook, class } => {
-                    k_rust_backend::registry_rows::chosen_row(hook, *class)
-                }
-                _ => None,
-            })
-            .collect::<Vec<_>>();
-        assert_eq!(rows, [row], "{application}: strict");
-    }
-}
-
 /// kk:t445-bytes2int-empty's instances: `Bytes2Int(.Bytes, BE, Unsigned)` and
 /// `Bytes2Int(.Bytes, LE, Signed)`, each the open point bytes-to-int-empty, whose default `zero`
 /// a default-mode run takes, recording it, giving 0. `Bytes2Int` is `total`, so the step's
