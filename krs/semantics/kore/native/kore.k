@@ -5727,8 +5727,8 @@ module KORE-NATIVE
   // value at a number that is no code point, ordChar none at a string that is not one code point.
   // The alternatives: some-value (t174-some-value-taken: a value no sentence names, which kore.k
   // does not carry, ticketStrUnnamed) and rest (t174-rest-taken: the point's ticket, ticketChrOrd).
-  // A surrogate's number is a code point, and whether a String holds one is t405 reason (12)'s open
-  // point, no point of t174's: ticketStrSurrogate.
+  // A surrogate's number is a code point, no point of t174's: chrChar there is kk:t712-chrchar-surrogate's
+  // point (whether a String holds a surrogate is t405 reason (12)'s): ticketStrSurrogate.
   rule [t174-chr-no-value]: chrDom(ListItem(hInt(V))) => h2None requires V <Int 0 orBool V >Int 1114111
   rule chrDom(ListItem(hInt(V))) => h2Open(ticketStrSurrogate()) requires V >=Int 55296 andBool V <=Int 57343
   rule chrDom(_) => h2In [owise]
