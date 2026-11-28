@@ -34,10 +34,10 @@
 //! program by the program's run as the stopped route makes it, with the corpus's stop, or with no
 //! stop on a corpus without `[stop]` (every path then ends where the definition's run ends), the
 //! manifest's `max_depth`, `baseline_max_work` and `time_ms`, and the chain run's work budget
-//! ([`ChainWork`]) in place of `baseline_max_polls` (below), matching the chain along every path
-//! it explores (kink-campaign `Stop::execute_result_chain_matching`) with proof agreement on
-//! every part, under a cap of
-//! partial occurrences per path (kink-campaign `CHAIN_PARTIAL_CAP`), and kink-campaign
+//! ([`ChainWork`]) in place of `baseline_max_polls` ([`Searcher::run_chain`]), matching the
+//! chain along every path it explores (kink-campaign `Stop::execute_result_chain_matching`) with
+//! proof agreement on every part, under a cap of partial occurrences per path (kink-campaign
+//! `CHAIN_PARTIAL_CAP`), and kink-campaign
 //! `judge_chain_matches` answers it; [`judge`] then applies the premises every route shares. A
 //! chain is never asked by a search, also on a corpus without `[stop]`: the run's matcher is the
 //! one evaluation of a chain, and the run has a counted work bound, where a search has only the

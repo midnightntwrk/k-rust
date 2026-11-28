@@ -1797,7 +1797,10 @@ fn a_stopped_run_is_bounded_by_baseline_max_polls() {
                 [[program]]\nid = \"heavy\"\nfile = \"programs/heavy.inner\"\n\n\
                 [[program]]\nid = \"light\"\nfile = \"programs/light.inner\"\n";
     let unbounded = dir.join("FLOW.toml");
-    write(&unbounded, &format!("{spec}\n[budget]\ntime_ms = {NO_CLOCK_MS}\n"));
+    write(
+        &unbounded,
+        &format!("{spec}\n[budget]\ntime_ms = {NO_CLOCK_MS}\n"),
+    );
     // sum(400) = 400 × 401 / 2.
     write(
         &dir.join("PATTERNS.toml"),
