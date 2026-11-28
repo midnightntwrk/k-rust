@@ -4300,6 +4300,71 @@ pub(crate) fn default_run_taking_functional_axiom() -> TakesFunctionalAxiom {
 }
 
 #[cfg(test)]
+mod generated_check {
+    #[derive(Debug)]
+    struct Parameter {
+        name: &'static str,
+        entry: &'static str,
+        point: Option<&'static str>,
+        readings: &'static [&'static str],
+        kind: RowKind,
+        choice: super::Choice,
+    }
+    #[derive(Debug)]
+    enum RowKind {
+        Choice,
+        Departure { mutants: &'static [&'static str] },
+    }
+    use super::Choice;
+    const GENERATED: &[Parameter] =
+        include!(concat!(env!("OUT_DIR"), "/registry_parameters.rs"));
+
+    #[test]
+    fn the_generated_table_equals_the_hand_table() {
+        use std::collections::BTreeSet;
+        let hand = super::PARAMETERS;
+        let names = |rows: &mut dyn Iterator<Item = &'static str>| rows.collect::<Vec<_>>();
+        assert_eq!(
+            names(&mut GENERATED.iter().map(|row| row.name)),
+            names(&mut hand.iter().map(|row| row.name))
+        );
+        for (generated, hand) in GENERATED.iter().zip(hand) {
+            assert_eq!(generated.entry, hand.entry, "{}", hand.name);
+            assert_eq!(generated.point, hand.point, "{}", hand.name);
+            assert_eq!(generated.choice, hand.choice, "{}", hand.name);
+            let set = |names: &[&'static str]| names.iter().copied().collect::<BTreeSet<_>>();
+            assert_eq!(set(generated.readings), set(hand.readings), "{}", hand.name);
+            assert_eq!(generated.readings.len(), hand.readings.len(), "{}", hand.name);
+            match (&generated.kind, &hand.kind) {
+                (RowKind::Choice, super::RowKind::Choice) => {}
+                (RowKind::Departure { mutants }, super::RowKind::Departure { columns }) => {
+                    let mut theirs: Vec<&str> = Vec::new();
+                    for mutant in columns.iter().filter_map(|column| column.mutant) {
+                        if !theirs.contains(&mutant) {
+                            theirs.push(mutant);
+                        }
+                    }
+                    assert_eq!(mutants.to_vec(), theirs, "{}", hand.name);
+                }
+                (ours, theirs) => panic!("{}: {ours:?} against {theirs:?}", hand.name),
+            }
+        }
+        let text: String = GENERATED
+            .iter()
+            .map(|parameter| match &parameter.choice {
+                Choice::Default(default) => format!("{}={default}\n", parameter.name),
+                Choice::Policy { name, picks } => {
+                    format!("{}={name}:{}\n", parameter.name, picks.join(","))
+                }
+                Choice::Undecided => format!("{}=undecided\n", parameter.name),
+            })
+            .collect();
+        assert_eq!(text, super::registry_text());
+        eprintln!("registry_sha256 {}", super::registry_sha256());
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
