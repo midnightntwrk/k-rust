@@ -961,7 +961,7 @@ hooks = ["FLOAT.rat2float"]
 
 [[hookValue]]
 entry = "t538-bytes-mint-signedness"
-hooks = ["BYTES.getMInt", "BYTES.updateMInt", "BYTES.substrMInt", "BYTES.replaceAtMInt", "BYTES.padLeftMInt", "BYTES.padRightMInt"]
+hooks = ["BYTES.getMInt", "BYTES.updateMInt", "BYTES.substrMInt", "BYTES.replaceAtMInt", "BYTES.padLeftMInt", "BYTES.padRightMInt", "BYTES.lengthMInt"]
 
 [[hookValue]]
 entry = "t472-floatformat-mpfr-precision"

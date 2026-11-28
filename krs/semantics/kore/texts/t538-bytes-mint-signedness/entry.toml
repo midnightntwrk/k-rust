@@ -10,7 +10,7 @@ kompile = "not-run"
 
 [ruling]
 status = "unsettled"
-hook = ["BYTES.getMInt", "BYTES.updateMInt", "BYTES.substrMInt", "BYTES.replaceAtMInt", "BYTES.padLeftMInt", "BYTES.padRightMInt"]
+hook = ["BYTES.getMInt", "BYTES.updateMInt", "BYTES.substrMInt", "BYTES.replaceAtMInt", "BYTES.padLeftMInt", "BYTES.padRightMInt", "BYTES.lengthMInt"]
 reason = '''
 What is stated, under every reading. A bare line number is a line of domains.md; "manual" is user_manual.md.
 (1) The declarations. The six MInt productions are each declared {Width} over MInt{Width} with the hooks BYTES.getMInt, updateMInt, substrMInt, replaceAtMInt, padLeftMInt and padRightMInt, function and not total (2109, 2119, 2133, 2153, 2185-2186): at most one value at each argument (manual:540-544), and no sentence asks for one. The hook gives each production the operation as K's text states it (kk:t405-hook-attribute A). The prose of each says the operation takes an MInt for the arguments it names: "either with index and value as `Int` or as an `MInt`" (2101-2102), "either as an `Int` or as an `MInt`" (2114), "Both `startIndex` and `endIndex` can be either `Int` or `MInt` values" (2128), "accepts both `Int` and `MInt` values for `index` and `N`" (2147-2148), "a variant of this function which takes an `MInt` for the `length` and `value`" (2178-2179); "Currently, only 64-bit and 256-bit `MInt` types are supported" says which widths are supported now and states no value and no absence of one (kk:t456-list-mint-variants-off-range (5) reads the same remark of LIST), so the points hold at every width, as the declarations range over {Width}. The seventh MInt production of BYTES, lengthBytes at MInt{Width} (BYTES.lengthMInt, 2206), takes no MInt argument: its MInt is its result, and it is (9)'s.
