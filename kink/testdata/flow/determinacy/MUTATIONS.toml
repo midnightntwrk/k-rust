@@ -1,0 +1,28 @@
+# kink-flow mutation list for the determinacy fixture.
+
+[[mutation]]
+id = "hex"
+note = "shows the integer in base 16: 255 takes letter digits, whose case the definition leaves open"
+
+  [[mutation.edit]]
+  rule = "show"
+  find = "Base2String(I, 10)"
+  replace = "Base2String(I, 16)"
+
+[[mutation]]
+id = "decimal-again"
+note = "shows the integer by Int2String, the same decimal text: a survivor"
+
+  [[mutation.edit]]
+  rule = "show"
+  find = "Base2String(I, 10)"
+  replace = "Int2String(I)"
+
+[[mutation]]
+id = "off-by-one"
+note = "shows the integer's successor: killed by its end, the determinacy slot agreeing"
+
+  [[mutation.edit]]
+  rule = "show"
+  find = "Base2String(I, 10)"
+  replace = "Base2String(I +Int 1, 10)"

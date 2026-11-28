@@ -953,7 +953,10 @@ fn a_start_with_a_raw_character_is_refused_by_its_entry() {
     }
 }
 
-// A symbolic run: `f(a)` rewrites to `b`, and `f(X)` with `X` unknown is either.
+// A symbolic run: `f(a)` rewrites to `b`, and `f(X)` with `X` unknown is either. The
+// constructors' one-value sentences (form F1) are written as a kompiled text writes them: the
+// step binds `X` to `a`, reading it as one element, which is not what the tests over this text
+// are about (without them a strict run stops at constructor-term-value-count).
 const SYMBOLIC: &str = r"
 []
 module M
@@ -963,6 +966,10 @@ module M
   symbol Lblb{}() : SortS{} [constructor{}()]
   symbol Lblf{}(SortS{}) : SortS{} [constructor{}()]
   symbol Lblw{}() : SortW{} [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblb{}())) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblf{}(K0:SortS{}))) []
+  axiom{R} \exists{R}(Val:SortW{}, \equals{SortW{}, R}(Val:SortW{}, Lblw{}())) []
   axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lblf{}(Lbla{}()), \top{SortS{}}()), Lblb{}()) []
 endmodule []
 ";

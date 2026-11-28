@@ -598,3 +598,8 @@ A guarded function fallback keeps its clause-failure condition, including at an 
 For each hook interpretation and AML interpretation, `schemas_of_quantifiedRestGraphs` transfers the remaining own schemas and the registry equations to the full own schemas when the evaluated answers agree at those occurrences.
 `ownC_of_registryGraphSchemas` uses this transfer at an accepted sound tie and retains the existing discharge for hookless token literals.
 That agreement is an obligation on the evaluator. On this base, for example, find at the empty needle and the length gives n even for an interpretation selecting exclusion of the endpoint.
+
+## Amendment 2026-11-28 — C8 part 3(d) certification step citation
+
+The C8 part 3(d) amendment about the `kore-native-documents` gate cites the `premises.ts (bun)` step of `krs/semantics/kore/native/check-documents.sh`.
+That step runs `bun native/tools/premises.ts`.

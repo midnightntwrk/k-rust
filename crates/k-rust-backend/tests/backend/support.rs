@@ -68,7 +68,8 @@ pub fn first_origin(definition: &BackendDefinition, unique_id: &str) -> Option<R
     axiom.attributes().origins.first().cloned()
 }
 
-/// A definition over constructors `start`, `a`, `b`, `c`, `ok` with:
+/// A definition over constructors `start`, `a`, `b`, `c`, `ok`, `held`, each with its one-value
+/// sentence (form F1), with:
 /// - `g(X) = g(g(X))`, a simplification equation under which simplifying any `g` application
 ///   exhausts every budget;
 /// - `check(X) = ok requires g(X) == g(X)` (`check-ok`) and `norm(X) = c requires g(X) == g(X)`
@@ -119,10 +120,17 @@ pub fn search_definition(rules: &str) -> BackendDefinition {
                 {norm}
                 {stall}
                 {rules}
+                {one_values}
             endmodule []"#,
         check = conditional("check", "ok", "g{}(X:SortS{})", "check-ok"),
         norm = conditional("norm", "c", "g{}(X:SortS{})", "norm-c"),
         stall = conditional("stall", "ok", "a{}()", "stall-ok"),
+        // Each constructor's one-value sentence (form F1), as a kompiled text writes it.
+        one_values = ["start{}()", "a{}()", "b{}()", "c{}()", "ok{}()", "held{}(K0:SortS{})"]
+            .map(|application| format!(
+                r"axiom{{R}} \exists{{R}}(Val:SortS{{}}, \equals{{SortS{{}}, R}}(Val:SortS{{}}, {application})) []"
+            ))
+            .join("\n                "),
     );
     let syntax = parse_definition(&source).expect("definition should parse");
     BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")

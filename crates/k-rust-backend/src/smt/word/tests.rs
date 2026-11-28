@@ -264,12 +264,16 @@ fn word_meanings_compose_through_map_only_and_opaque_targets_without_assuming_eq
 fn compound_boolean_word_guards_reuse_source_constructor_decisions_and_refuse_effects() {
     use crate::smt::{SmtSolver, Validity, Z3Solver};
     for effect in [false, true] {
+        // `zero` and `carry` are ordinary constructors, with their one-value sentences (form
+        // F1) written as a kompiled text writes them.
         let source = definition_source().replace(
             "endmodule",
             &format!(
                 r#"sort SortCondition{{}} []
                 symbol zero{{}}() : SortCondition{{}} [constructor{{}}()]
                 symbol carry{{}}() : SortCondition{{}} [constructor{{}}()]
+                axiom{{R}} \exists{{R}}(Val:SortCondition{{}}, \equals{{SortCondition{{}}, R}}(Val:SortCondition{{}}, zero{{}}())) []
+                axiom{{R}} \exists{{R}}(Val:SortCondition{{}}, \equals{{SortCondition{{}}, R}}(Val:SortCondition{{}}, carry{{}}())) []
                 hooked-symbol eq{{}}(SortCondition{{}},SortCondition{{}}) : SortBool{{}} [function{{}}(),total{{}}(),hook{{}}("KEQUAL.eq")]
                 hooked-symbol andThen{{}}(SortBool{{}},SortBool{{}}) : SortBool{{}} [function{{}}(),total{{}}(),hook{{}}("BOOL.andThen")]
                 hooked-symbol orElse{{}}(SortBool{{}},SortBool{{}}) : SortBool{{}} [function{{}}(),total{{}}(),hook{{}}("BOOL.orElse")]

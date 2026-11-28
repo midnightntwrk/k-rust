@@ -1,0 +1,10 @@
+definition.llvm.kore eq-default \dv{SortFloat{}}("NaN") \dv{SortFloat{}}("NaN")
+definition.llvm.kore eq-single \dv{SortFloat{}}("NaNf") \dv{SortFloat{}}("NaNf")
+definition.llvm.kore eq-double \dv{SortFloat{}}("NaNd") \dv{SortFloat{}}("NaNd")
+definition.llvm.kore eq-cross \dv{SortFloat{}}("NaNf") \dv{SortFloat{}}("NaNd")
+definition.llvm.kore sign-neg-quotient FLOAT.sign FLOAT.neg FLOAT.div
+definition.haskell.kore eq-default \dv{SortFloat{}}("NaN") \dv{SortFloat{}}("NaN")
+definition.haskell.kore eq-single \dv{SortFloat{}}("NaNf") \dv{SortFloat{}}("NaNf")
+definition.haskell.kore eq-double \dv{SortFloat{}}("NaNd") \dv{SortFloat{}}("NaNd")
+definition.haskell.kore eq-cross \dv{SortFloat{}}("NaNf") \dv{SortFloat{}}("NaNd")
+definition.haskell.kore sign-neg-quotient FLOAT.sign FLOAT.neg FLOAT.div

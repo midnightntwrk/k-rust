@@ -3,6 +3,7 @@
   e6-param-float, e6-param-string, e6-param-map, e6-param-bytes, e6-param-set and e6-param-int
   (`f2-examples/e6-param-*.kompile.kore`, each the text its fixture's kompile.txt hashes, BUILTIN/
   restored as K's builtin directory and FIXTURE/ as the fixture's directory relative to the tree).
+  The STRING fixture also applies the interpreted `Base2String` at radix 1 (`base2String_radix_one_bottom`).
   Each text applies every hooked function of its module that no registry hook interprets once, in a
   rule's right side (`go(N, …)`); the reader reads each as a parameter symbol no hook implements
   (`impl = none`, `raw = false`; the fixture's params.txt): its value at an argument list is the
@@ -242,14 +243,20 @@ theorem coreOK : c.coreOK = true := by decide_cheap
 theorem fnHyp (H : HookParams) : FnHyp (c.withHooks H) :=
   fnHyp_of_fns_nil c noRaw (by decide +kernel) (by decide +kernel) H
 
-/-- **`LblBase2String'LParUndsCommUndsRParUnds'STRING-COMMON'Unds'String'Unds'Int'Unds'Int` is not determined by the text**: over all H, Γ entails neither that it has
-no value at (1, 1) nor that it is "a". -/
-theorem base2String_undetermined :
-    ¬ (∀ H : HookParams, Γ (c.withHooks H) ⊧
-      (paramApp (c.withHooks H) (paramNamed c "LblBase2String'LParUndsCommUndsRParUnds'STRING-COMMON'Unds'String'Unds'Int'Unds'Int").sig.name [int 1, int 1] ≡ ⊥)) ∧
-    ¬ (∀ H : HookParams, Γ (c.withHooks H) ⊧
-      (paramApp (c.withHooks H) (paramNamed c "LblBase2String'LParUndsCommUndsRParUnds'STRING-COMMON'Unds'String'Unds'Int'Unds'Int").sig.name [int 1, int 1] ≡ den (c.withHooks H) (strV))) :=
-  undetermined_of_paramOK c coreOK noRaw fnHyp (by decide +kernel)
+/-- The fixture reads the library declaration as the fixed hook. -/
+example : c.symName base2String = "LblBase2String'LParUndsCommUndsRParUnds'STRING-COMMON'Unds'String'Unds'Int'Unds'Int" ∧
+    c.lookupParam base2String = none := by decide +kernel
+
+/-- At radix 1, Γ entails ⊥ for every interpretation (kk:t466-string-int-conversions-off-syntax (6)). -/
+theorem base2String_radix_one_bottom (H : HookParams) :
+    Γ (c.withHooks H) ⊧ (paramApp (c.withHooks H) base2String [int 1, int 1] ≡ ⊥) := by
+  intro _ _ _ hΓ
+  apply hΓ
+  refine Or.inl (Or.inl (Or.inl (Or.inl (Or.inr (Or.inl
+    ⟨⟨base2String, [Srt.int, Srt.int], Srt.string⟩, [int 1, int 1], none,
+      by decide +kernel, ?_, by decide +kernel, fun _ => by decide +kernel, rfl⟩)))))
+  rw [Semantics.sortsOf_withHooks _ _ noRaw]
+  decide +kernel
 
 /-- **`LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float` is not determined by the text**: over all H, Γ entails neither that it has
 no value at (0.0) nor that it is "a". -/
@@ -613,8 +620,8 @@ end KCore.ParamE6Lib
 #guard_msgs (whitespace := lax) in #print axioms KCore.ParamE6Lib.Float6.sinFloat_undetermined
 /-- info: 'KCore.ParamE6Lib.Float6.tanFloat_undetermined' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in #print axioms KCore.ParamE6Lib.Float6.tanFloat_undetermined
-/-- info: 'KCore.ParamE6Lib.String6.base2String_undetermined' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in #print axioms KCore.ParamE6Lib.String6.base2String_undetermined
+/-- info: 'KCore.ParamE6Lib.String6.base2String_radix_one_bottom' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in #print axioms KCore.ParamE6Lib.String6.base2String_radix_one_bottom
 /-- info: 'KCore.ParamE6Lib.String6.float2String_undetermined' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in #print axioms KCore.ParamE6Lib.String6.float2String_undetermined
 /-- info: 'KCore.ParamE6Lib.String6.floatFormat_undetermined' depends on axioms: [propext, Classical.choice, Quot.sound] -/

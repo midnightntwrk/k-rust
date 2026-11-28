@@ -1595,6 +1595,8 @@ mod tests {
     #[test]
     fn a_typed_answer_reports_the_provided_hooks_its_preparation_read_to_every_claim_it_serves() {
         use crate::provided_hooks::{ProvidedHooks, Scope, capture, is_open, record};
+        // `g1` is an ordinary constructor, with its one-value sentence (form F1) written as a
+        // kompiled text writes it.
         let syntax = parse_definition(
             r#"[]
             module MAIN
@@ -1602,6 +1604,7 @@ mod tests {
                 hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
                 sort SortG1Point{} []
                 symbol g1{}(SortInt{}, SortInt{}) : SortG1Point{} [constructor{}()]
+                axiom{R} \exists{R}(Val:SortG1Point{}, \equals{SortG1Point{}, R}(Val:SortG1Point{}, g1{}(X:SortInt{}, Y:SortInt{}))) []
                 hooked-symbol add{}(SortG1Point{}, SortG1Point{}) : SortG1Point{}
                     [function{}(), hook{}("KRYPTO.bn128add")]
             endmodule []"#,

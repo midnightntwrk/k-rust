@@ -282,11 +282,12 @@ fn length(arguments: &[Term]) -> HookResult<BuiltinResult> {
 /// on code point boundaries, since no code point's encoding starts inside another's.
 fn count_all_occurrences(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("STRING.countAllOccurrences", arguments, 2)?;
-    if let Some(answer) = empty_needle(
-        crate::open_point::OpenPoint::COUNT_EMPTY_NEEDLE,
-        &[],
-        &arguments[1],
-    ) {
+    if let Some(answer) = empty_needle(COUNT_PICK.0, &[COUNT_PICK], &arguments[1], || {
+        let haystack = read_string(&arguments[0])?;
+        Some(BuiltinResult::Value(int_term(
+            BigInt::from(haystack.chars().count()) + 1,
+        )))
+    }) {
         return answer;
     }
     let Some((haystack, needle)) = read_string(&arguments[0]).zip(read_string(&arguments[1]))
@@ -305,9 +306,14 @@ fn count_all_occurrences(arguments: &[Term]) -> HookResult<BuiltinResult> {
 fn replace_all(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("STRING.replaceAll", arguments, 3)?;
     if let Some(answer) = empty_needle(
-        crate::open_point::OpenPoint::REPLACE_EMPTY_NEEDLE,
-        &[crate::open_point::OpenPoint::COUNT_EMPTY_NEEDLE],
+        REPLACE_PAST_LENGTH_PICK.0,
+        &[REPLACE_PAST_LENGTH_PICK, COUNT_PICK],
         &arguments[1],
+        || {
+            let (haystack, replacement) =
+                read_string(&arguments[0]).zip(read_string(&arguments[2]))?;
+            Some(replaced_at_every_position(haystack, replacement))
+        },
     ) {
         return answer;
     }
@@ -341,6 +347,32 @@ fn replace_all(arguments: &[Term]) -> HookResult<BuiltinResult> {
     )))
 }
 
+/// `replaceAll(S, "", R)` under krust's picks ([`empty_needle`]): `R` at each of the `n + 1`
+/// positions at which `""` occurs, before each code point and after the last. A caller's bound on
+/// the results it uses (`super::result_bound`) is checked first, as at a nonempty needle.
+fn replaced_at_every_position(haystack: &str, replacement: &str) -> BuiltinResult {
+    let positions = haystack.chars().count() as u64 + 1;
+    if let Some(bound) = super::result_bound() {
+        let bytes = (haystack.len() as u64)
+            .saturating_add(positions.saturating_mul(replacement.len() as u64));
+        if bytes.saturating_mul(8) > bound {
+            return BuiltinResult::Unsupported(UnsupportedHookReason::ResultTooLarge {
+                detail: format!(
+                    "replaceAll gives a string of {bytes} bytes, beyond the caller's bound of \
+                     {bound} bits"
+                ),
+            });
+        }
+    }
+    let mut result = String::new();
+    for character in haystack.chars() {
+        result.push_str(replacement);
+        result.push(character);
+    }
+    result.push_str(replacement);
+    BuiltinResult::Value(string_term(result))
+}
+
 /// `countAllOccurrences(S, "")` (`point` count-empty-needle) or `replaceAll(S, "", R)` (`point`
 /// replace-empty-needle, `also` count-empty-needle: it is `replace` at that count,
 /// `domains.md`:1917), at every `S`, a symbolic one included; `None` at a needle that is not
@@ -349,28 +381,49 @@ fn replace_all(arguments: &[Term]) -> HookResult<BuiltinResult> {
 /// the length or not) give different counts at every `S` (`n + 1` by the text, `n` by LLVM).
 /// count-empty-needle's default is `rest`; replace-empty-needle's policy
 /// `description-within-length-else-rest` picks `rest` at `replaceAll`, whose count is that rest
-/// (no `description` states a value here, `chosen_reading`'s `stated` false). So the
-/// application has the value of each interpretation: a default-mode run records the rows'
-/// `rest` and search-at-length's, and leaves the application unevaluated, defined (the symbols
-/// are `total`) where its arguments are; a strict run stops at `point`
-/// (`super::at_open_points`). Under an Explore assignment of `description` it defers to
-/// search-at-length's rest, and computes nothing either; under another reading krust computes
-/// nothing here, a gap.
+/// (no `description` states a value here, `chosen_reading`'s `stated` false).
+///
+/// At a haystack that is a value, a default-mode run takes krust's own picks at the three rows
+/// (`picks`, `point`'s and `also`'s: count-empty-needle's `description`, `n + 1` occurrences of
+/// `""`; replace-empty-needle's `description-past-length`, `R` before each code point and after
+/// the last; search-at-length's `occurs-at-length`, the occurrence at the length those count),
+/// records them, and gives `value`, what they give; it is `None` at a symbolic haystack, where
+/// the run records the rows' `rest` and leaves the application unevaluated, defined (the symbols
+/// are `total`) where its arguments are. A strict run stops at `point`
+/// (`super::at_open_points`), and work that must hold in every reading leaves the application
+/// so. Under an Explore assignment of `description` it defers to search-at-length's rest, and
+/// computes nothing either; under another reading krust computes nothing here, a gap.
 fn empty_needle(
     point: crate::open_point::OpenPoint,
-    also: &[crate::open_point::OpenPoint],
+    picks: &[(crate::open_point::OpenPoint, &'static str)],
     needle: &Term,
+    value: impl FnOnce() -> Option<BuiltinResult>,
 ) -> Option<HookResult<BuiltinResult>> {
-    use crate::open_point::{DESCRIPTION, OpenPoint, REST, chosen_reading};
+    use crate::open_point::{
+        DESCRIPTION, OpenPoint, REST, chosen_or_picked, chosen_reading, is_krust_pick,
+    };
     if !read_string(needle).is_some_and(str::is_empty) {
         return None;
     }
-    let readings: Vec<_> = std::iter::once(point)
-        .chain(also.iter().copied())
-        .chain(std::iter::once(OpenPoint::SEARCH_AT_LENGTH))
-        .map(|of| (of, chosen_reading(of, false)))
+    // Only a default-mode run takes the picks (`chosen_or_picked`), so only it computes them.
+    let value = (crate::open_point::current() == Some(crate::open_point::ReadingMode::Default))
+        .then(value)
+        .flatten();
+    let readings: Vec<_> = picks
+        .iter()
+        .chain(std::iter::once(&(OpenPoint::SEARCH_AT_LENGTH, OCCURS_AT_LENGTH)))
+        .map(|(of, pick)| match value {
+            Some(_) => (*of, chosen_or_picked(*of, false, pick)),
+            None => (*of, chosen_reading(*of, false)),
+        })
         .collect();
+    let picked = readings
+        .iter()
+        .all(|(of, reading)| is_krust_pick(*of, *reading));
     Some(super::at_open_points(point, &readings, needle, || {
+        if picked {
+            return value.map(Stated::Answer);
+        }
         readings
             .iter()
             .all(|(of, reading)| match *reading {
@@ -381,6 +434,20 @@ fn empty_needle(
             .then_some(Stated::Nothing)
     }))
 }
+
+/// count-empty-needle's krust pick, the entry's reading `description` ([`empty_needle`]).
+const COUNT_PICK: (crate::open_point::OpenPoint, &str) = (
+    crate::open_point::OpenPoint::COUNT_EMPTY_NEEDLE,
+    crate::open_point::DESCRIPTION,
+);
+/// replace-empty-needle's krust pick where its policy gives `rest` (past the length, and at
+/// `replaceAll`): `description-past-length`, a mutant id of the row's text column, `R` after the
+/// last code point too. It is not the policy's `description`, which the registry decides only
+/// within the length ([`empty_needle`]).
+const REPLACE_PAST_LENGTH_PICK: (crate::open_point::OpenPoint, &str) = (
+    crate::open_point::OpenPoint::REPLACE_EMPTY_NEEDLE,
+    "description-past-length",
+);
 
 /// `findString(S, N, I)` is the first occurrence of N in S starting at or after code point I,
 /// and `rfindString(S, N, I)` the last starting at or before it, -1 when there is none.
@@ -396,10 +463,13 @@ fn empty_needle(
 /// - `findString` past the length is -1 at every needle, the empty one included (no occurrence
 ///   starts past the length, kk:t172-find-out-of-range, settled): no reading.
 /// - A negative `I` is the open point find-negative-index for `findString` and rfind-below-zero
-///   for `rfindString`, both decided `rest`, which names no value ([`rest_at`]).
+///   for `rfindString`, both decided `rest`, which names no value; a default-mode run takes
+///   krust's picks there, `from-start` (`search(S, N, 0)`) and `bound-at-or-before` (-1)
+///   ([`rest_at`]).
 /// - Whether `""` occurs at the length `n` is search-at-length, decided `rest`, one shared
 ///   choice: `findString(S, "", n)` and `rfindString(S, "", I)` at `I >= n` read it, and
-///   rfind also reads rfind-direction there ([`rest_at`]).
+///   rfind also reads rfind-direction there; a default-mode run takes krust's pick
+///   `occurs-at-length`, `n` at both ([`rest_at`]).
 /// - `rfindString` takes rfind-direction's `at-or-before` wherever the last occurrence at or
 ///   before `I` and the last at or after it differ, past the length included, and records it
 ///   ([`directed`]); where the two agree it takes no reading. `rfindString(S, "", I)` at
@@ -428,27 +498,54 @@ fn find(arguments: &[Term], reverse: bool) -> HookResult<BuiltinResult> {
     let length = BigInt::from(haystack.chars().count());
     let found = |index: i64| Ok(BuiltinResult::Value(int_term(BigInt::from(index))));
     if start.sign() == Sign::Minus {
-        let point = if reverse {
-            OpenPoint::RFIND_BELOW_ZERO
+        if reverse {
+            // krust's pick `bound-at-or-before`: no position at or before `I < 0`, so -1.
+            return rest_at(
+                OpenPoint::RFIND_BELOW_ZERO,
+                BOUND_AT_OR_BEFORE,
+                &[],
+                &[],
+                at,
+                search(haystack, needle, &start, true)?,
+            );
+        }
+        // krust's pick `from-start`: `search(S, N, 0)`. At the empty haystack and needle that
+        // is 0, the length, so it rests on search-at-length too, read at krust's pick there.
+        let coupled: &[(OpenPoint, &'static str)] = if needle.is_empty() && haystack.is_empty() {
+            &[(OpenPoint::SEARCH_AT_LENGTH, OCCURS_AT_LENGTH)]
         } else {
-            OpenPoint::FIND_NEGATIVE_INDEX
+            &[]
         };
-        return rest_at(point, &[], at);
+        return rest_at(
+            OpenPoint::FIND_NEGATIVE_INDEX,
+            FROM_START,
+            &[],
+            coupled,
+            at,
+            search(haystack, needle, &BigInt::from(0), false)?,
+        );
     }
     if needle.is_empty() && start >= length {
         if !reverse && start > length {
             // `""` occurs at no index past the length, in every reading.
             return found(-1);
         }
-        // Whether `""` occurs at the length: search-at-length's one shared choice. rfind's
-        // value there turns on the direction too (at or after the length only that occurrence
-        // can be found).
+        // Whether `""` occurs at the length: search-at-length's one shared choice, whose krust
+        // pick `occurs-at-length` gives `n` here. rfind's value there turns on the direction
+        // too (at or after the length only that occurrence can be found).
         let also: &[OpenPoint] = if reverse {
             &[OpenPoint::RFIND_DIRECTION]
         } else {
             &[]
         };
-        return rest_at(OpenPoint::SEARCH_AT_LENGTH, also, at);
+        return rest_at(
+            OpenPoint::SEARCH_AT_LENGTH,
+            OCCURS_AT_LENGTH,
+            also,
+            &[],
+            at,
+            search(haystack, needle, &start, reverse)?,
+        );
     }
     if !reverse {
         return found(search(haystack, needle, &start, false)?);
@@ -476,28 +573,51 @@ fn directed(before: i64, at: &Term) -> HookResult<BuiltinResult> {
     })
 }
 
+/// find-negative-index's krust pick (a mutant id of its own text and haskell columns):
+/// `findString(S, N, I)` at `I < 0` is the first occurrence from 0.
+const FROM_START: &str = "from-start";
+/// rfind-below-zero's krust pick, the entry's reading: `rfindString(S, N, I)` at `I < 0` is -1,
+/// no position being at or before `I`.
+const BOUND_AT_OR_BEFORE: &str = "bound-at-or-before";
+/// search-at-length's krust pick (a mutant id of its text column): `""` occurs at the length,
+/// so `findString(S, "", n) = n` and `rfindString(S, "", I) = n` at `I >= n`.
+const OCCURS_AT_LENGTH: &str = "occurs-at-length";
+
 /// The application at `point`, whose parameter is decided `rest`, beside the parameters of
-/// `also`, whose readings the outcome rests on as well (`at` the argument holding the point): a
-/// default-mode run records every reading taken and leaves the application unevaluated, its
-/// definedness unknown (known defined at a `total` symbol over defined arguments); a strict run
-/// stops at `point`; work that must hold in every reading leaves the application unevaluated
-/// (`super::at_open_points`). Under `rest` each interpretation gives its own value or none, so
-/// with it taken no reading of `also` states more here ([`Stated::Nothing`]); under another
-/// reading of `point` (an Explore assignment) krust computes nothing, a gap.
+/// `also`, whose readings the outcome rests on as well (`at` the argument holding the point). A
+/// default-mode run takes krust's own pick there (`pick`, `crate::open_point::chosen_or_picked`)
+/// with the picks of `coupled`, the rows its value rests on as well, records them all with the
+/// readings of `also`, and gives `value`, the integer the picks give; a strict run stops at
+/// `point`; work that must hold in every reading leaves the application unevaluated
+/// (`super::at_open_points`). Under an Explore assignment of `rest` each interpretation gives its
+/// own value or none, so no reading of `also` states more here ([`Stated::Nothing`]); under
+/// another assigned reading of `point` krust computes nothing, a gap.
 fn rest_at(
     point: crate::open_point::OpenPoint,
+    pick: &'static str,
     also: &[crate::open_point::OpenPoint],
+    coupled: &[(crate::open_point::OpenPoint, &'static str)],
     at: &Term,
+    value: i64,
 ) -> HookResult<BuiltinResult> {
-    let own = crate::open_point::chosen_reading(point, false);
-    let readings: Vec<_> = std::iter::once((point, own))
-        .chain(
-            also.iter()
-                .map(|other| (*other, crate::open_point::chosen_reading(*other, false))),
-        )
+    use crate::open_point::{REST, chosen_or_picked, chosen_reading, is_krust_pick};
+    let own = chosen_or_picked(point, false, pick);
+    let picked = is_krust_pick(point, own);
+    let coupled: Vec<_> = coupled
+        .iter()
+        .filter(|_| picked)
+        .map(|(other, pick)| (*other, chosen_or_picked(*other, false, pick)))
         .collect();
-    super::at_open_points(point, &readings, at, || {
-        (own? == crate::open_point::REST).then_some(Stated::Nothing)
+    let readings: Vec<_> = std::iter::once((point, own))
+        .chain(also.iter().map(|other| (*other, chosen_reading(*other, false))))
+        .chain(coupled.iter().copied())
+        .collect();
+    super::at_open_points(point, &readings, at, || match own? {
+        REST => Some(Stated::Nothing),
+        _ if picked && coupled.iter().all(|(of, taken)| is_krust_pick(*of, *taken)) => Some(
+            Stated::Answer(BuiltinResult::Value(int_term(BigInt::from(value)))),
+        ),
+        _ => None,
     })
 }
 
@@ -671,11 +791,20 @@ fn off_the_characters(at: &Term) -> HookResult<BuiltinResult> {
 /// `chrChar(N)` is the string of the one code point N. A number outside the code points
 /// `[0, 0x10FFFF]` is no character: the open point [`off_the_characters`].
 ///
-/// A surrogate code point (U+D800 to U+DFFF) is left `Unspecified`: K's string syntax writes one
-/// (`\uFFFF` is "a code point between 0x0000 and 0xffff"), and KORE's string literals, in which
-/// every `String` domain value is written, cannot. The definition does not settle whether a
-/// String holds one, so neither a value nor `\bottom` follows from it; the unevaluated
-/// application denotes whichever it is.
+/// A surrogate's number (U+D800 to U+DFFF) is the open point chrchar-surrogate-number
+/// (kk:t712-chrchar-surrogate), decided `rest`: K's string syntax writes a surrogate (`\uFFFF`
+/// is "a code point between 0x0000 and 0xffff"), and KORE's string literals, in which every
+/// `String` domain value is written, cannot. `STRING.chr` is not `total`, so no value is
+/// excluded there, and krust picks `no-value`: a default-mode run takes it, records it and gives
+/// `\bottom`, which every model of that reading gives, the recorded reading naming the choice
+/// (`Undefinedness::Stated`, as at [`off_the_characters`]: an undescribed `\bottom` is the
+/// chosen-value class `outside-domain`'s, `super::chosen_value`); a strict run stops there, and
+/// work that must hold in every reading leaves the application unevaluated
+/// (`super::at_open_point`). At a symbol a definition declares `total` the declaration excludes
+/// `no-value` and gives the application a value no reading krust computes names: it is left
+/// unevaluated, defined where its argument is and naming the point, with no reading recorded,
+/// `rest` included, and no stop in default mode (`super::at_open_points`'s total rule); a strict
+/// run there still takes the row's `rest` and stops.
 fn chr(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("STRING.chr", arguments, 1)?;
     // A symbolic code point may be valid on some instances and invalid on others.
@@ -685,20 +814,18 @@ fn chr(arguments: &[Term]) -> HookResult<BuiltinResult> {
     let Some(value) = value.to_u32().filter(|value| *value <= 0x10ffff) else {
         return off_the_characters(&arguments[0]);
     };
-    Ok(char::from_u32(value).map_or_else(
-        || {
-            BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                defined: false,
-                defined_at_defined_arguments: false,
-                detail: format!(
-                    "chrChar({value}): a surrogate code point, which K's string syntax writes \
-                     and KORE's string literals cannot"
-                ),
-                point: None,
-            })
-        },
-        |value| BuiltinResult::Value(string_term(value.to_string())),
-    ))
+    if let Some(value) = char::from_u32(value) {
+        return Ok(BuiltinResult::Value(string_term(value.to_string())));
+    }
+    use crate::open_point::{NO_VALUE, OpenPoint, chosen_or_picked, is_krust_pick};
+    let point = OpenPoint::CHRCHAR_SURROGATE_NUMBER;
+    let reading = chosen_or_picked(point, false, NO_VALUE);
+    // Under `rest` (`None`) the application left unevaluated is the reading's answer; under an
+    // Explore assignment of another reading krust computes nothing here, a gap.
+    super::at_open_point(point, &[reading], &arguments[0], || {
+        is_krust_pick(point, reading)
+            .then_some(Stated::Answer(BuiltinResult::Bottom(Undefinedness::Stated)))
+    })
 }
 
 /// `ordChar(S)` is the number of the one code point of S. A string of any other length is the
@@ -1399,34 +1526,56 @@ mod tests {
     /// Moved: count-empty-needle and replace-empty-needle recorded `description` here (cause:
     /// KCore's release 4 restates both as departures, count-empty-needle decided `rest` and
     /// replace-empty-needle under `description-within-length-else-rest`, `rest` at `replaceAll`).
+    /// Moved: every site recorded the rows' `rest` and computed no value; a default-mode run
+    /// takes krust's picks, search-at-length's `occurs-at-length`, count-empty-needle's
+    /// `description` and replace-empty-needle's `description-past-length`, records them and
+    /// gives their value, `n`, `n + 1` and `R` at each of the `n + 1` positions (cause: the
+    /// owner's ruling, relayed by a8 2026-11-28, that krust picks its own value at a `rest` row
+    /// in default mode). No pick is the registry's decision, `description-past-length` included:
+    /// replace-empty-needle's `description` is decided only within the length.
     #[test]
     fn the_at_length_group_reads_one_shared_choice() {
         use crate::builtin::open_point_scopes::in_mode;
-        use crate::open_point::{AT_OR_BEFORE, OpenPoint, ParameterReading, REST, ReadingMode};
+        use crate::open_point::{AT_OR_BEFORE, DESCRIPTION, OpenPoint, ParameterReading, ReadingMode};
         let at = |hook: &'static str, arguments: Vec<Term>| {
             move || super::evaluate(hook, &arguments, declared(None))
         };
-        let shared = ParameterReading::of(OpenPoint::SEARCH_AT_LENGTH, REST);
-        let count = ParameterReading::of(OpenPoint::COUNT_EMPTY_NEEDLE, REST);
+        let shared = ParameterReading::of(OpenPoint::SEARCH_AT_LENGTH, OCCURS_AT_LENGTH);
+        let count = ParameterReading::of(OpenPoint::COUNT_EMPTY_NEEDLE, DESCRIPTION);
+        let replace = ParameterReading::of(REPLACE_PAST_LENGTH_PICK.0, REPLACE_PAST_LENGTH_PICK.1);
         let s = |text: &str| string_term(text);
         let i = |index: i64| int_term(index.into());
-        for (site, evaluation, halt, readings) in [
+        let int = |value: i64| BuiltinResult::Value(i(value));
+        for (site, evaluation, halt, value, readings) in [
             (
                 "findString(abc, \"\", 3)",
                 at("STRING.find", vec![s("abc"), s(""), i(3)]),
                 OpenPoint::SEARCH_AT_LENGTH,
+                int(3),
                 vec![shared],
             ),
             (
                 "findString(\"\", \"\", 0)",
                 at("STRING.find", vec![s(""), s(""), i(0)]),
                 OpenPoint::SEARCH_AT_LENGTH,
+                int(0),
                 vec![shared],
+            ),
+            (
+                "findString(\"\", \"\", -1)",
+                at("STRING.find", vec![s(""), s(""), i(-1)]),
+                OpenPoint::FIND_NEGATIVE_INDEX,
+                int(0),
+                vec![
+                    ParameterReading::of(OpenPoint::FIND_NEGATIVE_INDEX, FROM_START),
+                    shared,
+                ],
             ),
             (
                 "rfindString(abc, \"\", 7)",
                 at("STRING.rfind", vec![s("abc"), s(""), i(7)]),
                 OpenPoint::SEARCH_AT_LENGTH,
+                int(3),
                 vec![
                     shared,
                     ParameterReading::of(OpenPoint::RFIND_DIRECTION, AT_OR_BEFORE),
@@ -1436,32 +1585,36 @@ mod tests {
                 "countAllOccurrences(abc, \"\")",
                 at("STRING.countAllOccurrences", vec![s("abc"), s("")]),
                 OpenPoint::COUNT_EMPTY_NEEDLE,
+                int(4),
                 vec![count, shared],
             ),
             (
                 "replaceAll(ab, \"\", x)",
                 at("STRING.replaceAll", vec![s("ab"), s(""), s("x")]),
                 OpenPoint::REPLACE_EMPTY_NEEDLE,
-                vec![
-                    ParameterReading::of(OpenPoint::REPLACE_EMPTY_NEEDLE, REST),
-                    count,
-                    shared,
-                ],
+                BuiltinResult::Value(s("xaxbx")),
+                vec![replace, count, shared],
+            ),
+            (
+                "replaceAll(\"\", \"\", x)",
+                at("STRING.replaceAll", vec![s(""), s(""), s("x")]),
+                OpenPoint::REPLACE_EMPTY_NEEDLE,
+                BuiltinResult::Value(s("x")),
+                vec![replace, count, shared],
             ),
         ] {
             let Ok((result, taken)) = in_mode(ReadingMode::Default, &evaluation) else {
                 panic!("{site}: default mode stopped");
             };
-            assert!(
-                matches!(
-                    result,
-                    BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                        point: Some(point),
-                        ..
-                    }) if point == halt
-                ),
-                "{site}: {result:?}"
-            );
+            assert_eq!(result, value, "{site}");
+            for reading in &taken {
+                let row = crate::open_point::Parameter::named(reading.parameter)
+                    .expect("a registry row");
+                assert!(
+                    row.krust_pick(reading.reading) || reading.parameter == "rfind-direction",
+                    "{site}: {reading:?} is no krust pick"
+                );
+            }
             assert!(taken.contains(&shared), "{site}: {taken:?}");
             assert_eq!(taken.len(), readings.len(), "{site}: {taken:?}");
             for reading in &readings {
@@ -1499,6 +1652,107 @@ mod tests {
         }
     }
 
+    /// Work that must hold in every reading (outside a run's reading scope: a proof, a probe)
+    /// takes no pick at a row decided `rest`: at every site where a default-mode run takes
+    /// krust's own value (`the_at_length_group_reads_one_shared_choice`,
+    /// `substr_and_find_read_their_open_points`, `chrChar` at a surrogate's number) the
+    /// application is left unevaluated, naming its point, and no reading is taken.
+    #[test]
+    fn krust_picks_are_withheld_outside_a_run() {
+        use crate::open_point::OpenPoint;
+        let s = |text: &str| string_term(text);
+        let i = |index: i64| int_term(index.into());
+        let find = |needle: &str, start: i64| vec![s("abc"), s(needle), i(start)];
+        for (site, hook, arguments, point) in [
+            (
+                "findString(abc, c, -1)",
+                "STRING.find",
+                find("c", -1),
+                OpenPoint::FIND_NEGATIVE_INDEX,
+            ),
+            (
+                "rfindString(abc, c, -1)",
+                "STRING.rfind",
+                find("c", -1),
+                OpenPoint::RFIND_BELOW_ZERO,
+            ),
+            (
+                "findString(abc, \"\", 3)",
+                "STRING.find",
+                find("", 3),
+                OpenPoint::SEARCH_AT_LENGTH,
+            ),
+            (
+                "countAllOccurrences(abc, \"\")",
+                "STRING.countAllOccurrences",
+                vec![s("abc"), s("")],
+                OpenPoint::COUNT_EMPTY_NEEDLE,
+            ),
+            (
+                "replaceAll(ab, \"\", x)",
+                "STRING.replaceAll",
+                vec![s("ab"), s(""), s("x")],
+                OpenPoint::REPLACE_EMPTY_NEEDLE,
+            ),
+            (
+                "chrChar(55296)",
+                "STRING.chr",
+                vec![i(0xd800)],
+                OpenPoint::CHRCHAR_SURROGATE_NUMBER,
+            ),
+        ] {
+            assert!(
+                matches!(
+                    evaluate(hook, arguments),
+                    BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                        point: Some(found),
+                        ..
+                    }) if found == point
+                ),
+                "{site}"
+            );
+        }
+    }
+
+    /// At a symbolic haystack krust computes no pick at the empty needle, so a default-mode run
+    /// records the rows' `rest` there, and only with the application left unevaluated: no
+    /// value and no `\bottom` is ever given beside a recorded `rest`.
+    #[test]
+    fn an_empty_needle_in_a_symbolic_haystack_records_rest_only_unevaluated() {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::open_point::{REST, ReadingMode};
+        let symbolic = Term::variable(crate::term::Variable::new(
+            "S",
+            Sort::builtin(BuiltinSort::String),
+        ));
+        for (hook, arguments) in [
+            (
+                "STRING.countAllOccurrences",
+                vec![symbolic.clone(), string_term("")],
+            ),
+            (
+                "STRING.replaceAll",
+                vec![symbolic.clone(), string_term(""), string_term("x")],
+            ),
+        ] {
+            let (result, readings) = in_mode(ReadingMode::Default, || {
+                super::evaluate(hook, &arguments, declared(None))
+            })
+            .unwrap_or_else(|point| panic!("{hook}: stopped at {point}"));
+            assert!(
+                matches!(
+                    result,
+                    BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified { .. })
+                ),
+                "{hook}: {result:?}"
+            );
+            assert!(
+                !readings.is_empty() && readings.iter().all(|reading| reading.reading == REST),
+                "{hook}: {readings:?}"
+            );
+        }
+    }
+
     /// The open points of `substrString` and `findString`, each read as `super::at_open_point`
     /// says: a strict run stops there, and a default-mode run takes the default, records it and
     /// gives its value. `substrString` at every `start > end` (below 0 and past the length
@@ -1515,8 +1769,7 @@ mod tests {
     fn substr_and_find_read_their_open_points() {
         use crate::builtin::open_point_scopes::{assert_reads, in_mode};
         use crate::open_point::{
-            AT_OR_BEFORE, CHARACTERS_IN_RANGE, EMPTY_RANGE, EMPTY_STRING, OpenPoint, REST,
-            ReadingMode,
+            AT_OR_BEFORE, CHARACTERS_IN_RANGE, EMPTY_RANGE, EMPTY_STRING, OpenPoint, ReadingMode,
         };
         let substr = |start: i64, end: i64| {
             move || {
@@ -1606,27 +1859,35 @@ mod tests {
                 );
             }
         }
-        let unknown = |point: OpenPoint| {
-            BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                detail: format!(
-                    "the application is at the open point {point}, whose value no reading taken \
-                     here gives"
-                ),
-                defined: false,
-                defined_at_defined_arguments: false,
-                point: Some(point),
-            })
-        };
-        // find-negative-index's and rfind-below-zero's default `rest` names no value: recorded,
-        // and the application left unevaluated at the point, its definedness unknown; a strict
-        // run stops there. Moved (rfind below 0): -1, marked `outside-domain` in an execution
-        // (cause: KCore's row rfind-below-zero, a departure decided rest).
-        for (point, hook) in [
-            (OpenPoint::FIND_NEGATIVE_INDEX, "STRING.find"),
-            (OpenPoint::RFIND_BELOW_ZERO, "STRING.rfind"),
+        // find-negative-index and rfind-below-zero are decided `rest`, where a default-mode run
+        // takes krust's pick and records it: `from-start` (the first `c` from 0, 2) and
+        // `bound-at-or-before` (-1); a strict run stops there. Moved (rfind below 0): -1,
+        // marked `outside-domain` in an execution (cause: KCore's row rfind-below-zero, a
+        // departure decided rest). Moved: both recorded `rest` and left the application
+        // unevaluated (cause: the owner's ruling, relayed by a8 2026-11-28, that krust picks its
+        // own value at a `rest` row in default mode).
+        for (point, hook, pick, value) in [
+            (
+                OpenPoint::FIND_NEGATIVE_INDEX,
+                "STRING.find",
+                FROM_START,
+                2,
+            ),
+            (
+                OpenPoint::RFIND_BELOW_ZERO,
+                "STRING.rfind",
+                BOUND_AT_OR_BEFORE,
+                -1,
+            ),
         ] {
             for start in [-1, -2, -100] {
-                assert_reads(point, REST, &unknown(point), find(hook, start));
+                assert_reads(
+                    point,
+                    pick,
+                    &BuiltinResult::Value(int_term(BigInt::from(value))),
+                    find(hook, start),
+                );
+                assert!(!point.parameter().choice.admits(pick), "{pick}");
             }
         }
         // rfind-direction's `at-or-before` where the directions differ, recorded: the last `c`
@@ -1680,7 +1941,8 @@ mod tests {
     /// is withheld as `Unspecified`, the open point chr-ord-off-range taking no reading
     /// (`a_conversion_off_the_characters_is_the_point_chr_ord_off_range`). Whether a String holds
     /// a surrogate code point the definition does not settle (K's string syntax writes one,
-    /// KORE's literals cannot), so `chrChar` of one stays unevaluated as `Unspecified`.
+    /// KORE's literals cannot), the open point chrchar-surrogate-number, so outside a run's scope
+    /// `chrChar` of one stays unevaluated as `Unspecified`, taking no reading.
     /// `ordChar(chrChar(N)) == N` wherever `chrChar(N)` is computed.
     #[test]
     fn chr_of_a_surrogate_or_a_non_code_point_is_unspecified() {

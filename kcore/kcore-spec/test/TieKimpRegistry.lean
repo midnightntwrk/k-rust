@@ -6,7 +6,7 @@
   `ss` and `ks` are computed from the text: the registry sorts it does not declare without sort
   parameters, and the interpreted hooked symbols (`hookSigs`) it does not declare without sort
   parameters, the same two tests by which `surplusItem` classes an item of the signature as
-  surplus. They are the lists `ssL` (18 sorts) and `ksL` (78 symbols) written out (`ss_eq`,
+  surplus. They are the lists `ssL` (18 sorts) and `ksL` (78 symbols, including Base2String) written out (`ss_eq`,
   `ks_eq`, a kernel decision each); the conjuncts are decided at the written lists, which costs
   the kernel less (`graphsB` on kimp: 6.8 GiB at the written lists, 10.2 GiB at the computed ones).
 
@@ -63,7 +63,7 @@ def ssL : List Srt := [8, 10, 11, 12, 13, 14, 15, 16, 20, 21, 22, 23, 24, 25, 26
 def ksL : List Sym := [233, 234, 230, 231, 232, 228, 236, 238, 239, 240, 252, 255, 256, 257, 258, 259, 260, 226, 227,
   222, 223, 237, 261, 253, 254,
   263, 264, 266, 267, 268, 269, 270, 271, 273, 277, 280, 282, 283, 284, 281, 285, 286, 287, 288, 289,
-  290, 265, 278, 272, 304, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 299, 305, 379, 357, 358, 359,
+  290, 265, 278, 272, 279, 304, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 299, 305, 357, 358, 359,
   360, 361, 362, 363, 364, 365, 366, 367, 369, 370, 371, 368]
 
 theorem ss_eq : ss = ssL := by decide +kernel

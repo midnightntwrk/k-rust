@@ -86,6 +86,14 @@
 //! - A snapshot projection and an implementation's `metric` projection are `compare`'s alone and
 //!   are never listed ([`crate::FlowManifest::run_projections`]).
 //!
+//! Under `[run] determinacy` (kink-campaign `RunOptions::determinacy`) every pair has a
+//! determinacy slot after every other; a projection judged per program reads the end slots by
+//! their index and the observation slot, index 2, only where it reads a channel, which only
+//! `[observe]` gives, so none reads the determinacy slot: whether a run reaches a value the
+//! definition leaves open is no function of the ends or channels a projection observes, and a
+//! determinacy kill is `unknown` under it. A [`Judge::Run`] projection, whose observation is the
+//! run's own, has the row's status, a determinacy kill's included.
+//!
 //! The killer under a projection judged per program is its recorded killer while it kills under
 //! it, else the first program of its domain in the search order that kills under it (decision U2,
 //! per projection); where the run's search stopped before judging a program that decides it, `run`

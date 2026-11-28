@@ -9787,6 +9787,21 @@ fn root_builtin(
                 crate::open_point::Answer::Withhold => return Ok(ControlFlow::Continue(None)),
             }
         }
+        // So does one holding a constructor no written sentence states one value of, only under
+        // kk:t400-ctor-functional's `one-value` (`Term::constructor_resting_on_one_value`).
+        if let Some(symbol) = repeated.constructor_resting_on_one_value() {
+            match symbol.attributes.constructor_one_value_answer() {
+                crate::open_point::Answer::Read => {}
+                crate::open_point::Answer::Open => {
+                    return Err(SimplificationError::OpenPoint {
+                        point: crate::open_point::OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
+                        term: term.clone(),
+                    }
+                    .into());
+                }
+                crate::open_point::Answer::Withhold => return Ok(ControlFlow::Continue(None)),
+            }
+        }
         return Ok(ControlFlow::Break((
             Simplification::repeated_collection(term),
             RootStep::Other,
@@ -12080,6 +12095,16 @@ pub(crate) enum Instance {
     /// one element that the instance uses twice or in a predicate
     /// (`matching::instance_missing_one_value`), which does not justify the instance.
     NonFunctionalBinding,
+    /// The instance uses a binding twice or in a predicate, and the bound pattern's at most one
+    /// element rests on a reading the run's scope stopped at, taking none
+    /// (`matching::instance_missing_one_value`, constructor-term-value-count in a strict run):
+    /// every use of the equation stops there, naming the point, at the subject, as
+    /// [`hookless_equation_attempt`] stops at a hookless literal. Work that withholds the point
+    /// reads [`Self::NonFunctionalBinding`] instead.
+    Open {
+        point: crate::open_point::OpenPoint,
+        term: Term,
+    },
     /// The matchings that matching modulo the map and set axioms could not decide, beside the
     /// decided instances before it: there may be more instances of the equation than those. It
     /// is undecided, so the equation applies only through a decided instance, and is refuted
@@ -12102,6 +12127,9 @@ impl Instance {
             Instance::NonFunctionalBinding => Ok(EquationAttempt::Indeterminate(
                 ConditionIndeterminacy::NonFunctionalBinding,
             )),
+            Instance::Open { point, term } => {
+                Err(SimplificationError::OpenPoint { point, term }.into())
+            }
             Instance::Undecided => Ok(EquationAttempt::Indeterminate(
                 ConditionIndeterminacy::ImplicationIndeterminate,
             )),
@@ -12231,14 +12259,23 @@ fn classify_equation_instance(
         Instance::NonFunctionalBinding
     } else if check_concreteness(rule, &substitution).is_some() {
         Instance::SetAside(substitution)
-    } else if crate::matching::instance_missing_one_value(rule, &substitution).is_some() {
+    } else {
         // After the attributes, so that the one-value fact is asked only of an instance the
         // evaluator would use: the instance uses a binding twice or in a predicate, and is the
         // equation's instance with the bound pattern written in place of the variable only
-        // where that pattern denotes at most one element.
-        Instance::NonFunctionalBinding
-    } else {
-        Instance::Usable(substitution)
+        // where that pattern denotes at most one element. Where the run's scope stopped at the
+        // fact, taking no reading, the instance stops there ([`Instance::Open`]).
+        let stops = crate::open_point::stops();
+        if crate::matching::instance_missing_one_value(rule, &substitution).is_none() {
+            Instance::Usable(substitution)
+        } else if let Some(point) = crate::open_point::stopped_since(&stops) {
+            Instance::Open {
+                point,
+                term: term.clone(),
+            }
+        } else {
+            Instance::NonFunctionalBinding
+        }
     }
 }
 

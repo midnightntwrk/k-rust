@@ -152,16 +152,17 @@ mod observed {
 module MAIN
   imports INT
   imports BOOL
-  imports STRING
+  imports BYTES
   syntax Pgm ::= "done" | val(Int) | w(Int) | "mx"
                | r(Int) | ro(Int) | rp(Int) | rc(Int) | rq(Int) | e(Int)
-               | sib(Int) | s3(Int) | m2(Int) | ma(Int) | mb(Int) | mj(Int) | un(String)
+               | sib(Int) | s3(Int) | m2(Int) | ma(Int) | mb(Int) | mj(Int) | un(Int)
+               | bval(Bytes)
   syntax Int ::= td(Int) [function, total]
                | tp(Int) [function]
                | tc(Int) [function, total]
                | fe(Int) [function, total]
-               | cntu(String, String) [function, total, hook(STRING.countAllOccurrences)]
-               | gu(Int) [function, total]
+  syntax Bytes ::= cntu(Int, Int, Endianness) [function, total, hook(BYTES.int2bytes)]
+                 | gu(Bytes) [function, total]
   configuration <k> $PGM:Pgm </k>
   rule [tdeq]:  td(I) => 10 /Int (I +Int 0)
   rule [tpeq]:  tp(I) => 10 /Int (I +Int 0)
@@ -185,9 +186,9 @@ module MAIN
   rule [mbx]:   mb(X) => mx requires td(X) >Int 0
   rule [mbow]:  mb(X) => mj(X) [owise]
   rule [mj]:    mj(X) => val(X)
-  rule [cntu]:  cntu(S, "") => gu(cntu(S, ""))
-  rule [gu1]:   gu(X) => X requires td(0) >Int X
-  rule [un]:    un(S) => val(cntu(S, ""))
+  rule [cntu]:  cntu(L, _, _) => gu(cntu(L, 0, BE)) requires L <Int 0
+  rule [gu1]:   gu(X) => X requires td(0) >Int lengthBytes(X)
+  rule [un]:    un(L) => bval(cntu(L, 0, BE))
 endmodule
 "#;
 
@@ -563,8 +564,12 @@ fn a_record_never_blocks_a_merge_and_an_absorbed_arrival_s_record_is_on_the_run_
     }
 }
 
-/// `cntu(S, "")` is `Unspecified` (an empty needle), and its equation's evaluation needs the
-/// same application again, so the attempt is undone and the application stays unevaluated. The
+/// `cntu(-1, 0, BE)` is `Int2Bytes` at a negative length, `Unspecified` at no open point (no
+/// `Bytes` has a negative length), and its equation's evaluation needs the same application
+/// again, so the attempt is undone and the application stays unevaluated. (Moved: the source was
+/// `countAllOccurrences(S, "")`, where krust now picks a value at the row count-empty-needle, so
+/// no equation is attempted. Move it again if `Int2Bytes` at a negative length gains a value or a
+/// reading.) The
 /// attempt evaluated `gu1`'s `requires` through `td(0)`: the contradiction it observed is
 /// recorded although the attempt and its diagnostics are discarded. The successor's
 /// normalization observes it as `un`'s work; the stuck leaf's own normalization, which is no
@@ -572,7 +577,7 @@ fn a_record_never_blocks_a_merge_and_an_absorbed_arrival_s_record_is_on_the_run_
 #[test]
 fn a_contradiction_inside_an_undone_attempt_is_recorded() {
     assert_recorded(
-        "un(\"a\")",
+        "un(-1)",
         &[record("td", "tdeq", Some("un")), record("td", "tdeq", None)],
     );
 }
@@ -671,33 +676,38 @@ mod refusals {
     /// host, the condition stays undecided, and the second equation gives `2`. `h(N)`'s first
     /// equation reads `categoryChar("a")`, an application of a hook krust does not evaluate, and
     /// is passed over alike. (STRING.category was chosen as a hook krust does not evaluate; move
-    /// this fixture if STRING.category gains an evaluator.) `cnt(C)` is `chrChar(C)`, whose value the definition does not
-    /// give at a surrogate code point such as `55296` (U+D800); its equation there pads to `C`
-    /// times `2^40` bytes and needs the same application again, so its attempt, which met the
-    /// refusal, is undone.
+    /// this fixture if STRING.category gains an evaluator.) `cnt(L, I, E)` is `Int2Bytes(L, I,
+    /// E)`, whose value the definition does not give at a negative length such as `-1` (no
+    /// `Bytes` has one), at no open point and in every reading mode; its equation there pads to
+    /// `-L` times `2^40` bytes and needs the same application again, so its attempt, which met
+    /// the refusal, is undone. (Moved: the source was `chrChar` of a surrogate's number, now the
+    /// row chrchar-surrogate-number, where krust's answer at this `total` symbol is its recorded
+    /// pick, no unsupported hook. Move it again if `Int2Bytes` at a negative length gains a value
+    /// or a reading.)
     pub(super) const REFUSALS: &str = r#"
 module MAIN
   imports INT
   imports BYTES
   imports STRING
   imports BOOL
-  syntax Pgm ::= run(Int) | runh(Int) | runc(Int) | val(Int) | sval(String)
+  syntax Pgm ::= run(Int) | runh(Int) | runc(Int) | val(Int) | bval(Bytes)
   syntax Int ::= f(Int) [function, total]
                | h(Int) [function, total]
-  syntax String ::= cnt(Int) [function, total, hook(STRING.chr)]
-                  | g(Int, String) [function, total]
+  syntax Bytes ::= cnt(Int, Int, Endianness) [function, total, hook(BYTES.int2bytes)]
+                 | g(Int, Bytes) [function, total]
   configuration <k> $PGM:Pgm </k>
   rule f(N) => 1 requires lengthBytes(padRightBytes(.Bytes, N, 0)) >Int 0
   rule f(N) => 2 requires N >Int 0
   rule h(N) => 1 requires lengthString(categoryChar("a")) >Int N
   rule h(N) => 2 requires N >Int 0
-  rule cnt(C) => g(lengthBytes(padRightBytes(.Bytes, C *Int 1099511627776, 0)), cnt(C))
-    requires 55296 <=Int C andBool C <=Int 57343
-  rule g(I, _) => "7" requires I >Int 0
+  rule cnt(L, _, _)
+    => g(lengthBytes(padRightBytes(.Bytes, (0 -Int L) *Int 1099511627776, 0)), cnt(L, 0, BE))
+    requires L <Int 0
+  rule g(I, _) => Int2Bytes(1, 7, BE) requires I >Int 0
   rule g(_, X) => X [owise]
   rule run(N) => val(f(N))
   rule runh(N) => val(h(N))
-  rule runc(C) => sval(cnt(C))
+  rule runc(L) => bval(cnt(L, 0, BE))
 endmodule
 "#;
 
@@ -852,11 +862,11 @@ endmodule
     /// `cnt`'s own diagnostic, which is on the list too.
     #[test]
     fn a_refusal_inside_an_undone_attempt_is_on_the_run_list() {
-        for (name, result) in runs("runc(55296)") {
+        for (name, result) in runs("runc(-1)") {
             let leaf = leaf_with(&result, "Lblcnt");
             assert_eq!(
                 unsupported_diagnostics(leaf),
-                ["STRING.chr"],
+                ["BYTES.int2bytes"],
                 "{name}: {result:#}"
             );
             assert_eq!(
@@ -866,7 +876,7 @@ endmodule
             );
             assert_eq!(
                 entries(&result, "unsupportedHooks"),
-                [("STRING.chr".to_owned(), false)],
+                [("BYTES.int2bytes".to_owned(), false)],
                 "{name}: {result:#}"
             );
         }
@@ -1855,7 +1865,8 @@ endmodule
 /// makes undefined) as for a `preserves-definedness` one; a declared `#Bottom` right-hand side
 /// (`pdb`) refutes the claim; deciding a disjunctive right-hand side emits nothing (`pdy`); and a
 /// lineage whose result is `\bottom` is reused as any other (`un3`, through the `Unspecified`
-/// `cntw(S, "")`, whose equation's result is the `#Bottom` of the partial `bot`).
+/// `cntw(-1, 0, BE)`, `Int2Bytes` at a negative length, whose equation's result is the `#Bottom`
+/// of the partial `bot`; moved off `countAllOccurrences(S, "")`, where krust now picks a value).
 mod premises {
     use std::collections::BTreeSet;
 
@@ -1868,17 +1879,18 @@ mod premises {
 module MAIN
   imports INT
   imports BOOL
-  imports STRING
+  imports BYTES
   syntax Pgm ::= "done" | val(Int) | w(Int) | mid(Int) | mid2(Int) | pdq(Int)
-               | pdb(Int) | npdb(Int) | pdy(Int) | npdy(Int) | pdz(Int) | un3(String)
+               | pdb(Int) | npdb(Int) | pdy(Int) | npdy(Int) | pdz(Int) | un3(Int)
+               | bval(Bytes)
   syntax Int ::= q(Int) [function, total]
                | tb3(Int) [function, total]
                | td2(Int) [function, total]
                | grow(Int) [function]
-               | bot(Int) [function]
-               | pair(Int, Int) [function]
-               | cntw(String, String) [function, total, hook(STRING.countAllOccurrences)]
-               | cntx(String, String) [function, total, hook(STRING.countAllOccurrences)]
+  syntax Bytes ::= bot(Int) [function]
+                 | pair(Bytes, Bytes) [function]
+                 | cntw(Int, Int, Endianness) [function, total, hook(BYTES.int2bytes)]
+                 | cntx(Int, Int, Endianness) [function, total, hook(BYTES.int2bytes)]
   configuration <k> $PGM:Pgm </k>
   rule [tb3eq]: tb3(I) => 1 ensures q(I) ==Int 1
   rule [td2eq]: td2(I) => 10 /Int q(I)
@@ -1892,10 +1904,10 @@ module MAIN
   rule [npdy]:  npdy(X) => (w(grow(X)) #Or done)
   rule [pdz]:   pdz(X) => (done #Or w(grow(X))) [preserves-definedness]
   rule [boteq]: bot(I) => #Bottom requires I ==Int 0
-  rule [boteq2]: bot(I) => I requires I =/=Int 0
-  rule [cntw]:  cntw(_, "") => bot(0)
-  rule [cntx]:  cntx(S, "") => pair(cntw(S, ""), cntw(S, ""))
-  rule [un3]:   un3(S) => val(cntx(S, ""))
+  rule [boteq2]: bot(I) => Int2Bytes(1, I, BE) requires I =/=Int 0
+  rule [cntw]:  cntw(L, _, _) => bot(0) requires L <Int 0
+  rule [cntx]:  cntx(L, _, _) => pair(cntw(L, 0, BE), cntw(L, 0, BE)) requires L <Int 0
+  rule [un3]:   un3(L) => bval(cntx(L, 0, BE))
 endmodule
 "#;
 
@@ -2041,7 +2053,7 @@ endmodule
         }
     }
 
-    /// `cntx("a", "")`'s value holds `cntw("a", "")` twice, and the first evaluation of it,
+    /// `cntx(-1, 0, BE)`'s value holds `cntw(-1, 0, BE)` twice, and the first evaluation of it,
     /// whose result is `\bottom` through the partial `bot`, serves the second, as for a lineage
     /// whose result is defined: the claim-free run attempts fewer equations with the reuse of
     /// `Unspecified` evaluations than without it, and gives the same result.
@@ -2050,7 +2062,7 @@ endmodule
         use k_rust::backend::{ExecuteRequest, ExecutionStrategy};
         use k_rust_backend::simplify::without_unspecified_reuse;
         use k_rust_kore::measure::{Counter, snapshot};
-        let (kore, initial) = compile(&claim_free(PREMISES), "un3(\"a\")");
+        let (kore, initial) = compile(&claim_free(PREMISES), "un3(-1)");
         let run = || {
             let before = snapshot();
             let result = super::observed::backend(&kore)
@@ -2062,7 +2074,12 @@ endmodule
             let attempts = snapshot()
                 .delta(&before)
                 .get(Counter::SimplifyEquationAttempts);
-            (serde_json::to_value(&result).unwrap(), attempts)
+            let mut result = serde_json::to_value(&result).unwrap();
+            // The polls count the run's work, which reuse lessens, as in
+            // `a_reused_bottom_names_every_total_step_it_is_served_under`: a measure of the
+            // work, not of the answer.
+            result.as_object_mut().unwrap().remove("polls");
+            (result, attempts)
         };
         let (reused, with_reuse) = run();
         let (fresh, without_reuse) = without_unspecified_reuse(run);
@@ -2227,36 +2244,36 @@ endmodule
 module MAIN
   imports INT
   imports BOOL
-  imports STRING
-  syntax Pgm ::= "done" | val(String) | un7(Int) | un8(Int)
-  syntax String ::= tt(Int) [function, total]
-                  | tt2(Int) [function, total]
-                  | bot(Int) [function]
-                  | pair(String, String) [function]
-                  | cnt2(Int) [function, hook(STRING.chr)]
-                  | cntz(Int) [function, hook(STRING.chr)]
-                  | cnty(Int) [function, hook(STRING.chr)]
-  syntax Bool ::= surrogate(Int) [function, total]
+  imports BYTES
+  syntax Pgm ::= "done" | val(Bytes) | un7(Int) | un8(Int)
+  syntax Bytes ::= tt(Int) [function, total]
+                 | tt2(Int) [function, total]
+                 | bot(Int) [function]
+                 | pair(Bytes, Bytes) [function]
+                 | cnt2(Int, Int, Endianness) [function, hook(BYTES.int2bytes)]
+                 | cntz(Int, Int, Endianness) [function, hook(BYTES.int2bytes)]
+                 | cnty(Int, Int, Endianness) [function, hook(BYTES.int2bytes)]
   configuration <k> $PGM:Pgm </k>
-  rule surrogate(C) => 55296 <=Int C andBool C <=Int 57343
   rule [boteq]: bot(I) => #Bottom requires I ==Int 0
-  rule [boteq2]: bot(I) => Int2String(I) requires I =/=Int 0
-  rule [cnt2eq]: cnt2(C) => bot(0) requires surrogate(C)
-  rule [tteq]: tt(C) => cnt2(C)
-  rule [tt2eq]: tt2(C) => cnt2(C)
-  rule [cntzeq]: cntz(C) => pair(tt(C), tt2(C)) requires surrogate(C)
-  rule [cntyeq]: cnty(C) => pair(cnt2(C), tt2(C)) requires surrogate(C)
-  rule [un7]: un7(C) => val(cntz(C))
-  rule [un8]: un8(C) => val(cnty(C))
+  rule [boteq2]: bot(I) => Int2Bytes(1, I, BE) requires I =/=Int 0
+  rule [cnt2eq]: cnt2(L, _, _) => bot(0) requires L <Int 0
+  rule [tteq]: tt(L) => cnt2(L, 0, BE)
+  rule [tt2eq]: tt2(L) => cnt2(L, 0, BE)
+  rule [cntzeq]: cntz(L, _, _) => pair(tt(L), tt2(L)) requires L <Int 0
+  rule [cntyeq]: cnty(L, _, _) => pair(cnt2(L, 0, BE), tt2(L)) requires L <Int 0
+  rule [un7]: un7(L) => val(cntz(L, 0, BE))
+  rule [un8]: un8(L) => val(cnty(L, 0, BE))
 endmodule
 "#;
 
-    /// `cnt2`, `cntz` and `cnty` are `chrChar`, whose value the definition does not give at a
-    /// surrogate code point such as `55296` (U+D800); their equations hold there only. (Moved:
-    /// the source was `countAllOccurrences(S, "")`, now the open point count-empty-needle, whose
-    /// work depends on the point, so its records are no longer ground.)
+    /// `cnt2`, `cntz` and `cnty` are `Int2Bytes`, whose value the definition does not give at a
+    /// negative length such as `-1` (no `Bytes` has one), at no open point and in every reading
+    /// mode; their equations hold there only. (Moved: the source was `chrChar` of a surrogate's
+    /// number, now the row chrchar-surrogate-number, where krust picks no value: at these
+    /// symbols, not declared `total`, that is `\bottom` with no equation attempted. Move this
+    /// fixture again if `Int2Bytes` at a negative length gains a value or a reading.)
     ///
-    /// The `Unspecified` application `cnt2(55296)` is `\bottom` through the partial `bot`, and
+    /// The `Unspecified` application `cnt2(-1, 0, BE)` is `\bottom` through the partial `bot`, and
     /// its first evaluation serves the second. Its result reaches `\bottom` under `tt`'s
     /// equation and again under `tt2`'s, so both `total` claims are contradicted, with the reuse
     /// of `Unspecified` evaluations as without it: in `un7`, the first evaluation ran under
@@ -2271,13 +2288,13 @@ endmodule
         let record = |symbol: &str, equation: &str, rule: &str| {
             (
                 "total".to_owned(),
-                format!("{symbol}(_)_MAIN_String_Int"),
+                format!("{symbol}(_)_MAIN_Bytes_Int"),
                 format!("MAIN.{equation}"),
                 Some(format!("MAIN.{rule}")),
                 true,
             )
         };
-        for (program, rule) in [("un7(55296)", "un7"), ("un8(55296)", "un8")] {
+        for (program, rule) in [("un7(-1)", "un7"), ("un8(-1)", "un8")] {
             // `un7` evaluates `tt` first; `un8` has no `tt`.
             let expected = if rule == "un7" {
                 vec![record("tt", "tteq", rule), record("tt2", "tt2eq", rule)]
@@ -2846,7 +2863,7 @@ mod checks_off {
                 CeilChecked(&Ground("sib(0)")),
                 CeilChecked(&Ground("s3(0)")),
                 CeilChecked(&Ground("m2(0)")),
-                CeilChecked(&Ground("un(\"a\")")),
+                CeilChecked(&Ground("un(-1)")),
                 Symbolic("r(777)"),
                 Symbolic("sib(777)"),
             ],
@@ -2893,7 +2910,7 @@ mod checks_off {
                 Ground("run(1)"),
                 Ground("run(1099511627776)"),
                 Ground("runh(1)"),
-                Ground("runc(55296)"),
+                Ground("runc(-1)"),
             ],
         );
     }
@@ -2954,7 +2971,7 @@ mod checks_off {
                 Ground("pdy(0)"),
                 Ground("npdy(0)"),
                 Ground("pdz(0)"),
-                Ground("un3(\"a\")"),
+                Ground("un3(-1)"),
             ],
         );
     }
@@ -3233,26 +3250,29 @@ module MAIN
 endmodule
 "#;
 
+    /// The `Unspecified` sources are `Int2Bytes` at a negative length, as in
+    /// [`super::observed::CLAIMS`] (moved off `countAllOccurrences(S, "")`, where krust now
+    /// picks a value).
     const Q7: &str = r#"
 module MAIN
   imports INT
   imports BOOL
-  imports STRING
-  syntax Pgm ::= "done" | val(Int) | un(String) | un2(String)
+  imports BYTES
+  syntax Pgm ::= "done" | val(Bytes) | un(Int) | un2(Int)
   syntax Int ::= tb(Int) [function, total]
-               | cntu(String, String) [function, total, hook(STRING.countAllOccurrences)]
-               | cntv(String, String) [function, total, hook(STRING.countAllOccurrences)]
-               | gu(Int) [function, total]
-               | gv(Int) [function, total]
+  syntax Bytes ::= cntu(Int, Int, Endianness) [function, total, hook(BYTES.int2bytes)]
+                 | cntv(Int, Int, Endianness) [function, total, hook(BYTES.int2bytes)]
+                 | gu(Bytes) [function, total]
+                 | gv(Bytes) [function, total]
   configuration <k> $PGM:Pgm </k>
   rule [tbeq]:  tb(I) => #Bottom requires I ==Int 0
   rule [tbeq2]: tb(I) => I requires I =/=Int 0
-  rule [cntu]:  cntu(S, "") => gu(cntu(S, ""))
-  rule [gu1]:   gu(X) => X requires tb(0) >Int X
-  rule [un]:    un(S) => val(cntu(S, ""))
-  rule [cntv]:  cntv(S, "") => gv(cntv(S, ""))
-  rule [gv1]:   gv(X) => X +Int tb(0)
-  rule [un2]:   un2(S) => val(cntv(S, ""))
+  rule [cntu]:  cntu(L, _, _) => gu(cntu(L, 0, BE)) requires L <Int 0
+  rule [gu1]:   gu(X) => X requires tb(0) >Int lengthBytes(X)
+  rule [un]:    un(L) => val(cntu(L, 0, BE))
+  rule [cntv]:  cntv(L, _, _) => gv(cntv(L, 0, BE)) requires L <Int 0
+  rule [gv1]:   gv(X) => X +Bytes Int2Bytes(1, tb(0), BE)
+  rule [un2]:   un2(L) => val(cntv(L, 0, BE))
 endmodule
 "#;
 
@@ -3326,7 +3346,7 @@ endmodule
             "q7",
             Q7,
             "MAIN",
-            &[Ground("un(\"a\")"), Ground("un2(\"a\")")],
+            &[Ground("un(-1)"), Ground("un2(-1)")],
         );
     }
 
@@ -3431,7 +3451,7 @@ endmodule
             "reuse",
             super::derivations::REUSE,
             "MAIN",
-            &[Ground("un7(55296)"), Ground("un8(55296)")],
+            &[Ground("un7(-1)"), Ground("un8(-1)")],
         );
         assert_inert(
             "bottoms",
