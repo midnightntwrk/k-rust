@@ -153,6 +153,9 @@ t356-rest-taken = ["defaults"]
 c1-collection-value-operand-unread = ["collections"]
 c1-collection-value-stands-as-written = ["collections"]
 c1-list-get-counts-from-one = ["collections"]
+t356-range-rest-taken = ["defaults"]
+c1-list-push-at-back = ["collections"]
+c1-list-range-sum-only = ["collections"]
 # MINTSLICE: the decided MINT points (registry rows mint-literal-out-of-range and
 # mint-division-by-zero), each -taken mutant against its default.
 t427-no-value-taken = ["defaults"]

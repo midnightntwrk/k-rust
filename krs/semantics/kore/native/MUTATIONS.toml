@@ -1643,6 +1643,34 @@ misunderstanding = "A left side's conjunction \\and{S}(P1, P2) of two patterns i
   replace = '''addMatch(Fa, addMatch(Fa, acc(.Map, false, false, noWhy), match(Fa, P1, T)), matched(.Map))'''
 
 [[mutation]]
+id = "t356-range-rest-taken"
+misunderstanding = "kk:t356-list-off-range's reading rest is taken at range's points: K's text states no value of LIST.range where fromFront or fromBack is negative or their sum exceeds the list's size, each interpretation giving its own value or none, so kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default no-value, parameter list-off-range). The edit is at the labelled rule t356-list-range-off-range (kore.k section 12, rangeAt). native/controls/c581-collslice-t356-range-off-range kills it (range(k(1), k(2), 1, 2): done of the empty set under the default; taken, unsupported(KK-WAVE0-S2-HOOK)), and so does c582-collslice-t356-range-negative (range(k(1), k(2), -1, 0))"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t356-list-range-off-range]: rangeAt(idx(A), idx(B), N, _, _, _) => vals(.List)'''
+  replace = '''rule [t356-list-range-off-range]: rangeAt(idx(A), idx(B), N, _, _, _) => evStop(unsupported(ticketHook()))'''
+
+[[mutation]]
+id = "c1-list-push-at-back"
+misunderstanding = "pushList(K, L) adds K at the back of L, against domains.md:951 (\"added to the front\") and the rule at 955 (ListItem(K) L1). The edit is at pushOut (kore.k section 12): the concatenation's operands are written L's term first, then the element at K. native/controls/c580-collslice-list-range-push kills it: push(k(7), k(1), k(2)) is k(7), k(1), k(2) and get of push(k(7), k(1)) at 0 is k(7); taken, k(1), k(2), k(7) and k(1)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => vals(ListItem(`kore'App`(C, .KoreSorts, `kore'Patterns`(`kore'App`(E, .KoreSorts, `kore'Patterns`(V, .KorePatterns)), `kore'Patterns`(T, .KorePatterns)))))'''
+  replace = '''    => vals(ListItem(`kore'App`(C, .KoreSorts, `kore'Patterns`(T, `kore'Patterns`(`kore'App`(E, .KoreSorts, `kore'Patterns`(V, .KorePatterns)), .KorePatterns)))))'''
+
+[[mutation]]
+id = "c1-list-range-sum-only"
+misunderstanding = "range(L, A, B) is read wherever A + B <= size(L), a negative count included, against domains.md:1012-1014 (it removes A items from the front and B from the back, no negative number of them; t356 (3)). The edits are at rangeAt's two rules (kore.k section 12): the in-range condition keeps only the sum, and the off-range rule takes the sum's complement, so a negative count gives the items its cut keeps. native/controls/c582-collslice-t356-range-negative kills it: range(k(1), k(2), -1, 0) has no value under the default, done of the empty set; taken, the cut keeps every item and the run ends with a final"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    requires 0 <=Int A andBool 0 <=Int B andBool A +Int B <=Int N'''
+  replace = '''    requires A +Int B <=Int N'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''=> vals(.List) requires A <Int 0 orBool B <Int 0 orBool N <Int A +Int B'''
+  replace = '''=> vals(.List) requires N <Int A +Int B'''
+
+[[mutation]]
 id = "inj-same-sort-identity"
 misunderstanding = "A probe, no reading: inj{S,S}(x), an injection of a sort into itself, is read as x. No sentence of a text states it and no implementation reads it (under \"Readings need evidence\" it is no reading of an entry): kk:t413-inj-no-subsort-pair rules inj applied at any sort parameters, S and S among them, a well-sorted application of a declared symbol whose theory is the written sentences, and kk:t399-inj-coherence-convention's conventions hold along the written subsort relation only. The edit is at the one site where kore.k gives an injection application its value (injWrap, kore.k section 16, reached by evParam for the start and every right side): at sort arguments S, S the argument's value is returned in place of inj{S,S} of it. Matching a left side inj{S,S}(P) is not edited, so the probe is the value reading alone. native/controls/c470-inj-same-sort-not-identity kills it (the start inj{SortS{}, SortS{}}(a) with no rewrite axiom is final, {inj{SortS{}, SortS{}}(a)}; taken, {a})"
   [[mutation.edit]]

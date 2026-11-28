@@ -1,0 +1,33 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c580-collslice-list-range-push.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Node COLLSLICE, lane COLL3: LIST.range and LIST.push at their stated values.
+#   The text: c242's sorts and LIST symbols, with rng hooked LIST.range at (L, N, N) : L and push hooked
+#   LIST.push at (SortKItem{}, L) : L, so each passes kk:t405-hook-attribute [ruling.kore] (2)'s test
+#   (L declared with LIST.List's sort hook, its element el at SortKItem{}; N with INT.Int's); q and k are
+#   constructors. Let L3 be cat(el(k(1)), cat(el(k(2)), el(k(3)))), the sequence k(1), k(2), k(3)
+#   (kk:t34-collection-values; domains.md:930-946).
+#   The start is q(rng(L3, 1, 1), rng(L3, 0, 3), push(k(7), cat(el(k(1)), el(k(2)))),
+#   get(push(k(7), el(k(1))), 0), size(push(k(7), el(k(1))))).
+#   The values. range(L, A, B) removes A elements from the front of L and B from the back
+#   (domains.md:1012-1014): rng(L3, 1, 1) is the sequence k(2); rng(L3, 0, 3) removes all three, the empty
+#   sequence. pushList(K, L) adds K to the front of L (951), total (954): push(k(7), k(1), k(2)) is
+#   k(7), k(1), k(2); get of push(k(7), k(1)) at 0 is its first item, k(7) (960-963); its size is 2
+#   (1039). Each hook gives the operation's value, one element (kk:t405-hook-attribute (A)), and q of
+#   values is one element, a constructor at the values.
+#   The end. One final: q at those values, each List value written in SCHEMA 2.3's sequence normal
+#   form (the empty sequence as the unit nil), and no rule, so the run ends there (kk:t07-undefined-initial-term
+#   gives no empty end, as the start has a value). So the control kills a mutant that pushes at the
+#   back (c1-list-push-at-back: push(k(7), k(1), k(2)) would be k(1), k(2), k(7), and get at 0 k(1)) or
+#   that reads range off its stated domain.
+
+[inputs]
+DEF = { "$file" = "c580-collslice-list-range-push.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C580-COLLSLICE-LIST-RANGE-PUSH"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblq\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblnil\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"7\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"7\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))))))" } }]

@@ -290,7 +290,7 @@ labels = ["KORE-NATIVE.t207-hook-at-declared-sort"]
 entry = "kk:t356-list-off-range"
 parameter = "list-off-range"
 reading = "kk:t356-list-off-range#no-value"
-labels = ["KORE-NATIVE.t356-list-get-off-range", "KORE-NATIVE.t356-list-update-off-range", "KORE-NATIVE.t356-list-update-from-back"]
+labels = ["KORE-NATIVE.t356-list-get-off-range", "KORE-NATIVE.t356-list-update-off-range", "KORE-NATIVE.t356-list-update-from-back", "KORE-NATIVE.t356-list-range-off-range"]
 
 # MINTSLICE (HOOK-PLAN.md 6.2): an MInt literal out of range under some reading of "value" is the
 # machine integer of its residue modulo 2^N (kore.k section 11, MINTSLICE, mintIn). Alternatives:

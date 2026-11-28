@@ -6426,6 +6426,8 @@ module KORE-NATIVE
   rule cSigOf("LIST.get")     => csig(ListItem(collList) ListItem(collInt), collKItem)
   rule cSigOf("LIST.update")  => csig(ListItem(collList) ListItem(collInt) ListItem(collKItem), collList)
   rule cSigOf("LIST.size")    => csig(ListItem(collList), collInt)
+  rule cSigOf("LIST.range")   => csig(ListItem(collList) ListItem(collInt) ListItem(collInt), collList)   // domains.md:1017
+  rule cSigOf("LIST.push")    => csig(ListItem(collKItem) ListItem(collList), collList)                  // domains.md:954
   // NDHOOKS (section 12b): choice at (Map) : KItem and at (Set) : KItem (domains.md:393, 804).
   rule cSigOf("MAP.choice")   => csig(ListItem(collMap), collKItem)
   rule cSigOf("SET.choice")   => csig(ListItem(collSet), collKItem)
@@ -6570,6 +6572,7 @@ module KORE-NATIVE
   rule collAt("MAP.lookup", Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => lookupAt(plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps)
   rule collAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => listAt(H, plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps) requires listOp(H)
   rule collAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => choiceAt(H, plainHook(Cx, F), Cx, Sg, Stk, Th, Ps) requires choiceOp(H)   // section 12b
+  rule collAt("LIST.push", Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => pushAt(plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps)   // the list is the second place
   rule collAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns)
     => standing(dec(collKindOf(H), Cx, Sg, Stk, Th, `kore'App`(F, .KoreSorts, Ps)), collKindOf(H), Cx, Sg, Stk, Th, `kore'App`(F, .KoreSorts, Ps)) [owise]
   rule lookupAt(false, _, _, _, _, _, _) => evStop(unsupported(eqTicket("MAP.lookup")))
@@ -6616,7 +6619,7 @@ module KORE-NATIVE
   rule collKindOf("SET.unit")    => collSet
   rule collKindOf("SET.element") => collSet
   rule collKindOf("SET.concat")  => collSet
-  rule collKindOf(H) => collList requires listOp(H) orBool H ==String "LIST.unit" orBool H ==String "LIST.element" orBool H ==String "LIST.concat"
+  rule collKindOf(H) => collList requires listOp(H) orBool H ==String "LIST.unit" orBool H ==String "LIST.element" orBool H ==String "LIST.concat" orBool H ==String "LIST.push"
   rule collKindOf(_) => collMap [owise]
   // No sentence of the text applies F (hookApp's test, section 9).
   syntax Bool ::= plainHook(Ctx, KoreSymbolId) [function, total, symbol(plainHook)]
@@ -6864,7 +6867,7 @@ module KORE-NATIVE
   // result sort other than L's is not read (the gate's ticket). A sentence that applies the symbol is
   // KK-WAVE0-S2-HOOK-EQ's, as at MAP.lookup.
   syntax Bool ::= listOp(String) [function, total, symbol(listOp)]
-  rule listOp(H) => H ==String "LIST.get" orBool H ==String "LIST.update" orBool H ==String "LIST.size"
+  rule listOp(H) => H ==String "LIST.get" orBool H ==String "LIST.update" orBool H ==String "LIST.size" orBool H ==String "LIST.range"
   syntax IdxOf ::= idx(Int)        [symbol(idx)]
                  | idxStop(EvRes)  [symbol(idxStop)]
   syntax IdxOf ::= idxOf(Map, String, KorePattern) [function, total, symbol(idxOf)]
@@ -6898,6 +6901,12 @@ module KORE-NATIVE
   rule listVal("LIST.update", Cx, _, _, _, F:KoreSymbolId, _, _, `kore'Patterns`(_:KorePattern, `kore'Patterns`(_:KorePattern, .KorePatterns)))
     => evStop(unsupported(ticketHook()))   // a result sort other than the list's
     requires notBool (F in_keys(cxSy(Cx)) andBool sameAsFirst({cxSy(Cx)::Map [ F ]}:>SymDecl))
+  rule listVal("LIST.range", Cx, Sg, Stk, Th, F:KoreSymbolId, L:KorePattern, Es, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)))
+    => rangeAt(idxOf(cxAt(Cx), "LIST.range", A), idxOf(cxAt(Cx), "LIST.range", B), size(Es), Cx, resultAt(cxSy(Cx), F), standTerm(collList, Cx, Sg, Stk, Th, L))
+    requires sameFirstAt(cxSy(Cx), F)
+  rule listVal("LIST.range", Cx, _, _, _, F:KoreSymbolId, _, _, `kore'Patterns`(_:KorePattern, `kore'Patterns`(_:KorePattern, .KorePatterns)))
+    => evStop(unsupported(ticketHook()))   // a result sort other than the list's, as at LIST.update
+    requires notBool sameFirstAt(cxSy(Cx), F)
   rule listVal(_, _, _, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]
   rule getAt(idxStop(E), _) => E
   rule getAt(idx(I), Es) => vals(ListItem(Es:List [ I:Int ])) requires 0 <=Int I andBool I <Int size(Es)
@@ -6933,6 +6942,122 @@ module KORE-NATIVE
   rule replJoin(G:KoreSymbolId, A:KorePattern, repl(B:KorePattern, N)) => repl(`kore'App`(G, .KoreSorts, `kore'Patterns`(A, `kore'Patterns`(B, .KorePatterns))), N)
   rule replJoin(_, A:KorePattern, _) => repl(A, -1) [owise]
   rule replOut(repl(P:KorePattern, _)) => P
+
+  // LIST.range and LIST.push (domains.md:949-956, 1010-1018), at t405 [ruling.kore] (2)'s signature
+  // (cSigOf), the result at the list's own sort (sameFirstAt, sameSecondAt; another result sort is
+  // the gate's ticket, as at LIST.update).
+  //   - range(L, A, B) removes A items from the front of L and B from the back (1012-1014): at
+  //     0 <= A, 0 <= B and A + B <= size(L), the items of L at the indices A to size(L) - B - 1. Else
+  //     there are not A and B items to remove, or a negative number of them, and the sentence
+  //     describes no list: kk:t356-list-off-range (1)'s range points, read at the registry's decided
+  //     default no-value (parameter list-off-range; native/DEFAULTS.toml), rule
+  //     [t356-list-range-off-range]. from-back-update states nothing of range (t356's reading: each
+  //     of the other points is what the interpretation gives), as rest.
+  //   - pushList(K, L) adds K to the front of L (951), total (954): the sequence K then L's items.
+  // Each value is written in the list sort's own symbols, as L[I <- V]'s is: range's as L's term with
+  // the items outside the kept indices cut away (cutAt), a concatenation that keeps one operand's items
+  // alone written as that operand; push's as the concatenation of the element at K and L's term. Where
+  // no item is kept, the empty sequence is written as the unit the sort's unit{}() attribute names; the
+  // concatenation and element are those its concat{}() and element{}() attributes name. Each is read
+  // by its declaration and hook, never a name: one symbol named by the attribute, at c1Sym's signature
+  // with the role of its hook, and the sort as result (listSym). Where the sort names none, the value
+  // has no writing in the text's symbols, KK-WAVE0-S2-LIST-UNWRITTEN.
+  syntax String ::= ticketListUnwritten() [function, total, symbol(ticketListUnwritten)]   // a List value the sort names no unit, element or concatenation to write
+  rule ticketListUnwritten() => "KK-WAVE0-S2-LIST-UNWRITTEN"
+  syntax Bool ::= sameFirstAt(Map, KoreSymbolId)  [function, total, symbol(sameFirstAt)]
+                | sameSecondAt(Map, KoreSymbolId) [function, total, symbol(sameSecondAt)]
+                | sameSecond(SymDecl)             [function, total, symbol(sameSecond)]
+  rule sameFirstAt(Sy, F:KoreSymbolId) => sameAsFirst({Sy:Map [ F ]}:>SymDecl) requires F in_keys(Sy)
+  rule sameFirstAt(_, _) => false [owise]
+  rule sameSecondAt(Sy, F:KoreSymbolId) => sameSecond({Sy:Map [ F ]}:>SymDecl) requires F in_keys(Sy)
+  rule sameSecondAt(_, _) => false [owise]
+  rule sameSecond(sym(_, `kore'Sorts`(_:KoreSort, `kore'Sorts`(B:KoreSort, _:KoreSorts)), R:KoreSort, _)) => B ==K R
+  rule sameSecond(_) => false [owise]
+  syntax KoreSort ::= resultAt(Map, KoreSymbolId) [function, total, symbol(resultAt)]
+  rule resultAt(Sy, F:KoreSymbolId) => resultOf({Sy:Map [ F ]}:>SymDecl) requires F in_keys(Sy)
+  rule resultAt(_, _) => kitemSort() [owise]   // F is declared wherever it is applied: none reaches it
+
+  // The symbol a List sort's attribute Nm (unit, element or concat) names, as elemOf reads element{}():
+  // one symbol, at c1Sym's signature, hooked with the role R in collList, its result the sort S.
+  syntax ElemOf ::= attrSymOf(List, KoreId, ElemOf) [function, total, symbol(attrSymOf)]
+  rule attrSymOf(.List, _, E) => E
+  rule attrSymOf(ListItem(A:KoreApp) L, Nm:KoreId, E) => attrSymOf(L, Nm, elemStep(E, elemNamed(A))) requires attrNamed(A, Nm)
+  rule attrSymOf(ListItem(_) L, Nm:KoreId, E) => attrSymOf(L, Nm, E) [owise]
+  syntax ElemOf ::= listSym(Ctx, KoreSort, KoreId, CollRole) [function, total, symbol(listSym)]
+                  | listSymBy(Ctx, KoreSort, CollRole, ElemOf) [function, total, symbol(listSymBy)]
+  rule listSym(Cx, `kore'Sort'App`(N:KoreId, .KoreSorts), Nm:KoreId, R) => listSymBy(Cx, `kore'Sort'App`(N, .KoreSorts), R, attrSymOf({cxAt(Cx)::Map [ N ]}:>List, Nm, noElem))
+    requires N in_keys(cxAt(Cx))
+  rule listSym(_, _, _, _) => noElem [owise]
+  rule listSymBy(Cx, S:KoreSort, R, elemIs(G:KoreSymbolId)) => elemIs(G)
+    requires c1Sym(cxSy(Cx), cxAt(Cx), G) andBool collRole(collList, hookOf(cxAt(Cx), G)) ==K R andBool resultAt(cxSy(Cx), G) ==K S
+  rule listSymBy(_, _, _, _) => noElem [owise]
+
+  // range: the indices' literals, then the point.
+  syntax EvRes ::= rangeAt(IdxOf, IdxOf, Int, Ctx, KoreSort, KorePattern) [function, total, symbol(rangeAt)]
+                 | rangeOut(Ctx, KoreSort, Cut)                           [function, total, symbol(rangeOut)]
+                 | listUnitOut(ElemOf)                                    [function, total, symbol(listUnitOut)]
+  rule rangeAt(idxStop(E), _, _, _, _, _) => E
+  rule rangeAt(idx(_), idxStop(E), _, _, _, _) => E
+  rule rangeAt(idx(A), idx(B), N, Cx, S:KoreSort, T:KorePattern) => rangeOut(Cx, S, cutAt(cxAt(Cx), T, A, N -Int B))
+    requires 0 <=Int A andBool 0 <=Int B andBool A +Int B <=Int N
+  rule [t356-list-range-off-range]: rangeAt(idx(A), idx(B), N, _, _, _) => vals(.List) requires A <Int 0 orBool B <Int 0 orBool N <Int A +Int B
+  rule rangeOut(_, _, cutR(slTerm(P:KorePattern), _)) => vals(ListItem(P))
+  rule rangeOut(Cx, S:KoreSort, cutR(slNone, _)) => listUnitOut(listSym(Cx, S, #token("unit", "KoreId"), roleUnit))
+  rule rangeOut(_, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // standTerm gave a list term: none reaches it
+  rule listUnitOut(elemIs(U:KoreSymbolId)) => vals(ListItem(`kore'App`(U, .KoreSorts, .KorePatterns)))
+  rule listUnitOut(_) => evStop(unsupported(ticketListUnwritten())) [owise]
+  // A list term with only its items at the indices Lo to Hi - 1 (counted over its items in order)
+  // kept: cutR(S, M), S the kept part (slNone where no item of the term is kept) and M the term's
+  // number of items.
+  syntax Slice ::= slTerm(KorePattern) [symbol(slTerm)]
+                 | "slNone"            [symbol(slNone)]
+                 | "slBad"             [symbol(slBad)]
+  syntax Cut ::= cutR(Slice, Int) [symbol(cutR)]
+  syntax Cut ::= cutAt(Map, KorePattern, Int, Int)                             [function, total, symbol(cutAt)]
+               | cutBy(CollRole, Map, KoreSymbolId, KorePatterns, Int, Int)    [function, total, symbol(cutBy)]
+               | cutCat(KoreSymbolId, Cut, Map, KorePattern, Int, Int)         [function, total, symbol(cutCat)]
+               | cutJoin(KoreSymbolId, Slice, Int, Cut)                        [function, total, symbol(cutJoin)]
+  rule cutAt(At, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns), Lo, Hi) => cutBy(collRole(collList, hookOf(At, G)), At, G, Ps, Lo, Hi)
+  rule cutAt(_, _, _, _) => cutR(slBad, 0) [owise]
+  rule cutBy(roleUnit, _, _, _, _, _) => cutR(slNone, 0)
+  rule cutBy(roleElem, _, G:KoreSymbolId, Ps:KorePatterns, Lo, Hi) => cutR(slTerm(`kore'App`(G, .KoreSorts, Ps)), 1) requires Lo <=Int 0 andBool 0 <Int Hi
+  rule cutBy(roleElem, _, _, _, Lo, Hi) => cutR(slNone, 1) requires 0 <Int Lo orBool Hi <=Int 0
+  rule cutBy(roleConcat, At, G:KoreSymbolId, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)), Lo, Hi)
+    => cutCat(G, cutAt(At, A, Lo, Hi), At, B, Lo, Hi)
+  rule cutBy(_, _, _, _, _, _) => cutR(slBad, 0) [owise]
+  rule cutCat(G:KoreSymbolId, cutR(S1, N1), At, B:KorePattern, Lo, Hi) => cutJoin(G, S1, N1, cutAt(At, B, Lo -Int N1, Hi -Int N1)) requires S1 =/=K slBad
+  rule cutCat(_, _, _, _, _, _) => cutR(slBad, 0) [owise]
+  rule cutJoin(G:KoreSymbolId, slTerm(P:KorePattern), N1, cutR(slTerm(Q:KorePattern), N2))
+    => cutR(slTerm(`kore'App`(G, .KoreSorts, `kore'Patterns`(P, `kore'Patterns`(Q, .KorePatterns)))), N1 +Int N2)
+  rule cutJoin(_, slTerm(P:KorePattern), N1, cutR(slNone, N2)) => cutR(slTerm(P), N1 +Int N2)
+  rule cutJoin(_, slNone, N1, cutR(slTerm(Q:KorePattern), N2)) => cutR(slTerm(Q), N1 +Int N2)
+  rule cutJoin(_, slNone, N1, cutR(slNone, N2)) => cutR(slNone, N1 +Int N2)
+  rule cutJoin(_, _, _, _) => cutR(slBad, 0) [owise]
+
+  // push: K's value and L's items, as listAt reads a list's (dec), then the term.
+  syntax EvRes ::= pushAt(Bool, Ctx, Map, List, Map, KoreSymbolId, KorePatterns)              [function, total, symbol(pushAt)]
+                 | pushBy(Ctx, Map, List, Map, KoreSymbolId, KorePattern, Dec, EvArgs)       [function, total, symbol(pushBy)]
+                 | pushOut(ElemOf, ElemOf, KorePattern, KorePattern)                         [function, total, symbol(pushOut)]
+  rule pushAt(false, _, _, _, _, _, _) => evStop(unsupported(eqTicket("LIST.push")))
+  rule pushAt(true, Cx, Sg, Stk, Th, F:KoreSymbolId, `kore'Patterns`(V:KorePattern, `kore'Patterns`(L:KorePattern, .KorePatterns)))
+    => pushBy(Cx, Sg, Stk, Th, F, L, dec(collList, Cx, Sg, Stk, Th, L), evArgs(Cx, Sg, Stk, Th, `kore'Patterns`(V, .KorePatterns)))
+    requires sameSecondAt(cxSy(Cx), F)
+  rule pushAt(true, Cx, _, _, _, F:KoreSymbolId, `kore'Patterns`(_:KorePattern, `kore'Patterns`(_:KorePattern, .KorePatterns)))
+    => evStop(unsupported(ticketHook()))   // a result sort other than the list's, as at LIST.update
+    requires notBool sameSecondAt(cxSy(Cx), F)
+  rule pushAt(_, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // two places, by the signature: none reaches it
+  rule pushBy(_, _, _, _, _, _, _, argNone) => vals(.List)
+  rule pushBy(_, _, _, _, _, _, decNone, A:EvArgs) => vals(.List) requires A =/=K argNone
+  rule pushBy(_, _, _, _, _, _, decStop(E), argVals(_)) => E
+  rule pushBy(_, _, _, _, _, _, decStop(E1), argStop(E2)) => worseEv(E1, E2)
+  rule pushBy(_, _, _, _, _, _, decItems(_), argStop(E)) => E
+  rule pushBy(Cx, Sg, Stk, Th, F:KoreSymbolId, L:KorePattern, decItems(_), argVals(`kore'Patterns`(V:KorePattern, .KorePatterns)))
+    => pushOut(listSym(Cx, resultAt(cxSy(Cx), F), #token("concat", "KoreId"), roleConcat), listSym(Cx, resultAt(cxSy(Cx), F), #token("element", "KoreId"), roleElem),
+               V, standTerm(collList, Cx, Sg, Stk, Th, L))
+  rule pushBy(_, _, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]
+  rule pushOut(elemIs(C:KoreSymbolId), elemIs(E:KoreSymbolId), V:KorePattern, T:KorePattern)
+    => vals(ListItem(`kore'App`(C, .KoreSorts, `kore'Patterns`(`kore'App`(E, .KoreSorts, `kore'Patterns`(V, .KorePatterns)), `kore'Patterns`(T, .KorePatterns)))))
+  rule pushOut(_, _, _, _) => evStop(unsupported(ticketListUnwritten())) [owise]
 
   // ================================================================ 12b. the hooks whose value K's text leaves open (NDHOOKS)
   //
