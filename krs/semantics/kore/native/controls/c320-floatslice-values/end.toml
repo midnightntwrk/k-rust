@@ -7,10 +7,12 @@ argument = '''
 The text: a sort F declared with hook{}("FLOAT.Float"), N with hook{}("INT.Int"), B with
 hook{}("BOOL.Bool"); lt, eq, isNaN, prec and expb declared with hook{}("FLOAT.lt"), ("FLOAT.eq"),
 ("FLOAT.isNaN"), ("FLOAT.precision") and ("FLOAT.exponentBits") at the sorts K's text declares them
-(domains.md:1511, 1519, 1544, 1642, 1645); constants go and c of eight arguments; the one-value
-axioms of go and of every c-term; the apart axiom; and the one rewrite axiom go => c(1.5E+3, .5f,
-+1.25e-1, lt(1.0f, 1.5), eq(0.0, 0.0p24x8), isNaN(NaNd), prec(1.0P24X8), expb(Infinityp53x11)),
-each literal a \dv of F. The run starts at go. No name is read (kk:t405-hook-attribute [ruling.kore]
+(domains.md:1511, 1519, 1544, 1642, 1645), and ge and le with hook{}("FLOAT.ge") and ("FLOAT.le") at
+(F, F) : B, function{}() and no total{}(), as K's text declares >=Float and <=Float (1643, 1641);
+constants go and c of ten arguments; the one-value axioms of go and of every c-term; the apart
+axiom; and the one rewrite axiom go => c(1.5E+3, .5f, +1.25e-1, lt(1.0f, 1.5), eq(0.0, 0.0p24x8),
+isNaN(NaNd), prec(1.0P24X8), expb(Infinityp53x11), ge(1.5, 1.0f), le(-0.0, 0.0)), each literal a
+\dv of F. The run starts at go. No name is read (kk:t405-hook-attribute [ruling.kore]
 (1) to (3)).
 The literals. Each is of FLOAT-SYNTAX's first production and of the prose's form alike, so both of
 kk:t90-float-literal-forms's readings read it, and its value (domains.md:1478-1490, t90 (2)) is the
@@ -21,15 +23,20 @@ digits on both sides of the point and the suffix pNxM, which both readings read 
 1500.0p53x11, 0.5p24x8, 0.125p53x11.
 The comparisons. kk:t144-float-comparisons (1): the relation between the two numbers, no sentence
 restricting them to one format: 1 < 3/2 is true. (2): 0.0 ==Float -0.0 is true, and the zeros of two
-formats are both the number 0, so eq(0.0, 0.0p24x8) is true.
+formats are both the number 0, so eq(0.0, 0.0p24x8) is true. ge(1.5, 1.0f) compares 3/2 with 1
+across two formats by (1): 3/2 >= 1 is true. le(-0.0, 0.0): -0.0 and 0.0 are equal, so
+-0.0 <=Float 0.0 holds, (2)'s own words. t144's readings part only at the Infinity tokens, and no
+operand of lt, eq, ge or le is one, so these four values are stated under both readings.
 isNaN at NaNd. NaNd is of the third production, a NaN of binary64 (t90 (3)): whichever NaN it names,
-it is Not-a-Number (domains.md:1541), so isNaN is true.
+it is Not-a-Number (domains.md:1541), and isNaN checks whether a Float value is Not-a-Number, at the
+data of any format (kk:t141-float-thin-formats (4); its point, a format with a field of 1, is not
+this text's, binary64 being no such format), so isNaN is true.
 precisionFloat and exponentBitsFloat. 1.0P24X8's suffix names 24 bits of precision (kk:t726-float-precision-exponent-bits (2); 1484-1490);
 Infinityp53x11's names 11 bits of exponent (t144 (6): the suffix names the token's format; which
 value within it the token names is open, and exponentBitsFloat, which retrieves the bits of exponent range of a Float's format (kk:t726-float-precision-exponent-bits (1)), does not depend on it).
 So c-term is one element, which no axiom gives a successor: {c(1500.0p53x11, 0.5p24x8, 0.125p53x11,
-true, true, true, 24, 11)}.
+true, true, true, 24, 11, true, true)}.
 '''
 
 [[end]]
-finals = ['Lblc{}(\dv{SortF{}}("1500.0p53x11"), \dv{SortF{}}("0.5p24x8"), \dv{SortF{}}("0.125p53x11"), \dv{SortB{}}("true"), \dv{SortB{}}("true"), \dv{SortB{}}("true"), \dv{SortN{}}("24"), \dv{SortN{}}("11"))']
+finals = ['Lblc{}(\dv{SortF{}}("1500.0p53x11"), \dv{SortF{}}("0.5p24x8"), \dv{SortF{}}("0.125p53x11"), \dv{SortB{}}("true"), \dv{SortB{}}("true"), \dv{SortB{}}("true"), \dv{SortN{}}("24"), \dv{SortN{}}("11"), \dv{SortB{}}("true"), \dv{SortB{}}("true"))']

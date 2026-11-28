@@ -12,8 +12,11 @@
 #   a negative field under either reading of kk:t90-float-literal-forms, and the text states neither a
 #   value nor that there is none (t442 (5), (6)). The registry decides it (parameter
 #   float-format-nonpositive-field, default no-value): maxv(-1, 11) denotes nothing, so the right side
-#   c(maxv(-1, 11)) has no value and the rewrite gives go no successor. Under kk:t03-rhs-undefined-step's
-#   default the end is {}, as c201-strslice-t174-chr-no-value's.
+#   c(maxv(-1, 11)) has no value and the rewrite gives go no successor. Whether the rule has then applied
+#   at go is kk:t03-applied-rule-blocks's point, which the registry decides (parameter
+#   rule-blocks-with-undefined-result, default applied-blocks): the rule applies at go and gives it no
+#   successor, so go is no final configuration (kk:t06-final-configuration) and the end is {}, as
+#   c201-strslice-t174-chr-no-value's.
 
 [inputs]
 DEF = { "$file" = "c325-floatslice-t442-nonpositive-field.kore" }
