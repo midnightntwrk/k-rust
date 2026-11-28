@@ -10,9 +10,10 @@
 //! The crate's build script generates [`PARAMETERS`] from those files in the workspace, so
 //! packaging the crate (`cargo package`) is unsupported until someone needs it. After editing the
 //! readings of an entry a registry row names, or the registry, run `cargo check -p
-//! k-rust-backend`: a row, reading or policy krust's code names that the edit dropped fails it,
-//! in one line naming the row, its entry file and the reading or policy ([`OpenPoint::at`],
-//! [`ParameterReading::at`]).
+//! k-rust-backend`: a row, reading or policy that the edit dropped and krust's code names through
+//! [`OpenPoint::at`] (every point constant) or [`ParameterReading::at`] fails it, in one line
+//! naming the row, its entry file and the reading or policy. Readings named otherwise (literal
+//! [`ParameterReading`]s, `ParameterReading::of`) are not checked at compile time.
 //!
 //! A run reads its parameters in a [`ReadingMode`]:
 //!
