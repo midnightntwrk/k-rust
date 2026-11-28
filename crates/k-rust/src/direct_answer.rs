@@ -1170,18 +1170,24 @@ pub fn direct_record(
             )));
         }
     };
+    // A theory that states a unit law krust does not read has no end krust can give
+    // ([`unread_unit_law`]): refused before the search, whatever the start holds.
+    if let Some(symbol) = unread_unit_law(&definition) {
+        return before_search(Ok(DirectAnswer::Unsupported {
+            ticket: tickets::DECLARATION,
+            cause: format!(
+                "the symbol {symbol} carries unit{{}}(..), whose unit law krust does not read \
+                 (ticket krust-constructor-attribute-sites; kk:t100-ctor-unit): the run's finals \
+                 need not be the theory's end, and the theory may have no model"
+            ),
+        }));
+    }
     // Whether the theory states a rewrite axiom, of the axioms as classified, before the load
     // drops any rule it does not take ([`search_answer`]).
-    // A start that holds a constructor with a `unit{}()` attribute is answered as if a rewrite
-    // axiom were stated: krust does not yet read the unit law (ticket
-    // krust-constructor-attribute-sites), so its final would be the start spelled outside the
-    // normal form the theory gives (`c(e(), e())` for `e()`), and the open definedness stays the
-    // honest answer (a8 ruling 2026-11-28 on kk:t413-inj-no-subsort-pair; controls c171, c173).
     let rewrites_stated = loaded
         .classified_axioms()
         .iter()
-        .any(|axiom| matches!(axiom, ClassifiedAxiom::Rewrite { .. }))
-        || holds_unit_constructor(&definition, &start);
+        .any(|axiom| matches!(axiom, ClassifiedAxiom::Rewrite { .. }));
     let mut backend = match Backend::from_session(
         BackendSession::with_definition(loaded),
         BackendOptions::DEFAULT,
@@ -1223,43 +1229,44 @@ pub fn direct_record(
     })
 }
 
-/// Whether `start` applies a symbol `definition` declares with both `constructor{}()` and a
-/// `unit{}(..)` attribute: a unit law the theory states and krust does not yet read.
-fn holds_unit_constructor(definition: &Definition, start: &Pattern) -> bool {
-    let has = |attributes: &k_rust_kore::kore::ast::Attributes, name: &str| {
-        attributes.0.iter().any(|attribute| {
-            matches!(attribute, Pattern::Application { symbol, .. } if symbol.name == name)
-        })
-    };
-    let unit_constructors: std::collections::BTreeSet<&str> = definition
+/// The first symbol `definition` declares, with no hook, carrying a `unit{}(..)` attribute: a
+/// unit law the theory states and krust does not read.
+///
+/// Such a declaration of `c` with `unit{}(e())` states `c(K, e()) = K` and `c(e(), K) = K`
+/// (kk:t100-ctor-unit [ruling.kore] (2)). The backend reads a unit only as a hooked collection's
+/// law, so a run of such a theory can answer a final the law equates with another term, spelled
+/// outside the end's normal form (`plus(x, .E)` for `x`), miss or take a step the law decides,
+/// and, where `c` is also injective or apart from `e` (a written fact, or `constructor{}()` read
+/// by the decided default of kk:t396-ctor-attribute-alone), meet a theory with no model
+/// (kk:t100-ctor-unit (3)). No model is the theory's, not the start's, so the request is refused
+/// wherever such a declaration stands, whatever the start holds. A hooked symbol is no such
+/// declaration: a collection's concatenation carries `unit{}(..)` as kompile writes it, and its
+/// unit law is the collection's, which the backend reads.
+fn unread_unit_law(definition: &Definition) -> Option<&str> {
+    definition
         .modules
         .iter()
         .flat_map(|module| &module.sentences)
-        .filter_map(|sentence| match sentence {
+        .find_map(|sentence| match sentence {
             k_rust_kore::kore::ast::Sentence::SymbolDeclaration {
-                symbol, attributes, ..
-            } => (has(attributes, "constructor") && has(attributes, "unit"))
+                hooked: false,
+                symbol,
+                attributes,
+                ..
+            } => attributes
+                .0
+                .iter()
+                .any(|attribute| {
+                    matches!(attribute, Pattern::Application { symbol, .. } if symbol.name == "unit")
+                })
                 .then_some(symbol.name.as_str()),
-            k_rust_kore::kore::ast::Sentence::Import { .. }
+            k_rust_kore::kore::ast::Sentence::SymbolDeclaration { hooked: true, .. }
+            | k_rust_kore::kore::ast::Sentence::Import { .. }
             | k_rust_kore::kore::ast::Sentence::SortDeclaration { .. }
             | k_rust_kore::kore::ast::Sentence::AliasDeclaration { .. }
             | k_rust_kore::kore::ast::Sentence::Axiom { .. }
             | k_rust_kore::kore::ast::Sentence::Claim { .. } => None,
         })
-        .collect();
-    if unit_constructors.is_empty() {
-        return false;
-    }
-    let mut stack = vec![start];
-    while let Some(pattern) = stack.pop() {
-        if let Pattern::Application { symbol, .. } = pattern
-            && unit_constructors.contains(symbol.name.as_str())
-        {
-            return true;
-        }
-        stack.extend(k_rust_kore::kore::walk::children(pattern));
-    }
-    false
 }
 
 #[cfg(test)]

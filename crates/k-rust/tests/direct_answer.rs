@@ -351,10 +351,10 @@ endmodule []
     }
 }
 
-/// A start holding a constructor with a `unit{}()` attribute keeps its undecided definedness as a
-/// reason even in a theory with no rewrite axiom: krust does not yet read the unit law, so its
-/// final would be the start spelled outside the theory's normal form (`c(e(), e())` for `e()`;
-/// a8 ruling 2026-11-28, ticket krust-constructor-attribute-sites). The controls c171 and c173.
+/// A start holding a constructor with a `unit{}()` attribute answers no finals even in a theory
+/// with no rewrite axiom: krust does not yet read the unit law, so its final would be the start
+/// spelled outside the theory's normal form (`c(e(), e())` for `e()`; a8 ruling 2026-11-28,
+/// ticket krust-constructor-attribute-sites). The controls c171 and c173.
 #[test]
 fn a_start_holding_a_unit_constructor_stays_undecided_without_rewrite_axioms() {
     for control in [
@@ -370,6 +370,50 @@ fn a_start_holding_a_unit_constructor_stays_undecided_without_rewrite_axioms() {
                 record.answer
             );
         }
+    }
+}
+
+/// A theory with a symbol declared, unhooked, with `unit{}(e())` states its unit law
+/// (kk:t100-ctor-unit [ruling.kore] (2)), which krust does not read, so it gives no finals in
+/// either mode: the controls' ends are a term the law equates with the start (c97: `x` for
+/// `plus(x, .E)`), a step the law enables (c98: `{.E}`), and no model of the theory (c106, c125,
+/// c170: the law beside an injectivity or apartness fact, kk:t100-ctor-unit (3)), where krust
+/// answered the start or conditioned finals. The contrasts answer finals: c100, the same
+/// sentences without the attribute, and c900, whose `unit{}(..)` is a hooked list's.
+#[test]
+fn a_theory_with_an_unread_unit_law_answers_no_finals() {
+    for control in [
+        "c97-kerr-t100-unit",
+        "c98-kerr-t100-unit-step",
+        "c106-kerr-t100-b-swapped",
+        "c125-kdefaults-t396-unit-one-way",
+        "c170-nomodel-t396-unit-ctor",
+    ] {
+        let document = catalogue().join(format!("native/controls/{control}/kore-k.toml"));
+        let (text, start, module) = case_inputs(&document);
+        for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+            match direct_record(&text, &module, &start, BUDGET, mode)
+                .unwrap()
+                .answer
+            {
+                DirectAnswer::Unsupported { ticket, cause } => {
+                    assert_eq!(ticket, tickets::DECLARATION, "{control} {mode:?}: {cause}");
+                    assert!(cause.contains("unit"), "{control} {mode:?}: {cause}");
+                }
+                other => panic!("{control} {mode:?}: {other:?}"),
+            }
+        }
+    }
+    for control in ["c100-kerr-t100-no-unit", "c900-cases3-t34-list-order"] {
+        let document = catalogue().join(format!("native/controls/{control}/kore-k.toml"));
+        let (text, start, module) = case_inputs(&document);
+        let record =
+            direct_record(&text, &module, &start, BUDGET, ReadingModeArg::Default).unwrap();
+        assert!(
+            matches!(record.answer, DirectAnswer::Finals(_)),
+            "{control}: {:?}",
+            record.answer
+        );
     }
 }
 
