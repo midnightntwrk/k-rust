@@ -1,0 +1,52 @@
+id = "t758-update-attribute"
+kind = "text"
+family = "attributes"
+subject = "The attribute update(List:set) on LIST's concatenation production _List_, written as the KORE key update on the symbol's declaration: whether it states anything of the text's theory."
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:930 (K 7.1.337)", quote = '''syntax List ::= List List               [left, function, total, hook(LIST.concat), symbol(_List_), smtlib(smt_seq_concat), assoc, unit(.List), element(ListItem), update(List:set), format(%1%n%2)]''' }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = "The attribute update on the declaration of LIST's concatenation names a symbol, List:set, LIST's element update (domains.md:978); K's text describes the attribute by no sentence and names no sentence of a theory it would state, so it states none: a text holding it means what it means with update removed from the declaration. What _List_ and List:set denote is given by their own declarations and hooks (LIST.concat, LIST.update), not by this attribute."
+reason = """
+A bare line number is a line of domains.md.
+(1) The text. update(List:set) stands in the attribute list of _List_, LIST's concatenation (930), beside unit(.List) and element(ListItem). List:set is the symbol of the production List "[" index: Int "<-" value: KItem "]", hooked LIST.update (978), which the paragraph above it describes as creating a new List with a new value at a particular index (974-975).
+(2) What K's text says of the attribute. No sentence. The paragraph on List concatenation (919-927) says that lists support efficiently adding elements, concatenating, indexing and updating elements, and gives the cost of concatenation: a statement of performance, which names no attribute. The manual's two attribute indexes, read whole (user_manual.md:3024-3123), have no row of update, and the legend says that an attribute's type is the syntactic categories where it is not ignored (user_manual.md:3128-3129). No other sentence of the manual, the tutorial or the builtin files names the attribute (located with grep -n for "update(" in docs/, k-distribution/k-tutorial/ and the builtin directory: the one occurrence is 930).
+(3) What a KORE attribute states. Attributes are hints; the semantic information an attribute carries should correspond to axioms declared explicitly; the meaning of particular attributes is implementation-defined (kore-syntax.md:223-228). As kk:t490-anywhere-symbol-attribute (3)-(4) reads that paragraph: where K's text gives an attribute a meaning, that is its meaning; where no text names a sentence of a theory that the attribute would state, no reading of it states a sentence, and with no sentence to state the attribute states none. That is the case here, and it is not the case of kk:t396-ctor-attribute-alone or kk:t397-functional-attribute-alone, whose attribute words name a definite set of patterns. update's argument names a symbol of the signature and no pattern.
+(4) So the attribute adds no sentence to the text, and changes the value of neither _List_ nor List:set. What LIST.concat and LIST.update give is the business of the entries that rule those hooks (kk:t34-collection-values for the List sort's values); this entry rules the attribute only."""
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:930 (K 7.1.337)"
+quote = '''syntax List ::= List List               [left, function, total, hook(LIST.concat), symbol(_List_), smtlib(smt_seq_concat), assoc, unit(.List), element(ListItem), update(List:set), format(%1%n%2)]'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:978 (K 7.1.337)"
+quote = '''syntax List ::= List "[" index: Int "<-" value: KItem "]" [function, hook(LIST.update), symbol(List:set)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:974-975 (K 7.1.337)"
+quote = "You can create a new `List` with a new value at a particular index in O(log(N)) time, or effectively constant."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:919-922 (K 7.1.337)"
+quote = "The `List` sort is an ordered collection that may contain duplicate elements. They are backed by relaxed radix balanced trees, which means that they support efficiently adding elements to both sides of the list, concatenating two lists, indexing, and updating elements."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:3128-3129 (K 7.1.337)"
+quote = "-   `Type` - the syntactic categories where this attribute is *not* ignored;"
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:223-228 (K 7.1.337)"
+quote = "Attributes are hints to the backend, often collected by the frontend. Some attributes express syntactic information, while others express semantic information. All semantic information contained in attributes should correspond to axioms declared explicitly. The hints indicate when the backend may use faster algorithms, more efficent data structures, and so on. The meaning of particular attributes is implementation-defined."
+
+[rules]
+attribute = ["update"]

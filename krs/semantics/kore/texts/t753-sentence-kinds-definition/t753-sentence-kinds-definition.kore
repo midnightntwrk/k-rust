@@ -1,0 +1,12 @@
+[]
+module T753-BASE
+  sort SortA{} []
+  symbol Lbla{}() : SortA{} []
+  // a hooked-symbol sentence with no hook attribute
+  hooked-symbol Lblb{}() : SortA{} []
+endmodule []
+module T753-SENTENCE-KINDS-DEFINITION
+  import T753-BASE []
+  symbol Lblf{}(SortA{}) : SortA{} []
+  axiom{} \equals{SortA{}, SortA{}}(Lblf{}(Lbla{}()), Lblb{}()) [UNIQUE'Unds'ID{}("t753-axiom"), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(1,1,1,1)")]
+endmodule []

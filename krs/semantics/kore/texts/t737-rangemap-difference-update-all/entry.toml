@@ -1,0 +1,83 @@
+id = "t737-rangemap-difference-update-all"
+kind = "text"
+family = "collections"
+subject = "The range map difference M1 -RangeMap M2 (RANGEMAP.difference) and the multiple update updateRangeMap(M1, M2) (RANGEMAP.updateAll), both total: which keys each result binds and to which values, where the ranges of the two maps are apart, overlap with one value, overlap with different values, or one covers the other, and where either map is .RangeMap. Here at maps of one or two pairs, at Int keys and proper ranges. The ranges a result stores where it binds contiguous keys of one value from two pairs are not ruled here."
+rests_on = ["kk:t405-hook-attribute", "kk:t467-rangemap-inclusion", "kk:t735-rangemap-unit-in-keys-or-default", "kk:t565-rangemap-lookup-update"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:591 (K 7.1.337)", quote = '''syntax RangeMap ::= RangeMap "-RangeMap" RangeMap                 [function, total, hook(RANGEMAP.difference)]''' }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["RANGEMAP.difference", "RANGEMAP.updateAll"]
+statement = "M1 -RangeMap M2 is the range map that binds a key K to V exactly where M1 binds K to V and M2 does not bind K to V: a key M2 binds to the same value is removed, a key M2 binds to another value or does not bind is kept with M1's value, and a key M1 does not bind stays unbound. updateRangeMap(M1, M2) is the range map that binds a key K to M2's value where M2 binds K, to M1's value where M1 binds K and M2 does not, and binds no other key. So ([0, 5) r|-> 1) -RangeMap ([1, 3) r|-> 1) binds 0, 3 and 4 to 1 and leaves 1 and 2 unbound, while ([0, 5) r|-> 1) -RangeMap ([1, 3) r|-> 2) binds 0 to 4 to 1; updateRangeMap(([0, 3) r|-> 1), ([1, 2) r|-> 2)) binds 0 and 2 to 1 and 1 to 2. M -RangeMap .RangeMap and updateRangeMap(M, .RangeMap) bind what M binds; .RangeMap -RangeMap M and M -RangeMap M bind no key; updateRangeMap(.RangeMap, M) binds what M binds."
+points = [
+  { at = "K in_keys(([0, 5) r|-> 1) -RangeMap ([1, 3) r|-> 1)) at K = 0, 1, 2, 3, 4", value = "true, false, false, true, true" },
+  { at = "(([0, 5) r|-> 1) -RangeMap ([1, 3) r|-> 1)) [ K ] orDefault 9 at K = 0, 3, 4", value = "1, 1, 1" },
+  { at = "(([0, 5) r|-> 1) -RangeMap ([1, 3) r|-> 2)) [ K ] orDefault 9 at K = 0, 1, 2, 3, 4", value = "1, 1, 1, 1, 1" },
+  { at = "(([0, 4) r|-> 1) -RangeMap (([0, 2) r|-> 1) ([2, 4) r|-> 2))) [ K ] orDefault 9 at K = 0, 1, 2, 3", value = "9, 9, 1, 1" },
+  { at = "(([0, 2) r|-> 1) -RangeMap ([5, 7) r|-> 1)) [ K ] orDefault 9 at K = 0, 1, 5", value = "1, 1, 9" },
+  { at = "K in_keys(([1, 3) r|-> 1) -RangeMap ([0, 5) r|-> 1)), K in_keys(M -RangeMap M), K in_keys(.RangeMap -RangeMap M), any K and M", value = "false, false, false" },
+  { at = "(M -RangeMap .RangeMap) [ K ] orDefault D, any M, K and D", value = "M [ K ] orDefault D" },
+  { at = "updateRangeMap(([0, 3) r|-> 1), ([1, 2) r|-> 2)) [ K ] orDefault 9 at K = 0, 1, 2, 3", value = "1, 2, 1, 9" },
+  { at = "updateRangeMap(([0, 2) r|-> 1), ([1, 3) r|-> 2)) [ K ] orDefault 9 at K = 0, 1, 2, 3", value = "1, 2, 2, 9" },
+  { at = "updateRangeMap(([1, 2) r|-> 2), ([0, 3) r|-> 1)) [ K ] orDefault 9 at K = 0, 1, 2", value = "1, 1, 1" },
+  { at = "updateRangeMap(([0, 2) r|-> 1), ([5, 7) r|-> 2)) [ K ] orDefault 9 at K = 0, 1, 3, 5, 6", value = "1, 1, 9, 2, 2" },
+  { at = "updateRangeMap(([0, 2) r|-> 1), ([1, 3) r|-> 1)) [ K ] orDefault 9 at K = 0, 1, 2, 3", value = "1, 1, 1, 9" },
+  { at = "updateRangeMap(M, .RangeMap) [ K ] orDefault D, updateRangeMap(.RangeMap, M) [ K ] orDefault D, any M, K and D", value = "M [ K ] orDefault D, M [ K ] orDefault D" },
+]
+reason = '''
+A bare line number is a line of domains.md.
+(1) What a range map is. RANGEMAP gives range maps from Int to KItem (471-472), "a map whose keys are stored as ranges, bounded inclusively below and exclusively above" (498-499); an element r|-> binds the keys of the range on its left to the value on its right (521-522), and a range map binds keys, each to one value (kk:t467-rangemap-inclusion (2)). .RangeMap binds no key, and K in_keys(M) and M [ K ] orDefault D observe which keys M binds and to which values (kk:t735-rangemap-unit-in-keys-or-default); the points are stated through them. Both operations are declared function and total (591, 605), so each has exactly one value at every two range maps (user_manual.md:546-551), and updateRangeMap's prose says so again (600-602). The hooks give the productions the operations as K's text states them (kk:t405-hook-attribute A). K's library holds no rule of RANGEMAP's symbols (the module, 480-683, declares them and states no equation).
+(2) difference. "You can remove the range/value pairs in a `RangeMap` that are also present in another `RangeMap` ... Note that only the parts of overlapping ranges whose value is the same in both range maps will be removed." (584-588). The first sentence removes from M1 what M2 also holds; the note says what that is where a range of M1 and a range of M2 overlap: the part of the overlap where the two bind the same value, and only it. So a key that M1 and M2 bind to one value is removed, a key M2 binds to another value is kept, a key M2 does not bind is kept, as nothing of M2 is present there, and nothing is added. ([0, 5) r|-> 1) -RangeMap ([1, 3) r|-> 1): the ranges overlap at 1 and 2 with one value, so 1 and 2 are removed and 0, 3 and 4 keep 1. ([0, 5) r|-> 1) -RangeMap ([1, 3) r|-> 2): the overlap holds different values, nothing is removed. ([0, 4) r|-> 1) -RangeMap (([0, 2) r|-> 1) ([2, 4) r|-> 2)): 0 and 1 are bound to 1 in both and removed, 2 and 3 are bound to 2 in the second and keep 1. ([0, 2) r|-> 1) -RangeMap ([5, 7) r|-> 1): no overlap, nothing removed. ([1, 3) r|-> 1) -RangeMap ([0, 5) r|-> 1): every key of the first is bound to 1 in the second, all removed. M -RangeMap M removes every key of M; .RangeMap -RangeMap M has no key to keep; M -RangeMap .RangeMap removes nothing.
+(3) updateAll. "You can update a `RangeMap` by adding all the range/value pairs in the second `RangeMap` ... If any ranges are overlapping, the value from the second range map overwrites the value in the first for the parts where ranges are overlapping." (596-600). Adding all of M2's pairs makes every key M2 binds take M2's value; where a range of M1 overlaps one of M2, the overlapped keys take M2's value; a key of M1 that no range of M2 holds is not part of an overlap and keeps M1's value; a key neither binds is bound by no pair added or kept. So updateRangeMap(([0, 3) r|-> 1), ([1, 2) r|-> 2)) binds 1 to 2 and 0 and 2 to 1; updateRangeMap(([0, 2) r|-> 1), ([1, 3) r|-> 2)) binds 0 to 1, 1 and 2 to 2; updateRangeMap(([1, 2) r|-> 2), ([0, 3) r|-> 1)) binds 0 to 2 to 1, the second covering the first; updateRangeMap(([0, 2) r|-> 1), ([5, 7) r|-> 2)) binds 0 and 1 to 1, 5 and 6 to 2, and not 3. Where the overlapping ranges hold one value, updateRangeMap(([0, 2) r|-> 1), ([1, 3) r|-> 1)) binds 0, 1 and 2 to 1. With .RangeMap as either argument, nothing is added or overwritten, or everything of M is added to a map that binds nothing: each result binds what M binds. The total update is "distinct from range map concatenation, a partial function only defined on range maps with non overlapping ranges" (600-602): at overlapping maps updateRangeMap has the value stated here, whatever kk:t355-rangemap-off-domain leaves of the concatenation there.
+(4) The step most open to reversal. The first sentence of difference speaks of "range/value pairs ... also present in another", which could be read of the pairs as written: a pair of M1 removed only where M2 holds that range with that value, so that ([0, 5) r|-> 1) -RangeMap ([1, 3) r|-> 1) would remove nothing. The note (586-588) says otherwise: it removes "the parts of overlapping ranges whose value is the same", parts of ranges, not whole written pairs, which is the comparison of keys and values kk:t467-rangemap-inclusion (3) finds in the inclusion's sentence; read of written pairs, the note would name nothing removed. So the points take removal at keys. No sentence reads the operation the other way, so no reading is added.
+(5) Not ruled here. Which ranges a result stores where it binds contiguous keys of one value from two pairs, as updateRangeMap(([0, 1) r|-> 1), ([1, 2) r|-> 1)), which binds 0 and 1 to 1, and updateRangeMap(([0, 2) r|-> 1), ([1, 3) r|-> 1)) above: whether that is one range is of the kind kk:t469-rangemap-element-choice-writings (5) leaves open (merged, as-written), as kk:t565-rangemap-lookup-update (4) finds of the single update. That point is observed by keys, size and find_range, not by in_keys or the lookups, so no point here turns on it; the keys and values each result binds are as stated under either. A difference leaves contiguous ranges of one value only where M1 already has them. Arguments whose writing holds an empty or reversed range (kk:t469-rangemap-element-choice-writings (3)) or concatenates overlapping ranges (kk:t355-rangemap-off-domain): no point here has one. Keys that are not Int (471-477).
+(6) Coverage. Read: domains.md 462-691 (RANGEMAP whole).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:498-500 (K 7.1.337)"
+quote = "The `RangeMap` sort represents a map whose keys are stored as ranges, bounded inclusively below and exclusively above. Contiguous or overlapping ranges that map to the same value are merged into a single range."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:521-522 (K 7.1.337)"
+quote = "An element of a `RangeMap` is constructed via the `r|->` operator. The range of keys is on the left, and the value is on the right."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:584-588 (K 7.1.337)"
+quote = '''You can remove the range/value pairs in a `RangeMap` that are also present in
+another `RangeMap` in O(max{M,N}*log(M)) time (where M is the size of the
+first `RangeMap` and N is the size of the second `RangeMap`). Note that only
+the parts of overlapping ranges whose value is the same in both range maps
+will be removed.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:591 (K 7.1.337)"
+quote = '''syntax RangeMap ::= RangeMap "-RangeMap" RangeMap                 [function, total, hook(RANGEMAP.difference)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:596-602 (K 7.1.337)"
+quote = '''You can update a `RangeMap` by adding all the range/value pairs in the second
+`RangeMap` in O(N*log(M+N)) time (where M is the size of the first `RangeMap`
+and N is the size of the second `RangeMap`). If any ranges are overlapping,
+the value from the second range map overwrites the value in the first for the
+parts where ranges are overlapping. This function is total, which is distinct
+from range map concatenation, a partial function only defined on range maps
+with non overlapping ranges.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:605 (K 7.1.337)"
+quote = '''syntax RangeMap ::= updateRangeMap(RangeMap, RangeMap)            [function, total, hook(RANGEMAP.updateAll)]'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-551 (K 7.1.337)"
+quote = "It can be added to a production with the `function` attribute to indicate to the symbolic reasoning engine that a given symbol is a *total function*, that is it has *exactly* one return value for every possible input."

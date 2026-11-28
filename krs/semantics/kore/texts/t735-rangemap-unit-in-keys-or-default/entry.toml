@@ -1,0 +1,109 @@
+id = "t735-rangemap-unit-in-keys-or-default"
+kind = "text"
+family = "collections"
+subject = "The empty range map .RangeMap (RANGEMAP.unit), key membership K in_keys(M) (RANGEMAP.in_keys) and the lookup with a default M [ K ] orDefault D (RANGEMAP.lookupOrDefault), all three total: their values at .RangeMap, at a key a range of the map holds, at a range's lower and upper bound, and at a key no range holds. Here at .RangeMap, ([0, 2) r|-> 1) and ([0, 2) r|-> 1) ([5, 7) r|-> 2), at Int keys and proper ranges."
+rests_on = ["kk:t405-hook-attribute", "kk:t467-rangemap-inclusion"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:643 (K 7.1.337)", quote = '''syntax Bool ::= KItem "in_keys" "(" RangeMap ")"       [function, total, hook(RANGEMAP.in_keys)]''' }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["RANGEMAP.unit", "RANGEMAP.in_keys", "RANGEMAP.lookupOrDefault"]
+statement = "The range map .RangeMap has zero elements and binds no key. K in_keys(M) is true where a range of a pair of M holds the key K, [a, b) with a <= K < b, and false otherwise; M [ K ] orDefault D is the value of that pair where a range of M holds K, and D otherwise. So at .RangeMap in_keys is false and the lookup gives D at every key. At ([0, 2) r|-> 1) ([5, 7) r|-> 2), in_keys is true at 0, 1, 5 and 6 and false at -1, 2, 4 and 7, the lower bound being inside its range and the upper bound outside; the lookup with default 9 gives 1 at 0 and 1, 2 at 5 and 6, and 9 at -1, 2, 4 and 7."
+points = [
+  { at = ".RangeMap", value = "the range map with zero elements, which binds no key" },
+  { at = "K in_keys(.RangeMap), .RangeMap [ K ] orDefault D, any K and D", value = "false, D" },
+  { at = "0 in_keys(([0, 2) r|-> 1)), 1 in_keys(([0, 2) r|-> 1)), 2 in_keys(([0, 2) r|-> 1)), -1 in_keys(([0, 2) r|-> 1))", value = "true, true, false, false" },
+  { at = "K in_keys(([0, 2) r|-> 1) ([5, 7) r|-> 2)) at K = 4, 5, 6, 7", value = "false, true, true, false" },
+  { at = "(([0, 2) r|-> 1) ([5, 7) r|-> 2)) [ K ] orDefault 9 at K = 0, 1, 5, 6", value = "1, 1, 2, 2" },
+  { at = "(([0, 2) r|-> 1) ([5, 7) r|-> 2)) [ K ] orDefault 9 at K = -1, 2, 4, 7", value = "9, 9, 9, 9" },
+  { at = "([0, 2) r|-> 1) [ 1 ] orDefault 1, ([0, 2) r|-> 1) [ 2 ] orDefault 1", value = "1, 1" },
+]
+reason = '''
+A bare line number is a line of domains.md.
+(1) What a range map is. RANGEMAP gives range maps from Int to KItem (471-472), "a map whose keys are stored as ranges, bounded inclusively below and exclusively above" (498-499). The range [a, b) holds the keys from a up to b - 1: [0, 2) holds 0 and 1, and neither -1 nor 2. An element r|-> has "The range of keys" on its left and the value on its right (521-522), so ([0, 2) r|-> 1) binds 0 and 1 to 1; a range map binds keys, each to one value (kk:t467-rangemap-inclusion (2)). ([0, 2) r|-> 1) ([5, 7) r|-> 2) concatenates two range maps whose ranges do not overlap, which gives "a new `RangeMap` consisting of range/value pairs of two RangeMaps" (502-503): it binds 0 and 1 to 1, and 5 and 6 to 2. The three declarations are function and total (516, 643, 549): each has exactly one value at every argument (user_manual.md:546-551). The hooks give the productions the operations as K's text states them (kk:t405-hook-attribute A). K's library holds no rule of RANGEMAP's symbols (the module, 480-683, declares them and states no equation).
+(2) .RangeMap. "The `RangeMap` with zero elements is represented by `.RangeMap`." (513). An element is a range/value pair built by r|-> (521-522); with no element, no range holds any key, so .RangeMap binds no key, whatever the key's sort.
+(3) in_keys. "You can check whether a key is present in a `RangeMap`" (639-640). A key is present in a range map where the map binds it, that is, where a range of one of its pairs holds it (1). So 0 and 1 are present in ([0, 2) r|-> 1), 2 and -1 are not, the bounds being inclusive below and exclusive above (498-499); in the two-pair map, 5 and 6 are present and 4 and 7 are not. At .RangeMap no key is present (2), so K in_keys(.RangeMap) is false at every K.
+(4) lookupOrDefault. "You can also look up the value associated with a key of a `RangeMap` using a total function that assigns a specific default value if the key is not present in the `RangeMap`." (543-545). Where the key is present the value is the value associated with it, that of the one pair whose range holds it (1): (([0, 2) r|-> 1) ([5, 7) r|-> 2)) [ 1 ] orDefault 9 is 1, and [ 6 ] orDefault 9 is 2. Where it is not present, the value is the default D, the fourth argument (549): [ 2 ] orDefault 9 and [ 4 ] orDefault 9 are 9, and .RangeMap [ K ] orDefault D is D at every K. The default is a value like any other: where it equals the value of a present key, both cases give it, ([0, 2) r|-> 1) [ 1 ] orDefault 1 = ([0, 2) r|-> 1) [ 2 ] orDefault 1 = 1.
+(5) The step most open to reversal: what "key" names at 639-640. The heading of keys(M) calls the ranges of M "Range map keys" (619-622), and the name in_keys echoes keys; read so, a range would be the "key" in_keys tests. The sentence of in_keys itself says "a key is present in a `RangeMap`", the words the sentence of the lookup with a default uses of the key whose associated value it gives, "if the key is not present in the `RangeMap`" (543-545), and the module states what a range map's keys are: "a map whose keys are stored as ranges" (498-499), from Int (471-472), so that a key is what a range stores, as find_range's "the range that a key of a `RangeMap` is stored in" (554-555) says. So the points read the key as an Int key a range holds, and no Range argument is a point here. kk:t469-rangemap-element-choice-writings (4) reads 639-640 the same way when it lists the module's uses of "key".
+(6) Not ruled here. An argument K of in_keys or lookupOrDefault that is not an Int, at a range map with a pair: the module states its keys at Int (471-472), and no sentence orders another KItem against an Int bound (kk:t467-rangemap-inclusion (6)); at .RangeMap no key of any sort is present, (2). Range maps whose writing holds an empty or reversed range (kk:t469-rangemap-element-choice-writings (3)) or concatenates overlapping ranges (kk:t355-rangemap-off-domain): no point here has one. Whether ([0, 1) r|-> 1) ([1, 2) r|-> 1) is the range map [0, 2) r|-> 1 is kk:t469-rangemap-element-choice-writings (5)'s point; in_keys and the lookup with a default observe keys and values only, which the two writings share (kk:t467-rangemap-inclusion (5)), so no point here turns on it. The lookup without a default, at a key not present, is kk:t355-rangemap-off-domain's.
+(7) Coverage. Read: domains.md 462-691 (RANGEMAP whole).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:471-472 (K 7.1.337)"
+quote = '''Provided here is the syntax of an implementation of immutable, associative,
+commutative range maps from `Int` to `KItem`.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:498-500 (K 7.1.337)"
+quote = "The `RangeMap` sort represents a map whose keys are stored as ranges, bounded inclusively below and exclusively above. Contiguous or overlapping ranges that map to the same value are merged into a single range."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:502-503 (K 7.1.337)"
+quote = '''You can construct a new `RangeMap` consisting of range/value pairs of two
+RangeMaps.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:513 (K 7.1.337)"
+quote = "The `RangeMap` with zero elements is represented by `.RangeMap`."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:516 (K 7.1.337)"
+quote = '''syntax RangeMap ::= ".RangeMap"                         [function, total, hook(RANGEMAP.unit), symbol(.RangeMap)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:521-522 (K 7.1.337)"
+quote = "An element of a `RangeMap` is constructed via the `r|->` operator. The range of keys is on the left, and the value is on the right."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:543-545 (K 7.1.337)"
+quote = '''You can also look up the value associated with a key of a `RangeMap` using a
+total function that assigns a specific default value if the key is not present
+in the `RangeMap`.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:549 (K 7.1.337)"
+quote = '''syntax KItem ::= RangeMap "[" KItem "]" "orDefault" KItem      [function, total, hook(RANGEMAP.lookupOrDefault), symbol(RangeMap:lookupOrDefault)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:554-555 (K 7.1.337)"
+quote = '''You can look up for the range that a key of a `RangeMap` is stored in in
+O(log(N)) time'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:619-622 (K 7.1.337)"
+quote = '''### Range map keys (as `Set`)
+
+You can get a `Set` of all the ranges in a `RangeMap` in O(N) time (where N
+is the size of the `RangeMap`).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:637-640 (K 7.1.337)"
+quote = '''### Range map key membership
+
+You can check whether a key is present in a `RangeMap` in O(log(N)) time (where
+N is the size of the `RangeMap`).'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:643 (K 7.1.337)"
+quote = '''syntax Bool ::= KItem "in_keys" "(" RangeMap ")"       [function, total, hook(RANGEMAP.in_keys)]'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-551 (K 7.1.337)"
+quote = "It can be added to a production with the `function` attribute to indicate to the symbolic reasoning engine that a given symbol is a *total function*, that is it has *exactly* one return value for every possible input."

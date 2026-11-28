@@ -3400,13 +3400,14 @@ and, with `--lock`, `lock` as for the other sections ("The corpus record").
 **A refuted claim** (also listed in `refuted_claims`) means the program, run exactly as kink runs it, never reaches the situation you said it tests: the purpose you gave the test is not what it does.
 An `inconclusive` claim neither holds nor fails.
 
-The witness of a hit is `{depth, state, bindings, rules, rendering, note}`, printed for you to check:
+The witness of a hit is `{depth, state, bindings, rules, rendering, note, readings?}`, printed for you to check:
 the number of rewrite steps to the matching configuration, the configuration itself, the values of the variables you wrote, and `rules`, the rewrite steps of one run from the initial configuration to it, each named by its label, else by the file and line of the rule written for it, else by its compiled id.
 `state` is `{cells: [{path, named, value}]}`, the configuration's cells in pre-order, `path` the labels from the top cell to the cell (`["<generatedTop>", "<T>", "<mem>"]`).
 A cell your pattern names (one it gives a content of its own: `<k> done </k>`, `<mem> 7 |-> V </mem>`, `<regs> R </regs>`; not a cell left out, nor one written as `<c> _ </c>`) is printed in full as K text, the printer kill evidence uses ("Printing"), so the part of the state the pattern is about is never cut away.
 Every other cell is shortened by its structure: a list of more than 8 elements is `{collection: "list", length, last}`, its last 8 elements; a map or a set of more than 8 is `{collection, length, first}`, its first 8 entries in printed order (a map's entry `{key, value}`); each element, and any other content, is cut at 200 characters.
 A printed value is `{text, rendering, truncated}`, `rendering` `kore` with a `note` where the K printer refused the term.
 `bindings` is `[{variable, value}]`, each variable by the name you wrote (`N` for `N:Int`), its value printed in full, or shortened as above when it is a long collection; the variables k-rust generates to complete cells are left out, and so is every variable spelled as k-rust spells a generated one, `_Gen<n>` or `_DotVar<n>`, so a variable of your own with such a name is not shown: the witness is for display only, and no answer reads it.
+`readings`, where the hit took some, lists the decided readings of KCore's registry it rests on, by id (`kk:t439-kompiled-start#initializer-value`, as kill evidence cites them), sorted, each once: those the program's start took and those the matching configuration's path and match took (on the stopped route the reached configuration's, on a chain the completion's path's). The hit is a claim that the run reaches such a configuration, and it holds under those readings; it is absent where the hit took none. Not listed: the readings of the check that a searched configuration is defined, which answers only under decided readings but names none.
 `rendering` is `k`. The printing is a function of the state and the pattern: the cache record keeps the witness's facts (the whole state and bindings as KORE text), and the document prints them when it is written, so a cached hit is printed as a live one is.
 Under `krs kink`, values are printed by the same printer `krs run` prints configurations with, and each cell entry also names its cell by Rust path, `krs_cell`.
 
@@ -3573,7 +3574,7 @@ A single pattern keeps the search on a corpus without `[stop]`.
 
 A chain is one obligation of the corpus, with one `[query]` row whose witness is a program that hits it: the witness rule, `programs`, `expect = "no"`, `--full` and `--locked` treat it as they treat a single pattern ("The obligation and its witness").
 
-**The witness** of a hit is `{depth, state, bindings, rules, rendering, note, steps}`.
+**The witness** of a hit is `{depth, state, bindings, rules, rendering, note, steps, readings?}`, `readings` as for a single pattern: the start's and those the completion's path took (a chain's match takes none).
 `depth` and `state` are the last step's, printed with the cells that step names in full.
 `bindings` holds every variable of the steps you wrote, once each.
 `rules` is null: the run reports the configurations of the completion, not the rewrite steps between them.
@@ -3610,7 +3611,7 @@ The admission of the specification (about 1 s per command on IMP) costs more tha
 ### The cache, `--verify` and trust
 
 Only a `hit`, a `no` and a chain's `unknown` its work budget decided ("Chains") are cached, one record per (pattern, program), `patterns/<execution digest>/<pattern digest>/<program digest>.json` in the cache directory:
-`{schema: "kink-flow-pattern", key, pattern_id, program_id, answer, witness, baseline_run_sha256, cause, record_sha256}`, a hit's `witness` its facts `{depth, state, bindings, rules}`, the state and each binding's variable and value as whole KORE text, and `cause` an `unknown`'s, null otherwise.
+`{schema: "kink-flow-pattern", key, pattern_id, program_id, answer, witness, baseline_run_sha256, cause, record_sha256}`, a hit's `witness` its facts `{depth, state, bindings, rules, readings?}`, the state and each binding's variable and value as whole KORE text, `readings` the ids of the readings the hit rests on where it took some (`--verify` compares them as it compares the depth and the state), and `cause` an `unknown`'s, null otherwise.
 The key is `{schema_version: "kink-flow/pattern-answer/v10", lowering: "kink-flow/pattern-lowering/v1", k_rust_revision, kink_build, kink, execution, program, pattern, budget, modality, stop?}`, `stop` on the stopped route only ("A corpus with `[stop]`"; a chain's key, "Chains"):
 the execution digest (`{kind, digest}`, the result cache's: the loaded definition without positions, so a comment or layout edit keeps every answer), the program digest (its text, start sort and variables), the pattern digest (its compiled KORE target, not its id or its text's layout), the budget as the result key holds it, the search's modality, kink's build (any rebuild misses) and its semantics identity.
 A record is used only when its key is exactly the current one and its `record_sha256` recomputes; a cached `no` also only while the program's current result is `comparable` with the baseline run digest the `no` was given against.

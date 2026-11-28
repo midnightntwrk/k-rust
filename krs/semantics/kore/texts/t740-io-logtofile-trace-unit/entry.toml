@@ -1,0 +1,64 @@
+id = "t740-io-logtofile-trace-unit"
+kind = "text"
+family = "kequal"
+subject = "#logToFile(String, String) (IO.log), #trace(KItem) and #traceK(K) (both IO.traceTerm), each function, total, impure and returnsUnit, of sort K: what K's text states of their values, which its sentences say are .K, beside the effects they also describe; at empty strings, at .K and at a sequence of several items."
+rests_on = ["kk:t405-hook-attribute", "kk:t524-io-log-string"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:2669 (K 7.1.337)", quote = "  syntax K ::= #logToFile(name: String, value: String) [function, total, hook(IO.log), impure, returnsUnit, symbol(#logToFile)]" }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["IO.log", "IO.traceTerm"]
+statement = "The three productions are total and each has the value .K at every argument. #logToFile(N, V) is .K at every two strings N and V, the empty string included. #trace(I) is .K at every KItem I. #traceK(K) is .K at every K: at one item, at .K and at a sequence of several items. The writing of V to a file and the printing of a term to standard error are effects, not values: K's text states them beside the value as a side effect that is not reasoned about, and the value .K does not depend on them."
+points = [
+  { at = "#logToFile(\"out\", \"hello\")", value = ".K" },
+  { at = "#logToFile(\"\", \"\")", value = ".K" },
+  { at = "#trace(5)", value = ".K" },
+  { at = "#traceK(.K), #traceK(1 ~> 2)", value = ".K, .K" },
+]
+reason = '''
+A bare line number is a line of domains.md.
+(1) #logToFile. "Semantically, this operator returns `.K`" (2662-2663). The sentence names no argument at which the value is another or at which there is none, and the production is declared total, with the hook IO.log (2669): exactly one value at every pair of strings (user_manual.md:546-551), and the sentence says which. So #logToFile(N, V) is .K at every N and V, the empty string as N or as V included.
+(2) The effect of #logToFile is not a value. The next sentence opens with "However" and states "a side effect that is not reasoned about": V is written to a file whose name contains N, flushed when rewriting finishes (2663-2666). It speaks of what happens beside the value, says that the semantics does not reason about it, and names no value. So the effect is no part of what the text states #logToFile denotes, and the value .K holds at every argument whatever the effect is.
+(3) #trace. "This operator has similar semantics to `#logToFile` (i.e. it returns `.K`, but prints as an impure side effect)" (2682-2683). The parenthesis says what the similarity is: the value .K, and the printing as a side effect, as in (2). #trace is declared total, with the hook IO.traceTerm (2689). So #trace(I) is .K at every KItem I. The sentences that follow (2683-2686) speak of the cost of the printing on the first call and the caching of the definition: of the effect, not of a value.
+(4) #traceK. The prose names #trace only. #traceK is the second production of the same library declaration, with the same hook IO.traceTerm and the same attributes, at the argument sort K (2690). K's text states a hooked operation in the prose beside the library production that carries the hook, and gives that operation to every production declared with the hook, at the sorts of the library's declaration (kk:t405-hook-attribute (A)). The operation 2682-2683 states returns .K, a value it states without regard to the argument. So #traceK(K) is .K at every K, at the arguments #trace does not take, .K and a sequence of several items, as well as at one item. This is the step most open to reversal: if 2682's "this operator" is held to state #trace's value alone and not the operation of the hook IO.traceTerm, #traceK is a total production whose value no sentence names, kk:t524-io-log-string's shape for #log, and #traceK(K) is one K at each K that the text does not name; the entry stays settled either way.
+(5) The attributes. Neither impure nor returnsUnit is described by any sentence read (kk:t524-io-log-string (4)); each value here comes from the prose, stated in words, and from total, not from them.
+(6) What is not ruled here. #log, IO.logString, is kk:t524-io-log-string's: its paragraph states no value. An application at an argument that has no value is kk:t30-hooks-strict's point. Whether, when or how often an implementation performs the effect is no value the text states, by (2). The entry has no [ruling.kore]. Read: domains.md 2655-2691.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2662-2666 (K 7.1.337)"
+quote = '''You can log information to disk using the `#logToFile` operator. Semantically,
+this operator returns `.K`. However, it has a side effect that is not reasoned
+about which is that `value` will be written to a uniquely-identified file
+containing `name` in its name. The file is only flushed to disk when rewriting
+finishes.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2669 (K 7.1.337)"
+quote = "  syntax K ::= #logToFile(name: String, value: String) [function, total, hook(IO.log), impure, returnsUnit, symbol(#logToFile)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2681-2686 (K 7.1.337)"
+quote = '''Terms can also be logged to standard error in _surface syntax_, rather than as
+KORE using `#trace`. This operator has similar semantics to `#logToFile` (i.e.
+it returns `.K`, but prints as an impure side effect). Note that calling
+`#trace` is equivalent to invoking the `kprint` tool for the first term that is
+logged, which requires re-parsing the underlying K definition. Subsequent calls
+do not incur this overhead again; the definition is cached.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2689-2690 (K 7.1.337)"
+quote = '''  syntax K ::= #trace(value: KItem) [function, total, hook(IO.traceTerm), impure, returnsUnit, symbol(#trace)]
+             | #traceK(value: K)    [function, total, hook(IO.traceTerm), impure, returnsUnit, symbol(#traceK)]'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-551 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments. It can be added to a production with the `function` attribute to indicate to the symbolic reasoning engine that a given symbol is a *total function*, that is it has *exactly* one return value for every possible input."

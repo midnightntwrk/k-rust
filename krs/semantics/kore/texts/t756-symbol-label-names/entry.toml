@@ -1,0 +1,61 @@
+id = "t756-symbol-label-names"
+kind = "text"
+family = "frontend"
+subject = "The KORE keys symbol'Kywd' (K's symbol and symbol(_) attributes, holding a production's chosen identifier) and label (holding a rule's label, as a strict production's generated rules are labelled): whether either is part of what a sentence states, on a symbol declaration or on an axiom. Extends kk:t107-generated-names's ruling of UNIQUE_ID, Source and Location."
+rests_on = ["kk:t107-generated-names"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1266 (K 7.1.337)", quote = '''Int "+Int" Int                 [function, total, symbol(_+Int_), left, comm, smt-hook(+), hook(INT.add)]''' }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = "symbol'Kywd'{}(\"N\") holds a name: the identifier a production's symbol(_) attribute chooses for its symbol, or, with the legacy symbol beside klabel(_), the klabel used as that identifier. label{}(\"L\") holds a name: the label of the rule, written by the author or given to a generated rule by the compiler. Neither is part of what a sentence states, wherever it stands, on a symbol declaration or on an axiom: two KORE texts that differ by the attribute, by its string, or by its presence have the same models. They join UNIQUE_ID, Source and Location in kk:t107-generated-names's statement. What a label names in a K text, a context alias that strict(c) refers to, is used by the compiler to write rules; the written text holds those rules, and the label on them states nothing more."
+reason = """
+(1) What K's text says of symbol. By default K generates a unique mangled label identifier for each production, usable to reference the production externally; the symbol(_) attribute controls the precise identifier for the production that appears in the compiled definition (user_manual.md:326-332). With the legacy pair, symbol tells the frontend to use the declared klabel directly as the internal identifier (413-416). Each sentence says what name the symbol has, and nothing else: the attribute names the symbol by the string the K text chose.
+(2) What K's text says of a label. A strict production's generated rules are given labels based on the production's klabel, the hole's nonterminal, and whether the rule heats or cools (1800-1801), as in the manual's rule [addExp1-cool]: ... [cool] (1796). A rule label on context alias sentences gives a name to an evaluation strategy, and a strict attribute refers to it by that name, so that the compiler instantiates the contexts for the production's arguments (2038-2044). So a label names a rule; where K's text uses the name, the compiler uses it to write rules, which then stand in the written text as sentences.
+(3) What a name states. A theory is a signature and a set of axioms (introduction-to-matching-logic.tex:697-698): an axiom is a pattern, and the set holds no name of it, so a label on an axiom is no part of the pattern and no part of the set. A symbol is a member of the signature whatever it is called, and a one-to-one renaming of symbols leaves the models as they are (kk:t107-generated-names (2)); the string symbol'Kywd' holds is a second name of the symbol, which no sentence uses. Attributes are hints, whose semantic information should correspond to axioms declared explicitly (kore-syntax.md:223-228). No text names a sentence of the theory that either attribute would state, so neither states one (kk:t490-anywhere-symbol-attribute (3)-(4)), as kk:t107-generated-names (3) rules of UNIQUE_ID, Source and Location.
+(4) The uniqueness the compiler enforces of symbol names (331-349) is a condition on the K text, checked by the frontend; it adds no sentence to the written text."""
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:326-332 (K 7.1.337)"
+quote = '''By default, when compiling a definition, K generates a unique "mangled" label identifier for each syntactic production. These identifiers can be used to reference productions externally, for example when constructing terms by hand or programmatically via Pyk. The `symbol(_)` attribute can be applied to a production to control the precise identifier for a production that appears in a compiled definition.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:413-416 (K 7.1.337)"
+quote = "Sometimes you want control over the internal identifier used as well, in which case you use the `symbol` attribute. This tells the frontend to use whatever the declared `klabel` is directly as the internal identifier."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1796 (K 7.1.337)"
+quote = "rule [addExp1-cool]: <k> HOLE:AExp ~>  [] + AE2 => HOLE +  AE2 ... </k> [cool]"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1800-1801 (K 7.1.337)"
+quote = "Note that the rules are given labels based on the klabel of the production, which nonterminal is the hole, and whether it's the heating or the cooling rule."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2038-2044 (K 7.1.337)"
+quote = "Essentially, we have given a name to this evaluation strategy in the form of the rule label on the context alias sentences (in this case, `c`). We can then say that we want to use this evaluation strategy to evaluate particular arguments of particular productions by referring to it by name in a `strict` attribute. For example, `strict(c)` will instantiate these contexts once for each argument of the production,"
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:697-698 (K 7.1.337)"
+quote = '''A matching logic \emph{theory} is a triple $(S, \Sigma, A)$ where $(S,\Sigma)$ is a signature and $A$ is a set of patterns called \emph{axioms}.'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:223-228 (K 7.1.337)"
+quote = "Attributes are hints to the backend, often collected by the frontend. Some attributes express syntactic information, while others express semantic information. All semantic information contained in attributes should correspond to axioms declared explicitly. The hints indicate when the backend may use faster algorithms, more efficent data structures, and so on. The meaning of particular attributes is implementation-defined."
+
+[[note]]
+implementation = "kompile"
+text = "kk:t161-strict-base's kompiled text writes symbol'Kywd'{}(\"neg\") and label{}(\"T161-STRICT-BASE.neg1-cool\") in the attribute list of a generated cooling axiom (its kore.txt:213), beside UNIQUE'Unds'ID, cool{}() and cool-like{}(), as well as symbol'Kywd' on symbol declarations: both keys stand on axioms too, which this entry's statement covers."
+
+[rules]
+attribute = ["symbol'Kywd'", "label"]

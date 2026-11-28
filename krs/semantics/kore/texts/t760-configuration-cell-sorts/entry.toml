@@ -1,0 +1,70 @@
+id = "t760-configuration-cell-sorts"
+kind = "text"
+family = "frontend"
+subject = "The sorts K generates for a configuration and the production attribute cell: the cell sort of each declared cell (KCell for <k>), the top cell's sort GeneratedTopCell, the counter cell's sort GeneratedCounterCell, and the sorts GeneratedTopCellFragment, KCellOpt and GeneratedCounterCellOpt, which K's text never names; and cell, which kast.md writes on the counter cell's production (kast.md:289). What K's text states each is, and what it leaves to the KORE sentences a text writes."
+rests_on = ["kk:t231-generated-symbol-definition"]
+
+[text]
+declaration = { source = "tutorial", locator = "k-distribution/k-tutorial/1_basic/15_configurations/README.md:223-225 (K 7.1.337)", quote = "In particular, for each cell you specify in a configuration declaration, a unique sort is assigned for that cell with a single constructor (the cell itself)." }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = """(1) Cell sorts. Each cell a configuration declaration declares has a sort of its own, whose name is the cell's name with its special characters removed, capitalised and followed by Cell, and whose single constructor is the cell itself: KCell is the sort of the cell <k>, and <k> its one constructor. A variable of a cell sort stands for a whole cell of that name, as the cell itself would.
+(2) GeneratedTopCell. The configuration's top cell is <generatedTop>, of sort GeneratedTopCell, which holds the cells the configuration declares: a function may take the whole configuration as an argument of sort GeneratedTopCell.
+(3) GeneratedCounterCell. Its constructor <generatedCounter> holds an Int, and its production carries the attribute cell.
+(4) The attribute cell. On a production it marks the production as a cell's own, the cell itself, the constructor of its cell sort, and states nothing beyond that: no sentence of K's text gives it a further content, and the start-tag attributes the manual calls cell attributes are another thing. In a KORE text the key cell on a symbol declaration likewise states no axiom.
+(5) The sorts K's text never names: GeneratedTopCellFragment, KCellOpt and GeneratedCounterCellOpt (and the Fragment and Opt sorts of every cell). K's text states nothing of them. A text that holds them holds them as sorts of its signature, and what they are is what that text's sentences state of them, no more: K's text adds nothing, as it adds nothing to the generated symbols (kk:t231-generated-symbol-definition).
+(6) Not stated. That a cell sort has no element other than those its constructor builds: the tutorial counts the cell sort's constructors, one, and states no more (kk:t396-ctor-attribute-alone, reason (9)). The KORE no-junk sentences of the cell sorts are kk:t261-cell-nojunk-finite's and kk:t446-cell-collection-nojunk-erratum's, not ruled here."""
+reason = """
+(1) Cell sorts. The tutorial: "for each cell you specify in a configuration declaration, a unique sort is assigned for that cell with a single constructor (the cell itself). The sort name is taken by removing all special characters, capitalizing the first letter and each letter after a hyphen, and adding the word `Cell` at the end", with KCell among its examples (15_configurations/README.md:223-229), and "You can explicitly reference a variable of one of these sorts anywhere you might instead write that cell" (:231-232); a variable of sort StateCell "matches the entire `<state>` part of the configuration" (:239-241). So KCell is <k>'s sort, with <k> as its one constructor. Configuration declarations "define labelled, hierarchical records" (user_manual.md:163-164).
+(2) GeneratedTopCell. The manual's desugaring of a function context (user_manual.md:2194-2207), which "is completely desugared by the K frontend" (2185), declares syntax Int ::= foo(Int, GeneratedTopCell) [function] and passes it the configuration <generatedTop> <bar> I </bar> ... </generatedTop>: the top cell is <generatedTop>, it holds the declared cells, and GeneratedTopCell is its sort, the sort of a whole configuration. The manual writes this as the frontend's output for that construct, an example, and states nothing else of the sort.
+(3) GeneratedCounterCell. kast.md declares syntax GeneratedCounterCell ::= "<generatedCounter>" Int "</generatedCounter>" [cell, symbol(<generatedCounter>), internal] (kast.md:289): one production, holding an Int. The comment above it (kast.md:280-288) is no sentence (kk:t297-prose-against-sentence); it is not used here.
+(4) cell. kast.md writes the attribute cell on that production, and says that a configuration declaration "generates a specific set of productions that is used internally to implement the cell. The most important of these is the cell itself, and attributes on this production can be specified in an xml-attribute-like syntax" (kast.md:293-296). So the production marked cell is the cell itself. No sentence of the manual, the tutorial or the builtin files describes the production attribute cell further: it is in no row of the manual's attribute index, whose start-tag "cell attributes" (user_manual.md:3017-3018) are attributes of a cell, not this one. So the attribute marks the production and states nothing more. KORE's attributes are hints, and "All semantic information contained in attributes should correspond to axioms declared explicitly" (kore-syntax.md:223-228): the key states no axiom of its own.
+(5) The unnamed sorts. Located with grep -n over docs/, the tutorial and the builtin files: CellFragment and CellOpt occur nowhere. A theory is a signature and a set of axioms (introduction-to-matching-logic.tex:697-698), so a sort a text holds and K's text never names is what the text's axioms state of it. kk:t231-generated-symbol-definition rules alike that what the generated symbols are "is stated by the KORE sentences alone".
+(6) Coverage. Read: the tutorial's lesson 1.15, 215-250; kast.md 278-300; user_manual.md 160-166, 2170-2207, 3014-3020, 3124-3140. Located with grep -n: GeneratedTopCell, generatedTop and generatedCounter in docs/, the tutorial and the builtin files; the other occurrences are examples of output (lessons 1.19 and 1.22)."""
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/15_configurations/README.md:223-229 (K 7.1.337)"
+quote = "In particular, for each cell you specify in a configuration declaration, a unique sort is assigned for that cell with a single constructor (the cell itself). The sort name is taken by removing all special characters, capitalizing the first letter and each letter after a hyphen, and adding the word `Cell` at the end. For example, in the above example, the cell sorts are `TCell`, `KCell`, `StateCell`, `FirstCell`, and `SecondCell`."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/15_configurations/README.md:231-232 (K 7.1.337)"
+quote = "You can explicitly reference a variable of one of these sorts anywhere you might instead write that cell."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2194-2199 (K 7.1.337)"
+quote = '''syntax Int ::= foo(Int, GeneratedTopCell) [function] rule foo(0, <generatedTop> <bar> I </bar> ... </generatedTop> #as Configuration) => I'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:289 (K 7.1.337)"
+quote = '''syntax GeneratedCounterCell ::= "<generatedCounter>" Int "</generatedCounter>" [cell, symbol(<generatedCounter>), internal]'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:293-296 (K 7.1.337)"
+quote = "Users can also declare cells in a configuration declaration. This generates a specific set of productions that is used internally to implement the cell. The most important of these is the cell itself, and attributes on this production can be specified in an xml-attribute-like syntax."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:3017-3018 (K 7.1.337)"
+quote = "1.  `cell` attributes - may appear inside of the cell start tag in configuration declarations"
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:223-228 (K 7.1.337)"
+quote = "Attributes are hints to the backend, often collected by the frontend. ... All semantic information contained in attributes should correspond to axioms declared explicitly."
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:697-698 (K 7.1.337)"
+quote = '''A matching logic \emph{theory} is a triple $(S, \Sigma, A)$ where $(S,\Sigma)$ is a signature and $A$ is a set of patterns called \emph{axioms}.'''
+
+[rules]
+sort = ["SortKCell", "SortKCellOpt", "SortGeneratedTopCell", "SortGeneratedTopCellFragment", "SortGeneratedCounterCell", "SortGeneratedCounterCellOpt"]
+attribute = ["cell"]
