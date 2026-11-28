@@ -1,0 +1,94 @@
+id = "t792-kreflection-sort-getsymbol"
+kind = "text"
+family = "kequal"
+subject = "#sort(K) and getsymbol(K) (KREFLECTION.sort, of sort String, and KREFLECTION.getKLabel, of sort KItem; each function, not total, not impure): whether each has a value at a term, and what K's text states of it, where no sentence of K's text describes either operation; here #sort(5), #sort(.K) and getsymbol(5)."
+rests_on = ["kk:t405-hook-attribute", "kk:t468-rand-uuid-results"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:2381-2383 (K 7.1.337)", quote = '''  syntax String ::= #sort(K) [function, hook(KREFLECTION.sort)]
+  syntax KItem ::= #fresh(String)   [function, hook(KREFLECTION.fresh), impure]
+  syntax KItem ::= getsymbol(K)  [function, hook(KREFLECTION.getKLabel)]''' }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+reason = '''
+What is stated, under every reading. A bare line number is a line of domains.md.
+(1) The declarations. #sort is declared at the argument sort K, of sort String, with the attribute function and the hook KREFLECTION.sort (2381); getsymbol at K, of sort KItem, with function and the hook KREFLECTION.getKLabel (2383). Neither is total or impure. function states at most one value (user_manual.md:540-544). total is absent, so neither declaration states that a value exists (user_manual.md:546-548 gives at least one value to a symbol that carries it, and no sentence says anything of one that does not). So in each model #sort(T) is one string or nothing, and getsymbol(T) one KItem or nothing, the same at every occurrence at one T.
+(2) The sentences. Neither operation has a sentence of its own. The section that declares them opens by calling its functions mostly deprecated, not recommended for direct use and largely unsupported in modern K, and lists the exceptions: #getenv, #kompiledDirectory and #unparseKORE, each with a sentence saying what it does (2366-2373). #sort and getsymbol are not among them, and no line of the section describes either. No other sentence of K's manual, K's tutorial or the builtin files names #sort, getsymbol, KREFLECTION.sort or KREFLECTION.getKLabel (a search for each name over the three finds only the two declarations).
+(3) What is not a reading. The names suggest operations: #sort and KREFLECTION.sort the sort of a term, getsymbol and KREFLECTION.getKLabel the symbol (the KLabel) at its head. A name is no sentence: an operation's value is stated by its own sentence (kk:t140-float-ieee-references (7)), and a symbol's name states no value (kk:t473-mint-bytes-conversion (3), kk:t563-mint-sext (3), kk:t741-kreflection-unparsekore (3)). The names also leave open what the suggested value would be: no sentence says how a sort is spelled as a String (of an injection, of a sort with parameters, of .K, whose sort K is the argument sort itself), nor how a symbol is a KItem, the result sort of getsymbol. So no value is named at any term, and each candidate value is a hypothesis, not a reading.
+(4) The step most open to reversal is that (2)'s opening states no value and no absence of one. "mostly deprecated", "not recommended to use" and "largely unsupported in modern K" (2366-2368) speak of whether the functions may be used and of which implementations evaluate them, not of what they return, as kk:t530-string-category-directionality (4) reads the like sentence of the deprecated String hooks (1877-1879) and kk:t741-kreflection-unparsekore (3) reads this one. If "largely unsupported" were held to say that the two have no value, the text would state the absence of a value, closure-none's answer by a sentence rather than by a reading, and the entry would be settled at none; it does not say so, and a function that is not total is not stated to have a value nowhere.
+What the text does not determine.
+(5) So at every term #sort and getsymbol are applications of hooked functions, not total, at which no sentence states a value and no sentence states one value: the hook attribute states a production's value only where K's text states the hooked operation's value (kk:t405-hook-attribute A), and where K's text says nothing it states nothing (B), a hook K's text states nothing of adding nothing at the written text (its [ruling.kore] (2)). Whether such an application has a value is kk:t468-rand-uuid-results's point, which it rules for randInt, srandInt and newUUID, and kk:t741-kreflection-unparsekore takes at printKORE; here it is the same point at two further hooks, not one of their own, and is decided with t468's. Its readings are taken over: closure-none, no value at any term; any-member, one value of the result sort at each term, the same at every occurrence, unnamed; rest, either per interpretation. Under none of them is a value named.
+(6) The entry has no [ruling.kore]. Read: domains.md 2362-2396 (the Meta operations section).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2366-2373 (K 7.1.337)"
+quote = '''Provided below are a few miscellaneous, mostly deprecated functions in K.
+It is not recommended to use any of them directly as they are largely
+unsupported in modern K. There are a few exceptions:
+
+* `#getenv` - Returns the value of an environment variable
+* `#kompiledDirectory` - Returns the path to the current compiled K definition
+  directory.
+* `#unparseKORE` - Takes a K term and converts it to a string.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2381 (K 7.1.337)"
+quote = "  syntax String ::= #sort(K) [function, hook(KREFLECTION.sort)]"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2383 (K 7.1.337)"
+quote = "  syntax KItem ::= getsymbol(K)  [function, hook(KREFLECTION.getKLabel)]"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = '''The `function`
+attribute tells K that a given symbol should be simplified immediately when it
+appears anywhere in the configuration. Semantically, it means that evaluation
+of that symbol will result in at most one return value (that is, the symbol is
+a *partial function*).'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-548 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1877-1879 (K 7.1.337)"
+quote = '''What follows is a few String hooks which are deprecated and only are supported
+on certain outdated backends of K, as well as an implementation of several
+of the above operations in K.'''
+
+[[reading]]
+name = "closure-none"
+statement = "#sort and getsymbol have no value at any term, as kk:t468-rand-uuid-results's closure-none takes of randInt, srandInt and newUUID."
+answer = "#sort(5), #sort(.K) and getsymbol(5) denote nothing."
+consequence = "A rule whose right side applies #sort or getsymbol gives no successor there."
+value = "none"
+
+[[reading]]
+name = "any-member"
+statement = "#sort(T) has one String and getsymbol(T) one KItem at each term T, the same at every occurrence, which the text does not name."
+answer = "#sort(5) and #sort(.K) are each some string, getsymbol(5) some KItem, none named; whether #sort(5) and #sort(.K) are equal is not stated."
+consequence = "A rule whose right side applies #sort or getsymbol has a successor holding a value the text does not determine."
+value = "some"
+
+[[reading]]
+name = "rest"
+statement = "The text does not choose: in each interpretation #sort(T) has no value or one String, and getsymbol(T) no value or one KItem, at each T, the same at every occurrence, as that interpretation gives."
+answer = "#sort(5) is, per interpretation, nothing or one string, and so at .K; getsymbol(5) nothing or one KItem."
+consequence = "Only what holds under closure-none and every choice of any-member is a consequence of the text: no value of either is ever named."
+value = "some-or-none"
+
+[[note]]
+implementation = "kcore"
+text = "This entry's point is kk:t468-rand-uuid-results's at two further hooks, as kk:t741-kreflection-unparsekore's is at printKORE, so it is decided by t468's registry row, random-and-uuid-results, whose class is the hooked symbols that are not total, with no stated value and no one-value fact, and adds no row of its own. Neither hook is impure or depends on a world. KCore's executor states an application of a hook it has no value for to be bottom, closure-none's answer."
+
+[rules]
+hook = ["KREFLECTION.sort", "KREFLECTION.getKLabel"]
