@@ -1,0 +1,28 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c624-keqite-sentence-applies.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: as c620-keqite-values's, with c of one argument, ite{SortSort} declared with
+#   hook{}("KEQUAL.ite") at the library's form, the rewrite axiom go => c(ite{N}(true, 1, 2)), and one
+#   sentence more: \implies(\top, \equals(ite{N}(true, X, Y), X)), which applies ite at N. No name is
+#   read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The signature. ite{N} passes kk:t405-hook-attribute [ruling.kore] (2)'s test per instance
+#   (kk:t454-sort-parametric-hook-signature [ruling.kore] (2)).
+#   The sentence. It is no equation axiom of kk:t12-eq-priority-owise [ruling.kore]'s form, whose head is
+#   a function symbol with no sort parameters, and kore.k reads no such sentence. What a text's own
+#   sentence beside a hook states is kk:t193-hook-eq-user's and kk:t341-hook-eq-owise's point, which
+#   kore.k does not read at any hook: kk:t336-ite-own-hook settles that this one adds no value at its
+#   own text, and kore.k does not tell such a sentence from one that would.
+#   The end: the interim answer of the hook slices (native/HOOK-PLAN.md section 4 (a)): a hook applied
+#   where a sentence of the text applies its symbol answers KK-WAVE0-S2-HOOK-EQ (native/TICKETS.toml),
+#   and no value is given. Were the sentence not read as one that applies ite, go would step to c(1).
+
+[inputs]
+DEF = { "$file" = "c624-keqite-sentence-applies.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C624-KEQITE-SENTENCE-APPLIES"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-EQ\\\"\",\"String\"))" } }]
