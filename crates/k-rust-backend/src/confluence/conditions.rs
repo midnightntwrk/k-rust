@@ -49,7 +49,12 @@
 //!   and exact on the unbounded integers, so the form denotes the comparison exactly where its
 //!   atoms are defined), compared with 0. A constant form decides its conjunct; a form `a + k`,
 //!   `-a + k` or `a - b + k` is a difference constraint `x - y <= w` (strict comparisons tighten
-//!   by 1 over the integers); any other form is ignored. The atoms' range facts, theorems of their
+//!   by 1 over the integers); any other form (`a + b + k`, say) bounds its *key* `Σ c·a`, the
+//!   same key for forms equal up to the sign of every coefficient (`size(L) +Int I <Int 0` and
+//!   `0 <=Int I +Int size(L)`), and after the closure each key is also bounded by the closed
+//!   bounds of its atoms (`Σ c·b`, `b` the lower bound of `a` for a positive `c`, the upper for
+//!   a negative one): a key left no integer refutes the conjunction (`I >=Int 0` and a size at
+//!   least 0 leave `size(L) +Int I` no value below 0). The atoms' range facts, theorems of their
 //!   hooks wherever the atom is defined, are added: `STRING.length`, `BYTES.length`, `LIST.size`,
 //!   `MAP.size`, `SET.size` and `INT.abs` are at least 0, `INT.abs(x)` and `INT.max(x, y)` at
 //!   least each operand of the form `atom + k` or a literal `k`, `INT.min(x, y)` at most each
@@ -1857,6 +1862,9 @@ impl Differences {
             bound: vec![vec![None]],
         };
         let mut apart = Vec::new();
+        // The usable constraints whose forms are no difference form: a sum of two atoms, more
+        // than two atoms, or a coefficient other than 1 and -1.
+        let mut forms = Vec::new();
         for (form, relation, shows) in constraints {
             let usable = shows
                 || !guard
@@ -1883,6 +1891,12 @@ impl Differences {
                 continue;
             }
             let Some((x, y, k)) = differences.difference(&form) else {
+                // Its atoms take part in the closure, with their range facts, so that their
+                // bounds bound the form after it ([`Self::forms_empty`]).
+                for atom in form.atoms.keys() {
+                    differences.index(atom);
+                }
+                forms.push((form, relation));
                 continue;
             };
             // x - y + k <relation> 0.
@@ -1926,7 +1940,79 @@ impl Differences {
                 return None;
             }
         }
+        if differences.forms_empty(forms) {
+            return None;
+        }
         Some(differences)
+    }
+
+    /// Whether the constraints `form <relation> 0` that are no difference constraints leave some
+    /// form no integer value (module documentation, "linear integer arithmetic"). The forms with
+    /// the same atoms and coefficients, up to the sign of all of them, are one key `Σ c·a`, an
+    /// integer wherever its atoms are defined. Each constraint bounds the key by its negated
+    /// constant, and the closed bounds of the atoms bound it by `Σ c·b`, with `b` the lower bound
+    /// of `a` for a positive `c` and the upper bound for a negative one (that side of the key is
+    /// unbounded unless every such `b` is known). Each bound holds wherever the conjunction does,
+    /// so a key left no integer refutes it.
+    fn forms_empty(&self, forms: Vec<(Linear, Relation)>) -> bool {
+        let zero = BigInt::from(0);
+        let mut keys = std::collections::BTreeMap::<Vec<(Term, BigInt)>, Bounds>::new();
+        for (form, relation) in forms {
+            let negative = form
+                .atoms
+                .values()
+                .next()
+                .is_some_and(|coefficient| *coefficient < zero);
+            let sign = BigInt::from(if negative { -1 } else { 1 });
+            let key = form
+                .atoms
+                .iter()
+                .map(|(atom, coefficient)| (atom.clone(), &sign * coefficient))
+                .collect::<Vec<_>>();
+            // `sign·key + constant <relation> 0`: `key <relation> -constant`, the relation
+            // mirrored when `sign` is -1 (both sides negated).
+            let relation = if negative {
+                relation.mirrored()
+            } else {
+                relation
+            };
+            let value = -(&sign * &form.constant);
+            keys.entry(key)
+                .or_insert_with_key(|key| self.bounds(key))
+                .constrain(relation, value);
+        }
+        keys.values().any(Bounds::empty)
+    }
+
+    /// The bounds of the key `Σ c·a` that the closed bounds of its atoms give: `a <= w` from the
+    /// edge of `a` to the zero node, `a >= -w` from the edge of the zero node to `a`.
+    fn bounds(&self, key: &[(Term, BigInt)]) -> Bounds {
+        let zero = BigInt::from(0);
+        let mut lower = Some(zero.clone());
+        let mut upper = Some(zero.clone());
+        for (atom, coefficient) in key {
+            let Some(position) = self.atoms.iter().position(|known| known == atom) else {
+                return Bounds::default();
+            };
+            let node = position + 1;
+            let at_most = self.bound[node][0].clone();
+            let at_least = self.bound[0][node].clone().map(|weight| -weight);
+            let (low, high) = if *coefficient > zero {
+                (at_least, at_most)
+            } else {
+                (at_most, at_least)
+            };
+            lower = lower.zip(low).map(|(sum, low)| sum + coefficient * low);
+            upper = upper.zip(high).map(|(sum, high)| sum + coefficient * high);
+        }
+        let mut bounds = Bounds::default();
+        if let Some(lower) = lower {
+            bounds.constrain(Relation::GreaterEqual, lower);
+        }
+        if let Some(upper) = upper {
+            bounds.constrain(Relation::LessEqual, upper);
+        }
+        bounds
     }
 
     /// The range facts of the atoms (module documentation): each holds wherever its atom is

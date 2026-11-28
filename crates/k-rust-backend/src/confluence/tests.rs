@@ -1586,6 +1586,54 @@ fn a_pair_refuted_by_a_hooked_size_being_a_count_is_refuted() {
     }
 }
 
+/// A sum of two atoms is no difference constraint, yet the closed bounds of its atoms bound it,
+/// and the comparisons of one sum (in either operand order) bound it alike. `0 <=Int I andBool
+/// I <Int size(Es)` beside `size(Es) <=Int I orBool size(Es) +Int I <Int 0` holds on no
+/// instance: the first disjunct contradicts `I <Int size(Es)`, and in the second the sum of `I`
+/// and a size, both at least 0, is below 0. `I <Int 0 andBool 0 <=Int size(Es) +Int I` beside
+/// the second guard with its sum spelled `I +Int size(Es)` is refuted too: the sum is at least 0
+/// and below 0. Contrasts: `I <Int 0` beside `size(Es) +Int I <Int 0` holds at `Es` empty and
+/// `I` -1, and `0 <=Int I` beside `size(Es) +Int I <Int 1` at `Es` empty and `I` 0; both stay
+/// unjoined.
+#[test]
+fn a_sum_of_atoms_is_bounded_by_its_atoms_and_its_comparisons() {
+    for collection in ["List", "Map", "Set"] {
+        let size = format!("size{collection}{{}}(Es:Sort{collection}{{}})");
+        let (i, zero, one) = ("I:SortInt{}", int(0), int(1));
+        let sum = format!("addInt{{}}({size}, {i})");
+        let swapped = format!("addInt{{}}({i}, {size})");
+        let front = format!("andBool{{}}(leInt{{}}({zero}, {i}), ltInt{{}}({i}, {size}))");
+        let off = format!("orBool{{}}(leInt{{}}({size}, {i}), ltInt{{}}({sum}, {zero}))");
+        assert_eq!(
+            sized_pair(collection, &front, &off),
+            (1, 1, 0),
+            "{collection}"
+        );
+        let back = format!("andBool{{}}(ltInt{{}}({i}, {zero}), leInt{{}}({zero}, {sum}))");
+        let off_swapped =
+            format!("orBool{{}}(leInt{{}}({size}, {i}), ltInt{{}}({swapped}, {zero}))");
+        assert_eq!(
+            sized_pair(collection, &back, &off_swapped),
+            (1, 1, 0),
+            "{collection}"
+        );
+        let negative = format!("ltInt{{}}({i}, {zero})");
+        let sum_negative = format!("ltInt{{}}({sum}, {zero})");
+        assert_eq!(
+            sized_pair(collection, &negative, &sum_negative),
+            (1, 0, 1),
+            "{collection}"
+        );
+        let natural = format!("leInt{{}}({zero}, {i})");
+        let sum_below_one = format!("ltInt{{}}({sum}, {one})");
+        assert_eq!(
+            sized_pair(collection, &natural, &sum_below_one),
+            (1, 0, 1),
+            "{collection}"
+        );
+    }
+}
+
 /// An equation head `wi` whose two equations are separated only by integer bounds keeps its
 /// claims at the load (`CheckScope::Gate`).
 #[test]
