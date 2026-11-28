@@ -83,5 +83,11 @@ answer = "keys(([0, 1) r|-> 1) ([1, 2) r|-> 1)) is SetItem([0, 2)) or SetItem([0
 consequence = "A consumer may rely on keys and size only at range maps with no two contiguous pairs of one value; at such a writing the value is one interpretation's."
 value = "some"
 
+[default]
+parameter = "rangemap-adjacent-keys-and-size"
+reading = "merged"
+decided_by = "KCore"
+reason = '''At K 4a46d12314, domains.md:499-500 merges contiguous ranges of one value. keys enumerates the stored ranges (621-625) and size counts the pairs (657-660), so their answers must describe the same partition. At concatenation the decision follows rangemap-contiguous-split-writing in kk:t469-rangemap-element-choice-writings (5). A single update inserts a pair (564-569) and a multiple update adds pairs (596-605). Starting from [0,1) mapped to 1, either can add [1,2) mapped to 1 without concatenation. Reading the result by its written pairs gives as-written's two keys and size 2. Reading the merging sentence of the resulting map gives merged's one key and size 1. The entry's rest leaves the partition to the interpretation. LLVM inserts in both updates, coalesces equal-valued neighbors, enumerates the resulting ranges and returns their count (runtime/collections/rangemaps.cpp:76-84,116-130,182-190,197-204 and include/runtime/collections/rangemap.h:387-410 [source]). Both update-only observations returned the singleton key [0,2) and size 1 (crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.llvm.out:12, cases 012–013 [measured]). Rule 2 picks merged. The as-written mutant preserves the boundary at 1. A default names a hypothesis; it discharges nothing.'''
+
 [rules]
 hook = ["RANGEMAP.keys", "RANGEMAP.size"]

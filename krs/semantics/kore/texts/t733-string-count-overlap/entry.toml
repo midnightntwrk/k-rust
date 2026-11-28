@@ -92,5 +92,11 @@ answer = 'countAllOccurrences("aaa", "aa") = 1'
 consequence = '''countAllOccurrences("aaaa", "aa") = 2. Every sentence of K's text on countAllOccurrences holds at a non-empty needle, and the count is the one replaceAll's equation (1917) passes to replace.'''
 value = "some"
 
+[default]
+parameter = "string-count-overlapping-occurrences"
+reading = "rest"
+decided_by = "KCore"
+reason = '''At K 4a46d12314, domains.md:1848-1849 counts the times a string occurs. By kk:t185-find-empty-needle (2), “aa” occurs in “aaa” at indices 0 and 1, giving every-index's 2. The total declaration (1855) requires one integer. The equations (1896-1899) advance by the needle length and give left-to-right's 1. Counting only disjoint matches reconciles the prose with the equations under the second sense in kk:t733-string-count-overlap (4), but gives up the prose's count of those two indices. Keeping every-index would require dropping a written equation at this input. Those two requirements on one total count contradict each other. Even on the reconciled sense LLVM contradicts the equation. It advances one byte from the start of each match (runtime/strings/strings.cpp:347-361 [source]). Cases 001–003 give 2,3,2 on LLVM and 1,2,2 on Haskell (crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.llvm.out and crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.haskell.out [measured]). The default is rest between the two counts where they part. Two parts of the text state incompatible values here, so this is a contradiction in the text, not a choice it leaves: the readings share no value, and the decision is rest, a depart row, whatever the backends do. A default names a hypothesis; it discharges nothing.'''
+
 [rules]
 hook = ["STRING.countAllOccurrences"]

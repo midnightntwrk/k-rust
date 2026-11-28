@@ -295,6 +295,12 @@ fn length(arguments: &[Term]) -> HookResult<BuiltinResult> {
 /// whatever `S` is, a symbolic one included; the unevaluated application also keeps the
 /// simplifier from applying the diverging equations.
 ///
+/// Where two occurrences of a non-empty `N` overlap, the prose's count of the indices `N`
+/// occurs at and the equations' count from the left differ (string-count-overlapping-occurrences,
+/// decided `rest`): a default-mode run takes krust's pick `left-to-right`, the equations' count,
+/// and records it; a strict run stops; work that must hold in every reading leaves the
+/// application unevaluated. Where the two counts agree no reading is taken.
+///
 /// Matching the UTF-8 of `N` in the UTF-8 of `S` finds exactly the occurrences that start and end
 /// on code point boundaries, since no code point's encoding starts inside another's.
 fn count_all_occurrences(arguments: &[Term]) -> HookResult<BuiltinResult> {
@@ -317,9 +323,51 @@ fn count_all_occurrences(arguments: &[Term]) -> HookResult<BuiltinResult> {
     let count = haystack.matches(needle).count();
     let rests = (holds_above_255(haystack) || holds_above_255(needle))
         && byte_occurrences(&byte_spelling(haystack), &byte_spelling(needle))?.len() != count;
+    // Where occurrences overlap, the prose's count of every index an occurrence starts at and
+    // the equations' count from the left differ: string-count-overlapping-occurrences, decided
+    // `rest`, where a default-mode run takes krust's pick `left-to-right`, `count`.
+    if occurrences_at_every_index(haystack, needle)? != count {
+        let coupled: &[(crate::open_point::OpenPoint, &'static str)] = if rests {
+            &[(
+                crate::open_point::OpenPoint::STRING_CODE_POINT_ABOVE_255,
+                CODE_POINTS,
+            )]
+        } else {
+            &[]
+        };
+        return rest_at(
+            crate::open_point::OpenPoint::STRING_COUNT_OVERLAPPING_OCCURRENCES,
+            LEFT_TO_RIGHT,
+            &[],
+            coupled,
+            &arguments[0],
+            i64::try_from(count).unwrap_or(i64::MAX),
+        );
+    }
     above_255(rests, &arguments[0], || {
         Ok(BuiltinResult::Value(int_term(BigInt::from(count))))
     })
+}
+
+/// string-count-overlapping-occurrences' krust pick, a reading of its entry and the mutant id of
+/// its haskell and krust columns: `countAllOccurrences(S, N)` counts the occurrences found from
+/// the left, each search resuming after the previous match, as the `domains.md` equations do.
+const LEFT_TO_RIGHT: &str = "left-to-right";
+
+/// The number of code point indices of `haystack` at which the non-empty `needle` occurs,
+/// overlapping occurrences included (the entry's `every-index`). It differs from the count from
+/// the left exactly where two occurrences overlap.
+fn occurrences_at_every_index(haystack: &str, needle: &str) -> HookResult<usize> {
+    let mut count = 0;
+    for (step, offset) in code_point_offsets(haystack).enumerate() {
+        if step % 1024 == 0 {
+            crate::stop::check()?;
+        }
+        if haystack[offset..].starts_with(needle) {
+            count += 1;
+        }
+    }
+    Ok(count)
 }
 
 /// `replaceAll(S, N, R)` replaces the occurrences `countAllOccurrences(S, N)` counts, found from
@@ -390,11 +438,14 @@ fn replace_all(arguments: &[Term]) -> HookResult<BuiltinResult> {
     // Where two occurrences of the needle share a code point, the String the hook gives rests on
     // string-replace-overlapping-occurrences (kk:t785-replace-overlap, decided `rest`): krust
     // takes the occurrences from the left without overlap, the row's mutant
-    // `consume-disjoint-matches`, which a default-mode run records.
+    // `consume-disjoint-matches`, which a default-mode run records. Two occurrences overlap
+    // exactly where the occurrences at every index outnumber those found from the left.
+    let overlapping =
+        occurrences_at_every_index(haystack, needle)? != haystack.matches(needle).count();
     at_own_pick(
         crate::open_point::OpenPoint::STRING_REPLACE_OVERLAPPING_OCCURRENCES,
         CONSUME_DISJOINT_MATCHES,
-        occurrences_overlap(haystack, needle),
+        overlapping,
         &arguments[0],
         || {
             above_255(rests, &arguments[0], || {
@@ -402,25 +453,6 @@ fn replace_all(arguments: &[Term]) -> HookResult<BuiltinResult> {
             })
         },
     )
-}
-
-/// Whether two occurrences of the nonempty `needle` in `haystack` share a code point: one starts
-/// before the previous one ends. Exactly there the occurrences taken from the left without
-/// overlap are fewer than all of them.
-fn occurrences_overlap(haystack: &str, needle: &str) -> bool {
-    if needle.is_empty() {
-        return false;
-    }
-    let mut previous: Option<usize> = None;
-    for (start, _) in haystack.char_indices() {
-        if haystack[start..].starts_with(needle) {
-            if previous.is_some_and(|previous| start - previous < needle.len()) {
-                return true;
-            }
-            previous = Some(start);
-        }
-    }
-    false
 }
 
 /// `replaceAll(S, "", R)` under krust's picks ([`empty_needle`]): `R` at each of the `n + 1`
@@ -1383,32 +1415,37 @@ mod tests {
             )
         };
         for (haystack, needle, occurrences, replaced) in [
-            ("abab", "ab", 2, Some("xx")),
-            ("aaa", "aa", 1, None),
-            ("a🦀é🦀", "🦀", 2, Some("axéx")),
-            ("abc", "d", 0, Some("abc")),
-            ("", "a", 0, Some("")),
+            ("abab", "ab", 2, "xx"),
+            ("a🦀é🦀", "🦀", 2, "axéx"),
+            ("abc", "d", 0, "abc"),
+            ("", "a", 0, ""),
         ] {
             assert_eq!(
                 count(string_term(haystack), needle),
                 BuiltinResult::Value(int_term(BigInt::from(occurrences))),
                 "countAllOccurrences({haystack:?}, {needle:?})"
             );
-            let result = replace_all(string_term(haystack), needle, "x");
-            match replaced {
-                Some(replaced) => assert_eq!(
+            assert_eq!(
+                replace_all(string_term(haystack), needle, "x"),
+                BuiltinResult::Value(string_term(replaced)),
+                "replaceAll({haystack:?}, {needle:?}, \"x\")"
+            );
+        }
+        // Overlapping occurrences: the count is string-count-overlapping-occurrences' point
+        // (every index 2, from the left 1), and `replaceAll` is
+        // string-replace-overlapping-occurrences' point; work outside a reading scope withholds
+        // both.
+        for (hook, result) in [
+            ("countAllOccurrences", count(string_term("aaa"), "aa")),
+            ("replaceAll", replace_all(string_term("aaa"), "aa", "x")),
+        ] {
+            assert!(
+                matches!(
                     result,
-                    BuiltinResult::Value(string_term(replaced)),
-                    "replaceAll({haystack:?}, {needle:?}, \"x\")"
+                    BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified { .. })
                 ),
-                None => assert!(
-                    matches!(
-                        result,
-                        BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified { .. })
-                    ),
-                    "replaceAll({haystack:?}, {needle:?}, \"x\"): {result:?}"
-                ),
-            }
+                "{hook}(\"aaa\", \"aa\"): {result:?}"
+            );
         }
         let symbolic = Term::variable(crate::term::Variable::new(
             "S",

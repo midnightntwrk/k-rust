@@ -499,8 +499,10 @@ fn range_map_element_at_an_empty_range_has_no_value() {
 
 /// kk:t469-rangemap-element-choice-writings (4): `choice(.RangeMap)` has no value under
 /// rangemap-choice-empty's `empty-no-value`; at a map binding two or more keys `choice-key`
-/// leaves which key as `rest` leaves it, so the application stays unevaluated, the reading
-/// recorded, and a strict run stops at the point.
+/// gives a bound key the text does not select (kk:t716-rangemap-choice-which-key, decided
+/// `rest`): a strict run stops at rangemap-choice-which-key, and a default-mode run takes
+/// krust's pick `least-first`, the least key, recorded beside `choice-key`, the same key at
+/// every writing of the map (one range of two keys, two ranges concatenated in either order).
 #[test]
 fn range_map_choice_reads_its_rows() {
     assert_reads(
@@ -510,34 +512,40 @@ fn range_map_choice_reads_its_rows() {
         "empty-no-value",
         Pick::NoValue,
     );
-    let point = OpenPoint::RANGEMAP_CHOICE_KEY_OR_RANGE;
-    let application = format!("rangeChoice{{}}({})", range_element(0, 2, 1));
-    let definition = definition(&go("go{}()", "doneK", &application));
-    let printed = |source: &str| format!("{:?}", internal_term(&definition, source));
-    assert_eq!(
-        leaves(&run(&definition, "go{}()", ReadingMode::Strict)),
-        [(printed("go{}()"), vec![], Some(point))]
-    );
-    let result = run(&definition, "go{}()", ReadingMode::Default);
-    let [leaf] = result.leaves.as_slice() else {
-        panic!("{:#?}", result.leaves);
-    };
-    assert!(
-        leaf.readings()
-            .iter()
-            .any(|reading| (reading.parameter, reading.reading)
-                == (point.parameter, "choice-key")),
-        "{leaf:#?}"
-    );
-    // The successor holds the unevaluated choice of a range map, which a run does not end on.
-    assert!(
-        matches!(
-            &leaf.halt_reason,
-            HaltReason::Simplification(SimplificationError::UnsupportedHook { hook, .. })
-                if hook.starts_with("RANGEMAP.")
-        ),
-        "{leaf:#?}"
-    );
+    let point = OpenPoint::RANGEMAP_CHOICE_WHICH_KEY;
+    let low = range_element(0, 1, 1);
+    let high = range_element(10, 11, 2);
+    // Every reading gives the application a value (a key `M` binds), so the step applies in
+    // both modes; a strict run stops when it simplifies the step's result.
+    for (map, least) in [
+        (range_element(0, 2, 1), 0),
+        (range_concat(&low, &high), 0),
+        (range_concat(&high, &low), 0),
+    ] {
+        let application = format!("rangeChoice{{}}({map})");
+        let definition = definition(&go("go{}()", "doneK", &application));
+        let end = format!(
+            "{:?}",
+            internal_term(&definition, &format!("doneK{{}}({})", item(least)))
+        );
+        assert_eq!(
+            leaves(&execution(&definition, "go{}()", ReadingMode::Default)),
+            [(
+                end,
+                vec![
+                    (OpenPoint::RANGEMAP_CHOICE_KEY_OR_RANGE.parameter, "choice-key"),
+                    (point.parameter, "least-first"),
+                ],
+                None
+            )],
+            "{application}: default"
+        );
+        let strict = strict_leaves(&execution(&definition, "go{}()", ReadingMode::Strict));
+        assert!(
+            strict.len() == 1 && strict[0].1.is_empty() && strict[0].2 == Some(point),
+            "{application}: strict: {strict:?}"
+        );
+    }
 }
 
 /// kk:t469-rangemap-element-choice-writings (5): `size` and `find_range` of
@@ -573,6 +581,8 @@ fn range_map_points_withhold_outside_an_execution() {
         format!("rangeLookup{{}}({}, {})", range_element(0, 2, 1), item(5)),
         format!("rangeSize{{}}({split})"),
         format!("rangeChoice{{}}({RANGE_UNIT})"),
+        // The least key, krust's pick at rangemap-choice-which-key, is withheld (class `item`).
+        format!("rangeChoice{{}}({})", range_element(0, 2, 1)),
         range_element(3, 3, 1),
     ] {
         let term = internal_term(&definition, &source);
@@ -608,8 +618,8 @@ fn the_unevaluated_hooks_are_refused_on_values_off_their_described_arguments() {
         &memset(r#"\dv{SortBytes{}}("ab")"#),
         "BYTES.memset",
     );
-    // A RANGEMAP hook still without an evaluator (rangemap-improper-range's updateRng), whose
-    // map, `.RangeMap`, is itself the unit left unevaluated, refused first. The lookup off the
+    // A RANGEMAP hook still without an evaluator (rangemap-update-improper-range's updateRng),
+    // whose map, `.RangeMap`, is itself the unit left unevaluated, refused first. The lookup off the
     // map that was here, kk:t355-rangemap-off-domain's point, has an evaluator now
     // (`range_map_lookup_and_find_range_off_the_map_read_no_value`).
     assert_refused("goR", &range_update(RANGE_UNIT, 0, 2), "RANGEMAP.unit");
@@ -637,13 +647,15 @@ fn halt_message(wrap: &str, application: &str) -> (u64, Option<String>) {
 /// applications off their described arguments (`registry_rows::refusal_rows`): `fillList` at a
 /// negative length alone (list-fill-negative-length, beside list-off-range), `replace` at a
 /// negative count, `memsetBytes` (memset-bounds, memset-value-range, bytes-negative-start), and
-/// any `RANGEMAP` hook (rangemap-off-domain, rangemap-improper-range), whichever a value's shape
+/// any `RANGEMAP` hook (rangemap-update-improper-range, rangemap-remove-improper-range),
+/// whichever a value's shape
 /// makes refused first. Contrast: `L[i <- v]` in its range has an evaluator, steps, and names no
 /// row (a hook without an evaluator and without rows is `registry_rows`' unit test's).
 #[test]
 fn the_refusal_of_an_unevaluated_hook_names_its_registry_rows() {
     let pair = list(&[1, 2]);
-    let rangemap_rows = "registry row rangemap-improper-range";
+    let rangemap_rows =
+        "registry row rangemap-update-improper-range, rangemap-remove-improper-range";
     for (wrap, application, rows) in [
         (
             "doneL",
@@ -1933,6 +1945,52 @@ fn strict_leaves(result: &k_rust_backend::rewrite::ExecutionResult) -> Vec<Leaf>
             (term, readings, point)
         })
         .collect()
+}
+
+/// kk:t733-string-count-overlap: `countAllOccurrences(S, N)` where occurrences of `N` overlap
+/// (`"aa"` in `"aaa"` at 0 and 1, in `"aaaa"` at 0, 1 and 2) has the prose's count of every
+/// index beside the equations' count from the left, string-count-overlapping-occurrences,
+/// decided `rest`: a default-mode run takes krust's pick `left-to-right` and records it, a
+/// strict run stops there (the symbol is total: when it simplifies the step's result). Where
+/// the counts agree (`"ab"` in `"abab"`) no reading is taken.
+#[test]
+fn an_overlapping_count_is_the_point_string_count_overlapping_occurrences() {
+    const COUNT: &str = r#"
+  hooked-symbol countAllOccurrences{}(SortString{}, SortString{}) : SortInt{}
+    [function{}(), total{}(), hook{}("STRING.countAllOccurrences")]
+"#;
+    let point = OpenPoint::STRING_COUNT_OVERLAPPING_OCCURRENCES;
+    for (haystack, needle, value, readings) in [
+        ("aaa", "aa", 1, vec![(point.parameter, "left-to-right")]),
+        ("aaaa", "aa", 2, vec![(point.parameter, "left-to-right")]),
+        ("abab", "ab", 2, vec![]),
+    ] {
+        let application = format!(
+            "countAllOccurrences{{}}({}, {})",
+            text(haystack),
+            text(needle)
+        );
+        let definition = definition(&format!("{COUNT}\n{}", go("go{}()", "doneI", &application)));
+        let end = format!(
+            "{:?}",
+            internal_term(&definition, &format!("doneI{{}}({})", int(value)))
+        );
+        let overlapping = !readings.is_empty();
+        assert_eq!(
+            leaves(&execution(&definition, "go{}()", ReadingMode::Default)),
+            [(end.clone(), readings, None)],
+            "{application}: default"
+        );
+        let strict = strict_leaves(&execution(&definition, "go{}()", ReadingMode::Strict));
+        if overlapping {
+            assert!(
+                strict.len() == 1 && strict[0].2 == Some(point),
+                "{application}: strict: {strict:?}"
+            );
+        } else {
+            assert_eq!(strict, [(end, vec![], None)], "{application}: strict");
+        }
+    }
 }
 
 /// kk:t451-collection-member-order (kk:t206-collection-order-choice (3) and (5)): `choice` of a

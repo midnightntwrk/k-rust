@@ -193,6 +193,30 @@ impl OpenPoint {
         parameter: "rangemap-choice-empty",
     };
 
+    /// kk:t716-rangemap-choice-which-key: which key `choice(M)` gives, under
+    /// rangemap-choice-key-or-range's `choice-key`, at a map that binds two or more keys
+    /// (`builtin::rangemap`), decided `rest`.
+    pub const RANGEMAP_CHOICE_WHICH_KEY: Self = Self {
+        parameter: "rangemap-choice-which-key",
+    };
+
+    /// kk:t733-string-count-overlap: `countAllOccurrences(S, N)` where the occurrences of `N` at
+    /// every index of `S` outnumber those found left to right, each search resuming after the
+    /// previous match (`builtin::string`), decided `rest`.
+    pub const STRING_COUNT_OVERLAPPING_OCCURRENCES: Self = Self {
+        parameter: "string-count-overlapping-occurrences",
+    };
+
+    /// kk:t785-replace-overlap: `replaceAll(S, N, R)` at a nonempty `N` two of whose occurrences
+    /// in `S` share a code point, where taking the occurrences from the left without overlap and
+    /// sizing the result from every occurrence give different Strings (`builtin::string`'s
+    /// `replace_all`). A departure decided `rest`: a default-mode run takes krust's own value,
+    /// the disjoint matches (the mutant `consume-disjoint-matches`), and records it; a strict run
+    /// stops there, and work that must hold in every reading withholds.
+    pub const STRING_REPLACE_OVERLAPPING_OCCURRENCES: Self = Self {
+        parameter: "string-replace-overlapping-occurrences",
+    };
+
     /// kk:t469-rangemap-element-choice-writings (5): whether contiguous ranges of one value,
     /// written apart, are one range, as `size` and `find_range` observe (`builtin::rangemap`).
     pub const RANGEMAP_CONTIGUOUS_SPLIT_WRITING: Self = Self {
@@ -480,16 +504,6 @@ impl OpenPoint {
     /// must hold in every reading withholds.
     pub const STRING_CODE_POINT_ABOVE_255: Self = Self {
         parameter: "string-code-point-above-255",
-    };
-
-    /// kk:t785-replace-overlap: `replaceAll(S, N, R)` at a nonempty `N` two of whose occurrences
-    /// in `S` share a code point, where taking the occurrences from the left without overlap and
-    /// sizing the result from every occurrence give different Strings (`builtin::string`'s
-    /// `replace_all`). A departure decided `rest`: a default-mode run takes krust's own value,
-    /// the disjoint matches (the mutant `consume-disjoint-matches`), and records it; a strict run
-    /// stops there, and work that must hold in every reading withholds.
-    pub const STRING_REPLACE_OVERLAPPING_OCCURRENCES: Self = Self {
-        parameter: "string-replace-overlapping-occurrences",
     };
 
     /// kk:t183-substr-negative-start: `substrString(S, START, END)` at `START < 0` and
@@ -2797,6 +2811,190 @@ pub const PARAMETERS: &[Parameter] = &[
                         "crates/k-rust/tests/fixtures/reference/hooks/evidence-str13-cases.binding.out",
                     ),
                     mutant: Some("code-points"),
+                },
+            ],
+        },
+        choice: Choice::Default("rest"),
+    },
+    Parameter {
+        name: "rangemap-choice-which-key",
+        entry: "kk:t716-rangemap-choice-which-key",
+        point: None,
+        readings: &["value-order", "least-first", "rest"],
+        kind: RowKind::Departure {
+            columns: &[
+                Column {
+                    source: "text",
+                    outcome: "one bound key fixed across all writings of a map, with no specified ordering",
+                    relation: Some("agrees"),
+                    evidence: Some(
+                        "krs/semantics/kore/texts/t716-rangemap-choice-which-key/entry.toml:19",
+                    ),
+                    mutant: None,
+                },
+                Column {
+                    source: "llvm",
+                    outcome: "0 and 10 at two writings of one map (recorded defect)",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "krs/semantics/kore/texts/t716-rangemap-choice-which-key/entry.toml:77",
+                    ),
+                    mutant: Some("writing-dependent-key"),
+                },
+                Column::unmeasured("haskell"),
+                Column::unmeasured("kompile"),
+                Column::unmeasured("krust"),
+            ],
+        },
+        choice: Choice::Default("rest"),
+    },
+    Parameter {
+        name: "rangemap-update-improper-range",
+        entry: "kk:t717-rangemap-update-improper-range",
+        point: Some("update-improper-range"),
+        readings: &["update-unchanged", "update-no-value", "rest"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("update-no-value"),
+    },
+    Parameter {
+        name: "rangemap-remove-improper-range",
+        entry: "kk:t717-rangemap-update-improper-range",
+        point: Some("remove-improper-range"),
+        // The two departing columns' outcomes; the row departs from both to `rest`, the
+        // decision's reserved outcome.
+        readings: &["remove-unchanged", "remove-no-value"],
+        kind: RowKind::Departure {
+            columns: &[
+                Column {
+                    source: "text",
+                    outcome: "M at both removals",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "krs/semantics/kore/texts/t717-rangemap-update-improper-range/entry.toml:18",
+                    ),
+                    mutant: Some("remove-unchanged"),
+                },
+                Column {
+                    source: "llvm",
+                    outcome: "no value at both removals (delete abort)",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "krs/semantics/kore/texts/t717-rangemap-update-improper-range/entry.toml:112",
+                    ),
+                    mutant: Some("remove-no-value"),
+                },
+                Column::unmeasured("haskell"),
+                Column::unmeasured("kompile"),
+                Column::unmeasured("krust"),
+            ],
+        },
+        choice: Choice::Default("rest"),
+    },
+    Parameter {
+        name: "float-exponent-value",
+        entry: "kk:t728-float-exponent",
+        point: None,
+        readings: &["field", "exponent"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("exponent"),
+    },
+    Parameter {
+        name: "string-count-overlapping-occurrences",
+        entry: "kk:t733-string-count-overlap",
+        point: None,
+        readings: &["every-index", "left-to-right"],
+        kind: RowKind::Departure {
+            columns: &[
+                Column {
+                    source: "text",
+                    outcome: "prose with occurrence at each index gives 2, equations give 1",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "krs/semantics/kore/texts/t733-string-count-overlap/entry.toml:16",
+                    ),
+                    mutant: Some("every-index"),
+                },
+                Column {
+                    source: "llvm",
+                    outcome: "2, 3, 2",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.llvm.out:1",
+                    ),
+                    mutant: Some("every-index"),
+                },
+                Column {
+                    source: "haskell",
+                    outcome: "1, 2, 2",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.haskell.out:1",
+                    ),
+                    mutant: Some("left-to-right"),
+                },
+                Column::unmeasured("kompile"),
+                Column {
+                    source: "krust",
+                    outcome: "1, 2, 2 (observation only)",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.krust.out:1",
+                    ),
+                    mutant: Some("left-to-right"),
+                },
+            ],
+        },
+        choice: Choice::Default("rest"),
+    },
+    Parameter {
+        name: "rangemap-adjacent-keys-and-size",
+        entry: "kk:t736-rangemap-keys-size",
+        point: None,
+        readings: &["merged", "as-written", "rest"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("merged"),
+    },
+    Parameter {
+        name: "array-value-identity",
+        entry: "kk:t764-array-sort",
+        point: None,
+        readings: &["maps", "representations"],
+        kind: RowKind::Departure {
+            columns: &[
+                Column {
+                    source: "text",
+                    outcome: "map identity gives true, constructor injectivity gives false",
+                    relation: Some("departs"),
+                    evidence: Some("krs/semantics/kore/texts/t764-array-sort/entry.toml:16"),
+                    mutant: Some("maps"),
+                },
+                Column {
+                    source: "llvm",
+                    outcome: "false at the no-op write, true at identical updates",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.llvm.out:10",
+                    ),
+                    mutant: Some("representations"),
+                },
+                Column {
+                    source: "haskell",
+                    outcome: "false at the no-op write, true at identical updates",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.haskell.out:4",
+                    ),
+                    mutant: Some("representations"),
+                },
+                Column::unmeasured("kompile"),
+                Column {
+                    source: "krust",
+                    outcome: "false at the no-op write, true at identical updates (observation only)",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.krust.out:22",
+                    ),
+                    mutant: Some("representations"),
                 },
             ],
         },

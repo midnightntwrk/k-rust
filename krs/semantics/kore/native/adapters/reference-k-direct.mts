@@ -1,7 +1,7 @@
-// reference-k-direct: the leg "reference K, run directly" (GOAL-DAG L2): a case's kompiled KORE
-// definition run by the reference Haskell backend (reference-k.pin) from the reference's own
-// initialization of the case's start, with no kore.k in between, and its answer written in kore.k's
-// vocabulary so that kink compares it with every other leg.
+// reference-k-direct: the leg "reference K, run directly" (GOAL-DAG L2): a program's KORE text (a
+// case's kompiled definition, or a native text) run by the reference Haskell backend
+// (reference-k.pin) from the program's start, with no kore.k in between, and its answer written in
+// kore.k's vocabulary so that kink compares it with every other leg.
 //
 //   bun adapters/reference-k-direct.mts      (kink runs it in native/, one request on stdin)
 //
@@ -13,19 +13,25 @@
 //           the program document's manifest does (L2-DESIGN, "Hold check"). Its sha256 is recorded
 //           as the identity of the text that ran (evidence, below). A DEF the binding cannot read
 //           as a KORE definition is could-not-apply.
-//   PGM     the init application, `LblinitGeneratedTopCell{}(..)` over the case's $PGM map, as
-//           reference krun prints it at --depth 0.
-//   MODULE  the module whose theory runs (CASE).
+//   PGM     the program's start, as its document binds it (the start.kore every implementation
+//           reads: a kompiled case's ground start of t439, written by the start builder, never
+//           the init application; a native text's start as written; README.md, "Readings").
+//   MODULE  the module whose theory runs (CASE, or the native text's module).
 //
 // The run (L2-DESIGN, "Rulings (a8, 2026-11-26)" and "Hold check"):
 //   1. PGM is read by the binding (parseKoreNative) and against DEF's MODULE (patternViolation);
 //      one that does not read is no request this leg can apply (could-not-apply).
-//   2. The start: the reference RPC server, kore-rpc-booster over DEF and MODULE, `simplify` on
-//      PGM. Where its result still applies PGM's head symbol (the init function: simplify left the
-//      init application unevaluated), `execute` at max-depth 0 on PGM instead. The start must read
-//      against MODULE (condition 1 of a8's Q2 ruling), or the case is could-not-apply. Which of the
-//      two gave it is recorded with both terms (evidence, below): the start is a premise of the
-//      run, "start = the reference's initialization of PGM", resting on the reference alone.
+//   2. The start: the reference RPC server, the plain Haskell backend's kore-rpc over DEF and
+//      MODULE, `simplify` on PGM; its result is the start. The server is kore-rpc and not
+//      kore-rpc-booster because the booster's loader takes only definitions whose every symbol is
+//      declared a constructor or a function, which a KORE text need not state (a symbol declared
+//      with no attribute is neither); the leg runs a text as written, so it may not load it
+//      through a loader that adds or requires a hypothesis. A simplify the backend refuses (an RPC
+//      error, e.g. a pattern its verifier rejects) is could-not-apply with the backend's message.
+//      PGM is the start already (no init application is asked to be evaluated), so simplify only
+//      takes it to the reference's own normal form under the theory's functions; no rewrite runs.
+//      The start must read against MODULE (condition 1 of a8's Q2 ruling), or the case is
+//      could-not-apply. Both terms are recorded (evidence, below).
 //   3. A FINAL search from the start by kore-exec over DEF and MODULE, at DEPTH steps, for
 //      `\and{S}(X:S, \top{S}())`, S the start's sort (kore-exec reads a search pattern only as a
 //      conjunction, GlobalMain.hs mainParseSearchPattern). Its result is read by the binding
@@ -35,8 +41,8 @@
 //      node of out-degree 0, and a node cut at the bound is one, so a cut leaf comes back as a
 //      solution with no warning. So each solution is given to the server's `execute` at
 //      max-depth 1, and it is a final only where the answer is `stuck` at depth 0: no rewrite
-//      applies to it. booster re-confirms a `stuck` with the kore backend, the engine that ran the
-//      search (`--fallback-on` below names Stuck explicitly). Any other answer (`depth-bound`,
+//      applies to it. The server is the kore backend, the engine that ran the search, so the two
+//      judge the solution by one implementation. Any other answer (`depth-bound`,
 //      `branching`, ...) means the search was cut there, and the case is `exhausted`.
 //      A one-step search (kore-exec --searchType ONE) cannot make this check: kore-exec gives a
 //      state no rule rewrites a child, its Remaining node, which is the state itself, so a
@@ -67,7 +73,7 @@
 // hypothesis, kink-flow README "readings"). That is each answer given once the start is built:
 // final, exhausted, and could-not-apply of a start that does not read. An answer given before
 // there is a start (a DEF or PGM that does not read, a load refusal, the server's heap bound while
-// loading, an init application the reference leaves unevaluated) rests on no start and lists `[]`.
+// loading, a simplify of PGM the backend refuses) rests on no start and lists `[]`.
 // The backend is given no reading of an open parameter.
 //
 // A run that gives no answer exits 1 with its reason on stderr, which kink reports as a failed run:
@@ -92,14 +98,17 @@
 //
 // The reference tools resolve as the RPC gate's do (scripts/reference-rpc-differential.sh): from
 // `dirname "$K_KOMPILE"`, else `command -v kompile`, with K_KORE_RPC and K_KORE_EXEC overriding
-// kore-rpc-booster and kore-exec. Each must be the pin's (reference-k.pin `store`), and K_KORE_RPC
-// must be the booster (its --help offers --no-smt), or the request exits 2. None found, the pin's K
+// kore-rpc and kore-exec. Each must be the pin's own executable of that name (reference-k.pin
+// `store`): the file it resolves to (realpath) must be the one the pinned store's bin/kore-rpc,
+// resp. bin/kore-exec, resolves to, whatever path names it; so a K_KORE_RPC naming
+// kore-rpc-booster, another build, or another oracle exits 2. The leg's identity names no
+// environment, so it runs one server only. None found, the pin's K
 // absent, DEF absent, or KORE_K_BINDING / KORE_K_KRUST_DEFINITION unset: {"end": "unavailable"}.
 //
 // Evidence: with REFERENCE_K_DIRECT_EVIDENCE=FILE, one JSON line per run is appended to FILE: the
 // premise (`definition_sha256`, of DEF's bytes; `init` and `start`, each `{text, sha256}`, the text
 // the binding's canonical KORE print of the term and the sha256 of that text's UTF-8 bytes;
-// `start_by`, "simplify" or "execute"), the guard, and the end. It is never part of the answer.
+// `start_by`, "simplify"), the guard, and the end. It is never part of the answer.
 // With REFERENCE_K_DIRECT_RECORD=FILE the run's backend transcript (every request's reply, as the
 // backend gave it) is written to FILE: the fixtures of reference-k-direct.test.mts are such files.
 //
@@ -125,7 +134,6 @@ const SEARCH_VARIABLE = "X";
 const GHCRTS = "-N1 -M8G";
 const SCOPE_MEMORY_MAX = "16G";
 const FALLBACK_VIRTUAL_KIB = 25165824;
-const FALLBACK_ON = "Branching,Stuck,Aborted"; // booster's halts re-run by the kore backend
 const PORT_WAIT_MS = 120000;
 
 const native = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -143,7 +151,6 @@ export interface Binding extends FinalsBinding {
   parseKoreNative(source: string): { text: string; json: string };
   parseKoreDefinitionNative(source: string): ObjectDefinition;
   openRunnableDefinitionNative(directory: string): KoreKDefinition;
-  appliedSymbolsNative(patternJson: string): string[];
   searchSolutionsNative(resultJson: string, variable: string): string;
 }
 
@@ -185,7 +192,7 @@ export type Answer =
 export interface Premise {
   init: { text: string; sha256: string };
   start: { text: string; sha256: string };
-  start_by: "simplify" | "execute";
+  start_by: "simplify";
 }
 
 const sha256 = (bytes: string | Buffer) => createHash("sha256").update(bytes).digest("hex");
@@ -209,8 +216,8 @@ export interface Run {
   premise?: (p: Premise) => void;
 }
 
-// The head symbol of PGM, and whether PGM reads against MODULE.
-type Init = { json: string; text: string; head: string };
+// PGM, read by the binding and against MODULE.
+type Init = { json: string; text: string };
 
 function readInit(r: Run): Init | Answer {
   let init: { text: string; json: string };
@@ -219,11 +226,9 @@ function readInit(r: Run): Init | Answer {
   } catch (e) {
     fail(2, `the request's PGM is no KORE pattern: ${e instanceof Error ? e.message : e}`);
   }
-  const root = JSON.parse(init.json).term as { tag?: unknown; name?: unknown };
-  if (root.tag !== "App" || typeof root.name !== "string") fail(2, "the request's PGM is no application (the init application)");
   const reading = readAgainst(r, init.json, "PGM");
   if (reading.answer) return reading.answer;
-  return { json: init.json, text: init.text, head: root.name };
+  return { json: init.json, text: init.text };
 }
 
 // A pattern read against MODULE: its sort, or the could-not-apply answer where it does not read.
@@ -240,28 +245,12 @@ function readAgainst(r: Run, json: string, what: string): { sort?: unknown; answ
   return { sort: reading.sort };
 }
 
-// The start (step 2): simplify, else execute at max-depth 0.
-async function start(r: Run, init: { json: string; head: string }): Promise<{ json: string; by: "simplify" | "execute" } | Answer> {
+// The start (step 2): the reference's simplify of PGM.
+async function start(r: Run, init: Init): Promise<{ json: string; by: "simplify" } | Answer> {
   const simplified = await r.backend.simplify(init.json);
   if (isHalt(simplified)) return haltAnswer(simplified, "the reference's simplify of PGM");
   if (simplified.error !== undefined) return couldNotApply(`the reference's simplify of PGM: ${JSON.stringify(simplified.error)}`);
-  const state = documentOf(simplified.result?.state);
-  if (!r.binding.appliedSymbolsNative(state).includes(init.head)) return { json: state, by: "simplify" };
-  const executed = await r.backend.execute(init.json, 0);
-  if (isHalt(executed)) return haltAnswer(executed, "the reference's execute of PGM at max-depth 0");
-  if (executed.error !== undefined) return couldNotApply(`the reference's execute of PGM at max-depth 0: ${JSON.stringify(executed.error)}`);
-  const result = executed.result ?? {};
-  if (!["depth-bound", "stuck"].includes(result.reason) || result.depth !== 0 || result.state?.predicate != null || result.state?.substitution != null) {
-    return couldNotApply(
-      `the reference's execute of PGM at max-depth 0 gives no unconstrained state at depth 0: ` +
-        JSON.stringify({ reason: result.reason, depth: result.depth, predicate: result.state?.predicate != null, substitution: result.state?.substitution != null }),
-    );
-  }
-  const executedState = documentOf(result.state.term);
-  if (r.binding.appliedSymbolsNative(executedState).includes(init.head)) {
-    return couldNotApply(`the reference leaves the init application ${init.head} unevaluated under simplify and under execute at max-depth 0`);
-  }
-  return { json: executedState, by: "execute" };
+  return { json: documentOf(simplified.result?.state), by: "simplify" };
 }
 
 export const START_READING = "kk:t439-kompiled-start#initializer-value";
@@ -280,7 +269,7 @@ export async function runLeg(r: Run): Promise<Answer> {
 }
 
 // Steps 3 to 5, from a built start: every answer here rests on it (START_READING).
-async function fromStart(r: Run, init: Init, begun: { json: string; by: "simplify" | "execute" }): Promise<Answer> {
+async function fromStart(r: Run, init: Init, begun: { json: string; by: "simplify" }): Promise<Answer> {
   const startReading = readAgainst(r, begun.json, "the reference's start");
   if (startReading.answer) return startReading.answer;
   if (startReading.sort === null || startReading.sort === undefined) fail(1, "the reference's start has no sort the binding can know");
@@ -336,7 +325,7 @@ async function fromStart(r: Run, init: Init, begun: { json: string; by: "simplif
 }
 
 // ---------------------------------------------------------------------------------------------
-// The live backend: kore-rpc-booster and kore-exec under the memory guard's limits.
+// The live backend: kore-rpc and kore-exec under the memory guard's limits.
 
 interface Tools {
   rpc: string;
@@ -354,14 +343,15 @@ export function tools(): Tools {
   if (!fs.existsSync(pinned)) throw new Unavailable(`the pinned K ${pin.store} is not on this host`);
   const versionFile = path.join(pin.store, "lib", "kframework", "version");
   if (fs.readFileSync(versionFile, "utf8").trim() !== pin.version) fail(2, `${versionFile} is not version ${pin.version}`);
-  const rpc = process.env.K_KORE_RPC || path.join(bin, "kore-rpc-booster");
+  const rpc = process.env.K_KORE_RPC || path.join(bin, "kore-rpc");
   const exec = process.env.K_KORE_EXEC || path.join(bin, "kore-exec");
-  for (const tool of [rpc, exec]) {
+  // Each tool is the pinned store's executable of its name: the same file, by realpath.
+  for (const [tool, name, variable] of [[rpc, "kore-rpc", "K_KORE_RPC"], [exec, "kore-exec", "K_KORE_EXEC"]] as const) {
     if (!fs.existsSync(tool)) throw new Unavailable(`missing reference executable ${tool}`);
-    if (fs.realpathSync(path.dirname(tool)) !== fs.realpathSync(pinned)) fail(2, `${tool} is not the pinned K's (${pinned})`);
+    const own = path.join(pinned, name);
+    if (!fs.existsSync(own)) throw new Unavailable(`the pinned K ${pin.store} has no ${name}`);
+    if (fs.realpathSync(tool) !== fs.realpathSync(own)) fail(2, `${variable} ${tool} is not the pinned K's ${name} (${own})`);
   }
-  const help = spawnSync(rpc, ["--help"], { encoding: "utf8", env: { ...process.env, GHCRTS: "" } });
-  if (!`${help.stdout}${help.stderr}`.includes("--no-smt")) fail(2, `K_KORE_RPC ${rpc} is not kore-rpc-booster (its --help offers no --no-smt)`);
   return { rpc, exec };
 }
 
@@ -423,7 +413,7 @@ export class LiveBackend implements Backend {
     // Under `timeout` at LIFETIME_S, as kore-exec is: the server's scope is not the adapter's, so a
     // stop of the adapter by kink's time_ms would otherwise leave it running.
     this.server = startGuarded(this.dir, "server", [
-      "timeout", "-k", "5", `${LIFETIME_S}s`, this.tools.rpc, this.definition, "--module", this.module, "--server-port", "0", "--fallback-on", FALLBACK_ON,
+      "timeout", "-k", "5", `${LIFETIME_S}s`, this.tools.rpc, this.definition, "--module", this.module, "--server-port", "0",
     ]);
     const started = Date.now();
     for (;;) {
@@ -431,7 +421,14 @@ export class LiveBackend implements Backend {
         await exited(this.server);
         const halt = memoryHalt(this.dir, "server");
         if (halt) return halt;
-        return { refused: `${readIn(this.dir, "server.stdout") ?? ""}${readIn(this.dir, "server.stderr") ?? ""}` || `the server exited ${readIn(this.dir, "server.exit")?.trim()} before it listened` };
+        // The server's log names this run's scratch directory and prefixes each line with its pid:
+        // both differ between runs, so they are replaced, keeping the recorded reason the same at
+        // every run (and free of a host path). Only that log prefix and the directory's literal
+        // text are touched; the rest of the message is kept as the server wrote it.
+        const log = `${readIn(this.dir, "server.stdout") ?? ""}${readIn(this.dir, "server.stderr") ?? ""}`
+          .split(this.dir).join("<workdir>")
+          .replace(/^kore-rpc: \[\d+\] /gm, "kore-rpc: ");
+        return { refused: log || `the server exited ${readIn(this.dir, "server.exit")?.trim()} before it listened` };
       }
       if (Date.now() - started > PORT_WAIT_MS) fail(1, `the reference server did not listen within ${PORT_WAIT_MS} ms`);
       const probe = spawnSync("bash", ["-c", `source "${repository}/scripts/reference-server-port.sh"; reference_server_port ${this.server.pid}`], { encoding: "utf8" });
@@ -566,7 +563,7 @@ async function respond(stdin: string): Promise<Answer> {
     if (!bindingPath || !fs.existsSync(bindingPath)) throw new Unavailable("KORE_K_BINDING does not name the binding's .node file");
     if (!krust || !fs.existsSync(path.join(krust, "definition.kore"))) throw new Unavailable("KORE_K_KRUST_DEFINITION does not name a krust kcompile directory of kore.k");
     binding = createRequire(import.meta.url)(path.resolve(bindingPath)) as Binding;
-    for (const f of ["appliedSymbolsNative", "searchSolutionsNative", "parseKoreDefinitionNative"] as const) {
+    for (const f of ["searchSolutionsNative", "parseKoreDefinitionNative"] as const) {
       if (typeof binding[f] !== "function") throw new Unavailable(`the binding ${bindingPath} has no ${f}`);
     }
     try {

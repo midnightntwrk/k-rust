@@ -51,6 +51,11 @@
 //!   point (`consume-disjoint-matches`); no step records either and a strict run does not stop.
 //!   `replaceAll` records the latter (`builtin::string`'s `replace_all`); ticket
 //!   krust-replace-equation-rows.
+//! - `array-value-identity`: representations, at the term layer (`==K`, matching, unification,
+//!   apartness), which separates two `Array` values written by the library's private `arr`
+//!   constructor over different `List`s (`makeArray(2, 0)` and its write of 0 at 0) where the
+//!   map reading identifies them; krust evaluates no `ARRAY` hook, so no hook site reads the row;
+//!   ticket krust-array-value-identity.
 
 use k_rust_backend::definition::BackendDefinition;
 use k_rust_backend::matching::{FailReason, MatchMode, MatchResult, match_terms_in_definition};
