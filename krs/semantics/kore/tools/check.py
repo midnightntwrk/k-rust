@@ -56,8 +56,9 @@ Beside the four causes, every run reports the coverage of the readings (k-rust-a
 from TOML alone. A default reading (its point's [default] reading; a policy default's picks are no
 one reading's default) is covered-by-default iff (i) a row of native/DEFAULTS.toml, the kore.k
 choice rule that implements it, cites it: its entry, parameter, point and reading id, agreeing with
-the registry's decided row and the entry's [default] (PREMCHECK; native/tools/defaults.ts checks
-through the napi binding that the row's rule labels are kore.k's), and (ii) every other reading of
+the registry's decided row and the entry's [default], or the registry row alone where it departs
+from a settled entry's text (PREMCHECK; native/tools/defaults.ts checks through the napi binding
+that the row's rule labels are kore.k's), and (ii) every other reading of
 its point has a mutant of native/MUTATIONS.toml that takes it and that native/kink.lock records
 killed, with a killer. A policy default (a8, graph v79) covers its picks together iff a policy row
 of DEFAULTS.toml cites it (its policy and picks the registry row's and the entry's [default]'s),
@@ -113,7 +114,9 @@ apart, covered iff killed. A READINGS.toml row covers nothing. A reading alias (
 2026-11-28) keeps its own id, and its status is exactly its target's, passed through from the
 report; no record or behind-ticket row is of an alias.
   premcheck  a DEFAULTS.toml row of the wrong form, disagreeing with the registry or the entry, or
-             naming a control directory that does not exist, fails the run; a decided registry row
+             naming a control directory that does not exist, fails the run (at a settled entry
+             whose decided registry row departs from its text, the entry has no [default] and the
+             row agrees with the registry row alone); a decided registry row
              (of a default or a policy) that no row cites is reported. A row whose parameter no
              registry row has and krust's PENDING_ROWS lists (read from the registry cause's source
              below) is reported as pending: not a fault, and no citation, so its default stays
@@ -1336,6 +1339,17 @@ def settled_depart_faults(entry, row):
             f'source {TEXT_SOURCE!r} is this entry\'s {own}']
 
 
+def settled_departure(entry, row):
+    """Whether the registry row `row` decides the entry as a departure from its settled text, the
+    form open_point_faults admits with no default: the entry is settled and has no [default] or
+    [[default]], and the row is decided, of kind "depart", with its text column citing this entry
+    (settled_depart_faults). PREMCHECK then reads the decision off the row alone (a8, 2026-11-28)."""
+    ruling = entry.get('ruling')
+    return (isinstance(ruling, dict) and ruling.get('status') == 'settled' and 'default' not in entry
+            and row.get('status') == 'decided' and row.get('kind') == DEPART
+            and not settled_depart_faults(entry, row))
+
+
 def default_end_registry_faults(entry, rows, pending=None):
     """The disagreements of [ruling.kore.default_end]'s readings with KCore's registry rows: each
     parameter is a decided row's name, and its reading the row's default or a pick of its policy.
@@ -1852,8 +1866,9 @@ def mutation_ids(package):
 # The rule (k-rust-a8, graph v75). A default reading (its point's [default] reading) is
 # covered-by-default iff (i) a row of native/DEFAULTS.toml cites it (PREMCHECK: the row names its
 # entry, parameter, point and reading id, and agrees with the registry's decided row and the entry's
-# [default]) and (ii) every other reading of its point has mutants that take it, each of which
-# kink.lock records killed. A default is never covered by a mutant of its own. Any other reading id
+# [default], or with the registry row alone at a settled entry it departs from) and (ii) every
+# other reading of its point has mutants that take it, each of which kink.lock records killed. A
+# default is never covered by a mutant of its own. Any other reading id
 # is covered-by-mutant where it has mutants and every one is killed (a8, KDINTEG Q1: "any killed"
 # before). A policy default (a8, graph v79) covers its picks iff a policy row cites it, every
 # reading it never picks has its mutants all killed, and each pick has a control in the row
@@ -2661,7 +2676,11 @@ def defaults_row_faults(row, entries, registry, control_dirs=frozenset(), pendin
     present exactly at an entry of several points and one of its [[default]] points; the registry's
     one row of that parameter, of that entry and point, decided, with a default; and the reading id,
     composed from the entry, the point and the default (the registry's, and the entry's [default] at
-    the point), equal to the row's `reading`. A policy row (`policy` in place of `reading`) has
+    the point), equal to the row's `reading`. At a settled entry whose registry row is a departure
+    (settled_departure) the entry has no [default], the registry row carrying the decision, and the
+    reading is compared with the registry's default alone; without a registry, or where the row
+    waits on a pending one, nothing carries that decision and the entry's [default] is required as
+    elsewhere. A policy row (`policy` in place of `reading`) has
     instead its policy and picks equal to the registry row's and the entry's [default] at the point
     (picks compared as sets), and each directory its `controls` names one of `control_dirs`. A row
     that waits on a pending registry row (row_waits; `pending`, krust's PENDING_ROWS names, None
@@ -2696,6 +2715,7 @@ def defaults_row_faults(row, entries, registry, control_dirs=frozenset(), pendin
     eid = entry['id']
     if policy:
         return policy_agreement_faults(row, entry, point, registry, pending)
+    departs = False
     if registry is not None:
         own = [r for r in registry if r.get('name') == row['parameter']]
         if len(own) != 1:
@@ -2706,9 +2726,15 @@ def defaults_row_faults(row, entries, registry, control_dirs=frozenset(), pendin
                 faults.append(f'registry parameter {row["parameter"]} is of another entry or point')
             elif r.get('status') != 'decided' or not is_text(r.get('default')):
                 faults.append(f'registry parameter {row["parameter"]} decides no one reading')
-            elif reading_id(eid, r['default'], point) != row['reading']:
-                faults.append(f'reading {row["reading"]} is not the registry default '
-                              f'{reading_id(eid, r["default"], point)}')
+            else:
+                departs = settled_departure(entry, r)
+                if reading_id(eid, r['default'], point) != row['reading']:
+                    faults.append(f'reading {row["reading"]} is not the registry default '
+                                  f'{reading_id(eid, r["default"], point)}')
+    if departs:
+        # the registry row carries the decision and the entry states the text's value: there is no
+        # [default] to agree with, and the reading is the registry's, compared above
+        return faults
     mine = default_reading(entry, point)
     if mine is None:
         faults.append(f'{row["entry"]} has no [default] reading' + (f' at point {point}' if point else ''))
