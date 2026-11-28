@@ -4514,6 +4514,21 @@ Neither is a host-dependent metric ("Metrics"): an implementation one of whose v
 Without `identity` nothing names the build that answered, so the implementation runs on every command.
 The lock is not the cache: a lock row states a verdict, which also depends on the definition's ends, and a cache in the lock would make `--locked` compare a row with itself.
 
+### Filling the answers: `kink-flow compare FLOW.toml --fill [--only NAME]... [--jobs N|auto [--memory-reserve GIB]] [--cache DIR] [--output json|text]`
+
+`--fill` runs each selected implementation's requests and keeps its answers, its committed records ("Committed answer records") and the answer cache, so that a later `compare` reads every answer as if it had made the run itself; it computes none of the definition's baselines and judges nothing.
+It is for an implementation whose runs take minutes each (a reference K leg): its runs are made at once under `--jobs` admission ("Runs at once") without first running the definition on every program.
+
+An answer is kept under its key, the request's digest, the implementation's identity and command, and the protocol, and the request of an implementation given `inputs` with no trace view is the program's typed inputs (and the corpus's `[stop]` count): it rests on no run of the definition.
+What may rest on one is whether compare asks at all: compare asks an implementation where the definition's baseline gives no end only as a subject of a `[[check]]` with two implementation subjects, whose classes it can still split.
+So a fill takes each selected implementation whose every request a compare of the whole flow makes whatever the definition's runs give: given `inputs`, with no trace view, a subject of such a check (of the whole flow, whatever `--only` selects), with an identity and no host-dependent metric, so that its answers are kept.
+Any other is refused before anything runs (stage `fill`, exit 2): reason `rests-on-definition` for one given `start` (its start is a run of the definition), one with a trace view (its request asks as many positions as the definition's baseline holds) or one in no such check (whether it is asked rests on the baseline's end), and `unkeyed` for one with no identity or a host-dependent metric; `compare --only NAME` fills those as it compares.
+
+For each program the fill builds the request a compare of the whole flow builds (under the views whose domain holds the program), reads its record and then the cache, and runs the implementation where neither answers; each answer is read by compare's own reading, cached and recorded where compare caches and records it, so every file is the one a compare that made the same run writes, and `--jobs N` keeps what `--jobs 1` keeps.
+The document is `{schema: "kink-flow-compare-fill", format: "kink-compare-fill/1", implementations, records, refusal}` (and `admitted_on_reserve` as compare's), each entry of `implementations` `{implementation, counts: {ran, present, refused, failed}, ran, present, refused, failed}`: `ran` the programs a run of this fill answered, `present` those its record or the cache answered (`{program, source}`), `refused` those compare asks nothing of it (`{program, reason, detail}`: its inputs have no document, or no view's domain holds the program), and `failed` those whose answer failed (`{program, source, failure}`); `records` is compare's.
+It exits 0 where every request was answered or already kept, and otherwise joins each failure's status as compare does (`timeout` 3, any other failure 2) with the records' (an unwritten or unreadable record 2).
+`--explain`, `--mutations`, `--summary`, `--locked` and `--output verdicts` are usage errors; a `--lock`, which a front end names by default (`krs kink compare`), is read for nothing; `--output text` prints one line per implementation with its counts, one per failed or unasked program, and the records written.
+
 ### Committed answer records
 
 An implementation that is expensive to run (a reference K run of minutes per case), or that is not set up on every host, keeps its answers beside the flow, where they are committed, reviewed and read on every host: `answers = "answers"` on its `[[implementation]]`, a directory relative to `FLOW.toml`'s (kink-flow `answer_records`).
