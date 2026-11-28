@@ -1,0 +1,292 @@
+=== 001 mint getM(b"abc",1p64) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'BYTES.getMInt' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+Lbl'UndsLSqBUndsRSqBUnds'BYTES-HOOKED'Unds'MInt'Unds'Bytes'Unds'MInt{Sort64{}}(
+  \dv{SortBytes{}}("abc"),
+  \dv{SortMInt{Sort64{}}}("1p64")
+)
+=== 003 mint putM(b"abc",1p64,90p64) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'BYTES.updateMInt' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+Lbl'UndsLSqBUnds-LT-'-'UndsRSqBUnds'BYTES-HOOKED'Unds'Bytes'Unds'Bytes'Unds'MInt'Unds'MInt{Sort64{}}(
+  \dv{SortBytes{}}("abc"),
+  \dv{SortMInt{Sort64{}}}("1p64"),
+  \dv{SortMInt{Sort64{}}}("90p64")
+)
+=== 005 mint subM(b"abc",0p64,2p64) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'BYTES.substrMInt' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblsubstrBytes'LParUndsCommUndsCommUndsRParUnds'BYTES-HOOKED'Unds'Bytes'Unds'Bytes'Unds'MInt'Unds'MInt{
+  Sort64{}
+}(\dv{SortBytes{}}("abc"), \dv{SortMInt{Sort64{}}}("0p64"), \dv{SortMInt{Sort64{}}}("2p64"))
+=== 007 mint replM(b"abc",1p64,b"Z") (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'BYTES.replaceAtMInt' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblreplaceAtBytes'LParUndsCommUndsCommUndsRParUnds'BYTES-HOOKED'Unds'Bytes'Unds'Bytes'Unds'MInt'Unds'Bytes{
+  Sort64{}
+}(\dv{SortBytes{}}("abc"), \dv{SortMInt{Sort64{}}}("1p64"), \dv{SortBytes{}}("Z"))
+=== 009 mint leftM(b"ab",4p64,90p64) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'BYTES.padLeftMInt' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblpadLeftBytes'LParUndsCommUndsCommUndsRParUnds'BYTES-HOOKED'Unds'Bytes'Unds'Bytes'Unds'MInt'Unds'MInt{
+  Sort64{}
+}(\dv{SortBytes{}}("ab"), \dv{SortMInt{Sort64{}}}("4p64"), \dv{SortMInt{Sort64{}}}("90p64"))
+=== 011 mint rightM(b"ab",4p64,90p64) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'BYTES.padRightMInt' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblpadRightBytes'LParUndsCommUndsCommUndsRParUnds'BYTES-HOOKED'Unds'Bytes'Unds'Bytes'Unds'MInt'Unds'MInt{
+  Sort64{}
+}(\dv{SortBytes{}}("ab"), \dv{SortMInt{Sort64{}}}("4p64"), \dv{SortMInt{Sort64{}}}("90p64"))
+=== 013 mint getM(b"abc",9223372036854775808p64) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'BYTES.getMInt' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+Lbl'UndsLSqBUndsRSqBUnds'BYTES-HOOKED'Unds'MInt'Unds'Bytes'Unds'MInt{Sort64{}}(
+  \dv{SortBytes{}}("abc"),
+  \dv{SortMInt{Sort64{}}}("9223372036854775808p64")
+)
+=== 014 mint putM(b"abc",9223372036854775808p64,90p64) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'BYTES.updateMInt' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+Lbl'UndsLSqBUnds-LT-'-'UndsRSqBUnds'BYTES-HOOKED'Unds'Bytes'Unds'Bytes'Unds'MInt'Unds'MInt{Sort64{}}(
+  \dv{SortBytes{}}("abc"),
+  \dv{SortMInt{Sort64{}}}("9223372036854775808p64"),
+  \dv{SortMInt{Sort64{}}}("90p64")
+)
+=== 015 mint putM(b"abc",1p64,9223372036854775808p64) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'BYTES.updateMInt' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+Lbl'UndsLSqBUnds-LT-'-'UndsRSqBUnds'BYTES-HOOKED'Unds'Bytes'Unds'Bytes'Unds'MInt'Unds'MInt{Sort64{}}(
+  \dv{SortBytes{}}("abc"),
+  \dv{SortMInt{Sort64{}}}("1p64"),
+  \dv{SortMInt{Sort64{}}}("9223372036854775808p64")
+)
+=== 016 mint subM(b"abc",9223372036854775808p64,2p64) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'BYTES.substrMInt' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblsubstrBytes'LParUndsCommUndsCommUndsRParUnds'BYTES-HOOKED'Unds'Bytes'Unds'Bytes'Unds'MInt'Unds'MInt{
+  Sort64{}
+}(
+  \dv{SortBytes{}}("abc"),
+  \dv{SortMInt{Sort64{}}}("9223372036854775808p64"),
+  \dv{SortMInt{Sort64{}}}("2p64")
+)
+=== 017 mint subM(b"abc",0p64,9223372036854775808p64) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'BYTES.substrMInt' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblsubstrBytes'LParUndsCommUndsCommUndsRParUnds'BYTES-HOOKED'Unds'Bytes'Unds'Bytes'Unds'MInt'Unds'MInt{
+  Sort64{}
+}(
+  \dv{SortBytes{}}("abc"),
+  \dv{SortMInt{Sort64{}}}("0p64"),
+  \dv{SortMInt{Sort64{}}}("9223372036854775808p64")
+)
+=== 018 mint replM(b"abc",9223372036854775808p64,b"Z") (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'BYTES.replaceAtMInt' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblreplaceAtBytes'LParUndsCommUndsCommUndsRParUnds'BYTES-HOOKED'Unds'Bytes'Unds'Bytes'Unds'MInt'Unds'Bytes{
+  Sort64{}
+}(\dv{SortBytes{}}("abc"), \dv{SortMInt{Sort64{}}}("9223372036854775808p64"), \dv{SortBytes{}}("Z"))
+=== 019 mint leftM(b"ab",9223372036854775808p64,256p64) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'BYTES.padLeftMInt' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblpadLeftBytes'LParUndsCommUndsCommUndsRParUnds'BYTES-HOOKED'Unds'Bytes'Unds'Bytes'Unds'MInt'Unds'MInt{
+  Sort64{}
+}(
+  \dv{SortBytes{}}("ab"),
+  \dv{SortMInt{Sort64{}}}("9223372036854775808p64"),
+  \dv{SortMInt{Sort64{}}}("256p64")
+)
+=== 020 mint leftM(b"ab",4p64,9223372036854775808p64) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'BYTES.padLeftMInt' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblpadLeftBytes'LParUndsCommUndsCommUndsRParUnds'BYTES-HOOKED'Unds'Bytes'Unds'Bytes'Unds'MInt'Unds'MInt{
+  Sort64{}
+}(
+  \dv{SortBytes{}}("ab"),
+  \dv{SortMInt{Sort64{}}}("4p64"),
+  \dv{SortMInt{Sort64{}}}("9223372036854775808p64")
+)
+=== 021 mint rightM(b"ab",9223372036854775808p64,256p64) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'BYTES.padRightMInt' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblpadRightBytes'LParUndsCommUndsCommUndsRParUnds'BYTES-HOOKED'Unds'Bytes'Unds'Bytes'Unds'MInt'Unds'MInt{
+  Sort64{}
+}(
+  \dv{SortBytes{}}("ab"),
+  \dv{SortMInt{Sort64{}}}("9223372036854775808p64"),
+  \dv{SortMInt{Sort64{}}}("256p64")
+)
+=== 022 mint rightM(b"ab",4p64,9223372036854775808p64) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'BYTES.padRightMInt' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblpadRightBytes'LParUndsCommUndsCommUndsRParUnds'BYTES-HOOKED'Unds'Bytes'Unds'Bytes'Unds'MInt'Unds'MInt{
+  Sort64{}
+}(
+  \dv{SortBytes{}}("ab"),
+  \dv{SortMInt{Sort64{}}}("4p64"),
+  \dv{SortMInt{Sort64{}}}("9223372036854775808p64")
+)
+=== 023 mint leftM(b"ab",2p64,9223372036854775808p64) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'BYTES.padLeftMInt' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblpadLeftBytes'LParUndsCommUndsCommUndsRParUnds'BYTES-HOOKED'Unds'Bytes'Unds'Bytes'Unds'MInt'Unds'MInt{
+  Sort64{}
+}(
+  \dv{SortBytes{}}("ab"),
+  \dv{SortMInt{Sort64{}}}("2p64"),
+  \dv{SortMInt{Sort64{}}}("9223372036854775808p64")
+)
+=== 024 mint leftI(b"ab",2,9223372036854775808) (exit 0) ===
+warning: execution ended with no successor at depth 1: rule e862a8ff731f4c68b320a79a98d5fa1719256d5073586118dcf217b97f5c609f applied with an undefined result; refuted obligation \ceil{SortBytes{}, SortGeneratedTopCell{}}(LblpadLeftBytes'LParUndsCommUndsCommUndsRParUnds'BYTES-HOOKED'Unds'Bytes'Unds'Bytes'Unds'Int'Unds'Int{}(\dv{SortBytes{}}("ab"), \dv{SortInt{}}("2"), \dv{SortInt{}}("9223372036854775808")))
+=== 025 mint rightM(b"ab",2p64,9223372036854775808p64) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'BYTES.padRightMInt' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblpadRightBytes'LParUndsCommUndsCommUndsRParUnds'BYTES-HOOKED'Unds'Bytes'Unds'Bytes'Unds'MInt'Unds'MInt{
+  Sort64{}
+}(
+  \dv{SortBytes{}}("ab"),
+  \dv{SortMInt{Sort64{}}}("2p64"),
+  \dv{SortMInt{Sort64{}}}("9223372036854775808p64")
+)
+=== 026 mint rightI(b"ab",2,9223372036854775808) (exit 0) ===
+warning: execution ended with no successor at depth 1: rule 48069e53eeef60e0515f69d419bd9df8ed8d6e4c3e48e8dd01ef8aa6b9a611d6 applied with an undefined result; refuted obligation \ceil{SortBytes{}, SortGeneratedTopCell{}}(LblpadRightBytes'LParUndsCommUndsCommUndsRParUnds'BYTES-HOOKED'Unds'Bytes'Unds'Bytes'Unds'Int'Unds'Int{}(\dv{SortBytes{}}("ab"), \dv{SortInt{}}("2"), \dv{SortInt{}}("9223372036854775808")))
+=== 027 mint8 getM(b200,150p8) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'BYTES.getMInt' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+Lbl'UndsLSqBUndsRSqBUnds'BYTES-HOOKED'Unds'MInt'Unds'Bytes'Unds'MInt{Sort8{}}(
+  \dv{SortBytes{}}("\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"),
+  \dv{SortMInt{Sort8{}}}("150p8")
+)
+=== 028 mint8 getM(b200,255p8) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'BYTES.getMInt' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+Lbl'UndsLSqBUndsRSqBUnds'BYTES-HOOKED'Unds'MInt'Unds'Bytes'Unds'MInt{Sort8{}}(
+  \dv{SortBytes{}}("\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"),
+  \dv{SortMInt{Sort8{}}}("255p8")
+)
+=== 029 mint8 putM(b200,150p8,9p8) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'BYTES.updateMInt' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+Lbl'UndsLSqBUnds-LT-'-'UndsRSqBUnds'BYTES-HOOKED'Unds'Bytes'Unds'Bytes'Unds'MInt'Unds'MInt{Sort8{}}(
+  \dv{SortBytes{}}("\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"),
+  \dv{SortMInt{Sort8{}}}("150p8"),
+  \dv{SortMInt{Sort8{}}}("9p8")
+)
+=== 030 mint8 putM(b"abc",1p8,200p8) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'BYTES.updateMInt' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+Lbl'UndsLSqBUnds-LT-'-'UndsRSqBUnds'BYTES-HOOKED'Unds'Bytes'Unds'Bytes'Unds'MInt'Unds'MInt{Sort8{}}(
+  \dv{SortBytes{}}("abc"),
+  \dv{SortMInt{Sort8{}}}("1p8"),
+  \dv{SortMInt{Sort8{}}}("200p8")
+)
+=== 031 mint8 subM(b200,0p8,150p8) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'BYTES.substrMInt' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblsubstrBytes'LParUndsCommUndsCommUndsRParUnds'BYTES-HOOKED'Unds'Bytes'Unds'Bytes'Unds'MInt'Unds'MInt{
+  Sort8{}
+}(
+  \dv{SortBytes{}}("\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"),
+  \dv{SortMInt{Sort8{}}}("0p8"),
+  \dv{SortMInt{Sort8{}}}("150p8")
+)
+=== 032 mint8 subM(b200,150p8,180p8) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'BYTES.substrMInt' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblsubstrBytes'LParUndsCommUndsCommUndsRParUnds'BYTES-HOOKED'Unds'Bytes'Unds'Bytes'Unds'MInt'Unds'MInt{
+  Sort8{}
+}(
+  \dv{SortBytes{}}("\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"),
+  \dv{SortMInt{Sort8{}}}("150p8"),
+  \dv{SortMInt{Sort8{}}}("180p8")
+)
+=== 033 mint8 replM(b200,150p8,b"ab") (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'BYTES.replaceAtMInt' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblreplaceAtBytes'LParUndsCommUndsCommUndsRParUnds'BYTES-HOOKED'Unds'Bytes'Unds'Bytes'Unds'MInt'Unds'Bytes{
+  Sort8{}
+}(
+  \dv{SortBytes{}}("\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"),
+  \dv{SortMInt{Sort8{}}}("150p8"),
+  \dv{SortBytes{}}("ab")
+)
+=== 034 mint8 leftM(b"ab",200p8,0p8) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'BYTES.padLeftMInt' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblpadLeftBytes'LParUndsCommUndsCommUndsRParUnds'BYTES-HOOKED'Unds'Bytes'Unds'Bytes'Unds'MInt'Unds'MInt{
+  Sort8{}
+}(\dv{SortBytes{}}("ab"), \dv{SortMInt{Sort8{}}}("200p8"), \dv{SortMInt{Sort8{}}}("0p8"))
+=== 035 mint8 leftM(b"ab",4p8,200p8) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'BYTES.padLeftMInt' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblpadLeftBytes'LParUndsCommUndsCommUndsRParUnds'BYTES-HOOKED'Unds'Bytes'Unds'Bytes'Unds'MInt'Unds'MInt{
+  Sort8{}
+}(\dv{SortBytes{}}("ab"), \dv{SortMInt{Sort8{}}}("4p8"), \dv{SortMInt{Sort8{}}}("200p8"))
+=== 036 mint8 rightM(b"ab",200p8,0p8) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'BYTES.padRightMInt' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblpadRightBytes'LParUndsCommUndsCommUndsRParUnds'BYTES-HOOKED'Unds'Bytes'Unds'Bytes'Unds'MInt'Unds'MInt{
+  Sort8{}
+}(\dv{SortBytes{}}("ab"), \dv{SortMInt{Sort8{}}}("200p8"), \dv{SortMInt{Sort8{}}}("0p8"))
+=== 037 mint8 rightM(b"ab",4p8,200p8) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'BYTES.padRightMInt' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblpadRightBytes'LParUndsCommUndsCommUndsRParUnds'BYTES-HOOKED'Unds'Bytes'Unds'Bytes'Unds'MInt'Unds'MInt{
+  Sort8{}
+}(\dv{SortBytes{}}("ab"), \dv{SortMInt{Sort8{}}}("4p8"), \dv{SortMInt{Sort8{}}}("200p8"))
+=== 038 codec dec("UTF-8",b"\xff") (exit 0) ===
+warning: a path to a result read an outcome of BYTES.decodeBytes the definition leaves open: its value and, where the definition also admits no value, whether it has one (outside-domain; registry row decode-bytes-undecodable); in another model of the definition such a result may differ or be absent
+warning: execution ended with no successor at depth 1: rule 3dbac5ce16b05d4ed154924992c7bdc85464a90f15121057b91bd2f6bd34ef37 applied with an undefined result; refuted obligation \ceil{SortString{}, SortGeneratedTopCell{}}(LbldecodeBytes'LParUndsCommUndsRParUnds'BYTES-STRING-ENCODE'Unds'String'Unds'String'Unds'Bytes{}(\dv{SortString{}}("UTF-8"), \dv{SortBytes{}}("\xff")))
+=== 039 codec dec("UTF-8",b"\xc3") (exit 0) ===
+warning: a path to a result read an outcome of BYTES.decodeBytes the definition leaves open: its value and, where the definition also admits no value, whether it has one (outside-domain; registry row decode-bytes-undecodable); in another model of the definition such a result may differ or be absent
+warning: execution ended with no successor at depth 1: rule 3dbac5ce16b05d4ed154924992c7bdc85464a90f15121057b91bd2f6bd34ef37 applied with an undefined result; refuted obligation \ceil{SortString{}, SortGeneratedTopCell{}}(LbldecodeBytes'LParUndsCommUndsRParUnds'BYTES-STRING-ENCODE'Unds'String'Unds'String'Unds'Bytes{}(\dv{SortString{}}("UTF-8"), \dv{SortBytes{}}("\xc3")))
+=== 040 codec dec("UTF-8",b"\xe2\x82") (exit 0) ===
+warning: a path to a result read an outcome of BYTES.decodeBytes the definition leaves open: its value and, where the definition also admits no value, whether it has one (outside-domain; registry row decode-bytes-undecodable); in another model of the definition such a result may differ or be absent
+warning: execution ended with no successor at depth 1: rule 3dbac5ce16b05d4ed154924992c7bdc85464a90f15121057b91bd2f6bd34ef37 applied with an undefined result; refuted obligation \ceil{SortString{}, SortGeneratedTopCell{}}(LbldecodeBytes'LParUndsCommUndsRParUnds'BYTES-STRING-ENCODE'Unds'String'Unds'String'Unds'Bytes{}(\dv{SortString{}}("UTF-8"), \dv{SortBytes{}}("\xe2\x82")))
+=== 041 codec dec("UTF-8",b"\xc2AB") (exit 0) ===
+warning: a path to a result read an outcome of BYTES.decodeBytes the definition leaves open: its value and, where the definition also admits no value, whether it has one (outside-domain; registry row decode-bytes-undecodable); in another model of the definition such a result may differ or be absent
+warning: execution ended with no successor at depth 1: rule 3dbac5ce16b05d4ed154924992c7bdc85464a90f15121057b91bd2f6bd34ef37 applied with an undefined result; refuted obligation \ceil{SortString{}, SortGeneratedTopCell{}}(LbldecodeBytes'LParUndsCommUndsRParUnds'BYTES-STRING-ENCODE'Unds'String'Unds'String'Unds'Bytes{}(\dv{SortString{}}("UTF-8"), \dv{SortBytes{}}("\xc2AB")))
+=== 042 codec dec("UTF-8",b"\xe1\x80A") (exit 0) ===
+warning: a path to a result read an outcome of BYTES.decodeBytes the definition leaves open: its value and, where the definition also admits no value, whether it has one (outside-domain; registry row decode-bytes-undecodable); in another model of the definition such a result may differ or be absent
+warning: execution ended with no successor at depth 1: rule 3dbac5ce16b05d4ed154924992c7bdc85464a90f15121057b91bd2f6bd34ef37 applied with an undefined result; refuted obligation \ceil{SortString{}, SortGeneratedTopCell{}}(LbldecodeBytes'LParUndsCommUndsRParUnds'BYTES-STRING-ENCODE'Unds'String'Unds'String'Unds'Bytes{}(\dv{SortString{}}("UTF-8"), \dv{SortBytes{}}("\xe1\x80A")))
+=== 043 codec dec("UTF-8",b"\xf0\x80\x80A") (exit 0) ===
+warning: a path to a result read an outcome of BYTES.decodeBytes the definition leaves open: its value and, where the definition also admits no value, whether it has one (outside-domain; registry row decode-bytes-undecodable); in another model of the definition such a result may differ or be absent
+warning: execution ended with no successor at depth 1: rule 3dbac5ce16b05d4ed154924992c7bdc85464a90f15121057b91bd2f6bd34ef37 applied with an undefined result; refuted obligation \ceil{SortString{}, SortGeneratedTopCell{}}(LbldecodeBytes'LParUndsCommUndsRParUnds'BYTES-STRING-ENCODE'Unds'String'Unds'String'Unds'Bytes{}(\dv{SortString{}}("UTF-8"), \dv{SortBytes{}}("\xf0\x80\x80A")))
+=== 044 codec dec("UTF-16LE",b"\x00\xd8A\x00") (exit 0) ===
+warning: a path to a result read an outcome of BYTES.decodeBytes the definition leaves open: its value and, where the definition also admits no value, whether it has one (outside-domain; registry row decode-bytes-undecodable); in another model of the definition such a result may differ or be absent
+warning: execution ended with no successor at depth 1: rule 3dbac5ce16b05d4ed154924992c7bdc85464a90f15121057b91bd2f6bd34ef37 applied with an undefined result; refuted obligation \ceil{SortString{}, SortGeneratedTopCell{}}(LbldecodeBytes'LParUndsCommUndsRParUnds'BYTES-STRING-ENCODE'Unds'String'Unds'String'Unds'Bytes{}(\dv{SortString{}}("UTF-16LE"), \dv{SortBytes{}}("\x00\xd8A\x00")))
+=== 045 codec dec("UTF-16BE",b"\xd8\x00\x00A") (exit 0) ===
+warning: a path to a result read an outcome of BYTES.decodeBytes the definition leaves open: its value and, where the definition also admits no value, whether it has one (outside-domain; registry row decode-bytes-undecodable); in another model of the definition such a result may differ or be absent
+warning: execution ended with no successor at depth 1: rule 3dbac5ce16b05d4ed154924992c7bdc85464a90f15121057b91bd2f6bd34ef37 applied with an undefined result; refuted obligation \ceil{SortString{}, SortGeneratedTopCell{}}(LbldecodeBytes'LParUndsCommUndsRParUnds'BYTES-STRING-ENCODE'Unds'String'Unds'String'Unds'Bytes{}(\dv{SortString{}}("UTF-16BE"), \dv{SortBytes{}}("\xd8\x00\x00A")))
+=== 046 codec dec("UTF-32BE",b"\x00\x11\x00\x00") (exit 0) ===
+warning: a path to a result read an outcome of BYTES.decodeBytes the definition leaves open: its value and, where the definition also admits no value, whether it has one (outside-domain; registry row decode-bytes-undecodable); in another model of the definition such a result may differ or be absent
+warning: execution ended with no successor at depth 1: rule 3dbac5ce16b05d4ed154924992c7bdc85464a90f15121057b91bd2f6bd34ef37 applied with an undefined result; refuted obligation \ceil{SortString{}, SortGeneratedTopCell{}}(LbldecodeBytes'LParUndsCommUndsRParUnds'BYTES-STRING-ENCODE'Unds'String'Unds'String'Unds'Bytes{}(\dv{SortString{}}("UTF-32BE"), \dv{SortBytes{}}("\x00\x11\x00\x00")))
+=== 047 codec dec("UTF-32LE",b"\x00\x00\x11\x00") (exit 0) ===
+warning: a path to a result read an outcome of BYTES.decodeBytes the definition leaves open: its value and, where the definition also admits no value, whether it has one (outside-domain; registry row decode-bytes-undecodable); in another model of the definition such a result may differ or be absent
+warning: execution ended with no successor at depth 1: rule 3dbac5ce16b05d4ed154924992c7bdc85464a90f15121057b91bd2f6bd34ef37 applied with an undefined result; refuted obligation \ceil{SortString{}, SortGeneratedTopCell{}}(LbldecodeBytes'LParUndsCommUndsRParUnds'BYTES-STRING-ENCODE'Unds'String'Unds'String'Unds'Bytes{}(\dv{SortString{}}("UTF-32LE"), \dv{SortBytes{}}("\x00\x00\x11\x00")))
+=== 048 codec dec("UTF-16LE",b"A") (exit 0) ===
+warning: a path to a result read an outcome of BYTES.decodeBytes the definition leaves open: its value and, where the definition also admits no value, whether it has one (outside-domain; registry row decode-bytes-undecodable); in another model of the definition such a result may differ or be absent
+warning: execution ended with no successor at depth 1: rule 3dbac5ce16b05d4ed154924992c7bdc85464a90f15121057b91bd2f6bd34ef37 applied with an undefined result; refuted obligation \ceil{SortString{}, SortGeneratedTopCell{}}(LbldecodeBytes'LParUndsCommUndsRParUnds'BYTES-STRING-ENCODE'Unds'String'Unds'String'Unds'Bytes{}(\dv{SortString{}}("UTF-16LE"), \dv{SortBytes{}}("A")))
+=== 049 codec dec("UTF-16LE",b"A\x00A") (exit 0) ===
+warning: a path to a result read an outcome of BYTES.decodeBytes the definition leaves open: its value and, where the definition also admits no value, whether it has one (outside-domain; registry row decode-bytes-undecodable); in another model of the definition such a result may differ or be absent
+warning: execution ended with no successor at depth 1: rule 3dbac5ce16b05d4ed154924992c7bdc85464a90f15121057b91bd2f6bd34ef37 applied with an undefined result; refuted obligation \ceil{SortString{}, SortGeneratedTopCell{}}(LbldecodeBytes'LParUndsCommUndsRParUnds'BYTES-STRING-ENCODE'Unds'String'Unds'String'Unds'Bytes{}(\dv{SortString{}}("UTF-16LE"), \dv{SortBytes{}}("A\x00A")))
+=== 050 codec dec("UTF-16BE",b"\x00A\x00") (exit 0) ===
+warning: a path to a result read an outcome of BYTES.decodeBytes the definition leaves open: its value and, where the definition also admits no value, whether it has one (outside-domain; registry row decode-bytes-undecodable); in another model of the definition such a result may differ or be absent
+warning: execution ended with no successor at depth 1: rule 3dbac5ce16b05d4ed154924992c7bdc85464a90f15121057b91bd2f6bd34ef37 applied with an undefined result; refuted obligation \ceil{SortString{}, SortGeneratedTopCell{}}(LbldecodeBytes'LParUndsCommUndsRParUnds'BYTES-STRING-ENCODE'Unds'String'Unds'String'Unds'Bytes{}(\dv{SortString{}}("UTF-16BE"), \dv{SortBytes{}}("\x00A\x00")))
+=== 051 codec dec("UTF-32LE",b"A\x00\x00\x00A") (exit 0) ===
+warning: a path to a result read an outcome of BYTES.decodeBytes the definition leaves open: its value and, where the definition also admits no value, whether it has one (outside-domain; registry row decode-bytes-undecodable); in another model of the definition such a result may differ or be absent
+warning: execution ended with no successor at depth 1: rule 3dbac5ce16b05d4ed154924992c7bdc85464a90f15121057b91bd2f6bd34ef37 applied with an undefined result; refuted obligation \ceil{SortString{}, SortGeneratedTopCell{}}(LbldecodeBytes'LParUndsCommUndsRParUnds'BYTES-STRING-ENCODE'Unds'String'Unds'String'Unds'Bytes{}(\dv{SortString{}}("UTF-32LE"), \dv{SortBytes{}}("A\x00\x00\x00A")))
+=== 052 codec dec("UTF-32BE",b"\x00\x00\x00A\x00") (exit 0) ===
+warning: a path to a result read an outcome of BYTES.decodeBytes the definition leaves open: its value and, where the definition also admits no value, whether it has one (outside-domain; registry row decode-bytes-undecodable); in another model of the definition such a result may differ or be absent
+warning: execution ended with no successor at depth 1: rule 3dbac5ce16b05d4ed154924992c7bdc85464a90f15121057b91bd2f6bd34ef37 applied with an undefined result; refuted obligation \ceil{SortString{}, SortGeneratedTopCell{}}(LbldecodeBytes'LParUndsCommUndsRParUnds'BYTES-STRING-ENCODE'Unds'String'Unds'String'Unds'Bytes{}(\dv{SortString{}}("UTF-32BE"), \dv{SortBytes{}}("\x00\x00\x00A\x00")))
+=== 060 string literal("\uD800") (exit 1) ===
+error: invalid String token: invalid Unicode scalar
+=== 061 string literal("A\uDC00") (exit 1) ===
+error: invalid String token: invalid Unicode scalar
+=== 062 string character(55296) (exit 0) ===
+warning: hook STRING.chr was left unevaluated on a path to the result at depth 0 (the definition does not determine its value: chrChar(55296): a surrogate code point, which K's string syntax writes and KORE's string literals cannot); the result may not be fully simplified
+warning: hook STRING.chr was left unevaluated on a path to the result at depth 1 (the definition does not determine its value: chrChar(55296): a surrogate code point, which K's string syntax writes and KORE's string literals cannot); the result may not be fully simplified
+=== 063 string character(56320) (exit 0) ===
+warning: hook STRING.chr was left unevaluated on a path to the result at depth 0 (the definition does not determine its value: chrChar(56320): a surrogate code point, which K's string syntax writes and KORE's string literals cannot); the result may not be fully simplified
+warning: hook STRING.chr was left unevaluated on a path to the result at depth 1 (the definition does not determine its value: chrChar(56320): a surrogate code point, which K's string syntax writes and KORE's string literals cannot); the result may not be fully simplified
+=== 064 codec encChr("UTF-8",55296) (exit 0) ===
+warning: hook STRING.chr was left unevaluated on a path to the result at depth 0 (the definition does not determine its value: chrChar(55296): a surrogate code point, which K's string syntax writes and KORE's string literals cannot); the result may not be fully simplified
+warning: hook STRING.chr was left unevaluated on a path to the result at depth 1 (the definition does not determine its value: chrChar(55296): a surrogate code point, which K's string syntax writes and KORE's string literals cannot); the result may not be fully simplified
+=== 065 codec enc("UTF-8","\uD800") (exit 1) ===
+error: invalid String token: invalid Unicode scalar
+=== 067 codec encChr("UTF-16LE",55296) (exit 0) ===
+warning: hook STRING.chr was left unevaluated on a path to the result at depth 0 (the definition does not determine its value: chrChar(55296): a surrogate code point, which K's string syntax writes and KORE's string literals cannot); the result may not be fully simplified
+warning: hook STRING.chr was left unevaluated on a path to the result at depth 1 (the definition does not determine its value: chrChar(55296): a surrogate code point, which K's string syntax writes and KORE's string literals cannot); the result may not be fully simplified
+=== 068 codec enc("UTF-16LE","\uD800") (exit 1) ===
+error: invalid String token: invalid Unicode scalar
+=== 070 codec encChr("UTF-16BE",55296) (exit 0) ===
+warning: hook STRING.chr was left unevaluated on a path to the result at depth 0 (the definition does not determine its value: chrChar(55296): a surrogate code point, which K's string syntax writes and KORE's string literals cannot); the result may not be fully simplified
+warning: hook STRING.chr was left unevaluated on a path to the result at depth 1 (the definition does not determine its value: chrChar(55296): a surrogate code point, which K's string syntax writes and KORE's string literals cannot); the result may not be fully simplified
+=== 071 codec enc("UTF-16BE","\uD800") (exit 1) ===
+error: invalid String token: invalid Unicode scalar
+=== 073 codec encChr("UTF-32LE",55296) (exit 0) ===
+warning: hook STRING.chr was left unevaluated on a path to the result at depth 0 (the definition does not determine its value: chrChar(55296): a surrogate code point, which K's string syntax writes and KORE's string literals cannot); the result may not be fully simplified
+warning: hook STRING.chr was left unevaluated on a path to the result at depth 1 (the definition does not determine its value: chrChar(55296): a surrogate code point, which K's string syntax writes and KORE's string literals cannot); the result may not be fully simplified
+=== 074 codec enc("UTF-32LE","\uD800") (exit 1) ===
+error: invalid String token: invalid Unicode scalar
+=== 076 codec encChr("UTF-32BE",55296) (exit 0) ===
+warning: hook STRING.chr was left unevaluated on a path to the result at depth 0 (the definition does not determine its value: chrChar(55296): a surrogate code point, which K's string syntax writes and KORE's string literals cannot); the result may not be fully simplified
+warning: hook STRING.chr was left unevaluated on a path to the result at depth 1 (the definition does not determine its value: chrChar(55296): a surrogate code point, which K's string syntax writes and KORE's string literals cannot); the result may not be fully simplified
+=== 077 codec enc("UTF-32BE","\uD800") (exit 1) ===
+error: invalid String token: invalid Unicode scalar
+=== 079 codec encAfterA("UTF-16LE",56320) (exit 0) ===
+warning: hook STRING.chr was left unevaluated on a path to the result at depth 0 (the definition does not determine its value: chrChar(56320): a surrogate code point, which K's string syntax writes and KORE's string literals cannot); the result may not be fully simplified
+warning: hook STRING.chr was left unevaluated on a path to the result at depth 1 (the definition does not determine its value: chrChar(56320): a surrogate code point, which K's string syntax writes and KORE's string literals cannot); the result may not be fully simplified
+=== 080 codec enc("UTF-16LE","A\uDC00") (exit 1) ===
+error: invalid String token: invalid Unicode scalar

@@ -1,0 +1,179 @@
+=== 001 mint getM(b"abc",1p64) (exit 1) ===
+=== 002 mint getI(b"abc",1) (exit 0) ===
+<k>
+  98 ~> .K
+</k>
+=== 003 mint putM(b"abc",1p64,90p64) (exit 1) ===
+=== 004 mint putI(b"abc",1,90) (exit 0) ===
+<k>
+  b"aZc" ~> .K
+</k>
+=== 005 mint subM(b"abc",0p64,2p64) (exit 1) ===
+=== 006 mint subI(b"abc",0,2) (exit 0) ===
+<k>
+  b"ab" ~> .K
+</k>
+=== 007 mint replM(b"abc",1p64,b"Z") (exit 1) ===
+=== 008 mint replI(b"abc",1,b"Z") (exit 0) ===
+<k>
+  b"aZc" ~> .K
+</k>
+=== 009 mint leftM(b"ab",4p64,90p64) (exit 1) ===
+=== 010 mint leftI(b"ab",4,90) (exit 0) ===
+<k>
+  b"ZZab" ~> .K
+</k>
+=== 011 mint rightM(b"ab",4p64,90p64) (exit 1) ===
+=== 012 mint rightI(b"ab",4,90) (exit 0) ===
+<k>
+  b"abZZ" ~> .K
+</k>
+=== 013 mint getM(b"abc",9223372036854775808p64) (exit 1) ===
+=== 014 mint putM(b"abc",9223372036854775808p64,90p64) (exit 1) ===
+=== 015 mint putM(b"abc",1p64,9223372036854775808p64) (exit 1) ===
+=== 016 mint subM(b"abc",9223372036854775808p64,2p64) (exit 1) ===
+=== 017 mint subM(b"abc",0p64,9223372036854775808p64) (exit 1) ===
+=== 018 mint replM(b"abc",9223372036854775808p64,b"Z") (exit 1) ===
+=== 019 mint leftM(b"ab",9223372036854775808p64,256p64) (exit 1) ===
+=== 020 mint leftM(b"ab",4p64,9223372036854775808p64) (exit 1) ===
+=== 021 mint rightM(b"ab",9223372036854775808p64,256p64) (exit 1) ===
+=== 022 mint rightM(b"ab",4p64,9223372036854775808p64) (exit 1) ===
+=== 023 mint leftM(b"ab",2p64,9223372036854775808p64) (exit 1) ===
+=== 024 mint leftI(b"ab",2,9223372036854775808) (exit 0) ===
+<k>
+  b"ab" ~> .K
+</k>
+=== 025 mint rightM(b"ab",2p64,9223372036854775808p64) (exit 1) ===
+=== 026 mint rightI(b"ab",2,9223372036854775808) (exit 0) ===
+<k>
+  b"ab" ~> .K
+</k>
+=== 027 mint8 getM(b200,150p8) (exit 1) ===
+=== 028 mint8 getM(b200,255p8) (exit 1) ===
+=== 029 mint8 putM(b200,150p8,9p8) (exit 1) ===
+=== 030 mint8 putM(b"abc",1p8,200p8) (exit 1) ===
+=== 031 mint8 subM(b200,0p8,150p8) (exit 1) ===
+=== 032 mint8 subM(b200,150p8,180p8) (exit 1) ===
+=== 033 mint8 replM(b200,150p8,b"ab") (exit 1) ===
+=== 034 mint8 leftM(b"ab",200p8,0p8) (exit 1) ===
+=== 035 mint8 leftM(b"ab",4p8,200p8) (exit 1) ===
+=== 036 mint8 rightM(b"ab",200p8,0p8) (exit 1) ===
+=== 037 mint8 rightM(b"ab",4p8,200p8) (exit 1) ===
+=== 038 codec dec("UTF-8",b"\xff") (exit 0) ===
+#Bottom
+=== 039 codec dec("UTF-8",b"\xc3") (exit 0) ===
+#Bottom
+=== 040 codec dec("UTF-8",b"\xe2\x82") (exit 0) ===
+#Bottom
+=== 041 codec dec("UTF-8",b"\xc2AB") (exit 0) ===
+#Bottom
+=== 042 codec dec("UTF-8",b"\xe1\x80A") (exit 0) ===
+#Bottom
+=== 043 codec dec("UTF-8",b"\xf0\x80\x80A") (exit 0) ===
+#Bottom
+=== 044 codec dec("UTF-16LE",b"\x00\xd8A\x00") (exit 0) ===
+#Bottom
+=== 045 codec dec("UTF-16BE",b"\xd8\x00\x00A") (exit 0) ===
+#Bottom
+=== 046 codec dec("UTF-32BE",b"\x00\x11\x00\x00") (exit 0) ===
+#Bottom
+=== 047 codec dec("UTF-32LE",b"\x00\x00\x11\x00") (exit 0) ===
+#Bottom
+=== 048 codec dec("UTF-16LE",b"A") (exit 0) ===
+#Bottom
+=== 049 codec dec("UTF-16LE",b"A\x00A") (exit 0) ===
+#Bottom
+=== 050 codec dec("UTF-16BE",b"\x00A\x00") (exit 0) ===
+#Bottom
+=== 051 codec dec("UTF-32LE",b"A\x00\x00\x00A") (exit 0) ===
+#Bottom
+=== 052 codec dec("UTF-32BE",b"\x00\x00\x00A\x00") (exit 0) ===
+#Bottom
+=== 053 codec dec("UTF-8",b"\xef\xbf\xbdA") (exit 0) ===
+<k>
+  observed ( 2 , point ( 65533 , point ( 65 , endPoints ) ) ) ~> .K
+</k>
+=== 054 codec dec("UTF-16LE",b"\xfd\xffA\x00") (exit 0) ===
+<k>
+  observed ( 2 , point ( 65533 , point ( 65 , endPoints ) ) ) ~> .K
+</k>
+=== 055 codec dec("UTF-16BE",b"\xff\xfd\x00A") (exit 0) ===
+<k>
+  observed ( 2 , point ( 65533 , point ( 65 , endPoints ) ) ) ~> .K
+</k>
+=== 056 codec dec("UTF-32LE",b"\xfd\xff\x00\x00A\x00\x00\x00") (exit 0) ===
+<k>
+  observed ( 2 , point ( 65533 , point ( 65 , endPoints ) ) ) ~> .K
+</k>
+=== 057 codec dec("UTF-32BE",b"\x00\x00\xff\xfd\x00\x00\x00A") (exit 0) ===
+<k>
+  observed ( 2 , point ( 65533 , point ( 65 , endPoints ) ) ) ~> .K
+</k>
+=== 058 string literal("A") (exit 0) ===
+<k>
+  observed ( 1 , point ( 65 , endPoints ) ) ~> .K
+</k>
+=== 059 string character(65) (exit 0) ===
+<k>
+  observed ( 1 , point ( 65 , endPoints ) ) ~> .K
+</k>
+=== 060 string literal("\uD800") (exit 255) ===
+=== 061 string literal("A\uDC00") (exit 255) ===
+=== 062 string character(55296) (exit 0) ===
+<k>
+  observed ( 1 , point ( 65533 , endPoints ) ) ~> .K
+</k>
+=== 063 string character(56320) (exit 0) ===
+<k>
+  observed ( 1 , point ( 65533 , endPoints ) ) ~> .K
+</k>
+=== 064 codec encChr("UTF-8",55296) (exit 0) ===
+<k>
+  b"\xef\xbf\xbd" ~> .K
+</k>
+=== 065 codec enc("UTF-8","\uD800") (exit 255) ===
+=== 066 codec enc("UTF-8","A") (exit 0) ===
+<k>
+  b"A" ~> .K
+</k>
+=== 067 codec encChr("UTF-16LE",55296) (exit 0) ===
+<k>
+  b"\xfd\xff" ~> .K
+</k>
+=== 068 codec enc("UTF-16LE","\uD800") (exit 255) ===
+=== 069 codec enc("UTF-16LE","A") (exit 0) ===
+<k>
+  b"A\x00" ~> .K
+</k>
+=== 070 codec encChr("UTF-16BE",55296) (exit 0) ===
+<k>
+  b"\xff\xfd" ~> .K
+</k>
+=== 071 codec enc("UTF-16BE","\uD800") (exit 255) ===
+=== 072 codec enc("UTF-16BE","A") (exit 0) ===
+<k>
+  b"\x00A" ~> .K
+</k>
+=== 073 codec encChr("UTF-32LE",55296) (exit 0) ===
+<k>
+  b"\xfd\xff\x00\x00" ~> .K
+</k>
+=== 074 codec enc("UTF-32LE","\uD800") (exit 255) ===
+=== 075 codec enc("UTF-32LE","A") (exit 0) ===
+<k>
+  b"A\x00\x00\x00" ~> .K
+</k>
+=== 076 codec encChr("UTF-32BE",55296) (exit 0) ===
+<k>
+  b"\x00\x00\xff\xfd" ~> .K
+</k>
+=== 077 codec enc("UTF-32BE","\uD800") (exit 255) ===
+=== 078 codec enc("UTF-32BE","A") (exit 0) ===
+<k>
+  b"\x00\x00\x00A" ~> .K
+</k>
+=== 079 codec encAfterA("UTF-16LE",56320) (exit 0) ===
+<k>
+  b"A\x00\xfd\xff" ~> .K
+</k>
+=== 080 codec enc("UTF-16LE","A\uDC00") (exit 255) ===
