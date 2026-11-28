@@ -739,7 +739,7 @@ misunderstanding = "~Int X is -X, the twos-complement read as the negation (agai
 
 [[mutation]]
 id = "hook-in-equation-unread"
-misunderstanding = "a hooked symbol is H's operation, and a \\dv of a domain its literal's value, only at the start and in a rewrite rule's right side or requires, so a hook or a \\dv in an equation's premise or right side answers KK-EQ-S1 (kore.k before INTB2; against kk:t405-hook-attribute (A) and (D) with [ruling.kore] (3): a production declared with hook(H) is H's operation and a literal of a domain one element, sentences of the theory that name no place in the text). The two edits restore the place test at the application (t405-hook-anywhere) and at the \\dv (t405-dv-anywhere). native/controls/c600-intb2-hook-in-equation kills it: f's equations hold gt(X, 0) = true and gt(X, 0) = false in their premises and plus(X, 1) and 0 in their right sides, and go => c(f(2), f(-1)) ends {c(3, 0)}; taken, KK-EQ-S1"
+misunderstanding = "a hooked symbol is H's operation, and a \\dv of a domain its literal's value, only at the start and in a rewrite rule's right side or requires, so a hook or a \\dv in an equation's premise or right side answers KK-EQ-S1 (kore.k before INTB2; against kk:t405-hook-attribute (A) and (D) with [ruling.kore] (3): a production declared with hook(H) is H's operation and a literal of a domain one element, sentences of the theory that name no place in the text). The three edits restore the place test at the application (t405-hook-anywhere), at the \\dv (t405-dv-anywhere) and at KEQUAL.ite's instance (evParam's iteAt rule, KEQSLICE). native/controls/c600-intb2-hook-in-equation kills it: f's equations hold gt(X, 0) = true and gt(X, 0) = false in their premises and plus(X, 1) and 0 in their right sides, and go => c(f(2), f(-1)) ends {c(3, 0)}; taken, KK-EQ-S1. native/controls/c730-keqite-in-equation kills it through the ite edit alone: f(C, X, Y) = ite{N}(C, X, Y) holds no literal and no other hook, and go => c(f(true, 1, 2), f(false, 1, 2)) ends {c(1, 2)}; taken, KK-EQ-S1"
   [[mutation.edit]]
   file = "kore.k"
   find = '''=> evAppAt(h1Sym(cxSy(Cx), cxAt(Cx), F), symKind(cxSy(Cx), cxAt(Cx), F), Cx, Sg, Stk, Th, F, Ps)'''
@@ -748,6 +748,10 @@ misunderstanding = "a hooked symbol is H's operation, and a \\dv of a domain its
   file = "kore.k"
   find = '''evParam(Cx, _, _, _, P:KorePattern) => evOther(Cx, true, P) [owise]'''
   replace = '''evParam(Cx, _, Stk, _, P:KorePattern) => evOther(Cx, Stk ==K .List, P) [owise]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''requires notBool injApp(cxSy(Cx), cxAt(Cx), P) andBool iteApp(cxSy(Cx), cxAt(Cx), P)'''
+  replace = '''requires Stk ==K .List andBool notBool injApp(cxSy(Cx), cxAt(Cx), P) andBool iteApp(cxSy(Cx), cxAt(Cx), P)'''
 
 # --- hooks: the partial INT hooks (H2) ------------------------------------------------------------
 
