@@ -11,6 +11,9 @@ files = ["t214-eq-nonexec-owise.k"]
 kompile = "accepts"
 frontend = "manual-silent"
 
+[rules]
+attribute = ["non-executable"]
+
 [ruling]
 status = "unsettled"
 reason = """

@@ -7,6 +7,9 @@ subject = "What a [simplification] sentence with a set variable (@X) states: the
 files = ["t91-set-variable-lemmas.k"]
 kompile = "accepts"
 
+[rules]
+grammar = ['<set-variable>']
+
 [ruling]
 status = "settled"
 form = "means"

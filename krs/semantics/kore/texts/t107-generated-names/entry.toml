@@ -8,6 +8,9 @@ retro = ["T2"]
 files = ["t107-generated-names.k"]
 kompile = "accepts"
 
+[rules]
+attribute = ["UNIQUE'Unds'ID", "org'Stop'kframework'Stop'attributes'Stop'Source", "org'Stop'kframework'Stop'attributes'Stop'Location"]
+
 [ruling]
 status = "settled"
 form = "means"

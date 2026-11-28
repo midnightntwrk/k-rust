@@ -8,6 +8,9 @@ rests_on = ["kk:t296-total-silent-hook", "kk:t454-sort-parametric-hook-signature
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:3000-3021 (K 7.1.337)", quote = '''syntax {Width} MInt{Width} ::= "~MInt" MInt{Width} [function, total, hook(MINT.not), smt-hook(bvnot)] ... MInt{Width} "&MInt" MInt{Width} [function, total, hook(MINT.and), smt-hook(bvand)] ... MInt{Width} "xorMInt" MInt{Width} [function, total, hook(MINT.xor), smt-hook(bvxor)] ... MInt{Width} "|MInt" MInt{Width} [function, total, hook(MINT.or), smt-hook(bvor)]''' }
 kompile = "not-run"
 
+[rules]
+hook = ["MINT.MInt"]
+
 [ruling]
 status = "settled"
 form = "hook-value"

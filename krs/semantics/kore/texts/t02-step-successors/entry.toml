@@ -9,6 +9,9 @@ kompile = "accepts"
 frontend = "differs"
 frontend_difference = "The manual gives a(0) the successors b(0) and c(1) and not d(0). The axiom kompile writes for the rule of priority 60 (kore.txt:129-135) has the conjunct top beside its left side (kore.txt:132) and carries the priority only as its attribute priority{}(\"60\") (kore.txt:135), so as written it makes d(0) a successor of a(0) in every model; and the written axioms, all positive, deny a(0) no successor. This is how the written KORE encodes priority and the step, a finding and not an erratum: the priority restriction and the closure of [ruling.kore] give the ruling."
 
+[rules]
+grammar = ['\rewrites']
+
 [ruling]
 status = "settled"
 form = "means"

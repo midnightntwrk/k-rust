@@ -8,6 +8,9 @@ rests_on = ["kk:t224-all-path-alias", "kk:t413-inj-no-subsort-pair", "kk:t419-al
 files = ["t480-alias-sort-instance.kore"]
 kompile = "not-run"
 
+[rules]
+grammar = ['alias']
+
 [ruling]
 status = "settled"
 form = "means"

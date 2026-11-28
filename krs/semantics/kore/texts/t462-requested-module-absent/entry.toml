@@ -8,6 +8,9 @@ rests_on = ["kk:t108-kompile-options", "kk:t414-duplicate-declaration", "kk:t415
 files = ["t462-requested-module-absent.kore"]
 kompile = "not-run"
 
+[rules]
+grammar = ['<module>']
+
 [ruling]
 status = "settled"
 form = "means"

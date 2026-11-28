@@ -9,6 +9,7 @@ kompile = "accepts"
 
 [rules]
 hook = ["LIST.List", "LIST.unit", "LIST.element", "LIST.concat", "MAP.Map", "MAP.unit", "MAP.element", "SET.Set", "SET.unit", "SET.element"]
+attribute = ["element", "concat", "unit"]
 
 [ruling]
 status = "settled"

@@ -9,6 +9,9 @@ files = ["t244-eq-many-valued-no-functional.k"]
 kompile = "accepts"
 frontend = "as-ruled"
 
+[rules]
+attribute = ["function"]
+
 [ruling]
 status = "settled"
 form = "means"

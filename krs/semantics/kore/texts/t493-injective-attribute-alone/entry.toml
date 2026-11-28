@@ -8,6 +8,9 @@ rests_on = ["kk:t396-ctor-attribute-alone", "kk:t397-functional-attribute-alone"
 files = ["t493-injective-attribute-alone.kore"]
 kompile = "not-run"
 
+[rules]
+attribute = ["injective"]
+
 [ruling]
 status = "unsettled"
 reason = '''

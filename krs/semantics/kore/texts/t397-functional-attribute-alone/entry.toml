@@ -9,6 +9,9 @@ files = ["t397-functional-attribute-alone.k"]
 kompile = "accepts"
 frontend = "manual-silent"
 
+[rules]
+attribute = ["functional"]
+
 [ruling]
 status = "unsettled"
 reason = '''

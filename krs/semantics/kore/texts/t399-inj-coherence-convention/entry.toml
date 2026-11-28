@@ -8,6 +8,9 @@ rests_on = ["kk:t298-inj-triangle-chains", "kk:t217-simp-ens"]
 declaration = { source = "prelude", locator = "k-distribution/include/kframework/kore/prelude.kore:49-52 (K 7.1.337)", quote = '''module INJ symbol inj{From, To}(From) : To [sortInjection{}()] axiom {S1, S2, S3, R} \equals{S3, R}(inj{S2, S3}(inj{S1, S2}(T:S1)), inj{S1, S3}(T:S1)) [simplification{}()] endmodule''' }
 kompile = "not-run"
 
+[rules]
+attribute = ["subsort", "sortInjection"]
+
 [ruling]
 status = "settled"
 form = "means"

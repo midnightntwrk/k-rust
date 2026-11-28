@@ -8,6 +8,9 @@ rests_on = ["kk:t244-eq-many-valued-no-functional", "kk:t405-hook-attribute", "k
 files = ["t465-total-with-function.kore"]
 kompile = "not-run"
 
+[rules]
+attribute = ["total"]
+
 [ruling]
 status = "settled"
 form = "means"

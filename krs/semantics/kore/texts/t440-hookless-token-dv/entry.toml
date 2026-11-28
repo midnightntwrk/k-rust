@@ -9,6 +9,11 @@ files = ["t440-hookless-token-dv.k"]
 kompile = "accepts"
 frontend = "manual-silent"
 
+[rules]
+grammar = ['\dv']
+attribute = ["hasDomainValues"]
+sort = ["SortKConfigVar"]
+
 [ruling]
 status = "unsettled"
 reason = '''

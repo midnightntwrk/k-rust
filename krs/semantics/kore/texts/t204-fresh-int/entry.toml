@@ -8,6 +8,9 @@ retro = ["H5"]
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1456-1457 (K 7.1.337)", quote = "syntax Int ::= freshInt(Int) [freshGenerator, function, total, private] rule freshInt(I:Int) => I" }
 kompile = "not-run"
 
+[rules]
+attribute = ["freshGenerator"]
+
 [ruling]
 status = "settled"
 form = "means"

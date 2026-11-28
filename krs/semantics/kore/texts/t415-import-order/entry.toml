@@ -8,6 +8,9 @@ rests_on = ["kk:t412-ill-sorted-application", "kk:t414-duplicate-declaration"]
 files = ["t415-import-order.kore"]
 kompile = "not-run"
 
+[rules]
+grammar = ['import']
+
 [ruling]
 status = "settled"
 form = "invalid"

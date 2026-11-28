@@ -9,6 +9,9 @@ files = ["t10-fn-innermost.k"]
 kompile = "accepts"
 frontend = "as-ruled"
 
+[rules]
+grammar = ['<application-pattern>']
+
 [ruling]
 status = "settled"
 form = "means"

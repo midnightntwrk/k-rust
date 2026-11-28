@@ -8,6 +8,9 @@ rests_on = ["kk:t405-hook-attribute", "kk:t455-map-inclusion"]
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:671 (K 7.1.337)", quote = '''syntax Bool ::= RangeMap "<=RangeMap" RangeMap               [function, total, hook(RANGEMAP.inclusion)]''' }
 kompile = "not-run"
 
+[rules]
+hook = ["RANGEMAP.RangeMap"]
+
 [ruling]
 status = "settled"
 form = "hook-value"

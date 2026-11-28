@@ -9,6 +9,9 @@ files = ["t396-ctor-attribute-alone.k"]
 kompile = "accepts"
 frontend = "manual-silent"
 
+[rules]
+attribute = ["constructor"]
+
 [ruling]
 status = "unsettled"
 reason = '''

@@ -8,6 +8,9 @@ rests_on = ["kk:t405-hook-attribute", "kk:t32-keq-ite", "kk:t195-ite-other-sort"
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:2330 (K 7.1.337)", quote = '''syntax {Sort} Sort ::= "#if" Bool "#then" Sort "#else" Sort "#fi" [function, total, symbol(ite), smt-hook(ite), hook(KEQUAL.ite)]''' }
 kompile = "not-run"
 
+[rules]
+grammar = ['<sort-variable>']
+
 [ruling]
 status = "settled"
 form = "means"

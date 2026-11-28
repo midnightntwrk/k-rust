@@ -10,6 +10,9 @@ files = ["t226-preserves-definedness.k"]
 kompile = "accepts"
 frontend = "as-ruled"
 
+[rules]
+attribute = ["preserves-definedness"]
+
 [ruling]
 status = "settled"
 form = "no-sentence"

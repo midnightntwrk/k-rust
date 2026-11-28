@@ -10,6 +10,9 @@ files = ["t105-concrete-rule.k"]
 kompile = "accepts"
 frontend = "manual-silent"
 
+[rules]
+attribute = ["concrete", "symbolic"]
+
 [ruling]
 status = "settled"
 form = "no-sentence"

@@ -10,6 +10,9 @@ declaration = { source = "builtin-module", locator = "k-distribution/include/kfr
 kompile = "not-run"
 frontend = "manual-silent"
 
+[rules]
+sort = ["SortK"]
+
 [ruling]
 status = "unsettled"
 reason = """

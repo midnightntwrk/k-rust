@@ -8,6 +8,10 @@ rests_on = ["kk:t296-total-silent-hook", "kk:t405-hook-attribute"]
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1972-1975 (K 7.1.337)", quote = 'syntax StringBuffer [hook(BUFFER.StringBuffer)] syntax StringBuffer ::= ".StringBuffer" [function, total, hook(BUFFER.empty), impure] syntax StringBuffer ::= StringBuffer "+String" String [function, total, hook(BUFFER.concat), avoid] syntax String ::= StringBuffer2String ( StringBuffer ) [function, total, hook(BUFFER.toString)]' }
 kompile = "not-run"
 
+[rules]
+attribute = ["impure"]
+sort = ["SortStringBuffer"]
+
 [ruling]
 status = "settled"
 form = "hook-value"

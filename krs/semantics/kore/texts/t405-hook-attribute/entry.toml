@@ -11,6 +11,7 @@ kompile = "not-run"
 [rules]
 hook = ["INT.Int", "BOOL.Bool", "STRING.String", "FLOAT.Float", "BYTES.Bytes"]
 grammar = ['\t', '\n', '\f', '\r', '\"', '\\', '\xhh', '\uhhhh', '\Uhhhhhhhh']
+attribute = ["hook"]
 
 [ruling]
 status = "settled"

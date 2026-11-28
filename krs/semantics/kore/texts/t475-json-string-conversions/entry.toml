@@ -8,6 +8,9 @@ rests_on = ["kk:t405-hook-attribute", "kk:t14-total-no-equation"]
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/json.md:43-45 (K 7.1.337)", quote = "syntax String ::= JSON2String(JSON) [function, symbol(JSON2String), hook(JSON.json2string)] syntax JSON ::= String2JSON(String) [function, symbol(String2JSON), hook(JSON.string2json)]" }
 kompile = "not-run"
 
+[rules]
+sort = ["SortJSON", "SortJSONs"]
+
 [ruling]
 status = "settled"
 form = "hook-value"
