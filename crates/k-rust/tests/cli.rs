@@ -10957,6 +10957,9 @@ fn folded_and_evaluated_applications_agree() {
 /// - string-count-overlapping-occurrences (decided `rest`), where counting at every index and
 ///   counting disjoint matches left to right differ: `countAllOccurrences("aaaa", "aa")`, 3 or 2;
 ///   a run takes krust's pick left-to-right, 2.
+/// - string-replace-overlapping-occurrences (decided `rest`), where two occurrences of the needle
+///   share a character: `replaceAll("aaa", "aa", "")`; a run takes the text's sense,
+///   consume-disjoint-matches, `"a"`.
 const FOLD_LEAVES: &[(&str, &[&str], &str, &str)] = &[
     (
         "FLOAT.mul",
@@ -10993,6 +10996,12 @@ const FOLD_LEAVES: &[(&str, &[&str], &str, &str)] = &[
         &[r#""aaaa""#, r#""aa""#],
         "string-count-overlapping-occurrences=left-to-right",
         r#"\dv{SortInt{}}("2")"#,
+    ),
+    (
+        "STRING.replaceAll",
+        &[r#""aaa""#, r#""aa""#, r#""""#],
+        "string-replace-overlapping-occurrences=consume-disjoint-matches",
+        r#"\dv{SortString{}}("a")"#,
     ),
 ];
 
