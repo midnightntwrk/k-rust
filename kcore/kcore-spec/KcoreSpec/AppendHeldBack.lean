@@ -154,12 +154,10 @@ def kseqSigX : CtorSig := ⟨kseq, [Srt.kitem, Srt.k], Srt.k⟩
 def dotkSigX : CtorSig := ⟨dotk, [], Srt.k⟩
 
 omit [Inhabited M] in
-theorem lookup_kseqX : lookupSig c.ctorSigs kseq = some kseqSigX := by
-  rw [lookupSig_eq]; rfl
+theorem lookup_kseqX : lookupSig c.ctorSigs kseq = some kseqSigX := Faithful.lookup_kseq c
 
 omit [Inhabited M] in
-theorem lookup_dotkX : lookupSig c.ctorSigs dotk = some dotkSigX := by
-  rw [lookupSig_eq]; rfl
+theorem lookup_dotkX : lookupSig c.ctorSigs dotk = some dotkSigX := Faithful.lookup_dotk c
 
 omit [Inhabited M] in
 theorem patLookup_ofCtorX {f : Sym} {k : CtorSig} (h : lookupSig c.ctorSigs f = some k) :

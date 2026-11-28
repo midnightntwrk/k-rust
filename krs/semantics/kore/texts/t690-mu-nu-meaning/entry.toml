@@ -1,0 +1,78 @@
+id = "t690-mu-nu-meaning"
+kind = "text"
+family = "connectives"
+subject = "The fixpoint patterns \\mu{}(@X:S, P) and \\nu{}(@X:S, P) of a KORE text: the sort of the pattern, which the grammar leaves to the implicits' table because \\mu and \\nu carry no sort parameter; what the pattern denotes; and what the text says where the body is not monotone in the set variable, which no validity condition excludes."
+
+[text]
+declaration = { source = "kore-syntax", locator = "haskell-backend/docs/kore-syntax.md:199-200 (K 7.1.337)", quote = '| "\mu" "{" "}" "(" <set-variable> "," <pattern> ")" | "\nu" "{" "}" "(" <set-variable> "," <pattern> ")"' }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = '''The text column is settled on the sort of \mu and \nu and on their denotation at a body monotone in the variable, and records where it is silent (no readings are named at a silent point: no sentence of the text speaks to it).
+(1) The sort. The grammar gives \mu and \nu an empty sort-parameter list. The implicits' table gives their signature, \mu{}(@X:S, S) : S and \nu{}(@X:S, S) : S: the set variable, the body and the pattern are of one sort S, the sort of the variable. So \mu{}(@X:SortA{}, P) is a pattern of SortA{}, P a pattern of SortA{}. Condition 5 (kore-syntax.md:331) states that the variable's sort agrees with its free occurrences in the body; condition 4 (:330) speaks of the specified sort parameter, which \mu and \nu do not have, so it is the table that fixes the body's sort and the pattern's.
+(2) The denotation, at a monotone body. The grammar classes \mu and \nu as matching logic patterns, under the heading "Fixpoints" (kore-syntax.md:184, 198-200), and condition 5 calls them fixpoint binders. Which fixpoint: reachability-symbols.md says that in mML the operator ◇ "is defined as a smallest fixpoint" by the alias formula ◇ φ := μX.φ ∨ •X, and ◇w "as a greatest fixpoint" by ◇w φ := νX.φ ∨ •X (:35-37, 48-50; likewise □ and wAF by ν, greatest, and WF by μ, least, :79-81, 93-95, 105-107). The matching logic text's duality theorem states of a monotone function F on the subsets of a carrier M that it has a unique least fixed point μ x . F and a unique greatest one ν x . F, and that ν x . F is the complement of μ at F's dual (introduction-to-matching-logic.tex:1497-1506). That theorem is a statement about functions on sets, and is read as such; the sentences around it (:1490-1494, defining ν from "the least fixed-point construct") speak of the subsection's μ-binder notation, which (3)(b) sets aside. So where P is monotone in @X, that is, the function that takes a set A of elements of S to the denotation of P with @X valued A is monotone with respect to inclusion, \mu{}(@X:S, P) denotes that function's least fixed point and \nu{}(@X:S, P) its greatest, which by the theorem is the complement of \mu at the dual body.
+(3) What the text does not state.
+  (a) A body not monotone in the variable. The validity conditions are the whole of validity (a valid definition and a valid pattern "conform to the grammar ... and the following conditions", kore-syntax.md:301, 323), and none of them (:303-331) speaks of the polarity of a variable or of monotonicity. So a text whose \mu or \nu has a body not monotone in its variable is valid. The text states a least and a greatest fixed point only of a monotone function (tex:1497-1499), and every fixpoint formula it writes has its variable in a monotone place (reachability-symbols.md:37, 50, 81, 95, 107). No sentence says what such a pattern denotes, or that it denotes nothing: a silence, with no reading, since no sentence speaks of such a body.
+  (b) The bridge. No sentence says that KORE's \mu{}(@X:S, P) is mML's μX.P, nor that KORE's \nu is mML's ν. (2) rests on the shared names and class: KORE's own text calls them matching logic fixpoint binders over a set variable, and mML's μ and ν are the smallest and the greatest fixpoint. No sentence gives KORE's \mu another denotation, so this silence has no reading either. The matching logic text's μ-binder of its section on fixed points (tex:1407-1487) is no such sentence: it is a notation μ x . e ≡ ∃ x . μ^0(x, e), an existential over an element variable and an application of a symbol μ^0 of a theory that embeds another calculus (:1407-1413), whose denotation the text says is a fixed point, the least only relative to the patterns of that calculus ("This is not possible in general", :1436-1439; :1480-1484). KORE's \mu binds a set variable and is no application of a symbol, so what the text says of that notation is not said of it.'''
+reason = '''(1) The grammar of kore-syntax.md:199-200 fixes only the shape: no sort parameters, a set variable, a pattern. The implicits' signature \mu{}(@X:S, S) : S fixes the sort: S is the sort of the variable's annotation, so the pattern has the variable's sort (kore-implicits.md:30-35; kore-syntax.md:330-331).
+(2) That \mu is the least and \nu the greatest fixpoint is said of mML's μ and ν at the reachability alias formulas, and the matching logic text's duality theorem states the least and the greatest fixed point of a monotone function on sets. KORE's text classes its \mu and \nu as matching logic fixpoint binders. Read together these give (2) at a monotone body; nothing in the text gives another fixpoint, and the text states no denotation outside a monotone body.
+(3) At a body not monotone in its variable the validity conditions, which are all of validity, exclude nothing, and no sentence gives a denotation; a denotation there would be an invention, so the point is recorded as unstated, with no reading. The bridge of (3)(b) is recorded the same way: (2) stands as what the text says of the construct under its name and class, and is not derived from the matching logic text's μ-binder notation, a different construct.
+(4) The step most open to reversal is (3)(b): (2) rests on the names and on KORE's class of the construct, not on a sentence identifying KORE's \mu with mML's μ. If that identification were refused, the text would state of \mu and \nu only that they are fixpoint binders, and which fixpoint would be unstated.
+(5) What this settles for the catalogue's rows: g-pattern-mu and g-pattern-nu have a ruling on the sort and on the denotation at a monotone body, and an unstated point at a body not monotone in its variable. A KORE text: the entry has no [ruling.kore]. Coverage: kore-syntax.md whole, kore-implicits.md whole, reachability-symbols.md whole, introduction-to-matching-logic.tex:1404-1507; none of them speaks of the polarity of a fixpoint's body beyond tex:1497's monotone function.'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:198-200 (K 7.1.337)"
+quote = '// Fixpoints | "\mu" "{" "}" "(" <set-variable> "," <pattern> ")" | "\nu" "{" "}" "(" <set-variable> "," <pattern> ")"'
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-implicits.md:33-34 (K 7.1.337)"
+quote = '\mu{}(@X:S, S) : S \nu{}(@X:S, S) : S'
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:330-331 (K 7.1.337)"
+quote = "4. In any matching logic pattern, the sort of pattern arguments agrees with the specified argument sort parameter. 5. In any binder (quantifier or fixpoint), the sort of the variable argument agrees with its free occurrences in the pattern argument."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:323 (K 7.1.337)"
+quote = "A valid Kore pattern conforms to the grammar of `<pattern>` described above and the following conditions:"
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/reachability-symbols.md:35 (K 7.1.337)"
+quote = "In mML `◇` is defined as a smallest fixpoint (guaranteeing finite paths) by the alias formula"
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/reachability-symbols.md:37 (K 7.1.337)"
+quote = "◇ φ := μX.φ ∨ •X"
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/reachability-symbols.md:48 (K 7.1.337)"
+quote = "In mML `◇w ` is defined as a greatest fixpoint by the alias formula"
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/reachability-symbols.md:50 (K 7.1.337)"
+quote = "◇w  φ := νX.φ ∨ •X"
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:1497-1499 (K 7.1.337)"
+quote = '''Let $F \colon 2^M \to 2^M$ be a monotone function. By Knaster-Tarski theorem, it has a unique least fixed-point $\mu x . F \subseteq M$ and a unique greatest fixed-point $\nu x . F \subseteq M$, which satisfy the following'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:1411-1413 (K 7.1.337)"
+quote = '''\mu^0 \in \Sigma_{\Exp\times\Exp,\Exp} \\ \mu x . e \equiv \exists x . \mu^0(x,e)'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:1436-1439 (K 7.1.337)"
+quote = '''We want, however, $X$ to be the \emph{least} fixed-point of $e_M$. This is not possible in general, because $M$ and $\rho$ are arbitrary and many of the fixed-points of $e_M$, including the least fixed-point, may very well be unreachable with patterns.'''
