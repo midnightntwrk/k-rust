@@ -1,0 +1,15 @@
+[]
+module N33-RAW-NON-ASCII-DV
+  sort SortS{} []
+  // String's domain, by its sort hook
+  hooked-sort SortString{} [hook{}("STRING.String")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortString{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // the domain value writes U+00E9 as itself between the quotes; the same string written as KORE admits it is "\xe9"
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(\dv{SortString{}}("é"))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortString{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortString{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortString{}), Lblc{}(Y0:SortString{})), Lblc{}(\and{SortString{}}(X0:SortString{}, Y0:SortString{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortString{}, Lblc{}(X0:SortString{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []
