@@ -7681,6 +7681,10 @@ mod tests {
     /// is `Anything`; the same head with no equation reaching any instance keys `Overloaded`.
     #[test]
     fn an_uncertified_redex_of_an_overloaded_equation_head_keys_anything() {
+        // The fixture's anywhere heads state their one value by `functional{}()` alone: their
+        // rigidity is read in a default run, which takes `functional-axiom` (outside every run
+        // it withholds, ticket krust-load-claims-carry-readings).
+        let _run = crate::open_point::default_run_taking_functional_axiom();
         let definition = selection_definition();
         let in_k = |head: &str| {
             selection_term(
@@ -7733,6 +7737,8 @@ mod tests {
     /// remainder's key changes, does not hand one the groups selected for the other.
     #[test]
     fn subject_keys_differ_in_top_rigidity_alone() {
+        // As in `an_uncertified_redex_of_an_overloaded_equation_head_keys_anything`.
+        let _run = crate::open_point::default_run_taking_functional_axiom();
         let definition = selection_definition();
         let open = selection_term(&definition, "wrap{}(s{}(z{}()))");
         let fixed = selection_term(&definition, "wrap{}(s{}(s{}(z{}())))");

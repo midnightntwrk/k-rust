@@ -6285,11 +6285,31 @@ mod tests {
         assert!(!attributes.exactly_one_value());
         assert!(!attributes.has_rigid_normal_forms());
         // Contrast: with `functional{}()` or `constructor{}()` beside `anywhere{}()` the equation
-        // head's normal forms are rigid.
+        // head's normal forms are rigid. `wrap`'s rest on `functional{}()` alone (no sentence
+        // states its one value), so they are kk:t397's reading `functional-axiom`: outside every
+        // run they withhold, a default run takes and records the reading, a strict run stops at
+        // the point taking none; under the reading, asking nothing, the form holds.
+        let wrap = &definition.symbols()["wrap"].attributes;
+        assert!(wrap.rigidity_rests_on_functional_axiom());
+        assert!(wrap.rigid_normal_forms_under_functional_axiom());
+        assert!(!wrap.has_rigid_normal_forms());
+        {
+            let run = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
+            assert!(wrap.has_rigid_normal_forms());
+            assert_eq!(run.readings(), [crate::open_point::FUNCTIONAL_AXIOM]);
+        }
+        {
+            let strict = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Strict);
+            assert!(!wrap.has_rigid_normal_forms());
+            assert_eq!(
+                strict.opened(),
+                Some(crate::open_point::OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING)
+            );
+        }
         assert!(
-            definition.symbols()["wrap"]
+            !definition.symbols()["anywhereConstructor"]
                 .attributes
-                .has_rigid_normal_forms()
+                .rigidity_rests_on_functional_axiom()
         );
         assert!(
             definition.symbols()["anywhereConstructor"]

@@ -3379,6 +3379,33 @@ pub fn takes_reading_in(mode: ReadingMode, point: OpenPoint, reading: &str) -> b
     )
 }
 
+/// Tests: a default-mode run for a test whose answers rest on the one value or the rigid normal
+/// forms of a head whose one value rests on `functional{}()` alone. Outside every run those
+/// answers withhold (they must hold in every reading, ticket `krust-load-claims-carry-readings`);
+/// a default run takes kk:t397's `functional-axiom` and records it, which this asserts when the
+/// test leaves it.
+#[cfg(test)]
+pub(crate) struct TakesFunctionalAxiom(ReadingScope);
+
+#[cfg(test)]
+impl Drop for TakesFunctionalAxiom {
+    fn drop(&mut self) {
+        if !std::thread::panicking() {
+            assert!(
+                self.0.readings().contains(&FUNCTIONAL_AXIOM),
+                "{:?}",
+                self.0.readings()
+            );
+        }
+    }
+}
+
+/// See [`TakesFunctionalAxiom`].
+#[cfg(test)]
+pub(crate) fn default_run_taking_functional_axiom() -> TakesFunctionalAxiom {
+    TakesFunctionalAxiom(ReadingScope::enter(ReadingMode::Default))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

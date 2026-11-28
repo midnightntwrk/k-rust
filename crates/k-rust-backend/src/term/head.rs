@@ -1145,7 +1145,10 @@ mod tests {
 
     /// The 18415fba definition: `wrap` is an equation head with the equation `wrap(s(z)) =
     /// wrap(z)` (emitted with an `\in` binder, as kompile emits anywhere rules); it also carries
-    /// `injective`, which no reading of it may rely on.
+    /// `injective`, which no reading of it may rely on. `wrap` states its one value by the
+    /// sentence kompile writes for a `functional` production, so its rigid normal forms, which
+    /// these classifier tests read outside every run, rest on no reading (with `functional{}()`
+    /// alone they would rest on kk:t397's `functional-axiom`, which no run here takes).
     fn definition() -> BackendDefinition {
         let syntax = parse_definition(
             r#"[]
@@ -1155,6 +1158,7 @@ mod tests {
                 symbol z{}() : SortNat{} [constructor{}(), functional{}(), injective{}()]
                 symbol s{}(SortNat{}) : SortNat{} [constructor{}(), functional{}(), injective{}()]
                 symbol wrap{}(SortNat{}) : SortW{} [anywhere{}(), functional{}(), injective{}()]
+                axiom{R} \exists{R}(V:SortW{}, \equals{SortW{}, R}(V:SortW{}, wrap{}(X:SortNat{}))) []
                 axiom{R} \implies{R}(
                     \and{R}(
                         \top{R}(),
