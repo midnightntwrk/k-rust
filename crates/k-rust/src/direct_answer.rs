@@ -1211,10 +1211,13 @@ fn holds_unit_constructor(definition: &Definition, start: &Pattern) -> bool {
         .filter_map(|sentence| match sentence {
             k_rust_kore::kore::ast::Sentence::SymbolDeclaration {
                 symbol, attributes, ..
-            } if has(attributes, "constructor") && has(attributes, "unit") => {
-                Some(symbol.name.as_str())
-            }
-            _ => None,
+            } => (has(attributes, "constructor") && has(attributes, "unit"))
+                .then_some(symbol.name.as_str()),
+            k_rust_kore::kore::ast::Sentence::Import { .. }
+            | k_rust_kore::kore::ast::Sentence::SortDeclaration { .. }
+            | k_rust_kore::kore::ast::Sentence::AliasDeclaration { .. }
+            | k_rust_kore::kore::ast::Sentence::Axiom { .. }
+            | k_rust_kore::kore::ast::Sentence::Claim { .. } => None,
         })
         .collect();
     if unit_constructors.is_empty() {
