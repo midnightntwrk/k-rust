@@ -1652,6 +1652,8 @@ mod tests {
                 sort SortC{} []
                 symbol c{}(SortKey{}) : SortC{} [constructor{}()]
                 symbol o{}(SortOdd{}) : SortC{} [constructor{}()]
+                axiom{R} \exists{R}(Val:SortC{}, \equals{SortC{}, R}(Val:SortC{}, c{}(K0:SortKey{}))) []
+                axiom{R} \exists{R}(Val:SortC{}, \equals{SortC{}, R}(Val:SortC{}, o{}(K0:SortOdd{}))) []
             endmodule []"#,
         )
         .expect("the definition parses");
@@ -1708,12 +1710,14 @@ mod tests {
         let sort = Sort::simple("SortS");
         let element = Term::variable(Variable::new("X", sort));
         let set = Term::variable(Variable::set("Y", sort));
+        // An ordinary constructor, its one value stated (form F1) as a kompiled text states it.
+        let mut pair_symbol = Symbol::constructor("pair", vec![sort, sort], sort);
+        pair_symbol.attributes = pair_symbol.attributes.with_stated_facts(
+            crate::term::StatedSymbolFacts::new(true, false, BTreeSet::new()),
+        );
+        let pair_symbol = Arc::new(pair_symbol);
         let pair = |left: Term, right: Term| {
-            Term::application(
-                Arc::new(Symbol::constructor("pair", vec![sort, sort], sort)),
-                Vec::new(),
-                vec![left, right],
-            )
+            Term::application(Arc::clone(&pair_symbol), Vec::new(), vec![left, right])
         };
 
         assert!(is_functional_pattern(&element));

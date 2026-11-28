@@ -899,7 +899,9 @@ fn the_blocked_rows_are_exactly_the_known_ones() {
             // decomposition, the overload sort lowering, the instance-normal scan's root test);
             // branch krust-blocked-overload.
             "overload-uncovered-arguments",
-            // Recorded nowhere on main; ticket krust-ctor-value-count-load-reading.
+            // Read where a step uses a constructor's at most one value, not yet at KEQUAL, the
+            // collection key sites and the answers that count states; branch
+            // krust-ctor-value-count-recorded.
             "constructor-term-value-count",
             // Recorded nowhere on main, found by the follows audit; the first shares ticket
             // krust-ctor-value-count-load-reading, the last is krust-start-counter-reading
