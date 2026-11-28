@@ -33,10 +33,11 @@
 //! the hypothesis for that reason.
 //!
 //! [`kompile_shape`] is a conversion: it writes a new control, the one kompile writes for the
-//! same declarations as far as their constructors go (each constructor's marks, and its
-//! functional, injectivity, no-confusion and no-junk axioms). The text written states these
-//! itself, so answers on it rest on no hypothesis; they are answers about the new control, and
-//! its report lists every mark and axiom added, so the change from the input is visible.
+//! same declarations as far as their constructors and sort injections go (each constructor's
+//! marks, and its functional, injectivity, no-confusion and no-junk axioms; the injection
+//! composition axiom, and no-junk disjuncts over the subsort relation). The text written states
+//! these itself, so answers on it rest on no hypothesis; they are answers about the new control,
+//! and its report lists every mark and axiom added, so the change from the input is visible.
 //!
 //! Each edits the text by inserting bytes at offsets the crate's parser and lexer give, and never
 //! reprint a sentence. The text written is checked rather than assumed: it is parsed again and
@@ -1339,7 +1340,8 @@ impl BoundNames {
                 } else {
                     format!("{base}V{}", earlier + 1)
                 };
-                self.given.push((base.to_owned(), sort.clone(), name.clone()));
+                self.given
+                    .push((base.to_owned(), sort.clone(), name.clone()));
                 name
             }
         };
@@ -1539,8 +1541,7 @@ fn subsort_closure(
                     ),
                 ));
             }
-            if !arguments.is_empty() || !is_ground(subsort) || !is_ground(sort) || subsort == sort
-            {
+            if !arguments.is_empty() || !is_ground(subsort) || !is_ground(sort) || subsort == sort {
                 return Err(refused(
                     index,
                     format!(
@@ -2834,7 +2835,12 @@ endmodule []
             added.symbol.as_deref() != Some("inj")
                 || added.added == ShapeAddition::InjectionCompositionAxiom
         }));
-        assert!(result.applied.iter().all(|added| added.other.as_deref() != Some("inj")));
+        assert!(
+            result
+                .applied
+                .iter()
+                .all(|added| added.other.as_deref() != Some("inj"))
+        );
         let again = shaped(&result.text);
         assert_eq!(again.text, result.text);
         assert!(again.applied.is_empty(), "{:?}", again.applied);
@@ -2900,8 +2906,9 @@ endmodule []
             )
         };
         // c442's shape: an injection at a pair no subsort axiom states.
-        let (sentence, reason) =
-            refusal(&format!("{head}  axiom{{}} \\rewrites{{SortT{{}}}}(inj{{SortS{{}}, SortT{{}}}}(Lbla{{}}()), inj{{SortS{{}}, SortT{{}}}}(Lbla{{}}())) []"));
+        let (sentence, reason) = refusal(&format!(
+            "{head}  axiom{{}} \\rewrites{{SortT{{}}}}(inj{{SortS{{}}, SortT{{}}}}(Lbla{{}}()), inj{{SortS{{}}, SortT{{}}}}(Lbla{{}}())) []"
+        ));
         assert_eq!(sentence, 4);
         assert!(reason.contains("outside the subsort relation"), "{reason}");
         // c470's shape: an injection of a sort into itself.
@@ -2918,8 +2925,9 @@ endmodule []
         assert_eq!(sentence, 4);
         assert!(reason.contains("cycle"), "{reason}");
         // A subsort attribute on another pattern.
-        let (sentence, reason) =
-            refusal(&format!("{head}  axiom{{R}} \\top{{R}}() [subsort{{SortS{{}}, SortT{{}}}}()]"));
+        let (sentence, reason) = refusal(&format!(
+            "{head}  axiom{{R}} \\top{{R}}() [subsort{{SortS{{}}, SortT{{}}}}()]"
+        ));
         assert_eq!(sentence, 4);
         assert!(reason.contains("not the subsort axiom"), "{reason}");
         // A subsort attribute with no sort injection declared.
@@ -2927,7 +2935,10 @@ endmodule []
             "  sort SortS{{}} []\n  sort SortT{{}} []\n{}",
             subsort("SortS{}", "SortT{}")
         ));
-        assert!(reason.contains("does not declare the sort injection"), "{reason}");
+        assert!(
+            reason.contains("does not declare the sort injection"),
+            "{reason}"
+        );
         // c446's shape: a constructor named as the overloading symbol.
         let (sentence, reason) = refusal(&format!(
             "{head}  symbol Lblc{{}}() : SortT{{}} []\n  symbol Lble{{}}() : SortT{{}} []\n{}  \
