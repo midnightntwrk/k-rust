@@ -1,0 +1,24 @@
+[]
+module C872-CASES2-T732-STRING-COUNT-REPLACE
+  sort SortS{} []
+  // T is String's domain and N Int's, by their sort hooks; no name says anything
+  hooked-sort SortT{} [hook{}("STRING.String")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortN{}, SortN{}, SortN{}, SortN{}, SortT{}, SortT{}, SortT{}, SortT{}, SortT{}, SortT{}, SortT{}, SortN{}, SortT{}, SortT{}) : SortS{} []
+  // cnt, rall and rfst are STRING.countAllOccurrences, STRING.replaceAll and STRING.replaceFirst by their hooks
+  hooked-symbol Lblcnt{}(SortT{}, SortT{}) : SortN{} [function{}(), total{}(), hook{}("STRING.countAllOccurrences")]
+  hooked-symbol Lblrall{}(SortT{}, SortT{}, SortT{}) : SortT{} [function{}(), total{}(), hook{}("STRING.replaceAll")]
+  hooked-symbol Lblrfst{}(SortT{}, SortT{}, SortT{}) : SortT{} [function{}(), total{}(), hook{}("STRING.replaceFirst")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}, K1:SortN{}, K2:SortN{}, K3:SortN{}, K4:SortT{}, K5:SortT{}, K6:SortT{}, K7:SortT{}, K8:SortT{}, K9:SortT{}, K10:SortT{}, K11:SortN{}, K12:SortT{}, K13:SortT{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}, X1:SortN{}, X2:SortN{}, X3:SortN{}, X4:SortT{}, X5:SortT{}, X6:SortT{}, X7:SortT{}, X8:SortT{}, X9:SortT{}, X10:SortT{}, X11:SortN{}, X12:SortT{}, X13:SortT{}))) []
+  // go steps to c of the fourteen points of kk:t732-string-count-replace-ordinary, in the entry's
+  // order: cnt("abcabc", "bc"), cnt("aaa", "a"), cnt("abc", "x"), cnt("ab", "abc");
+  // rall("abcabc", "bc", "XY"), rall("aaa", "a", ""), rall("abc", "x", "y");
+  // rfst("abcabc", "bc", "XY"), rfst("aaa", "aa", "b"), rfst("abc", "x", "y"); rfst("ab", "", "x");
+  // cnt("", "a"), rall("", "a", "b"), rfst("", "a", "b")
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblcnt{}(\dv{SortT{}}("abcabc"), \dv{SortT{}}("bc")), Lblcnt{}(\dv{SortT{}}("aaa"), \dv{SortT{}}("a")), Lblcnt{}(\dv{SortT{}}("abc"), \dv{SortT{}}("x")), Lblcnt{}(\dv{SortT{}}("ab"), \dv{SortT{}}("abc")), Lblrall{}(\dv{SortT{}}("abcabc"), \dv{SortT{}}("bc"), \dv{SortT{}}("XY")), Lblrall{}(\dv{SortT{}}("aaa"), \dv{SortT{}}("a"), \dv{SortT{}}("")), Lblrall{}(\dv{SortT{}}("abc"), \dv{SortT{}}("x"), \dv{SortT{}}("y")), Lblrfst{}(\dv{SortT{}}("abcabc"), \dv{SortT{}}("bc"), \dv{SortT{}}("XY")), Lblrfst{}(\dv{SortT{}}("aaa"), \dv{SortT{}}("aa"), \dv{SortT{}}("b")), Lblrfst{}(\dv{SortT{}}("abc"), \dv{SortT{}}("x"), \dv{SortT{}}("y")), Lblrfst{}(\dv{SortT{}}("ab"), \dv{SortT{}}(""), \dv{SortT{}}("x")), Lblcnt{}(\dv{SortT{}}(""), \dv{SortT{}}("a")), Lblrall{}(\dv{SortT{}}(""), \dv{SortT{}}("a"), \dv{SortT{}}("b")), Lblrfst{}(\dv{SortT{}}(""), \dv{SortT{}}("a"), \dv{SortT{}}("b")))) []
+endmodule []
