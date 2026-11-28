@@ -31,8 +31,11 @@
 //     The haskell text's document is `kore-k.toml`, an llvm text's `kore-k-llvm.toml` (outside the
 //     `kore-k.<R>.toml` names of readings); a case with no llvm text is counted as skipped, never a
 //     failure. Its end is CASE_DEFAULT_END's. start.kore is t439's ground start of the kompiled text
-//     (a8's Q1), built by k-rust's start builder through the binding, never here; a case without it
-//     is named waiting (START_FROM_THE_BINDING) and `--check` names a document beside it unwritten.
+//     (a8's Q1), built by k-rust's start builder through the binding (`KoreDefinition.kompiledStart`,
+//     written by tools/start.ts), never here; a case without it (one the builder refuses) is named
+//     waiting (START_FROM_THE_BINDING) and `--check` names a document beside it unwritten. An llvm
+//     document states the haskell document's end only where the two texts are one AST
+//     (LLVM_END_FROM_HASKELL, below); otherwise it is named waiting.
 // CASE_DEFAULT_END (a8's Q3, 2026-11-28): a case has no [default] of its own, its defaults being its
 // points' entries'; where it states `[ruling.kore.default_end]` (its points decided) that is its
 // no-hypothesis document's end, else its strict `[ruling.kore].end` (a case whose points are all
@@ -165,10 +168,11 @@ import { fileURLToPath } from "node:url";
 type Kast = unknown;
 interface Binding {
   KoreDefinition: {
-    parse(source: string): { moduleNames(): string[]; orderCollections(pattern: string, width?: number): string };
+    parse(source: string): { moduleNames(): string[]; orderCollections(pattern: string, width?: number): string; sentences(): { module: string; sentence: unknown }[] };
     fromJson(document: { format: "KORE-DEFINITION"; version: 1; definition: { attributes: unknown[]; modules: { name: string; attributes: unknown[]; sentences: unknown[] }[] } }): { moduleNames(): string[]; orderCollections(pattern: string, width?: number): string };
   };
   parseKoreSentences(source: string): { sentences: { sentence: unknown }[] };
+  koreSentencesEqual(left: unknown, right: unknown, dropAttributes?: string[]): boolean;
   RunnableDefinition: {
     open(directory: string): {
       mainModule: string;
@@ -209,7 +213,9 @@ const CASE_TEXT: Record<string, string> = {
 };
 const CASE_DOCUMENT: Record<string, string> = { haskell: "kore-k.toml", llvm: "kore-k-llvm.toml" };
 const START_FROM_THE_BINDING =
-  "a case's start.kore is t439's ground start, built by k-rust's start builder through the binding (a8's Q1); it waits until the builder writes it";
+  "a case's start.kore is t439's ground start, built by k-rust's start builder through the binding (a8's Q1, tools/start.ts); a case the builder refuses has none and waits";
+const LLVM_END_FROM_HASKELL =
+  "an llvm document states the haskell document's end only where the llvm text and the haskell text are one AST: the same modules in order, and in each the same sentences in order, koreSentencesEqual through the binding";
 const CASE_DEFAULT_END =
   "a case's no-hypothesis document states [ruling.kore.default_end] where the entry states one (a8's Q3), else its strict [ruling.kore].end";
 const NO_LLVM_TEXT = "a case with no committed llvm text has its haskell document only";
@@ -344,6 +350,17 @@ function caseEnd(entry: Record<string, unknown>, where: string): { end: End; def
   const stated = defaultEndOf(kore.default_end, `${where} ruling.kore.default_end`);
   if (strict.open === undefined) throw new Refusal(`${where} ruling.kore.default_end: beside an end that is not open (../SCHEMA.md 2.3)`);
   return { end: stated.end, defaultMode: true };
+}
+
+// LLVM_END_FROM_HASKELL: two canonical texts are one AST where they hold the same modules in order
+// and, in each, the same sentences in order, each pair equal by the binding's koreSentencesEqual
+// (nothing dropped). Both texts are in krs-gate kore-canonicalize's sentence order, so the order is
+// the canonical form's, never the kompile's.
+function oneAst(binding: Binding, a: ReturnType<Binding["KoreDefinition"]["parse"]>, b: ReturnType<Binding["KoreDefinition"]["parse"]>): boolean {
+  if (JSON.stringify(a.moduleNames()) !== JSON.stringify(b.moduleNames())) return false;
+  const sa = a.sentences(), sb = b.sentences();
+  if (sa.length !== sb.length) return false;
+  return sa.every((s, i) => s.module === sb[i].module && binding.koreSentencesEqual(s.sentence, sb[i].sentence));
 }
 
 // A case's main module: the --main-module of its row in ../kompiled.toml (plumbing over the row's
@@ -788,11 +805,14 @@ function programs(binding: Binding, readingsOf: Map<string, Hypothesis>, waiting
       waiting.set(id, CONDITIONED_END_WAITS);
       continue;
     }
+    const defs = new Map<string, ReturnType<Binding["KoreDefinition"]["parse"]>>();
     for (const backend of texts) {
       const text = CASE_TEXT[backend];
-      if (!binding.KoreDefinition.parse(read(path.join(id, text))).moduleNames().includes(module)) {
+      const def = binding.KoreDefinition.parse(read(path.join(id, text)));
+      if (!def.moduleNames().includes(module)) {
         throw new Refusal(`${id}/${text}: no module ${module} (${CASE_TEXTS})`);
       }
+      defs.set(backend, def);
     }
     // The start is checked last, so that every check above runs on a case that waits for it.
     if (!fs.existsSync(path.join(corpusRoot, id, "start.kore"))) {
@@ -800,6 +820,10 @@ function programs(binding: Binding, readingsOf: Map<string, Hypothesis>, waiting
       continue;
     }
     if (!texts.includes("llvm")) skipped.set(id, NO_LLVM_TEXT);
+    else if (!oneAst(binding, defs.get("haskell")!, defs.get("llvm")!)) {
+      waiting.set(`${id}/${CASE_DOCUMENT.llvm}`, `LLVM_END_FROM_HASKELL: the llvm text is not the haskell text's AST`);
+      texts.splice(texts.indexOf("llvm"), 1);
+    }
     for (const backend of texts) {
       const text = CASE_TEXT[backend];
       out.push({ id, document: CASE_DOCUMENT[backend], source: `${id}/entry.toml`, text, module, end: parsed, readings: [], defaultMode, backend });
