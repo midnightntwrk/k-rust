@@ -22,6 +22,14 @@
 //   c111                        recorded live (kore-rpc, DEF after step 0's rewrites) on the native
 //                               control c111-guard-hookless-items, which has no rewrite axiom: the
 //                               search answers \bottom and the start is stuck, so it is the final;
+//   c1-t409-alone               recorded live (kore-rpc, DEF after step 0's rewrites) on the native
+//                               control: kore-exec's report of an internal error (ErrorException,
+//                               Step.hs:241), could-not-apply backend-internal-error;
+//   c33-list-middle-frame       recorded live on the kompiled case (its committed definition): the
+//                               internal-error entry ErrorRewritesInstantiation;
+//   c182                        recorded live on the native control c182-t13-residual-in-successor:
+//                               a solution under a predicate, could-not-apply
+//                               adapter-cannot-hold-constrained-final;
 //   rewrite-off-spine.kore      a definition with a \rewrites under \not, whose sides step 0
 //                               refuses to write (hand-written);
 //   c100-one-step-search-from-final.kore   kore-exec --searchType ONE --depth 1 from c100's final,
@@ -44,8 +52,8 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { doneAnswer, type KoreKDefinition } from "./finals-answer.mts";
 import {
-  Failure, formMetrics, formRewrites, memoryHalt, runLeg, START_READING,
-  type Answer, type Backend, type Binding, type Form, type Premise, type Transcript,
+  Failure, formMetrics, formRewrites, internalError, memoryHalt, runLeg, scrubLog, START_READING,
+  type Answer, type Backend, type Binding, type Form, type Premise, type SearchReply, type Transcript,
 } from "./reference-k-direct.mts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -100,6 +108,13 @@ const c111 = {
   pgm: fs.readFileSync(path.join(C111, "start.kore"), "utf8"),
   module: "C111-GUARD-HOOKLESS-ITEMS",
 };
+
+const control = (id: string, module: string) => {
+  const dir = path.resolve(native, "controls", id);
+  return { def: fs.readFileSync(path.join(dir, `${id}.kore`), "utf8"), pgm: fs.readFileSync(path.join(dir, "start.kore"), "utf8"), module };
+};
+const c1 = control("c1-t409-alone", "C1-T409-ALONE");
+const c182 = control("c182-t13-residual-in-successor", "C182-T13-RESIDUAL-IN-SUCCESSOR");
 
 // A backend that gives a transcript's replies in order, each to the call it was recorded for.
 class Replay implements Backend {
@@ -229,6 +244,29 @@ describe("no answer of the program", () => {
     expect(answer).toEqual({ end: "could-not-apply", reason: recorded, readings: [] });
   });
 
+  test("c1-t409-alone: kore-exec's report of an internal error is could-not-apply, its stderr kept raw (scrubbed)", async () => {
+    const form = formRewrites(binding, c1.def) as Form;
+    const { answer } = await replay("c1-t409-alone", c1.def, c1.pgm, c1.module, form);
+    const report = (JSON.parse(fixture("c1-t409-alone.transcript.json")) as Transcript).find((e) => e.call === "search")!.reply as SearchReply;
+    expect(answer.end).toBe("could-not-apply");
+    expect(answer.readings).toEqual([START_READING]);
+    if (answer.end !== "could-not-apply") return;
+    expect(answer.reason.startsWith(`backend-internal-error: kore-exec: ${report.stderr}`)).toBe(true);
+    expect(answer.reason).toContain("form-has-domain-values-added");
+    expect(report.stderr).not.toMatch(/\[\d+\]/);
+  });
+
+  test("c182: a constrained solution is could-not-apply naming the adapter's limit, never the backend's", async () => {
+    const form = formRewrites(binding, c182.def) as Form;
+    const { answer } = await replay("c182", c182.def, c182.pgm, c182.module, form);
+    expect(answer.end).toBe("could-not-apply");
+    expect(answer.readings).toEqual([START_READING]);
+    if (answer.end !== "could-not-apply") return;
+    expect(answer.reason.startsWith("adapter-cannot-hold-constrained-final: ")).toBe(true);
+    expect(answer.reason).toContain("carries a predicate");
+    expect(answer.reason).not.toContain("backend");
+  });
+
   test("the heap bound reached by the server is exhausted", async () => {
     const { answer } = await replay("t410-server-heap", t410.def, t410.pgm, t410.module);
     expect(answer.end).toBe("exhausted");
@@ -260,6 +298,25 @@ describe("no answer at all", () => {
     const e = await failure("c100-search-empty", definitions.c100!, fixture("c100.init.kore"));
     expect(e.code).toBe(1);
     expect(e.message).toContain("empty");
+  });
+
+  test("kore-exec exiting without its report of an internal error is no answer (exit 1)", () => {
+    // c1-t409-alone's recorded report, then each mark of it missing or another exit.
+    const report = (JSON.parse(fixture("c1-t409-alone.transcript.json")) as Transcript).find((e) => e.call === "search")!.reply as SearchReply;
+    expect(internalError(report)).toBe(true);
+    expect(internalError({ ...report, stderr: "" })).toBe(false);
+    expect(internalError({ ...report, exit: 137 })).toBe(false);
+    expect(internalError({ ...report, bugReport: false })).toBe(false);
+    // c33's recorded report: the internal-error entry ErrorRewritesInstantiation.
+    const c33 = (JSON.parse(fixture("c33-list-middle-frame.transcript.json")) as Transcript).find((e) => e.call === "search")!.reply as SearchReply;
+    expect(internalError(c33)).toBe(true);
+    // Another exception class (an I/O error of the host) with the bug-report line.
+    expect(internalError({ ...report, stderr: "kore-exec: <workdir>/final.kore: openFile: resource exhausted (No space left on device)\nCreated bug report: kore-exec.tar.gz\n" })).toBe(false);
+  });
+
+  test("the scrub replaces the scratch directory and the log's pid prefix only", () => {
+    expect(scrubLog("kore-exec: [19030] Error (ErrorException):\n  at /x/y/definition.kore\n[7] kept\n", "/x/y", "kore-exec"))
+      .toBe("kore-exec: Error (ErrorException):\n  at <workdir>/definition.kore\n[7] kept\n");
   });
 
   test("a kill at the scope's MemoryMax fails the run; the GHC heap report is the heap bound", () => {

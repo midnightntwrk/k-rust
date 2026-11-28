@@ -468,6 +468,17 @@ construct = "a several-ends entry's typed reasons"
 function = "none: not a kore.k point"
 prose = "NOT BUILT; no run answers this name. A `several-ends` entry (kink-flow README, `declared_ends`) carries each refusal's item and reason text, but its `reason` is null until kink's format carries each refusal's typed reason: krs-cli's kink/render.rs `declared_of_run_ends` keeps each refusal's item and EndReason.text and drops EndReason.document (RENDER-2, landed 433e13cbb7). RENDER-2's 76d5a37738 removed `declared_of_refusals`, which dropped it there too; its successor for the end document, `declared_class_of`, keeps each refusal's typed reason. Answered when kink's format carries each refusal's typed reason and the renderer passes EndReason.document into it."
 
+# A work ticket (ADAPTEXIT, a8's ruling of 2026-11-29): written before it is built. No run answers
+# its name, and no function of kore.k produces it: it names work on the reference-k-direct leg's
+# answer protocol.
+
+[[ticket]]
+ticket = "REFERENCE-K-DIRECT-CONSTRAINED-FINAL"
+family = "REFERENCE-K-DIRECT"
+construct = "a constrained final of the reference-k-direct leg"
+function = "none: not a kore.k point"
+prose = "NOT BUILT; no run answers this name. kore-exec's FINAL search may return a solution under a predicate (a constrained final: c182-t13-residual-in-successor, c246-collslice-list-index-arg). The leg's answer cell done(SetItem(p1) ..) (adapters/finals-answer.mts) holds configurations only, so adapters/reference-k-direct.mts answers could-not-apply with the reason adapter-cannot-hold-constrained-final, which names the adapter's limit and no refusal of the backend. Answered when the finals answer vocabulary every finals leg shares states a final with its constraint, and the adapter writes such a solution in it."
+
 [[ticket]]
 ticket = "KK-WAVE0-S2-CHR-ORD"
 family = "KK-WAVE0-S2"
