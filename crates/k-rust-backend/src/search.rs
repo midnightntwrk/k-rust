@@ -4416,7 +4416,7 @@ mod tests {
             module INTERLEAVING
                 sort SortS{} []
                 sort SortK{} []
-                sort SortString{} [hasDomainValues{}()]
+                hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
                 symbol state{}(SortS{}, SortS{}, SortS{}) : SortS{} [constructor{}()]
                 symbol dotk{}() : SortK{} [constructor{}()]
                 hooked-symbol log{}(SortString{}) : SortK{}

@@ -1306,7 +1306,7 @@ mod tests {
     }
 
     fn kvar_sorts() -> KVarTokens {
-        KVarTokens::from([("SortKVar".into(), Some(DomainKind::Token))])
+        KVarTokens::from([("SortKVar".into(), Some(DomainKind::UnknownHook))])
     }
 
     fn sort_graph() -> SortGraph {
@@ -1867,7 +1867,7 @@ mod tests {
         let facts = definition.kvar_sorts();
         assert_eq!(
             facts.tokens,
-            KVarTokens::from([("SortKVar".into(), Some(DomainKind::Token))])
+            KVarTokens::from([("SortKVar".into(), Some(DomainKind::UnknownHook))])
         );
         assert_eq!(
             facts.kvar_free,

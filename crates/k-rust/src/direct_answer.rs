@@ -5,7 +5,9 @@
 //! The answer is one of
 //! - the final configurations from the start, a list of KORE patterns ([`DirectAnswer::Finals`]);
 //! - `refused(<entry>)`, the text is no valid KORE definition, naming the catalogue entry that
-//!   rules the condition it breaks ([`DirectAnswer::Refused`]);
+//!   rules the condition it breaks, or the request is one a valid text cannot answer (a
+//!   `$MODULE` none of its modules has, a start that is no valid pattern of the module's
+//!   theory), naming the entry that rules the request ([`DirectAnswer::Refused`]);
 //! - `unsupported(<ticket>)`, a refusal of krust's that no entry rules, named by a ticket
 //!   ([`DirectAnswer::Unsupported`]);
 //! - `exhausted`, a deterministic budget of krust's own spent before the run ended
@@ -21,7 +23,8 @@
 //! the backend fails to compile until it has a row. Where an enum of another crate is
 //! `#[non_exhaustive]` (a hook module's exhausted resource), its row for future kinds answers
 //! [`tickets::UNMAPPED`], and so does a facade error that carries no kind: an unmapped kind is
-//! visible, never passed silently.
+//! visible, never passed silently. A start read against `$MODULE` has its row by the validity
+//! condition it breaks ([`start_reason`]).
 //!
 //! A run that stops for a reason of the host (cancelled, a stack segment the system refused, a
 //! solver that could not be created, no solver in the build) has no answer at all: it is
@@ -44,7 +47,7 @@ use k_rust_backend::definition::{BackendDefinition, DefinitionError};
 use k_rust_backend::session::BackendSession;
 use k_rust_kore::kore::ast::Pattern;
 use k_rust_kore::kore::parser::parse_definition;
-use k_rust_kore::kore::validity::{PatternTextError, pattern_from_text};
+use k_rust_kore::kore::validity::{Condition, PatternTextError, pattern_from_text, read_pattern};
 
 /// The tickets of krust's `unsupported` answers: whole names, compared by whole-value equality
 /// only, in the spelling of kore.k's tickets (`native/TICKETS.toml`; `native/tools/expect.ts`'s
@@ -52,6 +55,12 @@ use k_rust_kore::kore::validity::{PatternTextError, pattern_from_text};
 /// The entry that rules a request whose `$MODULE` names no module of a valid text: it has no
 /// answer (kk:t462-requested-module-absent).
 pub const REQUESTED_MODULE_ABSENT: &str = "kk:t462-requested-module-absent";
+/// The entry that rules a request whose start, beside a valid text and a `$MODULE` that names one
+/// of its modules, is no valid pattern against the declarations in scope in that module: it
+/// denotes no state to run from, so the request has no answer, and the refusal names this entry
+/// whichever pattern condition the start fails (kk:t463-start-not-valid-pattern, settled, (5) and
+/// (7)).
+pub const START_NOT_VALID_PATTERN: &str = "kk:t463-start-not-valid-pattern";
 
 pub mod tickets {
     /// A strict run stopped at an open point (`open-point`, or a machine-integer literal its
@@ -60,9 +69,12 @@ pub mod tickets {
     /// cannot tell whether the ends differ, so it answers `unsupported`, never `open`
     /// (NORTH-STAR, "The fixed point"). Proposed spelling, a decision of k-rust-a8.
     pub const STRICT_STOP: &str = "KK-KRUST-E2-OPEN-SET";
-    /// The search refuses the start: it is no valid pattern of the theory (an undeclared symbol, a
-    /// sort mismatch), or one the backend does not take (a macro or alias left in it, a pattern it
-    /// does not internalize). krust's errors do not tell the two apart, so this is no refusal.
+    /// The search refuses a start that is a valid pattern of the theory: one the backend does not
+    /// take (a macro or alias left in it, a pattern it does not internalize, as a predicate with
+    /// no term), and a start whose sort variable no request declares, which no entry rules
+    /// ([`super::start_reason`]). A start that is no valid pattern of the theory never reaches
+    /// the search: it is read against the module first and refused naming
+    /// [`super::START_NOT_VALID_PATTERN`], so this ticket is krust's, never a refusal.
     pub const START: &str = "KK-KRUST-L3-START";
     /// krust's KORE parser refuses the text or the start, which kore.k's grammar parsed (kink
     /// parses every input before it asks an implementation).
@@ -107,9 +119,11 @@ pub mod tickets {
     pub const SHORT_CIRCUIT: &str = "KK-KRUST-L3-SHORT-CIRCUIT";
     /// The run performed console or other effects, which no KORE text of the catalogue states.
     pub const EFFECTS: &str = "KK-KRUST-L3-EFFECTS";
-    /// A final that is no term: it carries a condition or is a connective. No normal form of a
-    /// conditioned end is ruled yet, so every executor answers `unsupported` where one is due
-    /// (native/README.md, "The interface", (c), "No conditions").
+    /// A final that is no term: it carries a condition or is a connective. The normal form of a
+    /// conditioned end is ruled (k-rust-a8's CONDNF, `krs/semantics/kore/SCHEMA.md` 2.3, "The
+    /// normal form of a conditioned end") and implemented by `kore::end_form`; krust-direct
+    /// answers `unsupported` here until it writes its ends in that form through
+    /// `kore::end_form::normalize_end`.
     pub const END_FORM: &str = "KK-KRUST-L3-END-FORM";
     /// A refusal of a kind this table has no row for (a kind a `#[non_exhaustive]` enum adds, or
     /// an error of the facade that carries no kind).
@@ -255,7 +269,15 @@ pub fn load_reason(error: &DefinitionError) -> Reason {
         | DefinitionError::CollectionHookMisfit { .. }
         | DefinitionError::CollectionRoleMisfit { .. }
         | DefinitionError::SortWithoutDomainValues { .. }
-        | DefinitionError::InvalidDomainValue { .. } => Reason::Unsupported(tickets::DECLARATION),
+        | DefinitionError::InvalidDomainValue { .. }
+        // A domain value at a sort with no hook and sort arguments: outside the scope of
+        // kk:t440-hookless-token-dv, so no value is built in any reading mode.
+        | DefinitionError::HooklessParametricDomainValue { .. }
+        // A sort under a builtin's name declared with another hook: valid KORE whose values the
+        // backend's by-name readers would take for the builtin's.
+        | DefinitionError::BuiltinNameWithOtherHook { .. } => {
+            Reason::Unsupported(tickets::DECLARATION)
+        }
         DefinitionError::DuplicateRewriteOrderId(_)
         | DefinitionError::MissingRewriteOrderIds(_)
         | DefinitionError::AliasCycle(_)
@@ -273,12 +295,55 @@ pub fn load_reason(error: &DefinitionError) -> Reason {
     }
 }
 
+/// The reason of a start, beside a valid text and a `$MODULE` that names one of its modules, that
+/// breaks `condition` read against the declarations in scope in that module
+/// (`kore::validity::read_pattern`).
+///
+/// A condition of a valid pattern (`kore-syntax.md`, "Validity", patterns 1 to 5) makes the start
+/// no pattern of the module's theory: refused, naming kk:t463-start-not-valid-pattern in every
+/// case, the class its ruling (5) states. A sort variable the start uses is a parameter no request
+/// declares (the start is read as an `axiom{}`'s pattern, with none in scope): t463's class does
+/// not name it, so krust answers its start ticket there rather than claim that entry's ruling. A
+/// raw character is refused before, naming its own entry, as the start's text is read. The
+/// conditions of a definition's sentences and modules are no pattern's.
+pub fn start_reason(condition: Condition) -> Reason {
+    match condition {
+        Condition::UndeclaredSort
+        | Condition::UndeclaredHead
+        | Condition::SortArity
+        | Condition::SortArgumentCount
+        | Condition::ArgumentCount
+        | Condition::ArgumentSort
+        | Condition::OperandSort
+        | Condition::BinderSort => Reason::Refused(START_NOT_VALID_PATTERN),
+        Condition::UnlistedSortVariable => Reason::Unsupported(tickets::START),
+        Condition::RawCharacterInLiteral => Reason::Refused(condition.entry()),
+        Condition::DuplicateModule
+        | Condition::DifferingDuplicate
+        | Condition::IdenticalDuplicate
+        | Condition::NameSharedAcrossCategories
+        | Condition::NameSharedBySymbolAndAlias
+        | Condition::RepeatedSortVariable
+        | Condition::DeclarationParameters
+        | Condition::ImportUndefined
+        | Condition::ImportNotEarlier
+        | Condition::ImportAfterDeclaration
+        | Condition::DeclarationSortNotInScope
+        | Condition::AliasLeftVariables
+        | Condition::AliasLeftSignature
+        | Condition::AliasResultSort
+        | Condition::AliasFreeVariable => Reason::Unsupported(tickets::UNMAPPED),
+    }
+}
+
 /// The reason of a search that failed with `error` (no response).
 pub fn search_error_reason(error: &BackendError) -> Reason {
     if let Some(cause) = error.stop_cause() {
         return stop_reason(cause);
     }
     match error.kind() {
+        // The start reached the search, so it is a valid pattern of the theory
+        // ([`direct_record`] refuses one that is not first): the backend does not take it.
         Some(BackendErrorKind::InvalidState | BackendErrorKind::StateNotInternalized) => {
             Reason::Unsupported(tickets::START)
         }
@@ -439,7 +504,8 @@ pub fn end_is_term(pattern: &Pattern) -> bool {
 /// 3. else a spent budget anywhere: `exhausted`;
 /// 4. else `finals`.
 ///
-/// A refusal is decided at load, before any search, so it never meets another reason.
+/// A refusal is decided before any search (at load, or reading the start against the module), so
+/// it never meets another reason.
 fn combine<K>(
     reasons: Vec<(Reason, String)>,
     finals: Vec<K>,
@@ -973,6 +1039,34 @@ pub fn direct_record(
             ));
         }
     };
+    // The start is read against the declarations in scope in `$MODULE`, which exist now that the
+    // text is valid and names that module: a start that fails a condition of a valid pattern
+    // there (an undeclared sort or head, an application of another arity or argument sort, a
+    // connective's operand or a binder's occurrence at another sort) denotes no state to run
+    // from, so the request is refused naming kk:t463-start-not-valid-pattern, whichever
+    // condition it fails; the text, valid, is not said to be invalid (that entry's (4) and (7)).
+    match read_pattern(&definition, module_name, &start) {
+        Ok(reading) => {
+            if let Some(violation) = reading.violation {
+                return before_search(reason_answer(
+                    start_reason(violation.condition),
+                    format!(
+                        "the start is no valid pattern of the module {module_name}: pattern node \
+                         {}: {} ({})",
+                        violation.node,
+                        violation.message,
+                        violation.citation()
+                    ),
+                ));
+            }
+        }
+        // The load found the module once in a valid text, so this is a defect of krust.
+        Err(error) => {
+            return Err(DirectFailure(format!(
+                "the start could not be read against the module the load found: {error}"
+            )));
+        }
+    }
     let mut backend = match Backend::from_session(
         BackendSession::with_definition(loaded),
         BackendOptions::DEFAULT,
@@ -1011,7 +1105,7 @@ pub fn direct_record(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use k_rust_backend::open_point::{Choice, Parameter};
+    use k_rust_backend::open_point::{Choice, Parameter, RowKind};
 
     /// A reading of a registry parameter of an entry of one point is `kk:<entry>#<reading>`; a
     /// reading of a parameter with a point is `kk:<entry>/<point>#<reading>`, spelled by the
@@ -1028,6 +1122,7 @@ mod tests {
             entry: "kk:t900-two-points",
             point: Some("neg-special"),
             readings: &["neg-flips", "rest"],
+            kind: RowKind::Choice,
             choice: Choice::Undecided,
         };
         assert_eq!(

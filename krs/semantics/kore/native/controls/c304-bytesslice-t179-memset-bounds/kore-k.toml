@@ -1,0 +1,31 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c304-bytesslice-t179-memset-bounds.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), a plain sort E
+#   with BE declared with the symbol attribute of K's BE; i2b, len and mset declared with the hooks
+#   BYTES.int2bytes, length and memset at the sorts K's text states them at, mset function{}() and no
+#   total{}(); the one-value axioms of go, every c-term and BE; go and c apart; and the one rewrite axiom
+#   go => c(len(mset(i2b(4, 0, BE), 3, 2, 0))). The run starts at go.
+#   The value. i2b(4, 0, BE) is four zero bytes (kk:t180-int2bytes-length (2)). memset of 2 bytes from
+#   index 3 runs past the end of the four: index + count = 5 is no valid index (kk:t177-bytes-valid-index),
+#   and the description names no value for a run that leaves dest; "throw an exception" states neither a
+#   value nor its absence (kk:t405-hook-attribute (B)). That is kk:t179-memset-bounds's point. The
+#   registry decides it, parameter memset-bounds, default no-value (kcore/open-points.toml), which kore.k
+#   computes in every run (rule t179-memset-bounds). So mset(..) has no value, nor has len of it or c of
+#   that (kk:t10-fn-innermost; kk:t07-undefined-initial-term reason (2)).
+#   The step at go. Its right side has no value: kk:t03-applied-rule-blocks's point, whose decided
+#   default applied-blocks kore.k computes. So the rule gives go no successor, go is no final
+#   configuration, and the end is {}, as at c201-strslice-t174-chr-no-value.
+#   What this control tells. Under t179's rest the run is not run to one end (t179-rest-taken answers
+#   KK-WAVE0-S2-MEMSET-BOUNDS), not {}.
+
+[inputs]
+DEF = { "$file" = "c304-bytesslice-t179-memset-bounds.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C304-BYTESSLICE-T179-MEMSET-BOUNDS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]

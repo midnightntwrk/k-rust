@@ -337,8 +337,9 @@ impl CorpusCoverage {
                  comparable program. A \
                  program without a record has not run under this specification (run `{}`), or its result is never \
                  cached (a timeout, an error, or an unknown the host caused; its row in `coverage` \
-                 says `not_cached`): bound baselines by work with [budget] baseline_max_work, so \
-                 that a run that does not finish is a cached unknown, and fix an error",
+                 says `not_cached`): bound baselines by work with [budget] baseline_max_work (states) \
+                 or baseline_max_polls (polls, the work inside a step included), so that a run \
+                 that does not finish is a cached unknown, and fix an error",
                 spelling.command(Verb::Coverage)
             ))
         };

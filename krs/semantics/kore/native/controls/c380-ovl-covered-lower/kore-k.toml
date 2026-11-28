@@ -1,0 +1,36 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c380-ovl-covered-lower.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: kk:t197-overload-ctor's family at sorts SortE{} and SortV{} below it (inj{SortV{}, SortE{}},
+#   the subsort axiom): sumEE at (SortE, SortE), kompile's spelling of the general production (anywhere,
+#   functional, injective, no constructor{}()), and sumEI at (SortE, SortV), its more specific overload
+#   (constructor, functional, injective); the constants a and c of SortE and v of SortV, each one
+#   element; a and c apart, sumEE and c apart; t197's two written sentences, the no-confusion of sumEE
+#   and sumEI at all arguments (its kore.txt:78) and the overload axiom sumEE(K0, inj(K1)) = sumEI(K0, K1)
+#   with symbol-overload{}(sumEE(), sumEI()) (its kore.txt:90). One rewrite axiom r = sumEE(X, Y) => c.
+#   The start is sumEI(a, v).
+#   The point. KCore's registry decides kk:t407-overload-uncovered (parameter
+#   overload-uncovered-arguments, policy meet-closed-family, picks overload-equal and
+#   overload-equal-covered-only; KDROWS3, k-rust-a8's ruling (A): the no-hypothesis run is the decision).
+#   Both picks hold the restriction at covered arguments (t407's readings, first clause; its default's
+#   reason: distinct and as-written have no model wherever an overload equation applies), and this
+#   two-member family is meet-closed (the meet of (SortE, SortV) and (SortE, SortE) is sumEI's own), so
+#   the pick is overload-equal; the start is at covered arguments, where the picks agree. By the
+#   restriction (user_manual.md:387-389) sumEI(a, v) is the element sumEE(a, inj(v)), and the written
+#   kore.txt:78 sentence is false there, so it is no fact of the theory the default reads.
+#   The end. r's left side sumEE(X, Y) matches that element at X = a, Y = inj(v): r applies, and the
+#   successor is c, one element. c is apart from sumEE (written), so r does not apply to it, and the
+#   end is the finals {c}. Under kk:t197-overload-ctor#distinct (the restriction dropped) sumEI(a, v)
+#   is apart from every sumEE term and the end is {sumEI(a, v)}, kore.k's answer before OVLSLICE; under
+#   as-written the theory has no model at that pair.
+
+[inputs]
+DEF = { "$file" = "c380-ovl-covered-lower.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C380-OVL-COVERED-LOWER"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

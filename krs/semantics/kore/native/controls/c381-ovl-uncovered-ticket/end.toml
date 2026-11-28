@@ -1,0 +1,27 @@
+# The end the native kore.k must give the control c381-ovl-uncovered-ticket (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C381-OVL-UNCOVERED-TICKET"
+argument = '''
+The text: c380-ovl-covered-lower's family and sentences (kk:t197-overload-ctor's sumEE and sumEI,
+its kore.txt:78 and :90 forms), without the sentence that sumEE and c are apart, and the one rewrite
+axiom r = sumEI(E, I) => c. The start is sumEE(a, a).
+The point. The start is a term of the general production at an argument the overload does not
+cover as written: its second argument a is no inj{SortV{}, SortE{}}(..) application. KCore's
+registry decides kk:t407-overload-uncovered (policy meet-closed-family); the family is meet-closed
+(c380's argument), so the pick is overload-equal, under which sumEE(a, a) shares no element with
+any sumEI(e, i) where a is no injected element of SortV (t407 reading overload-equal; a against
+inj{SortV, SortE} is kk:t401-inj-ctor-distinct's question). Under overload-equal-covered-only, the
+pick for a family that is not meet-closed, nothing is stated there.
+What kore.k computes. Increment 1 of OVLSLICE reads the restriction at covered arguments only:
+r's left side sumEI(E, I) against a sumEE term whose covered position is not written as the
+injection is undecided, and no fact states two members apart (rule
+[t407-family-apart-uncovered]), so the answer is the ticket unsupported("KK-OVL-UNCOVERED")
+(native/TICKETS.toml), never apart. Increment 2 reads overload-equal's distinctness at uncovered
+arguments of a meet-closed family, with t401's projection, and this control's end becomes the
+finals {sumEE(a, a)} (r does not apply).
+'''
+
+[[end]]
+unsupported = "KK-OVL-UNCOVERED"

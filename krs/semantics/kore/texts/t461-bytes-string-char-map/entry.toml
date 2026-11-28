@@ -107,9 +107,17 @@ name = "latin1"
 statement = 'The copy sentence states the content: Bytes2String sends the bytes b1, ..., bn to the string of the code points b1, ..., bn, and String2Bytes sends a string whose code points c1, ..., cn are each at most 255 to the bytes c1, ..., cn. At a string that holds a code point above 255, String2Bytes is one Bytes that no sentence names.'
 answer = 'Bytes2String of the bytes 0xc3, 0xa9 is the two-character string "\xc3\xa9"; Bytes2String of the one byte 0xff is "\xff"; String2Bytes("\xe9") is the one byte 0xe9; String2Bytes("Ā") is one Bytes, not named'
 consequence = "Bytes2String is injective, lengthString(Bytes2String(B)) = lengthBytes(B), and String2Bytes(Bytes2String(B)) = B at every B."
+value = "some"
 
 [[reading]]
 name = "rest"
 statement = "The copy sentence speaks of storage only, and no sentence names the map: in each interpretation Bytes2String and String2Bytes are some total maps, and the text holds of them only what holds under every choice. latin1 is one interpretation's, and so is a map through an encoding such as UTF-8."
 answer = 'Bytes2String of the bytes 0xc3, 0xa9 is the one String each interpretation gives: "\xc3\xa9", "\xe9", or another; String2Bytes("\xe9") is the one Bytes each interpretation gives: the byte 0xe9, the bytes 0xc3, 0xa9, or another; String2Bytes("Ā") is one Bytes, not named'
 consequence = "A consumer may rely on each application having exactly one value; which String or Bytes it is, even at bytes and code points below 128, is one interpretation's, not the text's."
+value = "some"
+
+[default]
+parameter = "bytes-string-char-map"
+reading = "latin1"
+decided_by = "KCore"
+reason = "Both backends take latin1 at every point it names [source]. Haskell: Bytes2String is decode8Bit, each byte the code point of its value, and String2Bytes is encode8Bit, each code point at most 255 the byte of its value (kore/src/Kore/Builtin/InternalBytes.hs:230-252; kore/src/Kore/Builtin/Encoding.hs:46-56, 82-86). LLVM: both are a copy of the stored bytes (llvm-backend runtime/strings/bytes.cpp:151-164), and a code point 127 to 255 is stored as one byte of its value: kompile writes it \\xHH (k-frontend StringUtil.java:219-229) and the KORE scanner stores \\xHH as that byte (llvm-backend lib/parser/KOREScanner.l:84). So Bytes2String of 0xc3, 0xa9 is the two-character \"\\xc3\\xa9\" and String2Bytes(\"\\xe9\") the byte 0xe9 in both. At a code point above 255, latin1 names no Bytes; there Haskell fails (Encoding.hs:55) and LLVM gives the stored UTF-8 bytes (KOREScanner.l:85), neither a reading. A default names a hypothesis; it discharges nothing."

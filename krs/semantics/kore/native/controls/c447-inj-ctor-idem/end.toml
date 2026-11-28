@@ -1,0 +1,23 @@
+# The end the native kore.k must give the control c447-inj-ctor-idem (README.md, "Controls"): the
+# module whose theory is read, the end, and the argument for it from the entries' rulings. Written
+# by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it.
+module = "C447-INJ-CTOR-IDEM"
+argument = '''
+The text: sorts S and T, the injection inj with sortInjection{}(), a constant a of S and a
+constant d of T, each stated to denote one element, c : T, T -> T carrying idem{}(), the subsort
+sentence of S < T with the attribute subsort{S, T}(), and one rewrite axiom r at T,
+inj{S,T}(a) => d. The start is c(d, d).
+The scope. c's attributes hold idem{}(), so the scope test of kk:t401-inj-ctor-distinct
+[ruling.kore] (4) does not select c: idem equates a term of c with its argument, which may be an
+injected element of S ([ruling] (3); reason (5)), and the convention adds no sentence that c's
+terms and inj{S,T}(a) share no element. No other sentence states that fact.
+The end. c has the one-value fact at every argument by kk:t400-ctor-functional's decided default
+one-value (its reader's test selects c, and reads no idem), so c(d, d) is one element. Whether r
+applies at c(d, d) rests on whether that element is inj{S,T}(a)'s, a fact the text does not state
+(kk:t423-unstated-fact-conditional-end's kind), and the answer is the missing fact's,
+unsupported("KK-WAVE0-L3-UNSTATED"), the interim answer, not a ruled end. A reader that took
+t400's test for t401's would take c's terms and inj{S,T}(a) apart and end at {c(d, d)}.
+'''
+
+[[end]]
+unsupported = "KK-WAVE0-L3-UNSTATED"

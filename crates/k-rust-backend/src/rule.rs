@@ -477,6 +477,15 @@ pub struct ComputedRuleAttributes {
     /// left-hand side matches a subject does not depend on any literal's element, so a proof
     /// route decides a failed match before it stops the attempt. Set with `open_literals`.
     pub open_literal_in_lhs: bool,
+    /// The variables an instance of the rule uses more than once outside its left side
+    /// (`crate::hookless::repeated_variables`): a step binding one to a term holding a hookless
+    /// literal reads kk:t440-hookless-token-dv there. Set when the definition is loaded.
+    pub hookless_repeated: Arc<BTreeSet<Variable>>,
+    /// The hookless literals the rule's right-hand side or `ensures` writes that its left side
+    /// does not hold (`crate::hookless::written_literals`): a step of it reads
+    /// kk:t440-hookless-token-dv there unless a term its match binds holds each of them
+    /// (`crate::hookless::written_unheld`). Set when the definition is loaded.
+    pub written_hookless_literals: Arc<Vec<Term>>,
     /// For a function or simplification equation, what the arguments of its left-hand side
     /// state about the roots of a matching subject's arguments
     /// (`matching::LeftSideKey`): the term scan does not attempt the equation on a subject the
@@ -745,7 +754,18 @@ pub enum CellIndex {
     /// its equations may still rewrite, is `Anything` (`subject_index`). A function that is
     /// evaluated rather than matched is `Anything` on both sides.
     Anywhere(Name),
+    /// A domain value of a hooked sort, by its canonical text: the hook makes two distinct texts
+    /// distinct elements, so the matcher refutes a value against another of a different text.
     Value(KoreString),
+    /// A hookless literal (`Term::holds_hookless_literal`), keyed without its text. That two
+    /// such literals of different texts share no element is a reading of
+    /// kk:t440-hookless-token-dv (`crate::hookless`, sentence (a)), which the matcher takes only
+    /// where its run does, so the key covers every value key, and a value key covers it: the
+    /// index, which selects the same candidates in every reading mode and over every priority
+    /// group at once, never drops a rule at a pair of domain values that only a reading makes
+    /// apart. The matcher answers the point for the candidates it attempts. Against any other
+    /// rigid head it is a value, refuted as one.
+    HooklessValue,
     Map,
     List,
     Set,
@@ -758,7 +778,10 @@ impl CellIndex {
             || (self == subject && !matches!(self, Self::None))
             || matches!(
                 (self, subject),
-                (Self::Overloaded, Self::Anywhere(_)) | (Self::Anywhere(_), Self::Overloaded)
+                (Self::Overloaded, Self::Anywhere(_))
+                    | (Self::Anywhere(_), Self::Overloaded)
+                    | (Self::HooklessValue, Self::Value(_))
+                    | (Self::Value(_), Self::HooklessValue)
             )
     }
 
@@ -766,7 +789,9 @@ impl CellIndex {
     /// same term, so the conjunction is refuted where either conjunct is, and the key must still
     /// cover every term that both conjuncts' keys cover. A function conjunct is `Anything` and
     /// leaves the other key; two distinct `Overloaded`/`Anywhere` keys both cover `Overloaded`;
-    /// any other two distinct keys share only `Anything`, which `None` covers.
+    /// two distinct value keys (a hookless literal's among them) both cover `HooklessValue`, and
+    /// `HooklessValue` covers what either covers; any other two distinct keys share only
+    /// `Anything`, which `None` covers.
     pub fn meet(self, other: Self) -> Self {
         match (self, other) {
             (Self::None, _) | (_, Self::None) => Self::None,
@@ -774,6 +799,9 @@ impl CellIndex {
             (left, right) if left == right => left,
             (Self::Overloaded | Self::Anywhere(_), Self::Overloaded | Self::Anywhere(_)) => {
                 Self::Overloaded
+            }
+            (Self::Value(_) | Self::HooklessValue, Self::Value(_) | Self::HooklessValue) => {
+                Self::HooklessValue
             }
             _ => Self::None,
         }
@@ -785,7 +813,8 @@ pub struct RuleIndex(Vec<CellIndex>);
 
 impl RuleIndex {
     /// These keys with every key that reads a domain value's text made `Anything`: a value key,
-    /// and a `None` that a conjunction of a value with another rigid head gives. The keys of a
+    /// a `HooklessValue` that a conjunction of two value keys gives, and a `None` that a
+    /// conjunction of a value with another rigid head gives. The keys of a
     /// rule holding a literal whose element the definition leaves open (`crate::literal`), whose
     /// value keys hold k-rust's element: in another model the rule may match a subject they
     /// reject, so it is attempted there, and the attempt is marked.
@@ -794,7 +823,9 @@ impl RuleIndex {
             self.0
                 .into_iter()
                 .map(|key| match key {
-                    CellIndex::Value(_) | CellIndex::None => CellIndex::Anything,
+                    CellIndex::Value(_) | CellIndex::HooklessValue | CellIndex::None => {
+                        CellIndex::Anything
+                    }
                     key => key,
                 })
                 .collect(),
@@ -957,10 +988,20 @@ pub enum RulePatternError {
     },
     /// A term of another sort than `SortBool{}` (`sort`, in its KORE form) where a predicate is
     /// read: a term read as a predicate states that it is `true`, which has a meaning only for a
-    /// Boolean term. When the term is in a definition's axiom, carries its sentence, and the
-    /// axiom's name and position ([`RuleAttributes::written_name`]) if it has either.
+    /// term of a sort named `SortBool`, the Boolean where the sort is hooked `BOOL.Bool` and an
+    /// equality with its hookless value `true` where it is not. When the term is in a
+    /// definition's axiom, carries its sentence, and the axiom's name and position
+    /// ([`RuleAttributes::written_name`]) if it has either.
     NonBoolTermAsPredicate {
         sort: Box<kore::Sort>,
+        axiom: Option<String>,
+        sentence: Option<Box<SentenceKey>>,
+    },
+    /// A term of a `SortBool{}` declared with no hook `BOOL.Bool` and no domain values where a
+    /// predicate is read. Read as written, the term is compared with the sort's value `true`;
+    /// the cause of the refusal is that the sort has no domain values, so there is no `true` to
+    /// compare it with. Located as [`Self::NonBoolTermAsPredicate`] is.
+    UnhookedBoolTermWithoutTrue {
         axiom: Option<String>,
         sentence: Option<Box<SentenceKey>>,
     },
@@ -1060,6 +1101,23 @@ impl std::fmt::Display for RulePatternError {
                     formatter,
                     "a term of sort {sort} is read as a predicate, which states that the term is \
                      true and has a meaning only for a term of sort SortBool{{}}"
+                )?;
+                match sentence {
+                    Some(sentence) => write!(
+                        formatter,
+                        ", in the axiom {}",
+                        located_axiom(axiom.as_deref(), sentence)
+                    ),
+                    None => Ok(()),
+                }
+            }
+            Self::UnhookedBoolTermWithoutTrue { axiom, sentence } => {
+                write!(
+                    formatter,
+                    "a term of sort SortBool{{}} is read as a predicate, which compares the term \
+                     with the value true; SortBool{{}} has no domain values (no hook BOOL.Bool \
+                     and no hasDomainValues attribute), so there is no value true to compare \
+                     the term with"
                 )?;
                 match sentence {
                     Some(sentence) => write!(
@@ -2662,6 +2720,10 @@ pub fn internalize_axiom(
                 rule.computed_attributes.open_literals = Arc::clone(&open_literals);
                 rule.computed_attributes.open_literal_in_lhs = !open_literals.is_empty()
                     && crate::literal::may_hold_open_literal(definition, &rule.lhs);
+                rule.computed_attributes.hookless_repeated =
+                    Arc::new(crate::hookless::repeated_variables(rule));
+                rule.computed_attributes.written_hookless_literals =
+                    Arc::new(crate::hookless::written_literals(rule));
             }
             InternalizedRule::Predicate(rule) => rule.open_literals = Arc::clone(&open_literals),
         }
@@ -2756,6 +2818,13 @@ pub(crate) fn located_axiom_error(
             axiom: name(),
             sentence: Some(sentence()),
         }),
+        DefinitionError::RulePattern(RulePatternError::UnhookedBoolTermWithoutTrue {
+            sentence: None,
+            ..
+        }) => DefinitionError::RulePattern(RulePatternError::UnhookedBoolTermWithoutTrue {
+            axiom: name(),
+            sentence: Some(sentence()),
+        }),
         DefinitionError::RulePattern(RulePatternError::TermConnectiveInConjunction {
             connective,
             sentence: None,
@@ -2789,8 +2858,17 @@ pub fn insert_theory(theory: &mut Theory, rule: RewriteRule) {
 
 pub fn insert_rewrite_theory(theory: &mut RewriteTheory, rule: RewriteRule, index: RuleIndex) {
     let priority = rule.attributes.priority;
+    // A left side whose root is a production of a ruled overload family may share a value with
+    // a subject of any root (`overload-equal`'s distinctness at uncovered arguments,
+    // kk:t407-overload-uncovered, is what would separate them), so the rule is offered to every
+    // subject, as a variable-rooted one is, and the matcher reads the family's reading there.
+    let bucket = if crate::open_point::ruled_overload_family(&[&rule.lhs]).is_some() {
+        TermIndex::Variable
+    } else {
+        term_index(&rule.lhs)
+    };
     theory
-        .entry(term_index(&rule.lhs))
+        .entry(bucket)
         .or_default()
         .entry(priority)
         .or_default()
@@ -2860,6 +2938,13 @@ fn cell_keys(definition: &BackendDefinition, cell: Option<&Term>, side: KeySide)
 pub fn subject_index(definition: &BackendDefinition, term: &Term) -> SubjectKey {
     let index = term_index(term);
     let top = match classify_value(term, &mut CertifiedOrScanned(definition)) {
+        // A fixed root of a production of a ruled overload family is apart from the roots of
+        // other buckets only by `overload-equal`'s distinctness at uncovered arguments
+        // (kk:t407-overload-uncovered), so it sees every bucket and the matcher reads the
+        // family's reading.
+        Head::Fixed(_) if crate::open_point::ruled_overload_family(&[term]).is_some() => {
+            TopKey::Open(index)
+        }
         Head::Fixed(_) | Head::Residual => TopKey::Fixed(index),
         Head::Open(_) => TopKey::Open(index),
     };
@@ -3213,6 +3298,12 @@ fn cell_index(definition: &BackendDefinition, term: &Term, side: KeySide) -> Cel
                 // against a rigid head outside every overload relation: overload resolution
                 // needs both heads in one (`Matcher::resolve_overloads`), and the matcher then
                 // fails the two distinct roots.
+                // A production of a family kk:t407-overload-uncovered rules is refuted against
+                // another rigid head only by `overload-equal`'s distinctness at uncovered
+                // arguments, which the matcher reads; the key drops nothing for it.
+                Head::Fixed(_) if crate::open_point::ruled_overload_family(&[term]).is_some() => {
+                    CellIndex::Anything
+                }
                 Head::Fixed(_) if overloaded => CellIndex::Overloaded,
                 Head::Fixed(fixed) => match fixed.root() {
                     FixedRoot::FreeConstructor => CellIndex::Constructor(symbol.name.clone()),
@@ -3231,6 +3322,9 @@ fn cell_index(definition: &BackendDefinition, term: &Term, side: KeySide) -> Cel
                 Head::Open(_) | Head::Residual => CellIndex::Anything,
             }
         }
+        // A hookless literal's text keys nothing: two different texts are apart only under a
+        // reading the index does not take (`CellIndex::HooklessValue`).
+        TermKind::DomainValue { .. } if term.holds_hookless_literal() => CellIndex::HooklessValue,
         TermKind::DomainValue { value, .. } => CellIndex::Value(value.clone()),
         TermKind::Map { .. } => CellIndex::Map,
         TermKind::List { .. } => CellIndex::List,
@@ -3743,7 +3837,10 @@ fn contains_strict_bottom(pattern: &kore::Pattern) -> bool {
 pub(crate) enum PredicateReading {
     /// As written, a term in a predicate position being the predicate that it is `true`
     /// ([`Predicate::Term`]), which has a meaning only for a term of sort Bool, so a term of
-    /// another sort is refused ([`RulePatternError::NonBoolTermAsPredicate`]).
+    /// another sort is refused ([`RulePatternError::NonBoolTermAsPredicate`]). At a `SortBool`
+    /// without the hook `BOOL.Bool` the term is read as its equality with the sort's hookless
+    /// value `true` ([`Predicate::Equals`]), refused where the sort has no such value
+    /// ([`RulePatternError::UnhookedBoolTermWithoutTrue`]).
     Written,
     /// A frontend's condition slot ([`ConditionSlot`], an equation's `requires`): as
     /// [`Self::Written`], and an `\equals{Bool, R}(P, true)` with `P` not a term (as k-rust's
@@ -3960,8 +4057,18 @@ pub(crate) fn internalize_predicate_reading(
             definition.internalize_variable(variable, sort_parameters)?,
             Arc::new(predicate(body)?),
         )),
-        // A term read as a predicate states that it is `true`, which says something only of a
-        // Boolean term.
+        // A term read as a predicate states that it is `true`. At a sort the definition hooks
+        // `BOOL.Bool` that `true` is the Boolean (kk:t405-hook-attribute D), and the predicate is
+        // `Predicate::Term`. At a `SortBool` declared without the hook, `true` is the sort's
+        // domain value of that text, a value with no hook, and the predicate is read as written:
+        // the equality of the term and that value, an equality of hookless values, which holds
+        // by identity and is otherwise left to the equality's own reading. A `SortBool` that
+        // declares no domain values has no such value, so the term states nothing there, and a
+        // term of any other sort says nothing as a predicate. The readings that take a term of
+        // any sort as a conjunct (`Conjunct`, `Unchecked`) keep it as `Predicate::Term` at every
+        // sort, an unhooked `SortBool` included, whose truth only a Boolean decides
+        // (`rewrite::predicates::bool_term_truth`): no text of an unhooked `SortBool` is read
+        // there as the Boolean `false` or `true`.
         pattern if is_term_pattern(pattern) => {
             let term = term(pattern)?;
             let sort = term.sort();
@@ -3969,7 +4076,10 @@ pub(crate) fn internalize_predicate_reading(
                 reading,
                 PredicateReading::Conjunct | PredicateReading::Unchecked
             );
-            if !any_sort && !sort.is_builtin(k_rust_kore::names::BuiltinSort::Bool) {
+            if any_sort || definition.reads_as(&sort, crate::term::DomainKind::Bool) {
+                return Ok(Predicate::Term(term));
+            }
+            if !sort.is_builtin(k_rust_kore::names::BuiltinSort::Bool) {
                 return Err(DefinitionError::RulePattern(
                     RulePatternError::NonBoolTermAsPredicate {
                         sort: Box::new(crate::externalize::sort(&sort)),
@@ -3978,7 +4088,24 @@ pub(crate) fn internalize_predicate_reading(
                     },
                 ));
             }
-            Ok(Predicate::Term(term))
+            let truth = kore::Pattern::DomainValue {
+                sort: crate::externalize::sort(&sort),
+                value: "true".into(),
+            };
+            match definition.internalize_term_with_validation(
+                &truth,
+                sort_parameters,
+                injection_role,
+            ) {
+                Ok(truth) => Ok(Predicate::Equals(term, truth)),
+                Err(DefinitionError::SortWithoutDomainValues { .. }) => Err(
+                    DefinitionError::RulePattern(RulePatternError::UnhookedBoolTermWithoutTrue {
+                        axiom: None,
+                        sentence: None,
+                    }),
+                ),
+                Err(error) => Err(error),
+            }
         }
         kore::Pattern::Next { .. } => Err(DefinitionError::RulePattern(
             RulePatternError::UnsupportedPredicate("next"),
@@ -4135,10 +4262,15 @@ pub(crate) fn term_connective(component: &kore::Pattern) -> Option<&'static str>
 }
 
 /// Whether `\equals(left, right)` is a frontend's encoding of the condition "`P` holds": one
-/// operand the Boolean `true` and the other not a term, `true` on the right as k-rust's compiler
-/// and the pinned frontend write it, or on the left as pyk's `mlEqualsTrue` writes it.
+/// operand `\dv{SortBool{}}("true")` and the other not a term, `true` on the right as k-rust's
+/// compiler and the pinned frontend write it, or on the left as pyk's `mlEqualsTrue` writes it.
+///
+/// The encoding is read as the `\iff` of `P` and `true` read as a predicate, which needs no hook:
+/// at a `SortBool` hooked `BOOL.Bool` that is `true = true` of the Boolean, and at a `SortBool`
+/// without the hook it is the equality of the hookless value `true` with itself
+/// (`internalize_predicate_reading`), which holds by identity; either way the `\iff` is `P`.
 fn is_condition_encoding(left: &kore::Pattern, right: &kore::Pattern) -> bool {
-    fn is_true(pattern: &kore::Pattern) -> bool {
+    let is_true = |pattern: &kore::Pattern| {
         matches!(
             pattern,
             kore::Pattern::DomainValue {
@@ -4146,7 +4278,7 @@ fn is_condition_encoding(left: &kore::Pattern, right: &kore::Pattern) -> bool {
                 value,
             } if name == "SortBool" && arguments.is_empty() && value.as_utf8().ok() == Some("true")
         )
-    }
+    };
     (is_true(right) && !is_term_pattern(left)) || (is_true(left) && !is_term_pattern(right))
 }
 
@@ -5030,6 +5162,9 @@ where
             association_open: computed.association_open,
             open_literals: Arc::clone(&computed.open_literals),
             open_literal_in_lhs: computed.open_literal_in_lhs,
+            hookless_repeated: Arc::new(rename_set(computed.hookless_repeated.as_ref())),
+            // Domain values hold no variables.
+            written_hookless_literals: Arc::clone(&computed.written_hookless_literals),
             // The key reads the left-hand side's symbols and sorts, none of its variables.
             left_side_key: computed.left_side_key.clone(),
             lhs_alias_variables: LhsAliasCell::default(),
@@ -5250,20 +5385,7 @@ fn unread_variables(
     existentials: &BTreeSet<Variable>,
     concreteness: &Concreteness,
 ) -> BTreeSet<Variable> {
-    fn visit(term: &Term, occurrences: &mut BTreeMap<Variable, usize>) {
-        if let TermKind::Variable(variable) = term.kind() {
-            *occurrences.entry(variable.clone()).or_default() += 1;
-        }
-        for child in crate::term::immediate_children(term.kind()) {
-            visit(child, occurrences);
-        }
-    }
-    if matches!(concreteness, Concreteness::All(_)) {
-        return BTreeSet::new();
-    }
-    let mut occurrences = BTreeMap::new();
-    visit(lhs, &mut occurrences);
-    if occurrences.is_empty() {
+    if matches!(concreteness, Concreteness::All(_)) || lhs.attributes().variables.is_empty() {
         return BTreeSet::new();
     }
     let mut read = existentials.clone();
@@ -5293,6 +5415,27 @@ fn unread_variables(
             constrained.contains_key(&(Name::from(unmarked), variable.sort))
         }
     };
+    variables_once_and_unread(lhs, &read, constrained)
+}
+
+/// The variables that occur once in `lhs`, are not in `read` (the variables of every other part
+/// of the sentence, free or bound) and are not `constrained`: those whose binding no part of the
+/// sentence reads ([`unread_variables`] for a rule; a claim's, `proof::claim_unread_variables`).
+pub(crate) fn variables_once_and_unread(
+    lhs: &Term,
+    read: &BTreeSet<Variable>,
+    constrained: impl Fn(&Variable) -> bool,
+) -> BTreeSet<Variable> {
+    fn visit(term: &Term, occurrences: &mut BTreeMap<Variable, usize>) {
+        if let TermKind::Variable(variable) = term.kind() {
+            *occurrences.entry(variable.clone()).or_default() += 1;
+        }
+        for child in crate::term::immediate_children(term.kind()) {
+            visit(child, occurrences);
+        }
+    }
+    let mut occurrences = BTreeMap::new();
+    visit(lhs, &mut occurrences);
     occurrences
         .into_iter()
         .filter(|(variable, count)| {
@@ -7522,13 +7665,17 @@ mod tests {
                 .instance_normal(&selection_term(&definition, normal))
                 .is_some()
         );
+        // `app`'s family of constructor productions is one kk:t407-overload-uncovered rules: its
+        // instance-normal head is refuted against `plus` only by `overload-equal`'s
+        // distinctness at uncovered arguments, which the matcher reads (and records), so the
+        // key drops nothing there either.
         assert_eq!(
             subject_index(&definition, &in_k(normal)).cells(),
-            &[CellIndex::Overloaded, CellIndex::Anything]
+            &[CellIndex::Anything, CellIndex::Anything]
         );
         assert_eq!(
             candidate_labels(&definition, &subject_index(&definition, &in_k(normal))),
-            ["app", "any-top"]
+            ["app", "plus", "any-top"]
         );
     }
 

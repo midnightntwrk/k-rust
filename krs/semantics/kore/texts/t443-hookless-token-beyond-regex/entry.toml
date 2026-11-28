@@ -70,15 +70,24 @@ name = "element"
 statement = "#token(t, S) at a sort S declared [token] with no hook, at a text t no production of S parses, denotes one element of S: the token of S whose text is t, a token as any other. By kk:t19-token-sort-pred (4) it is different from every token of S of another text, and, injected, by kk:t19-token-sort-pred (5) from every token of a sort such that no sort is below or equal to both."
 answer = "#token(\"x\", \"Key\") is one element of Key, different from every other token of Key and, at KItem, from the token x of Id."
 consequence = "A term that holds it has the value its other parts give it: x ==K #token(\"x\", \"Key\") is false for the token x of Id."
+value = "some"
 
 [[reading]]
 name = "no-value"
 statement = "#token(t, S) at such a sort and text denotes nothing: the sort's tokens are those its productions parse, and a #token term of another text names none of them."
 answer = "#token(\"x\", \"Key\") denotes nothing, and so does every application to it (kk:t10-fn-innermost (2))."
 consequence = "A rule whose right side holds it gives no successor where it is reached; x ==K #token(\"x\", \"Key\") has no value."
+value = "none"
 
 [[reading]]
 name = "rest"
 statement = "The text does not choose: per interpretation #token(t, S) at such a sort and text denotes the token of S whose text is t, as under element, or nothing."
 answer = "Per interpretation, #token(\"x\", \"Key\") is the token x of Key, different from every other token, or nothing."
 consequence = "Only what holds under both is a consequence of the text: where a term that holds it has a value, it is the value element gives."
+value = "some-or-none"
+
+[default]
+parameter = "hookless-token-beyond-regex"
+reading = "element"
+decided_by = "KCore"
+reason = '''Whether #token(t, S) has a value at a hookless token sort S, at a text t no production of S parses, is not determined by the text (kk:t443-hookless-token-beyond-regex (3)-(6)). Both evaluating backends take element [measured: krs/semantics/kore/cases/c39-tokens-preds/evidence.json, implementations llvm and haskell]. At kk:c39-tokens-preds, where #token("x", "Key") is such a term, each gives two finals, z and r(true, false, true, false, false, false), whose fifth argument is x ==K #token("x", "Key") false. Those are element's finals. no-value's is z alone. The default is element, and no-value is the mutant. It agrees with row hookless-token-literal (kk:t440-hookless-token-dv#distinct-elements), whose one element at every string literal of such a sort this default supports beyond the texts its productions parse. A default names a hypothesis; it discharges nothing.'''

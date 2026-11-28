@@ -1,0 +1,29 @@
+# The end the native kore.k must give the control c303-bytesslice-t178-replaceat-end (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from
+# this file.
+module = "C303-BYTESSLICE-T178-REPLACEAT-END"
+argument = '''
+The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), plain sorts E and
+G with BE and Us declared with the symbol attributes of K's BE and Unsigned; emp, i2b, b2i, len and
+rat declared with the hooks BYTES.empty, int2bytes, bytes2int, length and replaceAt at the sorts K's
+text states them at; the one-value axioms of go, every c-term, BE and Us; go and c apart; and the one
+rewrite axiom go => c(b2i(rat(i2b(4, 0, BE), 2, i2b(2, 258, BE)), BE, Us), len(rat(i2b(2, 0, BE), 2,
+emp))). The run starts at go.
+The values. i2b(4, 0, BE) = [0, 0, 0, 0], i2b(2, 258, BE) = [1, 2], i2b(2, 0, BE) = [0, 0]
+(kk:t180-int2bytes-length (2)); emp is .Bytes.
+- rat([0, 0, 0, 0], 2, [1, 2]): index + N = 2 + 2 = 4, the length, which is no valid index
+  (kk:t177-bytes-valid-index), so the #False sentence's letter excludes the value the description
+  names (domains.md:2143-2149). That is kk:t178-replaceat-end-bound's point. The registry decides it,
+  parameter replaceat-end-bound, default description (kcore/open-points.toml), which kore.k computes
+  in every run (rule t178-replaceat-end-bound): [0, 0, 1, 2], read BE unsigned 258.
+- rat([0, 0], 2, .Bytes): index + N = 2 = the length, t178's point again (kk:t448's scope leaves the
+  index at the length to t178): the description's value, dest itself, of length 2.
+So go steps to c(258, 2), which no rule rewrites (kk:t06-final-configuration).
+What this control tells. Under t178's letter neither replaceAt has a value and the end is {}
+(t178-letter-taken); under rest the run is not run to one end (t178-rest-taken answers
+KK-WAVE0-S2-REPLACEAT-END).
+'''
+
+[[end]]
+finals = ['Lblc{}(\dv{SortN{}}("258"), \dv{SortN{}}("2"))']

@@ -15,13 +15,13 @@
 
   - The claim has neither `one-path` nor `all-path`, and the K text leaves the modality of such a
     claim open (`kk:t230-claim-reading` (d)). The statement takes the reading
-    `kk:t230-claim-reading#claim-all-path` (`Reachability.AllPath`: a run that never ends is not
+    `kk:t230-claim-reading/claim-modality#claim-all-path` (`Reachability.AllPath`: a run that never ends is not
     constrained; a path ending elsewhere without meeting the target falsifies it).
   - The variables of the claim and the rest of the k cell are bound outside `AllPath`: each has one
     value on both sides (the frame `...` of the k cell is one variable of sort K on both sides,
     `kk:t230-claim-reading` (c)). The K text leaves open what the claim states of the cell it does
     not mention, the generated counter (`kk:t230-claim-reading` (e)). The statement takes the
-    reading `kk:t230-claim-reading#counter-unchanged`: the counter is bound outside `AllPath` too,
+    reading `kk:t230-claim-reading/unmentioned-counter#counter-unchanged`: the counter is bound outside `AllPath` too,
     one value on both sides.
   - `requires N >=Int 0` is the fact `N ≥ 0` (`>=Int` is total and is `≥` on the integers).
   - `S +Int ((N +Int 1) *Int N /Int 2)`: `*Int` and `/Int` associate to the left and `/Int`

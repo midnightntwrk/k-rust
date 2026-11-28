@@ -10,6 +10,7 @@ kompile = "not-run"
 
 [ruling]
 status = "unsettled"
+hook = ["LIST.range", "LIST.get", "LIST.update", "LIST.make", "LIST.updateAll", "LIST.fill"]
 reason = '''
 (1) What is stated. A list is an ordered collection (domains.md:919); ListItem(1) ListItem(2) has two elements, 1 at index 0 and 2 at index 1. Each symbol below is declared function and not total (968, 978, 988, 998, 1007, 1017): at most one value at each argument (user_manual.md:540-544), and no sentence asks for one.
   - range(L, a, b) removes a elements from the front and b from the back (1012-1014). With a + b = 3 > 2 there are not three elements to remove: the sentence describes no list.

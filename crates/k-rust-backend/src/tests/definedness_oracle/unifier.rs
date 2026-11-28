@@ -497,6 +497,12 @@ fn covered(
 pub(super) fn run_matcher(cases: u64, seed: u64) -> UnifierTally {
     let definition = signature();
     let backend = backend(&definition).expect("the signature internalizes");
+    // The matcher as a run uses it, in the default reading mode: outside a run a separation of
+    // the signature's overload family at uncovered arguments (`nilN` against `consN`, an
+    // injection against `consE`) withholds, while the oracle's model, the term model modulo the
+    // overload axioms of a family closed under meets, is one of `overload-equal`, the policy's
+    // pick there.
+    let _scope = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
     let mut tally = UnifierTally::default();
     let mut universe = Universe::new(&definition);
     let mut rng = Rng(seed ^ 0x0003);

@@ -64,15 +64,24 @@ name = "description"
 statement = 'The prose holds at the empty needle: countAllOccurrences(S, "") is the number of occurrences of the empty string in S, one at each index from 0 to n (kk:t185-find-empty-needle (5)), and the total declaration (1855; user_manual.md:546-551) gives it exactly one value; the second equation (1898-1899) yields there. Evidence: the sentences 1848-1849 and 1855, read at the empty needle.'
 answer = 'countAllOccurrences("ab", "") = 3'
 consequence = 'countAllOccurrences(S, "") = n + 1 at every string S of length n, and the text has models: the equation that states c = 1 + c is not read at the empty needle.'
+value = "some"
 
 [[reading]]
 name = "1898-holds"
 statement = 'The second equation (1898-1899) holds as written, and the total declarations of countAllOccurrences and replaceAll yield at the empty needle (1855, 1852; user_manual.md:546-551): their functional sentences are not read there, and countAllOccurrences(S, "") has no value, at every S (findString(S, "", 0) = 0, kk:t185-find-empty-needle, kk:t245-rfind-direction (5)). Evidence: the sentence 1898-1899, read at the empty needle.'
 answer = 'countAllOccurrences("ab", "") denotes nothing'
 consequence = 'At countAllOccurrences the contradiction is gone: 1898 states c = 1 + c of an application that denotes nothing, and both sides denote nothing. A rule whose right side holds countAllOccurrences at the empty needle has no successor there. It moves to replaceAll: replaceAll is declared total (1852), and 1917 states replaceAll(S, "", R) = replace(S, "", R, countAllOccurrences(S, "")), an application at an argument that denotes nothing, which denotes nothing, the total declaration of replaceAll yielding at the empty needle too.'
+value = "none"
 
 [[reading]]
 name = "rest"
 statement = 'The total declaration (1855; user_manual.md:546-551) holds at the empty needle, and neither the prose (1848-1849) nor the second equation (1898-1899) is read there: countAllOccurrences("ab", "") is exactly one integer, which no sentence then names, 3 or another in each interpretation.'
 answer = 'countAllOccurrences("ab", "") is the integer each interpretation gives, not named'
 consequence = "A consumer may not compute countAllOccurrences at the empty needle: a value it computes there, 3 or another, is one interpretation's, not the text's."
+value = "some"
+
+[default]
+parameter = "count-empty-needle"
+reading = "rest"
+decided_by = "KCore"
+reason = "Two written sentences of K's text conflict at the empty needle (NORTH-STAR, \"Two sentences of K's text in conflict\"): the prose (1848-1849) with the total declaration (1855) counts the occurrences of the empty string, n + 1 at a string of length n by kk:t185-find-empty-needle (5) (description), and the second equation of countAllOccurrences (domains.md:1898-1899), c = 1 + c, holds only where the application has no value (1898-holds). LLVM's hook counts the empty string at each index below n, giving n: 3, 0 and 1 at (\"abc\", \"\"), (\"\", \"\") and (\"a\", \"\") [measured]. Haskell has no evaluator and runs the equations, looping at depth 0 on all three [measured]: 1898-holds executed. Where the empty string occurs is search-at-length's point, decided rest (the text's occurrence at n against LLVM's none). So the text's value and LLVM's part at every S, and countAllOccurrences(S, \"\") is rest at every S, coupled to that one choice, not a wildcard: its live values are n + 1 and n. Each column's alternative is a mutant: description (n + 1), below-length (n) and 1898-holds (no value). replaceAll at the empty needle is replace at that count (1917), so rest too. A default names a hypothesis; it discharges nothing."

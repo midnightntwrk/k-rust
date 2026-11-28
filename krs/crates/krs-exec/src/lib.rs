@@ -3156,8 +3156,10 @@ impl Semantics {
     /// - where the run read a value the definition leaves open
     ///   ([`RunReport::implementation_chosen_values`], [`open_values`]): another implementation
     ///   of the definition may choose another value, and end elsewhere;
-    /// - where the run took a reading of a parameter of `KCore`'s registry
-    ///   ([`RunReport::readings`], [`open_readings`]): under another reading it may end elsewhere;
+    /// - where the run took a reading of a parameter of `KCore`'s registry that the registry
+    ///   does not decide ([`RunReport::readings`], [`undecided_readings`]): under another
+    ///   reading it may end elsewhere. A reading the registry decides ([`decided_reading`]) is
+    ///   the one every run under the registry takes there, so it gives no other end;
     /// - where a state of the path has several successors: another path goes on from another
     ///   one. The path is followed again from `state` under the same bound and stop rules with
     ///   every rule tried at each step (strategy `all`), ending at the first state with several
@@ -4638,23 +4640,77 @@ pub fn open_readings(readings: &[k_rust::backend::ReadingOutput]) -> Option<Stri
     if readings.is_empty() {
         return None;
     }
-    let labels = readings
-        .iter()
-        .map(|reading| format!("{} = {}", reading.parameter, reading.reading))
-        .collect::<Vec<_>>()
-        .join(", ");
     Some(format!(
-        "took readings of parameters of `KCore`'s registry ({labels}), so under another reading it may or may not end otherwise"
+        "took readings of parameters of `KCore`'s registry ({}), so under another reading it may or may not end otherwise",
+        reading_labels(readings.iter())
     ))
 }
 
+/// Whether `reading` is the registry's decided answer at its parameter: the parameter is a row
+/// of `KCore`'s registry as krust is built with it (k-rust's `open_point::PARAMETERS`, which
+/// mirrors `kcore/open-points.toml`), its choice is decided (a default, or a policy), and the
+/// reading is one that choice gives (`Choice::admits`: the default, or one of the policy's
+/// picks).
+///
+/// The decided registry is part of the semantics a result is a result of: where it fixes the
+/// reading at a step, every run of the definition under it reads the step so, so the result is
+/// the definition's and no other reading of the same semantics could end otherwise. Any other
+/// reading is undecided: a row the registry leaves undecided, a row it does not carry yet (a
+/// pending row), a name it does not know, or a reading other than the one its choice gives (an
+/// explored assignment).
+#[must_use]
+pub fn decided_reading(reading: &ReadingOutput) -> bool {
+    k_rust::k_rust_backend::open_point::Parameter::named(&reading.parameter)
+        .is_some_and(|parameter| parameter.choice.admits(&reading.reading))
+}
+
+/// [`open_readings`] of the readings of `readings` that are not the registry's decided answers
+/// ([`decided_reading`]), labelling only those; `None` when every reading is decided (or it took
+/// none). A result that took only decided readings is the definition's under the registry's
+/// decisions, as one that took none is, so its readings give no reason it may end otherwise;
+/// a report lists them ([`decided_readings`]).
+#[must_use]
+pub fn undecided_readings(readings: &[ReadingOutput]) -> Option<String> {
+    let mut undecided = readings
+        .iter()
+        .filter(|reading| !decided_reading(reading))
+        .peekable();
+    undecided.peek()?;
+    Some(format!(
+        "took readings that `KCore`'s registry does not decide ({}), so under another reading it may or may not end otherwise",
+        reading_labels(undecided)
+    ))
+}
+
+/// The readings of `readings` that are the registry's decided answers ([`decided_reading`]),
+/// each labelled `parameter = reading`, in their order.
+#[must_use]
+pub fn decided_readings(readings: &[ReadingOutput]) -> Vec<String> {
+    readings
+        .iter()
+        .filter(|reading| decided_reading(reading))
+        .map(reading_label)
+        .collect()
+}
+
+/// `reading` labelled `parameter = reading`.
+fn reading_label(reading: &ReadingOutput) -> String {
+    format!("{} = {}", reading.parameter, reading.reading)
+}
+
+/// Each of `readings` labelled ([`reading_label`]), joined by commas.
+fn reading_labels<'a>(readings: impl Iterator<Item = &'a ReadingOutput>) -> String {
+    readings.map(reading_label).collect::<Vec<_>>().join(", ")
+}
+
 /// Why `report`'s end may be one implementation's or one reading's ([`open_values`],
-/// [`open_readings`]): the values it read first, then the readings it took; `None` when neither.
+/// [`undecided_readings`]): the values it read first, then the readings it took that the
+/// registry does not decide; `None` when neither.
 #[must_use]
 pub fn open_choices(report: &RunReport) -> Option<String> {
     match (
         open_values(&report.implementation_chosen_values),
-        open_readings(&report.readings),
+        undecided_readings(&report.readings),
     ) {
         (Some(values), Some(readings)) => Some(format!("{values}, and {readings}")),
         (values, readings) => values.or(readings),

@@ -890,8 +890,12 @@ pub fn text(document: &Value) -> Result<String, String> {
                 .as_str()
                 .map(|reason| format!("; waiver: {}", quoted_line(reason)))
                 .unwrap_or_default();
+            // `--explain`: the mutants whose recorded end matches the answer (`explain`).
+            let explained = super::explain::text(&view["explain"])
+                .map(|line| format!("; {line}"))
+                .unwrap_or_default();
             text.push_str(&format!(
-                "{name} {} ({required}): {verdict}{detail}{testing}{reason}\n",
+                "{name} {} ({required}): {verdict}{detail}{testing}{reason}{explained}\n",
                 view["view"].as_str().unwrap_or("?")
             ));
         }

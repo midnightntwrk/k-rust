@@ -88,30 +88,35 @@ name = "per-production-keyword"
 statement = '''Foo's abc is a token of sort Foo, its production's own, and Exp's abc is the terminal of Exp's production, a keyword with no precedence. The lexer takes the keyword ahead of a token production's token of equal length, as the manual's examples do for token productions of every precedence (user_manual.md:667-679, 695-710); Foo's precedence 1 does not rank the token against the keyword.'''
 answer = '''In the program parser abc is lexed as the keyword. The program exp(abc) parses, to the constant abc of sort Exp; the program foo(abc) does not parse, as sharp(foo) does not in user_manual.md:673-679. Foo's production yields no token. The text is valid.'''
 consequence = "A consumer lexes abc as the keyword and refuses foo(abc) as a parse error at abc; it accepts the text."
+value = "not-a-value"
 
 [[reading]]
 name = "per-production-token"
 statement = '''Foo's abc is a token of sort Foo, its production's own, and the keyword abc has the default precedence zero of user_manual.md:685-686 in an order among literals. Foo's precedence 1 is the higher, so Foo's token is tried first (user_manual.md:684-685). The keyword stands ahead of every regular expression matching it (kk:t432-literal-before-regex), and so Foo's token, tried before it, does as well, as kk:t433-literal-own-prec-before-regex's reading literal-first has it (point (4)).'''
 answer = '''In the program parser abc is lexed as a token of sort Foo. The program foo(abc) parses, abc a token of sort Foo; the program exp(abc) does not parse. Exp's constant abc is never lexed. The text is valid.'''
 consequence = "A consumer lexes abc as Foo and refuses exp(abc) as a parse error at abc; it accepts the text."
+value = "not-a-value"
 
 [[reading]]
 name = "per-production-arbitrary"
 statement = '''Foo's abc is a token of sort Foo, its production's own, and Exp's abc is a keyword with no precedence. Nothing orders the two of equal length, and the lexer chooses between them arbitrarily, as it chooses an arbitrary sort where nothing orders two tokens (user_manual.md:673-677).'''
 answer = '''In the program parser abc is lexed as the keyword or as a token of sort Foo, and the text does not determine which; the program that needs the other does not parse. The text is valid.'''
 consequence = "Exactly one of exp(abc) and foo(abc) parses, and the text does not say which; a consumer accepts the text and must name the choice it makes."
+value = "not-a-value"
 
 [[reading]]
 name = "one-terminal"
 statement = '''abc, written in Exp's production and in Foo's, is one terminal of the grammar, and the lexer gives one token for it; which production it belongs to is the parse's choice, Exp's constant or Foo's token (03_parsing/README.md:375-377). Foo's precedence orders nothing, since the lexer is not choosing between two different tokens.'''
 answer = '''In the program parser abc is lexed as the one terminal abc. The program exp(abc) parses, to the constant abc of sort Exp, and the program foo(abc) parses, abc a token of sort Foo. The text is valid.'''
 consequence = "A consumer accepts the text and both programs; a context that admits both an Exp and a Foo at abc would be an ambiguous parse, which no program of this text has."
+value = "not-a-value"
 
 [[reading]]
 name = "rest"
 statement = '''No sentence chooses among per-production-keyword, per-production-token, per-production-arbitrary and one-terminal (point (3)). The text holds what every reading holds: it is valid under each, and a program has a parse where every reading gives it the same one, and no stated parse where they differ.'''
 answer = '''The text is valid. The program exp(abc) parses under per-production-keyword and one-terminal and not under per-production-token; the program foo(abc) parses under per-production-token and one-terminal and not under per-production-keyword; per-production-arbitrary parses one of the two. The text states a parse of neither program.'''
 consequence = "A consumer accepts the text; it refuses exp(abc) and foo(abc), naming kk:t431-literal-keyword-and-token, as programs whose parse the text does not state."
+value = "not-a-value"
 
 [[observe]]
 file = "kompile.txt"
@@ -120,3 +125,9 @@ contains = "Inconsistent token precedence detected"
 [[note]]
 implementation = "kompile"
 text = '''kompile 7.1.337 refuses the text (kompile.txt) with "Inconsistent token precedence detected", located at Foo's "abc" [token, prec(1)], though only Foo's production writes a prec attribute: the message it gives for one literal at two precedences (kk:t430-literal-two-prec). That is an observation of one release and no evidence for any reading; no reading makes the text invalid, and the difference is recorded in [text].'''
+
+[default]
+parameter = "literal-keyword-and-token-production"
+reading = "rest"
+decided_by = "KCore"
+reason = '''No sentence chooses among per-production-keyword, per-production-token, per-production-arbitrary and one-terminal (kk:t431-literal-keyword-and-token (3)). No evaluating backend lexes a program, and kompile 7.1.337 refuses the text [measured: krs/semantics/kore/texts/t431-literal-keyword-and-token/kompile.txt:6], so no implementation behaves at the point. Common-value finds no outcome all readings allow: exp(abc) parses under per-production-keyword and one-terminal and not under per-production-token, foo(abc) the converse, and per-production-arbitrary parses one of the two. So the default is rest. The text is valid, and exp(abc) and foo(abc) are refused, naming kk:t431-literal-keyword-and-token. rest keeps its live readings coupled to row literal-own-prec-below-regex: per-production-token stands only with kk:t433-literal-own-prec-before-regex#literal-first (kk:t431-literal-keyword-and-token (4)). kompile's refusal departs from every reading, since each makes the text valid. A default names a hypothesis; it discharges nothing.'''

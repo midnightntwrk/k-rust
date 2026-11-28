@@ -74,8 +74,11 @@
 //! the same run gets again, and the counts say where a larger budget could decide more. The cache
 //! is off where the key cannot name the solver: a solver the clock bounds ([`RESULT_CACHE_Z3`]),
 //! whose answers depend on the host's load, and a Z3 build that cannot be named (kink-native
-//! `UNNAMED_Z3_BUILD`). A baseline bounded by `[budget] baseline_max_work`
-//! that the bound stops is `unknown`, a function of the key, which names the bound.
+//! `UNNAMED_Z3_BUILD`). A baseline bounded by `[budget] baseline_max_work` (states) or
+//! `[budget] baseline_max_polls` (polls, the work inside a step included) that the bound stops
+//! is `unknown`, a function of the key, which names the bound: each count is a function of the
+//! request and the definition, so the bound stops the run at the same point on every host, and
+//! such an `unknown` is cached, unlike a timeout.
 
 use crate::{
     admit::{AdmittedSpec, CaseInputs, InputSession},
@@ -292,7 +295,9 @@ pub fn result_key(
 }
 
 /// The bounds of a program run that a stored class depends on, `{max_depth,
-/// max_simplification_iterations, max_breadth}` and `baseline_max_work` when it is set: each
+/// max_simplification_iterations, max_breadth}`, and `baseline_max_work` and
+/// `baseline_max_polls` each when it is set (so a key without them is the key it was before they
+/// existed): each
 /// stops a run deterministically, so a stored `unknown` depends on it. Under the Z3 profile it
 /// also has `smt` (kink-native `solver_value`): `[budget] smt_resource_limit`, the retries and
 /// the Z3 build, on which whether each solver query of a run is decided depends; under the no-Z3
@@ -310,6 +315,9 @@ pub fn budget_value(budget: Budget) -> Value {
     });
     if let Some(max_work) = budget.baseline_max_work {
         value["baseline_max_work"] = json!(max_work);
+    }
+    if let Some(max_polls) = budget.baseline_max_polls {
+        value["baseline_max_polls"] = json!(max_polls);
     }
     if let Some(solver) = kink_native::solver_value(budget.backend_options()) {
         value["smt"] = solver;
@@ -432,10 +440,11 @@ pub fn host_dependence(
     }
 }
 
-/// Whether the campaign's refusal of a baseline is the `unknown` of a run that
-/// `[budget] baseline_max_work` (`bound`) stopped, read from this command's live run with no
-/// diagnostic run: an oracle refusal (`kind`) that names no exclusion, of a run that ended in a
-/// `work-bound` leaf. Any other refusal of such a run goes to the diagnostic run: one that names
+/// Whether the campaign's refusal of a baseline is the `unknown` of a run that a counted
+/// baseline bound (`bound`: `[budget] baseline_max_work` or `baseline_max_polls`) stopped, read
+/// from this command's live run with no diagnostic run: an oracle refusal (`kind`) that names no
+/// exclusion, of a run that ended in that bound's leaf (`work_bound_leaf`: `work-bound` for
+/// `baseline_max_work`, `poll-bound` for `baseline_max_polls`). Any other refusal of such a run goes to the diagnostic run: one that names
 /// an exclusion, to name it (possibly one of the host), and an error side or an invalid baseline,
 /// which is an `error` and never cached.
 pub fn work_bound_refusal(
@@ -720,6 +729,9 @@ pub struct BaselineRunner<'a> {
     budget: ExecutionBudget,
     /// `[budget] baseline_max_work`: the work bound of every baseline result run of the command.
     baseline_max_work: Option<u64>,
+    /// `[budget] baseline_max_polls`: the bound of polls of every baseline result run of the
+    /// command.
+    baseline_max_polls: Option<u64>,
     /// `[budget] smt_resource_limit`: the solver budget of every run of the command.
     smt_resource_limit: std::num::NonZeroU32,
     /// `[stop]`: where every result run of the command ends besides its own end, each program
@@ -785,6 +797,7 @@ impl<'a> BaselineRunner<'a> {
             generations: vec![generation],
             budget: execution_budget(manifest.budget),
             baseline_max_work: manifest.budget.baseline_max_work,
+            baseline_max_polls: manifest.budget.baseline_max_polls,
             smt_resource_limit: manifest.budget.smt_resource_limit,
             stop: manifest.campaign_stop(),
             observe: manifest.campaign_observe(),
@@ -888,7 +901,8 @@ impl<'a> BaselineRunner<'a> {
     /// One campaign call of this command over `tests` (their oracles as given): the
     /// specification's validator and module, the all-normal classifier, the manifest's budget,
     /// no step observation, and every baseline run through the command's session. Every baseline
-    /// result run of the call is bounded by `[budget] baseline_max_work`, whatever `options` say,
+    /// result run of the call is bounded by `[budget] baseline_max_work` and `baseline_max_polls`,
+    /// whatever `options` say,
     /// so every baseline of a command has one bound and the results update and the kill search
     /// share the session's runs; likewise every run's solver queries by `[budget]
     /// smt_resource_limit`, and every result run, baseline and mutant, ends at `[stop]`.
@@ -900,6 +914,7 @@ impl<'a> BaselineRunner<'a> {
     ) -> Result<CampaignRun, CampaignFailure> {
         let mut options = options.clone();
         options.run.baseline_max_work = self.baseline_max_work;
+        options.run.baseline_max_polls = self.baseline_max_polls;
         options.run.smt_resource_limit = self.smt_resource_limit;
         options.run.stop = self.stop;
         options.run.observe = self.observe;
@@ -986,6 +1001,7 @@ impl<'a> BaselineRunner<'a> {
     ) -> Result<CampaignRun, CampaignFailure> {
         let mut options = options.clone();
         options.run.baseline_max_work = self.baseline_max_work;
+        options.run.baseline_max_polls = self.baseline_max_polls;
         // The manifest's units bound every solver query of the kill search too, as `call`'s do:
         // the tier-1 context names them (`budget_value`'s `smt`), so a call under any other units
         // would write an outcome its key does not name (CF-33d review).
@@ -1030,6 +1046,7 @@ impl<'a> BaselineRunner<'a> {
     ) -> Result<kink_campaign::AloneRun, CampaignFailure> {
         let mut options = options.clone();
         options.run.baseline_max_work = self.baseline_max_work;
+        options.run.baseline_max_polls = self.baseline_max_polls;
         options.run.smt_resource_limit = self.smt_resource_limit;
         options.run.stop = self.stop;
         options.run.observe = self.observe;
@@ -1065,6 +1082,7 @@ impl<'a> BaselineRunner<'a> {
     ) -> Result<kink_campaign::ObservedDifference, String> {
         let options = kink_campaign::RunOptions {
             baseline_max_work: self.baseline_max_work,
+            baseline_max_polls: self.baseline_max_polls,
             smt_resource_limit: self.smt_resource_limit,
             stop: self.stop,
             observe: self.observe,
@@ -1118,6 +1136,7 @@ impl<'a> BaselineRunner<'a> {
             share_evidence: true,
             run: kink_campaign::RunOptions {
                 baseline_max_work: self.baseline_max_work,
+                baseline_max_polls: self.baseline_max_polls,
                 smt_resource_limit: self.smt_resource_limit,
                 stop: self.stop,
                 observe: self.observe,
@@ -1276,7 +1295,7 @@ impl<'a> BaselineRunner<'a> {
                     class: ResultClass::Timeout,
                     cause: Some(timeout_cause(
                         self.budget.time.as_millis(),
-                        self.baseline_max_work,
+                        self.baseline_max_work.or(self.baseline_max_polls),
                         &live.run.census,
                         self.observable_rules(),
                     )),
@@ -1294,31 +1313,19 @@ impl<'a> BaselineRunner<'a> {
                     host: Some(HostDependence::Time),
                 }
             }
-            // A baseline that `[budget] baseline_max_work` stopped: the bound stops a run
-            // deterministically, so the class is `unknown`, a function of the key, which names
-            // the bound; the class and the cause come from this command's live run, with no
-            // diagnostic run ([`work_bound_refusal`]).
-            Err(failure)
-                if work_bound_refusal(
-                    failure.kind(),
-                    failure.exclusion(),
-                    self.baseline_max_work,
-                    live.is_some_and(|live| {
-                        live.run.census.leaves.contains_key(&HaltClass::WorkBound)
-                    }),
-                ) =>
-            {
-                let (bound, live) = (
-                    self.baseline_max_work.expect("checked"),
+            // A baseline that `[budget] baseline_max_work` or `baseline_max_polls` stopped: each
+            // bound stops a run deterministically (its count is a function of the request and
+            // the definition, the same on every host), so the class is `unknown`, a function of
+            // the key, which names the bound, and never a host event; the class and the cause
+            // come from this command's live run, with no diagnostic run ([`work_bound_refusal`]).
+            Err(failure) if self.bound_stop(&failure, live).is_some() => {
+                let (stop, live) = (
+                    self.bound_stop(&failure, live).expect("checked"),
                     live.expect("checked"),
                 );
                 ProgramResult {
                     class: ResultClass::Unknown,
-                    cause: Some(work_bound_cause(
-                        bound,
-                        &live.run.census,
-                        self.observable_rules(),
-                    )),
+                    cause: Some(stop.cause(&live.run.census, self.observable_rules())),
                     baseline: None,
                     final_configuration: None,
                     ends: None,
@@ -1389,6 +1396,29 @@ impl<'a> BaselineRunner<'a> {
         }
     }
 
+    /// The counted baseline bound whose stop is the campaign's refusal of a baseline (`failure`),
+    /// read from this command's live run of it (`live`) with no diagnostic run: the bound
+    /// ([`BaselineBoundStop::of`]) when the refusal is one [`work_bound_refusal`] admits of that
+    /// bound's leaf.
+    fn bound_stop(
+        &self,
+        failure: &CampaignFailure,
+        live: Option<&kink_campaign::BaselineRecording>,
+    ) -> Option<BaselineBoundStop> {
+        let stop = BaselineBoundStop::of(
+            self.baseline_max_work,
+            self.baseline_max_polls,
+            &live?.run.census,
+        )?;
+        work_bound_refusal(
+            failure.kind(),
+            failure.exclusion(),
+            Some(stop.bound()),
+            true,
+        )
+        .then_some(stop)
+    }
+
     /// The campaign refused the baseline run, or gave it no sides, and it did not stop on time:
     /// run the initial state once more through the execution adapter, for the class, the cause,
     /// the final states and the coverage. When the campaign named the exclusion of the baseline
@@ -1399,9 +1429,10 @@ impl<'a> BaselineRunner<'a> {
     /// [`exclusion_hint`] says it, a short-circuit reading with the entries of the diagnostic
     /// run's list that count against it (the step that excluded the run, which the result also
     /// carries as data, [`ProgramResult::short_circuit_readings`]). The diagnostic run is the
-    /// campaign's request: the same budget and `[budget] baseline_max_work`. `live_stop` is how
-    /// this command's live run of the baseline ended (`None` when none ran), which with the class
-    /// and the exclusion says whether the result depends on the host ([`host_dependence`]).
+    /// campaign's request: the same budget, `[budget] baseline_max_work` and `baseline_max_polls`.
+    /// `live_stop` is how this command's live run of the baseline ended (`None` when none ran),
+    /// which with the class and the exclusion says whether the result depends on the host
+    /// ([`host_dependence`]).
     fn diagnose(
         &self,
         test: &TestCase,
@@ -1441,6 +1472,7 @@ impl<'a> BaselineRunner<'a> {
             self.budget,
             ResultRun {
                 max_work: self.baseline_max_work,
+                max_polls: self.baseline_max_polls,
                 ..ResultRun::default()
             },
         ) {
@@ -1546,6 +1578,11 @@ impl<'a> BaselineRunner<'a> {
             .filter(|_| leaves.iter().any(|leaf| leaf.halt == HaltClass::WorkBound))
         {
             format!("the run reached baseline_max_work = {bound}")
+        } else if let Some(bound) = self
+            .baseline_max_polls
+            .filter(|_| leaves.iter().any(|leaf| leaf.halt == HaltClass::PollBound))
+        {
+            format!("{} = {bound}", BaselineBoundStop::POLLS_REACHED)
         } else if leaves.iter().any(|leaf| leaf.halt == HaltClass::DepthBound) {
             format!(
                 "the run reached max_depth = {}",
@@ -1964,6 +2001,68 @@ fn observed_nothing_cause(record: &kink_campaign::BaselineRecord) -> String {
 
 /// The reason a prefix program that observed nothing is `unknown` ([`observed_nothing_cause`]).
 pub const OBSERVED_NOTHING: &str = "observed-nothing";
+
+/// Which counted baseline bound stopped a baseline's live run ([`BaselineRunner::bound_stop`]):
+/// the bound of states, `[budget] baseline_max_work` (a `work-bound` leaf), or the bound of polls,
+/// `[budget] baseline_max_polls` (a `poll-bound` leaf), each with its value. Either bound, when
+/// it fires, ends the run, so one run ends at one of them; were both leaves in a census, the
+/// bound of states is named, and the class is the same `unknown` either way.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum BaselineBoundStop {
+    /// `[budget] baseline_max_work`: the most states the run may visit across its paths.
+    States(u64),
+    /// `[budget] baseline_max_polls`: the most polls the run may count, inside steps included.
+    Polls(u64),
+}
+
+impl BaselineBoundStop {
+    /// How a cause names a run the bound of polls stopped, before ` = {bound}`.
+    pub const POLLS_REACHED: &str = "the run reached its bound of polls, baseline_max_polls";
+
+    /// The bound that stopped a live run whose leaf census is `census`, of the bounds the run
+    /// was made under (`max_work`, `max_polls`): a bound that is set and whose leaf is there.
+    #[must_use]
+    pub fn of(
+        max_work: Option<u64>,
+        max_polls: Option<u64>,
+        census: &kink_campaign::LeafCensus,
+    ) -> Option<Self> {
+        let reached = |halt| census.leaves.contains_key(&halt);
+        max_work
+            .filter(|_| reached(HaltClass::WorkBound))
+            .map(Self::States)
+            .or_else(|| {
+                max_polls
+                    .filter(|_| reached(HaltClass::PollBound))
+                    .map(Self::Polls)
+            })
+    }
+
+    /// The bound's value.
+    const fn bound(self) -> u64 {
+        match self {
+            Self::States(bound) | Self::Polls(bound) => bound,
+        }
+    }
+
+    /// The cause of the `unknown` the bound gives: [`work_bound_cause`] for the bound of states,
+    /// and for the bound of polls the same with the bound named as [`Self::POLLS_REACHED`].
+    #[must_use]
+    pub fn cause(
+        self,
+        census: &kink_campaign::LeafCensus,
+        observable: &[BTreeSet<String>],
+    ) -> String {
+        match self {
+            Self::States(bound) => work_bound_cause(bound, census, observable),
+            Self::Polls(bound) => format!(
+                "{} = {bound}; {}",
+                Self::POLLS_REACHED,
+                census_hint(census, observable)
+            ),
+        }
+    }
+}
 
 /// The cause of a baseline that `[budget] baseline_max_work` stopped: the bound, the leaf
 /// census of the run and how many of the rules a run can observe its leaves had applied, as
@@ -3227,6 +3326,81 @@ mod tests {
             bound,
             false
         ));
+    }
+
+    /// Each counted baseline bound is a member of the budget value only when it is set, so the
+    /// value of a budget without it, and every key built on it, is the value it had before the
+    /// bound existed.
+    #[test]
+    fn a_baseline_bound_is_a_budget_member_only_when_set() {
+        let budget = Budget::default();
+        let absent = budget_value(budget);
+        assert!(absent.get("baseline_max_work").is_none(), "{absent}");
+        assert!(absent.get("baseline_max_polls").is_none(), "{absent}");
+        let mut expected = json!({
+            "max_depth": budget.max_depth,
+            "max_simplification_iterations": SIMPLIFICATION_ITERATIONS,
+            "max_breadth": null,
+        });
+        if let Some(solver) = kink_native::solver_value(budget.backend_options()) {
+            expected["smt"] = solver;
+        }
+        assert_eq!(absent, expected);
+        let polls = budget_value(Budget {
+            baseline_max_polls: Some(3_000_000),
+            ..budget
+        });
+        let mut with_polls = expected.clone();
+        with_polls["baseline_max_polls"] = json!(3_000_000);
+        assert_eq!(polls, with_polls);
+        let both = budget_value(Budget {
+            baseline_max_work: Some(20_000),
+            baseline_max_polls: Some(3_000_000),
+            ..budget
+        });
+        with_polls["baseline_max_work"] = json!(20_000);
+        assert_eq!(both, with_polls);
+    }
+
+    /// The bound that stopped a baseline is one that is set and whose leaf the run's census
+    /// holds, and the cause names it: states for `baseline_max_work`, polls for
+    /// `baseline_max_polls`.
+    #[test]
+    fn a_baseline_bound_stop_names_the_bound_that_stopped_the_run() {
+        let census = |halt: Option<HaltClass>| kink_campaign::LeafCensus {
+            stop: RunStop::Finished,
+            leaves: halt.into_iter().map(|halt| (halt, 1)).collect(),
+            deepest: None,
+            rule_ids: BTreeSet::new(),
+            work: None,
+            open: Vec::new(),
+            leaf_open: Vec::new(),
+            open_points: BTreeMap::new(),
+        };
+        let (work, polls) = (Some(20_000), Some(3_000_000));
+        let poll_bound = census(Some(HaltClass::PollBound));
+        let work_bound = census(Some(HaltClass::WorkBound));
+        assert_eq!(
+            BaselineBoundStop::of(work, polls, &poll_bound),
+            Some(BaselineBoundStop::Polls(3_000_000))
+        );
+        assert_eq!(
+            BaselineBoundStop::of(work, polls, &work_bound),
+            Some(BaselineBoundStop::States(20_000))
+        );
+        // A leaf of a bound the run was not made under, or no bound's leaf, is no bound's stop.
+        assert_eq!(BaselineBoundStop::of(work, None, &poll_bound), None);
+        assert_eq!(BaselineBoundStop::of(None, polls, &work_bound), None);
+        assert_eq!(BaselineBoundStop::of(work, polls, &census(None)), None);
+        let cause = BaselineBoundStop::Polls(3_000_000).cause(&poll_bound, &[]);
+        assert!(
+            cause.starts_with("the run reached its bound of polls, baseline_max_polls = 3000000; "),
+            "{cause}"
+        );
+        assert_eq!(
+            BaselineBoundStop::States(20_000).cause(&work_bound, &[]),
+            work_bound_cause(20_000, &work_bound, &[])
+        );
     }
 
     /// A `ListItem(z)` list of `entries` entries, right-nested as k-rust hands an end in, built
