@@ -1,0 +1,22 @@
+# The end the native kore.k must give the control c1044-gram-string-literal-alone (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1044-GRAM-STRING-LITERAL-ALONE"
+argument = '''
+The text (n1 CASEPLAN group gram-string-literal-alone): a sort S, a constructor go of S with kompile's
+one-value axiom and S's no-junk axiom (K-shaped, the start), and the axiom sentence axiom{} "abc" [],
+whose pattern is the string literal alone.
+The text is valid: a string literal is a <pattern> of the grammar and axiom{} "abc" [] an axiom
+sentence, and the text meets every validity condition (kk:t751-string-literal-pattern (1)-(2)); so no
+entry of the validity family is named. The literal is no pattern of matching logic at any sort, so
+the module's theory would hold as an axiom something that is not a pattern, and no theory is this
+module's (t751 (3)); that is not a theory with no model, and the axiom is not left out with the other
+sentences read (t751 (3)-(4)). The request, a run from go in this module's theory, therefore has no
+answer, and the answer names the entry: refused("kk:t751-string-literal-pattern") (t751 (4)). It does
+not call the text invalid KORE, read the theory without the axiom (which would give go no successor
+and the end {go}), or give the literal a sort.
+'''
+
+[[end]]
+refused = "kk:t751-string-literal-pattern"
