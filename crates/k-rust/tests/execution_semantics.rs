@@ -2095,10 +2095,21 @@ fn an_undefined_instance_of_the_initial_configuration_has_no_result() {
             })
             .unwrap();
         assert!(response.incomplete.is_empty(), "{:?}", response.incomplete);
+        // The heads of each final's state, its term operand: a final's condition may hold the
+        // left side a rule matched it against (the writing convention's W1 and W2,
+        // `k_rust_backend::end_writer`), whose heads are no result's.
+        let state_term = |pattern: &Pattern| match pattern {
+            Pattern::And { arguments, .. } => arguments
+                .iter()
+                .find(|argument| matches!(argument, Pattern::Application { .. }))
+                .cloned()
+                .unwrap_or_else(|| pattern.clone()),
+            other => other.clone(),
+        };
         let mut found = response
             .states
             .iter()
-            .flat_map(|found| heads(&Printer::compact().print_pattern(&found.state.clone())))
+            .flat_map(|found| heads(&Printer::compact().print_pattern(&state_term(&found.state))))
             .collect::<Vec<_>>();
         found.sort();
         assert_eq!(&found, results, "{program} search");

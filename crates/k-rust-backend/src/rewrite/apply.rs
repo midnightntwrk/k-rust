@@ -1122,8 +1122,7 @@ fn apply_rule_phases(
         match_conditions,
         match_knowledge,
         unclear_requires,
-        applicability,
-        residual_match,
+        (applicability, residual_match),
     )
 }
 
@@ -2322,8 +2321,7 @@ fn instantiate(
     match_conditions: Vec<Predicate>,
     match_knowledge: Vec<Predicate>,
     unclear_requires: Vec<Predicate>,
-    applicability: Applicability,
-    residual_match: bool,
+    (applicability, residual_match): (Applicability, bool),
 ) -> Phase<RuleAttempt> {
     let rule = context.rule;
     let pattern = context.pattern;

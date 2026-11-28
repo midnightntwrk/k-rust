@@ -114,6 +114,9 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                         // `SymbolAttributes::overload_family`, added later: these pins'
                         // definitions have no overload relation, so it is None at every symbol.
                         | "overload_family: None,"
+                        // `RemainderBranch::written`, added later: the record of what a step
+                        // knew of a match it left undecided, which no pinned remainder holds.
+                        | "written: [],"
                 )
         })
         .collect::<Vec<_>>()

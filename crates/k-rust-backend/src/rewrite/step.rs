@@ -99,6 +99,9 @@ use super::{
 /// while it was computed to the candidates it concerns (`AppliedRule::diagnostics`,
 /// `RemainderBranch::diagnostics`); the other outcomes attribute none, and the caller's own
 /// collection holds them.
+// One outcome per priority group, returned and matched at once: the inline remainder costs no
+// copy worth a box.
+#[allow(clippy::large_enum_variant)]
 enum PriorityGroupOutcome {
     NotProductive,
     Productive {
