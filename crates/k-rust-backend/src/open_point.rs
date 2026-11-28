@@ -415,6 +415,16 @@ impl OpenPoint {
         parameter: "float-nan-sign-after-negation",
     };
 
+    /// kk:t90-float-literal-forms, point nan-literal-identity: which element a NaN literal names,
+    /// read at `signFloat` of a NaN of any format (`builtin::float`), the NaN `0.0 /Float 0.0`
+    /// gives included. A format has one NaN, which every spelling of its NaN literal names; its
+    /// sign bit is the point. The decided default `one-positive-nan` gives that NaN a positive
+    /// sign, so `signFloat` of it is `false`: a default-mode run takes it and records it, a
+    /// strict run stops, and work in no scope withholds.
+    pub const FLOAT_NAN_LITERAL_IDENTITY: Self = Self {
+        parameter: "float-nan-literal-identity",
+    };
+
     /// kk:t143-float-special-operands, point zero-result-sign: the sign of a zero result of
     /// `+Float` or `-Float` over two finite operands of one format krust computes, but binary64's
     /// `0.0 -Float 0.0`, whose positive zero `domains.md`:1553 states (`builtin::float`).
@@ -740,24 +750,24 @@ impl Parameter {
 
     /// Whether `reading` names a value krust picks for itself where this row's choice gives
     /// `rest` (owner ruling, relayed by a8, 2026-11-28): a name the row records
-    /// ([`Self::records`]) that its choice does not admit, [`UNSPECIFIED`], or a probe
-    /// alternative of the row's point krust computes ([`PROBE_PICKS`]), at a row whose choice
-    /// gives `rest`. A default-mode run takes such a pick and records it ([`answer`]);
-    /// being no registry decision, it is not decided (`k_rust::backend::proving::is_decided`). A
-    /// strict run stops there, and work that must hold in every reading withholds, as at any
-    /// `rest`.
+    /// ([`Self::records`]) that its choice does not admit, or a name of krust's own at the row
+    /// ([`KRUST_OWN_PICKS`]: [`UNSPECIFIED`] at every such row, [`SIGN_KEPT`] at
+    /// float-nan-sign-after-negation), at a row whose choice gives `rest`. A default-mode run
+    /// takes such a pick and records it ([`answer`]); being no registry decision, it is not
+    /// decided (`k_rust::backend::proving::is_decided`). A strict run stops there, and work that
+    /// must hold in every reading withholds, as at any `rest`.
     pub fn krust_pick(&self, reading: &str) -> bool {
         self.gives_rest()
             && !self.choice.admits(reading)
-            && (self.records(reading) || reading == UNSPECIFIED || self.probe_pick(reading))
+            && (self.records(reading) || self.own_pick(reading))
     }
 
-    /// Whether `reading` is a probe alternative of this row's point that krust takes as its own
-    /// value ([`PROBE_PICKS`]): no reading of the entry, so no Explore assignment takes it.
-    fn probe_pick(&self, reading: &str) -> bool {
-        PROBE_PICKS
+    /// Whether `reading` is a name of krust's own at this row ([`KRUST_OWN_PICKS`]): no reading
+    /// of the entry, so no Explore assignment takes it.
+    fn own_pick(&self, reading: &str) -> bool {
+        KRUST_OWN_PICKS
             .iter()
-            .any(|pick| pick.parameter == self.name && pick.reading == reading)
+            .any(|pick| pick.name == reading && pick.row.is_none_or(|row| row == self.name))
     }
 
     /// Whether `reading` is the mutant id of one of this departure row's own columns, at a row
@@ -857,21 +867,46 @@ pub(crate) const REST: &str = "rest";
 /// chrchar-surrogate-number at a `total` symbol (`builtin::at_open_points`), and
 /// float-to-int-non-finite (`builtin::float`).
 pub(crate) const UNSPECIFIED: &str = "unspecified";
-/// The probe alternative `sign-kept` of kk:t143-float-special-operands' point
-/// nan-sign-after-negation (the registry row float-nan-sign-after-negation names it a probe
-/// mutant, the catalogue a probe alternative, no reading): `--Float` of a NaN is the element the
-/// format's NaN literal names, so its sign is that element's and it is `==K` the literal. krust
-/// computes one NaN per format, so `--Float` of a NaN gives that NaN: krust's own value at the
-/// row's `rest` ([`Parameter::krust_pick`], [`PROBE_PICKS`]).
+/// krust's own pick at float-nan-sign-after-negation (kk:t143-float-special-operands, point
+/// nan-sign-after-negation), whose choice is `rest`: krust computes one NaN per format, so
+/// `--Float` of a NaN gives that format's one NaN, the element its NaN literal names, with that
+/// element's sign. The name says what krust computes and is recorded so that an explanation
+/// names the row; it claims no agreement with an alternative the catalogue or the registry
+/// names, which only a measurement of krust's behaviour shows. No reading of the entry
+/// ([`KRUST_OWN_PICKS`], [`Parameter::krust_pick`]).
 pub(crate) const SIGN_KEPT: &str = "sign-kept";
-/// The probe alternatives krust takes as its own value at a row whose choice gives `rest`, where
-/// no reading of the entry and no departure column names the value krust computes: each the
-/// probe mutant the registry row's reason names, recorded by that name ([`Parameter::krust_pick`])
-/// and assigned by no Explore scope ([`Parameter::records`] is false).
-const PROBE_PICKS: &[ParameterReading] = &[ParameterReading {
-    parameter: OpenPoint::FLOAT_NAN_SIGN_AFTER_NEGATION.parameter,
-    reading: SIGN_KEPT,
-}];
+/// kk:t90-float-literal-forms' reading `one-positive-nan` (point nan-literal-identity): every
+/// NaN literal of a format, whatever its spelling, names that format's one NaN, whose sign is
+/// positive.
+pub(crate) const ONE_POSITIVE_NAN: &str = "one-positive-nan";
+/// A name of krust's own at a row whose choice gives `rest` ([`KRUST_OWN_PICKS`]).
+#[derive(Clone, Copy, Debug)]
+struct OwnPick {
+    /// The row it is krust's pick at; `None` at every row whose choice gives `rest`.
+    row: Option<&'static str>,
+    /// The name krust records it by.
+    name: &'static str,
+}
+/// krust's own picks that are no reading of an entry and no departure column's mutant: the
+/// names by which a default-mode run records the value krust computes for itself at a row whose
+/// choice gives `rest` where nothing the registry row states names that value (owner ruling,
+/// relayed by a8, 2026-11-28). Each is krust's, not the registry's: [`Parameter::records`] is
+/// false of it, so no Explore assignment takes it, and no registry choice admits it
+/// ([`Parameter::krust_pick`]). The picks a row records (a reading of its entry its choice does
+/// not admit, a departure column's mutant) are no entry here.
+const KRUST_OWN_PICKS: &[OwnPick] = &[
+    // At every such row: a `total` symbol's application left unevaluated, a value no reading
+    // names.
+    OwnPick {
+        row: None,
+        name: UNSPECIFIED,
+    },
+    // `--Float` of a NaN, the format's one NaN.
+    OwnPick {
+        row: Some(OpenPoint::FLOAT_NAN_SIGN_AFTER_NEGATION.parameter),
+        name: SIGN_KEPT,
+    },
+];
 /// kk:t144-float-comparisons' reading `ends`: the token `Infinity` names the value above every
 /// other Float value, of every format, and `-Infinity` the value below every other.
 pub(crate) const ENDS: &str = "ends";
@@ -4841,7 +4876,7 @@ mod tests {
                 "{parameter}"
             );
         }
-        // krust's value at float-nan-sign-after-negation, the probe alternative sign-kept: a
+        // krust's own pick at float-nan-sign-after-negation, sign-kept (KRUST_OWN_PICKS): a
         // pick, but no reading of the entry, so no Explore assignment takes it; and no pick of
         // another row.
         let negation = Parameter::named("float-nan-sign-after-negation").expect("a registry row");

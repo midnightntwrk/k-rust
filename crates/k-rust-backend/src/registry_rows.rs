@@ -73,12 +73,6 @@ pub const BN128_OFF_DOMAIN: &str = "bn128-off-domain";
 pub const MINT_SORT_WITHOUT_WIDTH: &str = "mint-sort-without-width";
 /// The chosen class `float-destination`.
 pub const FLOAT_DESTINATION: &str = "float-destination";
-/// Which element a NaN literal names, the row of the chosen class `nan-sign`
-/// (kk:t90-float-literal-forms, point nan-literal-identity).
-pub const FLOAT_NAN_LITERAL_IDENTITY: &str = "float-nan-literal-identity";
-/// Which NaN `--Float` of a NaN is (kk:t143-float-special-operands, point
-/// nan-sign-after-negation).
-pub const FLOAT_NAN_SIGN_AFTER_NEGATION: &str = "float-nan-sign-after-negation";
 /// The case of `STRING.base2string`'s letter digits, the row of the chosen class `letter-case`
 /// (kk:t466-string-int-conversions-off-syntax, point base2string-letter-case).
 pub const BASE2STRING_LETTER_CASE: &str = "base2string-letter-case";
@@ -277,14 +271,13 @@ pub fn is_frontend_row(name: &str) -> bool {
 
 /// The row a recorded implementation-chosen value of class `class` at `hook` names: a class
 /// names its own row, except `order` and `item` (collection-member-order), `letter-case`
-/// (base2string-letter-case), `nan-sign` (float-nan-literal-identity) and `outside-domain`,
-/// whose row is the hook's. `None` for an `outside-domain` value of a hook the shared set has no
-/// row for: a hook a definition's own table serves outside krust's default table.
+/// (base2string-letter-case) and `outside-domain`, whose row is the hook's. `None` for an
+/// `outside-domain` value of a hook the shared set has no row for: a hook a definition's own
+/// table serves outside krust's default table.
 pub fn chosen_row(hook: &str, class: ChosenClass) -> Option<&'static str> {
     Some(match class {
         ChosenClass::Order | ChosenClass::Item => "collection-member-order",
         ChosenClass::FloatDestination => FLOAT_DESTINATION,
-        ChosenClass::NanSign => FLOAT_NAN_LITERAL_IDENTITY,
         ChosenClass::LetterCase => BASE2STRING_LETTER_CASE,
         ChosenClass::SignedZero => SIGNED_ZERO,
         ChosenClass::FreshName => FRESH_NAME,
@@ -428,7 +421,6 @@ mod tests {
             ChosenClass::Order,
             ChosenClass::Item,
             ChosenClass::FloatDestination,
-            ChosenClass::NanSign,
             ChosenClass::LetterCase,
             ChosenClass::SignedZero,
             ChosenClass::FreshName,
@@ -439,14 +431,10 @@ mod tests {
             let named = chosen_row("ANY.hook", class).expect("a class names its row");
             assert!(is_known_row(named), "{class:?}: {named}");
             // A class of its own row is spelled as the row, so a warning naming the class
-            // names the row; `letter-case`'s row is the registry's base2string-letter-case, and
-            // `nan-sign`'s float-nan-literal-identity.
+            // names the row; `letter-case`'s row is the registry's base2string-letter-case.
             if !matches!(
                 class,
-                ChosenClass::Order
-                    | ChosenClass::Item
-                    | ChosenClass::LetterCase
-                    | ChosenClass::NanSign
+                ChosenClass::Order | ChosenClass::Item | ChosenClass::LetterCase
             ) {
                 assert_eq!(named, class.name(), "{class:?}");
             }
@@ -488,17 +476,11 @@ mod tests {
             );
         }
         // The points of kk:t143-float-special-operands are registry readings, no class: no
-        // site classifies these hooks outside-domain, and nan-sign (whose row is
-        // float-nan-literal-identity) and signed-zero name their rows at every hook.
-        for hook in ["FLOAT.abs", "FLOAT.neg", "FLOAT.floor", "FLOAT.div"] {
+        // site classifies these hooks outside-domain, and signed-zero names its own row at
+        // every hook. (`signFloat` of a NaN is no class either: the registry reading
+        // float-nan-literal-identity.)
+        for hook in ["FLOAT.abs", "FLOAT.neg", "FLOAT.floor", "FLOAT.div", "FLOAT.sign"] {
             assert_eq!(chosen_row(hook, ChosenClass::OutsideDomain), None, "{hook}");
-        }
-        for hook in ["FLOAT.sign", "FLOAT.abs", "FLOAT.neg"] {
-            assert_eq!(
-                chosen_row(hook, ChosenClass::NanSign),
-                Some(FLOAT_NAN_LITERAL_IDENTITY),
-                "{hook}"
-            );
         }
         assert_eq!(
             chosen_row("FLOAT.sub", ChosenClass::SignedZero),
@@ -584,8 +566,8 @@ mod tests {
             readings_tsv_problems("x\tfloat-to-int-non-finite\tunspecified\n"),
             Vec::<String>::new()
         );
-        // krust's pick sign-kept at float-nan-sign-after-negation, a probe alternative; the
-        // other probe alternative, which krust does not compute, is no recordable name.
+        // krust's own pick sign-kept at float-nan-sign-after-negation; a name that is neither a
+        // reading of the entry nor one of krust's own picks there is no recordable name.
         assert_eq!(
             readings_tsv_problems("x\tfloat-nan-sign-after-negation\tsign-kept\n"),
             Vec::<String>::new()

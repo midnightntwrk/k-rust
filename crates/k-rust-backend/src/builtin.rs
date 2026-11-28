@@ -251,7 +251,7 @@ pub enum UnsupportedHookReason {
         /// The application is defined, so its `\ceil` holds although its value is not computed.
         /// One of two facts entails that. The hook's description gives the application a value
         /// and leaves open which one (a listing of a collection, an item of it, the format of
-        /// a Float result, the sign of a NaN): this holds whatever the symbol's declaration
+        /// a Float result): this holds whatever the symbol's declaration
         /// says. Or the description gives it no value and the applied symbol is declared
         /// `total`, which states that it has one in every model (`Int2MInt` at a sort that
         /// names no width, `String2Token` of a text that names no element). Either fact gives
@@ -520,8 +520,6 @@ pub enum ChosenClass {
     Item,
     /// The result format of a Float operation over a binary32 and a binary64 operand.
     FloatDestination,
-    /// The sign bit of a format's one NaN (`signFloat`), the row float-nan-literal-identity.
-    NanSign,
     /// The case of `Base2String`'s letter digits (one case per model, "consistently").
     LetterCase,
     /// `minFloat` and `maxFloat` of `+0.0` and `-0.0`, which `fp.min` and `fp.max` leave open.
@@ -560,7 +558,6 @@ impl ChosenClass {
             Self::Order => "order",
             Self::Item => "item",
             Self::FloatDestination => "float-destination",
-            Self::NanSign => "nan-sign",
             Self::LetterCase => "letter-case",
             Self::SignedZero => "signed-zero",
             Self::FreshName => "fresh-name",
@@ -734,11 +731,6 @@ impl<'a> HookOutcome<'a> {
 /// - `FloatDestination`: `+Float`, `-Float`, `*Float`, `/Float`, `minFloat` and `maxFloat` over a
 ///   binary32 and a binary64 operand are the exact result rounded to some destination format,
 ///   which no text names (`float::mixed_destination`, the reading the evaluator widens).
-/// - `NanSign`: `signFloat` of a NaN, of any format, reads the sign of the format's one NaN,
-///   which no sentence gives and the registry row float-nan-literal-identity decides positive
-///   (`float::nan_sign`); as at `LetterCase`, only an execution takes the decided value.
-///   (`absFloat` and `--Float` of a NaN are no class: they are the points abs-nan, neg-nan and
-///   nan-sign-after-negation of kk:t143-float-special-operands, registry readings.)
 /// - `LetterCase`: `Base2String` with a radix above 10 whose result holds a letter digit; the
 ///   case "is determined by the backend", one case for every application in a model.
 /// - `SignedZero`: `minFloat` and `maxFloat` of `+0.0` and `-0.0` in either order, one format,
@@ -824,7 +816,6 @@ pub fn chosen_value(
         _ if float::mixed_destination(hook, arguments).is_some() => {
             Some(ChosenClass::FloatDestination)
         }
-        _ if float::nan_sign(hook, arguments).is_some() => Some(ChosenClass::NanSign),
         _ => fires(
             ChosenClass::SignedZero,
             float::signed_zeros(hook, arguments),
@@ -858,7 +849,6 @@ fn chosen_detail(chosen: &ChosenValue, arguments: &[Term]) -> String {
         ChosenClass::FloatDestination => float::mixed_destination(hook, arguments)
             .map(|pair| pair.detail(hook))
             .unwrap_or_default(),
-        ChosenClass::NanSign => float::nan_sign(hook, arguments).unwrap_or_default(),
         // Only a class whose outcome may be `\bottom` gives `defined: false`, and only at a
         // partial symbol: there a model may leave the application undefined.
         class if !chosen.defined => format!(
@@ -1550,7 +1540,7 @@ fn evaluate_composed(
         // An outcome the definition leaves to the implementation (every class of `chosen_value`:
         // the order of `keys_list`, `values` and `Set2List` of two or more items, the item
         // `choice` gives, the result format of a Float operation over a binary32 and a binary64
-        // operand, the sign of a NaN, `Base2String`'s letter case, `minFloat` and `maxFloat` of
+        // operand, `Base2String`'s letter case, `minFloat` and `maxFloat` of
         // the two zeros, the names `substOne` gives, a Float rounding, a value outside a
         // described domain) is
         // computed only inside an execution, which runs a program and may take any outcome the
@@ -6379,7 +6369,6 @@ mod tests {
             ("FLOAT.isNaN", "-1.0p113x15", boolean(false)),
             ("FLOAT.precision", "NaNp113x15", int(113)),
             ("FLOAT.exponentBits", "NaNp113x15", int(15)),
-            ("FLOAT.sign", "NaNp113x15", boolean(false)),
             ("FLOAT.isNaN", "NaNp113x15", boolean(true)),
             ("FLOAT.sign", "-1e-30p11x5", boolean(true)),
             ("FLOAT.precision", "1.0p2x2", int(2)),
@@ -6396,6 +6385,31 @@ mod tests {
         // The sign of a zero token of a format the evaluator reads from the token alone is that
         // of the zero it names.
         assert_written_sign("FLOAT.sign", &[float_term("0e0p2x2")], boolean(false));
+        // The sign of the NaN of such a format is the point nan-literal-identity: a default-mode
+        // scope takes `one-positive-nan` and records it, and work in no scope withholds.
+        {
+            use crate::open_point::{
+                ONE_POSITIVE_NAN, OpenPoint, ParameterReading, ReadingMode, ReadingScope,
+            };
+            const POINT: OpenPoint = OpenPoint::FLOAT_NAN_LITERAL_IDENTITY;
+            let nan = [float_term("NaNp113x15")];
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            assert_eq!(evaluate_hook("FLOAT.sign", &nan), Ok(Ok(boolean(false))));
+            assert_eq!(
+                scope.readings(),
+                [ParameterReading::of(POINT, ONE_POSITIVE_NAN)]
+            );
+            drop(scope);
+            assert!(matches!(
+                evaluate_hook("FLOAT.sign", &nan),
+                Ok(Ok(BuiltinResult::Unsupported(
+                    UnsupportedHookReason::Unspecified {
+                        point: Some(POINT),
+                        ..
+                    }
+                )))
+            ));
+        }
         assert_eq!(
             evaluate_hook("FLOAT.precision", &[float_term("1.0p99999999999x8")]),
             Ok(Ok(BuiltinResult::Value(int_term(BigInt::from(
@@ -7914,10 +7928,12 @@ mod tests {
             chosen_value("FLOAT.div", &mixed, HookOutcome::Value(&mixed_value), false).unwrap();
         assert_eq!(destination.class, ChosenClass::FloatDestination);
         assert!(destination.withheld_in_proof);
-        let nan = [float_term("NaN")];
-        let sign = chosen_value("FLOAT.sign", &nan, HookOutcome::Unknown, false).unwrap();
-        assert_eq!(sign.class, ChosenClass::NanSign);
-        assert!(sign.withheld_in_proof);
+        // `signFloat` of a NaN is no class: its sign is the decided registry point
+        // nan-literal-identity, read in the evaluator (`float::float_sign`).
+        assert_eq!(
+            chosen_value("FLOAT.sign", &[float_term("NaN")], HookOutcome::Unknown, false),
+            None
+        );
         let letter = [Term::int(255), Term::int(16)];
         let letter_value = evaluator_value("STRING.base2string", &letter);
         assert!(
@@ -7960,7 +7976,6 @@ mod tests {
                 ChosenClass::Order,
                 ChosenClass::Item,
                 ChosenClass::FloatDestination,
-                ChosenClass::NanSign,
                 ChosenClass::LetterCase,
                 ChosenClass::SignedZero,
                 ChosenClass::FreshName,
@@ -7974,7 +7989,6 @@ mod tests {
                 "order",
                 "item",
                 "float-destination",
-                "nan-sign",
                 "letter-case",
                 "signed-zero",
                 "fresh-name",

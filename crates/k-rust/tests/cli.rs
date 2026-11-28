@@ -15712,12 +15712,13 @@ module NANSIGN
 endmodule
 "#;
 
-/// domains.md gives the `NaN` literal no sign bit, so a model of the definition may give
-/// `signFloat` of a NaN either value: no claim about it is proven or disproved, in binary64, in a
-/// format the backend does not compute, or as a constant in a rule; that it is some Bool is
-/// proven, and the sign of `-0.0` is still proven. An execution answers `false`.
+/// domains.md gives the `NaN` literal no sign bit; the registry row float-nan-literal-identity
+/// decides it (`one-positive-nan`, a positive sign), so a default-mode proof takes that default
+/// at `signFloat` of a NaN and proves that it is `false`, in binary64, in a format the backend
+/// does not compute, and as a constant in a rule, and does not prove that it is `true`; that it
+/// is some Bool is proven, and the sign of `-0.0` is still proven. An execution answers `false`.
 #[test]
-fn kprove_proves_no_claim_that_depends_on_the_sign_of_a_nan() {
+fn kprove_proves_the_sign_of_a_nan_under_its_decided_reading() {
     let source = format!(
         "{NAN_SIGN}
 module NANSIGN-SPEC
@@ -15732,15 +15733,18 @@ endmodule
 "
     );
     let (verdicts, output) = order_claim_verdicts(&source, "NANSIGN", "NANSIGN-SPEC");
+    assert_ne!(
+        claim_verdict(&verdicts, "nan-true", &output),
+        "proven",
+        "nan-true: {output}"
+    );
     for claim in [
         "nan-false",
-        "nan-true",
         "wide-nan-false",
         "constant-nan-false",
+        "nan-some",
+        "negative-zero",
     ] {
-        assert_undecided(&verdicts, claim, &output);
-    }
-    for claim in ["nan-some", "negative-zero"] {
         assert_eq!(
             claim_verdict(&verdicts, claim, &output),
             "proven",

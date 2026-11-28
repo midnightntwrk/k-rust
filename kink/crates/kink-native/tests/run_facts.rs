@@ -1240,11 +1240,9 @@ mod kink_tier {
                 (
                     "nan",
                     1,
-                    &[
-                        zero_difference,
-                        ("FLOAT.div", "outside-domain"),
-                        ("FLOAT.sign", "nan-sign"),
-                    ],
+                    // rel22: `signFloat` of the NaN is the decided point nan-literal-identity,
+                    // a recorded reading, no mark (`nan-sign` is gone).
+                    &[zero_difference, ("FLOAT.div", "outside-domain")],
                 ),
                 ("mz", 1, &[zero_difference, ("FLOAT.min", "signed-zero")]),
                 ("mx", 1, &[zero_difference, ("FLOAT.max", "signed-zero")]),

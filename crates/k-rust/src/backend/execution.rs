@@ -1149,7 +1149,6 @@ fn chosen_value_met(
         k_rust_backend::builtin::ChosenClass::Order
         | k_rust_backend::builtin::ChosenClass::Item
         | k_rust_backend::builtin::ChosenClass::FloatDestination
-        | k_rust_backend::builtin::ChosenClass::NanSign
         | k_rust_backend::builtin::ChosenClass::LetterCase
         | k_rust_backend::builtin::ChosenClass::SignedZero
         | k_rust_backend::builtin::ChosenClass::FreshName
@@ -3254,8 +3253,8 @@ mod chosen_row_naming_tests {
             "order; registry row collection-member-order"
         );
         assert_eq!(
-            chosen_class_and_row("FLOAT.sign", ChosenClass::NanSign),
-            "nan-sign; registry row float-nan-literal-identity"
+            chosen_class_and_row("STRING.base2string", ChosenClass::LetterCase),
+            "letter-case; registry row base2string-letter-case"
         );
         assert_eq!(
             chosen_class_and_row("OWN.hook", ChosenClass::OutsideDomain),

@@ -1384,6 +1384,8 @@ mod tests {
             ("replaceat-empty-off-range", "unspecified"),
             ("chrchar-surrogate-number", "unspecified"),
             ("float-to-int-non-finite", "unspecified"),
+            // krust's own pick at `--Float` of a NaN, the format's one NaN.
+            ("float-nan-sign-after-negation", "sign-kept"),
         ] {
             let row = Parameter::named(parameter).expect("a registry row");
             assert!(row.krust_pick(pick), "{parameter} {pick}");

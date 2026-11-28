@@ -3,20 +3,18 @@
 //! lexeme per format), whose sign bit `domains.md` does not give: the hook is total, so
 //! `signFloat` of a NaN has a Bool value in every model. The registry row
 //! float-nan-literal-identity decides it (`one-positive-nan`: every NaN literal of a format names
-//! one element, a NaN whose sign is positive), and, as at base2string-letter-case, an execution
-//! (`EvaluationMode::Execution`) takes the decided `false` and marks it (class `nan-sign`);
-//! outside one the application stays unevaluated as a defined value. The NaN `--Float` gives of a
-//! NaN is the rest row float-nan-sign-after-negation, read at `--Float`: krust's pick
+//! one element, a NaN whose sign is positive), read at `signFloat` of a NaN as any decided point
+//! is: a default-mode run takes `false` and records the reading, a strict run stops there, and
+//! work in no scope leaves the application unevaluated as a defined value. The NaN `--Float`
+//! gives of a NaN is the rest row float-nan-sign-after-negation, read at `--Float`: krust's pick
 //! `sign-kept`, taken and recorded only in default mode. Every other sign is determined and
 //! evaluated in every mode.
 
 use k_rust_backend::{
-    builtin::ChosenClass,
     definition::BackendDefinition,
     diagnostic::{self, BackendDiagnostic},
     evaluation::{EvaluationMode, current, with_evaluation},
     open_point::{Assignment, OpenPoint, ReadingMode, ReadingScope},
-    registry_rows::chosen_row,
     rule::Predicate,
     simplify::{SimplificationError, SimplificationOptions},
     smt::NoSolver,
@@ -68,21 +66,25 @@ fn simplified(definition: &BackendDefinition, source: &str) -> (Term, Vec<Backen
 /// The NaN of binary64, binary32 and a format the backend does not compute.
 const NANS: [&str; 5] = ["NaN", "NaNd", "NaNf", "NaNp24x8", "NaNp113x15"];
 
-/// Outside an execution `signFloat` of a NaN stays unevaluated, without the unsupported-hook
-/// warning, and is a defined value: its `\ceil` holds.
+/// Work in no reading scope withholds at `signFloat` of a NaN, in either evaluation mode: the
+/// application stays unevaluated, without the unsupported-hook warning, and is a defined value
+/// (its `\ceil` holds).
 #[test]
-fn the_sign_of_a_nan_stays_unevaluated_and_defined_outside_an_execution() {
+fn the_sign_of_a_nan_stays_unevaluated_and_defined_in_no_scope() {
     let definition = definition();
     assert_eq!(current(), EvaluationMode::Proof);
-    for nan in NANS {
+    for (mode, nan) in [EvaluationMode::Proof, EvaluationMode::Execution]
+        .into_iter()
+        .flat_map(|mode| NANS.map(|nan| (mode, nan)))
+    {
         let source = sign(nan);
-        let (term, diagnostics) = simplified(&definition, &source);
+        let (term, diagnostics) = with_evaluation(mode, || simplified(&definition, &source));
         assert_eq!(
             term,
             internal_term(&definition, &source),
-            "{source}: {term:?}"
+            "{mode:?} {source}: {term:?}"
         );
-        assert!(diagnostics.is_empty(), "{source}: {diagnostics:?}");
+        assert!(diagnostics.is_empty(), "{mode:?} {source}: {diagnostics:?}");
         let ceil = unstopped::simplify_predicate_with_solver(
             &definition,
             &Predicate::Ceil(term),
@@ -95,15 +97,28 @@ fn the_sign_of_a_nan_stays_unevaluated_and_defined_outside_an_execution() {
     }
 }
 
-/// Inside an execution `signFloat` of a NaN is k-rust's `false`.
+/// A strict run stops at `signFloat` of a NaN, naming the point nan-literal-identity and taking
+/// no reading, in either evaluation mode.
 #[test]
-fn the_sign_of_a_nan_is_false_inside_an_execution() {
+fn the_sign_of_a_nan_halts_a_strict_run() {
     let definition = definition();
-    for nan in NANS {
-        let (term, _) = with_evaluation(EvaluationMode::Execution, || {
-            simplified(&definition, &sign(nan))
-        });
-        assert_eq!(term, internal_term(&definition, &boolean(false)), "{nan}");
+    for mode in [EvaluationMode::Execution, EvaluationMode::Proof] {
+        for nan in NANS {
+            let source = sign(nan);
+            let scope = ReadingScope::enter(ReadingMode::Strict);
+            let result = with_evaluation(mode, || attempt(&definition, &source));
+            assert!(
+                matches!(&result, Err(SimplificationError::OpenPoint { point, .. })
+                    if *point == OpenPoint::FLOAT_NAN_LITERAL_IDENTITY),
+                "{mode:?} {source}: {result:?}"
+            );
+            assert_eq!(taken(&scope), vec![], "{mode:?} {source}");
+            assert_eq!(
+                scope.opened(),
+                Some(OpenPoint::FLOAT_NAN_LITERAL_IDENTITY),
+                "{mode:?} {source}"
+            );
+        }
     }
 }
 
@@ -192,38 +207,40 @@ fn taken(scope: &ReadingScope) -> Vec<(&'static str, &'static str)> {
 }
 
 /// float-nan-literal-identity's `one-positive-nan`: every NaN literal of a format names that
-/// format's one NaN, a positive one, and `0.0 /Float 0.0` gives that NaN. Inside an execution
-/// in a default-mode scope `signFloat` of each is `false`, the decided value, which is marked
-/// (class `nan-sign`, naming the row), as base2string-letter-case's decided value is, and
-/// records no reading of its own: the quotient records only its own point, float-zero-divisor.
+/// format's one NaN, a positive one, and `0.0 /Float 0.0` gives that NaN. In a default-mode
+/// scope `signFloat` of each is `false`, the decided default, taken and recorded at the
+/// application, in either evaluation mode; the quotient also records its own point,
+/// float-zero-divisor.
 #[test]
 fn a_literal_nan_and_the_nan_of_zero_over_zero_are_positive() {
     let definition = definition();
-    assert_eq!(
-        chosen_row("FLOAT.sign", ChosenClass::NanSign),
-        Some("float-nan-literal-identity")
-    );
+    let identity = ("float-nan-literal-identity", "one-positive-nan");
     let cases = NANS
         .iter()
-        .map(|nan| (sign(nan), vec![]))
+        .map(|nan| (sign(nan), vec![identity]))
         .chain([(
             format!("signFloat{{}}({ZERO_OVER_ZERO})"),
-            vec![("float-zero-divisor", "nan-and-negative-zero")],
+            vec![identity, ("float-zero-divisor", "nan-and-negative-zero")],
         )]);
     for (source, readings) in cases {
-        let scope = ReadingScope::enter(ReadingMode::Default);
-        let (term, _) = with_evaluation(EvaluationMode::Execution, || {
-            simplified(&definition, &source)
-        });
-        assert_eq!(term, internal_term(&definition, &boolean(false)), "{source}");
-        assert_eq!(taken(&scope), readings, "{source}");
+        for mode in [EvaluationMode::Execution, EvaluationMode::Proof] {
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            let (term, _) = with_evaluation(mode, || simplified(&definition, &source));
+            assert_eq!(
+                term,
+                internal_term(&definition, &boolean(false)),
+                "{mode:?} {source}"
+            );
+            assert_eq!(taken(&scope), readings, "{mode:?} {source}");
+        }
     }
 }
 
 /// `signFloat(--Float NaN)`: `--Float` of a NaN reads float-neg-nan (a NaN of the operand's
 /// format) and the rest row float-nan-sign-after-negation (which NaN). A default-mode execution
 /// takes krust's own pick `sign-kept`, the format's one NaN, records it by name beside neg-nan,
-/// and so gives `false`, that NaN's sign; `--Float NaN` is then the literal's element.
+/// and so gives that NaN, whose sign `signFloat` reads at float-nan-literal-identity's decided
+/// `one-positive-nan`, recorded too: `false`; `--Float NaN` is then the literal's element.
 #[test]
 fn the_sign_of_a_negated_nan_is_krusts_recorded_pick() {
     let definition = definition();
@@ -237,6 +254,7 @@ fn the_sign_of_a_negated_nan_is_krusts_recorded_pick() {
         assert_eq!(
             taken(&scope),
             vec![
+                ("float-nan-literal-identity", "one-positive-nan"),
                 ("float-nan-sign-after-negation", "sign-kept"),
                 ("float-neg-nan", "neg-nan"),
             ],

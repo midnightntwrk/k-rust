@@ -283,44 +283,6 @@ pub(crate) fn evident_format(
     }
 }
 
-/// Why `signFloat` applied to `arguments` reads a value the definition leaves open, when its
-/// argument is a NaN of any format; `None` otherwise.
-///
-/// `signFloat` is "the value of the sign bit" of a `Float`, a value of an IEEE-like format, in
-/// which every value, a NaN included, has a sign bit. A format has one NaN, which every spelling
-/// of `NaN` in that format names, as the canonical text stores it (payloads are not modelled):
-/// the literal syntax writes one unsigned `NaN` lexeme per format beside signed zeros and
-/// infinities, and `Float2String` round-trips every `Float` through that syntax, so every NaN of
-/// a format is that lexeme's value (determined; `docs/compatibility.md`, "Backend scope"). The
-/// description does not say which sign bit that NaN has. The registry row
-/// float-nan-literal-identity (kk:t90-float-literal-forms, point nan-literal-identity) decides
-/// it: every NaN literal of a format, whatever its spelling, names that format's one NaN, whose
-/// sign is positive (`one-positive-nan`), so the evaluator's `false` is the decided value. As at
-/// base2string-letter-case, only an execution takes it, and marks it naming that row (class
-/// `nan-sign`, `super::implementation_chosen`); every other route leaves the application
-/// unevaluated. The NaN `0.0 /Float 0.0` gives is that NaN too. The argument is read exactly as
-/// the evaluator reads it. (`absFloat` and `--Float` of a NaN are the points abs-nan, neg-nan
-/// and nan-sign-after-negation of kk:t143-float-special-operands, registry readings, not this
-/// class: [`negation_or_absolute_value`].)
-pub(crate) fn nan_sign(hook: &str, arguments: &[Term]) -> Option<String> {
-    if hook != "FLOAT.sign" {
-        return None;
-    }
-    let [argument] = arguments else {
-        return None;
-    };
-    let nan = match read_float(hook, argument) {
-        Ok(Some(Operand::Computed(value))) => value.is_nan(),
-        Ok(Some(Operand::Uncomputed { body, .. })) => body == "NaN",
-        Ok(None) | Err(_) => false,
-    };
-    nan.then(|| {
-        "FLOAT.sign of a NaN reads the sign of its format's one NaN, positive by \
-         float-nan-literal-identity (one-positive-nan): false, which only an execution takes"
-            .into()
-    })
-}
-
 /// Whether `minFloat` or `maxFloat` (`hook`) is applied to `+0.0` and `-0.0`, in either order,
 /// of one format the backend computes. Their `smt-hook`s `fp.min` and `fp.max` leave the result
 /// on the two zeros unspecified, so the value is one the definition leaves open
@@ -710,9 +672,8 @@ pub(super) fn evaluate(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResu
             |_, format| int_term(format.exponent_bits.clone().into()),
         ),
         // Rounding to nearest never changes a sign (a negative literal that underflows is -0),
-        // and the only NaN literal is `NaN`, without a sign.
-        // Under a `choice_sampling` seed, a NaN's sign bit, which the definition leaves open
-        // (`nan_sign`), is the one the seed chooses.
+        // and the only NaN literal is `NaN`, without a sign: its sign bit is the point
+        // nan-literal-identity (`float_sign`).
         "FLOAT.sign" => float_sign(hook, arguments),
         "FLOAT.isNaN" => is_nan(hook, arguments),
         "FLOAT.neg" | "FLOAT.abs" => negation_or_absolute_value(hook, arguments),
@@ -744,9 +705,21 @@ pub(super) fn evaluate(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResu
 }
 
 /// `signFloat(F)`, read from the token. Rounding to nearest never changes a sign (a negative
-/// literal that underflows is -0), and the only NaN literal is `NaN`, without a sign. Under a
-/// `choice_sampling` seed, a NaN's sign bit, which the definition leaves open (`nan_sign`), is
-/// the one the seed chooses.
+/// literal that underflows is -0), and the only NaN literal is `NaN`, without a sign.
+///
+/// `signFloat` is "the value of the sign bit" of a `Float`, a value of an IEEE-like format, in
+/// which every value, a NaN included, has a sign bit. A format has one NaN, which every spelling
+/// of `NaN` in that format names, as the canonical text stores it (payloads are not modelled):
+/// the literal syntax writes one unsigned `NaN` lexeme per format beside signed zeros and
+/// infinities, and `Float2String` round-trips every `Float` through that syntax, so every NaN of
+/// a format is that lexeme's value (determined; `docs/compatibility.md`, "Backend scope"), the
+/// NaN `0.0 /Float 0.0` gives included. The description does not say which sign bit that NaN
+/// has: at a NaN of any format the sign is the point nan-literal-identity
+/// (kk:t90-float-literal-forms), read as `super::at_open_point` says. Its decided default
+/// `one-positive-nan` gives a positive sign, so `false`: a default-mode run takes it and records
+/// it, a strict run stops there, and work in no scope withholds. (`absFloat` and `--Float` of a
+/// NaN are the points abs-nan, neg-nan and nan-sign-after-negation of
+/// kk:t143-float-special-operands: [`negation_or_absolute_value`].)
 ///
 /// At a token of value 0 the sign bit is that of the zero the token names, which
 /// kk:t290-float-literal-neg-zero leaves open: the open point float-zero-literal-sign, read as
@@ -754,32 +727,33 @@ pub(super) fn evaluate(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResu
 /// the application is left unevaluated. A hook writes the zero it computes as the same token, so
 /// that zero is read in the same way.
 fn float_sign(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
-    use crate::open_point::{OpenPoint, WRITTEN_SIGN};
+    use crate::open_point::{ONE_POSITIVE_NAN, OpenPoint, WRITTEN_SIGN};
     let sign = from_token(
         hook,
         arguments,
-        |value| {
-            if let Some(seed) = choice_sampling::seed()
-                && value.is_nan()
-            {
-                choice_sampling::taken(super::ChosenClass::NanSign);
-                bool_term(choice_sampling::bit(seed))
-            } else {
-                bool_term(value.is_sign_negative())
-            }
-        },
-        |body, _| {
-            if let Some(seed) = choice_sampling::seed()
-                && body == "NaN"
-            {
-                choice_sampling::taken(super::ChosenClass::NanSign);
-                bool_term(choice_sampling::bit(seed))
-            } else {
-                bool_term(body.starts_with('-'))
-            }
-        },
+        |value| bool_term(value.is_sign_negative()),
+        |body, _| bool_term(body.starts_with('-')),
     )?;
-    let zero = match read_float(hook, &arguments[0])? {
+    let operand = read_float(hook, &arguments[0])?;
+    // A format with a field of 1 is refused by `from_token`, its NaN included.
+    let nan = match &operand {
+        Some(Operand::Computed(value)) => value.is_nan(),
+        Some(Operand::Uncomputed { body, format }) => {
+            !format.has_a_field_of_one() && *body == "NaN"
+        }
+        None => false,
+    };
+    if nan {
+        let point = OpenPoint::FLOAT_NAN_LITERAL_IDENTITY;
+        let reading = crate::open_point::chosen_reading(point, false);
+        return super::at_open_point(point, &[reading], &arguments[0], || match reading? {
+            ONE_POSITIVE_NAN => Some(super::Stated::Answer(BuiltinResult::Value(bool_term(
+                false,
+            )))),
+            _ => None,
+        });
+    }
+    let zero = match operand {
         Some(Operand::Computed(_)) => zero_token(&arguments[0]),
         Some(Operand::Uncomputed { body, format }) => {
             !format.has_a_field_of_one() && zero_body(body)
@@ -2478,7 +2452,6 @@ mod tests {
         }
         // The side classifiers read no value of it.
         let above = [float("1.0e400"), float("-1.0e400")];
-        assert!(nan_sign("FLOAT.sign", &above[..1]).is_none());
         assert!(!float2int_tie(&above[..1]));
         assert!(!signed_zeros("FLOAT.min", &above));
         assert!(mixed_destination("FLOAT.add", &[float("1.0e400"), float("1.0f")]).is_none());
