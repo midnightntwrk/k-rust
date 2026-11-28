@@ -872,6 +872,16 @@ construct = "FLOAT value"
 function = "ticketFloatUnnamed"
 prose = "A Float datum that no sentence names, which kore.k does not carry: Int2Float at 0, whose zero is kk:t143-float-special-operands's question of a zero result's sign (kk:t142-float-inexact-rounding, \"What is stated\"); and what t143-abs-zero-rest-taken (kk:t143-float-special-operands/abs-zero#rest) and t442-some-value-taken answer."
 
+# A work ticket (a8's ruling on kk:t525-float-bounds-no-positive-datum, 2026-11-28): written before it
+# is built. No run answers its name: the defect it names is latent behind KK-WAVE0-S2-FLOAT-FORMAT.
+
+[[ticket]]
+ticket = "KK-FLOAT-WRITE-UNNAMED-ZERO"
+family = "KK-WAVE0-S2"
+construct = "a Float application whose value the text names and whose datum it does not"
+function = "floatDv (floatDvBy, fZeroDv; encodeH of hFloat, from hookValue FLOAT.maxValue via fMaxAt)"
+prose = "NOT BUILT; no run answers this name. At maxValueFloat(1, 1) the text states a value and names no datum: the largest finite value of p1x1 is 0, both zeros meet it, and maxValueFloat is a function, so it is exactly one datum, a zero, none named (kk:t525-float-bounds-no-positive-datum (5); ../SCHEMA.md 2.2, \"A value the text leaves open\", one value none named, no point open). The end there holds the unnamed application maxValueFloat(1, 1) where nothing inspects it, and is conditioned where something does (its sign), as at kk:t14-total-no-equation's silent point (../SCHEMA.md 2.3, \"A value the text names none of\"); it is never the positive zero. kore.k's Float writer splits on the sign: floatDv (kore.k, \"FLOATSLICE: FLOAT values and hooks\") gives a zero whose sign bit is clear as the datum fZeroDv, +0, and a negative zero ticketFloatNegZero, so a host value hFloat(maxValueFloat(1, 1)) that is the positive zero would be written as +0, a datum the text does not name. The split is a property of the writer, not of the text. The fix: where the text names a value and not the datum, the writer leaves the unnamed application, not +0. Unlike KK-WAVE0-S2-FLOAT-UNNAMED (Int2Float at 0, where which zero is kk:t143-float-special-operands's question and kore.k answers that ticket before any host call), here the writer would write a datum. Latent: fField(1, 1) gives fldTk(ticketFloatFormat()) (fFmtTk computes binary32 and binary64 alone), so fMaxAt answers KK-WAVE0-S2-FLOAT-FORMAT before any host call, and no Float of p1x1 reaches floatDv. Fixed before the slice that lets the host compute maxValueFloat at p1x1. Ticket only: kore.k is not changed here."
+
 [[ticket]]
 ticket = "KK-OVL-UNCOVERED"
 family = "KK-OVL-UNCOVERED"
