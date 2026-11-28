@@ -1,0 +1,65 @@
+id = "t540-bytes-encoding-unlisted-name"
+kind = "text"
+family = "strings"
+subject = '''encodeBytes(String, String) and decodeBytes(String, Bytes) (BYTES.encodeBytes, BYTES.decodeBytes; function, neither total) at an encoding argument that is none of the five strings domains.md lists ("UTF-8", "UTF-16LE", "UTF-16BE", "UTF-32LE", "UTF-32BE"): here "UTF-16" and "UTF-32" (the standard's byte-order-mark schemes, which K does not list), "utf-8" and "UTF8" (spellings of a listed name), "Latin-1" and "" (no Unicode name).'''
+rests_on = ["kk:t405-hook-attribute", "kk:t539-bytes-encode-decode-wellformed"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:2015-2016 (K 7.1.337)", quote = "syntax String ::= decodeBytes ( encoding: String , contents: Bytes ) [function, hook(BYTES.decodeBytes)] syntax Bytes ::= encodeBytes ( encoding: String , contents: String ) [function, hook(BYTES.encodeBytes)]" }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["BYTES.encodeBytes", "BYTES.decodeBytes"]
+statement = '''At an encoding argument whose String is none of "UTF-8", "UTF-16LE", "UTF-16BE", "UTF-32LE" and "UTF-32BE", encodeBytes and decodeBytes have no value, whatever the second argument: encodeBytes("UTF-16", "A"), encodeBytes("UTF-32", "A"), encodeBytes("utf-8", "A"), encodeBytes("UTF8", "A"), encodeBytes("Latin-1", "A") and encodeBytes("", "A") denote nothing, and so does decodeBytes at each of those names and any Bytes, .Bytes included.'''
+points = [
+  { at = 'encodeBytes("UTF-16", "A"), encodeBytes("UTF-32", "A"), decodeBytes("UTF-16", <00 41>), decodeBytes("UTF-32", <00 00 00 41>)', value = "no value" },
+  { at = 'encodeBytes("utf-8", "A"), encodeBytes("UTF8", "A"), decodeBytes("utf-8", <41>), decodeBytes("UTF8", <41>)', value = "no value" },
+  { at = 'encodeBytes("Latin-1", "A"), encodeBytes("", ""), decodeBytes("Latin-1", .Bytes), decodeBytes("", .Bytes)', value = "no value" },
+]
+reason = '''
+A bare line number is a line of domains.md; "manual" is user_manual.md. <00 41> names the Bytes of those bytes, as in kk:t539-bytes-encode-decode-wellformed.
+(1) The sentences. "You can encode/decode between Bytes and String using `UTF-8`, `UTF-16LE`, `UTF-16BE`, `UTF-32LE`, and `UTF-32BE`" (2012), and the two declarations, function and not total, each taking the encoding as a String argument named encoding (2015-2016): at most one value at each argument (manual:540-544). The names are written as code, so the encoding is named by a String whose value is one of the five as written (kk:t539-bytes-encode-decode-wellformed (1)).
+(2) A domain. The sentence lists the encodings with which one "can" encode and decode: that is a domain of the encoding argument, and a String that is none of the five falls outside it. It is the shape of "Given a string written in valid JSON, you can convert it" (kk:t475-json-string-conversions (6)) and of "The String will be represented in the syntax of the `INT` module" (kk:t466-string-int-conversions-off-syntax (5)), each read as a domain. No #False or #Bottom is written there; K's text states the absence of a value in words where it means it, as #False at a zero divisor (1233-1234), and BYTES-STRING-ENCODE writes neither (2007-2017). So the prelude's note on the functions that are not total is what speaks: they "are not defined on all possible input values. When you invoke such a function on an undefined input, the behavior is undefined" (14-16), and the sentence after it says an interpreter generated from the text "may crash" there (16-17). Where a sentence places an input outside a function's domain, 14-15 say the function is "not defined" there, which reads as no value; a value at an undefined input contradicts "not defined". 16-17 loosen what an implementation must do and promise no outcome, so they ground no reading of their own. So encodeBytes and decodeBytes have no value at an unlisted name, the one text reading of the point.
+(3) The names. "UTF-16" and "UTF-32" are encodings of the Unicode Standard: as schemes they may begin with a byte order mark and take either byte order, big-endian when there is none (external_quote[0], [1], passages of the pin unicode-18.0.0 transcribed from the PDF and unverified by tool; read with the pages of kk:t539-bytes-encode-decode-wellformed (9), Unicode 18.0 alone). The sentence lists the schemes of one byte order each and not these, so the standard's definitions of them give no value here: the domain is the list, not every encoding a document defines. "utf-8" and "UTF8" are spellings of a listed encoding's name; the sentence writes its names as code, and no sentence read says that the argument is compared without regard to case or punctuation, so each is a String other than the five. "Latin-1" and "" name no encoding the sentence lists. Each falls outside the domain, so each has no value, at every second argument.
+(4) The step most open to reversal is (2)'s: that "You can encode/decode ... using" the five states the domain of the encoding argument, and not only which encodings are offered. Reversed, an unlisted name would be a point the text is silent on (kk:t13-fn-no-equation's shape), and a name such as "UTF-16", which the standard defines, would then be a candidate the standard's definition fills. kk:t475-json-string-conversions (6) and kk:t466-string-int-conversions-off-syntax (5) read their sentences as domains on the same ground; this entry reads 2012 alike.
+(5) A declaration quoted alone: the entry has no [ruling.kore]. Coverage: as kk:t539-bytes-encode-decode-wellformed (9), and domains.md 12-17 and 1233-1234.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2012 (K 7.1.337)"
+quote = "You can encode/decode between Bytes and String using `UTF-8`, `UTF-16LE`, `UTF-16BE`, `UTF-32LE`, and `UTF-32BE`"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2015-2016 (K 7.1.337)"
+quote = '''    syntax String ::= decodeBytes ( encoding: String , contents: Bytes ) [function, hook(BYTES.decodeBytes)]
+    syntax Bytes ::= encodeBytes ( encoding: String , contents: String ) [function, hook(BYTES.encodeBytes)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:14-17 (K 7.1.337)"
+quote = "Note that some functions in the K prelude functions are not total, that is, they are not defined on all possible input values. When you invoke such a function on an undefined input, the behavior is undefined. In particular, when this happens, interpreters generated by the K LLVM backend may crash."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1233-1234 (K 7.1.337)"
+quote = "* Compute the quotient `/Int` or modulus `%Int` of two integers using t-division, which rounds towards zero. Division by zero is `#False`."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[ruling.external_quote]]
+pin = "unicode-18.0.0"
+locator = "181 D98"
+text = "D98 UTF-16 encoding scheme: The Unicode encoding scheme that serializes a UTF-16 code unit sequence as a byte sequence in either big-endian or little-endian format. ... The UTF-16 encoding scheme may or may not begin with a BOM. However, when there is no BOM, and in the absence of a higher-level protocol, the byte order of the UTF-16 encoding scheme is big-endian."
+verified = false
+
+[[ruling.external_quote]]
+pin = "unicode-18.0.0"
+locator = "182 D101"
+text = "D101 UTF-32 encoding scheme: The Unicode encoding scheme that serializes a UTF-32 code unit sequence as a byte sequence in either big-endian or little-endian format. ... The UTF-32 encoding scheme may or may not begin with a BOM. However, when there is no BOM, and in the absence of a higher-level protocol, the byte order of the UTF-32 encoding scheme is big-endian."
+verified = false

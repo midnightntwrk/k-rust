@@ -901,3 +901,23 @@ hooks = ["FLOAT.minValue", "FLOAT.maxValue"]
 [[hookValue]]
 entry = "t526-int-to-mint"
 hooks = ["MINT.integer"]
+
+[[hookValue]]
+entry = "t539-bytes-encode-decode-wellformed"
+hooks = ["BYTES.encodeBytes", "BYTES.decodeBytes"]
+
+[[hookValue]]
+entry = "t540-bytes-encoding-unlisted-name"
+hooks = ["BYTES.encodeBytes", "BYTES.decodeBytes"]
+
+[[hookValue]]
+entry = "t541-decodebytes-ill-formed"
+hooks = ["BYTES.decodeBytes"]
+
+[[hookValue]]
+entry = "t542-decodebytes-partial-code-unit"
+hooks = ["BYTES.decodeBytes"]
+
+[[hookValue]]
+entry = "t543-encodebytes-surrogate"
+hooks = ["BYTES.encodeBytes"]

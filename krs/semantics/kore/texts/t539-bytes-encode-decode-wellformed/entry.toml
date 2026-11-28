@@ -1,0 +1,194 @@
+id = "t539-bytes-encode-decode-wellformed"
+kind = "text"
+family = "strings"
+subject = '''encodeBytes(String, String) and decodeBytes(String, Bytes) (BYTES.encodeBytes, BYTES.decodeBytes; function, neither total) at the five encodings domains.md names, UTF-8, UTF-16LE, UTF-16BE, UTF-32LE and UTF-32BE: what K's text states of encodeBytes at a String of Unicode scalar values and of decodeBytes at the bytes the named encoding scheme gives for one, read in the Unicode Standard, Version 18.0 (pin unicode-18.0.0) and settled for that version alone. Here the example the standard itself encodes, the code points U+004D, U+0430, U+4E8C and U+10302, at each name; decodeBytes("UTF-8", <41 C3 B1 42>); an initial U+FEFF; and the empty String and .Bytes. Ill-formed bytes (kk:t541-decodebytes-ill-formed), a byte count that is no whole number of code units (kk:t542-decodebytes-partial-code-unit), a String holding a surrogate code point (kk:t543-encodebytes-surrogate) and an encoding name domains.md does not list (kk:t540-bytes-encoding-unlisted-name) are ruled apart.'''
+rests_on = ["kk:t405-hook-attribute"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:2015-2016 (K 7.1.337)", quote = "syntax String ::= decodeBytes ( encoding: String , contents: Bytes ) [function, hook(BYTES.decodeBytes)] syntax Bytes ::= encodeBytes ( encoding: String , contents: String ) [function, hook(BYTES.encodeBytes)]" }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["BYTES.encodeBytes", "BYTES.decodeBytes"]
+statement = '''Let E be one of the strings "UTF-8", "UTF-16LE", "UTF-16BE", "UTF-32LE" and "UTF-32BE", and S a String each of whose code points is a Unicode scalar value (no surrogate code point). encodeBytes(E, S) is the Bytes of the byte sequence the encoding scheme E gives for S: each code point of S, in order, mapped by the encoding form (UTF-8, UTF-16 or UTF-32) to its code unit sequence, and the code units serialized as the scheme says (UTF-8 as they are; the LE schemes little-endian, the BE schemes big-endian), with nothing before or after: no byte order mark is written. decodeBytes(E, B), at a Bytes B that is that serialization of some such S, is S. So encodeBytes("UTF-8", S0), S0 the String of U+004D, U+0430, U+4E8C and U+10302, is <4D D0 B0 E4 BA 8C F0 90 8C 82>; encodeBytes("UTF-16BE", S0) is <00 4D 04 30 4E 8C D8 00 DF 02>; encodeBytes("UTF-16LE", S0) is <4D 00 30 04 8C 4E 00 D8 02 DF>; encodeBytes("UTF-32BE", S0) is <00 00 00 4D 00 00 04 30 00 00 4E 8C 00 01 03 02>; encodeBytes("UTF-32LE", S0) is <4D 00 00 00 30 04 00 00 8C 4E 00 00 02 03 01 00>; and decodeBytes at each name and its Bytes is S0. decodeBytes("UTF-8", <41 C3 B1 42>) is the String of U+0041, U+00F1, U+0042. An initial U+FEFF is content: decodeBytes("UTF-16LE", <FF FE 41 00>), decodeBytes("UTF-16BE", <FE FF 00 41>) and decodeBytes("UTF-8", <EF BB BF 41>) are each the String of U+FEFF and U+0041, and encodeBytes("UTF-16LE", that String) is <FF FE 41 00>. encodeBytes(E, "") is .Bytes and decodeBytes(E, .Bytes) is "", at each of the five. Settled for the Unicode Standard, Version 18.0, the one version read; the cross-version check is not done, and nothing here is claimed of another version.'''
+points = [
+  { at = 'encodeBytes("UTF-8", S0), encodeBytes("UTF-16BE", S0), encodeBytes("UTF-16LE", S0), S0 the String of U+004D, U+0430, U+4E8C, U+10302', value = "<4D D0 B0 E4 BA 8C F0 90 8C 82>, <00 4D 04 30 4E 8C D8 00 DF 02>, <4D 00 30 04 8C 4E 00 D8 02 DF>" },
+  { at = 'encodeBytes("UTF-32BE", S0), encodeBytes("UTF-32LE", S0)', value = "<00 00 00 4D 00 00 04 30 00 00 4E 8C 00 01 03 02>, <4D 00 00 00 30 04 00 00 8C 4E 00 00 02 03 01 00>" },
+  { at = "decodeBytes(E, encodeBytes(E, S0)), at each of the five names E", value = "S0" },
+  { at = 'decodeBytes("UTF-8", <41 C3 B1 42>)', value = "the String of U+0041, U+00F1, U+0042" },
+  { at = 'decodeBytes("UTF-16LE", <FF FE 41 00>), decodeBytes("UTF-16BE", <FE FF 00 41>), decodeBytes("UTF-8", <EF BB BF 41>)', value = "the String of U+FEFF, U+0041, at each" },
+  { at = 'encodeBytes(E, ""), decodeBytes(E, .Bytes), at each of the five names E', value = '.Bytes, ""' },
+]
+reason = '''
+A bare line number is a line of domains.md; "manual" is user_manual.md. <41 C3 B1 42> names the Bytes of those bytes, written in hexadecimal as the standard writes a byte sequence; no Bytes literal is written, K's text stating no value of one (kk:t405-hook-attribute (12)). external_quote[N] is a passage of the pin unicode-18.0.0, transcribed from the PDF and unverified by tool.
+What K's text says.
+(1) The sentences. "You can encode/decode between Bytes and String using `UTF-8`, `UTF-16LE`, `UTF-16BE`, `UTF-32LE`, and `UTF-32BE`" (2012), under the heading "Encoding/decoding between Bytes and String" (2010), and the two declarations: decodeBytes(encoding: String, contents: Bytes) of sort String and encodeBytes(encoding: String, contents: String) of sort Bytes, each function with its hook, neither total (2015-2016): at most one value at each argument (manual:540-544). The hooks give each production the operation as K's text states it (kk:t405-hook-attribute A). The first argument is named encoding and is a String, and the sentence writes the names it lists as code, so the encoding is named by a String whose value is one of the five strings as written: "UTF-8", "UTF-16LE", "UTF-16BE", "UTF-32LE", "UTF-32BE". A String that is none of them is kk:t540-bytes-encoding-unlisted-name's.
+(2) What a String and a Bytes are. String is "an implementation of Unicode strings" (1681), its values the finite sequences of code points; Bytes's the finite sequences of bytes, the integers 0 to 255 (kk:t405-hook-attribute D, (12)). That the implementation "does not fully support encodings and code points beyond the initial 256" and may change (1683-1686) speaks of an implementation and of a later text, not of what a String is or of what an encoding gives (kk:t405-hook-attribute (12); kk:t461-bytes-string-char-map (4)).
+(3) A reference. The sentence names five encodings and no document, and states no byte of any of them. The five names are the Unicode Standard's: UTF-8 is its encoding form and its encoding scheme (external_quote[7], [10]), and UTF-16BE, UTF-16LE, UTF-32BE and UTF-32LE its encoding schemes (external_quote[11], [12], [13], [14]). So the sentence states the values by reference to those definitions (SCHEMA.md 2.2, "A value stated by reference"): to encode a String "using" a name is to give the bytes that encoding gives for its code points, and to decode Bytes using it is to give the code points those bytes encode. K names no version of Unicode. The Unicode Standard, Version 18.0, is pinned (unicode-18.0.0, from unicode.org, with the owner's approval of 2026-11-28) and read, Chapter 3, pages 122 and 168-184; no other version is read, so what follows is settled for 18.0 alone and the cross-version check is not done. Not read either: the HTML form the PDF's cover calls authoritative (the pin unicode-18.0.0-chapter-3-html, hashed, not compared with the passages quoted), and ISO/IEC 10646's formulation of UTF-8 and UTF-16, which the standard says is equivalent for UTF-16 and differs in formulation for UTF-8 (pages 174, Appendix C.3, not read).
+What the standard states, and so the values.
+(4) encodeBytes at a String of scalar values. A scalar value is any code point but the surrogates (external_quote[1]). Each encoding form maps each scalar value to a unique code unit sequence, the noncharacters and unassigned code points included (external_quote[3]): UTF-32 to one 32-bit code unit of the same value (external_quote[5]), UTF-16 to one 16-bit code unit below U+10000 and to a surrogate pair above (external_quote[6]), UTF-8 to one to four bytes by Tables 3-6 and 3-7 (external_quote[7], [8], [9]). A sequence of code points is represented by the code unit sequences of its code points in order: the standard's own example, U+004D, U+0430, U+4E8C, U+10302, is so represented in each form (external_quote[5], [6], [7]). The schemes serialize the code unit sequence: UTF-8 in the same order (external_quote[10]), the BE schemes big-endian and the LE schemes little-endian (external_quote[11], [12], [13], [14]), each with that example serialized. So at a String S0 of those four code points the five values are the serializations the standard writes, those of the statement; and at every String of scalar values the value is so determined, one Bytes by the one-to-one mapping (external_quote[3]).
+(5) decodeBytes at a serialization. A process that interprets a code unit sequence purporting to be in an encoding form interprets it according to the corresponding code point sequence (external_quote[0], C8). The mapping being one-to-one, a reverse mapping can always be derived (external_quote[3]), and a well-formed sequence partitions into minimal well-formed subsequences, each the code unit sequence of one scalar value (external_quote[4]; the UTF-8 sequence <41 C3 B1 42> is the standard's instance, partitioned into <41>, <C3 B1> and <42>, external_quote[18]). So where B is the serialization by E of some String S of scalar values, decodeBytes(E, B) is S, the code points the partition gives in order: decodeBytes(E, encodeBytes(E, S)) is S, and <41 C3 B1 42> gives U+0041, U+00F1 (C3 B1 by Table 3-6's second row, external_quote[8]) and U+0042.
+(6) Byte order and the byte order mark. The names K lists are the schemes of one byte order each (external_quote[11] to [14]); it lists neither the UTF-16 nor the UTF-32 scheme, which may begin with a byte order mark (that is kk:t540-bytes-encoding-unlisted-name's). In each listed scheme of 16 or 32 bits an initial byte sequence that encodes U+FEFF is interpreted as U+FEFF ZERO WIDTH NO-BREAK SPACE (external_quote[11] to [14]): it is content, so decodeBytes keeps it as the code point U+FEFF. encodeBytes writes no mark: a scheme serializes the code unit sequence of the String and nothing else ((4)), and a String that begins with U+FEFF is serialized with it, as any code point. UTF-8 has no such bullet. <EF BB BF> is the UTF-8 code unit sequence of U+FEFF (Table 3-6's third row and Table 3-7's row EE..EF, external_quote[8], [9]; external_quote[10] names <EF BB BF> as the byte order mark represented in UTF-8), so by C8 decodeBytes("UTF-8", <EF BB BF 41>) holds U+FEFF, then U+0041. The standard says an initial <EF BB BF> is ambiguous as to its status, a byte order mark or a zero width no-break space (external_quote[16]); both are the one code point U+FEFF, so the String is one either way. The step most open to reversal here: were an initial U+FEFF in UTF-8 read as no part of the text, as the standard says of the BOM of the UTF-16 scheme (external_quote[17]), the value would drop it; no passage read says so of UTF-8 or of a scheme K lists.
+(7) The empty String and .Bytes. A code unit sequence holds one or more code units (external_quote[2]), so no sentence read speaks of the empty one. The value of a String is the serialization of its code points' code unit sequences in order ((4)); the empty String has no code point, so it gives no code unit and no byte: encodeBytes(E, "") is the byte array of length zero, .Bytes (2030), and decodeBytes(E, .Bytes) is "", the inverse ((5)). This is the entry's other step most open to reversal, as kk:t520-bytes-substr (3)'s empty range is: if "encode" were held to presume at least one code point, the value at "" would be unstated.
+(8) Not ruled here. Bytes that are no serialization by E of a String of scalar values: those of whole code units that are ill-formed (kk:t541-decodebytes-ill-formed), and those whose length is no multiple of E's code unit size, 2 or 4 bytes (kk:t542-decodebytes-partial-code-unit). A String holding a surrogate code point, where a String holds one (kk:t405-hook-attribute (12); kk:t543-encodebytes-surrogate). An encoding name the sentence does not list (kk:t540-bytes-encoding-unlisted-name). The module is BYTES-STRING-ENCODE, marked symbolic (2007): the manual says such a module is used only by some compilations of a definition (manual:297-300), which says where the declarations stand and states no value; whether a text compiled otherwise has these productions is not ruled here. A declaration quoted alone: the entry has no [ruling.kore].
+(9) Coverage. Read: domains.md 1678-1705 and 1995-2034; user_manual.md 295-305 and 540-551; the pin unicode-18.0.0, pages 122 (3.2.4) and 168-184 (3.9 and 3.10), with the tables of pages 173, 175 and 179 read on the page images. Located by file name only, over K's builtin directory, docs/ and the tutorial: encodeBytes, decodeBytes, UTF-8, UTF-16, UTF-32, BYTES-STRING-ENCODE; no hit outside domains.md 2007-2025. "No sentence" here is of the text read. Not read in the standard: Section 5.22 (named at page 179), Appendix C, and every chapter but 3.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2012 (K 7.1.337)"
+quote = "You can encode/decode between Bytes and String using `UTF-8`, `UTF-16LE`, `UTF-16BE`, `UTF-32LE`, and `UTF-32BE`"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2015-2016 (K 7.1.337)"
+quote = '''    syntax String ::= decodeBytes ( encoding: String , contents: Bytes ) [function, hook(BYTES.decodeBytes)]
+    syntax Bytes ::= encodeBytes ( encoding: String , contents: String ) [function, hook(BYTES.encodeBytes)]'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2007 (K 7.1.337)"
+quote = "module BYTES-STRING-ENCODE [symbolic]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1681-1686 (K 7.1.337)"
+quote = '''Provided here is the syntax of an implementation of Unicode strings in K. This
+type is hooked to an implementation of strings provided by the backend. The
+implementation is currently incomplete and does not fully support encodings
+and code points beyond the initial 256 code points of the Basic Latin and
+Latin-1 Supplement blocks. In the future, there may be breaking changes to
+the semantics of this module in order to support this functionality.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2030 (K 7.1.337)"
+quote = "The byte array of length zero is represented by `.Bytes`."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:297-300 (K 7.1.337)"
+quote = '''These attributes may be placed on modules to indicate that they should only
+be used by the Haskell and LLVM backends respectively. If the definition is
+compiled on the opposite backend, they are implicitly removed from the
+definition prior to parsing anywhere they are imported.'''
+
+[[ruling.external_quote]]
+pin = "unicode-18.0.0"
+locator = "122 C8"
+text = "C8 When a process interprets a code unit sequence which purports to be in a Unicode character encoding form, it shall interpret that code unit sequence according to the corresponding code point sequence."
+verified = false
+
+[[ruling.external_quote]]
+pin = "unicode-18.0.0"
+locator = "168 D76"
+text = "D76 Unicode scalar value: Any Unicode code point except high-surrogate and low-surrogate code points."
+verified = false
+
+[[ruling.external_quote]]
+pin = "unicode-18.0.0"
+locator = "168 D78"
+text = "D78 Code unit sequence: An ordered sequence of one or more code units."
+verified = false
+
+[[ruling.external_quote]]
+pin = "unicode-18.0.0"
+locator = "169 D79"
+text = "D79 Unicode encoding form: A mapping from each Unicode scalar value to a unique code unit sequence. ... The mapping of the set of Unicode scalar values to the set of code unit sequences for a Unicode encoding form is one-to-one. This property guarantees that a reverse mapping can always be derived. Given the mapping of any Unicode scalar value to a particular code unit sequence for a given encoding form, one can derive the original Unicode scalar value unambiguously from that code unit sequence. ... To ensure that the mapping for a Unicode encoding form is one-to-one, all Unicode scalar values, including those corresponding to noncharacter code points and unassigned code points, must be mapped to unique code unit sequences."
+verified = false
+
+[[ruling.external_quote]]
+pin = "unicode-18.0.0"
+locator = "171 par 1"
+text = "A well-formed Unicode code unit sequence can be partitioned into one or more minimal well-formed code unit sequences for the given Unicode encoding form."
+verified = false
+
+[[ruling.external_quote]]
+pin = "unicode-18.0.0"
+locator = "173 D90"
+text = "D90 UTF-32 encoding form: The Unicode encoding form that assigns each Unicode scalar value to a single unsigned 32-bit code unit with the same numeric value as the Unicode scalar value. • In UTF-32, the code point sequence <004D, 0430, 4E8C, 10302> is represented as <0000004D 00000430 00004E8C 00010302>."
+verified = false
+
+[[ruling.external_quote]]
+pin = "unicode-18.0.0"
+locator = "173 D91"
+text = "D91 UTF-16 encoding form: The Unicode encoding form that assigns each Unicode scalar value in the ranges U+0000..U+D7FF and U+E000..U+FFFF to a single unsigned 16-bit code unit with the same numeric value as the Unicode scalar value, and that assigns each Unicode scalar value in the range U+10000..U+10FFFF to a surrogate pair, according to Table 3-5. • In UTF-16, the code point sequence <004D, 0430, 4E8C, 10302> is represented as <004D 0430 4E8C D800 DF02>, where <D800 DF02> corresponds to U+10302."
+verified = false
+
+[[ruling.external_quote]]
+pin = "unicode-18.0.0"
+locator = "174 D92"
+text = "D92 UTF-8 encoding form: The Unicode encoding form that assigns each Unicode scalar value to an unsigned byte sequence of one to four bytes in length, as specified in Table 3-6 and Table 3-7. • In UTF-8, the code point sequence <004D, 0430, 4E8C, 10302> is represented as <4D D0 B0 E4 BA 8C F0 90 8C 82>, where <4D> corresponds to U+004D, <D0 B0> corresponds to U+0430, <E4 BA 8C> corresponds to U+4E8C, and <F0 90 8C 82> corresponds to U+10302."
+verified = false
+
+[[ruling.external_quote]]
+pin = "unicode-18.0.0"
+locator = "174 Table 3-6"
+text = "Table 3-6. UTF-8 Bit Distribution Scalar Value First Byte Second Byte Third Byte Fourth Byte ... 00000yyy yyxxxxxx 110yyyyy 10xxxxxx zzzzyyyy yyxxxxxx 1110zzzz 10yyyyyy 10xxxxxx"
+verified = false
+
+[[ruling.external_quote]]
+pin = "unicode-18.0.0"
+locator = "175 Table 3-7"
+text = "Table 3-7. Well-Formed UTF-8 Byte Sequences Code Points First Byte Second Byte Third Byte Fourth Byte ... U+0080..U+07FF C2..DF 80..BF ... U+E000..U+FFFF EE..EF 80..BF 80..BF"
+verified = false
+
+[[ruling.external_quote]]
+pin = "unicode-18.0.0"
+locator = "180 D95"
+text = "D95 UTF-8 encoding scheme: The Unicode encoding scheme that serializes a UTF-8 code unit sequence in exactly the same order as the code unit sequence itself. • In the UTF-8 encoding scheme, the UTF-8 code unit sequence <4D D0 B0 E4 BA 8C F0 90 8C 82> is serialized as <4D D0 B0 E4 BA 8C F0 90 8C 82>. ... When represented in UTF-8, the byte order mark turns into the byte sequence <EF BB BF>. Its usage at the beginning of a UTF-8 data stream is not required by the Unicode Standard, but its presence does not affect conformance to the UTF-8 encoding scheme."
+verified = false
+
+[[ruling.external_quote]]
+pin = "unicode-18.0.0"
+locator = "180 D96"
+text = "D96 UTF-16BE encoding scheme: The Unicode encoding scheme that serializes a UTF-16 code unit sequence as a byte sequence in big-endian format. • In UTF-16BE, the UTF-16 code unit sequence <004D 0430 4E8C D800 DF02> is serialized as <00 4D 04 30 4E 8C D8 00 DF 02>. • In UTF-16BE, an initial byte sequence <FE FF> is interpreted as U+FEFF ZERO WIDTH NO-BREAK SPACE."
+verified = false
+
+[[ruling.external_quote]]
+pin = "unicode-18.0.0"
+locator = "181 D97"
+text = "D97 UTF-16LE encoding scheme: The Unicode encoding scheme that serializes a UTF-16 code unit sequence as a byte sequence in little-endian format. • In UTF-16LE, the UTF-16 code unit sequence <004D 0430 4E8C D800 DF02> is serialized as <4D 00 30 04 8C 4E 00 D8 02 DF>. • In UTF-16LE, an initial byte sequence <FF FE> is interpreted as U+FEFF ZERO WIDTH NO-BREAK SPACE."
+verified = false
+
+[[ruling.external_quote]]
+pin = "unicode-18.0.0"
+locator = "182 D99"
+text = "D99 UTF-32BE encoding scheme: The Unicode encoding scheme that serializes a UTF-32 code unit sequence as a byte sequence in big-endian format. • In UTF-32BE, the UTF-32 code unit sequence <0000004D 00000430 00004E8C 00010302> is serialized as <00 00 00 4D 00 00 04 30 00 00 4E 8C 00 01 03 02>. • In UTF-32BE, an initial byte sequence <00 00 FE FF> is interpreted as U+FEFF ZERO WIDTH NO-BREAK SPACE."
+verified = false
+
+[[ruling.external_quote]]
+pin = "unicode-18.0.0"
+locator = "182 D100"
+text = "D100 UTF-32LE encoding scheme: The Unicode encoding scheme that serializes a UTF-32 code unit sequence as a byte sequence in little-endian format. • In UTF-32LE, the UTF-32 code unit sequence <0000004D 00000430 00004E8C 00010302> is serialized as <4D 00 00 00 30 04 00 00 8C 4E 00 00 02 03 01 00>. • In UTF-32LE, an initial byte sequence <FF FE 00 00> is interpreted as U+FEFF ZERO WIDTH NO-BREAK SPACE."
+verified = false
+
+[[ruling.external_quote]]
+pin = "unicode-18.0.0"
+locator = "183 par 2"
+text = "The terms UTF-8, UTF-16, and UTF-32, when used unqualified, are ambiguous between their sense as Unicode encoding forms or Unicode encoding schemes. For UTF-8, this ambiguity is usually innocuous, because the UTF-8 encoding scheme is trivially derived from the byte sequences defined for the UTF-8 encoding form."
+verified = false
+
+[[ruling.external_quote]]
+pin = "unicode-18.0.0"
+locator = "184 par 2"
+text = "When converting between different encoding schemes, extreme care must be taken in handling any initial byte order marks. For example, if one converted a UTF-16 byte serialization with an initial byte order mark to a UTF-8 byte serialization, thereby converting the byte order mark to <EF BB BF> in the UTF-8 form, the <EF BB BF> would now be ambiguous as to its status as a byte order mark (from its source) or as an initial zero width no-break space."
+verified = false
+
+[[ruling.external_quote]]
+pin = "unicode-18.0.0"
+locator = "181 D98"
+text = "D98 UTF-16 encoding scheme: The Unicode encoding scheme that serializes a UTF-16 code unit sequence as a byte sequence in either big-endian or little-endian format. ... In the UTF-16 encoding scheme, an initial byte sequence corresponding to U+FEFF is interpreted as a byte order mark; it is used to distinguish between the two byte orders. ... The BOM is not considered part of the content of the text."
+verified = false
+
+[[ruling.external_quote]]
+pin = "unicode-18.0.0"
+locator = "171 D86"
+text = "D86 Well-formed UTF-8 code unit sequence: A well-formed Unicode code unit sequence of UTF-8 code units. • The UTF-8 code unit sequence <41 C3 B1 42> is well-formed, because it can be partitioned into subsequences, all of which match the specification for UTF-8 in Table 3-7. It consists of the following minimal well-formed code unit subsequences: <41>, <C3 B1>, and <42>."
+verified = false
