@@ -1829,6 +1829,11 @@ fn a_stopped_run_is_bounded_by_baseline_max_polls() {
             assert_eq!(unbounded_row["answer"], "no", "{unbounded_row:#}");
         }
     }
+    // Under Z3 `never` is a `no` on light, which the cache holds.
+    let light_key = |document: &Value| {
+        read_json(&pattern_record(&dir, document, "never", "light"))["key"]["budget"].clone()
+    };
+    let unbounded_key = (SolverProfile::BUILD == SolverProfile::Z3).then(|| light_key(&first));
     let polls = |program: &str| {
         read_json(&result_record(&dir, &first, program))["polls"]
             .as_u64()
@@ -1863,13 +1868,14 @@ fn a_stopped_run_is_bounded_by_baseline_max_polls() {
             "{light_row:#}"
         );
     }
-    // The key names the bound where it is set, and has no such member where it is not.
-    if SolverProfile::BUILD == SolverProfile::Z3 {
-        let key = |document: &Value| {
-            read_json(&pattern_record(&dir, document, "never", "light"))["key"]["budget"].clone()
-        };
-        assert!(key(&first).get("baseline_max_polls").is_none(), "{first:#}");
-        assert_eq!(key(&cut)["baseline_max_polls"], bound);
+    // The key names the bound where it is set, and has no such member where it is not (the
+    // unbounded record was read before the bounded query replaced it at the same path).
+    if let Some(unbounded_key) = unbounded_key {
+        assert!(
+            unbounded_key.get("baseline_max_polls").is_none(),
+            "{unbounded_key:#}"
+        );
+        assert_eq!(light_key(&cut)["baseline_max_polls"], bound);
     }
 }
 
