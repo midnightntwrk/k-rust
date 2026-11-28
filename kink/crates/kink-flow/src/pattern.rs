@@ -38,7 +38,9 @@
 //! chain along every path it explores (kink-campaign `Stop::execute_result_chain_matching`) with
 //! proof agreement on every part, under a cap of partial occurrences per path (kink-campaign
 //! `CHAIN_PARTIAL_CAP`), and kink-campaign
-//! `judge_chain_matches` answers it; [`judge`] then applies the premises every route shares. A
+//! `judge_chain_matches` answers it, resting a hit and a `no` on the readings of the program's
+//! start as the stopped route does ("The start"); [`judge`] then applies the premises every
+//! route shares. A
 //! chain is never asked by a search, also on a corpus without `[stop]`: the run's matcher is the
 //! one evaluation of a chain, and the run has a counted work bound, where a search has only the
 //! clock. A run that matches a chain merges two states only when their paths' chain progress
@@ -154,7 +156,13 @@
 //! admission refuses (an initializer looks up a variable the state does not bind) starts no run,
 //! and the answer is `error`, as for a program that is not admitted. The search from an end or a
 //! reached state (the stopped route's bindings, an expected end) starts at that state, which
-//! admission leaves as given.
+//! admission leaves as given. The stopped and chain routes' runs (below) start at the same start:
+//! kink-native's adapter admits the program's initial state as the run's, and every leaf of the
+//! run lists the start's readings, so a leaf that lists an undecided one is no end and gives no
+//! `no`. The run's matcher reads no reading of a reach, so each route also admits the start itself
+//! ([`Searcher::start`]) and rests its answer on those readings ([`run_rests_on_start`]): one no
+//! registry choice takes makes a hit or a `no` open (`unknown`), with the cause a search gives,
+//! and a start admission refuses is the search's `error`, before the run is asked.
 //!
 //! **The stopped route** ([`Route::StoppedRun`], [`Searcher::run_stopped`]): on a corpus with
 //! `[stop]` the case's system is the truncated one, whose every path ends at its last stop event
@@ -172,9 +180,12 @@
 //! definition leaves open that nothing records; for a pattern that evaluates nothing agreement
 //! costs a second match and changes no verdict); kink-campaign `judge_matches` answers it, and [`judge`] then applies
 //! the premises both routes share (the load's facts, data, the initial state, the baseline
-//! class). A hit's witness is the reached state and its depth, the bindings of an unconditional
-//! match of the pattern against that state (a search of depth 0 from it, bounded work under no
-//! clock), or `{absent: reason}`, and `rules` null: the run reports no path to the state.
+//! class). Like a search's, its answer rests on the readings of the program's start ("The
+//! start"): a hit or a `no` only where each is decided. A hit also rests on the readings its
+//! reach's path and match took (kink-campaign `MatchUnknown::UndecidedReading`). A hit's witness is the reached state and
+//! its depth, the bindings of an unconditional match of the pattern against that state (a search
+//! of depth 0 from it, bounded work under no clock), or `{absent: reason}`, and `rules` null: the
+//! run reports no path to the state. A witness lists no reading, on any route.
 //!
 //! **A witness** is kept as facts, `{depth, state, bindings, rules}`, the state and every
 //! binding's variable and value as whole KORE text: what the cache record stores and `--verify`
@@ -2105,6 +2116,13 @@ impl Searcher {
         exclusions: &DefinitionExclusions,
     ) -> (SearchOutcome, Option<Exclusion>, u64) {
         let started = Instant::now();
+        let wall_ms = || u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+        // The run starts where a search does (module docs, "The start"); its answer rests on that
+        // start's readings ([`run_rests_on_start`]).
+        let start = match self.start(initial) {
+            Ok((_, start)) => start,
+            Err(error) => return (not_admitted(&error), None, wall_ms()),
+        };
         let matched = stop.execute_result_matching(
             &ExecutionAdapter::with_profile(SolverProfile::BUILD),
             &mut self.backend,
@@ -2163,8 +2181,7 @@ impl Searcher {
                 (outcome, state)
             }
         };
-        let wall_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
-        (outcome, state, wall_ms)
+        (run_rests_on_start(outcome, &start), state, wall_ms())
     }
 
     /// The facts of a stopped run's witness (module docs, the stopped route; [`witness`]): its
@@ -2202,6 +2219,13 @@ impl Searcher {
         exclusions: &DefinitionExclusions,
     ) -> (SearchOutcome, Option<Exclusion>, u64) {
         let started = Instant::now();
+        let wall_ms = || u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+        // The run starts where a search does, and its answer rests on that start's readings, as
+        // the stopped route's does.
+        let start = match self.start(initial) {
+            Ok((_, start)) => start,
+            Err(error) => return (not_admitted(&error), None, wall_ms()),
+        };
         let matched = stop.execute_result_chain_matching(
             &ExecutionAdapter::with_profile(SolverProfile::BUILD),
             &mut self.backend,
@@ -2266,8 +2290,7 @@ impl Searcher {
                 (outcome, state)
             }
         };
-        let wall_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
-        (outcome, state, wall_ms)
+        (run_rests_on_start(outcome, &start), state, wall_ms())
     }
 
     /// The bindings of the author's variables in a match of `lowered` against `state`, a state
@@ -2619,6 +2642,15 @@ fn run_cause<R: Reach>(
              equal, which kink does not decide",
             state,
         ),
+        MatchUnknown::UndecidedReading { reach, reading } => format!(
+            "{} would be a hit, but {} ({name})",
+            reach.lead(words),
+            undecided_reading_note(reading)
+        ),
+        MatchUnknown::UndecidedRefutation(reading) => format!(
+            "the run found no match, but a refutation {} ({name})",
+            undecided_reading_note(reading)
+        ),
         MatchUnknown::UnevaluatedHook => {
             let hooks = execution
                 .map(|execution| {
@@ -2951,6 +2983,36 @@ fn rest_on_start(
         merge(&mut found.state.readings);
     }
     response
+}
+
+/// `outcome`, the answer of a run from a start whose content rests on `start`
+/// ([`Searcher::start`]; the stopped and chain routes, [`Searcher::run_stopped`],
+/// [`Searcher::run_chain`]), resting on those readings as a search's answer does
+/// ([`rest_on_start`]): a hit and a `no` hold under every reading their computation took, the
+/// start's included, so one no choice of KCore's registry takes makes either open, with the
+/// cause a search gives ([`undecided_reading_note`]). A reach's readings, which the run's judge
+/// reads (kink-campaign `MatchUnknown::UndecidedReading`), are those its path and match took and
+/// not the start's (kink-native `MatchedState`), so without this a hit would stand on its start
+/// unread; a `no` is open there already, since every leaf lists the start's readings
+/// (kink-native `rest_on_start`) and a leaf that lists an undecided one is no end. Every other
+/// outcome is no answer and keeps its own cause, and a decided start reading leaves the
+/// outcome as it is.
+fn run_rests_on_start(outcome: SearchOutcome, start: &[ReadingOutput]) -> SearchOutcome {
+    let Some(reading) = undecided_reading(start) else {
+        return outcome;
+    };
+    match outcome {
+        SearchOutcome::Hit(facts) => SearchOutcome::Incomplete(format!(
+            "the run reached a match (depth {}), but {}",
+            facts["depth"],
+            undecided_reading_note(reading)
+        )),
+        SearchOutcome::Complete { .. } => SearchOutcome::Incomplete(format!(
+            "the run found no match, but {}",
+            undecided_reading_note(reading)
+        )),
+        other => other,
+    }
 }
 
 /// The search's outcome (module docs: what makes a match decided and an exploration complete);
@@ -3751,6 +3813,50 @@ mod tests {
         incomplete(&run(no, &always), "counter-unstated");
         let none = rest_on_start(response(vec![decided_match()], vec![]), &[]);
         assert!(none.readings.is_empty() && none.matches[0].state.readings.is_empty());
+    }
+
+    /// A stopped or chain run's answer rests on the readings of its start as a search's does
+    /// (`run_rests_on_start`): a decided one leaves a hit (either route's witness) and a `no`
+    /// as they are, one no registry choice takes makes both open, never a hit or a `no`, and
+    /// an outcome that is no answer keeps its own cause.
+    #[test]
+    fn every_run_answer_rests_on_the_readings_of_its_start() {
+        let reading = |parameter: &str, reading: &str| ReadingOutput {
+            parameter: parameter.to_owned(),
+            reading: reading.to_owned(),
+        };
+        let decided = [reading("start-counter", "initializer-value")];
+        let open = [
+            reading("start-counter", "initializer-value"),
+            reading("start-counter", "counter-unstated"),
+        ];
+        let stopped = json!({"depth": 3, "state": "s", "bindings": [], "rules": null});
+        let chain = json!({
+            "depth": 5,
+            "state": "s",
+            "bindings": [],
+            "rules": null,
+            "steps": [{"step": 1, "depth": 5, "state": "s", "bindings": []}],
+        });
+        let complete = SearchOutcome::Complete { smt_unknowns: 0 };
+        for witness in [&stopped, &chain] {
+            let hit = SearchOutcome::Hit(witness.clone());
+            assert_eq!(run_rests_on_start(hit.clone(), &decided), hit);
+            assert_eq!(run_rests_on_start(hit.clone(), &[]), hit);
+            let opened = run_rests_on_start(hit, &open);
+            incomplete(&opened, "counter-unstated");
+            incomplete(&opened, &format!("depth {}", witness["depth"]));
+        }
+        assert_eq!(run_rests_on_start(complete.clone(), &decided), complete);
+        incomplete(&run_rests_on_start(complete, &open), "counter-unstated");
+        for other in [
+            SearchOutcome::Incomplete("a cut".to_owned()),
+            SearchOutcome::ClockStopped("a clock".to_owned()),
+            SearchOutcome::WorkCut("a bound".to_owned()),
+            SearchOutcome::Failed("a refusal".to_owned()),
+        ] {
+            assert_eq!(run_rests_on_start(other.clone(), &open), other);
+        }
     }
 
     #[test]

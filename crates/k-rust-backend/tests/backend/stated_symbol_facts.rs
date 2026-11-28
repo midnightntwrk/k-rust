@@ -38,6 +38,47 @@ fn internalize(source: &str) -> Result<BackendDefinition, DefinitionError> {
     BackendDefinition::internalize(&syntax, "MAIN")
 }
 
+/// A kompiled text writes the one-value sentence (form F1) of every symbol it declares
+/// `constructor{}()` but the prelude's `kseq` and `dotk`, so kk:t400-ctor-functional's reading
+/// `one-value` is asked only at those two
+/// (`SymbolAttributes::one_value_rests_on_constructor_reading`): the premise of recording
+/// `constructor-term-value-count` where a step uses a constructor's at most one value and
+/// nowhere else. Checked on a committed kompiled text, every declaration read from its syntax.
+#[test]
+fn a_kompiled_text_states_the_one_value_of_every_constructor_but_kseq_and_dotk() {
+    let text = include_str!(
+        "../../../../krs/semantics/kore/cases/c03-nondet/definition.kompile-7.1.337-haskell.kore"
+    );
+    let syntax = parse_definition(text).expect("the kompiled text parses");
+    let main = syntax.modules.last().expect("a module").name.clone();
+    let definition = BackendDefinition::internalize(&syntax, &main).expect("it internalizes");
+    let mut unstated = Vec::new();
+    let mut constructors = 0;
+    for module in &syntax.modules {
+        for sentence in &module.sentences {
+            let k_rust_kore::kore::ast::Sentence::SymbolDeclaration {
+                symbol, attributes, ..
+            } = sentence
+            else {
+                continue;
+            };
+            if !attributes.has(k_rust_kore::names::KoreAttribute::Constructor) {
+                continue;
+            }
+            let Some(loaded) = definition.symbols().get(symbol.name.as_str()) else {
+                continue;
+            };
+            constructors += 1;
+            if !loaded.attributes.stated_facts().one_value() {
+                unstated.push(symbol.name.clone());
+            }
+        }
+    }
+    unstated.sort();
+    assert!(constructors > 2, "{constructors}");
+    assert_eq!(unstated, ["dotk", "kseq"]);
+}
+
 const APART: &str = r"axiom{} \not{SortS{}}(\and{SortS{}}(c{}(X:SortS{}), d{}(Y:SortS{}))) []";
 const ONE_VALUE: &str =
     r"axiom{R} \exists{R}(V:SortS{}, \equals{SortS{}, R}(c{}(X:SortS{}), V:SortS{})) []";

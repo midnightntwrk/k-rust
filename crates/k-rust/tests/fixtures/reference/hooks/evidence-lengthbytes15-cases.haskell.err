@@ -1,0 +1,290 @@
+=== 001 W64 measure(b"") exit 1 ===
+kore-exec: [205725] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'MInt'Unds'Bytes{Sort64{}}
+    declared with attribute
+        hook{}("BYTES.lengthMInt")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'MInt'Unds'Bytes{Sort64{}}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'MInt'Unds'Bytes{Sort64{}}
+declared with attribute
+    hook{}("BYTES.lengthMInt")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'MInt'Unds'Bytes{Sort64{}}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell-64/haskellDefinition.bin --module LENGTHBYTES15-W64 --pattern ./.krun-2026-11-28-19-23-39-8bB1uQZF56/tmp.in.8AsecaxlMX --output ./.krun-2026-11-28-19-23-39-8bB1uQZF56/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== 002 W64 measure(b"a") exit 1 ===
+kore-exec: [351939] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'MInt'Unds'Bytes{Sort64{}}
+    declared with attribute
+        hook{}("BYTES.lengthMInt")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'MInt'Unds'Bytes{Sort64{}}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'MInt'Unds'Bytes{Sort64{}}
+declared with attribute
+    hook{}("BYTES.lengthMInt")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'MInt'Unds'Bytes{Sort64{}}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell-64/haskellDefinition.bin --module LENGTHBYTES15-W64 --pattern ./.krun-2026-11-28-19-23-42-p5ZgLr1PZ7/tmp.in.8L1SCRkgJM --output ./.krun-2026-11-28-19-23-42-p5ZgLr1PZ7/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== 003 W64 measure(b"abc") exit 1 ===
+kore-exec: [191809] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'MInt'Unds'Bytes{Sort64{}}
+    declared with attribute
+        hook{}("BYTES.lengthMInt")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'MInt'Unds'Bytes{Sort64{}}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'MInt'Unds'Bytes{Sort64{}}
+declared with attribute
+    hook{}("BYTES.lengthMInt")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'MInt'Unds'Bytes{Sort64{}}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell-64/haskellDefinition.bin --module LENGTHBYTES15-W64 --pattern ./.krun-2026-11-28-19-23-48-9yYA6H7hxK/tmp.in.raX0MflBkj --output ./.krun-2026-11-28-19-23-48-9yYA6H7hxK/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== 004 W8 padded(0) exit 1 ===
+kore-exec: [139330] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'MInt'Unds'Bytes{Sort8{}}
+    declared with attribute
+        hook{}("BYTES.lengthMInt")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'MInt'Unds'Bytes{Sort8{}}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'MInt'Unds'Bytes{Sort8{}}
+declared with attribute
+    hook{}("BYTES.lengthMInt")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'MInt'Unds'Bytes{Sort8{}}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell-8/haskellDefinition.bin --module LENGTHBYTES15-W8 --pattern ./.krun-2026-11-28-19-24-06-kP7I5m6nk4/tmp.in.4ZgV8M2SuB --output ./.krun-2026-11-28-19-24-06-kP7I5m6nk4/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== 005 W8 padded(127) exit 1 ===
+kore-exec: [239366] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'MInt'Unds'Bytes{Sort8{}}
+    declared with attribute
+        hook{}("BYTES.lengthMInt")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'MInt'Unds'Bytes{Sort8{}}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'MInt'Unds'Bytes{Sort8{}}
+declared with attribute
+    hook{}("BYTES.lengthMInt")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'MInt'Unds'Bytes{Sort8{}}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell-8/haskellDefinition.bin --module LENGTHBYTES15-W8 --pattern ./.krun-2026-11-28-19-24-10-8HO4JbLYHT/tmp.in.M58OVKpz4s --output ./.krun-2026-11-28-19-24-10-8HO4JbLYHT/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== 006 W8 padded(128) exit 1 ===
+kore-exec: [175922] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'MInt'Unds'Bytes{Sort8{}}
+    declared with attribute
+        hook{}("BYTES.lengthMInt")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'MInt'Unds'Bytes{Sort8{}}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'MInt'Unds'Bytes{Sort8{}}
+declared with attribute
+    hook{}("BYTES.lengthMInt")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'MInt'Unds'Bytes{Sort8{}}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell-8/haskellDefinition.bin --module LENGTHBYTES15-W8 --pattern ./.krun-2026-11-28-19-24-14-Zv4lAwc5Wk/tmp.in.I3cK4XhSho --output ./.krun-2026-11-28-19-24-14-Zv4lAwc5Wk/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== 007 W8 padded(255) exit 1 ===
+kore-exec: [257316] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'MInt'Unds'Bytes{Sort8{}}
+    declared with attribute
+        hook{}("BYTES.lengthMInt")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'MInt'Unds'Bytes{Sort8{}}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'MInt'Unds'Bytes{Sort8{}}
+declared with attribute
+    hook{}("BYTES.lengthMInt")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'MInt'Unds'Bytes{Sort8{}}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell-8/haskellDefinition.bin --module LENGTHBYTES15-W8 --pattern ./.krun-2026-11-28-19-24-17-WDspkUx14s/tmp.in.skVik9q4RN --output ./.krun-2026-11-28-19-24-17-WDspkUx14s/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== 008 W8 padded(256) exit 1 ===
+kore-exec: [148054] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'MInt'Unds'Bytes{Sort8{}}
+    declared with attribute
+        hook{}("BYTES.lengthMInt")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'MInt'Unds'Bytes{Sort8{}}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'MInt'Unds'Bytes{Sort8{}}
+declared with attribute
+    hook{}("BYTES.lengthMInt")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'MInt'Unds'Bytes{Sort8{}}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell-8/haskellDefinition.bin --module LENGTHBYTES15-W8 --pattern ./.krun-2026-11-28-19-24-22-1VOHz7iUSW/tmp.in.rQkapC2vjX --output ./.krun-2026-11-28-19-24-22-1VOHz7iUSW/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== 009 W8 padded(300) exit 1 ===
+kore-exec: [172082] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'MInt'Unds'Bytes{Sort8{}}
+    declared with attribute
+        hook{}("BYTES.lengthMInt")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'MInt'Unds'Bytes{Sort8{}}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'MInt'Unds'Bytes{Sort8{}}
+declared with attribute
+    hook{}("BYTES.lengthMInt")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'MInt'Unds'Bytes{Sort8{}}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell-8/haskellDefinition.bin --module LENGTHBYTES15-W8 --pattern ./.krun-2026-11-28-19-24-24-X8IQcpECQx/tmp.in.BjVmXRthYl --output ./.krun-2026-11-28-19-24-24-X8IQcpECQx/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== 010 W256 measure(b"abc") exit 1 ===
+kore-exec: [169580] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'MInt'Unds'Bytes{Sort256{}}
+    declared with attribute
+        hook{}("BYTES.lengthMInt")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'MInt'Unds'Bytes{Sort256{}}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'MInt'Unds'Bytes{Sort256{}}
+declared with attribute
+    hook{}("BYTES.lengthMInt")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'MInt'Unds'Bytes{Sort256{}}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell-256/haskellDefinition.bin --module LENGTHBYTES15-W256 --pattern ./.krun-2026-11-28-19-24-41-bKcDgJ3ZGT/tmp.in.5IkqIupSRb --output ./.krun-2026-11-28-19-24-41-bKcDgJ3ZGT/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1

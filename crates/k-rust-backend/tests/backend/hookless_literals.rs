@@ -434,6 +434,51 @@ fn a_repeated_hookless_key_reads_the_point() {
     );
 }
 
+/// A map binding one constructor term twice is `\bottom` only where the term denotes at most one
+/// element, which kk:t400-ctor-functional's `one-value` states of a constructor no written
+/// sentence gives one value (the simplifier's repeated-collection step asks it, beside the
+/// hookless literal's sentence (b) above): a strict run stops at constructor-term-value-count
+/// and a default-mode run records `one-value`; with the constructor's one-value sentence (F1)
+/// written, neither.
+#[test]
+fn a_repeated_constructor_key_reads_one_value() {
+    const BOX: &str = "symbol box{}(SortInt{}) : SortP{} [constructor{}()]";
+    const F1: &str = r#"axiom{R} \exists{R}(Val:SortP{}, \equals{SortP{}, R}(Val:SortP{}, box{}(X:SortInt{}))) []"#;
+    const ONE_VALUE: (&str, &str) = ("constructor-term-value-count", "one-value");
+    let boxed = r#"inj{SortP{}, SortKItem{}}(box{}(\dv{SortInt{}}("1")))"#;
+    let repeated = format!(
+        "doneM{{}}({})",
+        concat(&binding(boxed, &int(1)), &binding(boxed, &int(2)))
+    );
+    let definition = self::definition(BOX);
+    let strict = leaves(&run(&definition, &repeated, ReadingMode::Strict));
+    assert!(
+        !strict.is_empty()
+            && strict
+                .iter()
+                .all(|(_, _, point)| *point == Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)),
+        "{strict:#?}"
+    );
+    let default = leaves(&run(&definition, &repeated, ReadingMode::Default));
+    assert!(
+        !default.is_empty()
+            && default
+                .iter()
+                .all(|(_, readings, point)| readings.contains(&ONE_VALUE) && point.is_none()),
+        "{default:#?}"
+    );
+    let stated = self::definition(&format!("{BOX}\n{F1}"));
+    let strict = leaves(&run(&stated, &repeated, ReadingMode::Strict));
+    assert!(
+        !strict.is_empty()
+            && strict.iter().all(|(_, readings, point)| {
+                !readings.contains(&ONE_VALUE)
+                    && *point != Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
+            }),
+        "{strict:#?}"
+    );
+}
+
 /// A run in the `Proof` evaluation mode is still a run: it answers the point as an execution
 /// does, stopping in strict mode and reading `distinct-elements` in default mode. (Work that
 /// no run answers with, which withholds the point, is `builtin`'s unit test

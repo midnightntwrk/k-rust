@@ -173,7 +173,9 @@ pub(super) fn binary_above_range_text(
     precision: u32,
     exponent_bits: u32,
 ) -> Result<Option<String>, FloatTextRefusal> {
-    let text = binary_other(body, precision, exponent_bits).plan()?.text()?;
+    let text = binary_other(body, precision, exponent_bits)
+        .plan()?
+        .text()?;
     Ok(above_range_sign(&text).is_some().then_some(text))
 }
 
@@ -231,7 +233,6 @@ pub fn float_canonical_bits_estimate(token: &str) -> Result<u64, FloatTextRefusa
         Literal::Other(other) => Ok(other.plan()?.estimate_bits),
     }
 }
-
 
 /// `log2(10)` and `log2(5)` bracketed by rationals over `10^9`: `LOW / 10^9 < log2 < HIGH / 10^9`.
 const LOG2_10: (u64, u64) = (3_321_928_094, 3_321_928_095);

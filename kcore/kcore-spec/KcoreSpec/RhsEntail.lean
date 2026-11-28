@@ -1,49 +1,13 @@
+import KcoreSpec.EquationPremiseMatch
 import KcoreSpec.OwiseEntail
 import KcoreSpec.EquationUnionWitness
 import KcoreSpec.SetVarIn
 import KcoreSpec.TieRhs
 import KcoreSpec.TieInstArity
 
-/-! Certificates for changes of right side in the settled equation sentences. -/
+/-! Certificates for transporting the premises and right sides of settled equations. -/
 namespace KCore.RhsEntail
 open ML KoreAML TieAlpha Rename
-
-/-- A translated guarded equation at a constant result sort. -/
-structure Equation where
-  guards : P
-  predSort : P
-  result : String
-  premise : P
-  lhs : P
-  rhs : P
-
-abbrev Equation.sort (q : Equation) : P := sym (.sort q.result)
-
-def Equation.pat (q : Equation) : P :=
-  q.guards ⇒ (sImp q.predSort q.premise (sEquals q.sort q.predSort q.lhs q.rhs) ≡ inhOf q.predSort)
-
-private def impArgs (p : P) : Option (P × P) := do
-  let (_, n, b) ← orParts p
-  let (a, _) ← notParts n
-  return (a, b)
-
-private def decode (p : P) : Option Equation := do
-  let .implication ws eq := p | none
-  let (imp, .application (.symbol .inh) r) ← eqParts eq | none
-  let (pre, conclusion) ← impArgs imp
-  let (.application (.application (.application (.symbol .ceil) (.symbol (.sort s))) _) inner, _) ←
-    notParts conclusion | none
-  let (iffPat, _) ← notParts inner
-  let (first, _) ← conjParts iffPat
-  let (lhs, rhs) ← impArgs first
-  return ⟨ws, r, s, pre, lhs, rhs⟩
-
-/-- Read operands for the matcher and verify the entire AML image, including its sort guards. -/
-def equation? (p : P) : Option Equation :=
-  (decode p).filter (fun q => q.pat == p)
-
-theorem equation?_pat {p : P} {q : Equation} (h : equation? p = some q) : q.pat = p :=
-  beq_iff_eq.mp (Option.filter_eq_some_iff.mp h).2
 
 /-- Transport a settled equation along a stronger premise and agreement of the two right sides
 on the result carrier, under that premise. -/
@@ -257,7 +221,7 @@ private def readCases (q : Equation) : Option BoolCases := do
   let .application _ negIff := ceil | none
   let (iffPat, _) ← notParts negIff
   let (imp, _) ← conjParts iffPat
-  let (_, term) ← impArgs imp
+  let (_, term) ← impArgs? imp
   return ⟨x, term, negative⟩
 
 private def BoolCases.eligible (c : BoolCases) (s arg : P) :=
@@ -789,12 +753,13 @@ private def equationMatch (k : Kore.Definition) (s t : Equation) : Bool :=
   (({s with premise := t.premise, rhs := t.rhs} : Equation).pat == t.pat &&
     (emptyMatch k s t.premise t.rhs || caseMatch k s t.premise t.rhs ||
       witnessMatch k s t.premise t.rhs || unionMatch k s t.premise t.rhs ||
-      binderMatch k s t.premise t.rhs)) || setArgsMatch k s t
+      binderMatch k s t.premise t.rhs)) || setArgsMatch k s t || premiseMatch (declared k) s t
 
 private def source (k : Kore.Definition) (i : Nat) (ax : Kore.Axiom) : Item :=
   Spec.axiomItem k ⟨i, "kk:t12-eq-priority-owise", ax⟩
 
-/-- Certify a generated equation by checking its right side against a settled equation of the same head. -/
+/-- Certify a generated equation by transporting the premise or right side of a settled
+equation of the same head. The source includes its written and numerical restrictions. -/
 def rhsEntailed (k : Kore.Definition) (it : Item) : Bool :=
   it.rule == "T-axiom" && (equation? it.pat).any fun t =>
     let heads := psymsAcc t.lhs []
@@ -818,6 +783,12 @@ theorem rhsEntailed_sound {k : Kore.Definition} {it : Item} (h : rhsEntailed k i
   intro e m
   letI : Inhabited M := ⟨m⟩
   rw [← equation?_pat ht]
+  rcases Bool.or_eq_true_iff.mp result with result | prem
+  case inr =>
+    apply premiseMatch_sound (definedLaw hI) (ceilLaw hI) _ prem hsrc e m
+    intro n hd
+    obtain ⟨σ,hs,hS,_⟩ := carrier hI hd
+    exact ⟨σ,hs,hS⟩
   rcases Bool.or_eq_true_iff.mp result with result | setArgs
   case inr => exact setArgsMatch_sound setArgs hI hsrc e m
   obtain ⟨heq, hm⟩ := Bool.and_eq_true_iff.mp result
