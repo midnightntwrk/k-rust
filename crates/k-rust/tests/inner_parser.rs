@@ -1331,9 +1331,11 @@ fn stops_at_a_literal_given_two_precedences_in_either_order() {
 
     let headline = format!(
         "stopped at the token \"ab\" (1:1), whose lexing may depend on \
-         kk:t431-literal-keyword-and-token (unsettled, which rests on kk:t430-literal-two-prec): \
-         one production gives the literal \"ab\" precedence -1 and another none (krust reads a \
-         literal without prec at the largest precedence, {}); krust takes no reading of it",
+         literal-keyword-and-token-production (kk:t431-literal-keyword-and-token, decided rest, \
+         which rests on kk:t430-literal-two-prec): one production gives the literal \"ab\" \
+         precedence -1 and another none (krust reads a literal without prec at the largest \
+         precedence, {}); the frontend's choice there is to refuse, as kompile refuses the \
+         row's text",
         i32::MAX
     );
     let mut messages = Vec::new();
@@ -1436,7 +1438,7 @@ fn stops_a_program_parse_at_a_literal_token_with_its_own_prec_beside_a_regex_in_
         1,
         2,
         "a higher precedence",
-        "kk:t433-literal-own-prec-before-regex (unsettled)",
+        "literal-own-prec-below-regex (kk:t433-literal-own-prec-before-regex, decided rest)",
     )] {
         for regex_first in [false, true] {
             let source = literal_beside_regex(
@@ -1473,7 +1475,8 @@ fn stops_a_program_parse_at_a_literal_token_with_its_own_prec_beside_a_regex_in_
                     "stopped at the token \"abc\" (1:{column}), whose lexing may depend on \
                      {entry}: a literal token production writes it at prec({literal_prec}), and \
                      the regex r\"[a-c]+\" at prec({regex_prec}), {relation}, matches it at its \
-                     whole length; krust takes no reading of it"
+                     whole length; the frontend's choice there is to refuse, as kompile refuses \
+                     the row's text"
                 );
                 let message = halt.to_string();
                 let mut lines = message.lines();
@@ -1572,8 +1575,9 @@ fn stops_a_program_parse_at_a_literal_token_at_or_below_zero_spelled_by_the_layo
     assert_eq!(halt.token, "  ");
     let message = halt.to_string();
     assert!(
-        message.contains("kk:t433-literal-own-prec-before-regex (unsettled)")
-            && message.contains("at precedence 0 (its production writes no prec)"),
+        message.contains(
+            "literal-own-prec-below-regex (kk:t433-literal-own-prec-before-regex, decided rest)"
+        ) && message.contains("at precedence 0 (its production writes no prec)"),
         "{message}"
     );
 }
