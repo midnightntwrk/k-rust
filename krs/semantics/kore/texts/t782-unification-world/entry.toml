@@ -1,0 +1,108 @@
+id = "t782-unification-world"
+kind = "text"
+family = "kequal"
+subject = "The seven hooks of UNIFICATION (renameVariables, variables, metaVariables, variablesMap, rename, freezeVariables, unifiable), each declared function, impure and not total in a module with no prose (unification.k), and the sort MetaVariable it declares with no production: what K's text states of the hooks' values, here at the K terms 5 and .K, and of MetaVariable's elements."
+rests_on = ["kk:t192-sort-no-constructor"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/unification.k:18 (K 7.1.337)", quote = "syntax Bool ::= #unifiable(K,K) [function, hook(UNIFICATION.unifiable), impure]" }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["UNIFICATION.renameVariables", "UNIFICATION.variables", "UNIFICATION.metaVariables", "UNIFICATION.variablesMap", "UNIFICATION.rename", "UNIFICATION.freezeVariables", "UNIFICATION.unifiable"]
+statement = """(1) The hooks. #renameVariables(K) is of sort K, #variables(K) and #metaKVariables(K) of sort Set, #variablesMap(K) of sort KItem, #unifiable(K, K) of sort Bool, and #renameMetaKVariables(S, Set) and #freezeKVariables(S, K) of the sort S of their first argument, at every sort S. Each is a function symbol, with at most one value at each argument, and none is total. No sentence of K's text names a value of any of them at any argument, a set of values among which one lies, or a relation between an argument and a result. So each of them has no stated value at any argument: #variables(.K) is not stated to be .Set, #unifiable(5, 5) is not stated to be true, nor #unifiable(5, 6) false. That any of them has no value at some argument is not stated either. The attribute impure, which each declaration carries, states no value.
+(2) MetaVariable. MetaVariable is a sort with no production: no constructor, token or subsort production builds an element of it, and no declaration of K's text has an argument or a result of sort MetaVariable. It has an element in every model, which no closed term denotes; how many it has is not stated, and no sentence relates it to the hooks of (1)."""
+points = [
+  { at = "#renameVariables(5), #renameVariables(.K)", value = "unstated" },
+  { at = "#variables(5), #variables(.K)", value = "unstated" },
+  { at = "#metaKVariables(5), #metaKVariables(.K)", value = "unstated" },
+  { at = "#variablesMap(5)", value = "unstated" },
+  { at = "#renameMetaKVariables(5, .Set) at Int", value = "unstated" },
+  { at = "#freezeKVariables(5, .K) at Int", value = "unstated" },
+  { at = "#unifiable(5, 5), #unifiable(5, 6)", value = "unstated" },
+]
+reason = '''
+A bare line number is a line of unification.k.
+(1) The sentences. unification.k is K text with no prose: after its copyright comment and a requires of domains.md, the module UNIFICATION imports SET, declares the seven hooked symbols (6-18) and the sort MetaVariable (20), and ends (22). It has no rule. Located by file name: UNIFICATION, MetaVariable and the seven symbols' names occur among K's builtin files, docs/ and the tutorial in unification.k alone. So the declarations are the whole of what K's text says of these hooks and of MetaVariable.
+(2) What each declaration states. Its argument sorts and result sort, as (1) of the statement lists them; #renameMetaKVariables and #freezeKVariables are declared with a sort parameter, {Sort} Sort ::= (14, 16), so at each sort their result is of the sort of their first argument. function bounds each application to at most one value (user_manual.md:540-544). No declaration carries total, so nothing asks for a value (user_manual.md:546-551 states the bound from below only for a symbol so marked).
+(3) No value is named. The names speak of the variables of a K, of meta variables, of a map of variables, of renaming and freezing variables, and of two K being unifiable. A name is no sentence: no sentence of K's text says what a variable of a K is, which variables are meta, what renaming or freezing gives, or when two K are unifiable. At an argument, a symbol is interpreted on the elements of its argument sorts (introduction-to-matching-logic.tex:704-710), and no sentence gives an element of K variables or says which written term of it a hook reads. So the values the names suggest (#variables(.K) the empty set, #unifiable(5, 5) true, #unifiable(5, 6) false) are hypotheses, not readings: the points are silences, recorded as unstated, with no reading.
+(4) impure. No sentence of K's text describes the attribute: it is in neither the manual's Attribute Index nor its Internal Attribute Index (user_manual.md:3024-3123, transcribed by N1's ROWS.toml [manual], not re-read whole), and unification.k, where it stands on each of the seven declarations, holds no prose. The manual uses the word only in its memo warning: "such an impure function" (user_manual.md:1547-1549), an adjective of a function used in a side condition and given no rules for every input, and impure, the name of that example's function (user_manual.md:1552-1559). Among the builtin files the word's one use in prose is an adjective of a side effect, beside a value the sentence states in words (domains.md:2681-2683); substitution.md and domains.md otherwise write it only in attribute lists. None of these is a sentence on the attribute. So the attribute states no value and does not lift (2)'s bound; the step most open to reversal is this one, if a sentence elsewhere in K's text gave the attribute a meaning.
+(5) MetaVariable. syntax MetaVariable (20) declares the sort with no production, no hook and no attribute, and no declaration of unification.k, nor of any other text read, takes or gives a MetaVariable. Every carrier of a model is non-empty (introduction-to-matching-logic.tex:704-710), so MetaVariable has an element in every model, and no closed term denotes one, as kk:t192-sort-no-constructor (1) rules of a sort with no constructor. No sentence says how many elements it has, or ties it to #metaKVariables, whose result is a Set (10). How MetaVariable stands to sorts above it, such as KItem, is not ruled here.
+(6) Not ruled here: whether any of the seven has a value at an argument, of which the text states nothing either way. That is kk:t13-fn-no-equation's point at a function no sentence gives a value, here at hooked symbols that are not total, and this entry states nothing of it. The entry has no [ruling.kore]. Read: unification.k whole; user_manual.md 536-552 (the function and total attributes) and 1545-1569 (the memo warning); domains.md 2681-2683.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/unification.k:3-22 (K 7.1.337)"
+quote = '''module UNIFICATION
+  imports SET
+
+  syntax K ::= #renameVariables(K)  [function, hook(UNIFICATION.renameVariables), impure]
+
+  syntax Set ::= #variables(K)    [function, hook(UNIFICATION.variables), impure]
+
+  syntax Set ::= #metaKVariables(K)    [function, hook(UNIFICATION.metaVariables), impure]
+
+  syntax KItem ::= #variablesMap(K) [function, hook(UNIFICATION.variablesMap), impure]
+
+  syntax {Sort} Sort ::= #renameMetaKVariables(Sort, Set)    [function, hook(UNIFICATION.rename), impure]
+
+  syntax {Sort} Sort ::= #freezeKVariables(Sort, K) [function, hook(UNIFICATION.freezeVariables), impure]
+
+  syntax Bool ::= #unifiable(K,K) [function, hook(UNIFICATION.unifiable), impure]
+
+  syntax MetaVariable
+
+endmodule'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = '''The `function`
+attribute tells K that a given symbol should be simplified immediately when it
+appears anywhere in the configuration. Semantically, it means that evaluation
+of that symbol will result in at most one return value (that is, the symbol is
+a *partial function*).'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-551 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments. It can be added to a production with the `function` attribute to indicate to the symbolic reasoning engine that a given symbol is a *total function*, that is it has *exactly* one return value for every possible input."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1547-1559 (K 7.1.337)"
+quote = '''**Warning:** A function declared with the `memo` attribute must not use
+uninterpreted functions in the side-condition of any rule. Memoizing such an
+impure function is unsound. To see why, consider the following rules:
+
+```k
+syntax Bool ::= impure( Int ) [function]
+
+syntax Int ::= unsound( Int ) [function, memo]
+rule unsound(X:Int) => X +Int 1 requires impure(X)
+rule unsound(X:Int) => X        requires notBool impure(X)
+```
+
+Because the function `impure` is not given rules to cover all inputs, `unsound`'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2681-2683 (K 7.1.337)"
+quote = '''Terms can also be logged to standard error in _surface syntax_, rather than as
+KORE using `#trace`. This operator has similar semantics to `#logToFile` (i.e.
+it returns `.K`, but prints as an impure side effect).'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:704-710 (K 7.1.337)"
+quote = '''An $S$-sorted set $\{M_s\}_{s\in S}$, where each set $M_s$,
+called the \emph{carrier of sort $s$ of $M$}, is assumed
+non-empty; and a function
+$\sigma_M:M_{s_1}\times\cdots\times M_{s_n} \rightarrow {\cal P}(M_s)$
+for each symbol $\sigma\in\Sigma_{s_1\ldots s_n,s}$, called the
+\emph{interpretation} of $\sigma$ in $M$.'''
+
+[rules]
+sort = ["SortMetaVariable"]
