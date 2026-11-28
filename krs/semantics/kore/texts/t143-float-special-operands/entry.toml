@@ -207,7 +207,7 @@ text = "At the point float2int-non-finite K 7.1.337's LLVM backend gives no valu
 
 [[note]]
 implementation = "kore.k"
-text = "sign-flips (--Float of a NaN is a new element, the operand's NaN with its sign flipped, so signFloat(--Float NaN) is true and (--Float NaN) ==K NaN false) and sign-kept (--Float of a literal NaN is the literal's element, so signFloat(--Float NaN) is false and (--Float NaN) ==K NaN true) are probe alternatives of the point nan-sign-after-negation, not readings, and take no reading id: no sentence reads either, and PROBE14 gives neither evidence (crates/k-rust/tests/fixtures/reference/hooks/README.md:1089; the LLVM column contradicts itself, a recorded defect, and krust picks for itself). They are kept only as probe mutants of native/kore.k, to be built with the FLOAT slice's --Float at a NaN, each killed by a control reading PROBE14's cases 012 and 017 together (signFloat(--Float NaN) and (--Float NaN) ==K NaN)."
+text = "sign-flips (--Float of a NaN is a new element, the operand's NaN with its sign flipped, so signFloat(--Float NaN) is true and (--Float NaN) ==K NaN false) and sign-kept (--Float of a literal NaN is the literal's element, so signFloat(--Float NaN) is false and (--Float NaN) ==K NaN true) are probe alternatives of the point nan-sign-after-negation, not readings, and take no reading id: no sentence reads either, and PROBE14 gives neither evidence (crates/k-rust/tests/fixtures/reference/hooks/README.md:1163; the LLVM column contradicts itself, a recorded defect, and krust picks for itself). They are kept only as probe mutants of native/kore.k, to be built with the FLOAT slice's --Float at a NaN, each killed by a control reading PROBE14's cases 012 and 017 together (signFloat(--Float NaN) and (--Float NaN) ==K NaN)."
 
 [[default]]
 parameter = "float-abs-zero"
@@ -256,7 +256,7 @@ parameter = "float-nan-sign-after-negation"
 point = "nan-sign-after-negation"
 reading = "rest"
 decided_by = "KCore"
-reason = '''The sign of a NaN that --Float produces, from a literal NaN or from 0.0 /Float 0.0, observed through signFloat and ==K. No sentence states it: float-neg-nan decides only that --Float NaN is a NaN (kk:t143-float-special-operands). The measurements give no usable sense [measured: PROBE14, crates/k-rust/tests/fixtures/reference/hooks/README.md:1089].
+reason = '''The sign of a NaN that --Float produces, from a literal NaN or from 0.0 /Float 0.0, observed through signFloat and ==K. No sentence states it: float-neg-nan decides only that --Float NaN is a NaN (kk:t143-float-special-operands). The measurements give no usable sense [measured: PROBE14, crates/k-rust/tests/fixtures/reference/hooks/README.md, section PROBE14].
 - LLVM contradicts itself: signFloat(--Float NaN) is true while signFloat(NaN) is false (cases 011-012), yet (--Float NaN) ==K NaN is true (case 017). A function giving two values at one element is a recorded defect of that backend, not a reading, so LLVM gives no evidence here. The same holds for --Float (0.0 /Float 0.0), whose sign is true (case 015).
 - krust gives false at every NaN (cases 011-015) with (--Float NaN) ==K NaN true, which is self-consistent. But krust picks this for itself, so it is no evidence.
 - The Haskell backend has no FLOAT evaluator.
