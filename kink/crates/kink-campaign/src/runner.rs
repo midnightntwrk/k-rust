@@ -2095,6 +2095,14 @@ impl<'v> BaselineSession<'v> {
         self.runs.len()
     }
 
+    /// Whether the session stores a live baseline run of the test `test_id`: one a fork for the
+    /// test holds ([`Self::fork`]), so that a fork's call of the test whose request is the
+    /// stored run's runs no baseline of it live.
+    #[must_use]
+    pub fn holds_baseline_run_of(&self, test_id: &str) -> bool {
+        self.runs.iter().any(|stored| stored.key.test_id == test_id)
+    }
+
     /// Takes `other`'s stored live runs after this session's, and its counts of live and reused
     /// runs, as if its calls had been made through this session (kink-flow `run --jobs`: a
     /// baseline run on a worker thread's session of its own, kept by the command's session for
