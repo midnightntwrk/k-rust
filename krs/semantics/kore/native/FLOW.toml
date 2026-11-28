@@ -359,7 +359,8 @@ views = [{ projection = "answer", required = true }, { projection = "kore-text",
 # server and kore-exec after two rewrites of its form that keep its meaning (a8, 2026-11-29): each
 # rewrite side φ written \and{S}(\top{S}(), φ), and hasDomainValues{}() on each sort declaration
 # that carries hook{}(..), never on a hookless sort; a final's `metrics` counts them. The binding
-# (KORE_K_BINDING) makes both rewrites and reads every term. Its identity is the two adapter files,
+# (KORE_K_BINDING, a pinned copy of the build at main b4d808381d) makes both rewrites and reads
+# every term. Its identity is the two adapter files,
 # the pin, kore-syntax.k, whose grammar reads each final at KorePattern (through
 # KORE_K_KRUST_DEFINITION), so the answer's text is a function of it, and `env` KORE_K_BINDING,
 # whose file kink digests (as krust-direct's row does), so a rebuilt binding is another build of the
@@ -445,7 +446,8 @@ views = [{ projection = "answer", required = true }, { projection = "kore-text",
 # its end reads), never the matching step's exit status; codegen's own crash on a text (the
 # signatures the bisection observed) is could-not-apply. Its identity is the two adapter files,
 # the pin, kore-syntax.k (as L2's), and `env` LLVM_DIRECT_BINDING, this leg's own variable naming
-# the binding's .node file (a pinned copy of the build at main 9d4a564685), apart from KORE_K_BINDING and KRUST_DIRECT_BINDING so that the L2 and L3 identities
+# the binding's .node file (a pinned copy of the build at main b4d808381d), apart from KORE_K_BINDING
+# and KRUST_DIRECT_BINDING so that the L2 and L3 identities
 # do not move. Its answers are committed records (answers-llvm/). Measured 2026-11-29: a control
 # answers in about 3 s (codegen included). memory_mb is the guard scope's MemoryMax, as on L2.
 [[implementation]]
