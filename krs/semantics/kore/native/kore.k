@@ -3318,16 +3318,66 @@ module KORE-NATIVE
   rule dropAt(ListItem(res(J, _, _)) Rs, I) => dropAt(Rs, I) requires J ==Int I
   rule dropAt(ListItem(R) Rs, I) => ListItem(R) dropAt(Rs, I) [owise]
 
-  rule <k> stepped(Cx, _, Sg, T:KorePattern, Us, _, _, _, _) => ended(stopEnd(whyAnswer(stepValuesWhy(cxFa(Cx), Sg, ListItem(T) Us)))) ... </k>
-    requires stepValuesWhy(cxFa(Cx), Sg, ListItem(T) Us) =/=K noWhy
+  rule <k> stepped(Cx, _, Sg, T:KorePattern, Us, _, _, _, _) => ended(stopEnd(whyAnswer(steppedWhy(cxFa(Cx), Sg, T, Us)))) ... </k>
+    requires steppedWhy(cxFa(Cx), Sg, T, Us) =/=K noWhy
   rule <k> stepped(Cx, Rs, Sg, T:KorePattern, Us, Q, Seen, Fs, FL) => explore(Cx, Rs, Sg, Q unseen(Us, Seen), Seen |Set listSet(Us), Fs, FL) ... </k>
-    requires stepValuesWhy(cxFa(Cx), Sg, ListItem(T) Us) ==K noWhy
+    requires steppedWhy(cxFa(Cx), Sg, T, Us) ==K noWhy
+  // A step from T to the successors Us passes where T and each successor is read so (stepValuesWhy,
+  // below) and every successor keeps each residual of unknown definedness T holds (residsKeptWhy).
+  // Where such a residual R denotes nothing, T, an application holding it, denotes nothing too
+  // (a symbol applied to the empty set gives the empty set), so no state T is reached there and T's
+  // successors are the states reached only where R has a value. A successor U holding R denotes
+  // nothing exactly where R does, so U is those states in every model. A successor U that does not
+  // hold R (a rule c(X) => d whose match binds X to R and whose right side drops X) denotes its
+  // states in every model, also where R has none and no state was reached: the end would be
+  // conditioned on R's definedness, silentAnswer's until the end writer writes that form. So for
+  // go => c(1.0 /Float 0.0), c(X) => d (control c741) the end is {d} where the quotient has a value
+  // and, where it has none, {} under t03's applied-blocks (go's rule applies and gives no
+  // successor, and go is no final configuration, stepEmpty above) and {go} under
+  // undefined-rhs-does-not-block (go's rule failed, no other applies, go is final). Where the
+  // residual stays in every successor nothing changes; a defined residual (resDefined) and an
+  // unnamed value (hUnnamed, one element by a fact) are not read here. A residual that a right side
+  // takes and drops within itself does not reach this point: an equation's argument that is a
+  // residual falls to its gap or ticket (apply, termsValuesWhy), so no right side holds a value
+  // computed from one.
+  syntax Why ::= steppedWhy(Facts, Map, KorePattern, List)  [function, total, symbol(steppedWhy)]
+               | residsKeptWhy(List, List)                    [function, total, symbol(residsKeptWhy)]
+  syntax List ::= unknownResids(Map, KorePattern)            [function, total, symbol(unknownResids)]
+                | unknownResidsAll(Map, KorePatterns)        [function, total, symbol(unknownResidsAll)]
+  syntax Bool ::= heldIn(KorePattern, KorePattern)           [function, total, symbol(heldIn)]
+                | heldInAll(KorePattern, KorePatterns)       [function, total, symbol(heldInAll)]
+                | allHeldIn(List, KorePattern)               [function, total, symbol(allHeldIn)]
+  rule steppedWhy(Fa, Sg, T:KorePattern, Us) => worse(stepValuesWhy(Fa, Sg, ListItem(T) Us), residsKeptWhy(unknownResids(Sg, T), Us))
+  rule residsKeptWhy(.List, _) => noWhy
+  rule residsKeptWhy(Ds, .List) => noWhy requires Ds =/=K .List
+  rule residsKeptWhy(Ds, ListItem(U:KorePattern) Us) => #if allHeldIn(Ds, U) #then residsKeptWhy(Ds, Us) #else why(silentAnswer()) #fi
+    requires Ds =/=K .List
+  rule residsKeptWhy(Ds, ListItem(_) Us) => residsKeptWhy(Ds, Us) [owise]
+  // The residuals of unknown definedness T holds, walked as stepValuesIn walks it: a marked
+  // application is read by its mark and not entered; another application by its arguments.
+  rule unknownResids(Sg, P:KorePattern) => #if (Sg[pResid(P)] orDefault resUnknown) ==K resUnknown #then ListItem(P) #else .List #fi
+    requires pResid(P) in_keys(Sg)
+  rule unknownResids(Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => unknownResidsAll(Sg, Ps)
+    requires notBool pResid(`kore'App`(F, Ss, Ps)) in_keys(Sg)
+  rule unknownResids(_, _) => .List [owise]
+  rule unknownResidsAll(_, .KorePatterns) => .List
+  rule unknownResidsAll(Sg, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => unknownResids(Sg, P) unknownResidsAll(Sg, Ps)
+  rule allHeldIn(.List, _) => true
+  rule allHeldIn(ListItem(R:KorePattern) Ds, U:KorePattern) => heldIn(R, U) andBool allHeldIn(Ds, U)
+  rule allHeldIn(_, _) => false [owise]
+  rule heldIn(R:KorePattern, U:KorePattern) => true requires R ==K U
+  rule heldIn(R:KorePattern, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => heldInAll(R, Ps)
+    requires R =/=K `kore'App`(F, Ss, Ps)
+  rule heldIn(_, _) => false [owise]
+  rule heldInAll(_, .KorePatterns) => false
+  rule heldInAll(R:KorePattern, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => heldIn(R, P) orBool heldInAll(R, Ps)
   // termsValuesWhy, where a residual the readings mark (residual, beside unnamedValue) is read by
   // its definedness instead of a one-value fact of its head, which it does not rest on. Its
   // arguments are values apply checked. A residual of unknown definedness ([t13-rest]) passes
   // under t03's applied-blocks: where it denotes nothing, the successor holding it does too, the
   // rule applies there and gives no successor, so the pattern denotes the successors in every
-  // model; under undefined-rhs-does-not-block whether the state is final turns on it, an end
+  // model while it holds the residual (a later step that drops it is residsKeptWhy's, above);
+  // under undefined-rhs-does-not-block whether the state is final turns on it, an end
   // conditioned on its definedness, silentAnswer's until the end writer writes that form.
   syntax Why ::= stepValuesWhy(Facts, Map, List)          [function, total, symbol(stepValuesWhy)]
                | stepValuesIn(Facts, Map, KorePattern)    [function, total, symbol(stepValuesIn)]
@@ -3458,6 +3508,9 @@ module KORE-NATIVE
   //     and gives no successor, so the pattern is the successors in every model and passes; under
   //     undefined-rhs-does-not-block whether the state is final turns on the residual's definedness,
   //     a conditioned end: silentAnswer. A defined residual passes.
+  //   - stepped (residsKeptWhy): a step from a configuration holding a residual of unknown
+  //     definedness to a successor that does not hold it (a match binding dropped by the right
+  //     side) gives a state reached only where the residual has a value: silentAnswer.
   //   - every other reader reads it as the application of a symbol with no one-value fact, so a
   //     match against a left side whose head is another symbol (unnamedApart), a \ceil and an
   //     \equals of it, and an equation's argument fall to their gap or ticket, never to a value.

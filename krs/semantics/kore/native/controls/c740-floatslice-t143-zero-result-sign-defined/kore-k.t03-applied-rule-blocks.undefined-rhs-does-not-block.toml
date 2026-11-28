@@ -26,12 +26,14 @@
 #   - Under kk:t03-applied-rule-blocks#undefined-rhs-does-not-block: the same, since no right side the run
 #     meets is without a value: {Lbld{}()}.
 #   What this control tells. A reading of the row's 'some' as 'some or none' (mutation
-#   t143-zero-result-sign-residual-taken: the application a residual of unknown definedness, each
+#   t143-zero-result-sign-some-unread: the application a residual of unknown definedness, each
 #   interpretation one value or none, as at zero-divisor) leaves go's right side without a value in an
-#   interpretation where the product has none. Under undefined-rhs-does-not-block go's rule then does not
-#   apply there and go is final, while elsewhere the run ends in d: the end is conditioned on the
-#   product's definedness (KK-EQ-SILENT, the reading document's answer under it). The strict document
-#   does not kill it: kore.k's strict answer is {d} under either.
+#   interpretation where the product has none, and the end is conditioned on the product's definedness
+#   under each block (KK-EQ-SILENT): it is {d} where the product has a value, and where it has none,
+#   {} strict (t03's applied-blocks: go's rule applies with no successor, and go is no final
+#   configuration) and {go} under undefined-rhs-does-not-block (go's rule fails, no other applies, go
+#   is final). Strict, kore.k answers so at the step c(X) => d, which drops the residual with X; under
+#   undefined-rhs-does-not-block, at go's step. Both documents kill it.
 
 [inputs]
 DEF = { "$file" = "c740-floatslice-t143-zero-result-sign-defined.kore" }

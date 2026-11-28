@@ -467,8 +467,9 @@ labels = ["KORE-NATIVE.t143-zero-divisor-rest"]
 # signed-limits, t143-zero-result-sign-signed-limits-taken; nan-and-negative-zero,
 # t143-zero-result-sign-nan-and-negative-zero-taken; both killed by
 # native/controls/c508-floatslice-t143-zero-result-sign. The row's some read as some or none (a
-# residual), t143-zero-result-sign-residual-taken, killed by
-# native/controls/c740-floatslice-t143-zero-result-sign-defined under t03's undefined-rhs-does-not-block.
+# residual; no reading of t143, so a misreading), t143-zero-result-sign-some-unread, killed by
+# native/controls/c740-floatslice-t143-zero-result-sign-defined, strict and under t03's
+# undefined-rhs-does-not-block.
 [[default]]
 entry = "kk:t143-float-special-operands"
 parameter = "float-zero-result-sign"
