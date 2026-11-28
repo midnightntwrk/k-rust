@@ -259,6 +259,63 @@ fn over_a_native_control_marking_changes_only_the_listed_declarations() {
     }
 }
 
+/// Every native control, after the two meaning-preserving rewrites, is marked or refused only
+/// because an axiom equates a symbol it would mark: no control carries an unmarked symbol whose
+/// marks the classification does not know. The counts are printed for the record, not pinned.
+#[test]
+fn every_native_control_is_classified_and_refused_only_where_an_axiom_equates_a_symbol() {
+    let controls = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../krs/semantics/kore/native/controls");
+    let mut ids: Vec<_> = std::fs::read_dir(&controls)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|dir| dir.join("kore-k.toml").is_file())
+        .collect();
+    ids.sort();
+    let (mut changed, mut unchanged, mut symbols, mut with_left) = (0, 0, 0, 0);
+    let mut refused = Vec::new();
+    for dir in &ids {
+        let id = dir.file_name().unwrap().to_string_lossy().into_owned();
+        let case: toml::Value =
+            toml::from_str(&std::fs::read_to_string(dir.join("kore-k.toml")).unwrap()).unwrap();
+        let text = match &case["inputs"]["DEF"] {
+            toml::Value::String(text) => text.clone(),
+            other => std::fs::read_to_string(dir.join(other["$file"].as_str().unwrap())).unwrap(),
+        };
+        let wrapped = call(form_rewrites::wrap_rewrite_sides, &text);
+        let added = call(form_rewrites::add_has_domain_values, text_of(&wrapped));
+        match form_rewrites::mark_free_constructors(text_of(&added)) {
+            Ok(json) => {
+                let result: Value = serde_json::from_str(&json).unwrap();
+                let marked = result["applied"].as_array().unwrap().len();
+                assert_eq!(result["hypothesis"].is_null(), marked == 0, "{id}");
+                if marked == 0 {
+                    unchanged += 1;
+                } else {
+                    changed += 1;
+                    symbols += marked;
+                }
+                if !result["left"].as_array().unwrap().is_empty() {
+                    with_left += 1;
+                }
+            }
+            Err(error) => {
+                assert!(
+                    error.contains("it equates applications of"),
+                    "{id}: {error}"
+                );
+                refused.push(id);
+            }
+        }
+    }
+    eprintln!(
+        "{} controls: {changed} changed ({symbols} symbols marked), {unchanged} unchanged, {} \
+         refused {refused:?}, {with_left} with symbols left",
+        ids.len(),
+        refused.len()
+    );
+}
+
 /// The native control the LLVM wrap was found on: hooked Float sorts, hand-written fact axioms.
 const C320: &str = include_str!(
     "../../../krs/semantics/kore/native/controls/c320-floatslice-values/c320-floatslice-values.kore"

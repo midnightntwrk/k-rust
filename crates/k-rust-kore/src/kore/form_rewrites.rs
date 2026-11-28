@@ -536,7 +536,9 @@ const CONSTRUCTOR_CONSISTENT_MARKS: [&str; 17] = [
 /// is an operand's head of an `\equals` on the spine of an axiom (the axiom's pattern, the right
 /// operand of an `\implies` on it, an operand of an `\and` on it), which the reason names: there
 /// the text equates the symbol's applications with other patterns, so it treats the symbol as
-/// evaluated, and marking it free would contradict the text; and [`FormRewriteError::Unfaithful`].
+/// evaluated, and marking it free would contradict the text. An equation whose other operand is
+/// headed by a symbol marked `function`, or left for a mark of evaluation, is about that symbol's
+/// value and is not refused. And [`FormRewriteError::Unfaithful`].
 pub fn mark_free_constructors(text: &str) -> Result<HypothesisRewritten, FormRewriteError> {
     let (definition, spans) =
         parse_definition_with_attribute_spans(text).map_err(FormRewriteError::Parse)?;
@@ -544,6 +546,8 @@ pub fn mark_free_constructors(text: &str) -> Result<HypothesisRewritten, FormRew
     let mut insertions = Vec::new();
     let mut applied = Vec::new();
     let mut left = Vec::new();
+    // The symbols marked `function`, and those left for a mark of evaluation.
+    let mut evaluated_symbols: Vec<&str> = Vec::new();
     for (module_position, module) in definition.modules.iter().enumerate() {
         for (index, sentence) in module.sentences.iter().enumerate() {
             let Sentence::SymbolDeclaration {
@@ -555,9 +559,11 @@ pub fn mark_free_constructors(text: &str) -> Result<HypothesisRewritten, FormRew
             else {
                 continue;
             };
-            if attribute(attributes, FUNCTION).is_some()
-                || attribute(attributes, CONSTRUCTOR).is_some()
-            {
+            if attribute(attributes, FUNCTION).is_some() {
+                evaluated_symbols.push(symbol.name.as_str());
+                continue;
+            }
+            if attribute(attributes, CONSTRUCTOR).is_some() {
                 continue;
             }
             let evaluated = if *hooked {
@@ -568,6 +574,7 @@ pub fn mark_free_constructors(text: &str) -> Result<HypothesisRewritten, FormRew
                     .map(str::to_owned)
             };
             if let Some(mark) = evaluated {
+                evaluated_symbols.push(symbol.name.as_str());
                 left.push(SymbolLeft {
                     module: module.name.clone(),
                     sentence: index,
@@ -632,7 +639,7 @@ pub fn mark_free_constructors(text: &str) -> Result<HypothesisRewritten, FormRew
             });
         }
     }
-    refuse_equated(&definition, &applied)?;
+    refuse_equated(&definition, &applied, &evaluated_symbols)?;
     let text = write_checked(text, insertions, &expected)?;
     let hypothesis = (!applied.is_empty()).then_some(FREE_CONSTRUCTOR_HYPOTHESIS);
     Ok(HypothesisRewritten {
@@ -655,10 +662,13 @@ fn attribute_names(attributes: &Attributes) -> impl Iterator<Item = &str> {
 }
 
 /// Refuses the text where a symbol of `marked` heads an operand of an `\equals` on the spine of
-/// one of its axioms, naming the axiom and the declaration.
+/// one of its axioms, naming the axiom and the declaration. An equation one operand of which is
+/// headed by a symbol of `evaluated` (marked `function`, or left for a mark of evaluation) is
+/// about that symbol's value, which a constructor application may be, and is not refused.
 fn refuse_equated(
     definition: &Definition,
     marked: &[ConstructorMarked],
+    evaluated: &[&str],
 ) -> Result<(), FormRewriteError> {
     if marked.is_empty() {
         return Ok(());
@@ -674,6 +684,13 @@ fn refuse_equated(
                     Pattern::And { arguments, .. } => work.extend(arguments.iter().rev()),
                     Pattern::Implies { right, .. } => work.push(&**right),
                     Pattern::Equals { left, right, .. } => {
+                        let headed_by_evaluated = |operand: &Pattern| {
+                            matches!(operand, Pattern::Application { symbol, .. }
+                                if evaluated.contains(&symbol.name.as_str()))
+                        };
+                        if headed_by_evaluated(left) || headed_by_evaluated(right) {
+                            continue;
+                        }
                         for operand in [left, right] {
                             let Pattern::Application { symbol, .. } = &**operand else {
                                 continue;
@@ -1329,6 +1346,17 @@ mod tests {
             "  axiom {R} \\not{R}(\\equals{S{}, R}(a{}(), b{}())) []\n",
         ));
         assert_eq!(marked(&apart).applied.len(), 2);
+        // An equation defining a function's value at a constructor application refuses nothing.
+        let defined = module(concat!(
+            "  sort S{} []\n",
+            "  symbol a{}() : S{} []\n",
+            "  symbol f{}(S{}) : S{} [function{}()]\n",
+            "  axiom {R} \\equals{S{}, R}(f{}(X:S{}), a{}()) []\n",
+            "  axiom {R} \\equals{S{}, R}(a{}(), f{}(a{}())) []\n",
+        ));
+        let defined = marked(&defined);
+        assert_eq!(defined.applied.len(), 1);
+        assert_eq!(defined.applied[0].symbol, "a");
         let unknown = module("  sort S{} []\n  symbol m{}() : S{} [memo{}()]\n");
         match mark_free_constructors(&unknown) {
             Err(FormRewriteError::Refused {
