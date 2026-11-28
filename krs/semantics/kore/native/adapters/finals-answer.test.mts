@@ -1,14 +1,14 @@
 // bun test adapters/finals-answer.test.mts (in native/; KORE_K_BINDING: the binding's .node file;
 // KORE_K_KRUST_DEFINITION: krust's kcompile of kore.k, as krust-direct.mts reads them).
 // The object definition is k-rust-kore's canonical-collections fixture, whose SET sort is hooked
-// SET.Set; the finals are the KORE texts in finals-answer.fixtures/. Every term is read, built and
-// compared by the binding.
+// SET.Set; the finals are the KORE texts in finals-answer.fixtures/, ends at that sort of its module
+// COLLECTIONS. Every term is read, built and compared by the binding.
 import { describe, expect, test } from "bun:test";
 import { createRequire } from "node:module";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
-import { doneAnswer, type FinalsBinding, type KoreKDefinition, type ObjectDefinition } from "./finals-answer.mts";
+import { doneAnswer, FinalUnread, type FinalsBinding, type KoreKDefinition, type ObjectDefinition } from "./finals-answer.mts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repository = path.resolve(here, "../../../../..");
@@ -26,7 +26,8 @@ const object = binding.parseKoreDefinitionNative(
   fs.readFileSync(path.join(repository, "crates/k-rust-kore/tests/fixtures/canonical-collections.kore"), "utf8"),
 );
 const final = (name: string) => ({ text: fs.readFileSync(path.join(here, "finals-answer.fixtures", `${name}.kore`), "utf8") });
-const done = (...names: string[]) => doneAnswer(binding, koreK, object, names.map(final)).kast;
+const SET = { module: "COLLECTIONS", sort: JSON.stringify({ tag: "SortApp", name: "SortSet", args: [] }) };
+const done = (...names: string[]) => doneAnswer(binding, koreK, object, SET, names.map(final)).kast;
 const same = (left: string, right: string) => binding.kastFirstDifferenceNative(left, right) === null;
 
 describe("finals that differ only in a collection's order", () => {
@@ -47,6 +48,22 @@ describe("finals that differ only in a collection's order", () => {
 
   test("no final is .Set", () => {
     const empty = binding.kastApplyNative("done", [binding.kastApplyNative(".Set", [])]);
-    expect(same(doneAnswer(binding, koreK, object, []).kast, empty)).toBe(true);
+    expect(same(doneAnswer(binding, koreK, object, SET, []).kast, empty)).toBe(true);
+  });
+
+  test("a final given twice is held once", () => {
+    expect(same(done("set-1-2", "set-1-2"), done("set-1-2"))).toBe(true);
+  });
+});
+
+describe("the sort check comes before the normal form", () => {
+  test("a final of another sort than the end's is refused", () => {
+    const other = { module: "COLLECTIONS", sort: JSON.stringify({ tag: "SortApp", name: "SortMap", args: [] }) };
+    expect(() => doneAnswer(binding, koreK, object, other, [final("set-1-2")])).toThrow(FinalUnread);
+  });
+
+  test("a final that does not read against the module is refused", () => {
+    const absent = { module: "NO-SUCH-MODULE", sort: SET.sort };
+    expect(() => doneAnswer(binding, koreK, object, absent, [final("set-1-2")])).toThrow(FinalUnread);
   });
 });
