@@ -2235,7 +2235,7 @@ pub const PARAMETERS: &[Parameter] = &[
             columns: &[
                 Column {
                     source: "text",
-                    outcome: "no rounding of an out-of-range decimal is stated",
+                    outcome: "no rounding stated where IEEE 754 overflows",
                     relation: Some("unsettled"),
                     evidence: Some("krs/semantics/kore/texts/t90-float-literal-forms/entry.toml"),
                     mutant: None,
