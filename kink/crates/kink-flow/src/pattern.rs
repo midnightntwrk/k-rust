@@ -3757,6 +3757,7 @@ mod tests {
             unsupported_hooks: Vec::new(),
             short_circuit_readings: Vec::new(),
             readings: Vec::new(),
+            picks: Vec::new(),
         }
     }
 

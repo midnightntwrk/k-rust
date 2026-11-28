@@ -848,7 +848,8 @@ impl ReadingArgs {
 struct ReportReadingsArgs {
     /// Write the readings of KCore's open parameters the command took, decided or not, to FILE:
     /// a JSON array of `{"parameter": P, "reading": R, "entry": "kk:<dir>"}`, one per distinct
-    /// reading, sorted, `[]` when none. It is written on failure too. When FILE is an existing
+    /// reading, sorted, `[]` when none; a row of krust's own pick at a row whose choice gives
+    /// `rest` also carries `"pick": true`. It is written on failure too. When FILE is an existing
     /// directory, the command writes a file of its own in it, `<command>-<process id>.json`.
     /// Without the flag, the environment variable `KRUST_REPORT_READINGS` names the file; the
     /// flag takes precedence.

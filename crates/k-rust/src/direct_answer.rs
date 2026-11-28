@@ -47,15 +47,17 @@
 //!
 //! **The record.** Beside the answer, never inside it, a [`DirectRecord`] names the readings of
 //! open parameters the run used, by their full ids ([`reading_ids`]); its JSON document
-//! ([`RecordDocument`]) requires the list. A strict run (the native flow's leg) uses none.
+//! ([`RecordDocument`]) requires the list. Beside it, `picks` names those of them krust picked
+//! for itself at a row whose choice gives `rest`, each `{row, pick}` ([`picks`]). A strict run
+//! (the native flow's leg) uses none.
 
 #![deny(clippy::wildcard_enum_match_arm)]
 
 use crate::backend::{
     Backend, BackendDiagnosticOutput, BackendError, BackendErrorKind, BackendOptions,
     ConditionIndeterminacyOutput, Exhausted, IncompleteSearchOutput, KoreSearchResponse,
-    ReadingModeArg, SearchFailureOutput, SearchRequest, SearchResponse, SearchTypeArg,
-    SmtFailureOutput, StopCause,
+    PickOutput, ReadingModeArg, ReadingOutput, SearchFailureOutput, SearchRequest,
+    SearchResponse, SearchTypeArg, SmtFailureOutput, StopCause, picks_of_readings,
 };
 use k_rust_backend::definition::{BackendDefinition, DefinitionError};
 use k_rust_backend::rule::ClassifiedAxiom;
@@ -875,6 +877,24 @@ pub fn reading_id(parameter: &str, reading: &str) -> Result<String, DirectFailur
 /// # Errors
 /// [`DirectFailure`] for a reading of a parameter the registry does not name.
 pub fn reading_ids<K>(response: &SearchResponse<K>) -> Result<Vec<String>, DirectFailure> {
+    let mut ids = std::collections::BTreeSet::new();
+    for reading in recorded_readings(response) {
+        ids.insert(reading_id(&reading.parameter, &reading.reading)?);
+    }
+    Ok(ids.into_iter().collect())
+}
+
+/// The distinct values krust picks for itself among every reading the search recorded
+/// ([`reading_ids`]'s), sorted, each `{row, pick}` ([`PickOutput`]): a default run takes such a
+/// pick at a row whose choice gives `rest`, `unspecified` included; a strict run takes none.
+pub fn picks<K>(response: &SearchResponse<K>) -> Vec<PickOutput> {
+    let readings = recorded_readings(response).cloned().collect::<Vec<_>>();
+    picks_of_readings(&readings)
+}
+
+/// Every reading the search recorded: the response's own list and those of each state's path,
+/// the finals' and the incomplete entries'.
+fn recorded_readings<K>(response: &SearchResponse<K>) -> impl Iterator<Item = &ReadingOutput> {
     let entry_states = response.incomplete.iter().flat_map(|entry| match entry {
         IncompleteSearchOutput::ResultBound => Vec::new(),
         IncompleteSearchOutput::BreadthBound { states } => states.iter().collect(),
@@ -886,27 +906,27 @@ pub fn reading_ids<K>(response: &SearchResponse<K>) -> Result<Vec<String>, Direc
         | IncompleteSearchOutput::PlacementBound { state, .. }
         | IncompleteSearchOutput::Smt { state, .. } => vec![state],
     });
-    let mut ids = std::collections::BTreeSet::new();
-    for reading in response.readings.iter().chain(
+    response.readings.iter().chain(
         response
             .states
             .iter()
             .chain(entry_states)
             .flat_map(|state| state.readings.iter()),
-    ) {
-        ids.insert(reading_id(&reading.parameter, &reading.reading)?);
-    }
-    Ok(ids.into_iter().collect())
+    )
 }
 
 /// krust's record of a native case: its answer, and beside it, never inside it, the readings of
 /// open parameters the run used, as full reading ids (k-rust-a8's ruling: every leg's record
 /// carries `readings`; an empty list says no reading was used). A strict run uses none; an answer
-/// decided before the search (at parse or load) uses none.
+/// decided before the search (at parse or load) uses none. `picks` names those of them that are
+/// krust's own picks at a row whose choice gives `rest` ([`picks`]), by row and pick name, so
+/// that a consumer tells a pick from a decided reading of the same name at another row;
+/// `readings` lists them too.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DirectRecord {
     pub answer: DirectAnswer,
     pub readings: Vec<String>,
+    pub picks: Vec<PickOutput>,
 }
 
 /// The kind of answer of a [`RecordDocument`].
@@ -930,8 +950,10 @@ pub struct ReasonDocument {
 }
 
 /// A [`DirectRecord`] as JSON, the document the binding gives an adapter:
-/// `{answer, finals?, reason?, cause?, readings}`, `finals` each a KORE JSON v1 document (a
-/// string). `readings` is required: a document without it does not read.
+/// `{answer, finals?, reason?, cause?, readings, picks}`, `finals` each a KORE JSON v1 document
+/// (a string), `picks` each `{row, pick}`. `readings` is required: a document without it does
+/// not read. `picks` is always written, `[]` when none; a document without it reads as one with
+/// none, as a record written before the member was.
 #[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct RecordDocument {
@@ -943,6 +965,8 @@ pub struct RecordDocument {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cause: Option<String>,
     pub readings: Vec<String>,
+    #[serde(default)]
+    pub picks: Vec<PickOutput>,
 }
 
 impl RecordDocument {
@@ -1007,6 +1031,7 @@ impl DirectRecord {
             reason,
             cause,
             readings: self.readings.clone(),
+            picks: self.picks.clone(),
         })
     }
 }
@@ -1074,6 +1099,7 @@ pub fn direct_record(
         answer.map(|answer| DirectRecord {
             answer,
             readings: Vec::new(),
+            picks: Vec::new(),
         })
     };
     let definition = match parse_definition(definition_kore) {
@@ -1193,6 +1219,7 @@ pub fn direct_record(
             normal_end(&definition, module_name, &sort, &finals)
         })?,
         readings: reading_ids(&response)?,
+        picks: picks(&response),
     })
 }
 
