@@ -1,6 +1,8 @@
 // KINK-CENSUS-RUNLIST (fz26 P7-SIMPLE-KINK, review R2-S1): iopw.k with rule b, which applies the
-// String2Bytes/Bytes2String pair. k-rust evaluates the pair with no record, so it stays in the
-// census and excludes the whole definition, every program alike.
+// String2Bytes/Bytes2String pair. Until definition-exclusion v11 the pair was on the census and
+// excluded the whole definition, every program alike. KCore's registry decides the pair's map
+// (row bytes-string-char-map, latin1) and k-rust evaluates exactly it, so each program is judged
+// by its own run, as in iopw.k.
 module IOP-SYNTAX
   imports INT-SYNTAX
   syntax Pgm ::= "w" | "g" | "b" | "n"

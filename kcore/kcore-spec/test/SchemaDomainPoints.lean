@@ -1,5 +1,6 @@
 import KcoreSpec.FaithOK
 import KcoreSpec.Parse
+import KcoreSpec.RegistryRest
 import Lake.Toml.Load
 
 /-! Audit of reading-dependent hook graphs and the adjacent silent points.
@@ -107,6 +108,32 @@ private def agrees (p : Point) : Bool :=
 
 #guard points.all agrees
 #guard measured.all agrees
+
+-- One interpretation fixes the three total results together with their search and
+-- bounded-replacement projections. The haystack length is two code points.
+private def endpointAnswers (atEnd : Bool) : List (Option GroundTerm) := Id.run do
+  let answer := RegistryRest.emptyNeedleAnswer atEnd
+  return [answer stringFind [str "ab", str "", int 2],
+   answer stringRfind [str "ab", str "", int 5],
+   answer stringCountAll [str "ab", str ""],
+   answer stringReplace [str "ab", str "", str "x", int 3],
+   answer stringReplaceAll [str "ab", str "", str "x"],
+   answer stringReplaceFirst [str "", str "", str "x"]]
+
+private def endpointAgrees (atEnd : Bool) (expected : List GroundTerm) : Bool :=
+  ((endpointAnswers atEnd).mapM id).any fun actual => GroundTerm.cmpList actual expected == .eq
+
+#guard endpointAgrees false [int (-1), int 1, int 2, str "xaxb", str "xaxb", str ""]
+#guard endpointAgrees true [int 2, int 2, int 3, str "xaxbx", str "xaxbx", str "x"]
+#guard [false, true].all fun b =>
+  let answer := RegistryRest.emptyNeedleAnswer b
+  (answer stringFind [str "ab", str "", int 1]).isNone &&
+    (answer stringRfind [str "ab", str "", int (-1)]).isNone &&
+    (answer stringReplace [str "ab", str "", str "x", int 2]).isNone &&
+    (answer stringCountAll [str "ab", str "a"]).isNone &&
+    (answer stringReplaceFirst [str "ab", str "", str "x"]).isNone &&
+    (answer floatAbs [f32 0xff800000]).isNone &&
+    (answer floatAbs [f32 0x7fc00000]).isNone
 
 
 /-- Points supplied by literal interpretation, declaration reach or library parameters. -/
