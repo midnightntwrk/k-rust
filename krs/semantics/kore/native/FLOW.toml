@@ -75,7 +75,11 @@ incomplete = true
 # pays. The margin over the largest completed run is about 6%; a legitimate run cut at the bound
 # is visible as an unknown whose cause names it. Polls are deterministic and their rate is not, so
 # under load a hang can still reach the clock first, which is no worse than without the bound.
+# memory_mb is the declared peak of one baseline result run of kore.k (L4), which `run --jobs`
+# reserves before admitting a job beside those in flight (kink, 2026-11-28: 2560 MiB). Without it
+# admission keeps only the reserve. It bounds no run and enters no result key.
 [budget]
+memory_mb = 2560
 time_ms = 600000
 max_depth = 100000
 baseline_max_work = 1000
