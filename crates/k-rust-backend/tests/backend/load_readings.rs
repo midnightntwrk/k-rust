@@ -1,7 +1,8 @@
 //! A definition's load records the readings of KCore's open parameters its theory rests on
 //! (`BackendDefinition::load_readings`), and every default-mode run over it takes them before
 //! its first step: an execution's and a search's leaves, a proof's and a request's readings
-//! (`open_point::take_load_readings`). A strict run stops at each step that rests on the reading
+//! (`open_point::take_load_readings`). A strict run stops, and an Explore run that does not
+//! assign the parameter needs it, at each step that rests on the reading
 //! (`open_point::rests_on_load_reading`), and only there.
 //!
 //! Two of them only withhold: `kk:t464-total-attribute-alone#states-nothing` and
@@ -34,7 +35,7 @@
 use k_rust_backend::{
     definition::BackendDefinition,
     open_point::{
-        OpenPoint, Parameter, ParameterReading, ReadingMode, RequestAnswer, read_request,
+        GapCause, OpenPoint, Parameter, ParameterReading, ReadingMode, RequestAnswer, read_request,
     },
     proof::{
         ProofIndeterminateReason, ProofLeafOutcome, ProofOptions, ProofResult, ProofStatus,
@@ -139,7 +140,7 @@ fn leaves_from(
     subject: &str,
     mode: ReadingMode,
 ) -> Vec<ExecutionLeaf> {
-    k_rust_backend::rewrite::execute_with_solver(
+    crate::support::execute_checking_explore(
         definition,
         from(definition, subject),
         ExecutionOptions {
@@ -414,6 +415,79 @@ fn a_strict_run_time_use_of_the_discharge_halts_naming_the_parameter() {
         internal_term(&marked, "vp{}(s{}(z{}()))"),
         "{default:#?}"
     );
+}
+
+/// An Explore run that assigns no reading of `anywhere-production-value` needs it at the step
+/// by `go` (the run from `start`), and needs nothing where it meets no step resting on it (the
+/// run from `begin`, and the contrast definition, where `go`'s discharge rests on no reading).
+#[test]
+fn an_explore_run_needs_the_parameter_where_a_step_rests_on_it() {
+    let marked = definition(PLAIN_VALUE_PRODUCTION);
+    let explore = |definition: &BackendDefinition, subject: &str| {
+        crate::support::execute_explored(
+            definition,
+            from(definition, subject),
+            ExecutionOptions::default(),
+            &[],
+        )
+    };
+    let (result, needed, gaps) = explore(&marked, "start{}()");
+    assert_eq!(
+        (needed, gaps),
+        (Some(OpenPoint::ANYWHERE_PRODUCTION_VALUE), vec![]),
+        "{result:#?}"
+    );
+    let (result, needed, gaps) = explore(&marked, "begin{}()");
+    assert_eq!((needed, gaps), (None, vec![]), "{result:#?}");
+    let plain = definition(ANYWHERE_ONLY);
+    let (result, needed, gaps) = explore(&plain, "start{}()");
+    assert_eq!((needed, gaps), (None, vec![]), "{result:#?}");
+}
+
+/// An Explore run that assigns `is-value` takes it, as default mode does; one that assigns the
+/// mutant `may-denote-nothing` records a gap at the parameter, since the load decided its
+/// verdicts under the default only, and takes no reading. Over the contrast neither records
+/// anything.
+#[test]
+fn an_explore_run_assigning_the_mutant_records_a_gap() {
+    let marked = definition(PLAIN_VALUE_PRODUCTION);
+    let explore = |definition: &BackendDefinition, reading: &str| {
+        crate::support::execute_explored(
+            definition,
+            start(definition),
+            ExecutionOptions::default(),
+            &[("anywhere-production-value", reading)],
+        )
+    };
+    let (result, needed, gaps) = explore(&marked, "is-value");
+    assert_eq!((needed, gaps), (None, vec![]), "{result:#?}");
+    assert!(
+        result
+            .leaves
+            .iter()
+            .all(|leaf| leaf.readings() == [IS_VALUE]),
+        "{result:#?}"
+    );
+    let (result, needed, gaps) = explore(&marked, "may-denote-nothing");
+    assert_eq!(needed, None, "{result:#?}");
+    assert_eq!(
+        gaps.iter()
+            .map(|gap| (gap.point, gap.reading, gap.cause))
+            .collect::<Vec<_>>(),
+        [(
+            OpenPoint::ANYWHERE_PRODUCTION_VALUE,
+            "may-denote-nothing",
+            GapCause::NotComputed
+        )],
+        "{result:#?}"
+    );
+    assert!(
+        result.leaves.iter().all(|leaf| leaf.readings().is_empty()),
+        "{result:#?}"
+    );
+    let plain = definition(ANYWHERE_ONLY);
+    let (result, needed, gaps) = explore(&plain, "may-denote-nothing");
+    assert_eq!((needed, gaps), (None, vec![]), "{result:#?}");
 }
 
 /// `kk:t464-total-attribute-alone#states-nothing`, the reading krust takes of `total{}()` alone.
@@ -820,9 +894,10 @@ endmodule []"#
 /// A strict run whose refutation of `deny` would rest on `is-value` halts on `probe` naming
 /// `deny` and `anywhere-production-value`, and the `owise` rule `allow` does not fire: the run's
 /// own simplification of `deny`'s `requires` stops at the parameter (the stop reaches the attempt
-/// through `open_point::stopped_since`, before any withholding scope is asked). The default-mode
-/// contrast steps by `allow` to `m(s(z))` and records the reading. The withholding scopes' own
-/// answer inside a strict run is covered by `open_point`'s unit test
+/// through `open_point::stopped_since`, before any withholding scope is asked). An Explore run
+/// that assigns no reading needs the parameter there. The default-mode contrast steps by `allow`
+/// to `m(s(z))` and records the reading. The withholding scopes' own answer inside a strict or
+/// Explore run is covered by `open_point`'s unit test
 /// `a_withholding_scope_answers_a_load_reading_as_the_run_around_it`.
 ///
 /// With `vp` also declared `total{}()` (and so `total{}()` without `function{}()`), the load
@@ -851,6 +926,18 @@ fn a_strict_refutation_resting_on_the_reading_halts_and_owise_does_not_fire() {
                     if rule_id == "deny" && *point == OpenPoint::ANYWHERE_PRODUCTION_VALUE
             ),
             "{attributes}: {strict:#?}"
+        );
+
+        let (result, needed, gaps) = crate::support::execute_explored(
+            &definition,
+            from(&definition, "probe{}()"),
+            ExecutionOptions::default(),
+            &[],
+        );
+        assert_eq!(
+            (needed, gaps),
+            (Some(OpenPoint::ANYWHERE_PRODUCTION_VALUE), vec![]),
+            "{attributes}: {result:#?}"
         );
 
         let default = run_from(&definition, "probe{}()", ReadingMode::Default);

@@ -489,8 +489,8 @@ fn spawning_a_duplicate_ground_cell_reaches_an_open_point() {
     // `functional{}()` alone. A step outside every run withholds it, so it cannot tell the two
     // elements one and stops at the instantiation (krust-load-claims-carry-readings); a default
     // run takes `functional-axiom` and then hook-at-declared-sort's default `hook-carries`
-    // (Trivial); a strict step stops at the attribute
-    // (`a_duplicate_ground_cell_stops_strict_at_the_functional_attribute`).
+    // (Trivial); `a_duplicate_ground_cell_is_needed_or_a_gap_under_explore` reads the point
+    // under the scopes that take no reading of it.
     let definition = ground_cell_set_definition();
     let value = r#"\dv{SortValue{}}("a")"#;
     let subject = Pattern {
@@ -610,10 +610,22 @@ fn spawning_beside_a_total_injective_function_into_the_value_sort_keeps_the_clai
     }
 }
 
-/// The step of [`spawning_a_duplicate_ground_cell_reaches_an_open_point`] in strict mode.
+/// The step of [`spawning_a_duplicate_ground_cell_reaches_an_open_point`] under an Explore
+/// assignment. With nothing assigned it stops at hook-at-declared-sort and the run needs the
+/// point. With `dedup` assigned it stops too and records a gap: krust computes no value of the
+/// repeated cell under `dedup` (only `hook-carries`, under which the set has none). With `rest`
+/// assigned, under which the set is "an element of the declared sort the interpretation
+/// chooses, or nothing" (kk:t207-hook-result-sort), the set is left unevaluated, its
+/// definedness the opaque `\ceil`, which is `rest`'s answer: the step branches on it, applying
+/// where the set has a value and trivially where it has none, records `rest`, and notes no gap
+/// (moved: a stop and a `NamesNoValue` gap). With `hook-carries` assigned the step takes that
+/// reading and applies with an undefined result. Outside Explore (the strict contrast) the step
+/// stops and records neither.
 #[test]
-fn a_duplicate_ground_cell_stops_strict_at_the_functional_attribute() {
-    use k_rust_backend::open_point::{OpenPoint, ReadingMode, ReadingScope};
+fn a_duplicate_ground_cell_is_needed_or_a_gap_under_explore() {
+    use k_rust_backend::open_point::{
+        Assignment, ExploreGap, GapCause, OpenPoint, ReadingMode, ReadingScope,
+    };
     let definition = ground_cell_set_definition();
     let value = r#"\dv{SortValue{}}("a")"#;
     let subject = Pattern {
@@ -627,20 +639,133 @@ fn a_duplicate_ground_cell_stops_strict_at_the_functional_attribute() {
         satisfiability: Ok(Satisfiability::Sat),
         validity: Ok(Validity::Contingent),
     };
+    let point = OpenPoint::HOOK_AT_DECLARED_SORT;
+    let stopped_at = |mode: ReadingMode, point: OpenPoint| {
+        let scope = ReadingScope::enter(mode);
+        let result =
+            rewrite_step_with_solver(&definition, &subject, &mut FreshCounter::default(), &solver);
+        assert!(
+            matches!(
+                &result,
+                RewriteResult::Indeterminate {
+                    reason: IndeterminateReason::OpenPoint { point: stopped, .. },
+                    ..
+                } if *stopped == point
+            ),
+            "{mode:?}: {result:#?}"
+        );
+        (scope.needed(), scope.gaps())
+    };
+    let stopped = |mode: ReadingMode| stopped_at(mode, point);
     // The cell's value, which makes it a repeated element, rests on `f`'s `functional{}()`
-    // alone (kk:t397): the strict step stops there first, before hook-at-declared-sort.
-    let _scope = ReadingScope::enter(ReadingMode::Strict);
+    // alone (kk:t397): the strict step stops there first, taking no reading (moved from
+    // hook-at-declared-sort, which it no longer reaches), and every Explore assignment below
+    // assigns that parameter its default `functional-axiom`, so that the step reaches the point.
+    assert_eq!(
+        stopped_at(ReadingMode::Strict, OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING),
+        (None, vec![])
+    );
+    let functional = crate::support::FUNCTIONAL_AXIOM;
+    // The repeated cell is at most one element only under kk:t400-ctor-functional's `one-value`
+    // (the fixture writes no one-value sentence of the cell), which the `hook-carries` step reads
+    // where it reports the set `\bottom`: every assignment gives it its default too.
+    let one_value = k_rust_backend::open_point::ParameterReading {
+        parameter: "constructor-term-value-count",
+        reading: "one-value",
+    };
+    let assigned = || {
+        Assignment::empty()
+            .with(functional.parameter, functional.reading)
+            .expect("a reading of kk:t397-functional-attribute-alone")
+            .with(one_value.parameter, one_value.reading)
+            .expect("a reading of kk:t400-ctor-functional")
+    };
+    assert_eq!(
+        stopped(ReadingMode::explore(assigned())),
+        (Some(point), vec![])
+    );
+    let dedup = assigned()
+        .with(point.parameter, "dedup")
+        .expect("a reading of kk:t207-hook-result-sort");
+    assert_eq!(
+        stopped(ReadingMode::explore(dedup)),
+        (
+            None,
+            vec![ExploreGap {
+                point,
+                reading: "dedup",
+                cause: GapCause::NotComputed,
+            }]
+        )
+    );
+    let rest = assigned()
+        .with(point.parameter, "rest")
+        .expect("a reading of kk:t207-hook-result-sort");
+    {
+        let scope = ReadingScope::enter(ReadingMode::explore(rest));
+        let result =
+            rewrite_step_with_solver(&definition, &subject, &mut FreshCounter::default(), &solver);
+        assert!(
+            matches!(
+                &result,
+                RewriteResult::Branch { branches, trivial, .. }
+                    if !branches.is_empty() && !trivial.is_empty()
+            ),
+            "rest: {result:#?}"
+        );
+        assert_eq!(
+            (
+                scope.needed(),
+                scope.gaps(),
+                scope
+                    .readings()
+                    .iter()
+                    .map(|reading| (reading.parameter, reading.reading))
+                    .collect::<Vec<_>>()
+            ),
+            (
+                None,
+                vec![],
+                vec![
+                    (functional.parameter, functional.reading),
+                    (point.parameter, "rest")
+                ]
+            ),
+            "rest"
+        );
+    }
+    let carries = assigned()
+        .with(point.parameter, "hook-carries")
+        .expect("a reading of kk:t207-hook-result-sort");
+    let scope = ReadingScope::enter(ReadingMode::explore(carries));
     let result =
         rewrite_step_with_solver(&definition, &subject, &mut FreshCounter::default(), &solver);
+    // Under `hook-carries` the set holding the cell twice has no value, so the rule applies
+    // with an undefined result: a trivial step of `spawn-duplicate` over the subject.
     assert!(
         matches!(
             &result,
-            RewriteResult::Indeterminate {
-                reason: IndeterminateReason::OpenPoint { point, .. },
-                ..
-            } if *point == OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING
+            RewriteResult::Trivial(pattern, applications)
+                if pattern == &subject
+                    && applications.len() == 1
+                    && applications[0].rule_id == "spawn-duplicate"
         ),
-        "{result:#?}"
+        "hook-carries: {result:#?}"
+    );
+    assert_eq!(
+        (scope.needed(), scope.gaps(), scope.readings()),
+        (
+            None,
+            vec![],
+            vec![
+                one_value,
+                functional,
+                k_rust_backend::open_point::ParameterReading {
+                    parameter: point.parameter,
+                    reading: "hook-carries",
+                }
+            ]
+        )
     );
 }
 
@@ -16317,7 +16442,7 @@ fn instance_step_leaves(
     initial: &str,
     branch_mode: ExecutionBranchMode,
 ) -> Vec<ExecutionLeaf> {
-    execute_with_solver(
+    crate::support::execute_checking_explore(
         definition,
         Pattern {
             term: internal_term(definition, initial),

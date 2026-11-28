@@ -352,7 +352,7 @@ fn by_zero(divisor: &Term, modulus: bool, dividend: &Word) -> HookResult<Builtin
         open_point::MODULUS_DIVIDEND => Some(Stated::Nothing),
         open_point::NO_VALUE => Some(Stated::Answer(BuiltinResult::Bottom(Undefinedness::Stated))),
         // `some-value` (:113) states a value it does not name, which the application left
-        // unevaluated with its definedness unknown does not give.
+        // unevaluated with its definedness unknown does not give: a gap under Explore.
         _ => None,
     })
 }
@@ -587,6 +587,77 @@ mod tests {
                     || evaluate(hook, &operands, None, false),
                 );
             }
+        }
+    }
+
+    /// Under an Explore assignment of `modulus-dividend`, a quotient by zero, which that reading
+    /// leaves "as rest leaves them" (t441-mint-division-by-zero/entry.toml:107), is left
+    /// unevaluated with its definedness unknown, the reading recorded and no gap, as under
+    /// `rest`; a modulus by zero is the dividend. The contrast: `some-value` (:113) states a
+    /// value it does not name, which the unevaluated application does not give, so the same
+    /// quotient under it is a gap (moved: `modulus-dividend` at a quotient was a gap).
+    #[test]
+    fn a_quotient_by_zero_under_modulus_dividend_is_as_rest_leaves_it() {
+        use crate::open_point::{
+            Assignment, ExploreGap, GapCause, MODULUS_DIVIDEND, ParameterReading, REST,
+            ReadingMode, ReadingScope,
+        };
+        let sort = Sort::application(k_rust_kore::names::MINT_SORT, vec![Sort::simple("Sort8")]);
+        let literal = |text: &str| Term::raw_domain_value(sort, text);
+        let point = OpenPoint::MINT_DIVISION_BY_ZERO;
+        let operands = [literal("7p8"), literal("0p8")];
+        let explore = |reading| {
+            ReadingScope::enter(ReadingMode::explore(
+                Assignment::empty()
+                    .with(point.parameter, reading)
+                    .expect("a reading of mint-division-by-zero"),
+            ))
+        };
+        let unevaluated = |result: HookResult<BuiltinResult>| {
+            matches!(
+                result,
+                Ok(BuiltinResult::Unsupported(
+                    UnsupportedHookReason::Unspecified { defined: false, .. }
+                ))
+            )
+        };
+        for hook in ["MINT.udiv", "MINT.sdiv"] {
+            for (reading, gaps) in [
+                (MODULUS_DIVIDEND, vec![]),
+                (REST, vec![]),
+                (
+                    "some-value",
+                    vec![ExploreGap {
+                        point,
+                        reading: "some-value",
+                        cause: GapCause::NamesNoValue,
+                    }],
+                ),
+            ] {
+                let scope = explore(reading);
+                assert!(
+                    unevaluated(evaluate(hook, &operands, None, false)),
+                    "{hook} {reading}"
+                );
+                assert_eq!(
+                    (scope.readings(), scope.gaps()),
+                    (vec![ParameterReading::of(point, reading)], gaps),
+                    "{hook} {reading}"
+                );
+            }
+        }
+        for hook in ["MINT.urem", "MINT.srem"] {
+            let scope = explore(MODULUS_DIVIDEND);
+            assert_eq!(
+                evaluate(hook, &operands, None, false),
+                Ok(BuiltinResult::Value(literal("7p8"))),
+                "{hook}"
+            );
+            assert_eq!(
+                (scope.readings(), scope.gaps()),
+                (vec![ParameterReading::of(point, MODULUS_DIVIDEND)], vec![]),
+                "{hook}"
+            );
         }
     }
 }

@@ -791,12 +791,25 @@ fn with_order_readings(
     pattern: &Pattern,
     mut result: Stoppable<RewriteResult>,
 ) -> Stoppable<RewriteResult> {
-    if crate::open_point::current() != Some(crate::open_point::ReadingMode::Default) {
+    let mode = crate::open_point::current();
+    if !matches!(
+        mode,
+        Some(crate::open_point::ReadingMode::Default | crate::open_point::ReadingMode::Explore(_))
+    ) {
         return result;
     }
     let Some(order) = definition.open_rule_order(|| pattern.term.sort()) else {
         return result;
     };
+    // The step took the order's readings in default mode, or as an Explore run's assignment.
+    if let Some(crate::open_point::ReadingMode::Explore(assignment)) = &mode
+        && !order
+            .readings
+            .iter()
+            .all(|reading| assignment.reading(reading.parameter) == Some(reading.reading))
+    {
+        return result;
+    }
     let candidates = match &mut result {
         Ok(RewriteResult::Finished(applied)) => std::slice::from_mut(applied),
         Ok(RewriteResult::Branch { branches, .. }) => branches.as_mut_slice(),

@@ -4,7 +4,7 @@
 //! A decided reading ([`super::proving::decided_reading`]: the registry's default, or a pick of
 //! its policy) is the semantics' answer at its point, not a doubt, so `krun`, `kore-exec`,
 //! `kore-simplify` and `kprove` print nothing for it (a8 ruling 2026-11-28). A reading no
-//! registry choice takes (a load reading that only withholds) is
+//! registry choice takes (an Explore assignment's, or a load reading that only withholds) is
 //! warned of, once per run or proof, as before.
 //!
 //! Every reading a command takes, decided or not, is recorded here ([`take`]), and the command

@@ -97,7 +97,7 @@ fn set_variable_text(rules: &[(&str, &str)], variable: &str) -> BackendDefinitio
 
 /// The leaves of the run of `definition` from `initial` in reading mode `mode`.
 fn run(definition: &BackendDefinition, initial: &str, mode: ReadingMode) -> Vec<ExecutionLeaf> {
-    k_rust_backend::rewrite::execute_with_solver(
+    crate::support::execute_checking_explore(
         definition,
         Pattern {
             term: internal_term(definition, initial),
@@ -230,7 +230,7 @@ fn stopping_at_branches_a_set_variable_step_goes_on_beside_its_open_alternative(
     let sets = set_variable_text(&[("a{}(X)", "b{}(X)")], "@X");
     let initial = internal_term(&sets, "a{}(c{}())");
     let diagonal = internal_term(&sets, "b{}(c{}())");
-    let stopping = k_rust_backend::rewrite::execute_with_solver(
+    let stopping = crate::support::execute_checking_explore(
         &sets,
         Pattern {
             term: initial.clone(),

@@ -4030,8 +4030,6 @@ Otherwise it exits 1 where a candidate's expectation is `does-not-hold`, else 3 
 
 ## Comparing implementations: `kink-flow compare FLOW.toml [--only NAME]... [--lock FILE [--locked]] [--jobs N|auto [--memory-reserve GIB]] [--cache DIR] [--explain [--mutations MUTATIONS]] [--output json|text|verdicts]`
 
-`KINK_FLOW_PROGRESS=1` (any value but empty or `0`), for `run`, `coverage`, `compare` and every other command that runs the definition's baselines, writes one stderr line when each live baseline run starts and one when it ends (`kink-flow progress: baseline <program> start` / `end after <ms> ms`), so a command that never ends names the program it is on. It is diagnostics only: no run, document, key or record changes.
-
 A corpus states what its system does on each of its programs.
 Another implementation of the system (an emulator, a hardware model, a port) is compared with the definition over the same programs, inputs and `[stop]` by declaring it in `FLOW.toml`; a program added to the corpus is compared with no other edit.
 

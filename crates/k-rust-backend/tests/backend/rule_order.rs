@@ -111,7 +111,7 @@ fn run(
         term: internal_term(&definition, "Lbla{}()"),
         constraints: Vec::new(),
     };
-    let result = k_rust_backend::rewrite::execute_with_solver(
+    let result = crate::support::execute_checking_explore(
         &definition,
         subject,
         ExecutionOptions {

@@ -804,23 +804,26 @@ fn ceil_term_node<'a>(
 /// (hook-at-declared-sort) at a set of a sort where a repeated element is that point: the
 /// disequalities of its elements and their absence from its rest, under which a set whose
 /// elements denote one element has no value. A symbolic decider computed from the reading
-/// ([`crate::open_point::decides_symbolically`]): a default-mode scope takes it and records it;
-/// strict work and work that takes no reading take none.
+/// ([`crate::open_point::decides_by_reading`]): a default-mode scope takes it and records it;
+/// an Explore scope that assigns `hook-carries` takes it; strict work, work that takes no
+/// reading, and an Explore scope that assigns nothing take none.
 ///
 /// Under `rest` the set's value at such an instance is "an element of the declared sort the
 /// interpretation chooses, or nothing" (kk:t207-hook-result-sort): its definedness is whatever
 /// the interpretation gives, so the set's own `\ceil` left opaque, which states only what holds
 /// under every interpretation, is `rest`'s answer. The reading is taken and recorded, as
-/// default mode records a `rest`; the walk states nothing more. Under `dedup` the set is
-/// defined there, the union of its elements, which the walk does not state.
+/// default mode records a `rest`, and no gap is noted; the walk states nothing more. Under
+/// `dedup` the set is defined there, the union of its elements, which the walk does not state:
+/// a gap ([`crate::open_point::note_unanswered`]).
 fn repeat_reading_stated(point: crate::open_point::OpenPoint) -> bool {
     let reading = crate::open_point::chosen_reading(point, false);
     if reading == Some(crate::open_point::HOOK_CARRIES) {
-        crate::open_point::decides_symbolically(point, &[reading])
+        crate::open_point::decides_by_reading(point, &[reading])
     } else if reading == Some(crate::open_point::REST) {
-        crate::open_point::decides_symbolically(point, &[reading]);
+        crate::open_point::decides_by_reading(point, &[reading]);
         false
     } else {
+        crate::open_point::note_unanswered(point);
         crate::open_point::holds_in_every_reading();
         false
     }

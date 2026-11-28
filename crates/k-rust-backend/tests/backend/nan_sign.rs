@@ -14,7 +14,7 @@ use k_rust_backend::{
     definition::BackendDefinition,
     diagnostic::{self, BackendDiagnostic},
     evaluation::{EvaluationMode, current, with_evaluation},
-    open_point::{OpenPoint, ReadingMode, ReadingScope},
+    open_point::{Assignment, OpenPoint, ReadingMode, ReadingScope},
     rule::Predicate,
     simplify::{SimplificationError, SimplificationOptions},
     smt::NoSolver,
@@ -274,10 +274,12 @@ fn the_sign_of_a_negated_nan_is_krusts_recorded_pick() {
     }
 }
 
-/// A strict run stops at `--Float` of a NaN, taking no reading; work in no scope withholds, the
-/// application left as written.
+/// A strict run stops at `--Float` of a NaN, taking no reading; an Explore scope that assigns
+/// float-neg-nan alone stops there too, needing float-nan-sign-after-negation, which it does not
+/// assign; one that assigns that row `rest` records it and leaves `--Float NaN` unevaluated, a
+/// NaN the text does not name; work in no scope withholds, the application left as written.
 #[test]
-fn a_negated_nan_halts_strict_and_withholds_in_no_scope() {
+fn a_negated_nan_halts_strict_needs_the_row_under_explore_and_withholds_in_no_scope() {
     let definition = definition();
     let source = format!("signFloat{{}}({})", negated("NaN"));
     let written = internal_term(&definition, &source);
@@ -291,6 +293,35 @@ fn a_negated_nan_halts_strict_and_withholds_in_no_scope() {
         );
         assert_eq!(taken(&scope), vec![], "{mode:?} strict");
         assert_eq!(scope.opened(), Some(OpenPoint::FLOAT_NEG_NAN), "{mode:?} strict");
+        drop(scope);
+
+        let neg_nan = Assignment::empty()
+            .with("float-neg-nan", "neg-nan")
+            .expect("neg-nan is a reading of float-neg-nan");
+        let scope = ReadingScope::enter(ReadingMode::explore(neg_nan.clone()));
+        let result = with_evaluation(mode, || attempt(&definition, &source));
+        assert!(result.is_err(), "{mode:?} explore neg-nan: {result:?}");
+        assert_eq!(
+            scope.needed(),
+            Some(OpenPoint::FLOAT_NAN_SIGN_AFTER_NEGATION),
+            "{mode:?} explore neg-nan"
+        );
+        drop(scope);
+
+        let rest = neg_nan
+            .with("float-nan-sign-after-negation", "rest")
+            .expect("rest is a reading of float-nan-sign-after-negation");
+        let scope = ReadingScope::enter(ReadingMode::explore(rest));
+        let result = with_evaluation(mode, || attempt(&definition, &source));
+        assert_eq!(result, Ok(written.clone()), "{mode:?} explore rest");
+        assert_eq!(
+            taken(&scope),
+            vec![
+                ("float-nan-sign-after-negation", "rest"),
+                ("float-neg-nan", "neg-nan"),
+            ],
+            "{mode:?} explore rest"
+        );
         drop(scope);
 
         let result = with_evaluation(mode, || attempt(&definition, &source));

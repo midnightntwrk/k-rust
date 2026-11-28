@@ -122,7 +122,7 @@ fn run(
     mode: ReadingMode,
     solver: &dyn SmtSolver,
 ) -> Vec<Leaf> {
-    let result = k_rust_backend::rewrite::execute_with_solver(
+    let result = crate::support::execute_checking_explore(
         definition,
         Pattern {
             term: internal_term(definition, term),
@@ -318,6 +318,74 @@ fn a_refuted_or_one_valued_requires_reads_nothing() {
                 )
             )),
         "{default:#?}"
+    );
+}
+
+/// An Explore run that assigns `can-evaluate-to-true` runs as default mode does; one that
+/// assigns `evaluates-to-true`, whose step this code does not compute, records a gap and stops at
+/// the point, taking no reading.
+#[test]
+fn an_explore_run_reads_the_requires_rows_or_records_a_gap() {
+    use k_rust_backend::open_point::GapCause;
+    let definition = load();
+    let explored = |subject: &str, assignment: &[(&str, &str)]| {
+        let (result, needed, gaps) = crate::support::execute_explored(
+            &definition,
+            Pattern {
+                term: internal_term(&definition, subject),
+                constraints: Vec::new(),
+            },
+            ExecutionOptions {
+                max_depth: 1,
+                ..ExecutionOptions::default()
+            },
+            assignment,
+        );
+        let leaves = result
+            .leaves
+            .iter()
+            .map(|leaf| {
+                (
+                    format!("{:?}", leaf.pattern.term),
+                    leaf.readings()
+                        .iter()
+                        .map(|reading| (reading.parameter, reading.reading))
+                        .collect::<Vec<_>>(),
+                )
+            })
+            .collect::<Vec<_>>();
+        (
+            leaves,
+            needed,
+            gaps.iter()
+                .map(|gap| (gap.point, gap.reading, gap.cause))
+                .collect::<Vec<_>>(),
+        )
+    };
+    let done = printed(&definition, "done{}()");
+    let subject = at("gt", 0);
+    assert_eq!(
+        explored(&subject, &[PREDICATE_AT_BOOL]),
+        (vec![(done, vec![PREDICATE_AT_BOOL])], None, vec![])
+    );
+    assert_eq!(
+        explored(
+            &subject,
+            &[("requires-predicate-at-bool", "evaluates-to-true")]
+        ),
+        (
+            vec![(printed(&definition, &subject), vec![])],
+            None,
+            vec![(
+                OpenPoint::REQUIRES_PREDICATE_AT_BOOL,
+                "evaluates-to-true",
+                GapCause::NotComputed
+            )]
+        )
+    );
+    assert_eq!(
+        explored(&subject, &[]).1,
+        Some(OpenPoint::REQUIRES_PREDICATE_AT_BOOL)
     );
 }
 

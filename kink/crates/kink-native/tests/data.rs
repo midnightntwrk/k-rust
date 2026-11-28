@@ -632,7 +632,7 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// library's Set), and `repeat_reading_stated` does not take the reading `hook-carries`, the
 /// walk now pushes the set's own `\ceil` onto `before` and returns no atoms, in place of
 /// returning those atoms. `repeat_reading_stated` takes `hook-carries` only in a default-mode
-/// scope (an Explore scope that assigned it did too, until registry-cut stage 2 removed that mode), so under the walk's withholding scope
+/// scope or an Explore scope that assigns it, so under the walk's withholding scope
 /// (`reading_free`) it never does. The change owes an opaque `\ceil` where it owed atoms: no
 /// route to `\top` is added, and where the atoms would have been decided true the set is now
 /// still owed. At the library's Set, and where `after` is empty, the walk is unchanged. So
@@ -712,9 +712,8 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// `irreducible_application_is_defined` now asks `open_point::rests_on_load_reading` for it as a
 /// last conjunct. Outside every scope and in a withholding scope, where kink's judgements run
 /// (`ground_defined` and `application_owes_nothing` under `reading_free`), and in a default-mode
-/// run, it answers true as before, so kink's answers are unchanged; only a strict
-/// run's scope can turn the answer to `false` (a stop; an Explore scope's need or gap did too, until
-/// registry-cut stage 2 removed that mode), which is fewer defined,
+/// run, it answers true as before, so kink's answers are unchanged; only a strict or Explore
+/// run's scope can turn the answer to `false` (a stop, a need or a gap), which is fewer defined,
 /// never more. `irreducible_application_is_defined` is re-pinned (088a5481 → 95e3daee); the rest
 /// is byte-identical.
 ///
@@ -1149,7 +1148,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "repeat_reading_stated",
-                "439fdfc2061f4634c62dd088120cce89ea4d12468b8de8de8eb95cbb170bde08"
+                "2e51b79cd5e58c6c7467ec0ab5d82de02ad382e1e8c726292c715117b62aa32f"
             ),
             (
                 "exactly_one_value",

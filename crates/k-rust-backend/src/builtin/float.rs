@@ -1209,8 +1209,8 @@ fn root(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
 /// zero field, and at a negative field, is as rest leaves it", :112). With no field negative, a
 /// zero field names a format of the literal syntax under `productions`, and the application is
 /// "to be data of p0x11" (:113): a value of a format krust has no datum of, which the
-/// application left unevaluated does not state, so that reading computes nothing here.
-/// `some-value` states a value it does not name (:130), which krust does not compute either.
+/// application left unevaluated does not state, so that reading computes nothing here (a gap
+/// under Explore). `some-value` states a value it does not name (:130), a gap as well.
 fn nonpositive_field(precision: &Term, exponent_bits: &Term) -> HookResult<BuiltinResult> {
     use crate::open_point::{PRODUCTIONS, PROSE_FORM};
     let at = if read_int(precision).is_some_and(|field| !field.is_positive()) {
@@ -1343,7 +1343,9 @@ fn float_to_int(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
 /// point. A default-mode run takes that answer as krust's own pick `unspecified`
 /// (`crate::open_point::UNSPECIFIED`, not the registry's `rest`) and records it; a strict run
 /// stops there; work that must hold in every reading leaves the application so, taking no
-/// reading (`super::at_open_point`).
+/// reading (`super::at_open_point`). An Explore assignment of `rest` takes `rest`, recorded,
+/// with the same answer (no assignment takes the row's mutant `no-value`, which is no value of
+/// the row, `crate::open_point::Assignment::with`).
 fn non_finite_to_int(at: &Term) -> HookResult<BuiltinResult> {
     use crate::open_point::{OpenPoint, UNSPECIFIED, chosen_or_picked, is_krust_pick};
     let point = OpenPoint::FLOAT_TO_INT_NON_FINITE;

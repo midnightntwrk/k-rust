@@ -1488,7 +1488,8 @@ fn a_state_match_refutation_lists_its_readings_and_is_undecided_in_strict_mode()
 /// reads an implementation-chosen value (`ISET_DEFINITION`), then by `hold`, then by `drop-i`
 /// under `hook-carries` to `builtI` of each pair, three states at depth three on a prefix that
 /// is not clean: in another model the chosen value may differ, and with it the path.
-/// `hook-carries`, the registry's decided default, is no such thing. The three
+/// `hook-carries`, the registry's decided default, is no such thing; the wire names no Explore
+/// mode, which is how a reading the registry does not decide would make a path dirty. The three
 /// states before them are refuted by their constructors. With the pattern `builtI({X} R)` each
 /// reaches under `hook-carries`, its match's own reading: the first is `firstDirtyReach`,
 /// listing it with its path's and naming the chosen value among its diagnostics, and

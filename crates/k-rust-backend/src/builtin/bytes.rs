@@ -361,7 +361,8 @@ fn end_bound(at: &Term, replaced: impl FnOnce() -> BuiltinResult) -> HookResult<
     let point = crate::open_point::OpenPoint::REPLACEAT_END_BOUND;
     let reading = crate::open_point::chosen_reading(point, false);
     // `letter` states that the application has no value
-    // (t178-replaceat-end-bound/entry.toml:36), which krust does not compute here (`None`).
+    // (t178-replaceat-end-bound/entry.toml:36), which krust does not compute here (`None`, a gap
+    // under Explore).
     super::at_open_point(point, &[reading], at, || {
         (reading? == crate::open_point::DESCRIPTION).then(|| super::Stated::Answer(replaced()))
     })
@@ -381,7 +382,9 @@ fn end_bound(at: &Term, replaced: impl FnOnce() -> BuiltinResult) -> HookResult<
 /// `letter`, and gives the application a value no reading krust computes names: the
 /// application is left unevaluated, defined where its arguments are and naming the point, with
 /// no reading recorded, `rest` included, and no stop in default mode (`super::at_open_points`'s
-/// total rule); a strict run there still takes the row's `rest` and stops.
+/// total rule); a strict run there still takes the row's `rest` and stops. Under an Explore
+/// assignment the assigned reading is taken and, computing nothing here, is a gap of the run
+/// (`rest`'s is not).
 fn empty_off_range(at: &Term) -> HookResult<BuiltinResult> {
     use crate::open_point::{OpenPoint, chosen_or_picked, is_krust_pick};
     let point = OpenPoint::REPLACEAT_EMPTY_OFF_RANGE;
@@ -480,7 +483,8 @@ fn padded(
 /// the unsigned integers are taken and nothing is read. Elsewhere the point is read as
 /// `super::at_open_point` says, at the first top-bit argument: a default-mode run takes
 /// `unsigned` and records it, a strict run stops, and work that must hold in every reading
-/// leaves the application unevaluated with its definedness unknown. Every caller reads its `Bytes` arguments as values first,
+/// leaves the application unevaluated with its definedness unknown; an Explore assignment of
+/// `signed` gives the signed values. Every caller reads its `Bytes` arguments as values first,
 /// so a length is always seen and no site falls back to the coarser top-bit read.
 fn mint_integers(
     words: &[(Word, &Term)],
@@ -1222,14 +1226,19 @@ mod tests {
     /// pad byte 256 there is no value under either reading (the byte is outside `[0..255]`), so
     /// nothing is read. With the byte 0, `unsigned` gives a value of `2^63` bytes, which exists
     /// and the backend does not build (the refusal of the Int pad at the same integers), and
-    /// `signed` a negative length, no value: a default-mode run records `unsigned` and a strict
-    /// run stops.
+    /// `signed` a negative length, no value: a default-mode run records `unsigned`, a strict run
+    /// stops, and an Explore assignment of `signed` gives no value.
     #[test]
     fn the_pads_at_a_top_bit_length_are_the_int_pads_at_its_unsigned_value() {
         use crate::builtin::open_point_scopes::in_mode;
-        use crate::open_point::{ParameterReading, ReadingMode};
+        use crate::open_point::{Assignment, ParameterReading, ReadingMode};
         let point = OpenPoint::BYTES_MINT_ARGUMENT_SIGNEDNESS;
         let top = BigUint::from(1_u8) << 63_u32;
+        let signed = ReadingMode::explore(
+            Assignment::empty()
+                .with(point.parameter, SIGNED)
+                .expect("a reading of bytes-mint-argument-signedness"),
+        );
         for (mint_hook, int_hook) in [
             ("BYTES.padLeftMInt", "BYTES.padLeft"),
             ("BYTES.padRightMInt", "BYTES.padRight"),
@@ -1274,6 +1283,12 @@ mod tests {
                 "{mint_hook}: {result:?}"
             );
             assert_eq!(readings, [ParameterReading::of(point, UNSIGNED)]);
+            let explored = in_mode(signed, || evaluate(mint_hook, &mint(0)));
+            assert_eq!(
+                explored.map(|(result, _)| result),
+                Ok(BuiltinResult::Bottom(Undefinedness::Stated)),
+                "{mint_hook} signed"
+            );
         }
     }
 
@@ -1289,9 +1304,14 @@ mod tests {
     #[test]
     fn mint_arguments_at_width_8_are_read_by_the_point() {
         use crate::builtin::open_point_scopes::{assert_reads, in_mode};
-        use crate::open_point::ReadingMode;
+        use crate::open_point::{Assignment, ReadingMode};
         let point = OpenPoint::BYTES_MINT_ARGUMENT_SIGNEDNESS;
         let m = |value: u32| word(8, value);
+        let signed = ReadingMode::explore(
+            Assignment::empty()
+                .with(point.parameter, SIGNED)
+                .expect("a reading of bytes-mint-argument-signedness"),
+        );
         let mut updated = vec![0; 200];
         updated[150] = 9;
         let mut replaced = vec![0; 200];
@@ -1340,6 +1360,11 @@ mod tests {
         ];
         for (hook, arguments, unsigned) in cases {
             assert_reads(point, UNSIGNED, &unsigned, || evaluate(hook, &arguments));
+            assert_eq!(
+                in_mode(signed, || evaluate(hook, &arguments)).map(|(result, _)| result),
+                Ok(BuiltinResult::Bottom(Undefinedness::Stated)),
+                "{hook} signed"
+            );
         }
         for (hook, arguments) in [
             ("BYTES.getMInt", vec![zeros(200), m(255)]),
@@ -2056,8 +2081,8 @@ mod tests {
         }
     }
 
-    /// `Bytes2Int(.Bytes, E, S)` left unevaluated in work outside a run's scope (withheld): at a
-    /// symbol
+    /// `Bytes2Int(.Bytes, E, S)` left unevaluated, under an Explore assignment of `rest` (the
+    /// reading recorded, no gap) and in work outside a run's scope (withheld): at a symbol
     /// declared `total`, as domains.md declares `Bytes2Int`, the application is defined, since
     /// the declaration states a value in every model ("Bytes2Int is total, so in each
     /// interpretation Bytes2Int(.Bytes, E, S) is some integer",
@@ -2066,6 +2091,10 @@ mod tests {
     #[test]
     fn bytes_to_int_of_no_byte_left_unevaluated_is_defined_where_declared_total() {
         use crate::builtin::Application;
+        use crate::open_point::{
+            Assignment, OpenPoint, ParameterReading, REST, ReadingMode, ReadingScope,
+        };
+        let point = OpenPoint::BYTES_TO_INT_EMPTY;
         let arguments = [
             bytes_term(&[]),
             constructor("LbllittleEndianBytes", "SortEndianness"),
@@ -2082,6 +2111,19 @@ mod tests {
         };
         for total in [true, false] {
             let _application = Application::enter(total, &arguments);
+            {
+                let scope = ReadingScope::enter(ReadingMode::explore(
+                    Assignment::empty()
+                        .with(point.parameter, REST)
+                        .expect("a reading of bytes-to-int-empty"),
+                ));
+                assert!(left_unevaluated(total), "rest, total {total}");
+                assert_eq!(
+                    (scope.readings(), scope.gaps()),
+                    (vec![ParameterReading::of(point, REST)], vec![]),
+                    "rest, total {total}"
+                );
+            }
             assert!(left_unevaluated(total), "withheld, total {total}");
         }
     }

@@ -15,7 +15,7 @@ use std::sync::Arc;
 use k_rust_backend::builtin::UnsupportedHookReason;
 use k_rust_backend::definition::BackendDefinition;
 use k_rust_backend::evaluation::EvaluationMode;
-use k_rust_backend::open_point::{OpenPoint, ReadingMode};
+use k_rust_backend::open_point::{GapCause, OpenPoint, ReadingMode};
 use k_rust_backend::rewrite::{
     ExecutionOptions, HaltReason, IndeterminateReason, Pattern, execute,
 };
@@ -165,7 +165,7 @@ fn run(
     initial: &str,
     mode: ReadingMode,
 ) -> k_rust_backend::rewrite::ExecutionResult {
-    k_rust_backend::rewrite::execute_with_solver(
+    crate::support::execute_checking_explore(
         definition,
         Pattern {
             term: internal_term(definition, initial),
@@ -863,6 +863,129 @@ fn a_negative_power_is_the_point_int_pow_negative() {
             point,
             "no-value",
             Pick::NoValue,
+        );
+    }
+}
+
+/// What an Explore run gives: its leaves, the point it first needed, and its gaps' (point,
+/// reading, cause).
+type Explored = (
+    Vec<Leaf>,
+    Option<OpenPoint>,
+    Vec<(OpenPoint, &'static str, GapCause)>,
+);
+
+/// The run of `definition` from `initial` under the Explore mode of `assignment` ([`Explored`]).
+fn explored(
+    definition: &BackendDefinition,
+    initial: &str,
+    assignment: &[(&str, &str)],
+) -> Explored {
+    let (result, needed, gaps) = crate::support::execute_explored(
+        definition,
+        Pattern {
+            term: internal_term(definition, initial),
+            constraints: Vec::new(),
+        },
+        ExecutionOptions::default(),
+        assignment,
+    );
+    (
+        leaves(&result),
+        needed,
+        gaps.iter()
+            .map(|gap| (gap.point, gap.reading, gap.cause))
+            .collect(),
+    )
+}
+
+/// int-pow-negative under an Explore assignment, at `2 ^Int -1` and `1 ^Int -3`: the empty
+/// assignment stops before the step as strict mode does and needs the point; `no-value` is
+/// read at both bases (no value, so `go()` is the leaf at 2, and at 1 too, unlike the policy,
+/// which picks `integer-power` there); `integer-power` gives 1 at base 1, and at base 2 is "as
+/// under rest" (krs/semantics/kore/texts/t202-int-pow-negative/entry.toml:96), so it is
+/// answered as `rest` is: read, recorded, no gap, the same leaves (moved: a gap, `NotComputed`,
+/// before a reading could state nothing at an instance). `rest` is read at both and no gap: the
+/// power left unevaluated, its definedness unknown, is what `rest` answers, recorded as default
+/// mode records a `rest` (moved: a gap, `NamesNoValue`, before Explore answered `rest` so).
+#[test]
+fn an_assignment_reads_int_pow_negative_or_records_a_gap() {
+    let point = OpenPoint::INT_POW_NEGATIVE;
+    for (base, exponent) in [(2, -1), (1, -3)] {
+        let definition = definition(&go("go{}()", "doneI", &pow(base, exponent)));
+        let printed = |source: &str| format!("{:?}", internal_term(&definition, source));
+        let start = printed("go{}()");
+        assert_eq!(
+            explored(&definition, "go{}()", &[]),
+            (
+                vec![(start.clone(), vec![], Some(point))],
+                Some(point),
+                vec![]
+            ),
+            "{base}: the empty assignment"
+        );
+        assert_eq!(
+            explored(&definition, "go{}()", &[("int-pow-negative", "no-value")]),
+            (
+                vec![(start.clone(), vec![("int-pow-negative", "no-value")], None)],
+                None,
+                vec![]
+            ),
+            "{base}: no-value"
+        );
+        let integer_power = explored(
+            &definition,
+            "go{}()",
+            &[("int-pow-negative", "integer-power")],
+        );
+        if base == 1 {
+            assert_eq!(
+                integer_power,
+                (
+                    vec![(
+                        printed(&format!("doneI{{}}({})", int(1))),
+                        vec![("int-pow-negative", "integer-power")],
+                        None
+                    )],
+                    None,
+                    vec![]
+                ),
+                "{base}: integer-power"
+            );
+        }
+        let rest = explored(&definition, "go{}()", &[("int-pow-negative", "rest")]);
+        if base != 1 {
+            assert_eq!(
+                (integer_power.1, integer_power.2),
+                (None, vec![]),
+                "{base}: integer-power"
+            );
+            assert_eq!(
+                integer_power
+                    .0
+                    .iter()
+                    .map(|leaf| (&leaf.0, leaf.1.as_slice(), leaf.2))
+                    .collect::<Vec<_>>(),
+                rest.0
+                    .iter()
+                    .map(|leaf| (
+                        &leaf.0,
+                        &[("int-pow-negative", "integer-power")][..],
+                        leaf.2
+                    ))
+                    .collect::<Vec<_>>(),
+                "{base}: integer-power answers as rest does"
+            );
+        }
+        assert_eq!((rest.1, rest.2), (None, vec![]), "{base}: rest");
+        assert!(
+            !rest.0.is_empty()
+                && rest
+                    .0
+                    .iter()
+                    .all(|leaf| leaf.1 == [("int-pow-negative", "rest")]),
+            "{base}: rest: {:?}",
+            rest.0
         );
     }
 }
@@ -1634,14 +1757,24 @@ fn the_empty_strings_one_empty_range_is_empty_by_empty_range() {
 /// kk:t184-find-negative-index: `findString` from a negative start is the open point
 /// find-negative-index. Its default `rest` names no value: a default-mode run takes krust's own
 /// pick `from-start`, records it by name and gives the search from 0; a strict run stops before
-/// the step. The row is a departure (`kind = "depart"`): `rest` is its reserved outcome.
+/// the step. The row is a departure (`kind = "depart"`): `rest` is its reserved outcome and its
+/// entry names no reading, so an Explore assignment of `rest` is the decision itself, recorded,
+/// with no gap, the application left unevaluated, its definedness unknown, so the step splits on
+/// it; the columns' mutants (`from-start`, `no-value`) are no readings and no assignment takes
+/// them.
 ///
-/// Moved: a default-mode run took `rest` and split on the unknown definedness; it takes krust's
-/// pick `from-start` (a column mutant id, recordable at this `rest` row), records it and gives 2
-/// (cause: the owner's ruling, relayed by a8 2026-11-28, that krust picks its own value at a
-/// `rest` row in default mode).
+/// Moved: Explore assigned `from-start`, `no-value`, `rest` and `some-value` here, with `rest` a
+/// gap (cause: KCore's row find-negative-index, a departure decided `rest`, whose entry has no
+/// readings; `rest` states nothing at the point, so it is answered with no gap).
+///
+/// Moved: a default-mode run took `rest` and split on the unknown definedness, as the Explore
+/// assignment of `rest` still does; it takes krust's pick `from-start` (a column mutant id,
+/// recordable at this `rest` row though no assignment takes it), records it and gives 2 (cause:
+/// the owner's ruling, relayed by a8 2026-11-28, that krust picks its own value at a `rest` row
+/// in default mode).
 #[test]
 fn a_search_from_a_negative_index_is_the_point_find_negative_index() {
+    use k_rust_backend::open_point::Assignment;
     let point = OpenPoint::FIND_NEGATIVE_INDEX;
     assert_eq!(
         point.parameter().reading_id("rest"),
@@ -1656,6 +1789,21 @@ fn a_search_from_a_negative_index_is_the_point_find_negative_index() {
         "from-start",
         Pick::Value(int(2)),
     );
+    let definition = definition(&format!("{STRINGS}\n{}", go("go{}()", "doneI", &application)));
+    let parameter = point.parameter;
+    let (rest_leaves, needed, gaps) = explored(&definition, "go{}()", &[(parameter, "rest")]);
+    assert_eq!((needed, gaps), (None, vec![]), "rest");
+    assert_eq!(rest_leaves.len(), 2, "rest: the step splits on the definedness");
+    for leaf in &rest_leaves {
+        assert_eq!(leaf.1, vec![(parameter, "rest")], "rest");
+    }
+    for mutant in ["from-start", "no-value"] {
+        assert!(
+            Assignment::empty().with(parameter, mutant).is_none(),
+            "{mutant} is a mutant of the departure, no reading"
+        );
+    }
+    assert!(Assignment::empty().with(parameter, "rest").is_some());
 }
 
 /// The contrasts beside the `STRING` points take no reading in either mode: a valid range, the
@@ -1766,7 +1914,7 @@ fn execution(
     initial: &str,
     mode: ReadingMode,
 ) -> k_rust_backend::rewrite::ExecutionResult {
-    k_rust_backend::rewrite::execute_with_solver(
+    crate::support::execute_checking_explore(
         definition,
         Pattern {
             term: internal_term(definition, initial),
@@ -2092,19 +2240,37 @@ fn go_requires(condition: &str) -> String {
     )
 }
 
-/// The leaves of a strict run from `go()` of `go_requires(condition)`.
-fn strict_from_go(condition: &str) -> Vec<Leaf> {
+/// The leaves of a strict run from `go()` of `go_requires(condition)` (which checks that the
+/// empty Explore assignment reads alike), and the point an Explore run under the empty
+/// assignment needed.
+fn strict_from_go(condition: &str) -> (Vec<Leaf>, Option<OpenPoint>) {
     let definition = definition(&format!("{AND_BOOL}\n{}", go_requires(condition)));
-    leaves(&run(&definition, "go{}()", ReadingMode::Strict))
+    let strict = leaves(&run(&definition, "go{}()", ReadingMode::Strict));
+    let (_, needed, gaps) = crate::support::execute_explored(
+        &definition,
+        Pattern {
+            term: internal_term(&definition, "go{}()"),
+            constraints: Vec::new(),
+        },
+        ExecutionOptions::default(),
+        &[],
+    );
+    assert_eq!(
+        gaps,
+        [],
+        "{condition}: the empty assignment assigns nothing"
+    );
+    (strict, needed)
 }
 
 /// A rule whose `requires` is false whatever an open point it reads gives does not depend on
 /// the point: `B andBool false` and `false andBool B` are `false` where `B` has a value and
 /// `\bottom` where it has none, so no instance satisfies the condition under any reading of
 /// int-pow-negative at `2 ^Int -1` (kk:t202-int-pow-negative), which `B` reads. A strict run
-/// does not stop at the step: the rule is refuted, and `go()` is a leaf of no open point. The
-/// contrast is the same rule with `true` for `false`, whose condition is `B`: it stops with
-/// open(int-pow-negative), naming the rule.
+/// does not stop at the step: the rule is refuted, and `go()` is a leaf of no open point, and
+/// an Explore run under the empty assignment needs no point. The contrast is the same rule with
+/// `true` for `false`, whose condition is `B`: it stops with open(int-pow-negative), naming
+/// the rule, and the Explore run needs that point.
 /// (Moved: the refuted rule stopped with open(int-pow-negative).)
 #[test]
 fn a_requires_false_in_every_reading_of_a_point_it_reads_does_not_stop() {
@@ -2120,14 +2286,17 @@ fn a_requires_false_in_every_reading_of_a_point_it_reads_does_not_stop() {
     ] {
         assert_eq!(
             strict_from_go(&condition),
-            vec![(start(&condition), vec![], None)],
+            (vec![(start(&condition), vec![], None)], None),
             "{condition}"
         );
     }
     let contrast = format!("andBool{{}}({reader}, {t})");
     assert_eq!(
         strict_from_go(&contrast),
-        vec![(start(&contrast), vec![], Some(OpenPoint::INT_POW_NEGATIVE))],
+        (
+            vec![(start(&contrast), vec![], Some(OpenPoint::INT_POW_NEGATIVE))],
+            Some(OpenPoint::INT_POW_NEGATIVE)
+        ),
         "{contrast}"
     );
 }
@@ -2136,8 +2305,9 @@ fn a_requires_false_in_every_reading_of_a_point_it_reads_does_not_stop() {
 /// definedness of the operand `2 ^Int -1` a decided `ite` discards (int-pow-negative,
 /// kk:t202-int-pow-negative: whether the power has a value there is the point), and whose
 /// `requires` is false all the same, is refuted under every reading: a strict run does not stop
-/// at the step. The contrast is the same rule whose `requires` is the operand's definedness
-/// alone (`ite` is strict in its operands), which stops with open(int-pow-negative).
+/// at the step, and an Explore run under the empty assignment needs no point. The contrast is
+/// the same rule whose `requires` is the operand's definedness alone (`ite` is strict in its
+/// operands), which stops with open(int-pow-negative).
 /// (Moved: the refuted rule stopped with open(int-pow-negative).)
 #[test]
 fn a_rule_refuted_past_a_stop_read_as_undecided_does_not_stop() {
@@ -2156,13 +2326,16 @@ fn a_rule_refuted_past_a_stop_read_as_undecided_does_not_stop() {
     let refuted = format!("andBool{{}}({discarded}, {f})");
     assert_eq!(
         strict_from_go(&refuted),
-        vec![(start(&refuted), vec![], None)],
+        (vec![(start(&refuted), vec![], None)], None),
         "{refuted}"
     );
     let contrast = format!("andBool{{}}({discarded}, {t})");
     assert_eq!(
         strict_from_go(&contrast),
-        vec![(start(&contrast), vec![], Some(OpenPoint::INT_POW_NEGATIVE))],
+        (
+            vec![(start(&contrast), vec![], Some(OpenPoint::INT_POW_NEGATIVE))],
+            Some(OpenPoint::INT_POW_NEGATIVE)
+        ),
         "{contrast}"
     );
 }
@@ -2229,14 +2402,15 @@ fn go_requires_predicate(predicate: &str) -> String {
 
 /// The leaves of a strict run from `go()` of `go_requires_predicate(predicate)` beside `axioms`,
 /// each with whether it is stuck (no rule rewrites it: the rule was refuted), with no solver
-/// and (with the `z3` feature) with Z3, and the leaves of the two equal.
+/// and (with the `z3` feature) with Z3, each run checked to read alike under the empty Explore
+/// assignment, and the leaves of the two equal.
 fn strict_from_go_predicate(axioms: &str, predicate: &str) -> Vec<(Leaf, bool)> {
     let definition = definition(&format!(
         "{AND_BOOL}\n{SMT_POWER}\n{axioms}\n{}",
         go_requires_predicate(predicate)
     ));
     let strict = |solver: &dyn k_rust_backend::smt::SmtSolver| {
-        let result = k_rust_backend::rewrite::execute_with_solver(
+        let result = crate::support::execute_checking_explore(
             &definition,
             Pattern {
                 term: internal_term(&definition, "go{}()"),
@@ -2957,9 +3131,10 @@ fn float(text: &str) -> String {
 /// `rest` names no value: a consumer may take a recorded `rest` at a row decided `rest` as the
 /// registry's answer only because the run that records it neither computes a value nor takes
 /// `\bottom` there. So at every site where krust picks its own value, a default-mode run
-/// records the pick by its own name, never as `rest`, and every leaf of either mode (default,
-/// strict) that records `rest` at one of these rows still holds the hooked application, in its
-/// term or in its constraints (the definedness split of a partial one).
+/// records the pick by its own name, never as `rest`, and every leaf of every mode (default,
+/// strict, Explore under the default assignment) that records `rest` at one of these rows still
+/// holds the hooked application, in its term or in its constraints (the definedness split of a
+/// partial one).
 #[test]
 fn a_leaf_that_records_rest_at_a_krust_pick_row_keeps_the_application_unevaluated() {
     const LOCAL: &str = r#"
@@ -3045,12 +3220,14 @@ fn a_leaf_that_records_rest_at_a_krust_pick_row_keeps_the_application_unevaluate
             LOCAL,
         ),
     ];
+    let explore = ReadingMode::explore(default_assignment());
+    let mut rest_leaves = 0;
     for (wrap, hooked, application, declarations) in sites {
         let definition = definition(&format!(
             "{SCALARS}\n{declarations}\n{}",
             go("go{}()", wrap, &application)
         ));
-        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        for mode in [ReadingMode::Default, ReadingMode::Strict, explore] {
             let result = run(&definition, "go{}()", mode);
             assert!(!result.leaves.is_empty(), "{application} {mode:?}");
             for leaf in &result.leaves {
@@ -3065,6 +3242,7 @@ fn a_leaf_that_records_rest_at_a_krust_pick_row_keeps_the_application_unevaluate
                 if rest == 0 {
                     continue;
                 }
+                rest_leaves += 1;
                 let mut holds = false;
                 let mut visit = |term: &Term| {
                     term.visit_symbols(&mut |symbol| holds |= symbol.name.as_ref() == hooked)
@@ -3080,6 +3258,7 @@ fn a_leaf_that_records_rest_at_a_krust_pick_row_keeps_the_application_unevaluate
             }
         }
     }
+    assert!(rest_leaves > 0, "no leaf recorded rest");
 }
 
 /// kk:t143-float-special-operands' point float2int-non-finite: `Float2Int` of NaN or an
@@ -4361,19 +4540,72 @@ fn a_discarded_operand_records_a_reading_exactly_where_some_reading_gives_it_no_
     }
 }
 
-/// A default-mode run reads each decided default and records it, wherever the default is a
-/// reading the run computes: at bytes-negative-start, where `no-value` gives the application
-/// none, an answer, `\bottom`; and at replaceat-end-bound, an ordinary default that names a value
-/// (`description`). At replaceat-empty-off-range, a row decided `rest`, a default-mode run
-/// takes krust's own pick `letter`, records it and gives no value (moved: the default-mode run
-/// took `rest` and split on the unknown definedness, cause: the owner's ruling, relayed by a8
-/// 2026-11-28, that krust picks its own value at a `rest` row in default mode). At symbols
-/// declared `total`: list-off-range's `no-value` at `totalGet(L, 2)`, which the declaration
-/// excludes, leaves a defined application unevaluated and records nothing, and
+/// The assignment of each decided parameter's default ([`Choice::Default`]): what a
+/// default-mode run reads at every point but a policy's.
+fn default_assignment() -> k_rust_backend::open_point::Assignment {
+    use k_rust_backend::open_point::{Assignment, Choice, PARAMETERS};
+    PARAMETERS.iter().fold(
+        Assignment::empty(),
+        |assignment, parameter| match parameter.choice {
+            Choice::Default(reading) => assignment
+                .with(parameter.name, reading)
+                .expect("a default is a reading of the parameter's entry"),
+            _ => assignment,
+        },
+    )
+}
+
+/// The run of `definition` from `go()` in `mode` with no solver, and the gaps its scope
+/// recorded.
+fn run_with_gaps(
+    definition: &BackendDefinition,
+    mode: ReadingMode,
+) -> (
+    k_rust_backend::rewrite::ExecutionResult,
+    Vec<k_rust_backend::open_point::ExploreGap>,
+) {
+    let scope = k_rust_backend::open_point::ReadingScope::enter(mode);
+    let result = k_rust_backend::rewrite::execute_with_solver(
+        definition,
+        Pattern {
+            term: internal_term(definition, "go{}()"),
+            constraints: Vec::new(),
+        },
+        ExecutionOptions {
+            reading_mode: mode,
+            ..ExecutionOptions::default()
+        },
+        &k_rust_backend::smt::NoSolver,
+    );
+    (result, scope.gaps())
+}
+
+/// An Explore run under the default assignment gives what a default-mode run gives, the same
+/// leaves and the same recorded readings, and no gap, wherever the default is a reading the
+/// run computes: at bytes-negative-start, where `no-value` gives the application none, an
+/// answer, `\bottom`; and at replaceat-end-bound, an ordinary default that names a value
+/// (`description`). At a row decided `rest` the two differ, and each keeps its own reading: at
+/// replaceat-empty-off-range a default-mode run takes krust's own pick `letter`, records it and
+/// gives no value, while the Explore run keeps its assignment `rest`, records it, and leaves
+/// the application unevaluated, its definedness unknown, so the step splits on it, with no gap
+/// (moved: the default-mode run took `rest` too and gave the Explore run's two leaves, cause:
+/// the owner's ruling, relayed by a8 2026-11-28, that krust picks its own value at a `rest` row
+/// in default mode; before that, an Explore run noted a gap there, `NamesNoValue`). At symbols declared `total` the same holds, one answer and one record
+/// in both modes: list-off-range's `no-value` at `totalGet(L, 2)`, which the declaration
+/// excludes, leaves a defined application unevaluated and records nothing (moved: an Explore run
+/// noted a gap there, `ExcludedByTotal`, at the answer default mode gives), and
 /// replaceat-end-bound's `description` at `totalReplaceAtBytes`, which gives a value, records
-/// it.
+/// it. An Explore assignment of a reading the declaration excludes is answered as the total
+/// rule answers it, as default mode would were that reading its choice: `no-value` at
+/// `totalPow(1, -3)` leaves the defined application unevaluated, with no reading and no gap
+/// (moved: an `ExcludedByTotal` gap), where the same assignment at the partial `1 ^Int -3`
+/// gives no value and records `no-value`. The contrast is an assignment under which the step's
+/// code gives no answer of its own: `letter` at replaceat-empty-off-range, which states no
+/// value there and which the evaluator computes only as krust's own pick in default mode, not
+/// as an assigned reading, a gap (`NotComputed`).
 #[test]
-fn default_mode_reads_each_decided_default_and_krusts_pick_at_a_rest_row() {
+fn explore_under_the_default_assignment_answers_as_default_mode_but_at_krust_picks() {
+    use k_rust_backend::open_point::{Assignment, ExploreGap};
     let declarations = format!("{SCALARS}\n{REPLACE_AT}");
     let cases = [
         (
@@ -4387,18 +4619,28 @@ fn default_mode_reads_each_decided_default_and_krusts_pick_at_a_rest_row() {
             "description",
         ),
     ];
+    let explore = ReadingMode::explore(default_assignment());
     for (application, point, reading) in cases {
         let definition = definition(&format!(
             "{declarations}\n{}",
             go("go{}()", "doneB", &application)
         ));
-        let default_leaves = leaves(&run(&definition, "go{}()", ReadingMode::Default));
+        let (default, default_gaps) = run_with_gaps(&definition, ReadingMode::Default);
+        let (explored, explored_gaps) = run_with_gaps(&definition, explore);
+        let default_leaves = leaves(&default);
         assert!(
             !default_leaves.is_empty()
                 && default_leaves
                     .iter()
                     .all(|leaf| leaf.1 == [(point.parameter, reading)] && leaf.2.is_none()),
             "{application} default: {default_leaves:?}"
+        );
+        assert_eq!(leaves(&explored), default_leaves, "{application}");
+        assert_eq!(explored, default, "{application}");
+        assert_eq!(
+            (default_gaps, explored_gaps),
+            (vec![], vec![]),
+            "{application}"
         );
     }
     {
@@ -4409,11 +4651,27 @@ fn default_mode_reads_each_decided_default_and_krusts_pick_at_a_rest_row() {
             go("go{}()", "doneB", &application)
         ));
         let start = format!("{:?}", internal_term(&definition, "go{}()"));
+        let (default, default_gaps) = run_with_gaps(&definition, ReadingMode::Default);
         assert_eq!(
-            leaves(&run(&definition, "go{}()", ReadingMode::Default)),
-            vec![(start, vec![(point.parameter, "letter")], None)],
+            (leaves(&default), default_gaps),
+            (vec![(start, vec![(point.parameter, "letter")], None)], vec![]),
             "{application} default: krust's pick"
         );
+        let (explored, explored_gaps) = run_with_gaps(&definition, explore);
+        let explored_leaves = leaves(&explored);
+        assert_eq!(explored_gaps, vec![], "{application} explore");
+        assert_eq!(
+            explored_leaves.len(),
+            2,
+            "{application} explore: the step splits on the definedness: {explored_leaves:?}"
+        );
+        for leaf in &explored_leaves {
+            assert_eq!(
+                (&leaf.1, leaf.2),
+                (&vec![(point.parameter, "rest")], None),
+                "{application} explore: the assignment"
+            );
+        }
     }
     let pair = list(&[1, 2]);
     // The wrapping constructor, the application, and the readings a run records.
@@ -4433,7 +4691,9 @@ fn default_mode_reads_each_decided_default_and_krusts_pick_at_a_rest_row() {
     ];
     for (wrap, application, recorded) in totals {
         let definition = totals_definition(wrap, &application);
-        let default_leaves = leaves(&run(&definition, "go{}()", ReadingMode::Default));
+        let (default, default_gaps) = run_with_gaps(&definition, ReadingMode::Default);
+        let (explored, explored_gaps) = run_with_gaps(&definition, explore);
+        let default_leaves = leaves(&default);
         assert!(
             !default_leaves.is_empty()
                 && default_leaves
@@ -4441,7 +4701,69 @@ fn default_mode_reads_each_decided_default_and_krusts_pick_at_a_rest_row() {
                     .all(|leaf| leaf.1 == recorded && leaf.2.is_none()),
             "{application} default: {default_leaves:?}"
         );
+        assert_eq!(explored, default, "{application}");
+        assert_eq!(
+            (default_gaps, explored_gaps),
+            (vec![], vec![]),
+            "{application}"
+        );
     }
+    let no_value = ReadingMode::explore(
+        Assignment::empty()
+            .with(OpenPoint::INT_POW_NEGATIVE.parameter, "no-value")
+            .expect("a reading of int-pow-negative"),
+    );
+    let total = totals_definition("doneI", &format!("totalPow{{}}({}, {})", int(1), int(-3)));
+    let (excluded, gaps) = run_with_gaps(&total, no_value);
+    assert_eq!(
+        (leaves(&excluded), gaps),
+        (
+            vec![(
+                format!(
+                    "{:?}",
+                    internal_term(
+                        &total,
+                        &format!("doneI{{}}(totalPow{{}}({}, {}))", int(1), int(-3))
+                    )
+                ),
+                vec![],
+                None
+            )],
+            vec![]
+        ),
+        "no-value at a total power"
+    );
+    let partial = definition(&go("go{}()", "doneI", &pow(1, -3)));
+    let (absent, gaps) = run_with_gaps(&partial, no_value);
+    assert_eq!(
+        (leaves(&absent), gaps),
+        (
+            vec![(
+                format!("{:?}", internal_term(&partial, "go{}()")),
+                vec![(OpenPoint::INT_POW_NEGATIVE.parameter, "no-value")],
+                None
+            )],
+            vec![]
+        ),
+        "no-value at a partial power"
+    );
+    let definition = definition(&format!(
+        "{declarations}\n{}",
+        go("go{}()", "doneB", &replace_at_of("abcd", 5, ""))
+    ));
+    let point = OpenPoint::REPLACEAT_EMPTY_OFF_RANGE;
+    let letter = Assignment::empty()
+        .with(point.parameter, "letter")
+        .expect("a reading of replaceat-empty-off-range");
+    let (_, gaps) = run_with_gaps(&definition, ReadingMode::explore(letter));
+    assert_eq!(
+        gaps,
+        [ExploreGap {
+            point,
+            reading: "letter",
+            cause: GapCause::NotComputed,
+        }]
+    );
 }
 
 /// The regions beside the open points keep their answers: short of the end from a
@@ -4668,6 +4990,102 @@ fn a_symbolic_power_domain_is_read_only_in_default_mode() {
     );
 }
 
+/// k-rust's own ceil equation of `^Int` states the policy's definedness (defined at `|B| = 1`),
+/// not an assigned reading's, so an Explore run never reads it: under `no-value` the open region
+/// `V < 0` has no value whatever the base, which the open region's own reading states, and the
+/// step from `goI(V)` splits on `V >= 0`, its successor under it, taking `no-value`. The
+/// contrast is a default-mode run of the same text, which reads the equation and gives one
+/// successor, defined at every `V` (`1 ^Int V`, `integer-power`).
+#[test]
+fn an_explore_run_reads_no_power_ceil_equation_of_k_rust_s_own() {
+    let x = "X:SortInt{}";
+    let rule = go(
+        &format!("goI{{}}({x})"),
+        "doneI",
+        &format!("pow{{}}({}, {x})", int(1)),
+    );
+    let definition = definition(&format!("{}\n{rule}", power_ceil_equation()));
+    let start = "goI{}(V:SortInt{})";
+    let successor = format!(
+        "{:?}",
+        internal_term(
+            &definition,
+            &format!("doneI{{}}(pow{{}}({}, V:SortInt{{}}))", int(1))
+        )
+    );
+    assert_eq!(
+        leaves(&run(&definition, start, ReadingMode::Default)),
+        [(
+            successor.clone(),
+            vec![("int-pow-negative", "integer-power")],
+            None
+        )],
+        "default"
+    );
+    let (leaves, needed, gaps) = explored(&definition, start, &[("int-pow-negative", "no-value")]);
+    assert_eq!((needed, gaps), (None, vec![]), "{leaves:#?}");
+    assert_eq!(leaves.len(), 2, "{leaves:#?}");
+    assert!(
+        leaves
+            .iter()
+            .any(|(term, readings, open)| *term == successor
+                && *readings == [("int-pow-negative", "no-value")]
+                && open.is_none()),
+        "{leaves:#?}"
+    );
+}
+
+/// The same symbolic power `1 ^Int V` under an Explore assignment of `rest`, which states
+/// nothing at a negative exponent ("each interpretation gives A ^Int B its own value there, an
+/// integer or none", kk:t202-int-pow-negative): the step splits on the power's `\ceil` left
+/// opaque, which states only what holds under every interpretation and so is `rest`'s answer;
+/// every leaf records `rest`, and no gap is noted (moved: a `NamesNoValue` gap, no record). The
+/// contrast is `integer-power`, which states `1 ^Int V = 1` at a negative `V`, a value the
+/// opaque `\ceil` does not say: a gap (`NotComputed`).
+#[test]
+fn an_explore_rest_leaves_a_symbolic_power_s_definedness_opaque_and_records_it() {
+    let x = "X:SortInt{}";
+    let rule = go(
+        &format!("goI{{}}({x})"),
+        "doneI",
+        &format!("pow{{}}({}, {x})", int(1)),
+    );
+    let definition = definition(&format!("{}\n{rule}", power_ceil_equation()));
+    let start = "goI{}(V:SortInt{})";
+    let successor = format!(
+        "{:?}",
+        internal_term(
+            &definition,
+            &format!("doneI{{}}(pow{{}}({}, V:SortInt{{}}))", int(1))
+        )
+    );
+    let (leaves, needed, gaps) = explored(&definition, start, &[("int-pow-negative", "rest")]);
+    assert_eq!((needed, gaps), (None, vec![]), "{leaves:#?}");
+    assert!(
+        leaves.iter().any(|(term, _, _)| *term == successor)
+            && leaves.iter().all(|(_, readings, open)| *readings
+                == [("int-pow-negative", "rest")]
+                && open.is_none()),
+        "{leaves:#?}"
+    );
+    let (_, needed, gaps) = explored(
+        &definition,
+        start,
+        &[("int-pow-negative", "integer-power")],
+    );
+    assert_eq!(
+        (needed, gaps),
+        (
+            None,
+            vec![(
+                OpenPoint::INT_POW_NEGATIVE,
+                "integer-power",
+                GapCause::NotComputed
+            )]
+        )
+    );
+}
+
 /// The run of `definition` from `start` under the path condition `constraint`, in `mode`, with
 /// `solver`.
 fn run_under(
@@ -4677,7 +5095,7 @@ fn run_under(
     mode: ReadingMode,
     solver: &dyn k_rust_backend::smt::SmtSolver,
 ) -> k_rust_backend::rewrite::ExecutionResult {
-    k_rust_backend::rewrite::execute_with_solver(
+    crate::support::execute_checking_explore(
         definition,
         Pattern {
             term: internal_term(definition, start),
@@ -5283,7 +5701,7 @@ mod set_overlap_readings {
     use std::sync::Arc;
 
     use k_rust_backend::definition::BackendDefinition;
-    use k_rust_backend::open_point::{OpenPoint, ReadingMode};
+    use k_rust_backend::open_point::{GapCause, OpenPoint, ReadingMode};
     use k_rust_backend::rewrite::{ExecutionOptions, Pattern};
     use k_rust_backend::rule::Predicate;
     use k_rust_kore::kore::parser::parse_definition;
@@ -5428,7 +5846,7 @@ mod set_overlap_readings {
         initial: &str,
         mode: ReadingMode,
     ) -> k_rust_backend::rewrite::ExecutionResult {
-        k_rust_backend::rewrite::execute_with_solver(
+        crate::support::execute_checking_explore(
             definition,
             Pattern {
                 term: internal_term(definition, initial),
@@ -5439,6 +5857,37 @@ mod set_overlap_readings {
                 ..ExecutionOptions::default()
             },
             &k_rust_backend::smt::NoSolver,
+        )
+    }
+
+    /// What an Explore run gives: its leaves, the point it first needed, and its gaps' (point,
+    /// reading, cause).
+    type Explored = (
+        Vec<Leaf>,
+        Option<OpenPoint>,
+        Vec<(OpenPoint, &'static str, GapCause)>,
+    );
+
+    fn explored(
+        definition: &BackendDefinition,
+        initial: &str,
+        assignment: &[(&str, &str)],
+    ) -> Explored {
+        let (result, needed, gaps) = crate::support::execute_explored(
+            definition,
+            Pattern {
+                term: internal_term(definition, initial),
+                constraints: Vec::new(),
+            },
+            ExecutionOptions::default(),
+            assignment,
+        );
+        (
+            leaves(&result),
+            needed,
+            gaps.iter()
+                .map(|gap| (gap.point, gap.reading, gap.cause))
+                .collect(),
         )
     }
 
@@ -5462,7 +5911,13 @@ mod set_overlap_readings {
     /// makes the pattern's set hold `1` twice. Under `hook-carries` that set is `\bottom`, so the
     /// rule does not apply and the run ends at the start, a default-mode run recording the
     /// reading; under `dedup` it is `{1}`, which the subject is. A strict run stops at the step,
-    /// naming the point. The contrast: `pick-k`,
+    /// naming the point; an Explore run with nothing assigned needs it, one assigning
+    /// `hook-carries` reads it, and one assigning `dedup`, the union krust does not compute,
+    /// stops there with a gap (`NotComputed`). One assigning `rest`, under which that set is
+    /// "an element of the declared sort the interpretation chooses, or nothing"
+    /// (kk:t207-hook-result-sort), leaves the set unevaluated and the match undecided, the
+    /// pair its remainder: what holds under every interpretation, `rest`'s answer, recorded,
+    /// with no gap and no stop (moved: a stop and a `NamesNoValue` gap). The contrast: `pick-k`,
     /// the same rule at the library's Set, does not apply in every mode, taking no reading
     /// (kk:t35-set-concat-overlap).
     #[test]
@@ -5477,7 +5932,62 @@ mod set_overlap_readings {
         );
         assert_eq!(
             run(&definition, &initial, ReadingMode::Default),
-            [(start, vec![], vec![CARRIES], None)]
+            [(start.clone(), vec![], vec![CARRIES], None)]
+        );
+        assert_eq!(
+            explored(&definition, &initial, &[]),
+            (
+                vec![(start.clone(), vec![], vec![], stopped())],
+                Some(POINT),
+                vec![]
+            )
+        );
+        assert_eq!(
+            explored(&definition, &initial, &[(POINT.parameter, "dedup")]),
+            (
+                vec![(
+                    start.clone(),
+                    vec![],
+                    vec![(POINT.parameter, "dedup")],
+                    stopped()
+                )],
+                None,
+                vec![(POINT, "dedup", GapCause::NotComputed)]
+            ),
+            "dedup"
+        );
+        let rest = (POINT.parameter, "rest");
+        assert_eq!(
+            explored(&definition, &initial, &[rest]),
+            (vec![(start.clone(), vec![], vec![rest], None)], None, vec![]),
+            "rest"
+        );
+        let (result, _, _) = crate::support::execute_explored(
+            &definition,
+            Pattern {
+                term: internal_term(&definition, &initial),
+                constraints: Vec::new(),
+            },
+            ExecutionOptions::default(),
+            &[rest],
+        );
+        assert!(
+            result.leaves.iter().all(|leaf| matches!(
+                &leaf.halt_reason,
+                k_rust_backend::rewrite::HaltReason::Indeterminate(
+                    k_rust_backend::rewrite::IndeterminateReason::Match { rule_id, .. }
+                ) if rule_id == "pick-i"
+            )),
+            "rest leaves the match undecided: {:?}",
+            result
+                .leaves
+                .iter()
+                .map(|leaf| &leaf.halt_reason)
+                .collect::<Vec<_>>()
+        );
+        assert_eq!(
+            explored(&definition, &initial, &[CARRIES]),
+            (vec![(start, vec![], vec![CARRIES], None)], None, vec![])
         );
 
         let library = format!(
@@ -5499,9 +6009,16 @@ mod set_overlap_readings {
     /// defined where `A` and `B` differ, so a default-mode run splits on `A = B`, recording the
     /// reading; under `dedup` it is defined at `A = B` too. A strict run takes no reading: the
     /// set's definedness is one opaque `\ceil`, on which the step splits, the successor's
-    /// `\ceil` implied by its term. The contrast: `mk-k` builds the set at the library's Set,
-    /// where the split on `A = B` is K's text in every mode, with no reading
-    /// (kk:t35-set-concat-overlap).
+    /// `\ceil` implied by its term. So does an Explore run with nothing assigned (a symbolic
+    /// decider's weaker statement holds in every reading, so no step depends on the point); one
+    /// assigning `dedup`, under which the set is defined at `A = B`, which the walk does not
+    /// state, splits so with a gap (`NotComputed`); one assigning `rest`, under which the set's
+    /// definedness is whatever the interpretation gives (kk:t207-hook-result-sort), splits on
+    /// the same opaque `\ceil`, which is `rest`'s answer, records `rest` on both leaves and
+    /// notes no gap (moved: a `NamesNoValue` gap, no record); one assigning `hook-carries`
+    /// reads it. The
+    /// contrast: `mk-k` builds the set at the library's Set, where the split on `A = B` is K's
+    /// text in every mode, with no reading (kk:t35-set-concat-overlap).
     #[test]
     fn a_set_of_elements_not_shown_distinct_is_defined_under_hook_carries_only() {
         let definition = definition();
@@ -5532,6 +6049,36 @@ mod set_overlap_readings {
         ]);
         assert_eq!(run(&definition, initial, ReadingMode::Default), read);
         assert_eq!(run(&definition, initial, ReadingMode::Strict), withheld);
+        assert_eq!(
+            explored(&definition, initial, &[]),
+            (withheld.clone(), None, vec![])
+        );
+        assert_eq!(
+            explored(&definition, initial, &[(POINT.parameter, "dedup")]),
+            (
+                withheld.clone(),
+                None,
+                vec![(POINT, "dedup", GapCause::NotComputed)]
+            ),
+            "dedup"
+        );
+        let rest = (POINT.parameter, "rest");
+        let split_under_rest = sorted(
+            withheld
+                .iter()
+                .cloned()
+                .map(|(term, constraints, _, stop)| (term, constraints, vec![rest], stop))
+                .collect(),
+        );
+        assert_eq!(
+            explored(&definition, initial, &[rest]),
+            (split_under_rest, None, vec![]),
+            "rest"
+        );
+        assert_eq!(
+            explored(&definition, initial, &[CARRIES]),
+            (read, None, vec![])
+        );
 
         let library = "mkK{}(A:SortInt{}, B:SortInt{})";
         let split = sorted(vec![
@@ -5555,8 +6102,10 @@ mod set_overlap_readings {
     /// `drop-i`'s pattern `dropI({X} R)` against `dropI({1, 2})`: under `hook-carries` `X` takes
     /// one element and `R` the other, two successors, a default-mode run recording the reading;
     /// under `dedup` `R` may also hold the element `X` took, so those two are all the solutions
-    /// only under `hook-carries`. A strict run stops at the step, naming the point and the rule.
-    /// The contrasts: `one-i`'s `oneI({X})`
+    /// only under `hook-carries`. A strict run stops at the step, naming the point and the rule;
+    /// an Explore run with nothing assigned needs it, one assigning `dedup` or `rest` records a
+    /// gap and leaves the step undecided, and one assigning `hook-carries` reads it. The
+    /// contrasts: `one-i`'s `oneI({X})`
     /// against `oneI({1})` has the one solution in every reading and takes none, in strict mode
     /// too; `drop-k`, the frame rule at the library's Set, gives the two successors in every
     /// mode, taking no reading (kk:t35-set-concat-overlap).
@@ -5585,6 +6134,67 @@ mod set_overlap_readings {
             [(start.clone(), vec![], vec![], stopped())]
         );
         assert_eq!(run(&definition, &initial, ReadingMode::Default), read);
+        assert_eq!(
+            explored(&definition, &initial, &[]),
+            (
+                vec![(start.clone(), vec![], vec![], stopped())],
+                Some(POINT),
+                vec![]
+            )
+        );
+        // Under `dedup` or `rest` the matcher computes no solution set and leaves the step
+        // undecided at `drop-i`, giving no successor. Under `dedup` that is a gap (the union is
+        // one value the matcher does not compute); under `rest` the match left undecided is the
+        // reading's answer, what holds under every interpretation, so the run records `rest`
+        // and notes no gap. No set is built that holds an element twice, so no other site reads
+        // the point (unlike `pick-i`'s, whose remainder builds `{1, 1}`).
+        for (reading, recorded, gaps_expected) in [
+            (
+                "dedup",
+                vec![],
+                vec![(POINT, "dedup", GapCause::NotComputed)],
+            ),
+            ("rest", vec![(POINT.parameter, "rest")], vec![]),
+        ] {
+            let (result, needed, gaps) = crate::support::execute_explored(
+                &definition,
+                Pattern {
+                    term: internal_term(&definition, &initial),
+                    constraints: Vec::new(),
+                },
+                ExecutionOptions::default(),
+                &[(POINT.parameter, reading)],
+            );
+            assert_eq!(
+                (
+                    leaves(&result),
+                    needed,
+                    gaps.iter()
+                        .map(|gap| (gap.point, gap.reading, gap.cause))
+                        .collect::<Vec<_>>()
+                ),
+                (
+                    vec![(start.clone(), vec![], recorded, None)],
+                    None,
+                    gaps_expected
+                ),
+                "{reading}"
+            );
+            assert!(
+                matches!(
+                    &result.leaves[0].halt_reason,
+                    k_rust_backend::rewrite::HaltReason::Indeterminate(
+                        k_rust_backend::rewrite::IndeterminateReason::Match { rule_id, .. }
+                    ) if rule_id == "drop-i"
+                ),
+                "{reading}: {:?}",
+                result.leaves[0].halt_reason
+            );
+        }
+        assert_eq!(
+            explored(&definition, &initial, &[CARRIES]),
+            (read, None, vec![])
+        );
 
         let single = format!("oneI{{}}(isetItem{{}}({}))", int(1));
         assert_eq!(
@@ -5626,8 +6236,11 @@ mod set_overlap_readings {
     /// point. The match is part of the run's answer and reads in the run's mode, apart from the
     /// run. A default run's match takes `hook-carries` and reaches, and the verdict lists that
     /// reading while the run's leaf lists none. A strict run's match withholds and leaves the
-    /// state undecided. In every mode every other field of the result is the field of the run
-    /// without `matchStates`.
+    /// state undecided. An Explore run's match follows its assignment: with nothing assigned it
+    /// is undecided, as strict, and the run records no needed point; with `dedup` assigned it is
+    /// undecided, and the run records no gap; with `hook-carries` assigned it reaches under it.
+    /// In every mode every other field of the result is the field of the run without
+    /// `matchStates`.
     #[test]
     fn a_state_match_of_a_frame_beside_an_element_reads_in_the_run_s_mode() {
         use k_rust_backend::rewrite::{StateMatchOptions, StateMatches, UndecidedMatchReason};
@@ -5660,7 +6273,7 @@ mod set_overlap_readings {
         // result without `matchStates`.
         let matched = |mode: ReadingMode, proof_agreement: bool| -> StateMatches {
             let run = |matching| {
-                k_rust_backend::rewrite::execute_with_solver(
+                crate::support::execute_checking_explore(
                     &definition,
                     start.clone(),
                     options(matching, mode, proof_agreement),
@@ -5672,6 +6285,31 @@ mod set_overlap_readings {
             let found = with.state_matches.take().expect("the run matched states");
             assert_eq!(with, plain, "{mode:?}");
             assert_eq!(leaves(&plain), unread, "{mode:?}");
+            found
+        };
+        // The same under the Explore mode of `assignment`, with what the run's scope recorded.
+        let explored = |assignment: &[(&str, &str)]| -> StateMatches {
+            let run = |matching| {
+                crate::support::execute_explored(
+                    &definition,
+                    start.clone(),
+                    options(matching, ReadingMode::Default, false),
+                    assignment,
+                )
+            };
+            let (plain, plain_needed, plain_gaps) = run(false);
+            let (mut with, needed, gaps) = run(true);
+            let found = with.state_matches.take().expect("the run matched states");
+            assert_eq!(with, plain, "{assignment:?}");
+            assert_eq!(
+                (needed, &gaps),
+                (plain_needed, &plain_gaps),
+                "{assignment:?}"
+            );
+            assert_eq!(
+                (needed, gaps, leaves(&plain)),
+                (None, vec![], unread.clone())
+            );
             found
         };
         let reach_readings = |found: &StateMatches| {
@@ -5705,6 +6343,15 @@ mod set_overlap_readings {
                 UndecidedMatchReason::UndecidedMatch
             );
         }
+        assert_eq!(
+            undecided(&explored(&[])),
+            UndecidedMatchReason::UndecidedMatch
+        );
+        assert_eq!(
+            undecided(&explored(&[(POINT.parameter, "dedup")])),
+            UndecidedMatchReason::UndecidedMatch
+        );
+        assert_eq!(reach_readings(&explored(&[CARRIES])), [CARRIES]);
     }
 
     /// `matchStates` over `dropT({tag(2, 5), tag(3, 6)})` at depth zero, where only the match
@@ -5715,10 +6362,12 @@ mod set_overlap_readings {
     /// (`a_set_pattern_element_beside_a_frame_no_subject_element_matches_reads_the_point`). So a
     /// default run's match refutes the state and lists the reading among the refutations'
     /// readings, and a strict run's match, which takes no reading, leaves the state
-    /// `undecided-match` and refutes nothing, with proof agreement or without. The contrast: the
-    /// pattern `builtT(R)` clashes with the state's constructor, which no reading changes, so it
-    /// refutes the state in every mode and lists no reading. In every case every other field of
-    /// the result is the field of the run without `matchStates`.
+    /// `undecided-match` and refutes nothing, with proof agreement or without. An Explore run's
+    /// match follows its assignment: with nothing or `dedup` assigned it is undecided, as strict,
+    /// and with `hook-carries` assigned it refutes, listing it. The contrast: the pattern
+    /// `builtT(R)` clashes with the state's constructor, which no reading changes, so it refutes
+    /// the state in every mode and lists no reading. In every case every other field of the
+    /// result is the field of the run without `matchStates`.
     #[test]
     fn a_state_match_refutation_lists_the_readings_it_rests_on() {
         use k_rust_backend::rewrite::{StateMatchOptions, StateMatches, UndecidedMatchReason};
@@ -5747,7 +6396,7 @@ mod set_overlap_readings {
         };
         let matched = |target: &str, mode: ReadingMode, proof_agreement: bool| -> StateMatches {
             let run = |matching: bool| {
-                k_rust_backend::rewrite::execute_with_solver(
+                crate::support::execute_checking_explore(
                     &definition,
                     start.clone(),
                     options(target, matching, mode, proof_agreement),
@@ -5759,6 +6408,26 @@ mod set_overlap_readings {
             let found = with.state_matches.take().expect("the run matched states");
             assert_eq!(with, plain, "{target} {mode:?}");
             assert_eq!(leaves(&plain), unread, "{target} {mode:?}");
+            found
+        };
+        let explored = |target: &str, assignment: &[(&str, &str)]| -> StateMatches {
+            let run = |matching: bool| {
+                crate::support::execute_explored(
+                    &definition,
+                    start.clone(),
+                    options(target, matching, ReadingMode::Default, false),
+                    assignment,
+                )
+            };
+            let (plain, plain_needed, plain_gaps) = run(false);
+            let (mut with, needed, gaps) = run(true);
+            let found = with.state_matches.take().expect("the run matched states");
+            assert_eq!(with, plain, "{target} {assignment:?}");
+            assert_eq!(
+                (needed, gaps, leaves(&plain)),
+                (plain_needed, plain_gaps, unread.clone()),
+                "{target} {assignment:?}"
+            );
             found
         };
         let refuted = |found: &StateMatches| {
@@ -5798,10 +6467,21 @@ mod set_overlap_readings {
                 (UndecidedMatchReason::UndecidedMatch, 1)
             );
         }
+        for assignment in [&[][..], &[(POINT.parameter, "dedup")]] {
+            assert_eq!(
+                undecided(&explored(&frame, assignment)),
+                (UndecidedMatchReason::UndecidedMatch, 1),
+                "{assignment:?}"
+            );
+        }
+        assert_eq!(refuted(&explored(&frame, &[CARRIES])), [CARRIES]);
 
         let clash = "builtT{}(R:SortTSet{})";
         for mode in [ReadingMode::Default, ReadingMode::Strict] {
             assert_eq!(refuted(&matched(clash, mode, false)), [], "{mode:?}");
+        }
+        for assignment in [&[][..], &[CARRIES]] {
+            assert_eq!(refuted(&explored(clash, assignment)), [], "{assignment:?}");
         }
     }
 
@@ -5831,12 +6511,36 @@ mod set_overlap_readings {
     dropI{}(S:SortISet{})) [label{}("hold")]
 "#;
 
-    /// Under list-off-range's default `no-value`, `start` has no successor from
-    /// `startI({1, 2, 3})` (`[1, 2][-1 <- 9]` has no value): a default run stays there, recording
-    /// it. Each count lists the readings of the states it counts that have no entry of their own.
-    /// A default run of `dropI({1, 2, 3})`, whose one step, `drop-i`, takes `hook-carries`, the
-    /// registry's decided default, gives three states at depth one, `builtI` of each pair, on a
-    /// prefix that is clean: with `builtI({X} R)` the first is `firstCleanReach`,
+    /// list-off-range's reading `from-back-update`, which KCore's registry does not decide (its
+    /// default is `no-value`): only an Explore assignment gives it. At `[1, 2][-1 <- 9]` it
+    /// gives `[1, 9]`, the update counted from the end.
+    const FROM_BACK: (&str, &str) = ("list-off-range", "from-back-update");
+
+    /// `matchStates` over a run of `startI({1, 2, 3})` under the Explore assignment of
+    /// `from-back-update` of list-off-range and `hook-carries` of hook-at-declared-sort:
+    /// `start` reads `from-back-update` at `[1, 2][-1 <- 9]`, `hold` reads nothing, and `drop-i`
+    /// reads `hook-carries` (`a_set_pattern_with_a_frame_beside_an_element_is_the_point`),
+    /// giving three states at depth three, `builtI` of each pair. Their prefix is not clean, for
+    /// `from-back-update`, a reading the registry does not decide: under another reading of the
+    /// point the path may differ (under the default `no-value`, `start` has no successor), so
+    /// the reach rests on a hypothesis; `hook-carries`, the registry's default, would leave it
+    /// clean. The three states before them are refuted by their constructors, taking no reading.
+    /// Each count lists the readings of the states it counts that have no entry of their own:
+    ///
+    /// - With the pattern `builtI({X} R)`, a frame beside an element, each state at depth three
+    ///   reaches under `hook-carries`, its match's own reading: the first is `firstDirtyReach`,
+    ///   listing it, and the two after it list it once under `dirtyReaches` and under
+    ///   `matched`. The refutations took none, so `refuted` lists nothing.
+    /// - The contrast `builtI(R)` reaches each state at depth three with no reading of its own
+    ///   (the path's readings are the run's), so no count lists one.
+    ///
+    /// Over `startI({1, 2})` with the pattern `builtI({1} R)` the one dirty reach,
+    /// `builtI({1})`, lists `hook-carries` on its entry and none under `dirtyReaches`, and the
+    /// refutation of `builtI({2})` lists it under `refuted` and `matched`.
+    ///
+    /// The contrast is a default run of `dropI({1, 2, 3})`, whose one step, `drop-i`, takes
+    /// `hook-carries`, the registry's decided default, and gives the same three states at depth
+    /// one on a prefix that is clean: with `builtI({X} R)` the first is `firstCleanReach`,
     /// listing `hook-carries` on its entry, matching stops there (two states matched, the
     /// refutation at depth zero taking no reading), no reach is dirty and no count lists a
     /// reading. (Moved: these were the test's dirty reaches, from when every reading, a decided
@@ -5880,7 +6584,7 @@ mod set_overlap_readings {
         let matched = |values: &[i64], target: &str, proof_agreement: bool| -> StateMatches {
             let start = pattern(&format!("dropI{{}}({})", set(values)));
             let run = |matching: bool| {
-                k_rust_backend::rewrite::execute_with_solver(
+                crate::support::execute_checking_explore(
                     &definition,
                     start.clone(),
                     options(target, matching, proof_agreement),
@@ -5900,6 +6604,36 @@ mod set_overlap_readings {
             );
             found
         };
+        // The matches of a run from `startI(values)` under the Explore assignment of
+        // `from-back-update` and `hook-carries`, after the same check, and that the run needed
+        // no point, noted no gap, and has one leaf per value, each taking both readings: the
+        // path through `start` exists.
+        let explored = |values: &[i64], target: &str, proof_agreement: bool| -> StateMatches {
+            let start = pattern(&format!("startI{{}}({})", set(values)));
+            let run = |matching: bool| {
+                crate::support::execute_explored(
+                    &definition,
+                    start.clone(),
+                    options(target, matching, proof_agreement),
+                    &[FROM_BACK, CARRIES],
+                )
+            };
+            let (plain, plain_needed, plain_gaps) = run(false);
+            let (mut with, needed, gaps) = run(true);
+            let found = with.state_matches.take().expect("the run matched states");
+            assert_eq!(with, plain, "{target}");
+            assert_eq!((needed, &gaps), (plain_needed, &plain_gaps), "{target}");
+            assert_eq!((needed, gaps.len()), (None, 0), "{target}: {gaps:?}");
+            let leaves = leaves(&plain);
+            assert!(
+                leaves.len() == values.len()
+                    && leaves.iter().all(|leaf| {
+                        leaf.2.contains(&FROM_BACK) && leaf.2.contains(&CARRIES) && leaf.3.is_none()
+                    }),
+                "{target}: {leaves:?}"
+            );
+            found
+        };
         let listed = |readings: &[k_rust_backend::open_point::ParameterReading]| {
             readings
                 .iter()
@@ -5911,12 +6645,17 @@ mod set_overlap_readings {
             "builtI{{}}(isetConcat{{}}(isetItem{{}}({}), R:SortISet{{}}))",
             int(7)
         );
+        let one = format!(
+            "builtI{{}}(isetConcat{{}}(isetItem{{}}({}), R:SortISet{{}}))",
+            int(1)
+        );
+        let clash = "builtI{}(R:SortISet{})";
 
         // Under the registry's default `no-value`, `start` has no successor: a default run
         // stays at `startI({1, 2, 3})`, recording it.
         let start = format!("startI{{}}({})", set(&[1, 2, 3]));
         assert_eq!(
-            leaves(&k_rust_backend::rewrite::execute_with_solver(
+            leaves(&crate::support::execute_checking_explore(
                 &definition,
                 pattern(&start),
                 ExecutionOptions::default(),
@@ -5931,6 +6670,19 @@ mod set_overlap_readings {
         );
 
         for proof_agreement in [false, true] {
+            let found = explored(&[1, 2, 3], frame, proof_agreement);
+            assert_eq!(
+                (found.matched, found.refuted, found.dirty_reaches),
+                (6, 3, 3),
+                "{found:?}"
+            );
+            assert!(found.first_clean_reach.is_none() && found.undecided.is_empty());
+            let first = found.first_dirty_reach.as_ref().expect("a dirty reach");
+            assert_eq!(listed(&first.readings), [CARRIES]);
+            assert_eq!(listed(&found.count_readings.dirty_reaches), [CARRIES]);
+            assert_eq!(listed(&found.count_readings.matched), [CARRIES]);
+            assert_eq!(found.count_readings.refuted, []);
+
             let found = matched(&[1, 2, 3], frame, proof_agreement);
             assert_eq!(
                 (found.matched, found.refuted, found.dirty_reaches),
@@ -5952,6 +6704,27 @@ mod set_overlap_readings {
             assert_eq!(listed(&found.count_readings.refuted), [CARRIES]);
             assert_eq!(listed(&found.count_readings.matched), [CARRIES]);
             assert_eq!(found.count_readings.dirty_reaches, []);
+
+            let found = explored(&[1, 2, 3], clash, proof_agreement);
+            assert_eq!(
+                (found.matched, found.refuted, found.dirty_reaches),
+                (6, 3, 3),
+                "{found:?}"
+            );
+            assert_eq!(found.first_dirty_reach.as_ref().unwrap().readings, []);
+            assert_eq!(found.count_readings, CountReadings::default());
+
+            let found = explored(&[1, 2], &one, proof_agreement);
+            assert_eq!(
+                (found.matched, found.refuted, found.dirty_reaches),
+                (5, 4, 1),
+                "{found:?}"
+            );
+            let first = found.first_dirty_reach.as_ref().expect("a dirty reach");
+            assert_eq!(listed(&first.readings), [CARRIES]);
+            assert_eq!(found.count_readings.dirty_reaches, []);
+            assert_eq!(listed(&found.count_readings.matched), [CARRIES]);
+            assert_eq!(listed(&found.count_readings.refuted), [CARRIES]);
         }
     }
 
@@ -5970,8 +6743,8 @@ mod set_overlap_readings {
     /// rest, holds no element twice either. So no instance of either side concatenates two sets
     /// with an element in common, every reading of hook-at-declared-sort gives each the set of its
     /// elements' values, and `tag(1, X)`, an instance of neither subject element, refutes the rule
-    /// without reading the point: the run is stuck at the start in strict and default mode,
-    /// recording no reading. The contrast:
+    /// without reading the point: the run is stuck at the start in strict, default and every
+    /// Explore mode, recording no reading, needing no point and recording no gap. The contrast:
     /// `meet-t`'s `meetT({tag(1, X), tag(Y, 2)})`, whose two elements are both `tag(1, 2)` where
     /// `X = 2` and `Y = 1`, has an instance that concatenates `{tag(1, 2)}` with itself, whose
     /// value the reading `rest` leaves to the interpretation; so against the same subject a
@@ -5992,7 +6765,7 @@ mod set_overlap_readings {
             constraints: Vec::new(),
         };
         for mode in [ReadingMode::Strict, ReadingMode::Default] {
-            let result = k_rust_backend::rewrite::execute_with_solver(
+            let result = crate::support::execute_checking_explore(
                 &definition,
                 pattern(),
                 ExecutionOptions {
@@ -6009,6 +6782,30 @@ mod set_overlap_readings {
             assert!(
                 stuck(&result),
                 "{mode:?}: {:?}",
+                result.leaves[0].halt_reason
+            );
+        }
+        let assignments: [&[(&str, &str)]; 4] = [
+            &[],
+            &[CARRIES],
+            &[(POINT.parameter, "dedup")],
+            &[(POINT.parameter, "rest")],
+        ];
+        for assignment in assignments {
+            let (result, needed, gaps) = crate::support::execute_explored(
+                &definition,
+                pattern(),
+                ExecutionOptions::default(),
+                assignment,
+            );
+            assert_eq!(
+                (leaves(&result), needed, gaps.len()),
+                (vec![(start.clone(), vec![], vec![], None)], None, 0),
+                "{assignment:?}"
+            );
+            assert!(
+                stuck(&result),
+                "{assignment:?}: {:?}",
                 result.leaves[0].halt_reason
             );
         }
@@ -6034,8 +6831,10 @@ mod set_overlap_readings {
     /// pattern's set whose `R` holds `tag(1, X)` concatenates two sets with an element in common,
     /// whose value the reading `rest` of hook-at-declared-sort leaves to the interpretation,
     /// possibly the subject's set. So the refutation reads the point: a strict run stops at
-    /// `drop-t`, naming the point; a default run is stuck, recording `hook-carries`. The
-    /// contrasts: `pair-t`'s closed pattern of apart elements is refuted in every
+    /// `drop-t`, naming the point; a default run is stuck, recording `hook-carries`; an Explore
+    /// run needs the point where it assigns nothing, is stuck where it assigns `hook-carries`,
+    /// and leaves the step undecided at `drop-t` where it assigns `dedup`, a gap, or `rest`,
+    /// whose answer that is, recorded with no gap. The contrasts: `pair-t`'s closed pattern of apart elements is refuted in every
     /// reading (`a_closed_set_pattern_of_apart_elements_no_subject_element_matches_refutes_in_every_reading`);
     /// against `dropT({tag(1, 5), tag(3, 6)})` the element takes `tag(1, 5)` and `R` the other
     /// element only under `hook-carries` (under `dedup` `R` may hold `tag(1, 5)` again), so a
@@ -6065,6 +6864,65 @@ mod set_overlap_readings {
             [(start.clone(), vec![], vec![CARRIES], None)]
         );
         assert!(stuck(&result), "{:?}", result.leaves[0].halt_reason);
+        assert_eq!(
+            explored(&definition, &refuted, &[]),
+            (
+                vec![(start.clone(), vec![], vec![], stopped())],
+                Some(POINT),
+                vec![]
+            )
+        );
+        assert_eq!(
+            explored(&definition, &refuted, &[CARRIES]),
+            (
+                vec![(start.clone(), vec![], vec![CARRIES], None)],
+                None,
+                vec![]
+            )
+        );
+        for (reading, recorded, gaps_expected) in [
+            (
+                "dedup",
+                vec![],
+                vec![(POINT, "dedup", GapCause::NotComputed)],
+            ),
+            ("rest", vec![(POINT.parameter, "rest")], vec![]),
+        ] {
+            let (result, needed, gaps) = crate::support::execute_explored(
+                &definition,
+                Pattern {
+                    term: internal_term(&definition, &refuted),
+                    constraints: Vec::new(),
+                },
+                ExecutionOptions::default(),
+                &[(POINT.parameter, reading)],
+            );
+            assert_eq!(
+                (
+                    leaves(&result),
+                    needed,
+                    gaps.iter()
+                        .map(|gap| (gap.point, gap.reading, gap.cause))
+                        .collect::<Vec<_>>()
+                ),
+                (
+                    vec![(start.clone(), vec![], recorded, None)],
+                    None,
+                    gaps_expected
+                ),
+                "{reading}"
+            );
+            assert!(
+                matches!(
+                    &result.leaves[0].halt_reason,
+                    k_rust_backend::rewrite::HaltReason::Indeterminate(
+                        k_rust_backend::rewrite::IndeterminateReason::Match { rule_id, .. }
+                    ) if rule_id == "drop-t"
+                ),
+                "{reading}: {:?}",
+                result.leaves[0].halt_reason
+            );
+        }
 
         let matching = subject(1);
         assert_eq!(

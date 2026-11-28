@@ -195,7 +195,7 @@ type Leaf = (String, Vec<(&'static str, &'static str)>, Halt);
 
 /// The run from `term` in `mode`, `depth` steps deep, leaf by leaf.
 fn run(definition: &BackendDefinition, term: &str, depth: u64, mode: ReadingMode) -> Vec<Leaf> {
-    let result = k_rust_backend::rewrite::execute_with_solver(
+    let result = crate::support::execute_checking_explore(
         definition,
         subject(definition, term),
         ExecutionOptions {
@@ -265,6 +265,76 @@ fn an_undefined_result_beside_a_rule_that_may_apply_is_the_parameters_open_point
             "{mode:?}"
         );
     }
+}
+
+/// t03 at `a(0)` under an Explore assignment: with no reading assigned the step stops as in
+/// strict mode and the run needs the parameter; with `applied-blocks` assigned it runs as
+/// default mode does, recording the reading; with `undefined-rhs-does-not-block` assigned,
+/// whose step krust does not compute, the run records a gap and the step stops at the point,
+/// taking no reading, which holds whatever the reading.
+#[test]
+fn an_explore_run_reads_rule_blocks_with_undefined_result_or_records_a_gap() {
+    use k_rust_backend::open_point::GapCause;
+    let definition = load(&[DIVIDES, FALLBACK]);
+    let point = OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT;
+    let explored = |assignment: &[(&str, &str)]| {
+        let (result, needed, gaps) = crate::support::execute_explored(
+            &definition,
+            subject(&definition, ZERO),
+            ExecutionOptions {
+                max_depth: 1,
+                ..ExecutionOptions::default()
+            },
+            assignment,
+        );
+        let leaves = result
+            .leaves
+            .iter()
+            .map(|leaf| {
+                (
+                    leaf.readings()
+                        .iter()
+                        .map(|reading| (reading.parameter, reading.reading))
+                        .collect::<Vec<_>>(),
+                    match &leaf.halt_reason {
+                        HaltReason::Trivial { rule_id, .. } => Halt::Undefined(rule_id.clone()),
+                        HaltReason::Indeterminate(IndeterminateReason::OpenPoint {
+                            point, ..
+                        }) => Halt::Open(*point),
+                        _ => Halt::Other,
+                    },
+                )
+            })
+            .collect::<Vec<_>>();
+        let gaps = gaps
+            .iter()
+            .map(|gap| (gap.point, gap.reading, gap.cause))
+            .collect::<Vec<_>>();
+        (leaves, needed, gaps)
+    };
+    assert_eq!(
+        explored(&[]),
+        (vec![(vec![], Halt::Open(point))], Some(point), vec![])
+    );
+    assert_eq!(
+        explored(&[APPLIED_BLOCKS]),
+        (
+            vec![(
+                vec![APPLIED_BLOCKS],
+                Halt::Undefined(Some("divides".to_owned()))
+            )],
+            None,
+            vec![]
+        )
+    );
+    assert_eq!(
+        explored(&[(APPLIED_BLOCKS.0, "undefined-rhs-does-not-block")]),
+        (
+            vec![(vec![], Halt::Open(point))],
+            None,
+            vec![(point, "undefined-rhs-does-not-block", GapCause::NotComputed)]
+        )
+    );
 }
 
 /// Where no rule of a larger number may apply at the undefined step's instances, both readings

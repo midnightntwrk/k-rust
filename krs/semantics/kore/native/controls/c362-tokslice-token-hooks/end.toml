@@ -14,9 +14,9 @@ s2t(\dv{T}("a b")), t2s(s2t(\dv{T}("\x41\n")))). No name is read (kk:t405-hook-a
 [ruling.kore] (1) to (3)).
 The hooks. kk:t405-hook-attribute (A) gives STRING.token2string and STRING.string2token at any token
 sort, which the manual names (its reason (1); user_manual.md:620-631): token2string converts a token
-to a String holding its text (domains.md:2274, "a String containing its name"), string2token a String
-to the token of the sort with that text, with no parsing or validation (user_manual.md:634-635), so
-at every string. Both are declared total. K is a token sort with no hook, and T String's domain, so
+to a String holding its text (domains.md:2274, "a String containing its name"; kk:t527-token2string), string2token a String
+to the token of the sort with that text, with no parsing or validation (user_manual.md:634-635; kk:t528-string2token), so
+at every string. Both are declared total, and with function{}() each has exactly one value at every argument (kk:t465-total-with-function). K is a token sort with no hook, and T String's domain, so
 both pass t405 (2)'s test at (K) : T and (T) : K.
 The tokens. A token of K is given by its text (kk:t19-token-sort-pred (4)) and written as the \dv of
 its text; KORE decodes the escapes, so \dv{K}("k\x31") is the token k1 (t440 (1)). What a \dv of K

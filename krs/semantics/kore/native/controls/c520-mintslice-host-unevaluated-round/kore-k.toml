@@ -13,7 +13,7 @@
 #   and its result are MInt at two instances (kk:t454-sort-parametric-hook-signature, settled). 5p8 is
 #   the machine integer of width 8 and value 5 under both readings (kk:t427-mint-literal-width (2), (3)).
 #   roundMInt gives the argument's low-order bits truncated or zero-extended to the result's width
-#   (3059-3063); which width the sort M{Sixteen} writes no sentence says (t454 (6), t427 (4)).
+#   (3059-3063; kk:t562-mint-round); which width the sort M{Sixteen} writes no sentence says (t454 (6), t427 (4)).
 #   What kore.k answers. krust's backend, kore.k's host, does not evaluate MINT.round (e1's E4
 #   inventory), and such a gap is a kore.k ticket at that hook, never a reason to compute the hook in K
 #   (a8, 2026-11-28). round's signature passes, so its application answers its own ticket,
