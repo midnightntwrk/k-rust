@@ -78,6 +78,15 @@
 //! has its free variables renamed too, so `[P(X), P(Y)]` is one final: the list identifies two
 //! finals that differ by a renaming of their variables. [`end_shape_violation`] then checks the shape of each final, and reports
 //! the first that fails it; it never repairs one.
+//!
+//! A written end is in normal form up to the names of its variables (a8, 2026-11-28): a final
+//! written with `X` need not say `VarAlpha0`. [`is_normal_end`] tests that: the end's normal
+//! form is the written list with each final's variables renamed on its own
+//! ([`super::canonical::normalize_standalone_pattern`], and no law), the list's order not
+//! counted. A written `\or` or `\bottom` final at the end's sort, a final written twice, or a law
+//! left unapplied (`\and(t, \top)`) fails it. The renaming is per final, so a written end that
+//! relies on a variable shared between two finals, or with the start, says something else in
+//! normal form; the test does not see that, and such an end is written without one.
 
 use super::ast::{Pattern, Sort, VariableKind};
 use super::canonical::{
@@ -121,9 +130,10 @@ pub fn normalize_end_pattern(pattern: &Pattern, laws: &CollectionLaws) -> Patter
 /// and a final read on its own denotes what it denotes under any injective renaming of its
 /// variables.
 ///
-/// Two ends agree by this form where their normal forms are equal lists. A written end whose
-/// finals hold variables is a fixed point of it only where they are written in the renaming's
-/// names (`VarAlpha0`, ...); [`normalize_end_pattern`] keeps the written names.
+/// Two ends agree by this form where their normal forms are equal lists. A written end is
+/// tested to be in normal form up to the names of its variables by [`is_normal_end`], not by
+/// equality with this list, whose finals hold the renaming's names (`VarAlpha0`, ...);
+/// [`normalize_end_pattern`] keeps the written names.
 #[must_use]
 pub fn normalize_end(sort: &Sort, finals: &[Pattern], laws: &CollectionLaws) -> Vec<Pattern> {
     let mut list = Vec::new();
@@ -144,6 +154,21 @@ pub fn normalize_end(sort: &Sort, finals: &[Pattern], laws: &CollectionLaws) -> 
     list.sort();
     list.dedup();
     list
+}
+
+/// Whether the written end `finals` at the end's sort `sort` is in normal form up to the names
+/// of its variables: [`normalize_end`] of it is the written finals each renamed on its own
+/// ([`normalize_standalone_pattern`] alone, no law), put in [`Pattern`]'s order. The written
+/// order of the finals does not count; their number does, so a final written twice fails, as
+/// does an `\or` or `\bottom` final at `sort` or a final a law rewrites.
+#[must_use]
+pub fn is_normal_end(sort: &Sort, finals: &[Pattern], laws: &CollectionLaws) -> bool {
+    let mut renamed = finals.to_vec();
+    for pattern in &mut renamed {
+        normalize_standalone_pattern(pattern);
+    }
+    renamed.sort();
+    renamed == normalize_end(sort, finals, laws)
 }
 
 /// The laws A1 to A6, N1 and E1 at `node`, whose children are in normal form, and the order of

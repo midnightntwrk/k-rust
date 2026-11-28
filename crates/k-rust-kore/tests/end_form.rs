@@ -1,7 +1,9 @@
 //! `kore::end_form`: the normal form of a conditioned end and the shape of one (SCHEMA.md 2.3,
 //! "The normal form of a conditioned end", k-rust-a8's CONDNF). Each law has a case it rewrites
 //! and a case it leaves alone; every pattern a test normalises is also checked to be a fixed
-//! point of the form (nf ∘ nf = nf), and so is a generated set.
+//! point of the form (nf ∘ nf = nf), and so is a generated set. A written end is checked to be
+//! in normal form up to the names of its variables (`is_normal_end`: nf(written) is alpha(written),
+//! each final renamed on its own and no law), never to be literally its normal form.
 //!
 //! Patterns are KORE text written here and read with the crate's own parser; the collection laws
 //! are those of `fixtures/canonical-collections.kore`.
@@ -9,7 +11,8 @@
 use k_rust_kore::kore::ast::{Pattern, Sort, Symbol, Variable, VariableKind};
 use k_rust_kore::kore::canonical::CollectionLaws;
 use k_rust_kore::kore::end_form::{
-    ShapeViolation, ShapeViolationKind, end_shape_violation, normalize_end, normalize_end_pattern,
+    ShapeViolation, ShapeViolationKind, end_shape_violation, is_normal_end, normalize_end,
+    normalize_end_pattern,
 };
 use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
 
@@ -375,13 +378,52 @@ const T423_SECOND: &str =
     r"\and{SortS{}}(Lblc{}(), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lbla{}(), Lblb{}())))";
 const C13: &str = r"\and{SortS{}}(Lblf{}(Lblc{}()), \not{SortS{}}(Lbld{}()))";
 
+/// Whether the written end `texts` at `SortS` is in normal form up to the names of its variables.
+fn normal_end(texts: &[&str]) -> bool {
+    let finals: Vec<Pattern> = texts.iter().map(|text| parsed(text)).collect();
+    is_normal_end(&sort("SortS"), &finals, &no_laws())
+}
+
 #[test]
 fn the_written_ends_are_fixed_points() {
     for end in [T423_FIRST, T423_SECOND, C13] {
         stays(end);
+        assert!(normal_end(&[end]), "{end}");
     }
+    assert!(normal_end(&[T423_FIRST, T423_SECOND]));
+    // The list's written order does not count.
+    assert!(normal_end(&[T423_SECOND, T423_FIRST]));
     let finals = [parsed(T423_FIRST), parsed(T423_SECOND)];
     assert_eq!(end_shape_violation(&sort("SortS"), &finals), None);
+}
+
+#[test]
+fn a_w1_end_written_with_x_is_a_fixed_point_up_to_names() {
+    // Its normal form names the bound variable `VarAlpha0`, so it is not literally its own
+    // normal form; it is up to the names of its variables, with no law to apply.
+    let finals = [parsed(W1_X)];
+    assert_ne!(normalize_end(&sort("SortS"), &finals, &no_laws()), finals);
+    assert!(normal_end(&[W1_X]));
+    assert!(normal_end(&[W1_Y]));
+    // So is a final with a free variable, and two finals each with its own `X`.
+    assert!(normal_end(&["Lblp{}(X:SortS{})", "Lblq{}(X:SortS{})"]));
+}
+
+#[test]
+fn a_written_end_a_law_or_the_list_rewrites_is_no_fixed_point() {
+    // An `\or` final at the end's sort: the list splits it.
+    assert!(!normal_end(&[r"\or{SortS{}}(Lblp{}(), Lblq{}())"]));
+    // A `\bottom` final at the end's sort: the list drops it, alone or beside another.
+    assert!(!normal_end(&[r"\bottom{SortS{}}()"]));
+    assert!(!normal_end(&["Lblp{}()", r"\bottom{SortS{}}()"]));
+    // A final written twice: the list merges it, also up to names.
+    assert!(!normal_end(&["Lblp{}()", "Lblp{}()"]));
+    assert!(!normal_end(&["Lblp{}(X:SortS{})", "Lblp{}(Y:SortS{})"]));
+    // A law left unapplied: A2's `\top` operand, and A4's order with a variable in it.
+    assert!(!normal_end(&[r"\and{SortS{}}(Lblp{}(), \top{SortS{}}())"]));
+    assert!(!normal_end(&[
+        r"\and{SortS{}}(\not{SortS{}}(Lbla{}()), Lblp{}(X:SortS{}))"
+    ]));
 }
 
 #[test]
@@ -434,6 +476,10 @@ fn end(texts: &[&str]) -> Vec<Pattern> {
         normalize_end(&sort("SortS"), &normal, &no_laws()),
         normal,
         "the normal form of {texts:?} is no fixed point"
+    );
+    assert!(
+        is_normal_end(&sort("SortS"), &normal, &no_laws()),
+        "the normal form of {texts:?} is no normal end"
     );
     normal
 }
@@ -785,5 +831,6 @@ fn the_normal_form_is_a_fixed_point_of_generated_patterns() {
     for chunk in finals.chunks(5) {
         let normal = normalize_end(&sort("SortS"), chunk, &laws);
         assert_eq!(normalize_end(&sort("SortS"), &normal, &laws), normal);
+        assert!(is_normal_end(&sort("SortS"), &normal, &laws));
     }
 }

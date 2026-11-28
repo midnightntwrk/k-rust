@@ -38,6 +38,18 @@ impl NativeKoreDefinition {
             .map(|pattern| kore_json::to_string(pattern).map_err(napi_error))
             .collect()
     }
+
+    /// Whether the written end `finals_json` at the end's sort `sort_json` is in normal form up
+    /// to the names of its variables (`kore::end_form::is_normal_end`): its normal form is the
+    /// written finals each with its variables renamed on its own and no law applied, the list's
+    /// order not counted. Throws where a document is no pattern, or `sort_json` no sort.
+    #[napi(js_name = "isNormalEnd")]
+    pub fn is_normal_end(&self, sort_json: String, finals_json: Vec<String>) -> Result<bool> {
+        let sort = validity::read_sort_json(&sort_json).map_err(napi_error)?;
+        let finals = read_finals(&finals_json)?;
+        let laws = CollectionLaws::of(&self.definition);
+        Ok(end_form::is_normal_end(&sort, &finals, &laws))
+    }
 }
 
 /// The first final of the end `finals_json` (each a KORE JSON v1 pattern) at the end's sort

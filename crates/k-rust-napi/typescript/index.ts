@@ -3112,10 +3112,10 @@ export class KoreDefinition {
    * list stage, which splits an `\or` at `sort` into finals, drops `\bottom` at `sort`, renames
    * each final's variables in order of first occurrence (`VarAlpha0`, ..., after adjacent
    * `\exists` binders are ordered), merges finals that are one pattern and puts the list in one
-   * order. Two ends agree where their normal forms are equal lists. A written end must already be
-   * its own normal form; one whose finals hold variables is so only in the renaming's names.
-   * Run `patternViolation` on each final first: the form reads no signature. Throws where a
-   * final is no pattern or `sort` no sort.
+   * order. Two ends agree where their normal forms are equal lists. A written end must be in
+   * normal form up to the names of its variables, which `isNormalEnd` tests; its finals need not
+   * hold the renaming's names. Run `patternViolation` on each final first: the form reads no
+   * signature. Throws where a final is no pattern or `sort` no sort.
    */
   normalizeEnd(sort: KoreSort, finals: Kore[]): Kore[] {
     return this.native
@@ -3124,6 +3124,22 @@ export class KoreDefinition {
         finals.map((pattern) => JSON.stringify(pattern)),
       )
       .map((json) => JSON.parse(json) as Kore)
+  }
+
+  /**
+   * Whether the written end `finals` at the end's sort `sort` is in normal form up to the names of
+   * its variables (a8, 2026-11-28): `normalizeEnd(sort, finals)` is the written finals each with
+   * its variables renamed on its own (the canonical form's alpha-normalisation, no law), the
+   * list's order not counted. An `\or` or `\bottom` final at `sort`, a final written twice, or a
+   * law left unapplied makes it false; a final written with `X` for `VarAlpha0` does not. The
+   * renaming is per final, so it does not see an end that relies on a variable shared between
+   * finals or with the start. Throws where a final is no pattern or `sort` no sort.
+   */
+  isNormalEnd(sort: KoreSort, finals: Kore[]): boolean {
+    return this.native.isNormalEnd(
+      JSON.stringify(sort),
+      finals.map((pattern) => JSON.stringify(pattern)),
+    )
   }
 }
 
