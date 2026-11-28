@@ -79,11 +79,11 @@ text = "PROBE10 (crates/k-rust/tests/fixtures/reference/hooks/README.md, \"PROBE
 
 [[note]]
 implementation = "llvm"
-text = "PROBE10 cases 062 and 063 (crates/k-rust/tests/fixtures/reference/hooks/evidence-bytes10-cases.llvm.err:111-124): chrChar(55296) and chrChar(56320) abort with '[hook_STRING_chr]: Ord must be <= 255', so the application has no value there. The bound is 255 and applies to every value above 255 alike: the measurement is no value at this point, and says nothing specific of the surrogates."
+text = "PROBE10 cases 062 and 063 (crates/k-rust/tests/fixtures/reference/hooks/evidence-bytes10-cases.llvm.err:111-124): chrChar(55296) and chrChar(56320) abort with '[hook_STRING_chr]: Ord must be <= 255', so the application has no value there. PROBE11 (crates/k-rust/tests/fixtures/reference/hooks/README.md, \"PROBE11\", landed bc16707fc5; lines 665-667 and 708-710) shows the bound is this backend's sense, not a defect: it stores a String as bytes, chrChar builds a String of one byte and ordChar reads one, and chrChar aborts at every argument above 255 (cases 012-016, 256 to 1114112, crates/k-rust/tests/fixtures/reference/hooks/evidence-str11-cases.llvm.err:15-45), consistent with that storage. So its column at this point is no value, the surrogates included, and nothing in it is specific to the surrogates."
 
 [[note]]
 implementation = "krust"
-text = "PROBE10 cases 062 and 063 (crates/k-rust/tests/fixtures/reference/hooks/evidence-bytes10-cases.krust.out:223-268): krust leaves chrChar(55296) and chrChar(56320) unevaluated, with exit 0. An unevaluated application states nothing, so this is no evidence on the point."
+text = "PROBE10 cases 062 and 063 (crates/k-rust/tests/fixtures/reference/hooks/evidence-bytes10-cases.krust.out:223-268): krust leaves chrChar(55296) and chrChar(56320) unevaluated, with exit 0, though it stores a String as code points (PROBE11, README.md lines 716-718, landed bc16707fc5). An unevaluated application states nothing, so this is no evidence on the point."
 
 [[note]]
 implementation = "kore.k"
