@@ -452,6 +452,13 @@ mod kink_tier {
     /// `letter-case`, which an execution still marks wherever it takes a value with a letter
     /// digit): its baseline is refused for its run's `implementationChosenValues` list
     /// (`implementation-chosen-value`), as `implchosen`'s was.
+    ///
+    /// Re-pin for k-rust's base2string-letter-case (`cb493117ab`): Base2String's letter case is
+    /// that decided open point, which a default-mode run records and no mark, so `base16`'s
+    /// `start(255)` no longer carries a run-level exclusion and leaves this test. The run-carried
+    /// row is now `a1/marks`' `c(255)`, whose rule condition reads the tie `Float2Int(25.5)`
+    /// (class `float-rounding`, which an execution marks): its baseline is refused for its run's
+    /// `implementationChosenValues` list (`implementation-chosen-value`), as `base16`'s was.
     #[test]
     #[ignore = "kink"]
     fn an_excluded_baseline_is_refused() {
@@ -460,19 +467,19 @@ mod kink_tier {
                 r#"Lblkeys{}(Lblkeys'Unds'list'LParUndsRParUnds'MAP'Unds'List'Unds'Map{}(Lbl'UndsPipe'-'-GT-Unds'{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1")), inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1")))))"#,
             )
             .unwrap();
-            // The run-carried exclusion: a letter digit's case.
-            let base16 = r0c_validator("base16");
-            let tests = [test("t", support::app("Lblstart", vec![support::int(255)]))];
+            // The run-carried exclusion: a Float2Int tie.
+            let marks = a1_validator("marks");
+            let tests = [test("t", support::app("Lblc", vec![support::int(255)]))];
             let failure = run_campaign(
-                &campaign(&base16, "BASE16", &tests),
-                &no_mutant(base16.baseline()),
+                &campaign(&marks, "MARKS", &tests),
+                &no_mutant(marks.baseline()),
                 ScheduleMode::Full,
             )
-            .expect_err("base16");
+            .expect_err("marks");
             assert_eq!(
                 failure.kind(),
                 CampaignFailureKind::BaselineOracleFailed,
-                "base16"
+                "marks"
             );
             assert!(
                 failure.to_string().contains("implementation-chosen-value"),

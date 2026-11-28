@@ -379,18 +379,22 @@ answers = "answers-l2/"
 views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
 
 # L3, krust run directly (adapters/krust-direct.mts): a case's own KORE text read, checked and run
-# by krust's KORE parser and backend through the binding (KORE_K_BINDING), no kore.k in between, its
+# by krust's KORE parser and backend through the binding (KRUST_DIRECT_BINDING), no kore.k in between, its
 # finals written as kore.k's answer cell (adapters/finals-answer.mts, through
 # KORE_K_KRUST_DEFINITION) and krust's refusals answered by k-rust's refusal-reason table. It runs in
 # krust's default reading mode, the command's first argument (kink's manifest has no key for a mode):
 # gates compare decided answers, so at a decided open point (two priority attributes on one rule,
 # owise beside a priority) the run takes the registry's default or policy and lists the readings it
 # took in the answer's `readings`, which no comparison reads; at an undecided one it stops, and the
-# adapter answers krust's open-set ticket. Its identity names krust's build by the binding's own
-# bytes (k-rust-a8's ruling, 2026-11-28): `env` names KORE_K_BINDING, and kink digests the file it
+# adapter answers krust's open-set ticket. At a row whose choice gives `rest` it takes a value of
+# krust's own, which the answer states in `picks` (left out where there is none), which no
+# comparison reads either. Its identity names krust's build by the binding's own
+# bytes (k-rust-a8's ruling, 2026-11-28): `env` names KRUST_DIRECT_BINDING, and kink digests the file it
 # points to (an absolute path; unset, empty, relative or unreadable refuses the command at reason
 # `identity`), so a rebuilt binding is another build and its answers are asked again; the lock
-# records the variable's name, never the path. krust-direct.pin describes that build (its features
+# records the variable's name, never the path. The variable is this leg's own, apart from the
+# KORE_K_BINDING that reference-k-direct's identity names, so that a binding rebuilt for one leg
+# re-keys that leg's answers alone. krust-direct.pin describes that build (its features
 # and its Z3) for a reader and keeps no digest. With the two adapter files and kore-syntax.k, whose
 # grammar reads each final at KorePattern (as L2's identity has it).
 # No committed answers: krust answers a case in about a second (measured 2026-11-28). time_ms
@@ -415,7 +419,7 @@ name = "krust-direct"
 command = ["bash", "adapters/krust-direct-capped.sh", "default", "100"]
 memory_mb = 8192
 given = "inputs"
-identity = { files = ["adapters/krust-direct-capped.sh", "adapters/krust-direct.mts", "adapters/finals-answer.mts", "krust-direct.pin", "kore-syntax.k"], env = ["KORE_K_BINDING"] }
+identity = { files = ["adapters/krust-direct-capped.sh", "adapters/krust-direct.mts", "adapters/finals-answer.mts", "krust-direct.pin", "kore-syntax.k"], env = ["KRUST_DIRECT_BINDING"] }
 views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
 
 # KCore reports acceptance under its own reading IDs. Run the configured oracle

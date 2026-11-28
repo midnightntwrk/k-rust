@@ -291,23 +291,24 @@ fn chosen_reads_the_member_order_of_two_keys_or_elements_and_not_of_one() {
     assert!(one_key.implementation_chosen_values.is_empty());
 }
 
-/// CHOSEN's `hex(N)` writes one hexadecimal digit: a letter for `hex(10)`, whose case the
-/// definition leaves to the backend, so the natural end carries the `letter-case` mark and the run
-/// lists it; a decimal digit for `hex(9)`, unmarked.
+/// CHOSEN's `tie(N)` rounds `Float2Int` of N + 0.5 for `tie(10)`, a tie whose rounding the
+/// definition does not fix, so the natural end carries the `float-rounding` mark and the run lists
+/// it; of N exactly for `tie(9)`, unmarked. (Moved: `hex(N)` read `Base2String`'s letter case,
+/// the mark `letter-case`, now the open point base2string-letter-case, a recorded reading.)
 #[test]
-fn chosen_hex_marks_the_case_of_a_letter_digit_and_not_of_a_decimal_one() {
+fn chosen_tie_marks_the_rounding_of_a_tie_and_not_of_an_integer() {
     let chosen = CHOSEN.compiled();
-    let result = run_all(chosen, &chosen.initial("chosen/hex.pgm"));
+    let result = run_all(chosen, &chosen.initial("chosen/tie.pgm"));
     let leaf = only_leaf(&result);
     let state = printed(leaf);
     assert_eq!(leaf.reason, HaltReasonOutput::Stuck, "{state}");
     assert!(state.contains(EMPTY_K), "{state}");
     assert_eq!(
         marks(leaf),
-        [("STRING.base2string".to_owned(), "letter-case".to_owned())]
+        [("FLOAT.float2int".to_owned(), "float-rounding".to_owned())]
     );
     assert_eq!(result.implementation_chosen_values.len(), 1);
-    let decimal = run_all(chosen, &variant(chosen, "chosen/hex.pgm", "10", "9"));
+    let decimal = run_all(chosen, &variant(chosen, "chosen/tie.pgm", "10", "9"));
     natural_end(&decimal);
     assert!(decimal.implementation_chosen_values.is_empty());
 }

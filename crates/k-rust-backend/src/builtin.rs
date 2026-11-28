@@ -500,11 +500,13 @@ pub(crate) fn bounded_floor(floor: u64) -> u64 {
 /// the digest bytes (named standard hash functions), the hex digests in lowercase (AM-2 of
 /// `docs/amendments.md`), `ECDSARecover` and `ECDSAPubKey` on their documented inputs (a key's
 /// hex in lowercase, AM-2), the BN128 hooks on points (alt_bn128, AM-3), `encodeBytes` and
-/// `decodeBytes` (they name their encoding), `String2Bytes` and `Bytes2String` (one byte per code
-/// point, AM-1), `replaceAtBytes` short of the end of its `Bytes` (at the end it is the open
-/// point replaceat-end-bound, kk:t178-replaceat-end-bound), and `IO.getc`, `IO.read`,
-/// `IO.putc` and `IO.write` (a function of the request's console, the count a read returns
-/// included). A hook without an evaluator
+/// `decodeBytes` (they name their encoding), `replaceAtBytes` short of the end of its `Bytes` (at
+/// the end it is the open point replaceat-end-bound, kk:t178-replaceat-end-bound), and
+/// `IO.getc`, `IO.read`, `IO.putc` and `IO.write` (a function of the request's console, the
+/// count a read returns included). `String2Bytes` and `Bytes2String` are neither a class nor
+/// fixed: the map between bytes and code points is the open point bytes-string-char-map
+/// (kk:t461-bytes-string-char-map), a registry reading (`bytes::char_map`). A hook without an
+/// evaluator
 /// leaves its application unevaluated and so chooses no value. The undefinedness of a partial
 /// hook where its description excludes every value is determined; where its description only
 /// does not cover the arguments, the evaluator's `\bottom` is not classified here yet.
@@ -523,8 +525,6 @@ pub enum ChosenClass {
     Item,
     /// The result format of a Float operation over a binary32 and a binary64 operand.
     FloatDestination,
-    /// The case of `Base2String`'s letter digits (one case per model, "consistently").
-    LetterCase,
     /// `minFloat` and `maxFloat` of `+0.0` and `-0.0`, which `fp.min` and `fp.max` leave open.
     SignedZero,
     /// The names of the binders `substOne` traverses, which `substitution.md` does not fix.
@@ -561,7 +561,6 @@ impl ChosenClass {
             Self::Order => "order",
             Self::Item => "item",
             Self::FloatDestination => "float-destination",
-            Self::LetterCase => "letter-case",
             Self::SignedZero => "signed-zero",
             Self::FreshName => "fresh-name",
             Self::EffectOrder => "effect-order",
@@ -686,22 +685,13 @@ pub enum HookOutcome<'a> {
     Served(Option<ChosenClass>),
 }
 
-impl<'a> HookOutcome<'a> {
-    fn value(self) -> Option<&'a Term> {
-        match self {
-            Self::Value(value) => Some(value),
-            Self::Unknown | Self::Bottom(_) | Self::Served(_) => None,
-        }
-    }
-}
-
 /// Whether the application of `hook` to `arguments`, whose evaluator gave `outcome` (when it is
 /// known), may have one of several values the definition admits, and of which class: `Some`
 /// when it may (an over-approximation for `values(M)` of bindings with equal values, whose
 /// listing is the same in every order), `None` when every model gives it the same value. `total`
 /// says whether the applied symbol is declared `total`, which gives [`ChosenValue::defined`]. The
-/// fold and the evaluation entry read it; a class that needs the value (`LetterCase`,
-/// `rootFloat`) does not fire without it. Of a `\bottom` outcome only an
+/// fold and the evaluation entry read it; a class that needs the value (`rootFloat`'s) does not
+/// fire without it. Of a `\bottom` outcome only an
 /// [`Undescribed`](Undefinedness::Undescribed) one of the scoped sites (`OutsideDomain`) is
 /// classified.
 ///
@@ -737,8 +727,6 @@ impl<'a> HookOutcome<'a> {
 /// - `FloatDestination`: `+Float`, `-Float`, `*Float`, `/Float`, `minFloat` and `maxFloat` over a
 ///   binary32 and a binary64 operand are the exact result rounded to some destination format,
 ///   which no text names (`float::mixed_destination`, the reading the evaluator widens).
-/// - `LetterCase`: `Base2String` with a radix above 10 whose result holds a letter digit; the
-///   case "is determined by the backend", one case for every application in a model.
 /// - `SignedZero`: `minFloat` and `maxFloat` of `+0.0` and `-0.0` in either order, one format,
 ///   which their `smt-hook`s `fp.min` and `fp.max` leave unspecified (`float::signed_zeros`). (A
 ///   zero result of `+Float` or `-Float` is no class: it is the point zero-result-sign of
@@ -770,8 +758,8 @@ impl<'a> HookOutcome<'a> {
 ///
 /// The application is defined in every class but `OutsideDomain` whatever its symbol's
 /// declaration says: a defined collection has a listing and, when non-empty, an item; a Float
-/// operation has a result in some format; a NaN has a sign bit; `Base2String`,
-/// `minFloat`/`maxFloat` and the conversions have a value on these arguments; a substitution the
+/// operation has a result in some format; a NaN has a sign bit; `minFloat`/`maxFloat` and the
+/// conversions have a value on these arguments; a substitution the
 /// evaluator computes has a result under some naming of the binders. An `OutsideDomain`
 /// application is defined in every model only at a `total` symbol. `withheld_in_proof` is set
 /// for every class: an evaluation outside an execution leaves those applications unevaluated.
@@ -785,7 +773,6 @@ pub fn chosen_value(
         return class.map(|class| ChosenValue::of_application(hook.into(), class, total));
     }
     let fires = |class: ChosenClass, fires: bool| fires.then_some(class);
-    let value = || outcome.value().map(peel_injection);
     let class = match hook {
         // The scoped sites, each argued at its evaluator: the description covers only some
         // arguments, so `\bottom` is one model's answer outside them.
@@ -810,10 +797,6 @@ pub fn chosen_value(
             ChosenClass::Item,
             rangemap::chooses_among_several_keys(arguments),
         ),
-        "STRING.base2string" => fires(
-            ChosenClass::LetterCase,
-            string::writes_a_letter_digit(arguments, value()?),
-        ),
         "SUBSTITUTION.substOne" => fires(
             ChosenClass::FreshName,
             substitution::substitutes_under_a_binder(arguments),
@@ -832,15 +815,6 @@ pub fn chosen_value(
         ),
     }?;
     Some(ChosenValue::of_application(hook.into(), class, total))
-}
-
-/// `value` without the injection into its declared sort a hook value of a strict subsort of
-/// that sort carries.
-fn peel_injection(value: &Term) -> &Term {
-    match value.kind() {
-        TermKind::Injection { term, .. } => term,
-        _ => value,
-    }
 }
 
 /// The detail of the `Unspecified` outcome of an application whose value the evaluation does not
@@ -919,7 +893,7 @@ pub(crate) fn implementation_chosen(term: &Term) -> Option<ChosenValue> {
 /// class its provider's outcome carries ([`HookOutcome::Served`], [`composed_outcome`]). The
 /// `\bottom` outside the arguments a description covers at a `total` symbol has no class in
 /// either. Unlike [`implementation_chosen`], it reads the outcome, so the classes that need one
-/// (`letter-case`, the ECDSA failure value, the scoped sites' and the BN128 hooks' `\bottom`)
+/// (the ECDSA failure value, the scoped sites' and the BN128 hooks' `\bottom`)
 /// are found too. The two routes differ only under a `choice_sampling` seed, which may replace
 /// that `\bottom` by a value where no mode is given.
 pub fn withheld_in_proof(
@@ -1037,12 +1011,15 @@ pub fn open_applications(
 /// never at a name of one of the backend's own namespaces, and not at a name no table serves,
 /// which has no definedness by signature, its namespace served or not.
 ///
-/// The backend's own hooks are read at the sorts their text names. `Bytes2String` gives the
-/// string of the same length whose code points are the bytes (AM-1 of `docs/amendments.md`), for
-/// every byte sequence: one `Bytes` argument, a `String` result. `domains.md` declares it
-/// `total`; this states it at a symbol that is not. `String2Bytes` is not listed: AM-1 gives it a
-/// value only on the code points up to 255, so at a partial symbol its definedness on a symbolic
-/// string is unknown.
+/// The backend's own hooks are read at the sorts their text names. `Bytes2String` gives a string
+/// for every byte sequence: one `Bytes` argument, a `String` result. `domains.md` declares the
+/// hook `total`, so every reading of the open point bytes-string-char-map
+/// (kk:t461-bytes-string-char-map), which decides only which string it is, gives it one; this
+/// states that definedness at a symbol that is not declared `total`. `String2Bytes` is not
+/// listed: it is declared `total` too, but the text says code points beyond the first 256 are
+/// not fully supported, and no reading names a value of a string holding one (the pending row
+/// string-to-bytes-wide-char), so at a partial symbol its definedness on a symbolic string is
+/// unknown.
 ///
 /// The simplifier reads this where an application's `\ceil` is left opaque by its ceil theory,
 /// and where a parent's expansion would state that `\ceil` beside the parent's again
@@ -1559,7 +1536,7 @@ fn evaluate_composed(
         // An outcome the definition leaves to the implementation (every class of `chosen_value`:
         // the order of `keys_list`, `values` and `Set2List` of two or more items, the item
         // `choice` gives, the result format of a Float operation over a binary32 and a binary64
-        // operand, `Base2String`'s letter case, `minFloat` and `maxFloat` of
+        // operand, `minFloat` and `maxFloat` of
         // the two zeros, the names `substOne` gives, a Float rounding, a value outside a
         // described domain) is
         // computed only inside an execution, which runs a program and may take any outcome the
@@ -7714,21 +7691,12 @@ mod tests {
             .and_then(|outcome| chosen_value(hook, arguments, outcome, total))
     }
 
-    /// `Base2String` writes its letter digits in a case the definition leaves to the backend
-    /// (`domains.md`: "determined by the backend"), so a result that holds a letter digit is
-    /// `letter-case`; a radix of 10 or below has no letter digits, and a result of decimal digits
-    /// only is the same in either case.
+    /// `Base2String`'s letter case is the open point base2string-letter-case
+    /// (`string::base_to_string`), no class: no result in a radix inside `2..=36` is classified,
+    /// one with a letter digit or not.
     #[test]
-    fn base_to_string_with_a_letter_digit_is_letter_case() {
-        assert_eq!(
-            chosen_class("STRING.base2string", &[Term::int(255), Term::int(16)]),
-            Some(ChosenClass::LetterCase)
-        );
-        assert_eq!(
-            chosen_class("STRING.base2string", &[Term::int(-10), Term::int(36)]),
-            Some(ChosenClass::LetterCase)
-        );
-        for (value, radix) in [(9, 16), (255, 10), (-9, 36), (5, 2)] {
+    fn base_to_string_in_its_radices_is_no_class() {
+        for (value, radix) in [(255, 16), (-10, 36), (9, 16), (255, 10), (-9, 36), (5, 2)] {
             assert_eq!(
                 chosen_class("STRING.base2string", &[Term::int(value), Term::int(radix)]),
                 None,
@@ -7830,18 +7798,6 @@ mod tests {
             chosen_value("FLOAT.sign", &[float_term("NaN")], HookOutcome::Unknown, false),
             None
         );
-        let letter = [Term::int(255), Term::int(16)];
-        let letter_value = evaluator_value("STRING.base2string", &letter);
-        assert!(
-            chosen_value(
-                "STRING.base2string",
-                &letter,
-                HookOutcome::Value(&letter_value),
-                false
-            )
-            .unwrap()
-            .withheld_in_proof
-        );
         let zeros = [float_term("0.0"), float_term("-0.0")];
         let zero_value = evaluator_value("FLOAT.min", &zeros);
         assert!(
@@ -7872,7 +7828,6 @@ mod tests {
                 ChosenClass::Order,
                 ChosenClass::Item,
                 ChosenClass::FloatDestination,
-                ChosenClass::LetterCase,
                 ChosenClass::SignedZero,
                 ChosenClass::FreshName,
                 ChosenClass::EffectOrder,
@@ -7885,7 +7840,6 @@ mod tests {
                 "order",
                 "item",
                 "float-destination",
-                "letter-case",
                 "signed-zero",
                 "fresh-name",
                 "effect-order",
@@ -8161,11 +8115,18 @@ mod tests {
         }
     }
 
-    /// GAP A1: `String2Bytes` and `Bytes2String` write one byte per code point on the code
-    /// points 0 to 255 (AM-1), so every value they give is determined, Latin-1 letters and the
-    /// bytes no UTF-8 sequence holds included.
+    /// kk:t461-bytes-string-char-map: `String2Bytes` on the code points 0 to 255 and
+    /// `Bytes2String` on every byte sequence, Latin-1 letters and the bytes no UTF-8 sequence holds
+    /// included, are the decided open point bytes-string-char-map, through the dispatch: a strict
+    /// run stops there, a default-mode run takes `latin1`, records it, and writes one byte per code
+    /// point of the same value, and work in no scope leaves the application unevaluated at the
+    /// point. No value is a class. (Moved: GAP A1 called these values determined by AM-1, now
+    /// retired.)
     #[test]
-    fn byte_conversions_are_determined() {
+    fn byte_conversions_read_the_decided_map_and_are_no_class() {
+        use crate::open_point::{LATIN1, OpenPoint};
+        use open_point_scopes::assert_reads;
+        let point = OpenPoint::BYTES_STRING_CHAR_MAP;
         for (hook, argument, value) in [
             (
                 "BYTES.string2bytes",
@@ -8199,7 +8160,19 @@ mod tests {
             ),
         ] {
             let arguments = [argument];
-            assert_eq!(evaluator_value(hook, &arguments), value, "{hook}");
+            assert_reads(point, LATIN1, &BuiltinResult::Value(value), || {
+                Ok(evaluate_hook(hook, &arguments)??)
+            });
+            assert!(
+                matches!(
+                    evaluate_hook(hook, &arguments),
+                    Ok(Ok(BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                        point: Some(stopped),
+                        ..
+                    }))) if stopped == point
+                ),
+                "{hook}"
+            );
             assert_eq!(chosen_class(hook, &arguments), None, "{hook}");
             assert_eq!(
                 chosen_value(hook, &arguments, HookOutcome::Unknown, false),

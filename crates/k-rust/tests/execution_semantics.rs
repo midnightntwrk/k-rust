@@ -439,6 +439,16 @@ fn chr_of_a_surrogate_is_krusts_no_value_pick() {
         "{:?}",
         result.leaves.iter().map(|leaf| &leaf.readings).collect::<Vec<_>>()
     );
+    // The leaf names it as krust's pick beside its readings, by row and pick (`picks`).
+    let pick = k_rust::backend::PickOutput {
+        row: "chrchar-surrogate-number".to_owned(),
+        pick: "no-value".to_owned(),
+    };
+    assert!(
+        result.leaves.iter().all(|leaf| leaf.picks == [pick.clone()]),
+        "{:?}",
+        result.leaves.iter().map(|leaf| &leaf.picks).collect::<Vec<_>>()
+    );
 }
 
 /// A rule that writes to the `stdout` stream cell appends to its list, and with I/O off the

@@ -400,6 +400,17 @@ fn every_adapted_run_carries_the_run_level_facts() {
 /// run-level record passage now excludes from both run-level lists an application left
 /// unevaluated at a registry open point with no reading taken; the leaf's `OpenPoint` cause is
 /// its only record. So what A-1 admits does not change. `72de04fe` is re-pinned.
+///
+/// Re-pin for the decided hook readings (k-rust krust-decided-hook-readings; fa972748 ->
+/// 654b9470): `Base2String`'s letter case is the decided open point `base2string-letter-case`,
+/// no class, so "Marks in executions" moved its three examples of a marked value (the discarded
+/// operand under `total` applications, the one under `/Int` that marks, and the state-set
+/// diamond) from a letter case to a `Float2Int` tie (class `float-rounding`), and its
+/// parenthetical names the letter case beside `collection-member-order` as marking nothing in
+/// an execution. Where a mark is noted, which evaluations do not mark, what the run-level list
+/// covers and the guarantee for an empty list are unchanged; the letter case a run reads is a
+/// recorded reading on its leaves, as the KDEFRUN note above says of every decided point. So
+/// A-1's exclusions read the same.
 const A1_PASSAGES: [passage::Passage; 7] = [
     passage::Passage {
         file: "docs/compatibility.md",
@@ -427,7 +438,7 @@ const A1_PASSAGES: [passage::Passage; 7] = [
         anchor: "### Marks in executions",
         opening: "A mark is noted where the evaluator takes",
         lines: 26,
-        digest: "fa97274870e18e97cea16b6b5ea52a3816371c11f8438b79db3d5a85705c09f6",
+        digest: "654b947085efc0240b379f30d6cf850334f79c20daf5bf09954e81056e8b94fc",
     },
     passage::Passage {
         file: "docs/compatibility.md",
@@ -935,6 +946,12 @@ mod kink_tier {
     /// an execution still marks wherever it takes a value with a letter digit (k-rust's own mark
     /// tests moved to the same site): `cd`, `vk` and the seed's `hl` read the case of `"ff"` at 255,
     /// and `e(hl(9))` reads `"9"`, a determined value (no mark), where `e(nk1(1))` listed one key.
+    ///
+    /// Re-pin for k-rust's base2string-letter-case: Base2String's letter case is that decided
+    /// open point, a recorded reading and no mark, so `marks.k` keeps its shapes but reads the tie
+    /// `Float2Int(25.5)` at 255 (`FLOAT.float2int`, class `float-rounding`, which an execution
+    /// marks; k-rust's own mark tests moved to the same class) and the determined `Float2Int(0.9)`
+    /// at 9.
     #[test]
     #[ignore = "kink"]
     fn an_open_value_on_the_run_list_excludes_the_run() {
@@ -962,7 +979,7 @@ mod kink_tier {
                     .map(|mark| (mark.hook.as_str(), mark.class.as_str()))
                     .collect::<Vec<_>>();
                 let expected: &[(&str, &str)] = if marked {
-                    &[("STRING.base2string", "letter-case")]
+                    &[("FLOAT.float2int", "float-rounding")]
                 } else {
                     &[]
                 };
@@ -1064,9 +1081,19 @@ mod kink_tier {
     /// (`state_references_implementation_chosen`): its normalization is part of the run and
     /// evaluates the same map, and above 255 lists the application on `unsupportedHooks`, which
     /// excludes that run as in a right-hand side.
+    ///
+    /// Re-pin for k-rust's decided hook readings (`cb493117ab`): the map is no longer a fixed
+    /// function but the decided open point `bytes-string-char-map`, read at every `Bytes2String`
+    /// and at every `String2Bytes` of a string whose code points are each at most 255. So
+    /// `enc(232)`, `dec(232)` and the seed `done(lengthBytes(String2Bytes("é")))` take `latin1`
+    /// in kink's default mode and record it on their leaf (`kk:t461-bytes-string-char-map#latin1`);
+    /// they still list nothing and are not excluded, their ends holding under that decided
+    /// reading (kink `trust.md`, "What every verdict holds under"). `enc(255)` and the seed of
+    /// "Ā" read no reading, as before: no reading names a byte sequence above 255.
     #[test]
     #[ignore = "kink"]
     fn the_decided_bytes_string_map_is_judged_per_run() {
+        const LATIN1: &str = "kk:t461-bytes-string-char-map#latin1";
         const STRING2BYTES: &str =
             "LblString2Bytes'LParUndsRParUnds'BYTES-HOOKED'Unds'Bytes'Unds'String";
         on_a_big_stack(|| {
@@ -1091,7 +1118,7 @@ mod kink_tier {
                 };
                 assert!(holds_value(leaf, "233"), "{program:?}: {leaf:?}");
                 assert!(!holds(leaf, STRING2BYTES), "{program:?}");
-                assert!(leaf.readings.is_empty(), "{program:?}: {leaf:?}");
+                assert_eq!(leaf.readings, [LATIN1], "{program:?}: {leaf:?}");
                 assert_eq!(exclusions.run_exclusion(&execution), None, "{program:?}");
             }
             let wide = run(&side, &module, call("enc", 255));
@@ -1147,6 +1174,7 @@ mod kink_tier {
                 panic!("done(lengthBytes(String2Bytes(\"é\"))): {seeded:?}")
             };
             assert!(holds_value(leaf, "1"), "{leaf:?}");
+            assert_eq!(leaf.readings, [LATIN1], "{leaf:?}");
             assert!(seeded.facts().unsupported_hooks.is_empty(), "{seeded:?}");
             assert_eq!(exclusions.run_exclusion(&seeded), None);
             let seeded = run(&side, &module, program("Ā"));
@@ -1232,6 +1260,12 @@ mod kink_tier {
     /// and `nan(1)`'s zero divisor are recorded readings, not marks: `nan(1)`, `mz(1)` and `mx(1)`
     /// list only their own class (`FLOAT.sign` `nan-sign`, `FLOAT.min` and `FLOAT.max`
     /// `signed-zero`), still excluded by the list, so no verdict moves.
+    /// Re-pin for k-rust's base2string-letter-case: the letter case of `Base2String` is no class
+    /// but that decided open point, read where the result holds a digit from 10 up. So `b2s`,
+    /// `lit`, `cond`, `eqn` and `req` at 255 (0 for `lit`) and the seed `done(hex(255))` list no
+    /// mark and are not excluded by the list; before, each listed `letter-case` and was
+    /// `implementation-chosen-value`. In kink's default mode each takes `lowercase` and records it
+    /// on every leaf, and their controls at 9 record nothing; the routes are the same.
     #[test]
     #[ignore = "kink"]
     fn every_k_rust_class_is_judged_per_run() {
@@ -1244,7 +1278,10 @@ mod kink_tier {
                 exclusions.implementation_chosen
             );
             assert_eq!(exclusions.definition_exclusion(), None);
-            let base2string = ("STRING.base2string", "letter-case");
+            // floatrows marked `1.0 -Float 1.0`, the zero `nan`, `mz` and `mx` build at N = 1
+            // (`signed-zero`), and `nan`'s quotient at that zero divisor (`outside-domain`). The
+            // decided t143 rows made both registry readings, recorded and no mark, so each probe
+            // lists its own class alone again.
             let probes: [(_, _, &[(&str, &str)]); 26] = [
                 ("mixed", 1, &[("FLOAT.add", "float-destination")]),
                 ("mdiv", 1, &[("FLOAT.div", "float-destination")]),
@@ -1253,11 +1290,11 @@ mod kink_tier {
                 ("nan", 1, &[]),
                 ("mz", 1, &[("FLOAT.min", "signed-zero")]),
                 ("mx", 1, &[("FLOAT.max", "signed-zero")]),
-                ("b2s", 255, &[base2string]),
-                ("lit", 0, &[base2string]),
-                ("cond", 255, &[base2string]),
-                ("eqn", 255, &[base2string]),
-                ("req", 255, &[base2string]),
+                ("b2s", 255, &[]),
+                ("lit", 0, &[]),
+                ("cond", 255, &[]),
+                ("eqn", 255, &[]),
+                ("req", 255, &[]),
                 ("rt", -4, &[("FLOAT.root", "outside-domain")]),
                 ("keysOne", 1, &[]),
                 ("choiceOne", 1, &[]),
@@ -1356,8 +1393,60 @@ mod kink_tier {
                 r#"Lbldone{}(inj{SortString{}, SortKItem{}}(Lblhex{}(\dv{SortInt{}}("255"))))"#,
             )
             .unwrap();
-            let execution = run(&side, &module, seeded);
-            judge("done(hex(255))".to_owned(), &execution, &[base2string]);
+            let execution = run(&side, &module, seeded.clone());
+            judge("done(hex(255))".to_owned(), &execution, &[]);
+            // base2string-letter-case: each run that writes a letter digit, the seed's included,
+            // records the decided `lowercase` on its leaves, and one that writes digits only
+            // records nothing.
+            let letter_case = |execution: &AdaptedExecution| {
+                execution
+                    .leaves()
+                    .iter()
+                    .map(|leaf| {
+                        leaf.readings
+                            .iter()
+                            .filter(|id| id.contains("base2string-letter-case"))
+                            .cloned()
+                            .collect::<Vec<_>>()
+                    })
+                    .collect::<Vec<_>>()
+            };
+            let mut runs = Vec::from([
+                ("b2s", 255, true),
+                ("lit", 0, true),
+                ("cond", 255, true),
+                ("eqn", 255, true),
+                ("req", 255, true),
+                ("b2s", 9, false),
+                ("cond", 9, false),
+                ("eqn", 9, false),
+                ("req", 9, false),
+            ]
+            .map(|(symbol, argument, reads)| {
+                (
+                    format!("{symbol}({argument})"),
+                    run(&side, &module, call(symbol, argument)),
+                    reads,
+                )
+            }));
+            runs.push(("done(hex(255))".to_owned(), run(&side, &module, seeded), true));
+            for (name, execution, reads) in &runs {
+                let read = letter_case(execution);
+                eprintln!("{name}: {read:?}");
+                if read.is_empty()
+                    || read.iter().any(|ids| {
+                        if *reads {
+                            ids != &[
+                                "kk:t466-string-int-conversions-off-syntax/base2string-letter-case#lowercase",
+                            ]
+                        } else {
+                            !ids.is_empty()
+                        }
+                    })
+                {
+                    failures.push(format!("{name}: {read:?} {execution:?}"));
+                }
+            }
             // `#read` without a console: unsupported, not a class value.
             let execution = run(&side, &module, call("rd", 3));
             let facts = execution.facts();

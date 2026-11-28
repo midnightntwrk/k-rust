@@ -1,7 +1,7 @@
 # The krust build the L3 leg runs (FLOW.toml, implementation krust-direct): the k-rust napi binding
-# (crates/k-rust-napi) that KORE_K_BINDING names, its k-rust.linux-x64-gnu.node, in which krust's
+# (crates/k-rust-napi) that KRUST_DIRECT_BINDING names, its k-rust.linux-x64-gnu.node, in which krust's
 # parser, validity check and backend run (krustDirectAnswerNative). The binding's bytes are in the
-# leg's identity through KORE_K_BINDING (the row's `env`: kink digests the file the variable names),
+# leg's identity through KRUST_DIRECT_BINDING (the row's `env`: kink digests the file the variable names),
 # so a rebuilt binding is another build by itself and no digest is kept here by hand. The keys
 # describe that build, for a reader: a debug build of k-rust-napi with
 # `--no-default-features --features z3-inference` (k-rust's `z3-inference`, not

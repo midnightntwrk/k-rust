@@ -2612,18 +2612,20 @@ mod fixture_tests {
 
     #[test]
     fn a_marked_baseline_end_makes_it_incomplete_and_an_unmarked_pair_kills() {
-        // hex(10): both sides read the letter case of `Base2String(10, 16)` and carry the mark,
+        // tie(10): both sides read the rounding of the tie `Float2Int(10.5)` and carry the mark,
         // and the ends differ (the mutant appends 10); the marked baseline end makes its set
         // incomplete.
-        // Moved off listKeys(1, 2): an open point, where a strict run stops on both sides unmarked.
+        // Moved off hex(10), Base2String's letter case, now the open point
+        // base2string-letter-case, a recorded reading; and before that off listKeys(1, 2), an
+        // open point, where a strict run stops on both sides unmarked.
         for paths in BOTH_MODES {
-            let hex = support::CHOSEN.program("chosen/hex.pgm");
+            let tie = support::CHOSEN.program("chosen/tie.pgm");
             let options = options(paths);
             let plan = plan(&options);
             let baseline =
-                Side::new(&support::CHOSEN, &plan.baseline, &options).run(hex.file, hex.text);
+                Side::new(&support::CHOSEN, &plan.baseline, &options).run(tie.file, tie.text);
             let mutant =
-                Side::new(&support::CHOSEN_KILL, &plan.mutant, &options).run(hex.file, hex.text);
+                Side::new(&support::CHOSEN_KILL, &plan.mutant, &options).run(tie.file, tie.text);
             assert_ne!(
                 baseline.leaves[0].state, mutant.leaves[0].state,
                 "{paths:?}"
@@ -2635,7 +2637,7 @@ mod fixture_tests {
                 DifferentialJudgement::class(OutcomeClass::BaselineIncomplete),
                 "{paths:?}"
             );
-            // The cause: the baseline end's `letter-case` mark.
+            // The cause: the baseline end's `float-rounding` mark.
             assert_eq!(
                 reason,
                 Some(UnjudgedReason::ImplementationChosenValue),
@@ -2644,8 +2646,8 @@ mod fixture_tests {
             assert_eq!(
                 exec::hooks::reason_hooks(&baseline, UnjudgedReason::ImplementationChosenValue),
                 BTreeSet::from([crate::report::ReasonHook::chosen(
-                    "STRING.base2string",
-                    "letter-case"
+                    "FLOAT.float2int",
+                    "float-rounding"
                 )]),
                 "{paths:?}"
             );
@@ -2834,9 +2836,10 @@ mod fixture_tests {
     #[test]
     fn a_state_set_merge_moves_an_arrival_mark_to_the_result_list_which_the_judge_reads() {
         // DIAMOND: `go(5)` reaches `d(5)` through `b` and through `c`, and only `c` reads a
-        // chosen value (the letter case of `Base2String(255, 16)`; moved: it read the size of a
-        // two-key `keys_list`, whose mark `order` became the open point collection-member-order,
-        // kk:t451-collection-member-order, which marks nothing). Under path-set the `c` leaf carries the mark; under state-set the
+        // chosen value (the rounding of the tie `Float2Int(2.5)`; moved: it read the letter case
+        // of `Base2String(255, 16)`, now the open point base2string-letter-case, and before that
+        // the size of a two-key `keys_list`, now the open point collection-member-order, recorded
+        // readings that mark nothing). Under path-set the `c` leaf carries the mark; under state-set the
         // arrivals merge into one unmarked `d(5)` leaf, and the mark is on the result's list,
         // which `run_facts_off_leaves` reads (docs/compatibility.md, "Marks in executions").
         let program = support::DIAMOND.program("diamond/go.pgm");
@@ -2887,11 +2890,11 @@ mod fixture_tests {
 
     #[test]
     fn a_baseline_end_that_vanished_in_another_model_makes_the_baseline_incomplete() {
-        // VANISH's `split` reads the letter case of `Base2String(255, 16)`, divides by zero in
-        // k-rust's lower case and vanishes beside `plain` (end 0); the mutant ends with 10, which
-        // `split` gives in upper case (review B1, D16). (Moved: `split` read `keys_list`'s order
-        // of two keys, whose mark `order` became the open point collection-member-order,
-        // kk:t451-collection-member-order, which marks nothing.)
+        // VANISH's `split` reads the rounding of the tie `Float2Int(2.5)`, divides by zero under
+        // k-rust's rounding to 2 and vanishes beside `plain` (end 0); the mutant ends with 10,
+        // which `split` gives rounding to 3 (review B1, D16). (Moved: `split` read
+        // `Base2String`'s letter case, now the open point base2string-letter-case, and before
+        // that `keys_list`'s order of two keys, now the open point collection-member-order.)
         for paths in BOTH_MODES {
             let options = unbudgeted(paths);
             assert_eq!(options.effective_max_work(), None);
@@ -2933,10 +2936,10 @@ mod fixture_tests {
     #[test]
     fn a_mutant_that_read_an_open_value_on_no_leaf_does_not_kill() {
         // The roles exchanged: the mutant's end 0 is outside the baseline's {10}, but the
-        // mutant noted a chosen value on no leaf (condition 3): the letter case of
-        // `Base2String(255, 16)` (moved: VANISH read `keys_list`'s order of two keys, whose mark
-        // `order` became the open point collection-member-order, kk:t451-collection-member-order,
-        // which marks nothing).
+        // mutant noted a chosen value on no leaf (condition 3): the rounding of the tie
+        // `Float2Int(2.5)` (moved: VANISH read `Base2String`'s letter case, now the open point
+        // base2string-letter-case, and before that `keys_list`'s order of two keys, now the open
+        // point collection-member-order).
         for paths in BOTH_MODES {
             let options = unbudgeted(paths);
             let plan = plan(&options);

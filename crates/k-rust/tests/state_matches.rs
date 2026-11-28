@@ -96,8 +96,10 @@ fn done(out: i64) -> String {
 }
 
 /// `<k> .K </k> <out> O </out>` requires `O ==K lettered()`, a condition whose value rests on
-/// the letter case `Base2String` writes, which the definition leaves open: k-rust writes it in
-/// execution mode, and leaves it unevaluated in proof mode. (Moved: the condition read
+/// the tie `Float2Int(2.5)`, which the definition leaves open (class `float-rounding`): k-rust
+/// rounds it in execution mode, and leaves it unevaluated in proof mode. (Moved: it read the
+/// letter case `Base2String` writes, now the decided reading base2string-letter-case, recorded
+/// and no mark. Moved before: the condition read
 /// `keys_list(1 |-> 0 2 |-> 0)[0]`, whose order is now the open point collection-member-order,
 /// kk:t451-collection-member-order, which a state match's work, holding in every reading, leaves
 /// unevaluated in execution mode too.)
@@ -402,7 +404,7 @@ fn a_cleaner_merged_arrival_is_reported_as_the_clean_reach() {
 
 /// A state whose verdict rests on a value the definition leaves to the implementation is
 /// refuted in execution mode alone, and undecided under proof agreement, never refuted: the end
-/// of `go(5)` against a `requires` that reads `Base2String`'s letter case (`open_requires`).
+/// of `go(5)` against a `requires` that reads the tie `Float2Int(2.5)` (`open_requires`).
 #[test]
 fn a_verdict_only_execution_mode_gives_is_undecided_under_proof_agreement() {
     let mut backend = backend();
@@ -1303,17 +1305,17 @@ fn the_wire_spells_a_chain_in_camel_case() {
 /// A SET-hooked sort other than the library's Set, whose element is declared at `Int`: a set
 /// pattern's frame beside an element takes the subject's other elements only under the reading
 /// `hook-carries` of hook-at-declared-sort (under `dedup` it may hold the matched element
-/// again). `start` takes `startI(S)` to `holdI(S, lengthString(Base2String(255, 16)))`, reading
-/// an implementation-chosen value (the letter case of `Base2String`, which the definition leaves
-/// open; the length is 2 in either case), and `hold` takes `holdI(S, N)` to `dropI(S)`.
+/// again). `start` takes `startI(S)` to `holdI(S, Float2Int(2.5))`, reading an
+/// implementation-chosen value (the tie `Float2Int(2.5)`, class `float-rounding`: 2 and 3 are
+/// both nearest, and the definition names no tie rule), and `hold` takes `holdI(S, N)` to
+/// `dropI(S)` whatever `N` is. (Moved: `start` read `lengthString(Base2String(255, 16))`, whose
+/// letter case is now the decided reading base2string-letter-case, recorded and no mark.)
 const ISET_DEFINITION: &str = r#"[]
 module MAIN
   hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
-  hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
-  hooked-symbol base2string{}(SortInt{}, SortInt{}) : SortString{}
-    [function{}(), hook{}("STRING.base2string")]
-  hooked-symbol lengthString{}(SortString{}) : SortInt{}
-    [function{}(), total{}(), hook{}("STRING.length")]
+  hooked-sort SortFloat{} [hook{}("FLOAT.Float"), hasDomainValues{}()]
+  hooked-symbol float2int{}(SortFloat{}) : SortInt{}
+    [function{}(), total{}(), hook{}("FLOAT.float2int")]
   hooked-sort SortISet{}
     [hook{}("SET.Set"), unit{}(isetUnit{}()), element{}(isetItem{}()), concat{}(isetConcat{}())]
   hooked-symbol isetUnit{}() : SortISet{} [function{}(), total{}(), hook{}("SET.unit")]
@@ -1330,8 +1332,7 @@ module MAIN
   symbol holdI{}(SortISet{}, SortInt{}) : SortC{} [constructor{}()]
   axiom{} \rewrites{SortC{}}(
     \and{SortC{}}(startI{}(S:SortISet{}), \top{SortC{}}()),
-    holdI{}(S:SortISet{},
-      lengthString{}(base2string{}(\dv{SortInt{}}("255"), \dv{SortInt{}}("16"))))) [label{}("start")]
+    holdI{}(S:SortISet{}, float2int{}(\dv{SortFloat{}}("2.5")))) [label{}("start")]
   axiom{} \rewrites{SortC{}}(
     \and{SortC{}}(holdI{}(S:SortISet{}, N:SortInt{}), \top{SortC{}}()),
     dropI{}(S:SortISet{})) [label{}("hold")]

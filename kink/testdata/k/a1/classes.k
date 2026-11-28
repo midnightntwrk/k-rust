@@ -23,6 +23,9 @@
 // k-rust collection-member-order (`58cf0652cf`): `keys`, `vals`, `s2l`, `choiceMap` and
 // `choiceSet` read no class any more: an execution answers the member and the order of two or more
 // items at the open point `collection-member-order`, where a strict run stops (no mark).
+// k-rust base2string-letter-case (`cb493117ab`): `b2s`, `lit`, `cond`, `eqn` and `req` read no
+// class any more either: the letter case is that decided open point, which a default-mode run
+// takes (`lowercase`) and records where the result holds a letter digit (no mark).
 module CLASSES-SYNTAX
   imports BASIC-K
   imports INT-SYNTAX

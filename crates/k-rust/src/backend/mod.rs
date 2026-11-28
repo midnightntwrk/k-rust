@@ -1147,6 +1147,7 @@ impl<K, S> ExecutionLeaf<K, S> {
             state: had,
             diagnostics,
             readings,
+            picks,
             candidates,
             remainder,
             depth,
@@ -1168,6 +1169,7 @@ impl<K, S> ExecutionLeaf<K, S> {
                 state,
                 diagnostics,
                 readings,
+                picks,
                 candidates,
                 remainder,
                 depth,
@@ -1706,7 +1708,7 @@ impl From<&k_rust_backend::path_facts::UnevaluatedHook> for UnevaluatedHookOutpu
 
 /// A value the definition leaves open that a run read: the hook that computed it and what the
 /// definition leaves open about it (`class`, docs/compatibility.md, "Implementation-chosen hook
-/// values": `order`, `item`, `float-destination`, `letter-case`, `signed-zero`,
+/// values": `order`, `item`, `float-destination`, `signed-zero`,
 /// `fresh-name`, `effect-order`, `fresh-association`, `float-rounding`, `outside-domain`,
 /// `literal`). For `fresh-association`, the
 /// compiler's association of a rule's two or more `!` names with counter offsets, `hook` is that
@@ -2558,6 +2560,11 @@ pub struct ExecutionLeaf<K = Value, S = K> {
     /// Omitted when none; a strict-mode run takes none, and stops at such a step instead.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub readings: Vec<wire::ReadingOutput>,
+    /// The distinct values among `readings` that krust picks for itself at a row whose choice
+    /// gives `rest` ([`wire::PickOutput`]), each `{row, pick}`; `readings` lists them too.
+    /// Omitted when none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub picks: Vec<wire::PickOutput>,
     /// Successors reported by a branch or cut-point halt, including each successor's diagnostics.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub candidates: Option<Vec<ExecutionCandidateOutput<K>>>,
@@ -2958,6 +2965,11 @@ pub struct ProofResultOutput<K> {
     /// leaf's. Absent when none; a strict-mode proof takes none.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub readings: Vec<wire::ReadingOutput>,
+    /// The distinct values among `readings` that krust picks for itself at a row whose choice
+    /// gives `rest` ([`wire::PickOutput`]), each `{row, pick}`; `readings` lists them too.
+    /// Absent when none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub picks: Vec<wire::PickOutput>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -4612,6 +4624,7 @@ impl Backend {
                     .into_iter()
                     .collect(),
                 provided_hooks: result.provided_hooks,
+                picks: wire::picks_output(result.readings.iter().copied()),
                 readings: wire::readings_output(result.readings),
                 leaves: result
                     .leaves
@@ -5949,7 +5962,6 @@ mod tests {
             ChosenClass::Order,
             ChosenClass::Item,
             ChosenClass::FloatDestination,
-            ChosenClass::LetterCase,
             ChosenClass::SignedZero,
             ChosenClass::FreshName,
             ChosenClass::EffectOrder,

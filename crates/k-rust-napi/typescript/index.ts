@@ -553,6 +553,18 @@ export interface ParameterReading {
   reading: string
 }
 
+/**
+ * A value krust picks for itself at a registry row whose choice gives `rest` (`unspecified`
+ * included): `row` the row's registry name, `pick` the pick's name. A result's `readings` list
+ * a pick as any other reading; its `picks` tell it from a decided reading of the same name at
+ * another row (`no-value` at chrchar-surrogate-number, a pick, and at int-pow-negative, a
+ * decided reading).
+ */
+export interface KrustPick {
+  row: string
+  pick: string
+}
+
 export interface ExecuteOptions {
   state: Kore
   moduleName?: string
@@ -884,6 +896,8 @@ export interface ExecutionLeaf {
    * 'default'), sorted, each once: the leaf is those readings' answer. Absent when none.
    */
   readings?: ParameterReading[]
+  /** The distinct values among `readings` krust picks for itself at a row whose choice gives `rest`; absent when none. */
+  picks?: KrustPick[]
   /** Present on branch and cut-point halts. */
   candidates?: ExecutionCandidate[]
   /** The branch's remaining path candidate, when one remains. */
@@ -1170,7 +1184,6 @@ export type ChosenClass =
   | 'order'
   | 'item'
   | 'float-destination'
-  | 'letter-case'
   | 'signed-zero'
   | 'fresh-name'
   | 'effect-order'
@@ -1736,6 +1749,8 @@ export interface SearchResult {
   shortCircuitReadings?: ShortCircuitReading[]
   /** Every reading of an open parameter the search took, the work that decided whether further results may exist included; absent when none. */
   readings?: ParameterReading[]
+  /** The distinct values among `readings` krust picks for itself at a row whose choice gives `rest`; absent when none. */
+  picks?: KrustPick[]
 }
 
 export interface PathSearchResult {
@@ -1762,6 +1777,8 @@ export interface PathSearchResult {
   shortCircuitReadings?: ShortCircuitReading[]
   /** Every reading of an open parameter the search took, the work that decided whether further results may exist included; absent when none. */
   readings?: ParameterReading[]
+  /** The distinct values among `readings` krust picks for itself at a row whose choice gives `rest`; absent when none. */
+  picks?: KrustPick[]
 }
 
 export interface SearchMatch {
@@ -1798,6 +1815,8 @@ export interface PatternSearchResult {
   shortCircuitReadings?: ShortCircuitReading[]
   /** Every reading of an open parameter the search took, the work that decided whether further results may exist included; absent when none. */
   readings?: ParameterReading[]
+  /** The distinct values among `readings` krust picks for itself at a row whose choice gives `rest`; absent when none. */
+  picks?: KrustPick[]
 }
 
 export interface PathSearchMatch {
@@ -1834,6 +1853,8 @@ export interface PathPatternSearchResult {
   shortCircuitReadings?: ShortCircuitReading[]
   /** Every reading of an open parameter the search took, the work that decided whether further results may exist included; absent when none. */
   readings?: ParameterReading[]
+  /** The distinct values among `readings` krust picks for itself at a row whose choice gives `rest`; absent when none. */
+  picks?: KrustPick[]
 }
 
 export interface PatternOptions {
@@ -1955,6 +1976,8 @@ export interface ProofResult {
   leaves: ProofLeaf[]
   /** The readings of open parameters the proof's steps took; the status holds under them. Absent when none. */
   readings?: ParameterReading[]
+  /** The distinct values among `readings` krust picks for itself at a row whose choice gives `rest`; absent when none. */
+  picks?: KrustPick[]
 }
 
 /**

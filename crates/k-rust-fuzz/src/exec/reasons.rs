@@ -556,15 +556,15 @@ impl UnjudgedReason {
             }
             Self::KillWithoutEvidence => {
                 "the mutant's ends differ from the baseline's, but its result rests on a value \
-                 k-rust chose where the definition leaves it open (such as the letter case of a \
-                 hexadecimal digit, or how the compiler numbered the fresh values of a rule with \
+                 k-rust chose where the definition leaves it open (such as the rounding of a tie \
+                 in `Float2Int`, or how the compiler numbered the fresh values of a rule with \
                  two or more `!` variables), or contradicts an attribute the mutant asserts of a \
                  function or a rule, so its ends are no evidence and this case cannot be judged; \
                  a program or hole range whose runs avoid both can be"
             }
             Self::ImplementationChosenValue => {
                 "the result depends on a value k-rust chose where the definition leaves it open \
-                 (such as the letter case of a hexadecimal digit, or how the compiler numbered \
+                 (such as the rounding of a tie in `Float2Int`, or how the compiler numbered \
                  the fresh values of a rule with two or more `!` variables), so this case cannot \
                  be judged; a program or hole range whose path does not read such a value or \
                  apply such a rule can be"

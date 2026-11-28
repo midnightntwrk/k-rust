@@ -385,7 +385,7 @@ mod tests {
     #[test]
     fn each_reason_reads_the_facts_it_rests_on() {
         let marked = LeafHooks {
-            chosen: vec![ReasonHook::chosen("STRING.base2string", "letter-case")],
+            chosen: vec![ReasonHook::chosen("FLOAT.float2int", "float-rounding")],
             ..LeafHooks::default()
         };
         let run = result(
@@ -393,8 +393,8 @@ mod tests {
             RunHooks {
                 unsupported: vec!["INT.shl".to_owned()],
                 load_unsupported: vec!["KRYPTO.keccak256".to_owned()],
-                chosen_off_leaves: vec![ReasonHook::chosen("STRING.find", "outside-domain")],
-                chosen_on_reach: vec![ReasonHook::chosen("STRING.substr", "outside-domain")],
+                chosen_off_leaves: vec![ReasonHook::chosen("STRING.string2int", "outside-domain")],
+                chosen_on_reach: vec![ReasonHook::chosen("FLOAT.root", "outside-domain")],
             },
         );
         assert_eq!(
@@ -403,19 +403,19 @@ mod tests {
                 UnjudgedReason::ImplementationChosenValue
             )),
             [
-                "STRING.base2string [letter-case]",
-                "STRING.substr [outside-domain]"
+                "FLOAT.float2int [float-rounding]",
+                "FLOAT.root [outside-domain]"
             ]
         );
         assert_eq!(
             names(&reason_hooks(&run, UnjudgedReason::RunFactOffLeaves)),
-            ["STRING.find [outside-domain]"]
+            ["STRING.string2int [outside-domain]"]
         );
         assert_eq!(
             names(&reason_hooks(&run, UnjudgedReason::KillWithoutEvidence)),
             [
-                "STRING.base2string [letter-case]",
-                "STRING.find [outside-domain]"
+                "FLOAT.float2int [float-rounding]",
+                "STRING.string2int [outside-domain]"
             ]
         );
         assert_eq!(
@@ -493,11 +493,11 @@ mod tests {
         assert!(listed.describe().starts_with("hooks H.00, H.01"));
         assert!(listed.describe().ends_with(" and 2 more"));
         let one = ReasonHooks::of(&BTreeSet::from([ReasonHook::chosen(
-            "STRING.base2string",
-            "letter-case",
+            "FLOAT.float2int",
+            "float-rounding",
         )]))
         .expect("a hook");
-        assert_eq!(one.describe(), "hook STRING.base2string [letter-case]");
+        assert_eq!(one.describe(), "hook FLOAT.float2int [float-rounding]");
         assert!(ReasonHooks::of(&BTreeSet::new()).is_none());
     }
 }

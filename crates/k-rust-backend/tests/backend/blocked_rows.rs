@@ -14,8 +14,6 @@
 //! - `start-counter`: initializer-value at a run's start; ticket krust-start-counter-reading.
 //! - `float-zero-literal-sign`: written-sign where the collection solver, `SET.difference` and
 //!   the SMT translation separate keys by their texts; ticket krust-float-zero-literal-sign.
-//! - `bytes-string-char-map`: latin1 in `Bytes2String` and `String2Bytes`; ticket
-//!   krust-bytes-latin1-map.
 //! - `hookless-token-beyond-regex`: element, in the frontend's `#token` lowering; ticket
 //!   krust-hookless-dv-reading.
 //! - `bytes-pad-added-length`: fewest in `padLeftBytes` and `padRightBytes`; ticket

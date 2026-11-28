@@ -19,6 +19,7 @@ module OFFER
   imports MAP
   imports LIST
   imports STRING
+  imports FLOAT
   imports K-EQUAL
   configuration <k> $PGM:Prog </k>
 
@@ -50,12 +51,14 @@ module OFFER
   // Under strategy any, the later rule of the productive priority.
   rule [yA]:     seq(py(_), _) => halt
   rule [yB]:     seq(py(_), _) => fault
-  // (h) a fresh name, an implementation-chosen value (the letter case of `ff`) and its
-  // diagnostic, with competitors. (Moved: `hKeys` listed a two-key map, whose order is now the
-  // open point collection-member-order, kk:t451-collection-member-order, which marks nothing.)
+  // (h) a fresh name, an implementation-chosen value (the tie `Float2Int(2.5)`, class
+  // float-rounding) and its diagnostic, with competitors. (Moved: `hKeys` listed a two-key map,
+  // whose order is now the open point collection-member-order, kk:t451-collection-member-order,
+  // which marks nothing; then `Base2String(255, 16)`, whose letter case is now the decided
+  // reading base2string-letter-case, recorded and no mark.)
   rule [hFresh]: seq(ph(_), P) => seqf(!_N:Int, P)
   rule [hLow]:   seq(ph(_), _) => fault [priority(60)]
-  rule [hKeys]:  seqf(_, _) => lst(ListItem(Base2String(255, 16)))
+  rule [hKeys]:  seqf(_, _) => lst(ListItem(Float2Int(2.5)))
   rule [hOw]:    seqf(_, _) => fault [owise]
   // (k) an equation only the definedness decision of an operand `#if` does not evaluate
   // selects among: the priority-60 one is never tried.

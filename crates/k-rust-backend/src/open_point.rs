@@ -144,6 +144,21 @@ impl OpenPoint {
         parameter: "chr-ord-off-range",
     };
 
+    /// kk:t466-string-int-conversions-off-syntax, point base2string-letter-case: the case of the
+    /// letters `Base2String` writes at a radix in `11..=36`, read where its result holds a digit
+    /// from 10 up (`builtin::string`). A result of the digits 0 to 9 alone reads the same in
+    /// either case and is no instance.
+    pub const BASE2STRING_LETTER_CASE: Self = Self {
+        parameter: "base2string-letter-case",
+    };
+
+    /// kk:t461-bytes-string-char-map: the map `Bytes2String` and `String2Bytes` take between
+    /// bytes and code points, read at every application to a value but `String2Bytes` of a
+    /// string holding a code point above 255, which no reading names (`builtin::bytes`).
+    pub const BYTES_STRING_CHAR_MAP: Self = Self {
+        parameter: "bytes-string-char-map",
+    };
+
     /// kk:t206-collection-order-choice (4): `choice` of an empty `Set` or `Map`
     /// (`builtin::set`, `builtin::map`).
     pub const COLLECTION_ORDER_AND_CHOICE: Self = Self {
@@ -981,6 +996,15 @@ pub(crate) const EMPTY_NO_VALUE: &str = "empty-no-value";
 pub(crate) const VALUE_ORDER: &str = "value-order";
 /// kk:t445-bytes2int-empty's reading `zero`: `Bytes2Int(.Bytes, E, S)` is 0.
 pub(crate) const ZERO: &str = "zero";
+/// kk:t466-string-int-conversions-off-syntax's reading `lowercase` (point
+/// base2string-letter-case): every letter `Base2String` writes is lower case.
+pub(crate) const LOWERCASE: &str = "lowercase";
+/// kk:t466-string-int-conversions-off-syntax's reading `uppercase` (point
+/// base2string-letter-case): every letter `Base2String` writes is upper case.
+pub(crate) const UPPERCASE: &str = "uppercase";
+/// kk:t461-bytes-string-char-map's reading `latin1`: `Bytes2String` sends each byte to the code
+/// point of its value, and `String2Bytes` each code point at most 255 to the byte of its value.
+pub(crate) const LATIN1: &str = "latin1";
 /// kk:t538-bytes-mint-signedness's reading `unsigned`: each `MInt` argument of the six `BYTES`
 /// `MInt` variants stands for its unsigned value (`MInt2Unsigned`).
 pub(crate) const UNSIGNED: &str = "unsigned";
@@ -1189,6 +1213,20 @@ pub(crate) fn chosen_or_picked(
 /// than a reading the registry's choice gives.
 pub(crate) fn is_krust_pick(point: OpenPoint, reading: Option<&'static str>) -> bool {
     reading.is_some_and(|reading| point.parameter().krust_pick(reading))
+}
+
+/// Whether `reading` of the row named `parameter`, recorded by work whose reading scope was in
+/// `mode`, is krust's own pick ([`Parameter::krust_pick`]) rather than a reading the registry's
+/// choice gives: what a readings report marks as a pick, by the row's name and the pick's. A row
+/// the registry does not name has no pick.
+///
+/// Only a default-mode scope takes a pick ([`chosen_or_picked`]), so [`is_krust_pick`] at the
+/// point reduces to [`Parameter::krust_pick`] of the recorded pair: at a row whose choice gives
+/// `rest`, a name the choice does not admit, so a decided reading of the same name at another row
+/// (`no-value` at int-pow-negative) is never one. A strict scope records no pick.
+pub fn is_recorded_krust_pick(mode: ReadingMode, parameter: &str, reading: &str) -> bool {
+    mode == ReadingMode::Default
+        && Parameter::named(parameter).is_some_and(|parameter| parameter.krust_pick(reading))
 }
 
 /// The reading a step at `point` reads where the instance's case names `pick` under a `per-case`
@@ -3961,6 +3999,13 @@ const VALUED_IN_EVERY_READING: &[OpenPoint] = &[
     // `rest` (:75-77): "Bytes2Int is total, so in each interpretation Bytes2Int(.Bytes, E, S)
     // is some integer".
     OpenPoint::BYTES_TO_INT_EMPTY,
+    // t466-string-int-conversions-off-syntax/entry.toml, point base2string-letter-case:
+    // `lowercase` and `uppercase` each name the letters' case, and both readings' `value` is
+    // `some`; the radix and the integer are in range at every instance.
+    OpenPoint::BASE2STRING_LETTER_CASE,
+    // t461-bytes-string-char-map/entry.toml: `latin1` names the value, and `rest` says
+    // Bytes2String and String2Bytes are "some total maps"; both readings' `value` is `some`.
+    OpenPoint::BYTES_STRING_CHAR_MAP,
 ];
 
 /// Whether some reading of `point`'s entry leaves the application at the point with no value:
@@ -4762,5 +4807,46 @@ mod tests {
         assert!(!decided.krust_pick("at-or-after"));
         let policy = Parameter::named("replace-empty-needle").expect("a registry row");
         assert!(!policy.krust_pick(DESCRIPTION));
+    }
+
+    /// A readings report marks a recorded reading as a pick exactly where a default-mode scope
+    /// took krust's own value: a pick's name at its row, never a decided reading of the same
+    /// name at another row, `rest`, a load reading, or anything a strict scope recorded.
+    #[test]
+    fn a_recorded_reading_is_a_pick_only_where_a_default_scope_took_krusts_value() {
+        let reading = |parameter, reading| ParameterReading { parameter, reading };
+        let default = ReadingMode::Default;
+        for pick in [
+            reading("find-negative-index", "from-start"),
+            reading("chrchar-surrogate-number", NO_VALUE),
+            reading("chrchar-surrogate-number", UNSPECIFIED),
+            reading("float-to-int-non-finite", UNSPECIFIED),
+            reading("replaceat-empty-off-range", "letter"),
+        ] {
+            let ParameterReading { parameter, reading } = pick;
+            assert!(is_recorded_krust_pick(default, parameter, reading), "{pick:?}");
+            assert!(
+                !is_recorded_krust_pick(ReadingMode::Strict, parameter, reading),
+                "{pick:?}"
+            );
+        }
+        for decided in [
+            reading("int-pow-negative", NO_VALUE),
+            reading("replaceat-empty-off-range", REST),
+            reading("chrchar-surrogate-number", REST),
+            reading("mint-literal-out-of-range", "residue"),
+            TOTAL_ALONE_STATES_NOTHING,
+            INJECTIVE_ALONE_ATTRIBUTE_ONLY,
+            reading(
+                OpenPoint::ANYWHERE_PRODUCTION_VALUE.parameter,
+                IS_VALUE,
+            ),
+            reading("no-such-row", NO_VALUE),
+        ] {
+            assert!(
+                !is_recorded_krust_pick(default, decided.parameter, decided.reading),
+                "{decided:?}"
+            );
+        }
     }
 }

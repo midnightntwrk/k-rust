@@ -14781,16 +14781,10 @@ mod tests {
             ),
             "{classes:?}"
         );
-        assert!(
-            matches!(
-                classes[2],
-                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                    defined: true,
-                    ..
-                })
-            ),
-            "{classes:?}"
-        );
+        // Moved: a letter digit was the class letter-case, withheld in a proof as a defined
+        // value; it is the open point base2string-letter-case now, whose decided `lowercase` the
+        // default-mode scope takes, giving "ff" (kk:t466-string-int-conversions-off-syntax).
+        assert!(matches!(classes[2], BuiltinResult::Value(_)), "{classes:?}");
         assert!(
             matches!(
                 classes[3],

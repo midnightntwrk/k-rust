@@ -12,12 +12,15 @@ use napi_derive::napi;
 /// and the start pattern `startKore`, by a `final` search bounded at `maxDepth` steps and at
 /// `maxBreadth` states of its frontier, in reading mode `readingMode` (`"strict"`, the default,
 /// or `"default"`), as the JSON of
-/// `k_rust::direct_answer::RecordDocument`: `{answer, finals?, reason?, cause?, readings}`,
-/// `answer` one of `finals`, `refused`, `unsupported`, `exhausted`; each final a KORE JSON v1
-/// document (a string); `reason` the entry's full id or the ticket as `{value, kast, text}` (the
-/// K `String` token kore.k's answer holds, as KAST JSON v4 and as K text); `readings` the full
-/// ids (`kk:<entry>#<reading>`, or `kk:<entry>/<point>#<reading>` for a parameter with a point)
-/// of the readings the run used, sorted, each once.
+/// `k_rust::direct_answer::RecordDocument`: `{answer, finals?, reason?, cause?, readings,
+/// picks}`, `answer` one of `finals`, `refused`, `unsupported`, `exhausted`; each final a KORE
+/// JSON v1 document (a string); `reason` the entry's full id or the ticket as
+/// `{value, kast, text}` (the K `String` token kore.k's answer holds, as KAST JSON v4 and as K
+/// text); `readings` the full ids (`kk:<entry>#<reading>`, or `kk:<entry>/<point>#<reading>`
+/// for a parameter with a point) of the readings the run used, sorted, each once; `picks` the
+/// distinct ones among them that are krust's own picks at a registry row whose choice gives
+/// `rest`, each `{row, pick}` (the row's registry name, the pick's name), sorted, `[]` when none
+/// (`readings` lists them too).
 ///
 /// A run that gives no answer (a stop of the host, a defect of krust) throws, with the reason.
 #[napi]
