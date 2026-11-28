@@ -28,6 +28,13 @@ pub struct CompareOptions {
     /// `--mutations MUTATIONS`: the mutation list `--explain` reads; `None`, the flow's
     /// `[mutations] lists`.
     pub mutations: Option<PathBuf>,
+    /// `--summary DOCUMENT`: run nothing, and answer with the summary of the compare document
+    /// the file holds ([`super::summary`]).
+    pub summary: Option<PathBuf>,
+    /// `--fill`: run the selected implementations' requests and keep their answers (their
+    /// records and the cache), computing no baseline of the definition and judging nothing
+    /// ([`super::fill`]).
+    pub fill: bool,
 }
 
 /// How a run of an implementation ended, by its own answer.

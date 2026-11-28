@@ -12,12 +12,13 @@
 #   (String, Int, Int) : String (domains.md:1758).
 #   The value of sub("abc", 2, 1). startIndex 2 is greater than endIndex 1: kk:t170-substr-invalid-indices's
 #   point, unsettled, its readings empty-string (the interval [2..1) holds no index and the value is
-#   "") and rest (the symbol is total, the value is one string no sentence names). The two give
-#   different ends at go's step: {c("")} under empty-string; under rest a c-term at a string no
-#   sentence names. So the point is open, and no registry row decides it: kore.k answers the point's
-#   ticket, KK-WAVE0-S2-SUBSTR-REVERSED, the interim of that open end (kore.k section 11, STRSLICE).
-#   What this control tells. Under empty-string the end is {c("")}; under rest kore.k, which carries no
-#   value no sentence names, answers KK-WAVE0-S2-STR-UNNAMED. Neither is the point's ticket.
+#   "") and rest (the symbol is total, the value is one string no sentence names). The registry
+#   decides the point: row substr-start-after-end, default empty-string (kcore/open-points.toml),
+#   which kore.k computes ([t170-substr-empty-string], kore.k section 11, STRSLICE). So sub("abc", 2, 1)
+#   is "", go's rule applies at go (no requires) and gives c(""), a c-term no rule rewrites: the end is
+#   {c("")} (kk:t06-final-configuration).
+#   What this control tells. t170-rest-taken answers KK-WAVE0-S2-STR-UNNAMED, kore.k carrying no value
+#   no sentence names; that is not {c("")}.
 
 [inputs]
 DEF = { "$file" = "c204-strslice-t170-substr-reversed.kore" }
@@ -26,4 +27,4 @@ MODULE = "C204-STRSLICE-T170-SUBSTR-REVERSED"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-SUBSTR-REVERSED\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

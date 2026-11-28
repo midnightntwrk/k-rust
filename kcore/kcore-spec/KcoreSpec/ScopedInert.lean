@@ -26,7 +26,7 @@ theorem inactive_slot_interpret (slot : RegisteredSlot)
   rintro rfl
   simpa [off] using active _ h
 
-private theorem inert_of_active {P : Premises KoreAML.Sym}
+theorem inert_of_active {P : Premises KoreAML.Sym}
     (active : ∀ φ, P φ → ∀ σ ∈ psyms φ, (DeclarationNames.ofText text).active σ = true)
     (slot : RegisteredSlot)
     (off : (DeclarationNames.ofText text).active slot.head = false)

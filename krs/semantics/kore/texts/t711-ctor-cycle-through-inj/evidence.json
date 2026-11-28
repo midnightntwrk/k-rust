@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "91a29ef3c564e7dd158de629a19caafe47b33b0aa35f4494541da2da2e621819",
+  "t711-ctor-cycle-through-inj.k": "968d35c49672a3b97f9574d680b6e4cdbc057d95ab25529cf1b0416bea2ba179"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t711-ctor-cycle-through-inj.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "21757b558f912d37f07f3cdb4918d7483d824e235d650e02e7b1084ea70878c8",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}

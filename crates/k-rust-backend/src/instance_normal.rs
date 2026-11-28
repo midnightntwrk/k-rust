@@ -585,6 +585,14 @@ mod tests {
     use super::*;
     use crate::{rule::TermIndex, term::HeadRole};
 
+    /// The anywhere heads of these fixtures state their one value by `functional{}()` alone, so
+    /// their rigid normal forms are kk:t397's reading `functional-axiom`: a test whose answer
+    /// rests on them reads in a default run, which takes and records it (outside every run they
+    /// withhold, ticket `krust-load-claims-carry-readings`).
+    fn run() -> crate::open_point::TakesFunctionalAxiom {
+        crate::open_point::default_run_taking_functional_axiom()
+    }
+
     /// `wrap` has the equation `wrap(s(z)) = wrap(z)`; `twin` the non-linear `twin(X, X) =
     /// wrap(z)`; `any` the unconditional `any(X) = wrap(z)`; `f` is a declared function.
     fn definition() -> BackendDefinition {
@@ -652,6 +660,7 @@ mod tests {
     /// so ground terms are scanned like any other.
     #[test]
     fn ground_terms_are_scanned_whatever_their_shape() {
+        let _run = run();
         let definition = definition();
         let term = |source: &str| {
             definition
@@ -678,6 +687,7 @@ mod tests {
     /// without the axiom `tag(s(z))` is.
     #[test]
     fn an_equation_selection_does_not_offer_leaves_no_equation_head_instance_normal() {
+        let _run = run();
         let source = |lemma: &str| {
             format!(
                 r#"[]
@@ -731,6 +741,7 @@ mod tests {
 
     #[test]
     fn an_anywhere_application_is_normal_when_no_equation_unifies_with_it() {
+        let _run = run();
         let definition = definition();
         assert!(!normal(&definition, "wrap{}(s{}(X:SortNat{}))"));
         assert!(!normal(&definition, "wrap{}(X:SortNat{})"));
@@ -746,6 +757,7 @@ mod tests {
     /// are not; `stick(X) = stick(z)` gives back only `stick(z)`.
     #[test]
     fn an_equation_that_gives_the_subject_back_leaves_it_normal() {
+        let _run = run();
         let syntax = parse_definition(
             r#"[]
             module MAIN
@@ -796,6 +808,7 @@ mod tests {
     /// binds consistently: `twin(z, s(Y))` has no instance with equal arguments.
     #[test]
     fn non_linear_patterns_bind_consistently_and_apart_from_the_subject() {
+        let _run = run();
         let definition = definition();
         assert!(normal(&definition, "twin{}(z{}(), s{}(Y:SortNat{}))"));
         assert!(!normal(&definition, "twin{}(Y:SortNat{}, z{}())"));
@@ -806,6 +819,7 @@ mod tests {
     /// map stays instance-normal, and a function element in the map does not.
     #[test]
     fn collections_are_instance_normal_when_their_elements_are() {
+        let _run = run();
         let syntax = parse_definition(
             r#"[]
             module MAIN
@@ -850,6 +864,7 @@ mod tests {
     /// denote an injection from `SortA`.
     #[test]
     fn domain_values_conjunctions_and_injection_sources_decide_unifiability() {
+        let _run = run();
         let definition = |overlap: bool| {
             let below_both = if overlap {
                 [("SortC", "SortA"), ("SortC", "SortB"), ("SortC", "SortTop")]
@@ -982,6 +997,7 @@ mod tests {
     /// where the pair `wrap(z) = m1`, `wrap(X) = m2` withdraws `wrap`.
     #[test]
     fn the_classifier_arms_separate_the_roots_the_rigidity_predicate_did() {
+        let _run = run();
         fn rigid(definition: &BackendDefinition, (side, term): Sided<'_>) -> bool {
             match term.kind() {
                 TermKind::DomainValue { .. } => true,

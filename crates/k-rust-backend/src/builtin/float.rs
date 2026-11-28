@@ -715,12 +715,7 @@ pub(super) fn evaluate(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResu
                 }
             },
         ),
-        "FLOAT.isNaN" => from_token(
-            hook,
-            arguments,
-            |value| bool_term(value.is_nan()),
-            |body, _| bool_term(body == "NaN"),
-        ),
+        "FLOAT.isNaN" => is_nan(hook, arguments),
         "FLOAT.neg" | "FLOAT.abs" => negation_or_absolute_value(hook, arguments),
         // IEEE 754's roundToIntegral in the three directions (`docs/amendments.md`, AM-6): a NaN
         // to a NaN, an infinity to itself, a zero result with the argument's sign.
@@ -1171,7 +1166,17 @@ fn binary(hook: &str, arguments: &[Term], operation: BinaryOperation) -> HookRes
 
 /// A comparison has a value over any two formats, so an operand of a format the backend does not
 /// compute is the unsupported-hook outcome naming it.
+///
+/// An infinite operand is written as the token `Infinity` or `-Infinity`, whether a literal or a
+/// hook wrote it, and no sentence states which value the token names (kk:t144-float-comparisons
+/// (6)): a comparison at it ([`at_an_infinity_token`]) is the open point
+/// float-infinity-token-order, read as `super::at_open_point` says. The reading `ends` names the
+/// values above and below every other value, of every format, so the comparison is that of the
+/// extended order, IEEE 754's (5.11), which [`KFloat::compare`] computes; `rest` names no value,
+/// and the application is left unevaluated. `isInfinite`'s equation reaches the point through
+/// these comparisons alone.
 fn compare(hook: &str, arguments: &[Term], comparison: Comparison) -> HookResult<BuiltinResult> {
+    use crate::open_point::{ENDS, OpenPoint};
     let Some((left, right)) = read_operands(hook, arguments)? else {
         return Ok(BuiltinResult::NotApplicable);
     };
@@ -1182,9 +1187,69 @@ fn compare(hook: &str, arguments: &[Term], comparison: Comparison) -> HookResult
             &right.format(),
         ));
     };
-    Ok(BuiltinResult::Value(bool_term(
-        left.compare(*right, comparison),
-    )))
+    let (left, right) = (*left, *right);
+    let holds = left.compare(right, comparison);
+    if !at_an_infinity_token(left, right, comparison) {
+        return Ok(BuiltinResult::Value(bool_term(holds)));
+    }
+    let at = if left.as_f64().is_infinite() {
+        &arguments[0]
+    } else {
+        &arguments[1]
+    };
+    let point = OpenPoint::FLOAT_INFINITY_TOKEN_ORDER;
+    let reading = crate::open_point::chosen_reading(point, false);
+    super::at_open_point(point, &[reading], at, || match reading? {
+        ENDS => Some(super::Stated::Answer(BuiltinResult::Value(bool_term(holds)))),
+        _ => None,
+    })
+}
+
+/// `isNaN(F)`, read from the token. At the token `Infinity` or `-Infinity` (of any format whose
+/// fields are at least 2) it is the value the token names that is or is not a NaN, which
+/// kk:t144-float-comparisons leaves open ("nor are isInfinite and isNaN at the tokens", its
+/// reading `rest`): the open point float-infinity-token-order, whose `ends` names an infinite
+/// value, no NaN, and `rest` none.
+fn is_nan(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
+    use crate::open_point::{ENDS, OpenPoint};
+    expect_arity(hook, arguments, 1)?;
+    let infinite = match read_float(hook, &arguments[0])? {
+        Some(Operand::Computed(value)) => value.as_f64().is_infinite(),
+        Some(Operand::Uncomputed { body, format }) => {
+            !format.has_a_field_of_one()
+                && body.strip_prefix(['+', '-']).unwrap_or(body) == "Infinity"
+        }
+        None => false,
+    };
+    if !infinite {
+        return from_token(
+            hook,
+            arguments,
+            |value| bool_term(value.is_nan()),
+            |body, _| bool_term(body == "NaN"),
+        );
+    }
+    let point = OpenPoint::FLOAT_INFINITY_TOKEN_ORDER;
+    let reading = crate::open_point::chosen_reading(point, false);
+    super::at_open_point(point, &[reading], &arguments[0], || match reading? {
+        ENDS => Some(super::Stated::Answer(BuiltinResult::Value(bool_term(false)))),
+        _ => None,
+    })
+}
+
+/// Whether a comparison of `left` and `right` is at a point of kk:t144-float-comparisons where
+/// its readings part: an operand is infinite and neither is a NaN, but `<Float` and `>Float` of
+/// one token with itself (the same infinity of one format), false whatever value the token names
+/// ((4)). A comparison with a NaN is false, or `=/=Float`'s true, under every reading ((2), (3)).
+fn at_an_infinity_token(left: KFloat, right: KFloat, comparison: Comparison) -> bool {
+    if left.is_nan() || right.is_nan() {
+        return false;
+    }
+    if !left.as_f64().is_infinite() && !right.as_f64().is_infinite() {
+        return false;
+    }
+    let one_token = left.format() == right.format() && left.as_f64() == right.as_f64();
+    !(one_token && matches!(comparison, Comparison::Less | Comparison::Greater))
 }
 
 fn inspect(
@@ -1470,6 +1535,102 @@ mod tests {
                 uncomputed.contains(&format!("p{precision}x{exponent_bits}"))
                     && uncomputed.contains("does not evaluate FLOAT.minValue"),
                 "{precision}x{exponent_bits}: {uncomputed}"
+            );
+        }
+    }
+
+    /// A comparison with an infinity token and no NaN operand is the open point
+    /// float-infinity-token-order (kk:t144-float-comparisons): a strict run stops, a default-mode
+    /// run takes `ends`, records it and gives the extended order's truth value, and work in no
+    /// scope leaves it unevaluated, its definedness unknown. `<Float` and `>Float` of one token
+    /// with itself, a comparison with a NaN and one of finite values are stated under every
+    /// reading: computed in every mode, recording nothing.
+    #[test]
+    fn a_comparison_at_an_infinity_token_reads_float_infinity_token_order() {
+        use crate::builtin::open_point_scopes::{assert_reads, in_mode};
+        use crate::open_point::{ENDS, OpenPoint, ReadingMode};
+        let compare = |hook: &'static str, left: &'static str, right: &'static str| {
+            move || evaluate(hook, &[float(left), float(right)])
+        };
+        for (hook, left, right, holds) in [
+            ("FLOAT.gt", "Infinity", "1.0", true),
+            ("FLOAT.lt", "-Infinity", "1.0", true),
+            ("FLOAT.lt", "-Infinity", "Infinity", true),
+            ("FLOAT.eq", "Infinity", "Infinity", true),
+            ("FLOAT.le", "Infinity", "Infinity", true),
+            ("FLOAT.eq", "Infinity", "1.0", false),
+            ("FLOAT.lt", "Infinityf", "Infinity", false),
+            ("FLOAT.eq", "Infinityf", "Infinity", true),
+            ("FLOAT.ge", "1.0f", "-Infinity", true),
+            // isInfinite's equation: F >Float maxValueFloat(..) at the token.
+            ("FLOAT.gt", "Infinity", "1.7976931348623157e308", true),
+        ] {
+            let evaluation = compare(hook, left, right);
+            assert_reads(
+                OpenPoint::FLOAT_INFINITY_TOKEN_ORDER,
+                ENDS,
+                &BuiltinResult::Value(bool_term(holds)),
+                &evaluation,
+            );
+            assert!(
+                matches!(
+                    evaluation(),
+                    Ok(BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                        defined: false,
+                        point: Some(OpenPoint::FLOAT_INFINITY_TOKEN_ORDER),
+                        ..
+                    }))
+                ),
+                "{hook}({left}, {right}) in no scope: {:?}",
+                evaluation()
+            );
+        }
+        for (hook, left, right, holds) in [
+            ("FLOAT.lt", "Infinity", "Infinity", false),
+            ("FLOAT.gt", "-Infinity", "-Infinity", false),
+            ("FLOAT.gt", "Infinityf", "Infinityf", false),
+            ("FLOAT.lt", "NaN", "Infinity", false),
+            ("FLOAT.eq", "Infinity", "NaN", false),
+            ("FLOAT.lt", "1.0", "2.0", true),
+        ] {
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                assert_eq!(
+                    in_mode(mode, compare(hook, left, right)),
+                    Ok((BuiltinResult::Value(bool_term(holds)), Vec::new())),
+                    "{hook}({left}, {right}) {mode:?}"
+                );
+            }
+            assert_eq!(
+                compare(hook, left, right)(),
+                Ok(BuiltinResult::Value(bool_term(holds))),
+                "{hook}({left}, {right}) in no scope"
+            );
+        }
+        // isNaN at the token, of a format the backend computes or not, is the same point.
+        for token in ["Infinity", "-Infinityf", "Infinityp113x15"] {
+            let evaluation = || evaluate("FLOAT.isNaN", &[float(token)]);
+            assert_reads(
+                OpenPoint::FLOAT_INFINITY_TOKEN_ORDER,
+                ENDS,
+                &BuiltinResult::Value(bool_term(false)),
+                &evaluation,
+            );
+            assert!(
+                matches!(
+                    evaluation(),
+                    Ok(BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                        point: Some(OpenPoint::FLOAT_INFINITY_TOKEN_ORDER),
+                        ..
+                    }))
+                ),
+                "isNaN({token}) in no scope"
+            );
+        }
+        for (token, holds) in [("NaN", true), ("1.0", false), ("1e0p113x15", false)] {
+            assert_eq!(
+                in_mode(ReadingMode::Strict, || evaluate("FLOAT.isNaN", &[float(token)])),
+                Ok((BuiltinResult::Value(bool_term(holds)), Vec::new())),
+                "isNaN({token})"
             );
         }
     }

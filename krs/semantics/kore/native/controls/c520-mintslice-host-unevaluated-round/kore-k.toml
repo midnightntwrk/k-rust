@@ -1,0 +1,30 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c520-mintslice-host-unevaluated-round.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort M{W} declared with hook{}("MINT.MInt"), sorts Eight and Sixteen with no attribute;
+#   round (MINT.round) at (M{Eight}) : M{Sixteen}; constants go and c of one argument at M{Sixteen}; the
+#   one-value axioms of go and of every c-term; the apart axiom \not(\and(go, c(X1))); and the one
+#   rewrite axiom go => c(round(\dv{M{Eight}}("5p8"))). No name is read (kk:t405-hook-attribute
+#   [ruling.kore] (1)).
+#   What K's text states. round's declaration is an instance of roundMInt's, {Width1, Width2}
+#   MInt{Width1} ::= roundMInt(MInt{Width2}) (domains.md:3066): two width parameters, so its argument
+#   and its result are MInt at two instances (kk:t454-sort-parametric-hook-signature, settled). 5p8 is
+#   the machine integer of width 8 and value 5 under both readings (kk:t427-mint-literal-width (2), (3)).
+#   roundMInt gives the argument's low-order bits truncated or zero-extended to the result's width
+#   (3059-3063); which width the sort M{Sixteen} writes no sentence says (t454 (6), t427 (4)).
+#   What kore.k answers. krust's backend, kore.k's host, does not evaluate MINT.round (e1's E4
+#   inventory), and such a gap is a kore.k ticket at that hook, never a reason to compute the hook in K
+#   (a8, 2026-11-28). round's signature passes, so its application answers its own ticket,
+#   KK-WAVE0-S2-MINT-HOST-UNEVALUATED-ROUND (native/TICKETS.toml). This end is open work, never coverage:
+#   it moves when krust evaluates MINT.round and kore.k reads the result's width.
+
+[inputs]
+DEF = { "$file" = "c520-mintslice-host-unevaluated-round.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C520-MINTSLICE-HOST-UNEVALUATED-ROUND"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-MINT-HOST-UNEVALUATED-ROUND\\\"\",\"String\"))" } }]

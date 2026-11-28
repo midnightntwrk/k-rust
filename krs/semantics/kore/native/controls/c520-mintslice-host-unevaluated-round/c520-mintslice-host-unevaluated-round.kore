@@ -1,0 +1,18 @@
+[]
+module C520-MINTSLICE-HOST-UNEVALUATED-ROUND
+  sort SortS{} []
+  // M is MInt by its sort hook, at one parameter; its name says nothing
+  hooked-sort SortM{W} [hook{}("MINT.MInt")]
+  sort SortEight{} []
+  sort SortSixteen{} []
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortM{SortSixteen{}}) : SortS{} []
+  hooked-symbol Lblround{}(SortM{SortEight{}}) : SortM{SortSixteen{}} [function{}(), total{}(), hook{}("MINT.round")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K1:SortM{SortSixteen{}}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X1:SortM{SortSixteen{}}))) []
+  // go steps to c(round(5p8))
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblround{}(\dv{SortM{SortEight{}}}("5p8")))) []
+endmodule []

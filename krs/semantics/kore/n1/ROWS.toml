@@ -908,6 +908,26 @@ entry = "t526-int-to-mint"
 hooks = ["MINT.integer"]
 
 [[hookValue]]
+entry = "t539-bytes-encode-decode-wellformed"
+hooks = ["BYTES.encodeBytes", "BYTES.decodeBytes"]
+
+[[hookValue]]
+entry = "t540-bytes-encoding-unlisted-name"
+hooks = ["BYTES.encodeBytes", "BYTES.decodeBytes"]
+
+[[hookValue]]
+entry = "t541-decodebytes-ill-formed"
+hooks = ["BYTES.decodeBytes"]
+
+[[hookValue]]
+entry = "t542-decodebytes-partial-code-unit"
+hooks = ["BYTES.decodeBytes"]
+
+[[hookValue]]
+entry = "t543-encodebytes-surrogate"
+hooks = ["BYTES.encodeBytes"]
+
+[[hookValue]]
 entry = "t533-findchar-ordinary"
 hooks = ["STRING.findChar"]
 
@@ -998,3 +1018,7 @@ hooks = ["LIST.getMInt", "LIST.updateMInt", "LIST.sizeMInt"]
 [[hookValue]]
 entry = "t469-rangemap-element-choice-writings"
 hooks = ["RANGEMAP.choice"]
+
+[[hookValue]]
+entry = "t712-chrchar-surrogate"
+hooks = ["STRING.chr"]

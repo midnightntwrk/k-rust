@@ -48,7 +48,7 @@
 //! The decisive outcomes carry witnesses built here: [`HeadClash`] (two terms whose roots
 //! differ), `Apart` (two terms with disjoint denotations), `Distinct` (two ground terms that
 //! denote distinct values) and [`RigidCycle`] (a
-//! variable occurring in a term through free constructors and injections only).
+//! variable occurring in a term through free constructors only).
 
 #[cfg(feature = "check-normal-forms")]
 pub(crate) mod check;
@@ -272,20 +272,22 @@ impl NormalEvidence {
     /// application an equation is tried on (`Given`), the instance-normal scan's subject
     /// (`ScannedSubject`), and the critical-pair join's settled root (`Settled`). Every source
     /// read as a value or as a pattern's root against values (`Certified`, `InstanceNormal`,
-    /// `AsWritten`, `ScannedPattern`) leaves it open, as a plain application is.
+    /// `AsWritten`, `ScannedPattern`) leaves it open, as a plain application is. Rigidity is
+    /// asked last, in the reader's scope, and only for those sources: at a head whose rigidity
+    /// rests on kk:t397's reading `functional-axiom`, an answer that holds without it rests on no
+    /// reading.
     #[must_use]
     fn fixes(self, application: &Term) -> bool {
         let TermKind::Application { symbol, .. } = application.kind() else {
             unreachable!("an equation-head root is an application");
         };
-        symbol.attributes.has_rigid_normal_forms()
-            || match self.0 {
-                Source::Given | Source::ScannedSubject | Source::Settled => true,
-                Source::AsWritten
-                | Source::Certified
-                | Source::InstanceNormal
-                | Source::ScannedPattern => false,
-            }
+        match self.0 {
+            Source::Given | Source::ScannedSubject | Source::Settled => true,
+            Source::AsWritten
+            | Source::Certified
+            | Source::InstanceNormal
+            | Source::ScannedPattern => symbol.attributes.has_rigid_normal_forms(),
+        }
     }
 
     /// Whether this is evidence about the value the application denotes: every source but a
@@ -1008,8 +1010,9 @@ impl Apart {
 
 /// Witness that two concrete terms are not `\equals`, the answer of `Term::structurally_distinct_with`.
 /// Zero-sized; minted only from an [`Apart`] after the caller's gates: both terms concrete, and
-/// one of them defined by construction (`ceil_free`), without which two apart terms are equal
-/// where both are `\bottom` ([`Apart::equality`]).
+/// one of them defined (`ceil_free`, or under kk:t397's reading `functional-axiom` where the
+/// reader's scope takes it), without which two apart terms are equal where both are `\bottom`
+/// ([`Apart::equality`]).
 #[derive(Debug)]
 pub(crate) struct Distinct(());
 
@@ -1023,9 +1026,11 @@ impl Distinct {
     }
 }
 
-/// `variable` occurs in `term` below at least one free-constructor application or injection,
-/// and through such roots only, so `variable = term` has no finite solution. Built only by
-/// `rigid_occurrence`; a caller outside the crate can read a cycle but not build one.
+/// `variable` occurs in `term` below at least one free-constructor application, and through
+/// such applications only, so `variable = term` has no finite solution. A path through an
+/// injection makes no cycle: that shape is withheld pending KRS's catalogue entry on it
+/// (`rigid_occurrence`). Built only by `rigid_occurrence`; a caller outside the crate can read
+/// a cycle but not build one.
 ///
 /// ```compile_fail
 /// use k_rust_backend::term::{Term, Variable, head::RigidCycle};
@@ -1059,22 +1064,87 @@ impl RigidCycle {
     pub fn term(&self) -> &Term {
         &self.term
     }
+
+    /// Whether an occurrence of the variable that makes the cycle lies below a `kseq`
+    /// application. That `X = kseq(I, X)`, or a cycle through `kseq` beside other roots, has no
+    /// solution rests on sentence (c) of kk:t104-kseq-attributes, every element of `SortK{}` a
+    /// finite sequence, which no attribute of the written KORE carries: injectivity and
+    /// distinctness from `dotk` hold of infinite sequences too.
+    #[must_use]
+    pub(crate) fn through_k_sequence(&self) -> bool {
+        occurs_rigidly_below_k_sequence(&self.variable, &self.term, false)
+    }
+
+    /// Whether a step may refute `variable = term` by this cycle. A cycle through `kseq` reads
+    /// `k-sequence-freeness` (`open_point::OpenPoint::K_SEQUENCE_FREENESS`): a default-mode run
+    /// takes `free-sequences` and records it, a strict run stops there, and work no run answers
+    /// with withholds, leaving the pair to its caller.
+    #[must_use]
+    pub(crate) fn refutes(&self) -> bool {
+        !self.through_k_sequence()
+            || crate::open_point::answer(
+                crate::open_point::OpenPoint::K_SEQUENCE_FREENESS,
+                &[crate::open_point::K_SEQUENCE_FREE_SEQUENCES],
+            ) == crate::open_point::Answer::Read
+    }
 }
 
-/// A [`RigidCycle`] when `variable` occurs in `term` below a free-constructor application or an
-/// injection, through such roots only. A free constructor and an injection build a value from
-/// the values of their arguments, strictly larger than each of them, so no finite value equals
-/// a value built around itself. An occurrence under any other root (a function, an equation
-/// head, a collection, a conjunction) may disappear when that root is evaluated, and `term`
-/// being `variable` itself is no cycle.
+/// Whether `variable` occurs in `term` through free-constructor applications only, below at
+/// least one `kseq` application (`below` if one is above `term` already). A path through an
+/// injection is no path of a cycle (`rigid_occurrence`).
+#[deny(clippy::wildcard_enum_match_arm)]
+fn occurs_rigidly_below_k_sequence(variable: &Variable, term: &Term, below: bool) -> bool {
+    if !term.attributes().variables.contains(variable) {
+        return false;
+    }
+    match term.kind() {
+        TermKind::Variable(found) => below && found == variable,
+        TermKind::Application {
+            symbol, arguments, ..
+        } => match symbol.attributes.head_role() {
+            HeadRole::FreeConstructor => {
+                let below = below || symbol.is(k_rust_kore::names::WellKnownSymbol::KSeq);
+                arguments
+                    .iter()
+                    .any(|argument| occurs_rigidly_below_k_sequence(variable, argument, below))
+            }
+            HeadRole::EquationHead
+            | HeadRole::Function { .. }
+            | HeadRole::Uninterpreted
+            | HeadRole::Plain
+            | HeadRole::Residual => false,
+        },
+        TermKind::Injection { .. }
+        | TermKind::And(..)
+        | TermKind::DomainValue { .. }
+        | TermKind::Map { .. }
+        | TermKind::List { .. }
+        | TermKind::Set { .. } => false,
+    }
+}
+
+/// A [`RigidCycle`] when `variable` occurs in `term` below a free-constructor application,
+/// through such applications only. A free constructor builds a value from the values of its
+/// arguments, strictly larger than each of them, so no finite value equals a value built around
+/// itself. An occurrence under any other root (a function, an equation head, a collection, a
+/// conjunction) may disappear when that root is evaluated, and `term` being `variable` itself is
+/// no cycle.
+///
+/// An occurrence under an injection, such as `X = c(inj(X))` or `X = inj(c(X))`, is no cycle
+/// either. An injection is no `constructor{}()` symbol, and no sentence of the catalogue says
+/// that a value built through one is never one of its own parts:
+/// `kk:t401-inj-ctor-distinct` separates an injection's root from a constructor's, which says
+/// nothing of acyclicity, and `kk:t396-ctor-attribute-alone` speaks of constructors only. The
+/// shape is withheld pending KRS's entry on it, in every reading mode alike, since no registry
+/// parameter covers it to read: the caller keeps the pair, as it keeps a cycle through a
+/// function, and never binds `variable` to a term containing it.
 #[must_use]
 #[deny(clippy::wildcard_enum_match_arm)]
 pub(crate) fn rigid_occurrence(variable: &Variable, term: &Term) -> Option<RigidCycle> {
     let below = match term.shape() {
-        Shape::Injection | Shape::Application(HeadRole::FreeConstructor) => {
-            occurs_rigidly(variable, term)
-        }
-        Shape::Application(
+        Shape::Application(HeadRole::FreeConstructor) => occurs_rigidly(variable, term),
+        Shape::Injection
+        | Shape::Application(
             HeadRole::EquationHead
             | HeadRole::Function { .. }
             | HeadRole::Uninterpreted
@@ -1092,8 +1162,8 @@ pub(crate) fn rigid_occurrence(variable: &Variable, term: &Term) -> Option<Rigid
     })
 }
 
-/// Whether `variable` is `term` or occurs in it through free-constructor applications and
-/// injections only.
+/// Whether `variable` is `term` or occurs in it through free-constructor applications only; a
+/// path through an injection is withheld (`rigid_occurrence`).
 #[deny(clippy::wildcard_enum_match_arm)]
 fn occurs_rigidly(variable: &Variable, term: &Term) -> bool {
     if !term.attributes().variables.contains(variable) {
@@ -1101,7 +1171,6 @@ fn occurs_rigidly(variable: &Variable, term: &Term) -> bool {
     }
     match term.kind() {
         TermKind::Variable(found) => found == variable,
-        TermKind::Injection { term, .. } => occurs_rigidly(variable, term),
         TermKind::Application {
             symbol, arguments, ..
         } => match symbol.attributes.head_role() {
@@ -1114,7 +1183,8 @@ fn occurs_rigidly(variable: &Variable, term: &Term) -> bool {
             | HeadRole::Plain
             | HeadRole::Residual => false,
         },
-        TermKind::And(..)
+        TermKind::Injection { .. }
+        | TermKind::And(..)
         | TermKind::DomainValue { .. }
         | TermKind::Map { .. }
         | TermKind::List { .. }
@@ -1142,7 +1212,10 @@ mod tests {
 
     /// The 18415fba definition: `wrap` is an equation head with the equation `wrap(s(z)) =
     /// wrap(z)` (emitted with an `\in` binder, as kompile emits anywhere rules); it also carries
-    /// `injective`, which no reading of it may rely on.
+    /// `injective`, which no reading of it may rely on. `wrap` states its one value by the
+    /// sentence kompile writes for a `functional` production, so its rigid normal forms, which
+    /// these classifier tests read outside every run, rest on no reading (with `functional{}()`
+    /// alone they would rest on kk:t397's `functional-axiom`, which no run here takes).
     fn definition() -> BackendDefinition {
         let syntax = parse_definition(
             r#"[]
@@ -1152,6 +1225,7 @@ mod tests {
                 symbol z{}() : SortNat{} [constructor{}(), functional{}(), injective{}()]
                 symbol s{}(SortNat{}) : SortNat{} [constructor{}(), functional{}(), injective{}()]
                 symbol wrap{}(SortNat{}) : SortW{} [anywhere{}(), functional{}(), injective{}()]
+                axiom{R} \exists{R}(V:SortW{}, \equals{SortW{}, R}(V:SortW{}, wrap{}(X:SortNat{}))) []
                 axiom{R} \implies{R}(
                     \and{R}(
                         \top{R}(),
@@ -1382,10 +1456,10 @@ mod tests {
         );
     }
 
-    /// Acceptance (f25d900c): a cycle through a function is no rigid cycle; one through a free
-    /// constructor or an injection is.
+    /// Acceptance (f25d900c): a cycle through a function is no rigid cycle; one through free
+    /// constructors only is. A path through an injection is withheld pending KRS's entry on it.
     #[test]
-    fn a_rigid_cycle_runs_through_free_constructors_and_injections_only() {
+    fn a_rigid_cycle_runs_through_free_constructors_only() {
         let int = Sort::simple("SortInt");
         let x = Variable::new("X", int);
         let minus = Arc::new(Symbol {
@@ -1422,8 +1496,25 @@ mod tests {
         assert_eq!(cycle.variable(), &x);
         assert_eq!(cycle.term(), &through_constructor);
 
+        // `X = inj(s(X))` and `X = s'(inj(X))`: no cycle through an injection.
         let injected = Term::injection(int, sort(), through_constructor.clone());
-        assert!(rigid_occurrence(&x, &injected).is_some());
+        assert_eq!(rigid_occurrence(&x, &injected), None);
+        let wrapper = Arc::new(Symbol::constructor("Lblwrapper", vec![sort()], int));
+        let through_injection = apply(
+            &wrapper,
+            vec![Term::injection(int, sort(), Term::variable(x.clone()))],
+        );
+        assert_eq!(rigid_occurrence(&x, &through_injection), None);
+        // A free-constructor-only path beside one through an injection still makes the cycle.
+        let pair = Arc::new(Symbol::constructor("Lblpair", vec![int, sort()], int));
+        let beside = apply(
+            &pair,
+            vec![
+                Term::variable(x.clone()),
+                Term::injection(int, sort(), Term::variable(x.clone())),
+            ],
+        );
+        assert!(rigid_occurrence(&x, &beside).is_some());
         assert_eq!(rigid_occurrence(&x, &Term::variable(x.clone())), None);
         assert_eq!(
             rigid_occurrence(&x, &apply(&wrap, vec![Term::variable(x.clone())])),

@@ -130,6 +130,8 @@ fn search_mode(manifest: &Path, mutations: &Path, only: &[&str], mode: RunMode) 
         &manifest,
         &list,
         &RunOptions {
+            jobs: None,
+            memory_reserve_kib: None,
             only: only.iter().map(|id| (*id).to_owned()).collect(),
             cache: None,
             compile_workers: None,

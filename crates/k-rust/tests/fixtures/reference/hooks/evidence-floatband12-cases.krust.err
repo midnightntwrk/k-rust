@@ -1,0 +1,342 @@
+=== 003 spell(literal(3.4028235e38f)) (exit 1) ===
+error: in-process backend halted at depth 1: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("3.40282347e+38p24x8")
+)
+=== 004 compare(parsed("3.4028235e38f"),24,8,Infinityf) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("3.4028235e38f")
+)
+=== 005 integer(parsed("3.4028235e38f")) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("3.4028235e38f")
+)
+=== 006 spell(parsed("3.4028235e38f")) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("3.4028235e38f")
+)
+=== 009 spell(literal(3.40282347e38f)) (exit 1) ===
+error: in-process backend halted at depth 1: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("3.40282347e+38p24x8")
+)
+=== 010 compare(parsed("3.40282347e38f"),24,8,Infinityf) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("3.40282347e38f")
+)
+=== 011 integer(parsed("3.40282347e38f")) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("3.40282347e38f")
+)
+=== 012 spell(parsed("3.40282347e38f")) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("3.40282347e38f")
+)
+=== 015 spell(literal(3.4028235677973366e38f)) (exit 1) ===
+error: in-process backend halted at depth 1: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("3.40282347e+38p24x8")
+)
+=== 016 compare(parsed("3.4028235677973366e38f"),24,8,Infinityf) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("3.4028235677973366e38f")
+)
+=== 017 integer(parsed("3.4028235677973366e38f")) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("3.4028235677973366e38f")
+)
+=== 018 spell(parsed("3.4028235677973366e38f")) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("3.4028235677973366e38f")
+)
+=== 021 spell(literal(340282356779733661637539395458142568448.0f)) (exit 1) ===
+error: in-process backend halted at depth 1: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("Infinityp24x8")
+)
+=== 022 compare(parsed("340282356779733661637539395458142568448.0f"),24,8,Infinityf) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("340282356779733661637539395458142568448.0f")
+)
+=== 023 integer(parsed("340282356779733661637539395458142568448.0f")) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("340282356779733661637539395458142568448.0f")
+)
+=== 024 spell(parsed("340282356779733661637539395458142568448.0f")) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("340282356779733661637539395458142568448.0f")
+)
+=== 027 spell(literal(3.40282357e38f)) (exit 1) ===
+error: in-process backend halted at depth 1: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("Infinityp24x8")
+)
+=== 028 compare(parsed("3.40282357e38f"),24,8,Infinityf) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("3.40282357e38f")
+)
+=== 029 integer(parsed("3.40282357e38f")) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("3.40282357e38f")
+)
+=== 030 spell(parsed("3.40282357e38f")) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("3.40282357e38f")
+)
+=== 033 spell(literal(340282346638528859811704183484516925440.0f)) (exit 1) ===
+error: in-process backend halted at depth 1: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("3.40282347e+38p24x8")
+)
+=== 034 compare(parsed("340282346638528859811704183484516925440.0f"),24,8,Infinityf) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("340282346638528859811704183484516925440.0f")
+)
+=== 035 integer(parsed("340282346638528859811704183484516925440.0f")) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("340282346638528859811704183484516925440.0f")
+)
+=== 036 spell(parsed("340282346638528859811704183484516925440.0f")) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("340282346638528859811704183484516925440.0f")
+)
+=== 039 spell(literal(1.7976931348623157e308)) (exit 1) ===
+error: in-process backend halted at depth 1: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("1.7976931348623157e+308p53x11")
+)
+=== 040 compare(parsed("1.7976931348623157e308"),53,11,Infinity) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("1.7976931348623157e308")
+)
+=== 041 integer(parsed("1.7976931348623157e308")) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("1.7976931348623157e308")
+)
+=== 042 spell(parsed("1.7976931348623157e308")) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("1.7976931348623157e308")
+)
+=== 045 spell(literal(1.7976931348623158e308)) (exit 1) ===
+error: in-process backend halted at depth 1: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("1.7976931348623157e+308p53x11")
+)
+=== 046 compare(parsed("1.7976931348623158e308"),53,11,Infinity) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("1.7976931348623158e308")
+)
+=== 047 integer(parsed("1.7976931348623158e308")) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("1.7976931348623158e308")
+)
+=== 048 spell(parsed("1.7976931348623158e308")) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("1.7976931348623158e308")
+)
+=== 051 spell(literal(179769313486231580793728971405303415079934132710037826936173778980444968292764750946649017977587207096330286416692887910946555547851940402630657488671505820681908902000708383676273854845817711531764475730270069855571366959622842914819860834936475292719074168444365510704342711559699508093042880177904174497792.0)) (exit 1) ===
+error: in-process backend halted at depth 1: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("Infinityp53x11")
+)
+=== 052 compare(parsed("179769313486231580793728971405303415079934132710037826936173778980444968292764750946649017977587207096330286416692887910946555547851940402630657488671505820681908902000708383676273854845817711531764475730270069855571366959622842914819860834936475292719074168444365510704342711559699508093042880177904174497792.0"),53,11,Infinity) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("179769313486231580793728971405303415079934132710037826936173778980444968292764750946649017977587207096330286416692887910946555547851940402630657488671505820681908902000708383676273854845817711531764475730270069855571366959622842914819860834936475292719074168444365510704342711559699508093042880177904174497792.0")
+)
+=== 053 integer(parsed("179769313486231580793728971405303415079934132710037826936173778980444968292764750946649017977587207096330286416692887910946555547851940402630657488671505820681908902000708383676273854845817711531764475730270069855571366959622842914819860834936475292719074168444365510704342711559699508093042880177904174497792.0")) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("179769313486231580793728971405303415079934132710037826936173778980444968292764750946649017977587207096330286416692887910946555547851940402630657488671505820681908902000708383676273854845817711531764475730270069855571366959622842914819860834936475292719074168444365510704342711559699508093042880177904174497792.0")
+)
+=== 054 spell(parsed("179769313486231580793728971405303415079934132710037826936173778980444968292764750946649017977587207096330286416692887910946555547851940402630657488671505820681908902000708383676273854845817711531764475730270069855571366959622842914819860834936475292719074168444365510704342711559699508093042880177904174497792.0")) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("179769313486231580793728971405303415079934132710037826936173778980444968292764750946649017977587207096330286416692887910946555547851940402630657488671505820681908902000708383676273854845817711531764475730270069855571366959622842914819860834936475292719074168444365510704342711559699508093042880177904174497792.0")
+)
+=== 057 spell(literal(1.797693134862315808e308)) (exit 1) ===
+error: in-process backend halted at depth 1: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("Infinityp53x11")
+)
+=== 058 compare(parsed("1.797693134862315808e308"),53,11,Infinity) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("1.797693134862315808e308")
+)
+=== 059 integer(parsed("1.797693134862315808e308")) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("1.797693134862315808e308")
+)
+=== 060 spell(parsed("1.797693134862315808e308")) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("1.797693134862315808e308")
+)
+=== 063 spell(literal(179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368.0)) (exit 1) ===
+error: in-process backend halted at depth 1: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("1.7976931348623157e+308p53x11")
+)
+=== 064 compare(parsed("179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368.0"),53,11,Infinity) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368.0")
+)
+=== 065 integer(parsed("179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368.0")) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368.0")
+)
+=== 066 spell(parsed("179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368.0")) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368.0")
+)
+=== 067 compare(literal(1.2p2x1),2,1,Infinityp2x1) (exit 1) ===
+error: Domain value "1.2p2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 068 integer(literal(1.2p2x1)) (exit 1) ===
+error: Domain value "1.2p2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 069 spell(literal(1.2p2x1)) (exit 1) ===
+error: Domain value "1.2p2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 070 compare(parsed("1.2p2x1"),2,1,Infinityp2x1) (exit 1) ===
+error: Domain value "Infinityp2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 071 integer(parsed("1.2p2x1")) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("1.2p2x1")
+)
+=== 072 spell(parsed("1.2p2x1")) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("1.2p2x1")
+)
+=== 073 compare(literal(1.24p2x1),2,1,Infinityp2x1) (exit 1) ===
+error: Domain value "1.24p2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 074 integer(literal(1.24p2x1)) (exit 1) ===
+error: Domain value "1.24p2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 075 spell(literal(1.24p2x1)) (exit 1) ===
+error: Domain value "1.24p2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 076 compare(parsed("1.24p2x1"),2,1,Infinityp2x1) (exit 1) ===
+error: Domain value "Infinityp2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 077 integer(parsed("1.24p2x1")) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("1.24p2x1")
+)
+=== 078 spell(parsed("1.24p2x1")) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("1.24p2x1")
+)
+=== 079 compare(literal(1.25p2x1),2,1,Infinityp2x1) (exit 1) ===
+error: Domain value "1.25p2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 080 integer(literal(1.25p2x1)) (exit 1) ===
+error: Domain value "1.25p2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 081 spell(literal(1.25p2x1)) (exit 1) ===
+error: Domain value "1.25p2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 082 compare(parsed("1.25p2x1"),2,1,Infinityp2x1) (exit 1) ===
+error: Domain value "Infinityp2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 083 integer(parsed("1.25p2x1")) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("1.25p2x1")
+)
+=== 084 spell(parsed("1.25p2x1")) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("1.25p2x1")
+)
+=== 085 compare(literal(1.3p2x1),2,1,Infinityp2x1) (exit 1) ===
+error: Domain value "1.3p2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 086 integer(literal(1.3p2x1)) (exit 1) ===
+error: Domain value "1.3p2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 087 spell(literal(1.3p2x1)) (exit 1) ===
+error: Domain value "1.3p2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 088 compare(parsed("1.3p2x1"),2,1,Infinityp2x1) (exit 1) ===
+error: Domain value "Infinityp2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 089 integer(parsed("1.3p2x1")) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("1.3p2x1")
+)
+=== 090 spell(parsed("1.3p2x1")) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("1.3p2x1")
+)
+=== 091 compare(literal(1.0p2x1),2,1,Infinityp2x1) (exit 1) ===
+error: Domain value "1.0p2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 092 integer(literal(1.0p2x1)) (exit 1) ===
+error: Domain value "1.0p2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 093 spell(literal(1.0p2x1)) (exit 1) ===
+error: Domain value "1.0p2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 094 compare(parsed("1.0p2x1"),2,1,Infinityp2x1) (exit 1) ===
+error: Domain value "Infinityp2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 095 integer(parsed("1.0p2x1")) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("1.0p2x1")
+)
+=== 096 spell(parsed("1.0p2x1")) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'STRING.string2float' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblString2Float'LParUndsRParUnds'STRING-COMMON'Unds'Float'Unds'String{}(
+  \dv{SortString{}}("1.0p2x1")
+)
+=== 097 spell(hi(24,8)) (exit 1) ===
+error: in-process backend halted at depth 1: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("3.40282347e+38p24x8")
+)
+=== 098 readBack(hi(24,8)) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("3.40282347e+38p24x8")
+)
+=== 099 spell(hi(53,11)) (exit 1) ===
+error: in-process backend halted at depth 1: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("1.7976931348623157e+308p53x11")
+)
+=== 100 readBack(hi(53,11)) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("1.7976931348623157e+308p53x11")
+)
+=== 101 spell(hi(2,1)) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'FLOAT.maxValue' on constructor-like arguments: this backend does not evaluate FLOAT.maxValue to the format p2x1 (precision 2, 1 exponent bits); it evaluates FLOAT.maxValue to binary32 (p24x8) and binary64 (p53x11) only
+LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}(
+  \dv{SortInt{}}("2"),
+  \dv{SortInt{}}("1")
+)
+=== 102 readBack(hi(2,1)) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'FLOAT.maxValue' on constructor-like arguments: this backend does not evaluate FLOAT.maxValue to the format p2x1 (precision 2, 1 exponent bits); it evaluates FLOAT.maxValue to binary32 (p24x8) and binary64 (p53x11) only
+LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}(
+  \dv{SortInt{}}("2"),
+  \dv{SortInt{}}("1")
+)
