@@ -781,11 +781,11 @@ hooks = ["STRING.chr", "STRING.ord"]
 
 [[hookValue]]
 entry = "t245-rfind-direction"
-hooks = ["STRING.rfind"]
+hooks = ["STRING.rfind", "STRING.rfindChar"]
 
 [[hookValue]]
 entry = "t494-rfind-out-of-range"
-hooks = ["STRING.rfind"]
+hooks = ["STRING.rfind", "STRING.rfindChar"]
 
 [[hookValue]]
 entry = "t466-string-int-conversions-off-syntax"
@@ -906,3 +906,95 @@ hooks = ["FLOAT.minValue", "FLOAT.maxValue"]
 [[hookValue]]
 entry = "t526-int-to-mint"
 hooks = ["MINT.integer"]
+
+[[hookValue]]
+entry = "t533-findchar-ordinary"
+hooks = ["STRING.findChar"]
+
+[[hookValue]]
+entry = "t534-replace-ordinary"
+hooks = ["STRING.replace"]
+
+[[hookValue]]
+entry = "t175-replace-negative-count"
+hooks = ["STRING.replace"]
+
+[[hookValue]]
+entry = "t186-replace-empty-needle"
+hooks = ["STRING.replace"]
+
+[[hookValue]]
+entry = "t146-float-rem-tie"
+hooks = ["FLOAT.rem"]
+
+[[hookValue]]
+entry = "t535-float-pow-exact"
+hooks = ["FLOAT.pow"]
+
+[[hookValue]]
+entry = "t536-float-rem-non-tie"
+hooks = ["FLOAT.rem"]
+
+[[hookValue]]
+entry = "t537-rat2float-nearest"
+hooks = ["FLOAT.rat2float"]
+
+[[hookValue]]
+entry = "t538-bytes-mint-signedness"
+hooks = ["BYTES.getMInt", "BYTES.updateMInt", "BYTES.substrMInt", "BYTES.replaceAtMInt", "BYTES.padLeftMInt", "BYTES.padRightMInt"]
+
+[[hookValue]]
+entry = "t472-floatformat-mpfr-precision"
+hooks = ["STRING.floatFormat"]
+
+[[hookValue]]
+entry = "t468-rand-uuid-results"
+hooks = ["INT.rand", "INT.srand", "STRING.uuid"]
+
+[[hookValue]]
+entry = "t530-string-category-directionality"
+hooks = ["STRING.category", "STRING.directionality"]
+
+[[hookValue]]
+entry = "t531-float-log-tan-asin-acos"
+hooks = ["FLOAT.log", "FLOAT.tan", "FLOAT.asin", "FLOAT.acos"]
+
+[[hookValue]]
+entry = "t532-float-atan2"
+hooks = ["FLOAT.atan2"]
+
+[[hookValue]]
+entry = "t560-mint-min-max"
+hooks = ["MINT.smax", "MINT.smin", "MINT.umax", "MINT.umin"]
+
+[[hookValue]]
+entry = "t561-mint-pow"
+hooks = ["MINT.pow"]
+
+[[hookValue]]
+entry = "t562-mint-round"
+hooks = ["MINT.round"]
+
+[[hookValue]]
+entry = "t563-mint-sext"
+hooks = ["MINT.sext"]
+
+[[hookValue]]
+entry = "t564-list-push"
+hooks = ["LIST.push"]
+
+[[hookValue]]
+entry = "t565-rangemap-lookup-update"
+hooks = ["RANGEMAP.lookup", "RANGEMAP.find_range", "RANGEMAP.updateRng"]
+
+[[hookValue]]
+entry = "t566-rangemap-keys-list-values"
+hooks = ["RANGEMAP.keys_list", "RANGEMAP.values"]
+
+[[hookValue]]
+entry = "t456-list-mint-variants-off-range"
+hooks = ["LIST.getMInt", "LIST.updateMInt", "LIST.sizeMInt"]
+
+[[hookValue]]
+entry = "t469-rangemap-element-choice-writings"
+hooks = ["RANGEMAP.choice"]

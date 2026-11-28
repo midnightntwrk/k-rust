@@ -1,0 +1,75 @@
+id = "t560-mint-min-max"
+kind = "text"
+family = "integers"
+subject = "sMaxMInt, sMinMInt, uMaxMInt and uMinMInt (MINT.smax, MINT.smin, MINT.umax, MINT.umin, all total, operands and result of one sort MInt{Width}): what K's text states of their values, which reading of the operands each takes, and their value at two operands that are one machine integer. Here at 3p8 and 5p8, at M = ~MInt 0p8 (eight 1 bits: signed -1, unsigned 255) and 0p8, and at 5p8 and 5p8."
+rests_on = ["kk:t497-mint-bitwise", "kk:t296-total-silent-hook", "kk:t454-sort-parametric-hook-signature", "kk:t140-float-ieee-references"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:3051 (K 7.1.337)", quote = "syntax {Width} MInt{Width} ::= sMaxMInt(MInt{Width}, MInt{Width}) [function, total, hook(MINT.smax), smt-hook((ite (bvslt #1 #2) #2 #1))]" }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["MINT.smax", "MINT.smin", "MINT.umax", "MINT.umin"]
+statement = "For m and n of MInt{N}, with s and u the signed (2's complement) and unsigned readings of kk:t497-mint-bitwise: sMaxMInt(m, n) is the one of m and n whose signed value is the greater, and sMinMInt(m, n) the one whose signed value is the lesser; uMaxMInt(m, n) and uMinMInt(m, n) are the same under the unsigned reading. Where s(m) = s(n), or u(m) = u(n), m and n are one machine integer, and each of the four is that machine integer. All four have a value at every argument, at every width: a machine integer of MInt{N}, always one of the two operands."
+points = [
+  { at = "sMaxMInt(3p8, 5p8), sMinMInt(3p8, 5p8), uMaxMInt(3p8, 5p8), uMinMInt(3p8, 5p8)", value = "5p8, 3p8, 5p8, 3p8" },
+  { at = "sMaxMInt(M, 0p8), sMinMInt(M, 0p8), with M = ~MInt 0p8 (eight 1 bits: signed -1, unsigned 255)", value = "0p8, M" },
+  { at = "uMaxMInt(M, 0p8), uMinMInt(M, 0p8), with M = ~MInt 0p8", value = "M, 0p8" },
+  { at = "sMaxMInt(5p8, 5p8), sMinMInt(5p8, 5p8), uMaxMInt(5p8, 5p8), uMinMInt(5p8, 5p8)", value = "5p8, 5p8, 5p8, 5p8" },
+]
+reason = '''
+A bare line number is a line of domains.md; "manual" is user_manual.md.
+(1) The sentence. "You can compute the signed minimum `sMinMInt`, the signed maximum `sMaxMInt`, the unsigned minimum `uMinMInt`, and the unsigned maximum `uMaxMInt` of two `MInt`s." (3046-3048). It names each of the four operations beside its reading in words: the signed minimum is sMinMInt, the signed maximum sMaxMInt, the unsigned minimum uMinMInt, the unsigned maximum uMaxMInt. The four declarations carry the hooks MINT.smax, MINT.smin, MINT.umax and MINT.umin, are function and total, at {Width}, both operands and the result of one sort MInt{Width} (3051-3054): exactly one value at every argument (manual:546-551; kk:t296-total-silent-hook (1)), at every width (kk:t454-sort-parametric-hook-signature).
+(2) The readings. A value m of MInt{N} is N bits with an unsigned reading u(m) and a signed, 2's complement reading s(m), each one-to-one from the bits (kk:t497-mint-bitwise (1)); an MInt "does not have a sign; its sign is instead reflected in how operators interpret its value" (2911-2915). Unlike the comparisons (kk:t498-mint-comparisons (3)), which name no production beside its reading in words, this sentence names the reading of each operation in words, so which production takes which reading is stated here and needs no inference from the letters s and u.
+(3) The value. The minimum, or the maximum, of two MInts under a reading is the one of the two whose value under that reading is the lesser, or the greater. Each reading is one-to-one from the bits, so two MInts with one value under it are one machine integer, and where s(m) = s(n), or u(m) = u(n), sMaxMInt, sMinMInt, uMaxMInt and uMinMInt each give that machine integer, which is both operands. The result is an operand, so it is a value of MInt{N} with no value outside the width to name: there is no point past the range, as at kk:t499-mint-result-outside-width.
+(4) The points. 3p8 and 5p8 are the machine integers of 8 bits whose signed and unsigned readings are 3 and 5 (literals with 0 <= v < 2^(N-1), kk:t497-mint-bitwise (2)): the four are 5p8, 3p8, 5p8, 3p8. M = ~MInt 0p8 is 8 one bits, signed -1 and unsigned 255 (kk:t497-mint-bitwise, its points), and 0p8 is 0 under both: signed, -1 < 0, so the signed maximum is 0p8 and the signed minimum M; unsigned, 255 > 0, so the unsigned maximum is M and the unsigned minimum 0p8. At 5p8 and 5p8 the operands are one machine integer.
+(5) Sentences checked against the ruling, none of which states another value: the smt-hook attributes (ite (bvslt #1 #2) #2 #1) and the three like it (3051-3054), which give the term a query encodes the production by and state nothing of its value (manual:2387-2389; kk:t140-float-ieee-references (6)); they agree with (3), and are not its ground.
+(6) A KORE text. Which KORE sort writes a width no sentence of K's text says (kk:t454-sort-parametric-hook-signature [ruling.kore] (4)), so this entry states the operations at the K sorts MInt{N} and has no [ruling.kore]. What the literals of 2^(N-1) <= v are is kk:t427-mint-literal-width's point (unsettled), which is why the points write eight 1 bits as ~MInt 0p8.
+(7) Coverage. Read: domains.md 2869-3073 (MINT whole).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:3046-3048 (K 7.1.337)"
+quote = '''You can compute the signed minimum `sMinMInt`, the signed maximum `sMaxMInt`,
+the unsigned minimum `uMinMInt`, and the unsigned maximum `uMaxMInt` of two
+`MInt`s.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:3051 (K 7.1.337)"
+quote = "syntax {Width} MInt{Width} ::= sMaxMInt(MInt{Width}, MInt{Width}) [function, total, hook(MINT.smax), smt-hook((ite (bvslt #1 #2) #2 #1))]"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:3052 (K 7.1.337)"
+quote = "| sMinMInt(MInt{Width}, MInt{Width}) [function, total, hook(MINT.smin), smt-hook((ite (bvslt #1 #2) #1 #2))]"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:3053 (K 7.1.337)"
+quote = "| uMaxMInt(MInt{Width}, MInt{Width}) [function, total, hook(MINT.umax), smt-hook((ite (bvult #1 #2) #2 #1))]"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:3054 (K 7.1.337)"
+quote = "| uMinMInt(MInt{Width}, MInt{Width}) [function, total, hook(MINT.umin), smt-hook((ite (bvult #1 #2) #1 #2))]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2911-2915 (K 7.1.337)"
+quote = '''You can convert from an `MInt` to an `Int` using the `MInt2Signed` and
+`MInt2Unsigned` functions. an `MInt` does not have a sign; its sign is instead
+reflected in how operators interpret its value either as a signed integer or as
+an unsigned integer.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-551 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments. It can be added to a production with the `function` attribute to indicate to the symbolic reasoning engine that a given symbol is a *total function*, that is it has *exactly* one return value for every possible input."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2387-2389 (K 7.1.337)"
+quote = "`smt-hook(...)` allows you to specify a term in SMTLIB2 format which should be used to encode that production, and assumes that all symbols appearing in the term are already declared by the SMT solver."
