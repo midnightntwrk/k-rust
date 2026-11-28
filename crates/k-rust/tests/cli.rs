@@ -9003,14 +9003,15 @@ fn reference_hook_string_index_boundaries_follow_domains_md() {
     // `findString("hello", "h", -1)` searches from a negative start (cause: KCore's row
     // find-negative-index, a departure decided `rest`): both name no value, so krust records
     // the reading, a decided one it does not warn of, and leaves the two applications
-    // unevaluated.
-    assert_eq!(actual, vec![2, 3, -1], "{stdout}");
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(!stderr.contains("took the reading"), "{stderr}");
-    for parameter in ["search-at-length", "find-negative-index"] {
+    // unevaluated. Moved again: krust gives 5 and 0, its own picks at those rows decided
+    // `rest`, `occurs-at-length` and `from-start` (cause: the owner's ruling, relayed by a8
+    // 2026-11-28, that krust picks its own value at a `rest` row in default mode); each is
+    // recorded by name (the report; no decided reading, so `readings::warns` holds of each).
+    assert_eq!(actual, expected, "{stdout}");
+    for reading in ["search-at-length=occurs-at-length", "find-negative-index=from-start"] {
         assert!(
-            readings.contains(&format!("{parameter}=rest")),
-            "{parameter}: {readings:?}"
+            readings.contains(&reading.to_owned()),
+            "{reading}: {readings:?}"
         );
     }
 
@@ -9096,14 +9097,16 @@ fn krun_executes_hook_edges_to_the_backend_results() {
 }
 
 /// Whether a String holds a surrogate code point the definition does not settle (K's string
-/// syntax writes one, KORE's literals cannot), so `chrChar(55296)` is neither a value nor
-/// undefined: the run keeps the application unevaluated, with a warning, rather than ending in
-/// `\bottom`.
+/// syntax writes one, KORE's literals cannot): `chrChar(55296)` is the open point
+/// chrchar-surrogate-number, decided `rest`. A default-mode run takes krust's own pick
+/// `no-value` there and records it by name, so the step that writes `chrChar(55296)` has no
+/// successor and the run ends before it, at `surrogate`. Moved: the run kept the application
+/// unevaluated, with an unsupported-hook warning, recording nothing (cause: the owner's ruling,
+/// relayed by a8 2026-11-28, that krust picks its own value at a `rest` row in default mode).
 #[test]
-fn krun_leaves_chr_of_a_surrogate_unevaluated() {
+fn krun_takes_krusts_pick_no_value_at_chr_of_a_surrogate() {
     let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/reference/hooks");
-    let output = Command::new(env!("CARGO_BIN_EXE_krust"))
-        .args([
+    let (output, readings) = output_with_readings(Command::new(env!("CARGO_BIN_EXE_krust")).args([
             "krun",
             fixtures.join("hook-boundaries.k").to_str().unwrap(),
             "--main-module",
@@ -9115,23 +9118,18 @@ fn krun_leaves_chr_of_a_surrogate_unevaluated() {
             fixtures.join("surrogate.hooks").to_str().unwrap(),
             "--depth",
             "10",
-        ])
-        .output()
-        .unwrap();
+        ]));
 
     assert!(output.status.success(), "{output:?}");
     let stdout = String::from_utf8(output.stdout).unwrap();
     assert!(
-        stdout.contains("LblchrChar'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Int{}(")
-            && stdout.contains(r#"\dv{SortInt{}}("55296")"#)
-            && !stdout.contains("\\bottom"),
+        !stdout.contains("LblchrChar'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Int{}("),
         "{stdout}"
     );
-    let stderr = String::from_utf8(output.stderr).unwrap();
-    assert!(
-        stderr.contains("hook STRING.chr was left unevaluated")
-            && stderr.contains("the definition does not determine its value"),
-        "{stderr}"
+    assert_eq!(
+        readings,
+        ["chrchar-surrogate-number=no-value"],
+        "{stdout}"
     );
 }
 
@@ -9193,20 +9191,22 @@ endmodule
     fs::remove_dir_all(root).unwrap();
 }
 
-/// `countAllOccurrences(S, "")` has no value the hook's documentation gives, and none its
-/// `domains.md` equations give by evaluation (they state `count = 1 + count` for an empty
-/// needle), so a run ends with the application unevaluated, instead of applying those equations
-/// until the native stack runs out. `replaceAll(S, "", R)` has the value its equation states,
-/// `replace(S, "", R, countAllOccurrences(S, ""))`, with the count unevaluated. Moved: the run
-/// warned that the definition does not determine the count; it records the open points' `rest`
-/// instead, count-empty-needle's and search-at-length's, and at `replaceAll`
-/// replace-empty-needle's too (cause: KCore's release 4 rows count-empty-needle and
-/// replace-empty-needle, departures decided `rest`, coupled to search-at-length's `rest`).
-/// A value the definition gives by its own equation is that value (`given`: `substrString` with
-/// reversed indices, which the hook's documentation leaves open). A non-empty needle is counted
-/// and replaced. `s` and `i` hide the constants from the constant folder.
+/// `countAllOccurrences(S, "")` has no value the definition gives (its `domains.md` equations
+/// state `count = 1 + count` for an empty needle): the open points count-empty-needle and, at
+/// `replaceAll(S, "", R)`, replace-empty-needle, both decided `rest` and coupled to
+/// search-at-length's `rest`. At a value `S` a default-mode run takes krust's own picks,
+/// count-empty-needle's `description` (`n + 1`), search-at-length's `occurs-at-length` and, at
+/// `replaceAll`, replace-empty-needle's `description-past-length` (`R` before each code point
+/// and after the last), records them by name and gives their value: 3 and `xaxbx`, so no
+/// equation runs and the native stack is never at risk. Moved: the run recorded the rows'
+/// `rest`, left the count unevaluated and gave `replaceAll` its equation's
+/// `replace(S, "", R, countAllOccurrences(S, ""))` (cause: the owner's ruling, relayed by a8
+/// 2026-11-28, that krust picks its own value at a `rest` row in default mode). A value the
+/// definition gives by its own equation is that value (`given`: `substrString` with reversed
+/// indices, which the hook's documentation leaves open). A non-empty needle is counted and
+/// replaced. `s` and `i` hide the constants from the constant folder.
 #[test]
-fn krun_leaves_counting_an_empty_needle_unevaluated() {
+fn krun_takes_krusts_picks_at_an_empty_needle() {
     const SOURCE: &str = r#"
 module NEEDLE
   imports INT
@@ -9257,29 +9257,31 @@ endmodule
             readings,
         )
     };
-    // Each `rest` is the decided reading of its row: reported, and warned of nowhere.
-    for program in ["count", "replace"] {
+    // Each pick is reported by name; none is a decided reading.
+    for (program, value, picks) in [
+        (
+            "count",
+            r#"inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("3"))"#,
+            &["count-empty-needle=description", "search-at-length=occurs-at-length"][..],
+        ),
+        (
+            "replace",
+            r#"inj{SortString{}, SortKItem{}}(\dv{SortString{}}("xaxbx"))"#,
+            &[
+                "count-empty-needle=description",
+                "replace-empty-needle=description-past-length",
+                "search-at-length=occurs-at-length",
+            ][..],
+        ),
+    ] {
         let (success, stdout, stderr, readings) = run(program);
         assert!(success, "{program}: {stdout}{stderr}");
-        assert!(stdout.contains(COUNT), "{program}: {stdout}");
-        assert!(!stderr.contains("took the reading"), "{program}: {stderr}");
-        for parameter in ["count-empty-needle", "search-at-length"] {
-            assert!(
-                readings.contains(&format!("{parameter}=rest")),
-                "{program}: {readings:?}"
-            );
+        assert!(stdout.contains(value), "{program}: {stdout}");
+        for application in [COUNT, REPLACE_ALL, REPLACE] {
+            assert!(!stdout.contains(application), "{program}: {stdout}");
         }
+        assert_eq!(readings, picks, "{program}");
     }
-    let (_, _, _, readings) = run("replace");
-    assert!(
-        readings.contains(&"replace-empty-needle=rest".to_owned()),
-        "replace: {readings:?}"
-    );
-    let (_, stdout, _, _) = run("replace");
-    assert!(
-        stdout.contains(REPLACE) && !stdout.contains(REPLACE_ALL),
-        "replace: {stdout}"
-    );
     let (success, stdout, stderr, _) = run("given");
     assert!(success, "given: {stdout}{stderr}");
     assert!(
