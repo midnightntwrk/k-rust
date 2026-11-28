@@ -552,6 +552,32 @@ fn the_renaming_follows_the_order_the_laws_give() {
 }
 
 #[test]
+fn adjacent_exists_are_ordered_before_a4_reads_its_keys() {
+    // The first condition's run in its two binder orders. A4's key reads it as
+    // `\exists V0 . \exists V1 . g(V1, V0)` written one way and `... g(V0, V1)` the other, which
+    // order against the second condition apart; ordered inside the pass, both are the second.
+    let second = r"\not{SortS{}}(\exists{SortS{}}(X:SortS{}, \exists{SortS{}}(Y:SortS{}, Lblg{}(X:SortS{}, Lblb{}()))))";
+    let xy = format!(
+        r"\and{{SortS{{}}}}(Lblp{{}}(), \not{{SortS{{}}}}(\exists{{SortS{{}}}}(X:SortS{{}}, \exists{{SortS{{}}}}(Y:SortS{{}}, Lblg{{}}(Y:SortS{{}}, X:SortS{{}})))), {second})"
+    );
+    let yx = format!(
+        r"\and{{SortS{{}}}}(Lblp{{}}(), \not{{SortS{{}}}}(\exists{{SortS{{}}}}(Y:SortS{{}}, \exists{{SortS{{}}}}(X:SortS{{}}, Lblg{{}}(Y:SortS{{}}, X:SortS{{}})))), {second})"
+    );
+    assert_eq!(nf(&xy), nf(&yx));
+    assert_eq!(end(&[&xy]), end(&[&yx]));
+}
+
+#[test]
+fn a_bound_name_reused_across_conditions_stays_apart() {
+    // The limit of the canonical form's renaming, reused unchanged: it renames by kind, name and
+    // sort over the whole final, not per binder, so one name bound twice is one new name and two
+    // names are two. These two spellings of one set normalise apart.
+    let reused = r"\and{SortS{}}(Lblp{}(), \not{SortS{}}(\exists{SortS{}}(X:SortS{}, Lblf{}(X:SortS{}))), \not{SortS{}}(\exists{SortS{}}(X:SortS{}, Lblg{}(X:SortS{}))))";
+    let distinct = r"\and{SortS{}}(Lblp{}(), \not{SortS{}}(\exists{SortS{}}(X:SortS{}, Lblf{}(X:SortS{}))), \not{SortS{}}(\exists{SortS{}}(Y:SortS{}, Lblg{}(Y:SortS{}))))";
+    assert_ne!(end(&[reused]), end(&[distinct]));
+}
+
+#[test]
 fn the_renaming_reads_each_final_on_its_own() {
     // Free variables are renamed per final, so two finals that differ by a renaming are one,
     // and two finals that share a free variable read as two that do not.
