@@ -13,5 +13,6 @@ import KcoreTests.ModelJunkNonemptyWitness
 import KcoreTests.ModelPrioTextWitness
 import KcoreTests.ModelItesWitness
 import KcoreTests.ModelSetIdemWitness
+import KcoreTests.GenEqsNodirRdrConfigDeepTree
 
 #axioms_modules KcoreTests

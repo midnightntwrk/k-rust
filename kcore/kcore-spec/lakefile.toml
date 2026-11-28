@@ -48,3 +48,15 @@ root = "TieCount"
 name = "KcoreTests"
 srcDir = "test"
 moreLeanArgs = ["-j1"]
+
+[[input_file]]
+name = "nodirDeepText"
+path = "f2-examples/rdr-config-deep.kompile.kore"
+
+# Only the fixture data module reads the file during elaboration.
+[[lean_lib]]
+name = "NodirDeepData"
+roots = ["KcoreTests.GenEqsNodirRdrConfigDeepData"]
+srcDir = "test"
+needs = ["nodirDeepText"]
+moreLeanArgs = ["-j1"]
