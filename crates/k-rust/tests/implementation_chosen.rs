@@ -1117,7 +1117,7 @@ module MAIN
   rule s(P) => p(2, P)
   rule s(P) => p(3, P)
   rule p(N, P) => done(#if true #then N #else px(BN128Add(g1(0, 0), P)) #fi)
-  rule tie2(F) => done(#if true #then 1 #else Float2Int(F) #fi)
+  rule tie2(F) => done(#if true #then 1 #else Float2Int(F) +Int 1 #fi)
 endmodule
 "#;
 
