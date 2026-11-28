@@ -7381,7 +7381,9 @@ module KORE-NATIVE
   //   kk:t396-ctor-attribute-alone (section 3, "the decided defaults", one rule per choice), where
   //   kore.k reads only the default's hypothesis;
   //   kk:t397-functional-attribute-alone (section 3, "the decided defaults": oneValueWhy's rule
-  //   t397-functional-attribute-meaning), whose default has no hypothesis kore.k reads.
+  //   t397-functional-attribute-meaning), whose default has no hypothesis kore.k reads;
+  //   kk:t481-recursive-alias (section 15, rule t481-undefined: a recursive alias applied is
+  //   refused naming the entry).
   // Slice 1 reads kk:t03-applied-rule-blocks's two readings, which fix pBlocks:
   // applied-blocks true, undefined-rhs-does-not-block false (section 8). A hypothesis is compared
   // with these by whole-value String equality; nothing reads inside it. Since KDEFAULTS (k-rust-a8's
@@ -7515,14 +7517,30 @@ module KORE-NATIVE
   //     (CAPTURE, the sugar head); an axiom stopped by a validity ticket (4C, decided in
   //     checkModules before any axiom is expanded) or by REC (axiomRead tests recReached before the
   //     lazy case) is never lazy, whatever its sort (k-rust-a8, KK-ALIAS-2).
-  //   KK-WAVE0-S2-ALIAS-REC: an alias applied inside its own expansion, directly or through
+  //   A recursive alias applied: an alias applied inside its own expansion, directly or through
   //     another alias. The text is valid (kk:t417 (2): the alias is declared in scope where its
   //     right side applies it), and what such an application denotes is kk:t481-recursive-alias's
   //     open point. Under its reading undefined an axiom applying it gives no theory, under
   //     least-fixpoint a theory, so it bears wherever an axiom of $MODULE's scope applies it, read
   //     or not; a recursive alias that no axiom applies changes no axiom under either reading and
   //     does not bear. A stopped axiom's ticket may hide its recursion (a lesser ticket met first),
-  //     so recursion is decided from the right sides alone (recReached).
+  //     so recursion is decided from the right sides alone (recReached). KCore's registry decides
+  //     the point (parameter recursive-alias-application, default undefined): a pattern applying
+  //     a recursive alias, directly or through other aliases' right sides, stands for no pattern,
+  //     so an axiom of the scope that applies one leaves $MODULE no theory, and a start that
+  //     applies one is no pattern whose end could be asked. Either way the request has no end, and
+  //     it is refused naming kk:t481-recursive-alias (../SCHEMA.md 2.3, refused, the default-mode
+  //     case), by rule [t481-undefined] (aliasVerdict). Before KDALSET the answer was the ticket
+  //     KK-WAVE0-S2-ALIAS-REC. The refusal presupposes a valid text whose constructs are read, so
+  //     it is carried as partial(recursiveAlias()), the entry's id, which by String order comes
+  //     after every KK- ticket: &&C keeps any construct's ticket (KK-VALIDITY-UNDECIDED-4C among
+  //     them) before it, and the refusal is answered only where it alone stands. That is
+  //     conservative where a construct ticket bears that hides no invalidity (CAPTURE, a lazy
+  //     stop the run reads): under undefined the end is the refusal whatever that construct
+  //     means, and kore.k answers the construct's ticket instead, an unsupported answer, never a
+  //     wrong end. The alternative, least-fixpoint (the least solution of the defining equation,
+  //     loop(X) the empty set), is not computed; its mutant t481-least-fixpoint-taken answers the
+  //     old ticket in the refusal's place.
   //   Each ticket that bears is folded into the reader's verdict by &&C (the lesser ticket), so the
   //   answer does not depend on the order of axioms or arguments.
   //   An application with another number of sort parameters or arguments than its declaration is
@@ -7530,10 +7548,10 @@ module KORE-NATIVE
   //     answers KK-WAVE0-L2 as before (startExp leaves a start with a validity fault as written, and
   //     sortChecked answers it). The expansion's own case for it is ticketUnbuilt, which no valid
   //     text reaches.
-  syntax String ::= ticketAliasRec()     [function, total, symbol(ticketAliasRec)]       // a recursive alias applied
+  syntax String ::= recursiveAlias()     [function, total, symbol(recursiveAlias)]       // a recursive alias applied: kk:t481's id
                   | ticketAliasCapture() [function, total, symbol(ticketAliasCapture)]   // a binder of the right side over an argument's free name
                   | ticketValidity4c()   [function, total, symbol(ticketValidity4c)]     // 4c undecided: a sort of an alias's right side not read
-  rule ticketAliasRec()     => "KK-WAVE0-S2-ALIAS-REC"
+  rule recursiveAlias()     => "kk:t481-recursive-alias"
   rule ticketAliasCapture() => "KK-WAVE0-S2-ALIAS-CAPTURE"
   // Named outside the KK-WAVE0 family, so that by String order (&&C) it comes before every
   // construct ticket: a text whose validity is undecided may have no theory to read constructs of.
@@ -7601,7 +7619,7 @@ module KORE-NATIVE
   // A stopped axiom: a recursive alias reached bears (t481); else a written rewrite axiom at a sort
   // with no sort variable is left out, its ticket lazy; else the ticket bears.
   rule axiomRead(Ns, Ad, axiom { Vs:KoreSortVars } P:KorePattern As:KoreAttrs, expStop(_), L, D, C, Z)
-    => expandAxioms(Ns, Ad, L, D ListItem(axiom { Vs } P As), C &&C partial(ticketAliasRec()), Z)
+    => expandAxioms(Ns, Ad, L, D ListItem(axiom { Vs } P As), C &&C partial(recursiveAlias()), Z)
     requires recReached(Ad, P)
   rule axiomRead(Ns, Ad, axiom { _:KoreSortVars } \rewrites { S:KoreSort } ( P1:KorePattern , P2:KorePattern ) _:KoreAttrs, expStop(T), L, D, C, Z)
     => expandAxioms(Ns, Ad, L, D, C, Z ListItem(lazyStop(S, T)))
@@ -7619,15 +7637,29 @@ module KORE-NATIVE
   // before); then the verdict, as before KK-ALIAS, with the lazy stops the run reads.
   syntax KItem ::= aliasRead(AxExp, Check, Map)       [symbol(aliasRead)]
                  | startRead(Exp, Check, List, List)  [symbol(startRead)]
+                 | aliasVerdict(Check, List)          [symbol(aliasVerdict)]
   rule <k> aliasRead(axExp(Ax, Cx, Z), C, Ad) => startRead(startExp(names(So, Sy), Ad, P), C &&C Cx, Ax, Z) </k>
        <start> P:KorePattern </start>
        <sorts> So </sorts>
        <symbols> Sy </symbols>
-  rule <k> startRead(expd(P:KorePattern), C, Ax, Z) => verdict(C &&C lazyRead(sortOf(names(So, Sy), P), Z), Ax) </k>
+  rule <k> startRead(expd(P:KorePattern), C, Ax, Z) => aliasVerdict(C &&C lazyRead(sortOf(names(So, Sy), P), Z), Ax) </k>
        <start> _ => P </start>
        <sorts> So </sorts>
        <symbols> Sy </symbols>
-  rule <k> startRead(expStop(T), C, Ax, _) => verdict(C &&C partial(T), Ax) </k>
+  rule <k> startRead(expStop(T), C, Ax, _) => aliasVerdict(C &&C partial(T), Ax) </k>
+
+  // kk:t481-recursive-alias, parameter recursive-alias-application, default undefined: where a
+  // recursive alias applied is all that stands (an axiom of the scope or the start applies one,
+  // and no construct's ticket comes before it), the request has no end, refused naming the entry.
+  // Every other verdict is the reader's, as before KK-ALIAS.
+  syntax Bool ::= recRefused(Check) [function, total, symbol(recRefused)]
+  rule recRefused(partial(T)) => T ==String recursiveAlias()
+  rule recRefused(_) => false [owise]
+  rule [t481-undefined]: <k> aliasVerdict(C, _) => .K </k>
+       <answer> _ => refused(recursiveAlias()) </answer>
+    requires recRefused(C)
+  rule <k> aliasVerdict(C, Ax) => verdict(C, Ax) </k>
+    requires notBool recRefused(C)
 
   // The lazy stops the run reads: those at the start's sort S, the one sort of every term the step
   // reaches, where the rules of S are read (prepare, t02 (2)). A start whose sort is not read, or
@@ -7746,7 +7778,7 @@ module KORE-NATIVE
   // The right side at the instance, its parameters bound to the arguments; inside it the alias
   // itself is being read (Vi), so an application of it there is recursion.
   rule aliasExp(_, _, _, _, expsStop(T)) => expStop(T)
-  rule aliasExp(_, Vi, F:KoreSymbolId, _, expl(_)) => expStop(ticketAliasRec())
+  rule aliasExp(_, Vi, F:KoreSymbolId, _, expl(_)) => expStop(recursiveAlias())
     requires F in Vi
   rule aliasExp(Ad, Vi, F:KoreSymbolId, Ss:KoreSorts, expl(As)) => bodyOf(Ad, Vi SetItem(F), {Ad:Map [ F ]}:>AliasDef, Ss, As)
     requires notBool F in Vi andBool F in_keys(Ad)

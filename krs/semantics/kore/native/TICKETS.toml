@@ -45,18 +45,11 @@ function = "ticketAlias"
 prose = "Since KK-ALIAS: an alias at the head of \\left-assoc or \\right-assoc in an axiom of $MODULE's scope or the start, sugar the expansion does not read (expandAt, section 15). An alias applied elsewhere is read by its meaning, and an alias sentence alone does not bear. Before KK-ALIAS, any alias sentence in $MODULE's scope or alias applied in a pattern (the reader)."
 
 [[ticket]]
-ticket = "KK-WAVE0-S2-ALIAS-REC"
-family = "KK-WAVE0-S2"
-construct = "recursive alias"
-function = "ticketAliasRec"
-prose = "An alias applied inside its own expansion, directly or through another alias, in any axiom of $MODULE's scope, read by the run or not, or in the start: the text is valid, and what a recursive alias denotes is kk:t481-recursive-alias's open point, whose readings part the end wherever an axiom of the scope applies one (aliasExp, recReached, section 15). A recursive alias no axiom applies does not bear. Never lazy (k-rust-a8, KK-ALIAS-2): an axiom stopped by it bears whatever its sort, read or not (axiomRead tests recReached before the lazy case); strict mode answers open on t481 for any text whose scope holds such an axiom. It waits for t481's ruling."
-
-[[ticket]]
 ticket = "KK-WAVE0-S2-ALIAS-CAPTURE"
 family = "KK-WAVE0-S2"
 construct = "alias capture"
 function = "ticketAliasCapture"
-prose = "A binder in an applied alias's right side binds a name free in an argument, so the replacement could capture it; kore.k does not rename, and the test is conservative (expandAt, section 15). A limit of kore.k's own, lazy since KK-ALIAS-2: it bears in the start and in the axioms the run reads, and a written rewrite axiom at another sort than the start's is not read (lazyRead). The lazy class holds only axioms stopped by an expansion ticket (this one and KK-WAVE0-S2-ALIAS at a sugar head); an axiom stopped by a validity ticket (KK-VALIDITY-UNDECIDED-4C) or by KK-WAVE0-S2-ALIAS-REC is never lazy, whatever its sort (k-rust-a8, KK-ALIAS-2). Follow-up: capture-avoiding renaming of the binder retires it."
+prose = "A binder in an applied alias's right side binds a name free in an argument, so the replacement could capture it; kore.k does not rename, and the test is conservative (expandAt, section 15). A limit of kore.k's own, lazy since KK-ALIAS-2: it bears in the start and in the axioms the run reads, and a written rewrite axiom at another sort than the start's is not read (lazyRead). The lazy class holds only axioms stopped by an expansion ticket (this one and KK-WAVE0-S2-ALIAS at a sugar head); an axiom stopped by a validity ticket (KK-VALIDITY-UNDECIDED-4C) or by a recursive alias is never lazy, whatever its sort (k-rust-a8, KK-ALIAS-2). Since KDALSET a recursive alias applied is no ticket: kk:t481-recursive-alias's decided default undefined refuses the request naming the entry, after every ticket (section 15, rule t481-undefined); before KDALSET it answered KK-WAVE0-S2-ALIAS-REC. Follow-up: capture-avoiding renaming of the binder retires it."
 
 [[ticket]]
 ticket = "KK-VALIDITY-UNDECIDED-4C"

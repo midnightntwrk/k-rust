@@ -1,0 +1,27 @@
+# The end the native kore.k must give the control c650-alias-recursive-start (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C650-ALIAS-RECURSIVE-START"
+argument = '''
+The text: at the one sort SortS{}, constants a and b, the one-value axiom of each, the apart axiom
+\not(\and(a, b)), the alias loop{}(X:SortS{}) := loop{}(X:SortS{}), whose right side applies loop
+itself, and the rewrite axiom a => b, which applies no alias. The start is loop(a). The text is
+valid, as c92-alias-recursive's is (kore-syntax.md:310-314, 329; kk:t417-undeclared-use (2)).
+The theory. No axiom applies loop, so under every reading of kk:t481-recursive-alias the theory is
+the same: an alias adds no symbol and no axiom, and a text no axiom of which applies a recursive
+alias has the same theory under every reading (kk:t481-recursive-alias reason (3)).
+The start. loop(a) applies loop, which is reached again in its own expansion: what it denotes is
+t481's open point. Under least-fixpoint it is the empty set, a start with no element, whose run
+reaches no final; under undefined it stands for no pattern, so no run from it is stated.
+KCore's registry decides the point (parameter recursive-alias-application, default undefined:
+a pattern that applies such an alias is not determined). The start is then no pattern whose end
+could be asked, and the request has no end: it is refused naming kk:t481-recursive-alias
+(../SCHEMA.md 2.3, the refused row's default-mode case; kore.k section 15, rule t481-undefined,
+reached from the start's expansion, startRead).
+The end: refused("kk:t481-recursive-alias"). The mutation t481-least-fixpoint-taken answers the
+ticket KK-WAVE0-S2-ALIAS-REC, which kore.k gave here before KDALSET.
+'''
+
+[[end]]
+refused = "kk:t481-recursive-alias"

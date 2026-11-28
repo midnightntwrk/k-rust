@@ -423,6 +423,16 @@ misunderstanding = "kk:t411-rewrite-free-set-variable's reading outside-step is 
     => .List'''
 
 [[mutation]]
+id = "t481-least-fixpoint-taken"
+misunderstanding = "kk:t481-recursive-alias's reading least-fixpoint is taken: an alias reached again in its own expansion is defined as the least solution of its defining equation, so a pattern applying it is a pattern (loop(X) the empty set) and the theory keeps an axiom that applies it (against the registry's decided default undefined, parameter recursive-alias-application: the definition by := names a pattern only where the replacement ends, so such a pattern stands for none, an axiom applying it leaves the module no theory, and the request is refused naming the entry; KDALSET, kore.k section 15). kore.k computes no least fixpoint, so the reading taken answers the construct ticket KK-WAVE0-S2-ALIAS-REC, its answer before KDALSET. The edit is rule [t481-undefined], whose refusal becomes that ticket. native/controls/c92-alias-recursive kills it (a => loop(b) read by the run: refused against the ticket), as do c96-alias-recursive-unread (the axiom at another sort than the start's, never read) and c650-alias-recursive-start (the start applies loop, no axiom does)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t481-undefined]: <k> aliasVerdict(C, _) => .K </k>
+       <answer> _ => refused(recursiveAlias()) </answer>'''
+  replace = '''rule [t481-undefined]: <k> aliasVerdict(C, _) => .K </k>
+       <answer> _ => unsupported("KK-WAVE0-S2-ALIAS-REC") </answer>'''
+
+[[mutation]]
 id = "t409-unread-is-50-taken"
 misunderstanding = "kk:t409-priority-not-numeral's reading unread-is-50 is taken at an equation axiom: a priority attribute that states no natural number indicates no priority, and the equation has 50, or 200 where owise{}() stands (against the registry's decided default unstated, parameter priority-not-a-numeral: the equation has a natural number no sentence names, fixed by each interpretation; KDROWS3, k-rust-a8's ruling (A)). The edit is numReadings's rule [t409-unstated], whose classes of numbers become unread-is-50's one number. native/controls/c21-t409-equation kills it (e (priority{}(\"-1\")) f(a) = b beside e' (50) f(a) = c: the default's classes give f(a) the values b, no model and c, so f(a) stays the residual, apart from d under every live class, and the end is {f(a)} (KDROWS3c); taken, e and e' tie at a with two values, no model by no settled entry, unsupported KK-EQ-NO-MODEL). It is ROWS3KK's eq-t409-unread-is-50-taken (kdinteg), written here against the labelled rule"
   [[mutation.edit]]

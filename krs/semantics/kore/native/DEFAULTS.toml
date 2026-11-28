@@ -257,6 +257,18 @@ parameter = "rewrite-free-set-variable"
 reading = "kk:t411-rewrite-free-set-variable#model-condition"
 labels = ["KORE-NATIVE.t411-model-condition"]
 
+# KDALSET (kore.k section 15): an alias reached again in its own expansion stands for no pattern, so
+# an axiom of $MODULE's scope that applies one leaves the module no theory, and a start that applies
+# one is no pattern; the request is refused naming kk:t481-recursive-alias (aliasVerdict), after
+# every construct ticket (the id sorts after every KK- ticket in &&C's order). Alternative:
+# least-fixpoint, t481-least-fixpoint-taken (killed by native/controls/c92-alias-recursive,
+# c96-alias-recursive-unread and c650-alias-recursive-start). Controls: c92, c96, c650, c651.
+[[default]]
+entry = "kk:t481-recursive-alias"
+parameter = "recursive-alias-application"
+reading = "kk:t481-recursive-alias#undefined"
+labels = ["KORE-NATIVE.t481-undefined"]
+
 # kore.k section 11, STRSLICE, chrDom and ordDom. Alternatives: some-value, t174-some-value-taken;
 # rest, t174-rest-taken (MUTATIONS.toml rows and their killer owed: HOOK-PLAN 6.1 (c), "Left").
 [[default]]
