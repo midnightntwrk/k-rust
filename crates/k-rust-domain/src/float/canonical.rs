@@ -207,8 +207,10 @@ impl std::error::Error for KoreKFloatRefusal {}
 /// gives `0.100000001490116119384765625p24x8`. This is the form kore.k's writer (`floatDv`)
 /// writes; the value is read as [`canonical_float_text`] reads it, which differs from kore.k's
 /// reader at a literal midway between two values (rounded to the even one here; kore.k's reader
-/// gives no value) and at formats other than binary32 and binary64 (computed here; kore.k's reader
-/// gives no value).
+/// gives no value), at formats other than binary32 and binary64 (computed here; kore.k's reader
+/// gives no value), at a signed mantissa with no integer part, `+.5` and `-.5` (outside
+/// FLOAT-SYNTAX here, so unreadable; kore.k's reader reads them by t90's prose form), and at a
+/// literal beyond [`MAX_FLOAT_CANONICAL_BITS`] (declined here as unreadable).
 ///
 /// # Errors
 ///
