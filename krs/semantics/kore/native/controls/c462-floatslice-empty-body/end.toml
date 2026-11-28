@@ -1,0 +1,29 @@
+# The end the native kore.k must give the control c462-floatslice-empty-body (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C462-FLOATSLICE-EMPTY-BODY"
+argument = '''
+The text: a sort F declared with hook{}("FLOAT.Float"); abs declared with hook{}("FLOAT.abs") at the
+sorts K's text declares it (domains.md:1608); constants go and c of one argument; the one-value
+axioms of go and of every c-term; the apart axiom; and the one rewrite axiom go => c(abs(f)), the
+literal a \dv of F holding the one character f. No name is read (kk:t405-hook-attribute
+[ruling.kore] (1) to (3)).
+The string. f is a suffix with nothing before it. By kk:t90-float-literal-forms (1), the first
+production's string has a mantissa of at least one digit before its optional suffix, the second
+Infinity and the third NaN, each before its optional suffix (domains.md:1495-1497): so f is a
+string of none of the three. The prose's form has an integer part or a fractional part
+(1469-1476), so it is no string of that form either, and neither of t90's readings (productions,
+prose-form) admits it. By t90 [ruling.kore], for a string outside the productions, which no K text
+is written to, the only sentences that could give a value are those of the K text of the sort, as
+the readings take them, and neither reading gives this one a value. So abs's argument has no value
+any entry states, and abs's value there is stated by no sentence either.
+The end: the interim answer of the hook slices (native/HOOK-PLAN.md section 4 (a)): a hook applied
+at a \dv whose string is no literal of its hooked sort answers its ticket, KK-WAVE0-S2-HOOK-LIT
+(native/TICKETS.toml), and no host operation is applied. No catalogue end is stated for this point,
+so the ticket stands until one is. What precedes the suffix is the empty string, so no sign is
+read there.
+'''
+
+[[end]]
+unsupported = "KK-WAVE0-S2-HOOK-LIT"

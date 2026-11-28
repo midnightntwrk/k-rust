@@ -36,10 +36,6 @@
     "point": "%Float where the text gives no value"
   },
   {
-    "name": "float-min-value-off-domain",
-    "point": "minValueFloat where the text gives no value"
-  },
-  {
     "name": "list-fill-negative-length",
     "point": "fillList at a negative length alone"
   },
