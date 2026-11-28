@@ -13,11 +13,11 @@ go => c(add(1.0f, 1.0), neg(Infinity)) and c(X, Y) => d, each literal a \dv of F
 (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
 add(1.0f, 1.0): operands of two formats, kk:t145-float-arith-two-formats, decided some-value
 (parameter float-arith-mixed-formats), whose value is some: one datum of a format the text does not
-name, the unnamed application (rule t145-mixed-formats-some-value). neg(Infinity): kk:t143's point
-neg-infinity, decided rest (parameter float-neg-infinity), whose value is some (--Float total and a
-function), the unnamed application (rule t143-neg-infinity-rest); the token is one element (rule
-t144-infinity-token-one-value). Each denotes one element in every model (kore.k section 12, "the
-decided row's one value").
+name, the unnamed application (rule t145-mixed-formats-some-value), which denotes one element in
+every model (kore.k section 12, "the decided row's one value"). neg(Infinity): kk:t143's point
+neg-infinity, decided neg-infinity (parameter float-neg-infinity; q-floatm, measured): the token
+-Infinity of binary64, which kore.k writes (rule t143-neg-infinity-named), one element as every
+token is (rule t144-infinity-token-one-value).
 The step at go: its right side is one element (c's one-value axiom), so go has that one successor,
 and kk:t03-applied-rule-blocks's point (a right side with no value) is not met. The step at the
 c-term: c(X, Y) holds it at X and Y the two applications' elements, and d denotes one element, so
@@ -27,11 +27,10 @@ end is {d} under each block:
 - Strict (no hypothesis): {Lbld{}()}.
 - Under kk:t03-applied-rule-blocks#undefined-rhs-does-not-block: the same: {Lbld{}()}.
 What this control tells. Reading either value as 'some or none' makes that application a residual of
-unknown definedness: t145's reading rest (mutation t145-rest-taken), and, at the token, a probe of no
-reading (mutation t143-infinity-some-unread). Then go's right side has no value in an interpretation
-where the application has none, and the end is conditioned on it under each block (KK-EQ-SILENT), as
-at c740-floatslice-t143-zero-result-sign-defined: strict, at the step c(X, Y) => d, which drops the
-residual; under undefined-rhs-does-not-block, at go's step. c506-floatslice-t145-two-formats, where the
+unknown definedness: t145's reading rest (mutation t145-rest-taken). Then go's right side has no
+value in an interpretation where the application has none, and the end is conditioned on it under
+each block (KK-EQ-SILENT): strict, at the step c(X, Y) => d, which drops the residual; under
+undefined-rhs-does-not-block, at go's step. c506-floatslice-t145-two-formats, where the
 application stands in the end, does not tell t145's rest from some-value.
 '''
 

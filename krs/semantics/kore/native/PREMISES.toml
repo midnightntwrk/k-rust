@@ -216,22 +216,20 @@ t143-zero-divisor-signed-limits-taken = ["defaults"]
 t143-zero-divisor-nan-and-negative-zero-taken = ["defaults"]
 t143-zero-result-sign-signed-limits-taken = ["defaults"]
 t143-zero-result-sign-nan-and-negative-zero-taken = ["defaults"]
-t143-zero-result-sign-some-unread = ["defaults"]
+t143-zero-result-sign-rest-taken = ["defaults"]
 step-dropped-residual-unchecked = ["silent"]
 step-kept-residual-unread = ["silent"]
-float-zero-difference-example-unread = ["hooks"]
 hook-unnamed-one-value-unread = ["defaults"]
 t290-rest-taken = ["defaults"]
 float-match-zero-sign-unread = ["hooks"]
 t143-neg-zero-neg-keeps-zero-taken = ["defaults"]
 t143-neg-zero-rest-taken = ["defaults"]
 t143-abs-zero-keeps-zero-taken = ["defaults"]
-# KDFLOAT7: t143's points neg-infinity and abs-infinity, decided rest (value some), the unnamed
-# application. The two -taken mutants are readings (measured on LLVM); t143-infinity-some-unread and
-# t144-infinity-token-one-value-unread are probes, no reading claimed.
-t143-neg-infinity-neg-infinity-taken = ["defaults"]
-t143-abs-infinity-abs-infinity-taken = ["defaults"]
-t143-infinity-some-unread = ["defaults"]
+# KDFLOATM: t143's points neg-infinity and abs-infinity, decided neg-infinity and abs-infinity
+# (q-floatm, measured), kore.k's written token. The two -rest-taken mutants are the entry's reading
+# rest; t144-infinity-token-one-value-unread is a probe, no reading claimed.
+t143-neg-infinity-rest-taken = ["defaults"]
+t143-abs-infinity-rest-taken = ["defaults"]
 t144-infinity-token-one-value-unread = ["defaults"]
 t440-unconstrained-taken = ["defaults"]
 t440-distinct-texts-taken = ["defaults"]

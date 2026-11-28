@@ -8889,6 +8889,7 @@ module KORE-NATIVE
                 | hFloat(Float)      [symbol(hFloat)]      // a result, the host's
                 | hPosZero(Int, Int) [symbol(hPosZero)]    // the positive zero of a format, written by kore.k
                 | "hUnnamed"         [symbol(hUnnamed)]    // one value the text states, of a datum it does not name (hookApp writes the application)
+                | hInf(Bool, Int, Int) [symbol(hInf)]      // the token Infinity of a format, negative, written by kore.k (t143's decided neg-infinity, abs-infinity)
   syntax DvLit ::= dvLitFloat(FDat) [symbol(dvLitFloat)]
   rule litArg(dvLitFloat(D), hargs(L)) => hargs(ListItem(hFl(D)) L)
   // A Float literal is one element where its value is stated (fVal); a token, a NaN literal and a
@@ -8913,6 +8914,7 @@ module KORE-NATIVE
   rule encodeH(R:KoreSort, hFloat(F)) => floatDv(R, F)
   rule encodeH(R:KoreSort, hPosZero(N, M)) => vals(ListItem(fZeroDv(R, N, M)))
   rule encodeH(_, hUnnamed) => evHookUnnamed
+  rule encodeH(R:KoreSort, hInf(Neg, N, M)) => vals(ListItem(fTextDv(R, #if Neg #then "-Infinity" #else "Infinity" #fi +String fSuf(N, M))))
   // A Float \dv as a value: a number in its one spelling; any other held as written (a token's or
   // a NaN's other spelling would assert an identity the text leaves open).
   rule dvValue(dvLitFloat(fVal(F)), R:KoreSort, _) => floatDv(R, F)
@@ -9430,7 +9432,7 @@ module KORE-NATIVE
   // the text states at binary64's positive zero. Every other zero (-0.0 at binary64, both zeros at
   // every other format) is kk:t143-float-special-operands's point neg-zero, which the registry
   // decides (parameter float-neg-zero, default neg-flip-zero: the zero of the other sign). Its
-  // infinities and NaNs are the points neg-infinity and neg-nan, decided rest (below).
+  // infinities and NaNs are the points neg-infinity and neg-nan, decided neg-infinity and neg-nan (below).
   // The operand here is a number (fVal), either zero by t290's written-sign (fZeroLit).
   syntax HVal ::= fNeg(FDat)               [function, total, symbol(fNeg)]
                 | fNegBy(Bool, Bool, Float) [function, total, symbol(fNegBy)]   // zero, binary64's positive zero
@@ -9440,33 +9442,35 @@ module KORE-NATIVE
   rule fNegBy(false, _, F) => hFloat(--Float F)
   rule fNegBy(true, true, F) => hFloat(--Float F)
   rule [t143-neg-flip-zero]: fNegBy(true, false, F) => hFloat(--Float F)
-  // At a NaN literal: kk:t143's point neg-nan, decided rest (parameter float-neg-nan), whose value is
-  // some; the application would be unnamed as at a token, but the NaN literal's own one-value fact
-  // is open (the registry rows cite float-nan-literal-identity, which no row of the registry
-  // carries), so the ticket stands.
+  // At a NaN literal: kk:t143's point neg-nan, decided neg-nan (parameter float-neg-nan, measured):
+  // a NaN of the operand's format, which NaN datum not said. The operand, a NaN literal, has no
+  // one-value fact (float-nan-literal-identity, which no row of the registry carries yet), and the
+  // reading names no datum to write, so the ticket stands.
   rule fNeg(fNaN(_, _)) => hTicket(ticketFloatNaN())
-  // At a token Infinity: kk:t143-float-special-operands's point neg-infinity, decided rest
-  // (parameter float-neg-infinity), whose value is some (the entry's reading rest: --Float is
-  // total, domains.md:1562, so at least one value, and a function, so one): one datum no sentence
-  // names, the unnamed application (hUnnamed, as at t143-zero-result-sign-rest), its one value the
-  // row's (section 12, "the decided row's one value"), the token itself one element
-  // (t144-infinity-token-one-value). Alternative: the reading neg-infinity, the token of the other
-  // sign, which kore.k does not write (t143-neg-infinity-neg-infinity-taken).
-  rule [t143-neg-infinity-rest]: fNeg(fInf(_, _, _)) => hUnnamed
+  // At a token Infinity: kk:t143-float-special-operands's point neg-infinity, decided neg-infinity
+  // (parameter float-neg-infinity, measured): the datum with the other sign, the one the token of
+  // the other sign of the operand's format writes (domains.md:1496, whose tokens carry an optional
+  // sign). The reading is a statement of the tokens, which holds whichever value t144's readings give
+  // them, so kore.k writes that token (hInf) and asks the host nothing: a token is held by its sign
+  // and format only (fInf), with no host datum to negate. The written token is one element
+  // (t144-infinity-token-one-value). Alternative: the reading rest, one datum no sentence names, the
+  // unnamed application (t143-neg-infinity-rest-taken).
+  rule [t143-neg-infinity-named]: fNeg(fInf(Neg, N, M)) => hInf(notBool Neg, N, M)
   rule fNeg(fSome(T)) => hTicket(T)
   rule fNeg(fMaybe(T)) => hTicket(T)
   // absFloat (1578, 1608): the number without its sign at a number not zero. At both zeros of every
   // format, kk:t143-float-special-operands's point abs-zero, which the registry decides (parameter
   // float-abs-zero, default abs-positive-zero: the positive zero of the operand's format). Its
-  // infinities and NaNs, the points abs-infinity and abs-nan, decided rest (below).
+  // infinities and NaNs, the points abs-infinity and abs-nan, decided abs-infinity and abs-nan (below).
   rule fAbs(fVal(F)) => fAbsBy(F ==Float 0.0, F)
   rule fAbsBy(false, F) => hFloat(absFloat(F))
   rule [t143-abs-positive-zero]: fAbsBy(true, F) => hPosZero(precisionFloat(F), exponentBitsFloat(F))
-  rule fAbs(fNaN(_, _)) => hTicket(ticketFloatNaN())   // abs-nan, decided rest: the NaN literal's one-value fact is open (fNeg's note)
-  // At a token: the point abs-infinity, decided rest (parameter float-abs-infinity), value some
-  // (absFloat is total, 1608): the unnamed application, as fNeg's. Alternative: the reading
-  // abs-infinity, the token Infinity of the format (t143-abs-infinity-abs-infinity-taken).
-  rule [t143-abs-infinity-rest]: fAbs(fInf(_, _, _)) => hUnnamed
+  rule fAbs(fNaN(_, _)) => hTicket(ticketFloatNaN())   // abs-nan, decided abs-nan: the NaN literal's one-value fact is open (fNeg's note)
+  // At a token: the point abs-infinity, decided abs-infinity (parameter float-abs-infinity,
+  // measured): the datum without its sign, the one the token Infinity of the operand's format
+  // writes, kore.k's own token as at fNeg. Alternative: the reading rest, the unnamed application
+  // (t143-abs-infinity-rest-taken).
+  rule [t143-abs-infinity-named]: fAbs(fInf(_, N, M)) => hInf(false, N, M)
   rule fAbs(fSome(T)) => hTicket(T)
   rule fAbs(fMaybe(T)) => hTicket(T)
 
@@ -9540,20 +9544,22 @@ module KORE-NATIVE
   //     float-arith-mixed-formats): a value of a format the text does not name, the reading's value
   //     some (one value, none named), so the unnamed application (hUnnamed, KDFLOAT7), its one value
   //     the row's (section 12, "the decided row's one value"; rule t145-mixed-formats-some-value);
-  //   - /Float at a zero divisor: kk:t143's point zero-divisor, decided rest (parameter
-  //     float-zero-divisor), whose value is some or none per interpretation (/Float is not total):
-  //     the residual of unknown definedness (hRest; rule t143-zero-divisor-rest);
-  //   - an exact result 0: the sentence states the value 0, which both zeros have (1638); which zero
-  //     is kk:t143's point zero-result-sign, decided rest (parameter float-zero-result-sign), whose
-  //     value there is some (the entry's reading rest): the operation is a function, so the
-  //     application is one datum of value 0, none named. Its answer (k-rust-a8's ruling,
-  //     2026-11-28) is the unnamed application (hUnnamed, maxValueFloat's form; rule
-  //     t143-zero-result-sign-rest), with no claim of which zero, the one-value fact being the
-  //     decided row's, not a text sentence's: headValueWhy (section 12, "the decided row's one
-  //     value") reads it from this same answer, so the application stands in a configuration at a
-  //     +Float declared function{}() alone (c508). The one stated instance, 0.0 -Float
-  //     0.0 at binary64's two positive zeros, is positive zero (1553, an example stating its own
-  //     instance);
+  //   - /Float at a zero divisor: kk:t143's point zero-divisor. FLOAT5 took the reading rest, some
+  //     value or none per interpretation (/Float is not total): the residual of unknown definedness
+  //     (hRest; rule t143-zero-divisor-rest). q-floatm now decides the point per case (parameter
+  //     float-zero-divisor, measured: at a nonzero dividend signed-limits, the infinity of the
+  //     quotient's sign; at a zero dividend nan-and-negative-zero, a NaN), which this rule does not
+  //     take yet: open work (KDFLOATM), the residual kept meanwhile so that the controls built on it
+  //     (c507, c741, c742) keep their meaning until they are re-sourced;
+  //   - an exact result 0: the sentence states the value 0, which both zeros have (1638). At +Float
+  //     and -Float which zero is kk:t143's point zero-result-sign, decided per case (parameter
+  //     float-zero-result-sign, measured): the negative zero where both addends are negative zeros
+  //     (nan-and-negative-zero), else the positive zero (signed-limits); rules
+  //     t143-zero-result-sign-signed-limits and t143-zero-result-sign-nan-and-negative-zero (fSumZero).
+  //     The one stated instance, 0.0 -Float 0.0 at binary64's two positive zeros, is positive zero
+  //     (1553, an example stating its own instance). At *Float and /Float an exact zero (0.0f *Float
+  //     2.0f) is no case of the row, which speaks of +Float and -Float alone, and no other row names
+  //     its sign: ticketFloatUnnamed (HOOK-PLAN rule 2), work for KCore's registry;
   //   - an exact result that is a datum of the format (fClassQ, fcExact): that datum, the stated
   //     value, which the host computes exactly;
   //   - any other result (between two data, midway, above the largest value, nearer 0 than the least
@@ -9568,7 +9574,8 @@ module KORE-NATIVE
                 | fArithFmt(Bool, FOp, Float, Float)   [function, total, symbol(fArithFmt)]   // one format
                 | fArithBy(Bool, FOp, Float, Float)    [function, total, symbol(fArithBy)]    // a zero divisor
                 | fArithQ(FOp, Float, Float, FQ)       [function, total, symbol(fArithQ)]     // the exact result
-                | fArithZero(Bool, Int, Int)           [function, total, symbol(fArithZero)]  // 0.0 -Float 0.0 at binary64, the format
+                | fArithZero(Bool, Int, Int, FOp, Float, Float) [function, total, symbol(fArithZero)]  // 0.0 -Float 0.0 at binary64, the format, the operation
+                | fSumZero(Bool, Int, Int, FOp, Float, Float)   [function, total, symbol(fSumZero)]    // both addends negative zeros, the format, the operation
                 | fArithCls(FCls, FOp, Float, Float)   [function, total, symbol(fArithCls)]
   rule fArith(Op, fVal(X), fVal(Y))
     => fArithFmt(precisionFloat(X) ==Int precisionFloat(Y) andBool exponentBitsFloat(X) ==Int exponentBitsFloat(Y), Op, X, Y)
@@ -9577,12 +9584,29 @@ module KORE-NATIVE
   rule fArithFmt(true, Op, X, Y) => fArithBy(Op ==K fDiv andBool Y ==Float 0.0, Op, X, Y)
   rule [t143-zero-divisor-rest]: fArithBy(true, _, _, _) => hRest
   rule fArithBy(false, Op, X, Y) => fArithQ(Op, X, Y, fExactOf(Op, X, Y))
-  rule fArithQ(Op, X, Y, fq(Z, _, _)) => fArithZero(Op ==K fSub andBool fPosZero64(X) andBool fPosZero64(Y), precisionFloat(X), exponentBitsFloat(X))
+  rule fArithQ(Op, X, Y, fq(Z, _, _)) => fArithZero(Op ==K fSub andBool fPosZero64(X) andBool fPosZero64(Y), precisionFloat(X), exponentBitsFloat(X), Op, X, Y)
     requires Z ==Int 0
   rule fArithQ(Op, X, Y, fq(Z, D, E)) => fArithCls(fClassFq(fq(Z, D, E), precisionFloat(X), exponentBitsFloat(X)), Op, X, Y)
     requires Z =/=Int 0
-  rule fArithZero(true, N, M) => hPosZero(N, M)
-  rule [t143-zero-result-sign-rest]: fArithZero(false, _, _) => hUnnamed
+  rule fArithZero(true, N, M, _, _, _) => hPosZero(N, M)
+  rule fArithZero(false, N, M, Op, X, Y) => fSumZero(fNegZero(X) andBool #if Op ==K fSub #then fPosZero(Y) #else fNegZero(Y) #fi, N, M, Op, X, Y)
+    requires Op ==K fAdd orBool Op ==K fSub
+  rule fArithZero(false, _, _, Op, _, _) => hTicket(ticketFloatUnnamed()) requires Op ==K fMul orBool Op ==K fDiv
+  // An exact zero sum or difference: kk:t143-float-special-operands's point zero-result-sign,
+  // decided per case (parameter float-zero-result-sign, measured; policy per-case, picks
+  // signed-limits and nan-and-negative-zero). Where both addends are negative zeros (X +Float Y at
+  // -0.0 and -0.0, X -Float Y at -0.0 and 0.0) the pick is nan-and-negative-zero, the negative zero,
+  // which the host's sum is there; at every other exact zero (equal nonzero operands cancelling,
+  // zeros of opposite sign, two positive zeros) signed-limits, the positive zero of the format,
+  // which kore.k writes. Alternatives: each case taken at the other pick
+  // (t143-zero-result-sign-signed-limits-taken, t143-zero-result-sign-nan-and-negative-zero-taken)
+  // and the reading rest, one zero none named (t143-zero-result-sign-rest-taken).
+  rule [t143-zero-result-sign-signed-limits]: fSumZero(false, N, M, _, _, _) => hPosZero(N, M)
+  rule [t143-zero-result-sign-nan-and-negative-zero]: fSumZero(true, _, _, Op, X, Y) => hFloat(fHost(Op, X, Y))
+  syntax Bool ::= fNegZero(Float) [function, total, symbol(fNegZero)]
+                | fPosZero(Float) [function, total, symbol(fPosZero)]
+  rule fNegZero(F) => F ==Float 0.0 andBool signFloat(F)
+  rule fPosZero(F) => F ==Float 0.0 andBool notBool signFloat(F)
   rule fArithCls(fcExact, Op, X, Y) => hFloat(fHost(Op, X, Y))
   rule [t140-inexact-arithmetic-rounding]: fArithCls(C, Op, X, Y) => hFloat(fHost(Op, X, Y)) requires C =/=K fcExact
   syntax Bool ::= fPosZero64(Float) [function, total, symbol(fPosZero64)]   // binary64's positive zero

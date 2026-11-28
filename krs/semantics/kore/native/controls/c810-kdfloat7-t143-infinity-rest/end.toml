@@ -17,18 +17,20 @@ each \dv is one element (rule t144-infinity-token-one-value). Which value, and i
 read here.
 neg(Infinity) and abs(-Infinityf). kk:t143-float-special-operands's points neg-infinity and
 abs-infinity: no sentence states the negation or the absolute value of an infinity (t143, "The
-infinities"). The registry decides both rest (parameters float-neg-infinity, float-abs-infinity),
-whose value is some: --Float and absFloat are total (at least one value) and functions (at most one),
-so each application is one datum no sentence names. Each is the unnamed application itself (rules
-t143-neg-infinity-rest, t143-abs-infinity-rest), whose one value is the row's fact (kore.k section 12,
-"the decided row's one value"). c's one-value axiom gives the c-term one value, nothing applies to
-c-terms, and each token is held as written, so the end is {c(neg(Infinity), abs(-Infinityf))}.
-What this control tells. Under the readings neg-infinity and abs-infinity (mutations
-t143-neg-infinity-neg-infinity-taken, t143-abs-infinity-abs-infinity-taken: -Infinity of binary64,
-Infinity of binary32, data kore.k writes in no term) the run answers KK-WAVE0-S2-FLOAT-INFINITY. A
-reader that does not take the token for one element (mutation t144-infinity-token-one-value-unread,
-a probe) answers KK-WAVE0-S2-FLOAT-INFINITY at the c-term's arguments.
+infinities"). The registry decides them neg-infinity and abs-infinity (parameters float-neg-infinity,
+float-abs-infinity; q-floatm, measured): --Float of a token is the datum the token of the other sign
+of its format writes, and absFloat of either token the datum the token Infinity of its format writes,
+statements of the tokens that hold whichever value t144's readings give them. So neg(Infinity) is the
+token -Infinity of binary64 and abs(-Infinityf) the token Infinity of binary32, each written by
+kore.k in its one spelling (rules t143-neg-infinity-named, t143-abs-infinity-named), and each one
+element as a token is. c's one-value axiom gives the c-term one value and nothing applies to
+c-terms, so the end is {c(-Infinityp53x11, Infinityp24x8)}.
+What this control tells. Under the reading rest at either point (mutations
+t143-neg-infinity-rest-taken, t143-abs-infinity-rest-taken: one datum no sentence names) the
+application stands unnamed in the c-term. A reader that does not take the token for one element
+(mutation t144-infinity-token-one-value-unread, a probe) answers KK-WAVE0-S2-FLOAT-INFINITY at the
+start's tokens.
 '''
 
 [[end]]
-finals = ['Lblc{}(Lblneg{}(\dv{SortF{}}("Infinity")), Lblabs{}(\dv{SortF{}}("-Infinityf")))']
+finals = ['Lblc{}(\dv{SortF{}}("-Infinityp53x11"), \dv{SortF{}}("Infinityp24x8"))']
