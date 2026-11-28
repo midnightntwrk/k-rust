@@ -945,8 +945,8 @@ impl Executor {
 
 #[cfg(test)]
 impl Executor {
-    /// The internal judgement's reasons for `state` as a `stuck` leaf, for tests of the
-    /// clean-leaf rule on states no run produces.
+    /// The internal judgement's reasons for `state` as a `stuck` leaf of a campaign's run, for
+    /// tests of the clean-leaf rule on states no run produces.
     pub(super) fn judge_stuck_state(&mut self, state: KorePattern) -> Vec<UncleanReason> {
         self.judge_stuck_leaf(state).0
     }
@@ -983,8 +983,10 @@ impl Executor {
             load_stack_stops: 0,
             forward: None,
             panicked: std::cell::Cell::new(false),
-            // As outside any run: no reading taken.
-            reading_mode: ReadingModeArg::Strict,
+            // As a campaign judges a leaf: in its run's mode, the default reading mode
+            // (`CaseRequestShape::new`). Under strict readings no IMP end is shown ceil-free: its
+            // `<state>` map's `Id` keys are told apart only under `distinct-elements`.
+            reading_mode: ReadingModeArg::Default,
         };
         let (mut internal, _) = judge
             .judge_internally(&mut self.backend, std::slice::from_ref(&leaf))
