@@ -8,6 +8,7 @@ pub mod codec;
 pub mod definition_json;
 pub mod end_form;
 pub mod errata;
+pub mod form_rewrites;
 pub mod json;
 pub mod lexer;
 pub mod lexical;

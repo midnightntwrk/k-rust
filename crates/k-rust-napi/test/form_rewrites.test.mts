@@ -1,0 +1,69 @@
+// `wrapRewriteSides` and `addHasDomainValues` over a native control, one with a requires clause in
+// a rule's left side and hooked sorts. No KORE text is
+// written or compared here: each result is read back by `KoreDefinition.parse` and compared as
+// definition JSON with the control's own JSON, edited where the report says. That the bytes
+// outside the change are the text's is the Rust tests' (`k-rust-kore` `kore::form_rewrites`).
+
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import test from 'node:test'
+
+// `dist` is CommonJS: its default import is the exports object under both node and Bun, where a
+// named import of it is not detected by every runtime.
+import binding from '../dist/index.js'
+
+const { KoreDefinition, addHasDomainValues, wrapRewriteSides } = binding
+
+const text = fs.readFileSync(
+  path.join(
+    import.meta.dirname,
+    '../../..',
+    'krs/semantics/kore/native/controls/c707-req-true-applies/c707-req-true-applies.kore',
+  ),
+  'utf8',
+)
+
+test('both rewrites change exactly the reported sentences, and a second run changes nothing', () => {
+  const wrapped = wrapRewriteSides(text)
+  const added = addHasDomainValues(wrapped.text)
+  assert.ok(wrapped.applied.length > 0 && added.applied.length > 0)
+
+  const expected = KoreDefinition.parse(text).toJson()
+  const moduleIndex = (name: string) => expected.definition.modules.findIndex((module) => module.name === name)
+  for (const wrap of wrapped.applied) {
+    assert.equal(wrap.rewrite, 0)
+    const sentence = expected.definition.modules[moduleIndex(wrap.module)].sentences[wrap.sentence]
+    assert.ok(sentence.tag === 'Axiom' && sentence.pattern.tag === 'Rewrites')
+    const rewrite = sentence.pattern
+    for (const [side, outcome] of [['source', wrap.left], ['dest', wrap.right]] as const) {
+      if (outcome === 'wrapped') {
+        rewrite[side] = { tag: 'And', sort: rewrite.sort, patterns: [{ tag: 'Top', sort: rewrite.sort }, rewrite[side]] }
+      }
+    }
+  }
+  for (const sort of added.applied) {
+    const sentence = expected.definition.modules[moduleIndex(sort.module)].sentences[sort.sentence]
+    assert.ok(sentence.tag === 'Sort' && sentence.name === sort.sort)
+    sentence.attributes.push({ tag: 'App', name: 'hasDomainValues', sorts: [], args: [] })
+  }
+  assert.deepEqual(KoreDefinition.parse(added.text).toJson(), expected)
+
+  const again = wrapRewriteSides(added.text)
+  assert.ok(again.applied.every(({ left, right }) => left === 'already-wrapped' && right === 'already-wrapped'))
+  assert.deepEqual(addHasDomainValues(again.text).applied, [])
+})
+
+test('a rewrite off the spine is refused, naming the axiom', () => {
+  const definition = KoreDefinition.parse(text).toJson()
+  const isRewrite = (sentence: (typeof definition.definition.modules)[number]['sentences'][number]) =>
+    sentence.tag === 'Axiom' && sentence.pattern.tag === 'Rewrites'
+  const module = definition.definition.modules.find((module) => module.sentences.some(isRewrite))
+  assert.ok(module)
+  const sentence = module.sentences.findIndex(isRewrite)
+  const axiom = module.sentences[sentence]
+  assert.ok(axiom.tag === 'Axiom' && axiom.pattern.tag === 'Rewrites')
+  axiom.pattern = { tag: 'Not', sort: axiom.pattern.sort, arg: axiom.pattern }
+  const refused = KoreDefinition.fromJson(definition).print()
+  assert.throws(() => wrapRewriteSides(refused), new RegExp(`sentence ${sentence} of module "${module.name}" is refused`))
+})
