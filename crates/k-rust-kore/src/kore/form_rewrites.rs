@@ -811,27 +811,33 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
         else {
             continue;
         };
-        match symbol_class(*hooked, attributes) {
+        // A symbol marked `constructor{}()` that also carries a mark of evaluation is refused as
+        // well: the axioms written here would contradict that mark.
+        let evaluated_mark = match symbol_class(*hooked, attributes) {
             SymbolClass::Function => {
                 evaluated.push(symbol.name.as_str());
                 continue;
             }
-            SymbolClass::Evaluated(mark) => {
-                return Err(FormRewriteError::Refused {
-                    module: module.name.clone(),
-                    sentence: index,
-                    reason: format!(
-                        "symbol {} is marked neither function nor constructor and carries \
-                         {mark}, which shows its applications evaluated, and kompile's shape for \
-                         its class is not written here",
-                        symbol.name
-                    ),
-                });
-            }
+            SymbolClass::Evaluated(mark) => Some(mark),
             SymbolClass::Unknown(unknown) => {
                 return Err(unknown_marks(&module.name, index, &symbol.name, &unknown));
             }
-            SymbolClass::Constructor { .. } => {}
+            SymbolClass::Constructor { .. } if *hooked => Some("hooked-symbol".to_owned()),
+            SymbolClass::Constructor { .. } => attribute_names(attributes)
+                .find(|name| EVALUATED_MARKS.contains(name))
+                .map(str::to_owned),
+        };
+        if let Some(mark) = evaluated_mark {
+            return Err(FormRewriteError::Refused {
+                module: module.name.clone(),
+                sentence: index,
+                reason: format!(
+                    "symbol {} is not marked function and carries {mark}, which shows its \
+                     applications evaluated, so it is no free constructor, and kompile's shape \
+                     for its class is not written here",
+                    symbol.name
+                ),
+            });
         }
         if !symbol.sort_parameters.is_empty()
             || !is_ground(result_sort)
@@ -2225,6 +2231,10 @@ endmodule []
             refusal("  sort S{} []\n  symbol inj{A, B}(A) : B [sortInjection{}()]");
         assert_eq!(sentence, 1);
         assert!(reason.contains("carries sortInjection"), "{reason}");
+        let (sentence, reason) =
+            refusal("  sort S{} []\n  symbol p{}(S{}, S{}) : S{} [constructor{}(), assoc{}()]");
+        assert_eq!(sentence, 1);
+        assert!(reason.contains("carries assoc"), "{reason}");
         let (_, reason) = refusal("  sort S{} []\n  symbol g{}(S{}) : S{} [anywhere{}()]");
         assert!(reason.contains("carries anywhere"), "{reason}");
         let (_, reason) = refusal("  sort L{X} []\n  symbol n{X}() : L{X} []");

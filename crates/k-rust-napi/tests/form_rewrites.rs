@@ -351,11 +351,11 @@ fn the_kompile_shape_json_lists_each_mark_and_axiom_and_takes_no_hypothesis() {
 }
 
 /// A census, not a policy: every native control after the two meaning-preserving rewrites,
-/// converted. The controls refused are exactly those `markFreeConstructors` refuses or leaves a
-/// symbol in; every control converted converts to itself a second time. Counts are printed for
-/// the record, not pinned.
+/// converted. Every refusal has a known reason, and every control converted converts to itself a
+/// second time. Counts, and the controls where the refusals differ from where
+/// `markFreeConstructors` refuses or leaves a symbol, are printed for the record, not pinned.
 #[test]
-fn every_native_control_is_shaped_or_refused_where_mark_free_constructors_stops() {
+fn every_native_control_is_shaped_to_a_fixed_point_or_refused_for_a_known_reason() {
     let controls = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../krs/semantics/kore/native/controls");
     let mut ids: Vec<_> = std::fs::read_dir(&controls)
