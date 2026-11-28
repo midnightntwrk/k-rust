@@ -752,6 +752,9 @@ fn compared_selected(
             // The baseline's end summaries, with their declared classes, which say whether the
             // definition's run ends at an incomplete end (`silence`).
             let summaries = row.row["ends"].as_array().map_or(&[][..], Vec::as_slice);
+            // Whether it is not decided that the definition does not refuse the program at every
+            // end, so that its end views' agreements stand under neither reading alone.
+            let refusal_undecided = refused_everywhere_undecided(summaries);
             // The request's parts every implementation shares: its inputs and the start, each
             // read once.
             let mut shared = request_parts_of[index].take();
@@ -1227,6 +1230,7 @@ fn compared_selected(
                                         Some(&AcceptanceSide {
                                             definition: &acceptance,
                                             refused_everywhere,
+                                            refusal_undecided,
                                             refusal: refusal.as_ref(),
                                             silence: silence.as_ref(),
                                         }),
@@ -1334,6 +1338,7 @@ fn compared_selected(
                         Some(&AcceptanceSide {
                             definition: &acceptance,
                             refused_everywhere,
+                            refusal_undecided,
                             refusal: refusal.as_ref(),
                             // A check judges only subjects that give a value: a silent one stands
                             // beside its classes (`claims`), so no side here is silent.

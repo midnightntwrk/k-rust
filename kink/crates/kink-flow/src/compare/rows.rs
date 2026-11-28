@@ -140,6 +140,21 @@ pub(super) fn refused_everywhere(summaries: &[Value]) -> bool {
         })
 }
 
+/// Whether it is not decided that the definition does not refuse a program whose baseline ends
+/// are `summaries` at every end, where [`refused_everywhere`] does not hold: no end is of a
+/// declared class that is no refusal (`finished`, `none`), so every end is of a declared `refused`
+/// class or of one not decided (`undecided`, `overlap`, none stated). Read only where the
+/// definition's acceptance is not decided ([`NotCompared::Undecided`]): the end views are then
+/// judged by acceptance under one class of the undecided ends and by the definition's ends under
+/// another, and a verdict stands only where both readings give it ([`answered_rows`]).
+pub(super) fn refused_everywhere_undecided(summaries: &[Value]) -> bool {
+    !summaries.is_empty()
+        && !refused_everywhere(summaries)
+        && summaries
+            .iter()
+            .all(|summary| !matches!(summary["declared"].as_str(), Some("finished" | "none")))
+}
+
 /// The ids of the readings the definition's side of a program rests on: those its baseline's ends
 /// state (`summaries`, the program row's `ends`, each end's `readings`, the readings of the leaves
 /// that reached it, which a summary states only where there are some), each once. A view compares
@@ -356,6 +371,14 @@ pub(super) fn end_view_row(
         // the definition's outcomes, so the words decide nothing the acceptance view does not,
         // and only a comparison of ends could, which is inclusion with several ends.
         not_compared_row(&mut row, reason);
+    } else if let Some(Acceptance::NotCompared(reason @ NotCompared::Undecided(_))) =
+        acceptance.filter(|_| matches!(stated.end, StatedEnd::Rejected { .. }))
+    {
+        // The class of an end of the definition's run is not decided, so the definition may
+        // refuse the program there: a word says the run ended on its own, not that it accepts,
+        // and a rejection is then among the definition's outcomes. Whether the answer's
+        // rejection differs is the acceptance view's question, which is not decided either.
+        not_compared_row(&mut row, reason);
     } else if let Some(word) = words.first().filter(|word| **word != stated.word()) {
         row["verdict"] = json!("different");
         row["difference"] = json!({
@@ -550,7 +573,7 @@ pub(super) fn answered_rows(
             // answer rejects it too.
             acceptance_row(view, &Acceptance::Rejected, stated, side.refusal)
         } else if let Some(ends) = ends {
-            end_view_row(
+            let row = end_view_row(
                 vocabulary,
                 implementation,
                 view,
@@ -558,7 +581,23 @@ pub(super) fn answered_rows(
                 ends,
                 not_compared,
                 acceptance.map(|side| side.definition),
-            )?
+            )?;
+            match acceptance {
+                // Whether the definition refuses the program at every end is not decided: were
+                // it, the view would ask whether the answer rejects it, so an agreement of cells
+                // with an end that may be a refusal is no agreement. A difference stands: an
+                // answer that ends otherwise than an end it matches differs under both readings.
+                Some(AcceptanceSide {
+                    definition: Acceptance::NotCompared(reason @ NotCompared::Undecided(_)),
+                    refusal_undecided: true,
+                    ..
+                }) if row["verdict"] == "equal" => {
+                    let mut row = view_row(view);
+                    not_compared_row(&mut row, reason);
+                    row
+                }
+                _ => row,
+            }
         } else {
             let mut row = view_row(view);
             not_compared_row(&mut row, &no_end(implementation));
@@ -845,10 +884,12 @@ pub(super) fn with_snapshot_rows(snapshots: Vec<Option<Value>>, judged: Vec<Valu
 /// are judged by acceptance too), and, where the answer is `rejected` with a `refused` and the
 /// definition rejects the program, its canonical document and the front end's comparison; and
 /// the sides that end at an end the flow declares incomplete, whose verdict every acceptance and
-/// end view takes (`silence`).
+/// end view takes (`silence`). `refusal_undecided`: whether it is not decided that the
+/// definition does not refuse the program at every end ([`refused_everywhere_undecided`]).
 pub struct AcceptanceSide<'a> {
     pub definition: &'a Acceptance,
     pub refused_everywhere: bool,
+    pub refusal_undecided: bool,
     pub refusal: Option<&'a (Value, RefusalJudged)>,
     pub silence: Option<&'a Silence>,
 }
