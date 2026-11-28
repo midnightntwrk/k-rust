@@ -105,7 +105,7 @@ entry = "kk:t396-ctor-attribute-alone"
 parameter = "constructor-attribute-meaning"
 point = ""
 default = "constructors-for-sort"
-entry_default = "texts/t396-ctor-attribute-alone/entry.toml:242"
+entry_default = "texts/t396-ctor-attribute-alone/entry.toml:250"
 entry_default_agrees = true
 korek_rules = [
   "1209-1213 comment: an apart or one-way fact from constructor{}() alone is t396's open point",
@@ -128,7 +128,7 @@ entry = "kk:t397-functional-attribute-alone"
 parameter = "functional-attribute-meaning"
 point = ""
 default = "functional-axiom"
-entry_default = "texts/t397-functional-attribute-alone/entry.toml:139"
+entry_default = "texts/t397-functional-attribute-alone/entry.toml:146"
 entry_default_agrees = true
 korek_rules = [
   "1214-1215 comment: a one-value fact from functional{}() alone is t397's open point",
@@ -294,7 +294,7 @@ entry = "kk:t439-kompiled-start"
 parameter = "start-counter"
 point = ""
 default = "initializer-value"
-entry_default = "texts/t439-kompiled-start/entry.toml:213"
+entry_default = "texts/t439-kompiled-start/entry.toml:216"
 entry_default_agrees = true
 korek_rules = ["no rule: kore.k cites no t439 and reads no object-level initializer"]
 verdict = "not-a-kore.k-point"
@@ -586,7 +586,7 @@ entry = "kk:t440-hookless-token-dv"
 parameter = "hookless-token-literal"
 point = ""
 default = "distinct-elements"
-entry_default = "texts/t440-hookless-token-dv/entry.toml:213"
+entry_default = "texts/t440-hookless-token-dv/entry.toml:218"
 entry_default_agrees = true
 korek_rules = [
   "3405-3406, 3803-3810 domainSort/dvRead/dvGate: a \\dv of a sort with no INT.Int/BOOL.Bool hook answers KK-WAVE0-S2-DV",
