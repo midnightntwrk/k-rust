@@ -534,6 +534,43 @@ fn assert_reads_beside(
     );
 }
 
+/// The run of `go() => wrap(application)` from `go()` in the definition that also declares
+/// `declarations`, `application` at the open point `point` of a partial symbol whose reading
+/// `reading` (the registry's choice there) names no value: a strict run stops before the step,
+/// taking no reading; a default-mode run takes `reading` and records it, and computes nothing,
+/// so the application's definedness is unknown and the step splits on it, as at an application
+/// whose value is not computed: the successor `wrap(application)`, the application left as
+/// written (under its `\ceil`), and the start `go()` (under its negation), each carrying the
+/// reading.
+fn assert_residual_beside(
+    declarations: &str,
+    wrap: &str,
+    application: &str,
+    point: OpenPoint,
+    reading: &'static str,
+) {
+    let definition = definition(&format!(
+        "{declarations}\n{}",
+        go("go{}()", wrap, application)
+    ));
+    let printed = |source: &str| format!("{:?}", internal_term(&definition, source));
+    let start = printed("go{}()");
+    assert_eq!(
+        leaves(&run(&definition, "go{}()", ReadingMode::Strict)),
+        [(start.clone(), vec![], Some(point))],
+        "{application}: strict"
+    );
+    let recorded = vec![(point.parameter, reading)];
+    assert_eq!(
+        leaves(&run(&definition, "go{}()", ReadingMode::Default)),
+        [
+            (start, recorded.clone(), None),
+            (printed(&format!("{wrap}{{}}({application})")), recorded, None),
+        ],
+        "{application}: default"
+    );
+}
+
 fn pow(base: i64, exponent: i64) -> String {
     format!("pow{{}}({}, {})", int(base), int(exponent))
 }
@@ -938,6 +975,293 @@ fn a_conversion_off_the_code_points_is_the_point_chr_ord_off_range() {
             "no-value",
             Pick::NoValue,
         );
+    }
+}
+
+/// The `STRING` hooks of the points of kk:t170-substr-invalid-indices,
+/// kk:t171-substr-empty-range and kk:t172-find-out-of-range, declared as `domains.md` declares
+/// them (`substrString` total, `findString` partial).
+const STRINGS: &str = r#"
+  hooked-symbol substrString{}(SortString{}, SortInt{}, SortInt{}) : SortString{}
+    [function{}(), total{}(), hook{}("STRING.substr")]
+  hooked-symbol findString{}(SortString{}, SortString{}, SortInt{}) : SortInt{}
+    [function{}(), hook{}("STRING.find")]
+"#;
+
+fn text(value: &str) -> String {
+    format!(r#"\dv{{SortString{{}}}}("{value}")"#)
+}
+
+fn substr(value: &str, start: i64, end: i64) -> String {
+    format!(
+        "substrString{{}}({}, {}, {})",
+        text(value),
+        int(start),
+        int(end)
+    )
+}
+
+fn find(haystack: &str, needle: &str, start: i64) -> String {
+    format!(
+        "findString{{}}({}, {}, {})",
+        text(haystack),
+        text(needle),
+        int(start)
+    )
+}
+
+/// The run of `go() => wrap(application)` from `go()`, `application` at the open point `point` of
+/// a symbol declared `total`: the step's result is defined under every reading, so the step
+/// applies; a strict run then stops at the point when it simplifies that result, the application
+/// left as written, taking no reading; a default-mode run takes `reading`, records it on its
+/// leaf, and gives `wrap(value)` ([`Pick::Value`]).
+fn assert_reads_total(
+    wrap: &str,
+    application: &str,
+    point: OpenPoint,
+    reading: &'static str,
+    pick: Pick,
+) {
+    let definition = definition(&format!("{STRINGS}\n{}", go("go{}()", wrap, application)));
+    let written = format!("{wrap}{{}}({application})");
+    let result = run(&definition, "go{}()", ReadingMode::Strict);
+    let [leaf] = result.leaves.as_slice() else {
+        panic!("{application}: strict: {:#?}", result.leaves);
+    };
+    assert_eq!(
+        leaf.pattern.term,
+        internal_term(&definition, &written),
+        "{application}: strict"
+    );
+    assert!(
+        matches!(
+            &leaf.halt_reason,
+            HaltReason::Simplification(SimplificationError::OpenPoint { point: stopped, .. })
+                if *stopped == point
+        ),
+        "{application}: strict: {:#?}",
+        leaf.halt_reason
+    );
+    assert!(leaf.readings().is_empty(), "{application}: strict");
+    let end = match pick {
+        Pick::Value(value) => format!("{wrap}{{}}({value})"),
+        Pick::NoValue => panic!("a total symbol's point gives a value"),
+    };
+    assert_eq!(
+        leaves(&run(&definition, "go{}()", ReadingMode::Default)),
+        [(
+            format!("{:?}", internal_term(&definition, &end)),
+            vec![(point.parameter, reading)],
+            None
+        )],
+        "{application}: default"
+    );
+}
+
+/// kk:t170-substr-invalid-indices: `substrString` at every `startIndex > endIndex`, below 0 and
+/// past the length included, is the open point substr-start-after-end, whose default
+/// `empty-string` a default-mode run takes and records, giving `""`; a strict run stops there
+/// (`substrString` is total: when it simplifies the step's result).
+#[test]
+fn a_substring_from_after_its_end_is_the_point_substr_start_after_end() {
+    let point = OpenPoint::SUBSTR_START_AFTER_END;
+    assert_eq!(
+        point.parameter().reading_id("empty-string"),
+        "kk:t170-substr-invalid-indices#empty-string"
+    );
+    for (start, end) in [(2, 1), (5, 4), (0, -1)] {
+        assert_reads_total(
+            "doneS",
+            &substr("abc", start, end),
+            point,
+            "empty-string",
+            Pick::Value(text("")),
+        );
+    }
+}
+
+/// kk:t171-substr-empty-range: `substrString` of an empty range strictly inside its string is
+/// the open point substr-empty-range-inside, whose default `empty-range` a default-mode run
+/// takes and records, giving `""`; a strict run stops there.
+#[test]
+fn an_empty_range_inside_a_string_is_the_point_substr_empty_range_inside() {
+    let point = OpenPoint::SUBSTR_EMPTY_RANGE_INSIDE;
+    assert_eq!(
+        point.parameter().reading_id("empty-range"),
+        "kk:t171-substr-empty-range#empty-range"
+    );
+    for index in [1, 2] {
+        assert_reads_total(
+            "doneS",
+            &substr("abc", index, index),
+            point,
+            "empty-range",
+            Pick::Value(text("")),
+        );
+    }
+}
+
+/// kk:t172-find-out-of-range: `findString` from a start past the end, `I > n`, is -1 at a
+/// nonempty and at the empty needle alike, in both modes, with no reading: no occurrence starts
+/// past the length, which the text settles, so it is no open point. One leaf, `doneI(-1)`, and
+/// no stop.
+///
+/// Moved: a default-mode run recorded find-past-end's `not-found` here and a strict run stopped
+/// (cause: KCore's release drops the row find-past-end).
+#[test]
+fn a_search_from_past_the_end_is_minus_one_with_no_reading() {
+    for (needle, start) in [("c", 5), ("", 4)] {
+        let application = find("abc", needle, start);
+        let definition = definition(&format!("{STRINGS}\n{}", go("go{}()", "doneI", &application)));
+        let end = format!(
+            "{:?}",
+            internal_term(&definition, &format!("doneI{{}}({})", int(-1)))
+        );
+        for mode in MODES {
+            assert_eq!(
+                leaves(&run(&definition, "go{}()", mode)),
+                [(end.clone(), vec![], None)],
+                "{application} {mode:?}"
+            );
+        }
+    }
+}
+
+/// kk:t183-substr-negative-start and kk:t182-substr-past-length: `substrString` at `START <
+/// END` with a negative `START` is the open point substr-negative-start, and at `0 <= START <
+/// END` with `END` past the length substr-end-past-length. The default of each,
+/// `characters-in-range`, a default-mode run takes and records, giving the code points at the
+/// indices of `[START..END)` that exist; a strict run stops there (`substrString` is total: when
+/// it simplifies the step's result). The two sets of pairs are disjoint: `(-1, 5)` has a negative
+/// start and an end past the length, and reads substr-negative-start alone, one reading
+/// recorded. An empty range below 0 or past the length (`(-1, -1)`, `(4, 4)`) is neither
+/// entry's, both taking `START < END`: it reads `empty-range` of substr-empty-range-inside
+/// (kk:t171-substr-empty-range, whose reading speaks of every empty range).
+#[test]
+fn substr_reads_its_open_points() {
+    let negative = OpenPoint::SUBSTR_NEGATIVE_START;
+    let past = OpenPoint::SUBSTR_END_PAST_LENGTH;
+    assert_eq!(
+        negative.parameter().reading_id("characters-in-range"),
+        "kk:t183-substr-negative-start#characters-in-range"
+    );
+    assert_eq!(
+        past.parameter().reading_id("characters-in-range"),
+        "kk:t182-substr-past-length#characters-in-range"
+    );
+    for (start, end, point, value) in [
+        (-1, 2, negative, "ab"),
+        (-3, -1, negative, ""),
+        (-1, 5, negative, "abc"),
+        (0, 5, past, "abc"),
+        (1, 5, past, "bc"),
+        (4, 5, past, ""),
+    ] {
+        assert_reads_total(
+            "doneS",
+            &substr("abc", start, end),
+            point,
+            "characters-in-range",
+            Pick::Value(text(value)),
+        );
+    }
+    for index in [-1, 4] {
+        assert_reads_total(
+            "doneS",
+            &substr("abc", index, index),
+            OpenPoint::SUBSTR_EMPTY_RANGE_INSIDE,
+            "empty-range",
+            Pick::Value(text("")),
+        );
+    }
+}
+
+/// kk:t171-substr-empty-range: `substrString("", 0, 0)`, the empty string's one empty range, is
+/// `""` by the default `empty-range` of substr-empty-range-inside, read and recorded, and a
+/// strict run stops there. The edge derivation that gives `""` at `(0, 0)` and `(n, n)` of a
+/// non-empty string in every reading does not reach it (on `""` its search would start at the
+/// length), and `substrString` is no search, so the value rests on no search from the length.
+/// The contrast is `(0, 0)` of `"abc"`, an edge: `""`, no reading
+/// ([`the_string_applications_beside_the_points_take_no_reading`]). This case kills the row's
+/// mutant `prose-holds` (KCore's row; the catalogue has no reading of that name yet), the
+/// prose's exclusion of `startIndex = endIndex` (domains.md:1745-1748) holding alone, which
+/// gives no value here.
+#[test]
+fn the_empty_strings_one_empty_range_is_empty_by_empty_range() {
+    assert_reads_total(
+        "doneS",
+        &substr("", 0, 0),
+        OpenPoint::SUBSTR_EMPTY_RANGE_INSIDE,
+        "empty-range",
+        Pick::Value(text("")),
+    );
+}
+
+/// kk:t184-find-negative-index: `findString` from a negative start is the open point
+/// find-negative-index. Its default `rest` names no value: a default-mode run takes and records
+/// it, and the application stays unevaluated, its definedness unknown, so the step splits on it
+/// ([`assert_residual_beside`]); a strict run stops before the step. The row is a departure
+/// (`kind = "depart"`): `rest` is its reserved outcome and its entry names no reading, so an
+/// Explore assignment of `rest` is the decision itself, answered as default mode answers it
+/// (the same two leaves, recorded, no gap), while the columns' mutants (`from-start`,
+/// `no-value`) are no readings and no assignment takes them.
+///
+/// Moved: Explore assigned `from-start`, `no-value`, `rest` and `some-value` here, with `rest` a
+/// gap (cause: KCore's row find-negative-index, a departure decided `rest`, whose entry has no
+/// readings; `rest` states nothing at the point, so it is answered with no gap).
+#[test]
+fn a_search_from_a_negative_index_is_the_point_find_negative_index() {
+    use k_rust_backend::open_point::Assignment;
+    let point = OpenPoint::FIND_NEGATIVE_INDEX;
+    assert_eq!(
+        point.parameter().reading_id("rest"),
+        "kk:t184-find-negative-index#rest"
+    );
+    let application = find("abc", "c", -1);
+    assert_residual_beside(STRINGS, "doneI", &application, point, "rest");
+    let definition = definition(&format!("{STRINGS}\n{}", go("go{}()", "doneI", &application)));
+    let parameter = point.parameter;
+    assert_eq!(
+        explored(&definition, "go{}()", &[(parameter, "rest")]),
+        (leaves(&run(&definition, "go{}()", ReadingMode::Default)), None, vec![]),
+        "rest"
+    );
+    for mutant in ["from-start", "no-value"] {
+        assert!(
+            Assignment::empty().with(parameter, mutant).is_none(),
+            "{mutant} is a mutant of the departure, no reading"
+        );
+    }
+    assert!(Assignment::empty().with(parameter, "rest").is_some());
+}
+
+/// The contrasts beside the `STRING` points take no reading in either mode: a valid range, the
+/// empty ranges at 0 and at the length (`""` in every reading), a search for a nonempty needle
+/// from the length, and the empty needle below the length (found where the search starts).
+///
+/// Moved: `findString("abc", "", 3)` was this contrast, 3 with no reading; it is the open point
+/// search-at-length now (cause: KCore's row search-at-length, decided rest).
+#[test]
+fn the_string_applications_beside_the_points_take_no_reading() {
+    for (wrap, application, value) in [
+        ("doneS", substr("abc", 0, 2), text("ab")),
+        ("doneS", substr("abc", 0, 0), text("")),
+        ("doneS", substr("abc", 3, 3), text("")),
+        ("doneI", find("abc", "c", 3), int(-1)),
+        ("doneI", find("abc", "", 2), int(2)),
+    ] {
+        let definition = definition(&format!("{STRINGS}\n{}", go("go{}()", wrap, &application)));
+        let end = format!(
+            "{:?}",
+            internal_term(&definition, &format!("{wrap}{{}}({value})"))
+        );
+        for mode in MODES {
+            assert_eq!(
+                leaves(&run(&definition, "go{}()", mode)),
+                [(end.clone(), vec![], None)],
+                "{application} {mode:?}"
+            );
+        }
     }
 }
 
@@ -2020,10 +2344,9 @@ fn a_choice_of_one_item_is_determined() {
 }
 
 /// kk:t442-float-nonpositive-format-field's instances: `roundFloat(1.0, 0, 11)`,
-/// `Int2Float(1, 53, 0)`, `maxValueFloat(-1, 11)` and a negative exponent width, each the open
-/// point float-format-nonpositive-field, whose default `no-value` a default-mode run takes; a
-/// strict run stops there. `minValueFloat` has no evaluator, and is refused on values in both
-/// modes, taking no reading.
+/// `Int2Float(1, 53, 0)`, `maxValueFloat(-1, 11)`, `minValueFloat(53, -1)` and a negative
+/// exponent width, each the open point float-format-nonpositive-field, whose default `no-value` a
+/// default-mode run takes; a strict run stops there.
 #[test]
 fn a_float_format_field_that_is_not_positive_is_the_point_float_format_nonpositive_field() {
     let point = OpenPoint::FLOAT_FORMAT_NONPOSITIVE_FIELD;
@@ -2033,6 +2356,7 @@ fn a_float_format_field_that_is_not_positive_is_the_point_float_format_nonpositi
         format!("roundFloat{{}}({one}, {}, {})", int(53), int(-1)),
         format!("int2Float{{}}({}, {}, {})", int(1), int(53), int(0)),
         format!("maxValueFloat{{}}({}, {})", int(-1), int(11)),
+        format!("minValueFloat{{}}({}, {})", int(53), int(-1)),
     ] {
         assert_reads_beside(
             SCALARS,
@@ -2043,32 +2367,67 @@ fn a_float_format_field_that_is_not_positive_is_the_point_float_format_nonpositi
             Pick::NoValue,
         );
     }
-    let definition = definition(&format!(
-        "{SCALARS}\n{}",
-        go(
-            "go{}()",
-            "doneF",
-            &format!("minValueFloat{{}}({}, {})", int(53), int(-1))
-        )
-    ));
-    for mode in MODES {
-        let result = run(&definition, "go{}()", mode);
-        let [leaf] = result.leaves.as_slice() else {
-            panic!("minValueFloat {mode:?}: {:#?}", result.leaves);
-        };
-        assert!(
-            matches!(
-                &leaf.halt_reason,
+}
+
+/// `minValueFloat` at positive fields, in both modes and taking no reading: binary32 and binary64
+/// step (to the least subnormal, the smallest positive finite value); `p1x1`, whose finite values
+/// are the two zeros, so the text gives no value, is the refusal naming the registry row
+/// float-min-value-off-domain; `p113x15`, which has a value the backend does not compute, is the
+/// refusal naming no row.
+#[test]
+fn min_value_float_names_its_off_domain_row_only_off_the_domain() {
+    let refusal = |precision: i64, exponent_bits: i64| {
+        let definition = definition(&format!(
+            "{SCALARS}\n{}",
+            go(
+                "go{}()",
+                "doneF",
+                &format!(
+                    "minValueFloat{{}}({}, {})",
+                    int(precision),
+                    int(exponent_bits)
+                )
+            )
+        ));
+        MODES.map(|mode| {
+            let result = run(&definition, "go{}()", mode);
+            let [leaf] = result.leaves.as_slice() else {
+                panic!("minValueFloat {mode:?}: {:#?}", result.leaves);
+            };
+            assert!(leaf.readings().is_empty(), "minValueFloat {mode:?}");
+            let detail = match &leaf.halt_reason {
                 HaltReason::Simplification(SimplificationError::UnsupportedHook {
                     hook,
-                    reason: UnsupportedHookReason::NotImplemented,
+                    reason: UnsupportedHookReason::ArgumentOutOfRange { detail },
                     ..
-                }) if hook == "FLOAT.minValue"
-            ),
-            "minValueFloat {mode:?}: {:#?}",
-            leaf.halt_reason
-        );
-        assert!(leaf.readings().is_empty(), "minValueFloat {mode:?}");
+                }) if hook == "FLOAT.minValue" => Some(detail.clone()),
+                HaltReason::Simplification(error) => {
+                    panic!("minValueFloat {mode:?}: another error: {error}")
+                }
+                _ => None,
+            };
+            (leaf.depth, detail)
+        })
+    };
+    for [precision, exponent_bits] in [[24, 8], [53, 11]] {
+        for outcome in refusal(precision, exponent_bits) {
+            assert_eq!(
+                outcome,
+                (1, None),
+                "minValueFloat({precision}, {exponent_bits})"
+            );
+        }
+    }
+    for (depth, detail) in refusal(1, 1) {
+        let detail = detail.expect("minValueFloat(1, 1) is refused");
+        assert_eq!(depth, 0, "{detail}");
+        assert!(detail.contains("float-min-value-off-domain"), "{detail}");
+    }
+    for (depth, detail) in refusal(113, 15) {
+        let detail = detail.expect("minValueFloat(113, 15) is refused");
+        assert_eq!(depth, 0, "{detail}");
+        assert!(!detail.contains("float-min-value-off-domain"), "{detail}");
+        assert!(detail.contains("p113x15"), "{detail}");
     }
 }
 
@@ -5001,33 +5360,79 @@ mod set_overlap_readings {
         }
     }
 
-    /// `matchStates` over a run of `dropI({1, 2, 3})`, whose one step, `drop-i`, takes
-    /// `hook-carries` in a default run
-    /// (`a_set_pattern_with_a_frame_beside_an_element_is_the_point`) and gives three states at
-    /// depth one, `builtI` of each pair, each on a prefix that is not clean. The state at depth
-    /// zero is refuted by its constructor, taking no reading. Each count lists the readings of
-    /// the states it counts that have no entry of their own:
+    /// [`SETS`] and a path into `drop-i` whose first step reads a parameter: `start` takes
+    /// `startI(S)` to `holdI(S, [1, 2][-1 <- 9])`, a `LIST.update` from a negative index, in
+    /// kk:t356-list-off-range's from-end band (4), the open point list-off-range; and `hold`
+    /// takes `holdI(S, L)` to `dropI(S)`.
+    const FROM_END: &str = r#"
+  hooked-sort SortList{}
+    [hook{}("LIST.List"), unit{}(listUnit{}()), element{}(listItem{}()), concat{}(listConcat{}())]
+  hooked-symbol listUnit{}() : SortList{} [function{}(), total{}(), hook{}("LIST.unit")]
+  hooked-symbol listItem{}(SortKItem{}) : SortList{} [function{}(), total{}(), hook{}("LIST.element")]
+  hooked-symbol listConcat{}(SortList{}, SortList{}) : SortList{}
+    [function{}(), total{}(), hook{}("LIST.concat"), assoc{}()]
+  hooked-symbol listUpdate{}(SortList{}, SortInt{}, SortKItem{}) : SortList{}
+    [function{}(), hook{}("LIST.update")]
+  symbol startI{}(SortISet{}) : SortC{} [constructor{}()]
+  symbol holdI{}(SortISet{}, SortList{}) : SortC{} [constructor{}()]
+  axiom{} \rewrites{SortC{}}(
+    \and{SortC{}}(startI{}(S:SortISet{}), \top{SortC{}}()),
+    holdI{}(S:SortISet{}, listUpdate{}(listConcat{}(
+      listItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1"))),
+      listItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("2")))),
+      \dv{SortInt{}}("-1"), inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("9"))))) [label{}("start")]
+  axiom{} \rewrites{SortC{}}(
+    \and{SortC{}}(holdI{}(S:SortISet{}, L:SortList{}), \top{SortC{}}()),
+    dropI{}(S:SortISet{})) [label{}("hold")]
+"#;
+
+    /// list-off-range's reading `from-back-update`, which KCore's registry does not decide (its
+    /// default is `no-value`): only an Explore assignment gives it. At `[1, 2][-1 <- 9]` it
+    /// gives `[1, 9]`, the update counted from the end.
+    const FROM_BACK: (&str, &str) = ("list-off-range", "from-back-update");
+
+    /// `matchStates` over a run of `startI({1, 2, 3})` under the Explore assignment of
+    /// `from-back-update` of list-off-range and `hook-carries` of hook-at-declared-sort:
+    /// `start` reads `from-back-update` at `[1, 2][-1 <- 9]`, `hold` reads nothing, and `drop-i`
+    /// reads `hook-carries` (`a_set_pattern_with_a_frame_beside_an_element_is_the_point`),
+    /// giving three states at depth three, `builtI` of each pair. Their prefix is not clean, for
+    /// `from-back-update`, a reading the registry does not decide: under another reading of the
+    /// point the path may differ (under the default `no-value`, `start` has no successor), so
+    /// the reach rests on a hypothesis; `hook-carries`, the registry's default, would leave it
+    /// clean. The three states before them are refuted by their constructors, taking no reading.
+    /// Each count lists the readings of the states it counts that have no entry of their own:
     ///
-    /// - With the pattern `builtI({X} R)`, a frame beside an element, each state at depth one
+    /// - With the pattern `builtI({X} R)`, a frame beside an element, each state at depth three
     ///   reaches under `hook-carries`, its match's own reading: the first is `firstDirtyReach`,
-    ///   listing it, and the two after it list it once under `dirtyReaches` and under `matched`. The refutation at
-    ///   depth zero took none, so `refuted` lists nothing.
-    /// - With the pattern `builtI({7} R)` each state at depth one is refuted under
-    ///   `hook-carries` (an instance whose `R` holds `7` concatenates two sets with an element in
-    ///   common), so `refuted` and `matched` list it, once, over four refutations, and with no
-    ///   dirty reach `dirtyReaches` lists nothing.
-    /// - The contrast `builtI(R)` reaches each state at depth one with no reading of its own
-    ///   (the path's `hook-carries` is the run's), so no count lists one.
+    ///   listing it, and the two after it list it once under `dirtyReaches` and under
+    ///   `matched`. The refutations took none, so `refuted` lists nothing.
+    /// - The contrast `builtI(R)` reaches each state at depth three with no reading of its own
+    ///   (the path's readings are the run's), so no count lists one.
     ///
-    /// Over `dropI({1, 2})` with the pattern `builtI({1} R)` the one dirty reach,
+    /// Over `startI({1, 2})` with the pattern `builtI({1} R)` the one dirty reach,
     /// `builtI({1})`, lists `hook-carries` on its entry and none under `dirtyReaches`, and the
-    /// refutation of `builtI({2})` lists it under `refuted` and `matched`. In every case every other field of
+    /// refutation of `builtI({2})` lists it under `refuted` and `matched`.
+    ///
+    /// The contrast is a default run of `dropI({1, 2, 3})`, whose one step, `drop-i`, takes
+    /// `hook-carries`, the registry's decided default, and gives the same three states at depth
+    /// one on a prefix that is clean: with `builtI({X} R)` the first is `firstCleanReach`,
+    /// listing `hook-carries` on its entry, matching stops there (two states matched, the
+    /// refutation at depth zero taking no reading), no reach is dirty and no count lists a
+    /// reading. (Moved: these were the test's dirty reaches, from when every reading, a decided
+    /// one too, left a prefix unclean.) With the pattern `builtI({7} R)` each state at depth one is
+    /// refuted under `hook-carries` (an instance whose `R` holds `7` concatenates two sets with
+    /// an element in common), so `refuted` and `matched` list it, once, over four refutations,
+    /// and with no dirty reach `dirtyReaches` lists nothing. In every case every other field of
     /// the result is the field of the run without `matchStates`.
     #[test]
     fn a_state_match_count_lists_the_readings_of_the_states_it_counts_without_an_entry() {
         use k_rust_backend::rewrite::{CountReadings, StateMatchOptions, StateMatches};
 
-        let definition = definition();
+        let definition = {
+            let source = format!("[]\nmodule MAIN\n{SETS}\n{FROM_END}\nendmodule []\n");
+            let syntax = parse_definition(&source).expect("the definition parses");
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads")
+        };
         let pattern = |source: &str| Pattern {
             term: internal_term(&definition, source),
             constraints: Vec::new(),
@@ -5041,20 +5446,23 @@ mod set_overlap_readings {
                 format!("isetConcat{{}}({set}, {item})")
             })
         };
+        let options = |target: &str, matching: bool, proof_agreement: bool| ExecutionOptions {
+            match_states: matching.then(|| StateMatchOptions {
+                target: pattern(target),
+                proof_agreement,
+                chain: None,
+            }),
+            ..ExecutionOptions::default()
+        };
+        // The matches of a default run from `dropI(values)`, after checking that the rest of its
+        // result is the result without `matchStates` and that every leaf took `hook-carries`.
         let matched = |values: &[i64], target: &str, proof_agreement: bool| -> StateMatches {
             let start = pattern(&format!("dropI{{}}({})", set(values)));
             let run = |matching: bool| {
                 crate::support::execute_checking_explore(
                     &definition,
                     start.clone(),
-                    ExecutionOptions {
-                        match_states: matching.then(|| StateMatchOptions {
-                            target: pattern(target),
-                            proof_agreement,
-                            chain: None,
-                        }),
-                        ..ExecutionOptions::default()
-                    },
+                    options(target, matching, proof_agreement),
                     &k_rust_backend::smt::NoSolver,
                 )
             };
@@ -5068,6 +5476,36 @@ mod set_overlap_readings {
                     .all(|leaf| leaf.2 == [CARRIES] && leaf.3.is_none()),
                 "{target}: {:?}",
                 leaves(&plain)
+            );
+            found
+        };
+        // The matches of a run from `startI(values)` under the Explore assignment of
+        // `from-back-update` and `hook-carries`, after the same check, and that the run needed
+        // no point, noted no gap, and has one leaf per value, each taking both readings: the
+        // path through `start` exists.
+        let explored = |values: &[i64], target: &str, proof_agreement: bool| -> StateMatches {
+            let start = pattern(&format!("startI{{}}({})", set(values)));
+            let run = |matching: bool| {
+                crate::support::execute_explored(
+                    &definition,
+                    start.clone(),
+                    options(target, matching, proof_agreement),
+                    &[FROM_BACK, CARRIES],
+                )
+            };
+            let (plain, plain_needed, plain_gaps) = run(false);
+            let (mut with, needed, gaps) = run(true);
+            let found = with.state_matches.take().expect("the run matched states");
+            assert_eq!(with, plain, "{target}");
+            assert_eq!((needed, &gaps), (plain_needed, &plain_gaps), "{target}");
+            assert_eq!((needed, gaps.len()), (None, 0), "{target}: {gaps:?}");
+            let leaves = leaves(&plain);
+            assert!(
+                leaves.len() == values.len()
+                    && leaves.iter().all(|leaf| {
+                        leaf.2.contains(&FROM_BACK) && leaf.2.contains(&CARRIES) && leaf.3.is_none()
+                    }),
+                "{target}: {leaves:?}"
             );
             found
         };
@@ -5088,11 +5526,29 @@ mod set_overlap_readings {
         );
         let clash = "builtI{}(R:SortISet{})";
 
+        // Under the registry's default `no-value`, `start` has no successor: a default run
+        // stays at `startI({1, 2, 3})`, recording it.
+        let start = format!("startI{{}}({})", set(&[1, 2, 3]));
+        assert_eq!(
+            leaves(&crate::support::execute_checking_explore(
+                &definition,
+                pattern(&start),
+                ExecutionOptions::default(),
+                &k_rust_backend::smt::NoSolver,
+            )),
+            [(
+                printed(&definition, &start),
+                vec![],
+                vec![("list-off-range", "no-value")],
+                None
+            )]
+        );
+
         for proof_agreement in [false, true] {
-            let found = matched(&[1, 2, 3], frame, proof_agreement);
+            let found = explored(&[1, 2, 3], frame, proof_agreement);
             assert_eq!(
                 (found.matched, found.refuted, found.dirty_reaches),
-                (4, 1, 3),
+                (6, 3, 3),
                 "{found:?}"
             );
             assert!(found.first_clean_reach.is_none() && found.undecided.is_empty());
@@ -5101,6 +5557,17 @@ mod set_overlap_readings {
             assert_eq!(listed(&found.count_readings.dirty_reaches), [CARRIES]);
             assert_eq!(listed(&found.count_readings.matched), [CARRIES]);
             assert_eq!(found.count_readings.refuted, []);
+
+            let found = matched(&[1, 2, 3], frame, proof_agreement);
+            assert_eq!(
+                (found.matched, found.refuted, found.dirty_reaches),
+                (2, 1, 0),
+                "{found:?}"
+            );
+            assert!(found.first_dirty_reach.is_none() && found.undecided.is_empty());
+            let first = found.first_clean_reach.as_ref().expect("a clean reach");
+            assert_eq!((first.depth, listed(&first.readings)), (1, vec![CARRIES]));
+            assert_eq!(found.count_readings, CountReadings::default());
 
             let found = matched(&[1, 2, 3], &apart, proof_agreement);
             assert_eq!(
@@ -5113,19 +5580,19 @@ mod set_overlap_readings {
             assert_eq!(listed(&found.count_readings.matched), [CARRIES]);
             assert_eq!(found.count_readings.dirty_reaches, []);
 
-            let found = matched(&[1, 2, 3], clash, proof_agreement);
+            let found = explored(&[1, 2, 3], clash, proof_agreement);
             assert_eq!(
                 (found.matched, found.refuted, found.dirty_reaches),
-                (4, 1, 3),
+                (6, 3, 3),
                 "{found:?}"
             );
             assert_eq!(found.first_dirty_reach.as_ref().unwrap().readings, []);
             assert_eq!(found.count_readings, CountReadings::default());
 
-            let found = matched(&[1, 2], &one, proof_agreement);
+            let found = explored(&[1, 2], &one, proof_agreement);
             assert_eq!(
                 (found.matched, found.refuted, found.dirty_reaches),
-                (3, 2, 1),
+                (5, 4, 1),
                 "{found:?}"
             );
             let first = found.first_dirty_reach.as_ref().expect("a dirty reach");

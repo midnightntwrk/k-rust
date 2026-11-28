@@ -1,0 +1,1664 @@
+=== sample(lo(1,1),0,0.0) (exit 1) ===
+kore-exec: [148030] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+    declared with attribute
+        hook{}("FLOAT.minValue")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+declared with attribute
+    hook{}("FLOAT.minValue")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-41-00-AC9HNXfqlK/tmp.in.B717FtSNJP --output 
+<scratch-target>/.krun-2026-11-28-09-41-00-AC9HNXfqlK/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(hi(1,1),0,0.0) (exit 1) ===
+kore-exec: [70526] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+    declared with attribute
+        hook{}("FLOAT.maxValue")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+declared with attribute
+    hook{}("FLOAT.maxValue")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-41-02-NXV9fIFySH/tmp.in.Ruxy5NPoyW --output 
+<scratch-target>/.krun-2026-11-28-09-41-02-NXV9fIFySH/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(lo(1,2),0,0.0) (exit 1) ===
+kore-exec: [77928] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+    declared with attribute
+        hook{}("FLOAT.minValue")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+declared with attribute
+    hook{}("FLOAT.minValue")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-41-04-veHvFkRI7j/tmp.in.wlLIHhf1Vq --output 
+<scratch-target>/.krun-2026-11-28-09-41-04-veHvFkRI7j/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(hi(1,2),0,0.0) (exit 1) ===
+kore-exec: [65594] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+    declared with attribute
+        hook{}("FLOAT.maxValue")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+declared with attribute
+    hook{}("FLOAT.maxValue")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-41-06-Tg2toKyE8K/tmp.in.fD8jEShsw1 --output 
+<scratch-target>/.krun-2026-11-28-09-41-06-Tg2toKyE8K/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(lo(2,1),0,0.0) (exit 1) ===
+kore-exec: [81700] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+    declared with attribute
+        hook{}("FLOAT.minValue")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+declared with attribute
+    hook{}("FLOAT.minValue")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-41-07-3lhE77T3fg/tmp.in.eN0KzDjNmg --output 
+<scratch-target>/.krun-2026-11-28-09-41-07-3lhE77T3fg/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(hi(2,1),0,0.0) (exit 1) ===
+kore-exec: [151404] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+    declared with attribute
+        hook{}("FLOAT.maxValue")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+declared with attribute
+    hook{}("FLOAT.maxValue")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-41-09-HIHs5LMyVI/tmp.in.ZoWFzP2jOv --output 
+<scratch-target>/.krun-2026-11-28-09-41-09-HIHs5LMyVI/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(lo(1,3),0,0.0) (exit 1) ===
+kore-exec: [101377] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+    declared with attribute
+        hook{}("FLOAT.minValue")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+declared with attribute
+    hook{}("FLOAT.minValue")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-41-12-sssx5TlUFx/tmp.in.bho7zMBk54 --output 
+<scratch-target>/.krun-2026-11-28-09-41-12-sssx5TlUFx/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(hi(1,3),0,0.0) (exit 1) ===
+kore-exec: [200196] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+    declared with attribute
+        hook{}("FLOAT.maxValue")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+declared with attribute
+    hook{}("FLOAT.maxValue")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-41-14-Ghh3ruoENT/tmp.in.226cMeu8xK --output 
+<scratch-target>/.krun-2026-11-28-09-41-14-Ghh3ruoENT/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(lo(3,1),0,0.0) (exit 1) ===
+kore-exec: [95052] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+    declared with attribute
+        hook{}("FLOAT.minValue")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+declared with attribute
+    hook{}("FLOAT.minValue")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-41-16-uZ6XZYEtdJ/tmp.in.q6ODc4ScIq --output 
+<scratch-target>/.krun-2026-11-28-09-41-16-uZ6XZYEtdJ/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(hi(3,1),0,0.0) (exit 1) ===
+kore-exec: [93121] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+    declared with attribute
+        hook{}("FLOAT.maxValue")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+declared with attribute
+    hook{}("FLOAT.maxValue")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-41-18-LoQ2EyHHjY/tmp.in.yg7bPe5di7 --output 
+<scratch-target>/.krun-2026-11-28-09-41-18-LoQ2EyHHjY/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(lo(2,2),0,0.0) (exit 1) ===
+kore-exec: [99781] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+    declared with attribute
+        hook{}("FLOAT.minValue")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+declared with attribute
+    hook{}("FLOAT.minValue")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-41-20-bCYCyAAhZ1/tmp.in.FUI5MoEm0R --output 
+<scratch-target>/.krun-2026-11-28-09-41-20-bCYCyAAhZ1/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(hi(2,2),0,0.0) (exit 1) ===
+kore-exec: [90457] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+    declared with attribute
+        hook{}("FLOAT.maxValue")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+declared with attribute
+    hook{}("FLOAT.maxValue")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-41-22-0biUALt33c/tmp.in.EUlcEzNSf7 --output 
+<scratch-target>/.krun-2026-11-28-09-41-22-0biUALt33c/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(lo(24,8),0,0.0) (exit 1) ===
+kore-exec: [83555] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+    declared with attribute
+        hook{}("FLOAT.minValue")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+declared with attribute
+    hook{}("FLOAT.minValue")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-41-24-adXHTbI5PG/tmp.in.1dYmgtABuX --output 
+<scratch-target>/.krun-2026-11-28-09-41-24-adXHTbI5PG/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(hi(24,8),0,0.0) (exit 1) ===
+kore-exec: [99035] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+    declared with attribute
+        hook{}("FLOAT.maxValue")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+declared with attribute
+    hook{}("FLOAT.maxValue")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-41-26-pFmoF3XAiZ/tmp.in.2MTnsytvNi --output 
+<scratch-target>/.krun-2026-11-28-09-41-26-pFmoF3XAiZ/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(lo(53,11),0,0.0) (exit 1) ===
+kore-exec: [142033] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+    declared with attribute
+        hook{}("FLOAT.minValue")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+declared with attribute
+    hook{}("FLOAT.minValue")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-41-28-9CmybR4UGz/tmp.in.XOa1NGMukM --output 
+<scratch-target>/.krun-2026-11-28-09-41-28-9CmybR4UGz/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(hi(53,11),0,0.0) (exit 1) ===
+kore-exec: [87825] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+    declared with attribute
+        hook{}("FLOAT.maxValue")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+declared with attribute
+    hook{}("FLOAT.maxValue")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-41-30-VUdufIlppw/tmp.in.65i2wzFXzg --output 
+<scratch-target>/.krun-2026-11-28-09-41-30-VUdufIlppw/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(literal(1.0p1x1),1,0.0p1x1) (exit 1) ===
+kore-exec: [95745] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        Lbl'Unds-GT-'Float'UndsUnds'FLOAT'Unds'Bool'Unds'Float'Unds'Float{}
+    declared with attribute
+        hook{}("FLOAT.gt")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for Lbl'Unds-GT-'Float'UndsUnds'FLOAT'Unds'Bool'Unds'Float'Unds'Float{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    Lbl'Unds-GT-'Float'UndsUnds'FLOAT'Unds'Bool'Unds'Float'Unds'Float{}
+declared with attribute
+    hook{}("FLOAT.gt")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for Lbl'Unds-GT-'Float'UndsUnds'FLOAT'Unds'Bool'Unds'Float'Unds'Float{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-41-34-laUFqSwllP/tmp.in.tuci30QApF --output 
+<scratch-target>/.krun-2026-11-28-09-41-34-laUFqSwllP/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(literal(1.0p1x1),2,0.0) (exit 1) ===
+kore-exec: [86923] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LblFloat2Int'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+    declared with attribute
+        hook{}("FLOAT.float2int")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LblFloat2Int'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LblFloat2Int'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+declared with attribute
+    hook{}("FLOAT.float2int")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LblFloat2Int'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-41-35-bQTQBRvK0l/tmp.in.FE1ZWBne57 --output 
+<scratch-target>/.krun-2026-11-28-09-41-35-bQTQBRvK0l/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(literal(1.0p1x1),3,0.0p1x1) (exit 1) ===
+kore-exec: [107206] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        Lbl'Unds-GT-'Float'UndsUnds'FLOAT'Unds'Bool'Unds'Float'Unds'Float{}
+    declared with attribute
+        hook{}("FLOAT.gt")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for Lbl'Unds-GT-'Float'UndsUnds'FLOAT'Unds'Bool'Unds'Float'Unds'Float{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    Lbl'Unds-GT-'Float'UndsUnds'FLOAT'Unds'Bool'Unds'Float'Unds'Float{}
+declared with attribute
+    hook{}("FLOAT.gt")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for Lbl'Unds-GT-'Float'UndsUnds'FLOAT'Unds'Bool'Unds'Float'Unds'Float{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-41-37-5vCccFepFr/tmp.in.d2QWNEgxQw --output 
+<scratch-target>/.krun-2026-11-28-09-41-37-5vCccFepFr/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(literal(1.0p1x1),4,0.0p1x1) (exit 1) ===
+kore-exec: [85799] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        Lbl'UndsEqlsEqls'Float'Unds'{}
+    declared with attribute
+        hook{}("FLOAT.eq")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for Lbl'UndsEqlsEqls'Float'Unds'{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    Lbl'UndsEqlsEqls'Float'Unds'{}
+declared with attribute
+    hook{}("FLOAT.eq")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for Lbl'UndsEqlsEqls'Float'Unds'{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-41-39-771EgqAelH/tmp.in.ZLbMTKCp7g --output 
+<scratch-target>/.krun-2026-11-28-09-41-39-771EgqAelH/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(literal(1.0p1x1),5,0.0) (exit 1) ===
+kore-exec: [84971] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LblprecisionFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+    declared with attribute
+        hook{}("FLOAT.precision")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LblprecisionFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LblprecisionFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+declared with attribute
+    hook{}("FLOAT.precision")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LblprecisionFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-41-40-C49NOqiNTh/tmp.in.FXiqnkX3Lu --output 
+<scratch-target>/.krun-2026-11-28-09-41-40-C49NOqiNTh/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(literal(1.0p1x1),6,0.0) (exit 1) ===
+kore-exec: [91137] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LblisNaN'LParUndsRParUnds'FLOAT'Unds'Bool'Unds'Float{}
+    declared with attribute
+        hook{}("FLOAT.isNaN")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LblisNaN'LParUndsRParUnds'FLOAT'Unds'Bool'Unds'Float{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LblisNaN'LParUndsRParUnds'FLOAT'Unds'Bool'Unds'Float{}
+declared with attribute
+    hook{}("FLOAT.isNaN")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LblisNaN'LParUndsRParUnds'FLOAT'Unds'Bool'Unds'Float{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-41-42-8hYrP3AFAB/tmp.in.a4JmEWd9Fq --output 
+<scratch-target>/.krun-2026-11-28-09-41-42-8hYrP3AFAB/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(literal(1.0p1x1),7,0.0) (exit 1) ===
+kore-exec: [89056] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LblprecisionFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+    declared with attribute
+        hook{}("FLOAT.precision")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LblprecisionFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LblprecisionFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+declared with attribute
+    hook{}("FLOAT.precision")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LblprecisionFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-41-44-eY3OO90Q3e/tmp.in.tuhpQbc8MZ --output 
+<scratch-target>/.krun-2026-11-28-09-41-44-eY3OO90Q3e/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(literal(1.0p1x1),8,0.0) (exit 1) ===
+kore-exec: [82065] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LblexponentBitsFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+    declared with attribute
+        hook{}("FLOAT.exponentBits")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LblexponentBitsFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LblexponentBitsFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+declared with attribute
+    hook{}("FLOAT.exponentBits")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LblexponentBitsFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-41-46-Zt58n8xmwT/tmp.in.iONp1lSzrQ --output 
+<scratch-target>/.krun-2026-11-28-09-41-46-Zt58n8xmwT/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(literal(0.0p1x1),1,0.0p1x1) (exit 1) ===
+kore-exec: [86173] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        Lbl'Unds-GT-'Float'UndsUnds'FLOAT'Unds'Bool'Unds'Float'Unds'Float{}
+    declared with attribute
+        hook{}("FLOAT.gt")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for Lbl'Unds-GT-'Float'UndsUnds'FLOAT'Unds'Bool'Unds'Float'Unds'Float{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    Lbl'Unds-GT-'Float'UndsUnds'FLOAT'Unds'Bool'Unds'Float'Unds'Float{}
+declared with attribute
+    hook{}("FLOAT.gt")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for Lbl'Unds-GT-'Float'UndsUnds'FLOAT'Unds'Bool'Unds'Float'Unds'Float{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-41-49-ZLE7txeF4a/tmp.in.kPWAHd69k6 --output 
+<scratch-target>/.krun-2026-11-28-09-41-49-ZLE7txeF4a/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(literal(0.0p1x1),2,0.0) (exit 1) ===
+kore-exec: [87848] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LblFloat2Int'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+    declared with attribute
+        hook{}("FLOAT.float2int")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LblFloat2Int'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LblFloat2Int'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+declared with attribute
+    hook{}("FLOAT.float2int")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LblFloat2Int'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-41-50-GG7oEkvfzA/tmp.in.bcgKfTxEtV --output 
+<scratch-target>/.krun-2026-11-28-09-41-50-GG7oEkvfzA/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(literal(0.0p1x1),3,0.0p1x1) (exit 1) ===
+kore-exec: [120373] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        Lbl'Unds-GT-'Float'UndsUnds'FLOAT'Unds'Bool'Unds'Float'Unds'Float{}
+    declared with attribute
+        hook{}("FLOAT.gt")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for Lbl'Unds-GT-'Float'UndsUnds'FLOAT'Unds'Bool'Unds'Float'Unds'Float{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    Lbl'Unds-GT-'Float'UndsUnds'FLOAT'Unds'Bool'Unds'Float'Unds'Float{}
+declared with attribute
+    hook{}("FLOAT.gt")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for Lbl'Unds-GT-'Float'UndsUnds'FLOAT'Unds'Bool'Unds'Float'Unds'Float{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-41-52-MgiNJ4ijxQ/tmp.in.5ipMnbHpea --output 
+<scratch-target>/.krun-2026-11-28-09-41-52-MgiNJ4ijxQ/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(literal(0.0p1x1),4,0.0p1x1) (exit 1) ===
+kore-exec: [92520] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        Lbl'UndsEqlsEqls'Float'Unds'{}
+    declared with attribute
+        hook{}("FLOAT.eq")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for Lbl'UndsEqlsEqls'Float'Unds'{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    Lbl'UndsEqlsEqls'Float'Unds'{}
+declared with attribute
+    hook{}("FLOAT.eq")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for Lbl'UndsEqlsEqls'Float'Unds'{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-41-54-epMQ2roLDr/tmp.in.9mDm3DuVds --output 
+<scratch-target>/.krun-2026-11-28-09-41-54-epMQ2roLDr/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(literal(0.0p1x1),5,0.0) (exit 1) ===
+kore-exec: [97505] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LblprecisionFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+    declared with attribute
+        hook{}("FLOAT.precision")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LblprecisionFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LblprecisionFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+declared with attribute
+    hook{}("FLOAT.precision")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LblprecisionFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-41-55-F1Db5isR3r/tmp.in.zkQNwyzIQi --output 
+<scratch-target>/.krun-2026-11-28-09-41-55-F1Db5isR3r/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(literal(0.0p1x1),6,0.0) (exit 1) ===
+kore-exec: [83343] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LblisNaN'LParUndsRParUnds'FLOAT'Unds'Bool'Unds'Float{}
+    declared with attribute
+        hook{}("FLOAT.isNaN")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LblisNaN'LParUndsRParUnds'FLOAT'Unds'Bool'Unds'Float{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LblisNaN'LParUndsRParUnds'FLOAT'Unds'Bool'Unds'Float{}
+declared with attribute
+    hook{}("FLOAT.isNaN")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LblisNaN'LParUndsRParUnds'FLOAT'Unds'Bool'Unds'Float{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-41-57-27n6VSQpbU/tmp.in.40qjnxGDJC --output 
+<scratch-target>/.krun-2026-11-28-09-41-57-27n6VSQpbU/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(literal(0.0p1x1),7,0.0) (exit 1) ===
+kore-exec: [80354] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LblprecisionFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+    declared with attribute
+        hook{}("FLOAT.precision")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LblprecisionFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LblprecisionFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+declared with attribute
+    hook{}("FLOAT.precision")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LblprecisionFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-41-59-aJUr4zpvZ3/tmp.in.eTM3w6K5dG --output 
+<scratch-target>/.krun-2026-11-28-09-41-59-aJUr4zpvZ3/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(literal(0.0p1x1),8,0.0) (exit 1) ===
+kore-exec: [113096] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LblexponentBitsFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+    declared with attribute
+        hook{}("FLOAT.exponentBits")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LblexponentBitsFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LblexponentBitsFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+declared with attribute
+    hook{}("FLOAT.exponentBits")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LblexponentBitsFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-42-00-Xi1jTSSbi7/tmp.in.77a1rcHgjj --output 
+<scratch-target>/.krun-2026-11-28-09-42-00-Xi1jTSSbi7/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(literal(Infinityp1x1),1,0.0p1x1) (exit 1) ===
+kore-exec: [89459] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        Lbl'Unds-GT-'Float'UndsUnds'FLOAT'Unds'Bool'Unds'Float'Unds'Float{}
+    declared with attribute
+        hook{}("FLOAT.gt")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for Lbl'Unds-GT-'Float'UndsUnds'FLOAT'Unds'Bool'Unds'Float'Unds'Float{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    Lbl'Unds-GT-'Float'UndsUnds'FLOAT'Unds'Bool'Unds'Float'Unds'Float{}
+declared with attribute
+    hook{}("FLOAT.gt")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for Lbl'Unds-GT-'Float'UndsUnds'FLOAT'Unds'Bool'Unds'Float'Unds'Float{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-42-04-X2ZStFLUBK/tmp.in.NN8jo2el97 --output 
+<scratch-target>/.krun-2026-11-28-09-42-04-X2ZStFLUBK/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(literal(Infinityp1x1),2,0.0) (exit 1) ===
+kore-exec: [85215] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LblFloat2Int'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+    declared with attribute
+        hook{}("FLOAT.float2int")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LblFloat2Int'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LblFloat2Int'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+declared with attribute
+    hook{}("FLOAT.float2int")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LblFloat2Int'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-42-06-xn5obbcUia/tmp.in.TnXvXH1slj --output 
+<scratch-target>/.krun-2026-11-28-09-42-06-xn5obbcUia/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(literal(Infinityp1x1),3,0.0p1x1) (exit 1) ===
+kore-exec: [99042] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        Lbl'Unds-GT-'Float'UndsUnds'FLOAT'Unds'Bool'Unds'Float'Unds'Float{}
+    declared with attribute
+        hook{}("FLOAT.gt")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for Lbl'Unds-GT-'Float'UndsUnds'FLOAT'Unds'Bool'Unds'Float'Unds'Float{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    Lbl'Unds-GT-'Float'UndsUnds'FLOAT'Unds'Bool'Unds'Float'Unds'Float{}
+declared with attribute
+    hook{}("FLOAT.gt")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for Lbl'Unds-GT-'Float'UndsUnds'FLOAT'Unds'Bool'Unds'Float'Unds'Float{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-42-07-74M4soGaDe/tmp.in.a3XkGsiN4a --output 
+<scratch-target>/.krun-2026-11-28-09-42-07-74M4soGaDe/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(literal(Infinityp1x1),4,0.0p1x1) (exit 1) ===
+kore-exec: [93098] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        Lbl'UndsEqlsEqls'Float'Unds'{}
+    declared with attribute
+        hook{}("FLOAT.eq")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for Lbl'UndsEqlsEqls'Float'Unds'{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    Lbl'UndsEqlsEqls'Float'Unds'{}
+declared with attribute
+    hook{}("FLOAT.eq")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for Lbl'UndsEqlsEqls'Float'Unds'{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-42-09-8L2obwmzAK/tmp.in.nuYEqOL8pU --output 
+<scratch-target>/.krun-2026-11-28-09-42-09-8L2obwmzAK/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(literal(Infinityp1x1),5,0.0) (exit 1) ===
+kore-exec: [83597] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LblprecisionFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+    declared with attribute
+        hook{}("FLOAT.precision")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LblprecisionFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LblprecisionFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+declared with attribute
+    hook{}("FLOAT.precision")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LblprecisionFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-42-11-ltFrTaQbYw/tmp.in.OHZ01rFin7 --output 
+<scratch-target>/.krun-2026-11-28-09-42-11-ltFrTaQbYw/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(literal(Infinityp1x1),6,0.0) (exit 1) ===
+kore-exec: [92951] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LblisNaN'LParUndsRParUnds'FLOAT'Unds'Bool'Unds'Float{}
+    declared with attribute
+        hook{}("FLOAT.isNaN")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LblisNaN'LParUndsRParUnds'FLOAT'Unds'Bool'Unds'Float{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LblisNaN'LParUndsRParUnds'FLOAT'Unds'Bool'Unds'Float{}
+declared with attribute
+    hook{}("FLOAT.isNaN")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LblisNaN'LParUndsRParUnds'FLOAT'Unds'Bool'Unds'Float{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-42-12-cpump8x4S1/tmp.in.JGmcmDotCP --output 
+<scratch-target>/.krun-2026-11-28-09-42-12-cpump8x4S1/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(literal(Infinityp1x1),7,0.0) (exit 1) ===
+kore-exec: [78679] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LblprecisionFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+    declared with attribute
+        hook{}("FLOAT.precision")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LblprecisionFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LblprecisionFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+declared with attribute
+    hook{}("FLOAT.precision")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LblprecisionFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-42-13-brrpWJDFEM/tmp.in.hqOyrdk8Eb --output 
+<scratch-target>/.krun-2026-11-28-09-42-13-brrpWJDFEM/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(literal(Infinityp1x1),8,0.0) (exit 1) ===
+kore-exec: [72763] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LblexponentBitsFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+    declared with attribute
+        hook{}("FLOAT.exponentBits")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LblexponentBitsFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LblexponentBitsFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+declared with attribute
+    hook{}("FLOAT.exponentBits")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LblexponentBitsFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-42-15-dnBAwdeqhb/tmp.in.IMMXTv6M81 --output 
+<scratch-target>/.krun-2026-11-28-09-42-15-dnBAwdeqhb/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(literal(NaNp1x1),1,0.0p1x1) (exit 1) ===
+kore-exec: [99265] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        Lbl'Unds-GT-'Float'UndsUnds'FLOAT'Unds'Bool'Unds'Float'Unds'Float{}
+    declared with attribute
+        hook{}("FLOAT.gt")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for Lbl'Unds-GT-'Float'UndsUnds'FLOAT'Unds'Bool'Unds'Float'Unds'Float{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    Lbl'Unds-GT-'Float'UndsUnds'FLOAT'Unds'Bool'Unds'Float'Unds'Float{}
+declared with attribute
+    hook{}("FLOAT.gt")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for Lbl'Unds-GT-'Float'UndsUnds'FLOAT'Unds'Bool'Unds'Float'Unds'Float{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-42-18-MSqeqI6QGc/tmp.in.QEc4uOZYBO --output 
+<scratch-target>/.krun-2026-11-28-09-42-18-MSqeqI6QGc/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(literal(NaNp1x1),2,0.0) (exit 1) ===
+kore-exec: [85204] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LblFloat2Int'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+    declared with attribute
+        hook{}("FLOAT.float2int")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LblFloat2Int'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LblFloat2Int'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+declared with attribute
+    hook{}("FLOAT.float2int")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LblFloat2Int'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-42-20-P2VV9PX9c7/tmp.in.lP45acFpi6 --output 
+<scratch-target>/.krun-2026-11-28-09-42-20-P2VV9PX9c7/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(literal(NaNp1x1),3,0.0p1x1) (exit 1) ===
+kore-exec: [86015] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        Lbl'Unds-GT-'Float'UndsUnds'FLOAT'Unds'Bool'Unds'Float'Unds'Float{}
+    declared with attribute
+        hook{}("FLOAT.gt")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for Lbl'Unds-GT-'Float'UndsUnds'FLOAT'Unds'Bool'Unds'Float'Unds'Float{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    Lbl'Unds-GT-'Float'UndsUnds'FLOAT'Unds'Bool'Unds'Float'Unds'Float{}
+declared with attribute
+    hook{}("FLOAT.gt")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for Lbl'Unds-GT-'Float'UndsUnds'FLOAT'Unds'Bool'Unds'Float'Unds'Float{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-42-22-KDLqeeHdff/tmp.in.rAtJgUFCnB --output 
+<scratch-target>/.krun-2026-11-28-09-42-22-KDLqeeHdff/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(literal(NaNp1x1),4,0.0p1x1) (exit 1) ===
+kore-exec: [146842] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        Lbl'UndsEqlsEqls'Float'Unds'{}
+    declared with attribute
+        hook{}("FLOAT.eq")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for Lbl'UndsEqlsEqls'Float'Unds'{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    Lbl'UndsEqlsEqls'Float'Unds'{}
+declared with attribute
+    hook{}("FLOAT.eq")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for Lbl'UndsEqlsEqls'Float'Unds'{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-42-23-5UtwqkrHS2/tmp.in.yyQqAmvl4H --output 
+<scratch-target>/.krun-2026-11-28-09-42-23-5UtwqkrHS2/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(literal(NaNp1x1),5,0.0) (exit 1) ===
+kore-exec: [124394] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LblprecisionFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+    declared with attribute
+        hook{}("FLOAT.precision")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LblprecisionFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LblprecisionFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+declared with attribute
+    hook{}("FLOAT.precision")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LblprecisionFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-42-25-Prdo37sjAr/tmp.in.x10D20u1OM --output 
+<scratch-target>/.krun-2026-11-28-09-42-25-Prdo37sjAr/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(literal(NaNp1x1),6,0.0) (exit 1) ===
+kore-exec: [106413] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LblisNaN'LParUndsRParUnds'FLOAT'Unds'Bool'Unds'Float{}
+    declared with attribute
+        hook{}("FLOAT.isNaN")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LblisNaN'LParUndsRParUnds'FLOAT'Unds'Bool'Unds'Float{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LblisNaN'LParUndsRParUnds'FLOAT'Unds'Bool'Unds'Float{}
+declared with attribute
+    hook{}("FLOAT.isNaN")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LblisNaN'LParUndsRParUnds'FLOAT'Unds'Bool'Unds'Float{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-42-27-JJqsWQdGf2/tmp.in.dNUQolUxeT --output 
+<scratch-target>/.krun-2026-11-28-09-42-27-JJqsWQdGf2/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(literal(NaNp1x1),7,0.0) (exit 1) ===
+kore-exec: [108307] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LblprecisionFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+    declared with attribute
+        hook{}("FLOAT.precision")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LblprecisionFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LblprecisionFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+declared with attribute
+    hook{}("FLOAT.precision")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LblprecisionFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-42-29-JbJwTpFOKU/tmp.in.b82rzjE9Ag --output 
+<scratch-target>/.krun-2026-11-28-09-42-29-JbJwTpFOKU/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(literal(NaNp1x1),8,0.0) (exit 1) ===
+kore-exec: [75303] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LblexponentBitsFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+    declared with attribute
+        hook{}("FLOAT.exponentBits")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LblexponentBitsFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LblexponentBitsFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+declared with attribute
+    hook{}("FLOAT.exponentBits")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LblexponentBitsFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-42-31-bTWs0y7dnu/tmp.in.jep70ZK2vw --output 
+<scratch-target>/.krun-2026-11-28-09-42-31-bTWs0y7dnu/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(lo(1,1),9,0.0) (exit 1) ===
+kore-exec: [76527] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+    declared with attribute
+        hook{}("FLOAT.minValue")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+declared with attribute
+    hook{}("FLOAT.minValue")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-42-32-uGsbP474bx/tmp.in.aez5dyxUFl --output 
+<scratch-target>/.krun-2026-11-28-09-42-32-uGsbP474bx/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(lo(1,1),4,Infinityp1x1) (exit 1) ===
+kore-exec: [73340] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+    declared with attribute
+        hook{}("FLOAT.minValue")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+declared with attribute
+    hook{}("FLOAT.minValue")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-42-34-i9PR1ICd2Q/tmp.in.Oktsijg2dK --output 
+<scratch-target>/.krun-2026-11-28-09-42-34-i9PR1ICd2Q/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(literal(1.0p1x1),9,0.0) (exit 1) ===
+kore-exec: [74633] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LblprecisionFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+    declared with attribute
+        hook{}("FLOAT.precision")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LblprecisionFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LblprecisionFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+declared with attribute
+    hook{}("FLOAT.precision")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LblprecisionFloat'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-42-35-efRff2GCR0/tmp.in.MjWWfGS7Ev --output 
+<scratch-target>/.krun-2026-11-28-09-42-35-efRff2GCR0/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+=== sample(literal(1.0p1x1),4,Infinityp1x1) (exit 1) ===
+kore-exec: [61720] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        Lbl'UndsEqlsEqls'Float'Unds'{}
+    declared with attribute
+        hook{}("FLOAT.eq")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for Lbl'UndsEqlsEqls'Float'Unds'{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    Lbl'UndsEqlsEqls'Float'Unds'{}
+declared with attribute
+    hook{}("FLOAT.eq")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for Lbl'UndsEqlsEqls'Float'Unds'{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module 
+EVIDENCE-FLOAT5-CASES --pattern 
+<scratch-target>/.krun-2026-11-28-09-42-36-lxE4PGJRBb/tmp.in.RhI1JmK0Po --output 
+<scratch-target>/.krun-2026-11-28-09-42-36-lxE4PGJRBb/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1

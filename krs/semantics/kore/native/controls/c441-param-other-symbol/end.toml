@@ -1,0 +1,17 @@
+# The end the native kore.k must give the control c441-param-other-symbol (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it. Written by hand; it has no
+# catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C441-PARAM-OTHER-SYMBOL"
+argument = '''
+The text: the sort SortS{}, two constants a and b each stated to denote one element and stated to
+share none, a rule r = a => b, and a symbol f{A}(A) : A declared with a sort parameter and with no
+attribute: it is no injection, since it carries no sortInjection{}(). The start is f{SortS{}}(a).
+The end. The text states nothing of f: no one-value sentence of any instance, no equation. Whether
+f{SortS{}}(a) has an element, and whether it is the element of a, rests on facts no sentence
+writes; kore.k section 16 reads applications with sort parameters only where the symbol is an
+injection, so any other such application keeps the construct ticket of the gate's walk
+(rhsParamGate). The end is unsupported("KK-WAVE0-S2-PARAM"), the interim answer, not a ruled end.
+'''
+
+[[end]]
+unsupported = "KK-WAVE0-S2-PARAM"

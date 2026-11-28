@@ -1,0 +1,25 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c309-bytesslice-t477-bytes2hex-letter.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: as c308's, with LE for BE (the symbol attribute of K's LE, domains.md:2044) and the one
+#   rewrite axiom go => c(bh(i2b(1, 171, LE))). The run starts at go.
+#   The value. i2b(1, 171, LE) is the one byte 0xab (kk:t180-int2bytes-length). Its two digits are the
+#   letters a and b, whose case no sentence names: kk:t477-bytes2hex-letter-case (4) (settled) gives
+#   Bytes2Hex there one String no sentence names, "ab", "aB", "Ab" and "AB" being hypotheses, not
+#   readings. Those strings are apart as values of String (kk:t405-hook-attribute [ruling.kore] (3)), so
+#   c of it is one final whose String no sentence names. kore.k carries no such value: it answers
+#   KK-WAVE0-S2-STR-UNNAMED, decided before any host call, whatever the host computes.
+#   What this control tells. A Bytes2Hex applied as the host's at a letter digit would give one case,
+#   {c("ab")} or {c("AB")}, a value no sentence states; this control ends at the ticket instead, and
+#   c308 the stated side.
+
+[inputs]
+DEF = { "$file" = "c309-bytesslice-t477-bytes2hex-letter.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C309-BYTESSLICE-T477-BYTES2HEX-LETTER"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-STR-UNNAMED\\\"\",\"String\"))" } }]

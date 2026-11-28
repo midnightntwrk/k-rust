@@ -1812,17 +1812,12 @@ fn search(
                 .map_err(|error| end_failure(&error))?;
             if actual.incomplete.is_none() {
                 actual.incomplete = open_values(&report.implementation_chosen_values)
-                    .or_else(|| krs_exec::open_readings(&report.readings))
+                    .or_else(|| krs_exec::undecided_readings(&report.readings))
                     .map(|reason| format!("the search {reason}"));
             }
-            Some(check(
-                semantics,
-                &mut views,
-                case,
-                &mut expected,
-                &actual,
-                request.view_budget,
-            )?)
+            let budget = request.view_budget;
+            let checked = check(semantics, &mut views, case, &mut expected, &actual, budget)?;
+            Some(checked.with_readings(&report.readings))
         }
         _ => None,
     };
@@ -1927,6 +1922,10 @@ pub(super) struct Checked {
     observer: Option<String>,
     /// Of two expectations checked ([`Self::combined`]), which they are; `None` for one.
     joined: Option<Box<Joined>>,
+    /// The readings of parameters of `KCore`'s registry the checked run or search took that the
+    /// registry decides ([`krs_exec::decided_readings`]), each `parameter = reading`: the
+    /// verdict holds under them, as it does under the registry; empty when it took none.
+    readings: Vec<String>,
 }
 
 /// The expectations a joined verdict is of ([`Checked::combined`]): each one's key, and the key
@@ -1954,7 +1953,25 @@ pub(super) struct Run<'a> {
 /// ([`Semantics::other_ends`]); otherwise the verdict is inconclusive, since another path may end
 /// otherwise, and a final-state search, which gives every end, may decide it. The run is followed
 /// again for that only once its end agrees with every expectation.
+///
+/// A reading the run took that `KCore`'s registry decides ([`krs_exec::decided_reading`]) gives
+/// no other end, so it leaves a met verdict met; the verdict lists the run's decided readings
+/// ([`Checked::readings`]). One the registry does not decide makes an agreeing end
+/// inconclusive ([`krs_exec::open_choices`]).
 pub(super) fn check_run(
+    semantics: &mut Semantics,
+    observers: &mut ViewObservers<'_>,
+    condition: Option<&mut Semantics>,
+    run: Run<'_>,
+    expected: &mut [Expected],
+    budget: u64,
+) -> Result<Checked, Failure> {
+    let checked = check_run_verdict(semantics, observers, condition, run, expected, budget)?;
+    Ok(checked.with_readings(&run.report.readings))
+}
+
+/// [`check_run`]'s verdict, before the run's decided readings are listed on it.
+fn check_run_verdict(
     semantics: &mut Semantics,
     observers: &mut ViewObservers<'_>,
     condition: Option<&mut Semantics>,
@@ -2111,7 +2128,15 @@ impl Checked {
             views: expectation.views.clone(),
             observer: expectation.observer.clone(),
             joined: None,
+            readings: Vec::new(),
         }
+    }
+
+    /// This verdict, listing the readings of `readings`, those of the checked run or search,
+    /// that `KCore`'s registry decides ([`Self::readings`]).
+    fn with_readings(mut self, readings: &[krs_exec::ReadingOutput]) -> Self {
+        self.readings = krs_exec::decided_readings(readings);
+        self
     }
 
     /// The one verdict of the expectations a case states of the definition it runs on, each
@@ -2213,7 +2238,8 @@ impl Checked {
 
     /// Add the verdict's members other than its word and its case to `document`: `difference`
     /// (unmet) or `reason` (inconclusive, of two expectations prefixed by the deciding one's
-    /// key), then `views` and `observer` when it applied views.
+    /// key), then `views` and `observer` when it applied views, and `readings`, the
+    /// decided readings the run took ([`Self::readings`]), when it took any.
     pub(super) fn extend(&self, document: &mut serde_json::Value) {
         match &self.verdict {
             Compared::Equal => {}
@@ -2231,10 +2257,14 @@ impl Checked {
         if let Some(observer) = &self.observer {
             document["observer"] = json!(observer);
         }
+        if !self.readings.is_empty() {
+            document["readings"] = json!(self.readings);
+        }
     }
 
     /// The verdict's lines: `<command>: expectation met`, else where the first difference is
-    /// with both sides, or why nothing can be concluded; then the views the comparison applied.
+    /// with both sides, or why nothing can be concluded; then the views the comparison applied
+    /// and the decided readings the run took.
     /// Of two expectations, the line names the one that decided the verdict, or both.
     pub(super) fn write(&self, output: &mut String, command: &str) {
         let subject = self.subject();
@@ -2257,6 +2287,13 @@ impl Checked {
             }
         }
         write_views(output, &self.views, self.observer.as_deref());
+        if !self.readings.is_empty() {
+            let _ = writeln!(
+                output,
+                "  decided readings of `KCore`'s registry: {}",
+                self.readings.join(", ")
+            );
+        }
         if let Some(note) = self.note {
             let _ = writeln!(output, "note: {note}");
         }

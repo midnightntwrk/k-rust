@@ -1,0 +1,17 @@
+[]
+module C322-FLOATSLICE-LITERAL-TIE
+  sort SortS{} []
+  // F is Float's domain, by its sort hook; its name says nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortF{}) : SortS{} []
+  // absFloat, by its hook attribute, total, as K's text declares it (domains.md:1608)
+  hooked-symbol Lblabs{}(SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.abs")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortF{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortF{}))) []
+  // go steps to c of abs at 2^53 + 1, midway between the binary64 data 2^53 and 2^53 + 2
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblabs{}(\dv{SortF{}}("9007199254740993.0")))) []
+endmodule []

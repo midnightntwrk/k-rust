@@ -192,7 +192,7 @@ fn judge_the_deep_leaf() {
     assembler
         .bind_stream_defaults::<ConfigurationError>(false, false, || Ok(Vec::new()))
         .expect("streams");
-    let program = assembler.finish().expect("input assembled");
+    let program = assembler.finish().expect("input assembled").pattern;
     // The input is `initGeneratedTopCell` of the program; the configuration with its cells is
     // the leaf of a run of no rewrite step.
     let budget = |max_depth| ExecutionBudget {

@@ -227,6 +227,13 @@ impl SmtSolver for ScriptedSolver {
 
 /// A single-constructor cell sort collected in a hooked set, with rewrite rules that add either
 /// a distinct, unresolved cell value or an exact duplicate.
+///
+/// `SortValue` carries a hook the backend does not know (`BOX.Box`): the tests read its literals
+/// of different texts as different values and each as one element, as generic tokens, not
+/// strings. Its ordinary function `h` is not declared `injective`; declared so, it would still
+/// withdraw no claim of distinct normal forms of the `anywhere` applications of `f` and `g` that
+/// sort holds (kk:t493 unique-output; see
+/// `spawning_beside_a_total_injective_function_into_the_value_sort_keeps_the_claim`).
 pub fn ground_cell_set_definition() -> BackendDefinition {
     let syntax = parse_definition(include_str!("../fixtures/ground-cell-set.kore"))
         .expect("ground cell set fixture should parse");

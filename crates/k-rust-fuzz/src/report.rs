@@ -166,7 +166,23 @@ pub const REPORT_SCHEMA: &str = "krust-fuzz-report";
 /// (`end-not-data`) asks the same of an undefined step's configuration as of an end's, and the
 /// summary lists undefined steps among a side's ends. The serialized shape is unchanged; what a
 /// report says of such a case is not.
-pub const REPORT_VERSION: u32 = 16;
+///
+/// Version 17 (hookless literals, `kk:t440-hookless-token-dv`): a campaign's strict run stops,
+/// unjudged as `halt-open-point` naming `hookless-token-literal`, at a step whose outcome rests
+/// on what a domain value of a sort with no hook denotes (two such literals of different texts
+/// apart, a `Map` or `Set` key absent among them, a repeated one making a collection `\bottom`,
+/// `KEQUAL` of one with itself, a variable bound to a term holding one used more than once),
+/// where version 16 decided the step at `distinct-elements` without naming it. The serialized
+/// shape is unchanged; what a report says of such a case is not.
+///
+/// Version 18 (decided readings): a campaign's runs take the default or policy reading of a
+/// decided parameter of `KCore`'s registry where version 17's strict runs stopped there
+/// unjudged (`halt-open-point`), so a case whose step rests on one (a hookless literal's
+/// `distinct-elements`, an undefined rule result's `applied-blocks`, ...) is judged, and the
+/// report lists every reading its counted cases' runs took ([`FuzzReport::readings`]): each
+/// verdict holds under those readings. A step resting on an undecided parameter still stops
+/// there, unjudged as before. A version-17 reader refuses the field.
+pub const REPORT_VERSION: u32 = 18;
 
 /// How many hooks a reason or condition names at most ([`ReasonHooks`]); the rest are counted.
 pub const LISTED_HOOKS: usize = 8;
@@ -330,6 +346,13 @@ pub struct FuzzReport {
     /// Records the definitions' loads observed, reported once per campaign; they taint no leaf
     /// (T-5).
     pub load_records: Vec<LoadRecord>,
+    /// The readings of parameters of `KCore`'s registry that the runs of the counted cases took
+    /// (k-rust's `readings` of their leaves: a decided parameter's default or policy pick),
+    /// sorted, each once. The outcome and every count hold under these readings; under another
+    /// reading of a parameter listed here a case may be classed otherwise. Absent when no run
+    /// took one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub readings: Vec<k_rust::backend::ReadingOutput>,
     /// Holes whose refused sort an override admitted (ARCHITECTURE 2.4).
     pub sort_overrides: Vec<SortOverride>,
     /// Warnings such as `statically-unreachable` (ARCHITECTURE 6.3).
@@ -2604,6 +2627,10 @@ mod tests {
             load_records: vec![LoadRecord {
                 kind: "contradicted-claim".into(),
                 detail: "total".into(),
+            }],
+            readings: vec![k_rust::backend::ReadingOutput {
+                parameter: "hookless-token-literal".into(),
+                reading: "distinct-elements".into(),
             }],
             sort_overrides: vec![SortOverride {
                 hole: "X".into(),

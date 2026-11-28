@@ -146,7 +146,10 @@ fn an_implementation_decodes_with_its_views() {
     assert_eq!(implementation.omits, ["k"]);
     assert_eq!(
         implementation.identity,
-        Some(IdentitySection::File("bin/cpu".to_owned()))
+        Some(IdentitySection {
+            files: IdentityFiles::File("bin/cpu".to_owned()),
+            env: Vec::new(),
+        })
     );
     assert_eq!(implementation.time_ms, Some(5));
     assert!(implementation.has_required_view());
@@ -2988,4 +2991,267 @@ fn the_definition_s_readings_are_its_ends_readings() {
         ]),
         readings(&["kk:t1-a#x", "kk:t2-b#y"])
     );
+}
+
+// ---- `--jobs N` ----
+
+/// A front end for compare on testdata/flow/unobservable: a program's inputs are its text, and
+/// every end view is `equal`.
+struct Texts;
+
+impl Vocabulary for Texts {
+    fn check(&self, _: &ImplementationSection) -> Result<(), String> {
+        Ok(())
+    }
+    fn start(&self, _: &Pattern) -> Result<Value, String> {
+        Err("no start is asked".to_owned())
+    }
+    fn inputs(
+        &self,
+        program: &Program,
+        _: &mut dyn crate::admit::InputFiles,
+    ) -> Result<Value, String> {
+        Ok(match &program.source {
+            Some(kink_corpus::ProgramSource::Text(text)) => json!({"PGM": text}),
+            _ => json!({}),
+        })
+    }
+    fn read_answer(&self, _: &ImplementationSection, _: &Value) -> Result<(), String> {
+        Ok(())
+    }
+    fn compare(&self, _: &Question<'_>) -> Result<Judged, String> {
+        Ok(Judged::Equal {
+            omitted: Vec::new(),
+            compared_cells: 1,
+        })
+    }
+    fn observe_request(&self, _: &[String]) -> Result<Vec<Value>, String> {
+        Err("no channel is asked".to_owned())
+    }
+    fn judge_trace(&self, _: &TraceQuestion<'_>) -> Result<TraceAnswer, String> {
+        Err("no channel is asked".to_owned())
+    }
+}
+
+/// The answer every fake implementation gives.
+const FAKE_ANSWER: &str = r#"echo '{"end": "final", "readings": [], "cells": {}}'"#;
+
+/// A fresh copy of testdata/flow/unobservable named `name`, with `FLOW.toml` its `[spec]`, the
+/// programs `programs` (id, text) and `implementations`, and each (file, text) of `scripts`
+/// beside it; an empty `runs/`, where a fake writes one file per run.
+fn jobs_flow(
+    name: &str,
+    programs: &[(&str, &str)],
+    implementations: &str,
+    scripts: &[(&str, String)],
+) -> PathBuf {
+    let flow = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/flow/unobservable");
+    let dir = std::env::temp_dir().join(format!(
+        "kink-flow-compare-jobs-{}-{name}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("runs")).unwrap();
+    for entry in std::fs::read_dir(&flow).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_some_and(|extension| extension == "k") {
+            std::fs::copy(&path, dir.join(path.file_name().unwrap())).unwrap();
+        }
+    }
+    let mut manifest = "[spec]\nentry = \"unobs.k\"\nmain_module = \"UNOBS\"\nsyntax_module = \
+                        \"UNOBS-SYNTAX\"\n"
+        .to_owned();
+    for (id, text) in programs {
+        manifest.push_str(&format!(
+            "\n[[program]]\nid = \"{id}\"\ntext = \"{text}\"\n"
+        ));
+    }
+    manifest.push_str(implementations);
+    std::fs::write(dir.join("FLOW.toml"), manifest).unwrap();
+    for (file, text) in scripts {
+        std::fs::write(dir.join(file), text).unwrap();
+    }
+    dir
+}
+
+/// A fake implementation that sleeps `seconds` and answers, writing its run's start and end
+/// (nanoseconds) to a file of its own under `runs/`.
+fn sleeping(seconds: f64) -> String {
+    format!(
+        "start=$(date +%s%N)\ncat > /dev/null\nsleep {seconds}\nrun=$(mktemp runs/run.XXXXXX)\n\
+         echo \"$start $(date +%s%N)\" > \"$run\"\n{FAKE_ANSWER}\n"
+    )
+}
+
+/// The most runs of `dir`'s fakes that were in flight at one instant.
+fn most_at_once(dir: &Path) -> usize {
+    let mut edges = Vec::new();
+    for entry in std::fs::read_dir(dir.join("runs")).unwrap() {
+        let text = std::fs::read_to_string(entry.unwrap().path()).unwrap();
+        let (start, end) = text.trim().split_once(' ').unwrap();
+        edges.push((start.parse::<u128>().unwrap(), 1_i64));
+        edges.push((end.parse::<u128>().unwrap(), -1_i64));
+    }
+    // An end before a start at one instant: two runs that only touch do not overlap.
+    edges.sort_unstable();
+    let (mut now, mut most) = (0_i64, 0_i64);
+    for (_, edge) in edges {
+        now += edge;
+        most = most.max(now);
+    }
+    usize::try_from(most).unwrap()
+}
+
+/// The document with each row's `wall_ms`, host time, and its lock's path, the fixture's, left
+/// out.
+fn without_wall_ms(mut document: Value) -> Value {
+    for row in document["rows"].as_array_mut().unwrap() {
+        row["wall_ms"] = Value::Null;
+    }
+    document["lock"]["path"] = Value::Null;
+    document
+}
+
+/// The files under `dir`, by name, with their contents.
+fn files_of(dir: &Path) -> BTreeMap<String, String> {
+    std::fs::read_dir(dir).map_or_else(
+        |_| BTreeMap::new(),
+        |entries| {
+            entries
+                .map(|entry| {
+                    let path = entry.unwrap().path();
+                    (
+                        path.file_name().unwrap().to_string_lossy().into_owned(),
+                        std::fs::read_to_string(&path).unwrap(),
+                    )
+                })
+                .collect()
+        },
+    )
+}
+
+/// `compare --jobs 3` gives the document, the lock, the committed answer records and the answer
+/// cache `--jobs 1` gives, but for each row's `wall_ms`; its runs overlap, at most three at a
+/// time, and each run's `wall_ms` is its own run's, not its wait. `again` asks what `one` asks,
+/// so with one run after another it is answered from what `one`'s run stored, and so it is with
+/// three.
+#[test]
+fn compare_jobs_overlaps_runs_and_changes_nothing_else() {
+    let programs = [
+        ("one", "emit(1)"),
+        ("two", "emit(2)"),
+        ("three", "emit(3)"),
+        ("again", "emit(1)"),
+    ];
+    let implementations = "\n[[implementation]]\nname = \"a\"\ngiven = \"inputs\"\ncommand = \
+                           [\"sh\", \"a.sh\"]\nidentity = { file = \"a.sh\" }\nanswers = \
+                           \"answers-a\"\nviews = [{ name = \"end\", required = true }]\n\n\
+                           [[implementation]]\nname = \"b\"\ngiven = \"inputs\"\ncommand = \
+                           [\"sh\", \"b.sh\"]\nviews = [{ name = \"end\", required = true }]\n";
+    let compared = |jobs: usize| {
+        let dir = jobs_flow(
+            &format!("same-{jobs}"),
+            &programs,
+            implementations,
+            &[("a.sh", sleeping(1.0)), ("b.sh", sleeping(1.0))],
+        );
+        let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
+        let options = CompareOptions {
+            lock: Some(dir.join("kink.lock")),
+            jobs: std::num::NonZeroUsize::new(jobs),
+            ..CompareOptions::default()
+        };
+        let document = command(&manifest, &options, Some(&Texts));
+        assert!(document["refusal"].is_null(), "{document:#}");
+        let cache = files_of(&dir.join(".kink-flow").join(ANSWERS_DIRECTORY));
+        let stored = (
+            std::fs::read_to_string(dir.join("kink.lock")).unwrap(),
+            files_of(&dir.join("answers-a")),
+            cache,
+        );
+        let most = most_at_once(&dir);
+        std::fs::remove_dir_all(&dir).unwrap();
+        (document, stored, most)
+    };
+    let (serial, serial_stored, serial_most) = compared(1);
+    let (parallel, parallel_stored, parallel_most) = compared(3);
+    let sources = |document: &Value| {
+        document["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| {
+                format!(
+                    "{} {} {}",
+                    row["implementation"].as_str().unwrap(),
+                    row["program"].as_str().unwrap(),
+                    row["answer_source"].as_str().unwrap()
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    // `again` is answered by what `one`'s run of `a` stored; `b`, which names no build, runs
+    // on every program.
+    let again = sources(&serial);
+    assert!(again.contains(&"a one run".to_owned()), "{again:?}");
+    assert!(
+        !again.contains(&"a again run".to_owned()) && again.contains(&"b again run".to_owned()),
+        "{again:?}"
+    );
+    assert_eq!(sources(&parallel), again);
+    assert_eq!(
+        without_wall_ms(parallel.clone()),
+        without_wall_ms(serial.clone())
+    );
+    assert_eq!(parallel_stored, serial_stored);
+    assert!(!serial_stored.1.is_empty() && !serial_stored.2.is_empty());
+    assert_eq!(serial_most, 1);
+    assert!((2..=3).contains(&parallel_most), "{parallel_most}");
+    // Each run's `wall_ms` is its own: seven runs of a second, three at a time, wait up to two
+    // seconds for a slot, and none is charged for it.
+    for row in parallel["rows"].as_array().unwrap() {
+        if let Some(wall_ms) = row["wall_ms"].as_u64() {
+            assert!((1000..1800).contains(&wall_ms), "{row}");
+        }
+    }
+}
+
+/// A run the clock cancels at `--jobs 2` is that row's `timeout` alone: the other rows of its
+/// implementation, and the other implementation's, are answered as ever.
+#[test]
+fn compare_jobs_keeps_a_timeout_to_its_row() {
+    let flaky = format!(
+        "if mkdir first 2> /dev/null; then exec sleep 30; fi\ncat > /dev/null\n{FAKE_ANSWER}\n"
+    );
+    let dir = jobs_flow(
+        "timeout",
+        &[("one", "emit(1)"), ("two", "emit(2)"), ("three", "emit(3)")],
+        "\n[[implementation]]\nname = \"flaky\"\ngiven = \"inputs\"\ncommand = [\"sh\", \
+         \"flaky.sh\"]\ntime_ms = 1500\nviews = [{ name = \"end\", required = true }]\n\n\
+         [[implementation]]\nname = \"steady\"\ngiven = \"inputs\"\ncommand = [\"sh\", \
+         \"steady.sh\"]\nviews = [{ name = \"end\", required = true }]\n",
+        &[("flaky.sh", flaky), ("steady.sh", sleeping(0.2))],
+    );
+    let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
+    let options = CompareOptions {
+        jobs: std::num::NonZeroUsize::new(2),
+        ..CompareOptions::default()
+    };
+    let document = command(&manifest, &options, Some(&Texts));
+    std::fs::remove_dir_all(&dir).unwrap();
+    let rows = document["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 6, "{document:#}");
+    let (stopped, answered): (Vec<_>, Vec<_>) =
+        rows.iter().partition(|row| row["failure"].is_object());
+    assert_eq!(stopped.len(), 1, "{document:#}");
+    let stopped = stopped[0];
+    assert_eq!(stopped["implementation"], "flaky");
+    assert_eq!(stopped["failure"]["kind"], "timeout");
+    assert_eq!(stopped["clock_stopped"], "implementation");
+    assert!(stopped["wall_ms"].is_null());
+    for row in answered {
+        assert!(row["clock_stopped"].is_null(), "{row}");
+        assert_eq!(row["views"][0]["verdict"], "equal", "{row}");
+    }
+    assert_eq!(document["summary"]["failures"], 1, "{document:#}");
 }

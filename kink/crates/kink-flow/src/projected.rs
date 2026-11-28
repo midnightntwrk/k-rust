@@ -1250,6 +1250,33 @@ pub fn mutant_acceptance(
     finished: bool,
     declared: impl FnOnce(&[Pattern]) -> Option<Vec<DeclaredEnd>>,
 ) -> Result<Acceptance, String> {
+    let (_, summaries) = mutant_summaries(ends, result, stop, finished, declared)?;
+    let acceptance = ends_acceptance_of(
+        &summaries,
+        "the mutant's run",
+        "whether it accepts the program is a question of inclusion, which no verdict states",
+        finished,
+    )
+    .expect("a run with ends has summaries");
+    Ok(acceptance)
+}
+
+/// The mutant's distinct ends as the baseline's record keeps a program's ends
+/// ([`mutant_side`]), and one summary per end in their order, as a program row's `ends` summarizes
+/// the baseline's: `halt` under `[stop]`, and the class `declared` gives each end off the stop
+/// (the reading [`mutant_acceptance`] decides acceptance by, and `compare --explain` judges an
+/// answer against, `crate::compare::explain`).
+///
+/// # Errors
+///
+/// As [`mutant_acceptance`].
+pub fn mutant_summaries(
+    ends: &MutantEnds,
+    result: &ResultProjection,
+    stop: bool,
+    finished: bool,
+    declared: impl FnOnce(&[Pattern]) -> Option<Vec<DeclaredEnd>>,
+) -> Result<(BTreeSet<Pattern>, Vec<Value>), String> {
     whole(ends)?;
     let projected = ends
         .patterns()?
@@ -1305,14 +1332,8 @@ pub fn mutant_acceptance(
             }
         }
     }
-    let acceptance = ends_acceptance_of(
-        &summaries,
-        "the mutant's run",
-        "whether it accepts the program is a question of inclusion, which no verdict states",
-        finished,
-    )
-    .expect("a run with ends has summaries");
-    Ok(acceptance)
+    let distinct = distinct.into_iter().cloned().collect();
+    Ok((distinct, summaries))
 }
 
 /// The verdict under an `accepts` projection of a program whose baseline's acceptance is

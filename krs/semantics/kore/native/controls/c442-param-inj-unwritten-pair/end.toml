@@ -1,0 +1,19 @@
+# The end the native kore.k must give the control c442-param-inj-unwritten-pair (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it. Written by hand; it
+# has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C442-PARAM-INJ-UNWRITTEN-PAIR"
+argument = '''
+The text: c440-param-inj-step's text without its subsort sentence. The injection inj{SortS{},
+SortT{}} is applied in r = inj(a) => inj(b) and in the start inj(a), but the text writes no
+subsort pair S < T: no sentence gives inj{SortS{}, SortT{}}(x) one element, and the conventions of
+kk:t399-inj-coherence-convention hold along the written subsort relation only ([ruling] (3)),
+which has no pair here.
+The end. The start's term is r's left side, so r applies there, and the successor must denote one
+element (kk:t02-step-successors, the result restriction): whether inj(b) has one rests on a fact the
+text does not write. kore.k section 16 reads an injection's facts at written pairs only, so the
+run keeps the injection's ticket (oneValueAt). The end is unsupported("KK-WAVE0-S2-INJ"), the
+interim answer, not a ruled end.
+'''
+
+[[end]]
+unsupported = "KK-WAVE0-S2-INJ"

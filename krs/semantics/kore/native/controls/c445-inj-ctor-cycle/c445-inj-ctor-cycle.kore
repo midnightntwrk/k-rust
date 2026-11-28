@@ -1,0 +1,18 @@
+[]
+module C445-INJ-CTOR-CYCLE
+  sort SortA{} []
+  sort SortB{} []
+  sort SortM{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lbla{}() : SortA{} []
+  symbol Lblc{}() : SortB{} []
+  // each constant denotes exactly one element
+  axiom{R} \exists{R} (Val:SortA{}, \equals{SortA{}, R} (Val:SortA{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, Lblc{}())) []
+  // the subsort pairs A < B, B < M and M < A: a cycle, so B is below A in the closure
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, inj{SortA{}, SortB{}} (From:SortA{}))) [subsort{SortA{}, SortB{}}()]
+  axiom{R} \exists{R} (Val:SortM{}, \equals{SortM{}, R} (Val:SortM{}, inj{SortB{}, SortM{}} (From:SortB{}))) [subsort{SortB{}, SortM{}}()]
+  axiom{R} \exists{R} (Val:SortA{}, \equals{SortA{}, R} (Val:SortA{}, inj{SortM{}, SortA{}} (From:SortM{}))) [subsort{SortM{}, SortA{}}()]
+  // r: inj(a) => c at SortB{}
+  axiom{} \rewrites{SortB{}} (inj{SortA{}, SortB{}} (Lbla{}()), Lblc{}()) []
+endmodule []

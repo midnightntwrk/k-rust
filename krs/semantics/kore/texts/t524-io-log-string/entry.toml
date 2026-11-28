@@ -1,0 +1,71 @@
+id = "t524-io-log-string"
+kind = "text"
+family = "kequal"
+subject = "#log(String) (IO.logString; function, total, impure, returnsUnit, of sort K): what K's text states of its value, here #log(\"hello\"), beside #logToFile and #trace, whose sentences say they return .K."
+rests_on = ["kk:t296-total-silent-hook", "kk:t140-float-ieee-references"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:2678 (K 7.1.337)", quote = "syntax K ::= #log(value: String) [function, total, hook(IO.logString), impure, returnsUnit, symbol(#log)]" }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["IO.logString"]
+statement = "#log is total: at every string S, #log(S) has exactly one value, an element of sort K, and no sentence of K's text names it. #log(\"hello\") is one K the text does not name; that it is .K is stated of #logToFile and of #trace, not of #log."
+points = [
+  { at = "#log(\"hello\")", value = "unstated" },
+]
+reason = '''
+A bare line number is a line of domains.md.
+(1) The declaration. #log takes a String and has sort K, declared function and total, with the hook IO.logString and the attributes impure and returnsUnit (2678): exactly one value at every argument (user_manual.md:546-551; kk:t296-total-silent-hook (1)), so no value is never a candidate (kk:t296-total-silent-hook (4)).
+(2) The sentences of the paragraph. Its first sentence says that strings "can also be logged via the logging mechanisms" of whatever runs the text (2672); the next two say what such logging is on two of K's implementations, text written to standard error on one and a log message of a named type on the other (2673-2675). Each says how the string is logged, an effect, and none names a value of #log. "also" adds a way of logging strings to the one the paragraph before describes; it does not carry that paragraph's sentence on a value.
+(3) The neighbours, which state what #log's paragraph does not. Of #logToFile: "Semantically, this operator returns `.K`. However, it has a side effect that is not reasoned about" (2662-2664). Of #trace: "This operator has similar semantics to `#logToFile` (i.e. it returns `.K`, but prints as an impure side effect)" (2682-2683). Each states .K in words, of its own operator. #log's paragraph says neither, and an operation's value is stated by its own sentence (kk:t140-float-ieee-references (7)).
+(4) The attributes. Neither impure nor returnsUnit is among the attributes the manual's Attribute Index and Internal Attribute Index list (user_manual.md:3024-3123), and no sentence read describes either. #trace's paragraph uses "impure" as an adjective of a side effect, beside a value it states in words (2683), and says nothing of the attribute's meaning. returnsUnit is written on #logToFile, #log, #trace and #traceK (2669, 2678, 2689-2690); its name is no sentence. So neither attribute names #log's value.
+(5) So #log(S), at every S, is one K that no sentence names (kk:t296-total-silent-hook (3); kk:t14-total-no-equation's shape, SCHEMA.md 2.2, "A value the text leaves open"): .K, or any other K, is a hypothesis, not a reading, and the point is settled with no reading. The step most open to reversal is (4)'s: if returnsUnit, which the operators stated to return .K also carry, were held to state that value, #log(S) would be .K; no sentence gives the attribute that meaning.
+(6) A KORE text: the entry has no [ruling.kore]. Coverage: read domains.md 2640-2700 (deleting a file, logging, tracing, the stream syntax); the manual's attribute indexes as N1's ROWS.toml [manual] transcribes them (user_manual.md:3024-3123), not re-read whole. Located by file name only: returnsUnit occurs, among K's builtin files, docs/ and the tutorial, in domains.md alone.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2672-2675 (K 7.1.337)"
+quote = '''Strings can also be logged via the logging mechanisms available to the backend.
+On the LLVM backend, this just means logging the text to standard error. On the
+Haskell backend, a log message of type InfoUserLog is created with the
+specified text.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2678 (K 7.1.337)"
+quote = "  syntax K ::= #log(value: String) [function, total, hook(IO.logString), impure, returnsUnit, symbol(#log)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2662-2666 (K 7.1.337)"
+quote = '''You can log information to disk using the `#logToFile` operator. Semantically,
+this operator returns `.K`. However, it has a side effect that is not reasoned
+about which is that `value` will be written to a uniquely-identified file
+containing `name` in its name. The file is only flushed to disk when rewriting
+finishes.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2681-2683 (K 7.1.337)"
+quote = '''Terms can also be logged to standard error in _surface syntax_, rather than as
+KORE using `#trace`. This operator has similar semantics to `#logToFile` (i.e.
+it returns `.K`, but prints as an impure side effect).'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2669 (K 7.1.337)"
+quote = "  syntax K ::= #logToFile(name: String, value: String) [function, total, hook(IO.log), impure, returnsUnit, symbol(#logToFile)]"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2689-2690 (K 7.1.337)"
+quote = '''  syntax K ::= #trace(value: KItem) [function, total, hook(IO.traceTerm), impure, returnsUnit, symbol(#trace)]
+             | #traceK(value: K)    [function, total, hook(IO.traceTerm), impure, returnsUnit, symbol(#traceK)]'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-551 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments. It can be added to a production with the `function` attribute to indicate to the symbolic reasoning engine that a given symbol is a *total function*, that is it has *exactly* one return value for every possible input."

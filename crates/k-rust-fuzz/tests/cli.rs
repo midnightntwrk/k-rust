@@ -1997,6 +1997,12 @@ fn a_witness_of_an_older_report_version_is_refused_by_its_version() {
             "{stderr}"
         );
     }
+    if previous == 17 {
+        assert!(
+            stderr.contains("takes the default or policy reading of a decided parameter"),
+            "{stderr}"
+        );
+    }
     // A witness file of another version of its own is refused by that version too.
     let mut other = old;
     other["version"] = serde_json::json!(0);

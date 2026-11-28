@@ -73,12 +73,14 @@ name = "evaluates-to-true"
 statement = "A requires holds where it denotes the value true and nothing else."
 answer = "No rule of priority 50 applies at any n: each of the six requires denotes nothing or both Booleans. Each head steps h(n) ~> K to other ~> K at every n, by the rule of priority 60."
 consequence = "A matching-logic predicate as a whole requires makes its rule apply nowhere: requires #Ceil(1 /Int X) never fires, and gc(n) steps to other at every n, where requires 1 /Int X ==Int 1 /Int X would fire at n other than 0."
+value = "not-a-value"
 
 [[reading]]
 name = "can-evaluate-to-true"
 statement = "A requires holds where true is among the values it denotes."
 answer = "gc(n) and gf(n) step to done at every n other than 0 and to other at 0; gt(n), ge(n), ga(n) and gi(n) step to done at every n, the rule of priority 60 not being tried."
 consequence = "A predicate as a whole requires holds where the predicate holds: #Ceil(1 /Int X) fires the rule exactly where 1 /Int X is defined, the definedness reading of #Ceil."
+value = "not-a-value"
 
 [[observe]]
 file = "kore.txt"
@@ -87,3 +89,13 @@ contains = '\floor{SortBool{}, SortBool{}}(\ceil{SortInt{}, SortBool{}}('
 [[note]]
 implementation = "kcore"
 text = "kcore account (kcore-spec 915a09c07, q-kk2b's build) of this entry's kompiled text reads the six rules of priority 50 as predicateAtBool and refuses nothing (stage refusals 0, coreOK true). It reads the written sentence, whose requires is \\equals(phi, true): what it computes is the reading evaluates-to-true (each such rule never applies, so h(n) steps to other), which is what [ruling.kore] states of the sentence. The kcore-spec fixtures of the origin carry the same record on their texts (decision-rule-over-domains.md: the six predicateAtBool texts are entailed)."
+
+[[note]]
+implementation = "kompile"
+text = "kompile's behaviour, no reading change (an observation, outside the reason). K 7.1.337's kompile writes this text's predicate requires as an equality with true and no free Bool variable, which states evaluates-to-true (krs/semantics/kore/texts/t307-req-predicate-at-bool/kore.txt:200, as [ruling.kore] reads it), and writes kk:t125-req-or's #Or requires conjoined with a free Bool variable, which states can-evaluate-to-true (krs/semantics/kore/texts/t125-req-or/kore.txt:98). One question, whether a requires denoting {true, false} evaluates to true, gets two answers from one tool. KCore's row lane (kkreg-meas, 2026-11-28, row requires-predicate-at-bool, its kompile column) records the split as a defect of kompile's, not a reading; the measured runs of the two texts are crates/k-rust/tests/fixtures/reference/hooks/evidence-kkreg-batch.haskell.out:16 and :4."
+
+[default]
+parameter = "requires-predicate-at-bool"
+reading = "can-evaluate-to-true"
+decided_by = "KCore"
+reason = '''This is kk:t125-req-or's point, at a requires that is a matching-logic predicate at Bool and so denotes nothing or both Booleans, never true alone (kk:t307-req-predicate-at-bool (1), "Where the readings part"). Its readings are named after kk:t125-req-or's. The point defers to that one, decided can-evaluate-to-true (row requires-of-several-values-or), and takes its value. The measurements at this text do not contradict it. LLVM's kompile refuses the text with an uncaught internal exception, NoSuchElementException: key not found: VarY (crates/k-rust/tests/fixtures/reference/hooks/evidence-kkreg-batch.llvm.err:10) [measured], which answers nothing at the point; the frontend accepts the text (evidence-kkreg-batch.haskell.out:14). Haskell steps gc(0) to other, where both readings agree (evidence-kkreg-batch.haskell.out:41). At gt(0) and gc(1), where the readings part, it takes the rule of priority 50 and gives no other. It prints done conjoined with the residual condition {true #Equals #Top}, the written requires left undischarged, and final-state search prints the same single result (evidence-kkreg-batch.haskell.out:16-24, 25-38, 44-52, 53-66) [measured]. evaluates-to-true's answer there, other by the rule of priority 60, is absent. Read per its condition, as the Haskell disposition of krs/semantics/kore/cases/c11-fn-no-equation reads a conditional result, the result is done where the written equality holds, which is nowhere (kk:t307-req-predicate-at-bool [ruling.kore]). So Haskell's column is unsettled, and the decision rests on the deferral. kompile's sentence states evaluates-to-true here and can-evaluate-to-true at kk:t125-req-or. Two answers to one question are a recorded defect of kompile's, not a reading. evaluates-to-true is the mutant. A default names a hypothesis; it discharges nothing.'''

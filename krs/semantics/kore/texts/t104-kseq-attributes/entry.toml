@@ -93,13 +93,21 @@ Its sentences, in the KORE every text holds, where K is SortK{}, its items SortK
 With (a), (b) and (c), append's two equations (prelude.kore:11-46) make append the concatenation of any two sequences.'''
 answer = "a ~> b and b ~> a are different for different KItems a and b; a ~> K is never .K; a sequence is matched against a pattern of its first item and the rest by one split only."
 consequence = "A rule whose left side is a sequence pattern matches a given sequence at one item and rest at most, and .K matches only the empty sequence."
+value = "not-a-value"
 
 [[reading]]
 name = "stated-laws-only"
 statement = "K is any set with an associative operation ~> whose unit is .K: only the laws the K text states hold, and this entry adds none of (a), (b) and (c) to the written KORE. It speaks only of what this entry rules, the K text's sequence, and gives no attribute of kseq and dotk a meaning: what their attributes state is other entries' point, functional{}()'s kk:t397-functional-attribute-alone's and constructor{}()'s kk:t396-ctor-attribute-alone's. This reading says nothing of either, and the written text holds (a) or (b) wherever a reading of those entries gives it ([ruling.kore]). Beyond them nothing of the attributes is ruled here: (c) no attribute carries under any reading."
 answer = "By the K text, whether a ~> b equals b ~> a, and whether a ~> K can equal .K, is not determined: there are models of the stated laws where they are equal and models where they are not. In the written KORE this entry decides neither: what the attributes of kseq and dotk state there is kk:t396-ctor-attribute-alone's and kk:t397-functional-attribute-alone's points."
 consequence = "A reader that matches a sequence by one split, or that tells .K from a non-empty sequence, adds a statement the K text does not make; in the written KORE such a reader rests on readings of kk:t396-ctor-attribute-alone and kk:t397-functional-attribute-alone, not on this entry."
+value = "not-a-value"
 
 [[note]]
 implementation = "kompile"
 text = "Every kompiled text declares kseq{}(SortKItem{}, SortK{}) : SortK{} and dotk{}() : SortK{} with constructor{}(), functional{}() and injective{}() (for example kcore-spec fixture hw-h1-fun, hw-h1-fun.kore lines 10-11), and no functional, injectivity, no-confusion or no-junk axiom names kseq, dotk or SortK there. Those declarations are not in this entry's evidence: they are part of every text, also of an empty module."
+
+[default]
+parameter = "k-sequence-freeness"
+reading = "free-sequences"
+decided_by = "KCore"
+reason = '''The K text states assoc and unit for ~> and .K (kast.md:98-100; user_manual.md:958-963), and no sentence says whether sequences are free or finite (kk:t104-kseq-attributes [ruling]), so the text leaves a choice. LLVM, the evaluating backend, takes free-sequences [source]: dotk is a leaf block (llvm-backend include/runtime/header.h:333-335), kseq a symbol block with its own header (runtime/io/io.cpp:31-32), and ==K is structural: leaf blocks by identity, blocks by canonical header and then child by child, a leaf against a block false (runtime/collections/kelemle.cpp:13-207). So two sequences built differently are different, and .K is no kseq. No backend evidence bears on (c), finiteness; the default takes the reading whole, and stated-laws-only is the mutant. In the written KORE, (a) and (b) are already carried by rows constructor-attribute-meaning and functional-attribute-meaning (kk:t396-ctor-attribute-alone#constructors-for-sort, kk:t397-functional-attribute-alone#functional-axiom; kk:t104-kseq-attributes [ruling.kore]). What the default adds there is (c), finiteness by \mu, of which the written KORE carries no trace. No ground run tells (c) apart, so a run computes the same under both readings. A default names a hypothesis; it discharges nothing.'''

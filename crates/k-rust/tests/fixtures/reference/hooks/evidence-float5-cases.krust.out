@@ -1,0 +1,154 @@
+=== sample(lo(1,1),0,0.0) (exit 1) ===
+=== sample(hi(1,1),0,0.0) (exit 1) ===
+=== sample(lo(1,2),0,0.0) (exit 1) ===
+=== sample(hi(1,2),0,0.0) (exit 1) ===
+=== sample(lo(2,1),0,0.0) (exit 1) ===
+=== sample(hi(2,1),0,0.0) (exit 1) ===
+=== sample(lo(1,3),0,0.0) (exit 1) ===
+=== sample(hi(1,3),0,0.0) (exit 1) ===
+=== sample(lo(3,1),0,0.0) (exit 1) ===
+=== sample(hi(3,1),0,0.0) (exit 1) ===
+=== sample(lo(2,2),0,0.0) (exit 1) ===
+=== sample(hi(2,2),0,0.0) (exit 1) ===
+=== sample(lo(24,8),0,0.0) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(inj{SortFloat{}, SortKItem{}}(\dv{SortFloat{}}("1.40129846e-45p24x8")), dotk{}())
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== sample(lo(24,8),1,0.0p24x8) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblfacts'LParUndsCommUndsCommUndsCommUndsCommUndsCommUndsRParUnds'EVIDENCE-FLOAT5-CASES'Unds'KItem'Unds'Bool'Unds'Bool'Unds'Bool'Unds'Bool'Unds'Int'Unds'Int{}(
+        \dv{SortBool{}}("true"),
+        \dv{SortBool{}}("false"),
+        \dv{SortBool{}}("false"),
+        \dv{SortBool{}}("false"),
+        \dv{SortInt{}}("24"),
+        \dv{SortInt{}}("8")
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== sample(lo(24,8),2,0.0) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("0")), dotk{}())),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== sample(hi(24,8),0,0.0) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(inj{SortFloat{}, SortKItem{}}(\dv{SortFloat{}}("3.40282347e+38p24x8")), dotk{}())
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== sample(hi(24,8),1,0.0p24x8) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblfacts'LParUndsCommUndsCommUndsCommUndsCommUndsCommUndsRParUnds'EVIDENCE-FLOAT5-CASES'Unds'KItem'Unds'Bool'Unds'Bool'Unds'Bool'Unds'Bool'Unds'Int'Unds'Int{}(
+        \dv{SortBool{}}("true"),
+        \dv{SortBool{}}("false"),
+        \dv{SortBool{}}("false"),
+        \dv{SortBool{}}("false"),
+        \dv{SortInt{}}("24"),
+        \dv{SortInt{}}("8")
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== sample(hi(24,8),2,0.0) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("340282346638528859811704183484516925440")),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== sample(lo(53,11),0,0.0) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      inj{SortFloat{}, SortKItem{}}(\dv{SortFloat{}}("4.9406564584124654e-324p53x11")),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== sample(lo(53,11),1,0.0p53x11) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblfacts'LParUndsCommUndsCommUndsCommUndsCommUndsCommUndsRParUnds'EVIDENCE-FLOAT5-CASES'Unds'KItem'Unds'Bool'Unds'Bool'Unds'Bool'Unds'Bool'Unds'Int'Unds'Int{}(
+        \dv{SortBool{}}("true"),
+        \dv{SortBool{}}("false"),
+        \dv{SortBool{}}("false"),
+        \dv{SortBool{}}("false"),
+        \dv{SortInt{}}("53"),
+        \dv{SortInt{}}("11")
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== sample(lo(53,11),2,0.0) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("0")), dotk{}())),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== sample(hi(53,11),0,0.0) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      inj{SortFloat{}, SortKItem{}}(\dv{SortFloat{}}("1.7976931348623157e+308p53x11")),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== sample(hi(53,11),1,0.0p53x11) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblfacts'LParUndsCommUndsCommUndsCommUndsCommUndsCommUndsRParUnds'EVIDENCE-FLOAT5-CASES'Unds'KItem'Unds'Bool'Unds'Bool'Unds'Bool'Unds'Bool'Unds'Int'Unds'Int{}(
+        \dv{SortBool{}}("true"),
+        \dv{SortBool{}}("false"),
+        \dv{SortBool{}}("false"),
+        \dv{SortBool{}}("false"),
+        \dv{SortInt{}}("53"),
+        \dv{SortInt{}}("11")
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== sample(hi(53,11),2,0.0) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      inj{SortInt{}, SortKItem{}}(
+        \dv{SortInt{}}("179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368")
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== sample(literal(1.0p1x1),0,0.0) (exit 1) ===
+=== sample(literal(0.0p1x1),0,0.0) (exit 1) ===
+=== sample(literal(Infinityp1x1),0,0.0) (exit 1) ===
+=== sample(literal(NaNp1x1),0,0.0) (exit 1) ===
+=== sample(lo(1,1),9,0.0) (exit 1) ===
+=== sample(lo(1,1),4,Infinityp1x1) (exit 1) ===
+=== sample(literal(1.0p1x1),9,0.0) (exit 1) ===
+=== sample(literal(1.0p1x1),4,Infinityp1x1) (exit 1) ===

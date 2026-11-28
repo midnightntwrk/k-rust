@@ -95,9 +95,17 @@ name = "empty-string"
 statement = "The second fact leaves the range sentence's description standing at startIndex > endIndex: the interval [startIndex..endIndex) holds no index there, and the value is the empty string."
 answer = 'substrString("abc", 2, 1) = ""'
 consequence = 'Every pair with startIndex > endIndex gives "".'
+value = "some"
 
 [[reading]]
 name = "rest"
 statement = '''The second fact withdraws the range sentence's description at startIndex > endIndex, and no other sentence names the value: substrString is total, so in each interpretation substrString("abc", 2, 1) is some string, and the text holds of it only what holds under every choice.'''
 answer = 'substrString("abc", 2, 1) is the string each interpretation gives: "" or another, not named.'
 consequence = "A consumer may compute substrString at startIndex > endIndex only as a value no sentence names; a value it computes there is one interpretation's, not the text's."
+value = "some"
+
+[default]
+parameter = "substr-start-after-end"
+reading = "empty-string"
+decided_by = "KCore"
+reason = "Common-value: empty-string gives \"\" at every pair with startIndex > endIndex, and rest gives each interpretation's string, \"\" among them; \"\" is the one value both allow. A value exists, since substrString is total (domains.md:1758), and the range sentence (1751-1752) names the interval [startIndex..endIndex), which holds no index there. No reading gives no value (kk:t170-substr-invalid-indices (4))."

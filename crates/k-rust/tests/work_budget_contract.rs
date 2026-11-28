@@ -83,7 +83,10 @@ fn compile(source: &str, main: &str, program: &str) -> (String, Pattern) {
     let mut assembler =
         ConfigurationAssembler::new(&grammar, main, main, &artifacts.configuration_variables);
     assembler.program(&Sort::new("Pgm"), program).unwrap();
-    (artifacts.definition_kore, assembler.finish().unwrap())
+    (
+        artifacts.definition_kore,
+        assembler.finish().unwrap().pattern,
+    )
 }
 
 /// The request options a sweep varies besides the modality and the budget.

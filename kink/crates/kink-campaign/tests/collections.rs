@@ -52,7 +52,7 @@ fn program(validator: &NativeValidator, syntax: &str, sort: &str, text: &str) ->
     assembler
         .bind_stream_defaults::<ConfigurationError>(false, false, || Ok(Vec::new()))
         .unwrap();
-    assembler.finish().unwrap()
+    assembler.finish().unwrap().pattern
 }
 
 /// Locate variables on rewrite right sides only: program pattern bindings remain unchanged.

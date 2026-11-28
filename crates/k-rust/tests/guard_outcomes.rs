@@ -70,7 +70,7 @@ impl Definition {
         assembler
             .bind_stream_defaults(false, false, || Ok::<_, ConfigurationError>(b"\n".to_vec()))
             .unwrap();
-        assembler.finish().unwrap()
+        assembler.finish().unwrap().pattern
     }
 
     fn backend(&self) -> Backend {
