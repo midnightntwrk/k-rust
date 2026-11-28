@@ -145,7 +145,11 @@
 //! `[[compare.verdict]]` a string `implementation`, `program` and `view`, and each
 //! `[[run.program]]` a string `id` and `expectation`, a string `waiver` where it has one, and no
 //! id twice; a compare row's `status` (`verdict`),
-//! `reason` and `difference`, when they are strings, are read only to report what changed. A file
+//! `reason`, `difference`, `horizon`, `refused`, `outcome` and `failure`, when they are strings,
+//! are read only to report what changed (a compare row written before outcomes has none, which
+//! reads, so the `schema` is unchanged; under `--locked` such a row differs from every row a run
+//! decides, which states one, so the section is stale until a write records them, as a `[run]`
+//! section written before its `[[run.program]]` rows is). A file
 //! that is not TOML, has another schema, or repeats an id does not decode, and the command is
 //! refused ([`Lock::read`]).
 //!
@@ -275,8 +279,9 @@ impl LockKind {
     /// reason}`, with a run row's `killed_by` where the section states one ([`rendered_killed_by`])
     /// and its `projections` (`[{name, status, killer}]`) where it has them (a
     /// horizon is rendered, and compared only as the rendering's text); for a
-    /// compare row `{verdict, reason, difference}`, with `horizon` where the row has one (its
-    /// digests are compared as the rendering's text); for a query row `{status, witness}`.
+    /// compare row `{verdict, reason, difference, outcome}`, with `horizon`, `refused` and
+    /// `failure` where the row has them (its digests are compared as the rendering's text); for
+    /// a query row `{status, witness}`.
     fn now(self, row: &Value) -> Value {
         match self {
             Self::Run => {
@@ -315,6 +320,14 @@ impl LockKind {
                 }
                 if let Some(refused) = row["refused"].as_str() {
                     now["refused"] = json!(refused);
+                }
+                // Every row a run decides has an outcome, so a recorded row without one (a lock
+                // written before outcomes) differs from it: it does not record the outcome. A
+                // kept row is the recorded one, and has one where the record does.
+                for key in ["outcome", "failure"] {
+                    if let Some(value) = row[key].as_str() {
+                        now[key] = json!(value);
+                    }
                 }
                 now
             }
@@ -481,6 +494,12 @@ pub struct LockRow {
     /// A compare row's refusal, the parts of a rejection both sides stated and agree on, as the
     /// section writes it; read only to report what changed. None in every other row.
     pub refused: Option<String>,
+    /// A compare row's outcome, the implementation's own end on the program (the end its answer
+    /// states, `failed` or `not-asked`, [`crate::compare::verdict_rows`]), and a failed run's
+    /// kind, as the section writes them; read only to report what changed. `outcome` is none in
+    /// a compare row of a lock written before outcomes, and both are none in every other row.
+    pub outcome: Option<String>,
+    pub failure: Option<String>,
     /// A run row's entry under each projection the run listed (`projections`, projections
     /// PJ-11), in the row's order; `None` where the row has none (a flow that declares no
     /// projection, and every other section). Each entry's killer is a fact a run reads
@@ -530,6 +549,12 @@ impl LockRow {
                 }
                 if let Some(refused) = &self.refused {
                     recorded["refused"] = json!(refused);
+                }
+                if let Some(outcome) = &self.outcome {
+                    recorded["outcome"] = json!(outcome);
+                }
+                if let Some(failure) = &self.failure {
+                    recorded["failure"] = json!(failure);
                 }
                 recorded
             }
@@ -794,6 +819,8 @@ impl Lock {
                 difference: string("difference"),
                 horizon: string("horizon").filter(|_| kind == LockKind::Compare),
                 refused: string("refused").filter(|_| kind == LockKind::Compare),
+                outcome: string("outcome").filter(|_| kind == LockKind::Compare),
+                failure: string("failure").filter(|_| kind == LockKind::Compare),
                 projections,
             });
         }
@@ -2332,10 +2359,12 @@ pub(crate) fn projection_changes(recorded: &Value, now: &Value) -> Vec<(String, 
     changes
 }
 
-/// What a line says of a compare row whose `{verdict, reason, difference, horizon}` moved from
-/// `recorded` to `now` (either null for a row only the other side has): `added, equal`, `removed,
-/// was different`, `equal -> different`, `not-compared (omitted) -> equal`, or, where only the
-/// first difference or only the horizon moved, both of its forms.
+/// What a line says of a compare row whose `{verdict, reason, difference, horizon, refused,
+/// outcome, failure}` moved from `recorded` to `now` (either null for a row only the other side
+/// has): `added, equal`, `removed, was different`, `equal -> different`, `not-compared (omitted)
+/// -> equal`, or, where only the first difference, the horizon, the refusal or the outcome moved,
+/// both of its forms (an outcome with its failure's kind, `failed (timeout)`; `none` where the
+/// row records none).
 fn compare_change(recorded: &Value, now: &Value) -> String {
     let verdict = |side: &Value| {
         let word = side["verdict"].as_str().unwrap_or("none");
@@ -2356,8 +2385,22 @@ fn compare_change(recorded: &Value, now: &Value) -> String {
                 ("first difference", "difference")
             } else if recorded["horizon"] != now["horizon"] {
                 ("horizon", "horizon")
-            } else {
+            } else if recorded["refused"] != now["refused"] {
                 ("refusal", "refused")
+            } else {
+                let outcome = |side: &Value| {
+                    let word = side["outcome"].as_str().unwrap_or("none");
+                    match side["failure"].as_str() {
+                        Some(failure) => format!("{word} ({failure})"),
+                        None => word.to_owned(),
+                    }
+                };
+                return format!(
+                    "{}: its outcome moved: recorded {}, now {}",
+                    verdict(now),
+                    outcome(recorded),
+                    outcome(now)
+                );
             };
             format!(
                 "{}: its {what} moved: recorded {}, now {}",
@@ -2461,10 +2504,11 @@ mod tests {
                "clock_stopped": clock, "views": views})
     }
 
-    /// The two views of `cpu` on `program` it answered `equal` (`whole`, required) and
-    /// `different` at `parity` (reported), the difference at `cell`.
+    /// The row of `cpu` on `program`, whose answer ends `final`, with its two views judged
+    /// `equal` (`whole`, required) and `different` at `parity` (reported), the difference at
+    /// `cell`.
     fn answered(program: &str, cell: &str) -> Value {
-        compare_row(
+        with_end(compare_row(
             program,
             vec![
                 view("whole", true, "equal", json!({})),
@@ -2478,7 +2522,13 @@ mod tests {
             ],
             Value::Null,
             Value::Null,
-        )
+        ))
+    }
+
+    /// `row` whose implementation answered `final`, the end its answer states.
+    fn with_end(mut row: Value) -> Value {
+        row["answer"] = json!({"end": "final", "reason": null});
+        row
     }
 
     /// A compare document of `cpu` (identity digest `aa`) on the programs `p1` and `p2`.
@@ -2511,11 +2561,13 @@ mod tests {
                 format!(
                     "[[compare.verdict]]\nimplementation = \"cpu\"\nprogram = \"{program}\"\n\
                      view = \"whole\"\nrequired = true\nverdict = \"equal\"\n\
+                     outcome = \"final\"\n\
                      request_sha256 = \"r-{program}\"\nidentity_sha256 = \"aa\"\n\n\
                      [[compare.verdict]]\nimplementation = \"cpu\"\nprogram = \"{program}\"\n\
                      view = \"parity\"\nrequired = false\nverdict = \"different\"\n\
                      difference = '{{\"definition\":1,\"format\":\"krs-difference/3\",\
                      \"implementation\":3,\"path\":\"acc\"}}'\n\
+                     outcome = \"final\"\n\
                      request_sha256 = \"r-{program}\"\nidentity_sha256 = \"aa\"\n"
                 )
             })
@@ -2794,9 +2846,10 @@ mod tests {
         assert_eq!(
             value["changes"][0],
             json!({"implementation": "cpu", "program": "p2", "view": "whole",
-                   "recorded": {"verdict": "equal", "reason": null, "difference": null},
+                   "recorded": {"verdict": "equal", "reason": null, "difference": null,
+                                "outcome": "final"},
                    "now": {"verdict": "different", "reason": null,
-                           "difference": "{\"at\":\"end\"}"}})
+                           "difference": "{\"at\":\"end\"}", "outcome": "final"}})
         );
         assert_eq!(
             stale(&changed),
@@ -2931,10 +2984,11 @@ identity_sha256 = "aa"
 
     /// A compare section differs from the one version 28 wrote in its header, the `version`
     /// line and the line that names the protocol, which it lacks, and the comments, which say
-    /// what a verdict is, and in the per-view counts after its rows. Every verdict row is the
-    /// bytes it was.
+    /// what a verdict is, in the per-view counts after its rows, and in each verdict row's
+    /// `outcome` line, which version 28 did not state. Every verdict row is otherwise the bytes
+    /// it was.
     #[test]
-    fn a_compare_section_differs_from_version_28_in_its_header_only() {
+    fn a_compare_section_differs_from_version_28_in_its_header_and_outcomes_only() {
         let document = compare_document(vec![answered("p1", "acc"), answered("p2", "acc")]);
         let section = lock_section(&document).unwrap();
         let parts = |text: &str| {
@@ -2959,7 +3013,11 @@ identity_sha256 = "aa"
         let (rows_now, counts) = rows_now
             .split_once("\n\n# Each [[compare.view]]")
             .expect("the section counts each view");
-        assert_eq!(format!("{rows_now}\n"), rows_before);
+        assert_eq!(rows_now.matches("\noutcome = \"final\"\n").count(), 4);
+        assert_eq!(
+            format!("{}\n", rows_now.replace("\noutcome = \"final\"\n", "\n")),
+            rows_before
+        );
         assert!(counts.contains("\n[[compare.view]]\n"), "{counts}");
         assert_eq!(before, now);
         // The comments say that a verdict is a test, and of what.
@@ -2983,12 +3041,13 @@ identity_sha256 = "aa"
         );
         let lock = decoded(&old.replace("version = 28\n", ""), LockKind::Compare);
         assert!(lock.rows.iter().all(|row| row.horizon.is_none()));
+        assert!(lock.rows.iter().all(|row| row.outcome.is_none()));
     }
 
     /// The row of `cpu` on `program` whose one view, the trace view `ticks`, agrees with the
     /// definition through `elements` elements, the definition's horizon.
     fn traced(program: &str, elements: u64) -> Value {
-        compare_row(
+        with_end(compare_row(
             program,
             vec![view(
                 "ticks",
@@ -3000,7 +3059,7 @@ identity_sha256 = "aa"
             )],
             Value::Null,
             Value::Null,
-        )
+        ))
     }
 
     /// A trace view's row holds its horizon, as canonical JSON in a literal string, and the
@@ -3020,7 +3079,8 @@ identity_sha256 = "aa"
             text.contains(&format!(
                 "[[compare.verdict]]\nimplementation = \"cpu\"\nprogram = \"p1\"\nview = \
                  \"ticks\"\nrequired = true\nverdict = \"agree-up-to\"\nhorizon = \
-                 '{}'\nrequest_sha256 = \"r-p1\"\nidentity_sha256 = \"aa\"\n",
+                 '{}'\noutcome = \"final\"\nrequest_sha256 = \"r-p1\"\n\
+                 identity_sha256 = \"aa\"\n",
                 horizon(6)
             )),
             "{text}"
@@ -3044,9 +3104,9 @@ identity_sha256 = "aa"
             value["changes"],
             json!([{"implementation": "cpu", "program": "p1", "view": "ticks",
                     "recorded": {"verdict": "agree-up-to", "reason": null, "difference": null,
-                                 "horizon": horizon(6)},
+                                 "horizon": horizon(6), "outcome": "final"},
                     "now": {"verdict": "agree-up-to", "reason": null, "difference": null,
-                            "horizon": horizon(5)}}])
+                            "horizon": horizon(5), "outcome": "final"}}])
         );
         let mut with_lock = moved.clone();
         with_lock["lock"] = value;
@@ -3098,6 +3158,238 @@ identity_sha256 = "aa"
         assert_eq!(
             compare_change(&row("{\"end\":\"a\"}"), &row("{\"end\":\"b\"}")),
             "equal: its refusal moved: recorded {\"end\":\"a\"}, now {\"end\":\"b\"}"
+        );
+    }
+
+    /// The not-compared views of `cpu` on `program` whose definition has no end, beside the
+    /// implementation's `answer` and `failure` (each null where it has none).
+    fn no_end(program: &str, answer: Value, failure: Value) -> Value {
+        let views = ["whole", "parity"]
+            .iter()
+            .map(|name| {
+                view(
+                    name,
+                    *name == "whole",
+                    "not-compared",
+                    json!({"reason": "definition"}),
+                )
+            })
+            .collect();
+        let mut row = compare_row(program, views, failure, Value::Null);
+        row["answer"] = answer;
+        row
+    }
+
+    /// `document` whose implementation `cpu` declares its views `whole` and `parity`.
+    fn declared(mut document: Value) -> Value {
+        document["implementations"][0]["views"] = json!([{"name": "whole"}, {"name": "parity"}]);
+        document
+    }
+
+    /// Each compare row states `outcome`, the implementation's own end on the program, which
+    /// its verdict does not say: the end its answer states, `failed` with the failure's kind
+    /// where its run gave no answer, `not-asked` where nothing asked it. The section decodes
+    /// to it, and a write then `--locked` finds it unchanged.
+    #[test]
+    fn a_compare_row_states_the_implementations_outcome() {
+        let rejected = json!({"end": "rejected", "reason": null, "message": "no", "refused": null});
+        let unavailable = json!({"kind": "unavailable", "detail": "no tool"});
+        for (p2, outcome, failure) in [
+            (no_end("p2", Value::Null, Value::Null), "not-asked", None),
+            (no_end("p2", rejected, Value::Null), "rejected", None),
+            (
+                no_end("p2", Value::Null, unavailable),
+                "failed",
+                Some("unavailable"),
+            ),
+        ] {
+            let document = declared(compare_document(vec![answered("p1", "acc"), p2]));
+            let text = lock_text(&document).unwrap();
+            let failure_line =
+                failure.map_or(String::new(), |kind| format!("failure = \"{kind}\"\n"));
+            assert!(
+                text.contains(&format!(
+                    "program = \"p2\"\nview = \"whole\"\nrequired = true\nverdict = \
+                     \"not-compared\"\nreason = \"definition\"\noutcome = \"{outcome}\"\n\
+                     {failure_line}request_sha256 = \"r-p2\"\n"
+                )),
+                "{text}"
+            );
+            let lock = decoded(&text, LockKind::Compare);
+            assert_eq!(lock.rows[0].outcome.as_deref(), Some("final"));
+            assert_eq!(lock.rows[0].failure, None);
+            for row in &lock.rows[2..] {
+                assert_eq!(row.outcome.as_deref(), Some(outcome), "{row:?}");
+                assert_eq!(row.failure.as_deref(), failure, "{row:?}");
+            }
+            let dir = scratch("compare-outcome");
+            let path = dir.join(LOCK_FILE);
+            let store = Store::new(&dir);
+            let read = || Lock::read_kind(&path, LockKind::Compare).unwrap();
+            let (value, _) = read().settle(&store, &document, WRITE);
+            assert_eq!(value["status"], "created", "{value:#}");
+            assert_eq!(fs::read_to_string(&path).unwrap(), text);
+            let (value, _) = read().settle(&store, &document, LOCKED);
+            // A failed run is undecided: its rows rest on nothing the host decided.
+            let status = if failure.is_some() {
+                "undecided"
+            } else {
+                "unchanged"
+            };
+            assert_eq!(value["status"], status, "{value:#}");
+            assert_eq!(value["changes"], json!([]), "{value:#}");
+        }
+    }
+
+    /// An outcome that moved, every verdict staying, is a moved row under `--locked`: stale,
+    /// named on the row with both outcomes, a failed run's with its kind.
+    #[test]
+    fn a_moved_outcome_makes_the_compare_section_stale() {
+        let recorded = compare_document(vec![answered("p1", "acc"), answered("p2", "acc")]);
+        let lock = decoded(&lock_text(&recorded).unwrap(), LockKind::Compare);
+        let store = Store::new("/nonexistent");
+        let mut stopped = answered("p1", "acc");
+        stopped["answer"]["end"] = json!("stopped");
+        let moved = compare_document(vec![stopped, answered("p2", "acc")]);
+        let (value, _) = lock.settle(&store, &moved, LOCKED);
+        assert_eq!(value["status"], "stale", "{value:#}");
+        assert_eq!(
+            value["changes"][0],
+            json!({"implementation": "cpu", "program": "p1", "view": "whole",
+                   "recorded": {"verdict": "equal", "reason": null, "difference": null,
+                                "outcome": "final"},
+                   "now": {"verdict": "equal", "reason": null, "difference": null,
+                           "outcome": "stopped"}})
+        );
+        let mut with_lock = moved.clone();
+        with_lock["lock"] = value;
+        assert_eq!(crate::cli::lock_status(&with_lock), crate::cli::EXIT_NO);
+        assert_eq!(
+            stale_lines(&with_lock),
+            [
+                "kink.lock: cpu p1 whole: equal: its outcome moved: recorded final, now stopped",
+                "kink.lock: cpu p1 parity: different: its outcome moved: recorded final, now \
+                 stopped",
+            ]
+        );
+        let row = |outcome: &str, failure: Value| {
+            json!({"verdict": "different", "reason": null, "difference": null,
+                   "outcome": outcome, "failure": failure})
+        };
+        assert_eq!(
+            compare_change(&row("final", Value::Null), &row("failed", json!("exit"))),
+            "different: its outcome moved: recorded final, now failed (exit)"
+        );
+    }
+
+    /// A compare section written before rows stated an outcome reads, its rows recording none.
+    /// It does not record what a run decides of each row, so `--locked` finds it stale, as a
+    /// run section without its `[[run.program]]` rows is where the corpus states an
+    /// expectation, each decided row named with the outcome it lacks; a row that rests on a run
+    /// that gave no answer keeps its recorded value, without an outcome. A write records them.
+    #[test]
+    fn a_compare_section_without_outcomes_reads_and_is_stale() {
+        let recorded = compare_document(vec![answered("p1", "acc"), answered("p2", "acc")]);
+        let current = lock_text(&recorded).unwrap();
+        let old = current.replace("outcome = \"final\"\n", "");
+        assert_ne!(old, current);
+        let lock = decoded(&old, LockKind::Compare);
+        assert_eq!(lock.rows.len(), 4);
+        assert!(lock.rows.iter().all(|row| row.outcome.is_none()));
+        let store = Store::new("/nonexistent");
+        let settle = |document: &Value| {
+            let (value, _) = lock.settle(&store, document, LOCKED);
+            let mut with_lock = document.clone();
+            with_lock["lock"] = value.clone();
+            (value, stale_lines(&with_lock))
+        };
+        let (value, lines) = settle(&recorded);
+        assert_eq!(value["status"], "stale", "{value:#}");
+        assert_eq!(value["rendering_only"], false, "{value:#}");
+        assert_eq!(value["changes"].as_array().map(Vec::len), Some(4));
+        assert_eq!(
+            lines[0],
+            "kink.lock: cpu p1 whole: equal: its outcome moved: recorded none, now final"
+        );
+        // p1's run failed: its rows keep their recorded values, outcome-less, and only p2's are
+        // named.
+        let failed = compare_document(vec![
+            compare_row(
+                "p1",
+                vec![],
+                json!({"kind": "malformed", "detail": "not JSON"}),
+                Value::Null,
+            ),
+            answered("p2", "acc"),
+        ]);
+        let (value, lines) = settle(&failed);
+        assert_eq!(value["status"], "stale", "{value:#}");
+        assert_eq!(value["changes"].as_array().map(Vec::len), Some(2));
+        assert!(
+            lines.iter().all(|line| !line.contains(" p1 ")),
+            "{lines:#?}"
+        );
+        // A write records every decided row's outcome.
+        let dir = scratch("compare-without-outcomes");
+        let path = dir.join(LOCK_FILE);
+        fs::write(&path, &old).unwrap();
+        let (value, _) = Lock::read_kind(&path, LockKind::Compare).unwrap().settle(
+            &Store::new(&dir),
+            &recorded,
+            WRITE,
+        );
+        assert_eq!(value["status"], "written", "{value:#}");
+        assert_eq!(fs::read_to_string(&path).unwrap(), current);
+    }
+
+    /// A run that gave no answer decides no outcome: where its pair's rows are written anyway
+    /// (a view whose definition has no end, judged beside a check's run that failed), each keeps
+    /// the outcome its recorded row states, so a host that cannot run the implementation leaves
+    /// the record undecided, not stale. A crash is the run's end (projections D1), so its
+    /// outcome is decided and replaces the recorded one.
+    #[test]
+    fn a_run_that_gave_no_answer_keeps_the_recorded_outcome() {
+        let final_end = json!({"end": "final", "reason": null});
+        let recorded = declared(compare_document(vec![
+            no_end("p1", final_end, Value::Null),
+            answered("p2", "acc"),
+        ]));
+        let text = lock_text(&recorded).unwrap();
+        let lock = decoded(&text, LockKind::Compare);
+        let store = Store::new("/nonexistent");
+        let unavailable = declared(compare_document(vec![
+            no_end(
+                "p1",
+                Value::Null,
+                json!({"kind": "unavailable", "detail": "no tool"}),
+            ),
+            answered("p2", "acc"),
+        ]));
+        let (value, _) = lock.settle(&store, &unavailable, LOCKED);
+        assert_eq!(value["status"], "undecided", "{value:#}");
+        assert_eq!(value["changes"], json!([]), "{value:#}");
+        assert_eq!(value["kept"], json!([]), "{value:#}");
+        assert_eq!(
+            crate::verdicts::lock_section(&crate::compare::keep(&lock, &unavailable).document)
+                .unwrap(),
+            lock.section.clone().unwrap()
+        );
+        let crashed = declared(compare_document(vec![
+            no_end(
+                "p1",
+                Value::Null,
+                json!({"kind": "exit", "detail": "status 3"}),
+            ),
+            answered("p2", "acc"),
+        ]));
+        let (value, _) = lock.settle(&store, &crashed, LOCKED);
+        assert_eq!(value["status"], "stale", "{value:#}");
+        let mut with_lock = crashed.clone();
+        with_lock["lock"] = value;
+        assert_eq!(
+            stale_lines(&with_lock)[0],
+            "kink.lock: cpu p1 whole: not-compared (definition): its outcome moved: recorded \
+             final, now failed (exit)"
         );
     }
 
@@ -3166,7 +3458,14 @@ identity_sha256 = "aa"
         let (value, _) = read().settle(&store, &crash, WRITE);
         assert_eq!(value["status"], "written", "{value:#}");
         let written = fs::read_to_string(&path).unwrap();
-        // The whole view keeps its recorded verdict; the acceptance view is the crash's.
+        // The whole view keeps its recorded verdict; the acceptance view is the crash's, and so
+        // is its outcome: the run failed, by its exit.
+        assert!(
+            written.contains(
+                "\"implementation\":\"crashed\"}'\noutcome = \"failed\"\nfailure = \"exit\"\n"
+            ),
+            "{written}"
+        );
         assert!(
             written.contains(
                 "program = \"p2\"\nview = \"whole\"\nrequired = true\nverdict = \"equal\"\n"
