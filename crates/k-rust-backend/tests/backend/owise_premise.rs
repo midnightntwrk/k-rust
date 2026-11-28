@@ -24,13 +24,17 @@ use crate::support::{
 const MODES: [ReadingMode; 2] = [ReadingMode::Default, ReadingMode::Strict];
 
 /// A definition of module `M` at the one sort `SortS{}`: the constructor constants `Lbla` to
-/// `Lbld`, `Lblone` and `Lbltwo`, the function `Lblf` of `arity` arguments, the rewrite axiom
-/// d => `start`, and `axioms`.
+/// `Lbld`, `Lblone` and `Lbltwo`, each with its one-value sentence (form F1) as a kompiled text
+/// writes it, the function `Lblf` of `arity` arguments, the rewrite axiom d => `start`, and
+/// `axioms`.
 fn definition(arity: usize, start: &str, axioms: &[String]) -> BackendDefinition {
     let mut text = String::from("[]\nmodule M\n  sort SortS{} []\n");
     for constant in ["Lbla", "Lblb", "Lblc", "Lbld", "Lblone", "Lbltwo"] {
         text.push_str(&format!(
             "  symbol {constant}{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]\n"
+        ));
+        text.push_str(&format!(
+            "  axiom{{R}} \\exists{{R}}(Val:SortS{{}}, \\equals{{SortS{{}}, R}}(Val:SortS{{}}, {constant}{{}}())) []\n"
         ));
     }
     let arguments = vec!["SortS{}"; arity].join(", ");

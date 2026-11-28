@@ -1032,6 +1032,43 @@ impl Exclusion {
     }
 }
 
+/// How a run stands toward the values its definition leaves open (kink `trust.md`, "What a
+/// determinacy kill trusts"; [`DefinitionExclusions::determinacy`]).
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum Determinacy {
+    /// Not read: the run timed out, failed, or has an exclusion besides an open value, so it is
+    /// no evidence of whether the definition reaches one. The value of a run nothing judged.
+    #[default]
+    Unread,
+    /// The run read no value the definition leaves open: no entry on its
+    /// `implementationChosenValues` list and no open-point leaf, and nothing else excludes it.
+    Decided,
+    /// The run reached a value the definition leaves open, and nothing else excludes it.
+    Open,
+}
+
+/// [`Determinacy`] from a run's exclusions `exclusions` ([`DefinitionExclusions::exclusions_of`]),
+/// its initial state's `state_exclusion`, and whether a leaf of it stopped at an open point
+/// (`open`).
+#[must_use]
+pub fn determinacy_of(
+    exclusions: &[Exclusion],
+    state_exclusion: Option<Exclusion>,
+    open: bool,
+) -> Determinacy {
+    let other = exclusions
+        .iter()
+        .chain(&state_exclusion)
+        .any(|exclusion| *exclusion != Exclusion::ImplementationChosenValue);
+    if other {
+        Determinacy::Unread
+    } else if open || !exclusions.is_empty() || state_exclusion.is_some() {
+        Determinacy::Open
+    } else {
+        Determinacy::Decided
+    }
+}
+
 /// A sentence of a definition (its own, or a rewrite rule whatever its source) that references a
 /// symbol with a hook the census reads ([`census_hook`]).
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -1708,31 +1745,97 @@ impl DefinitionExclusions {
         stack_stops: usize,
         leaves: &[AdaptedLeaf],
     ) -> Option<Exclusion> {
+        self.exclusions_of(facts, stack_stops, leaves)
+            .first()
+            .copied()
+    }
+
+    /// Every exclusion of a run on this definition, or of a part of one, in
+    /// [`Self::exclusion_of`]'s order, whose first element it is: the one list both read, so the
+    /// first exclusion and the set of them cannot part. The definition's own is the only one
+    /// read when present, since a run on an excluded definition is no run of the definition the
+    /// list could describe.
+    #[must_use]
+    pub fn exclusions_of(
+        &self,
+        facts: &RunFacts,
+        stack_stops: usize,
+        leaves: &[AdaptedLeaf],
+    ) -> Vec<Exclusion> {
         if let Some(exclusion) = self.definition_exclusion() {
-            return Some(exclusion);
+            return vec![exclusion];
         }
+        let mut exclusions = Vec::new();
         if stack_stops > 0 {
-            return Some(Exclusion::StackStop);
+            exclusions.push(Exclusion::StackStop);
         }
         if self.contradiction_on_leaves(leaves) || !facts.contradicted_claims.is_empty() {
-            return Some(Exclusion::ContradictedClaim);
+            exclusions.push(Exclusion::ContradictedClaim);
         }
         if !facts.implementation_chosen_values.is_empty() {
-            return Some(Exclusion::ImplementationChosenValue);
+            exclusions.push(Exclusion::ImplementationChosenValue);
         }
         if self.short_circuit_excludes(facts) {
-            return Some(Exclusion::ShortCircuitReading);
+            exclusions.push(Exclusion::ShortCircuitReading);
         }
         if leaves.iter().any(allowance_refusal) || !facts.allowance_refusals.is_empty() {
-            return Some(Exclusion::AllowanceRefusal);
+            exclusions.push(Exclusion::AllowanceRefusal);
         }
         if !facts.unsupported_hooks.is_empty() {
-            return Some(Exclusion::UnsupportedHook);
+            exclusions.push(Exclusion::UnsupportedHook);
         }
         if !facts.passed_stops.is_empty() {
-            return Some(Exclusion::PassedStop);
+            exclusions.push(Exclusion::PassedStop);
         }
-        None
+        exclusions
+    }
+
+    /// How `execution`, a run on this definition whose initial state's exclusion is
+    /// `state_exclusion` ([`Self::state_exclusion`]), stands toward the values the definition
+    /// leaves open ([`Determinacy`]): [`Determinacy::Open`] where the run is ground and its only
+    /// obstacles to judgement are reads of such values (an entry of its `implementationChosenValues` list, an
+    /// open-point leaf, `crate::bridge::open_point_leaf`, which is also the shape of a leaf whose
+    /// path took a reading that is not decided, `crate::execution::AdaptedLeaf::of`), at least
+    /// one of them; [`Determinacy::Decided`] where it has no obstacle of either kind; and
+    /// [`Determinacy::Unread`] where it has another exclusion (every exclusion of
+    /// [`Self::exclusions_of`] but the open value, the state's included) or timed out.
+    ///
+    /// Every other exclusion puts the run outside k-rust's determinism promise (a stack stop, a
+    /// load's, an allowance refusal, the clock) or makes it no run of a consistent theory or of
+    /// the system its stop states (a contradicted claim, a short-circuit reading, an unsupported
+    /// hook, a passed stop), so a run with one says nothing about what every model computes, an
+    /// open read included. A bound of polls or of work is a function of the request, so it
+    /// leaves a run inside the promise; whether the run is complete is the caller's to read from
+    /// its sides.
+    #[must_use]
+    pub fn determinacy(
+        &self,
+        execution: &AdaptedExecution,
+        state_exclusion: Option<Exclusion>,
+    ) -> Determinacy {
+        if execution.timed_out() {
+            return Determinacy::Unread;
+        }
+        let exclusions = self.exclusions_of(
+            execution.facts(),
+            execution.stack_stops(),
+            execution.leaves(),
+        );
+        let open = execution
+            .leaves()
+            .iter()
+            .any(crate::bridge::open_point_leaf);
+        match determinacy_of(&exclusions, state_exclusion, open) {
+            // A read on a run with free variables can be on a path whose condition no instance
+            // meets (a leaf's feasibility kink may leave undecided), so only a ground run, on a
+            // definition with no rule that introduces a variable, shows the read reached.
+            Determinacy::Open
+                if !(execution.facts().ground && self.existential_rules.is_empty()) =>
+            {
+                Determinacy::Unread
+            }
+            determinacy => determinacy,
+        }
     }
 
     /// Whether a leaf of `execution` contradicts a trusted claim by decision 2's leaf rule

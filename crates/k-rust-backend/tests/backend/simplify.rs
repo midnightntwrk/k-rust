@@ -3069,6 +3069,17 @@ fn a_match_target_admits_a_set_variable_its_term_holds_once_and_constraints_read
             r#"\and{SortFoo{}}(mk{}(@X:SortInt{}), \equals{SortBool{}, SortFoo{}}(\dv{SortBool{}}("true"), gtInt{}(@X:SortInt{}, \dv{SortInt{}}("0"))))"#.to_owned(),
             None,
         ),
+        // A constructor on the side holding it: each `mk(e)` has a value in every reading.
+        (
+            r#"\and{SortFoo{}}(pair{}(@X:SortInt{}, \dv{SortInt{}}("2")), \equals{SortFoo{}, SortFoo{}}(mk{}(@X:SortInt{}), Y:SortFoo{}))"#.to_owned(),
+            None,
+        ),
+        // On the other side, `mk(1)` is at most one element only under kk:t400-ctor-functional's
+        // `one-value` (`mk` has no one-value sentence), which the admission does not take.
+        (
+            r#"\and{SortFoo{}}(pair{}(@X:SortInt{}, \dv{SortInt{}}("2")), \equals{SortFoo{}, SortFoo{}}(mk{}(@X:SortInt{}), mk{}(\dv{SortInt{}}("1"))))"#.to_owned(),
+            Some("@X"),
+        ),
         // The same through a partial symbol, twice in the equation, or on both sides.
         (
             r#"\and{SortFoo{}}(mk{}(@X:SortInt{}), \equals{SortInt{}, SortFoo{}}(\dv{SortInt{}}("1"), half{}(@X:SortInt{})))"#.to_owned(),
@@ -8264,8 +8275,22 @@ fn reflexive_k_equality_keeps_the_operand_definedness() {
 fn k_equality_of_whole_sequences_keeps_the_operand_definedness() {
     let item = "inj{SortInt{}, SortKItem{}}($D)";
     let pair = format!("kseq{{}}({item}, kseq{{}}({item}, dotk{{}}()))");
-    assert_hook_keeps_argument_definedness(&format!("eqK{{}}({pair}, {pair})"), TRUE);
-    assert_hook_keeps_argument_definedness(&format!("neK{{}}({pair}, {pair})"), FALSE);
+    // `true` on equal operands reads each as one element, which the prelude's `kseq` and `dotk`
+    // (no one-value sentence) are under kk:t400-ctor-functional's `one-value`: a default run
+    // takes it and records it. `false` rests on no-confusion and asks nothing.
+    {
+        let scope = crate::support::default_run();
+        assert_hook_keeps_argument_definedness(&format!("eqK{{}}({pair}, {pair})"), TRUE);
+        assert_hook_keeps_argument_definedness(&format!("neK{{}}({pair}, {pair})"), FALSE);
+        assert!(
+            scope
+                .readings()
+                .iter()
+                .any(|reading| reading.parameter == "constructor-term-value-count"),
+            "{:?}",
+            scope.readings()
+        );
+    }
     assert_hook_keeps_argument_definedness(
         &format!("eqK{{}}(kseq{{}}({item}, dotk{{}}()), dotk{{}}())"),
         FALSE,
@@ -9440,9 +9465,12 @@ fn a_builtin_named_sort_is_its_builtin_by_its_hook_only() {
             );
         }
         // KEQUAL.eq gives a Boolean, which is a value of its declared result sort only where
-        // that sort is hooked `BOOL.Bool`.
+        // that sort is hooked `BOOL.Bool`. Its `true` on `dotk`, which no sentence gives one
+        // value, reads kk:t400-ctor-functional's `one-value`, which a default run takes.
         let equality = term(&definition, r#"eqK{}(dotk{}(), dotk{}())"#);
+        let run = crate::support::default_run();
         let result = simplify(&definition, &equality, SimplificationOptions::default()).unwrap();
+        drop(run);
         if hooked {
             assert_eq!(result.term, term(&definition, r#"\dv{SortBool{}}("true")"#));
         } else {
