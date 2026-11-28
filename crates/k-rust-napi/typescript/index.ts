@@ -21,6 +21,7 @@ import {
   koreDefinitionFromJsonNative,
   koreLexicalCensusNative,
   koreSentenceAttributeStringNative,
+  koreSentenceLocationNative,
   koreSentencesEqualNative,
   openRunnableDefinitionNative,
   orderConnectiveOperandsNative,
@@ -237,6 +238,20 @@ export interface KoreSentenceFilter {
   hook?: string
   /** The sentence's `label` attribute is this string. */
   label?: string
+  /**
+   * The sentence's `label` attribute is this string qualified by the name of one of the
+   * definition's modules, `<M>.<labelUnqualified>`, as kompile writes a rule's label. The part
+   * after `<M>.` must be exactly this string: `t13` selects no `M.t13-rest`, and `b` no `M.a.b`
+   * (unless `M.a` is a module's name). A label written with no module qualifier is `label`'s,
+   * not this condition's, so the two select disjoint sentences.
+   */
+  labelUnqualified?: string
+  /**
+   * A symbol declaration (no sentence of another kind) this name names: its KORE symbol name
+   * (`LblticketClaim`), its `symbol'Kywd'` attribute's string (K's `symbol` attribute, the K
+   * label kompile writes there), or the K label its KORE name decodes to (`decodeKoreLabel`).
+   */
+  name?: string
 }
 
 /** A sentence a query answers, with the module that holds it and its index there. */
@@ -249,11 +264,32 @@ export interface LocatedKoreSentence {
   /** The `label` attribute's string, where written. */
   label?: string
   /**
+   * Where the sentence was written in the K source it was compiled from, from its `Source` and
+   * `Location` attributes (`koreSentenceLocation`); absent where the `Location` attribute is
+   * absent or written otherwise than kompile writes it. Not to be confused with `span`, the lines
+   * of the KORE text.
+   */
+  location?: KoreSourceLocation
+  /**
    * The lines the sentence is written on, numbered from 1, from its first token to its last
    * (comments and blank lines around it excluded). Lines of the exact text given to
    * `KoreDefinition.parse`, not of `print()`'s output; absent for a definition read by `fromJson`.
    */
   span?: KoreSentenceSpan
+}
+
+/**
+ * A K source span, as a sentence's `Location(<startLine>,<startColumn>,<endLine>,<endColumn>)`
+ * attribute writes it (K numbers lines and columns from 1, and the end is inclusive), with the
+ * file its `Source(<path>)` attribute names, or `null` where that attribute is absent or written
+ * otherwise.
+ */
+export interface KoreSourceLocation {
+  source: string | null
+  startLine: number
+  startColumn: number
+  endLine: number
+  endColumn: number
 }
 
 /** The first and last line, numbered from 1, a sentence is written on; a line ends after each `\n`. */
@@ -3032,7 +3068,7 @@ export class KoreDefinition {
 
   /** The sentences `filter` selects, in module and sentence order. */
   sentences(filter: KoreSentenceFilter = {}): LocatedKoreSentence[] {
-    refuseUnknownFields(filter, ['kind', 'module', 'attribute', 'hook', 'label'], 'filter')
+    refuseUnknownFields(filter, ['kind', 'module', 'attribute', 'hook', 'label', 'labelUnqualified', 'name'], 'filter')
     return JSON.parse(this.native.sentences(JSON.stringify(filter))) as LocatedKoreSentence[]
   }
 
@@ -3270,6 +3306,16 @@ export function controlExpectedEnd(controlDir: string, readings: readonly string
  */
 export function koreSentenceAttributeString(sentence: KoreSentence, key: string): string | null {
   return koreSentenceAttributeStringNative(JSON.stringify(sentence), key) ?? null
+}
+
+/**
+ * Where a sentence was written in the K source it was compiled from, from its `Source` and
+ * `Location` attributes as kompile writes them (`KoreSourceLocation`); `null` where the
+ * `Location` attribute is absent or written otherwise.
+ */
+export function koreSentenceLocation(sentence: KoreSentence): KoreSourceLocation | null {
+  const json = koreSentenceLocationNative(JSON.stringify(sentence))
+  return json == null ? null : (JSON.parse(json) as KoreSourceLocation)
 }
 
 /** How `printKoreSentence` prints a sentence. */
