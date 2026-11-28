@@ -857,3 +857,23 @@ hooks = ["MINT.add", "MINT.sub", "MINT.mul", "MINT.neg", "MINT.shl"]
 [[hookValue]]
 entry = "t500-mint-right-shifts"
 hooks = ["MINT.ashr", "MINT.lshr"]
+
+[[hookValue]]
+entry = "t520-bytes-substr"
+hooks = ["BYTES.substr"]
+
+[[hookValue]]
+entry = "t521-mint-to-int"
+hooks = ["MINT.svalue", "MINT.uvalue"]
+
+[[hookValue]]
+entry = "t522-float-root"
+hooks = ["FLOAT.root"]
+
+[[hookValue]]
+entry = "t523-float-max-min"
+hooks = ["FLOAT.max", "FLOAT.min"]
+
+[[hookValue]]
+entry = "t524-io-log-string"
+hooks = ["IO.logString"]
