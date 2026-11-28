@@ -1,0 +1,12 @@
+[]
+module T752-SORT-DECLARATIONS
+  sort SortA{} []
+  // a hooked-sort sentence with no hook attribute
+  hooked-sort SortB{} []
+  // a sort constructor with one sort parameter
+  sort SortList{E} []
+  symbol Lbla{}() : SortA{} []
+  symbol Lblb{}() : SortB{} []
+  symbol LblnilA{}() : SortList{SortA{}} []
+  symbol LblnilB{}() : SortList{SortB{}} []
+endmodule []
