@@ -1,0 +1,32 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c820-kddefcite-t712-chrchar-surrogate.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c201-strslice-t174-chr-no-value's, with the rewrite axiom go => c(chr(55296)) in place of
+#   go => c(chr(-1)). chr passes kk:t405-hook-attribute [ruling.kore] (2)'s test at the sorts K's text
+#   states STRING.chr at, (Int) : String (domains.md:1742), function{}() and no total{}().
+#   The value of chr(55296). 55296 is 0xD800, the first surrogate: a code point, so no point of
+#   kk:t174-chr-off-range's, and kk:t712-chrchar-surrogate's point. Under the registry row
+#   string-surrogate-code-points (default scalar-values-only, kk:t405-hook-attribute (12)) no String holds a
+#   surrogate, so no character has the number 55296, and the text states neither a value nor that there is
+#   none. The registry row chrchar-surrogate-number decides the point rest: each interpretation gives the
+#   application its own String or none, and kore.k computes nothing there, the application staying a
+#   residual of unknown definedness (kore.k section 11, [t712-chrchar-surrogate-rest], chrDom; hookRestBy,
+#   as [t494-below-zero-rest] at c269-strslice-rfind-neg). go's rule has no requires, so it applies at go
+#   under t03's decided default applied-blocks; where chr(55296) is one element v, c(v) is go's one
+#   successor, final (kk:t06-final-configuration); where it is none, c of it is none (kk:t10-fn-innermost
+#   (2)) and go has no final. So in every model the pattern c(chr(55296)) denotes exactly the finals; its
+#   definedness condition is absorbed, the residual occurring under an application only (../SCHEMA.md 2.3,
+#   CONDNF), as at c269 and c182-t13-residual-in-successor. The end is that one final, unconditioned.
+#   What this control tells. t712-no-value-taken (no value at a surrogate's number) gives go no successor
+#   under applied-blocks, {}; that is not the residual.
+
+[inputs]
+DEF = { "$file" = "c820-kddefcite-t712-chrchar-surrogate.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C820-KDDEFCITE-T712-CHRCHAR-SURROGATE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblchr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"55296\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

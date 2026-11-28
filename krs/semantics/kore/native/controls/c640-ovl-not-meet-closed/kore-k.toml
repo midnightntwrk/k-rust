@@ -1,0 +1,40 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c640-ovl-not-meet-closed.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: at SortE{} with SortV{} below it (inj{SortV{}, SortE{}}, the subsort axiom), an overload
+#   family of three members (kk:t407-overload-uncovered [ruling.kore] (2)): Q at (SortE, SortE),
+#   kompile's spelling of a general production (anywhere, functional, injective, no constructor{}()),
+#   L at (SortV, SortE) and R at (SortE, SortV), each a constructor; the overload axioms
+#   Q(inj(K0), K1) = L(K0, K1) and Q(K0, inj(K1)) = R(K0, K1), each with its symbol-overload{}()
+#   attribute; the constants a and c of SortE, apart, each one element; one value of Q, L and R at
+#   every argument. No member stands at (SortV, SortV), and no sentence states distinctness among Q, L
+#   and R. One rewrite axiom r = L(X, Y) => c. The start is Q(a, a).
+#   The point. Q(a, a) is at arguments neither L nor R covers: a is a constructor of SortE named by no
+#   overload attribute, SortV is below SortE and SortE not below SortV, so a is no inj{SortV, SortE}(v)
+#   (kk:t401-inj-ctor-distinct (1)). Whether r applies is whether Q(a, a) is some L(v, e). The family is
+#   not closed under meets: the argument sorts of L and R have the lower bound (SortV, SortV) and no
+#   member stands there, so KCore's policy meet-closed-family (registry row
+#   overload-uncovered-arguments) picks overload-equal-covered-only, under which nothing is stated of
+#   Q's terms at uncovered arguments: there are models where Q(a, a) is L(v, a) for some v (r applies,
+#   the end {c}) and models where it is no L-term (the end {Q(a, a)}). The decided default fixes no end.
+#   Under overload-equal this shape has no model (c113-t407-not-meet-closed's argument, and the reason
+#   of t407's default): L and R are kept apart at their uncovered arguments while the restriction
+#   equates their terms at (inj(v), inj(w)) through Q.
+#   What kore.k computes. kore.k reads overload-equal's distinctness only where its meet test finds the
+#   family meet-closed (rule [t407-overload-equal-uncovered]); here it does not, and the answer is the
+#   ticket unsupported("KK-OVL-UNCOVERED") (native/TICKETS.toml). The end no reading of the default
+#   fixes is not given a form here: whether it is a default-mode refusal naming
+#   kk:t407-overload-uncovered (../SCHEMA.md 2.3, the last case of the refused row) is not ruled for
+#   this site. The control kills t407-meet-test-dropped, which reads every family as meet-closed, finds
+#   the start apart from every L-term, and ends {Q(a, a)}.
+
+[inputs]
+DEF = { "$file" = "c640-ovl-not-meet-closed.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C640-OVL-NOT-MEET-CLOSED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }]

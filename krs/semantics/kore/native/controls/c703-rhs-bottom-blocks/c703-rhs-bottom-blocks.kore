@@ -1,0 +1,15 @@
+[]
+module C703-RHS-BOTTOM-BLOCKS
+  sort SortS{} []
+  symbol Lblgo{}() : SortS{} []
+  symbol Lbldone{}() : SortS{} []
+  // go and done each denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbldone{}())) []
+  // no element is both a go and a done
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbldone{}())) []
+  // r1: go => #Bottom, kk:t127-rule-rhs-bottom's rule
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), \bottom{SortS{}}()) []
+  // r2: go => done [priority(60)]
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbldone{}()) [priority{}("60")]
+endmodule []

@@ -1,0 +1,20 @@
+[]
+module C770-STRSLICE-T466-BASE2STRING-VALUES
+  sort SortS{} []
+  // T is String's domain and N Int's, by their sort hooks; their names say nothing
+  hooked-sort SortT{} [hook{}("STRING.String")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortT{}, SortT{}, SortT{}, SortT{}, SortT{}, SortT{}) : SortS{} []
+  // b2s is STRING.base2string, by its hook: function, not total (domains.md:1836); i2s is
+  // STRING.int2string: function and total (1835)
+  hooked-symbol Lblb2s{}(SortN{}, SortN{}) : SortT{} [function{}(), hook{}("STRING.base2string")]
+  hooked-symbol Lbli2s{}(SortN{}) : SortT{} [function{}(), total{}(), hook{}("STRING.int2string")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortT{}, K1:SortT{}, K2:SortT{}, K3:SortT{}, K4:SortT{}, K5:SortT{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortT{}, X1:SortT{}, X2:SortT{}, X3:SortT{}, X4:SortT{}, X5:SortT{}))) []
+  // go steps to c of six numerals: two with letters, one negative, zero, and two of Int2String
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblb2s{}(\dv{SortN{}}("255"), \dv{SortN{}}("16")), Lblb2s{}(\dv{SortN{}}("10"), \dv{SortN{}}("11")), Lblb2s{}(\dv{SortN{}}("-5"), \dv{SortN{}}("2")), Lblb2s{}(\dv{SortN{}}("0"), \dv{SortN{}}("2")), Lbli2s{}(\dv{SortN{}}("-12")), Lbli2s{}(\dv{SortN{}}("0")))) []
+endmodule []

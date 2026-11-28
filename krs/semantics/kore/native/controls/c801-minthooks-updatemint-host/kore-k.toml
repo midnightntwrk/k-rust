@@ -1,0 +1,33 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c801-minthooks-updatemint-host.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), M{W} with
+#   hook{}("MINT.MInt") at one parameter and a plain sort 8; plain sorts E and G with BE and Unsigned
+#   declared with the symbol attributes of K's BE and Unsigned; i2b, b2i and um declared with the hooks
+#   BYTES.int2bytes, bytes2int and updateMInt, um at (B, M{8}, M{8}) : B, an instance of K's {Width}
+#   declaration (domains.md:2109; kk:t454-sort-parametric-hook-signature, per instance); the one-value
+#   axioms of go, every c-term, BE and Unsigned; go and c apart; and the one rewrite axiom
+#   go => c(b2i(um(i2b(3, 6382179, BE), 1p8, 120p8), BE, Unsigned)). The run starts at go.
+#   The values. i2b(3, 6382179, BE) is the three bytes 97, 98, 99 (6382179 = 97 * 2^16 + 98 * 2^8 + 99,
+#   kk:t180-int2bytes-length (2)). 1p8 and 120p8 are in range under both readings of a literal's value
+#   (kk:t427-mint-literal-width (2)): the machine integers of 8 bits whose values are 1 and 120.
+#   - um at index 1p8 and value 120p8: both top bits are 0, so the unsigned and the signed reading agree
+#     (kk:t538-bytes-mint-signedness (3)): updateMInt is the Int update at index 1 and value 120, a valid
+#     index of 3 bytes and a value in 0..255 (domains.md:2101-2105, kk:t177-bytes-valid-index), whose
+#     value is the Bytes with byte 1 set to 120: 97, 120, 99, the host's updateMInt.
+#   - b2i of 97, 120, 99, most significant first, unsigned (2059-2063): 97 * 2^16 + 120 * 2^8 + 99 =
+#     6387811.
+#   So go steps to c(6387811), which no rule rewrites (kk:t06-final-configuration).
+#   What this control tells. kore.k applies the host's BYTES.updateMInt inside the Int update's domain
+#   (bMIntCall); before KDMINTHOOKS the same run answered KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-UPDATEMINT.
+
+[inputs]
+DEF = { "$file" = "c801-minthooks-updatemint-host.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C801-MINTHOOKS-UPDATEMINT-HOST"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"6387811\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

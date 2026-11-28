@@ -1,0 +1,31 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c710-req-larger-not-judged.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   cases/c46-prio-nonterm-requires's shape: r1 = go(X) => b (50) and r2 = go(X) => c requires loop(X)
+#   [priority(60)], as kompile writes them, with the one equation loop(X) = loop(s(X)), so the
+#   evaluation of loop(z) does not end. The start is go(z).
+#   r1 matches go(z) and has no requires: it applies. A rule of a larger number is tried only after
+#   every rule of a smaller number has been shown not to apply (kk:t01-rule-applies [ruling] and reason
+#   (1): at a(1) the rule of priority 40 applies, "so the rule of priority 50 is not tried"); in the
+#   written axioms, r2 enters guarded by the negation of r1's left side (t01 [ruling.kore], by
+#   kk:t02-step-successors's conventions), so at go(z) its instance, requires included, asks nothing.
+#   So r2 is not tried at go(z), and its requires is no part of the step there. go(z) steps to b alone.
+#   b is in no left side: it is final (kk:t06-final-configuration).
+#   The end: {b}. This is a termination control (README.md, KDREQ2): a step that judges the requires
+#   of the rules of every number before the least applying number is known gives kore.k's answers
+#   wherever both end, and differs only here, where it evaluates loop(z) and gives no end, which is no
+#   answer where the decision answers {b}: each application of loop is at new arguments, s(z), s(s(z)), ..., so it is no
+#   KK-EQ-CYCLE, and no equation gives one a value. The loop is over a constructor, not Int: at an
+#   argument of a hooked INT sort, loop(X +Int 1) answers KK-EQ-S1 at once, which the step reads as an
+#   undecided verdict of r2, above r1's number and so irrelevant, and does not tell the two apart.
+
+[inputs]
+DEF = { "$file" = "c710-req-larger-not-judged.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C710-REQ-LARGER-NOT-JUDGED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

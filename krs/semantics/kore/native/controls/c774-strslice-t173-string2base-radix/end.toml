@@ -1,0 +1,31 @@
+# The end the native kore.k must give the control c774-strslice-t173-string2base-radix (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C774-STRSLICE-T173-STRING2BASE-RADIX"
+argument = '''
+The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); s2b
+declared with hook{}("STRING.string2base") at (T, N) : N, function{}() and no total{}(); constants
+go and c of one argument at N; the one-value axioms of go and of every c-term; the apart axiom
+\not(\and(go, c(X0))); and the one rewrite axiom go => c(s2b("1", 1)). The run starts at go. No name
+is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)): T is String's domain and N Int's by their
+sort hooks, and s2b passes t405 (2)'s test at the sorts K's text states STRING.string2base at,
+(String, Int) : Int (domains.md:1837).
+The value of s2b("1", 1). kk:t173-string2base-sign is settled: "This radix can be anywhere between 2
+and 36" (1826), said of both conversions (1825), states the radix domain, and the radix 1 falls
+outside it; the prelude's "not defined" (14-15) reads as no value there, and 16-17 ground no other
+reading (t173 (3); its [ruling] point String2Base("1", 1), no value). kore.k computes it (rule
+t173-string2base-radix-no-value), before the string is read. So s2b("1", 1) has no value, and
+c(s2b("1", 1)) denotes nothing (kk:t10-fn-innermost; kk:t07-undefined-initial-term reason (2)).
+The step at go. The rule's left side holds go and its right side has no value:
+kk:t03-applied-rule-blocks's point, which the registry decides (parameter
+rule-blocks-with-undefined-result, default applied-blocks, which kore.k computes in the strict run).
+So the rule applies at go and gives it no successor, go is no final configuration
+(kk:t06-final-configuration; ../SCHEMA.md 2.3), and the end is {}, as at c201-strslice-t174-chr-no-value.
+What this control tells. A String2Base with some value at radix 1 (a probe, t173 (4)) is an integer no
+sentence names, which kore.k does not carry; a kore.k that left the point open answers a ticket.
+Neither is {}.
+'''
+
+[[end]]
+finals = []

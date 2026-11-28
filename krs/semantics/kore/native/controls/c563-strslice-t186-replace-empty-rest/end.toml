@@ -1,0 +1,35 @@
+# The end the native kore.k must give the control c563-strslice-t186-replace-empty-rest (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C563-STRSLICE-T186-REPLACE-EMPTY-REST"
+argument = '''
+The text: c562-strslice-t186-replace-empty-description's, with the rewrite axiom
+go => c(rpl("ab", "", "x", 3), rpl("", "", "x", 1)). rpl is STRING.replace at a signature that passes
+kk:t405-hook-attribute [ruling.kore] (2)'s test, as in c562.
+The values. Both applications are of the empty needle at a count k > n, n the length: 3 > 2 in "ab",
+and 1 > 0 in the empty string: kk:t186-replace-empty-needle's point, unsettled, its readings
+description (the prose, 1845: every occurrence of the empty string replaced, at 0 to n, so R before
+each character and after the last, "xaxbx", and R alone in the empty string, "x", by
+kk:t185-find-empty-needle (5) and t186 (7)) and equation (1911-1916: R repeated k times, then S,
+"xxxab" and "x"). The occurrence at n that description replaces is kk:t245-rfind-direction's length
+point, decided rest. The registry decides t186's point: row replace-empty-needle, policy
+description-within-length-else-rest (kcore/open-points.toml), whose pick at k > n, the empty
+haystack at every k >= 1 included, is rest; replace is not total (1853), so rest fixes no value and
+no absence there, each interpretation giving its own, and kore.k computes nothing at either
+application, each staying a residual of unknown definedness ([t186-replace-empty-rest], kore.k
+section 11, STRSLICE, replaceEmptyPick; hookRestBy, as [t13-rest] at an uncovered function). go's
+rule has no requires, so it applies at go under t03's decided default applied-blocks; where both
+applications are elements, c of them is go's one successor, a c-term no rule rewrites, final
+(kk:t06-final-configuration); where one is none, c of it is none (kk:t10-fn-innermost (2)) and go
+has no final. So in every model the pattern c(rpl("ab", "", "x", 3), rpl("", "", "x", 1)) denotes
+exactly the finals; the definedness conditions are absorbed, each residual occurring under an
+application only (../SCHEMA.md 2.3, CONDNF), as at c279-strslice-search-at-length. The end is that
+one final, unconditioned.
+What this control tells. t186-equation-taken gives {c("xxxab", "x")},
+t186-description-past-length-taken {c("xaxbx", "x")} and t186-not-past-length-taken
+{c("xaxb", "")}; none is the two residuals.
+'''
+
+[[end]]
+finals = ['Lblc{}(Lblrpl{}(\dv{SortT{}}("ab"), \dv{SortT{}}(""), \dv{SortT{}}("x"), \dv{SortN{}}("3")), Lblrpl{}(\dv{SortT{}}(""), \dv{SortT{}}(""), \dv{SortT{}}("x"), \dv{SortN{}}("1")))']

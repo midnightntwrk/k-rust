@@ -10,10 +10,13 @@ kk:t399-inj-coherence-convention hold along the written subsort relation only ([
 which has no pair here.
 The end. The start's term is r's left side, so r applies there, and the successor must denote one
 element (kk:t02-step-successors, the result restriction): whether inj(b) has one rests on a fact the
-text does not write. kore.k section 16 reads an injection's facts at written pairs only, so the
-run keeps the injection's ticket (oneValueAt). The end is unsupported("KK-WAVE0-S2-INJ"), the
-interim answer, not a ruled end.
+text does not write. Off the relation the conventions add nothing (kk:t413-inj-no-subsort-pair
+[ruling] (2), (3)): inj{S,T} is a symbol as any other, whose facts are the written sentences, and
+a reader that gives it a written pair's sentences states more than the text (t413 [ruling] (4)).
+So the fact is missing, as at any symbol no sentence gives one element (oneValueAt, injUnread,
+rule t413-off-relation-unstated). The end is unsupported("KK-WAVE0-L3-UNSTATED"), the missing
+fact's interim answer; before COREB it was the injection's ticket KK-WAVE0-S2-INJ.
 '''
 
 [[end]]
-unsupported = "KK-WAVE0-S2-INJ"
+unsupported = "KK-WAVE0-L3-UNSTATED"

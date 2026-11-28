@@ -1,0 +1,18 @@
+[]
+module C820-KDDEFCITE-T712-CHRCHAR-SURROGATE
+  sort SortS{} []
+  // T is String's domain and N Int's, by their sort hooks; their names say nothing
+  hooked-sort SortT{} [hook{}("STRING.String")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortT{}) : SortS{} []
+  // chr is STRING.chr, by its hook: function, not total, as K's text declares it (domains.md:1742)
+  hooked-symbol Lblchr{}(SortN{}) : SortT{} [function{}(), hook{}("STRING.chr")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortT{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortT{}))) []
+  // go steps to c of chr at 55296, the number of the first surrogate, U+D800
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblchr{}(\dv{SortN{}}("55296")))) []
+endmodule []

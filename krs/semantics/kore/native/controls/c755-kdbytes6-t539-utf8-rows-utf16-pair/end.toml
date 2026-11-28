@@ -1,0 +1,29 @@
+# The end the native kore.k must give the control c755-kdbytes6-t539-utf8-rows-utf16-pair (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from
+# this file.
+module = "C755-KDBYTES6-T539-UTF8-ROWS-UTF16-PAIR"
+argument = '''
+The text: as c753-kdbytes5-codec-values's, without len and enc, and the one rewrite axiom
+go => c(slen(dec("UTF-8", i2b(27, N8, BE))), slen(dec("UTF-16BE", i2b(4, 3623935746, BE))),
+slen(dec("UTF-16LE", i2b(4, 14156511, BE)))), N8 the integer whose 27 big-endian bytes are 41, DF BF,
+E0 A0 80, EC BF BF, ED 9F BF, EE 80 80, F0 90 80 80, F3 BF BF BF, F4 8F BF BF. The run starts at go.
+The values (kk:t539-bytes-encode-decode-wellformed, settled). The 27 bytes partition, from the left,
+into one sequence of each of Table 3-7's nine rows in order (external_quote[9]; (10)), each at an edge
+of its row's ranges: 41 (00..7F), DF BF (C2..DF 80..BF), E0 A0 80 (E0 A0..BF 80..BF), EC BF BF
+(E1..EC 80..BF 80..BF), ED 9F BF (ED 80..9F 80..BF), EE 80 80 (EE..EF 80..BF 80..BF), F0 90 80 80
+(F0 90..BF 80..BF 80..BF), F3 BF BF BF (F1..F3 80..BF 80..BF 80..BF), F4 8F BF BF (F4 80..8F 80..BF
+80..BF). So the sequence is well-formed, the serialization of a String of nine scalar values, and dec
+is that String (t539 (5)), of length 9. i2b(4, 3623935746, BE) is D8 00 DF 02, at UTF-16BE the units
+D800 then DF02, a unit of D800..DBFF then one of DC00..DFFF: one surrogate pair (Table 3-5,
+external_quote[21]), the code unit sequence of U+10302 (D91, external_quote[6]), so dec is the String
+of U+10302, of length 1. i2b(4, 14156511, BE) is 00 D8 02 DF, at UTF-16LE the same units D800 then
+DF02 (D97, external_quote[12]): length 1. So go steps to c(9, 1, 1), which no rule rewrites
+(kk:t06-final-configuration).
+What this control tells. The UTF-8 recogniser admits each of Table 3-7's rows at the edges its rows
+state, and the UTF-16 recogniser a surrogate pair in either byte order; each is then the host's
+decodeBytes.
+'''
+
+[[end]]
+finals = ['Lblc{}(\dv{SortN{}}("9"), \dv{SortN{}}("1"), \dv{SortN{}}("1"))']
