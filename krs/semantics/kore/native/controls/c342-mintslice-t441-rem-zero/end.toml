@@ -1,0 +1,30 @@
+# The end the native kore.k must give the control c342-mintslice-t441-rem-zero (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C342-MINTSLICE-T441-REM-ZERO"
+argument = '''
+The text: a sort M{W} declared with hook{}("MINT.MInt") and a sort Eight with no attribute; symbols
+urem and srem declared with hook{}("MINT.urem") and hook{}("MINT.srem") at (M{Eight}, M{Eight}) :
+M{Eight}, function{}() and no total{}(); constants go and c of two arguments at M{Eight}; the
+one-value axioms of go and of every c-term; the apart axiom \not(\and(go, c(X0, X1))); and the one
+rewrite axiom go => c(urem(7p8, 0p8), srem(7p8, 0p8)). No name is read (kk:t405-hook-attribute
+[ruling.kore] (1)).
+The signatures. K's text states %uMInt and %sMInt at (MInt{W}, MInt{W}) : MInt{W} at every width
+(domains.md:3006, 3008; kk:t454-sort-parametric-hook-signature), and both declarations are at the one
+instance M{Eight}, so both pass kk:t405-hook-attribute [ruling.kore] (2)'s test.
+The literals. 7p8 and 0p8 are, at width 8, the machine integers of value 7 and 0 under every reading
+(kk:t427-mint-literal-width (2)); 0p8 is a divisor of eight zero bits, 0 under both readings.
+The values. kk:t441-mint-division-by-zero leaves the four at a zero divisor open in the text. The
+registry decides the point (parameter mint-division-by-zero, policy stated-value-else-none): at
+%sMInt and %uMInt the pick is modulus-dividend, the modulus by 0 taken as the residue of the
+dividend modulo 0, which is the dividend itself, its own eight bits (t441 (6)). So both are 7p8.
+The step. go is go's left side and c(7p8, 7p8) denotes one element, so go steps to it alone
+(kk:t02-step-successors); it is final by the apart axiom (kk:t06-final-configuration). The end is
+{c(7p8, 7p8)} under the registry's default; under the no-value reading of the moduli it would be {}
+(the right side denoting nothing, kk:t03-applied-rule-blocks's decided default applied-blocks).
+'''
+
+[[end]]
+defaults = {mint-division-by-zero = "modulus-dividend"}
+finals = ['''Lblc{}(\dv{SortM{SortEight{}}}("7p8"), \dv{SortM{SortEight{}}}("7p8"))''']

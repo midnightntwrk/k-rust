@@ -1,0 +1,27 @@
+[]
+module C344-MINTSLICE-HOST-VALUES-64-256
+  sort SortS{} []
+  // M is MInt by its sort hook, at one parameter; N is Int's domain and B Bool's; their names say nothing
+  hooked-sort SortM{W} [hook{}("MINT.MInt")]
+  sort SortSixtyFour{} []
+  sort SortTwoFiftySix{} []
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortM{SortTwoFiftySix{}}, SortN{}, SortN{}, SortN{}, SortN{}, SortB{}, SortM{SortSixtyFour{}}, SortM{SortSixtyFour{}}) : SortS{} []
+  // each MINT hook by its attribute; the width-256 literals at the instance M{TwoFiftySix}, the width-64 ones at M{SixtyFour}
+  hooked-symbol Lbland{}(SortM{SortTwoFiftySix{}}, SortM{SortTwoFiftySix{}}) : SortM{SortTwoFiftySix{}} [function{}(), total{}(), hook{}("MINT.and")]
+  hooked-symbol Lblbw{}(SortM{SortTwoFiftySix{}}) : SortN{} [function{}(), total{}(), hook{}("MINT.bitwidth")]
+  hooked-symbol Lblsvb{}(SortM{SortTwoFiftySix{}}) : SortN{} [function{}(), total{}(), hook{}("MINT.svalue")]
+  hooked-symbol Lbluv{}(SortM{SortSixtyFour{}}) : SortN{} [function{}(), total{}(), hook{}("MINT.uvalue")]
+  hooked-symbol Lblsv{}(SortM{SortSixtyFour{}}) : SortN{} [function{}(), total{}(), hook{}("MINT.svalue")]
+  hooked-symbol Lblslt{}(SortM{SortSixtyFour{}}, SortM{SortSixtyFour{}}) : SortB{} [function{}(), total{}(), hook{}("MINT.slt")]
+  hooked-symbol Lbludiv{}(SortM{SortSixtyFour{}}, SortM{SortSixtyFour{}}) : SortM{SortSixtyFour{}} [function{}(), hook{}("MINT.udiv")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortM{SortTwoFiftySix{}}, K1:SortN{}, K2:SortN{}, K3:SortN{}, K4:SortN{}, K5:SortB{}, K6:SortM{SortSixtyFour{}}, K7:SortM{SortSixtyFour{}}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortM{SortTwoFiftySix{}}, X1:SortN{}, X2:SortN{}, X3:SortN{}, X4:SortN{}, X5:SortB{}, X6:SortM{SortSixtyFour{}}, X7:SortM{SortSixtyFour{}}))) []
+  // go steps to c(12 & 10 at 256, uvalue(-1) at 64, svalue(2^64 - 1) at 64, bitwidth(007P256), svalue(2^256 - 1) at 256, -1 <s 0 at 64, 200 /u 7 at 64, +300 at 64)
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbland{}(\dv{SortM{SortTwoFiftySix{}}}("12p256"), \dv{SortM{SortTwoFiftySix{}}}("10p256")), Lbluv{}(\dv{SortM{SortSixtyFour{}}}("-1p64")), Lblsv{}(\dv{SortM{SortSixtyFour{}}}("18446744073709551615p64")), Lblbw{}(\dv{SortM{SortTwoFiftySix{}}}("007P256")), Lblsvb{}(\dv{SortM{SortTwoFiftySix{}}}("115792089237316195423570985008687907853269984665640564039457584007913129639935p256")), Lblslt{}(\dv{SortM{SortSixtyFour{}}}("-1p64"), \dv{SortM{SortSixtyFour{}}}("0p64")), Lbludiv{}(\dv{SortM{SortSixtyFour{}}}("200p64"), \dv{SortM{SortSixtyFour{}}}("7p64")), \dv{SortM{SortSixtyFour{}}}("+300p64"))) []
+endmodule []
