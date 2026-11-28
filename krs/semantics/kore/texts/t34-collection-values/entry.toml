@@ -7,6 +7,9 @@ subject = "What a value of Map, Set and List is, as built from each sort's unit,
 files = ["t34-collection-values.k"]
 kompile = "accepts"
 
+[rules]
+hook = ["LIST.List", "LIST.unit", "LIST.element", "LIST.concat", "MAP.Map", "MAP.unit", "MAP.element", "SET.Set", "SET.unit", "SET.element"]
+
 [ruling]
 status = "settled"
 form = "means"

@@ -9,7 +9,7 @@ files = ["t713-string-code-point-above-255.k"]
 kompile = "accepts"
 
 [rules]
-grammar = ['\xhh', '\uhhhh', '\Uhhhhhhhh']
+grammar = ['\xhh', '\uhhhh']
 
 [ruling]
 status = "settled"
