@@ -42,6 +42,7 @@ import {
   addKPreludeNative,
   statedFactAxiomsNative,
   normalizeLlvmEndNative,
+  normalizeLlvmEndKoreSpellingNative,
   koreKFloatTextNative,
   type NativeBackend,
   type NativeDiagnostic,
@@ -3987,6 +3988,17 @@ export interface LlvmEnd {
  */
 export function normalizeLlvmEnd(definitionText: string, endText: string): LlvmEnd {
   return JSON.parse(normalizeLlvmEndNative(definitionText, endText)) as LlvmEnd
+}
+
+/**
+ * `normalizeLlvmEnd` with each Float `\dv` in kore.k's spelling of its value (`koreKFloatText`,
+ * `1500.0p53x11`) instead of its canonical text; `floats[].canonical` holds that spelling. A NaN
+ * or an infinity is kept as written (one NaN text would erase a computed NaN's sign, the open
+ * point float-nan-sign-after-negation, decided rest). Throws as `normalizeLlvmEnd` does, and where
+ * a Float `\dv` is above range.
+ */
+export function normalizeLlvmEndKoreSpelling(definitionText: string, endText: string): LlvmEnd {
+  return JSON.parse(normalizeLlvmEndKoreSpellingNative(definitionText, endText)) as LlvmEnd
 }
 
 /**
