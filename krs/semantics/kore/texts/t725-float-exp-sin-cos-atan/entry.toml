@@ -1,0 +1,96 @@
+id = "t725-float-exp-sin-cos-atan"
+kind = "text"
+family = "float"
+subject = "expFloat, sinFloat, cosFloat and atanFloat (FLOAT.exp, FLOAT.sin, FLOAT.cos, FLOAT.atan, each function and total): what K's text states of their values at the zeros of binary64, where the mathematical value is the integer 1 or 0, here expFloat(0.0), cosFloat(0.0), sinFloat(0.0), atanFloat(0.0) and the same at -0.0; at a finite nonzero operand, where it is no datum, here expFloat(1.0), sinFloat(1.0), cosFloat(1.0) and atanFloat(1.0); and at a NaN and at an infinite operand."
+rests_on = ["kk:t140-float-ieee-references", "kk:t247-float-round-integral", "kk:t531-float-log-tan-asin-acos", "kk:t296-total-silent-hook", "kk:t14-total-no-equation", "kk:t141-float-thin-formats"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1613 (K 7.1.337)", quote = "| expFloat(Float) [function, total, hook(FLOAT.exp)]" }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["FLOAT.exp", "FLOAT.sin", "FLOAT.cos", "FLOAT.atan"]
+statement = "At either zero of binary64 the real value the sentences name is e^0 = 1 for expFloat, cos 0 = 1 for cosFloat, and sin 0 = 0 and arctan 0 = 0 for sinFloat and atanFloat, whichever zero the operand is, both having the value 0. So expFloat(0.0), expFloat(-0.0), cosFloat(0.0) and cosFloat(-0.0) are 1.0, the one datum of binary64 of value 1, and sinFloat(0.0), sinFloat(-0.0), atanFloat(0.0) and atanFloat(-0.0) are a zero of binary64, 0.0 or -0.0, the text stating the value 0 and naming neither datum. At a finite nonzero operand of binary64, here 1.0, each of the four has a real value that is irrational, no datum, and no sentence names a rounding; at a NaN and at an infinite operand no sentence names a value. At each of those the operation, being total, has exactly one value, a Float, and the text names none. Operands of other formats and the tokens Infinity and -Infinity are not ruled here."
+points = [
+  { at = "expFloat(0.0), expFloat(-0.0), cosFloat(0.0), cosFloat(-0.0)", value = "1.0" },
+  { at = "sinFloat(0.0), sinFloat(-0.0), atanFloat(0.0), atanFloat(-0.0)", value = "a zero of binary64, 0.0 or -0.0, the sign unstated" },
+  { at = "expFloat(1.0), sinFloat(1.0), cosFloat(1.0), atanFloat(1.0), and each of the four at every finite nonzero operand of binary64", value = "unstated: one Float by totality, the text names none" },
+  { at = "expFloat(NaN), sinFloat(NaN), cosFloat(NaN), atanFloat(NaN)", value = "unstated: one Float by totality, the text names none" },
+  { at = "each of the four at a datum of binary64 whose value is infinite", value = "unstated: one Float by totality, the text names none" },
+]
+reason = '''
+A bare line number is a line of domains.md.
+(1) The sentences. "Compute the natural exponential `expFloat` of a float (i.e. e^x).", "Compute the sine `sinFloat` of a float.", "Compute the cosine `cosFloat` of a float." and "Compute the arctangent `atanFloat` of a float." (1589, 1591, 1592, 1596). The declarations carry the hooks FLOAT.exp, FLOAT.sin, FLOAT.cos and FLOAT.atan, each function and total (1613, 1615, 1616, 1620): exactly one value at every argument (user_manual.md:540-544, 546-548). An operation's value is stated by its own sentence (kk:t140-float-ieee-references (7)).
+(2) What the sentences state. Each names a mathematical function of one float: the natural exponential e^x, the sine, the cosine, the arctangent. A float names a real value by its format's representation (1478-1490), and a literal of value 0 has the value 0 whichever of the two zeros it names (0.0 ==Float -0.0 is true, 1636-1638; kk:t290-float-literal-neg-zero states the value 0 under every reading, and it is not needed here, nothing below depending on which zero a literal names). At 0, e^0 and cos 0 are the real 1, sin 0 and arctan 0 the real 0. So the sentences name the real 1 for expFloat and cosFloat, and the real 0 for sinFloat and atanFloat, at 0.0 and at -0.0 alike. This reads "Compute the sine" and its fellows as naming the mathematical function's value, as kk:t531-float-log-tan-asin-acos (2) and (5) read the sentences of logFloat, tanFloat, asinFloat and acosFloat, the next lines of the same list.
+(3) Which datum. The result is a datum of the operand's format, binary64 at these operands, whose value is the real value named, as kk:t247-float-round-integral (4) reads the rounding operations' results. The real 1 is the value of one datum of binary64, 1.0, so expFloat(0.0), expFloat(-0.0), cosFloat(0.0) and cosFloat(-0.0) are 1.0. The real 0 is the value of two data of binary64, 0.0 and -0.0, which are equal under ==Float and are two data (1636-1638); neither is named by a sentence of the four, so sinFloat and atanFloat at either zero are recorded as the value 0 with the sign unstated, as kk:t531-float-log-tan-asin-acos (3) and kk:t247-float-round-integral (4) record a zero result. No sentence carries a sense of either sign, so the point has no reading.
+(4) A finite nonzero operand. The value of a datum of a binary format is a rational number (1478-1490). At a nonzero rational x, e^x, sin x, cos x and arctan x are each irrational: e^1, sin 1, cos 1 are, and arctan 1 is pi/4; for every nonzero algebraic x they are transcendental (the Lindemann-Weierstrass theorem, of which this is a standard consequence; mathematics, not a sentence of K's text). So at no finite nonzero operand is the named real value the value of a datum, and the sentences name no rounding, as those of +Float, -Float, *Float and /Float name none (kk:t140-float-ieee-references (3)). The text states which datum the result is at none of these operands. Each operation being total, it has exactly one value there, a Float, and the text names none: a value exists and none is stated (kk:t296-total-silent-hook, at a total hooked symbol where no sentence states a value; kk:t14-total-no-equation). That value is one, not a choice per interpretation, and no reading names it: the point is no open point (SCHEMA.md 2.2, "A value the text leaves open").
+(5) A NaN and an infinite operand. A NaN is Not-a-Number and an infinite value is infinite (1541); the literal NaN names a NaN (kk:t141-float-thin-formats (4), isNaN of a NaN literal true). The sentences compute a function of a real number, and a NaN is none, an infinite value is none; that e^x at an infinite x is an infinity, or a zero, reads the infinities as extended reals, which no sentence writes (as kk:t143-float-special-operands, "The infinities", finds of negation and absolute value; that entry is not rested on, the point being the same at every reading of it). So no sentence names a value there, and each operation, being total, has one value, a Float, which the text names none of, by (4)'s rule. The tokens Infinity and -Infinity are not ruled here: which value each names is kk:t144-float-comparisons's open point, and the case of a datum whose value is infinite is ruled whichever token names it.
+(6) Rounding of transcendental results. No sentence of the four, and no sentence of FLOAT, names a rounding of e^x, sin x, cos x or arctan x to a datum; the literal sentence's "rounded to the nearest possible value" (1481-1483) is about literals. So (4)'s points are unstated, not rounded to nearest: a reading that rounds them to nearest brings in what the text does not write (kk:t140-float-ieee-references (7)).
+(7) The step most open to reversal is (2)'s reading of "Compute" as naming the function's value (kk:t531-float-log-tan-asin-acos (5) weighs it). If it were reversed, the zero points would join (4)'s: one Float each, unnamed.
+(8) Not ruled here: operands of formats other than binary64 (at a format with no datum of value 1 the points of expFloat and cosFloat at a zero are a further question, kk:t525-float-bounds-no-positive-datum's p1x1 having only its zeros as finite data), the tokens Infinity and -Infinity, and which NaN or which datum a total silent point is. A KORE text: the entry has no [ruling.kore].
+(9) Coverage. Read: domains.md 1461-1676 (FLOAT whole).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1589-1596 (K 7.1.337)"
+quote = '''* Compute the natural exponential `expFloat` of a float (i.e. e^x).
+* Compute the natural logarithm `logFloat` of a float.
+* Compute the sine `sinFloat` of a float.
+* Compute the cosine `cosFloat` of a float.
+* Compute the tangent `tanFlooat` of a float.
+* Compute the arcsine `asinFloat` of a float.
+* Compute the arccosine `acosFloat` of a float.
+* Compute the arctangent `atanFloat` of a float.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1613-1620 (K 7.1.337)"
+quote = '''                 | expFloat(Float)              [function, total, hook(FLOAT.exp)]
+                 | logFloat(Float)              [function, hook(FLOAT.log)]
+                 | sinFloat(Float)              [function, total, hook(FLOAT.sin)]
+                 | cosFloat(Float)              [function, total, hook(FLOAT.cos)]
+                 | tanFloat(Float)              [function, hook(FLOAT.tan)]
+                 | asinFloat(Float)             [function, hook(FLOAT.asin)]
+                 | acosFloat(Float)             [function, hook(FLOAT.acos)]
+                 | atanFloat(Float)             [function, total, hook(FLOAT.atan)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1478-1490 (K 7.1.337)"
+quote = '''The value of a floating-point literal is computed as follows: First the
+mantissa is read as a rational number. Then it is multiplied by 10 to the
+power of the exponent, which is interpreted as an integer, and defaults to
+zero if it is not present. Finally, it is rounded to the nearest possible
+value in a floating-point type represented like an IEEE754 floating-point type,
+with the number of bits of precision and exponent specified by the suffix.
+A suffix of `f` or `f` represents the IEEE `binary32` format. A suffix of `d`
+or `D`, or no suffix, represents the IEEE `binary64` format. A suffix of
+`pNxM` (either upper or lowercase) specifies exactly `N` bits of precision and
+`M` bits of exponent. The number of bits of precision is assumed to include
+any optional `1` that precedes the IEEE 754 mantissa. In other words, `p24x8`
+is equal to the IEEE `binary32` format, and `p53x11` is equal to the IEEE
+`binary64` format.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1541 (K 7.1.337)"
+quote = "You can check whether a `Float` value is infinite or Not-a-Number."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1636-1638 (K 7.1.337)"
+quote = '''the `==` operator of a programming language. In particular, `NaN =/=Float NaN`
+is true, because `NaN` compares unequal to all values, including itself, in
+IEEE 754 arithmetic. `0.0 ==Float -0.0` is also true.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-548 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments."

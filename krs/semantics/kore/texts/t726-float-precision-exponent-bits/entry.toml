@@ -1,0 +1,101 @@
+id = "t726-float-precision-exponent-bits"
+kind = "text"
+family = "float"
+subject = "precisionFloat and exponentBitsFloat (FLOAT.precision, FLOAT.exponentBits, function and total): their values at literals of each suffix the text names a format for, here 1.0, 1.0d, 0.0, -0.0, 1.0f, 1.0p10x5, NaN and Infinityf, and at a result of roundFloat and of Int2Float, here precisionFloat(roundFloat(1.0, 24, 8)) and exponentBitsFloat(Int2Float(1, 10, 5)) where those have a value."
+rests_on = ["kk:t140-float-ieee-references", "kk:t141-float-thin-formats"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1511 (K 7.1.337)", quote = "syntax Int ::= precisionFloat(Float) [function, total, hook(FLOAT.precision)]" }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["FLOAT.precision", "FLOAT.exponentBits"]
+statement = "A Float is a datum of a format pNxM, and precisionFloat gives its N and exponentBitsFloat its M. A literal's format is the one its suffix specifies: binary64, p53x11, for no suffix and for d and D; binary32, p24x8, for f; pNxM for a suffix pNxM. So precisionFloat and exponentBitsFloat are 53 and 11 at 1.0, 1.0d, 1.0D, 0.0, -0.0 and NaN, 24 and 8 at 1.0f and Infinityf, and 10 and 5 at 1.0p10x5. Wherever roundFloat(F, P, E) has a value, precisionFloat of it is P and exponentBitsFloat of it is E; wherever Int2Float(I, P, E) has a value, the same. The format of a literal with the suffix F, and the values at results of the other operations, are not ruled here."
+points = [
+  { at = "precisionFloat(1.0), precisionFloat(1.0d), precisionFloat(1.0D), precisionFloat(0.0), precisionFloat(-0.0), precisionFloat(NaN)", value = "53" },
+  { at = "exponentBitsFloat(1.0), exponentBitsFloat(1.0d), exponentBitsFloat(1.0D), exponentBitsFloat(0.0), exponentBitsFloat(-0.0), exponentBitsFloat(NaN)", value = "11" },
+  { at = "precisionFloat(1.0f), precisionFloat(1.0p24x8), precisionFloat(Infinityf)", value = "24" },
+  { at = "exponentBitsFloat(1.0f), exponentBitsFloat(1.0p24x8), exponentBitsFloat(Infinityf)", value = "8" },
+  { at = "precisionFloat(1.0p10x5), exponentBitsFloat(1.0p10x5)", value = "10, 5" },
+  { at = "precisionFloat(roundFloat(F, P, E)), exponentBitsFloat(roundFloat(F, P, E)), wherever roundFloat(F, P, E) has a value; here precisionFloat(roundFloat(1.0, 24, 8))", value = "P, E; here 24" },
+  { at = "precisionFloat(Int2Float(I, P, E)), exponentBitsFloat(Int2Float(I, P, E)), wherever Int2Float(I, P, E) has a value; here exponentBitsFloat(Int2Float(1, 10, 5))", value = "P, E; here 5" },
+]
+reason = '''
+A bare line number is a line of domains.md.
+(1) The sentences. "You can retrieve the number of bits of precision in a `Float`." (1508) and "You can retrieve the number of bits of exponent range in a `Float`." (1516). The declarations carry the hooks FLOAT.precision and FLOAT.exponentBits, function and total (1511, 1519): exactly one Int at every Float (user_manual.md:540-544, 546-548). Each sentence presupposes that a Float has one number of bits of precision and one of exponent range, the fields of its format.
+(2) A literal's format. A literal's value is a value "in a floating-point type represented like an IEEE754 floating-point type, with the number of bits of precision and exponent specified by the suffix" (1481-1483); no suffix, d and D represent binary64, f represents binary32, pNxM "specifies exactly `N` bits of precision and `M` bits of exponent", p24x8 is binary32 and p53x11 is binary64 (1484-1490). So 1.0, 1.0d, 1.0D are data of p53x11, 1.0f and 1.0p24x8 data of p24x8, 1.0p10x5 a datum of p10x5, and precisionFloat and exponentBitsFloat retrieve those fields (1): 53 and 11, 24 and 8, 10 and 5.
+(3) The zero literals. 0.0 and -0.0 have no suffix, so each is a datum of binary64 of value 0 (1478-1486), whichever of the two zeros it names: precisionFloat and exponentBitsFloat are 53 and 11 at both. Nothing here depends on which zero a literal names.
+(4) The tokens NaN and Infinity. They take every suffix (1496-1497), and the suffix sentences of 1484-1490 say what each suffix represents, of every token that carries it: a literal NaN or Infinity with a suffix is a literal at that suffix's format (kk:t141-float-thin-formats (2), which states Infinity and NaN have a literal at every format). So NaN, with no suffix, is a datum of binary64, and Infinityf of binary32: 53 and 11, 24 and 8. Which value the token Infinity names is not used, only its format.
+(5) The number of bits is the format's, not the datum's least. 1579-1582 states that the Float roundFloat gives "will yield the specified values when calling `precisionFloat` and `exponentBitsFloat`". So precisionFloat(roundFloat(F, P, E)) is P and exponentBitsFloat of it is E wherever roundFloat has a value (it is not total, 1609, and where it has a value is not ruled here; kk:t142-float-inexact-rounding and kk:t442-float-nonpositive-format-field hold its open points, and this point holds whatever they decide, being conditioned on a value). roundFloat(1.0, 24, 8) where it has a value thus gives 24, though the value 1 needs one bit of precision: what precisionFloat retrieves is the field of the Float's format, which (2) reads at the literals. No sentence carries a sense of the least number of bits a value needs.
+(6) Int2Float. "You can convert an integer to a floating-point number with the specified precision and exponent range." (1653-1654): the result, wherever Int2Float(I, P, E) has a value (it is not total, 1661), is a floating-point number of precision P and exponent range E, so precisionFloat of it is P and exponentBitsFloat of it is E (1).
+(7) Not ruled here. The suffix F: 1474-1475 lists it as a suffix and 1495 admits it, but 1484 reads "A suffix of `f` or `f` represents the IEEE `binary32` format", naming f twice and F not at all, so which format 1.0F is in is not stated by that sentence; it is left to an entry of the literal forms. A suffix with a zero field (kk:t442-float-nonpositive-format-field). The format of the results of the other operations (+Float, expFloat and the rest), which their sentences do not name. A KORE text: the entry has no [ruling.kore].
+(8) Coverage. Read: domains.md 1461-1676 (FLOAT whole).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1508 (K 7.1.337)"
+quote = "You can retrieve the number of bits of precision in a `Float`."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1511 (K 7.1.337)"
+quote = "syntax Int ::= precisionFloat(Float) [function, total, hook(FLOAT.precision)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1516 (K 7.1.337)"
+quote = "You can retrieve the number of bits of exponent range in a `Float`."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1519 (K 7.1.337)"
+quote = "syntax Int ::= exponentBitsFloat(Float) [function, total, hook(FLOAT.exponentBits)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1478-1490 (K 7.1.337)"
+quote = '''The value of a floating-point literal is computed as follows: First the
+mantissa is read as a rational number. Then it is multiplied by 10 to the
+power of the exponent, which is interpreted as an integer, and defaults to
+zero if it is not present. Finally, it is rounded to the nearest possible
+value in a floating-point type represented like an IEEE754 floating-point type,
+with the number of bits of precision and exponent specified by the suffix.
+A suffix of `f` or `f` represents the IEEE `binary32` format. A suffix of `d`
+or `D`, or no suffix, represents the IEEE `binary64` format. A suffix of
+`pNxM` (either upper or lowercase) specifies exactly `N` bits of precision and
+`M` bits of exponent. The number of bits of precision is assumed to include
+any optional `1` that precedes the IEEE 754 mantissa. In other words, `p24x8`
+is equal to the IEEE `binary32` format, and `p53x11` is equal to the IEEE
+`binary64` format.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1496-1497 (K 7.1.337)"
+quote = '''  syntax Float ::= r"[\\+\\-]?Infinity([fFdD]|([pP][0-9]+[xX][0-9]+))?" [token, prec(3)]
+  syntax Float ::= r"NaN([fFdD]|([pP][0-9]+[xX][0-9]+))?" [token, prec(3)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1579-1582 (K 7.1.337)"
+quote = '''* Round a floating-point number to a specified precision and exponent
+  range (`roundFloat`). The resulting `Float` will yield the specified values
+  when calling `precisionFloat` and `exponentBitsFloat` and when performing
+  further computation.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1653-1654 (K 7.1.337)"
+quote = '''You can convert an integer to a floating-point number with the specified
+precision and exponent range.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-548 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments."

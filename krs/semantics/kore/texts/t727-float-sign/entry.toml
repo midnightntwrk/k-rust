@@ -1,0 +1,84 @@
+id = "t727-float-sign"
+kind = "text"
+family = "float"
+subject = "signFloat (FLOAT.sign, function and total): its value at a nonzero finite literal, here signFloat(1.0) and signFloat(-1.0); at the two zeros the text names, signFloat(0.0 -Float 0.0) and signFloat(--Float 0.0); at a NaN; and at the zero literals, signFloat(-0.0) and signFloat(0.0), where it rests on which zero a literal of value 0 names (kk:t290-float-literal-neg-zero)."
+rests_on = ["kk:t290-float-literal-neg-zero", "kk:t140-float-ieee-references", "kk:t141-float-thin-formats", "kk:t296-total-silent-hook"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1536 (K 7.1.337)", quote = "syntax Bool ::= signFloat(Float) [function, total, hook(FLOAT.sign)]" }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+reason = '''
+A bare line number is a line of domains.md.
+What is stated, under every reading.
+(1) The sentence. "You can retrieve the value of the sign bit of a `Float` as a boolean. True means the sign bit is set." (1532-1533). The declaration carries the hook FLOAT.sign, function and total (1536): exactly one Bool at every Float (user_manual.md:540-544, 546-548). A Float is a datum of a format "represented like an IEEE754 floating-point type" (1481-1482), a representation the text names and a source of value (kk:t140-float-ieee-references (7)); its sign bit is the bit of that representation that records the datum's sign, set where the sign is negative and clear where it is positive. So signFloat is true at a datum of negative sign and false at one of positive sign.
+(2) Nonzero finite literals. The value of -1.0 is the rational -1 rounded to binary64, which is -1, and of 1.0 it is 1 (1478-1486): one datum of each value, of negative and of positive sign. So signFloat(-1.0) is true and signFloat(1.0) false; at every finite literal of nonzero value, signFloat is true exactly where the value is negative.
+(3) The two zeros the text names. "`0.0 -Float 0.0` is positive zero. `--Float 0.0` is negative zero." (1553-1554). These are stated whichever zero the literal 0.0 names (kk:t290-float-literal-neg-zero (5): they state the results at the operand 0.0, not which zero the operand is). So signFloat(0.0 -Float 0.0) is false and signFloat(--Float 0.0) is true, under every reading below.
+(4) A NaN. The literal NaN names a NaN (kk:t141-float-thin-formats (4)). The token writes no sign (1497: the NaN production has no sign, where Infinity's has one, 1496), and no sentence states the sign bit of a NaN or tells two NaN data apart by it (1636-1638 compare a NaN unequal to every value). So signFloat(NaN) is one Bool, signFloat being total, and the text names neither (kk:t296-total-silent-hook): a value exists and none is stated, the same under every reading below.
+The open point: the zero literals.
+(5) signFloat(-0.0), signFloat(0.0), and the same of +0.0, -0.0f and 0.0f. Each is the sign bit of the zero the literal names, (1). Which zero a literal of value 0 names is kk:t290-float-literal-neg-zero's open point: the literal sentence states the value 0 and names neither zero (its (5)). This entry does not decide it: it takes t290's readings, and its readings are named after them. Under written-sign a literal names the zero of its written sign, so signFloat(-0.0) and signFloat(-0.0f) are true and signFloat(0.0), signFloat(+0.0) and signFloat(0.0f) false. Under rest each such literal names one of the two zeros in each interpretation, so each of these applications is a Bool the text does not name; in a text that holds Float2String's declaration both zeros of each format are named by some zero literal of that format (kk:t290-float-literal-neg-zero (7)), so signFloat is then true at some zero literal of the format and false at another, the text not saying which.
+(6) The step most open to reversal is (1)'s claim that a set sign bit records a negative sign. The sentence says only that true means the sign bit is set; that the bit is set at a negative datum is what a sign bit of the representation 1481-1482 names is, and no sentence of K's text says it otherwise, nor gives the bit a sense of positive. If it were reversed, every value of (2), (3) and (5) would be the other Bool.
+(7) Not ruled here: the tokens Infinity and -Infinity, whose sign rests on which value each names (kk:t144-float-comparisons's open point), and signFloat at results of operations whose zero results the text does not sign (kk:t143-float-special-operands). The suffix F is as kk:t726-float-precision-exponent-bits (7) leaves it. A KORE text: the entry has no [ruling.kore].
+(8) Coverage. Read: domains.md 1461-1676 (FLOAT whole).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1532-1533 (K 7.1.337)"
+quote = "You can retrieve the value of the sign bit of a `Float` as a boolean. True means the sign bit is set."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1536 (K 7.1.337)"
+quote = "syntax Bool ::= signFloat(Float) [function, total, hook(FLOAT.sign)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1478-1486 (K 7.1.337)"
+quote = "The value of a floating-point literal is computed as follows: First the mantissa is read as a rational number. Then it is multiplied by 10 to the power of the exponent, which is interpreted as an integer, and defaults to zero if it is not present. Finally, it is rounded to the nearest possible value in a floating-point type represented like an IEEE754 floating-point type, with the number of bits of precision and exponent specified by the suffix. A suffix of `f` or `f` represents the IEEE `binary32` format. A suffix of `d` or `D`, or no suffix, represents the IEEE `binary64` format."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1496-1497 (K 7.1.337)"
+quote = '''  syntax Float ::= r"[\\+\\-]?Infinity([fFdD]|([pP][0-9]+[xX][0-9]+))?" [token, prec(3)]
+  syntax Float ::= r"NaN([fFdD]|([pP][0-9]+[xX][0-9]+))?" [token, prec(3)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1552-1554 (K 7.1.337)"
+quote = "Compute the unary negation `--Float` of a float. `--Float X` is distinct from `0.0 -Float X`. For example, `0.0 -Float 0.0` is positive zero. `--Float 0.0` is negative zero."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1636-1638 (K 7.1.337)"
+quote = '''the `==` operator of a programming language. In particular, `NaN =/=Float NaN`
+is true, because `NaN` compares unequal to all values, including itself, in
+IEEE 754 arithmetic. `0.0 ==Float -0.0` is also true.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-548 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments."
+
+[[reading]]
+name = "written-sign"
+statement = "As kk:t290-float-literal-neg-zero's written-sign: a literal of value 0 names the zero of its written sign, so signFloat at it is the sign bit of that zero."
+answer = "signFloat(-0.0) and signFloat(-0.0f) are true; signFloat(0.0), signFloat(+0.0) and signFloat(0.0f) are false."
+consequence = "signFloat at a zero literal agrees with signFloat at the zero 1553-1554 name of the same sign: signFloat(-0.0) is signFloat(--Float 0.0) and signFloat(0.0) is signFloat(0.0 -Float 0.0)."
+value = "some"
+
+[[reading]]
+name = "rest"
+statement = "As kk:t290-float-literal-neg-zero's rest: the text does not say which zero a literal of value 0 names, so signFloat at a zero literal is the sign bit of the zero each interpretation gives it, and the text holds of it only what holds under every choice."
+answer = "signFloat(-0.0), signFloat(0.0), signFloat(+0.0), signFloat(-0.0f) and signFloat(0.0f): each a Bool, the one of the zero the interpretation gives the literal, the text not saying which; in a text that holds Float2String's declaration, true at some zero literal of each format and false at another."
+consequence = "No value of signFloat at a zero literal is stated; signFloat at 1.0, -1.0, 0.0 -Float 0.0 and --Float 0.0 is stated, false, true, false, true."
+value = "some"
+
+[rules]
+hook = ["FLOAT.sign"]
