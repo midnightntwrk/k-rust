@@ -331,3 +331,11 @@ t143-nan-sign-after-negation-sign-flips-taken = ["defaults"]
 # settled kk:t296-total-silent-hook. Both are probes (the tickets kept), no reading claimed.
 t296-hook-arg-unnamed-unread = ["hooks"]
 t296-keq-unnamed-unread = ["hooks"]
+# KKUNDESC: hooks K's text describes nowhere (kk:t405-hook-attribute reason (14)). A total one is the
+# unnamed application by the settled kk:t296-total-silent-hook (t296-undescribed-none-unread, a probe
+# of the reading t296 rejects, no reading claimed); a function not total takes t468's point, decided
+# rest (the three closure-none mutants are the entries' readings).
+t296-undescribed-none-unread = ["hooks"]
+t792-closure-none-taken = ["defaults"]
+t793-closure-none-taken = ["defaults"]
+t468-undescribed-closure-none-taken = ["defaults"]

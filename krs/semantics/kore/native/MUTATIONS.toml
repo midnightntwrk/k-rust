@@ -2675,3 +2675,35 @@ misunderstanding = "A probe, no reading: ==K at two operands of one value each, 
   file = "kore.k"
   find = '''rule [t296-keq-unnamed]: unnValue(H) => hUnnamed requires isKequal(H)'''
   replace = '''rule [t296-keq-unnamed]: unnValue(H) => hTicket(ticketDvMatch()) requires isKequal(H)'''
+
+[[mutation]]
+id = "t296-undescribed-none-unread"
+misunderstanding = "A probe of the reading kk:t296-total-silent-hook rejects (its (4)), at a hook K's text describes nowhere (kk:t405-hook-attribute reason (14)): a hook has no value where no sentence states one, so a symbol hooked STRING.directionality, declared total with its functional axiom, has no value at \"A\" (against t296's settled statement: exactly one value, none named, the unnamed application). The edit is at the labelled rule t296-undescribed-unnamed (kore.k section 11, HOOK-UNDESCRIBED, undOne). native/controls/c992-kdundesc-t296-total-unnamed kills it: under t296 the end is {c(dir(\"A\"))}; taken, go's rule gives go no successor (t03's decided default applied-blocks), {}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t296-undescribed-unnamed]: undOne(_) => hUnnamed'''
+  replace = '''rule [t296-undescribed-unnamed]: undOne(_) => hNoValue'''
+
+[[mutation]]
+id = "t792-closure-none-taken"
+misunderstanding = "kk:t792-kreflection-sort-getsymbol's reading closure-none is taken: #sort and getsymbol (KREFLECTION.sort, KREFLECTION.getKLabel, function and not total, described by no sentence) have no value at any term; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results, kk:t468-rand-uuid-results's row, which t792 takes over). The edit is at the labelled rule t792-kreflection-rest (kore.k section 11, HOOK-UNDESCRIBED, undRest). native/controls/c990-kdundesc-t792-sort-rest kills it: under rest go's one final is c(srt(a)), the residual; under closure-none go's rule gives go no successor (t03's decided default applied-blocks), {}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t792-kreflection-rest]: undRest(undKrefl) => hRest'''
+  replace = '''rule [t792-kreflection-rest]: undRest(undKrefl) => hNoValue'''
+
+[[mutation]]
+id = "t793-closure-none-taken"
+misunderstanding = "kk:t793-string-category-results's reading closure-none is taken: categoryChar and directionalityChar (STRING.category, STRING.directionality, function and not total, no value stated by K's text, kk:t530-string-category-directionality) have no value at any argument; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results, kk:t468-rand-uuid-results's row, which t793 takes over). The edit is at the labelled rule t793-string-category-rest (kore.k section 11, HOOK-UNDESCRIBED, undRest). native/controls/c991-kdundesc-t793-category-rest kills it: under rest go's one final is c(cat(\"A\")), the residual; under closure-none go's rule gives go no successor (t03's decided default applied-blocks), {}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t793-string-category-rest]: undRest(undStrCat) => hRest'''
+  replace = '''rule [t793-string-category-rest]: undRest(undStrCat) => hNoValue'''
+
+[[mutation]]
+id = "t468-undescribed-closure-none-taken"
+misunderstanding = "kk:t468-rand-uuid-results's reading closure-none is taken at a hook K's text describes nowhere declared a function and not total in an object text (kk:t405-hook-attribute reason (14): MINT.sext or MINT.bytes2MInt so declared): the application has no value at any argument; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results). The edit is at the labelled rule t468-undescribed-rest (kore.k section 11, HOOK-UNDESCRIBED, undRest). native/controls/c993-kdundesc-t468-sext-rest kills it: under rest go's one final is c(sx(5)), the residual; under closure-none go's rule gives go no successor (t03's decided default applied-blocks), {}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t468-undescribed-rest]: undRest(undMInt) => hRest'''
+  replace = '''rule [t468-undescribed-rest]: undRest(undMInt) => hNoValue'''
