@@ -53,7 +53,7 @@ pub const FLOAT_NEG_ZERO: &str = "float-neg-zero";
 pub const FLOAT_NEG_INFINITY: &str = "float-neg-infinity";
 /// `FLOAT.neg` of a NaN (kk:t143-float-special-operands, point neg-nan).
 pub const FLOAT_NEG_NAN: &str = "float-neg-nan";
-/// The sign of `FLOAT.sub`'s zero difference of equal finite operands
+/// The sign of a zero result of `FLOAT.add` and `FLOAT.sub` over finite operands
 /// (kk:t143-float-special-operands, point zero-result-sign).
 pub const FLOAT_ZERO_RESULT_SIGN: &str = "float-zero-result-sign";
 /// `FLOAT.div` at a zero divisor (kk:t143-float-special-operands, point zero-divisor).
@@ -303,7 +303,8 @@ pub enum Disposition {
     /// in any mode.
     Follows,
     /// krust refuses the step at the row's point, and the refusal names the row
-    /// ([`refusal_rows`]).
+    /// ([`refusal_rows`], a load refusal, or a frontend lexing halt at a row decided `rest`
+    /// where the frontend's choice is to refuse).
     Refuses,
     /// krust answers the point in fewer cases than a reading would, contradicting none: it
     /// leaves the application unevaluated, withholds it outside an execution, or takes one
@@ -554,13 +555,13 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     ),
     row(
         FLOAT_ABS_INFINITY,
-        "weaker",
-        "an execution takes IEEE's Infinity and marks the leaf outside-domain at FLOAT.abs, naming this row (float::special_operand_outside_domain, chosen_row); every other route leaves it unevaluated",
+        "follows",
+        "builtin::float reads abs-infinity at absFloat of either infinity of binary32 and binary64, giving the format's positive infinity, and records it (OpenPoint::FLOAT_ABS_INFINITY); another format is the ArgumentOutOfRange refusal",
     ),
     row(
         FLOAT_ABS_NAN,
-        "weaker",
-        "an execution takes the format's NaN and marks the leaf nan-sign at FLOAT.abs, naming this row (float::nan_sign, chosen_row); every other route leaves it unevaluated",
+        "follows",
+        "builtin::float reads abs-nan at absFloat of a NaN of binary32 and binary64, giving the format's NaN, and records it (OpenPoint::FLOAT_ABS_NAN); another format is the ArgumentOutOfRange refusal",
     ),
     row(
         FLOAT_NEG_ZERO,
@@ -569,28 +570,28 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     ),
     row(
         FLOAT_NEG_INFINITY,
-        "weaker",
-        "an execution takes IEEE's infinity of the other sign and marks the leaf outside-domain at FLOAT.neg, naming this row (float::special_operand_outside_domain, chosen_row); every other route leaves it unevaluated",
+        "follows",
+        "builtin::float reads neg-infinity at --Float of either infinity of binary32 and binary64, giving the infinity of the other sign, and records it (OpenPoint::FLOAT_NEG_INFINITY); another format is the ArgumentOutOfRange refusal",
     ),
     row(
         FLOAT_NEG_NAN,
-        "weaker",
-        "an execution takes the format's NaN and marks the leaf nan-sign at FLOAT.neg, naming this row (float::nan_sign, chosen_row); every other route leaves it unevaluated",
+        "follows",
+        "builtin::float reads neg-nan at --Float of a NaN of binary32 and binary64, giving the format's NaN, and records it (OpenPoint::FLOAT_NEG_NAN); another format is the ArgumentOutOfRange refusal",
     ),
     row(
         FLOAT_ZERO_RESULT_SIGN,
-        "weaker",
-        "an execution takes IEEE's zero and marks the leaf signed-zero at FLOAT.sub, naming this row (float::zero_difference, chosen_row); every other route leaves it unevaluated; operands of two formats are marked float-destination first",
+        "follows",
+        "builtin::float reads per-case's pick at a zero result of +Float and -Float over two finite operands of one format, binary32 or binary64, but binary64's 0.0 -Float 0.0 (stated, domains.md:1553): nan-and-negative-zero (-0) at a sum of two negative zeros, signed-limits (+0) elsewhere, and records it (float::binary_point, OpenPoint::FLOAT_ZERO_RESULT_SIGN); operands of two formats are marked float-destination instead",
     ),
     row(
         FLOAT_ZERO_DIVISOR,
-        "weaker",
-        "an execution takes IEEE's infinity or NaN and marks the leaf outside-domain at FLOAT.div, naming this row (float::special_operand_outside_domain, chosen_row); every other route leaves it unevaluated, its definedness open; operands of two formats are marked float-destination first",
+        "follows",
+        "builtin::float reads per-case's pick at /Float of a zero divisor, both operands of one format, binary32 or binary64: signed-limits (the infinity of the quotient's sign) at a finite nonzero or infinite dividend, nan-and-negative-zero (NaN) at a zero or NaN dividend, and records it (float::binary_point, OpenPoint::FLOAT_ZERO_DIVISOR); operands of two formats are marked float-destination instead",
     ),
     row(
         FLOAT_FLOOR_INFINITY,
-        "weaker",
-        "an execution takes the infinity itself and marks the leaf outside-domain at FLOAT.floor, naming this row (float::special_operand_outside_domain, chosen_row); every other route leaves it unevaluated",
+        "follows",
+        "builtin::float reads signed-limits at floorFloat of either infinity of binary32 and binary64, giving the infinity itself, and records it (OpenPoint::FLOAT_FLOOR_INFINITY); another format is the ArgumentOutOfRange refusal",
     ),
     row(
         "substr-start-after-end",
@@ -705,7 +706,7 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     row(
         "bytes-conversion-added-enum-constructor",
         "weaker",
-        "builtin::bytes bytes_to_int and int_to_bytes read only BYTES' own Endianness and Signedness constructors (read_endianness, read_signedness; bytes.rs:618-647), so at a foreign value the application is NotApplicable and left unevaluated on every route, and Int2BytesNoLen, held only by BYTES' equations, is left as no equation fixes it",
+        "builtin::bytes bytes_to_int and int_to_bytes read only BYTES' own Endianness and Signedness constructors (read_endianness, read_signedness; bytes.rs:927-959), so at a foreign value the application is NotApplicable and left unevaluated on every route, and Int2BytesNoLen, held only by BYTES' equations, is left as no equation fixes it",
     ),
     row(
         "floatformat-input-precision",
@@ -794,23 +795,23 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     ),
     row(
         "bytes-mint-argument-signedness",
-        "weaker",
-        "BYTES.getMInt, BYTES.updateMInt, BYTES.substrMInt, BYTES.replaceAtMInt, BYTES.padLeftMInt and BYTES.padRightMInt have no evaluator (builtin::evaluated NOT_EVALUATED): on values the step is the unsupported-hook refusal, naming no row, so no MInt argument is read as any integer (ticket krust-bytes-mint-hooks)",
+        "follows",
+        "builtin::bytes get_mint, update_mint, substring_mint, replace_at_mint and pad_mint (bytes.rs:537-679) take their MInt arguments' integers from mint_integers (bytes.rs:479-515) and answer through the Int operations' own code (byte_at, updated, substring_of, replaced_at, padded); where some argument's top bit is 1 and the variant's agree check (the Int operation's domain checks at the unsigned and the signed integers and the Bytes lengths) finds the two answers differ, mint_integers reads unsigned and records it (OpenPoint::BYTES_MINT_ARGUMENT_SIGNEDNESS, at_open_point) before the Int operation runs, and a strict run stops there; where both give no value, and at low-bit arguments, nothing is read",
     ),
     row(
         "decodebytes-ill-formed-input",
         "weaker",
-        "builtin::bytes decode_bytes gives an undescribed bottom at whole code units its encoding does not decode (std::str::from_utf8, String::from_utf16, char::from_u32; bytes.rs:94-120); builtin::chosen_value classes it outside-domain (builtin.rs:788-796), so an execution takes no-value's answer and marks the leaf ImplementationChosenValue naming the pending row decode-bytes-undecodable (outside_domain_row), not this one; every other route withholds it",
+        "builtin::bytes decode_bytes gives an undescribed bottom at whole code units its encoding does not decode (std::str::from_utf8, String::from_utf16, char::from_u32; bytes.rs:110-136); builtin::chosen_value classes it outside-domain (builtin.rs:788-796), so an execution takes no-value's answer and marks the leaf ImplementationChosenValue naming the pending row decode-bytes-undecodable (outside_domain_row), not this one; every other route withholds it",
     ),
     row(
         "decodebytes-partial-code-unit",
         "weaker",
-        "builtin::bytes decode_utf16 and decode_utf32 give none at a nonempty remainder (bytes.rs:675-713), and decode_bytes makes that an undecodable bottom (bytes.rs:94-120); builtin::chosen_value classes it outside-domain (builtin.rs:788-796), so an execution takes no-value's answer and marks the leaf ImplementationChosenValue naming the pending row decode-bytes-undecodable (outside_domain_row), not this one; every other route withholds it",
+        "builtin::bytes decode_utf16 and decode_utf32 give none at a nonempty remainder (bytes.rs:984-1023), and decode_bytes makes that an undecodable bottom (bytes.rs:110-136); builtin::chosen_value classes it outside-domain (builtin.rs:788-796), so an execution takes no-value's answer and marks the leaf ImplementationChosenValue naming the pending row decode-bytes-undecodable (outside_domain_row), not this one; every other route withholds it",
     ),
     row(
         "encodebytes-surrogate",
         "follows",
-        "builtin::bytes encode_bytes reads its String through string::read_string, a UTF-8 text (bytes.rs:122-128, string.rs:891-898), which holds no surrogate, and chrChar of a surrogate is left Unspecified (string.rs:682-702): an application at a String holding a surrogate is left unevaluated with its definedness condition on every route, which is rest's answer; no step reads the point, so nothing is recorded",
+        "builtin::bytes encode_bytes reads its String through string::read_string, a UTF-8 text (bytes.rs:138-144, string.rs:891-898), which holds no surrogate, and chrChar of a surrogate is left Unspecified (string.rs:682-702): an application at a String holding a surrogate is left unevaluated with its definedness condition on every route, which is rest's answer; no step reads the point, so nothing is recorded",
     ),
     row(
         "string-surrogate-code-points",
@@ -835,23 +836,23 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     ),
     row(
         LITERAL_TWO_TOKEN_PRODUCTIONS,
-        "weaker",
-        "a program parse parses where the entry's readings agree (bar(abc) at the catalogue's text) recording no reading, and elsewhere stops lexing at the token, citing kk:t430-literal-two-prec as unsettled (k-rust inner/parser.rs:1009-1016); it records no rest (tests/frontend_registry_rows.rs)",
+        "refuses",
+        "refuses as kompile does; frontend's choice at a rest row: lexing stops at the token where the entry's readings part, the halt naming this row (k-rust inner/parser.rs two_precedences_halt_message), and a program parse where every reading parses alike (bar(abc) at the catalogue's text) parses with no reading recorded (tests/frontend_registry_rows.rs)",
     ),
     row(
         LITERAL_KEYWORD_AND_TOKEN_PRODUCTION,
-        "weaker",
-        "a program parse stops lexing at the literal, citing kk:t431-literal-keyword-and-token as unsettled (k-rust inner/parser.rs:1009-1016; exp(abc) and foo(abc) at the catalogue's text); it records no rest (tests/frontend_registry_rows.rs)",
+        "refuses",
+        "refuses as kompile does; frontend's choice at a rest row: lexing stops at the literal, the halt naming this row (k-rust inner/parser.rs two_precedences_halt_message; exp(abc) and foo(abc) at the catalogue's text; tests/frontend_registry_rows.rs)",
     ),
     row(
         LITERAL_OWN_PREC_BELOW_REGEX,
-        "weaker",
-        "a program parse stops lexing at the token a regex of a higher precedence matches at its whole length, citing kk:t433-literal-own-prec-before-regex as unsettled (k-rust inner/parser.rs:1195-1208; kw(abc) and name(abc) at the catalogue's text); it records no rest (tests/frontend_registry_rows.rs)",
+        "refuses",
+        "refuses as kompile does; frontend's choice at a rest row: a program parse stops lexing at the token a regex of a higher precedence matches at its whole length, the halt naming this row (k-rust inner/parser.rs beside_regex_halt_message; kw(abc) and name(abc) at the catalogue's text; tests/frontend_registry_rows.rs)",
     ),
     row(
         LITERAL_OWN_PREC_IN_RULE_VIEW,
         "weaker",
-        "a rule, context, claim or configuration stops lexing at the token with the t433 or t434 halt, citing the entry as unsettled with kk:t437-lexemes-in-rule-view as the view's basis, by kk:t435-literal-rule-view (k-rust inner/parser.rs:1195-1208); it records no rest",
+        "a rule, context, claim or configuration stops lexing at the token with the t433 or t434 halt, citing the entry as unsettled with kk:t437-lexemes-in-rule-view as the view's basis, by kk:t435-literal-rule-view (k-rust inner/parser.rs beside_regex_halt_message); it records no rest",
     ),
     // The pending rows, in PENDING_ROWS' order.
     row(
@@ -975,11 +976,11 @@ pub const BLOCKED: &[BlockedRow] = &[
     // reading taken silently, in the registry's order.
     BlockedRow {
         row: "float-zero-literal-sign",
-        problem: "written-sign, the default, read and recorded at the FLOAT hooks (builtin::float float_sign, at_zero_operand_signs and negation_or_absolute_value read OpenPoint::FLOAT_ZERO_LITERAL_SIGN at signFloat of a zero token and at a result whose datum rests on a zero operand's sign; a strict run stops there), but still silent in the term layer: a positive and a negative zero token of one format are distinct domain values, so Apart::of_domain_values (term/head.rs) separates them and ==K, the matcher, the unifier and the rule index decide 0.0 against -0.0 with no reading; and the canonicalizer writes every zero literal of one sign as one token (k-rust-domain float canonical_float_text), identifying -0.0 with a hook's negative zero (ticket krust-float-zero-literal-sign)",
+        problem: "written-sign, the default, read and recorded at the FLOAT hooks (builtin::float float_sign, at_zero_operand_signs and negation_or_absolute_value read OpenPoint::FLOAT_ZERO_LITERAL_SIGN at signFloat of a zero token and at a result whose datum rests on a zero operand's sign; a strict run stops there), and in the term layer through head::ReadingPair::FloatZeroSigns (apartness, ==K, the matcher, the unifier, the rule index, rewrite::step's clash walk, predicate_truth, map and set keys: ceil_free, the definedness walk, the map and set hooks' absence check, simplify's set membership, deferred's distinct literals, the matcher's key absence), but still silent at sites that separate two different keys or bindings by their texts without that route: the collection solver's two bindings of one variable (matching/collections.rs, which asks only hookless::decides_symbolically), SET.difference (builtin/set.rs difference, guarded for hookless keys alone), and the SMT translation of Float equalities (smt.rs, not audited for zero pairs); and the canonicalizer writes every zero literal of one sign as one token (k-rust-domain float canonical_float_text), identifying -0.0 with a hook's negative zero (ticket krust-float-zero-literal-sign)",
     },
     BlockedRow {
         row: "bytes-string-char-map",
-        problem: "latin1, the default, but silent and in every reading mode: Bytes2String maps each byte to the code point of its value (builtin/bytes.rs:661-663 decode_8_bit, char::from(byte)) and String2Bytes each code point at most 255 to its byte (bytes.rs:72-81), and no open point records it (ticket krust-bytes-latin1-map)",
+        problem: "latin1, the default, but silent and in every reading mode: Bytes2String maps each byte to the code point of its value (builtin/bytes.rs:970-972 decode_8_bit, char::from(byte)) and String2Bytes each code point at most 255 to its byte (bytes.rs:88-97), and no open point records it (ticket krust-bytes-latin1-map)",
     },
     BlockedRow {
         row: "hookless-token-beyond-regex",
@@ -987,7 +988,7 @@ pub const BLOCKED: &[BlockedRow] = &[
     },
     BlockedRow {
         row: "bytes-pad-added-length",
-        problem: "fewest, the default, but silent and in every reading mode: builtin::bytes pad returns the input where the length is at most its own and otherwise adds the missing bytes only (bytes.rs:350-375), and no open point records it (ticket krust-bytes-pad-fewest)",
+        problem: "fewest, the default, but silent and in every reading mode: builtin::bytes pad and padded (which the MInt pads share) return the input where the length is at most its own and otherwise add the missing bytes only (bytes.rs:399-455), and no open point records it (ticket krust-bytes-pad-fewest)",
     },
     // KK-REG releases 6, 7 and 8: the same, exposed by rows newly shared.
     BlockedRow {
@@ -1043,14 +1044,16 @@ pub enum DispositionProblem {
     UnknownToken { row: String, token: String },
     /// A disposition whose reason is empty or longer than one line.
     Reason(String),
-    /// A `refuses` row that no refusal names ([`refusal_rows`]).
+    /// A `refuses` row that no refusal names: no hook's ([`refusal_rows`]), no load refusal's
+    /// and no frontend lexing halt's.
     RefusalNamesNoRow(String),
 }
 
 /// The problems of `table` against the row set `rows`: every row of `rows` has exactly one
 /// disposition, every disposition names a row of `rows`, its token is one of `follows`,
 /// `refuses`, `weaker`, `n/a` (never `differs`), its reason is one non-empty line, and a
-/// `refuses` row is named by some refusal ([`refusal_rows`]).
+/// `refuses` row is named by some refusal: a hook's ([`refusal_rows`]), a load refusal's or a
+/// frontend lexing halt's.
 ///
 /// A row of `blocked` stands in for a disposition: it counts as the row's one entry, must name a
 /// row of `rows`, and must state its problem in one line.
@@ -1084,7 +1087,8 @@ pub fn disposition_problems(
         match Disposition::parse(entry.krust) {
             Ok(Disposition::Refuses)
                 if !REFUSALS.iter().any(|(_, named)| named.contains(&entry.row))
-                    && !LOAD_REFUSALS.contains(&entry.row) =>
+                    && !LOAD_REFUSALS.contains(&entry.row)
+                    && !FRONTEND_REFUSALS.contains(&entry.row) =>
             {
                 problems.push(DispositionProblem::RefusalNamesNoRow(entry.row.to_owned()));
             }
@@ -1114,18 +1118,9 @@ pub fn chosen_row(hook: &str, class: ChosenClass) -> Option<&'static str> {
     Some(match class {
         ChosenClass::Order | ChosenClass::Item => "collection-member-order",
         ChosenClass::FloatDestination => FLOAT_DESTINATION,
-        // absFloat and --Float of a NaN, and -Float's zero difference, are rows of
-        // kk:t143-float-special-operands, told apart from the class's own row by hook.
-        ChosenClass::NanSign => match hook {
-            "FLOAT.abs" => FLOAT_ABS_NAN,
-            "FLOAT.neg" => FLOAT_NEG_NAN,
-            _ => NAN_SIGN,
-        },
+        ChosenClass::NanSign => NAN_SIGN,
         ChosenClass::LetterCase => BASE2STRING_LETTER_CASE,
-        ChosenClass::SignedZero => match hook {
-            "FLOAT.sub" => FLOAT_ZERO_RESULT_SIGN,
-            _ => SIGNED_ZERO,
-        },
+        ChosenClass::SignedZero => SIGNED_ZERO,
         ChosenClass::FreshName => FRESH_NAME,
         ChosenClass::EffectOrder => EFFECT_ORDER,
         ChosenClass::FreshAssociation => FRESH_ASSOCIATION,
@@ -1143,10 +1138,6 @@ fn outside_domain_row(hook: &str) -> Option<&'static str> {
         "STRING.string2token" => STRING_TO_TOKEN_NO_ELEMENT,
         "BYTES.decodeBytes" => DECODE_BYTES_UNDECODABLE,
         "FLOAT.root" => FLOAT_ROOT_OFF_DOMAIN,
-        "FLOAT.abs" => FLOAT_ABS_INFINITY,
-        "FLOAT.neg" => FLOAT_NEG_INFINITY,
-        "FLOAT.floor" => FLOAT_FLOOR_INFINITY,
-        "FLOAT.div" => FLOAT_ZERO_DIVISOR,
         "KRYPTO.ecdsaPubKey" | "KRYPTO.ecdsaRecover" | "SECP256K1.ecdsaRecover" => ECDSA_OFF_DOMAIN,
         "KRYPTO.bn128add" | "KRYPTO.bn128mul" | "KRYPTO.bn128ate" => BN128_OFF_DOMAIN,
         _ => return None,
@@ -1192,6 +1183,15 @@ pub const PRIORITY_NOT_A_NUMERAL: &str = "priority-not-a-numeral";
 /// decimal numeral of digits only is refused at load naming [`PRIORITY_NOT_A_NUMERAL`]
 /// (`rule::AxiomError::PriorityNotANumeral`).
 const LOAD_REFUSALS: &[&str] = &[PRIORITY_NOT_A_NUMERAL];
+
+/// The frontend rows a lexing halt of krust's K frontend names (k-rust `inner::HaltReason`):
+/// rows decided `rest` where the frontend's choice is to refuse, halting at the token, its
+/// headline naming the row.
+const FRONTEND_REFUSALS: &[&str] = &[
+    LITERAL_TWO_TOKEN_PRODUCTIONS,
+    LITERAL_KEYWORD_AND_TOKEN_PRODUCTION,
+    LITERAL_OWN_PREC_BELOW_REGEX,
+];
 
 /// The rows the unsupported-hook refusal of `hook` names ([`REFUSALS`]); empty for a hook whose
 /// refusal is about capability alone.
@@ -1391,10 +1391,6 @@ mod tests {
             ("STRING.string2token", STRING_TO_TOKEN_NO_ELEMENT),
             ("BYTES.decodeBytes", DECODE_BYTES_UNDECODABLE),
             ("FLOAT.root", FLOAT_ROOT_OFF_DOMAIN),
-            ("FLOAT.abs", FLOAT_ABS_INFINITY),
-            ("FLOAT.neg", FLOAT_NEG_INFINITY),
-            ("FLOAT.floor", FLOAT_FLOOR_INFINITY),
-            ("FLOAT.div", FLOAT_ZERO_DIVISOR),
         ] {
             assert_eq!(
                 chosen_row(hook, ChosenClass::OutsideDomain),
@@ -1402,6 +1398,23 @@ mod tests {
                 "{hook}"
             );
         }
+        // The points of kk:t143-float-special-operands are registry readings, no class: no
+        // site classifies these hooks outside-domain, and nan-sign and signed-zero name their
+        // own rows at every hook.
+        for hook in ["FLOAT.abs", "FLOAT.neg", "FLOAT.floor", "FLOAT.div"] {
+            assert_eq!(chosen_row(hook, ChosenClass::OutsideDomain), None, "{hook}");
+        }
+        for hook in ["FLOAT.abs", "FLOAT.neg"] {
+            assert_eq!(
+                chosen_row(hook, ChosenClass::NanSign),
+                Some(NAN_SIGN),
+                "{hook}"
+            );
+        }
+        assert_eq!(
+            chosen_row("FLOAT.sub", ChosenClass::SignedZero),
+            Some(SIGNED_ZERO)
+        );
         // base2string's letter digits are its own row, told apart by class.
         assert_eq!(
             chosen_row("STRING.base2string", ChosenClass::LetterCase),

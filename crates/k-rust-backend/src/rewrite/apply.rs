@@ -1386,7 +1386,8 @@ fn dispatch_match(
                 UndecidedReason::SharedVariables(_)
                 | UndecidedReason::Subsorting(_)
                 | UndecidedReason::OpenSorts(..)
-                | UndecidedReason::HooklessLiteral => IndeterminateReason::Match {
+                | UndecidedReason::HooklessLiteral
+                | UndecidedReason::ReadingPair(_) => IndeterminateReason::Match {
                     rule_id,
                     substitution: Substitution::new(),
                     remainder: vec![(context.rule.lhs.clone(), context.pattern.term.clone())],

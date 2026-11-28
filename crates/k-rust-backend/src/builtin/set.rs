@@ -350,12 +350,14 @@ fn absent(
         compared_with_an_element();
         values_differ(sorts, element, existing)
     };
-    // A constructor-like element holding a hookless literal may differ from a constructor-like
-    // element of the set only there, where the two are apart only under
-    // kk:t440-hookless-token-dv's sentence (a): it is compared with every element.
+    // A constructor-like element holding a domain value whose separation rests on a reading
+    // (`head::ReadingPair`: a hookless literal, a Float zero token) may differ from a
+    // constructor-like element of the set only there, where the two are apart only under it: it
+    // is compared with every element.
     rest.is_none()
         && if element.attributes().constructor_like
-            && !(element.holds_hookless_literal() && elements.summary().extra.holds_hookless_key())
+            && !(element.holds_reading_pair_value()
+                && elements.summary().extra.holds_reading_pair_key())
         {
             elements.symbolic_keyed().all(differs)
         } else {

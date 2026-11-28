@@ -130,6 +130,10 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                         // (`symbolic_remainder_definition`) declares its constructors
                         // `functional{}()`, were re-taken with it set, their results unchanged.
                         | "functional_constructor: false,"
+                        // `TermAttributes`' `reading_float`, added later: whether a term holds
+                        // a Float domain value whose identity rests on a reading (a zero token or
+                        // an above-range literal); these pins' definitions have no Float value.
+                        | "reading_float: false,"
                 )
         })
         .collect::<Vec<_>>()

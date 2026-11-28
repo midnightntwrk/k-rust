@@ -10480,7 +10480,10 @@ const FOLDED_HOOK_CASES: &[FoldedHookCase] = &[
             &["0.1f", "0.2f"],
             &["1.0e308", "5.0e307"],
             &["4.9406564584124654e-324", "4.9406564584124654e-324"],
-            &["-0.0", "0.0"],
+            // t143 float-zero-result-sign: `-0.0 +Float 0.0` is the point zero-result-sign, a
+            // reading only a run records, so the fold leaves it as written; a signed zero beside
+            // a nonzero addend stands in.
+            &["-0.0", "1.5"],
         ],
     ),
     ("FLOAT.ceil", &["Float"], "Float", &[&["-1.5"], &["1.5f"]]),
@@ -10489,8 +10492,8 @@ const FOLDED_HOOK_CASES: &[FoldedHookCase] = &[
         &["Float", "Float"],
         "Float",
         // t143 float-zero-divisor: `0.0 /Float 0.0` and `0.0f /Float 0.0f` are the point
-        // zero-divisor, rest, marked, so the fold leaves them as written; a NaN dividend and a
-        // finite binary32 quotient stand in.
+        // zero-divisor, a reading only a run records, so the fold leaves them as written; a NaN
+        // dividend and a finite binary32 quotient stand in.
         &[
             &["1.0", "3.0"],
             &["NaN", "2.0"],
@@ -10626,9 +10629,9 @@ const FOLDED_HOOK_CASES: &[FoldedHookCase] = &[
         "FLOAT.sub",
         &["Float", "Float"],
         "Float",
-        // t143 float-zero-result-sign: `-0.0 -Float 0.0` is the point zero-result-sign, rest,
-        // marked, so the fold leaves it as written; binary64's `0.0 -Float 0.0`, whose positive
-        // zero `domains.md`:1553 states, stands in.
+        // t143 float-zero-result-sign: `-0.0 -Float 0.0` is the point zero-result-sign, a reading
+        // only a run records, so the fold leaves it as written; binary64's `0.0 -Float 0.0`,
+        // whose positive zero `domains.md`:1553 states, stands in.
         &[&["0.0", "0.0"], &["1.0f", "0.5f"], &["NaN", "1.0"]],
     ),
     ("FLOAT.trunc", &["Float"], "Float", &[&["-2.7"], &["2.7f"]]),
@@ -10703,7 +10706,8 @@ endmodule
 ///
 /// t143 re-pin: the fold leaves as written the points of kk:t143-float-special-operands, which
 /// only a run reads: `absFloat(-0.0)` (row `float-abs-zero`, recorded), `/Float` at a zero divisor
-/// (`float-zero-divisor`, marked) and `-0.0 -Float 0.0` (`float-zero-result-sign`, marked). There
+/// (`float-zero-divisor`, recorded) and `-0.0 -Float 0.0` and `-0.0 +Float 0.0`
+/// (`float-zero-result-sign`, recorded). There
 /// the fold writes nothing, so it cannot disagree with the run, and those cases would only be
 /// evaluated twice; each is replaced by a determined neighbour, and the points are pinned unfolded
 /// in `kompile_passes` (`the_fold_reads_no_open_literal_and_folds_every_float_literal`).
@@ -10845,12 +10849,12 @@ fn folded_and_evaluated_applications_agree() {
 }
 
 /// The cases of [`FOLDED_HOOK_CASES`] whose result rests on which zero a zero token names
-/// (kk:t290-float-literal-neg-zero, the point float-zero-literal-sign): `-0.0 +Float 0.0` (+0
-/// at the written zeros, -0 were `0.0` the negative zero), `-0.0 *Float 1.0`,
+/// (kk:t290-float-literal-neg-zero, the point float-zero-literal-sign): `-0.0 *Float 1.0`,
 /// `roundFloat(-0.0, 24, 8)` and `signFloat(-0.0)` (each of the zero's sign). The fold takes no
-/// reading, so it leaves them as written; a run takes written-sign.
+/// reading, so it leaves them as written; a run takes written-sign. (`-0.0 +Float 0.0` is no
+/// case: it is also the t143 point zero-result-sign, and `FLOAT.add`'s cases replace it by
+/// `-0.0 +Float 1.5`, which rests on no zero's sign.)
 const FOLD_LEAVES_AT_ZERO_LITERAL_SIGN: &[(&str, &[&str])] = &[
-    ("FLOAT.add", &["-0.0", "0.0"]),
     ("FLOAT.mul", &["-0.0", "1.0"]),
     ("FLOAT.round", &["-0.0", "24", "8"]),
     ("FLOAT.sign", &["-0.0"]),
@@ -16810,14 +16814,18 @@ module LIT
 endmodule
 "#;
 
-/// GAP A2: every Float literal names one element, its rational rounded as IEEE 754's correctly
-/// rounded decimal-to-binary conversion under roundTiesToEven, an overflow to the infinity of the
-/// sign, a nonzero value rounding to a zero to the zero of its sign, and `Infinity` the infinity
-/// of its sign (`docs/amendments.md`, AM-8). So the claims K3 left undecided through `1.0e400`
-/// are proven on that one element: through a rule (`big-inf`) and an equation (`eq-inf`) holding
-/// it, a claim holding it (`id-lit`, refused at K3), and the solver summary of `g`, whose
-/// `g(1.0e400) = 1` does not apply at the largest finite value (`gidx`, `grhs`, `gctor`); and the
-/// zero `-1.0e-400` rounds to is negative (`tiny`).
+/// GAP A2: a nonzero Float literal rounding to a zero names the zero of its sign, so the zero
+/// `-1.0e-400` rounds to is negative and `tiny` is proven.
+///
+/// float-literal-above-range re-pin: `1.0e400`, where IEEE 754 overflows, is the open point
+/// float-literal-above-range (kk:t90-float-literal-forms, decided `rest`): the senses of the
+/// value sentence part there (the format's nearest value, the largest finite one, against
+/// +Infinity), and a proof takes no reading of the point that separates such a literal from
+/// another Float, so every claim through it is open, neither proven nor disproved: the
+/// destination check at `r(1.0e400)` against `r(Infinity)` is undecided (`big-inf`, `eq-inf`,
+/// `id-lit`), and so is whether `g(1.0e400) = 1` applies at the largest finite value (`gidx`,
+/// `grhs`, `gctor`). The follow-up converting an above-range literal to krust's pick in a
+/// default-mode run moves these claims again.
 #[test]
 fn kprove_proves_claims_through_every_float_literal_on_its_one_element() {
     let source = format!(
@@ -16835,14 +16843,13 @@ endmodule
 "
     );
     let (verdicts, output) = order_claim_verdicts(&source, "LIT", "LIT-SPEC");
-    for claim in [
-        "big-inf", "eq-inf", "id-lit", "tiny", "gidx", "grhs", "gctor",
-    ] {
-        assert_eq!(
-            claim_verdict(&verdicts, claim, &output),
-            "proven",
-            "{claim}: {output}"
-        );
+    assert_eq!(
+        claim_verdict(&verdicts, "tiny", &output),
+        "proven",
+        "{output}"
+    );
+    for claim in ["big-inf", "eq-inf", "id-lit", "gidx", "grhs", "gctor"] {
+        assert_undecided(&verdicts, claim, &output);
     }
 }
 
@@ -21095,10 +21102,11 @@ endmodule
     let headline = |at: &str| {
         format!(
             "stopped at the token \"ab\"{at}, whose lexing may depend on \
-             kk:t433-literal-own-prec-before-regex (unsettled): a literal token production writes \
-             it at prec(-1), and the regex r\"[a-z]+\" at precedence 0 (its production writes no \
-             prec), a higher precedence, matches it at its whole length; krust takes no reading \
-             of it"
+             literal-own-prec-below-regex (kk:t433-literal-own-prec-before-regex, decided rest): a \
+             literal token production writes it at prec(-1), and the regex r\"[a-z]+\" at \
+             precedence 0 (its production writes no prec), a higher precedence, matches it at its \
+             whole length; the frontend's choice there is to refuse, as kompile refuses the row's \
+             text"
         )
     };
     let (root, parser) = generate_parser(&definition(", prec(-1)"), "PREC-SYNTAX", &[]);
@@ -26681,20 +26689,32 @@ fn kcompile_accepts_a_token_regex_at_two_precedences_and_lexes_the_higher() {
 }
 
 /// The headline of a halt at the token `token` (at `line:column`) whose literal two productions
-/// give two precedences, `given` (what they give it), citing `entry`.
+/// give two precedences, `given` (what they give it), naming the registry row and its catalogue
+/// entry, `entry`, and refusing as the frontend's choice at that row.
 fn two_precedences_halt_headline(token: &str, at: &str, entry: &str, given: &str) -> String {
     format!(
-        "stopped at the token {token:?} ({at}), whose lexing may depend on {entry}: {given}; krust \
-         takes no reading of it"
+        "stopped at the token {token:?} ({at}), whose lexing may depend on {entry}: {given}; {}",
+        REFUSE_AS_KOMPILE
     )
 }
 
-/// The catalogue entry of two literal token productions at two precedences.
-const TWO_LITERAL_TOKENS_ENTRY: &str = "kk:t430-literal-two-prec (unsettled)";
+/// The close of a halt at a registry row decided rest where the frontend's choice is to refuse.
+const REFUSE_AS_KOMPILE: &str =
+    "the frontend's choice there is to refuse, as kompile refuses the row's text";
 
-/// The catalogue entry of a keyword beside a literal token production.
-const KEYWORD_AND_LITERAL_TOKEN_ENTRY: &str =
-    "kk:t431-literal-keyword-and-token (unsettled, which rests on kk:t430-literal-two-prec)";
+/// The registry row, and its catalogue entry, of two literal token productions at two
+/// precedences.
+const TWO_LITERAL_TOKENS_ENTRY: &str =
+    "literal-two-token-productions (kk:t430-literal-two-prec, decided rest)";
+
+/// The registry row, and its catalogue entry, of a keyword beside a literal token production.
+const KEYWORD_AND_LITERAL_TOKEN_ENTRY: &str = "literal-keyword-and-token-production \
+     (kk:t431-literal-keyword-and-token, decided rest, which rests on kk:t430-literal-two-prec)";
+
+/// The registry row, and its catalogue entry, of a literal token production beside a regex at a
+/// higher precedence, in a program view.
+const LITERAL_BELOW_REGEX_ENTRY: &str =
+    "literal-own-prec-below-regex (kk:t433-literal-own-prec-before-regex, decided rest)";
 
 /// A literal that one production gives `prec(-1)` and another mentions without `prec` is given
 /// two precedences: two token productions of the literal, or a token production and an ordinary
@@ -26899,7 +26919,7 @@ fn kcompile_accepts_the_catalogue_texts_of_a_literal_token_with_its_own_prec_and
             "T433-LITERAL-OWN-PREC-BEFORE-REGEX",
             1,
             "a higher precedence",
-            Some("kk:t433-literal-own-prec-before-regex (unsettled)"),
+            Some(LITERAL_BELOW_REGEX_ENTRY),
         ),
         (
             "t434-literal-equal-prec-regex",
@@ -26949,8 +26969,8 @@ fn kcompile_accepts_the_catalogue_texts_of_a_literal_token_with_its_own_prec_and
             let headline = format!(
                 "stopped at the token \"abc\" (1:{column}), whose lexing may depend on {entry}: a \
                  literal token production writes it at prec({literal_prec}), and the regex \
-                 r\"[a-c]+\" at prec(2), {relation}, matches it at its whole length; krust takes \
-                 no reading of it"
+                 r\"[a-c]+\" at prec(2), {relation}, matches it at its whole length; \
+                 {REFUSE_AS_KOMPILE}"
             );
             assert!(
                 stderr.contains(&headline),
@@ -27063,7 +27083,7 @@ fn a_literal_token_with_its_own_prec_stops_a_program_of_a_module_reaching_id_syn
     };
     for (prec, entry, relation) in [(
         "1",
-        "kk:t433-literal-own-prec-before-regex (unsettled, with \
+        "literal-own-prec-below-regex (kk:t433-literal-own-prec-before-regex, decided rest, with \
              kk:t438-id-syntax-program-view as the view's basis)",
         "a higher precedence",
     )] {
@@ -27079,7 +27099,7 @@ fn a_literal_token_with_its_own_prec_stops_a_program_of_a_module_reaching_id_syn
         let headline = format!(
             "stopped at the token \"abc\" (1:4), whose lexing may depend on {entry}: a literal \
              token production writes it at prec({prec}), and the regex r\"[a-z][a-zA-Z0-9]*\" at \
-             prec(2), {relation}, matches it at its whole length; krust takes no reading of it"
+             prec(2), {relation}, matches it at its whole length; {REFUSE_AS_KOMPILE}"
         );
         assert!(stderr.contains(&headline), "{source}{stderr}");
         for (program, token) in [
@@ -27390,7 +27410,8 @@ fn a_configuration_value_whose_syntax_module_parse_halts_is_not_read_by_the_main
                 stderr.contains(
                     "configuration variable `$V` at sort Val: program as Val with module \
                      \"MAIN-SYNTAX\": stopped at the token \"abc\" (1:4), whose lexing may depend \
-                     on kk:t433-literal-own-prec-before-regex (unsettled)"
+                     on literal-own-prec-below-regex (kk:t433-literal-own-prec-before-regex, \
+                     decided rest)"
                 ),
                 "{stderr}"
             );

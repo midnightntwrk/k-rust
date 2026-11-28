@@ -291,12 +291,13 @@ fn absent(
         compared_with_an_entry();
         values_differ(sorts, key, existing)
     };
-    // A constructor-like key holding a hookless literal may differ from a constructor-like key
-    // of the entries only there, where the two are apart only under kk:t440-hookless-token-dv's
-    // sentence (a): it is compared with every entry, and `values_differ` reads the point.
+    // A constructor-like key holding a domain value whose separation rests on a reading
+    // (`head::ReadingPair`: a hookless literal, a Float zero token) may differ from a
+    // constructor-like key of the entries only there, where the two are apart only under it: it
+    // is compared with every entry, and `values_differ` reads the point.
     rest.is_none()
         && if key.attributes().constructor_like
-            && !(key.holds_hookless_literal() && entries.summary().extra.holds_hookless_key())
+            && !(key.holds_reading_pair_value() && entries.summary().extra.holds_reading_pair_key())
         {
             entries.symbolic_keyed().all(differs)
         } else {

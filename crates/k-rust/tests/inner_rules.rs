@@ -3249,17 +3249,19 @@ fn a_literal_given_two_precedences_stops_a_rule_that_writes_it() {
     for (second, entry) in [
         (
             "syntax Baz ::= \"ab\" [token]",
-            "kk:t430-literal-two-prec (unsettled)",
+            "literal-two-token-productions (kk:t430-literal-two-prec, decided rest)",
         ),
         (
             "syntax Bar ::= \"ab\" \"!\"",
-            "kk:t431-literal-keyword-and-token (unsettled, which rests on kk:t430-literal-two-prec)",
+            "literal-keyword-and-token-production (kk:t431-literal-keyword-and-token, decided \
+             rest, which rests on kk:t430-literal-two-prec)",
         ),
         // The ordinary production's `prec(-1)` is ignored (`kk:t436-nontoken-prec`, settled), so
         // its keyword writes no prec, and this is the case above.
         (
             "syntax Bar ::= \"ab\" \"!\" [prec(-1)]",
-            "kk:t431-literal-keyword-and-token (unsettled, which rests on kk:t430-literal-two-prec)",
+            "literal-keyword-and-token-production (kk:t431-literal-keyword-and-token, decided \
+             rest, which rests on kk:t430-literal-two-prec)",
         ),
     ] {
         resolve_rule_bubbles(&lowered(&source(second, "")))
@@ -3282,7 +3284,8 @@ fn a_literal_given_two_precedences_stops_a_rule_that_writes_it() {
         assert_eq!(declarations.len(), 2, "{declarations:?}");
         assert_eq!(halt.sentence_type, "rule");
         let headline = format!(
-            "), whose lexing may depend on {entry}: {given}; krust takes no reading of it\n"
+            "), whose lexing may depend on {entry}: {given}; the frontend's choice there is to \
+             refuse, as kompile refuses the row's text\n"
         );
         let message = error.to_string();
         assert!(

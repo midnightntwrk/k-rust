@@ -841,14 +841,14 @@ pub(super) fn recover_symbolic_map_key_matches(
             };
             // Pairing constructor-like pattern keys with the subject's variable keys alone reads
             // the subject's constructor-like keys as different values from them, which keys
-            // holding hookless literals are only under kk:t440-hookless-token-dv's sentence (a):
-            // such a pair is not recovered here.
+            // holding a domain value whose separation rests on a reading (`head::ReadingPair`)
+            // are only under it: such a pair is not recovered here.
             if pattern_definition != subject_definition
                 || pattern_entries.is_empty()
-                || (subject_entries.summary().extra.holds_hookless_key()
+                || (subject_entries.summary().extra.holds_reading_pair_key()
                     && pattern_entries
                         .iter()
-                        .any(|(key, _)| key.holds_hookless_literal()))
+                        .any(|(key, _)| key.holds_reading_pair_value()))
                 || !pattern_entries.iter().all(|(key, _)| {
                     key.attributes().constructor_like
                         || (!key.attributes().variables.is_empty()
