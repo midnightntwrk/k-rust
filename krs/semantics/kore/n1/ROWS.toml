@@ -935,6 +935,10 @@ entry = "t537-rat2float-nearest"
 hooks = ["FLOAT.rat2float"]
 
 [[hookValue]]
+entry = "t538-bytes-mint-signedness"
+hooks = ["BYTES.getMInt", "BYTES.updateMInt", "BYTES.substrMInt", "BYTES.replaceAtMInt", "BYTES.padLeftMInt", "BYTES.padRightMInt"]
+
+[[hookValue]]
 entry = "t472-floatformat-mpfr-precision"
 hooks = ["STRING.floatFormat"]
 
