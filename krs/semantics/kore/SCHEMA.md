@@ -350,6 +350,8 @@ A hook-value entry's `[ruling].hook` (section 3) names the hooks it rules alread
 
 **A claim needs a ruling sentence.** A name goes in `[rules]` only where a sentence of the entry's `[ruling]` or `[ruling.kore]` states the construct's meaning or what a text holding it is: a construct the entry uses as a premise, or one its text merely holds, is not named. An entry may rule several constructs (one entry for the propositional connectives), and a construct may be ruled by several entries. Where no sentence of an existing entry backs a claim, the claim is not added; a candidate change of the ruling goes to the entry's owner instead.
 
+**An undescribed hook, `undescribed`.** `[rules]` may also hold `undescribed`, a list of hook names, each one of the entry's hook claims (`[rules].hook` or `[ruling].hook`): the hooks whose operation, by a sentence of the entry's ruling, no sentence of K's text describes (kk:t405-hook-attribute (14)). It is not a kind of construct and covers no row; the ledger lists each such hook with the entries that mark it (`N1.json`'s `hooksUndescribed`), the one structured list of the hooks a reader answers as undescribed, and refuses a name that is none of the entry's hook claims or no hook row.
+
 `[rules]` states which constructs the entry's ruling is about and changes nothing the ruling states, so it is outside the ruling hash (section 6) and the answer hash (section 4).
 The ledger checks each claim two ways: a name that is no row's key is listed (`claimsWithNoRow`), and a claim of an entry with a text of its own that the text does not exercise is listed (`claimsNotExercised`). The second check is skipped for a construct no computed fact can see (an escape, a comment, a sort with no sort hook).
 

@@ -246,12 +246,27 @@ function claimsOf(dir: string): Claims {
   if (t.rules !== undefined) {
     if (!isObj(t.rules)) throw new Error(`${dir}: [rules] is not a table`)
     for (const k of Object.keys(t.rules)) {
+      if (k === UNDESCRIBED) continue
       if (!(CLAIM_FIELDS as readonly string[]).includes(k)) throw new Error(`${dir} [rules]: unknown key ${k}`)
       if (!Array.isArray(t.rules[k])) throw new Error(`${dir} [rules].${k}: not a list`)
       for (const n of stringList(t.rules[k], `${dir} [rules].${k}`)) claims[k as ClaimField].add(n)
     }
   }
   return claims
+}
+
+/**
+ * [rules].undescribed: the hooks the entry rules to be described by no sentence of K's text (SCHEMA
+ * 2.5). Not a construct kind: each name must also be one of the entry's hook claims.
+ */
+const UNDESCRIBED = 'undescribed'
+function undescribedOf(dir: string): string[] {
+  const path = join(PACKAGE, dir, 'entry.toml')
+  if (!existsSync(path)) return []
+  const t = readToml<Obj>(path)
+  if (t.rules === undefined || !isObj(t.rules) || t.rules[UNDESCRIBED] === undefined) return []
+  if (!Array.isArray(t.rules[UNDESCRIBED])) throw new Error(`${dir} [rules].${UNDESCRIBED}: not a list`)
+  return stringList(t.rules[UNDESCRIBED], `${dir} [rules].${UNDESCRIBED}`)
 }
 
 type HookParts = { family: string; dispatched: boolean | 'unknown' }
@@ -270,7 +285,7 @@ function hookParts(b: Native, hooks: string[]): Map<string, HookParts> {
   }))
 }
 
-type Entry = { id: string; kind: 'case' | 'text'; dir: string; cls: string; facts: Facts | null; claims: Claims; residueSources?: number; note?: string }
+type Entry = { id: string; kind: 'case' | 'text'; dir: string; cls: string; facts: Facts | null; claims: Claims; undescribed: string[]; residueSources?: number; note?: string }
 
 const sorted = (s: Iterable<string>) => [...s].sort()
 
@@ -353,7 +368,7 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
       if (row) rowByDir.delete(dir)
       const kText = [...files].some(f => f.endsWith('.k'))
       const koreText = kind === 'text' && files.has(`${id}.kore`)
-      const e: Entry = { id, kind, dir, cls: '', facts: null, claims: claimsOf(dir) }
+      const e: Entry = { id, kind, dir, cls: '', facts: null, claims: claimsOf(dir), undescribed: undescribedOf(dir) }
       entries.push(e)
       if (!row && koreText) {
         let p: Parsed
@@ -588,6 +603,15 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
     rec.exercises = exercisedRows.get(e.id)!
     return rec
   })
+
+  // The undescribed hooks: each marked by an entry that claims it, at a hook row.
+  const undescribedBy = new Map<string, string[]>()
+  for (const e of entries) for (const h of e.undescribed) {
+    if (!e.claims.hook.has(h)) throw new Error(`${e.dir} [rules].${UNDESCRIBED}: ${h} is none of the entry's hook claims`)
+    if (!ledger.some(r => r.id === `h:${h}`)) throw new Error(`${e.dir} [rules].${UNDESCRIBED}: ${h} is no hook row`)
+    undescribedBy.set(h, [...(undescribedBy.get(h) ?? []), e.id])
+  }
+  const hooksUndescribed = sorted(new Set(undescribedBy.keys())).map(h => ({ hook: h, entries: undescribedBy.get(h)! }))
 
   // The claims: each claimed name's row, or none (listed), and whether the entry exercises it.
   const rowOfClaim = (f: ClaimField, n: string): string | null => {
@@ -911,7 +935,9 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
       },
       sortDeclarations: { sorts: sortDeclarations.length, hooked: sortDeclarations.filter(s => s.hook !== undefined).length },
       censusHooksWithNoRow: censusHooksWithNoRow.length,
+      hooksUndescribed: hooksUndescribed.length,
     },
+    hooksUndescribed: hooksUndescribed as unknown as Json,
     uncovered: {
       rowsNotRuled: rowsNotRuled.map(r => r.id),
       rowsWithNoTie: rowsWithNoTie.map(r => r.id),

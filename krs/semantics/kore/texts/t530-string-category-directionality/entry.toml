@@ -51,3 +51,6 @@ the semantics of this module in order to support this functionality.'''
 source = "manual"
 locator = "docs/user_manual.md:540-544 (K 7.1.337)"
 quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[rules]
+undescribed = ["STRING.category", "STRING.directionality"]

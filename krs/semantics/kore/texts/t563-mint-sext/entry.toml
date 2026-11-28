@@ -45,3 +45,6 @@ quote = "syntax {Width1, Width2} MInt{Width1} ::= signExtendMInt(MInt{Width2}) [
 source = "manual"
 locator = "docs/user_manual.md:546-551 (K 7.1.337)"
 quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments. It can be added to a production with the `function` attribute to indicate to the symbolic reasoning engine that a given symbol is a *total function*, that is it has *exactly* one return value for every possible input."
+
+[rules]
+undescribed = ["MINT.sext"]
