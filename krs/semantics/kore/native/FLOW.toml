@@ -62,13 +62,28 @@ incomplete = true
 # The bound is 1000: over 14 times the corpus's largest (70) and 25 times c16's upper bound (40).
 # A kore.k step is one rewrite of the answer machine, and its cost is the equations it evaluates,
 # which max_work does not count: a state's step runs its ground function evaluations to their
-# value. So the bound catches a run that keeps stepping, and a run that hangs inside one step's
-# equations is still stopped only by time_ms. time_ms = 600000 is there for such hangs only: the
-# slowest baseline measured, k-c16-final, takes 21 to 43 s.
+# value. So the bound catches a run that keeps stepping; a run that hangs inside one step's
+# equations is stopped by baseline_max_polls below, and by time_ms where the clock fires first.
+# time_ms = 600000 is there for such hangs only.
+# baseline_max_polls bounds the work inside a step (k-rust max_polls: interruption points,
+# simplifier rounds and a step's phases), a count that is a function of the request and the
+# definition, so a run it stops is an `unknown` naming the bound, cached, the same on every host.
+# Measured 2026-11-28 in the all-legs record under the Z3 profile (kink's numbers, relayed by a8):
+# the completed baselines top out at 1.42M polls, and the runs time_ms cut (c05 to c10) had counted
+# about 1.6M when it fired. The bound is 1500000: above every completed run, below where the clock
+# cut the hangs, so those become cached unknowns instead of a ten-minute timeout every command
+# pays. The margin over the largest completed run is about 6%; a legitimate run cut at the bound
+# is visible as an unknown whose cause names it. Polls are deterministic and their rate is not, so
+# under load a hang can still reach the clock first, which is no worse than without the bound.
+# memory_mb is the declared peak of one baseline result run of kore.k (L4), which `run --jobs`
+# reserves before admitting a job beside those in flight (kink, 2026-11-28: 2560 MiB). Without it
+# admission keeps only the reserve. It bounds no run and enters no result key.
 [budget]
+memory_mb = 2560
 time_ms = 600000
 max_depth = 100000
 baseline_max_work = 1000
+baseline_max_polls = 1500000
 work_factor = 4
 
 # Projections. `answer` is the answer cell, what a kill compares and what the expectations state;

@@ -300,6 +300,8 @@ pub struct DataHeads {
     /// ([`crate::confluence::ValueClaims::witnesses`]), for a client that compares two
     /// definitions' verdicts.
     witnesses: Vec<std::sync::Arc<crate::rule::RewriteRule>>,
+    /// The readings the heads rest on ([`Self::readings`]).
+    readings: Vec<crate::open_point::ParameterReading>,
 }
 
 /// One finding of a definition's full critical-pair check (the [module documentation](self),
@@ -433,6 +435,14 @@ impl DataHeads {
         self.heads.iter()
     }
 
+    /// The readings of KCore's registry the heads rest on, sorted, each once: kk:t397's
+    /// `functional-axiom` where a head's irreducible applications are elements only because its
+    /// one value rests on `functional{}()` alone (H2, `term::SymbolAttributes::has_one_value`).
+    #[must_use]
+    pub fn readings(&self) -> &[crate::open_point::ParameterReading] {
+        &self.readings
+    }
+
     /// Whether `name` is one of the heads.
     #[must_use]
     pub fn contains(&self, name: &Name) -> bool {
@@ -536,18 +546,20 @@ impl BackendDefinition {
             .iter()
             .map(|finding| names::finding_name(self, finding))
             .collect();
+        let (heads, readings) = if findings.is_empty() {
+            self.data_head_names()
+        } else {
+            (BTreeSet::new(), Vec::new())
+        };
         DataHeads {
-            heads: if findings.is_empty() {
-                self.data_head_names()
-            } else {
-                BTreeSet::new()
-            },
+            heads,
             findings,
             names,
             assumed: Vec::new(),
             assumed_names: Vec::new(),
             counts,
             witnesses,
+            readings,
         }
     }
 
@@ -578,10 +590,10 @@ impl BackendDefinition {
                 kept_names.push(name.clone());
             }
         }
-        let head_names = if kept.is_empty() {
+        let (head_names, readings) = if kept.is_empty() {
             self.data_head_names()
         } else {
-            BTreeSet::new()
+            (BTreeSet::new(), Vec::new())
         };
         DataHeads {
             heads: head_names,
@@ -591,21 +603,34 @@ impl BackendDefinition {
             assumed_names: moved_names,
             counts: heads.counts,
             witnesses: heads.witnesses.clone(),
+            readings,
         }
     }
 
     /// The data heads (the [module documentation](self), "The class": H1-H3), read without
-    /// regard to the full check's findings.
-    fn data_head_names(&self) -> BTreeSet<Name> {
+    /// regard to the full check's findings, and the readings they rest on
+    /// ([`DataHeads::readings`]). Outside a run, H2 at a symbol whose one value rests on
+    /// `functional{}()` alone answers by kk:t397's `functional-axiom` and lists it
+    /// (`open_point::marking_functional_axiom`); inside one, the run's scope answers it.
+    fn data_head_names(&self) -> (BTreeSet<Name>, Vec<crate::open_point::ParameterReading>) {
+        let (heads, rested) =
+            crate::open_point::marking_functional_axiom(|| self.data_head_names_marked());
+        let readings = if rested {
+            vec![crate::open_point::FUNCTIONAL_AXIOM]
+        } else {
+            Vec::new()
+        };
+        (heads, readings)
+    }
+
+    fn data_head_names_marked(&self) -> BTreeSet<Name> {
         let mut heads = BTreeSet::new();
         for (name, symbol) in self.symbols() {
             let attributes = &symbol.attributes;
-            // H1 (an equation head with rigid normal forms), and no hook (H3).
-            if !attributes.has_rigid_normal_forms() || attributes.hook.is_some() {
-                continue;
-            }
-            // H2: an irreducible application is an element.
-            if attributes.owes_definedness() && !self.is_value_production(name) {
+            // H1 (an equation head with rigid normal forms, under kk:t397's reading
+            // `functional-axiom` here and asked with H2 below), and no hook (H3).
+            if !attributes.rigid_normal_forms_under_functional_axiom() || attributes.hook.is_some()
+            {
                 continue;
             }
             // H3: no lemma or ceil equation is offered at the index (the ceil equations as the
@@ -627,7 +652,14 @@ impl BackendDefinition {
                         && (rule.attributes.overload.is_none()
                             || canonical_overload_equation(name, rule))
                 });
-            if hygienic {
+            // H1's rigidity and H2, asked last, so that only a head the other conditions admit
+            // rests on a reading: its normal forms are rigid, and an irreducible application is
+            // an element.
+            if hygienic
+                && attributes.has_rigid_normal_forms()
+                && (self.is_value_production(name)
+                    || attributes.has_one_value(crate::term::OneValue::Exactly))
+            {
                 heads.insert(name.clone());
             }
         }
@@ -639,9 +671,19 @@ impl BackendDefinition {
     /// where they are instance-normal. `heads` must come from [`Self::data_heads`] of this
     /// definition. Ends compared across two definitions must be data in both, each judged by its
     /// own definition ("Two definitions").
+    ///
+    /// Outside a run, the heads and this judgement read kk:t397's `functional-axiom` alike: where
+    /// `heads` rest on it ([`DataHeads::readings`]), the rigidity and one value of a listed head
+    /// that rest on `functional{}()` alone are asked by that reading here too, so a head listed as
+    /// data is judged as data; an answer that rested on the reading while `heads` do not list it
+    /// is withheld (not data), since nothing would record it. Inside a run, the run's scope
+    /// answers both.
     #[must_use]
     pub fn is_data(&self, term: &Term, heads: &DataHeads) -> bool {
-        crate::instance_normal::with_scan_memo(|| self.is_data_walk(term, heads))
+        let (data, rested) = crate::open_point::marking_functional_axiom(|| {
+            crate::instance_normal::with_scan_memo(|| self.is_data_walk(term, heads))
+        });
+        data && (!rested || heads.readings.contains(&crate::open_point::FUNCTIONAL_AXIOM))
     }
 
     fn is_data_walk(&self, term: &Term, heads: &DataHeads) -> bool {

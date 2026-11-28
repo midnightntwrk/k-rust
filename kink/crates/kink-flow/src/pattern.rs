@@ -3730,7 +3730,10 @@ mod tests {
         let open = reading("start-counter", "counter-unstated");
         let mut found = decided_match();
         found.state.readings = vec![decided.clone()];
-        let merged = rest_on_start(response(vec![found], vec![]), std::slice::from_ref(&decided));
+        let merged = rest_on_start(
+            response(vec![found], vec![]),
+            std::slice::from_ref(&decided),
+        );
         assert_eq!(merged.readings, vec![decided.clone()]);
         assert_eq!(merged.matches[0].state.readings, vec![decided.clone()]);
         assert!(matches!(run(merged, &always), SearchOutcome::Hit(_)));

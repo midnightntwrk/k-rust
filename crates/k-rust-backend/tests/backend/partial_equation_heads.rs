@@ -2,6 +2,7 @@ use std::fmt::Write as _;
 
 use k_rust_backend::{
     definition::{BackendDefinition, DefinitionError},
+    open_point::{ParameterReading, ReadingMode, ReadingScope},
     rule::Predicate,
     simplify::SimplificationOptions,
     smt::NoSolver,
@@ -291,7 +292,22 @@ fn the_definedness_of_a_partial_equation_head_is_decided_by_its_equations() {
         "symbol wrap{}(SortInt{}) : SortS{} [anywhere{}(), functional{}()]",
     ))
     .expect("claimed equation heads should internalize");
+    // `functional{}()` alone gives `wrap` its one value only under kk:t397's reading
+    // `functional-axiom`: work outside a run, which must hold in every reading, keeps the
+    // obligation, and a default-mode scope discharges it and records the reading.
+    assert_eq!(
+        simplified_predicate(&claimed, query),
+        Predicate::Ceil(internal_term(&claimed, "wrap{}(X:SortInt{})"))
+    );
+    let scope = ReadingScope::enter(ReadingMode::Default);
     assert_eq!(simplified_predicate(&claimed, query), Predicate::True);
+    assert_eq!(
+        scope.readings(),
+        [ParameterReading {
+            parameter: "functional-attribute-meaning",
+            reading: "functional-axiom",
+        }]
+    );
 }
 
 /// `SOURCE` with `wrap` marked as a value production, and `u()`, an unmarked anywhere constant

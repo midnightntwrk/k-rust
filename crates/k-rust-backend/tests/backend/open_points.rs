@@ -901,23 +901,18 @@ fn the_blocked_rows_are_exactly_the_known_ones() {
             "overload-uncovered-arguments",
             // Recorded nowhere on main; ticket krust-ctor-value-count-load-reading.
             "constructor-term-value-count",
-            // Recorded nowhere on main, found by the follows audit; the first two share ticket
+            // Recorded nowhere on main, found by the follows audit; the first shares ticket
             // krust-ctor-value-count-load-reading, the last is krust-start-counter-reading
-            // (hookless-token-literal, found the same way, is recorded per site on this branch).
+            // (hookless-token-literal, found the same way, is recorded per site). The audit's
+            // functional-attribute-meaning is recorded by the load now (`load_readings.rs`).
             "constructor-attribute-meaning",
-            "functional-attribute-meaning",
             "start-counter",
             // Recorded nowhere on main, exposed by KK-REG releases 1-3 and 5.
-            // Ticket krust-float-infinity-order.
-            "float-infinity-token-order",
-            "float-isinfinite-at-infinity-tokens",
             // Ticket krust-float-zero-literal-sign.
             "float-zero-literal-sign",
             // Ticket krust-bytes-latin1-map.
             "bytes-string-char-map",
-            // Ticket krust-ctor-value-count-load-reading.
-            "k-sequence-freeness",
-            // Ticket krust-hookless-dv-reading.
+            // Ticket krust-hookless-dv-reading: the frontend's #token lowering.
             "hookless-token-beyond-regex",
             // Ticket krust-overload-resolve; the last row's default is rest.
             "overload-covered-arguments",

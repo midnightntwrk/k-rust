@@ -1811,6 +1811,31 @@ impl<'v> BaselineSession<'v> {
         self.runs.len()
     }
 
+    /// Takes `other`'s stored live runs after this session's, and its counts of live and reused
+    /// runs, as if its calls had been made through this session (kink-flow `run --jobs`: a
+    /// baseline run on a worker thread's session of its own, kept by the command's session for
+    /// its later calls). A stored run is a function of its key wherever it was made, unless its
+    /// run or its load met a stack stop or a refused stack segment; the caller adopts only a
+    /// session whose runs met neither. A run whose key this session already stores is not taken
+    /// twice: the first one stays, as a lookup finds it first.
+    ///
+    /// # Panics
+    ///
+    /// When `other` is a session of another validator: every call through one session is.
+    pub fn adopt(&mut self, other: Self) {
+        assert!(
+            std::ptr::eq(self.validator, other.validator),
+            "a session adopts only the runs of a session of its own validator"
+        );
+        self.live += other.live;
+        self.reused += other.reused;
+        for stored in other.runs {
+            if !self.runs.iter().any(|run| run.key == stored.key) {
+                self.runs.push(stored);
+            }
+        }
+    }
+
     /// The session's validator's compiled baseline (`kore_sha256`) and compile options; `None`
     /// when its baseline does not compile.
     pub fn compiled_baseline(&self) -> Option<(Sha256Digest, &k_rust::kompile::CompileOptions)> {

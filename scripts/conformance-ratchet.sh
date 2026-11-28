@@ -374,11 +374,17 @@ driver_args=(
 )
 # Gates compare decided answers: every krust run and proof the driver spawns reads KCore's
 # parameters in the default mode, so a step depending on a decided parameter takes its default
-# reading and krust warns which one, and a step depending on an undecided one still stops there,
-# naming open(<parameter>) (krust reads KRUST_READING_MODE when no --strict-readings is given; the
-# driver passes the environment on). Exported so that an inherited KRUST_READING_MODE=strict does
-# not make the gate strict again. The readings taken are recorded below from the driver's logs.
+# reading, and a step depending on an undecided one still stops there, naming open(<parameter>)
+# (krust reads KRUST_READING_MODE when no --strict-readings is given; the driver passes the
+# environment on). Exported so that an inherited KRUST_READING_MODE=strict does not make the gate
+# strict again. The readings taken are recorded below from the readings reports: KRUST_REPORT_READINGS
+# names a directory, in which each krust run, proof and simplification the driver spawns writes a
+# report of its own, `<command>-<process id>.json` (k_rust::backend::readings), so the driver's
+# parallel krust processes do not overwrite each other's.
 export KRUST_READING_MODE=default
+readings_dir="$run_dir/readings"
+mkdir -p "$readings_dir"
+export KRUST_REPORT_READINGS="$readings_dir"
 driver_command=("$driver")
 if [[ "$driver" == *.py ]]; then
   driver_command=(python3 "$driver")
@@ -402,29 +408,25 @@ fi
 
 python3 "$summarize" "$results" "$run_dir/summary.md"
 
-# The readings the run's krust executions took, recorded from krust's own warnings in the driver's
-# step logs and standard-error files ("the run took the reading R of the open parameter P, its
-# default; ...", and kprove's "the proof of claim C took the reading R of ..."), one
-# `<log>\t<parameter>\t<reading>` line per distinct pair. It reads krust's diagnostic text, which
-# names registry identifiers only; nothing of K or KORE is read. A failure here only loses the
-# record, never the run.
-python3 - "$logs" "$run_dir/readings.tsv" <<'PY' || echo "warning: the readings of this run were not recorded" >&2
-import pathlib, re, sys
-logs, out = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
-warning = re.compile(
-    r"^warning: .*? took the reading ([a-z0-9-]+) of the open parameter ([a-z0-9-]+)[,;]", re.M
-)
+# The readings the run's krust executions took, recorded from the readings reports in
+# $readings_dir (a JSON array of {"parameter", "reading", "entry"} per krust process), one
+# `<report>\t<parameter>\t<reading>` line per distinct pair, `<report>` the report's file name. A
+# report names its krust process, not the driver's step log, which the driver alone knows. It
+# reads JSON of registry identifiers only; nothing of K or KORE is read. A failure here only loses
+# the record, never the run.
+python3 - "$readings_dir" "$run_dir/readings.tsv" <<'PY' || echo "warning: the readings of this run were not recorded" >&2
+import json, pathlib, sys
+reports, out = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
 rows = set()
-if logs.is_dir():
-    for path in sorted(p for p in logs.rglob("*.krust*") if p.is_file() and p.suffix in (".log", ".stderr")):
-        for reading, parameter in warning.findall(path.read_text(errors="replace")):
-            rows.add((str(path.relative_to(logs)), parameter, reading))
-out.write_text("".join(f"{log}\t{parameter}\t{reading}\n" for log, parameter, reading in sorted(rows)))
+for path in sorted(reports.glob("*.json")):
+    for row in json.loads(path.read_text()):
+        rows.add((path.name, row["parameter"], row["reading"]))
+out.write_text("".join(f"{report}\t{parameter}\t{reading}\n" for report, parameter, reading in sorted(rows)))
 counts = {}
 for _, parameter, reading in rows:
     counts[f"{parameter}={reading}"] = counts.get(f"{parameter}={reading}", 0) + 1
 summary = ", ".join(f"{pair} ({count})" for pair, count in sorted(counts.items())) or "none"
-print(f"[conformance] readings taken (per step log, {out}): {summary}")
+print(f"[conformance] readings taken (per krust process, {out}): {summary}")
 PY
 # Every reading recorded names a registry row and one of its readings
 # (k_rust_backend::registry_rows::readings_tsv_problems); a reading that names none fails the

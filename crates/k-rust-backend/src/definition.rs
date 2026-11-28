@@ -1391,15 +1391,23 @@ pub struct DischargeCounts {
 ///
 /// Each only withholds (`open_point::load_reading_withholds_only`): default-mode runs record it,
 /// and no run stops at it.
+///
+/// A symbol whose one value rests on `functional{}()` alone
+/// (`term::SymbolAttributes::one_value_rests_on_functional_axiom`) counts as one with exactly one
+/// value here: under kk:t397's default it has one, and a step that uses it records that reading
+/// where it does (`open_point::rests_on_functional_axiom`), so none of these readings is needed
+/// for it. The load lists no reading of kk:t397 (a8 ruling 2026-11-28: a reading is recorded
+/// where an answer rests on it, nowhere else).
 fn load_readings(
     value_productions: &BTreeSet<Name>,
     totals: &BTreeSet<Name>,
     symbols: &BTreeMap<Name, Arc<Symbol>>,
 ) -> Vec<crate::open_point::ParameterReading> {
     let owes_definedness = |name: &Name| {
-        symbols
-            .get(name)
-            .is_some_and(|symbol| symbol.attributes.owes_definedness())
+        symbols.get(name).is_some_and(|symbol| {
+            symbol.attributes.owes_definedness()
+                && !symbol.attributes.one_value_rests_on_functional_axiom()
+        })
     };
     let mut readings = Vec::new();
     if value_productions.iter().any(owes_definedness) {
@@ -1414,11 +1422,34 @@ fn load_readings(
     if symbols.values().any(|symbol| {
         symbol.attributes.injective_in_attribute_row_scope()
             && !symbol.attributes.exactly_one_value()
+            && !symbol.attributes.one_value_rests_on_functional_axiom()
     }) {
         readings.push(crate::open_point::INJECTIVE_ALONE_ATTRIBUTE_ONLY);
     }
     readings.sort();
     readings
+}
+
+/// Whether `symbol`, declared `functional{}()` (and `total{}()` too where `declared_total`), has
+/// its one value at every argument from that attribute alone, so that its answers rest on
+/// `kk:t397-functional-attribute-alone`'s reading: the load marks such a symbol
+/// (`term::SymbolAttributes::one_value_rests_on_functional_axiom`), and each step that uses its
+/// one value asks the reading there. Not where something else gives the one value:
+///
+/// - a written sentence of form F1 (`\exists V. V = f(X̄)`, `term::StatedSymbolFacts::one_value`),
+///   which states it whatever the attribute is read to state (kk:t397 reason (2)); kompile
+///   writes one for every K production it marks `functional`, so in a kompiled text this leaves
+///   the prelude's symbols declared without it;
+/// - `constructor{}()` or `sortInjection{}()`: krust reads the one value of a constructed symbol
+///   from that role (`term::SymbolAttributes::exactly_one_value`, the reading `one-value` of
+///   `constructor-term-value-count`, and injections' embedding), not from `functional{}()`;
+/// - `function{}()` beside `total{}()`, which states exactly one value by itself
+///   (kk:t465-total-with-function, settled).
+fn functional_attribute_alone(symbol: &Symbol, declared_total: bool) -> bool {
+    let attributes = &symbol.attributes;
+    !attributes.stated_facts().one_value()
+        && !attributes.is_constructed()
+        && !(declared_total && attributes.declaration().declared_function)
 }
 
 /// A validated immutable semantic snapshot of a selected KORE module closure.
@@ -2872,10 +2903,16 @@ impl BackendDefinition {
                             // the rule relies on in place of the obligations it removes
                             // (`crate::coverage`).
                             let answered = crate::open_point::rested_mark();
-                            let ((is_defined, coverage), stops) =
-                                crate::confluence::budgeted(|| {
-                                    crate::coverage::collect(|| {
-                                        crate::definedness::rule_is_defined(definition, &rule.rule)
+                            // Inside the marking, so that a step resting on kk:t397's reading
+                            // answers by it here and marks the rule below.
+                            let (((is_defined, coverage), stops), _) =
+                                crate::open_point::marking_functional_axiom(|| {
+                                    crate::confluence::budgeted(|| {
+                                        crate::coverage::collect(|| {
+                                            crate::definedness::rule_is_defined(
+                                                definition, &rule.rule,
+                                            )
+                                        })
                                     })
                                 });
                             // A discharge that met an open point withheld it (the load takes
@@ -2887,7 +2924,9 @@ impl BackendDefinition {
                             // (`Self::load_readings`) stands, under that reading: the rule is
                             // marked, and a run that does not take the reading stops at, or
                             // needs, each step by it (`open_point::rests_on_load_reading`).
-                            let rested = answered.rested();
+                            // Which reading: kk:t491's, or kk:t397's functional-axiom
+                            // (`open_point::rests_on_functional_axiom`).
+                            let rested = (answered.rested(), answered.rested_on_functional_axiom());
                             counts.budget_stops += usize::from(stops.budget_exhausted);
                             counts.stack_stops += usize::from(stops.stack_exhausted);
                             // A rule declared `preserves-definedness` had its obligation cleared
@@ -2930,12 +2969,120 @@ impl BackendDefinition {
             // keeps the coverage of that discharge.
             if !rule.computed_attributes.undefined_symbols.is_empty() {
                 rule.computed_attributes.discharged_by = Arc::new(coverage);
-                rule.computed_attributes.discharge_rests_on_production_value = rested;
+                rule.computed_attributes.discharge_rests_on_production_value = rested.0;
+                rule.computed_attributes.discharge_rests_on_functional_axiom = rested.1;
             }
             // The declared attribute stays the author's claim; the discharge is recorded apart.
             rule.computed_attributes.definedness_discharged = true;
             rule.computed_attributes.undefined_symbols.clear();
         }
+    }
+
+    /// Whether the rest of the theory entails each of `next_axioms`, the sides of the text's next
+    /// axioms `\implies{S}(φ, \next{S}(ψ))` (`rule::next_axiom_sides`); the first that the load
+    /// does not show entailed is refused (`AxiomError::NextNotEntailed`).
+    ///
+    /// A next axiom holds in a model exactly where every element of φ has a successor in ψ
+    /// (introduction-to-matching-logic.tex:1965-1970). It is no rule (kk:t421-next-control
+    /// [ruling] (2)), so the steps are the rewrite axioms' alone, and it only constrains the
+    /// models: where the rest of the theory entails it, the theory has the models it has without
+    /// it and every answer is the one without it; elsewhere it may leave fewer models, or none,
+    /// which the load does not decide.
+    ///
+    /// The load shows it entailed by a rewrite axiom of the same sides, under one renaming
+    /// (`rule::same_rewrite_sides`): that axiom enters the theory as
+    /// `\rewrites{S}(\and{S}(φ, \not{S}(A_p), \ceil{S,S}(ψ)), ψ)` (kk:t02-step-successors
+    /// [ruling.kore] (1), (3)), which states φ => ψ, the next axiom, where both restrictions
+    /// are no restriction: `A_p` is `\bottom` when no other rewrite axiom of sort S may have a
+    /// number smaller than the axiom's (each candidate number of every other one is at least
+    /// each of its own), and `\ceil(ψ)` holds wherever φ does when the load discharged the
+    /// definedness of each of the axiom's rules (`definedness_discharged`, on no reading of the
+    /// load), its right side a term with no ensures. A rule the load does not take on every
+    /// instance of φ (not executable, or under a `concrete` or `symbolic` constraint) is not
+    /// read. A named limit: a next axiom whose sides no one rewrite axiom has, or that the
+    /// closure would entail through several, is refused though it may be entailed.
+    fn check_next_axioms(&self, next_axioms: &[ClassifiedAxiom]) -> Result<(), DefinitionError> {
+        let refused = |why| Err(DefinitionError::Axiom(AxiomError::NextNotEntailed(why)));
+        let sort_of = |axiom: &ClassifiedAxiom| match axiom {
+            ClassifiedAxiom::Rewrite {
+                lhs: kore::Pattern::And { sort, .. },
+                ..
+            } => Some(sort.clone()),
+            _ => None,
+        };
+        for next in next_axioms {
+            let Some((position, rewrite)) = self
+                .classified_axioms
+                .iter()
+                .enumerate()
+                .find(|(_, axiom)| crate::rule::same_rewrite_sides(next, axiom))
+            else {
+                return refused(crate::rule::NextNotEntailed::NoRewriteAxiom);
+            };
+            let attributes = rewrite.attributes();
+            let own = attributes.numbers.candidates();
+            let largest = own.last().copied().unwrap_or(crate::rule::UNSTATED_NUMBER);
+            let sort = sort_of(rewrite);
+            let competitor = self
+                .classified_axioms
+                .iter()
+                .enumerate()
+                .filter(|&(other, axiom)| {
+                    other != position
+                        && matches!(axiom, ClassifiedAxiom::Rewrite { .. })
+                        && sort_of(axiom) == sort
+                })
+                .any(|(_, axiom)| {
+                    axiom
+                        .attributes()
+                        .numbers
+                        .candidates()
+                        .iter()
+                        .any(|&number| number < largest)
+                });
+            if competitor {
+                return refused(crate::rule::NextNotEntailed::Competitor);
+            }
+            if !attributes.executable
+                || !matches!(
+                    attributes.concreteness,
+                    crate::rule::Concreteness::Unconstrained
+                )
+            {
+                return refused(crate::rule::NextNotEntailed::Restricted);
+            }
+            let Some(origin) = attributes
+                .origins
+                .first()
+                .and_then(|origin| origin.sentence.clone())
+            else {
+                return refused(crate::rule::NextNotEntailed::RightSideNotShownDefined);
+            };
+            let rules = self
+                .rewrite_theory
+                .values()
+                .flat_map(BTreeMap::values)
+                .flatten()
+                .filter(|rule| {
+                    rule.attributes
+                        .origins
+                        .first()
+                        .and_then(|origin| origin.sentence.as_ref())
+                        == Some(&origin)
+                })
+                .collect::<Vec<_>>();
+            let defined = !rules.is_empty()
+                && rules.iter().all(|rule| {
+                    matches!(rule.rhs, crate::rule::RuleRhs::Term(_))
+                        && rule.ensures.is_empty()
+                        && rule.computed_attributes.definedness_discharged
+                        && !rule.computed_attributes.discharge_rests_on_production_value
+                });
+            if !defined {
+                return refused(crate::rule::NextNotEntailed::RightSideNotShownDefined);
+            }
+        }
+        Ok(())
     }
 
     /// The stored main module of this semantic snapshot.
@@ -3159,7 +3306,10 @@ impl BackendDefinition {
                 })
             // At a head whose definedness no written sentence states, the answer is the reading
             // kk:t491-anywhere-production-value#is-value: given where the work takes it, a stop
-            // or a need where it does not.
+            // or a need where it does not. A head whose one value rests on `functional{}()`
+            // alone has its definedness from kk:t397's reading, asked before this route
+            // (`definedness::apply_ceil_equation`), and from no reading of kk:t491.
+            && !symbol.attributes.one_value_rests_on_functional_axiom()
             && (!symbol.attributes.owes_definedness()
                 || crate::open_point::rests_on_load_reading(
                     crate::open_point::ANYWHERE_PRODUCTION_IS_VALUE,
@@ -3761,29 +3911,39 @@ impl BackendDefinition {
             }
         }
 
-        let (mut classified_axioms, axiom_sentences): (Vec<_>, Vec<_>) = collapse_equal_axioms(
-            axioms
-                .iter()
-                .zip(axiom_sentences)
-                // A sentence read as a fact (`stated_facts_of`, on the sentence as written) is
-                // a law of the theory the symbols' attributes hold, and no rule: it is
-                // classified as nothing else, whatever attributes it carries.
-                .filter(|(_, sentence)| !stated_sentences.contains(sentence))
-                .filter_map(|(axiom, sentence)| {
-                    classify_axiom(
-                        axiom.module.clone(),
-                        axiom.parameters.clone(),
-                        &axiom.pattern,
-                        &axiom.attributes,
-                    )
-                    .map(|classified| classified.map(|classified| (classified, sentence)))
-                    .transpose()
-                })
-                .collect::<Result<Vec<_>, _>>()
-                .map_err(DefinitionError::Axiom)?,
-        )
-        .into_iter()
-        .unzip();
+        // A next axiom (`rule::next_axiom_sides`) is no rule: it is kept aside, by its sides, and
+        // read once the rewrite rules are loaded (`Self::check_next_axioms`).
+        let mut next_axioms = Vec::new();
+        let mut rule_axioms = Vec::new();
+        for (axiom, sentence) in axioms.iter().zip(axiom_sentences) {
+            // A sentence read as a fact (`stated_facts_of`, on the sentence as written) is a law
+            // of the theory the symbols' attributes hold, and no rule: it is classified as
+            // nothing else, whatever attributes it carries.
+            if stated_sentences.contains(&sentence) {
+                continue;
+            }
+            if let Some(sides) = crate::rule::next_axiom_sides(
+                axiom.module.clone(),
+                axiom.parameters.clone(),
+                &axiom.pattern,
+                &axiom.attributes,
+            ) {
+                next_axioms.push(sides.map_err(DefinitionError::Axiom)?);
+                continue;
+            }
+            if let Some(classified) = classify_axiom(
+                axiom.module.clone(),
+                axiom.parameters.clone(),
+                &axiom.pattern,
+                &axiom.attributes,
+            )
+            .map_err(DefinitionError::Axiom)?
+            {
+                rule_axioms.push((classified, sentence));
+            }
+        }
+        let (mut classified_axioms, axiom_sentences): (Vec<_>, Vec<_>) =
+            collapse_equal_axioms(rule_axioms).into_iter().unzip();
         let mut sort_graph = build_sort_graph(&sorts, subsorts);
         for (name, info) in &sorts {
             if let Some(cell_collection) = &info.cell_collection {
@@ -3829,11 +3989,19 @@ impl BackendDefinition {
                 .collect()
         };
         let value_productions = declared_with(KoreAttribute::ValueProduction);
-        let load_readings = load_readings(
-            &value_productions,
-            &declared_with(KoreAttribute::Total),
-            &symbols,
-        );
+        let totals = declared_with(KoreAttribute::Total);
+        // Before any term is built from these symbols, as above: a symbol whose one value rests
+        // on `functional{}()` alone states no one value in its attributes, and the step that
+        // uses that one value asks kk:t397's reading where it does
+        // (`SymbolAttributes::one_value_rests_on_functional_axiom`).
+        for name in declared_with(KoreAttribute::Functional) {
+            if let Some(symbol) = symbols.get_mut(&name)
+                && functional_attribute_alone(symbol, totals.contains(&name))
+            {
+                Arc::make_mut(symbol).attributes.functional_axiom_alone = true;
+            }
+        }
+        let load_readings = load_readings(&value_productions, &totals, &symbols);
         let impure_symbols = declared_with(KoreAttribute::Impure);
         let builtin_domain_kinds =
             BuiltinSort::ALL.map(|builtin| domain_kind_in(&sorts, &Sort::builtin(builtin)));
@@ -4110,6 +4278,8 @@ impl BackendDefinition {
                     .collect();
             })
         });
+        // Once the rewrite rules' definedness is discharged, which the check reads.
+        result.check_next_axioms(&next_axioms)?;
         // Chosen values are withheld at load (the analyses run in `Proof`); none is kept. What
         // is kept is a fact about the definition, tagged so (`path_facts::ObservedIn::Load`).
         //
@@ -4167,6 +4337,12 @@ impl BackendDefinition {
     /// a functional axiom, which is a translation mutant of kompile's (KK-ANYWHERE-VALUE), not
     /// the ruled translation. `kk:t490`'s fact that `anywhere` adds no sentence is settled text
     /// and is recorded nowhere.
+    ///
+    /// `functional-axiom` of `functional-attribute-meaning`
+    /// (kk:t397-functional-attribute-alone#functional-axiom) is not among them: a symbol
+    /// declared `functional{}()` whose one value nothing else gives, such as the prelude's
+    /// `append`, has it recorded at each step whose answer rests on it
+    /// (`open_point::rests_on_functional_axiom`), and a strict run stops there.
     pub fn load_readings(&self) -> &[crate::open_point::ParameterReading] {
         &self.load_readings
     }

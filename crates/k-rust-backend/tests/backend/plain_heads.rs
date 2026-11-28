@@ -219,6 +219,9 @@ const FREE: &str = "constructor{}(), functional{}()";
 /// contrast: `f`, with `functional{}()` beside `anywhere{}()`, has rigid normal forms.
 #[test]
 fn a_plain_anywhere_head_fires_its_equations_but_is_not_rigid() {
+    // The rigid contrast head's rigidity rests on `functional{}()` alone: outside a run it
+    // withholds (krust-load-claims-carry-readings); a default run takes `functional-axiom`.
+    let _run = crate::support::default_run_taking_functional_axiom();
     for attributes in PLAIN_ANYWHERE {
         let definition = anywhere_definition(attributes, RULE_G_OF_B);
         let w = &definition.symbols()["w"].attributes;
@@ -320,6 +323,8 @@ fn a_plain_anywhere_application_is_not_apart_from_a_constructor() {
 /// equation reaches, apart from `b`: false.
 #[test]
 fn a_rigid_head_over_a_plain_anywhere_argument_is_not_apart() {
+    // As in `a_plain_anywhere_head_fires_its_equations_but_is_not_rigid`.
+    let _run = crate::support::default_run_taking_functional_axiom();
     for attributes in PLAIN_ANYWHERE {
         let plain = equality(attributes, "f{}(w{}(a{}()))", "b{}()");
         assert_ne!(plain, Predicate::False, "{attributes}");

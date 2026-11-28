@@ -503,3 +503,279 @@ The injection puts this equation outside both t710 readings under paragraph (7).
 Run each command with the same memory check and scope (at least 20 GiB available, 16 GiB limit, zero swap, 590-second timeout with a 3-second kill grace).
 The reference is K 7.1.337 with Haskell backend 0.1.155. The krust build is 0.8.0 at `7afd43245d`. For the RPC captures, add `--pretty-print with-injections` to the server command and use a fresh server for each request on an unused port.
 The checked-in KORE is the extracted `cycle/lhs.kore`. Stderr uses fixture basenames and omits Haskell log timestamps and temporary diff paths and dates. [Haskell stderr](evidence-occurs9-cases.haskell.err) · [Booster server and client stderr](evidence-occurs9-cases.booster.err) · [krust stderr](evidence-occurs9-cases.krust.err)
+
+## PROBE10 · BYTES MInt signedness and encode/decode at ill-formed input
+
+K 7.1.337 (`4a46d12314`) used LLVM 0.1.140 and Haskell 0.1.155 (default `kore-exec`).
+krust 0.8.0 used default reading mode at `18a7a8ed0c`.
+Case numbers identify independent programs in the [LLVM stdout](evidence-bytes10-cases.llvm.out), [Haskell stdout](evidence-bytes10-cases.haskell.out) and [krust stdout](evidence-bytes10-cases.krust.out).
+
+### t538 · BYTES MInt signedness
+
+`H = 9223372036854775808p64` represents either 2⁶³ or −2⁶³.
+The 64-bit cases distinguish the conversions by the failing bound, the reported number and the path through the evaluator.
+A 64-bit high-bit index cannot be in range in these buffers under either reading.
+Cases 27–37 use the entry's 8-bit witnesses, including `b200 = Int2Bytes(200,0,BE)`, where only the unsigned reading would succeed at index 150.
+The declarations are at `domains.md` lines 2109, 2119, 2133, 2153 and 2185–2186. [Catalogue entry][p10-t538] · [Declarations][p10-mdecl] · [64-bit fixture](evidence-bytes10-cases.mint.k) · [8-bit fixture](evidence-bytes10-cases.mint8.k)
+
+| Hook | High-bit test, width 64 | LLVM diagnostic or value | LLVM control, MInt / Int | Haskell MInt | krust MInt |
+|---|---|---|---|---|---|
+| `getMInt` | `b"abc"[H]` | Abort, offset 2⁶³, length 3 | `98p64` / `98` | Missing hook | Unsupported |
+| `updateMInt` | Index H, then byte H at index 1 | Abort, reports `off=3, len=9223372036854775808`, then invalid byte 2⁶³ | Both `b"aZc"` | Missing hook | Unsupported |
+| `substrMInt` | Bounds (H,2), then (0,H) | Abort, start greater than end, then end greater than length 3 | Both `b"ab"` | Missing hook | Unsupported |
+| `replaceAtMInt` | Replace one byte at H | Abort, start 2⁶³, destination length 3, source length 1 | Both `b"aZc"` | Missing hook | Unsupported |
+| `padLeftMInt` | (length,byte) = (H,256), then (4,H) | Abort on byte 256, then on byte 2⁶³ | Both `b"ZZab"` | Missing hook | Unsupported |
+| `padRightMInt` | Same length and byte probes | Abort on byte 256, then on byte 2⁶³ | Both `b"abZZ"` | Missing hook | Unsupported |
+
+**LLVM takes unsigned arguments at width 64.** In `runtime/strings/bytes.cpp` the arguments are `uint64_t`. The bounds are `off >= len(b)` at get/update, `end < start` and `end > input_len` at substr, and `start + len(b2) > len(b)` at replaceAt.
+Both pads pass the early length check and report invalid byte 256 when the requested length is H. This observes the length comparison without allocating 2⁶³ bytes.
+`CreateTerm.cpp` selects widths 64 and 256 for these hooks. The 8-bit definition failed during LLVM code generation with `BYTES.getMInt: unsupported size 8`.
+[Get/update][p10-get] · [Substring][p10-sub] · [Replace][p10-repl] · [Pad right][p10-right] · [Pad left][p10-left] · [Width dispatch][p10-dispatch] · [Diagnostics](evidence-bytes10-cases.llvm.err)
+
+**LLVM update diagnostic defect.** At the same out-of-range index, get reports the offset and length correctly (13), while update swaps them (14). The caller passes `buffer_overflow_update(off, len(b))` to a helper declared `(uint64_t len, uint64_t off)`. [Call][p10-get] · [Formatter][p10-swap]
+
+**LLVM padding defect.** With byte H and requested length 2, both pads returned `b"ab"` (23, 25). With the same byte and length 4 both aborted (20, 22).
+Both readings exclude that byte. The early `return b;` precedes the byte check. The equivalent Int calls at length 2 also returned `b"ab"` (24, 26). [Pad right][p10-right] · [Pad left][p10-left]
+
+**Haskell takes neither reading.** At widths 8 and 64 each MInt hook stopped `kore-exec` with `Error: missing hook`. The six low-bit Int controls returned the values in the control column.
+`InternalBytes.hs` registers the six Int evaluators and ends with `otherwise = Nothing`. [Evaluator registry][p10-hreg] · [Diagnostics](evidence-bytes10-cases.haskell.err)
+
+**krust takes neither reading.** All six low-bit Int controls evaluated. The MInt calls at both widths stopped with exit 1, naming the unsupported hook. All six MInt names are in `NOT_EVALUATED`. [Registry][p10-rreg] · [Diagnostics](evidence-bytes10-cases.krust.err)
+
+### t541 · decodeBytes on ill-formed whole code units
+
+Each space-separated pair below is one hex byte. The observer reports `lengthString(S)` and `ordChar(substrString(S,I,I+1))` for every position.
+Cases 53–57 encode U+FFFD followed by U+0041 as valid input in each encoding. Both evaluating backends returned exactly length 2, code points [65533, 65].
+On malformed input, bottom means there is no output string, including when well-formed ASCII follows the malformed prefix. [Entry and maximal-subpart expectations][p10-t541] · [Observer](evidence-bytes10-cases.string.k)
+
+| Encoding | Malformed inputs (one case per comma) | LLVM | Haskell | krust default |
+|---|---|---|---|---|
+| UTF-8 | `FF`, `C3`, `E2 82`, `C2 41 42`, `E1 80 41`, `F0 80 80 41` | Unsupported | Bottom ×6 | Bottom ×6 |
+| UTF-16LE | `00 D8 41 00` | Unsupported | Bottom | Bottom |
+| UTF-16BE | `D8 00 00 41` | Unsupported | Bottom | Bottom |
+| UTF-32LE | `00 00 11 00` | Unsupported | Bottom | Bottom |
+| UTF-32BE | `00 11 00 00` | Unsupported | Bottom | Bottom |
+
+**LLVM gives no reading.** Its frontend excludes `Att.SYMBOLIC()`. The declaration lives in `BYTES-STRING-ENCODE [symbolic]`. Kompile stopped at `Could not find any suitable productions for label decodeBytes`. [Module][p10-codecs] · [Exclusion][p10-excl] · [Compiler diagnostics](evidence-bytes10-cases.llvm.err)
+
+**Haskell takes no-value.** All ten calls evaluated to `#Bottom` (exit 0). Each `Text.decodeUtf*` runs under `tryDecode`, with `Left _ -> Pattern.bottomOf resultSort`. [InternalBytes.hs 281–293][p10-hdec] · [Cases 38–47](evidence-bytes10-cases.haskell.out#L62)
+
+**krust takes no-value in default execution.** All ten calls returned `\bottom{SortGeneratedTopCell{}}()` (exit 0) with an `outside-domain` warning naming `decode-bytes-undecodable`.
+The decoder uses `from_utf8(...).ok()`, `String::from_utf16(&units).ok()` or `char::from_u32(...)`, mapping failure to `Bottom(Undefinedness::Undescribed)`. [Dispatch][p10-rdec] · [UTF-16][p10-r16] · [UTF-32][p10-r32] · [Cases 38–47](evidence-bytes10-cases.krust.out#L64)
+
+### t542 · decodeBytes with a trailing partial code unit
+
+| Encoding | Input bytes | LLVM | Haskell | krust default |
+|---|---|---|---|---|
+| UTF-16LE | `41`, `41 00 41` | Unsupported | Bottom for both | Bottom for both |
+| UTF-16BE | `00 41 00` | Unsupported | Bottom | Bottom |
+| UTF-32LE | `41 00 00 00 41` | Unsupported | Bottom | Bottom |
+| UTF-32BE | `00 00 00 41 00` | Unsupported | Bottom | Bottom |
+
+**LLVM gives no reading.** The same module exclusion prevents compilation for all four names. [Entry][p10-t542] · [Declaration][p10-codecs] · [Exclusion][p10-excl]
+
+**Haskell takes no-value.** Even with a complete U+0041 before the trailing byte, the whole decode evaluated to `#Bottom`. All four strict decoders use the same exception-to-bottom handler. [InternalBytes.hs 283–293][p10-hdec] · [Cases 48–52](evidence-bytes10-cases.haskell.out#L82)
+
+**krust takes no-value in default execution.** The same five programs returned bottom with the `decode-bytes-undecodable` warning. Both decoders test `if !remainder.is_empty() { return None; }` before decoding the whole units. [bytes.rs 675–679][p10-r16] · [bytes.rs 700–704][p10-r32] · [Cases 48–52](evidence-bytes10-cases.krust.out#L84)
+
+### t543 · encodeBytes on a String holding a surrogate
+
+The entry applies only if the argument String actually contains a surrogate. Cases 58–63 observe the argument before encoding. Both reference runners reject the literal escapes for D800 and DC00 in `kore-expand-macros`. krust rejects both as `invalid String token: invalid Unicode scalar`. [Entry][p10-t543] · [t405 (12)][p10-t405] · [KOREScanner.l 147–150][p10-scanner] · [krust literal reader][p10-rlit]
+
+| Encoding | LLVM | Haskell bytes from `chrChar(55296)` (observed U+FFFD) | krust from `chrChar(55296)` | Haskell and krust encoding of `"A"` |
+|---|---|---|---|---|
+| UTF-8 | Unsupported | `EF BF BD` | Unevaluated | `41` |
+| UTF-16LE | Unsupported | `FD FF` | Unevaluated | `41 00` |
+| UTF-16BE | Unsupported | `FF FD` | Unevaluated | `00 41` |
+| UTF-32LE | Unsupported | `FD FF 00 00` | Unevaluated | `41 00 00 00` |
+| UTF-32BE | Unsupported | `00 00 FF FD` | Unevaluated | `00 00 00 41` |
+
+**LLVM gives no reading.** Kompile could not find the `encodeBytes` production. The independent constructor probe aborted with `[hook_STRING_chr]: Ord must be <= 255: 55296` (likewise 56320). [Codec declaration][p10-codecs] · [LLVM exclusion][p10-excl] · [strings.cpp 79–83][p10-lchr] · [Diagnostics](evidence-bytes10-cases.llvm.err)
+
+**Haskell gives no reading on a surrogate String.** `Text.singleton (chr $ fromIntegral _n)` yielded length 1, ordinal 65533 for both D800 and DC00. Each encoder evaluated on that replacement character. Case 79 also returned `41 00 FD FF` for `"A" +String chrChar(56320)` in UTF-16LE. [Character constructor][p10-hchr] · [Encoding dispatch][p10-henc] · [Argument and bytes](evidence-bytes10-cases.haskell.out#L122)
+
+**krust gives no reading on a surrogate String.** `char::from_u32` takes the `Unsupported(Unspecified)` branch at both surrogates. Each `encChr` run retained `encodeBytes(E,chrChar(55296))` and its definedness condition, with exit 0. The literal runs exited 1 before encoding. [Constructor][p10-rchr] · [Encoder][p10-renc] · [Residual application](evidence-bytes10-cases.krust.out#L269)
+
+**Reproduction.** From the repository root, use a fresh scratch directory and select a case from the stdout labels.
+The labels give the fixture (`mint`, `mint8`, `codec` or `string`), input and process exit status.
+The two failed LLVM compilations have their own labels. [MInt 64](evidence-bytes10-cases.mint.k) · [MInt 8](evidence-bytes10-cases.mint8.k) · [Codecs](evidence-bytes10-cases.codec.k) · [String observer](evidence-bytes10-cases.string.k)
+Stderr omits the memory preflight and normalizes local paths, process IDs and Haskell log timestamps. [LLVM stderr](evidence-bytes10-cases.llvm.err) · [Haskell stderr](evidence-bytes10-cases.haskell.err) · [krust stderr](evidence-bytes10-cases.krust.err)
+
+```bash
+root=$PWD
+scratch=$(mktemp -d "$root/.probe10.XXXXXX")
+fixture="$root/crates/k-rust/tests/fixtures/reference/hooks/evidence-bytes10-cases"
+export PATH="$root/k/result/bin:$PATH"
+export K_OPTS='-Xmx2048m -Xss1m -XX:+UseSerialGC -XX:ActiveProcessorCount=2'
+export KRUST_READING_MODE=default
+guarded() (
+  free -g | awk '{print > "/dev/stderr"} /^Mem:/ {ok = ($NF >= 20)} END {exit !ok}' || exit 125
+  ulimit -c 0
+  echo 0 > /proc/self/coredump_filter
+  exec systemd-run --user --scope -q -p MemoryMax=16G -p MemorySwapMax=0 timeout -k 3s 590s "$@"
+)
+export CARGO_TARGET_DIR="$scratch/target" CARGO_BUILD_JOBS=4 RUSTC_WRAPPER=
+guarded with-z3-static-5.3.3 cargo build -p k-rust --no-default-features --features cli --locked
+krust="$CARGO_TARGET_DIR/debug/krust"
+cd "$scratch"
+part=mint
+program='getM(b"abc",1p64)'
+main=BYTES10-${part^^}
+modules=(--main-module "$main" --syntax-module "$main-SYNTAX")
+printf '%s\n' "$program" > INPUT
+for backend in llvm haskell; do
+  guarded kompile "$fixture.$part.k" --backend "$backend" "${modules[@]}" -o "$part-$backend" &&
+    guarded krun --temp-dir . --no-exc-wrap --color off -d "$part-$backend" INPUT
+done
+guarded "$krust" kcompile "$fixture.$part.k" "${modules[@]}" -o "$part-krust" &&
+  guarded "$krust" krun --definition "$part-krust" --sort Pgm --expression "$program"
+```
+
+[p10-t538]: ../../../../../../krs/semantics/kore/texts/t538-bytes-mint-signedness/entry.toml
+[p10-t541]: ../../../../../../krs/semantics/kore/texts/t541-decodebytes-ill-formed/entry.toml
+[p10-t542]: ../../../../../../krs/semantics/kore/texts/t542-decodebytes-partial-code-unit/entry.toml
+[p10-t543]: ../../../../../../krs/semantics/kore/texts/t543-encodebytes-surrogate/entry.toml
+[p10-t405]: ../../../../../../krs/semantics/kore/texts/t405-hook-attribute/entry.toml
+[p10-mdecl]: https://github.com/runtimeverification/k/blob/4a46d1231473b599c699160132fd6e76a5c46406/k-distribution/include/kframework/builtin/domains.md#L2101-L2186
+[p10-codecs]: https://github.com/runtimeverification/k/blob/4a46d1231473b599c699160132fd6e76a5c46406/k-distribution/include/kframework/builtin/domains.md#L2007-L2017
+[p10-excl]: https://github.com/runtimeverification/k/blob/4a46d1231473b599c699160132fd6e76a5c46406/llvm-backend/src/main/java/org/kframework/backend/llvm/LLVMBackend.java#L259-L262
+[p10-dispatch]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/lib/codegen/CreateTerm.cpp#L523-L796
+[p10-get]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/strings/bytes.cpp#L228-L245
+[p10-sub]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/strings/bytes.cpp#L202-L209
+[p10-repl]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/strings/bytes.cpp#L263-L270
+[p10-left]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/strings/bytes.cpp#L354-L361
+[p10-right]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/strings/bytes.cpp#L323-L329
+[p10-swap]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/strings/bytes.cpp#L78-L81
+[p10-lchr]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/strings/strings.cpp#L79-L88
+[p10-hreg]: https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Builtin/InternalBytes.hs#L545-L562
+[p10-hdec]: https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Builtin/InternalBytes.hs#L281-L293
+[p10-henc]: https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Builtin/InternalBytes.hs#L303-L311
+[p10-hchr]: https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Builtin/String.hs#L379-L387
+[p10-rreg]: ../../../../../k-rust-backend/src/builtin/evaluated.rs#L31-L40
+[p10-rdec]: ../../../../../k-rust-backend/src/builtin/bytes.rs#L94-L120
+[p10-r16]: ../../../../../k-rust-backend/src/builtin/bytes.rs#L675-L688
+[p10-r32]: ../../../../../k-rust-backend/src/builtin/bytes.rs#L700-L714
+[p10-rchr]: ../../../../../k-rust-backend/src/builtin/string.rs#L693-L708
+[p10-renc]: ../../../../../k-rust-backend/src/builtin/bytes.rs#L122-L137
+[p10-rlit]: ../../../../../k-rust-domain/src/string.rs#L214-L233
+[p10-scanner]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/lib/parser/KOREScanner.l#L147-L150
+
+## PROBE11 · STRING characters above 255
+
+**LLVM observed two positions in `"Ā"`, with ordinals 196 and 128, and rejected the whole string at `ordChar`'s length-one check.**
+Its largest single-position ordinal was 255, also the largest argument accepted by `chrChar` in these runs.
+The bound seen in PROBE10 cases 62–63 agrees with LLVM's byte representation and its ordinal hook. [LLVM output](evidence-str11-cases.llvm.out) · [LLVM diagnostics](evidence-str11-cases.llvm.err) · [PROBE10 diagnostics](evidence-bytes10-cases.llvm.err)
+
+K 7.1.337 (`4a46d12314`) ran LLVM 0.1.140 and Haskell 0.1.155 (default `kore-exec`). krust 0.8.0 ran at `8931ea9e62` in default reading mode.
+Each case is an independent program. For a String result `S`, the fixture returns `S`, `lengthString(S)` and the PROBE10 list of `ordChar(substrString(S,I,I+1))` at every position.
+The tables give **length [ordinals]** for String results and the value itself for Int and Bytes results. Exit codes are 0 unless shown. [Fixture](evidence-str11-cases.k) · [PROBE10 observer](evidence-bytes10-cases.string.k) · [LLVM stdout](evidence-str11-cases.llvm.out) · [Haskell stdout](evidence-str11-cases.haskell.out) · [krust stdout](evidence-str11-cases.krust.out)
+
+### What does each literal contain?
+
+| Cases | K source spelling | LLVM | Haskell | krust |
+|---|---|---|---|---|
+| 1, 2 | `"\u0100"`, `"Ā"` | 2 [196, 128] | 2 [196, 128] | 1 [256] |
+| 3 | `"\u00FF"` | 2 [195, 191] | 2 [195, 191] | 1 [255] |
+| 4, 22 | `"ÿ"`, `"\xFF"` | 1 [255] | 1 [255] | 1 [255] |
+| 5, 6 | `"\u4E2D"`, `"中"` | 3 [228, 184, 173] | 3 [228, 184, 173] | 1 [20013] |
+| 7, 8 | `"\U0001F600"`, `"😀"` | 4 [240, 159, 152, 128] | 4 [240, 159, 152, 128] | 1 [128512] |
+
+Both reference runners use the K frontend's String token conversion. It preserves ASCII in an existing escape and writes a verbatim `ÿ` as `\xff`.
+Default `krun` expands macros before invoking the backend. The LLVM scanner appends one byte for `\x` and UTF-8 bytes for `\u` and `\U`.
+The KORE printer writes nonprintable bytes as separate hex escapes. The Haskell lexer reads each hex escape as a character.
+This gives two positions for the literal `"Ā"` even on the Haskell runner. [Token conversion][p11-frontend] · [Escape selection][p11-escape] · [krun][p11-driver] · [Scanner][p11-scanner] · [Printer][p11-printer] · [Haskell lexer][p11-lexer]
+
+### What does ordChar return on the whole literal?
+
+| Case | Operation | LLVM | Haskell | krust |
+|---|---|---|---|---|
+| 9 | `ordChar("Ā")` | Length-one check aborted (255) | `#Bottom` | 256 |
+| 10 | `ordChar("\U0001F600")` | Length-one check aborted (255) | `#Bottom` | 128512 |
+
+### Which arguments to chrChar produce a single character?
+
+| Case | Argument | LLVM | Haskell | krust |
+|---|---:|---|---|---|
+| 11 | 255 | 1 [255] | 1 [255] | 1 [255] |
+| 12 | 256 | Aborted (255) | 1 [256] | 1 [256] |
+| 13 | 19968 | Aborted (255) | 1 [19968] | 1 [19968] |
+| 14 | 128512 | Aborted (255) | 1 [128512] | 1 [128512] |
+| 15 | 1114111 | Aborted (255) | 1 [1114111] | 1 [1114111] |
+| 16 | 1114112 | Aborted (255) | `chr` out of range (1) | Bottom |
+
+LLVM reported `[hook_STRING_chr]: Ord must be <= 255` with the supplied integer in cases 12–16. Haskell reported `Prelude.chr: bad argument: 1114112` in case 16. [LLVM stderr](evidence-str11-cases.llvm.err#L15) · [Haskell stderr](evidence-str11-cases.haskell.err#L1)
+
+**LLVM.** `SortString` and `SortBytes` both point to a block header followed by `char data[]`.
+`hook_STRING_chr` checks `uord > 255` and creates a length-one token containing the byte. `hook_STRING_ord` requires `len(input) == 1` and returns `data[0]` as an unsigned char.
+Concat, length and substring call their BYTES hooks. Find searches the byte buffer and returns the pointer difference. [Layout][p11-layout] · [Sort aliases][p11-types] · [chr and ord][p11-chrord] · [Concat and length][p11-length] · [Substring and find][p11-index]
+
+**Haskell.** The pretty-printer displays `"\xc4\x80"` for both the literal (case 2) and the constructed string (case 12). Inside the evaluator, the former has two positions and the latter has one position with ordinal 256. [Literal](evidence-str11-cases.haskell.out#L5) · [Constructed string](evidence-str11-cases.haskell.out#L41)
+`evalChr` applies `Text.singleton (chr $ fromIntegral _n)`. `evalOrd` applies `ord` to the head of a length-one `Text` and returns bottom at other lengths.
+Length, slice and find use `Text.length`, `Text.take` / `Text.drop` and a prefix test over `Text.tails`. [chr and ord][p11-hchrord] · [Length, slice and find][p11-hindex] · [Haskell diagnostics](evidence-str11-cases.haskell.err)
+
+**krust.** The literal reader copies verbatim characters and decodes hex escapes to scalars.
+Length counts `.chars()`. The constructor checks the upper bound 0x10FFFF and uses `char::from_u32`. The ordinal hook requires exactly one Rust `char` and converts it to `u32`.
+At 1114112 the constructor takes the off-range branch and the run ends with an undefined-result warning. [Literal reader][p11-rliteral] · [Length][p11-rlength] · [chr and ord][p11-rchrord] · [Off-range branch][p11-roff] · [krust diagnostics](evidence-str11-cases.krust.err)
+
+### What survives the round trip, indexing and conversion to Bytes?
+
+| Case | Operation | LLVM | Haskell | krust |
+|---|---|---|---|---|
+| 17 | `chrChar(ordChar("Ā"))` | Aborted in `ordChar` (255) | `#Bottom` | 1 [256] |
+| 18 | `"Ā" +String "a"` | 3 [196, 128, 97] | 3 [196, 128, 97] | 2 [256, 97] |
+| 19 | `substrString("aĀb",1,2)` | 1 [196] | 1 [196] | 1 [256] |
+| 20 | `findString("aĀb","b",0)` | 3 | 3 | 2 |
+| 21 | `String2Bytes("Ā")` | `C4 80` | `C4 80` | Unevaluated |
+
+Case 21 gives bytes in hexadecimal. LLVM copies the String buffer. Haskell's `encode8Bit` converts each character below 256 to one byte, here 196 and 128.
+krust checks each scalar with `u8::try_from` and leaves the application unevaluated on 256. [LLVM copy][p11-copy] · [Haskell conversion][p11-hbytes] · [8-bit encoder][p11-henc] · [krust conversion][p11-rbytes]
+
+**Reproduction.** From the repository root, use the PROBE10 `guarded` Bash function above (including its `free -g` preflight).
+Compile each definition once and run each stdout label's program separately. Stderr omits the memory preflight and normalizes local paths, process IDs and Haskell log timestamps.
+
+```bash
+root=$PWD
+scratch=$(mktemp -d "$root/.probe11.XXXXXX")
+export PATH="$root/k/result/bin:$PATH" KRUST_READING_MODE=default
+export K_OPTS='-Xmx2048m -Xss1m -XX:+UseSerialGC -XX:ActiveProcessorCount=2'
+export K_KOMPILE="$root/k/result/bin/kompile"
+fixture="$root/crates/k-rust/tests/fixtures/reference/hooks/evidence-str11-cases.k"
+main=EVIDENCE-STR11-CASES
+modules=(--main-module "$main" --syntax-module "$main-SYNTAX")
+export CARGO_TARGET_DIR="$scratch/target" CARGO_BUILD_JOBS=4 RUSTC_WRAPPER=
+guarded with-z3-static-5.3.3 cargo build -p k-rust --no-default-features --features cli --locked
+krust="$CARGO_TARGET_DIR/debug/krust"
+cd "$scratch"
+for backend in llvm haskell; do
+  guarded kompile "$fixture" --backend "$backend" "${modules[@]}" -o "string-$backend"
+done
+guarded "$krust" kcompile "$fixture" "${modules[@]}" -o string-krust
+program='literal("\u0100")'
+printf '%s\n' "$program" > INPUT
+for backend in llvm haskell; do
+  guarded krun --temp-dir . --no-exc-wrap --color off -d "string-$backend" INPUT
+done
+guarded "$krust" krun --definition string-krust --sort Pgm --expression "$program"
+```
+
+[p11-layout]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/include/runtime/types.h#L29-L33
+[p11-types]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/include/runtime/types.h#L72-L76
+[p11-length]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/strings/strings.cpp#L64-L70
+[p11-chrord]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/strings/strings.cpp#L79-L99
+[p11-index]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/strings/strings.cpp#L101-L120
+[p11-copy]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/strings/bytes.cpp#L151-L164
+[p11-frontend]: https://github.com/runtimeverification/k/blob/4a46d1231473b599c699160132fd6e76a5c46406/k-frontend/src/main/java/org/kframework/backend/kore/ModuleToKORE.java#L2254-L2265
+[p11-escape]: https://github.com/runtimeverification/k/blob/4a46d1231473b599c699160132fd6e76a5c46406/k-frontend/src/main/java/org/kframework/utils/StringUtil.java#L219-L230
+[p11-driver]: https://github.com/runtimeverification/k/blob/4a46d1231473b599c699160132fd6e76a5c46406/k-distribution/src/main/scripts/bin/krun#L570-L578
+[p11-scanner]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/lib/parser/KOREScanner.l#L83-L86
+[p11-printer]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/lib/ast/AST.cpp#L1440-L1458
+[p11-lexer]: https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Parser/Lexer.x#L293-L315
+[p11-hchrord]: https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Builtin/String.hs#L379-L403
+[p11-hindex]: https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Builtin/String.hs#L258-L302
+[p11-hbytes]: https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Builtin/InternalBytes.hs#L242-L252
+[p11-henc]: https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Builtin/Encoding.hs#L46-L64
+[p11-rliteral]: ../../../../../k-rust-domain/src/string.rs#L118-L137
+[p11-rchrord]: ../../../../../k-rust-backend/src/builtin/string.rs#L687-L725
+[p11-roff]: ../../../../../k-rust-backend/src/builtin/string.rs#L668-L676
+[p11-rlength]: ../../../../../k-rust-backend/src/builtin/string.rs#L263-L270
+[p11-rbytes]: ../../../../../k-rust-backend/src/builtin/bytes.rs#L72-L91

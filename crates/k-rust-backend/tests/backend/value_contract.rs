@@ -1646,9 +1646,27 @@ const GROUND_VALUES: &str = r"
 ";
 
 /// [`GROUND_VALUES`] with `h` and `j` rigid equation heads (`functional{}()` beside
-/// `anywhere{}()`), so every application of either on an integer that no equation reduces is a
-/// normal form of `A`, distinct from every other.
+/// `anywhere{}()`, with the one-value sentence kompile writes for a `functional` production), so
+/// every application of either on an integer that no equation reduces is a normal form of `A`,
+/// distinct from every other.
 const RIGID_GROUND_VALUES: &str = r"
+    sort SortA{} []
+    symbol k{}() : SortA{} [constructor{}(), functional{}(), injective{}()]
+    symbol k2{}() : SortA{} [constructor{}(), functional{}(), injective{}()]
+    symbol h{}(SortInt{}) : SortA{} [functional{}(), anywhere{}(), value-production{}()]
+    symbol j{}(SortInt{}) : SortA{} [functional{}(), anywhere{}(), value-production{}()]
+    symbol f{}(SortA{}) : SortS{} [function{}()]
+    axiom{R} \exists{R}(Val:SortA{}, \equals{SortA{}, R}(h{}(X0:SortInt{}), Val:SortA{})) []
+    axiom{R} \exists{R}(Val:SortA{}, \equals{SortA{}, R}(j{}(X0:SortInt{}), Val:SortA{})) []
+";
+
+/// [`RIGID_GROUND_VALUES`] without the one-value sentences: `h` and `j` have their one value,
+/// and so their rigid normal forms, from `functional{}()` alone, kk:t397's reading
+/// `functional-axiom`. These tests read the heads outside every run, and the claims the load
+/// records for the equations' patterns are kept past every run, so both must hold in every
+/// reading and withhold: the heads read as the plain ones do (ticket
+/// `krust-load-claims-carry-readings`, until a load claim carries its readings).
+const FUNCTIONAL_ALONE_GROUND_VALUES: &str = r"
     sort SortA{} []
     symbol k{}() : SortA{} [constructor{}(), functional{}(), injective{}()]
     symbol k2{}() : SortA{} [constructor{}(), functional{}(), injective{}()]
@@ -1657,9 +1675,13 @@ const RIGID_GROUND_VALUES: &str = r"
     symbol f{}(SortA{}) : SortS{} [function{}()]
 ";
 
-/// The two declarations of the heads, each with whether its heads are rigid.
-const GROUND_VALUE_DECLARATIONS: [(&str, bool); 2] =
-    [(RIGID_GROUND_VALUES, true), (GROUND_VALUES, false)];
+/// The declarations of the heads, each with whether its heads are rigid where these tests read
+/// them.
+const GROUND_VALUE_DECLARATIONS: [(&str, bool); 3] = [
+    (RIGID_GROUND_VALUES, true),
+    (FUNCTIONAL_ALONE_GROUND_VALUES, false),
+    (GROUND_VALUES, false),
+];
 
 /// Asserts that each of `heads` has rigid normal forms exactly when `rigid`.
 fn assert_rigid_heads(definition: &BackendDefinition, heads: &[&str], rigid: bool) {
@@ -1853,10 +1875,18 @@ fn a_pattern_that_names_a_ground_subterm_reads_as_its_value() {
 #[test]
 fn a_ground_pattern_normal_through_another_recorded_pattern_reads_as_its_value() {
     for (ground_values, rigid) in GROUND_VALUE_DECLARATIONS {
-        let attributes = if rigid {
-            "functional{}(), anywhere{}(), value-production{}()"
-        } else {
+        // `g` and `hb` declared as `h` is in `ground_values`: plain, `functional{}()` alone, or
+        // `functional{}()` with the one-value sentence.
+        let attributes = if ground_values == GROUND_VALUES {
             "anywhere{}(), value-production{}()"
+        } else {
+            "functional{}(), anywhere{}(), value-production{}()"
+        };
+        let stated = if rigid {
+            r"axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(g{}(X0:SortInt{}), Val:SortB{})) []
+            axiom{R} \exists{R}(Val:SortA{}, \equals{SortA{}, R}(hb{}(X0:SortB{}), Val:SortA{})) []"
+        } else {
+            ""
         };
         let declarations = format!(
             r"{ground_values}
@@ -1864,6 +1894,7 @@ fn a_ground_pattern_normal_through_another_recorded_pattern_reads_as_its_value()
             symbol b1{{}}() : SortB{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
             symbol g{{}}(SortInt{{}}) : SortB{{}} [{attributes}]
             symbol hb{{}}(SortB{{}}) : SortA{{}} [{attributes}]
+            {stated}
         "
         );
         let lemma = format!(
