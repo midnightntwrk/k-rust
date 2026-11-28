@@ -8,9 +8,6 @@ rests_on = ["kk:t296-total-silent-hook", "kk:t454-sort-parametric-hook-signature
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:3000-3021 (K 7.1.337)", quote = '''syntax {Width} MInt{Width} ::= "~MInt" MInt{Width} [function, total, hook(MINT.not), smt-hook(bvnot)] ... MInt{Width} "&MInt" MInt{Width} [function, total, hook(MINT.and), smt-hook(bvand)] ... MInt{Width} "xorMInt" MInt{Width} [function, total, hook(MINT.xor), smt-hook(bvxor)] ... MInt{Width} "|MInt" MInt{Width} [function, total, hook(MINT.or), smt-hook(bvor)]''' }
 kompile = "not-run"
 
-[rules]
-hook = ["MINT.MInt"]
-
 [ruling]
 status = "settled"
 form = "hook-value"
@@ -110,3 +107,6 @@ quote = "The `total` attribute indicates that a symbol cannot be equal to matchi
 source = "manual"
 locator = "docs/user_manual.md:2387-2389 (K 7.1.337)"
 quote = "`smt-hook(...)` allows you to specify a term in SMTLIB2 format which should be used to encode that production, and assumes that all symbols appearing in the term are already declared by the SMT solver."
+
+[rules]
+hook = ["MINT.MInt"]

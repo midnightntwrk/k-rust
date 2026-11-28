@@ -8,9 +8,6 @@ rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t06-final-confi
 files = ["def.k", "pgm"]
 kompile = "accepts"
 
-[rules]
-hook = ["MAP.lookupOrDefault", "MAP.update", "MAP.remove", "MAP.in_keys", "MAP.size"]
-
 [ruling]
 status = "settled"
 finals = ["r(2, 2, 0, 1 |-> 7 3 |-> 4, 1 |-> 2 2 |-> 9 3 |-> 4, 3 |-> 4, 1 |-> 2 3 |-> 4, true, false, 2)"]
@@ -99,3 +96,6 @@ open = ["kk:t397-functional-attribute-alone", "kk:t439-kompiled-start"]
 [ruling.kore.default_end]
 finals = ['''Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortS{}, SortKItem{}}(Lblr'LParUndsCommUndsCommUndsCommUndsCommUndsCommUndsCommUndsCommUndsCommUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'KItem'Unds'KItem'Unds'KItem'Unds'Map'Unds'Map'Unds'Map'Unds'Map'Unds'Bool'Unds'Bool'Unds'Int{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("2")),inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("2")),inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("0")),Lbl'Unds'Map'Unds'{}(Lbl'UndsPipe'-'-GT-Unds'{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1")),inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("7"))),Lbl'UndsPipe'-'-GT-Unds'{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("3")),inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("4")))),Lbl'Unds'Map'Unds'{}(Lbl'UndsPipe'-'-GT-Unds'{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1")),inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("2"))),Lbl'Unds'Map'Unds'{}(Lbl'UndsPipe'-'-GT-Unds'{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("2")),inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("9"))),Lbl'UndsPipe'-'-GT-Unds'{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("3")),inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("4"))))),Lbl'UndsPipe'-'-GT-Unds'{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("3")),inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("4"))),Lbl'Unds'Map'Unds'{}(Lbl'UndsPipe'-'-GT-Unds'{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1")),inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("2"))),Lbl'UndsPipe'-'-GT-Unds'{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("3")),inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("4")))),\dv{SortBool{}}("true"),\dv{SortBool{}}("false"),\dv{SortInt{}}("2"))),dotk{}())),Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0")))''']
 readings = { functional-attribute-meaning = "functional-axiom", start-counter = "initializer-value" }
+
+[rules]
+hook = ["MAP.lookupOrDefault", "MAP.update", "MAP.remove", "MAP.in_keys", "MAP.size"]

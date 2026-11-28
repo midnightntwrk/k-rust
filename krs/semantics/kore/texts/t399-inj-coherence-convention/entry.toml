@@ -8,9 +8,6 @@ rests_on = ["kk:t298-inj-triangle-chains", "kk:t217-simp-ens"]
 declaration = { source = "prelude", locator = "k-distribution/include/kframework/kore/prelude.kore:49-52 (K 7.1.337)", quote = '''module INJ symbol inj{From, To}(From) : To [sortInjection{}()] axiom {S1, S2, S3, R} \equals{S3, R}(inj{S2, S3}(inj{S1, S2}(T:S1)), inj{S1, S3}(T:S1)) [simplification{}()] endmodule''' }
 kompile = "not-run"
 
-[rules]
-attribute = ["subsort", "sortInjection"]
-
 [ruling]
 status = "settled"
 form = "means"
@@ -123,3 +120,6 @@ quote = '''\item[No confusion, same constructor:] For any $1\leq i\leq n$, $A$ c
 [[note]]
 implementation = "kcore"
 text = "KCore's Cons-Coh items (Kore/Gamma.lean cohItem, at the chains of the closure of the text's declared subsort pairs) are this entry's convention exactly; they rest on kk:t399-inj-coherence-convention, not on the prelude's axiom, which spec k excludes as a claim. Its Cons-Inj items over injections (Gen.inj) are the injectivity convention of [ruling] (3), within the same subsort relation. The off-chain instances of the prelude's axiom are claims; a refutation of them in KCore would be a finding about K's prelude (kk:t298-inj-triangle-chains (6)), not an erratum, since no written sentence states them."
+
+[rules]
+attribute = ["subsort", "sortInjection"]

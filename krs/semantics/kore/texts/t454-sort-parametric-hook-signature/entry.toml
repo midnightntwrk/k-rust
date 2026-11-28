@@ -8,9 +8,6 @@ rests_on = ["kk:t405-hook-attribute", "kk:t32-keq-ite", "kk:t195-ite-other-sort"
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:2330 (K 7.1.337)", quote = '''syntax {Sort} Sort ::= "#if" Bool "#then" Sort "#else" Sort "#fi" [function, total, symbol(ite), smt-hook(ite), hook(KEQUAL.ite)]''' }
 kompile = "not-run"
 
-[rules]
-grammar = ['<sort-variable>']
-
 [ruling]
 status = "settled"
 form = "means"
@@ -134,3 +131,6 @@ quote = '''hooked-symbol Lblpick{SortS}(SortBool{}, SortS, SortS) : SortS [funct
 source = "kompiled"
 locator = "../t195-ite-other-sort/kore.txt:70 (K 7.1.337)"
 quote = '''axiom{R, SortSort} \exists{R} (Val:SortSort, \equals{SortSort, R} (Val:SortSort, Lblite{SortSort}(K0:SortBool{}, K1:SortSort, K2:SortSort))) [functional{}()]'''
+
+[rules]
+grammar = ['<sort-variable>']

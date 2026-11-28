@@ -10,9 +10,6 @@ declaration = { source = "builtin-module", locator = "k-distribution/include/kfr
 kompile = "not-run"
 frontend = "manual-silent"
 
-[rules]
-sort = ["SortK"]
-
 [ruling]
 status = "unsettled"
 reason = """
@@ -114,3 +111,6 @@ parameter = "k-sequence-freeness"
 reading = "free-sequences"
 decided_by = "KCore"
 reason = '''The K text states assoc and unit for ~> and .K (kast.md:98-100; user_manual.md:958-963), and no sentence says whether sequences are free or finite (kk:t104-kseq-attributes [ruling]), so the text leaves a choice. LLVM, the evaluating backend, takes free-sequences [source]: dotk is a leaf block (llvm-backend include/runtime/header.h:333-335), kseq a symbol block with its own header (runtime/io/io.cpp:31-32), and ==K is structural: leaf blocks by identity, blocks by canonical header and then child by child, a leaf against a block false (runtime/collections/kelemle.cpp:13-207). So two sequences built differently are different, and .K is no kseq. No backend evidence bears on (c), finiteness; the default takes the reading whole, and stated-laws-only is the mutant. In the written KORE, (a) and (b) are already carried by rows constructor-attribute-meaning and functional-attribute-meaning (kk:t396-ctor-attribute-alone#constructors-for-sort, kk:t397-functional-attribute-alone#functional-axiom; kk:t104-kseq-attributes [ruling.kore]). What the default adds there is (c), finiteness by \mu, of which the written KORE carries no trace. No ground run tells (c) apart, so a run computes the same under both readings. A default names a hypothesis; it discharges nothing.'''
+
+[rules]
+sort = ["SortK"]

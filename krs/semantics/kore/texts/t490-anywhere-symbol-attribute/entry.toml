@@ -8,9 +8,6 @@ rests_on = ["kk:t244-eq-many-valued-no-functional", "kk:t405-hook-attribute", "k
 files = ["t490-anywhere-symbol-attribute.kore"]
 kompile = "not-run"
 
-[rules]
-attribute = ["anywhere"]
-
 [ruling]
 status = "settled"
 form = "no-sentence"
@@ -104,3 +101,6 @@ text = "Ticket ANYWHERE (2026-11-27): the native kore.k should read nothing from
 [[note]]
 implementation = "haskell"
 text = "The backend's attribute documentation says when a symbol carries the attribute: 'A symbol is given the `anywhere` attribute when it has `anywhere` rules associated with it' (haskell-backend/docs/attributes.md:164-165). It is one implementation's account and is not a source of this ruling. It says when the attribute is given, not what it states, and it names no axiom."
+
+[rules]
+attribute = ["anywhere"]

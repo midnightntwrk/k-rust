@@ -10,9 +10,6 @@ files = ["t105-concrete-rule.k"]
 kompile = "accepts"
 frontend = "manual-silent"
 
-[rules]
-attribute = ["concrete", "symbolic"]
-
 [ruling]
 status = "settled"
 form = "no-sentence"
@@ -52,3 +49,6 @@ contains = "concrete{}()]"
 [[note]]
 implementation = "kompile"
 text = "The same rule with [symbolic] (kcore-spec fixture e2-symbolic-rule) gives a text that differs from this one in the rule's comment line and in the attribute list only; on a function production the attribute stands on the symbol declaration (fixture e2-sym-concrete); an equation with concrete(X), symbolic(Y) and no simplification is refused, exit 113 (fixture e2-equation-partial)."
+
+[rules]
+attribute = ["concrete", "symbolic"]

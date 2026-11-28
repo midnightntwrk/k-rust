@@ -8,9 +8,6 @@ rests_on = ["kk:t02-step-successors", "kk:t07-undefined-initial-term", "kk:t225-
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/kast.md:524-528 (K 7.1.337)", quote = '''module DEFAULT-CONFIGURATION imports BASIC-K configuration <k> $PGM:K </k> endmodule''' }
 kompile = "not-run"
 
-[rules]
-attribute = ["topCellInitializer"]
-
 [ruling]
 status = "unsettled"
 reason = '''
@@ -221,3 +218,6 @@ parameter = "start-counter"
 reading = "initializer-value"
 decided_by = "KCore"
 reason = "A run starts from one configuration, and the counter's value there is what the written initGeneratedCounterCell equation states; the one reading is that the topCellInitializer attribute, the marker the compiler writes for exactly this role, names the start's initializer. Under counter-unstated the start is a set of states, and every end with a final differs from every executor's for a counter no text constrains."
+
+[rules]
+attribute = ["topCellInitializer"]

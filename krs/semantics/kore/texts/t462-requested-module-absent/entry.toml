@@ -8,9 +8,6 @@ rests_on = ["kk:t108-kompile-options", "kk:t414-duplicate-declaration", "kk:t415
 files = ["t462-requested-module-absent.kore"]
 kompile = "not-run"
 
-[rules]
-grammar = ['<module>']
-
 [ruling]
 status = "settled"
 form = "means"
@@ -96,3 +93,6 @@ text = "Not run by this lane. native/README.md ('The theory of $MODULE', at main
 [[note]]
 implementation = "krust"
 text = "k-rust's KORE parser and validity check, through the prebuilt napi binding (KoreDefinition.parse, moduleNames, validity; 2026-11-27): the text parses, its module names are [\"T462-REQUESTED-MODULE-ABSENT\"] (T462-NO-SUCH-MODULE is not among them), and validity() is null, no condition failed. Control: t415's text gives ImportNotEarlier, kk:t415-import-order."
+
+[rules]
+grammar = ['<module>']

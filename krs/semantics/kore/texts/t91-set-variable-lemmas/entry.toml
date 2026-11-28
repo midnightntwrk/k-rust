@@ -7,9 +7,6 @@ subject = "What a [simplification] sentence with a set variable (@X) states: the
 files = ["t91-set-variable-lemmas.k"]
 kompile = "accepts"
 
-[rules]
-grammar = ['<set-variable>']
-
 [ruling]
 status = "settled"
 form = "means"
@@ -126,3 +123,6 @@ contains = "Lbl'Unds'in'Unds'keys'LParUndsRParUnds'MAP'Unds'Bool'Unds'KItem'Unds
 [[observe]]
 file = "kore.txt"
 contains = "simplification{}(\"\")"
+
+[rules]
+grammar = ['<set-variable>']

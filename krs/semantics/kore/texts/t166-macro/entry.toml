@@ -10,9 +10,6 @@ files = ["t166-macro.k"]
 kompile = "accepts"
 frontend = "as-ruled"
 
-[rules]
-attribute = ["macro", "macro-rec", "alias'Kywd'", "alias-rec"]
-
 [ruling]
 status = "settled"
 form = "means"
@@ -64,3 +61,6 @@ quote = "Attributes are hints to the backend, often collected by the frontend. S
 [[observe]]
 file = "kore.txt"
 absent = "Lblm1{}(Var"
+
+[rules]
+attribute = ["macro", "macro-rec", "alias'Kywd'", "alias-rec"]

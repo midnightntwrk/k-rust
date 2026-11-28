@@ -8,9 +8,6 @@ rests_on = ["kk:t140-float-ieee-references", "kk:t141-float-thin-formats", "kk:t
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1662 (K 7.1.337)", quote = "syntax Int ::= Float2Int(Float)    [function, total, hook(FLOAT.float2int)]" }
 kompile = "not-run"
 
-[rules]
-hook = ["FLOAT.float2int"]
-
 [ruling]
 status = "settled"
 form = "means"
@@ -71,3 +68,6 @@ text = "Γ (cH H) states an application ≡ ⊥ where the hook parameter H gives
 [[note]]
 implementation = "llvm"
 text = "A divergence from the statement, which stands. K 7.1.337's LLVM backend gives Float2Int no value at either infinity or at a NaN: Float2Int(Infinity), Float2Int(-Infinity) and Float2Int(NaN), at binary32 and binary64, each throw std::invalid_argument from hook_FLOAT_float2int ('Not a finite number: Infinityf', and so on) and the interpreter aborts, krun exiting 255 (KCore's PROBE3, job 20261128-074641, cases 511-513; crates/k-rust/tests/fixtures/reference/hooks/evidence-float3-cases.llvm.err, lines 481-540, and evidence-float3-cases.llvm.out, lines 489-494, on q-probe3 at 213903f914, not on main at cb4c84fcce). By the statement Float2Int is total and has an integer there, none named, so an interpretation with no value there is none of the text's. Default-mode krust leaves the application residual, and KCore's Lean model a parameter (the PROBE3 README). The point at the infinities and NaN, with rest as its reading, is kk:t143-float-special-operands's float2int-non-finite; this entry's value is unchanged."
+
+[rules]
+hook = ["FLOAT.float2int"]

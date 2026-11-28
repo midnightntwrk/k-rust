@@ -8,9 +8,6 @@ retro = ["H5"]
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1456-1457 (K 7.1.337)", quote = "syntax Int ::= freshInt(Int) [freshGenerator, function, total, private] rule freshInt(I:Int) => I" }
 kompile = "not-run"
 
-[rules]
-attribute = ["freshGenerator"]
-
 [ruling]
 status = "settled"
 form = "means"
@@ -34,3 +31,6 @@ quote = "For this, K will still generate a fresh `Int`, but can use a converter 
 source = "manual"
 locator = "docs/user_manual.md:546-551 (K 7.1.337)"
 quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments."
+
+[rules]
+attribute = ["freshGenerator"]

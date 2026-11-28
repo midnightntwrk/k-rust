@@ -9,9 +9,6 @@ files = ["t397-functional-attribute-alone.k"]
 kompile = "accepts"
 frontend = "manual-silent"
 
-[rules]
-attribute = ["functional"]
-
 [ruling]
 status = "unsettled"
 reason = '''
@@ -151,3 +148,6 @@ parameter = "functional-attribute-meaning"
 reading = "functional-axiom"
 decided_by = "KCore"
 reason = "Evaluation computes one value per argument. Without the axiom an application may denote no element or several, and an evaluated result would not be the term's denotation."
+
+[rules]
+attribute = ["functional"]

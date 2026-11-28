@@ -11,9 +11,6 @@ files = ["t214-eq-nonexec-owise.k"]
 kompile = "accepts"
 frontend = "manual-silent"
 
-[rules]
-attribute = ["non-executable"]
-
 [ruling]
 status = "unsettled"
 reason = """
@@ -65,3 +62,6 @@ parameter = "equation-nonexecutable-beside-owise"
 reading = "in-order"
 decided_by = "KCore"
 reason = '''The model check decides it. Under outside-order the [owise] equation's premise skips the non-executable equation, so at choose(b,a) both it and the [owise] equation apply with values a and b, which the text states distinct: the text has no model (kk:t214-eq-nonexec-owise [ruling.kore]). in-order has one (choose(b,a) = a, choose(x,y) = y elsewhere). non-executable is an attribute about a backend's use and no sentence gives it meaning in the theory, so kk:t12-eq-priority-owise's restriction applies to every equation by number.'''
+
+[rules]
+attribute = ["non-executable"]

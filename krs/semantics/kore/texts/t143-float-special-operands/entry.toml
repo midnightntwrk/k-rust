@@ -9,9 +9,6 @@ rests_on = ["kk:t140-float-ieee-references", "kk:t141-float-thin-formats", "kk:t
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1566 (K 7.1.337)", quote = '| Float "/Float" Float [function, left, smt-hook((fp.div roundNearestTiesToEven #1 #2)), hook(FLOAT.div)]' }
 kompile = "not-run"
 
-[rules]
-hook = ["FLOAT.abs", "FLOAT.neg"]
-
 [ruling]
 status = "unsettled"
 reason = '''
@@ -279,3 +276,6 @@ point = "float2int-non-finite"
 reading = "rest"
 decided_by = "KCore"
 reason = '''Float2Int is function and total (domains.md:1662), so at Infinity, -Infinity and a NaN it has an integer value, and no sentence names which (kk:t296-total-silent-hook, kk:t143-float-special-operands): rest is the one reading of the point, and no value is none. Under rest a consumer computes nothing; the run records rest. A default names a hypothesis; it discharges nothing.'''
+
+[rules]
+hook = ["FLOAT.abs", "FLOAT.neg"]

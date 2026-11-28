@@ -11,9 +11,6 @@ kompile = "accepts"
 frontend = "differs"
 frontend_difference = "The manual gives a(7) the successor d(7) alone and no a(n) the successor e(n). The axioms kompile writes carry owise and the priorities only as attributes (kore.txt:131, 153, 162) and have no guard; as written they make b(7), c(7) and e(7) successors of a(7), and e(n) a successor of every a(n), in every model. The priority restriction and the closure of kk:t02-step-successors's [ruling.kore] give the ruling; a finding about how the written KORE encodes priority and owise, not an erratum."
 
-[rules]
-attribute = ["priority", "owise"]
-
 [ruling]
 status = "settled"
 form = "means"
@@ -115,3 +112,6 @@ quote = "rule foo(_) => 1 [priority(200)]"
 source = "manual"
 locator = "docs/user_manual.md:1748-1749 (K 7.1.337)"
 quote = "There is one more rule by which priorities are assigned: a rule with no attributes indicating its priority is assigned the priority 50."
+
+[rules]
+attribute = ["priority", "owise"]
