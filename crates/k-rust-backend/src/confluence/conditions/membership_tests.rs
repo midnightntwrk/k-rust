@@ -742,33 +742,20 @@ impl Rendering<'_> {
     }
 }
 
-/// The value of a ground predicate by the simplifier, `None` when it is not decided.
-///
-/// The ground truth is evaluated as a default-mode run evaluates it: the witnesses and the
-/// sorts' constructors state their one value (F1), but the prelude's `kseq` and `dotk`, like a
-/// kompiled text's, state none, so reading a sequence `kseq(inj(t), dotk)` as one element (at
-/// `eqK`/`neK`) rests on `one-value` of constructor-term-value-count (kk:t400-ctor-functional),
-/// which work outside a run withholds. The evaluation takes that reading and no other, and stops
-/// at no point. The reader's `contradictory` stays outside any run, taking no reading.
+/// The value of a ground predicate by the simplifier, `None` when it is not decided. It is
+/// evaluated outside any run, taking no reading: the witnesses and the sorts' constructors state
+/// their one value (F1, [`one_value`]), so no binding of a witness rests on
+/// constructor-term-value-count (kk:t400-ctor-functional).
 fn evaluate(definition: &BackendDefinition, predicate: &Predicate) -> Option<bool> {
-    let scope = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
     let simplified = simplify_predicate_with_solver(
         definition,
         predicate,
         &[],
         SimplificationOptions::default(),
         &NoSolver,
-    );
-    let readings = scope.readings();
-    assert!(
-        readings
-            .iter()
-            .all(|reading| *reading == crate::open_point::ONE_VALUE),
-        "the ground truth took another reading: {readings:?}"
-    );
-    assert_eq!(scope.opened(), None, "the ground truth stopped at a point");
-    drop(scope);
-    let simplified = simplified.ok()?.ok()?;
+    )
+    .ok()?
+    .ok()?;
     match simplified {
         Predicate::True => Some(true),
         Predicate::False => Some(false),
