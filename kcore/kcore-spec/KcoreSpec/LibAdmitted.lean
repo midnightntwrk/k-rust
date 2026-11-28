@@ -75,13 +75,9 @@ silent point `replace` at the count (`libReplaceAll`) and `replace` at one its f
 `rootFloat` at a
 Float and 2 `hook`'s value of `sqrtFloat` (`libRootVal`); nothing elsewhere.
 At an interpreted symbol it is read only at silent points (`Semantics.fallback`), where `hook` gives
-no value; at `rootFloat`, a parameter symbol, at every argument. At the Float points of a format with
-a model where K's text states no value (FloatDomain.lean) that is the operand itself for `--Float`
-and `absFloat` at NaN and for `floorFloat`, `ceilFloat`, `truncFloat` at an infinity, NaN, a zero
-result of a nonzero operand or an integer the format does not hold (`totalsVal`), and no value for
-the five arithmetic operations, `roundFloat` and `Int2Float`, which are not `total`. No sentence of
-`libSentences` reads those points: 1673 negates a `maxValueFloat`, a NaN only at the format `(1, 1)`
-(`libMaxValue`), where `--Float` of it is the NaN (`totalsVal`). -/
+no value; at `rootFloat`, a parameter symbol, at every argument. At the remaining silent points of abs, floor, ceil and trunc the fallback is the operand
+(`totalsVal`). Sentence 1673 negates a `maxValueFloat`, a NaN at the format `(1, 1)`
+(`libMaxValue`), where the negation hook returns that NaN. -/
 def HookParams.lib : HookParams :=
   ⟨fun f vs =>
     if f == stringReplaceAll then libReplaceAll vs
@@ -271,7 +267,7 @@ theorem thin_nan_ok {p e : Nat} (hp : 1 ≤ p) (he : 1 ≤ e) (h1 : p = 1 ∨ e 
 `isInfinite` is silent only at a Float of the format `(1, 1)` (at a format with a model and at every
 other one `thinAt` names `hook` computes it); there `isInfinite` is `false` (`totalsVal`),
 `maxValueFloat(1, 1)` the format's NaN (`libMaxValue`), both comparisons with it `false` (by `hook`:
-the NaN is unordered, `KFloat.cmpExact`), `--Float` of the NaN the NaN (silent there, `totalsVal`). -/
+the NaN is unordered, `KFloat.cmpExact`), `--Float` of the NaN the NaN (by the negation hook). -/
 theorem isInfiniteEq_lib (c : Semantics) (hfs : c.floatShapeOK = true) :
     (c.withHooks HookParams.lib).isInfiniteEq := by
   intro F hF hh
@@ -326,9 +322,7 @@ theorem isInfiniteEq_lib (c : Semantics) (hfs : c.floatShapeOK = true) :
     rw [show hook floatGt [.dv Srt.float (.float 1 1 b), m] =
       some (flCmp (fun o => o == some .gt) [.dv Srt.float (.float 1 1 b), m]) from rfl]
     simp [flCmp, hu, hdm, hcn]
-  have hng : hook floatNeg [m] = some none := by
-    have h0 : hook floatNeg [m] = some (flOr (fl1 fun _ => KFloat.neg?) (tfl1 fun _ _ => KFloat.neg?) [m]) := rfl
-    rw [h0]; simp [flOr, fl1, tfl1, asFloat, asThin, m, hsp, ht, KFloat.tnUnpack, KFloat.neg?]
+  have hng : hook floatNeg [m] = some (some m) := rfl
   have hlt : hook floatLt [.dv Srt.float (.float 1 1 b), m] = some (some (bool false)) := by
     rw [show hook floatLt [.dv Srt.float (.float 1 1 b), m] =
       some (flCmp (fun o => o == some .lt) [.dv Srt.float (.float 1 1 b), m]) from rfl]
@@ -337,8 +331,7 @@ theorem isInfiniteEq_lib (c : Semantics) (hfs : c.floatShapeOK = true) :
     hv_of_silent (k := ⟨floatMaxValue, [Srt.int, Srt.int], Srt.float⟩) rfl hmx rfl hmv
       hms, Option.bind_some,
     hv_of_value hgt, Option.bind_some,
-    hv_of_silent (k := ⟨floatNeg, [Srt.float], Srt.float⟩) rfl hng rfl rfl
-      hms, Option.bind_some,
+    hv_of_value hng, Option.bind_some,
     hv_of_value hlt, Option.bind_some,
     hv_of_value (rfl : hook boolOr [bool false, bool false] = some (some (bool false)))]
   rfl

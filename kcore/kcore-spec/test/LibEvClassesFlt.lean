@@ -14,25 +14,25 @@
     the text declares without a `hook` attribute, which LibProbe's row 9 (a hooked declaration) does
     not take;
   - collection law (`lawIdx`, 9): associativity and the two units of `_List_`, `_Map_`, `_Set_`;
-  - library (`libIdx`, 105): LibProbe's sentences of rows 17 (45) and 18 (66) over Γ, but for the six
+  - library (`libIdx`, 108): LibProbe's sentences of rows 17 (48) and 18 (66) over Γ, but for the six
     set-variable lemmas (196, 197, 198, 199, 200, 381: the `#Ceil` lemmas of `%Int`, `/Int`, `<<Int`,
     `>>Int`, `modInt` and of `_Map_`, of the class set-variable lemma, refuted at sets of values:
     test/LibEvRefutedFlt.lean).
   `classes_over`: every sentence of the three classes applies only Γ's heads (`appHeadsOf`,
-  `gammaHasHead`). `absent_lacks`: the 31 other sentences of LibProbe's rows 9, 17 and 18 each apply a
+  `gammaHasHead`). `absent_lacks`: the 28 other sentences of LibProbe's rows 9, 17 and 18 each apply a
   head Γ lacks, so they are of the no-direction class (`absentIdx`; the reason for each is recorded
   in test/LibEvDeclsFlt.lean, test/LibEvStrFlt.lean or below). Set idempotence (87) is its own class,
   refuted (test/LibEvRefutedFlt.lean `idem_refuted`).
 
   Hooked functional, `LibEv.functional_ev` (one kernel decision per list):
   - `fun_entailed`: the 63 sentences of symbols that are not partial, for every H;
-  - `funInt_entailed`: `exponentBitsFloat` (117), `isNaN` (143), `precisionFloat` (159), of
+  - `funInt_entailed`: `--Float` (25), `exponentBitsFloat` (117), `isNaN` (143), `precisionFloat` (159), of
     `floatLitTotal`, for every H (`floatShapeOK`, from `coreOK`);
-  - `funSilent_entailed`: the ten sentences of symbols of `totalSilentKeys` (25, 44, 103, 108, 113, 119, 134, 162, 172, 173), for
+  - `funSilent_entailed`: the nine sentences of symbols of `totalSilentKeys` (44, 103, 108, 113, 119, 134, 162, 172, 173), for
     every H meeting `silentTotal`. test/LibEvFloatFlt.lean states the nine FLOAT ones one by one too.
   Collection law: `laws_entailed`, for every H (LibEvLaw.lean).
 
-  Library (`lib_partition`, the class's 105 in five lists):
+  Library (`lib_partition`, the class's 108 in five lists):
   - `libHere` (82): test/LibEvLibFlt.lean `lib_entailed`, `set_entailed`, `lib_indices`, for every H;
   - `libStr` (17): test/LibEvStrFlt.lean, `evN` for each N, for every H;
   - `libCond` (4): 254 (domains.md 1648), test/LibEvFloatFlt.lean `ev254`, for every H; and, under
@@ -40,7 +40,8 @@
     `ev321`; 374 (1917, `replaceAllEq`) and 377 (1893, `rfindCharEq`), test/LibEvStrFlt.lean `ev374`,
     `ev377`, under `Semantics.libAdmitted`;
   - `libOwise` (1): 373 (1915), test/LibEvFnOwiseFlt.lean `ev373`, for every H;
-  - `libLeft` (1): 294 (`countAllOccurrences`' second equation, 1898), not tied: at the empty needle
+  - `libLeft` (4): 296, 345 and 346 apply the sorted conditional at Int or K and have no entailment proof in this fixture.
+    For 294 (`countAllOccurrences`' second equation, 1898), at the empty needle
     its sides agree exactly where the interpretation gives the count no value
     (test/LibEvStrFlt.lean `count294_none`, `count294_not_holds`), so it holds under no interpretation
     meeting `silentTotal` and Γ does not refute it either.
@@ -78,11 +79,11 @@ def funIdx : List Nat :=
    104, 120, 124, 149, 150, 152, 154, 155, 158, 160, 161, 163, 164, 169, 170, 171]
 
 /-- Hooked functional: the sentences of symbols of `floatLitTotal`. -/
-def funIntIdx : List Nat := [117, 143, 159]
+def funIntIdx : List Nat := [25, 117, 143, 159]
 
 /-- Hooked functional: the sentences of symbols of `totalSilentKeys`. -/
 def funSilentIdx : List Nat :=
-  [25, 44, 103, 108, 113, 119, 134, 162, 172, 173]
+  [44, 103, 108, 113, 119, 134, 162, 172, 173]
 
 /-- Collection law. -/
 def lawIdx : List Nat := [79, 80, 81, 83, 84, 85, 86, 88, 89]
@@ -98,7 +99,7 @@ def libStr : List Nat :=
   [194, 195, 226, 227, 233, 234, 252, 257, 260, 261, 264, 295, 297, 372, 375, 376, 378]
 def libCond : List Nat := [254, 321, 374, 377]
 def libOwise : List Nat := [373]
-def libLeft : List Nat := [294]
+def libLeft : List Nat := [294, 296, 345, 346]
 
 /-- Library. -/
 def libIdx : List Nat :=
@@ -106,13 +107,13 @@ def libIdx : List Nat :=
    218, 219, 220, 221, 222, 223, 224, 226, 227, 233, 234, 235, 237, 238, 239, 240, 241, 242, 243,
    244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 262,
    263, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273, 275, 276, 277, 278, 279, 280, 281, 282,
-   283, 284, 285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 295, 297, 298, 321, 347, 348, 349,
+   283, 284, 285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 295, 296, 297, 298, 321, 345, 346, 347, 348, 349,
    350, 371, 372, 373, 374, 375, 376, 377, 378, 379]
 
 /-- The sentences of LibProbe's rows 9, 17 and 18 that apply a head Γ lacks. -/
 def absentIdx : List Nat :=
   [39, 41, 42, 43, 53, 54, 60, 62, 99, 101, 105, 112, 116, 118, 148, 151, 165, 168, 175, 176, 228,
-   229, 230, 231, 232, 236, 274, 296, 345, 346, 380]
+   229, 230, 231, 232, 236, 274, 380]
 
 /-- **The library class is the five lists**, each sentence in one of them once. -/
 theorem lib_partition : (libHere ++ libStr ++ libCond ++ libOwise ++ libLeft).isPerm libIdx = true ∧
@@ -121,7 +122,7 @@ theorem lib_partition : (libHere ++ libStr ++ libCond ++ libOwise ++ libLeft).is
 
 /-- The class sizes. -/
 theorem class_sizes : (funIdx ++ funIntIdx ++ funSilentIdx).length = 76 ∧ lawIdx.length = 9 ∧
-    libIdx.length = 105 ∧ absentIdx.length = 31 ∧
+    libIdx.length = 108 ∧ absentIdx.length = 28 ∧
     (funIdx ++ funIntIdx ++ funSilentIdx ++ lawIdx ++ libIdx ++ absentIdx).Nodup := by
   decide +kernel
 
@@ -163,6 +164,8 @@ def gHeads : List (String × List Kore.KSort) :=
    ("LblisGeneratedCounterCellOpt", []),
    ("LblisVal", []),
    ("LblisCmd", []),
+   ("Lblite", [KoreAML.srt "Int"]),
+   ("Lblite", [KoreAML.srt "K"]),
    ("LblnotBool'Unds'", []),
    ("Lbl'Unds'andBool'Unds'", []),
    ("Lbl'Unds'andThenBool'Unds'", []),
@@ -292,7 +295,6 @@ def gHeads : List (String × List Kore.KSort) :=
    ("Lbl'UndsPlus'Bytes'UndsUnds'BYTES-HOOKED'Unds'Bytes'Unds'Bytes'Unds'Bytes", []),
    ("Lbl'Stop'Bytes'Unds'BYTES-HOOKED'Unds'Bytes", []),
    ("LblInt2Bytes'LParUndsCommUndsCommUndsRParUnds'BYTES-HOOKED'Unds'Bytes'Unds'Int'Unds'Int'Unds'Endianness", []),
-   ("Lblite", []),
    ("Lbl'Stop'RangeMap", []),
    ("Lbl'Unds'r'Pipe'-'-GT-Unds'", []),
    ("Lbl'Unds'RangeMap'Unds'", []),

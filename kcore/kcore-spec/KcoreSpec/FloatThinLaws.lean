@@ -307,17 +307,15 @@ theorem sumBy_datum (hn : ∀ a q u, nr a q = some u → tnIsDatum p e u = true)
     (h : sumBy nr u v = some r) : tnIsDatum p e r = true := by
   unfold sumBy at h
   split at h
-  · exact hn _ _ _ h
+  · dsimp only at h
+    split at h
+    · cases h; rfl
+    · exact hn _ _ _ h
   · cases h
 
 theorem diffBy_datum (hn : ∀ a q u, nr a q = some u → tnIsDatum p e u = true) {u v r : UnpackedFloat}
-    (h : diffBy nr u v = some r) : tnIsDatum p e r = true := by
-  unfold diffBy at h
-  split at h
-  · cases h; rfl
-  · split at h
-    · exact hn _ _ _ h
-    · cases h
+    (h : diffBy nr u v = some r) : tnIsDatum p e r = true :=
+  sumBy_datum hn h
 
 theorem prodBy_datum (hn : ∀ a q u, nr a q = some u → tnIsDatum p e u = true) {u v r : UnpackedFloat}
     (h : prodBy nr u v = some r) : tnIsDatum p e r = true := by
@@ -346,6 +344,7 @@ theorem roundToIntegralBy_datum (hn : ∀ a q u, nr a q = some u → tnIsDatum p
   · split at h
     · cases h; exact hu
     · exact hn _ _ _ h
+  · split at h <;> cases h; rfl
   · cases h
 
 theorem convertBy_datum (hn : ∀ a q u, nr a q = some u → tnIsDatum p e u = true) {u r : UnpackedFloat}
@@ -375,6 +374,12 @@ theorem tnMax?_datum {p e : Nat} {u : UnpackedFloat} (h : tnMax? p e = some u) :
 
 theorem tnMin?_datum {p e : Nat} {u : UnpackedFloat} (h : tnMin? p e = some u) : tnIsDatum p e u = true :=
   tnMk?_datum h
+
+/-- Signed infinity and NaN are data of every thin format, including `p1x1`. -/
+theorem divWithZero_datum {p e : Nat} {quot : UnpackedFloat → UnpackedFloat → Option UnpackedFloat}
+    (hq : ∀ u v r, quot u v = some r → tnIsDatum p e r = true) {u v r : UnpackedFloat}
+    (h : divWithZero quot u v = some r) : tnIsDatum p e r = true := by
+  cases v <;> first | exact hq _ _ _ h | (cases u <;> cases h <;> rfl)
 
 /-- A format with a field of 1 has no model in Lean core (`spec?`), so a Float literal of it is one
 by `thinOK`. -/

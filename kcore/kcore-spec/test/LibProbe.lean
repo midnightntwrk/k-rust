@@ -65,10 +65,10 @@
   sentence is excepted from both (`unmet`): `countAllOccurrences`' second equation at the empty
   needle, which no interpretation that gives the count a value there meets. One is excepted from
   the second (`unreadAtLiterals`): `=/=Float`'s (1648), which reads the interpretation where
-  `=/=Float` is silent, at no pair of Float literals (`asDatum` has a datum at every format). Two lines of
-  `libSentences` are outside what the probe evaluates: `findChar`'s equation (1891), which it does
-  not probe (it applies `ite{Int}`, a symbol Γ does not have), and `sqrtFloat`'s (1671), which applies
-  `rootFloat`, no symbol of Γ in these texts. A collection law carries no line of its own: the probe
+  `=/=Float` is silent, at no pair of Float literals (`asDatum` has a datum at every format).
+  The probe evaluates `findChar`'s
+  equation (1891) with the fixture's `ite{Int}`. The `sqrtFloat` equation (1671) applies
+  `rootFloat`, which Γ lacks in these texts. A collection law carries no line of its own: the probe
   names it by its symbol, and puts the law generated from a symbol's `assoc` attribute at the line
   of the symbol's declaration (`declPlace`, `Res.lawPlace`), so that RANGEMAP's associativity is at
   line 508, `rangeMapAssocEq`'s line of `libSentences`.
@@ -954,7 +954,7 @@ three readings (`<=Set`'s `functional` sentence too: it has a value at every pai
 equations of `bitRangeInt` and `signExtendBitRangeInt`, domains.md 1438 and 1440, among row 17's);
 row 16 (set idempotence) is the control. -/
 def expected : Summary :=
-  [(9, 54, 46, 46, 0, 0, 0), (15, 9, 9, 9, 0, 0, 0), (17, 28, 25, 25, 0, 0, 0), (18, 64, 63, 63, 0, 0, 0),
+  [(9, 54, 46, 46, 0, 0, 0), (15, 9, 9, 9, 0, 0, 0), (17, 28, 27, 27, 0, 0, 0), (18, 64, 63, 63, 0, 0, 0),
    (16, 1, 1, 0, 1, 0, 0)]
 
 /-- The sentences reading the interpretation that are no condition of `Semantics.libAdmitted`,
@@ -987,11 +987,12 @@ points and no value elsewhere (each meets `Semantics.silentTotal`). -/
 def fltModes : List Mode := [.none, .pick 0, .pick 1, .only totalSilentKeys 0, .only totalSilentKeys 1] ++ libModes
 
 /-- The counts of `silentflt.kompile.kore` (FLOAT, STRING, BYTES, SET imported) over the five
-readings, the Int grid without 2^64 + 1. Row 9's nine failures are the `functional` sentences of
-`substrString`, `Int2Bytes` (at a negative length), `--Float`, `absFloat`, `floorFloat`,
+readings, the Int grid without 2^64 + 1. Row 9's eight failures are the `functional` sentences of
+`substrString`, `Int2Bytes` (at a negative length), `absFloat`, `floorFloat`,
 `ceilFloat`, `truncFloat`, `countAllOccurrences` and `replaceAll` (at the empty needle), under
-`HookParams.none` only; `isNaN`'s holds, `isNaN` having a value at every Float literal. Row 17's
-four: `countAllOccurrences`' second equation (1898) at the empty needle, under every reading that
+`HookParams.none` only; `isNaN`'s holds, `isNaN` having a value at every Float literal.
+The sorted `ite` makes row 17's `findChar` equation (1891) accessible. It fails under `hash` at a negative index.
+Row 17's other four failures are `countAllOccurrences`' second equation (1898) at the empty needle, under every reading that
 gives the count a value there (`unmet`); `replaceAll`'s (1917) at the empty needle under the
 readings that give `replaceAll` and `replace` at the count different values; `isInfinite`'s
 equation (domains.md 1673) at `p1x1`'s 0.0 (at the other Float values both sides are `hook`'s),
@@ -1001,7 +1002,7 @@ right side is false); `rfindChar`'s (1893) under `pick0` and `pick1` (in the poi
 give the silent points of two symbols values that do not agree with the equation. `=/=Float`'s
 (1648) holds at every point, reading the interpretation at none (`unreadAtLiterals`). -/
 def expectedFlt : Summary :=
-  [(9, 93, 73, 64, 0, 9, 0), (15, 9, 9, 9, 0, 0, 0), (17, 55, 45, 40, 0, 4, 1), (18, 67, 66, 66, 0, 0, 0),
+  [(9, 93, 73, 65, 0, 8, 0), (15, 9, 9, 9, 0, 0, 0), (17, 55, 48, 42, 0, 5, 1), (18, 67, 66, 66, 0, 0, 0),
    (16, 1, 1, 0, 1, 0, 0)]
 
 def checkFlt : IO Unit := do
@@ -1026,7 +1027,7 @@ one sentence of row 15 failing only under some interpretation; RANGEMAP's other 
 `-RangeMap`, `<=RangeMap`, `in_keys`, `keys`, `size` and `updateRangeMap`, and the two unit laws)
 hold in every reading. -/
 def expectedAll : Summary :=
-  [(9, 110, 81, 72, 0, 9, 0), (15, 12, 12, 11, 0, 1, 0), (17, 63, 45, 40, 0, 4, 1), (18, 114, 113, 113, 0, 0, 0),
+  [(9, 110, 81, 73, 0, 8, 0), (15, 12, 12, 11, 0, 1, 0), (17, 63, 45, 40, 0, 4, 1), (18, 114, 113, 113, 0, 0, 0),
    (16, 1, 1, 0, 1, 0, 0)]
 
 def checkAll : IO Unit := do

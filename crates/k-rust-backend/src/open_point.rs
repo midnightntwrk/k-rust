@@ -194,6 +194,15 @@ impl OpenPoint {
         parameter: "float-infinity-token-order",
     };
 
+    /// kk:t290-float-literal-neg-zero: which zero a Float token of value 0 names, where an answer
+    /// rests on it: `signFloat` of a zero token, and a hook result whose datum differs between
+    /// the two zeros an operand token may name (`builtin::float`, `at_zero_operand_signs`).
+    /// Comparisons with `==Float` and the orders at a zero, and the value 0, are stated under
+    /// every reading and read nothing.
+    pub const FLOAT_ZERO_LITERAL_SIGN: Self = Self {
+        parameter: "float-zero-literal-sign",
+    };
+
     /// kk:t445-bytes2int-empty: `Bytes2Int` at `.Bytes` (`builtin::bytes`).
     pub const BYTES_TO_INT_EMPTY: Self = Self {
         parameter: "bytes-to-int-empty",
@@ -391,6 +400,39 @@ impl OpenPoint {
     /// states nothing there, picks otherwise (`matching`, `unification`).
     pub const OVERLOAD_UNCOVERED_ARGUMENTS: Self = Self {
         parameter: "overload-uncovered-arguments",
+    };
+
+    /// kk:t197-overload-ctor: whether an application of a constructor production is the
+    /// application of the constructor production it overloads at the arguments it covers, as the
+    /// overload equation states (`overload-equal`), or another element (`distinct`). Work that
+    /// lifts a term to a greater production of its family, or lowers one to a lesser
+    /// constructor, through that equation takes `overload-equal` (`matching`'s overload
+    /// resolution and lowering, [`covered_overload_point`]). A definition with a constructor
+    /// production overloading a constructor production records the reading once, at load
+    /// ([`OVERLOAD_COVERED_EQUAL`]), so that work outside a run's own scope lifts and lowers
+    /// there too ([`takes_overload_equations`]).
+    pub const OVERLOAD_COVERED_ARGUMENTS: Self = Self {
+        parameter: "overload-covered-arguments",
+    };
+
+    /// kk:t330-ovl-fun-ctor: a constructor production overloading a function production: whether
+    /// the constructor takes the function's value at the arguments the overload covers, its
+    /// constructor sentences holding elsewhere (`overload-equal`), or builds terms of its own
+    /// everywhere (`distinct`). Work that equates the two through the overload equation, or
+    /// separates a subject's application of the constructor by its root, takes `overload-equal`
+    /// ([`covered_overload_point`], `matching`).
+    pub const CONSTRUCTOR_OVERLOADING_FUNCTION: Self = Self {
+        parameter: "constructor-overloading-function",
+    };
+
+    /// kk:t332-ovl-fun-lhs-int, a departure whose default is `rest`: whether a left side's
+    /// application of a constructor production that overloads a function production matches a
+    /// term of another root, which turns on whether some element of an argument sort the text
+    /// leaves unconfined is taken by the constructor to it. No reading gives krust a value
+    /// there: the matcher neither refutes nor matches such a pair and names the point
+    /// ([`separates_overloading_constructor_pattern`]).
+    pub const OVERLOADING_CONSTRUCTOR_IN_LEFT_SIDE: Self = Self {
+        parameter: "overloading-constructor-in-left-side",
     };
 
     /// The registry's parameter this point names.
@@ -632,6 +674,9 @@ pub(crate) const REST: &str = "rest";
 /// kk:t144-float-comparisons' reading `ends`: the token `Infinity` names the value above every
 /// other Float value, of every format, and `-Infinity` the value below every other.
 pub(crate) const ENDS: &str = "ends";
+/// kk:t290-float-literal-neg-zero's reading `written-sign`: a Float token of value 0 names the
+/// zero of its written sign, `-0.0` the negative zero and `0.0` the positive one.
+pub(crate) const WRITTEN_SIGN: &str = "written-sign";
 /// kk:t170-substr-invalid-indices' reading `empty-string`: `substrString(S, START, END)` at
 /// `START > END` is `""`, the interval `[START..END)` holding no index.
 pub(crate) const EMPTY_STRING: &str = "empty-string";
@@ -683,6 +728,19 @@ pub(crate) const IS_VALUE: &str = "is-value";
 pub(crate) const ANYWHERE_PRODUCTION_IS_VALUE: ParameterReading = ParameterReading {
     parameter: OpenPoint::ANYWHERE_PRODUCTION_VALUE.parameter,
     reading: IS_VALUE,
+};
+/// `overload-equal` of `overload-covered-arguments` (kk:t197-overload-ctor#overload-equal), the
+/// registry's decided default: an application of a constructor production is the application
+/// of the constructor production it overloads at the arguments it covers. A definition whose
+/// signature has such an overload, of a constructor production by a constructor production,
+/// records it at load (`definition::load_readings`), so that the load's verdicts and a client's
+/// analyses outside a run (`BackendDefinition::data_heads`) may lift and lower through those
+/// equations ([`takes_overload_equations`]); every default-mode run over it lists it. This is
+/// interim: ticket krust-load-claims-carry-readings replaces it with readings carried by each
+/// load claim and asked again in the run's scope.
+pub(crate) const OVERLOAD_COVERED_EQUAL: ParameterReading = ParameterReading {
+    parameter: OpenPoint::OVERLOAD_COVERED_ARGUMENTS.parameter,
+    reading: OVERLOAD_EQUAL,
 };
 /// kk:t104-kseq-attributes's reading `free-sequences`, the registry's default of
 /// `k-sequence-freeness`: the elements of `SortK{}` are the finite sequences of KItems, so no
@@ -3335,6 +3393,10 @@ const VALUED_IN_EVERY_READING: &[OpenPoint] = &[
     // (:114-117, points neg-zero among them): "in each interpretation each such point takes
     // some value, or for /Float none".
     OpenPoint::FLOAT_NEG_ZERO,
+    // t290-float-literal-neg-zero/entry.toml: `written-sign` names the zero of the written sign,
+    // and `rest` says each zero literal names "one of the two zeros of its format", a value
+    // under every choice (both readings' `value` is `some`).
+    OpenPoint::FLOAT_ZERO_LITERAL_SIGN,
     // t445-bytes2int-empty/entry.toml: `zero` (:69-71) "an array of no byte represents 0", and
     // `rest` (:75-77): "Bytes2Int is total, so in each interpretation Bytes2Int(.Bytes, E, S)
     // is some integer".
@@ -3530,6 +3592,117 @@ pub(crate) fn ruled_overload_family(terms: &[&crate::term::Term]) -> Option<bool
 /// records the reading or names the point); elsewhere the row has no say and nothing is read.
 pub(crate) fn separates_overloaded(left: &crate::term::Term, right: &crate::term::Term) -> bool {
     ruled_overload_family(&[left, right]).is_none_or(separates_overload_family)
+}
+
+/// Whether `symbol` is a production declared `function{}()`, which is no constructor
+/// production of its overload family.
+pub(crate) fn declared_function(symbol: &crate::term::Symbol) -> bool {
+    matches!(
+        symbol.attributes.head_role(),
+        crate::term::HeadRole::Function { declared: true, .. }
+    )
+}
+
+/// The row whose reading the overload equation of `greater` over `lesser` is, at the arguments
+/// `lesser` covers: equating a constructor production's application with a lesser
+/// constructor's is kk:t197-overload-ctor's `overload-equal`
+/// ([`OpenPoint::OVERLOAD_COVERED_ARGUMENTS`]), with a lesser function's value
+/// kk:t330-ovl-fun-ctor's ([`OpenPoint::CONSTRUCTOR_OVERLOADING_FUNCTION`]). A greater
+/// production declared a function has the equation as one of its own equations, which no
+/// constructor sentence opposes: `None`.
+pub(crate) fn covered_overload_point(
+    greater: &crate::term::Symbol,
+    lesser: &crate::term::Symbol,
+) -> Option<OpenPoint> {
+    if declared_function(greater) {
+        None
+    } else if declared_function(lesser) {
+        Some(OpenPoint::CONSTRUCTOR_OVERLOADING_FUNCTION)
+    } else {
+        Some(OpenPoint::OVERLOAD_COVERED_ARGUMENTS)
+    }
+}
+
+/// Whether work may equate terms through overload equations whose rows are `points`
+/// ([`covered_overload_point`]), over a definition whose load records `load_readings`: each
+/// row's decided reading is `overload-equal`.
+///
+/// - A run's scope answers as at any other point ([`answer`]): default mode takes the reading
+///   and records it, a strict run stops at the first, and an Explore scope answers by its
+///   assignment.
+/// - Work no run's own scope holds (the load, a client's analysis such as
+///   [`crate::definition::BackendDefinition::data_heads`], a withholding scope) answers by
+///   [`OVERLOAD_COVERED_EQUAL`] where the definition's load records it
+///   ([`answers_by_load_reading_apart`]): the load's verdicts are computed under it, every
+///   default-mode run over the definition lists it, and a withholding scope inside a strict or
+///   Explore run answers as that run does.
+/// - Elsewhere such work withholds, leaving the terms neither equated nor apart.
+pub(crate) fn takes_overload_equations(
+    points: &[OpenPoint],
+    load_readings: &[ParameterReading],
+) -> bool {
+    points.iter().all(|&point| {
+        let reading = ParameterReading::of(point, OVERLOAD_EQUAL);
+        if load_readings.contains(&reading)
+            && let Some(answered) = answers_by_load_reading_apart(reading)
+        {
+            return answered;
+        }
+        answer(point, &[reading]) == Answer::Read
+    })
+}
+
+/// How work outside a run's own scope answers a point that `reading`, a reading its
+/// definition's load records, decides, for a reading that marks no rule
+/// ([`OVERLOAD_COVERED_EQUAL`]; [`rests_on_load_reading`] is the one that marks): `None` inside a
+/// run's own scope, which answers as at any other point ([`answer`]); otherwise as
+/// [`rests_on_load_reading`] answers there. No scope, the load's, and a withholding scope no run
+/// encloses or a default-mode run encloses answer by it; a withholding scope inside a strict or
+/// Explore run answers as that run does, stopping where the run would.
+///
+/// Each answer counts as an answered point ([`answered`]) and not as resting
+/// ([`RestedMark::rested`]): the load's discharge of a rule during which one was keeps the rule's
+/// obligation ([`RestedMark::answered_otherwise`]), to be decided again in the run's own scope,
+/// and no cache serves work done under the reading to a run that does not take it.
+fn answers_by_load_reading_apart(reading: ParameterReading) -> Option<bool> {
+    debug_assert!(
+        !load_reading_withholds_only(reading),
+        "{reading:?} withholds only: no work rests on it"
+    );
+    let point = OpenPoint {
+        parameter: reading.parameter,
+    };
+    let scope = SCOPE.with_borrow(|scope| {
+        scope
+            .as_ref()
+            .map(|record| (record.answers_open, record.run))
+    });
+    match scope {
+        Some((true, _)) => None,
+        Some((false, Some(run @ (ReadingMode::Strict | ReadingMode::Explore(_))))) => {
+            ANSWERED.set(ANSWERED.get().wrapping_add(1));
+            let answer = SCOPE.with_borrow_mut(|scope| {
+                let record = scope.as_mut().expect("the scope just read");
+                answer_in(record, run, true, point, true, &[reading])
+            });
+            Some(answer == Answer::Read)
+        }
+        Some((false, Some(ReadingMode::Default) | None)) | None => {
+            ANSWERED.set(ANSWERED.get().wrapping_add(1));
+            Some(true)
+        }
+    }
+}
+
+/// Whether a matcher may refute a left side's application of a constructor production that
+/// overloads a function production against a term of another root
+/// ([`OpenPoint::OVERLOADING_CONSTRUCTOR_IN_LEFT_SIDE`]): never. The row's default is `rest`,
+/// no value, so the pair is left undecided and the point named: a run stops there in every mode
+/// and work that takes no reading withholds; an Explore scope that assigns the parameter notes
+/// a gap, krust computing no reading's answer there.
+pub(crate) fn separates_overloading_constructor_pattern() -> bool {
+    let _ = answer_readings(OpenPoint::OVERLOADING_CONSTRUCTOR_IN_LEFT_SIDE, &[None]);
+    false
 }
 
 /// Whether a step takes `readings` at `point` ([`answer`] is [`Answer::Read`]); a rewrite step
@@ -4096,6 +4269,48 @@ mod tests {
                     cause: GapCause::NotComputed,
                 }]
             );
+        }
+    }
+
+    /// The overload equations at covered arguments over a definition whose load records
+    /// `overload-covered-arguments#overload-equal`: work outside a run's own scope (no scope, a
+    /// withholding one outside runs or inside a default run) takes them, counting an answered
+    /// point and marking nothing as rested, so the load's discharge of a rule during which it was
+    /// met is withheld; a withholding scope inside a strict run stops as the run would. A run's
+    /// own scope answers as at any other point: default records the reading, strict stops. Over a
+    /// definition whose load records nothing, work outside a run withholds.
+    #[test]
+    fn overload_equations_answer_by_the_load_reading_outside_a_run() {
+        let point = OpenPoint::OVERLOAD_COVERED_ARGUMENTS;
+        let listed = [OVERLOAD_COVERED_EQUAL];
+        let mark = rested_mark();
+        assert!(takes_overload_equations(&[point], &listed));
+        assert!(!mark.rested() && mark.answered_otherwise());
+        assert!(!takes_overload_equations(&[point], &[]));
+        {
+            let _withholding = ReadingScope::withholding();
+            assert!(takes_overload_equations(&[point], &listed));
+            assert!(!takes_overload_equations(&[point], &[]));
+        }
+        {
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            assert!(takes_overload_equations(&[point], &listed));
+            assert_eq!(scope.readings(), [OVERLOAD_COVERED_EQUAL]);
+            let _withholding = ReadingScope::withholding();
+            assert!(takes_overload_equations(&[point], &listed));
+        }
+        {
+            let scope = ReadingScope::enter(ReadingMode::Strict);
+            assert!(!takes_overload_equations(&[point], &listed));
+            assert_eq!(scope.opened(), Some(point));
+        }
+        {
+            let scope = ReadingScope::enter(ReadingMode::Strict);
+            {
+                let _withholding = ReadingScope::withholding();
+                assert!(!takes_overload_equations(&[point], &listed));
+            }
+            assert_eq!(scope.opened(), Some(point));
         }
     }
 
