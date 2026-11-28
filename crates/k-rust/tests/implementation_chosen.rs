@@ -1857,8 +1857,9 @@ fn a_two_name_rule_compiles_without_an_attribute_for_its_association() {
 /// function equation (`lim`), and in a left-hand side whose match fails (`miss` on `2p8`).
 ///
 /// GAP A2: every Float literal names one element (`docs/amendments.md`, AM-8), so the Float
-/// literals K3 marked are determined beside the others: past half an ulp beyond the largest
-/// finite value (`big`, the infinity), at a tie of "nearest" (`tie`, 2^53 + 1, to the even
+/// literals K3 marked are determined beside the others (but `big`, `1.0e400`, past half an ulp
+/// beyond the largest finite value: since float-literal-above-range it is that open point, decided
+/// `rest`, whose literal is a term of its own, which a rewrite moves without reading it), at a tie of "nearest" (`tie`, 2^53 + 1, to the even
 /// 2^53), a nonzero literal rounding to a zero (`tiny`, the zero of its sign) and an `Infinity`
 /// lexeme (`inf`), beside a unique nearest value (`plain`), a zero's written sign (`negzero`), the
 /// one NaN (`nan`), a value between the largest finite one and the overflow threshold (`near`,
@@ -1954,7 +1955,28 @@ fn every_attempt_of_a_sentence_holding_an_open_literal_records_the_reading() {
     assert_read(LITERALS, "eq(1)", true);
     assert_read(LITERALS, "miss(2p8)", true);
     assert_read(LITERALS, "feq(1)", false);
-    assert_read(LITERALS, "fmiss(2.0)", false);
+    // float-literal-above-range re-pin: `1.0e400` is above range (IEEE 754 overflows there), the
+    // open point float-literal-above-range, decided `rest`, under which the literal names no
+    // value the text states: whether `fmiss(1.0e400)` matches `fmiss(2.0)` rests on it, so a
+    // default-mode run records `rest` and the step is undecided, its leaf indeterminate, and the
+    // `owise` rule does not apply. The follow-up converting an above-range literal to krust's pick
+    // in a default-mode run moves this again.
+    let (kore, initial) = compile(LITERALS, "fmiss(2.0)");
+    for modality in MODALITIES {
+        let result = execute(&kore, &initial, modality);
+        let context = format!("fmiss(2.0) under {modality:?}: {result:#}");
+        assert!(!leaves(&result).is_empty(), "{context}");
+        for leaf in leaves(&result) {
+            assert_eq!(
+                readings(leaf),
+                [("float-literal-above-range".to_owned(), "rest".to_owned())],
+                "{context}"
+            );
+            assert_eq!(leaf["reason"], "indeterminate", "{context}");
+            assert!(marks(leaf).is_empty(), "{context}");
+        }
+        assert!(run_marks(&result).is_empty(), "{context}");
+    }
     let (kore, initial) = compile(LITERALS, "wide(1)");
     let strict = execute_edited(
         &kore,
