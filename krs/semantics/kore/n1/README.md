@@ -198,6 +198,7 @@ The Source string is used only as an opaque key, by whole-value set membership. 
 - `rowsNotRuled`: the rows no entry rules, hook and declaration rows included (`counts.rowsNotRuledByGroup`); `rowsWithNoTie`, those of them no entry exercises either;
 - `entriesWithNoRow`: the entries that rule and exercise no row (with their class);
 - `claimsWithNoRow`: the claimed names that are no row's key, by entry and field;
+- `hooksUndescribed` (top level, and its count in `counts`): each hook an entry marks in `[rules].undescribed` (SCHEMA 2.5), with the entries that mark it; a name that is none of the marking entry's hook claims, or no hook row, stops the run;
 - `claimsNotExercised`: the claims of an entry with a text of its own that its own text does not exercise (skipped for a row no computed fact can see). Only the entry's own text is read: a control or malformed program citing the entry may hold the construct (COLUMNS.json's `claimsHeldNowhere` reads those). A hand-written text holds one validity condition, its first violation, so an entry ruling several conditions is listed for every condition but the one its text violates;
 - `manualAttributesInNoText`: the manual's attribute names that no compiled text carries (decoded by the binding's `decodeKoreLabelNative`, joined by whole-value equality; frontend-only attributes such as `bracket` land here);
 - `notSeparated`: the entries not separated;

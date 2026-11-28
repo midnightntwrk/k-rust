@@ -1,0 +1,12 @@
+error: in-process backend halted at depth 0: unsupported hook 'JSON.json2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblJSON2String{}(
+  LblJSONList{}(
+    LblJSONs{}(
+      inj{SortInt{}, SortJSON{}}(\dv{SortInt{}}("1")),
+      LblJSONs{}(
+        inj{SortInt{}, SortJSON{}}(\dv{SortInt{}}("2")),
+        Lbl'Stop'List'LBraQuot'JSONs'QuotRBra'{}()
+      )
+    )
+  )
+)

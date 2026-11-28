@@ -4,7 +4,7 @@
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   kk:t34-collection-values at SET.Set, SET.unit and SET.element (and SET.concat), and at the attribute
-#   keys concat, element and unit as kompile writes them.
+#   keys concat, element and unit as kompile writes them (kk:t794-collection-sort-keys).
 #   The text: a sort C declared with hook{}("SET.Set") and the attributes concat{}(cat), element{}(el) and
 #   unit{}(nil); cat, el and nil declared with hook{}("SET.concat") at (C, C) : C, hook{}("SET.element")
 #   at (SortKItem{}) : C and hook{}("SET.unit") at () : C, cat also carrying element{}(el) as the
@@ -19,7 +19,7 @@
 #   (SortKItem{}), so cat, el and nil are the concatenation, element and unit of C (t405 [ruling.kore]
 #   (2)), and C's values are the finite sets of elements of SortKItem{} (t34 [ruling.kore] (2) and (3)).
 #   The attribute keys name the symbols the hooks already make the unit, element and concatenation, and
-#   state no value the hooks do not (t34 [ruling.kore] (1)).
+#   state no value the hooks do not: they state no sentence (kk:t794-collection-sort-keys; t34 [ruling.kore] (1)).
 #   The values, by t34 reason (2): a Set value is a finite set, given by its members, so two terms of the
 #   same items are one set, whatever their order. a and b each denote one element and are apart, so el(a)
 #   and el(b) are sets of one item each with no item in common, and nil is the empty set (SET.unit).

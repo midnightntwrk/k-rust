@@ -4045,12 +4045,23 @@ export interface KoreShapeAdded {
    * module's last sentence).
    */
   sentence: number
-  /** The constructor it is about; `null` for a no-junk axiom, which is about a sort. */
+  /**
+   * The constructor it is about, `inj` for the injection composition axiom; `null` for a no-junk
+   * axiom, which is about a sort.
+   */
   symbol: string | null
   /** The other constructor of a no-confusion axiom; otherwise `null`. */
   other: string | null
-  /** The constructor's sort, or the no-junk axiom's, as KORE writes it. */
+  /**
+   * The constructor's sort, or the no-junk axiom's, as KORE writes it; `S3`, its result sort, for
+   * the injection composition axiom.
+   */
   sort: string
+  /**
+   * `injection-composition-axiom`: kompile's `inj{S2, S3}(inj{S1, S2}(T)) = inj{S1, S3}(T)`
+   * `[simplification{}()]`, written where the text declares the sort injection;
+   * `simplification-attribute`: that attribute added to the text's own composition axiom.
+   */
   added:
     | 'constructor-mark'
     | 'functional-mark'
@@ -4061,9 +4072,11 @@ export interface KoreShapeAdded {
     | 'no-junk-axiom'
     | 'functional-attribute'
     | 'constructor-attribute'
+    | 'injection-composition-axiom'
+    | 'simplification-attribute'
 }
 
-/** A sort with constructors that `kompileShape` gave no no-junk axiom, and why. */
+/** A sort with constructors or subsorts that `kompileShape` gave no no-junk axiom, and why. */
 export interface KoreNoJunkSkipped {
   module: string
   sort: string
@@ -4093,12 +4106,19 @@ export interface KoreShapeConversion {
  * consistent with. Every input byte is kept; new axioms follow the module's last sentence, and an
  * axiom the text already states (same parameters and pattern) is given kompile's attribute rather
  * than written again, so a second run adds nothing. A sort that may hold other elements gets no
- * no-junk axiom and is listed in `skipped`. Throws, naming the sentence, where the text has other
- * than one module, declares a symbol of another class (`hooked-symbol`, `hook`, `sortInjection`,
- * `anywhere`, `assoc`, `comm`, `idem`, `unit`, `macro`, `alias` ...), an attribute the
- * classification does not know or a constructor with sort parameters, or equates a constructor's
- * applications in an axiom's `\equals` (which the added axioms would contradict). Run it before
- * `addKPrelude`, whose `inj` is a `sortInjection`.
+ * no-junk axiom and is listed in `skipped`. The sort injection `symbol inj{From, To}(From) : To
+ * [sortInjection{}()]` is shaped as kompile shapes it: the subsort relation is the one the text's
+ * subsort axioms (`[subsort{A, B}()]`, kompile's form) state, the injection composition axiom is
+ * written, and a sort's no-junk axiom also takes `\exists{S}(Val:A, inj{A, S}(Val:A))` for each
+ * sort `A` below it in the relation's transitive closure (a sort with subsorts and no constructor
+ * gets one too). Throws, naming the sentence, where the text has other than one module, declares
+ * a symbol of another class (`hooked-symbol`, `hook`, `anywhere`, `assoc`, `comm`, `idem`,
+ * `unit`, `macro`, `alias` ...), a `sortInjection` symbol declared otherwise, an attribute the
+ * classification does not know or a constructor with sort parameters, equates a constructor's
+ * applications in an axiom's `\equals` (which the added axioms would contradict), writes a
+ * `subsort` attribute on another axiom than kompile's subsort axiom, states a subsort cycle,
+ * applies `inj` at a pair outside the closure, or names a constructor as the overloading symbol of
+ * a `symbol-overload`. Run it before `addKPrelude`.
  */
 export function kompileShape(definitionText: string): KoreShapeConversion {
   return JSON.parse(kompileShapeNative(definitionText)) as KoreShapeConversion

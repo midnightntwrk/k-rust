@@ -356,6 +356,14 @@ strict = false
 "kk:t790-hook-constant-recognition#by-id" = { status = "uncovered", waits_on = "KDEFAULTS" }
 "kk:t790-hook-constant-recognition#by-kywd" = { status = "uncovered", waits_on = "KDEFAULTS" }
 "kk:t790-hook-constant-recognition#rest" = { status = "uncovered", waits_on = "KDEFAULTS" }
+# KKUNDESC: kore.k reads t792's and t793's hooks (section 11, HOOK-UNDESCRIBED), rest by t468's row;
+# closure-none's mutants are killed by c990 and c991 (krust krun), not yet recorded in kink.lock.
+"kk:t792-kreflection-sort-getsymbol#any-member" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t792-kreflection-sort-getsymbol#closure-none" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t792-kreflection-sort-getsymbol#rest" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t793-string-category-results#any-member" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t793-string-category-results#closure-none" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t793-string-category-results#rest" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t766-token-sort-only-tokens#inhabited-includes-dvs" = { status = "uncovered", waits_on = "TOKENSLICE" }
 "kk:t766-token-sort-only-tokens#only-dvs" = { status = "uncovered", waits_on = "TOKENSLICE" }
 "kk:t770-io-result-error-sorts#exhaustive" = { status = "uncovered", waits_on = "KDEFAULTS" }
