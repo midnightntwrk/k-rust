@@ -97,7 +97,10 @@
 //   5. The finals, each read and printed through the binding, become the answer cell
 //      `done(SetItem(p1) ..)` (finals-answer.mts, the vocabulary every finals leg shares): each is
 //      first read against MODULE at the start's sort (patternViolation), and only then is the end
-//      taken to its normal form (normalizeEnd, ../../SCHEMA.md 2.3 CONDNF) and its shape checked.
+//      taken to its normal form (normalizeEndKoreSpelling: each Float in kore.k's spelling, then
+//      normalizeEnd, ../../SCHEMA.md 2.3 CONDNF; the plain normalizeEnd, with a note, where the
+//      binding refuses to respell: koreSpelled) and its shape checked. The evidence line holds the
+//      raw finals, `floats` and `float_spelling_refused`.
 //      A final that fails either is a defect of the run, no final of the text (exit 1).
 //
 // The answer:
@@ -203,6 +206,7 @@ const repository = path.resolve(native, "../../../..");
 export interface ObjectDefinition {
   patternViolation(module: string, patternJson: string, expectedSortJson?: string): string;
   normalizeEnd(sortJson: string, finalsJson: string[]): string[];
+  normalizeEndKoreSpelling(sortJson: string, finalsJson: string[]): string;
 }
 
 export interface Binding extends FinalsBinding {
@@ -402,6 +406,36 @@ export interface Run {
   backend: Backend;
   premise?: (p: Premise) => void;
   form?: Form; // step 0's rewrites of DEF, which the backend was given; recorded on the answer
+  spelling?: (s: Spelling) => void; // step 5's Float respelling, for the evidence line
+}
+
+// Step 5's normal form, each Float \dv at a FLOAT.Float-hooked sort written in kore.k's spelling of
+// its value (a8's ruling (d); normalizeEndKoreSpelling, a NaN or an infinity kept as written), so
+// that this leg's Floats and kore.k's are one spelling of one value. Where the binding refuses to
+// respell (a Float above range or unreadable), the end takes the plain normal form, that Float kept
+// as the backend wrote it, and the refusal is recorded (`refused`). The fallback holds for every
+// refusal of the respelling, the binding's other two included (a \dv at an undeclared sort or at
+// a sort variable): doneAnswer reads each final against MODULE at the end's sort before it takes
+// the normal form, and a final that reads there has no \dv at a sort MODULE does not declare and
+// no sort variable, so those two cannot come from a final that passed; where one did, the plain
+// normal form keeps the final as the backend wrote it, which is what the leg claims of it.
+export type Spelling = { raw: string[]; floats: unknown[]; refused: string | null };
+function koreSpelled(r: Run, finals: { json: string }[]): ObjectDefinition {
+  const raw = finals.map((f) => r.binding.printKoreNative(f.json));
+  return {
+    patternViolation: (module, json, sort) => r.object.patternViolation(module, json, sort),
+    normalizeEnd: (sortJson, finalsJson) => {
+      try {
+        const out = JSON.parse(r.object.normalizeEndKoreSpelling(sortJson, finalsJson)) as { finals: string[]; floats: unknown[] };
+        r.spelling?.({ raw, floats: out.floats, refused: null });
+        return out.finals;
+      } catch (e) {
+        r.spelling?.({ raw, floats: [], refused: e instanceof Error ? e.message : String(e) });
+        return r.object.normalizeEnd(sortJson, finalsJson);
+      }
+    },
+    normalizeEndKoreSpelling: (s, f) => r.object.normalizeEndKoreSpelling(s, f),
+  };
 }
 
 // PGM, read by the binding and against MODULE.
@@ -543,9 +577,11 @@ async function fromStart(r: Run, init: Init, begun: { json: string; by: "simplif
     finals.push({ json });
   }
 
-  // Step 5: the finals read against MODULE at the start's sort, then the end's normal form.
+  // Step 5: the finals read against MODULE at the start's sort, then the end's normal form, each
+  // Float in kore.k's spelling (koreSpelled).
   try {
-    const done = doneAnswer(r.binding, r.koreK(), r.object, { module: r.module, sort: JSON.stringify(sort) }, finals);
+    const spelled = koreSpelled(r, finals);
+    const done = doneAnswer(r.binding, r.koreK(), spelled, { module: r.module, sort: JSON.stringify(sort) }, finals);
     return { end: "final", cells: { answer: done.text }, readings: [] };
   } catch (e) {
     if (e instanceof FinalUnread) fail(1, e.message);
@@ -815,12 +851,13 @@ async function respond(stdin: string): Promise<Answer> {
   const live = new LiveBackend(found, dir, definition, inputs.get("MODULE")!);
   const backend = process.env.REFERENCE_K_DIRECT_RECORD ? new RecordingBackend(live) : live;
   let premise: Premise | undefined;
+  let spelling: Spelling | undefined;
   let answer: Answer | undefined;
   try {
     answer = await runLeg({
       binding, object, module: inputs.get("MODULE")!, pgm: inputs.get("PGM")!, backend,
       koreK: () => binding.openRunnableDefinitionNative(process.env.KORE_K_KRUST_DEFINITION!),
-      premise: (p) => (premise = p), form,
+      premise: (p) => (premise = p), form, spelling: (s) => (spelling = s),
     });
     return answer;
   } finally {
@@ -832,6 +869,7 @@ async function respond(stdin: string): Promise<Answer> {
         definition_sha256: sha256(defBytes), module: inputs.get("MODULE"), ...premise,
         run_definition_sha256: sha256(Buffer.from(form.text, "utf8")),
         form: { domain_values: form.domainValues, sides: form.sides, free_constructors: form.marks },
+        raw_finals: spelling?.raw ?? null, floats: spelling?.floats ?? null, float_spelling_refused: spelling?.refused ?? null,
         guard: guardKind, end: answer?.end ?? "failed",
       };
       fs.appendFileSync(evidence, JSON.stringify(line) + "\n");

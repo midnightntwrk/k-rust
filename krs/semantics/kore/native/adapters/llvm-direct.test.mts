@@ -61,26 +61,27 @@ async function replay(c: ReturnType<typeof control>, t: Transcript): Promise<Ans
 // Two answer cells are one term: each K text read back by the binding, compared as KAST.
 const sameCell = (left: string, right: string) =>
   binding.kastFirstDifferenceNative(binding.parseKastNative(left).json, binding.parseKastNative(right).json) === null;
-// The control's written end as an answer cell; with `canonical`, each Float \dv first put in its
-// canonical text by the binding (normalizeLlvmEndNative reads a final as an end of one final).
-const written = (c: ReturnType<typeof control>, canonical: boolean) => {
-  const finals = c.finals.map((text) => (canonical ? { json: JSON.parse(binding.normalizeLlvmEndNative(c.def, text)).finals[0] as string } : { text }));
-  return doneAnswer(binding, koreK(), binding.parseKoreDefinitionNative(c.def), { module: c.module, sort: S }, finals).text;
-};
+// The control's written end as an answer cell, as written: a control's end spells each Float as
+// kore.k does, which the leg now writes too (normalizeLlvmEndKoreSpellingNative), so no side is
+// respelled. `koreSpelled` checks that claim: the binding respells none of the written Floats.
+const written = (c: ReturnType<typeof control>) =>
+  doneAnswer(binding, koreK(), binding.parseKoreDefinitionNative(c.def), { module: c.module, sort: S }, c.finals.map((text) => ({ text }))).text;
+const koreSpelled = (c: ReturnType<typeof control>) =>
+  c.finals.every((text) => (JSON.parse(binding.normalizeLlvmEndKoreSpellingNative(c.def, text)).floats as unknown[]).length === 0);
 const cell = (a: Answer) => {
   if (a.end !== "final") throw new Error(`the answer is ${JSON.stringify(a)}, not final`);
   return a.cells.answer;
 };
 
 describe("a final answer", () => {
-  test("c320: the bisection's case answers final; its Floats are the written end's in canonical text", async () => {
+  test("c320: the bisection's case answers final; its Floats are the written end's, in kore.k's spelling", async () => {
     const answer = await replay(c320, transcript("c320"));
     expect(answer.readings).toEqual([...HYPOTHESIS, START_READING]);
     expect(answer.assumes).toEqual(["free-constructors"]);
-    expect(sameCell(cell(answer), written(c320, true))).toBe(true);
-    // The written end spells 1500.0p53x11; the leg writes the canonical text, so the two cells
-    // are one term only once both sides are canonical.
-    expect(sameCell(cell(answer), written(c320, false))).toBe(false);
+    // The written end spells 1500.0p53x11, kore.k's spelling; the backend wrote another text of
+    // each of the three values, which the leg respells (the metric counts them).
+    expect(koreSpelled(c320)).toBe(true);
+    expect(sameCell(cell(answer), written(c320))).toBe(true);
     if (answer.end !== "final") return;
     expect(answer.metrics).toEqual({ ...formMetrics(formRewrites(binding, c320.def) as Form), "llvm-floats-canonicalised": 3 });
     expect(answer.metrics?.["llvm-stated-facts-skipped"]).toBe(3);
@@ -88,12 +89,25 @@ describe("a final answer", () => {
 
   test("c7: function equations are compiled, not skipped: d steps to f(a), which is b", async () => {
     const answer = await replay(c7, transcript("c7"));
-    expect(sameCell(cell(answer), written(c7, false))).toBe(true);
+    expect(sameCell(cell(answer), written(c7))).toBe(true);
   });
 
-  test("c321: Float zeros of two formats and a negative number, canonical on both sides", async () => {
+  test("where the binding refuses to respell, the end is read plain, its Floats as the backend wrote them, and the refusal is noted", async () => {
+    const refusing = { ...binding, normalizeLlvmEndKoreSpellingNative: () => { throw new Error("above-range Float"); } } as typeof binding;
+    let noted: string | null = null;
+    const answer = await runLeg({
+      binding: refusing, object: binding.parseKoreDefinitionNative(c320.def), module: c320.module, pgm: c320.pgm, koreK,
+      backend: new ReplayBackend(transcript("c320")), form: formRewrites(binding, c320.def) as Form, floats: (_f, refused) => (noted = refused),
+    });
+    expect(noted).toBe("above-range Float");
+    expect(answer.end).toBe("final");
+    expect(sameCell(cell(answer), written(c320))).toBe(false); // the backend's own spelling kept
+  });
+
+  test("c321: Float zeros of two formats and a negative number, in kore.k's spelling on both sides", async () => {
     const answer = await replay(c321, transcript("c321"));
-    expect(sameCell(cell(answer), written(c321, true))).toBe(true);
+    expect(koreSpelled(c321)).toBe(true);
+    expect(sameCell(cell(answer), written(c321))).toBe(true);
   });
 
   test("acceptance is never the matching step's exit status: codegen built the interpreter", async () => {

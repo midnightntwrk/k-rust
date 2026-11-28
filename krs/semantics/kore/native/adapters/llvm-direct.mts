@@ -74,8 +74,12 @@
 //      uncaught exception that is no std::bad_alloc (runCrashed) is could-not-apply,
 //      `backend-internal-error: <its exit and log>`; a death that leaves only an exit status gives
 //      no answer (exit 1).
-//   4. The end, read by the binding (normalizeLlvmEndNative over the text run): the finals it
-//      denotes, each once, each Float domain value in its canonical text; then finals-answer.mts
+//   4. The end, read by the binding (normalizeLlvmEndKoreSpellingNative over the text run; a8's
+//      ruling (d)): the finals it denotes, each once, each Float domain value at a FLOAT.Float-
+//      hooked sort written in kore.k's spelling of its value, a NaN or an infinity kept as written.
+//      Where the binding refuses to respell one (above range, unreadable), the end is read by
+//      normalizeLlvmEndNative instead, keeping that Float as the backend wrote it, and the refusal
+//      is the evidence line's `float_spelling_refused` (with `floats` and the raw end); then finals-answer.mts
 //      reads each against MODULE at the start's sort, takes the end's normal form and builds
 //      `done(..)`. A search with no bound always ends with at least one final, so an end with none
 //      is no answer (exit 1), as is a final that does not read.
@@ -170,12 +174,16 @@ export interface Binding extends FinalsBinding {
   statedFactAxiomsNative(text: string): string;
   replaceKoreAttributesNative(text: string, edits: { module?: string; index?: number; attributes: string }[]): string;
   normalizeLlvmEndNative(definitionText: string, endText: string): string;
+  normalizeLlvmEndKoreSpellingNative(definitionText: string, endText: string): string;
 }
+
+// A Float domain value of the end as the backend wrote it and as written in kore.k's spelling.
+export type FloatSpelled = { sort: string; written: string; canonical: string };
 
 const REQUIRED = [
   "parseKoreNative", "printKoreNative", "parseKoreDefinitionNative", "openRunnableDefinitionNative",
   "addHasDomainValuesNative", "wrapRewriteSidesNative", "addKPreludeNative", "statedFactAxiomsNative",
-  "replaceKoreAttributesNative", "normalizeLlvmEndNative",
+  "replaceKoreAttributesNative", "normalizeLlvmEndNative", "normalizeLlvmEndKoreSpellingNative",
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -349,7 +357,8 @@ export interface Run {
   koreK: () => KoreKDefinition;
   backend: Backend;
   form: Form;
-  floats?: (f: { sort: string; written: string; canonical: string }[]) => void;
+  // The end's Floats as respelled, the binding's refusal to respell (null where none), the raw end.
+  floats?: (f: FloatSpelled[], refused: string | null, rawEnd: string) => void;
 }
 
 // A pattern read against MODULE: its sort, or the could-not-apply answer where it does not read.
@@ -394,14 +403,22 @@ async function runOnForm(r: Run): Promise<Answer> {
   if (runCrashed(ran)) return couldNotApply(`${BACKEND_INTERNAL_ERROR} the search interpreter exited ${ran.exit}: ${ran.log.slice(-4000)}`, [...HYPOTHESIS, START_READING]);
   if (ran.exit !== 0 || ran.output === null) fail(1, `the search interpreter exited ${ran.exit}: ${ran.log.slice(-4000)}`);
 
-  // Step 4: the end, through the binding, then done(..).
-  let end: { finals: string[]; floats: { sort: string; written: string; canonical: string }[] };
+  // Step 4: the end, through the binding, each Float in kore.k's spelling, then done(..). Where the
+  // binding refuses to respell a Float (above range or unreadable), the end is read by the plain
+  // reader, that Float kept as the backend wrote it, and the refusal goes to the evidence line.
+  let end: { finals: string[]; floats: FloatSpelled[] };
+  let spellingRefused: string | null = null;
   try {
-    end = JSON.parse(r.binding.normalizeLlvmEndNative(r.form.text, ran.output));
+    end = JSON.parse(r.binding.normalizeLlvmEndKoreSpellingNative(r.form.text, ran.output));
   } catch (e) {
-    fail(1, `the interpreter's end does not read: ${message(e)}`);
+    spellingRefused = message(e);
+    try {
+      end = JSON.parse(r.binding.normalizeLlvmEndNative(r.form.text, ran.output));
+    } catch (e2) {
+      fail(1, `the interpreter's end does not read: ${message(e2)}`);
+    }
   }
-  r.floats?.(end.floats);
+  r.floats?.(end.floats, spellingRefused, ran.output);
   if (end.finals.length === 0) fail(1, "the search with no bound ended with no final");
   try {
     const done = doneAnswer(r.binding, r.koreK(), r.object, { module: r.module, sort }, end.finals.map((json) => ({ json })));
@@ -593,11 +610,13 @@ async function respond(stdin: string): Promise<Answer> {
   const backend = process.env.LLVM_DIRECT_RECORD ? new RecordingBackend(live) : live;
   let answer: Answer | undefined;
   let floats: unknown = null;
+  let spellingRefused: string | null = null;
+  let rawEnd: string | null = null;
   try {
     answer = await runLeg({
       binding, object, module: inputs.get("MODULE")!, pgm: inputs.get("PGM")!, backend, form,
       koreK: () => binding.openRunnableDefinitionNative(process.env.KORE_K_KRUST_DEFINITION!),
-      floats: (f) => (floats = f),
+      floats: (f, refused, raw) => ((floats = f), (spellingRefused = refused), (rawEnd = raw)),
     });
     return answer;
   } finally {
@@ -608,7 +627,7 @@ async function respond(stdin: string): Promise<Answer> {
         definition_sha256: sha256(Buffer.from(defText, "utf8")), module: inputs.get("MODULE"),
         run_definition_sha256: sha256(Buffer.from(form.text, "utf8")),
         form: { domain_values: form.domainValues, sides: form.sides, prelude: form.prelude, skipped: form.skipped, unmarked: form.unmarked },
-        floats, guard: guardKind, end: answer?.end ?? "failed",
+        floats, float_spelling_refused: spellingRefused, raw_end: rawEnd, guard: guardKind, end: answer?.end ?? "failed",
       };
       fs.appendFileSync(evidence, JSON.stringify(line) + "\n");
     }
