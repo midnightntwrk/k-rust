@@ -167,6 +167,16 @@ impl OpenPoint {
         parameter: "float-min-value-off-domain",
     };
 
+    /// kk:t144-float-comparisons: `<Float`, `<=Float`, `>Float`, `>=Float` and `==Float` with an
+    /// operand that is the token `Infinity` or `-Infinity` and no NaN operand, but `<Float` and
+    /// `>Float` of a token with itself: which value the token names (`builtin::float`).
+    /// `isInfinite`, which has no hook, reaches the point only through the comparisons of its
+    /// equation (kk:t147-float-defined-ops, the row float-isinfinite-at-infinity-tokens, whose
+    /// readings are this entry's).
+    pub const FLOAT_INFINITY_TOKEN_ORDER: Self = Self {
+        parameter: "float-infinity-token-order",
+    };
+
     /// kk:t445-bytes2int-empty: `Bytes2Int` at `.Bytes` (`builtin::bytes`).
     pub const BYTES_TO_INT_EMPTY: Self = Self {
         parameter: "bytes-to-int-empty",
@@ -203,6 +213,17 @@ impl OpenPoint {
         parameter: "hookless-token-literal",
     };
 
+    /// kk:t104-kseq-attributes: whether K's sequences are free, and in particular (c), whether
+    /// every element of `SortK{}` is a finite sequence. The written KORE carries (b), kseq's
+    /// injectivity and its distinctness from dotk, through `constructor{}()` under every reading
+    /// of kk:t396-ctor-attribute-alone wherever no sentence equates their terms, and no attribute
+    /// carries (c) ([ruling.kore]). A step that refutes `X = t` by a rigid cycle through a `kseq`
+    /// application (`term::head::RigidCycle::through_k_sequence`) rests on (c), and reads it
+    /// ([`K_SEQUENCE_FREE_SEQUENCES`]).
+    pub const K_SEQUENCE_FREENESS: Self = Self {
+        parameter: "k-sequence-freeness",
+    };
+
     /// kk:t464-total-attribute-alone: what `total{}()` on a symbol without `function{}()`,
     /// `functional{}()` or `constructor{}()` states of its applications. krust takes the weakest
     /// reading, `states-nothing` (`definition::symbol_attributes`), which claims nothing the
@@ -223,6 +244,20 @@ impl OpenPoint {
     /// at it ([`load_reading_withholds_only`]).
     pub const INJECTIVE_ATTRIBUTE_MEANING: Self = Self {
         parameter: "injective-attribute-meaning",
+    };
+
+    /// kk:t397-functional-attribute-alone: what `functional{}()` states of a symbol's
+    /// applications where no written sentence states it. krust takes the default
+    /// `functional-axiom`, exactly one value at every argument. Where that one value rests on
+    /// the attribute alone (no written one-value sentence, no constructed role, not
+    /// `function{}()` beside `total{}()`) the symbol's attributes state none
+    /// (`term::SymbolAttributes::one_value_rests_on_functional_axiom`), and the step that
+    /// discharges such an application's definedness asks the reading
+    /// ([`rests_on_functional_axiom`]): a default-mode run records it on that step's results, a
+    /// strict run stops there, taking no reading (the `open(functional-attribute-meaning)`
+    /// halt). A run that never uses that one value records nothing (a8 ruling 2026-11-28).
+    pub const FUNCTIONAL_ATTRIBUTE_MEANING: Self = Self {
+        parameter: "functional-attribute-meaning",
     };
 
     /// kk:t491-anywhere-production-value: whether an application of a `value-production`
@@ -574,6 +609,9 @@ pub(crate) const IN_ORDER: &str = "in-order";
 /// Explore assignment alike (`UNNAMED_VALUE_READINGS`). On a departure row it is also the
 /// decision's reserved outcome ([`RowKind::Departure`]).
 pub(crate) const REST: &str = "rest";
+/// kk:t144-float-comparisons' reading `ends`: the token `Infinity` names the value above every
+/// other Float value, of every format, and `-Infinity` the value below every other.
+pub(crate) const ENDS: &str = "ends";
 /// kk:t170-substr-invalid-indices' reading `empty-string`: `substrString(S, START, END)` at
 /// `START > END` is `""`, the interval `[START..END)` holding no index.
 pub(crate) const EMPTY_STRING: &str = "empty-string";
@@ -626,6 +664,13 @@ pub(crate) const ANYWHERE_PRODUCTION_IS_VALUE: ParameterReading = ParameterReadi
     parameter: OpenPoint::ANYWHERE_PRODUCTION_VALUE.parameter,
     reading: IS_VALUE,
 };
+/// kk:t104-kseq-attributes's reading `free-sequences`, the registry's default of
+/// `k-sequence-freeness`: the elements of `SortK{}` are the finite sequences of KItems, so no
+/// sequence holds itself below a `kseq` (its sentence (c)).
+pub(crate) const K_SEQUENCE_FREE_SEQUENCES: ParameterReading = ParameterReading {
+    parameter: OpenPoint::K_SEQUENCE_FREENESS.parameter,
+    reading: "free-sequences",
+};
 /// kk:t464-total-attribute-alone's reading `states-nothing`: `total{}()` without `function{}()`
 /// states nothing of a symbol's applications. It is not the registry's default (`at-least-one`);
 /// krust takes it because it is the weakest reading, common to every other.
@@ -647,6 +692,14 @@ pub(crate) const TOTAL_ALONE_STATES_NOTHING: ParameterReading = ParameterReading
 pub(crate) const INJECTIVE_ALONE_ATTRIBUTE_ONLY: ParameterReading = ParameterReading {
     parameter: OpenPoint::INJECTIVE_ATTRIBUTE_MEANING.parameter,
     reading: "attribute-only",
+};
+/// kk:t397-functional-attribute-alone's reading `functional-axiom`, the registry's decided
+/// default: `functional{}()` states the pattern ∀x̄ ∃y. f(x̄) = y, exactly one value at every
+/// argument, as though that sentence were written. Asked where a step uses the one value of a
+/// symbol whose one value rests on the attribute alone ([`rests_on_functional_axiom`]).
+pub(crate) const FUNCTIONAL_AXIOM: ParameterReading = ParameterReading {
+    parameter: OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.parameter,
+    reading: "functional-axiom",
 };
 /// kk:t442-float-nonpositive-format-field's reading `productions`: a zero field names a format
 /// of the literal syntax, of which the value at a zero field is to be a datum; the value at a
@@ -2702,12 +2755,93 @@ pub(crate) fn rests_on_load_reading(reading: ParameterReading) -> bool {
     rests
 }
 
+thread_local! {
+    /// How often the load's work on this thread answered by [`FUNCTIONAL_AXIOM`]
+    /// ([`rests_on_functional_axiom`]), apart from [`RESTED`]'s count of kk:t491's reading.
+    static FUNCTIONAL_RESTED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    /// How many [`marking_functional_axiom`] calls enclose the work on this thread.
+    static MARKING_FUNCTIONAL: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+/// Run `action`, work outside every run whose result records what rests on
+/// [`FUNCTIONAL_AXIOM`] (the load's discharge of a rule's definedness, which marks the rule;
+/// `BackendDefinition::data_heads`, which lists the reading), and say whether it rested on it:
+/// inside it, work outside a run answers [`rests_on_functional_axiom`] by the reading and counts
+/// it, where elsewhere it withholds, since nothing would record the reading.
+pub(crate) fn marking_functional_axiom<R>(action: impl FnOnce() -> R) -> (R, bool) {
+    let mark = rested_mark();
+    MARKING_FUNCTIONAL.set(MARKING_FUNCTIONAL.get() + 1);
+    let result = action();
+    MARKING_FUNCTIONAL.set(MARKING_FUNCTIONAL.get() - 1);
+    (result, mark.rested_on_functional_axiom())
+}
+
+/// Whether work that uses the one value of a symbol whose one value rests on `functional{}()`
+/// alone (`term::SymbolAttributes::one_value_rests_on_functional_axiom`) answers by the reading
+/// [`FUNCTIONAL_AXIOM`], the default of kk:t397-functional-attribute-alone, and so rests on it.
+/// The reading is recorded where it is used (a8 ruling 2026-11-28), as a point of the registry;
+/// every step that concludes from such a symbol's value count asks it through
+/// `term::SymbolAttributes::has_one_value`:
+///
+/// - A run's scope answers as at any other point ([`answer`]): default mode takes it and records
+///   it on the path, strict mode stops there, taking no reading (the
+///   `open(functional-attribute-meaning)` halt), Explore mode as its assignment says. A scope
+///   apart in a run's mode ([`read_apart`]) answers in that mode and gives its readings back.
+/// - A withholding scope inside a strict or Explore run answers as that run does, as
+///   [`rests_on_load_reading`] does there.
+/// - A withholding scope inside a default-mode run (a `Proof` judgement, a probe's or an
+///   observer's work) withholds: its answer must hold in every reading, and nothing would record
+///   the reading on the run's results.
+/// - No scope, and a withholding scope no run encloses (the load), answer by it and count it
+///   ([`RestedMark::rested_on_functional_axiom`]) only inside [`marking_functional_axiom`],
+///   whose caller records it: the load's discharge of a rule's definedness marks each rule whose
+///   discharge rested on it, and a step by that rule asks again here, inside the run
+///   (`rewrite::apply`). Elsewhere they withhold: a fact of the definition kept past every run
+///   (the load's critical-pair check behind the value claims) must hold in every reading.
+///
+/// Where the answer is no, the caller keeps the weaker statement, which holds in every reading:
+/// the application's definedness stays an obligation.
+pub(crate) fn rests_on_functional_axiom() -> bool {
+    let point = OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING;
+    let reading = FUNCTIONAL_AXIOM;
+    let scope = SCOPE.with_borrow(|scope| {
+        scope
+            .as_ref()
+            .map(|record| (record.answers_open, record.run))
+    });
+    match scope {
+        Some((false, Some(run @ (ReadingMode::Strict | ReadingMode::Explore(_))))) => {
+            ANSWERED.set(ANSWERED.get().wrapping_add(1));
+            let answer = SCOPE.with_borrow_mut(|scope| {
+                let record = scope.as_mut().expect("the scope just read");
+                answer_in(record, run, true, point, true, &[reading])
+            });
+            answer == Answer::Read
+        }
+        Some((false, None)) | None if MARKING_FUNCTIONAL.get() == 0 => {
+            ANSWERED.set(ANSWERED.get().wrapping_add(1));
+            false
+        }
+        Some((false, None)) | None => {
+            ANSWERED.set(ANSWERED.get().wrapping_add(1));
+            let (rested, answered) = RESTED.get();
+            RESTED.set((rested, answered.wrapping_add(1)));
+            FUNCTIONAL_RESTED.set(FUNCTIONAL_RESTED.get().wrapping_add(1));
+            true
+        }
+        Some((true, _) | (false, Some(ReadingMode::Default))) => {
+            answer(point, &[reading]) == Answer::Read
+        }
+    }
+}
+
 /// A mark of the answers on this thread so far, and of how many of them rested on a reading of
 /// a definition's load ([`rested_mark`], [`rests_on_load_reading`]): the load's discharge of a
 /// rule's definedness reads one around each rule.
 pub(crate) struct RestedMark {
     rested: (u64, u64),
     answered: u64,
+    functional: u64,
 }
 
 /// A mark of the answers on this thread so far ([`RestedMark`]).
@@ -2715,6 +2849,7 @@ pub(crate) fn rested_mark() -> RestedMark {
     RestedMark {
         rested: RESTED.get(),
         answered: ANSWERED.get(),
+        functional: FUNCTIONAL_RESTED.get(),
     }
 }
 
@@ -2722,6 +2857,12 @@ impl RestedMark {
     /// Whether work since the mark answered by a reading of a definition's load.
     pub(crate) fn rested(&self) -> bool {
         RESTED.get().0 != self.rested.0
+    }
+
+    /// Whether the load's work since the mark answered by [`FUNCTIONAL_AXIOM`]
+    /// ([`rests_on_functional_axiom`]).
+    pub(crate) fn rested_on_functional_axiom(&self) -> bool {
+        FUNCTIONAL_RESTED.get() != self.functional
     }
 
     /// Whether work since the mark answered a point other than by resting on a reading of a
@@ -3267,6 +3408,33 @@ pub fn takes_reading_in(mode: ReadingMode, point: OpenPoint, reading: &str) -> b
             reading,
         }],
     )
+}
+
+/// Tests: a default-mode run for a test whose answers rest on the one value or the rigid normal
+/// forms of a head whose one value rests on `functional{}()` alone. Outside every run those
+/// answers withhold (they must hold in every reading, ticket `krust-load-claims-carry-readings`);
+/// a default run takes kk:t397's `functional-axiom` and records it, which this asserts when the
+/// test leaves it.
+#[cfg(test)]
+pub(crate) struct TakesFunctionalAxiom(ReadingScope);
+
+#[cfg(test)]
+impl Drop for TakesFunctionalAxiom {
+    fn drop(&mut self) {
+        if !std::thread::panicking() {
+            assert!(
+                self.0.readings().contains(&FUNCTIONAL_AXIOM),
+                "{:?}",
+                self.0.readings()
+            );
+        }
+    }
+}
+
+/// See [`TakesFunctionalAxiom`].
+#[cfg(test)]
+pub(crate) fn default_run_taking_functional_axiom() -> TakesFunctionalAxiom {
+    TakesFunctionalAxiom(ReadingScope::enter(ReadingMode::Default))
 }
 
 #[cfg(test)]

@@ -3577,7 +3577,11 @@ pub(super) fn list_update_cannot_match(pattern: &Term, subject: &Term) -> bool {
     };
     // At a `total` symbol the update outside the indices of `L` is some list, which no
     // evaluation takes, so the pattern may match any list.
-    if symbol.attributes.is_total_function() {
+    if symbol.attributes.is_computed()
+        && symbol
+            .attributes
+            .has_one_value(crate::term::OneValue::Exactly)
+    {
         return false;
     }
     // false only declines to refute the match (an open point a strict run stops at included,

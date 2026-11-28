@@ -83,7 +83,7 @@ reference_require_git_pin K "$k_checkout" "$K_REFERENCE_REVISION"
 #   `update` rewrites the selected cases' results from $work and checks the rewritten manifest.
 report() {
   python3 - "$manifest" "$success_configuration" "$work" "$@" <<'EOF'
-import difflib, hashlib, re, sys, tomllib
+import difflib, hashlib, json, re, sys, tomllib
 from pathlib import Path
 
 manifest_path, success_path, work = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
@@ -98,10 +98,13 @@ selected = set(selected or [case["name"] for _, case in cases])
 RESULT_KEYS = ("exit", "stderr", "stdout", "verdict")
 
 # Gates compare decided answers: krust runs in the default reading mode (the memory guard exports
-# KRUST_READING_MODE=default) and warns once per run, or per proof of a claim, which reading of a
-# decided parameter of KCore's registry it took. Those warnings record the readings; they are
-# printed per case and taken out of the compared standard error. This reads krust's own diagnostic
-# text, which names registry identifiers only; nothing of K or KORE is read.
+# KRUST_READING_MODE=default) and lists the readings of KCore's parameters it took in its readings
+# report, `<case>.readings.json` (KRUST_REPORT_READINGS: a JSON array of
+# {"parameter", "reading", "entry"}), which is printed per case. A decided reading warns of
+# nothing; a reading no registry choice takes still warns, once per run or per proof of a claim,
+# and that warning is taken out of the compared standard error, since the report records it. This
+# reads JSON and krust's own diagnostic text, which name registry identifiers only; nothing of K
+# or KORE is read.
 READING_WARNING = re.compile(
     r"^warning: .*? took the reading ([a-z0-9-]+) of the open parameter ([a-z0-9-]+)[,;].*(?:\n|$)",
     re.MULTILINE,
@@ -154,9 +157,14 @@ def measure(kind, name):
 
     stdout = output(".stdout")
     stderr = output(".stderr").decode()
-    readings = sorted({f"{parameter}={reading}" for reading, parameter in READING_WARNING.findall(stderr)})
+    try:
+        rows = json.loads(output(".readings.json"))
+        readings = ", ".join(sorted({f"{row['parameter']}={row['reading']}" for row in rows})) or "none"
+    except FileNotFoundError:
+        # A run the case's timeout stopped writes no report.
+        readings = "unknown (no readings report)"
     result = {"exit": int(output(".exit")), "stderr": READING_WARNING.sub("", stderr)}
-    print(f"{name}: readings taken: {', '.join(readings) or 'none'}")
+    print(f"{name}: readings taken: {readings}")
     if kind == "program":
         result["stdout"] = "success" if stdout == success else digest(stdout)
     else:
@@ -290,7 +298,9 @@ run_case() {
   local started finished status=0
   shift 2
   started=$(date +%s%N)
-  timeout -s INT -k 10 "$limit" "$krust" "$@" </dev/null >"$output.stdout" 2>"$output.stderr" || status=$?
+  rm -f "$output.readings.json"
+  KRUST_REPORT_READINGS="$output.readings.json" \
+    timeout -s INT -k 10 "$limit" "$krust" "$@" </dev/null >"$output.stdout" 2>"$output.stderr" || status=$?
   finished=$(date +%s%N)
   echo "$status" >"$output.exit"
   echo $(((finished - started) / 1000000)) >"$output.milliseconds"

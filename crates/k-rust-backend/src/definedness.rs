@@ -1240,6 +1240,17 @@ pub(crate) fn apply_ceil_equation(
     definition: &BackendDefinition,
     term: &Term,
 ) -> Option<Vec<Predicate>> {
+    // An application of a symbol whose one value rests on `functional{}()` alone: its
+    // definedness is that one value, kk:t397-functional-attribute-alone#functional-axiom, and
+    // is asked here, where it is used. Taken, the application owes nothing beyond its arguments
+    // and the reading is recorded (default mode); not taken, the other routes answer, or the
+    // `\ceil` stays opaque, which holds in every reading (a strict run stops here too).
+    if let TermKind::Application { symbol, .. } = term.kind()
+        && symbol.attributes.one_value_rests_on_functional_axiom()
+        && crate::open_point::rests_on_functional_axiom()
+    {
+        return Some(Vec::new());
+    }
     if let Some(exists) = crate::observation::selector_domain(definition, term) {
         return Some(if exists {
             Vec::new()
@@ -1346,7 +1357,10 @@ fn power_region(definition: &BackendDefinition, term: &Term) -> Option<OpenRegio
     let at_least = definition.symbols().values().find(|candidate| {
         candidate.sort_variables.is_empty()
             && candidate.attributes.hook.as_deref() == Some("INT.ge")
-            && candidate.attributes.is_total_function()
+            && candidate.attributes.is_computed()
+            && candidate
+                .attributes
+                .has_one_value(crate::term::OneValue::Exactly)
             && matches!(&candidate.attributes.smt,
                 Some(crate::smt::SmtType::Hook(crate::smt::SExpr::Atom(operator))) if operator == ">=")
             && candidate.argument_sorts == [exponent.sort(), exponent.sort()]
