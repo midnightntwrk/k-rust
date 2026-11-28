@@ -3105,8 +3105,10 @@ fn cases_flow(name: &str, programs: &str) -> PathBuf {
 /// `no-value` at `A = 2`. In default mode the depth-0 run takes that decided reading and records
 /// it, the start has no value under it, and the case is refused (`initial-undefined`), as before
 /// strict runs. In strict mode the run stops at the open point before the vacuity, taking no
-/// reading: the case is admitted, and the run is unknown (one `Indeterminate` leaf) and names the
-/// point (its cause `open-point`, parameter `int-pow-negative`).
+/// reading of it: the case is admitted, and the run is unknown (one `Indeterminate` leaf, which
+/// lists only its start's reading, [`START_COUNTER`]) and names the point (its cause
+/// `open-point`, parameter `int-pow-negative`). Every leaf of either mode lists the start's
+/// reading.
 #[test]
 fn a_start_with_no_value_under_a_decided_reading_is_refused_in_default_mode_only() {
     use k_rust::backend::{ReadingModeArg, SearchFailureOutput};
@@ -3139,7 +3141,8 @@ variables = { ENTRY = "go", N = "2 ^Int -1", ROM = 'b""' }
         );
 
         // The value check refuses the case before it gives a test case, so the start is
-        // assembled by the strict session, which admits it; the assembly reads no mode.
+        // assembled by the strict session, which admits it; the assembly reads no mode, and each
+        // run admits the start in its own (kink-native `admitted_start`).
         let mut strict = inputs
             .session(&spec)
             .with_reading_mode(ReadingModeArg::Strict);
@@ -3150,7 +3153,7 @@ variables = { ENTRY = "go", N = "2 ^Int -1", ROM = 'b""' }
             panic!("one leaf: {:?}", run.leaves())
         };
         assert_eq!(leaf.halt, HaltClass::Indeterminate);
-        assert!(leaf.readings.is_empty(), "{:?}", leaf.readings);
+        assert_eq!(leaf.readings, [START_COUNTER]);
         assert!(
             matches!(
                 &leaf.cause,
@@ -3173,15 +3176,7 @@ variables = { ENTRY = "go", N = "2 ^Int -1", ROM = 'b""' }
                     .leaves()
                     .iter()
                     .all(|leaf| leaf.halt == HaltClass::Vacuous
-                        && leaf
-                            .readings
-                            .iter()
-                            .any(|r| r == "kk:t202-int-pow-negative#no-value")
-                        && leaf
-                            .readings
-                            .iter()
-                            .all(|r| r == "kk:t202-int-pow-negative#no-value"
-                                || r == HOOKLESS_DISTINCT)),
+                        && leaf.readings == ["kk:t202-int-pow-negative#no-value", START_COUNTER]),
             "{:?}",
             run.leaves()
         );
@@ -3194,8 +3189,9 @@ variables = { ENTRY = "go", N = "2 ^Int -1", ROM = 'b""' }
 /// k-rust's DECIDE4. In default mode, kink's, the depth-0 run takes that reading and records it,
 /// the start has no value under it, and the case is refused (`initial-undefined`), as
 /// `a_start_with_no_value_under_a_decided_reading_is_refused_in_default_mode_only` refuses its
-/// power. In strict mode the run stops at the point, taking no reading: one `Indeterminate` leaf
-/// whose cause is the typed `OpenPoint` naming the parameter.
+/// power. In strict mode the run stops at the point, taking no reading of it: one `Indeterminate`
+/// leaf, which lists only its start's reading ([`START_COUNTER`]), whose cause is the typed
+/// `OpenPoint` naming the parameter.
 ///
 /// Until DECIDE4 the parameter was undecided, so the default-mode start was admitted and the
 /// program's baseline run stopped at the point: it was `unknown`, its cause naming the point
@@ -3247,7 +3243,7 @@ variables = { ENTRY = "go", N = 'lengthBytes(replaceAtBytes(b"abc", -1, b"xy"))'
             panic!("one leaf: {:?}", run.leaves())
         };
         assert_eq!(leaf.halt, HaltClass::Indeterminate);
-        assert!(leaf.readings.is_empty(), "{:?}", leaf.readings);
+        assert_eq!(leaf.readings, [START_COUNTER]);
         assert!(
             matches!(
                 &leaf.cause,
@@ -3266,27 +3262,23 @@ variables = { ENTRY = "go", N = 'lengthBytes(replaceAtBytes(b"abc", -1, b"xy"))'
         assert!(
             !run.leaves().is_empty()
                 && run.leaves().iter().all(|leaf| leaf.cause.is_none()
-                    && leaf
-                        .readings
-                        .iter()
-                        .any(|r| r == "kk:t447-replaceat-memset-negative-start#no-value")
-                    && leaf
-                        .readings
-                        .iter()
-                        .all(|r| r == "kk:t447-replaceat-memset-negative-start#no-value"
-                            || r == HOOKLESS_DISTINCT)),
+                    && leaf.readings
+                        == [
+                            "kk:t447-replaceat-memset-negative-start#no-value",
+                            START_COUNTER
+                        ]),
             "{:?}",
             run.leaves()
         );
     });
 }
 
-/// The reading a default-mode start of `CASES_K` may also record beside its own decided one (since
-/// k-rust's hookless-dv series): two hookless tokens of different texts read as distinct elements
-/// (`kk:t440-hookless-token-dv`, decided `distinct-elements`). A recorded reading the leaf does
-/// not rest on only narrows what it is claimed to hold under, so the leaf stays true; the tests
-/// pin that the start's own decided reading is recorded and that no other reading is.
-const HOOKLESS_DISTINCT: &str = "kk:t440-hookless-token-dv#distinct-elements";
+/// The reading every leaf of a run from `CASES_K`'s admitted start lists, in every mode: the
+/// start writes `<generatedCounter>`'s content itself, which takes kk:t439-kompiled-start's
+/// reading `initializer-value` (k-rust `KompiledStart::admit`, kink-native `admitted_start`).
+/// The admitted start compares no configuration keys, so no leaf lists
+/// kk:t440-hookless-token-dv's `distinct-elements`.
+const START_COUNTER: &str = "kk:t439-kompiled-start#initializer-value";
 
 #[track_caller]
 fn refusal_detail(admission: &FlowAdmission, id: &str) -> String {
