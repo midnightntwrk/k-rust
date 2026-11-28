@@ -847,8 +847,11 @@ fn depth_zero(
 /// the state the assembled `initGeneratedTopCell` application evaluates to, and holds no
 /// `KConfigVar` key: its strict depth-0 run stops nowhere and records nothing. The contrast is
 /// the application run as an ordinary pattern, whose evaluation compares the map's keys,
-/// hookless literals of `KConfigVar` (kk:t440-hookless-token-dv): a default-mode run records
-/// `hookless-token-literal`, and a strict run stops.
+/// hookless literals of `KConfigVar` (kk:t440-hookless-token-dv), and uses a bound K sequence
+/// (`kseq`, whose one value no sentence states) twice or in a predicate
+/// (kk:t400-ctor-functional): a default-mode run records `hookless-token-literal`,
+/// `constructor-term-value-count` and, as `kseq` is declared `functional{}()`,
+/// `functional-attribute-meaning`, and a strict run stops at the first point it meets.
 #[test]
 fn the_admitted_start_is_the_evaluated_application_and_reads_no_key() {
     let compiled = streams();
@@ -904,12 +907,19 @@ fn the_admitted_start_is_the_evaluated_application_and_reads_no_key() {
         panic!("{evaluated:#?}")
     };
     assert_eq!(state, evaluated_state);
-    assert_eq!(evaluated_readings, &["hookless-token-literal"]);
+    assert_eq!(
+        evaluated_readings,
+        &[
+            "constructor-term-value-count",
+            "functional-attribute-meaning",
+            "hookless-token-literal"
+        ]
+    );
     let strict_application = application(ReadingMode::Strict);
     assert!(
         !strict_application.is_empty()
             && strict_application.iter().all(|(_, readings, stopped)| {
-                readings.is_empty() && *stopped == Some("hookless-token-literal")
+                readings.is_empty() && *stopped == Some("constructor-term-value-count")
             }),
         "{strict_application:#?}"
     );
