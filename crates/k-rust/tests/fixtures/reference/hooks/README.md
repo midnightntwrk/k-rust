@@ -467,3 +467,39 @@ for id in cycle requires control enabled inhabited; do
   kore-rpc-client -l Error -p 49186 "$method" "$id/lhs.json" -O booster-only=true
 done
 ```
+
+## PROBE9 · Does a backend refute X = c(inj(X)) through an injection?
+
+**Haskell and the default Booster proxy refute the injected cycle. Booster alone leaves the equation open. krust refutes it during rule unification and retains it in a claim guard.**
+
+Here `T` is a subsort of `U`, `z : T`, and `s : U → T`.
+The repeated-variable rule `check(X, X) => found` must solve `Y = s(inj(Y))` on the cyclic input.
+The compiled claim contains `Lblcheck{}(VarY:SortT{},Lbls{}(inj{SortT{}, SortU{}}(VarY:SortT{})))`.
+The control replaces only the inner `Y` with `z`, so both inputs exercise the same constructor and injection. [Definition](evidence-occurs9-cases.k) · [Compiled cyclic claim LHS](evidence-occurs9-cases.kore) · [Cycle claim](evidence-occurs9-cases-cycle.k) · [Control claim](evidence-occurs9-cases-control.k)
+
+The table uses K surface notation, where `s(Y)` and `s(z)` include the injection into `U`.
+Each claim has target `found`. Since `hold` has no rewrite rule, its guarded claim tests whether the guard leaves an initial state. The RPC runs use the same compiled claim inputs. [Guarded claim](evidence-occurs9-cases-requires.k)
+
+| Backend | `check(Y, s(Y))` | `hold(Y)` requires `Y ==K s(Y)` | Cycle-free `check(Y, s(z))` |
+|---|---|---|---|
+| Haskell `kprove`, default `kore-exec` | [Failed, entire input stuck](evidence-occurs9-cases.haskell.out#L1). One-step search for `found` returned [`⊥`](evidence-occurs9-cases.haskell.out#L23). | [Vacuously proved at initialization](evidence-occurs9-cases.haskell.err#L7), [`#Top`](evidence-occurs9-cases.haskell.out#L5). | [Failed only on `Y ≠ s(z)`](evidence-occurs9-cases.haskell.out#L7). [Search found a successor](evidence-occurs9-cases.haskell.out#L25). |
+| Default `kore-rpc-booster` proxy | [Fell back to Kore](evidence-occurs9-cases.booster.err#L8) and returned [`stuck` at depth 0, no condition](evidence-occurs9-cases.booster.out#L1). | [Simplified to `Bottom`](evidence-occurs9-cases.booster.out#L4). | [Branched to `found` on `Y = s(z)` and to the original input on `Y ≠ s(z)`](evidence-occurs9-cases.booster.out#L7). |
+| Same server, `booster-only=true` | [Aborted at depth 0](evidence-occurs9-cases.booster.out#L16). The matcher [left the injected equation undecided](evidence-occurs9-cases.booster.err#L78). | [Retained `hold(Y)` with `true = (Y ==K s(Y))`](evidence-occurs9-cases.booster.out#L19). | [Aborted on the solvable match too](evidence-occurs9-cases.booster.err#L92). |
+| krust `kprove`, default reading | [Disproved, certified stuck at depth 0, no condition](evidence-occurs9-cases.krust.out#L1). | [Failed with `\equals(Y, s(inj(Y)))` in the remainder](evidence-occurs9-cases.krust.out#L15), including [with `--allow-vacuous`](evidence-occurs9-cases.krust.out#L64). | [Failed only on `Y ≠ s(z)`](evidence-occurs9-cases.krust.out#L28). |
+
+With `Y ==K s(z)` supplied, both provers proved the `check` claim and both RPC modes reached `found` in one step. [Claim](evidence-occurs9-cases-enabled.k) · [Haskell](evidence-occurs9-cases.haskell.out#L17) · [Default proxy](evidence-occurs9-cases.booster.out#L10) · [Booster only](evidence-occurs9-cases.booster.out#L25) · [krust](evidence-occurs9-cases.krust.out#L47)
+The same guard on `hold(Y)` left the inhabited state `hold(s(z))` in all four runs, distinguishing a satisfiable guard from vacuity. [Claim](evidence-occurs9-cases-inhabited.k) · [Haskell](evidence-occurs9-cases.haskell.out#L19) · [Default proxy](evidence-occurs9-cases.booster.out#L13) · [Booster only](evidence-occurs9-cases.booster.out#L28) · [krust](evidence-occurs9-cases.krust.out#L49)
+
+**Haskell.** The injection carries the dependency on `Y` through the cycle test. In `nonSimplifiableAbove`, line 275 explicitly says `InjF _ -> dependencies`, alongside the constructor-like symbol case at lines 272–274.
+The resulting element-variable cycle reaches `mixedCtorCycle _ = empty`. `unifyTerms'` drops the solution when `normalize finalBindings` returns `Nothing`. [SubstitutionNormalization.hs:268–276](https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Unification/SubstitutionNormalization.hs#L268-L276) · [SubstitutionNormalization.hs:66–100](https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Unification/SubstitutionNormalization.hs#L66-L100) · [NewUnifier.hs:418–421](https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Unification/NewUnifier.hs#L418-L421)
+
+**krust.** In `rigid_occurrence`, both a free constructor and an injection enter `occurs_rigidly`.
+The walk descends into `s`'s argument and through the injection with `TermKind::Injection { term, .. } => occurs_rigidly(variable, term)`.
+Finding `Y` here makes `bind` return `UnificationFailure::VariableRecursion(cycle)`. [head.rs:1072–1076](../../../../../k-rust-backend/src/term/head.rs#L1072-L1076) · [head.rs:1103–1110](../../../../../k-rust-backend/src/term/head.rs#L1103-L1110) · [unification.rs:460–461](../../../../../k-rust-backend/src/unification.rs#L460-L461)
+
+The injection puts this equation outside both t710 readings under paragraph (7). The refutations and the retained guards describe these implementations. [t710 scope](../../../../../../krs/semantics/kore/texts/t710-ctor-terms-finite/entry.toml#L28)
+
+**Reproduction.** Use the PROBE8 commands above with `fixture="$PWD/crates/k-rust/tests/fixtures/reference/hooks/evidence-occurs9-cases"`, `main=EVIDENCE-OCCURS9-CASES`, and a fresh `.probe9.XXXXXX` scratch directory.
+Run each command with the same memory check and scope (at least 20 GiB available, 16 GiB limit, zero swap, 590-second timeout with a 3-second kill grace).
+The reference is K 7.1.337 with Haskell backend 0.1.155. The krust build is 0.8.0 at `7afd43245d`. For the RPC captures, add `--pretty-print with-injections` to the server command and use a fresh server for each request on an unused port.
+The checked-in KORE is the extracted `cycle/lhs.kore`. Stderr uses fixture basenames and omits Haskell log timestamps and temporary diff paths and dates. [Haskell stderr](evidence-occurs9-cases.haskell.err) · [Booster server and client stderr](evidence-occurs9-cases.booster.err) · [krust stderr](evidence-occurs9-cases.krust.err)
