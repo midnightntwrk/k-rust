@@ -472,8 +472,9 @@ fn float_letter_case_and_substitution_values_computed_at_run_time_are_marked() {
     );
     // `0.0 /Float 0.0` is t143 float-zero-divisor, whose per-case pick at a zero dividend,
     // nan-and-negative-zero, gives the NaN as a recorded reading, no mark; `signFloat` of that
-    // NaN is marked.
-    assert_marked(VALUES, "nan(0.0)", &[mark("FLOAT.sign", "nan-sign")]);
+    // NaN is the decided point nan-literal-identity, recorded as `one-positive-nan`, no mark
+    // either.
+    assert_marked(VALUES, "nan(0.0)", &[]);
     assert_marked(
         VALUES,
         "b2s(255)",

@@ -56,10 +56,6 @@
     "point": "the result format of a Float operation over a binary32 and a binary64 operand"
   },
   {
-    "name": "nan-sign",
-    "point": "the sign bit signFloat gives of a NaN"
-  },
-  {
     "name": "signed-zero",
     "point": "minFloat and maxFloat of +0.0 and -0.0"
   },

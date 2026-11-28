@@ -1238,7 +1238,9 @@ mod kink_tier {
             let probes: [(_, _, &[(&str, &str)]); 26] = [
                 ("mixed", 1, &[("FLOAT.add", "float-destination")]),
                 ("mdiv", 1, &[("FLOAT.div", "float-destination")]),
-                ("nan", 1, &[("FLOAT.sign", "nan-sign")]),
+                // rel22: `signFloat` of the NaN is the decided point nan-literal-identity, a
+                // recorded reading, no mark (`nan-sign` is gone).
+                ("nan", 1, &[]),
                 ("mz", 1, &[("FLOAT.min", "signed-zero")]),
                 ("mx", 1, &[("FLOAT.max", "signed-zero")]),
                 ("b2s", 255, &[base2string]),

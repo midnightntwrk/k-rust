@@ -3512,6 +3512,12 @@ fn float_infinities_and_nans_at_unary_hooks_read_their_points() {
             leaf.halt_reason
         );
         assert!(leaf.readings().is_empty(), "{application}: strict");
+        // `--Float` of a NaN also reads which NaN it gives, the rest row
+        // float-nan-sign-after-negation: krust's pick sign-kept, recorded by name.
+        let mut readings = vec![(point.parameter, reading)];
+        if point == OpenPoint::FLOAT_NEG_NAN {
+            readings.insert(0, ("float-nan-sign-after-negation", "sign-kept"));
+        }
         assert_eq!(
             leaves(&run(&definition, "go{}()", ReadingMode::Default)),
             [(
@@ -3519,14 +3525,14 @@ fn float_infinities_and_nans_at_unary_hooks_read_their_points() {
                     "{:?}",
                     internal_term(&definition, &format!("doneF{{}}({})", float(value)))
                 ),
-                vec![(point.parameter, reading)],
+                readings.clone(),
                 None
             )],
             "{application}: default"
         );
         assert_eq!(
             float_marks_and_readings(&application),
-            (vec![], vec![(point.parameter, reading)]),
+            (vec![], readings),
             "{application}: execution"
         );
     }
