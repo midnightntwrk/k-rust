@@ -7,6 +7,13 @@
 //! `[[reading]]` tables (`krs/semantics/kore/texts/<dir>/entry.toml`); [`PARAMETERS`] mirrors
 //! the registry and names none but those.
 //!
+//! The crate's build script generates [`PARAMETERS`] from those files in the workspace, so
+//! packaging the crate (`cargo package`) is unsupported until someone needs it. After editing the
+//! readings of an entry a registry row names, or the registry, run `cargo check -p
+//! k-rust-backend`: a row, reading or policy krust's code names that the edit dropped fails it,
+//! in one line naming the row, its entry file and the reading or policy ([`OpenPoint::at`],
+//! [`ParameterReading::at`]).
+//!
 //! A run reads its parameters in a [`ReadingMode`]:
 //!
 //! - [`ReadingMode::Default`] (the default) takes a decided parameter's default, or its policy's
@@ -31,69 +38,69 @@ pub struct OpenPoint {
     pub parameter: &'static str,
 }
 
-impl OpenPoint {
+/// Defines the point constants, each through [`OpenPoint::at`], and names each in a free constant
+/// of its own. Every build evaluates a free constant, `cargo check` included, but an associated
+/// one only where code generation needs its value, and an unused one never; the free constants are
+/// what make `cargo check -p k-rust-backend` run every point's check, and report every failing
+/// one, not only the first.
+macro_rules! open_points {
+    ($($(#[$doc:meta])* pub const $name:ident: Self = Self::at($row:literal);)*) => {
+        impl OpenPoint {
+            $($(#[$doc])* pub const $name: Self = Self::at($row);)*
+        }
+
+        $(const _: OpenPoint = OpenPoint::$name;)*
+    };
+}
+
+open_points! {
     /// kk:t03-applied-rule-blocks: whether a rule whose left side matches and whose `requires`
     /// holds, but whose right side (read without its `ensures`) has no value there, blocks the
     /// rules of a larger priority number. Where such an application is the only one its priority
     /// group has at some instances and a rule of a larger number could apply there, the
     /// instances have no successor under `applied-blocks` and that rule's under
     /// `undefined-rhs-does-not-block` (`rewrite::step`).
-    pub const RULE_BLOCKS_WITH_UNDEFINED_RESULT: Self = Self {
-        parameter: "rule-blocks-with-undefined-result",
-    };
+    pub const RULE_BLOCKS_WITH_UNDEFINED_RESULT: Self =
+        Self::at("rule-blocks-with-undefined-result");
 
     /// kk:t207-hook-result-sort: what a collection hook gives at a sort other than its library
     /// sort. At a cell `Set` collection's sort ((5)) and at any other `SET.Set` sort that is not
     /// the library's ((7)), the concatenation of two sets with an element in common is no value
     /// under one reading and a value under another.
-    pub const HOOK_AT_DECLARED_SORT: Self = Self {
-        parameter: "hook-at-declared-sort",
-    };
+    pub const HOOK_AT_DECLARED_SORT: Self = Self::at("hook-at-declared-sort");
 
     /// kk:t410-two-priority-attributes: the number of a rewrite axiom whose priority attributes
     /// state two or more numbers, where the order of the rewrite axioms at the run's sort differs
     /// between them (`rule_order`).
-    pub const RULE_WITH_TWO_PRIORITIES: Self = Self {
-        parameter: "rule-with-two-priorities",
-    };
+    pub const RULE_WITH_TWO_PRIORITIES: Self = Self::at("rule-with-two-priorities");
 
     /// kk:t424-rewrite-owise-beside-another-priority: the number of a rewrite axiom marked
     /// `owise{}()` beside a priority of another number, where the order of the rewrite axioms at
     /// the run's sort differs between the two (`rule_order`).
-    pub const RULE_OWISE_BESIDE_PRIORITY: Self = Self {
-        parameter: "rule-owise-beside-priority",
-    };
+    pub const RULE_OWISE_BESIDE_PRIORITY: Self = Self::at("rule-owise-beside-priority");
 
     /// kk:t125-req-or: whether a rewrite rule's `requires` that denotes two values, `true` and
     /// `false`, holds. Met where the condition slot's encoding `\equals{Bool, S}(P, true)` holds
     /// a connective `P` with a term in a predicate position that may denote several values
     /// (`\or(X >Int 0, X <Int -5)`), which krust reads as "`P` holds", `true` among its values
     /// (`rule::RequiresReads`, `rewrite::apply`).
-    pub const REQUIRES_OF_SEVERAL_VALUES_OR: Self = Self {
-        parameter: "requires-of-several-values-or",
-    };
+    pub const REQUIRES_OF_SEVERAL_VALUES_OR: Self = Self::at("requires-of-several-values-or");
 
     /// kk:t307-req-predicate-at-bool: whether a rewrite rule's `requires` that is a predicate at
     /// Bool, denoting nothing or both Booleans, holds where it denotes both. Met where the
     /// condition slot's encoding `\equals{Bool, S}(P, true)` holds such a `P` (`#Ceil`, `#Top`,
     /// an equality), which krust reads as "`P` holds" (`rule::RequiresReads`, `rewrite::apply`).
-    pub const REQUIRES_PREDICATE_AT_BOOL: Self = Self {
-        parameter: "requires-predicate-at-bool",
-    };
+    pub const REQUIRES_PREDICATE_AT_BOOL: Self = Self::at("requires-predicate-at-bool");
 
     /// kk:t425-eq-owise-beside-another-priority: the number of a function equation marked
     /// `owise{}()` beside a priority of another number N, where at an application it and an
     /// equation of its function whose number lies between N and 200 both may apply
     /// (`simplify::scan`). Its policy `least-candidate` gives it the less of the two.
-    pub const EQUATION_OWISE_BESIDE_PRIORITY: Self = Self {
-        parameter: "equation-owise-beside-priority",
-    };
+    pub const EQUATION_OWISE_BESIDE_PRIORITY: Self = Self::at("equation-owise-beside-priority");
 
     /// kk:t427-mint-literal-width: the element of a machine-integer literal whose integer the
     /// width cannot hold, outside `[-2^(W-1), 2^W)` (`literal`, `term::mint_literal_open`).
-    pub const MINT_LITERAL_OUT_OF_RANGE: Self = Self {
-        parameter: "mint-literal-out-of-range",
-    };
+    pub const MINT_LITERAL_OUT_OF_RANGE: Self = Self::at("mint-literal-out-of-range");
 
     /// kk:t214-eq-nonexec-owise: whether a non-executable function equation takes part in the
     /// order of its function's equations beside an `owise` one. Where an `owise` equation
@@ -101,110 +108,80 @@ impl OpenPoint {
     /// may match, whether the `owise` equation states its value there rests on this point: a
     /// default-mode run takes `in-order` and records it, so the `owise` equation states nothing
     /// there, and a strict run stops (`rule::NonexecutableSiblings`, `simplify::scan`).
-    pub const EQUATION_NONEXECUTABLE_BESIDE_OWISE: Self = Self {
-        parameter: "equation-nonexecutable-beside-owise",
-    };
+    pub const EQUATION_NONEXECUTABLE_BESIDE_OWISE: Self =
+        Self::at("equation-nonexecutable-beside-owise");
 
     /// kk:t202-int-pow-negative: `A ^Int B` at `B < 0`, for every base. The text states no value
     /// there and no absence of one; at `|A| = 1` it is read either way (`builtin::int_pow`, and
     /// the symbolic readers of the power's domain and value).
-    pub const INT_POW_NEGATIVE: Self = Self {
-        parameter: "int-pow-negative",
-    };
+    pub const INT_POW_NEGATIVE: Self = Self::at("int-pow-negative");
 
     /// kk:t208-int-powmod-negative: `A ^%Int B C` at `B < 0` and `C` not 0, which is
     /// `(A ^Int B) %Int C` and so carries [`Self::INT_POW_NEGATIVE`]'s question; its policy picks
     /// as that parameter's does at the same `A` and `B` (`builtin::int_powmod`).
-    pub const INT_POWMOD_NEGATIVE: Self = Self {
-        parameter: "int-powmod-negative",
-    };
+    pub const INT_POWMOD_NEGATIVE: Self = Self::at("int-powmod-negative");
 
     /// kk:t356-list-off-range: a `LIST` operation off the indices its prose describes:
     /// `range` past the list or at a negative count, `L[i]` off the list, `L[i <- v]` and
     /// `updateList` at an index off the list or at a negative one (counted from the end or
     /// not, (4)), `makeList` at a negative length (`builtin::list`, and the symbolic reader of
     /// `L[i]`'s domain).
-    pub const LIST_OFF_RANGE: Self = Self {
-        parameter: "list-off-range",
-    };
+    pub const LIST_OFF_RANGE: Self = Self::at("list-off-range");
 
     /// kk:t441-mint-division-by-zero: `/sMInt`, `%sMInt`, `/uMInt` and `%uMInt` at a zero
     /// divisor (`builtin::mint`).
-    pub const MINT_DIVISION_BY_ZERO: Self = Self {
-        parameter: "mint-division-by-zero",
-    };
+    pub const MINT_DIVISION_BY_ZERO: Self = Self::at("mint-division-by-zero");
 
     /// kk:t174-chr-off-range: `chrChar` at a number that is no code point, and `ordChar` at a
     /// string that is not one code point (`builtin::string`).
-    pub const CHR_ORD_OFF_RANGE: Self = Self {
-        parameter: "chr-ord-off-range",
-    };
+    pub const CHR_ORD_OFF_RANGE: Self = Self::at("chr-ord-off-range");
 
     /// kk:t466-string-int-conversions-off-syntax, point base2string-letter-case: the case of the
     /// letters `Base2String` writes at a radix in `11..=36`, read where its result holds a digit
     /// from 10 up (`builtin::string`). A result of the digits 0 to 9 alone reads the same in
     /// either case and is no instance.
-    pub const BASE2STRING_LETTER_CASE: Self = Self {
-        parameter: "base2string-letter-case",
-    };
+    pub const BASE2STRING_LETTER_CASE: Self = Self::at("base2string-letter-case");
 
     /// kk:t461-bytes-string-char-map: the map `Bytes2String` and `String2Bytes` take between
     /// bytes and code points, read at every application to a value but `String2Bytes` of a
     /// string holding a code point above 255, which no reading names (`builtin::bytes`).
-    pub const BYTES_STRING_CHAR_MAP: Self = Self {
-        parameter: "bytes-string-char-map",
-    };
+    pub const BYTES_STRING_CHAR_MAP: Self = Self::at("bytes-string-char-map");
 
     /// kk:t206-collection-order-choice (4): `choice` of an empty `Set` or `Map`
     /// (`builtin::set`, `builtin::map`).
-    pub const COLLECTION_ORDER_AND_CHOICE: Self = Self {
-        parameter: "collection-order-and-choice",
-    };
+    pub const COLLECTION_ORDER_AND_CHOICE: Self = Self::at("collection-order-and-choice");
 
     /// kk:t451-collection-member-order (kk:t206-collection-order-choice (3) and (5)): the member
     /// `choice` gives of a `Set` or a `Map` of two or more items, and the order (and, for
     /// `values`, the multiplicity) in which `Set2List`, `keys_list` and `values` list two or more
     /// items (`builtin`'s `member_order`).
-    pub const COLLECTION_MEMBER_ORDER: Self = Self {
-        parameter: "collection-member-order",
-    };
+    pub const COLLECTION_MEMBER_ORDER: Self = Self::at("collection-member-order");
 
     /// kk:t355-rangemap-off-domain: `M [ K ]` and `find_range(M, K)` at a key `M` does not
     /// bind, and the concatenation of two range maps whose ranges overlap (`builtin::rangemap`).
-    pub const RANGEMAP_OFF_DOMAIN: Self = Self {
-        parameter: "rangemap-off-domain",
-    };
+    pub const RANGEMAP_OFF_DOMAIN: Self = Self::at("rangemap-off-domain");
 
     /// kk:t469-rangemap-element-choice-writings (3): `R r|-> V` at a range that holds no key,
     /// empty or reversed (`builtin::rangemap`).
-    pub const RANGEMAP_EMPTY_RANGE_ELEMENT: Self = Self {
-        parameter: "rangemap-empty-range-element",
-    };
+    pub const RANGEMAP_EMPTY_RANGE_ELEMENT: Self = Self::at("rangemap-empty-range-element");
 
     /// kk:t469-rangemap-element-choice-writings (4): whether `choice(M)` gives a key or a range
     /// (`builtin::rangemap`).
-    pub const RANGEMAP_CHOICE_KEY_OR_RANGE: Self = Self {
-        parameter: "rangemap-choice-key-or-range",
-    };
+    pub const RANGEMAP_CHOICE_KEY_OR_RANGE: Self = Self::at("rangemap-choice-key-or-range");
 
     /// kk:t469-rangemap-element-choice-writings (4): `choice(.RangeMap)` (`builtin::rangemap`).
-    pub const RANGEMAP_CHOICE_EMPTY: Self = Self {
-        parameter: "rangemap-choice-empty",
-    };
+    pub const RANGEMAP_CHOICE_EMPTY: Self = Self::at("rangemap-choice-empty");
 
     /// kk:t716-rangemap-choice-which-key: which key `choice(M)` gives, under
     /// rangemap-choice-key-or-range's `choice-key`, at a map that binds two or more keys
     /// (`builtin::rangemap`), decided `rest`.
-    pub const RANGEMAP_CHOICE_WHICH_KEY: Self = Self {
-        parameter: "rangemap-choice-which-key",
-    };
+    pub const RANGEMAP_CHOICE_WHICH_KEY: Self = Self::at("rangemap-choice-which-key");
 
     /// kk:t733-string-count-overlap: `countAllOccurrences(S, N)` where the occurrences of `N` at
     /// every index of `S` outnumber those found left to right, each search resuming after the
     /// previous match (`builtin::string`), decided `rest`.
-    pub const STRING_COUNT_OVERLAPPING_OCCURRENCES: Self = Self {
-        parameter: "string-count-overlapping-occurrences",
-    };
+    pub const STRING_COUNT_OVERLAPPING_OCCURRENCES: Self =
+        Self::at("string-count-overlapping-occurrences");
 
     /// kk:t785-replace-overlap: `replaceAll(S, N, R)` at a nonempty `N` two of whose occurrences
     /// in `S` share a code point, where taking the occurrences from the left without overlap and
@@ -212,29 +189,23 @@ impl OpenPoint {
     /// `replace_all`). A departure decided `rest`: a default-mode run takes krust's own value,
     /// the disjoint matches (the mutant `consume-disjoint-matches`), and records it; a strict run
     /// stops there, and work that must hold in every reading withholds.
-    pub const STRING_REPLACE_OVERLAPPING_OCCURRENCES: Self = Self {
-        parameter: "string-replace-overlapping-occurrences",
-    };
+    pub const STRING_REPLACE_OVERLAPPING_OCCURRENCES: Self =
+        Self::at("string-replace-overlapping-occurrences");
 
     /// kk:t469-rangemap-element-choice-writings (5): whether contiguous ranges of one value,
     /// written apart, are one range, as `size` and `find_range` observe (`builtin::rangemap`).
-    pub const RANGEMAP_CONTIGUOUS_SPLIT_WRITING: Self = Self {
-        parameter: "rangemap-contiguous-split-writing",
-    };
+    pub const RANGEMAP_CONTIGUOUS_SPLIT_WRITING: Self =
+        Self::at("rangemap-contiguous-split-writing");
 
     /// kk:t442-float-nonpositive-format-field: `roundFloat`, `Int2Float`, `maxValueFloat` and
     /// `minValueFloat` at a precision or an exponent width that is not positive
     /// (`builtin::float`).
-    pub const FLOAT_FORMAT_NONPOSITIVE_FIELD: Self = Self {
-        parameter: "float-format-nonpositive-field",
-    };
+    pub const FLOAT_FORMAT_NONPOSITIVE_FIELD: Self = Self::at("float-format-nonpositive-field");
 
     /// kk:t525-float-bounds-no-positive-datum, point min-no-positive-datum: `minValueFloat(1, 1)`,
     /// the smallest positive finite value of `p1x1`, whose finite data are its two zeros
     /// (`builtin::float`).
-    pub const FLOAT_MIN_VALUE_OFF_DOMAIN: Self = Self {
-        parameter: "float-min-value-off-domain",
-    };
+    pub const FLOAT_MIN_VALUE_OFF_DOMAIN: Self = Self::at("float-min-value-off-domain");
 
     /// kk:t144-float-comparisons: `<Float`, `<=Float`, `>Float`, `>=Float` and `==Float` with an
     /// operand that is the token `Infinity` or `-Infinity` and no NaN operand, but `<Float` and
@@ -242,71 +213,53 @@ impl OpenPoint {
     /// `isInfinite`, which has no hook, reaches the point only through the comparisons of its
     /// equation (kk:t147-float-defined-ops, the row float-isinfinite-at-infinity-tokens, whose
     /// readings are this entry's).
-    pub const FLOAT_INFINITY_TOKEN_ORDER: Self = Self {
-        parameter: "float-infinity-token-order",
-    };
+    pub const FLOAT_INFINITY_TOKEN_ORDER: Self = Self::at("float-infinity-token-order");
 
     /// kk:t290-float-literal-neg-zero: which zero a Float token of value 0 names, where an answer
     /// rests on it: `signFloat` of a zero token, and a hook result whose datum differs between
     /// the two zeros an operand token may name (`builtin::float`, `at_zero_operand_signs`).
     /// Comparisons with `==Float` and the orders at a zero, and the value 0, are stated under
     /// every reading and read nothing.
-    pub const FLOAT_ZERO_LITERAL_SIGN: Self = Self {
-        parameter: "float-zero-literal-sign",
-    };
+    pub const FLOAT_ZERO_LITERAL_SIGN: Self = Self::at("float-zero-literal-sign");
 
     /// kk:t90-float-literal-forms, point `out-of-range-literal`: a Float literal above range
     /// (IEEE 754 overflows at its exact value) names no value the text states (`rest`), so an
     /// answer that computes with it, or compares, identifies or separates it with another value,
     /// rests on the row (`builtin::float`, `term::float_class`). A default-mode run takes
     /// krust's own pick there, [`OVERFLOW_TO_INFINITY`], at each such step and records it.
-    pub const FLOAT_LITERAL_ABOVE_RANGE: Self = Self {
-        parameter: "float-literal-above-range",
-    };
+    pub const FLOAT_LITERAL_ABOVE_RANGE: Self = Self::at("float-literal-above-range");
 
     /// kk:t445-bytes2int-empty: `Bytes2Int` at `.Bytes` (`builtin::bytes`).
-    pub const BYTES_TO_INT_EMPTY: Self = Self {
-        parameter: "bytes-to-int-empty",
-    };
+    pub const BYTES_TO_INT_EMPTY: Self = Self::at("bytes-to-int-empty");
 
     /// kk:t538-bytes-mint-signedness: which integer an `MInt` argument of `getMInt`,
     /// `updateMInt`, `substrMInt`, `replaceAtMInt`, `padLeftMInt` or `padRightMInt` stands for,
     /// at a machine integer whose top bit is 1, where its unsigned and signed values differ
     /// (`builtin::bytes`).
-    pub const BYTES_MINT_ARGUMENT_SIGNEDNESS: Self = Self {
-        parameter: "bytes-mint-argument-signedness",
-    };
+    pub const BYTES_MINT_ARGUMENT_SIGNEDNESS: Self = Self::at("bytes-mint-argument-signedness");
 
     /// kk:t178-replaceat-end-bound: `replaceAtBytes(DEST, INDEX, SRC)` at `0 <= INDEX` with
     /// `INDEX + N` the length of `DEST` (`N` that of `SRC`) (`builtin::bytes`).
-    pub const REPLACEAT_END_BOUND: Self = Self {
-        parameter: "replaceat-end-bound",
-    };
+    pub const REPLACEAT_END_BOUND: Self = Self::at("replaceat-end-bound");
 
     /// kk:t447-replaceat-memset-negative-start: `replaceAtBytes(DEST, INDEX, SRC)` at `N >= 1`
     /// with `INDEX < 0` and `0 <= INDEX + N < L` (`N` the length of `SRC`, `L` that of `DEST`)
     /// (`builtin::bytes`), where a default-mode run takes `no-value` and records it. The entry's
     /// `memsetBytes` half has no evaluator and meets no point.
-    pub const BYTES_NEGATIVE_START: Self = Self {
-        parameter: "bytes-negative-start",
-    };
+    pub const BYTES_NEGATIVE_START: Self = Self::at("bytes-negative-start");
 
     /// kk:t448-replaceat-empty-off-range: `replaceAtBytes(DEST, INDEX, SRC)` at an empty `SRC`
     /// with `INDEX < 0` or `INDEX > L` (`L` the length of `DEST`) (`builtin::bytes`). Its default
     /// `rest` names no value, so no run computes one there: a default-mode run takes `rest`,
     /// records it, and leaves the application unevaluated, its definedness unknown, which holds
     /// under every interpretation; a strict run stops.
-    pub const REPLACEAT_EMPTY_OFF_RANGE: Self = Self {
-        parameter: "replaceat-empty-off-range",
-    };
+    pub const REPLACEAT_EMPTY_OFF_RANGE: Self = Self::at("replaceat-empty-off-range");
 
     /// kk:t440-hookless-token-dv: what a domain value of a sort declared with
     /// `hasDomainValues{}()`, no `hook{}()` and no sort parameter denotes: whether two of
     /// different texts are apart ((a)) and whether each is exactly one element ((b)). A step
     /// whose outcome rests on either reads it (`crate::hookless`).
-    pub const HOOKLESS_TOKEN_LITERAL: Self = Self {
-        parameter: "hookless-token-literal",
-    };
+    pub const HOOKLESS_TOKEN_LITERAL: Self = Self::at("hookless-token-literal");
 
     /// kk:t104-kseq-attributes: whether K's sequences are free, and in particular (c), whether
     /// every element of `SortK{}` is a finite sequence. The written KORE carries (b), kseq's
@@ -315,9 +268,7 @@ impl OpenPoint {
     /// carries (c) ([ruling.kore]). A step that refutes `X = t` by a rigid cycle through a `kseq`
     /// application (`term::head::RigidCycle::through_k_sequence`) rests on (c), and reads it
     /// ([`K_SEQUENCE_FREE_SEQUENCES`]).
-    pub const K_SEQUENCE_FREENESS: Self = Self {
-        parameter: "k-sequence-freeness",
-    };
+    pub const K_SEQUENCE_FREENESS: Self = Self::at("k-sequence-freeness");
 
     /// kk:t464-total-attribute-alone: what `total{}()` on a symbol without `function{}()`,
     /// `functional{}()` or `constructor{}()` states of its applications. krust takes the weakest
@@ -325,9 +276,7 @@ impl OpenPoint {
     /// default `at-least-one` does not; a definition with such a symbol records it once, at load
     /// ([`crate::definition::BackendDefinition::load_readings`]). No step stops at it
     /// ([`load_reading_withholds_only`]).
-    pub const TOTAL_ATTRIBUTE_MEANING: Self = Self {
-        parameter: "total-attribute-meaning",
-    };
+    pub const TOTAL_ATTRIBUTE_MEANING: Self = Self::at("total-attribute-meaning");
 
     /// kk:t493-injective-attribute-alone: what `injective{}()` states of a symbol's applications
     /// at a symbol written without `function{}()` or with `anywhere{}()` (ruling a8,
@@ -337,9 +286,7 @@ impl OpenPoint {
     /// states nothing), which claims nothing the default `unique-output` does not; a definition
     /// with such a symbol and no one value known of it records it once, at load. No step stops
     /// at it ([`load_reading_withholds_only`]).
-    pub const INJECTIVE_ATTRIBUTE_MEANING: Self = Self {
-        parameter: "injective-attribute-meaning",
-    };
+    pub const INJECTIVE_ATTRIBUTE_MEANING: Self = Self::at("injective-attribute-meaning");
 
     /// kk:t397-functional-attribute-alone: what `functional{}()` states of a symbol's
     /// applications where no written sentence states it. krust takes the default
@@ -351,9 +298,7 @@ impl OpenPoint {
     /// ([`rests_on_functional_axiom`]): a default-mode run records it on that step's results, a
     /// strict run stops there, taking no reading (the `open(functional-attribute-meaning)`
     /// halt). A run that never uses that one value records nothing (a8 ruling 2026-11-28).
-    pub const FUNCTIONAL_ATTRIBUTE_MEANING: Self = Self {
-        parameter: "functional-attribute-meaning",
-    };
+    pub const FUNCTIONAL_ATTRIBUTE_MEANING: Self = Self::at("functional-attribute-meaning");
 
     /// kk:t400-ctor-functional: whether a constructor term denotes exactly one value
     /// (`one-value`, the decided default) or at least one (`at-least-one`). Both give a
@@ -365,9 +310,7 @@ impl OpenPoint {
     /// a functional-pattern test. A default-mode run records it on the result that rests on it,
     /// a strict run stops there (the `open(constructor-term-value-count)` halt), and work that
     /// must hold in every reading answers as if the term might denote several elements.
-    pub const CONSTRUCTOR_TERM_VALUE_COUNT: Self = Self {
-        parameter: "constructor-term-value-count",
-    };
+    pub const CONSTRUCTOR_TERM_VALUE_COUNT: Self = Self::at("constructor-term-value-count");
 
     /// kk:t491-anywhere-production-value: whether an application of a `value-production`
     /// symbol that no equation reduces denotes a value of its sort (`is-value`) or may denote
@@ -379,54 +322,38 @@ impl OpenPoint {
     /// at it where a step rests on it: a
     /// run-time use of the discharge, or a step by a rule whose definedness the load discharged
     /// through it ([`rests_on_load_reading`]). `is-value` is the registry's decided default.
-    pub const ANYWHERE_PRODUCTION_VALUE: Self = Self {
-        parameter: "anywhere-production-value",
-    };
+    pub const ANYWHERE_PRODUCTION_VALUE: Self = Self::at("anywhere-production-value");
 
     /// kk:t143-float-special-operands, point abs-zero: `absFloat` of `0.0` or `-0.0`, of either
     /// format krust computes (`builtin::float`).
-    pub const FLOAT_ABS_ZERO: Self = Self {
-        parameter: "float-abs-zero",
-    };
+    pub const FLOAT_ABS_ZERO: Self = Self::at("float-abs-zero");
 
     /// kk:t143-float-special-operands, point neg-zero: `--Float` of a zero other than binary64's
     /// `0.0`, whose negation `domains.md`:1554 states (`builtin::float`).
-    pub const FLOAT_NEG_ZERO: Self = Self {
-        parameter: "float-neg-zero",
-    };
+    pub const FLOAT_NEG_ZERO: Self = Self::at("float-neg-zero");
 
     /// kk:t143-float-special-operands, point float2int-non-finite: `Float2Int` of a NaN or an
     /// infinity (`builtin::float`), decided `rest`. `FLOAT.float2int` is `total` (the row cites
     /// kk:t296, a total hooked symbol having exactly one value), so the application there is an
     /// integer the definition does not name, left unevaluated and named by this point: a
     /// default-mode run records it as krust's pick [`UNSPECIFIED`], and a strict run stops.
-    pub const FLOAT_TO_INT_NON_FINITE: Self = Self {
-        parameter: "float-to-int-non-finite",
-    };
+    pub const FLOAT_TO_INT_NON_FINITE: Self = Self::at("float-to-int-non-finite");
 
     /// kk:t143-float-special-operands, point abs-infinity: `absFloat` of `Infinity` or
     /// `-Infinity`, of either format krust computes (`builtin::float`).
-    pub const FLOAT_ABS_INFINITY: Self = Self {
-        parameter: "float-abs-infinity",
-    };
+    pub const FLOAT_ABS_INFINITY: Self = Self::at("float-abs-infinity");
 
     /// kk:t143-float-special-operands, point abs-nan: `absFloat` of a NaN, of either format krust
     /// computes (`builtin::float`).
-    pub const FLOAT_ABS_NAN: Self = Self {
-        parameter: "float-abs-nan",
-    };
+    pub const FLOAT_ABS_NAN: Self = Self::at("float-abs-nan");
 
     /// kk:t143-float-special-operands, point neg-infinity: `--Float` of `Infinity` or
     /// `-Infinity`, of either format krust computes (`builtin::float`).
-    pub const FLOAT_NEG_INFINITY: Self = Self {
-        parameter: "float-neg-infinity",
-    };
+    pub const FLOAT_NEG_INFINITY: Self = Self::at("float-neg-infinity");
 
     /// kk:t143-float-special-operands, point neg-nan: `--Float` of a NaN, of either format krust
     /// computes (`builtin::float`).
-    pub const FLOAT_NEG_NAN: Self = Self {
-        parameter: "float-neg-nan",
-    };
+    pub const FLOAT_NEG_NAN: Self = Self::at("float-neg-nan");
 
     /// kk:t143-float-special-operands, point nan-sign-after-negation: which NaN `--Float` of a
     /// NaN is, of either format krust computes (`builtin::float`), read with neg-nan, which
@@ -435,9 +362,7 @@ impl OpenPoint {
     /// nan-literal-identity), are the interpretation's (`rest`). krust's own value there is that
     /// element ([`SIGN_KEPT`], a krust pick): a default-mode run takes it and records it, a
     /// strict run stops, and work in no scope withholds.
-    pub const FLOAT_NAN_SIGN_AFTER_NEGATION: Self = Self {
-        parameter: "float-nan-sign-after-negation",
-    };
+    pub const FLOAT_NAN_SIGN_AFTER_NEGATION: Self = Self::at("float-nan-sign-after-negation");
 
     /// kk:t90-float-literal-forms, point nan-literal-identity: which element a NaN literal names,
     /// read at `signFloat` of a NaN of any format (`builtin::float`), the NaN `0.0 /Float 0.0`
@@ -445,121 +370,87 @@ impl OpenPoint {
     /// sign bit is the point. The decided default `one-positive-nan` gives that NaN a positive
     /// sign, so `signFloat` of it is `false`: a default-mode run takes it and records it, a
     /// strict run stops, and work in no scope withholds.
-    pub const FLOAT_NAN_LITERAL_IDENTITY: Self = Self {
-        parameter: "float-nan-literal-identity",
-    };
+    pub const FLOAT_NAN_LITERAL_IDENTITY: Self = Self::at("float-nan-literal-identity");
 
     /// kk:t143-float-special-operands, point zero-result-sign: the sign of a zero result of
     /// `+Float` or `-Float` over two finite operands of one format krust computes, but binary64's
     /// `0.0 -Float 0.0`, whose positive zero `domains.md`:1553 states (`builtin::float`).
-    pub const FLOAT_ZERO_RESULT_SIGN: Self = Self {
-        parameter: "float-zero-result-sign",
-    };
+    pub const FLOAT_ZERO_RESULT_SIGN: Self = Self::at("float-zero-result-sign");
 
     /// kk:t143-float-special-operands, point zero-divisor: `/Float` at `0.0` or `-0.0`, both
     /// operands of one format krust computes (`builtin::float`).
-    pub const FLOAT_ZERO_DIVISOR: Self = Self {
-        parameter: "float-zero-divisor",
-    };
+    pub const FLOAT_ZERO_DIVISOR: Self = Self::at("float-zero-divisor");
 
     /// kk:t143-float-special-operands, point floor-infinity: `floorFloat` of `Infinity` or
     /// `-Infinity`, of either format krust computes (`builtin::float`).
-    pub const FLOAT_FLOOR_INFINITY: Self = Self {
-        parameter: "float-floor-infinity",
-    };
+    pub const FLOAT_FLOOR_INFINITY: Self = Self::at("float-floor-infinity");
 
     /// kk:t411-rewrite-free-set-variable: a step through a rewrite axiom whose left side holds a
     /// set variable. Every model has the diagonal step, the set variable bound to the matched
     /// singleton; under `model-condition` a model may add cross edges, witnessed by a larger set,
     /// so the step's successor set is not complete (`rewrite::apply`, `rewrite::step`).
-    pub const REWRITE_FREE_SET_VARIABLE: Self = Self {
-        parameter: "rewrite-free-set-variable",
-    };
+    pub const REWRITE_FREE_SET_VARIABLE: Self = Self::at("rewrite-free-set-variable");
 
     /// kk:t170-substr-invalid-indices: `substrString(S, START, END)` at `START > END`, every such
     /// pair, below 0 or past the length included (`builtin::string`).
-    pub const SUBSTR_START_AFTER_END: Self = Self {
-        parameter: "substr-start-after-end",
-    };
+    pub const SUBSTR_START_AFTER_END: Self = Self::at("substr-start-after-end");
 
     /// kk:t171-substr-empty-range: `substrString(S, I, I)` at every `I` but `0` and
     /// `lengthString(S)`: an empty range strictly inside the string, and one below 0 or past the
     /// length, which kk:t182-substr-past-length and kk:t183-substr-negative-start leave to this
     /// entry (both take `START < END`), its reading `empty-range` speaking of every empty range.
     /// At `0` and at the length the value is `""` in every reading (`builtin::string`).
-    pub const SUBSTR_EMPTY_RANGE_INSIDE: Self = Self {
-        parameter: "substr-empty-range-inside",
-    };
+    pub const SUBSTR_EMPTY_RANGE_INSIDE: Self = Self::at("substr-empty-range-inside");
 
     /// kk:t182-substr-past-length: `substrString(S, START, END)` at `0 <= START < END` with
     /// `END > lengthString(S)` (`builtin::string`).
-    pub const SUBSTR_END_PAST_LENGTH: Self = Self {
-        parameter: "substr-end-past-length",
-    };
+    pub const SUBSTR_END_PAST_LENGTH: Self = Self::at("substr-end-past-length");
 
     /// kk:t713-string-code-point-above-255: a `STRING` hook whose answer at a String holding a
     /// code point above U+00FF differs between the code-point sense and the UTF-8-bytes sense
     /// (`builtin::string`'s `above_255`). Decided `rest`: a strict run stops there, and work that
     /// must hold in every reading withholds.
-    pub const STRING_CODE_POINT_ABOVE_255: Self = Self {
-        parameter: "string-code-point-above-255",
-    };
+    pub const STRING_CODE_POINT_ABOVE_255: Self = Self::at("string-code-point-above-255");
 
     /// kk:t183-substr-negative-start: `substrString(S, START, END)` at `START < 0` and
     /// `START < END`, whatever `END` is (`builtin::string`). Its pairs and
     /// [`Self::SUBSTR_END_PAST_LENGTH`]'s are disjoint, so an instance meets one of the two.
-    pub const SUBSTR_NEGATIVE_START: Self = Self {
-        parameter: "substr-negative-start",
-    };
+    pub const SUBSTR_NEGATIVE_START: Self = Self::at("substr-negative-start");
 
     /// kk:t184-find-negative-index: `findString(S, N, I)` at `I < 0`; `findChar` reaches it
     /// through its equations (`builtin::string`).
-    pub const FIND_NEGATIVE_INDEX: Self = Self {
-        parameter: "find-negative-index",
-    };
+    pub const FIND_NEGATIVE_INDEX: Self = Self::at("find-negative-index");
 
     /// kk:t176-count-empty-needle: `countAllOccurrences(S, "")`, every `S`. A departure decided
     /// `rest`, coupled to [`Self::SEARCH_AT_LENGTH`]: the text counts `n + 1` occurrences of
     /// `""`, LLVM `n` (`builtin::string`).
-    pub const COUNT_EMPTY_NEEDLE: Self = Self {
-        parameter: "count-empty-needle",
-    };
+    pub const COUNT_EMPTY_NEEDLE: Self = Self::at("count-empty-needle");
 
     /// kk:t186-replace-empty-needle: `replace(S, "", R, K)` at `K >= 2`, the empty `S` included
     /// (the entry's (7)), and `replaceAll(S, "", R)`, which is `replace` at the count
     /// (`domains.md`:1917). A departure under the policy `description-within-length-else-rest`:
     /// `description` (`R` before each of the first `K` code points) at `K <= n`, `rest` past the
     /// length and at `replaceAll`, coupled to [`Self::SEARCH_AT_LENGTH`] (`builtin::string`).
-    pub const REPLACE_EMPTY_NEEDLE: Self = Self {
-        parameter: "replace-empty-needle",
-    };
+    pub const REPLACE_EMPTY_NEEDLE: Self = Self::at("replace-empty-needle");
 
     /// kk:t245-rfind-direction, point `direction`: `rfindString(S, N, I)` where the last
     /// occurrence at or before `I` and the last at or after it differ (`builtin::string`).
-    pub const RFIND_DIRECTION: Self = Self {
-        parameter: "rfind-direction",
-    };
+    pub const RFIND_DIRECTION: Self = Self::at("rfind-direction");
 
     /// kk:t245-rfind-direction, point `length`: whether `""` occurs at index `lengthString(S)`,
     /// one shared choice: `findString(S, "", n)`, `rfindString(S, "", I)` at `I >= n`, and,
     /// through them, `countAllOccurrences`, `replaceAll`, `replace` past the length and
     /// `replaceFirst("", "", R)` at the empty needle (`builtin::string`).
-    pub const SEARCH_AT_LENGTH: Self = Self {
-        parameter: "search-at-length",
-    };
+    pub const SEARCH_AT_LENGTH: Self = Self::at("search-at-length");
 
     /// kk:t494-rfind-out-of-range, point `below-zero`: `rfindString(S, N, I)` at `I < 0`;
     /// `rfindChar` reaches it through its equations (`builtin::string`).
-    pub const RFIND_BELOW_ZERO: Self = Self {
-        parameter: "rfind-below-zero",
-    };
+    pub const RFIND_BELOW_ZERO: Self = Self::at("rfind-below-zero");
 
     /// kk:t712-chrchar-surrogate: `chrChar(N)` at a surrogate's number, `0xD800 <= N <= 0xDFFF`
     /// (`builtin::string`). Decided `rest`; at a symbol not declared `total` (the library's
     /// `chrChar`) a default-mode run takes krust's pick `no-value` and records it.
-    pub const CHRCHAR_SURROGATE_NUMBER: Self = Self {
-        parameter: "chrchar-surrogate-number",
-    };
+    pub const CHRCHAR_SURROGATE_NUMBER: Self = Self::at("chrchar-surrogate-number");
 
     /// kk:t407-overload-uncovered: whether an application of a production of an overload family
     /// of constructor productions shares an element with a term of another root (another
@@ -569,9 +460,7 @@ impl OpenPoint {
     /// policy `meet-closed-family` picks for a family closed under meets
     /// ([`crate::definition::OverloadGraph::family`]), and `overload-equal-covered-only`, which
     /// states nothing there, picks otherwise (`matching`, `unification`).
-    pub const OVERLOAD_UNCOVERED_ARGUMENTS: Self = Self {
-        parameter: "overload-uncovered-arguments",
-    };
+    pub const OVERLOAD_UNCOVERED_ARGUMENTS: Self = Self::at("overload-uncovered-arguments");
 
     /// kk:t197-overload-ctor: whether an application of a constructor production is the
     /// application of the constructor production it overloads at the arguments it covers, as the
@@ -582,9 +471,7 @@ impl OpenPoint {
     /// production overloading a constructor production records the reading once, at load
     /// ([`OVERLOAD_COVERED_EQUAL`]), so that work outside a run's own scope lifts and lowers
     /// there too ([`takes_overload_equations`]).
-    pub const OVERLOAD_COVERED_ARGUMENTS: Self = Self {
-        parameter: "overload-covered-arguments",
-    };
+    pub const OVERLOAD_COVERED_ARGUMENTS: Self = Self::at("overload-covered-arguments");
 
     /// kk:t330-ovl-fun-ctor: a constructor production overloading a function production: whether
     /// the constructor takes the function's value at the arguments the overload covers, its
@@ -592,9 +479,7 @@ impl OpenPoint {
     /// everywhere (`distinct`). Work that equates the two through the overload equation, or
     /// separates a subject's application of the constructor by its root, takes `overload-equal`
     /// ([`covered_overload_point`], `matching`).
-    pub const CONSTRUCTOR_OVERLOADING_FUNCTION: Self = Self {
-        parameter: "constructor-overloading-function",
-    };
+    pub const CONSTRUCTOR_OVERLOADING_FUNCTION: Self = Self::at("constructor-overloading-function");
 
     /// kk:t332-ovl-fun-lhs-int, a departure whose default is `rest`: whether a left side's
     /// application of a constructor production that overloads a function production matches a
@@ -602,20 +487,25 @@ impl OpenPoint {
     /// leaves unconfined is taken by the constructor to it. No reading gives krust a value
     /// there: the matcher neither refutes nor matches such a pair and names the point
     /// ([`separates_overloading_constructor_pattern`]).
-    pub const OVERLOADING_CONSTRUCTOR_IN_LEFT_SIDE: Self = Self {
-        parameter: "overloading-constructor-in-left-side",
-    };
+    pub const OVERLOADING_CONSTRUCTOR_IN_LEFT_SIDE: Self =
+        Self::at("overloading-constructor-in-left-side");
 
     /// kk:t790-hook-constant-recognition, decided `rest`: which mark of a symbol declaration, its
     /// name or its `symbol'Kywd'` attribute, makes it one of `BYTES`' constants `LE`, `BE`,
     /// `Signed` and `Unsigned` at `BYTES.bytes2int` and `BYTES.int2bytes`. The marks part only in
     /// a written text. No site records the point yet: `builtin::bytes` recognises the constants
     /// by name alone (`by-id`), silently (ticket krust-hook-constant-recognition).
-    pub const HOOK_CONSTANT_RECOGNITION: Self = Self {
-        parameter: "hook-constant-recognition",
-    };
+    pub const HOOK_CONSTANT_RECOGNITION: Self = Self::at("hook-constant-recognition");
+}
 
+impl OpenPoint {
     /// The registry's parameter this point names.
+    ///
+    /// Every point krust's code makes is one of the constants above or comes from
+    /// [`OpenPoint::at`], whose compile-time check finds the row, so the `expect` is unreachable
+    /// for those. It is not unreachable by construction: the field is public, and a literal
+    /// `OpenPoint { parameter }` would bypass the check (none is written in the workspace; making
+    /// the field private behind an accessor would close that, at the cost of moving its readers).
     pub fn parameter(self) -> &'static Parameter {
         Parameter::named(self.parameter).expect("an open point names a registry parameter")
     }
@@ -632,18 +522,87 @@ impl OpenPoint {
     /// evaluated, at compile time: the row is one of [`PARAMETERS`] (so a registry release that
     /// drops or renames a row krust's code names fails the build there), and its choice is no
     /// policy this build does not know ([`KNOWN_POLICIES`]), since a step at the point reads the
-    /// choice.
+    /// choice. A failure is one line naming the row, its entry file and the policy ([`Check`]).
     pub const fn at(parameter: &'static str) -> Self {
         let row = row(parameter);
-        if let Choice::Policy { name, .. } = &row.choice {
-            assert!(
-                contains(KNOWN_POLICIES, name),
-                "a row an OpenPoint names has a policy this build does not know"
-            );
+        if let Choice::Policy { name, .. } = &row.choice
+            && !contains(KNOWN_POLICIES, name)
+        {
+            Check::at_row(row)
+                .push(": policy ")
+                .push(name)
+                .push(" is none this build of krust knows (open_point::KNOWN_POLICIES)")
+                .fail();
         }
         Self { parameter }
     }
 }
+
+/// The one-line message a compile-time check of a name krust's code uses fails with, so that
+/// whoever edited the registry or a catalogue entry reads which row, which entry file and which
+/// reading or policy without reading this crate. A constant's panic cannot format its message,
+/// so it is built here, in a fixed buffer (a longer text is cut).
+struct Check {
+    bytes: [u8; 512],
+    length: usize,
+}
+
+impl Check {
+    const fn new(text: &str) -> Self {
+        Self {
+            bytes: [0; 512],
+            length: 0,
+        }
+        .push(text)
+    }
+
+    /// The message's start, naming `row`: `registry row <name> (kcore/open-points.toml), entry
+    /// <CATALOGUE><dir>/entry.toml`, and ` at point <point>` at a row of an entry of several points.
+    const fn at_row(row: &Parameter) -> Self {
+        let entry = row.entry.as_bytes();
+        let directory =
+            if entry.len() > 3 && entry[0] == b'k' && entry[1] == b'k' && entry[2] == b':' {
+                entry.split_at(3).1
+            } else {
+                entry
+            };
+        let check = Self::new("registry row ")
+            .push(row.name)
+            .push(" (kcore/open-points.toml), entry ")
+            .push(CATALOGUE)
+            .push_bytes(directory)
+            .push("/entry.toml");
+        match row.point {
+            Some(point) => check.push(" at point ").push(point),
+            None => check,
+        }
+    }
+
+    const fn push(self, text: &str) -> Self {
+        self.push_bytes(text.as_bytes())
+    }
+
+    const fn push_bytes(mut self, text: &[u8]) -> Self {
+        let mut index = 0;
+        while index < text.len() && self.length < self.bytes.len() {
+            self.bytes[self.length] = text[index];
+            self.length += 1;
+            index += 1;
+        }
+        self
+    }
+
+    const fn fail(&self) -> ! {
+        match core::str::from_utf8(self.bytes.split_at(self.length).0) {
+            Ok(text) => panic!("{}", text),
+            Err(_) => panic!("a registry name krust's code uses fails its compile-time check"),
+        }
+    }
+}
+
+/// The directory of the catalogue's entries, from the repository's root: `kk:<dir>`'s file is
+/// `<CATALOGUE><dir>/entry.toml`.
+const CATALOGUE: &str = "krs/semantics/kore/texts/";
 
 /// Whether `left` and `right` are the same text, at compile time.
 const fn same(left: &str, right: &str) -> bool {
@@ -682,7 +641,10 @@ const fn row(name: &str) -> &'static Parameter {
         }
         index += 1;
     }
-    panic!("krust's code names a row the registry does not have")
+    Check::new("kcore/open-points.toml has no registry row ")
+        .push(name)
+        .push(", which krust's code names (open_point::PARAMETERS leaves out the frontend rows)")
+        .fail()
 }
 
 /// Whether `row` names `reading`: one of its entry's readings, its default or a policy pick,
@@ -702,9 +664,8 @@ const fn names_reading(row: &Parameter, reading: &str) -> bool {
 
 /// The policies this build's steps know how to apply: [`chosen_reading`]'s and
 /// [`per_case_reading`]'s, and `least-candidate`, whose pick `rule_order` takes per instance from
-/// the priorities it compares. A point defined through [`OpenPoint::at`] whose row's policy is
-/// none of these fails the build; the point constants written as `Self { parameter }` are not
-/// converted yet, and a missing row there fails at run time ([`OpenPoint::parameter`]).
+/// the priorities it compares. A point constant (each is defined through [`OpenPoint::at`]) whose
+/// row's policy is none of these fails the build, `cargo check` included.
 pub(crate) const KNOWN_POLICIES: &[&str] = &[
     PER_CASE,
     STATED_VALUE_ELSE_NONE,
@@ -1285,12 +1246,18 @@ impl ParameterReading {
     /// `reading` of the parameter `point` names, checked when the constant it defines is
     /// evaluated, at compile time: the row names `reading` (one of its entry's readings, its
     /// default or a policy pick, or a departure's `rest` or column mutant id), so a registry or
-    /// catalogue release that drops a reading krust's code names fails the build there.
+    /// catalogue release that drops a reading krust's code names fails the build there, in one
+    /// line naming the row, its entry file and the reading ([`Check`]).
     pub const fn at(point: OpenPoint, reading: &'static str) -> Self {
-        assert!(
-            names_reading(row(point.parameter), reading),
-            "krust's code names a reading its registry row does not"
-        );
+        let row = row(point.parameter);
+        if !names_reading(row, reading) {
+            Check::at_row(row)
+                .push(": krust's code names the reading ")
+                .push(reading)
+                .push(", which neither the entry's [[reading]] names there")
+                .push(" nor the row's choice or columns name")
+                .fail();
+        }
         Self {
             parameter: point.parameter,
             reading,
