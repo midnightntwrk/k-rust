@@ -1945,7 +1945,7 @@ fn evaluate_hook_with_context(
                 Some(HookNamespace::Set) => {
                     set::evaluate(hook, arguments, sort_graph, result_collection)
                 }
-                Some(HookNamespace::Bytes) => bytes::evaluate(hook, arguments),
+                Some(HookNamespace::Bytes) => bytes::evaluate(hook, arguments, result_sort, total),
                 Some(HookNamespace::Float) => float::evaluate(hook, arguments),
                 Some(HookNamespace::MInt) => mint::evaluate(hook, arguments, result_sort, total),
                 Some(HookNamespace::String) => string::evaluate(

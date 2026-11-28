@@ -208,6 +208,14 @@ impl OpenPoint {
         parameter: "bytes-to-int-empty",
     };
 
+    /// kk:t538-bytes-mint-signedness: which integer an `MInt` argument of `getMInt`,
+    /// `updateMInt`, `substrMInt`, `replaceAtMInt`, `padLeftMInt` or `padRightMInt` stands for,
+    /// at a machine integer whose top bit is 1, where its unsigned and signed values differ
+    /// (`builtin::bytes`).
+    pub const BYTES_MINT_ARGUMENT_SIGNEDNESS: Self = Self {
+        parameter: "bytes-mint-argument-signedness",
+    };
+
     /// kk:t178-replaceat-end-bound: `replaceAtBytes(DEST, INDEX, SRC)` at `0 <= INDEX` with
     /// `INDEX + N` the length of `DEST` (`N` that of `SRC`) (`builtin::bytes`).
     pub const REPLACEAT_END_BOUND: Self = Self {
@@ -709,6 +717,12 @@ pub(crate) const EMPTY_NO_VALUE: &str = "empty-no-value";
 pub(crate) const VALUE_ORDER: &str = "value-order";
 /// kk:t445-bytes2int-empty's reading `zero`: `Bytes2Int(.Bytes, E, S)` is 0.
 pub(crate) const ZERO: &str = "zero";
+/// kk:t538-bytes-mint-signedness's reading `unsigned`: each `MInt` argument of the six `BYTES`
+/// `MInt` variants stands for its unsigned value (`MInt2Unsigned`).
+pub(crate) const UNSIGNED: &str = "unsigned";
+/// kk:t538-bytes-mint-signedness's reading `signed`: each such argument stands for its signed
+/// value (`MInt2Signed`).
+pub(crate) const SIGNED: &str = "signed";
 /// kk:t178-replaceat-end-bound's reading `description`: the description holds where each
 /// replaced position is a valid index, so a replacement that ends at the length of `DEST` is
 /// `DEST` with its last `N` bytes replaced. kk:t176-count-empty-needle's and
