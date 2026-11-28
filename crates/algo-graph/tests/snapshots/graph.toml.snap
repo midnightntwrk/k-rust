@@ -4305,7 +4305,7 @@ bound = "one extra rewrite step in state_may_expand"
 
 [[node.cost]]
 mode = "deduplication memory"
-bound = "the keys of the depths not below the lowest depth queued or being expanded (forget_depths_below): the depths the frontier spans, two unless remainders are queued behind deeper successors, rather than every depth visited"
+bound = "the keys of the depths not below the lowest depth queued or being expanded (forget_depths_below): the depths the frontier spans, two unless remainders are queued behind deeper successors, rather than every depth visited; a Final search holds one key per distinct state expanded at any depth (ExpandedStates::AnyDepth), which is what ends its cycles"
 
 [[node.cost]]
 mode = "trace storage"
