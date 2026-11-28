@@ -659,6 +659,9 @@ theorem distinct_of_domainLiterals {s : Srt} {l r : Lit}
     · intro e m
       simpa only [interpret_neg, interpret_conj, and_comm] using apart hr hl e m
 
+private theorem emptyMapSize_zero : Spec.emptyMapSize? = some 0 := by
+  rw [Spec.emptyMapSize?, Exec.hook_mapUnit] <;> rfl
+
 /-- The fixed-hook disjunct of ΓDomains at the empty map, when the text's declarations
 match the heads and the integer sort used to render the graph. -/
 theorem graph_of_emptyMapSize {size unit : Spec.SymDecl} (hp : (size, unit) ∈ Spec.emptyMapSizePairs k)
@@ -667,8 +670,8 @@ theorem graph_of_emptyMapSize {size unit : Spec.SymDecl} (hp : (size, unit) ∈ 
     {M : Type} {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP theory Rs Cs Hs k) :
     I ⊧ᴵ (KoreAML.den (symApp c mapSize (GroundTerm.koreList c [.map Srt.map []])) ≡ KCore.den c (int 0)) := by
   have hit : Spec.emptyMapSizeItem size unit 0 ∈ Spec.emptyMapSizeItems k := by
-    simp only [Spec.emptyMapSizeItems, show Spec.emptyMapSize? = some 0 from rfl]
-    exact List.mem_map_of_mem (f := fun p : Spec.SymDecl × Spec.SymDecl => Spec.emptyMapSizeItem p.1 p.2 0) hp
+    rw [Spec.emptyMapSizeItems, emptyMapSize_zero]
+    exact List.mem_map.mpr ⟨(size, unit), hp, rfl⟩
   have hs := Spec.specFull_of_domainSentence (k := k) (it := Spec.emptyMapSizeItem size unit 0)
     (List.mem_append_right _ hit)
   have hplain : instDecode? (c.symName mapSize) = none :=
