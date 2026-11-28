@@ -1982,65 +1982,45 @@ misunderstanding = "choice at two or more members orders a member that is no nam
 
 [[mutation]]
 id = "t451-least-first-taken"
-misunderstanding = "kk:t451-collection-member-order's reading least-first is taken at (2): choice of a collection of integers gives its least member by the integers' order, and at members not all integers the point is as rest leaves it, so kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default value-order, parameter collection-member-order: the least member under the order kore.k names, ../SCHEMA.md 2.3's order of patterns on named values, under which 10 comes before 9). An integer member is an injection of an Int literal of its own sort (lane KDCOLL4). The edit is choiceOf's rule for two or more members (rule t451-choice-value-order, kore.k section 12b), which takes the least integer. native/controls/c780-nd-t451-choice-int-injections kills it (choice of 9, 10, 11 is 10 under the default; taken, 9)"
+misunderstanding = "kk:t451-collection-member-order's reading least-first is taken at (2): choice of a collection of integers gives its least member by the integers' order, and at members not all integers the point is as rest leaves it, so kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default value-order, parameter collection-member-order: the least member under the order kore.k names, ../SCHEMA.md 2.3's order of patterns on named values, under which 10 comes before 9). An integer member is an injection of an Int literal of its own sort (lane KDCOLL4). The edits are three rules of kore.k section 12b, each kept one rule: nvAll's rule for a next member holds only where the member is a named value that is an injection of a \\dv of a sort hooked INT.Int, so the members are all integers or choiceLeast's false case is reached; that case answers the hook ticket, as rest does, in place of KK-NDHOOKS-CHOICE-UNNAMED; and choiceFold's rule for a next member orders the two injections' Int literals by the integers' order (ordInt of String2Int of each literal's text, which ev wrote in its one spelling, section 11) in place of patOrder, so the least integer is taken. native/controls/c780-nd-t451-choice-int-injections kills it (choice of 9, 10, 11 is 10 under the default; taken, 9)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t451-choice-value-order]: choiceOf(Cx, ListItem(M:KorePattern) ListItem(N:KorePattern) Ms)
-    => choiceLeast(nvAll(cxSy(Cx), cxAt(Cx), cxFuOf(cxFa(Cx)), ListItem(M) ListItem(N) Ms), ListItem(M) ListItem(N) Ms)'''
-  replace = '''rule [t451-choice-value-order]: choiceOf(Cx, ListItem(M:KorePattern) ListItem(N:KorePattern) Ms)
-    => mutIntFrom(cxSy(Cx), cxAt(Cx), M, mutIntOf(cxSy(Cx), cxAt(Cx), M), ListItem(N) Ms)
-  syntax MutI ::= mutI(Int) [symbol(mutI)]
-                | "mutNo"   [symbol(mutNo)]
-  syntax MutI ::= mutIntOf(Map, Map, KorePattern) [function, total, symbol(mutIntOf)]
-                | mutIntBy(DvLit)                 [function, total, symbol(mutIntBy)]
-  syntax EvRes ::= mutIntFrom(Map, Map, KorePattern, MutI, List)                       [function, total, symbol(mutIntFrom)]
-                 | mutIntPick(Map, Map, KorePattern, Int, List)                        [function, total, symbol(mutIntPick)]
-                 | mutIntNext(Map, Map, KorePattern, Int, KorePattern, MutI, List)     [function, total, symbol(mutIntNext)]
-  rule mutIntOf(Sy, At, `kore'App`(I:KoreSymbolId, `kore'Sorts`(A:KoreSort, _:KoreSorts), `kore'Patterns`(\dv { S:KoreSort } ( L:KoreString ), .KorePatterns)))
-    => mutIntBy(litOf(At, S, L))
-    requires injSym(Sy, At, I) andBool S ==K A
-  rule mutIntOf(_, _, _) => mutNo [owise]
-  rule mutIntBy(dvLitInt(I)) => mutI(I)
-  rule mutIntBy(_) => mutNo [owise]
-  rule mutIntFrom(Sy, At, M:KorePattern, mutI(I), L) => mutIntPick(Sy, At, M, I, L)
-  rule mutIntFrom(_, _, _, _, _) => evStop(unsupported(ticketHook())) [owise]
-  rule mutIntPick(_, _, M:KorePattern, _, .List) => vals(ListItem(M))
-  rule mutIntPick(Sy, At, M:KorePattern, I, ListItem(N:KorePattern) L) => mutIntNext(Sy, At, M, I, N, mutIntOf(Sy, At, N), L)
-  rule mutIntPick(_, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]
-  rule mutIntNext(Sy, At, _, I, N:KorePattern, mutI(J), L) => mutIntPick(Sy, At, N, J, L) requires J <Int I
-  rule mutIntNext(Sy, At, M:KorePattern, I, _, mutI(J), L) => mutIntPick(Sy, At, M, I, L) requires J >=Int I
-  rule mutIntNext(_, _, _, _, _, _, _) => evStop(unsupported(ticketHook())) [owise]'''
+  find = '''rule nvAll(Sy, At, Fu, ListItem(P:KorePattern) Ps) => nvIs(Sy, At, Fu, P) andBool nvAll(Sy, At, Fu, Ps)'''
+  replace = '''rule nvAll(Sy, At, Fu, ListItem(`kore'App`(I:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)), `kore'Patterns`(\dv { S:KoreSort } ( L:KoreString ), .KorePatterns))) Ps)
+    => nvIs(Sy, At, Fu, `kore'App`(I, `kore'Sorts`(A, `kore'Sorts`(B, .KoreSorts)), `kore'Patterns`(\dv { S } ( L ), .KorePatterns)))
+       andBool domainSort(At, S, "INT.Int") andBool nvAll(Sy, At, Fu, Ps)'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule choiceLeast(false, _) => evStop(unsupported(ticketChoiceUnnamed()))'''
+  replace = '''rule choiceLeast(false, _) => evStop(unsupported(ticketHook()))'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule choiceFold(M:KorePattern, ListItem(N:KorePattern) Ms) => choicePick(M, N, Ms, patOrder(N, M))'''
+  replace = '''rule choiceFold(`kore'App`(I:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(\dv { S:KoreSort } ( L:KoreString ), .KorePatterns)),
+                   ListItem(`kore'App`(J:KoreSymbolId, Ts:KoreSorts, `kore'Patterns`(\dv { T:KoreSort } ( L2:KoreString ), .KorePatterns))) Ms)
+    => choicePick(`kore'App`(I, Ss, `kore'Patterns`(\dv { S } ( L ), .KorePatterns)), `kore'App`(J, Ts, `kore'Patterns`(\dv { T } ( L2 ), .KorePatterns)), Ms,
+                  ordInt(String2Int(unquote(kstring(L2))), String2Int(unquote(kstring(L)))))'''
 
 [[mutation]]
 id = "t451-greatest-first-taken"
-misunderstanding = "kk:t451-collection-member-order's reading greatest-first is taken at (2): choice of a collection of integers gives its greatest member by the integers' order, and at members not all integers the point is as rest leaves it, so kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default value-order, parameter collection-member-order: the least member under the order kore.k names). An integer member is an injection of an Int literal of its own sort (lane KDCOLL4). The edit is choiceOf's rule for two or more members (rule t451-choice-value-order, kore.k section 12b), which takes the greatest integer. native/controls/c780-nd-t451-choice-int-injections kills it (choice of 9, 10, 11 is 10 under the default; taken, 11)"
+misunderstanding = "kk:t451-collection-member-order's reading greatest-first is taken at (2): choice of a collection of integers gives its greatest member by the integers' order, and at members not all integers the point is as rest leaves it, so kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default value-order, parameter collection-member-order: the least member under the order kore.k names). An integer member is an injection of an Int literal of its own sort (lane KDCOLL4). The edits are three rules of kore.k section 12b, each kept one rule: nvAll's rule for a next member holds only where the member is a named value that is an injection of a \\dv of a sort hooked INT.Int, so the members are all integers or choiceLeast's false case is reached; that case answers the hook ticket, as rest does, in place of KK-NDHOOKS-CHOICE-UNNAMED; and choiceFold's rule for a next member orders the two injections' Int literals by the reverse of the integers' order (ordInt of String2Int of each literal's text, which ev wrote in its one spelling, section 11, the held member's first) in place of patOrder, so the greatest integer is taken. native/controls/c780-nd-t451-choice-int-injections kills it (choice of 9, 10, 11 is 10 under the default; taken, 11)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t451-choice-value-order]: choiceOf(Cx, ListItem(M:KorePattern) ListItem(N:KorePattern) Ms)
-    => choiceLeast(nvAll(cxSy(Cx), cxAt(Cx), cxFuOf(cxFa(Cx)), ListItem(M) ListItem(N) Ms), ListItem(M) ListItem(N) Ms)'''
-  replace = '''rule [t451-choice-value-order]: choiceOf(Cx, ListItem(M:KorePattern) ListItem(N:KorePattern) Ms)
-    => mutIntFrom(cxSy(Cx), cxAt(Cx), M, mutIntOf(cxSy(Cx), cxAt(Cx), M), ListItem(N) Ms)
-  syntax MutI ::= mutI(Int) [symbol(mutI)]
-                | "mutNo"   [symbol(mutNo)]
-  syntax MutI ::= mutIntOf(Map, Map, KorePattern) [function, total, symbol(mutIntOf)]
-                | mutIntBy(DvLit)                 [function, total, symbol(mutIntBy)]
-  syntax EvRes ::= mutIntFrom(Map, Map, KorePattern, MutI, List)                       [function, total, symbol(mutIntFrom)]
-                 | mutIntPick(Map, Map, KorePattern, Int, List)                        [function, total, symbol(mutIntPick)]
-                 | mutIntNext(Map, Map, KorePattern, Int, KorePattern, MutI, List)     [function, total, symbol(mutIntNext)]
-  rule mutIntOf(Sy, At, `kore'App`(I:KoreSymbolId, `kore'Sorts`(A:KoreSort, _:KoreSorts), `kore'Patterns`(\dv { S:KoreSort } ( L:KoreString ), .KorePatterns)))
-    => mutIntBy(litOf(At, S, L))
-    requires injSym(Sy, At, I) andBool S ==K A
-  rule mutIntOf(_, _, _) => mutNo [owise]
-  rule mutIntBy(dvLitInt(I)) => mutI(I)
-  rule mutIntBy(_) => mutNo [owise]
-  rule mutIntFrom(Sy, At, M:KorePattern, mutI(I), L) => mutIntPick(Sy, At, M, I, L)
-  rule mutIntFrom(_, _, _, _, _) => evStop(unsupported(ticketHook())) [owise]
-  rule mutIntPick(_, _, M:KorePattern, _, .List) => vals(ListItem(M))
-  rule mutIntPick(Sy, At, M:KorePattern, I, ListItem(N:KorePattern) L) => mutIntNext(Sy, At, M, I, N, mutIntOf(Sy, At, N), L)
-  rule mutIntPick(_, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]
-  rule mutIntNext(Sy, At, _, I, N:KorePattern, mutI(J), L) => mutIntPick(Sy, At, N, J, L) requires J >Int I
-  rule mutIntNext(Sy, At, M:KorePattern, I, _, mutI(J), L) => mutIntPick(Sy, At, M, I, L) requires J <=Int I
-  rule mutIntNext(_, _, _, _, _, _, _) => evStop(unsupported(ticketHook())) [owise]'''
+  find = '''rule nvAll(Sy, At, Fu, ListItem(P:KorePattern) Ps) => nvIs(Sy, At, Fu, P) andBool nvAll(Sy, At, Fu, Ps)'''
+  replace = '''rule nvAll(Sy, At, Fu, ListItem(`kore'App`(I:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)), `kore'Patterns`(\dv { S:KoreSort } ( L:KoreString ), .KorePatterns))) Ps)
+    => nvIs(Sy, At, Fu, `kore'App`(I, `kore'Sorts`(A, `kore'Sorts`(B, .KoreSorts)), `kore'Patterns`(\dv { S } ( L ), .KorePatterns)))
+       andBool domainSort(At, S, "INT.Int") andBool nvAll(Sy, At, Fu, Ps)'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule choiceLeast(false, _) => evStop(unsupported(ticketChoiceUnnamed()))'''
+  replace = '''rule choiceLeast(false, _) => evStop(unsupported(ticketHook()))'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule choiceFold(M:KorePattern, ListItem(N:KorePattern) Ms) => choicePick(M, N, Ms, patOrder(N, M))'''
+  replace = '''rule choiceFold(`kore'App`(I:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(\dv { S:KoreSort } ( L:KoreString ), .KorePatterns)),
+                   ListItem(`kore'App`(J:KoreSymbolId, Ts:KoreSorts, `kore'Patterns`(\dv { T:KoreSort } ( L2:KoreString ), .KorePatterns))) Ms)
+    => choicePick(`kore'App`(I, Ss, `kore'Patterns`(\dv { S } ( L ), .KorePatterns)), `kore'App`(J, Ts, `kore'Patterns`(\dv { T } ( L2 ), .KorePatterns)), Ms,
+                  ordInt(String2Int(unquote(kstring(L))), String2Int(unquote(kstring(L2)))))'''
 
 [[mutation]]
 id = "nd-choice-injection-unread"
