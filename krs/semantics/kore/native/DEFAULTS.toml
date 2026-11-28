@@ -371,11 +371,18 @@ labels = ["KORE-NATIVE.t712-chrchar-surrogate-rest"]
 # residual (the gate's KK-WAVE0-S2-HOOK it answered before). Alternatives: closure-none,
 # t792-closure-none-taken (c990), t793-closure-none-taken (c991) and
 # t468-undescribed-closure-none-taken (c993), each {} in place of the residual final.
+# KKWORLD, section 11, worldRest: the world-dependent hooks not total and with no stated value
+# (INT.rand, INT.srand, STRING.uuid, and the hooks kk:t787-io-world-results, kk:t775-kreflection-world,
+# kk:t788-ffi-world-results, kk:t781-timer-world and kk:t789-unification-world-results take t468's
+# point at, with t468's readings and this row) and IO.remove declared without its one-value fact
+# (kk:t771-io-world-hooks (13)); the application stays a residual (the gate's KK-WAVE0-S2-HOOK it
+# answered before). Alternative: closure-none, t468-world-closure-none-taken (c995), {} in place of the
+# residual final.
 [[default]]
 entry = "kk:t468-rand-uuid-results"
 parameter = "random-and-uuid-results"
 reading = "kk:t468-rand-uuid-results#rest"
-labels = ["KORE-NATIVE.t792-kreflection-rest", "KORE-NATIVE.t793-string-category-rest", "KORE-NATIVE.t468-undescribed-rest"]
+labels = ["KORE-NATIVE.t792-kreflection-rest", "KORE-NATIVE.t793-string-category-rest", "KORE-NATIVE.t468-undescribed-rest", "KORE-NATIVE.t468-world-rest"]
 
 # kore.k section 11, STRSLICE, replaceDom. Alternatives: some-value, t175-some-value-taken; rest,
 # t175-rest-taken (MUTATIONS.toml rows and their killer owed: HOOK-PLAN 6.1 (c), "Left").

@@ -1,0 +1,19 @@
+[]
+module C997-KDWORLD-T296-TOTAL-UNNAMED
+  sort SortS{} []
+  // T is String's domain, by its sort hook; its name says nothing
+  hooked-sort SortT{} [hook{}("STRING.String")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortT{}) : SortS{} []
+  // kd is KREFLECTION.kompiledDir, by its hook, declared total here (K's text declares #kompiledDirectory not total)
+  hooked-symbol Lblkd{}() : SortT{} [function{}(), total{}(), hook{}("KREFLECTION.kompiledDir")]
+  // the functional axiom kompile writes for a symbol declared total: kd denotes exactly one element
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblkd{}())) []
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortT{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortT{}))) []
+  // go steps to c of kd
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblkd{}())) []
+endmodule []

@@ -1,0 +1,33 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c995-kdworld-t468-time-rest.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c993-kdundesc-t468-sext-rest's shape, with tm declared with hook{}("IO.time") at () : N, N a
+#   sort hooked INT.Int, function{}() and no total{}(), as K's text declares #time, and the rewrite axiom
+#   go => c(tm()). No name is read.
+#   The value of tm(). IO.time is world-dependent: K's text says #time() reads the clock and names no
+#   element of the theory an application is (kk:t771-io-world-hooks (1)). tm is a function, so tm() is one
+#   integer or nothing, the same at every occurrence in a model; no one-value fact is written. Whether it
+#   has a value is kk:t468-rand-uuid-results's point (its (5)), which t771 (13) leaves to it and which
+#   kk:t787-io-world-results (4) takes at the IO hooks with t468's readings. The answer is taken under the
+#   registry row random-and-uuid-results (kcore/open-points.toml), decided rest: each interpretation gives
+#   the application its own Int or none, and kore.k computes nothing there, the application staying a
+#   residual of unknown definedness (kore.k section 11, KKWORLD, [t468-world-rest]). go's rule has no
+#   requires, so it applies at go under t03's decided default applied-blocks; where tm() is one element v,
+#   c(v) is go's one successor, final (kk:t06-final-configuration); where it is none, c of it is none
+#   (kk:t10-fn-innermost (2)) and go has no final. So in every model c(tm()) denotes exactly the finals, its
+#   definedness condition absorbed, the residual occurring under an application only (../SCHEMA.md 2.3,
+#   CONDNF), as at c993. The end is that one final, unconditioned.
+#   What this control tells. t468-world-closure-none-taken (no value at any argument) gives go no
+#   successor under applied-blocks, {}; that is not the residual. Before KKWORLD kore.k answered
+#   KK-WAVE0-S2-HOOK here.
+
+[inputs]
+DEF = { "$file" = "c995-kdworld-t468-time-rest.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C995-KDWORLD-T468-TIME-REST"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbltm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
