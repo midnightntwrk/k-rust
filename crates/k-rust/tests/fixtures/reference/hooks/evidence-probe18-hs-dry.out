@@ -1,0 +1,1 @@
+kore-exec hs/haskellDefinition.bin --module ENDIAN --pattern <scratch>/.krun-2026-11-29-03-18-55-7xOfNj0iQq/tmp.in.z1VCa4iOVq --output <scratch>/.krun-2026-11-29-03-18-55-7xOfNj0iQq/result.kore
