@@ -72,10 +72,10 @@ function readTomls(files: string[]): Record<string, Record<string, any>> {
   return JSON.parse(execFileSync("python3", ["-I", "-c", TOML_MANY, ...files], { encoding: "utf8", maxBuffer: 1 << 30 }));
 }
 
-// A case's main module: the --main-module of its ../kompiled.toml row (plumbing over the row's
+// A case's main module: the --main-module of its haskell ../kompiled.toml row, keyed (id, backend) (plumbing over the row's
 // command line, a TOML string), as tools/expect.ts's caseMainModule reads it.
 function mainModule(rows: Record<string, any>[], id: string): string | undefined {
-  const row = rows.find((r) => r.id === id);
+  const row = rows.find((r) => r.id === id && r.backend === "haskell");
   if (row === undefined || typeof row.command !== "string") return undefined;
   const args = row.command.split(" ");
   const i = args.indexOf("--main-module");

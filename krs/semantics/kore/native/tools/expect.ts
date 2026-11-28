@@ -363,10 +363,10 @@ function oneAst(binding: Binding, a: ReturnType<Binding["KoreDefinition"]["parse
   return sa.every((s, i) => s.module === sb[i].module && binding.koreSentencesEqual(s.sentence, sb[i].sentence));
 }
 
-// A case's main module: the --main-module of its row in ../kompiled.toml (plumbing over the row's
+// A case's main module: the --main-module of its haskell row in ../kompiled.toml, keyed (id, backend) (plumbing over the row's
 // command line, a TOML string), or undefined where it has no row or the row names none.
 function caseMainModule(rows: Record<string, unknown>[], id: string): string | undefined {
-  const row = rows.find((r) => r.id === id);
+  const row = rows.find((r) => r.id === id && r.backend === "haskell");
   if (row === undefined || typeof row.command !== "string") return undefined;
   const args = row.command.split(" ");
   const i = args.indexOf("--main-module");
