@@ -27,6 +27,7 @@ pub(crate) mod unread_cells;
 pub use unread_cells::{CandidateCell, CellReader, EquationKey, EquationTheory, RuleClause};
 mod work;
 
+pub(crate) use apply::reads_hookless_literal;
 use apply::{
     BooleanSplit, EqualitySplit, MapNotInKeysSplit, PartialRuleMatch, RuleAttempt, apply_rule,
 };
@@ -38,9 +39,10 @@ pub(crate) use execute::{
 };
 pub use predicates::substitute_predicates;
 pub(crate) use predicates::{
-    Refutation, alpha_normal, check_concreteness, conjunctively_contains_alpha_equivalent,
-    free_variables_by_first_occurrence, predicate_root_truth, predicate_truth, predicates_truth,
-    quantify_introduced_variables, solver_refutation, violates_finite_constructor_domain,
+    Refutation, UndecidedCause, alpha_normal, check_concreteness,
+    conjunctively_contains_alpha_equivalent, free_variables_by_first_occurrence,
+    predicate_root_truth, predicate_truth, predicates_truth, quantify_introduced_variables,
+    solver_refutation, violates_finite_constructor_domain,
 };
 use predicates::{StateNames, extend_unique, pattern_variable_names};
 pub use probe::{
@@ -481,10 +483,11 @@ impl TrivialApplication {
     /// example when an `ensures ?X >Int 0` always has a witness. An empty set holds no instance,
     /// so a caller reports nothing for it; a set not shown empty (satisfiable or undecided) is
     /// kept, with the emptiness query's answer ([`predicates::Refutation`]: a query the solver
-    /// did not decide is `Undecided`, and the caller's leaf ends undecided with that answer,
-    /// never a `Trivial` final). A failed or stopped simplification only loses precision, so the
-    /// unsimplified constraints are kept then; a stop of the emptiness query itself is returned,
-    /// since keeping the set would then report an undefined step from a missing answer.
+    /// did not decide, or one that took no reading of a hookless literal it needed, is
+    /// `Undecided`, and the caller's leaf ends undecided with that cause, never a `Trivial`
+    /// final). A failed or stopped simplification only loses precision, so the unsimplified
+    /// constraints are kept then; a stop of the emptiness query itself is returned, since
+    /// keeping the set would then report an undefined step from a missing answer.
     pub(crate) fn decided_undefined_instances(
         &self,
         definition: &BackendDefinition,

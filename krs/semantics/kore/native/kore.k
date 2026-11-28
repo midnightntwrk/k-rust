@@ -37,6 +37,8 @@ module KORE-NATIVE
   imports SET
   imports LIST
   imports K-EQUAL
+  imports BYTES
+  imports FLOAT   // FLOATSLICE: the host's Float, applied inside one application (HOOK-PLAN rule 5)
 
   // ---------------------------------------------------------------- answers
 
@@ -1622,7 +1624,7 @@ module KORE-NATIVE
   rule ctorTerm(_, _, `kore'ElemVar`(_:KoreId, _:KoreSort), B) => B
   rule ctorTerm(Sy, At, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns), B)
     => ctorSym(Sy, At, F) andBool ctorTerms(Sy, At, Ps, B)
-  rule ctorTerm(_, At, P:KorePattern, _) => dvTerm(At, P) [owise]   // a \dv of a domain the hooks read (H3, section 11), else false
+  rule ctorTerm(Sy, At, P:KorePattern, B) => ctorOther(Sy, At, P, B) [owise]   // an injection (section 16), a \dv of a domain the hooks read (H3, section 11), else false
   rule ctorTerms(_, _, .KorePatterns, _) => true
   rule ctorTerms(Sy, At, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), B)
     => ctorTerm(Sy, At, P, B) andBool ctorTerms(Sy, At, Ps, B)
@@ -1831,7 +1833,7 @@ module KORE-NATIVE
                 `kore'App`(F, .KoreSorts, Zs:KorePatterns) ))
     => facts(Fu, Di, In |Set SetItem(F), At, Sy)
     requires distinctVars(Xs, .Set) andBool distinctVars(Ys, varNames(Xs)) andBool pairedAnds(Xs, Ys, Zs)
-  rule factOf(Fa, _) => Fa [owise]
+  rule factOf(Fa, P:KorePattern) => factInst(Fa, P) [owise]   // one value at sort arguments (section 16)
 
   syntax Bool ::= distinctVars(KorePatterns, Set)              [function, total, symbol(distinctVars)]  // names seen
                 | pairedAnds(KorePatterns, KorePatterns, KorePatterns) [function, total, symbol(pairedAnds)]
@@ -2094,12 +2096,12 @@ module KORE-NATIVE
   rule unitNoModelIn(Fa, ListItem(_) L) => unitNoModelIn(Fa, L) [owise]
   rule unitClash(facts(Fu, Di, In, At, Sy), C:KoreSymbolId, unitLaw(E:KoreSymbolId))
     => (C =/=K E andBool apartWhy(facts(Fu, Di, In, At, Sy), C, E) ==K noWhy)
-       orBool apartValued(facts(Fu, Di, In, At, Sy), C, E, keys_list(Sy))
+       orBool apartValued(facts(Fu, Di, In, At, Sy), C, E, unitOfSort(Sy, E, keys_list(Sy)))
        orBool (oneWayWhy(facts(Fu, Di, In, At, Sy), C) ==K noWhy
-               andBool (apartValued(facts(Fu, Di, In, At, Sy), E, E, keys_list(Sy))
+               andBool (apartValued(facts(Fu, Di, In, At, Sy), E, E, unitOfSort(Sy, E, keys_list(Sy)))
                         orBool ((oneValueWhy(facts(Fu, Di, In, At, Sy), E) ==K noWhy
                                  orBool valuedAt(facts(Fu, Di, In, At, Sy), C))
-                                andBool twoApartValued(facts(Fu, Di, In, At, Sy), E, keys_list(Sy), keys_list(Sy)))))
+                                andBool twoApartValued(facts(Fu, Di, In, At, Sy), E, unitOfSort(Sy, E, keys_list(Sy)), unitOfSort(Sy, E, keys_list(Sy))))))
   rule unitClash(_, _, _) => false [owise]
   // apartValued(Fa, F, E, Ds): some D of Ds, of E's result sort and not F, whose term has a value,
   // is apart from F.
@@ -2146,8 +2148,8 @@ module KORE-NATIVE
   syntax Why ::= someIn(Facts, KorePattern)                         [function, total, symbol(someIn)]
                | someInAll(Facts, KorePatterns)                     [function, total, symbol(someInAll)]
                | someHead(Bool, Facts, KoreSymbolId, KorePatterns)  [function, total, symbol(someHead)]
-  rule someIn(facts(Fu, Di, In, At, Sy), `kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns))
-    => someHead(totalAtLeastOne(At, F), facts(Fu, Di, In, At, Sy), F, Ps)
+  rule someIn(facts(Fu, Di, In, At, Sy), `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns))
+    => someAt(Ss, totalAtLeastOne(At, F), facts(Fu, Di, In, At, Sy), F, Ps)   // at sort arguments: section 16
   rule someIn(Fa, P:KorePattern) => dvValuesWhy(Fa, P) [owise]
   rule someHead(true, Fa, _, Ps:KorePatterns) => someInAll(Fa, Ps)
   rule someHead(false, Fa, F:KoreSymbolId, Ps:KorePatterns) => worse(headValueWhy(Fa, F, Ps), someInAll(Fa, Ps))
@@ -2170,7 +2172,7 @@ module KORE-NATIVE
   // symbol the walk meets twice changing nothing. Since KK-GUARDED-FACT valuesIn's head Why may also
   // be a key pair's (headValueWhy, section 12: the matcher's undecided answer, an openAt(..) or an
   // unsupported(..)); worse on those is still commutative, so the walk's order changes nothing.
-  rule oneWayIn(Fa, `kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => worse(oneWayWhy(Fa, F), oneWayInAll(Fa, Ps))
+  rule oneWayIn(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => worse(oneWayAt(Fa, F, Ss), oneWayInAll(Fa, Ps))
   rule oneWayIn(_, _) => noWhy [owise]
   rule oneWayInAll(_, .KorePatterns) => noWhy
   rule oneWayInAll(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => worse(oneWayIn(Fa, P), oneWayInAll(Fa, Ps))
@@ -2178,7 +2180,7 @@ module KORE-NATIVE
   // the guarded fact of its hook (KK-GUARDED-FACT, section 12: headValueWhy). valuesIn sees only
   // values the evaluation built, and relies on dec (section 12) as the single place that refuses
   // a concatenation whose operands share an item (key).
-  rule valuesIn(Fa, `kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => worse(headValueWhy(Fa, F, Ps), valuesInAll(Fa, Ps))
+  rule valuesIn(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => worse(headValueAt(Fa, F, Ss, Ps), valuesInAll(Fa, Ps))
   rule valuesIn(Fa, P:KorePattern) => dvValuesWhy(Fa, P) [owise]   // a \dv's literal facts (section 11); any other: noWhy
   rule valuesInAll(_, .KorePatterns) => noWhy
   rule valuesInAll(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => worse(valuesIn(Fa, P), valuesInAll(Fa, Ps))
@@ -2233,7 +2235,7 @@ module KORE-NATIVE
   rule match(Fa, `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns), `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns))
     => headsAt(unnamedSym(Fa, F), unnamedSym(Fa, G), apartWhy(Fa, F, G))
     requires F =/=K G andBool notBool unitOpen(Fa, `kore'App`(G, Gs, Gp))
-  rule match(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), `kore'App`(F, _:KoreSorts, Ts:KorePatterns))
+  rule match(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), `kore'App`(F, Ss, Ts:KorePatterns))   // one symbol at the same sorts
     => sameHead(unnamedSym(Fa, F), argsDone(Fa, `kore'App`(F, Ss, Ps), matchArgs(Fa, Ps, Ts, acc(.Map, false, false, noWhy))))
     requires notBool unitOpen(Fa, `kore'App`(F, Ss, Ps))
   // A pattern headed by a symbol that carries a unit attribute, holding a variable: under the law
@@ -2241,7 +2243,7 @@ module KORE-NATIVE
   rule match(Fa, `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns), `kore'App`(_:KoreSymbolId, _:KoreSorts, _:KorePatterns))
     => undecided(unsupported(ticketUnitMatch()))
     requires unitOpen(Fa, `kore'App`(G, Gs, Gp))
-  rule match(Fa, P:KorePattern, T:KorePattern) => dvMatch(Fa, P, T) [owise]   // two \dv values (section 11), else ticketDvMatch
+  rule match(Fa, P:KorePattern, T:KorePattern) => matchOther(Fa, P, T) [owise]   // two injections at different sorts (section 16), two \dv values (section 11), else ticketDvMatch
   syntax Bool ::= unitOpen(Facts, KorePattern) [function, total, symbol(unitOpen)]
   rule unitOpen(facts(_, _, _, At, _), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns))
     => symHasNamed(At, G, #token("unit", "KoreId")) andBool freeVars(`kore'App`(G, Gs, Gp), .Set) =/=K .Set
@@ -2296,7 +2298,7 @@ module KORE-NATIVE
   // worse(oneWayWhy(Fa, F), noWhy), which is oneWayWhy(Fa, F) (every rank is at least noWhy's),
   // and oneWayIn walks the symbols symsOf collected (oneWayIn, above).
   syntax Why ::= oneWayBelow(Facts, KoreSymbolId, KorePattern, Bool) [function, total, symbol(oneWayBelow)]
-  rule oneWayBelow(Fa, F:KoreSymbolId, _, false) => oneWayWhy(Fa, F)
+  rule oneWayBelow(Fa, F:KoreSymbolId, P:KorePattern, false) => oneWayAt(Fa, F, sortsOf(P))   // the head at its sorts (section 16)
   rule oneWayBelow(Fa, _, P:KorePattern, true) => oneWayIn(Fa, P)
   syntax Match ::= apartBelow(Why, Why) [function, total, symbol(apartBelow)]
   rule apartBelow(noWhy, _) => apart
@@ -2711,7 +2713,7 @@ module KORE-NATIVE
   rule stepValuesWhy(Fa, Sg, ListItem(_) Ts) => stepValuesWhy(Fa, Sg, Ts) [owise]
   rule stepValuesIn(_, Sg, P:KorePattern) => residStepBy(Sg[pBlocks] orDefault blocksDefault(), Sg[pResid(P)] orDefault resUnknown)
     requires pResid(P) in_keys(Sg)
-  rule stepValuesIn(Fa, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => worse(headValueWhy(Fa, F, Ps), stepValuesInAll(Fa, Sg, Ps))
+  rule stepValuesIn(Fa, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => worse(headValueAt(Fa, F, Ss, Ps), stepValuesInAll(Fa, Sg, Ps))
     requires notBool pResid(`kore'App`(F, Ss, Ps)) in_keys(Sg)
   rule stepValuesIn(Fa, _, P:KorePattern) => valuesIn(Fa, P) [owise]
   rule stepValuesInAll(_, _, .KorePatterns) => noWhy
@@ -3000,7 +3002,7 @@ module KORE-NATIVE
   rule fnTerm(_, _, `kore'ElemVar`(_:KoreId, _:KoreSort), B) => B
   rule fnTerm(Sy, At, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns), B)
     => ((ctorSym(Sy, At, F) orBool fnSym(Sy, At, F)) andBool fnTerms(Sy, At, Ps, B)) orBool hookTerm(Sy, At, F, Ps, B)
-  rule fnTerm(_, At, P:KorePattern, _) => dvTerm(At, P) [owise]   // a \dv of a domain the hooks read (section 11)
+  rule fnTerm(Sy, At, P:KorePattern, B) => fnOther(Sy, At, P, B) [owise]   // an injection (section 16), a \dv of a domain the hooks read (section 11)
   rule fnTerms(_, _, .KorePatterns, _) => true
   rule fnTerms(Sy, At, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), B)
     => fnTerm(Sy, At, P, B) andBool fnTerms(Sy, At, Ps, B)
@@ -3164,7 +3166,7 @@ module KORE-NATIVE
     => evAnd(Cx, Sg, Stk, Th, B, A)
     requires isPred(A) andBool notBool isPred(B)
   rule ev(Cx, Sg, Stk, Th, \or { _:KoreSort } ( Ps:KorePatterns )) => evOr(Cx, Sg, Stk, Th, Ps)
-  rule ev(Cx, _, Stk, _, P:KorePattern) => evOther(Cx, Stk ==K .List, P) [owise]   // a \dv where Stk is empty (section 11), else KK-EQ-S1
+  rule ev(Cx, Sg, Stk, Th, P:KorePattern) => evParam(Cx, Sg, Stk, Th, P) [owise]   // an injection (section 16), a \dv where Stk is empty (section 11), else KK-EQ-S1
 
   // The term T where the predicate E holds, empty where it fails (kk:t15-eq-ensures [ruling.kore]).
   // The predicate is judged first: where it fails the value is empty whatever T answers. Where it
@@ -4328,7 +4330,7 @@ module KORE-NATIVE
   // A left side (ctorTerm, B true).
   rule lhsGate(_, _, `kore'ElemVar`(_:KoreId, _:KoreSort)) => formed
   rule lhsGate(Sy, At, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => lhsAppGate(ctorSym(Sy, At, F), Sy, At, F, Ps)
-  rule lhsGate(_, _, `kore'App`(_:KoreSymbolId, `kore'Sorts`(_:KoreSort, _:KoreSorts), _:KorePatterns)) => notRead(ticketParam())
+  rule lhsGate(Sy, At, `kore'App`(F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts), Ps:KorePatterns)) => lhsParamGate(Sy, At, `kore'App`(F, `kore'Sorts`(S, Ss), Ps))
   rule lhsGate(_, At, \dv { S:KoreSort } ( _:KoreString )) => dvLhsGate(dvRead(At, S))   // H3: a \dv of a domain read
   rule lhsGate(_, _, _) => notRead(ticketSide()) [owise]
   rule lhsGates(_, _, .KorePatterns) => formed
@@ -4342,7 +4344,7 @@ module KORE-NATIVE
   rule rhsGate(_, _, `kore'ElemVar`(_:KoreId, _:KoreSort), false) => notRead(ticketNonGround())
   rule rhsGate(Sy, At, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns), B)
     => rhsAppGate(h1Sym(Sy, At, F), ctorSym(Sy, At, F), fnSym(Sy, At, F), Sy, At, F, Ps, B)
-  rule rhsGate(_, _, `kore'App`(_:KoreSymbolId, `kore'Sorts`(_:KoreSort, _:KoreSorts), _:KorePatterns), _) => notRead(ticketParam())
+  rule rhsGate(Sy, At, `kore'App`(F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts), Ps:KorePatterns), B) => rhsParamGate(Sy, At, `kore'App`(F, `kore'Sorts`(S, Ss), Ps), B)
   rule rhsGate(_, At, \dv { S:KoreSort } ( _:KoreString ), _) => dvGate(dvRead(At, S))
   rule rhsGate(_, _, _, _) => notRead(ticketSide()) [owise]
   rule rhsGates(_, _, .KorePatterns, _) => formed
@@ -5457,6 +5459,341 @@ module KORE-NATIVE
   rule ticketString2BaseRadix() => "KK-WAVE0-S2-STRING2BASE-RADIX"
   rule ticketString2BaseSign()  => "KK-WAVE0-S2-STRING2BASE-SIGN"
   rule ticketString2BaseDigits() => "KK-WAVE0-S2-STRING2BASE-DIGITS"
+
+  // ---------------------------------------------------------------- BYTESSLICE: BYTES values and hooks
+  //
+  // native/HOOK-PLAN.md section 6.2, slice BYTESSLICE, increment 2. A sort declared with the sort
+  // hook BYTES.Bytes (domainSort) is Bytes's domain: its values are the finite sequences of bytes,
+  // the integers 0 to 255, different sequences different elements (kk:t405-hook-attribute [ruling]
+  // D, reason (12)). kore.k imports BYTES (k-rust-a8, 2026-11-28): where K's text states a hook's
+  // value, the value is the host's BYTES hook, applied inside one application (HOOK-PLAN section 1,
+  // rule 5): the arguments read into host Bytes (hBytes), the host hook applied, the result written
+  // back. Each call sits behind its domain (rule 2), and every point a catalogue entry rules is a
+  // rule of kore.k's own, citing its entry and registry row, decided before any host call. No
+  // function of the family is computed in K: no catalogue entry shows a convention dispute inside
+  // a value kore.k computes (t461's, Bytes2String's map, is a ticket at every argument, below;
+  // kk:t177-bytes-valid-index is settled, one reading, and only guards the calls).
+  //
+  // The carrier. Between steps a value stands in the term as a \dv of its sort spelled as strDv
+  // spells the string of one character per byte, the code point b for the byte b (dvLitBytes), an
+  // internal form only kore.k's writer builds. It becomes host Bytes in one application only
+  // (litArg: textBytes, by Int2Bytes(1, b, LE) at each byte, kk:t180-int2bytes-length, and +Bytes)
+  // and a carrier again in encodeH (bytesText, by lengthBytes and the lookup at each valid index,
+  // t177). It never goes through the host's String2Bytes or Bytes2String, whose map is
+  // kk:t461-bytes-string-char-map's open point.
+  //
+  // What is not read, and why.
+  //   - A \dv of a Bytes sort written in a text: K's text states no value of a Bytes literal (t405
+  //     D, reason (12): "K's text states no value of a Bytes literal"; [ruling.kore] (3) gives no
+  //     sentence at BYTES.Bytes). So dvRead stays false at a Bytes sort, and such a \dv answers
+  //     KK-WAVE0-S2-DV at the gate, as before. A Bytes value reaches a term only from an operation
+  //     (.Bytes, Int2Bytes, and the operations over those).
+  //   - A Bytes value in an end: no written form of a Bytes value is given (gap G10, a design item
+  //     of D1's kind). The carrier (above) is kore.k's own form between steps (the gate refuses
+  //     every written one), read back by litOf. Where an end would hold one, the end is not
+  //     written: canonP stops at it with KK-WAVE0-S2-BYTES-END.
+  //   - Endianness and Signedness carry no sort hook (domains.md:2038-2054). K's text declares LE,
+  //     BE, Signed and Unsigned with the attributes symbol(littleEndianBytes), symbol(bigEndianBytes),
+  //     symbol(signedBytes), symbol(unsignedBytes), which a KORE declaration writes as the attribute
+  //     symbol'Kywd'{}("..."). kore.k reads such an argument by that attribute (kwOf), never by the
+  //     symbol's name, and accepts any sort without parameters at those two places of the signature
+  //     (domainSort's BYTES.Endianness and BYTES.Signedness rows). This reading of an unhooked
+  //     argument by its symbol attribute is not ruled by t405 (whose (2) tests hooked sorts); it is
+  //     this slice's interim reading, recorded in HOOK-PLAN 6.2 (c) for a catalogue ruling. Any
+  //     other argument at those places (a foreign constructor, kk:t357-endianness-extended and
+  //     kk:t495-bytes-foreign-enum-value, both unsettled with no default) answers KK-WAVE0-S2-BYTES-ENUM.
+  //
+  // The hooks (domains.md:2030-2216), each guarded by the domain K's text and its entries state,
+  // the host's hook applied inside it: empty, length, concat and reverse, total; substr (#Bottom
+  // off 0 <= start <= end <= length, 2136-2139); get and update (#False off a valid index, t177:
+  // 0 <= i < length; update also off a value in 0..255, 2101-2105); replaceAt (t178, t447, t448
+  // kore.k's own); int2bytes (t180: the length low-order bytes of the integer in two's complement,
+  // in the order given; a negative length is one Bytes no sentence names, a ticket); bytes2int
+  // (2059-2063: two's complement or unsigned, in the order given; .Bytes is t445's point, kore.k's
+  // own). Where no host value is applied: memset, whose points (t449 settled, t179, t447, t450,
+  // t459, t460, t478) are kore.k's own and whose value inside them is the host's BYTES.memset,
+  // which krust, kore.k's host, does not evaluate (KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-MEMSET);
+  // bytes2hex (kk:t477-bytes2hex-letter-case, settled), whose value at a Bytes with no
+  // hexadecimal letter digit is the host's BYTES.bytes2hex, which krust does not evaluate either
+  // (KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-BYTES2HEX), and at one holding a letter digit is one String
+  // no sentence names (KK-WAVE0-S2-STR-UNNAMED); padLeft and padRight (no value at a negative
+  // length or a value off 0..255, t181's settled part; elsewhere t181's open point); bytes2string
+  // and string2bytes (t461's open point at every argument). The MInt variants (getMInt, lengthMInt,
+  // padLeftMInt, padRightMInt, replaceAtMInt, substrMInt, updateMInt) are not read: their
+  // signatures need MINT's sorts, sort-parametric (MInt{Width}), which kore.k does not read.
+  syntax HVal ::= hBytes(Bytes) [symbol(hBytes)]    // a host Bytes, inside one application only
+                | hEnum(String) [symbol(hEnum)]     // an Endianness or Signedness constructor, by its symbol attribute
+  syntax DvLit ::= dvLitBytes(String) [symbol(dvLitBytes)]   // the carrier's text, one character per byte
+  syntax HDom ::= h2Bytes(Bytes) [symbol(h2Bytes)]   // a value a rule of kore.k's own states (t178's description)
+                | "h2Dest"       [symbol(h2Dest)]    // the value is dest, the first argument, as it is (t478 (2))
+  rule litArg(dvLitBytes(T), hargs(L)) => hargs(ListItem(hBytes(textBytes(T, 0))) L)
+  rule encodeH(R:KoreSort, hBytes(B)) => vals(ListItem(strDv(R, bytesText(B, 0))))
+  rule dvValue(dvLitBytes(T), S:KoreSort, _) => vals(ListItem(strDv(S, T)))
+  rule litWhy(dvLitBytes(_)) => noWhy
+  rule h2Value(h2Bytes(B), _, _) => hBytes(B)
+  rule h2Value(h2Dest, _, ListItem(hBytes(D)) _) => hBytes(D)
+  // The carrier's text into host Bytes, and back: each character's code point (at most 255, bytesLit)
+  // the one byte Int2Bytes(1, b, LE) gives; each byte at a valid index the character of its value.
+  syntax Bytes ::= textBytes(String, Int) [function, total, symbol(textBytes)]   // the text, the index
+  syntax String ::= bytesText(Bytes, Int) [function, total, symbol(bytesText)]   // the Bytes, the index
+  rule textBytes(T, I) => .Bytes requires I >=Int lengthString(T)
+  rule textBytes(T, I) => Int2Bytes(1, ordChar(substrString(T, I, I +Int 1)), LE) +Bytes textBytes(T, I +Int 1)
+    requires I <Int lengthString(T)
+  rule bytesText(B, I) => "" requires I >=Int lengthBytes(B)
+  rule bytesText(B:Bytes, I) => chrChar(B[I]) +String bytesText(B, I +Int 1) requires 0 <=Int I andBool I <Int lengthBytes(B)
+  rule bytesText(_, I) => "" requires I <Int 0
+
+  // The carrier read back (litOf): the decoded string, each character a byte. dvRead is not
+  // widened, so no \dv a text writes at a Bytes sort reaches this rule. A sort is one domain's by its
+  // one sort hook, and a token sort carries none (tokenSort), so a Bytes sort is neither STRING.String's
+  // nor a token sort; the last two conjuncts state that, making this equation, STRSLICE's litOf and
+  // t440-distinct-elements apart by complementary literals.
+  rule litOf(At, S:KoreSort, L:KoreString) => bytesLit(decodeLit(unquote(kstring(L))))
+    requires domainSort(At, S, "BYTES.Bytes") andBool notBool domainSort(At, S, "STRING.String")
+             andBool notBool tokenSort(At, S) [priority(40)]
+  syntax DvLit ::= bytesLit(DecLit) [function, total, symbol(bytesLit)]
+  rule bytesLit(decOk(T)) => dvLitBytes(T) requires allBytes(T, 0)
+  rule bytesLit(_) => dvLitNone [owise]
+  syntax Bool ::= allBytes(String, Int) [function, total, symbol(allBytes)]
+  rule allBytes(T, I) => true requires I >=Int lengthString(T)
+  rule allBytes(T, I) => ordChar(substrString(T, I, I +Int 1)) <=Int 255 andBool allBytes(T, I +Int 1)
+    requires I <Int lengthString(T)
+
+  // No end holds a Bytes value (G10).
+  rule canonP(_, At, \dv { S:KoreSort } ( _:KoreString )) => canonStop(ticketBytesEnd())
+    requires domainSort(At, S, "BYTES.Bytes")
+
+  // Endianness and Signedness arguments, by their symbol attribute.
+  rule domainSort(_, `kore'Sort'App`(_:KoreId, .KoreSorts), D) => true
+    requires D ==String "BYTES.Endianness" orBool D ==String "BYTES.Signedness" [priority(40)]
+  rule argOf(At, `kore'App`(F:KoreSymbolId, .KoreSorts, .KorePatterns), A) => enumArg(kwOf(At, F), A)
+    requires isEnumKw(kwOf(At, F)) [priority(40)]
+  syntax HArgs ::= enumArg(String, HArgs) [function, total, symbol(enumArg)]
+  rule enumArg(K, hargs(L)) => hargs(ListItem(hEnum(K)) L)
+  rule enumArg(_, A) => A [owise]
+  syntax String ::= kwOf(Map, KoreSymbolId) [function, total, symbol(kwOf)]
+                  | kwCand(List)            [function, total, symbol(kwCand)]
+  rule kwOf(At, F:KoreSymbolId) => kwCand({At[F]}:>List) requires F in_keys(At)
+  rule kwOf(At, F:KoreSymbolId) => "" requires notBool F in_keys(At)
+  rule kwCand(.List) => ""
+  rule kwCand(ListItem(`kore'App`(N:KoreSymbolId, .KoreSorts, `kore'Patterns`(S:KoreString, .KorePatterns))) _) => unquote(kstring(S))
+    requires N ==K #token("symbol'Kywd'", "KoreId")
+  rule kwCand(ListItem(_) L) => kwCand(L) [owise]
+  syntax Bool ::= isEnumKw(String) [function, total, symbol(isEnumKw)]
+                | isEndian(String) [function, total, symbol(isEndian)]
+                | isSign(String)   [function, total, symbol(isSign)]
+  rule isEnumKw(K) => isEndian(K) orBool isSign(K)
+  rule isEndian(K) => K ==String "littleEndianBytes" orBool K ==String "bigEndianBytes"
+  rule isSign(K) => K ==String "signedBytes" orBool K ==String "unsignedBytes"
+  // An argument of int2bytes or bytes2int that is no literal and no such constructor: t357's and
+  // t495's foreign value, or a value no sentence names.
+  rule hookBy(true, H, _, hargsNoDv) => evStop(unsupported(ticketBytesEnum()))
+    requires H ==String "BYTES.int2bytes" orBool H ==String "BYTES.bytes2int" [priority(40)]
+
+  // BYTESSLICE: the BYTES rows of the table (domains.md:2030-2216).
+  rule hookSig("BYTES.empty")    => hsig(.List, "BYTES.Bytes")
+  rule hookSig("BYTES.length")   => hsig(ListItem("BYTES.Bytes"), "INT.Int")
+  rule hookSig("BYTES.concat")   => hsig(ListItem("BYTES.Bytes") ListItem("BYTES.Bytes"), "BYTES.Bytes")
+  rule hookSig("BYTES.reverse")  => hsig(ListItem("BYTES.Bytes"), "BYTES.Bytes")
+  rule hookSig("BYTES.substr")   => hsig(ListItem("BYTES.Bytes") ListItem("INT.Int") ListItem("INT.Int"), "BYTES.Bytes")
+  rule hookSig("BYTES.get")      => hsig(ListItem("BYTES.Bytes") ListItem("INT.Int"), "INT.Int")
+  rule hookSig("BYTES.update")   => hsig(ListItem("BYTES.Bytes") ListItem("INT.Int") ListItem("INT.Int"), "BYTES.Bytes")
+  rule hookSig("BYTES.replaceAt") => hsig(ListItem("BYTES.Bytes") ListItem("INT.Int") ListItem("BYTES.Bytes"), "BYTES.Bytes")
+  rule hookSig("BYTES.memset")   => hsig(ListItem("BYTES.Bytes") ListItem("INT.Int") ListItem("INT.Int") ListItem("INT.Int"), "BYTES.Bytes")
+  rule hookSig("BYTES.padLeft")  => hsig(ListItem("BYTES.Bytes") ListItem("INT.Int") ListItem("INT.Int"), "BYTES.Bytes")
+  rule hookSig("BYTES.padRight") => hsig(ListItem("BYTES.Bytes") ListItem("INT.Int") ListItem("INT.Int"), "BYTES.Bytes")
+  rule hookSig("BYTES.bytes2string") => hsig(ListItem("BYTES.Bytes"), "STRING.String")
+  rule hookSig("BYTES.string2bytes") => hsig(ListItem("STRING.String"), "BYTES.Bytes")
+  rule hookSig("BYTES.bytes2hex") => hsig(ListItem("BYTES.Bytes"), "STRING.String")
+  rule hookSig("BYTES.int2bytes") => hsig(ListItem("INT.Int") ListItem("INT.Int") ListItem("BYTES.Endianness"), "BYTES.Bytes")
+  rule hookSig("BYTES.bytes2int") => hsig(ListItem("BYTES.Bytes") ListItem("BYTES.Endianness") ListItem("BYTES.Signedness"), "INT.Int")
+  rule hookValue("BYTES.empty", .List) => hBytes(.Bytes)
+  rule hookValue("BYTES.length", ListItem(hBytes(X))) => hInt(lengthBytes(X))
+  rule hookValue("BYTES.concat", ListItem(hBytes(X)) ListItem(hBytes(Y))) => hBytes(X +Bytes Y)
+  rule hookValue("BYTES.reverse", ListItem(hBytes(X))) => hBytes(reverseBytes(X))
+  rule hookValue("BYTES.substr", L)    => h2Value(bSubstrDom(L), "BYTES.substr", L)
+  rule hookValue("BYTES.get", L)       => h2Value(bGetDom(L), "BYTES.get", L)
+  rule hookValue("BYTES.update", L)    => h2Value(bUpdateDom(L), "BYTES.update", L)
+  rule hookValue("BYTES.replaceAt", L) => h2Value(replaceAtDom(L), "BYTES.replaceAt", L)
+  rule hookValue("BYTES.memset", L)    => h2Value(memsetDom(L), "BYTES.memset", L)
+  rule hookValue("BYTES.padLeft", L)   => h2Value(padDom(L), "BYTES.padLeft", L)
+  rule hookValue("BYTES.padRight", L)  => h2Value(padDom(L), "BYTES.padRight", L)
+  // kk:t461-bytes-string-char-map (unsettled, no registry row): latin1 or rest, so no string and no
+  // Bytes is every reading's at any argument.
+  rule hookValue("BYTES.bytes2string", _) => hTicket(ticketBytesStringMap())
+  rule hookValue("BYTES.string2bytes", _) => hTicket(ticketBytesStringMap())
+  // Bytes2Hex (kk:t477-bytes2hex-letter-case, settled; domains.md:2091, 2095), total: each byte in
+  // order as two hexadecimal digits, the more significant first. At a Bytes none of whose bytes
+  // writes a digit a to f (both digits of every byte 0 to 9, .Bytes included) that is the value,
+  // the host's BYTES.bytes2hex, which krust, kore.k's host, does not evaluate: the hook's host
+  // ticket, never the value computed in K. At a Bytes holding such a digit the value is one String
+  // no sentence names (t477 (4): no sentence names the letter case), which kore.k does not carry.
+  rule hookValue("BYTES.bytes2hex", ListItem(hBytes(B))) => hTicket(ticketStrUnnamed())
+    requires hexLetter(B, 0)
+  rule hookValue("BYTES.bytes2hex", ListItem(hBytes(B))) => hTicket(ticketBytes2HexHost())
+    requires notBool hexLetter(B, 0)
+  // Some byte at index I or after writes a hexadecimal digit of 10 or more, a letter.
+  syntax Bool ::= hexLetter(Bytes, Int) [function, total, symbol(hexLetter)]   // the Bytes, the index
+  rule hexLetter(B, I) => false requires I >=Int lengthBytes(B)
+  rule hexLetter(B:Bytes, I) => (B[I] /Int 16 >=Int 10 orBool B[I] %Int 16 >=Int 10) orBool hexLetter(B, I +Int 1)
+    requires 0 <=Int I andBool I <Int lengthBytes(B)
+  rule hexLetter(_, I) => false requires I <Int 0
+  // Int2Bytes (kk:t180-int2bytes-length, settled): at a length N >= 0 the N low-order bytes of I in
+  // two's complement, least significant first under LE, most significant first under BE, the
+  // host's int2bytes; at N < 0 one Bytes no sentence names (the function is total), tested before
+  // any call.
+  rule hookValue("BYTES.int2bytes", ListItem(hInt(N)) ListItem(hInt(I)) ListItem(hEnum(E))) => hBytes(Int2Bytes(N, I, endOf(E)))
+    requires N >=Int 0 andBool isEndian(E)
+  rule hookValue("BYTES.int2bytes", ListItem(hInt(N)) ListItem(hInt(_)) ListItem(hEnum(E))) => hTicket(ticketBytesUnnamed())
+    requires N <Int 0 andBool isEndian(E)
+  rule hookValue("BYTES.int2bytes", ListItem(hInt(_)) ListItem(hInt(_)) ListItem(hEnum(E))) => hTicket(ticketBytesEnum())
+    requires notBool isEndian(E)
+  rule hookValue("BYTES.bytes2int", ListItem(hBytes(B)) ListItem(hEnum(E)) ListItem(hEnum(G))) => b2iVal(B, E, G)
+  syntax HVal ::= b2iVal(Bytes, String, String) [function, total, symbol(b2iVal)]
+  rule b2iVal(_, E, G) => hTicket(ticketBytesEnum()) requires notBool (isEndian(E) andBool isSign(G))
+  // kk:t445-bytes2int-empty, decided default zero (kcore/open-points.toml bytes-to-int-empty;
+  // native/DEFAULTS.toml): Bytes2Int(.Bytes, E, S) = 0 at every order and signedness, never the
+  // host's answer there.
+  rule [t445-bytes2int-zero]: b2iVal(B, E, G) => hInt(0) requires lengthBytes(B) ==Int 0 andBool isEndian(E) andBool isSign(G)
+  rule b2iVal(B, E, G) => hInt(Bytes2Int(B, endOf(E), signOf(G)))
+    requires lengthBytes(B) >Int 0 andBool isEndian(E) andBool isSign(G)
+  // K's constructors of the two sorts (domains.md:2044, 2054), by the attribute kore.k read; each
+  // applied only behind isEndian or isSign.
+  // TODO(kk:t495-bytes-foreign-enum-value): the identification of LE, BE, Signed and Unsigned by
+  // their symbol attribute becomes a point of t495 (and of kk:t357-endianness-extended, its alias;
+  // a8's ruling on G16, 2026-11-28), added by a catalogue lane after e1's registry co-land. Once that
+  // point exists, cite it here and at kwOf; until then KK-WAVE0-S2-BYTES-ENUM stands as it is.
+  syntax Endianness ::= endOf(String) [function, symbol(endOf)]
+  syntax Signedness ::= signOf(String) [function, symbol(signOf)]
+  rule endOf(E) => LE requires E ==String "littleEndianBytes"
+  rule endOf(E) => BE requires E ==String "bigEndianBytes"
+  rule signOf(G) => Signed requires G ==String "signedBytes"
+  rule signOf(G) => Unsigned requires G ==String "unsignedBytes"
+
+  // The domains (t177: a valid index of a Bytes of length L is 0 <= i < L).
+  syntax HDom ::= bSubstrDom(List)   [function, total, symbol(bSubstrDom)]
+                | bGetDom(List)      [function, total, symbol(bGetDom)]
+                | bUpdateDom(List)   [function, total, symbol(bUpdateDom)]
+                | replaceAtDom(List) [function, total, symbol(replaceAtDom)]
+                | memsetDom(List)    [function, total, symbol(memsetDom)]
+                | padDom(List)       [function, total, symbol(padDom)]
+                | replAtDom(Int, Int, Int, Bytes, Bytes) [function, total, symbol(replAtDom)]   // L, index, N, dest, src
+                | msDom(Int, Int, Int, Int)              [function, total, symbol(msDom)]       // L, index, count, v
+  rule bSubstrDom(ListItem(hBytes(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2In
+    requires 0 <=Int B andBool B <=Int E andBool E <=Int lengthBytes(S)
+  rule bSubstrDom(ListItem(hBytes(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2None
+    requires B <Int 0 orBool E <Int B orBool lengthBytes(S) <Int E
+  rule bGetDom(ListItem(hBytes(S)) ListItem(hInt(I))) => h2In requires 0 <=Int I andBool I <Int lengthBytes(S)
+  rule bGetDom(ListItem(hBytes(S)) ListItem(hInt(I))) => h2None requires I <Int 0 orBool I >=Int lengthBytes(S)
+  rule bUpdateDom(ListItem(hBytes(S)) ListItem(hInt(I)) ListItem(hInt(V))) => h2In
+    requires 0 <=Int I andBool I <Int lengthBytes(S) andBool 0 <=Int V andBool V <=Int 255
+  rule bUpdateDom(ListItem(hBytes(S)) ListItem(hInt(I)) ListItem(hInt(V))) => h2None
+    requires I <Int 0 orBool I >=Int lengthBytes(S) orBool V <Int 0 orBool V >Int 255
+  rule replaceAtDom(ListItem(hBytes(D)) ListItem(hInt(I)) ListItem(hBytes(S))) => replAtDom(lengthBytes(D), I, lengthBytes(S), D, S)
+  // replaceAt(dest, I, src), N the length of src, L of dest (2143-2149): the run inside dest, its
+  // end I + N a valid index, is the description's value, the host's replaceAt; past the end, with
+  // N >= 1, no value.
+  rule replAtDom(L, I, N, _, _) => h2In requires 0 <=Int I andBool I +Int N <Int L
+  // kk:t178-replaceat-end-bound, decided default description (replaceat-end-bound): at I + N = L
+  // the value the description names, dest's first I bytes then src: the host's substr at
+  // 0 <= 0 <= I <= L and its concat, never the host's replaceAt there.
+  rule [t178-replaceat-end-bound]: replAtDom(L, I, N, D, S) => h2Bytes(substrBytes(D, 0, I) +Bytes S)
+    requires 0 <=Int I andBool I +Int N ==Int L
+  // Past the end, I + N > L, written as neither below L nor at it: the run inside dest's guard and
+  // t178's then meet this one at a complementary literal each.
+  rule replAtDom(L, I, N, _, _) => h2None
+    requires 0 <=Int I andBool notBool I +Int N <Int L andBool notBool I +Int N ==Int L andBool N >Int 0
+  // kk:t448-replaceat-empty-off-range: an empty src at I < 0 or I > L; its decided default is rest,
+  // one value or none, which kore.k does not carry: the point's ticket.
+  rule replAtDom(L, I, N, _, _) => h2Open(ticketReplaceAtEmpty()) requires N ==Int 0 andBool (I <Int 0 orBool I >Int L)
+  // kk:t447-replaceat-memset-negative-start, decided default no-value (bytes-negative-start): I < 0
+  // whose end I + N is a valid index.
+  rule [t447-replaceat-negative-start]: replAtDom(L, I, N, _, _) => h2None
+    requires I <Int 0 andBool N >Int 0 andBool 0 <=Int I +Int N andBool I +Int N <Int L
+  rule replAtDom(L, I, N, _, _) => h2None
+    requires I <Int 0 andBool N >Int 0 andBool (I +Int N <Int 0 orBool I +Int N >=Int L)
+  rule memsetDom(ListItem(hBytes(D)) ListItem(hInt(I)) ListItem(hInt(C)) ListItem(hInt(V))) => msDom(lengthBytes(D), I, C, V)
+  // memset(dest, I, count, v) (2158-2164): count bytes of Int2Bytes(1, v, _) from I. A run inside
+  // dest at v in -128..127 is the description's value, its end at L included (kk:t449-memset-end-bound,
+  // settled): the host's memset's, which kore.k does not apply (h2Value,
+  // KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-MEMSET).
+  rule msDom(L, I, C, V) => h2In requires C >Int 0 andBool 0 <=Int I andBool I +Int C <=Int L andBool msByte(V)
+  // kk:t450-memset-value-range, decided default letter (memset-value-range): v outside -128..127 at
+  // a run the description names has no value.
+  rule [t450-memset-value-letter]: msDom(L, I, C, V) => h2None
+    requires C >Int 0 andBool 0 <=Int I andBool I +Int C <=Int L andBool notBool msByte(V)
+  // t447, decided default no-value: I < 0 whose end I + C is a valid index.
+  rule [t447-memset-negative-start]: msDom(L, I, C, _) => h2None
+    requires C >Int 0 andBool I <Int 0 andBool 0 <=Int I +Int C andBool I +Int C <Int L
+  // kk:t179-memset-bounds, decided default no-value (memset-bounds): a run that leaves dest.
+  rule [t179-memset-bounds]: msDom(L, I, C, _) => h2None
+    requires C >Int 0 andBool (I +Int C >Int L orBool (I <Int 0 andBool (I +Int C <Int 0 orBool I +Int C >=Int L)))
+  // The empty run: inside dest at v in range, dest under every reading (kk:t478-memset-empty-in-range
+  // (2)); v outside it, t478's open point; off dest, kk:t459-memset-empty-off-range's (with v outside,
+  // t459's and t450's questions together, no entry); a negative count, kk:t460-memset-negative-count's.
+  // None of the three has a registry row. The first is kore.k's own rule, its value dest as it is.
+  rule msDom(L, I, C, V) => h2Dest requires C ==Int 0 andBool 0 <=Int I andBool I <Int L andBool msByte(V)
+  rule msDom(L, I, C, V) => h2Open(ticketMemsetEmptyValue())
+    requires C ==Int 0 andBool 0 <=Int I andBool I <Int L andBool notBool msByte(V)
+  rule msDom(L, I, C, _) => h2Open(ticketMemsetEmptyOff()) requires C ==Int 0 andBool (I <Int 0 orBool I >=Int L)
+  rule msDom(_, _, C, _) => h2Open(ticketMemsetNegCount()) requires C <Int 0
+  syntax Bool ::= msByte(Int) [function, total, symbol(msByte)]
+  rule msByte(V) => -128 <=Int V andBool V <=Int 127
+  // padLeft and padRight (2172-2177): no value at a negative length or a value off 0..255 (the
+  // #False sentence, kk:t181-pad-at-least's settled part); elsewhere how many bytes are added is
+  // t181's open point (fewest, at-least, rest; no registry row).
+  rule padDom(ListItem(hBytes(_)) ListItem(hInt(N)) ListItem(hInt(V))) => h2None
+    requires N <Int 0 orBool V <Int 0 orBool V >Int 255
+  rule padDom(ListItem(hBytes(_)) ListItem(hInt(N)) ListItem(hInt(V))) => h2Open(ticketPadAtLeast())
+    requires N >=Int 0 andBool V >=Int 0 andBool V <=Int 255
+
+  // The values inside the domains: the host's hook at h2In alone. memset's value there is the
+  // host's BYTES.memset (2158-2164), which krust, kore.k's host, does not evaluate (its run halts at
+  // the application), so kore.k answers that hook's ticket instead of applying it.
+  rule h2Value(h2In, "BYTES.substr", ListItem(hBytes(S)) ListItem(hInt(B)) ListItem(hInt(E))) => hBytes(substrBytes(S, B, E))
+  rule h2Value(h2In, "BYTES.get", ListItem(hBytes(S:Bytes)) ListItem(hInt(I))) => hInt(S[I])
+  rule h2Value(h2In, "BYTES.update", ListItem(hBytes(S:Bytes)) ListItem(hInt(I)) ListItem(hInt(V))) => hBytes(S[I <- V])
+  rule h2Value(h2In, "BYTES.replaceAt", ListItem(hBytes(D)) ListItem(hInt(I)) ListItem(hBytes(S))) => hBytes(replaceAtBytes(D, I, S))
+  rule h2Value(h2In, "BYTES.memset", _) => hTicket(ticketMemsetHost())
+
+  // The BYTES tickets (native/TICKETS.toml).
+  syntax String ::= ticketBytesEnd()         [function, total, symbol(ticketBytesEnd)]
+                  | ticketBytesEnum()        [function, total, symbol(ticketBytesEnum)]
+                  | ticketBytesUnnamed()     [function, total, symbol(ticketBytesUnnamed)]
+                  | ticketBytesStringMap()   [function, total, symbol(ticketBytesStringMap)]
+                  | ticketPadAtLeast()       [function, total, symbol(ticketPadAtLeast)]
+                  | ticketReplaceAtEmpty()   [function, total, symbol(ticketReplaceAtEmpty)]
+                  | ticketMemsetEmptyValue() [function, total, symbol(ticketMemsetEmptyValue)]
+                  | ticketMemsetEmptyOff()   [function, total, symbol(ticketMemsetEmptyOff)]
+                  | ticketMemsetNegCount()   [function, total, symbol(ticketMemsetNegCount)]
+  // The host tickets (a8's ruling, 2026-11-28): one per BYTES hook whose value K's text states but
+  // krust, kore.k's host, does not evaluate, each an implementation limit stated by its condition,
+  // open until krust evaluates that hook (native/TICKETS.toml).
+                  | ticketMemsetHost()       [function, total, symbol(ticketMemsetHost)]
+                  | ticketBytes2HexHost()    [function, total, symbol(ticketBytes2HexHost)]
+  rule ticketMemsetHost()       => "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-MEMSET"
+  rule ticketBytes2HexHost()    => "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-BYTES2HEX"
+  rule ticketBytesEnd()         => "KK-WAVE0-S2-BYTES-END"
+  rule ticketBytesEnum()        => "KK-WAVE0-S2-BYTES-ENUM"
+  rule ticketBytesUnnamed()     => "KK-WAVE0-S2-BYTES-UNNAMED"
+  rule ticketBytesStringMap()   => "KK-WAVE0-S2-BYTES-STRING-MAP"
+  rule ticketPadAtLeast()       => "KK-WAVE0-S2-PAD-AT-LEAST"
+  rule ticketReplaceAtEmpty()   => "KK-WAVE0-S2-REPLACEAT-EMPTY"
+  rule ticketMemsetEmptyValue() => "KK-WAVE0-S2-MEMSET-EMPTY-VALUE"
+  rule ticketMemsetEmptyOff()   => "KK-WAVE0-S2-MEMSET-EMPTY-OFF"
+  rule ticketMemsetNegCount()   => "KK-WAVE0-S2-MEMSET-NEG-COUNT"
+  // The rest readings of the decided points, which no unmutated rule answers: each is what its
+  // point's -taken mutation of rest answers (native/MUTATIONS.toml), the run not being run to one end.
+  syntax String ::= ticketReplaceAtEnd()     [function, total, symbol(ticketReplaceAtEnd)]
+                  | ticketMemsetBounds()     [function, total, symbol(ticketMemsetBounds)]
+                  | ticketBytesNegStart()    [function, total, symbol(ticketBytesNegStart)]
+                  | ticketMemsetValue()      [function, total, symbol(ticketMemsetValue)]
+                  | ticketBytes2IntEmpty()   [function, total, symbol(ticketBytes2IntEmpty)]
+  rule ticketReplaceAtEnd()     => "KK-WAVE0-S2-REPLACEAT-END"
+  rule ticketMemsetBounds()     => "KK-WAVE0-S2-MEMSET-BOUNDS"
+  rule ticketBytesNegStart()    => "KK-WAVE0-S2-BYTES-NEG-START"
+  rule ticketMemsetValue()      => "KK-WAVE0-S2-MEMSET-VALUE"
+  rule ticketBytes2IntEmpty()   => "KK-WAVE0-S2-BYTES2INT-EMPTY"
 
   // ================================================================ 12. collections (C1)
   //
@@ -6947,6 +7284,672 @@ module KORE-NATIVE
   rule freeNamesAt(notVar, P:KorePattern, B) => freeNamesAll(subPatterns(P), B)
   rule freeNamesAll(.List, _) => .Set
   rule freeNamesAll(ListItem(P:KorePattern) L, B) => freeNames(P, B) |Set freeNamesAll(L, B)
+
+  // ---------------------------------------------------------------- FLOATSLICE: FLOAT values and hooks
+  //
+  // Increment 2 (the owner's decision, 2026-11-28): kore.k imports FLOAT and calls its host's hooks
+  // for what K's text states, by HOOK-PLAN rule 5: a value stays a \dv; inside one application its
+  // literal is decoded to a host Float (kore.k's reader gives the datum, built on the host from
+  // integers by Int2Float and exact scaling, fBuild: kink admits no token-creating hook into a hooked
+  // sort, so STRING.string2token at Float is not called), the host hook applied, and the result
+  // written back (f2s, STRING.token2string). Every catalogue point is kore.k's own rule, guarded before any host call:
+  // the literal's form (kk:t90-float-literal-forms (1)), its format (the two the host computes), and
+  // its value where t90 (3) leaves it (a tie, a magnitude past the format's range). The host's own
+  // value at such a point is never the meaning (HOOK-PLAN rule 2).
+  //
+  // A Float value is a datum of a format: N bits of precision and M bits of exponent, as the literal
+  // `<value>p<N>x<M>` names them (domains.md:1484-1490). The format is part of the datum:
+  // precisionFloat and exponentBitsFloat are functions (1511, 1519) with different values at 1.0f
+  // and 1.0, so the two are different elements. A literal read (FDat) is fVal(F), a number whose
+  // value the text states (nonzero, or the zero of a literal with no sign - written, below), held as
+  // the host's Float F; fNaN(F) a NaN literal of its suffix's format (which NaN, and whether two NaN
+  // literals are one value, is open, t90 (3)); fInf(F) the token Infinity of its suffix's format
+  // (which value it names is kk:t144-float-comparisons's point, ends or rest); fSome(T) a literal
+  // that has a value of its format which kore.k does not compute (its ticket T); fMaybe(T) a literal
+  // of which the readings part on whether it has a value (its ticket T).
+  syntax FDat ::= fVal(Float)           [symbol(fVal)]
+                | fNaN(Int, Int)        [symbol(fNaN)]   // its format, N and M
+                | fInf(Bool, Int, Int)  [symbol(fInf)]   // negative, its format
+                | fSome(String)  [symbol(fSome)]
+                | fMaybe(String) [symbol(fMaybe)]
+  syntax HVal ::= hFl(FDat)          [symbol(hFl)]         // an argument, as read
+                | hFloat(Float)      [symbol(hFloat)]      // a result, the host's
+                | hPosZero(Int, Int) [symbol(hPosZero)]    // the positive zero of a format, written by kore.k
+  syntax DvLit ::= dvLitFloat(FDat) [symbol(dvLitFloat)]
+  rule litArg(dvLitFloat(D), hargs(L)) => hargs(ListItem(hFl(D)) L)
+  // A Float literal is one element where its value is stated (fVal); a token, a NaN literal and a
+  // literal kore.k does not compute have no fact kore.k states: their tickets, never a match.
+  rule litWhy(dvLitFloat(fVal(_))) => noWhy
+  rule litWhy(dvLitFloat(D)) => why(unsupported(fTk(D))) [owise]
+  rule encodeH(R:KoreSort, hFloat(F)) => floatDv(R, F)
+  rule encodeH(R:KoreSort, hPosZero(N, M)) => vals(ListItem(fZeroDv(R, N, M)))
+  // A Float \dv as a value: a number in its one spelling; any other held as written (a token's or
+  // a NaN's other spelling would assert an identity the text leaves open).
+  rule dvValue(dvLitFloat(fVal(F)), R:KoreSort, _) => floatDv(R, F)
+  // Two Float literals of stated values matched: one element where they are one datum, the same
+  // format (precisionFloat, exponentBitsFloat) and the same number (==Float, t144 (1), (2): the
+  // numbers' equality, and no NaN reaches fVal); else apart, literals of different values being
+  // apart (t405 [ruling.kore] (3)). Never by host ==K, which t90 (3) leaves no ground for.
+  rule dvMatchBy(false, dvLitFloat(fVal(A)), dvLitFloat(fVal(B))) => #if fSame(A, B) #then matched(.Map) #else apart #fi [priority(40)]
+  syntax Bool ::= fSame(Float, Float) [function, total, symbol(fSame)]
+  rule fSame(A, B) => precisionFloat(A) ==Int precisionFloat(B) andBool exponentBitsFloat(A) ==Int exponentBitsFloat(B) andBool A ==Float B
+
+  // The Float case of litOf and dvRead (as STRSLICE's String case, tried first). A sort whose hook
+  // is FLOAT.Float carries no other hook (hookIs), so it is neither String's sort, nor Bytes's, nor a
+  // token sort with no hook; the three conjuncts state that, making this equation apart from
+  // STRSLICE's, BYTESSLICE's and TOKENSLICE's litOf by complementary literals.
+  rule litOf(At, S:KoreSort, L:KoreString) => floatLit(decodeLit(unquote(kstring(L))))
+    requires domainSort(At, S, "FLOAT.Float") andBool notBool domainSort(At, S, "STRING.String")
+             andBool notBool domainSort(At, S, "BYTES.Bytes") andBool notBool tokenSort(At, S) [priority(40)]
+  rule dvRead(At, S:KoreSort) => true requires domainSort(At, S, "FLOAT.Float") [priority(40)]
+
+  // The tickets of the Float points (native/TICKETS.toml).
+  syntax String ::= ticketFloatForm()     [function, total, symbol(ticketFloatForm)]      // t90's readings part
+                  | ticketFloatRound()    [function, total, symbol(ticketFloatRound)]     // t90 (3): a literal midway
+                  | ticketFloatRange()    [function, total, symbol(ticketFloatRange)]     // t90 (3): a literal past the format's range
+                  | ticketFloatInexact()  [function, total, symbol(ticketFloatInexact)]   // t142: Int2Float at no datum
+                  | ticketFloatField()    [function, total, symbol(ticketFloatField)]     // t442's rest (its -rest-taken mutant)
+                  | ticketFloatNegZero()  [function, total, symbol(ticketFloatNegZero)]   // t290
+                  | ticketFloatInfinity() [function, total, symbol(ticketFloatInfinity)]  // t144; t143's infinities
+                  | ticketFloatNaN()      [function, total, symbol(ticketFloatNaN)]       // t90 (3); t143's NaN points
+                  | ticketFloatFormat()   [function, total, symbol(ticketFloatFormat)]    // a format the host does not compute
+                  | ticketFloatUnnamed()  [function, total, symbol(ticketFloatUnnamed)]   // a datum no sentence names (the -rest-taken mutants)
+  rule ticketFloatUnnamed()  => "KK-WAVE0-S2-FLOAT-UNNAMED"
+  rule ticketFloatForm()     => "KK-WAVE0-S2-FLOAT-FORM"
+  rule ticketFloatRound()    => "KK-WAVE0-S2-FLOAT-ROUND"
+  rule ticketFloatRange()    => "KK-WAVE0-S2-FLOAT-RANGE"
+  rule ticketFloatInexact()  => "KK-WAVE0-S2-FLOAT-INEXACT"
+  rule ticketFloatField()    => "KK-WAVE0-S2-FLOAT-FIELD"
+  rule ticketFloatNegZero()  => "KK-WAVE0-S2-FLOAT-NEG-ZERO"
+  rule ticketFloatInfinity() => "KK-WAVE0-S2-FLOAT-INFINITY"
+  rule ticketFloatNaN()      => "KK-WAVE0-S2-FLOAT-NAN"
+  rule ticketFloatFormat()   => "KK-WAVE0-S2-FLOAT-FORMAT"
+  syntax String ::= fTk(FDat) [function, total, symbol(fTk)]   // the ticket of a literal kore.k does not fix; "" at one it does
+  rule fTk(fVal(_)) => ""
+  rule fTk(fNaN(_, _)) => ticketFloatNaN()
+  rule fTk(fInf(_, _, _)) => ticketFloatInfinity()
+  rule fTk(fSome(T)) => T
+  rule fTk(fMaybe(T)) => T
+  syntax String ::= tLess(String, String) [function, total, symbol(tLess)]   // the lesser ticket, "" none
+  rule tLess(T1, T2) => T2 requires T1 ==String ""
+  rule tLess(T1, T2) => T1 requires T1 =/=String "" andBool (T2 ==String "" orBool notBool T2 <String T1)
+  rule tLess(T1, T2) => T2 requires T1 =/=String "" andBool T2 =/=String "" andBool T2 <String T1
+
+  // The decoder of a Float literal, from its decoded text (kk:t90-float-literal-forms (1), (2)):
+  // FLOAT-SYNTAX's three productions (domains.md:1495-1497) and the prose's form (1469-1476). Where
+  // both read the string alike it is read: a mantissa with a decimal point and an integer part, or
+  // with no sign and a fractional part; an exponent; a suffix f F d D or pNxM. Where they part
+  // (t90's readings productions and prose-form): a mantissa with no point (1e3, digits alone), a
+  // sign before a mantissa with no integer part (+.5): ticketFloatForm. A string of neither (+NaN,
+  // 1.0p24) is no literal (t90 (4)): dvLitNone.
+  syntax DvLit ::= floatLit(DecLit)                    [function, total, symbol(floatLit)]
+                 | fLit(String, Int)                   [function, total, symbol(fLit)]         // the text, the suffix's index
+                 | fFmt(String, FmtOf)                 [function, total, symbol(fFmt)]         // the body, the format
+                 | fBody(Bool, Bool, String, Int, Int) [function, total, symbol(fBody)]        // a sign written, negative, the rest, N, M
+                 | fMant(Bool, Bool, String, String, Int, Int, Int) [function, total, symbol(fMant)]   // signed, negative, the mantissa, the exponent text, N, M, the point
+                 | fDec(Bool, Int, Int, Int, Int)      [function, total, symbol(fDec)]         // negative, the digits' integer, the exponent of ten, N, M
+  syntax FmtOf ::= fmt(Int, Int) [symbol(fmt)]
+                 | "noFmt"       [symbol(noFmt)]
+  syntax FmtOf ::= fmtOf(String) [function, total, symbol(fmtOf)]
+  rule floatLit(decOk(T)) => fLit(T, fSufAt(T))
+  rule floatLit(decBad) => dvLitEsc
+  syntax Int ::= fSufAt(String)            [function, total, symbol(fSufAt)]   // where the suffix starts
+               | fFirst(Int, Int)          [function, total, symbol(fFirst)]   // the lesser index found, -1 none
+  rule fSufAt(T) => fFirst(findString(T, "p", 0), findString(T, "P", 0)) requires T =/=String "" andBool fFirst(findString(T, "p", 0), findString(T, "P", 0)) >=Int 0
+  rule fSufAt(T) => lengthString(T) -Int 1
+    requires T =/=String "" andBool fFirst(findString(T, "p", 0), findString(T, "P", 0)) <Int 0
+     andBool findString("fFdD", substrString(T, lengthString(T) -Int 1, lengthString(T)), 0) >=Int 0
+  rule fSufAt(T) => lengthString(T) [owise]
+  rule fFirst(A, B) => B requires A <Int 0
+  rule fFirst(A, B) => A requires A >=Int 0 andBool (B <Int 0 orBool A <=Int B)
+  rule fFirst(A, B) => B requires A >=Int 0 andBool B >=Int 0 andBool B <Int A
+  rule fLit(T, I) => fFmt(substrString(T, 0, I), fmtOf(substrString(T, I, lengthString(T))))
+  // The suffix: none, d or D binary64; f or F binary32; pNxM, either case, N bits of precision and
+  // M of exponent (1484-1490).
+  // Dispatched by Bool (fmtBy), so that its three cases are apart by their patterns.
+  syntax FmtOf ::= fmtBy(Bool, Bool, String) [function, total, symbol(fmtBy)]   // binary64's, binary32's, the suffix
+                 | fmtP(String)              [function, total, symbol(fmtP)]
+  rule fmtOf(X) => fmtBy(X ==String "" orBool X ==String "d" orBool X ==String "D", X ==String "f" orBool X ==String "F", X)
+  rule fmtBy(true, _, _) => fmt(53, 11)
+  rule fmtBy(false, true, _) => fmt(24, 8)
+  rule fmtBy(false, false, X) => fmtP(X)
+  rule fmtP(X) => fmt(String2Int(substrString(X, 1, fFirst(findString(X, "x", 0), findString(X, "X", 0)))),
+                       String2Int(substrString(X, fFirst(findString(X, "x", 0), findString(X, "X", 0)) +Int 1, lengthString(X))))
+    requires lengthString(X) >Int 1
+     andBool (substrString(X, 0, 1) ==String "p" orBool substrString(X, 0, 1) ==String "P")
+     andBool fFirst(findString(X, "x", 0), findString(X, "X", 0)) >Int 1
+     andBool fDigits(substrString(X, 1, fFirst(findString(X, "x", 0), findString(X, "X", 0))))
+     andBool fDigits(substrString(X, fFirst(findString(X, "x", 0), findString(X, "X", 0)) +Int 1, lengthString(X)))
+  rule fmtP(_) => noFmt [owise]
+  syntax Bool ::= fDigits(String)         [function, total, symbol(fDigits)]      // one decimal digit or more
+                | fDigitsFrom(String, Int) [function, total, symbol(fDigitsFrom)]
+  rule fDigits(S) => S =/=String "" andBool fDigitsFrom(S, 0)
+  rule fDigitsFrom(S, I) => true requires I >=Int lengthString(S)
+  rule fDigitsFrom(S, I) => findString("0123456789", substrString(S, I, I +Int 1), 0) >=Int 0 andBool fDigitsFrom(S, I +Int 1)
+    requires I <Int lengthString(S)
+  // The format (1484-1490). The host computes two formats, binary32 (p24x8) and binary64 (p53x11),
+  // and kore.k calls it at no other: a literal of another format answers ticketFloatFormat, a gap of
+  // the host's (krust), not a point of the text (a field of 1 is a format like any other,
+  // kk:t141-float-thin-formats). A field of 0 is where t90's readings part (the productions admit
+  // p0x0, the prose's N and M are positive): ticketFloatForm. (kk:t442-float-nonpositive-format-field
+  // rules the Int fields of four operations, not a suffix: its "Not ruled here".)
+  syntax String ::= fFmtTk(Int, Int) [function, total, symbol(fFmtTk)]   // "" at a format the host computes
+                  | fSuf(Int, Int)   [function, total, symbol(fSuf)]     // the suffix kore.k writes
+  rule fFmtTk(N, M) => "" requires (N ==Int 24 andBool M ==Int 8) orBool (N ==Int 53 andBool M ==Int 11)
+  rule fFmtTk(N, M) => ticketFloatForm() requires N ==Int 0 orBool M ==Int 0
+  rule fFmtTk(N, M) => ticketFloatFormat()
+    requires N =/=Int 0 andBool M =/=Int 0 andBool notBool ((N ==Int 24 andBool M ==Int 8) orBool (N ==Int 53 andBool M ==Int 11))
+  rule fSuf(N, M) => "p" +String Int2String(N) +String "x" +String Int2String(M)
+  syntax FDat ::= fTkDat(String)                 [function, total, symbol(fTkDat)]
+                | fInfAt(String, Bool, Int, Int) [function, total, symbol(fInfAt)]   // the format's ticket, negative, N, M
+                | fNaNAt(String, Int, Int)       [function, total, symbol(fNaNAt)]
+  rule fTkDat(T) => fMaybe(T) requires T ==String ticketFloatForm()
+  rule fTkDat(T) => fSome(T) requires notBool T ==String ticketFloatForm()
+  rule fFmt(_, noFmt) => dvLitNone
+  rule fFmt(B, fmt(N, M)) => fBody(true, substrString(B, 0, 1) ==String "-", substrString(B, 1, lengthString(B)), N, M)
+    requires lengthString(B) >Int 0 andBool (substrString(B, 0, 1) ==String "+" orBool substrString(B, 0, 1) ==String "-")
+  rule fFmt(B, fmt(N, M)) => fBody(false, false, B, N, M) [owise]
+  // Infinity, after an optional sign; NaN, with none (1496-1497): the host reads the token kore.k
+  // writes, with the suffix pNxM, at a format it computes.
+  rule fBody(_, Neg, R, N, M) => dvLitFloat(fInfAt(fFmtTk(N, M), Neg, N, M)) requires R ==String "Infinity"
+  rule fBody(false, _, R, N, M) => dvLitFloat(fNaNAt(fFmtTk(N, M), N, M)) requires R ==String "NaN"
+  rule fInfAt(T, Neg, N, M) => fInf(Neg, N, M) requires T ==String ""
+  rule fInfAt(T, _, _, _) => fTkDat(T) requires notBool T ==String ""
+  rule fNaNAt(T, N, M) => fNaN(N, M) requires T ==String ""
+  rule fNaNAt(T, _, _) => fTkDat(T) requires notBool T ==String ""
+  rule fBody(Sg, Neg, R, N, M) => fMant(Sg, Neg, substrString(R, 0, fFirst(findString(R, "e", 0), findString(R, "E", 0))),
+                                        substrString(R, fFirst(findString(R, "e", 0), findString(R, "E", 0)) +Int 1, lengthString(R)), N, M,
+                                        findString(substrString(R, 0, fFirst(findString(R, "e", 0), findString(R, "E", 0))), ".", 0))
+    requires R =/=String "" andBool R =/=String "Infinity" andBool R =/=String "NaN" andBool fFirst(findString(R, "e", 0), findString(R, "E", 0)) >Int 0
+  rule fBody(Sg, Neg, R, N, M) => fMant(Sg, Neg, R, "0", N, M, findString(R, ".", 0))
+    requires R =/=String "" andBool R =/=String "Infinity" andBool R =/=String "NaN" andBool fFirst(findString(R, "e", 0), findString(R, "E", 0)) <Int 0
+  rule fBody(_, _, _, _, _) => dvLitNone [owise]
+  // The mantissa and the exponent (a signed integer of one digit or more).
+  syntax Bool ::= fExpOk(String) [function, total, symbol(fExpOk)]
+  rule fExpOk(X) => fDigits(X) orBool (lengthString(X) >Int 1 andBool (substrString(X, 0, 1) ==String "+" orBool substrString(X, 0, 1) ==String "-") andBool fDigits(substrString(X, 1, lengthString(X))))
+  syntax Int ::= fExp(String) [function, total, symbol(fExp)]
+  rule fExp(X) => String2Int(substrString(X, 1, lengthString(X))) requires substrString(X, 0, 1) ==String "+"
+  rule fExp(X) => 0 -Int String2Int(substrString(X, 1, lengthString(X))) requires substrString(X, 0, 1) ==String "-"
+  rule fExp(X) => String2Int(X) [owise]
+  // No point, digits: the productions' literal, not the prose's form.
+  rule fMant(_, _, Mn, X, _, _, Pt) => dvLitFloat(fMaybe(ticketFloatForm())) requires Pt <Int 0 andBool fDigits(Mn) andBool fExpOk(X)
+  // A point, an integer part: both read it.
+  rule fMant(_, Neg, Mn, X, N, M, Pt) => fDec(Neg, String2Int(substrString(Mn, 0, Pt) +String substrString(Mn, Pt +Int 1, lengthString(Mn))),
+                                              fExp(X) -Int (lengthString(Mn) -Int Pt -Int 1), N, M)
+    requires Pt >Int 0 andBool fDigits(substrString(Mn, 0, Pt)) andBool fExpOk(X)
+     andBool (Pt +Int 1 ==Int lengthString(Mn) orBool fDigits(substrString(Mn, Pt +Int 1, lengthString(Mn))))
+  // No integer part, a fractional part: unsigned both read it; signed, the prose's form only.
+  rule fMant(false, Neg, Mn, X, N, M, Pt) => fDec(Neg, String2Int(substrString(Mn, 1, lengthString(Mn))), fExp(X) -Int (lengthString(Mn) -Int 1), N, M)
+    requires Pt ==Int 0 andBool fDigits(substrString(Mn, 1, lengthString(Mn))) andBool fExpOk(X)
+  rule fMant(true, _, Mn, X, _, _, Pt) => dvLitFloat(fMaybe(ticketFloatForm()))
+    requires Pt ==Int 0 andBool fDigits(substrString(Mn, 1, lengthString(Mn))) andBool fExpOk(X)
+  rule fMant(_, _, _, _, _, _, _) => dvLitNone [owise]
+  // Why this part is computed in K (fClass, fClassQ, fBuild here; the writer fDatText below), when
+  // HOOK-PLAN 6.2 (a) leaves a function to the host unless its entry shows a dispute inside it.
+  // Reading a literal is a catalogue point: which strings are literals is t90's and t290's, and
+  // which datum a decimal names is t90 (2) and (3)'s. There the implementations part: KCore's PROBE3
+  // measured LLVM admitting an out-of-range literal as a finite value outside its format, krust
+  // giving it +-Infinity or +0, and KCore's own reader giving it no value. So kore.k owns the
+  // reading in K, and the host is handed only the integers of a datum the text states, with
+  // ticketFloatRound (FLOAT-ROUND) and ticketFloatRange (FLOAT-RANGE) at the open points. Writing a
+  // value back as its exact decimal (fDatText) is kore.k's own written form of a Float in a term,
+  // not arithmetic.
+  // The value (1478-1483; t90 (2)): the digits D times 10^X, the rational q, rounded to the nearest
+  // value of the suffix's format. kore.k tests q before the host reads the literal (fClass, below):
+  // where q is a datum or lies nearer one datum than any other, the text states the value, that
+  // datum (fBuild); where q is midway
+  // between two data, or above the format's largest value or below its smallest, t90 (3) states no
+  // value (and the implementations part there) and kore.k answers ticketFloatRound or
+  // ticketFloatRange. No rounding rule is kore.k's: kk:t142-float-inexact-rounding's points are of
+  // Int2Float and roundFloat. A zero: with the sign - written, kk:t290-float-literal-neg-zero's
+  // point (written-sign or rest); with none or +, read as positive zero, which is t290's reading
+  // written-sign (its registry row is staged, not yet a DEFAULTS row: HOOK-PLAN 6.2 (a)).
+  syntax FDat ::= fDecAt(String, Bool, Int, Int, Int, Int) [function, total, symbol(fDecAt)]   // the format's ticket, negative, D, X, N, M
+                | fNum(FCls, Bool, Int, Int, Int, Int)     [function, total, symbol(fNum)]
+  rule fDec(Neg, D, X, N, M) => dvLitFloat(fDecAt(fFmtTk(N, M), Neg, D, X, N, M))
+  rule fDecAt(T, _, _, _, _, _) => fTkDat(T) requires notBool T ==String ""
+  rule fDecAt(T, Neg, D, _, N, M) => fVal(Int2Float(0, N, M)) requires T ==String "" andBool D ==Int 0 andBool notBool Neg
+  rule fDecAt(T, Neg, D, _, _, _) => fSome(ticketFloatNegZero()) requires T ==String "" andBool D ==Int 0 andBool Neg
+  rule fDecAt(T, Neg, D, X, N, M) => fNum(fClass(D, X, N, M), Neg, D, X, N, M) requires T ==String "" andBool D >Int 0
+  rule fNum(fcExact, Neg, D, X, N, M) => fVal(fBuild(Neg, D, X, N, M))
+  rule fNum(fcInexact, Neg, D, X, N, M) => fVal(fBuild(Neg, D, X, N, M))
+  // The datum, built on the host from integers (kink admits no token-creating hook into a hooked
+  // sort, so STRING.string2token at Float is not called): q * 2^-U rounded to the nearest integer S
+  // (q is no tie here, so the nearest is one integer: floor(q * 2^-U + 1/2)), S * 2^U being the
+  // nearest datum (S <= 2^N; at most the largest value, q being in range). Int2Float(S) is exact (S
+  // is a datum: at most N bits), and each scaling by a power of two below is exact, every
+  // intermediate lying between the datum and S, inside the range.
+  syntax Float ::= fBuild(Bool, Int, Int, Int, Int)  [function, total, symbol(fBuild)]   // negative, D, X, N, M
+                 | fBuildQ(Bool, Int, Int, Int, Int) [function, total, symbol(fBuildQ)]  // negative, A, B, N, M
+                 | fBuildU(Bool, Int, Int, Int, Int, Int) [function, total, symbol(fBuildU)]   // negative, A, B, U, N, M
+                 | fScale(Float, Int, Int, Int)      [function, total, symbol(fScale)]   // F * 2^U, N, M
+  rule fBuild(Neg, D, X, N, M) => fBuildQ(Neg, D *Int (10 ^Int X), 1, N, M) requires X >=Int 0
+  rule fBuild(Neg, D, X, N, M) => fBuildQ(Neg, D, 10 ^Int (0 -Int X), N, M) requires X <Int 0
+  rule fBuildQ(Neg, A, B, N, M) => fBuildU(Neg, A, B, maxInt(fLog2Q(A, B) -Int N +Int 1, fMinE(N, M)), N, M)
+  rule fBuildU(Neg, A, B, U, N, M) => fScale(Int2Float(#if Neg #then 0 -Int fRound(A, B, U) #else fRound(A, B, U) #fi, N, M), U, N, M)
+  syntax Int ::= fRound(Int, Int, Int) [function, total, symbol(fRound)]   // floor(A / B * 2^-U + 1/2)
+  rule fRound(A, B, U) => (A *Int (2 ^Int (1 -Int U)) +Int B) /Int (2 *Int B) requires U <=Int 0
+  rule fRound(A, B, U) => (2 *Int A +Int B *Int (2 ^Int U)) /Int (B *Int (2 ^Int (U +Int 1))) requires U >Int 0
+  rule fScale(F, U, _, _) => F requires U ==Int 0
+  rule fScale(F, U, N, M) => fScale(F *Float Int2Float(2 ^Int minInt(U, 64), N, M), U -Int minInt(U, 64), N, M) requires U >Int 0
+  rule fScale(F, U, N, M) => fScale(F /Float Int2Float(2 ^Int minInt(0 -Int U, 64), N, M), U +Int minInt(0 -Int U, 64), N, M) requires U <Int 0
+  rule fNum(fcTie, _, _, _, _, _) => fSome(ticketFloatRound())
+  rule fNum(fcRange, _, _, _, _, _) => fSome(ticketFloatRange())
+
+  // Where a positive rational A / B lies in a format of N bits of precision and M of exponent (IEEE
+  // 754's binary formats, kk:t140-float-ieee-references): emax = 2^(M-1) - 1, the largest value
+  // (2^N - 1) * 2^(emax - N + 1), the least bit's exponent minE = 2 - emax - N (the subnormals
+  // included). Past the range, fcRange; else, with U the exponent of the least bit of a datum at
+  // q's magnitude, max(floor(log2 q) - N + 1, minE), q is a datum (fcExact) where q * 2^-U is an
+  // integer, midway between two (fcTie) where q * 2^(1-U) is one and q * 2^-U is not, and else
+  // nearer one datum than any other (fcInexact). fClass reads a literal's D * 10^X, first by its
+  // digits' count: at 10^400 or more, or below 10^-400, q is past both host formats' ranges (fClass
+  // is reached at those two alone, fFmtTk), and no larger power is built.
+  syntax FCls ::= "fcExact" [symbol(fcExact)] | "fcInexact" [symbol(fcInexact)] | "fcTie" [symbol(fcTie)] | "fcRange" [symbol(fcRange)]
+  syntax FCls ::= fClass(Int, Int, Int, Int)     [function, total, symbol(fClass)]    // D > 0, X, N, M
+                | fClassQ(Int, Int, Int, Int)    [function, total, symbol(fClassQ)]   // A > 0, B > 0, N, M
+                | fUlpBy(Bool, Bool)             [function, total, symbol(fUlpBy)]    // q * 2^-U an integer, q * 2^(1-U) one
+  syntax Int ::= fMaxV(Int, Int)                 [function, total, symbol(fMaxV)]
+               | fMinE(Int, Int)                 [function, total, symbol(fMinE)]
+               | fLog2Q(Int, Int)                [function, total, symbol(fLog2Q)]
+               | fLog2By(Int, Int, Int)          [function, total, symbol(fLog2By)]
+  syntax Bool ::= fIntQ(Int, Int, Int)           [function, total, symbol(fIntQ)]     // A / B * 2^K an integer
+  rule fClass(D, X, _, _) => fcRange
+    requires X +Int lengthString(Int2String(D)) >Int 400 orBool X +Int lengthString(Int2String(D)) <Int 0 -Int 400
+  rule fClass(D, X, N, M) => fClassQ(D *Int (10 ^Int X), 1, N, M)
+    requires X +Int lengthString(Int2String(D)) <=Int 400 andBool X +Int lengthString(Int2String(D)) >=Int 0 -Int 400 andBool X >=Int 0
+  rule fClass(D, X, N, M) => fClassQ(D, 10 ^Int (0 -Int X), N, M)
+    requires X +Int lengthString(Int2String(D)) <=Int 400 andBool X +Int lengthString(Int2String(D)) >=Int 0 -Int 400 andBool X <Int 0
+  rule fMaxV(N, M) => (2 ^Int N -Int 1) *Int (2 ^Int (2 ^Int (M -Int 1) -Int N))
+  rule fMinE(N, M) => 3 -Int (2 ^Int (M -Int 1)) -Int N
+  rule fClassQ(A, B, N, M) => fcRange requires A >Int fMaxV(N, M) *Int B
+  rule fClassQ(A, B, N, M) => fcRange requires A <=Int fMaxV(N, M) *Int B andBool A *Int (2 ^Int (0 -Int fMinE(N, M))) <Int B
+  rule fClassQ(A, B, N, M) => fUlpBy(fIntQ(A, B, 0 -Int maxInt(fLog2Q(A, B) -Int N +Int 1, fMinE(N, M))),
+                                     fIntQ(A, B, 1 -Int maxInt(fLog2Q(A, B) -Int N +Int 1, fMinE(N, M))))
+    requires A <=Int fMaxV(N, M) *Int B andBool A *Int (2 ^Int (0 -Int fMinE(N, M))) >=Int B
+  rule fUlpBy(true, _) => fcExact
+  rule fUlpBy(false, true) => fcTie
+  rule fUlpBy(false, false) => fcInexact
+  rule fIntQ(A, B, K) => (A *Int (2 ^Int K)) %Int B ==Int 0 requires K >=Int 0
+  rule fIntQ(A, B, K) => A %Int (B *Int (2 ^Int (0 -Int K))) ==Int 0 requires K <Int 0
+  // floor(log2(A / B)): log2Int(A) - log2Int(B), or one less (A in [2^a, 2^(a+1)), B in [2^b, 2^(b+1))).
+  rule fLog2Q(A, B) => fLog2By(A, B, log2Int(A) -Int log2Int(B))
+  rule fLog2By(A, B, E) => E requires E >=Int 0 andBool A >=Int B *Int (2 ^Int E)
+  rule fLog2By(A, B, E) => E -Int 1 requires E >=Int 0 andBool A <Int B *Int (2 ^Int E)
+  rule fLog2By(A, B, E) => E requires E <Int 0 andBool A *Int (2 ^Int (0 -Int E)) >=Int B
+  rule fLog2By(A, B, E) => E -Int 1 requires E <Int 0 andBool A *Int (2 ^Int (0 -Int E)) <Int B
+
+  // The writer. A number is written as its datum's exact decimal expansion (a dyadic rational has a
+  // finite one): an integer part, a point, a fractional part, then pNxM, which both of t90's readings
+  // read, and read as this datum with no rounding. (The host's own spelling, STRING.token2string at
+  // Float, is not called: kink admits that hook at a token sort with no sort hook alone.) A zero is
+  // written 0.0pNxM; a negative zero has no literal both readings read as it (t290):
+  // ticketFloatNegZero. A NaN and an infinity: their tickets (which NaN, and which value the token
+  // names, are open). This spelling is kore.k's own written form, not arithmetic (why it is in K: the
+  // note before the literal's value, above).
+  syntax EvRes ::= floatDv(KoreSort, Float)                    [function, total, symbol(floatDv)]
+                 | floatDvBy(KoreSort, Float, Bool, Bool, Bool) [function, total, symbol(floatDvBy)]   // NaN, beyond the largest, zero
+  syntax KorePattern ::= fZeroDv(KoreSort, Int, Int) [function, total, symbol(fZeroDv)]
+                       | fTextDv(KoreSort, String)   [function, total, symbol(fTextDv)]
+  syntax Bool ::= fBeyond(Float) [function, total, symbol(fBeyond)]
+  rule fBeyond(F) => absFloat(F) >Float maxValueFloat(precisionFloat(F), exponentBitsFloat(F))
+  rule floatDv(R:KoreSort, F) => floatDvBy(R, F, isNaN(F), fBeyond(F), F ==Float 0.0)
+  rule floatDvBy(_, _, true, _, _) => evStop(unsupported(ticketFloatNaN()))
+  rule floatDvBy(_, _, false, true, _) => evStop(unsupported(ticketFloatInfinity()))
+  rule floatDvBy(R:KoreSort, F, false, false, true) => vals(ListItem(fZeroDv(R, precisionFloat(F), exponentBitsFloat(F)))) requires notBool signFloat(F)
+  rule floatDvBy(_, F, false, false, true) => evStop(unsupported(ticketFloatNegZero())) requires signFloat(F)
+  rule floatDvBy(R:KoreSort, F, false, false, false)
+    => vals(ListItem(fTextDv(R, #if signFloat(F) #then "-" #else "" #fi
+                               +String fDatText(absFloat(F), precisionFloat(F), exponentBitsFloat(F)) +String fSuf(precisionFloat(F), exponentBitsFloat(F)))))
+  // The datum of a positive finite F: its least bit's exponent U (from E = floor(log2 F), found by
+  // exact comparisons with powers of two, fE2), its significand F * 2^-U, an integer the host's
+  // Float2Int gives exactly, then I * 2^J with I odd (fOdd), written by fDecText.
+  syntax String ::= fDatText(Float, Int, Int)  [function, total, symbol(fDatText)]
+                  | fOdd(Int, Int)             [function, total, symbol(fOdd)]
+  syntax Int ::= fE2(Float, Int, Int, Int, Int) [function, total, symbol(fE2)]   // F, Lo, Hi, N, M: the greatest K in Lo..Hi with 2^K <= F
+  syntax Float ::= fPow2(Int, Int, Int)         [function, total, symbol(fPow2)]
+  rule fPow2(K, N, M) => fScale(Int2Float(1, N, M), K, N, M)
+  rule fE2(_, Lo, Hi, _, _) => Lo requires Lo >=Int Hi
+  rule fE2(F, Lo, Hi, N, M) => fE2(F, (Lo +Int Hi +Int 1) divInt 2, Hi, N, M) requires Lo <Int Hi andBool fPow2((Lo +Int Hi +Int 1) divInt 2, N, M) <=Float F
+  rule fE2(F, Lo, Hi, N, M) => fE2(F, Lo, (Lo +Int Hi +Int 1) divInt 2 -Int 1, N, M) requires Lo <Int Hi andBool notBool fPow2((Lo +Int Hi +Int 1) divInt 2, N, M) <=Float F
+  rule fDatText(F, N, M) => fOdd(Float2Int(fScale(F, 0 -Int maxInt(fE2(F, fMinE(N, M), 2 ^Int (M -Int 1) -Int 1, N, M) -Int N +Int 1, fMinE(N, M)), N, M)),
+                                 maxInt(fE2(F, fMinE(N, M), 2 ^Int (M -Int 1) -Int 1, N, M) -Int N +Int 1, fMinE(N, M)))
+  rule fOdd(I, J) => fOdd(I /Int 2, J +Int 1) requires I >Int 0 andBool I %Int 2 ==Int 0
+  rule fOdd(I, J) => fDecText(I, J) requires notBool (I >Int 0 andBool I %Int 2 ==Int 0)
+  rule fZeroDv(R:KoreSort, N, M) => fTextDv(R, "0.0" +String fSuf(N, M))
+  rule fTextDv(R:KoreSort, T) => \dv { R } ( koreString("\"" +String T +String "\"") )
+  syntax String ::= fDecText(Int, Int)        [function, total, symbol(fDecText)]
+                  | fFrac(Int, Int)           [function, total, symbol(fFrac)]     // N = I * 5^K, K fractional digits
+                  | fPad(String, Int)         [function, total, symbol(fPad)]
+  rule fDecText(I, J) => Int2String(I *Int (2 ^Int J)) +String ".0" requires J >=Int 0
+  rule fDecText(I, J) => fFrac(I *Int (5 ^Int (0 -Int J)), 0 -Int J) requires J <Int 0
+  rule fFrac(V, K) => Int2String(V /Int (10 ^Int K)) +String "." +String fPad(Int2String(V %Int (10 ^Int K)), K)
+  rule fPad(S, K) => fPad("0" +String S, K) requires lengthString(S) <Int K
+  rule fPad(S, K) => S requires lengthString(S) >=Int K
+
+  // FLOATSLICE: the FLOAT rows of the table (domains.md:1511-1648), at the sorts K's text states.
+  rule hookSig("FLOAT.precision")    => hsig(ListItem("FLOAT.Float"), "INT.Int")
+  rule hookSig("FLOAT.exponentBits") => hsig(ListItem("FLOAT.Float"), "INT.Int")
+  rule hookSig("FLOAT.sign")         => hsig(ListItem("FLOAT.Float"), "BOOL.Bool")
+  rule hookSig("FLOAT.isNaN")        => hsig(ListItem("FLOAT.Float"), "BOOL.Bool")
+  rule hookSig("FLOAT.neg")          => hsig(ListItem("FLOAT.Float"), "FLOAT.Float")
+  rule hookSig("FLOAT.abs")          => hsig(ListItem("FLOAT.Float"), "FLOAT.Float")
+  rule hookSig("FLOAT.le") => hsig(ListItem("FLOAT.Float") ListItem("FLOAT.Float"), "BOOL.Bool")
+  rule hookSig("FLOAT.lt") => hsig(ListItem("FLOAT.Float") ListItem("FLOAT.Float"), "BOOL.Bool")
+  rule hookSig("FLOAT.ge") => hsig(ListItem("FLOAT.Float") ListItem("FLOAT.Float"), "BOOL.Bool")
+  rule hookSig("FLOAT.gt") => hsig(ListItem("FLOAT.Float") ListItem("FLOAT.Float"), "BOOL.Bool")
+  rule hookSig("FLOAT.eq") => hsig(ListItem("FLOAT.Float") ListItem("FLOAT.Float"), "BOOL.Bool")
+  rule hookSig("FLOAT.maxValue")  => hsig(ListItem("INT.Int") ListItem("INT.Int"), "FLOAT.Float")
+  rule hookSig("FLOAT.int2float") => hsig(ListItem("INT.Int") ListItem("INT.Int") ListItem("INT.Int"), "FLOAT.Float")
+  // The host computes each value below where K's text states it, every operand having passed
+  // kore.k's literal guards (floatLit); each catalogue point is kore.k's own rule, before the host.
+  rule hookValue("FLOAT.precision", ListItem(hFl(D)))    => fPrec(true, D)
+  rule hookValue("FLOAT.exponentBits", ListItem(hFl(D))) => fPrec(false, D)
+  rule hookValue("FLOAT.sign", ListItem(hFl(D)))         => fSign(D)
+  rule hookValue("FLOAT.isNaN", ListItem(hFl(D)))        => fIsNaN(D)
+  rule hookValue("FLOAT.neg", ListItem(hFl(D)))          => fNeg(D)
+  rule hookValue("FLOAT.abs", ListItem(hFl(D)))          => fAbs(D)
+  rule hookValue("FLOAT.le", ListItem(hFl(A)) ListItem(hFl(B))) => fCmp("le", A, B)
+  rule hookValue("FLOAT.lt", ListItem(hFl(A)) ListItem(hFl(B))) => fCmp("lt", A, B)
+  rule hookValue("FLOAT.ge", ListItem(hFl(A)) ListItem(hFl(B))) => fCmp("ge", A, B)
+  rule hookValue("FLOAT.gt", ListItem(hFl(A)) ListItem(hFl(B))) => fCmp("gt", A, B)
+  rule hookValue("FLOAT.eq", ListItem(hFl(A)) ListItem(hFl(B))) => fCmp("eq", A, B)
+  rule hookValue("FLOAT.maxValue", ListItem(hInt(P)) ListItem(hInt(E))) => fMaxAt(fField(P, E), P, E)
+  rule hookValue("FLOAT.int2float", ListItem(hInt(I)) ListItem(hInt(P)) ListItem(hInt(E))) => fI2fAt(fField(P, E), I, P, E)
+  // precisionFloat and exponentBitsFloat (1508-1519): the format, which a token's and a NaN
+  // literal's suffix names too (t90 (3), t144 (6)).
+  syntax HVal ::= fPrec(Bool, FDat) [function, total, symbol(fPrec)]   // precision, else exponent bits
+                | fSign(FDat)       [function, total, symbol(fSign)]
+                | fIsNaN(FDat)      [function, total, symbol(fIsNaN)]
+  rule fPrec(P, fVal(F)) => #if P #then hInt(precisionFloat(F)) #else hInt(exponentBitsFloat(F)) #fi
+  rule fPrec(P, fNaN(N, M)) => #if P #then hInt(N) #else hInt(M) #fi
+  rule fPrec(P, fInf(_, N, M)) => #if P #then hInt(N) #else hInt(M) #fi
+  rule fPrec(_, fSome(T)) => hTicket(T)
+  rule fPrec(_, fMaybe(T)) => hTicket(T)
+  // signFloat: the sign bit (1532-1536) of a number. At a zero literal it is which zero the literal
+  // names (signFloat(0.0) is in kk:t290-float-literal-neg-zero's list): the slice reads and writes a
+  // zero literal by t290's written-sign throughout (fDecAt, the writer), so a literal 0.0pNxM is the
+  // positive zero, sign false. At a NaN literal, which NaN; at a token, which value: their tickets.
+  rule fSign(fVal(F)) => hBool(signFloat(F))
+  rule fSign(fNaN(_, _)) => hTicket(ticketFloatNaN())
+  rule fSign(fInf(_, _, _)) => hTicket(ticketFloatInfinity())
+  rule fSign(fSome(T)) => hTicket(T)
+  rule fSign(fMaybe(T)) => hTicket(T)
+  // isNaN: false at a number, true at a NaN literal, whichever NaN (1541); at a token,
+  // kk:t144-float-comparisons's rest states nothing.
+  rule fIsNaN(fVal(F)) => hBool(isNaN(F))
+  rule fIsNaN(fNaN(_, _)) => hBool(true)
+  rule fIsNaN(fInf(_, _, _)) => hTicket(ticketFloatInfinity())
+  rule fIsNaN(fSome(T)) => hTicket(T)
+  rule fIsNaN(fMaybe(T)) => hTicket(T)
+
+  // maxValueFloat (1601-1602, 1625) and Int2Float (1653-1654, 1661) at their Int fields. A field
+  // not positive is kk:t442-float-nonpositive-format-field's point, decided no-value (registry
+  // parameter float-format-nonpositive-field): the labelled rule below, no value. Its scope is a
+  // field of 0 or less: a field of 1 is a format like any other (kk:t141-float-thin-formats), which
+  // the host does not compute (ticketFloatFormat), as at any positive format but binary32's and
+  // binary64's. minValueFloat and roundFloat, t442's other two sites, are not read yet.
+  syntax FField ::= "fldHost" [symbol(fldHost)] | "fldNone" [symbol(fldNone)] | fldTk(String) [symbol(fldTk)]
+  syntax FField ::= fField(Int, Int) [function, total, symbol(fField)]
+  rule [t442-float-format-nonpositive-field]: fField(P, E) => fldNone requires P <=Int 0 orBool E <=Int 0
+  rule fField(P, E) => fldHost requires P >Int 0 andBool E >Int 0 andBool fFmtTk(P, E) ==String ""
+  rule fField(P, E) => fldTk(ticketFloatFormat()) requires P >Int 0 andBool E >Int 0 andBool notBool fFmtTk(P, E) ==String ""
+  syntax HVal ::= fMaxAt(FField, Int, Int)      [function, total, symbol(fMaxAt)]
+                | fI2fAt(FField, Int, Int, Int) [function, total, symbol(fI2fAt)]
+                | fI2fBy(FCls, Int, Int, Int)   [function, total, symbol(fI2fBy)]
+  rule fMaxAt(fldNone, _, _) => hNoValue
+  rule fMaxAt(fldTk(T), _, _) => hTicket(T)
+  rule fMaxAt(fldHost, P, E) => hFloat(maxValueFloat(P, E))
+  // Int2Float at a nonzero integer that is a datum of the format: that datum (t142, "What is
+  // stated"); at any other nonzero integer, kk:t142-float-inexact-rounding's point (down, up, rest;
+  // no registry row): ticketFloatInexact. At 0, which zero: kk:t143-float-special-operands's question
+  // of a zero result's sign (t142), ticketFloatUnnamed.
+  rule fI2fAt(fldNone, _, _, _) => hNoValue
+  rule fI2fAt(fldTk(T), _, _, _) => hTicket(T)
+  rule fI2fAt(fldHost, I, _, _) => hTicket(ticketFloatUnnamed()) requires I ==Int 0
+  rule fI2fAt(fldHost, I, P, E) => fI2fBy(fClassQ(absInt(I), 1, P, E), I, P, E) requires I =/=Int 0
+  rule fI2fBy(fcExact, I, P, E) => hFloat(Int2Float(I, P, E))
+  rule fI2fBy(C, _, _, _) => hTicket(ticketFloatInexact()) requires C =/=K fcExact
+
+  // --Float (1552-1554): the other sign at a number not zero; --Float 0.0 is negative zero, which
+  // the text states at binary64's positive zero. Every other zero (-0.0 at binary64, both zeros at
+  // every other format) is kk:t143-float-special-operands's point neg-zero, which the registry
+  // decides (parameter float-neg-zero, default neg-flip-zero: the zero of the other sign). Its
+  // infinities and NaNs are the points neg-infinity and neg-nan, decided rest: the strict tickets.
+  // The operand here is a number (fVal): its zero is the positive zero kore.k reads (fDecAt).
+  syntax HVal ::= fNeg(FDat)               [function, total, symbol(fNeg)]
+                | fNegBy(Bool, Bool, Float) [function, total, symbol(fNegBy)]   // zero, binary64
+                | fAbs(FDat)               [function, total, symbol(fAbs)]
+                | fAbsBy(Bool, Float)      [function, total, symbol(fAbsBy)]    // zero
+  rule fNeg(fVal(F)) => fNegBy(F ==Float 0.0, precisionFloat(F) ==Int 53 andBool exponentBitsFloat(F) ==Int 11, F)
+  rule fNegBy(false, _, F) => hFloat(--Float F)
+  rule fNegBy(true, true, F) => hFloat(--Float F)
+  rule [t143-neg-flip-zero]: fNegBy(true, false, F) => hFloat(--Float F)
+  rule fNeg(fNaN(_, _)) => hTicket(ticketFloatNaN())
+  rule fNeg(fInf(_, _, _)) => hTicket(ticketFloatInfinity())
+  rule fNeg(fSome(T)) => hTicket(T)
+  rule fNeg(fMaybe(T)) => hTicket(T)
+  // absFloat (1578, 1608): the number without its sign at a number not zero. At both zeros of every
+  // format, kk:t143-float-special-operands's point abs-zero, which the registry decides (parameter
+  // float-abs-zero, default abs-positive-zero: the positive zero of the operand's format). Its
+  // infinities and NaNs, the points abs-infinity and abs-nan, decided rest: the strict tickets.
+  rule fAbs(fVal(F)) => fAbsBy(F ==Float 0.0, F)
+  rule fAbsBy(false, F) => hFloat(absFloat(F))
+  rule [t143-abs-positive-zero]: fAbsBy(true, F) => hPosZero(precisionFloat(F), exponentBitsFloat(F))
+  rule fAbs(fNaN(_, _)) => hTicket(ticketFloatNaN())
+  rule fAbs(fInf(_, _, _)) => hTicket(ticketFloatInfinity())
+  rule fAbs(fSome(T)) => hTicket(T)
+  rule fAbs(fMaybe(T)) => hTicket(T)
+
+  // The comparisons (1631-1648; kk:t144-float-comparisons (1) to (3)): the relation between the two
+  // numbers, of any formats, the zeros equal; at a NaN each is false. A literal of which the
+  // readings part on whether it has a value gives its ticket before a NaN decides; a token or a
+  // literal kore.k does not compute, against no NaN, its ticket (the lesser of two).
+  // The host compares two numbers (fVal, of any formats: t144 (1)), and kore.k answers false at a
+  // NaN literal against any operand (t144 (2)), before the host is asked.
+  syntax HVal ::= fCmp(String, FDat, FDat)                     [function, total, symbol(fCmp)]
+                | fCmpBy(String, FDat, FDat, String, Bool)     [function, total, symbol(fCmpBy)]   // the lesser fMaybe ticket, a NaN operand
+  syntax String ::= fMayTk(FDat) [function, total, symbol(fMayTk)]
+  rule fMayTk(fMaybe(T)) => T
+  rule fMayTk(_) => "" [owise]
+  syntax Bool ::= isFNaN(FDat) [function, total, symbol(isFNaN)]
+  rule isFNaN(fNaN(_, _)) => true
+  rule isFNaN(_) => false [owise]
+  rule fCmp(Op, A, B) => fCmpBy(Op, A, B, tLess(fMayTk(A), fMayTk(B)), isFNaN(A) orBool isFNaN(B))
+  rule fCmpBy(_, _, _, T, _) => hTicket(T) requires notBool T ==String ""
+  rule fCmpBy(_, _, _, T, true) => hBool(false) requires T ==String ""
+  rule fCmpBy(Op, fVal(X), fVal(Y), T, false) => hBool(fRel(Op, X, Y)) requires T ==String ""
+  rule fCmpBy(_, A, B, _, _) => hTicket(tLess(fTk(A), fTk(B))) [owise]
+  syntax Bool ::= fRel(String, Float, Float) [function, total, symbol(fRel)]
+  rule fRel("le", X, Y) => X <=Float Y
+  rule fRel("lt", X, Y) => X <Float Y
+  rule fRel("ge", X, Y) => X >=Float Y
+  rule fRel("gt", X, Y) => X >Float Y
+  rule fRel("eq", X, Y) => X ==Float Y
+  rule fRel(_, _, _) => false [owise]
+
+  // ================================================================ 16. injections (PARAM)
+  //
+  // An injection is a symbol declared with two different sort parameters, one argument of the
+  // first and a result of the second, as an ordinary symbol carrying sortInjection{}() (K's prelude
+  // writes it symbol inj{From, To}(From) : To [sortInjection{}()], prelude.kore:50). Applied at
+  // S1, S2 it is the injection of S1 into S2, an element of S1 seen at S2.
+  //   - The relation. A KORE text writes each subsort pair S1 < S2 as the one-value sentence of
+  //     that instance, \exists{R}(Val:S2, \equals{S2, R}(Val:S2, inj{S1, S2}(From:S1)))
+  //     (kk:t399-inj-coherence-convention [ruling.kore] (2)): an element of S1 is one element of
+  //     S2. factInst keeps such a sentence as the one-value fact inst(F, S1 S2). The relation is
+  //     the instances so written of an injection, closed under transitivity.
+  //   - Along it a text's theory holds two conventions (kk:t399 [ruling] (3) and [ruling.kore] (3);
+  //     kk:t298-inj-triangle-chains): each injection is one-to-one, and at every chain
+  //     S1 < S2 < S3, inj{S2,S3}(inj{S1,S2}(x)) = inj{S1,S3}(x), one element. The prelude's own
+  //     triangle axiom carries simplification{}() and is a claim (kk:t399 [ruling] (2)), so
+  //     factsOf reads nothing of it, and no instance off the relation has either fact.
+  //   - kore.k reads the relation at its written pairs (injAt), not its closure: the closure asks
+  //     for a walk over the written instances, a Set, and no rule of kore.k matches a Set pattern
+  //     (FLOW.toml, [spec]). A pair of the closure that is not written answers ticketInj where one
+  //     of its facts is asked.
+  //   - So an injection application is read where its argument is (the gate, ctorOther, fnOther);
+  //     its one value and its one way hold at a written pair (oneValueAt, oneWayAt); its value is
+  //     the injection of its argument's value, and a value inj{X,A}(W) injected along A < B is the
+  //     one element inj{X,B}(W) where X < B is written too (the triangle at X < A < B; evParam,
+  //     injOne); and a pattern inj{A,S}(P) against a value inj{D,S}(V) with D < A written is P
+  //     against inj{D,A}(V), the same element by the triangle at D < A < S (kk:t16-match-inj's
+  //     ruling; matchOther).
+  // Any other application with sort parameters keeps ticketParam. Two injections into one sort
+  // from different sorts the first not written below the second answer ticketInj too: whether
+  // they share an element is kk:t401-inj-ctor-distinct's convention (2) where no sort lies below
+  // both, and coherence where one does, which this section does not read yet.
+  syntax String ::= ticketInj() [function, total, symbol(ticketInj)]   // an injection at sorts this section does not read
+  rule ticketInj() => "KK-WAVE0-S2-INJ"
+
+  syntax Bool ::= injSym(Map, Map, KoreSymbolId)   [function, total, symbol(injSym)]
+                | injDecl(SymDecl)                 [function, total, symbol(injDecl)]
+                | injApp(Map, Map, KorePattern)    [function, total, symbol(injApp)]
+  rule injSym(Sy, At, F:KoreSymbolId) => injDecl({Sy[F]}:>SymDecl) andBool symHasNamed(At, F, #token("sortInjection", "KoreId"))
+    requires F in_keys(Sy)
+  rule injSym(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
+  rule injDecl(sym(`kore'SortVars`(A:KoreId, `kore'SortVars`(B:KoreId, .KoreSortVars)), `kore'Sorts`(X:KoreSort, .KoreSorts), Y:KoreSort, false))
+    => X ==K A andBool Y ==K B andBool A =/=K B
+  rule injDecl(_) => false [owise]
+  rule injApp(Sy, At, `kore'App`(F:KoreSymbolId, `kore'Sorts`(_:KoreSort, `kore'Sorts`(_:KoreSort, .KoreSorts)), `kore'Patterns`(_:KorePattern, .KorePatterns)))
+    => injSym(Sy, At, F)
+  rule injApp(_, _, _) => false [owise]
+  syntax KorePattern ::= injArg(KorePattern) [function, total, symbol(injArg)]
+  rule injArg(`kore'App`(_:KoreSymbolId, _:KoreSorts, `kore'Patterns`(P:KorePattern, .KorePatterns))) => P
+  rule injArg(P:KorePattern) => P [owise]
+  syntax KoreSorts ::= sortsOf(KorePattern) [function, total, symbol(sortsOf)]
+  rule sortsOf(`kore'App`(_:KoreSymbolId, Ss:KoreSorts, _:KorePatterns)) => Ss
+  rule sortsOf(_) => .KoreSorts [owise]
+
+  // The gate and the reading of a term (section 2 and section 6): an injection is read where its
+  // argument is; any other pattern as before.
+  syntax Bool ::= ctorOther(Map, Map, KorePattern, Bool) [function, total, symbol(ctorOther)]
+                | fnOther(Map, Map, KorePattern, Bool)   [function, total, symbol(fnOther)]
+  rule ctorOther(Sy, At, P:KorePattern, B) => ctorTerm(Sy, At, injArg(P), B) requires injApp(Sy, At, P)
+  rule ctorOther(_, At, P:KorePattern, _) => dvTerm(At, P) [owise]
+  rule fnOther(Sy, At, P:KorePattern, B) => fnTerm(Sy, At, injArg(P), B) requires injApp(Sy, At, P)
+  rule fnOther(_, At, P:KorePattern, _) => dvTerm(At, P) [owise]
+  syntax Gate ::= lhsParamGate(Map, Map, KorePattern)       [function, total, symbol(lhsParamGate)]
+                | rhsParamGate(Map, Map, KorePattern, Bool) [function, total, symbol(rhsParamGate)]
+  rule lhsParamGate(Sy, At, P:KorePattern) => lhsGate(Sy, At, injArg(P)) requires injApp(Sy, At, P)
+  rule lhsParamGate(_, _, _) => notRead(ticketParam()) [owise]
+  rule rhsParamGate(Sy, At, P:KorePattern, B) => rhsGate(Sy, At, injArg(P), B) requires injApp(Sy, At, P)
+  rule rhsParamGate(_, _, _, _) => notRead(ticketParam()) [owise]
+
+  // One value at sort arguments: the one-value sentence (section 3) of a symbol applied at sorts,
+  // either side of the equality.
+  syntax Inst  ::= inst(KoreSymbolId, KoreSorts) [symbol(inst)]
+  syntax Facts ::= factInst(Facts, KorePattern) [function, total, symbol(factInst)]
+  rule factInst(facts(Fu, Di, In, At, Sy),
+              \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, S:KoreSort) ,
+                \equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(V, S) , `kore'App`(F:KoreSymbolId, `kore'Sorts`(S1:KoreSort, Ss:KoreSorts), Xs:KorePatterns) ) ))
+    => facts(Fu SetItem(inst(F, `kore'Sorts`(S1, Ss))), Di, In, At, Sy)
+    requires distinctVars(Xs, SetItem(V)) andBool notBool inst(F, `kore'Sorts`(S1, Ss)) in Fu
+  rule factInst(facts(Fu, Di, In, At, Sy),
+              \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, S:KoreSort) ,
+                \equals { _:KoreSort , _:KoreSort } ( `kore'App`(F:KoreSymbolId, `kore'Sorts`(S1:KoreSort, Ss:KoreSorts), Xs:KorePatterns) , `kore'ElemVar`(V, S) ) ))
+    => facts(Fu SetItem(inst(F, `kore'Sorts`(S1, Ss))), Di, In, At, Sy)
+    requires distinctVars(Xs, SetItem(V)) andBool notBool inst(F, `kore'Sorts`(S1, Ss)) in Fu
+  rule factInst(Fa, _) => Fa [owise]
+
+  // F an injection at a written pair of the relation: its one-value sentence at those sorts.
+  syntax Bool ::= injAt(Facts, KoreSymbolId, KoreSorts) [function, total, symbol(injAt)]
+                | injIs(Facts, KoreSymbolId)            [function, total, symbol(injIs)]
+  rule injAt(facts(Fu, _, _, At, Sy), F:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)))
+    => injSym(Sy, At, F) andBool inst(F, `kore'Sorts`(A, `kore'Sorts`(B, .KoreSorts))) in Fu
+  rule injAt(_, _, _) => false [owise]
+  rule injIs(facts(_, _, _, At, Sy), F:KoreSymbolId) => injSym(Sy, At, F)
+
+  // The facts at sort arguments. At none, a symbol's own facts (section 3). An injection at a
+  // written pair has one value (its written sentence) and is one way (one-to-one, the convention);
+  // at other sorts its facts are the closure's or none, which this section does not read
+  // (ticketInj). Any other instance has one value where its sentence is written (unstated
+  // otherwise), and its one way is unstated.
+  syntax Why ::= oneWayAt(Facts, KoreSymbolId, KoreSorts)                   [function, total, symbol(oneWayAt)]
+               | oneValueAt(Facts, KoreSymbolId, KoreSorts)                 [function, total, symbol(oneValueAt)]
+               | headValueAt(Facts, KoreSymbolId, KoreSorts, KorePatterns)  [function, total, symbol(headValueAt)]
+               | someAt(KoreSorts, Bool, Facts, KoreSymbolId, KorePatterns) [function, total, symbol(someAt)]
+  rule oneWayAt(Fa, F:KoreSymbolId, .KoreSorts) => oneWayWhy(Fa, F)
+  rule oneWayAt(Fa, F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => noWhy
+    requires injAt(Fa, F, `kore'Sorts`(S, Ss))
+  rule oneWayAt(Fa, F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => unreadAt(injIs(Fa, F))
+    requires notBool injAt(Fa, F, `kore'Sorts`(S, Ss))
+  rule oneValueAt(Fa, F:KoreSymbolId, .KoreSorts) => oneValueWhy(Fa, F)
+  rule oneValueAt(facts(Fu, _, _, _, _), F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => noWhy
+    requires inst(F, `kore'Sorts`(S, Ss)) in Fu
+  rule oneValueAt(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => unreadAt(injIs(facts(Fu, Di, In, At, Sy), F))
+    requires notBool inst(F, `kore'Sorts`(S, Ss)) in Fu
+  syntax Why ::= unreadAt(Bool) [function, total, symbol(unreadAt)]
+  rule unreadAt(true) => why(unsupported(ticketInj()))
+  rule unreadAt(false) => why(unsupported(ticketUnstated()))
+  rule headValueAt(Fa, F:KoreSymbolId, .KoreSorts, Ps:KorePatterns) => headValueWhy(Fa, F, Ps)
+  rule headValueAt(Fa, F:KoreSymbolId, Ss:KoreSorts, _) => oneValueAt(Fa, F, Ss) [owise]
+  rule someAt(.KoreSorts, T:Bool, Fa, F:KoreSymbolId, Ps:KorePatterns) => someHead(T, Fa, F, Ps)
+  rule someAt(Ss:KoreSorts, _, Fa, F:KoreSymbolId, Ps:KorePatterns) => worse(oneValueAt(Fa, F, Ss), someInAll(Fa, Ps)) [owise]
+
+  // The match of two applications of one symbol at different sorts (section 4). inj{A,S}(P)
+  // against inj{D,S}(V), D < A and A < S written: the value is the one element
+  // inj{A,S}(inj{D,A}(V)) (the triangle at D < A < S), and inj{A,S} is one-to-one, so the
+  // verdict is P's against inj{D,A}(V) (kk:t16-match-inj's ruling). Two applications otherwise:
+  // ticketInj (the head of this section).
+  syntax Match ::= matchOther(Facts, KorePattern, KorePattern) [function, total, symbol(matchOther)]
+  rule matchOther(Fa, `kore'App`(F:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(S:KoreSort, .KoreSorts)), `kore'Patterns`(P:KorePattern, .KorePatterns)),
+                      `kore'App`(F, `kore'Sorts`(D:KoreSort, `kore'Sorts`(S, .KoreSorts)), `kore'Patterns`(V:KorePattern, .KorePatterns)))
+    => match(Fa, P, `kore'App`(F, `kore'Sorts`(D, `kore'Sorts`(A, .KoreSorts)), `kore'Patterns`(V, .KorePatterns)))
+    requires A =/=K D andBool injAt(Fa, F, `kore'Sorts`(D, `kore'Sorts`(A, .KoreSorts))) andBool injAt(Fa, F, `kore'Sorts`(A, `kore'Sorts`(S, .KoreSorts)))
+  rule matchOther(Fa, `kore'App`(F:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(S:KoreSort, .KoreSorts)), `kore'Patterns`(_:KorePattern, .KorePatterns)),
+                      `kore'App`(F, `kore'Sorts`(D:KoreSort, `kore'Sorts`(S, .KoreSorts)), `kore'Patterns`(_:KorePattern, .KorePatterns)))
+    => undecided(unsupported(ticketInj()))
+    requires A =/=K D andBool notBool (injAt(Fa, F, `kore'Sorts`(D, `kore'Sorts`(A, .KoreSorts))) andBool injAt(Fa, F, `kore'Sorts`(A, `kore'Sorts`(S, .KoreSorts))))
+  rule matchOther(Fa, P:KorePattern, T:KorePattern) => dvMatch(Fa, P, T) [owise]
+
+  // The value of an injection application (section 7): the injection of each value of its
+  // argument. A value inj{X,A}(W) injected along A < B, with X < A and X < B written, is the one
+  // element inj{X,B}(W) (the triangle at X < A < B), written so; any other value V is inj{A,B}(V).
+  syntax EvRes ::= evParam(Ctx, Map, List, Map, KorePattern) [function, total, symbol(evParam)]
+                 | injVals(Facts, KorePattern, EvRes)        [function, total, symbol(injVals)]
+  syntax Facts ::= injCxFacts(Ctx) [function, total, symbol(injCxFacts)]
+  syntax List ::= injAll(Facts, KorePattern, List) [function, total, symbol(injAll)]
+  syntax KorePattern ::= injOne(Facts, KorePattern, KorePattern) [function, total, symbol(injOne)]
+  rule injCxFacts(ectx(Fa, _, _, _)) => Fa
+  rule evParam(Cx, Sg, Stk, Th, P:KorePattern) => injVals(injCxFacts(Cx), P, ev(Cx, Sg, Stk, Th, injArg(P)))
+    requires injApp(cxSy(Cx), cxAt(Cx), P)
+  rule evParam(Cx, _, Stk, _, P:KorePattern) => evOther(Cx, Stk ==K .List, P) [owise]
+  rule injVals(Fa, I:KorePattern, vals(L)) => vals(injAll(Fa, I, L))
+  rule injVals(_, _, E) => E [owise]
+  rule injAll(_, _, .List) => .List
+  rule injAll(Fa, I:KorePattern, ListItem(V:KorePattern) L) => ListItem(injOne(Fa, I, V)) injAll(Fa, I, L)
+  rule injAll(Fa, I:KorePattern, ListItem(X) L) => ListItem(X) injAll(Fa, I, L) [owise]
+  rule injOne(Fa, `kore'App`(F:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)), _:KorePatterns),
+              `kore'App`(F, `kore'Sorts`(X:KoreSort, `kore'Sorts`(A, .KoreSorts)), Ws:KorePatterns))
+    => `kore'App`(F, `kore'Sorts`(X, `kore'Sorts`(B, .KoreSorts)), Ws)
+    requires injAt(Fa, F, `kore'Sorts`(X, `kore'Sorts`(A, .KoreSorts))) andBool injAt(Fa, F, `kore'Sorts`(A, `kore'Sorts`(B, .KoreSorts)))
+     andBool injAt(Fa, F, `kore'Sorts`(X, `kore'Sorts`(B, .KoreSorts)))
+  rule injOne(_, I:KorePattern, V:KorePattern) => injWrap(I, V) [owise]
+  syntax KorePattern ::= injWrap(KorePattern, KorePattern) [function, total, symbol(injWrap)]
+  rule injWrap(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), V:KorePattern) => `kore'App`(F, Ss, `kore'Patterns`(V, .KorePatterns))
+  rule injWrap(_, V:KorePattern) => V [owise]   // evParam passes an injection application only
+
+  // ================================================================ 17. the unit law's symbols
+  //
+  // Section 3's no model under the unit law (unitClash) asks, at a unit-law symbol c with unit e,
+  // apartValued(.., Ds) and twoApartValued(.., Ds, All) over the symbols of the text. Every
+  // disjunct of both conjoins sameResult(Sy, D, E) for the symbol D it reads, so a symbol of
+  // another result sort than e's adds false to the disjunction, and both functions have the same
+  // value on the symbols of e's result sort as on all symbols. unitOfSort(Sy, E, keys_list(Sy)) is
+  // that list, in keys_list's order. Over all symbols twoApartValued read apartValued's walk of
+  // all symbols at each symbol, every operand of andBool and orBool evaluated, so each symbol's
+  // valuedAt and apartWhy were computed once per symbol: a number of applications quadratic in a
+  // text's symbols (a kompiled text's prelude, 94 symbols at k-c58-final, three unit-law symbols:
+  // about 4.4 million applications of section 3's facts before any step). Over the list the walk
+  // is quadratic only in the symbols of e's result sort. The filter is a rule condition, so a
+  // symbol of another sort reaches no valuedAt, and the skip rule is [owise], so the condition is
+  // decided once per symbol.
+  syntax List ::= unitOfSort(Map, KoreSymbolId, List) [function, total, symbol(unitOfSort)]   // symbols, e, keys
+  rule unitOfSort(_, _, .List) => .List
+  rule unitOfSort(Sy, E:KoreSymbolId, ListItem(D:KoreSymbolId) L) => ListItem(D) unitOfSort(Sy, E, L)
+    requires sameResult(Sy, D, E)
+  rule unitOfSort(Sy, E:KoreSymbolId, ListItem(_) L) => unitOfSort(Sy, E, L) [owise]
 
   // ---------------------------------------------------------------- TOKENSLICE: hookless tokens and the token hooks
   //

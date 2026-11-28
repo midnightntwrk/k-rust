@@ -11,6 +11,7 @@ kompile = "not-run"
 
 [ruling]
 status = "unsettled"
+hook = ["INT.pow"]
 reason = """
 What every reading shares:
 (1) domains.md:1228: ^Int is the exponentiation of two integers. For B >= 0, A ^Int B is A to the power B: 2 ^Int 3 = 8 and (-2) ^Int 3 = -8.

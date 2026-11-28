@@ -20,6 +20,7 @@ pub(crate) use module_to_kore::BUILTIN_HOOK_NAMESPACES;
 pub(crate) use module_to_kore::attribute_value_string;
 mod passes;
 pub mod pipeline;
+mod program_start;
 mod retarget;
 mod search_pattern;
 mod sort_injections;
@@ -38,8 +39,9 @@ pub use compile::{
 };
 pub use fresh_names::GeneratedVariableIdentity;
 pub use initial_configuration::{
-    ConfigurationAssembler, ConfigurationError, ProgramGrammar, UnlocatableTerm, ValueSortMismatch,
-    program_start_position, variable_reading_modules,
+    AdmittedStart, ConfigurationAssembler, ConfigurationError, ContentReading, KompiledStart,
+    ProgramGrammar, StartRefusal, UnlocatableTerm, ValueSortMismatch, program_start_position,
+    variable_reading_modules,
 };
 #[cfg(any(debug_assertions, feature = "kompile-invariant-checks"))]
 pub use invariants::assert_frontend_pattern;
@@ -72,6 +74,7 @@ pub use passes::{
 pub(crate) use passes::{DefinedBody, DefinedInitializer, Injectable, SoleGenerator};
 #[cfg(feature = "cli")]
 pub(crate) use passes::{Placement, PlacementKind};
+pub use program_start::{ProgramStart, ProgramStartError, program_start, refusal_cause};
 pub use search_pattern::{
     CellFragmentSplits, CompileSearchPatternError, CompiledSearchPattern, KoreVariableIdentity,
     TokenShadowingVariable, compile_search_pattern, compile_search_pattern_with_splits,

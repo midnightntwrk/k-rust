@@ -599,6 +599,22 @@ fn compared_selected(
     };
     let update = update_results(&spec, manifest, &mut inputs, &runner, &cache, false, None);
     let not_compared = spec.result.not_compared.clone();
+    // `--explain`: the mutants whose recorded ends explain each difference (`explain`).
+    let mut explainer = if options.explain {
+        match explain::Explainer::new(
+            manifest,
+            options,
+            &spec,
+            &cache,
+            update.execution,
+            &update.rows,
+        ) {
+            Ok(explainer) => Some(explainer),
+            Err((reason, detail)) => return refused_at(manifest, "explain", reason, detail),
+        }
+    } else {
+        None
+    };
     // The result cache, which holds the definition traces, and the cache of the implementations'
     // answers: one directory but for candidates ([`Subjects::Candidates`]).
     let store = Store::new(&cache);
@@ -702,6 +718,9 @@ fn compared_selected(
             let mut outside = Vec::new();
             // Each selected implementation's answer on the program, where a check reads it.
             let mut sides: Vec<claims::Side> = vec![None; selected.len()];
+            // Each selected implementation's answer on the program, where `--explain` reads it.
+            let mut explained: Vec<claims::Side> = vec![None; selected.len()];
+            let checked_first = checked.len();
             for (((implementation, declaration), shapes), domains) in
                 selected.iter().zip(&declared).zip(&traced).zip(&domains)
             {
@@ -1043,6 +1062,9 @@ fn compared_selected(
                         if in_check[position] {
                             sides[position] = Some((stated.clone(), refused.clone()));
                         }
+                        if explainer.is_some() {
+                            explained[position] = Some((stated.clone(), refused.clone()));
+                        }
                         // The trace views' side: the front end's comparison of the answer's
                         // observations with the values of the definition's channels, which one
                         // more run of the program's baseline reads, once per program.
@@ -1342,6 +1364,21 @@ fn compared_selected(
                     }
                 }
             }
+            // After the answer records are settled and the checks judged: an explanation enters
+            // neither.
+            if let Some(explainer) = explainer.as_mut() {
+                explainer.program(
+                    vocabulary,
+                    &selected,
+                    &mut rows[first..],
+                    &explained,
+                    &mut checked[checked_first..],
+                    row,
+                    &not_compared,
+                    &incomplete,
+                    finished,
+                );
+            }
         }
     }
     // The pool's runs have all been read: no process of an implementation outlives the rows.
@@ -1385,6 +1422,9 @@ fn compared_selected(
         document["waivers"] = json!(waivers);
     }
     document["rows"] = json!(rows);
+    if let Some(explainer) = &explainer {
+        document[explain::EXPLANATIONS] = explainer.value();
+    }
     if let Some(records) = records.value() {
         document["records"] = records;
     }

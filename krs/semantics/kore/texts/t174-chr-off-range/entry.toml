@@ -10,6 +10,7 @@ kompile = "not-run"
 
 [ruling]
 status = "unsettled"
+hook = ["STRING.chr", "STRING.ord"]
 reason = '''
 What is stated. The conversion is between a character, a string holding a single code point, and an integer (domains.md:1738-1739): chrChar(97) = "a" and ordChar("a") = 97. Neither is total (1742-1743). No code point has the number 1114112 or -1, and "ab" holds two. A value the prose does not describe is not stated: the prose says that a function invoked on an input it is not defined on has undefined behaviour (domains.md:14-16), which names no value and no absence of one.
 So at those points the text states neither a value nor that there is none.'''

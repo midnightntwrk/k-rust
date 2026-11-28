@@ -290,6 +290,15 @@ impl Unifier<'_> {
             ) => {
                 if left_sort == right_sort && left_value == right_value {
                     Ok(())
+                } else if left_sort == right_sort
+                    && (left.holds_hookless_literal() || right.holds_hookless_literal())
+                {
+                    // Two hookless literals of different texts share no element only under
+                    // sentence (a) of kk:t440-hookless-token-dv: the equation is kept, and the
+                    // predicate layer that decides it reads the point there
+                    // (`definedness::terms_apart`).
+                    self.equations.push((left, right));
+                    Ok(())
                 } else {
                     Err(UnificationFailure::DifferentValues(left, right))
                 }

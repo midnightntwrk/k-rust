@@ -18,7 +18,7 @@ index" (1763-1765) reads both ways, at-or-before (the last occurrence at a posit
 and at-or-after (at least 3: none, -1). The point is decided at-or-before (KCore's staged registry
 row rfind-direction; kore.k section 11, [t245-direction-at-or-before]), so the value is 2, and go
 steps to c(2), a c-term no rule rewrites: the end is that one final (kk:t06-final-configuration).
-What this control tells. t245-at-or-after-taken gives {c(-1)}; a direction left open would answer a
+What this control tells. t245-direction-at-or-after-taken gives {c(-1)}; a direction left open would answer a
 ticket. Neither is {c(2)}.
 '''
 

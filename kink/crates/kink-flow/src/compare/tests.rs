@@ -146,7 +146,10 @@ fn an_implementation_decodes_with_its_views() {
     assert_eq!(implementation.omits, ["k"]);
     assert_eq!(
         implementation.identity,
-        Some(IdentitySection::File("bin/cpu".to_owned()))
+        Some(IdentitySection {
+            files: IdentityFiles::File("bin/cpu".to_owned()),
+            env: Vec::new(),
+        })
     );
     assert_eq!(implementation.time_ms, Some(5));
     assert!(implementation.has_required_view());

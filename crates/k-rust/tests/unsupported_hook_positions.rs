@@ -229,7 +229,7 @@ fn assert_each_case_listed(position: Position) {
         assembler
             .program(&Sort::new("Pgm"), &format!("go({index})"))
             .unwrap();
-        let initial = assembler.finish().unwrap();
+        let initial = assembler.finish().unwrap().pattern;
         for modality in [
             ResultModalityOutput::PathSet,
             ResultModalityOutput::StateSet,
@@ -395,7 +395,7 @@ endmodule
         let result = backend
             .execute_kore(ExecuteRequest {
                 strategy: ExecutionStrategy::All,
-                ..ExecuteRequest::new(assembler.finish().unwrap())
+                ..ExecuteRequest::new(assembler.finish().unwrap().pattern)
             })
             .unwrap_or_else(|error| panic!("{program}: {error}"));
         let entries = result
@@ -509,7 +509,7 @@ fn a_guard_at_an_open_point_lists_no_unsupported_hook() {
             &artifacts.configuration_variables,
         );
         assembler.program(&Sort::new("Pgm"), program).unwrap();
-        assembler.finish().unwrap()
+        assembler.finish().unwrap().pattern
     };
     for program in ["rl(5)", "eq(5)"] {
         let initial = initial(program);
