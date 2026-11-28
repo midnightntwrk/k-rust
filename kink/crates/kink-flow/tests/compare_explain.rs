@@ -1,6 +1,8 @@
 //! `compare --explain` (KN-COMPARE; README, "Explaining a difference") on the fixture
 //! `testdata/flow/compare-explain`: a leg that answers <out> 7 on every program, against
 //! `print I ;`, which leaves I, and two mutants, `adds-four` (I + 4) and `doubles` (2 I).
+//! Each document is also summarized (`compare --summary`), and the summary's counts reconcile
+//! with the document's own `summary` and `explanations`.
 
 mod flow_support;
 
@@ -9,6 +11,7 @@ mod kink_tier {
     use kink_flow::{
         FlowManifest, FrontEnd,
         cli::{CommandFiles, FlowCommand, dispatch},
+        compare::summary::{SUMMARY_SCHEMA, discrepancies, summary},
     };
     use serde_json::{Value, json};
     use std::{fs, path::Path};
@@ -30,6 +33,17 @@ mod kink_tier {
             .find(|row| row["program"] == program)
             .map(|row| &row["views"][0])
             .unwrap_or_else(|| panic!("{program}: {document:#}"))
+    }
+
+    /// The summary of `document`, which reconciles with the document's own counts.
+    fn reconciled(document: &Value) -> Value {
+        let summary = summary(document).unwrap_or_else(|error| panic!("{error}: {document:#}"));
+        assert_eq!(
+            discrepancies(&summary, document),
+            Vec::<String>::new(),
+            "{summary:#}\n{document:#}"
+        );
+        summary
     }
 
     /// After `run --full` has recorded every mutant's ends, one difference is explained by the
@@ -69,6 +83,24 @@ mod kink_tier {
             "open",
             "{cold:#}"
         );
+        let summary_of_cold = reconciled(&cold);
+        let open = summary_of_cold["differences"]["open"].as_array().unwrap();
+        assert_eq!(
+            open.iter()
+                .map(|group| &group["program"])
+                .collect::<Vec<_>>(),
+            ["three", "five"],
+            "by program, in corpus order: {summary_of_cold:#}"
+        );
+        for group in open {
+            let unread = group["unread_reasons"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|reason| reason["count"].as_u64().unwrap())
+                .sum::<u64>();
+            assert_eq!(unread, 2, "both mutants unread: {summary_of_cold:#}");
+        }
 
         let (run, _) = command(&dir, "run", files(), &["--full"]);
         assert!(run["refusal"].is_null(), "{run:#}");
@@ -76,6 +108,15 @@ mod kink_tier {
         let (plain, plain_status) = command(&dir, "compare", CommandFiles::default(), &[]);
         assert!(plain.get("explanations").is_none(), "{plain:#}");
         assert!(entry(&plain, "three").get("explain").is_none(), "{plain:#}");
+        let summary_of_plain = reconciled(&plain);
+        assert_eq!(summary_of_plain["explain"], false, "{summary_of_plain:#}");
+        assert!(summary_of_plain.get("differences").is_none());
+        let leg = &summary_of_plain["legs"][0];
+        assert_eq!(leg["implementation"], "seven");
+        assert_eq!(leg["agree"]["total"], 1, "{summary_of_plain:#}");
+        assert_eq!(leg["different"]["total"], 2, "{summary_of_plain:#}");
+        assert_eq!(leg["different"]["required"], 2, "{summary_of_plain:#}");
+        assert_eq!(leg["non_comparable"]["total"], 0, "{summary_of_plain:#}");
 
         let (document, status) = command(
             &dir,
@@ -116,6 +157,36 @@ mod kink_tier {
         );
         assert_eq!(explanations["summary"]["explained"], 1, "{document:#}");
         assert_eq!(explanations["summary"]["unexplained"], 1, "{document:#}");
+
+        // The summary of the saved document, through the command line's `--summary`.
+        let saved = dir.join("compare.json");
+        fs::write(&saved, document.to_string()).unwrap();
+        let (summarized, summary_status) = command(
+            &dir,
+            "compare",
+            CommandFiles::default(),
+            &["--summary", saved.to_str().unwrap()],
+        );
+        assert_eq!(summary_status, 0, "{summarized:#}");
+        assert_eq!(summarized["schema"], SUMMARY_SCHEMA, "{summarized:#}");
+        assert_eq!(summarized, reconciled(&document));
+        assert_eq!(
+            summarized["differences"]["explained"],
+            json!([{"implementation": "seven", "program": "three", "view": "out",
+                    "required": true, "matching": ["adds-four"]}]),
+            "{summarized:#}"
+        );
+        assert_eq!(
+            summarized["differences"]["unexplained"],
+            json!([{"program": "five", "differences": [
+                {"implementation": "seven", "view": "out", "required": true}]}]),
+            "{summarized:#}"
+        );
+        assert_eq!(
+            summarized["differences"]["open"],
+            json!([]),
+            "{summarized:#}"
+        );
 
         // Another cache holds none of `run`'s records: open again.
         let elsewhere = dir.join("elsewhere");

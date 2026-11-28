@@ -83,7 +83,8 @@ macro_rules! usage_line {
          <topic>.toml files; PATTERNS.toml replaces the patterns FLOW.toml declares \
          ([[patterns]]) | kink-flow compare FLOW.toml [--only NAME]... [--lock FILE \
          [--locked]] [--jobs N|auto [--memory-reserve GIB]] [--cache DIR] [--explain \
-         [--mutations MUTATIONS]] [--output json|text|verdicts] | kink-flow prune FLOW.toml \
+         [--mutations MUTATIONS]] [--output json|text|verdicts] | kink-flow compare FLOW.toml \
+         --summary DOCUMENT [--output json|text] | kink-flow prune FLOW.toml \
          (MUTATIONS [PATTERNS.toml] | [FLOW.toml]...) [--full] [--lock FILE] \
          [--compile-workers N] [--progress] [--cache DIR] [--output json|text] | kink-flow admit FLOW.toml FILE... [--found-by TEXT] \
          [--reason TEXT] [--cache DIR] [--mutations MUTATIONS [--lock FILE] [--only ID]...] \
@@ -884,6 +885,12 @@ const COMPARE_OPTIONS: &[VerbOption] = &[
         "print the JSON document (default), one line per verdict and a summary, or the \
          deterministic verdicts rendering",
     ),
+    option(
+        "--summary DOCUMENT",
+        "run nothing: print the triage summary of DOCUMENT, a compare document saved with \
+         --output json (json or text; per leg and check, its verdicts and, made with \
+         --explain, its differences by explanation); a --lock is read for nothing",
+    ),
 ];
 
 const ADMIT_OPTIONS: &[VerbOption] = &[
@@ -1622,6 +1629,9 @@ impl FlowCommand {
             }
             Verb::Compare => {
                 let (options, output) = compare_options(options)?;
+                if let Some(path) = options.summary.as_ref().filter(|path| !path.is_file()) {
+                    return Err(not_file(path));
+                }
                 Ok(Self::Compare { options, output })
             }
             Verb::Prune => {
@@ -1923,6 +1933,12 @@ pub fn run_command(
     command: &FlowCommand,
     front: &FrontEnd<'_>,
 ) -> (Value, u8) {
+    // `compare --summary` reads the saved document alone: no domain, cache, run or lock.
+    if let FlowCommand::Compare { options, .. } = command
+        && let Some(path) = &options.summary
+    {
+        return crate::compare::summary::command(path);
+    }
     // A projection's behavioral domain is resolved once, before the command reads it, by every
     // command that reads membership (`crate::domain`).
     let resolved = match command.domain_cache() {
@@ -2962,6 +2978,10 @@ fn compare_options(
                 let list = args.next().ok_or("--mutations needs a mutation list")?;
                 options.mutations = Some(PathBuf::from(list));
             }
+            "--summary" if options.summary.is_none() => {
+                let document = args.next().ok_or("--summary needs a compare document")?;
+                options.summary = Some(PathBuf::from(document));
+            }
             "--output" if output.is_none() => {
                 let value = args.next().ok_or("--output needs json, text or verdicts")?;
                 output = Some(match value.as_str() {
@@ -2983,6 +3003,31 @@ fn compare_options(
     }
     if options.mutations.is_some() && !options.explain {
         return Err("--mutations names the list --explain reads: give --explain".to_owned());
+    }
+    // A summary runs nothing, so it takes no option of a run. `--lock` is the exception: a front
+    // end names the corpus record by default (`krs kink compare`), and a summary reads it for
+    // nothing.
+    if options.summary.is_some() {
+        let run = [
+            ("--only", !options.only.is_empty()),
+            ("--locked", options.locked),
+            ("--jobs", options.jobs.is_some()),
+            ("--cache", options.cache.is_some()),
+            ("--explain", options.explain),
+        ];
+        if let Some((flag, _)) = run.iter().find(|(_, given)| *given) {
+            return Err(format!(
+                "--summary renders a saved compare document and runs nothing: {flag} is an \
+                 option of a run"
+            ));
+        }
+        if output == Some(OutputFormat::Verdicts) {
+            return Err(
+                "--summary prints the summary as json or text: a verdicts rendering is of the \
+                 compare document itself"
+                    .to_owned(),
+            );
+        }
     }
     if options.memory_reserve_kib.is_some() && options.jobs.is_none() {
         return Err(
@@ -3027,6 +3072,8 @@ pub fn text(document: &Value) -> Result<String, String> {
         crate::prune::text_rendering(document)
     } else if document["schema"] == crate::compare::COMPARE_SCHEMA {
         crate::compare::text(document)
+    } else if document["schema"] == crate::compare::summary::SUMMARY_SCHEMA {
+        crate::compare::summary::text(document)
     } else if document["schema"] == crate::accept::ACCEPT_SCHEMA {
         crate::accept::text(document)
     } else {
@@ -4318,6 +4365,54 @@ mod tests {
         ] {
             assert_eq!(parse(args).err().as_deref(), Some(refusal), "{args:?}");
         }
+    }
+
+    /// `compare --summary DOCUMENT` runs nothing, so it takes no option of a run but the `--lock`
+    /// a front end names by default, and prints json or text; `parse` refuses a file that is not
+    /// one.
+    #[test]
+    fn compare_summary_takes_no_option_of_a_run() {
+        let parse = |args: &[&str]| {
+            compare_options(&args.iter().map(|arg| (*arg).to_owned()).collect::<Vec<_>>())
+        };
+        let (options, output) = parse(&[
+            "--summary",
+            "c.json",
+            "--lock",
+            "kink.lock",
+            "--output",
+            "text",
+        ])
+        .unwrap();
+        assert_eq!(options.summary, Some(PathBuf::from("c.json")));
+        assert_eq!(output, OutputFormat::Text);
+        for run in [
+            &["--only", "a"][..],
+            &["--locked", "--lock", "kink.lock"],
+            &["--jobs", "2"],
+            &["--cache", "dir"],
+            &["--explain"],
+        ] {
+            let args = [&["--summary", "c.json"][..], run].concat();
+            let error = parse(&args).unwrap_err();
+            assert!(
+                error.starts_with("--summary renders a saved compare document"),
+                "{args:?}: {error}"
+            );
+        }
+        assert!(
+            parse(&["--summary", "c.json", "--output", "verdicts"])
+                .unwrap_err()
+                .starts_with("--summary prints the summary as json or text")
+        );
+        let missing = [
+            "--summary".to_owned(),
+            "/nonexistent/compare.json".to_owned(),
+        ];
+        assert_eq!(
+            FlowCommand::parse("compare", CommandFiles::default(), &missing).unwrap_err(),
+            "/nonexistent/compare.json is not a file"
+        );
     }
 
     /// `compare --memory-reserve GIB` takes a positive decimal number of GiB, given once and
