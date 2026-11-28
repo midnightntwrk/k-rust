@@ -51,9 +51,10 @@
 //
 // Not set up on this host, answered {"end": "unavailable"}: KORE_K_BINDING (the binding's
 // k-rust.linux-x64-gnu.node) or KORE_K_KRUST_DEFINITION (`krust kcompile kore.k --main-module
-// KORE-NATIVE --syntax-module KORE-NATIVE-SYNTAX -o DIR`) unset or unreadable, a binding whose
-// SHA-256 is not krust-direct.pin's `sha256` (the build the leg's identity names, so an answer is
-// never cached under a build that did not give it), or a binding without krustDirectAnswerNative.
+// KORE-NATIVE --syntax-module KORE-NATIVE-SYNTAX -o DIR`) unset or unreadable, or a binding without
+// krustDirectAnswerNative. The binding's build is not checked here: the FLOW.toml row's identity
+// names KORE_K_BINDING in `env`, so kink digests the file it names before the leg runs and keys
+// the leg's answers by those bytes (krust-direct.pin only describes the build).
 //
 // No KORE or K is read, composed or compared here as text: the binding reads, builds and prints
 // every term, and the adapter routes its answers.
@@ -127,13 +128,6 @@ function setup(): { binding: Binding; krust: string } {
   const bindingPath = process.env.KORE_K_BINDING;
   const krust = process.env.KORE_K_KRUST_DEFINITION;
   if (!bindingPath || !fs.existsSync(bindingPath)) throw new Unavailable("KORE_K_BINDING does not name the binding's .node file");
-  const pinPath = path.join(path.dirname(import.meta.dir), "krust-direct.pin");
-  const pinned = (Bun.TOML.parse(fs.readFileSync(pinPath, "utf8")) as { sha256?: unknown }).sha256;
-  if (typeof pinned !== "string") fail(1, `${pinPath} states no sha256`);
-  const digest = new Bun.CryptoHasher("sha256").update(fs.readFileSync(bindingPath)).digest("hex");
-  if (digest !== pinned) {
-    throw new Unavailable(`the binding ${bindingPath} has SHA-256 ${digest}, not krust-direct.pin's ${pinned}`);
-  }
   if (!krust || !fs.existsSync(path.join(krust, "definition.kore"))) {
     throw new Unavailable("KORE_K_KRUST_DEFINITION does not name a krust kcompile directory of kore.k");
   }

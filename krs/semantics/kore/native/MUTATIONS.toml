@@ -149,6 +149,13 @@
 #     is, per interpretation, none or one element, its end conditioned
 #     (kk:t13-fn-no-equation, function-application-without-equation, rest) (kore.k section 7,
 #     rules t214-in-order and t13-rest; KD-DECIDE4)
+#   conventions: the subsort relation is the pairs (A, B) some axiom of the scope carries
+#     subsort{A, B}() for, closed under transitivity (kk:t399-inj-coherence-convention
+#     [ruling.kore] (4)); at a pair S' < S of it with S not below or equal to S', and a symbol c
+#     the scope test of kk:t401-inj-ctor-distinct [ruling.kore] (4) selects (a symbol sentence of
+#     result S, not SortK{}, none of function, sortInjection, anywhere, macro, macro-rec, alias,
+#     alias-rec, idem, unit, and no argument of a symbol-overload{}() attribute), c's terms and
+#     inj{S',S}'s share no element (t401 [ruling] (1), [ruling.kore] (6); kore.k section 18)
 #
 # A reading no in-place edit of kore.k expresses has no mutation here: it is recorded in
 # native/UNMUTATED.toml with its argument (kk:t396-ctor-attribute-alone's no-confusion).
@@ -1519,3 +1526,62 @@ misunderstanding = "choice at two or more members orders a member that is no nam
   file = "kore.k"
   find = '''rule choiceLeast(false, _) => evStop(unsupported(ticketChoiceUnnamed()))'''
   replace = '''rule choiceLeast(false, ListItem(M:KorePattern) Ms) => choiceOut(choiceFold(M, Ms))'''
+
+[[mutation]]
+id = "t197-distinct-taken"
+misunderstanding = "kk:t197-overload-ctor's reading distinct is taken at a covered pair: the overload restriction is dropped and the family's productions build different terms everywhere, so a pattern of the general production Q is apart from a term of its more specific overload P (against the registry's decided default overload-equal, parameter overload-covered-arguments, OVLSLICE: P(t) is the element Q(.., inj(t), ..) at covered arguments, user_manual.md:387-389). The edit is rule [t197-overload-equal]'s right side, which becomes apart. native/controls/c380-ovl-covered-lower kills it: the start sumEI(a, v) against r = sumEE(X, Y) => c; under the default r applies at X = a, Y = inj(v) and the end is {c}; taken, r does not apply and the end is {sumEI(a, v)}, kore.k's answer before OVLSLICE"
+[[mutation.edit]]
+file = "kore.k"
+find = "=> ovlUpMatch(Fa, `kore'App`(G, Gs, Gp), G, injSymIn(cxAtOf(Fa), keys_list(cxAtOf(Fa))), ovlSorts(cxSyOf(Fa), F), ovlSorts(cxSyOf(Fa), G), Ts)"
+replace = "=> apart"
+
+[[mutation]]
+id = "t197-as-written-taken"
+misunderstanding = "kk:t197-overload-ctor's reading as-written is taken at a covered pair: both kompiled sentences hold, the overload axiom (kore.txt:90) and the no-confusion of the two productions at all arguments (kore.txt:78), so where a pattern of Q meets a term of P the theory has no model (against the registry's decided default overload-equal, parameter overload-covered-arguments, under which :78 is false at covered arguments). The edit is rule [t197-overload-equal]'s right side, which becomes the no-model interim, undecided(noModelAnswer()). It parts from the default only where :78 is written. native/controls/c380-ovl-covered-lower kills it: under the default the end is {c}; taken, unsupported(\"KK-EQ-NO-MODEL\")"
+[[mutation.edit]]
+file = "kore.k"
+find = "=> ovlUpMatch(Fa, `kore'App`(G, Gs, Gp), G, injSymIn(cxAtOf(Fa), keys_list(cxAtOf(Fa))), ovlSorts(cxSyOf(Fa), F), ovlSorts(cxSyOf(Fa), G), Ts)"
+replace = "=> undecided(noModelAnswer())"
+
+# --- the subsort relation closed, and an injection apart from a constructor (kore.k section 18)
+
+[[mutation]]
+id = "t401-inj-ctor-unread"
+misunderstanding = "kk:t401-inj-ctor-distinct (1) is not read: the written text holds no sentence that a constructor's terms and an injection's share no element ([ruling.kore] (1)), so the theory holds none, and an injection against a symbol at one place of a match asks apartWhy alone (against [ruling] (4): the convention is a sentence of the text's theory at every symbol and pair the scope test of [ruling.kore] (4) selects, \\not{S}(\\and{S}(c(X1, ..., Xn), inj{S',S}(Y0:S'))) by its (6)). The edit makes injCtorApart false. native/controls/c444-inj-ctor-apart kills it: S < T written, c and d constants of T selected by the test, r1: inj{S,T}(a) => c and r2: d => c, the start inj{S,T}(a); under the ruling r2's left side and the start are apart, the start steps to c, and at c r1's left side is apart from c, so the end is {c}; taken, d against inj{S,T}(a) is unstated and kore.k answers KK-WAVE0-L3-UNSTATED"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''=> injSym(Sy, At, I) andBool subBelow(A, S) in Fu andBool notBool (S ==K A orBool subBelow(S, A) in Fu)'''
+  replace = '''=> false andBool injSym(Sy, At, I) andBool subBelow(A, S) in Fu andBool notBool (S ==K A orBool subBelow(S, A) in Fu)'''
+
+[[mutation]]
+id = "t401-relation-written-pairs-only"
+misunderstanding = "the subsort relation that scopes kk:t401-inj-ctor-distinct (1) is the written subsort pairs alone, not closed under transitivity, so a sort S below S' only through a chain of written pairs is not below it, and (1) holds at S' < S there (against t401 [ruling.kore] (4), \"the written subsort axioms ..., closed under transitivity, give S' < S and do not give S below or equal to S'\", and kk:t399-inj-coherence-convention [ruling.kore] (4), the relation closed under transitivity). The edit stops each cone at the written supersorts (coneFrom visits no supersort of a sort it reaches). native/controls/c445-inj-ctor-cycle kills it: A < B, B < M and M < A written, c a constant of B, r: inj{A,B}(a) => c, the start c; under the ruling B is below A, (1) adds nothing at A < B, and whether r applies at c is unstated, KK-WAVE0-L3-UNSTATED; taken, B is not below A, c and inj{A,B}(a) are apart and the end is {c}. native/controls/c448-inj-ctor-chain kills it the other way: A < B and B < M written, A < M not, c a constant of M, r: inj{A,M}(a) => c, the start c; under the ruling A < M is in the closure, c and inj{A,M}(a) are apart and the end is {c}; taken, A < M is no pair and kore.k answers KK-WAVE0-L3-UNSTATED"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''=> SetItem(subBelow(A, B)) |Set coneFrom(M, A, Ws supersAt(M, B), Sn SetItem(B))'''
+  replace = '''=> SetItem(subBelow(A, B)) |Set coneFrom(M, A, Ws, Sn SetItem(B))'''
+
+[[mutation]]
+id = "t401-overload-unread"
+misunderstanding = "kk:t401-inj-ctor-distinct's scope test reads no overload: a symbol named by a symbol-overload{}() attribute's arguments is in scope as any other (against [ruling.kore] (4): c is among the arguments of no symbol-overload{}() attribute, read from the attribute's arguments alone, since an overloaded production's term may be an injected element, [ruling] (3) and reason (5)). The edit makes the overload clause of t401Excluded false. native/controls/c446-inj-ctor-overload kills it: S < T written, an axiom \\top{R}() carrying symbol-overload{}(c{}(), e{}()), r: inj{S,T}(a) => e, the start c; under the ruling c is out of scope and whether r applies at c is unstated, KK-WAVE0-L3-UNSTATED; taken, c and inj{S,T}(a) are apart and the end is {c}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''orBool overloadNamed(C) in Fu'''
+  replace = '''orBool (overloadNamed(C) in Fu andBool false)'''
+
+[[mutation]]
+id = "t401-idem-unit-in-scope"
+misunderstanding = "kk:t401-inj-ctor-distinct's scope test is kk:t400-ctor-functional's reader's test, which reads no idem{}() and no unit{}(), so a symbol carrying either is in scope (against t401 [ruling.kore] (4), whose list adds idem{}() and unit{}(): each law equates a term of c with one of its arguments, which may be an injected element, [ruling] (3) and reason (5)). The edit drops the idem and unit clauses of t401Excluded. native/controls/c447-inj-ctor-idem kills it: c : T, T -> T carrying idem{}(), S < T written, r: inj{S,T}(a) => d, the start c(d, d); under the ruling c is out of scope and whether r applies at c(d, d) is unstated, KK-WAVE0-L3-UNSTATED; taken, c's term and inj{S,T}(a) are apart and the end is {c(d, d)}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''
+       orBool symHasNamed(At, C, #token("idem", "KoreId")) orBool symHasNamed(At, C, #token("unit", "KoreId"))'''
+  replace = ''
+
+[[mutation]]
+id = "lhs-and-second-operand-unread"
+misunderstanding = "A left side's conjunction \\and{S}(P1, P2) of two patterns is read as what its first operand matches, the second unread: kk:t18-as-pattern's reading of the as-pattern \\and(P, V), whose variable operand V holds every element at some valuation, carried to an operand that is a term. Against kk:t234-lhs-and-pred [ruling] (3) and reason (1): \\and denotes the intersection of what its operands denote (introduction-to-matching-logic.tex:732-736), so T is in it only where T is in both. The edit drops the second operand's verdict in match's conjunction rule (rule t234-lhs-and-match, kore.k section 4). native/controls/c451-lhsand-operand-apart kills it (e(d(a, a)) is final, d(a, a) apart from d(_, b); taken, r1 applies and the end is {r(a)}), and so does c452-lhsand-shared-apart (h(d(a, b)) is final, its shared X bound to a and to b; taken, {r(a)}). c450-lhsand-terms-step does not: both operands match there"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''addMatch(Fa, addMatch(Fa, acc(.Map, false, false, noWhy), match(Fa, P1, T)), match(Fa, P2, T))'''
+  replace = '''addMatch(Fa, addMatch(Fa, acc(.Map, false, false, noWhy), match(Fa, P1, T)), matched(.Map))'''

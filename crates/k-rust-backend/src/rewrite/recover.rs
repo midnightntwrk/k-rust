@@ -373,8 +373,10 @@ fn recover_by_simplifying_pairs(
 
 pub(super) enum GeneralUnificationRecovery {
     /// The solutions, and the head of the first collection solution among them matched by one
-    /// instance (`CollectionSolution::instance_head`): the rule applies by it, and its other
-    /// instances are not shown not to match.
+    /// instance whose open variables the rule reads (`CollectionSolution::read_instance_head`):
+    /// the rule applies by it, and its other instances are not shown not to match. An instance
+    /// whose open variables the rule reads none of gives every instance's conditions and
+    /// successor, and names no head.
     Unified {
         solutions: Vec<(Substitution, Vec<Predicate>)>,
         instance_head: Option<crate::term::Name>,
@@ -417,7 +419,7 @@ pub(super) fn solve_collection_remainders_with_narrowing(
     // solution names the head its caller reports as the missing fact.
     debug_assert!(
         solutions.iter().flatten().all(|solution| {
-            solution.bindings == Bindings::Forced || solution.instance_head.is_some()
+            solution.bindings == Bindings::Forced || solution.instance.is_some()
         }),
         "a rewrite collection solution whose bindings only suffice names its instance's head"
     );
@@ -454,9 +456,10 @@ pub(super) fn recover_general_unification(
             if solutions.is_empty() {
                 return GeneralUnificationRecovery::Bottom;
             }
-            let instance_head = solutions
-                .iter()
-                .find_map(|solution| solution.instance_head.clone());
+            let instance_head = CollectionSolution::read_instance_head(
+                &solutions,
+                &rule.computed_attributes.unread_variables,
+            );
             match finalize_general_unification(
                 definition,
                 rule,
@@ -483,7 +486,7 @@ pub(super) fn recover_general_unification(
                     matched: MatchSolution::new(unified.substitution),
                     fresh: BTreeSet::new(),
                     bindings: Bindings::Forced,
-                    instance_head: None,
+                    instance: None,
                 }],
                 &unified.constraints,
                 &[],

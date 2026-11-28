@@ -9,6 +9,7 @@ pub mod end_form;
 mod erratum_sentences;
 mod expected_ends;
 pub mod fuzz;
+mod kompiled_start;
 mod lexical_census;
 pub mod pattern_reading;
 mod ruling_status;
@@ -533,6 +534,15 @@ struct NativeSentenceFilter {
     attribute: Option<String>,
     hook: Option<String>,
     label: Option<String>,
+    #[serde(rename = "labelUnqualified")]
+    label_unqualified: Option<String>,
+    name: Option<String>,
+}
+
+/// The K label a KORE symbol name decodes to (`kast::identifier::decode_label`), the decoder
+/// `kore::query::SymbolNameFilter` takes.
+fn decoded_label(name: &str) -> Option<String> {
+    k_rust::kast::identifier::decode_label(name).ok()
 }
 
 #[napi]
@@ -585,6 +595,11 @@ impl NativeKoreDefinition {
                 attribute: filter.attribute.as_deref(),
                 hook: filter.hook.as_deref(),
                 label: filter.label.as_deref(),
+                label_unqualified: filter.label_unqualified.as_deref(),
+                name: filter.name.as_deref().map(|name| query::SymbolNameFilter {
+                    name,
+                    decode_label: Some(decoded_label),
+                }),
             },
         );
         Ok(k_rust::json_tree::to_string(
@@ -812,6 +827,19 @@ pub fn kore_sentence_attribute_string_native(
 ) -> Result<Option<String>> {
     let sentence = read_sentence_json(&sentence)?;
     Ok(query::attribute_string(query::sentence_attributes(&sentence), &key).map(str::to_owned))
+}
+
+/// The K source span one sentence, as KORE definition JSON v1's `Sentence`, states in its
+/// `Source` and `Location` attributes (`kore::query::source_location`), as JSON, or `None` where
+/// its `Location` attribute is absent or written otherwise than kompile writes it.
+#[napi]
+pub fn kore_sentence_location_native(sentence: String) -> Result<Option<String>> {
+    let sentence = read_sentence_json(&sentence)?;
+    Ok(
+        query::source_location(query::sentence_attributes(&sentence)).map(|location| {
+            k_rust::json_tree::to_string(&query::source_location_node(&location), false)
+        }),
+    )
 }
 
 /// How `print_kore_sentence_native` prints a sentence.

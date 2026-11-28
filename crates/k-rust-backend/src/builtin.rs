@@ -3685,7 +3685,7 @@ fn evaluate_hookless_equality(
     if crate::definedness::terms_apart_reading_free(sort_graph, left, right).is_some() {
         return Some(false);
     }
-    let (equal, hookless) = hookless_equality_by_roots(left, right, sort_graph, NESTED_SET_LEVELS);
+    let (equal, hookless) = hookless_equality_by_roots(left, right, sort_graph);
     match (equal, hookless) {
         (Some(equal), false) => Some(equal),
         (Some(_), true) => crate::hookless::decides().and(equal),
@@ -3693,11 +3693,9 @@ fn evaluate_hookless_equality(
     }
 }
 
-/// Levels of sets nested in one another below which [`hookless_equality_by_roots`] compares the
-/// elements of two sets of one size: each level compares the elements on the native stack
-/// ([`compare_set_elements`]), and the hook runs between two stack checks of the simplifier.
-/// Two sets nested deeper are left undecided.
-const NESTED_SET_LEVELS: usize = 8;
+/// What [`hookless_equality_by_roots`] answers for a pair: whether its terms are equal under
+/// `distinct-elements` (`None` where undecided), and whether that rests on a hookless literal.
+type PairAnswer = (Option<bool>, bool);
 
 /// [`evaluate_equality_by_roots`], keeping the pairs of hookless literals: the answer under
 /// `distinct-elements` (`None` where undecided), and whether it rests on a hookless literal.
@@ -3705,89 +3703,219 @@ const NESTED_SET_LEVELS: usize = 8;
 /// denote. Nothing here takes a reading; the caller does, from the second component.
 ///
 /// Two collections of one sort are compared as the values they denote ([`compare_collections`]),
-/// with sets nested in sets compared below `levels` levels only.
+/// two sets of one size element by element ([`SetElements`]), whatever the depth of the sets
+/// nested in one another. The hook runs between two stack checks of the simplifier on operands of
+/// any height, so the comparisons still owed are frames on the heap rather than the native stack:
+/// the pair being compared ([`PairFrame`]) above the two sets whose elements asked for it, above
+/// the pair those sets are part of, and so on to the operands.
+///
+/// An element one set holds and the other does not is compared with each element of the other,
+/// in both directions, so two one-element sets nested `n` levels deep would compare their
+/// innermost elements `2^n` times. A pair's answer is a function of the pair and the sort graph:
+/// nothing here takes a reading or depends on one, and the apartness walk restores the note it
+/// keeps of hookless literals (`Term::apart_reading_free`). So the answer of a pair whose
+/// comparison went through two sets is kept for the rest of the comparison, and sets nested `n`
+/// levels deep compare `2n` pairs of sets. The answer of a pair compared without going through
+/// sets is not kept: comparing it again costs no more than finding it, and two sets of many
+/// literals ask for many such pairs.
 fn hookless_equality_by_roots(
     left: &Term,
     right: &Term,
     sort_graph: Option<&SortGraph>,
-    levels: usize,
-) -> (Option<bool>, bool) {
-    fn fixed(term: &Term) -> Option<Fixed<'_>> {
-        match classify_value(term, &mut NoEvidence) {
-            Head::Fixed(fixed) => Some(fixed),
-            Head::Open(_) | Head::Residual => None,
-        }
+) -> PairAnswer {
+    enum Frame {
+        Pair(PairFrame),
+        Set(SetElements),
     }
-    let mut undecided = false;
-    let mut differ_at_hookless = false;
-    let mut equal_at_hookless = false;
-    let mut pending = vec![(left.clone(), right.clone())];
-    while let Some((left, right)) = pending.pop() {
-        let hookless = left.holds_hookless_literal() || right.holds_hookless_literal();
-        if left == right {
-            equal_at_hookless |= hookless;
-            continue;
-        }
-        if !hookless && left.attributes().constructor_like && right.attributes().constructor_like {
-            return (Some(false), false);
-        }
-        if let (Some(left_root), Some(right_root)) = (fixed(&left), fixed(&right)) {
-            match compare_roots(left_root, right_root) {
-                RootComparison::Distinct(_) | RootComparison::ArityMismatch
-                    if left_root.root() == FixedRoot::FreeConstructor
-                        || right_root.root() == FixedRoot::FreeConstructor =>
-                {
-                    return (Some(false), false);
-                }
-                RootComparison::SameApplication(same)
-                    if left_root.root() == FixedRoot::FreeConstructor =>
-                {
-                    pending.extend(
-                        same.pairs()
-                            .map(|(left, right)| (left.clone(), right.clone())),
-                    );
-                    continue;
-                }
-                RootComparison::DomainValues => {
-                    // Different texts of one sort: hookless literals here, since a pair of other
-                    // literals was apart above.
-                    differ_at_hookless = true;
-                    continue;
-                }
-                RootComparison::Collections(_) => {
-                    match compare_collections(&left, &right, sort_graph, levels) {
-                        CollectionComparison::Differ => return (Some(false), false),
-                        CollectionComparison::DifferAtHookless => differ_at_hookless = true,
-                        CollectionComparison::Pairs(pairs) => pending.extend(pairs),
-                        CollectionComparison::Undecided => undecided = true,
+    /// The answer of the frame last finished, for the frame below it.
+    enum Finished {
+        Pair(PairAnswer),
+        Set(CollectionComparison),
+    }
+    let mut kept = rustc_hash::FxHashMap::<(Term, Term), PairAnswer>::default();
+    let mut frames = vec![Frame::Pair(PairFrame::new((left.clone(), right.clone())))];
+    let mut finished = None;
+    loop {
+        match frames
+            .last_mut()
+            .expect("the operands' frame is the last finished")
+        {
+            Frame::Pair(pair) => {
+                let step = match finished.take() {
+                    None => pair.advance(sort_graph),
+                    Some(Finished::Set(comparison)) => match pair.take(comparison) {
+                        Some(answer) => PairStep::Answer(answer),
+                        None => pair.advance(sort_graph),
+                    },
+                    Some(Finished::Pair(_)) => unreachable!("a pair waits only on two sets"),
+                };
+                match step {
+                    PairStep::Sets(left, right) => {
+                        frames.push(Frame::Set(SetElements::new(left, right)));
                     }
-                    continue;
-                }
-                _ => {}
-            }
-        }
-        match (left.kind(), right.kind()) {
-            (TermKind::Injection { .. }, TermKind::Injection { .. }) => {
-                match match_injection_equality(sort_graph, &left, &right) {
-                    Some(
-                        InjectionEquality::Direct(left, right)
-                        | InjectionEquality::Split(left, right),
-                    ) => pending.push((left, right)),
-                    Some(InjectionEquality::Distinct) => return (Some(false), false),
-                    Some(InjectionEquality::Unknown | InjectionEquality::Withheld) | None => {
-                        undecided = true;
+                    PairStep::Answer(answer) => {
+                        let Some(Frame::Pair(pair)) = frames.pop() else {
+                            unreachable!("the frame finished is the pair's")
+                        };
+                        if frames.is_empty() {
+                            return answer;
+                        }
+                        if pair.through_sets {
+                            kept.insert(pair.pair, answer);
+                        }
+                        finished = Some(Finished::Pair(answer));
                     }
                 }
             }
-            _ => undecided = true,
+            Frame::Set(set) => {
+                match finished.take() {
+                    None => {}
+                    Some(Finished::Pair(answer)) => set.take(answer),
+                    Some(Finished::Set(_)) => unreachable!("two sets wait only on a pair"),
+                }
+                match set.advance(sort_graph, &kept) {
+                    SetStep::Compare(pair) => frames.push(Frame::Pair(PairFrame::new(pair))),
+                    SetStep::Answer(comparison) => {
+                        frames.pop();
+                        finished = Some(Finished::Set(comparison));
+                    }
+                }
+            }
         }
     }
-    if differ_at_hookless {
-        (Some(false), true)
-    } else if undecided {
-        (None, false)
-    } else {
-        (Some(true), equal_at_hookless)
+}
+
+/// A pair compared by [`hookless_equality_by_roots`]: the pairs of its subterms still to compare,
+/// one at a time from a work list, and what those compared so far found.
+struct PairFrame {
+    pair: (Term, Term),
+    pending: Vec<(Term, Term)>,
+    undecided: bool,
+    differ_at_hookless: bool,
+    equal_at_hookless: bool,
+    /// Whether some pair of sets of one size was compared element by element.
+    through_sets: bool,
+}
+
+/// What a [`PairFrame`] needs next: its answer, or the comparison of two sets of one size.
+enum PairStep {
+    Answer(PairAnswer),
+    Sets(Term, Term),
+}
+
+impl PairFrame {
+    fn new(pair: (Term, Term)) -> Self {
+        Self {
+            pending: vec![pair.clone()],
+            pair,
+            undecided: false,
+            differ_at_hookless: false,
+            equal_at_hookless: false,
+            through_sets: false,
+        }
+    }
+
+    /// Compares the pending pairs until the answer is known or two sets of one size are to be
+    /// compared element by element.
+    fn advance(&mut self, sort_graph: Option<&SortGraph>) -> PairStep {
+        fn fixed(term: &Term) -> Option<Fixed<'_>> {
+            match classify_value(term, &mut NoEvidence) {
+                Head::Fixed(fixed) => Some(fixed),
+                Head::Open(_) | Head::Residual => None,
+            }
+        }
+        while let Some((left, right)) = self.pending.pop() {
+            let hookless = left.holds_hookless_literal() || right.holds_hookless_literal();
+            if left == right {
+                self.equal_at_hookless |= hookless;
+                continue;
+            }
+            if !hookless
+                && left.attributes().constructor_like
+                && right.attributes().constructor_like
+            {
+                return PairStep::Answer((Some(false), false));
+            }
+            if let (Some(left_root), Some(right_root)) = (fixed(&left), fixed(&right)) {
+                match compare_roots(left_root, right_root) {
+                    RootComparison::Distinct(_) | RootComparison::ArityMismatch
+                        if left_root.root() == FixedRoot::FreeConstructor
+                            || right_root.root() == FixedRoot::FreeConstructor =>
+                    {
+                        return PairStep::Answer((Some(false), false));
+                    }
+                    RootComparison::SameApplication(same)
+                        if left_root.root() == FixedRoot::FreeConstructor =>
+                    {
+                        self.pending.extend(
+                            same.pairs()
+                                .map(|(left, right)| (left.clone(), right.clone())),
+                        );
+                        continue;
+                    }
+                    RootComparison::DomainValues => {
+                        // Different texts of one sort: hookless literals here, since a pair of
+                        // other literals was apart above.
+                        self.differ_at_hookless = true;
+                        continue;
+                    }
+                    RootComparison::Collections(_) => {
+                        match compare_collections(&left, &right) {
+                            CollectionComparison::Elements => {
+                                self.through_sets = true;
+                                return PairStep::Sets(left.clone(), right.clone());
+                            }
+                            comparison => {
+                                if let Some(answer) = self.take(comparison) {
+                                    return PairStep::Answer(answer);
+                                }
+                            }
+                        }
+                        continue;
+                    }
+                    _ => {}
+                }
+            }
+            match (left.kind(), right.kind()) {
+                (TermKind::Injection { .. }, TermKind::Injection { .. }) => {
+                    match match_injection_equality(sort_graph, &left, &right) {
+                        Some(
+                            InjectionEquality::Direct(left, right)
+                            | InjectionEquality::Split(left, right),
+                        ) => self.pending.push((left, right)),
+                        Some(InjectionEquality::Distinct) => {
+                            return PairStep::Answer((Some(false), false));
+                        }
+                        Some(InjectionEquality::Unknown | InjectionEquality::Withheld) | None => {
+                            self.undecided = true;
+                        }
+                    }
+                }
+                _ => self.undecided = true,
+            }
+        }
+        PairStep::Answer(if self.differ_at_hookless {
+            (Some(false), true)
+        } else if self.undecided {
+            (None, false)
+        } else {
+            (Some(true), self.equal_at_hookless)
+        })
+    }
+
+    /// Takes what two collections of a pending pair are as values; the pair's answer where that
+    /// decides it.
+    fn take(&mut self, comparison: CollectionComparison) -> Option<PairAnswer> {
+        match comparison {
+            CollectionComparison::Differ => return Some((Some(false), false)),
+            CollectionComparison::DifferAtHookless => self.differ_at_hookless = true,
+            CollectionComparison::Pairs(pairs) => self.pending.extend(pairs),
+            CollectionComparison::Undecided => self.undecided = true,
+            CollectionComparison::Elements => {
+                unreachable!("two sets of one size are compared in a frame of their own")
+            }
+        }
+        None
     }
 }
 
@@ -3800,6 +3928,8 @@ enum CollectionComparison {
     DifferAtHookless,
     /// Equal exactly when the two terms of every pair are.
     Pairs(Vec<(Term, Term)>),
+    /// Two sets of one size, compared element by element ([`SetElements`]).
+    Elements,
     Undecided,
 }
 
@@ -3816,14 +3946,9 @@ enum CollectionComparison {
 /// are equal exactly when their items are, position by position. Two maps of one size whose keys
 /// are the same terms are equal exactly when the values each key binds are (a key denotes the
 /// same elements in both); a key one map holds and the other does not leaves them undecided
-/// here. Two sets of one size are compared element by element ([`compare_set_elements`]), not
-/// position by position: their order is k-rust's term order, not part of what they denote.
-fn compare_collections(
-    left: &Term,
-    right: &Term,
-    sort_graph: Option<&SortGraph>,
-    levels: usize,
-) -> CollectionComparison {
+/// here. Two sets of one size are compared element by element ([`SetElements`]), not position by
+/// position: their order is k-rust's term order, not part of what they denote.
+fn compare_collections(left: &Term, right: &Term) -> CollectionComparison {
     if left.sort() != right.sort()
         || !left.attributes().constructor_like
         || !right.attributes().constructor_like
@@ -3891,51 +4016,40 @@ fn compare_collections(
             if left.len() != right.len() {
                 return CollectionComparison::Differ;
             }
-            compare_set_elements(left, right, sort_graph, levels)
+            CollectionComparison::Elements
         }
         _ => CollectionComparison::Undecided,
     }
 }
 
-/// Two rest-free constructor-like sets of one size, compared element by element. Wherever both
-/// are defined they have one number of elements, so they are equal exactly when every element of
-/// one is an element of the other. An element one set holds and the other does not hold as a
-/// term is outside the other ([`element_outside`]): where it differs from each of the other's
-/// elements in every reading the sets differ in every reading, and where it differs from each of
-/// them only under `distinct-elements` they differ there. Every element is tried for the first
-/// before the second is answered, so `{k1, k2}` against `{k3}` rests on no reading and
-/// `{k1, k2}` against `{k2, k3}` on `distinct-elements`. Below `levels` nested sets nothing is
-/// compared.
-fn compare_set_elements(
-    left: &Items<Term>,
-    right: &Items<Term>,
-    sort_graph: Option<&SortGraph>,
-    levels: usize,
-) -> CollectionComparison {
-    let Some(levels) = levels.checked_sub(1) else {
-        return CollectionComparison::Undecided;
-    };
-    let mut differ_at_hookless = false;
-    for (elements, others) in [(left, right), (right, left)] {
-        for element in elements
-            .iter()
-            .filter(|element| others.search(element).is_err())
-        {
-            match element_outside(element, others, sort_graph, levels) {
-                Some(Outside::EveryReading) => return CollectionComparison::Differ,
-                Some(Outside::AtHookless) => differ_at_hookless = true,
-                None => {}
-            }
-        }
-    }
-    if differ_at_hookless {
-        CollectionComparison::DifferAtHookless
-    } else {
-        CollectionComparison::Undecided
-    }
+/// Two rest-free constructor-like sets of one size, compared element by element: a frame of
+/// [`hookless_equality_by_roots`]. Wherever both are defined they have one number of elements,
+/// so they are equal exactly when every element of one is an element of the other. An element
+/// one set holds and the other does not hold as a term is outside the other where it differs from
+/// each of the other's elements, each pair compared as [`evaluate_hookless_equality`] compares
+/// its operands, taking no reading: where it differs from each of them in every reading the sets
+/// differ in every reading, and where it differs from each of them, from some only under
+/// `distinct-elements`, they differ there. Every element is tried for the first before the second
+/// is answered, so `{k1, k2}` against `{k3}` rests on no reading and `{k1, k2}` against
+/// `{k2, k3}` on `distinct-elements`; an element not decided different from some element of the
+/// other decides nothing.
+struct SetElements {
+    left: Term,
+    right: Term,
+    /// Whether the right set's elements are being looked for in the left one, after the left's
+    /// in the right one.
+    reversed: bool,
+    /// The position of the element being looked for.
+    element: usize,
+    /// Where the element is not one of the other set's elements as a term, the position of the
+    /// next of them to compare it with; those before it are decided different from it.
+    other: Option<usize>,
+    /// How the element differs from the other set's elements compared with it so far.
+    outside: Outside,
+    differ_at_hookless: bool,
 }
 
-/// How an element is outside a set ([`element_outside`]).
+/// How an element is outside a set ([`SetElements`]).
 enum Outside {
     /// It differs from each of the set's elements in every reading.
     EveryReading,
@@ -3943,27 +4057,106 @@ enum Outside {
     AtHookless,
 }
 
-/// Whether `element` differs from each of `others`, each pair compared as
-/// [`evaluate_hookless_equality`] compares its operands, taking no reading; `None` where some
-/// pair is not decided different.
-fn element_outside(
-    element: &Term,
-    others: &Items<Term>,
-    sort_graph: Option<&SortGraph>,
-    levels: usize,
-) -> Option<Outside> {
-    let mut outside = Outside::EveryReading;
-    for other in others.iter() {
-        if crate::definedness::terms_apart_reading_free(sort_graph, element, other).is_some() {
-            continue;
-        }
-        match hookless_equality_by_roots(element, other, sort_graph, levels) {
-            (Some(false), false) => {}
-            (Some(false), true) => outside = Outside::AtHookless,
-            (Some(true) | None, _) => return None,
+/// What a [`SetElements`] needs next: its answer, or the answer of a pair of elements.
+enum SetStep {
+    Answer(CollectionComparison),
+    Compare((Term, Term)),
+}
+
+impl SetElements {
+    fn new(left: Term, right: Term) -> Self {
+        Self {
+            left,
+            right,
+            reversed: false,
+            element: 0,
+            other: None,
+            outside: Outside::EveryReading,
+            differ_at_hookless: false,
         }
     }
-    Some(outside)
+
+    /// Looks for the elements of each set in the other until the answer is known or a pair of
+    /// elements is to be compared whose answer is not in `kept`.
+    fn advance(
+        &mut self,
+        sort_graph: Option<&SortGraph>,
+        kept: &rustc_hash::FxHashMap<(Term, Term), PairAnswer>,
+    ) -> SetStep {
+        fn elements(set: &Term) -> &Items<Term> {
+            let TermKind::Set { elements, .. } = set.kind() else {
+                unreachable!("the frame compares two sets")
+            };
+            elements
+        }
+        loop {
+            let (elements, others) = if self.reversed {
+                (elements(&self.right), elements(&self.left))
+            } else {
+                (elements(&self.left), elements(&self.right))
+            };
+            let Some(element) = elements.get(self.element) else {
+                if !self.reversed {
+                    self.reversed = true;
+                    self.element = 0;
+                    continue;
+                }
+                return SetStep::Answer(if self.differ_at_hookless {
+                    CollectionComparison::DifferAtHookless
+                } else {
+                    CollectionComparison::Undecided
+                });
+            };
+            let next = match self.other {
+                Some(next) => next,
+                None if others.search(element).is_ok() => {
+                    self.element += 1;
+                    continue;
+                }
+                None => {
+                    self.outside = Outside::EveryReading;
+                    0
+                }
+            };
+            let Some(other) = others.get(next) else {
+                match self.outside {
+                    Outside::EveryReading => return SetStep::Answer(CollectionComparison::Differ),
+                    Outside::AtHookless => self.differ_at_hookless = true,
+                }
+                self.element += 1;
+                self.other = None;
+                continue;
+            };
+            if crate::definedness::terms_apart_reading_free(sort_graph, element, other).is_some() {
+                self.other = Some(next + 1);
+                continue;
+            }
+            self.other = Some(next);
+            let pair = (element.clone(), other.clone());
+            match kept.get(&pair) {
+                Some(&answer) => self.take(answer),
+                None => return SetStep::Compare(pair),
+            }
+        }
+    }
+
+    /// Takes the answer of the element being looked for and the other set's element it was
+    /// compared with.
+    fn take(&mut self, answer: PairAnswer) {
+        let Some(next) = self.other else {
+            unreachable!("an answer comes for an element being compared")
+        };
+        match answer {
+            (Some(false), false) => {}
+            (Some(false), true) => self.outside = Outside::AtHookless,
+            (Some(true) | None, _) => {
+                self.element += 1;
+                self.other = None;
+                return;
+            }
+        }
+        self.other = Some(next + 1);
+    }
 }
 
 /// Compare operands after the shared apartness walk found no separation.
@@ -4683,6 +4876,145 @@ mod tests {
                 "{mode:?}"
             );
         }
+    }
+
+    /// The hookless literal `text` of sort `SortKey`.
+    fn hookless_key(text: &str) -> Term {
+        Term::domain_value_of(DomainKind::Token, Sort::simple("SortKey"), text)
+    }
+
+    /// `depth` sets nested in one another, each holding one element, the innermost `innermost`:
+    /// the set of level `n` is of sort `SortSet<n>`, whose elements are of the sort of level
+    /// `n - 1`, `innermost`'s at the bottom.
+    fn nested_sets(depth: usize, innermost: Term) -> Term {
+        let symbols = CollectionSymbols {
+            unit: "unit".into(),
+            element: "element".into(),
+            concat: "concat".into(),
+        };
+        let mut element_sort = innermost.sort();
+        let mut term = innermost;
+        for level in 1..=depth {
+            let set_sort = format!("SortSet{level}");
+            let definition = Arc::new(ListDefinition {
+                symbols: symbols.clone(),
+                element_sort,
+                list_sort: set_sort.as_str().into(),
+                set_kind: crate::term::SetSortKind::Library,
+            });
+            element_sort = Sort::simple(set_sort.as_str());
+            term = Term::set(definition, vec![term], None);
+        }
+        term
+    }
+
+    /// `KEQUAL.eq` of `left` and `right`.
+    fn kequal_eq(left: Term, right: Term) -> Term {
+        hooked("KEQUAL.eq", Sort::simple("SortBool"), vec![left, right])
+    }
+
+    /// `KEQUAL` of two sets nested in one another `depth` levels deep, one element in each, is
+    /// decided at every depth. Where the innermost elements are the hookless literals `k1` and
+    /// `k2`, each level holds one element the other does not hold as a term and the two differ
+    /// only at the literals: `false` under `distinct-elements`, and a strict scope stops. Where
+    /// they are `a(k1)` and `b(k1)`, of two free constructors, they differ in every reading:
+    /// `false` in both modes with no reading. Two equal operands that share no node are equal
+    /// through the literal: `true` under `distinct-elements`.
+    #[test]
+    fn kequal_of_sets_nested_in_one_another_is_decided_at_every_depth() {
+        use crate::open_point::{DISTINCT_ELEMENTS, OpenPoint, ReadingMode};
+        use open_point_scopes::{assert_reads, in_mode};
+        let evaluate = |term: &Term| evaluate_with_context(term, None, None, None, None, &mut None);
+        for depth in [1, 8, 9, 64] {
+            let literals = kequal_eq(
+                nested_sets(depth, hookless_key("k1")),
+                nested_sets(depth, hookless_key("k2")),
+            );
+            assert_reads(
+                OpenPoint::HOOKLESS_TOKEN_LITERAL,
+                DISTINCT_ELEMENTS,
+                &BuiltinResult::Value(bool_term(false)),
+                || evaluate(&literals),
+            );
+        }
+        let operand = nested_sets(64, hookless_key("k1"));
+        let equal = kequal_eq(operand.clone(), operand.unshared_copy());
+        assert_reads(
+            OpenPoint::HOOKLESS_TOKEN_LITERAL,
+            DISTINCT_ELEMENTS,
+            &BuiltinResult::Value(bool_term(true)),
+            || evaluate(&equal),
+        );
+        let sort = Sort::simple("SortItem");
+        let wrapped = |name: &str| {
+            Term::application(
+                Arc::new(Symbol::constructor(
+                    name,
+                    vec![Sort::simple("SortKey")],
+                    sort,
+                )),
+                Vec::new(),
+                vec![hookless_key("k1")],
+            )
+        };
+        let constructors = kequal_eq(nested_sets(64, wrapped("a")), nested_sets(64, wrapped("b")));
+        for mode in [ReadingMode::Strict, ReadingMode::Default] {
+            let decided = in_mode(mode, || evaluate(&constructors));
+            assert!(
+                matches!(
+                    &decided,
+                    Ok((BuiltinResult::Value(found), readings))
+                        if *found == bool_term(false) && readings.is_empty()
+                ),
+                "{mode:?}: a(k1) and b(k1) nested 64 levels deep are different values"
+            );
+        }
+    }
+
+    /// Two sets nested in one another `DEEP_NESTED_SETS` levels deep whose innermost elements
+    /// are the hookless literals `k1` and `k2` are compared on a small native stack and in little
+    /// memory, in both modes: each level's pair of sets is compared in two orders, and each order
+    /// once, so the comparison holds a few hundred bytes a level.
+    #[test]
+    fn kequal_of_deeply_nested_sets_is_decided_on_a_small_stack_in_little_memory() {
+        use crate::open_point::{DISTINCT_ELEMENTS, OpenPoint};
+        use open_point_scopes::assert_reads;
+        const DEEP_NESTED_SETS: usize = 2_000;
+        const PEAK_BOUND: u64 = 2 << 20;
+        std::thread::Builder::new()
+            .stack_size(64 << 20)
+            .spawn(|| {
+                let literals = kequal_eq(
+                    nested_sets(DEEP_NESTED_SETS, hookless_key("k1")),
+                    nested_sets(DEEP_NESTED_SETS, hookless_key("k2")),
+                );
+                let peak = std::thread::scope(|scope| {
+                    std::thread::Builder::new()
+                        .stack_size(256 * 1024)
+                        .spawn_scoped(scope, || {
+                            let ((), peak) = crate::peak_memory::peak_during(|| {
+                                assert_reads(
+                                    OpenPoint::HOOKLESS_TOKEN_LITERAL,
+                                    DISTINCT_ELEMENTS,
+                                    &BuiltinResult::Value(bool_term(false)),
+                                    || {
+                                        evaluate_with_context(
+                                            &literals, None, None, None, None, &mut None,
+                                        )
+                                    },
+                                );
+                            });
+                            peak
+                        })
+                        .unwrap()
+                        .join()
+                        .unwrap()
+                });
+                assert!(peak <= PEAK_BOUND, "peak {peak} bytes");
+            })
+            .unwrap()
+            .join()
+            .unwrap();
     }
 
     /// `K` values built from `dotk`, `kseq` and items of sort `KItem` (with or without an
@@ -6144,7 +6476,8 @@ mod tests {
     /// A format argument names a format when both its fields are positive: binary32 and
     /// binary64 are computed, and every other one, a field of 1 or a field beyond 32 bits
     /// included, is the unsupported-hook outcome naming it. A field of zero or below is the open
-    /// point float-format-nonpositive-field for `roundFloat`, `Int2Float` and `maxValueFloat`,
+    /// point float-format-nonpositive-field for `roundFloat`, `Int2Float`, `maxValueFloat` and
+    /// `minValueFloat`,
     /// whatever the value, even a symbolic one or one of a format the backend does not compute.
     #[test]
     fn float_format_arguments_name_a_format_or_none() {
@@ -6195,6 +6528,8 @@ mod tests {
             ("FLOAT.int2float", vec![int(1), int(11), int(5)], "p11x5"),
             ("FLOAT.maxValue", vec![int(113), int(15)], "p113x15"),
             ("FLOAT.maxValue", vec![int(1), int(1)], "p1x1"),
+            ("FLOAT.minValue", vec![int(113), int(15)], "p113x15"),
+            ("FLOAT.minValue", vec![int(1), int(8)], "p1x8"),
         ];
         for (hook, arguments, format) in uncomputed {
             assert_uncomputed_format(
@@ -6224,6 +6559,9 @@ mod tests {
             ),
             ("FLOAT.maxValue", vec![int(0), int(0)]),
             ("FLOAT.maxValue", vec![int(-24), int(8)]),
+            ("FLOAT.minValue", vec![int(0), int(0)]),
+            ("FLOAT.minValue", vec![int(53), int(-1)]),
+            ("FLOAT.minValue", vec![symbolic_int.clone(), int(0)]),
         ];
         // Moved by float-format-nonpositive-field (kk:t442-float-nonpositive-format-field): no
         // longer a silent `\bottom`, but the open point, whose default `no-value` a default-mode
@@ -6279,7 +6617,8 @@ mod tests {
                 "FLOAT.int2float",
                 vec![symbolic_int.clone(), int(53), int(11)],
             ),
-            ("FLOAT.maxValue", vec![symbolic_int, int(11)]),
+            ("FLOAT.maxValue", vec![symbolic_int.clone(), int(11)]),
+            ("FLOAT.minValue", vec![int(24), symbolic_int]),
         ];
         for (hook, arguments) in not_applicable {
             assert_eq!(

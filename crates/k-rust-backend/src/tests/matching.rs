@@ -223,7 +223,7 @@ fn symmetrically_unifies_a_closed_list_with_an_open_list() {
             ])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
-            instance_head: None,
+            instance: None,
         }])
     );
 }
@@ -254,7 +254,7 @@ fn symmetrically_enumerates_set_selections_from_a_closed_set() {
             ])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
-            instance_head: None,
+            instance: None,
         },
         CollectionSolution {
             matched: MatchSolution::new(Substitution::from([
@@ -266,7 +266,7 @@ fn symmetrically_enumerates_set_selections_from_a_closed_set() {
             ])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
-            instance_head: None,
+            instance: None,
         },
     ];
     expected.sort();
@@ -312,7 +312,7 @@ fn symmetrically_enumerates_map_selections_from_a_closed_map() {
             ])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
-            instance_head: None,
+            instance: None,
         },
         CollectionSolution {
             matched: MatchSolution::new(Substitution::from([
@@ -328,7 +328,7 @@ fn symmetrically_enumerates_map_selections_from_a_closed_map() {
             ])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
-            instance_head: None,
+            instance: None,
         },
     ];
     expected.sort();
@@ -341,8 +341,9 @@ fn symmetrically_enumerates_map_selections_from_a_closed_map() {
 
 /// `nested` is declared `function`, `total` and `injective`. The map entry's key is bound, and
 /// the value pair `nested(ELEMENT REST) = nested(...)` is kept as the one condition of the one
-/// solution, not descended into: `injective` states one value per application (kk:t493
-/// unique-output), never that equal applications have equal arguments. Before that ruling the
+/// solution, not descended into: krust reads nothing from `injective` at a function without
+/// `anywhere`, which kk:t493 does not reach, so never that equal applications have equal
+/// arguments. Before that ruling the
 /// pair was decomposed and the two-element subject gave two solutions.
 #[test]
 fn a_nested_collection_under_a_declared_injective_function_is_kept_as_a_condition() {
@@ -509,7 +510,7 @@ fn cancels_common_opaque_set_chunks_before_solving_the_residual_frame() {
             ])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
-            instance_head: None,
+            instance: None,
         }])
     );
 }
@@ -545,7 +546,7 @@ fn cancels_common_opaque_map_chunks_before_solving_the_residual_frame() {
             ])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
-            instance_head: None,
+            instance: None,
         }])
     );
 }
@@ -852,7 +853,7 @@ fn solves_a_closed_map_pattern_into_a_variable_frame() {
             )])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
-            instance_head: None,
+            instance: None,
         }])
     );
 
@@ -867,7 +868,7 @@ fn solves_a_closed_map_pattern_into_a_variable_frame() {
             )])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
-            instance_head: None,
+            instance: None,
         }])
     );
 
@@ -903,7 +904,7 @@ fn solves_a_closed_list_pattern_into_a_variable_frame() {
             )])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
-            instance_head: None,
+            instance: None,
         }])
     );
 
@@ -928,7 +929,7 @@ fn solves_a_closed_list_pattern_into_a_variable_frame() {
             )])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
-            instance_head: None,
+            instance: None,
         }])
     );
 
@@ -980,7 +981,7 @@ fn solves_one_sided_residuals_between_variable_list_frames() {
             )])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
-            instance_head: None,
+            instance: None,
         }])
     );
 
@@ -3256,9 +3257,9 @@ fn rule_application_does_not_scan_lists() {
 }
 
 /// `injective{}()` on a declared function licenses no decomposition and no clash in matching:
-/// the decided reading of `injective-attribute-meaning` (kk:t493, unique-output) states one
-/// value per application, and comparing `f(a)` with `f(b)` by their arguments is the
-/// alternative injectivity-axiom reading. Cause: in `Rewrite` and `Implies`, `f` (`function`,
+/// `injective-attribute-meaning` (kk:t493) does not reach the attribute at a function without
+/// `anywhere{}()`, krust reads nothing from it there, and comparing `f(a)` with `f(b)` by their
+/// arguments would read it as injectivity. Cause: in `Rewrite` and `Implies`, `f` (`function`,
 /// `total`, `injective`) answers exactly as `g`, the same declaration without the attribute:
 /// `f(X)` against `f(b)` binds nothing, and `f(a)` against `f(b)` is not refuted. Contrast: a
 /// free constructor (kk:t396 constructors-for-sort, kk:t400 one-value) and a sort injection
@@ -3433,13 +3434,22 @@ fn a_rewrite_collection_solution_by_one_instance_names_its_head() {
             );
             assert_eq!(
                 solution
-                    .instance_head
+                    .instance
                     .as_ref()
-                    .map(ToString::to_string)
+                    .map(|instance| instance.head.to_string())
                     .as_deref(),
                 instance_head,
                 "{head}, narrowed {narrowed}: {solution:#?}"
             );
+            // Another instance may bind `X` otherwise, and nothing else: `K` and `REST` are
+            // bound by the entry the solution places, not by the instance.
+            if let Some(instance) = &solution.instance {
+                assert_eq!(
+                    instance.open,
+                    BTreeSet::from([x.clone()]),
+                    "{head}, narrowed {narrowed}: {solution:#?}"
+                );
+            }
         }
     }
 }

@@ -165,11 +165,22 @@ const collections = definition.collections()
 `KoreDefinition.fromJson(definition.toJson()).print()` equals `definition.print()`.
 The queries answer from the written text alone:
 
-- `sentences(filter)` selects by `kind`, `module`, `attribute`, `hook` and `label`, and gives each
-  sentence with its module and index. A definition read by `KoreDefinition.parse` also gives each
+- `sentences(filter)` selects by `kind`, `module`, `attribute`, `hook`, `label`,
+  `labelUnqualified` and `name`, and gives each sentence with its module and index. Each given
+  condition must hold. `label` is the whole `label` attribute. `labelUnqualified` is the label
+  after a module qualifier: the attribute is `<M>.<labelUnqualified>` for `M` the name of one of
+  the definition's modules, as kompile qualifies a rule's label, so `t13-rest` selects
+  `MAIN.t13-rest` but `t13` does not, and a label written without a qualifier is `label`'s alone.
+  `name` selects symbol declarations only: those whose KORE name is `name` (`LblticketClaim`),
+  whose `symbol'Kywd'` attribute (K's `symbol`) holds `name`, or whose KORE name decodes to the K
+  label `name` (`decodeKoreLabel`). Each sentence comes with its `location`,
+  `{source, startLine, startColumn, endLine, endColumn}`, where its
+  `Location(<startLine>,<startColumn>,<endLine>,<endColumn>)` attribute is written as kompile
+  writes it: the K source span of its production or rule, `source` the path its `Source(<path>)`
+  attribute names or `null`. A definition read by `KoreDefinition.parse` also gives each
   sentence's `span`, `{startLine, endLine}`: the lines, numbered from 1, of its first and last
-  token in the exact text that was parsed. They are not lines of `print()`'s output; to cite lines
-  of a printed text, parse that text. A definition read by `fromJson` has no spans.
+  token in the exact KORE text that was parsed. They are not lines of `print()`'s output; to cite
+  lines of a printed text, parse that text. A definition read by `fromJson` has no spans.
 - `validity()` gives the first place the text breaks a condition of kore-syntax.md's validity, or
   `null` for a valid text: every module is checked in its own import scope, and the result names
   the condition, the catalogue entry that rules such a text where one does
@@ -201,6 +212,8 @@ One sentence, as `sentences()` or `parseKoreSentences` gives it, can be printed 
 - `koreSentenceAttributeString(sentence, key)` gives the string an attribute written with one
   string argument holds (a `Source` attribute's path, a `label`'s name), or `null`. `key` is the
   attribute symbol's name as KORE writes it (`org'Stop'kframework'Stop'attributes'Stop'Source`).
+- `koreSentenceLocation(sentence)` gives the sentence's K source `location` as `sentences()` does,
+  or `null` where its `Location` attribute is absent or written otherwise.
 - `orderConnectiveOperands(sentence)` gives the sentence with the operands of each `\and` and
   `\or` of its pattern flattened and ordered. Both are associative and commutative, so the
   sentence keeps its theory; attributes and variable names are left as they are.
@@ -242,6 +255,35 @@ definition and taken apart, each as KORE JSON v1:
   term, or an `\and` of exactly one term and conditions), as `{index, kind, operand, first,
   found, message}`, or `null`. It compares only the sorts connectives and predicates write; the
   rest of a sort check is `patternViolation`'s. It repairs nothing.
+
+`definition.kompiledStart(module, pgmKore)` gives the start of a run of a kompiled text (a
+`definition.kore` a kompile writes for the haskell or llvm backend, with `$PGM` its one
+configuration variable) at a `pgm.kore` text `P` of the sort `S` of `$PGM`'s cast
+(kk:t439-kompiled-start), as `{start, readings}`. The text is read as written: a module holding
+an import after another of its sentences breaks kk:t415-import-order, which `validity()` reports
+on the same text, and the call throws `import-order` (with `entry`, `module`, `import`) before
+anything is built; it never moves the imports first. `start` is the constructor pattern's KORE
+text, printed as `printKore` prints: the initializers' equations unfolded at the map binding
+`$PGM` to `inj{S,KItem}(P)` in strict mode, so the initializer application is never returned in
+its place. One equation more is applied, and only where that construction puts it: on the path
+from the root of the right side of the initializer equation that looks `$PGM` up (the `<k>`
+cell's) down to `P`, each application of a symbol the definition states as a projection is
+replaced by what its equation's result variable matches in its argument. Kompiled texts carry no
+`projection` attribute, so such a symbol is a function with no hook, no sort parameter and one
+argument whose one equation is `f(X0) = V` under `\in(X0, L)`, `V` a variable of `L`, as
+`project:S`'s is. So `<k>` holds `kseq(inj{S,KItem}(P), dotk)`; an application of the same form
+inside `P`, or in a cell written without `$PGM`, stays as written; and one on that path whose
+argument is no instance of `L` throws `unreduced`, naming the symbol. `<generatedCounter>` holds
+what the text's `initGeneratedCounterCell` equation states. `readings` lists the registry readings
+the start takes, each `{parameter, reading}` named exactly as the registry names it
+(`start-counter`, `initializer-value`), for a caller to record as they are. Where no start is
+built it throws a `KompiledStartError` whose `refusal.cause` names the cause: `program-text`,
+`import-order`, `definition`, `program`, `program-sort`, `missing` (with `names`), `unreduced`,
+or one per refusal of the
+initializers (`no-top-cell-initializer`, `other-top-cell-initializer`,
+`not-an-initializer-application`, `initializer-equations`, `initializer-condition`,
+`recursive-initializer`, `map-passed-whole`, `lookup-key`, `map-under-connective`,
+`sort-parameters`), with the symbol at fault where there is one.
 
 `entryExpectedEnds(entryDir)` reads the expected end that a catalogue entry's `entry.toml`
 states (`krs/semantics/kore/SCHEMA.md` 2.3): one record for the strict end,

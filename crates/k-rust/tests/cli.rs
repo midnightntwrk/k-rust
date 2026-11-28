@@ -10460,6 +10460,12 @@ const FOLDED_HOOK_CASES: &[FoldedHookCase] = &[
         &[&["1.0", "2.0"], &["-1.7976931348623157e308", "0.0"]],
     ),
     (
+        "FLOAT.minValue",
+        &["Int", "Int"],
+        "Float",
+        &[&["53", "11"], &["24", "8"]],
+    ),
+    (
         "FLOAT.mul",
         &["Float", "Float"],
         "Float",
@@ -12355,10 +12361,11 @@ endmodule []"#,
     fs::remove_dir_all(root).unwrap();
 }
 
-/// Under the decided `unique-output` reading of the registry row `injective-attribute-meaning`
-/// (kcore/open-points.toml, entry kk:t493-injective-attribute-alone), a `state` declared
-/// `function, injective, total` has one value per application, and nothing is said of its values
-/// at two distinct arguments. So `state("l") = state("x")` has models and is neither refuted nor
+/// A `state` declared `function, injective, total` is a function written without `anywhere`,
+/// which the registry row `injective-attribute-meaning` (kcore/open-points.toml, entry
+/// kk:t493-injective-attribute-alone) does not reach (ruling a8, 2026-11-28), and krust reads
+/// nothing from its `injective`: `function, total` give it one value per application, and
+/// nothing is said of its values at two distinct arguments. So `state("l") = state("x")` has models and is neither refuted nor
 /// decomposed, and each rule applies to `state("a")` under the equation of its left side with
 /// it. One step from `state("a")` over `a -> d`, `d -> e` and `e -> f` is therefore exactly three
 /// disjuncts, compared here as a set of configurations each with its set of conditions:
@@ -12368,8 +12375,8 @@ endmodule []"#,
 /// With no depth bound the same run need not end: in a model where `state("a") = state("d")` the
 /// program loops. So it runs at depth 1, under the backend watchdog and a 4 GiB address-space cap.
 ///
-/// It kills the mutant `kk:t493-injective-attribute-alone#injectivity-axiom`. Under that reading
-/// distinct string literals make `state("d") = state("a")` and `state("e") = state("a")` ⊥, both
+/// It kills the mutant that reads `injective` as injectivity (equal applications have equal
+/// arguments). Under that reading distinct string literals make `state("d") = state("a")` and `state("e") = state("a")` ⊥, both
 /// conditional branches drop, and the step gives 1 disjunct (`state("d")`) against the 3 here.
 /// The contrast is `kore_exec_adds_a_rule_module_before_execution`: there `state` is a
 /// constructor, so no equation between its applications at distinct values has a model, and the

@@ -145,8 +145,9 @@ impl OpenPoint {
         parameter: "collection-member-order",
     };
 
-    /// kk:t442-float-nonpositive-format-field: `roundFloat`, `Int2Float` and `maxValueFloat` at
-    /// a precision or an exponent width that is not positive (`builtin::float`).
+    /// kk:t442-float-nonpositive-format-field: `roundFloat`, `Int2Float`, `maxValueFloat` and
+    /// `minValueFloat` at a precision or an exponent width that is not positive
+    /// (`builtin::float`).
     pub const FLOAT_FORMAT_NONPOSITIVE_FIELD: Self = Self {
         parameter: "float-format-nonpositive-field",
     };
@@ -197,12 +198,14 @@ impl OpenPoint {
         parameter: "total-attribute-meaning",
     };
 
-    /// kk:t493-injective-attribute-alone: what `injective{}()` on a symbol without a role that
-    /// gives one value or injectivity states of its applications. krust takes the weakest
-    /// reading, `attribute-only` (`term::SymbolAttributes::head_role`: a plain symbol's
-    /// `injective{}()` states nothing), which claims nothing the default `unique-output` does
-    /// not; a definition with such a symbol records it once, at load. No step stops at it
-    /// ([`load_reading_withholds_only`]).
+    /// kk:t493-injective-attribute-alone: what `injective{}()` states of a symbol's applications
+    /// at a symbol written without `function{}()` or with `anywhere{}()` (ruling a8,
+    /// 2026-11-28; `term::SymbolAttributes::injective_in_attribute_row_scope`); at a
+    /// `function{}()` without `anywhere{}()` the row does not reach the attribute. krust takes
+    /// the weakest reading, `attribute-only` (`term::SymbolAttributes::head_role`: the attribute
+    /// states nothing), which claims nothing the default `unique-output` does not; a definition
+    /// with such a symbol and no one value known of it records it once, at load. No step stops
+    /// at it ([`load_reading_withholds_only`]).
     pub const INJECTIVE_ATTRIBUTE_MEANING: Self = Self {
         parameter: "injective-attribute-meaning",
     };
@@ -619,11 +622,13 @@ pub(crate) const TOTAL_ALONE_STATES_NOTHING: ParameterReading = ParameterReading
 /// of a symbol's applications, in particular not the functional pattern ∃y. σ(x̄) = y (exactly
 /// one value at every argument) that the registry's default `unique-output` states. krust takes
 /// it because it is the weakest reading, common to every other, and the load records it for every
-/// injective symbol not otherwise known to have exactly one value
-/// (`definition::load_readings`). Beside a function role krust does not read `injective{}()` as
-/// injectivity either (`term::SymbolAttributes::head_role`): that is the alternative
-/// `injectivity-axiom`, so no application of a declared function is decomposed or refuted by
-/// its arguments on the attribute (orchestrator ruling 2026-11-27).
+/// injective symbol in the row's scope (written without `function{}()` or with `anywhere{}()`,
+/// ruling a8 2026-11-28) not otherwise known to have exactly one value
+/// (`definition::load_readings`); a `function{}()` without `anywhere{}()`, which the row does
+/// not reach, records nothing. krust reads `injective{}()` as injectivity nowhere
+/// (`term::SymbolAttributes::head_role`): that is the alternative `injectivity-axiom`, so no
+/// application of a declared function is decomposed or refuted by its arguments on the
+/// attribute (orchestrator ruling 2026-11-27).
 pub(crate) const INJECTIVE_ALONE_ATTRIBUTE_ONLY: ParameterReading = ParameterReading {
     parameter: OpenPoint::INJECTIVE_ATTRIBUTE_MEANING.parameter,
     reading: "attribute-only",

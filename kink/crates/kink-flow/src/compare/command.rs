@@ -1,5 +1,6 @@
 //! The `compare` command and its run over the corpus.
 
+use super::jobs::{Pass, Runs};
 use super::*;
 
 /// The refusal of a flow a front end binds whose front end gives no [`Vocabulary`]; a K flow's
@@ -598,6 +599,22 @@ fn compared_selected(
     };
     let update = update_results(&spec, manifest, &mut inputs, &runner, &cache, false, None);
     let not_compared = spec.result.not_compared.clone();
+    // `--explain`: the mutants whose recorded ends explain each difference (`explain`).
+    let mut explainer = if options.explain {
+        match explain::Explainer::new(
+            manifest,
+            options,
+            &spec,
+            &cache,
+            update.execution,
+            &update.rows,
+        ) {
+            Ok(explainer) => Some(explainer),
+            Err((reason, detail)) => return refused_at(manifest, "explain", reason, detail),
+        }
+    } else {
+        None
+    };
     // The result cache, which holds the definition traces, and the cache of the implementations'
     // answers: one directory but for candidates ([`Subjects::Candidates`]).
     let store = Store::new(&cache);
@@ -631,128 +648,155 @@ fn compared_selected(
     let mut document = head(&record, Some(update.spec_digest.to_string()));
     let mut rows = Vec::new();
     let mut programs = Vec::new();
-    for (program, row) in manifest.programs.iter().zip(&update.rows) {
-        programs.push(json!({
-            "id": program.id,
-            "class": row.row["class"],
-            "cause": row.row["cause"],
-            "cached": row.row["cached"],
-            "not_cached": row.row.get("not_cached"),
-            "cache_error": row.row.get("cache_error"),
-        }));
-        // The clock stopped the program's baseline run: it has no end on this host.
-        let baseline_stopped = crate::clock::baseline_stopped(&row.row);
-        let definition = definition_side(manifest, &runner, update.execution, program, row, &cache);
-        // Whether the definition accepts the program, which its acceptance views (and, where it
-        // refuses the program at every end, its end views) compare.
-        let acceptance = definition_acceptance(&definition, &row.row, finished);
-        // A program rejected before it runs states no end either: its end views ask whether the
-        // answer rejects it too.
-        let rejected_before_run = definition.rejected_before_run();
-        let refused_everywhere = rejected_before_run.is_some()
-            || matches!(definition, Definition::Ends { refused: true, .. });
-        // The readings the definition's side rests on, which a difference from it carries where
-        // an answer's differ; a program rejected before it runs has no run, so none.
-        let definition_readings = if rejected_before_run.is_some() {
-            BTreeSet::new()
-        } else {
-            definition_readings(
-                row.row["ends"]
-                    .as_array()
-                    .map(Vec::as_slice)
-                    .unwrap_or_default(),
-            )
-        };
-        // The baseline's end summaries, with their declared classes, which say whether the
-        // definition's run ends at an incomplete end (`silence`).
-        let summaries = row.row["ends"].as_array().map_or(&[][..], Vec::as_slice);
-        // The request's parts every implementation shares: its inputs and the start, each
-        // read once.
-        let mut shared: Option<RequestParts> = None;
-        // The definition's observation record and the values of its channels, each read once,
-        // and only where an implementation with a trace view needs it.
-        let mut observed: Option<Observed> = None;
-        let mut values: Option<Result<Vec<ChannelValues>, ValuesRefusal>> = None;
-        // The rows of this program's (implementation, program) pairs start here, one per
-        // selected implementation; per pair, the rows of its views outside their domain.
-        let first = rows.len();
-        let mut outside = Vec::new();
-        // Each selected implementation's answer on the program, where a check reads it.
-        let mut sides: Vec<claims::Side> = vec![None; selected.len()];
-        for (((implementation, declaration), shapes), domains) in
-            selected.iter().zip(&declared).zip(&traced).zip(&domains)
-        {
-            let declared_implementation: &ImplementationSection = implementation;
-            // The implementation is asked, and judged, under the views whose domain holds the
-            // program: the declaration itself where every view's does.
-            let (applying, applying_shapes, outside_rows) =
-                applying_views(implementation, domains, shapes, program, manifest);
-            let implementation = applying.as_ref().unwrap_or(*implementation);
-            // What the front end sees of it: its views but the metric views, which compare no
-            // cell.
-            let front = without_metric_views(manifest, implementation);
-            let front = front.as_ref().unwrap_or(implementation);
-            let shapes = applying_shapes.as_ref().unwrap_or(shapes);
-            outside.push(outside_rows);
-            let mut out = json!({
-                "implementation": implementation.name,
-                "program": program.id,
-                "required": implementation.has_required_view(),
-                "request_sha256": null,
-                "answer": null,
-                "cached": false,
-                "answer_source": null,
-                "failure": null,
-                "wall_ms": null,
-                "clock_stopped": null,
-                "views": [],
+    // The runs of the implementations: with `--jobs` above one, a first pass queues each run no
+    // record or cache answers, and the pass every N makes judges the rows in order
+    // ([`super::jobs`]).
+    let mut runs = Runs::new(options.jobs);
+    let passes: &[Pass] = if runs.ahead() {
+        &[Pass::Queue, Pass::Judge]
+    } else {
+        &[Pass::Judge]
+    };
+    // Per program, what the definition's side and a request read of the definition's runs,
+    // made once: the first pass keeps them for the judging pass, which so builds the requests
+    // the first one queued, and takes them, so that a program's are freed once it is judged.
+    let mut definitions: Vec<Option<Definition>> = manifest.programs.iter().map(|_| None).collect();
+    let mut observed_records: Vec<Option<Observed>> =
+        manifest.programs.iter().map(|_| None).collect();
+    let mut request_parts_of: Vec<Option<RequestParts>> =
+        manifest.programs.iter().map(|_| None).collect();
+    for &pass in passes {
+        rows.clear();
+        programs.clear();
+        for (index, (program, row)) in manifest.programs.iter().zip(&update.rows).enumerate() {
+            programs.push(json!({
+                "id": program.id,
+                "class": row.row["class"],
+                "cause": row.row["cause"],
+                "cached": row.row["cached"],
+                "not_cached": row.row.get("not_cached"),
+                "cache_error": row.row.get("cache_error"),
+            }));
+            // The clock stopped the program's baseline run: it has no end on this host.
+            let baseline_stopped = crate::clock::baseline_stopped(&row.row);
+            let definition = definitions[index].take().unwrap_or_else(|| {
+                definition_side(manifest, &runner, update.execution, program, row, &cache)
             });
-            // No view applies to the program: nothing is asked.
-            if implementation.views.is_empty() {
-                rows.push(out);
-                continue;
-            }
-            // Whether a check compares this implementation's answer with another's where the
-            // definition has no end (`claims`, "Who is asked").
-            let position = rows.len() - first;
-            let asked_for_checks = asked_without_end[position];
-            // Where the definition has no end, the rows of the implementation's views: they say
-            // why, and nothing is asked but for a check, whose answer leaves these rows as they
-            // are (`held`).
-            let no_end_rows = match &definition {
-                Definition::None { class, cause } => Some(json!(definition_rows(
-                    implementation,
-                    class,
-                    cause.as_deref()
-                ))),
-                // No trace view: nothing of the program is compared.
-                Definition::Prefix if shapes.is_none() => Some(json!(not_compared_rows(
-                    implementation,
-                    &no_end(implementation)
-                ))),
-                _ => None,
+            // Whether the definition accepts the program, which its acceptance views (and, where it
+            // refuses the program at every end, its end views) compare.
+            let acceptance = definition_acceptance(&definition, &row.row, finished);
+            // A program rejected before it runs states no end either: its end views ask whether the
+            // answer rejects it too.
+            let rejected_before_run = definition.rejected_before_run();
+            let refused_everywhere = rejected_before_run.is_some()
+                || matches!(definition, Definition::Ends { refused: true, .. });
+            // The readings the definition's side rests on, which a difference from it carries where
+            // an answer's differ; a program rejected before it runs has no run, so none.
+            let definition_readings = if rejected_before_run.is_some() {
+                BTreeSet::new()
+            } else {
+                definition_readings(
+                    row.row["ends"]
+                        .as_array()
+                        .map(Vec::as_slice)
+                        .unwrap_or_default(),
+                )
             };
-            let mut held = None;
-            if let Some(views) = no_end_rows {
-                if baseline_stopped {
-                    out["clock_stopped"] = json!("baseline");
-                }
-                if !asked_for_checks {
-                    out["views"] = views;
+            // The baseline's end summaries, with their declared classes, which say whether the
+            // definition's run ends at an incomplete end (`silence`).
+            let summaries = row.row["ends"].as_array().map_or(&[][..], Vec::as_slice);
+            // The request's parts every implementation shares: its inputs and the start, each
+            // read once.
+            let mut shared = request_parts_of[index].take();
+            // The definition's observation record and the values of its channels, each read once,
+            // and only where an implementation with a trace view needs it.
+            let mut observed = observed_records[index].take();
+            let mut values: Option<Result<Vec<ChannelValues>, ValuesRefusal>> = None;
+            // The rows of this program's (implementation, program) pairs start here, one per
+            // selected implementation; per pair, the rows of its views outside their domain.
+            let first = rows.len();
+            let mut outside = Vec::new();
+            // Each selected implementation's answer on the program, where a check reads it.
+            let mut sides: Vec<claims::Side> = vec![None; selected.len()];
+            // Each selected implementation's answer on the program, where `--explain` reads it.
+            let mut explained: Vec<claims::Side> = vec![None; selected.len()];
+            let checked_first = checked.len();
+            for (((implementation, declaration), shapes), domains) in
+                selected.iter().zip(&declared).zip(&traced).zip(&domains)
+            {
+                let declared_implementation: &ImplementationSection = implementation;
+                // The implementation is asked, and judged, under the views whose domain holds the
+                // program: the declaration itself where every view's does.
+                let (applying, applying_shapes, outside_rows) =
+                    applying_views(implementation, domains, shapes, program, manifest);
+                let implementation = applying.as_ref().unwrap_or(*implementation);
+                // What the front end sees of it: its views but the metric views, which compare no
+                // cell.
+                let front = without_metric_views(manifest, implementation);
+                let front = front.as_ref().unwrap_or(implementation);
+                let shapes = applying_shapes.as_ref().unwrap_or(shapes);
+                outside.push(outside_rows);
+                let mut out = json!({
+                    "implementation": implementation.name,
+                    "program": program.id,
+                    "required": implementation.has_required_view(),
+                    "request_sha256": null,
+                    "answer": null,
+                    "cached": false,
+                    "answer_source": null,
+                    "failure": null,
+                    "wall_ms": null,
+                    "clock_stopped": null,
+                    "views": [],
+                });
+                // No view applies to the program: nothing is asked.
+                if implementation.views.is_empty() {
                     rows.push(out);
                     continue;
                 }
-                held = Some(views);
-            }
-            let ends = match &definition {
-                Definition::Ends { ends, words, .. } => Some((ends, words)),
-                Definition::None { .. } | Definition::Prefix | Definition::Rejected { .. } => None,
-            };
-            // The channels to ask for with their positions, or why the trace views are not
-            // compared on this program; `None` for an implementation without a trace view.
-            // An implementation asked only for a check is asked for no channel: nothing compares
-            // its trace views on a program whose definition has no end, or no trace.
-            let trace = shapes.as_ref().filter(|_| held.is_none()).map(|(channels, _)| {
+                // Whether a check compares this implementation's answer with another's where the
+                // definition has no end (`claims`, "Who is asked").
+                let position = rows.len() - first;
+                let asked_for_checks = asked_without_end[position];
+                // Where the definition has no end, the rows of the implementation's views: they say
+                // why, and nothing is asked but for a check, whose answer leaves these rows as they
+                // are (`held`).
+                let no_end_rows = match &definition {
+                    Definition::None { class, cause } => Some(json!(definition_rows(
+                        implementation,
+                        class,
+                        cause.as_deref()
+                    ))),
+                    // No trace view: nothing of the program is compared.
+                    Definition::Prefix if shapes.is_none() => Some(json!(not_compared_rows(
+                        implementation,
+                        &no_end(implementation)
+                    ))),
+                    _ => None,
+                };
+                let mut held = None;
+                if let Some(views) = no_end_rows {
+                    if baseline_stopped {
+                        out["clock_stopped"] = json!("baseline");
+                    }
+                    if !asked_for_checks {
+                        out["views"] = views;
+                        rows.push(out);
+                        continue;
+                    }
+                    held = Some(views);
+                }
+                let ends = match &definition {
+                    Definition::Ends { ends, words, .. } => Some((ends, words)),
+                    Definition::None { .. } | Definition::Prefix | Definition::Rejected { .. } => {
+                        None
+                    }
+                };
+                // The channels to ask for with their positions, or why the trace views are not
+                // compared on this program; `None` for an implementation without a trace view.
+                // An implementation asked only for a check is asked for no channel: nothing compares
+                // its trace views on a program whose definition has no end, or no trace.
+                let trace = shapes.as_ref().filter(|_| held.is_none()).map(|(channels, _)| {
                 if let Some(stage) = rejected_before_run {
                     return Err(NotCompared::RejectedBeforeRun(format!(
                         "the definition rejects the program before it runs (at `{}`): it has no \
@@ -771,142 +815,168 @@ fn compared_selected(
                     Observed::Unreadable(detail) => Err(NotCompared::Unreadable(detail.clone())),
                 }
             });
-            let asked = trace.as_ref().and_then(|trace| trace.as_ref().ok());
-            let unasked = trace.as_ref().and_then(|trace| trace.as_ref().err());
-            let end_views = front.has_end_view();
-            // Some view asks for an answer whatever its trace: an end view or an acceptance
-            // view.
-            let answered_views = implementation.views.iter().any(|view| !view.is_trace());
-            // A program rejected before it runs has no end, and its end views are judged by
-            // acceptance.
-            if let Some(reason) = unasked
-                && ((ends.is_none() && rejected_before_run.is_none()) || !answered_views)
-            {
-                // No view can be compared, so nothing is asked: the trace views for their
-                // reason, an end view because the definition has no end.
-                let views = implementation.views.iter().map(|view| {
-                    let mut row = view_row(view);
-                    if view.is_trace() {
-                        not_compared_row(&mut row, reason);
-                    } else {
-                        not_compared_row(&mut row, &no_end(implementation));
-                    }
-                    row
-                });
-                out["views"] = json!(views.collect::<Vec<_>>());
-                rows.push(out);
-                continue;
-            }
-            let parts = shared.get_or_insert_with(|| {
-                request_parts(
-                    vocabulary,
-                    &mut inputs,
-                    &cases,
-                    program,
-                    row,
-                    rejected_before_run,
-                    selected.iter().any(|i| i.given == Given::Start),
-                )
-            });
-            let observe = asked
-                .zip(shapes.as_ref())
-                .map(|(asked, (_, shapes))| observe_value(shapes, asked));
-            let request = match parts {
-                Err(reason) => Err(reason.clone()),
-                Ok((typed, start)) => request(
-                    manifest,
-                    program,
-                    implementation,
-                    typed,
-                    start.as_ref(),
-                    observe,
-                ),
-            };
-            let request = match request {
-                Ok(request) => request,
-                Err(reason) => {
-                    if matches!(reason, NotCompared::ClockStopped(_)) {
-                        out["clock_stopped"] = json!("start");
-                    }
-                    out["views"] = held
-                        .take()
-                        .unwrap_or_else(|| json!(not_compared_rows(implementation, &reason)));
+                let asked = trace.as_ref().and_then(|trace| trace.as_ref().ok());
+                let unasked = trace.as_ref().and_then(|trace| trace.as_ref().err());
+                let end_views = front.has_end_view();
+                // Some view asks for an answer whatever its trace: an end view or an acceptance
+                // view.
+                let answered_views = implementation.views.iter().any(|view| !view.is_trace());
+                // A program rejected before it runs has no end, and its end views are judged by
+                // acceptance.
+                if let Some(reason) = unasked
+                    && ((ends.is_none() && rejected_before_run.is_none()) || !answered_views)
+                {
+                    // No view can be compared, so nothing is asked: the trace views for their
+                    // reason, an end view because the definition has no end.
+                    let views = implementation.views.iter().map(|view| {
+                        let mut row = view_row(view);
+                        if view.is_trace() {
+                            not_compared_row(&mut row, reason);
+                        } else {
+                            not_compared_row(&mut row, &no_end(implementation));
+                        }
+                        row
+                    });
+                    out["views"] = json!(views.collect::<Vec<_>>());
                     rows.push(out);
                     continue;
                 }
-            };
-            let bytes = canonical_json(&request).into_bytes();
-            let request_sha256 = digest(&bytes);
-            out["request_sha256"] = json!(request_sha256);
-            let limit =
-                Duration::from_millis(implementation.time_ms.unwrap_or(manifest.budget.time_ms));
-            // Where the implementation names its build, the answer of an earlier run of the same
-            // build on the same request (module documentation); never for an implementation
-            // measured under a host-dependent metric, whose value is each run's alone.
-            let key = declaration["identity"]["sha256"]
-                .as_str()
-                .filter(|_| !measures_host(manifest, declared_implementation))
-                .map(|identity| AnswerKey::new(implementation, identity, &request_sha256));
-            // Its committed record first, then the cache, then a run.
-            let stored = key.as_ref().and_then(|key| {
-                records
-                    .read(&implementation.name, &program.id, key)
-                    .map(|stdout| (AnswerSource::Record, stdout))
-                    .or_else(|| {
-                        key.read(&answers)
-                            .map(|stdout| (AnswerSource::Cache, stdout))
-                    })
-            });
-            let source = stored
-                .as_ref()
-                .map_or(AnswerSource::Run, |(source, _)| *source);
-            out["answer_source"] = json!(source.as_str());
-            out["cached"] = json!(source != AnswerSource::Run);
-            let stdout = match stored {
-                Some((_, stdout)) => Ok(stdout),
-                None => run_process(&implementation.command, &root, bytes, limit).map(|ran| {
-                    out["wall_ms"] = json!(ran.wall_ms);
-                    ran.stdout
-                }),
-            };
-            let fresh = source == AnswerSource::Run;
-            // The answer a record may hold: one the protocol reads, or an `exhausted` one.
-            let mut readable = None;
-            let asks = Asked {
-                observe: asked.is_some(),
-                end_view: end_views,
-            };
-            let answer = stdout.and_then(|stdout| {
-                // An `unavailable` answer is a failure here, before the cache is written: it is a
-                // fact of this host, which a host where the implementation is set up must not read.
-                let read = read_answer(&stdout, asks);
-                // An `exhausted` answer is the build's answer to the request, its budget being
-                // the implementation's own: it is cached as every answer is, and gives no verdict.
-                if read
-                    .as_ref()
-                    .map_or_else(|failure| failure.kind == EXHAUSTED, |_| true)
-                {
-                    if fresh && let Some(key) = &key {
-                        // A cache that cannot be written costs the next run a start, nothing else.
-                        key.write(&answers, &stdout);
+                let parts = shared.get_or_insert_with(|| {
+                    request_parts(
+                        vocabulary,
+                        &mut inputs,
+                        &cases,
+                        program,
+                        row,
+                        rejected_before_run,
+                        selected.iter().any(|i| i.given == Given::Start),
+                    )
+                });
+                let observe = asked
+                    .zip(shapes.as_ref())
+                    .map(|(asked, (_, shapes))| observe_value(shapes, asked));
+                let request = match parts {
+                    Err(reason) => Err(reason.clone()),
+                    Ok((typed, start)) => request(
+                        manifest,
+                        program,
+                        implementation,
+                        typed,
+                        start.as_ref(),
+                        observe,
+                    ),
+                };
+                let request = match request {
+                    Ok(request) => request,
+                    Err(reason) => {
+                        if matches!(reason, NotCompared::ClockStopped(_)) {
+                            out["clock_stopped"] = json!("start");
+                        }
+                        out["views"] = held
+                            .take()
+                            .unwrap_or_else(|| json!(not_compared_rows(implementation, &reason)));
+                        rows.push(out);
+                        continue;
                     }
-                    readable = Some(stdout.clone());
+                };
+                let bytes = canonical_json(&request).into_bytes();
+                let request_sha256 = digest(&bytes);
+                out["request_sha256"] = json!(request_sha256);
+                let limit = Duration::from_millis(
+                    implementation.time_ms.unwrap_or(manifest.budget.time_ms),
+                );
+                // Where the implementation names its build, the answer of an earlier run of the same
+                // build on the same request (module documentation); never for an implementation
+                // measured under a host-dependent metric, whose value is each run's alone.
+                let key = declaration["identity"]["sha256"]
+                    .as_str()
+                    .filter(|_| !measures_host(manifest, declared_implementation))
+                    .map(|identity| AnswerKey::new(implementation, identity, &request_sha256));
+                // Its committed record first, then the cache, then a run.
+                let stored = key.as_ref().and_then(|key| {
+                    records
+                        .read(&implementation.name, &program.id, key)
+                        .map(|stdout| (AnswerSource::Record, stdout))
+                        .or_else(|| {
+                            key.read(&answers)
+                                .map(|stdout| (AnswerSource::Cache, stdout))
+                        })
+                });
+                let source = stored
+                    .as_ref()
+                    .map_or(AnswerSource::Run, |(source, _)| *source);
+                out["answer_source"] = json!(source.as_str());
+                out["cached"] = json!(source != AnswerSource::Run);
+                if pass == Pass::Queue {
+                    // The first pass asks for the run and judges nothing: the row is the judging
+                    // pass's.
+                    if stored.is_none() {
+                        runs.queue(
+                            (index, position),
+                            &request_sha256,
+                            key.as_ref().map(|key| key.name.as_str()),
+                            &implementation.command,
+                            &root,
+                            bytes,
+                            limit,
+                        );
+                    }
+                    rows.push(out);
+                    continue;
                 }
-                let stated = read?;
-                if let Some(cells) = &stated.cells {
-                    vocabulary.read_answer(front, cells).map_err(|detail| {
-                        Failure::new("malformed", format!("`cells`: {detail}"))
-                    })?;
-                }
-                if let (Some(asked), Some(observations)) = (asked, &stated.observations) {
-                    stated_channels(observations, asked).map_err(|detail| {
-                        Failure::new("malformed", format!("`observations`: {detail}"))
-                    })?;
-                }
-                // A rejection's `refused` names a refusal of the definition, read in its
-                // vocabulary: its canonical document, which a lock row holds.
-                let refused =
-                    match &stated.end {
+                let stdout = match stored {
+                    Some((_, stdout)) => Ok(stdout),
+                    None => runs
+                        .run(
+                            (index, position),
+                            &request_sha256,
+                            &implementation.command,
+                            &root,
+                            bytes,
+                            limit,
+                        )
+                        .map(|ran| {
+                            out["wall_ms"] = json!(ran.wall_ms);
+                            ran.stdout
+                        }),
+                };
+                let fresh = source == AnswerSource::Run;
+                // The answer a record may hold: one the protocol reads, or an `exhausted` one.
+                let mut readable = None;
+                let asks = Asked {
+                    observe: asked.is_some(),
+                    end_view: end_views,
+                };
+                let answer = stdout.and_then(|stdout| {
+                    // An `unavailable` answer is a failure here, before the cache is written: it is a
+                    // fact of this host, which a host where the implementation is set up must not read.
+                    let read = read_answer(&stdout, asks);
+                    // An `exhausted` answer is the build's answer to the request, its budget being
+                    // the implementation's own: it is cached as every answer is, and gives no verdict.
+                    if read
+                        .as_ref()
+                        .map_or_else(|failure| failure.kind == EXHAUSTED, |_| true)
+                    {
+                        if fresh && let Some(key) = &key {
+                            // A cache that cannot be written costs the next run a start, nothing else.
+                            key.write(&answers, &stdout);
+                        }
+                        readable = Some(stdout.clone());
+                    }
+                    let stated = read?;
+                    if let Some(cells) = &stated.cells {
+                        vocabulary.read_answer(front, cells).map_err(|detail| {
+                            Failure::new("malformed", format!("`cells`: {detail}"))
+                        })?;
+                    }
+                    if let (Some(asked), Some(observations)) = (asked, &stated.observations) {
+                        stated_channels(observations, asked).map_err(|detail| {
+                            Failure::new("malformed", format!("`observations`: {detail}"))
+                        })?;
+                    }
+                    // A rejection's `refused` names a refusal of the definition, read in its
+                    // vocabulary: its canonical document, which a lock row holds.
+                    let refused = match &stated.end {
                         StatedEnd::Rejected {
                             refused: Some(refused),
                             ..
@@ -915,373 +985,404 @@ fn compared_selected(
                         )?),
                         _ => None,
                     };
-                // A rejection at an incomplete end names its ticket (`silence`).
-                if let (
-                    StatedEnd::Rejected {
-                        refused: Some(written),
-                        ..
-                    },
-                    Some(canonical),
-                ) = (&stated.end, &refused)
-                    && let Some(detail) = silence::unticketed(written, canonical, &incomplete)
-                {
-                    return Err(Failure::new("malformed", detail));
-                }
-                Ok((stated, refused))
-            });
-            match answer {
-                // Asked only for a check: its answer is the check's, its failure the row's,
-                // and its views keep the rows the definition's side gives them.
-                Err(failure) if held.is_some() => {
-                    if failure.kind == "timeout" && out["clock_stopped"].is_null() {
-                        out["clock_stopped"] = json!("implementation");
-                    }
-                    out["failure"] = failure.value();
-                    out["views"] = held.take().unwrap_or_default();
-                }
-                Ok((stated, refused)) if held.is_some() => {
-                    sides[position] = Some((stated.clone(), refused));
-                    out["answer"] = stated.value();
-                    out["views"] = held.take().unwrap_or_default();
-                }
-                Err(failure) => {
-                    if failure.kind == "timeout" {
-                        out["clock_stopped"] = json!("implementation");
-                    }
-                    out["failure"] = failure.value();
-                    // A crash (a failure of kind `exit`: a failure status or a signal) on a
-                    // program whose acceptance the definition states disagrees on it (README
-                    // D1): the acceptance views judge it, the row keeps its failure.
-                    if failure.kind == "exit" {
-                        // A snapshot view of an `accepts` projection judges the crash as a
-                        // value of its own ([`snapshot::crashed`]).
-                        let snapshots = snapshot_rows(
-                            manifest,
-                            implementation,
-                            program,
-                            &Observation::Crash(&failure),
-                            observed_values,
-                        );
-                        let crashed = implementation
-                            .views
-                            .iter()
-                            .zip(snapshots)
-                            .filter_map(|(view, snapshot)| {
-                                snapshot.or_else(|| {
-                                    if view.accepts && snapshot_kind(manifest, view).is_none() {
-                                        crashed_row(view, &acceptance)
-                                    } else {
-                                        None
-                                    }
-                                })
-                            })
-                            .collect::<Vec<_>>();
-                        if !crashed.is_empty() {
-                            let decided = implementation.views.iter().all(|view| {
-                                !view.required
-                                    || crashed.iter().any(|row| row["view"] == view.name.as_str())
-                            });
-                            out["failure"]["decided"] = json!(decided);
-                            out["views"] = json!(crashed);
-                        }
-                    }
-                }
-                Ok((stated, refused)) => {
-                    if in_check[position] {
-                        sides[position] = Some((stated.clone(), refused.clone()));
-                    }
-                    // The trace views' side: the front end's comparison of the answer's
-                    // observations with the values of the definition's channels, which one
-                    // more run of the program's baseline reads, once per program.
-                    let side = match (unasked, asked, &stated.observations) {
-                        (Some(reason), ..) => Ok(Some(TraceSide::Not(reason))),
-                        (None, Some(asked), Some(observations)) => {
-                            let definition = values.get_or_insert_with(|| {
-                                let key = trace_key(
-                                    manifest,
-                                    build,
-                                    update.execution,
-                                    program,
-                                    row,
-                                    &cache,
-                                    &observed_channels,
-                                );
-                                value_run(
-                                    &runner,
-                                    &mut inputs,
-                                    program,
-                                    row,
-                                    observed.as_ref(),
-                                    &observed_channels,
-                                    key.as_ref(),
-                                    &store,
-                                )
-                            });
-                            match definition {
-                                Err(ValuesRefusal::SeveralPaths) => {
-                                    Ok(Some(TraceSide::Not(&several_paths)))
-                                }
-                                Err(ValuesRefusal::Capture(why)) => Err(Trouble::Command(
-                                    "trace-capture",
-                                    format!("trace-capture:{}: {why}", program.id),
-                                )),
-                                Ok(definition) => {
-                                    let question = TraceQuestion {
-                                        implementation,
-                                        channels: asked,
-                                        observations,
-                                        definition,
-                                    };
-                                    match judge_trace(vocabulary, &question) {
-                                        Err(detail) => Err(Trouble::Command(
-                                            "front-end",
-                                            format!(
-                                                "implementation `{}`, program `{}`: {detail}",
-                                                implementation.name, program.id
-                                            ),
-                                        )),
-                                        Ok(Err(detail)) => Err(Trouble::Malformed(detail)),
-                                        Ok(Ok(judged)) => Ok(Some(TraceSide::Judged {
-                                            judged,
-                                            asked,
-                                            definition,
-                                        })),
-                                    }
-                                }
-                            }
-                        }
-                        // An answer of `could-not-apply`, or an implementation with no trace
-                        // view.
-                        _ => Ok(None),
-                    };
-                    match side {
-                        Err(Trouble::Malformed(detail)) => {
-                            out["failure"] =
-                                Failure::new("malformed", format!("`observations`: {detail}"))
-                                    .value();
-                        }
-                        Err(Trouble::Command(reason, detail)) => {
-                            out["answer"] = stated.value();
-                            document["refusal"] = json!({
-                                "stage": "compare",
-                                "reason": reason,
-                                "detail": detail,
-                            });
-                        }
-                        Ok(side) => {
-                            out["answer"] = stated.value();
-                            // The refusal's comparison, where the answer names one and the
-                            // definition rejects the program.
-                            // What a snapshot stores of the answer: on a K flow, its
-                            // refusal as kink read it, so that no spelling of one reason is
-                            // another value; every other answer as written.
-                            let observed_answer = match (&stated.end, &refused) {
-                                (StatedEnd::Rejected { message, .. }, Some(canonical))
-                                    if manifest.definition.is_none() =>
-                                {
-                                    Stated {
-                                        end: StatedEnd::Rejected {
-                                            message: message.clone(),
-                                            refused: Some(canonical.clone()),
-                                        },
-                                        ..stated.clone()
-                                    }
-                                }
-                                _ => stated.clone(),
-                            };
-                            // The sides that end at an incomplete end, whose views compare
-                            // nothing (`silence`).
-                            let silence = Silence::of(
-                                &incomplete,
-                                &definition,
-                                summaries,
-                                &acceptance,
-                                &stated,
-                                refused.as_ref(),
-                            );
-                            // Two tickets are never compared as two reasons.
-                            let compares_refusal =
-                                acceptance == Acceptance::Rejected && silence.is_none();
-                            let refusal = match (&stated.end, refused, ends) {
-                                (
-                                    StatedEnd::Rejected {
-                                        refused: Some(written),
-                                        ..
-                                    },
-                                    Some(canonical),
-                                    Some((ends, _)),
-                                ) if compares_refusal => vocabulary
-                                    .judge_refusal(&RefusalQuestion {
-                                        refused: written,
-                                        ends,
-                                        not_compared: &not_compared,
-                                    })
-                                    .map(|judged| Some((canonical, judged))),
-                                // A program the definition rejects before it runs has no end,
-                                // so its rejection states no part of a declared class: an
-                                // answer's `refused` is compared with nothing (README D2).
-                                _ => Ok(None),
-                            };
-                            // Snapshot views judge the answer alone; the other views are judged
-                            // against the definition's side.
-                            let snapshots = snapshot_rows(
-                                manifest,
-                                implementation,
-                                program,
-                                &Observation::Answer(&observed_answer),
-                                observed_values,
-                            );
-                            let judged = without_snapshot_views(implementation, &snapshots);
-                            let rows = refusal.and_then(|refusal| {
-                                answered_rows(
-                                    vocabulary,
-                                    judged.as_ref().unwrap_or(implementation),
-                                    &stated,
-                                    ends,
-                                    &not_compared,
-                                    side,
-                                    Some(&AcceptanceSide {
-                                        definition: &acceptance,
-                                        refused_everywhere,
-                                        refusal: refusal.as_ref(),
-                                        silence: silence.as_ref(),
-                                    }),
-                                )
-                                .map(|mut views| {
-                                    // Snapshot views judge the answer alone, and have no
-                                    // definition's side whose readings a difference names.
-                                    with_definition_readings(
-                                        &mut views,
-                                        &definition_readings,
-                                        &stated,
-                                    );
-                                    with_snapshot_rows(snapshots, views)
-                                })
-                            });
-                            match rows {
-                                Ok(views) => {
-                                    out["views"] = json!(views);
-                                }
-                                Err(detail) => {
-                                    document["refusal"] = json!({
-                                        "stage": "compare",
-                                        "reason": "front-end",
-                                        "detail": format!("implementation `{}`, program `{}`: {detail}", implementation.name, program.id),
-                                    });
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            // Its record, once the row has read the whole answer: a failure is never written.
-            if let (Some(key), Some(stdout)) = (&key, &readable) {
-                records.settle(&implementation.name, &program.id, key, source, stdout, &out);
-            }
-            rows.push(out);
-        }
-        debug_assert_eq!(rows.len(), first + selected.len());
-        for (((row, implementation), outside), domains) in rows[first..]
-            .iter_mut()
-            .zip(&selected)
-            .zip(outside)
-            .zip(&domains)
-        {
-            if let Some(outside) = outside {
-                with_outside_rows(row, implementation, &outside);
-            }
-            // A view whose domain membership the clock left undecided rests on a run the clock
-            // stopped: the row is not decided on this host (`keep`).
-            if row["clock_stopped"].is_null()
-                && let Some(clock) = domain_clock(domains, program)
-            {
-                row["clock_stopped"] = json!(clock);
-            }
-        }
-        if !checks.is_empty() {
-            let ends = match &definition {
-                Definition::Ends { ends, words, .. } => Some((ends, words)),
-                Definition::None { .. } | Definition::Prefix | Definition::Rejected { .. } => None,
-            };
-            // An answer's view row against the definition's side, judged as above: the
-            // refusal's comparison where the answer names one and the definition rejects the
-            // program, then the view's.
-            let judge = |implementation: &ImplementationSection,
-                         stated: &Stated,
-                         canonical: Option<&Value>|
-             -> Result<Value, String> {
-                let refusal = match (&stated.end, canonical, ends) {
-                    (
+                    // A rejection at an incomplete end names its ticket (`silence`).
+                    if let (
                         StatedEnd::Rejected {
                             refused: Some(written),
                             ..
                         },
                         Some(canonical),
-                        Some((ends, _)),
-                    ) if acceptance == Acceptance::Rejected => Some((
-                        canonical.clone(),
-                        vocabulary.judge_refusal(&RefusalQuestion {
-                            refused: written,
-                            ends,
-                            not_compared: &not_compared,
-                        })?,
-                    )),
-                    _ => None,
-                };
-                let mut views = answered_rows(
-                    vocabulary,
-                    implementation,
-                    stated,
-                    ends,
-                    &not_compared,
-                    None,
-                    Some(&AcceptanceSide {
-                        definition: &acceptance,
-                        refused_everywhere,
-                        refusal: refusal.as_ref(),
-                        // A check judges only subjects that give a value: a silent one stands
-                        // beside its classes (`claims`), so no side here is silent.
-                        silence: None,
-                    }),
-                )?;
-                // Judged again on the answer cut to the common part, a difference still carries
-                // both sides' readings, as the view's own row does.
-                with_definition_readings(&mut views, &definition_readings, stated);
-                views
-                    .into_iter()
-                    .next()
-                    .ok_or_else(|| format!("the view of `{}` was not judged", implementation.name))
-            };
-            let specification = claims::Specification {
-                definition: &definition,
-                acceptance: &acceptance,
-                baseline_stopped,
-                summaries: row.row["ends"].as_array().map_or(&[][..], Vec::as_slice),
-                judge: &judge,
-            };
-            match claims::program_checks(
-                manifest,
-                vocabulary,
-                &checks,
-                &selected,
-                program,
-                &rows[first..],
-                &sides,
-                &specification,
-                &not_compared,
-                corpus,
-            ) {
-                Ok(verdicts) => checked.extend(verdicts),
-                Err(detail) => {
-                    document["refusal"] = json!({
-                        "stage": "compare",
-                        "reason": "front-end",
-                        "detail": format!("program `{}`: {detail}", program.id),
-                    });
+                    ) = (&stated.end, &refused)
+                        && let Some(detail) = silence::unticketed(written, canonical, &incomplete)
+                    {
+                        return Err(Failure::new("malformed", detail));
+                    }
+                    Ok((stated, refused))
+                });
+                match answer {
+                    // Asked only for a check: its answer is the check's, its failure the row's,
+                    // and its views keep the rows the definition's side gives them.
+                    Err(failure) if held.is_some() => {
+                        if failure.kind == "timeout" && out["clock_stopped"].is_null() {
+                            out["clock_stopped"] = json!("implementation");
+                        }
+                        out["failure"] = failure.value();
+                        out["views"] = held.take().unwrap_or_default();
+                    }
+                    Ok((stated, refused)) if held.is_some() => {
+                        sides[position] = Some((stated.clone(), refused));
+                        out["answer"] = stated.value();
+                        out["views"] = held.take().unwrap_or_default();
+                    }
+                    Err(failure) => {
+                        if failure.kind == "timeout" {
+                            out["clock_stopped"] = json!("implementation");
+                        }
+                        out["failure"] = failure.value();
+                        // A crash (a failure of kind `exit`: a failure status or a signal) on a
+                        // program whose acceptance the definition states disagrees on it (README
+                        // D1): the acceptance views judge it, the row keeps its failure.
+                        if failure.kind == "exit" {
+                            // A snapshot view of an `accepts` projection judges the crash as a
+                            // value of its own ([`snapshot::crashed`]).
+                            let snapshots = snapshot_rows(
+                                manifest,
+                                implementation,
+                                program,
+                                &Observation::Crash(&failure),
+                                observed_values,
+                            );
+                            let crashed = implementation
+                                .views
+                                .iter()
+                                .zip(snapshots)
+                                .filter_map(|(view, snapshot)| {
+                                    snapshot.or_else(|| {
+                                        if view.accepts && snapshot_kind(manifest, view).is_none() {
+                                            crashed_row(view, &acceptance)
+                                        } else {
+                                            None
+                                        }
+                                    })
+                                })
+                                .collect::<Vec<_>>();
+                            if !crashed.is_empty() {
+                                let decided = implementation.views.iter().all(|view| {
+                                    !view.required
+                                        || crashed
+                                            .iter()
+                                            .any(|row| row["view"] == view.name.as_str())
+                                });
+                                out["failure"]["decided"] = json!(decided);
+                                out["views"] = json!(crashed);
+                            }
+                        }
+                    }
+                    Ok((stated, refused)) => {
+                        if in_check[position] {
+                            sides[position] = Some((stated.clone(), refused.clone()));
+                        }
+                        if explainer.is_some() {
+                            explained[position] = Some((stated.clone(), refused.clone()));
+                        }
+                        // The trace views' side: the front end's comparison of the answer's
+                        // observations with the values of the definition's channels, which one
+                        // more run of the program's baseline reads, once per program.
+                        let side = match (unasked, asked, &stated.observations) {
+                            (Some(reason), ..) => Ok(Some(TraceSide::Not(reason))),
+                            (None, Some(asked), Some(observations)) => {
+                                let definition = values.get_or_insert_with(|| {
+                                    let key = trace_key(
+                                        manifest,
+                                        build,
+                                        update.execution,
+                                        program,
+                                        row,
+                                        &cache,
+                                        &observed_channels,
+                                    );
+                                    value_run(
+                                        &runner,
+                                        &mut inputs,
+                                        program,
+                                        row,
+                                        observed.as_ref(),
+                                        &observed_channels,
+                                        key.as_ref(),
+                                        &store,
+                                    )
+                                });
+                                match definition {
+                                    Err(ValuesRefusal::SeveralPaths) => {
+                                        Ok(Some(TraceSide::Not(&several_paths)))
+                                    }
+                                    Err(ValuesRefusal::Capture(why)) => Err(Trouble::Command(
+                                        "trace-capture",
+                                        format!("trace-capture:{}: {why}", program.id),
+                                    )),
+                                    Ok(definition) => {
+                                        let question = TraceQuestion {
+                                            implementation,
+                                            channels: asked,
+                                            observations,
+                                            definition,
+                                        };
+                                        match judge_trace(vocabulary, &question) {
+                                            Err(detail) => Err(Trouble::Command(
+                                                "front-end",
+                                                format!(
+                                                    "implementation `{}`, program `{}`: {detail}",
+                                                    implementation.name, program.id
+                                                ),
+                                            )),
+                                            Ok(Err(detail)) => Err(Trouble::Malformed(detail)),
+                                            Ok(Ok(judged)) => Ok(Some(TraceSide::Judged {
+                                                judged,
+                                                asked,
+                                                definition,
+                                            })),
+                                        }
+                                    }
+                                }
+                            }
+                            // An answer of `could-not-apply`, or an implementation with no trace
+                            // view.
+                            _ => Ok(None),
+                        };
+                        match side {
+                            Err(Trouble::Malformed(detail)) => {
+                                out["failure"] =
+                                    Failure::new("malformed", format!("`observations`: {detail}"))
+                                        .value();
+                            }
+                            Err(Trouble::Command(reason, detail)) => {
+                                out["answer"] = stated.value();
+                                document["refusal"] = json!({
+                                    "stage": "compare",
+                                    "reason": reason,
+                                    "detail": detail,
+                                });
+                            }
+                            Ok(side) => {
+                                out["answer"] = stated.value();
+                                // The refusal's comparison, where the answer names one and the
+                                // definition rejects the program.
+                                // What a snapshot stores of the answer: on a K flow, its
+                                // refusal as kink read it, so that no spelling of one reason is
+                                // another value; every other answer as written.
+                                let observed_answer = match (&stated.end, &refused) {
+                                    (StatedEnd::Rejected { message, .. }, Some(canonical))
+                                        if manifest.definition.is_none() =>
+                                    {
+                                        Stated {
+                                            end: StatedEnd::Rejected {
+                                                message: message.clone(),
+                                                refused: Some(canonical.clone()),
+                                            },
+                                            ..stated.clone()
+                                        }
+                                    }
+                                    _ => stated.clone(),
+                                };
+                                // The sides that end at an incomplete end, whose views compare
+                                // nothing (`silence`).
+                                let silence = Silence::of(
+                                    &incomplete,
+                                    &definition,
+                                    summaries,
+                                    &acceptance,
+                                    &stated,
+                                    refused.as_ref(),
+                                );
+                                // Two tickets are never compared as two reasons.
+                                let compares_refusal =
+                                    acceptance == Acceptance::Rejected && silence.is_none();
+                                let refusal = match (&stated.end, refused, ends) {
+                                    (
+                                        StatedEnd::Rejected {
+                                            refused: Some(written),
+                                            ..
+                                        },
+                                        Some(canonical),
+                                        Some((ends, _)),
+                                    ) if compares_refusal => vocabulary
+                                        .judge_refusal(&RefusalQuestion {
+                                            refused: written,
+                                            ends,
+                                            not_compared: &not_compared,
+                                        })
+                                        .map(|judged| Some((canonical, judged))),
+                                    // A program the definition rejects before it runs has no end,
+                                    // so its rejection states no part of a declared class: an
+                                    // answer's `refused` is compared with nothing (README D2).
+                                    _ => Ok(None),
+                                };
+                                // Snapshot views judge the answer alone; the other views are judged
+                                // against the definition's side.
+                                let snapshots = snapshot_rows(
+                                    manifest,
+                                    implementation,
+                                    program,
+                                    &Observation::Answer(&observed_answer),
+                                    observed_values,
+                                );
+                                let judged = without_snapshot_views(implementation, &snapshots);
+                                let rows = refusal.and_then(|refusal| {
+                                    answered_rows(
+                                        vocabulary,
+                                        judged.as_ref().unwrap_or(implementation),
+                                        &stated,
+                                        ends,
+                                        &not_compared,
+                                        side,
+                                        Some(&AcceptanceSide {
+                                            definition: &acceptance,
+                                            refused_everywhere,
+                                            refusal: refusal.as_ref(),
+                                            silence: silence.as_ref(),
+                                        }),
+                                    )
+                                    .map(|mut views| {
+                                        // Snapshot views judge the answer alone, and have no
+                                        // definition's side whose readings a difference names.
+                                        with_definition_readings(
+                                            &mut views,
+                                            &definition_readings,
+                                            &stated,
+                                        );
+                                        with_snapshot_rows(snapshots, views)
+                                    })
+                                });
+                                match rows {
+                                    Ok(views) => {
+                                        out["views"] = json!(views);
+                                    }
+                                    Err(detail) => {
+                                        document["refusal"] = json!({
+                                            "stage": "compare",
+                                            "reason": "front-end",
+                                            "detail": format!("implementation `{}`, program `{}`: {detail}", implementation.name, program.id),
+                                        });
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
+                // Its record, once the row has read the whole answer: a failure is never written.
+                if let (Some(key), Some(stdout)) = (&key, &readable) {
+                    records.settle(&implementation.name, &program.id, key, source, stdout, &out);
+                }
+                rows.push(out);
+            }
+            if pass == Pass::Queue {
+                // Kept for the judging pass, which builds the same requests from them.
+                definitions[index] = Some(definition);
+                request_parts_of[index] = shared;
+                observed_records[index] = observed;
+                continue;
+            }
+            debug_assert_eq!(rows.len(), first + selected.len());
+            for (((row, implementation), outside), domains) in rows[first..]
+                .iter_mut()
+                .zip(&selected)
+                .zip(outside)
+                .zip(&domains)
+            {
+                if let Some(outside) = outside {
+                    with_outside_rows(row, implementation, &outside);
+                }
+                // A view whose domain membership the clock left undecided rests on a run the clock
+                // stopped: the row is not decided on this host (`keep`).
+                if row["clock_stopped"].is_null()
+                    && let Some(clock) = domain_clock(domains, program)
+                {
+                    row["clock_stopped"] = json!(clock);
+                }
+            }
+            if !checks.is_empty() {
+                let ends = match &definition {
+                    Definition::Ends { ends, words, .. } => Some((ends, words)),
+                    Definition::None { .. } | Definition::Prefix | Definition::Rejected { .. } => {
+                        None
+                    }
+                };
+                // An answer's view row against the definition's side, judged as above: the
+                // refusal's comparison where the answer names one and the definition rejects the
+                // program, then the view's.
+                let judge = |implementation: &ImplementationSection,
+                             stated: &Stated,
+                             canonical: Option<&Value>|
+                 -> Result<Value, String> {
+                    let refusal = match (&stated.end, canonical, ends) {
+                        (
+                            StatedEnd::Rejected {
+                                refused: Some(written),
+                                ..
+                            },
+                            Some(canonical),
+                            Some((ends, _)),
+                        ) if acceptance == Acceptance::Rejected => Some((
+                            canonical.clone(),
+                            vocabulary.judge_refusal(&RefusalQuestion {
+                                refused: written,
+                                ends,
+                                not_compared: &not_compared,
+                            })?,
+                        )),
+                        _ => None,
+                    };
+                    let mut views = answered_rows(
+                        vocabulary,
+                        implementation,
+                        stated,
+                        ends,
+                        &not_compared,
+                        None,
+                        Some(&AcceptanceSide {
+                            definition: &acceptance,
+                            refused_everywhere,
+                            refusal: refusal.as_ref(),
+                            // A check judges only subjects that give a value: a silent one stands
+                            // beside its classes (`claims`), so no side here is silent.
+                            silence: None,
+                        }),
+                    )?;
+                    // Judged again on the answer cut to the common part, a difference still carries
+                    // both sides' readings, as the view's own row does.
+                    with_definition_readings(&mut views, &definition_readings, stated);
+                    views.into_iter().next().ok_or_else(|| {
+                        format!("the view of `{}` was not judged", implementation.name)
+                    })
+                };
+                let specification = claims::Specification {
+                    definition: &definition,
+                    acceptance: &acceptance,
+                    baseline_stopped,
+                    summaries: row.row["ends"].as_array().map_or(&[][..], Vec::as_slice),
+                    judge: &judge,
+                };
+                match claims::program_checks(
+                    manifest,
+                    vocabulary,
+                    &checks,
+                    &selected,
+                    program,
+                    &rows[first..],
+                    &sides,
+                    &specification,
+                    &not_compared,
+                    corpus,
+                ) {
+                    Ok(verdicts) => checked.extend(verdicts),
+                    Err(detail) => {
+                        document["refusal"] = json!({
+                            "stage": "compare",
+                            "reason": "front-end",
+                            "detail": format!("program `{}`: {detail}", program.id),
+                        });
+                    }
+                }
+            }
+            // After the answer records are settled and the checks judged: an explanation enters
+            // neither.
+            if let Some(explainer) = explainer.as_mut() {
+                explainer.program(
+                    vocabulary,
+                    &selected,
+                    &mut rows[first..],
+                    &explained,
+                    &mut checked[checked_first..],
+                    row,
+                    &not_compared,
+                    &incomplete,
+                    finished,
+                );
             }
         }
     }
+    // The pool's runs have all been read: no process of an implementation outlives the rows.
+    drop(runs);
     // Each view waiver read against its verdict, and each check waiver against its row
     // (`claims`); none names a candidate.
     let waivers = if corpus {
@@ -1321,6 +1422,9 @@ fn compared_selected(
         document["waivers"] = json!(waivers);
     }
     document["rows"] = json!(rows);
+    if let Some(explainer) = &explainer {
+        document[explain::EXPLANATIONS] = explainer.value();
+    }
     if let Some(records) = records.value() {
         document["records"] = records;
     }

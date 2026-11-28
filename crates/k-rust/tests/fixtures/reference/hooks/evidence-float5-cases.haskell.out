@@ -1,0 +1,68 @@
+=== sample(lo(1,1),0,0.0) (exit 1) ===
+=== sample(hi(1,1),0,0.0) (exit 1) ===
+=== sample(lo(1,2),0,0.0) (exit 1) ===
+=== sample(hi(1,2),0,0.0) (exit 1) ===
+=== sample(lo(2,1),0,0.0) (exit 1) ===
+=== sample(hi(2,1),0,0.0) (exit 1) ===
+=== sample(lo(1,3),0,0.0) (exit 1) ===
+=== sample(hi(1,3),0,0.0) (exit 1) ===
+=== sample(lo(3,1),0,0.0) (exit 1) ===
+=== sample(hi(3,1),0,0.0) (exit 1) ===
+=== sample(lo(2,2),0,0.0) (exit 1) ===
+=== sample(hi(2,2),0,0.0) (exit 1) ===
+=== sample(lo(24,8),0,0.0) (exit 1) ===
+=== sample(hi(24,8),0,0.0) (exit 1) ===
+=== sample(lo(53,11),0,0.0) (exit 1) ===
+=== sample(hi(53,11),0,0.0) (exit 1) ===
+=== sample(literal(1.0p1x1),0,0.0) (exit 0) ===
+<k>
+  1.0p1x1 ~> .K
+</k>
+=== sample(literal(1.0p1x1),1,0.0p1x1) (exit 1) ===
+=== sample(literal(1.0p1x1),2,0.0) (exit 1) ===
+=== sample(literal(1.0p1x1),3,0.0p1x1) (exit 1) ===
+=== sample(literal(1.0p1x1),4,0.0p1x1) (exit 1) ===
+=== sample(literal(1.0p1x1),5,0.0) (exit 1) ===
+=== sample(literal(1.0p1x1),6,0.0) (exit 1) ===
+=== sample(literal(1.0p1x1),7,0.0) (exit 1) ===
+=== sample(literal(1.0p1x1),8,0.0) (exit 1) ===
+=== sample(literal(0.0p1x1),0,0.0) (exit 0) ===
+<k>
+  0.0p1x1 ~> .K
+</k>
+=== sample(literal(0.0p1x1),1,0.0p1x1) (exit 1) ===
+=== sample(literal(0.0p1x1),2,0.0) (exit 1) ===
+=== sample(literal(0.0p1x1),3,0.0p1x1) (exit 1) ===
+=== sample(literal(0.0p1x1),4,0.0p1x1) (exit 1) ===
+=== sample(literal(0.0p1x1),5,0.0) (exit 1) ===
+=== sample(literal(0.0p1x1),6,0.0) (exit 1) ===
+=== sample(literal(0.0p1x1),7,0.0) (exit 1) ===
+=== sample(literal(0.0p1x1),8,0.0) (exit 1) ===
+=== sample(literal(Infinityp1x1),0,0.0) (exit 0) ===
+<k>
+  Infinityp1x1 ~> .K
+</k>
+=== sample(literal(Infinityp1x1),1,0.0p1x1) (exit 1) ===
+=== sample(literal(Infinityp1x1),2,0.0) (exit 1) ===
+=== sample(literal(Infinityp1x1),3,0.0p1x1) (exit 1) ===
+=== sample(literal(Infinityp1x1),4,0.0p1x1) (exit 1) ===
+=== sample(literal(Infinityp1x1),5,0.0) (exit 1) ===
+=== sample(literal(Infinityp1x1),6,0.0) (exit 1) ===
+=== sample(literal(Infinityp1x1),7,0.0) (exit 1) ===
+=== sample(literal(Infinityp1x1),8,0.0) (exit 1) ===
+=== sample(literal(NaNp1x1),0,0.0) (exit 0) ===
+<k>
+  NaNp1x1 ~> .K
+</k>
+=== sample(literal(NaNp1x1),1,0.0p1x1) (exit 1) ===
+=== sample(literal(NaNp1x1),2,0.0) (exit 1) ===
+=== sample(literal(NaNp1x1),3,0.0p1x1) (exit 1) ===
+=== sample(literal(NaNp1x1),4,0.0p1x1) (exit 1) ===
+=== sample(literal(NaNp1x1),5,0.0) (exit 1) ===
+=== sample(literal(NaNp1x1),6,0.0) (exit 1) ===
+=== sample(literal(NaNp1x1),7,0.0) (exit 1) ===
+=== sample(literal(NaNp1x1),8,0.0) (exit 1) ===
+=== sample(lo(1,1),9,0.0) (exit 1) ===
+=== sample(lo(1,1),4,Infinityp1x1) (exit 1) ===
+=== sample(literal(1.0p1x1),9,0.0) (exit 1) ===
+=== sample(literal(1.0p1x1),4,Infinityp1x1) (exit 1) ===

@@ -1470,6 +1470,69 @@ fn a_result_resting_on_readings_labels_each_reading() {
     );
 }
 
+/// A reading is decided where the registry krust is built with decides its parameter and gives
+/// it there (t410's default `rule-with-two-priorities = priority-smaller`); another reading of a
+/// decided parameter, a reading at a pending row, and an unknown name are not. A pick a policy row
+/// takes is decided too, since the policy fixes one answer per case. Only the undecided
+/// ones give a reason a result may end otherwise, and only the decided ones are listed as such.
+#[test]
+fn only_readings_the_registry_does_not_decide_leave_a_result_open() {
+    let reading = |parameter: &str, reading: &str| super::ReadingOutput {
+        parameter: parameter.to_owned(),
+        reading: reading.to_owned(),
+    };
+    let two =
+        k_rust::k_rust_backend::open_point::Parameter::named("rule-with-two-priorities").unwrap();
+    assert!(matches!(
+        two.choice,
+        k_rust::k_rust_backend::open_point::Choice::Default("priority-smaller")
+    ));
+    let decided = reading(two.name, "priority-smaller");
+    let other = reading(two.name, "priority-larger");
+    // A row the registry does not carry yet (one of `PENDING_ROWS`), so it decides no reading.
+    let pending_row = k_rust::k_rust_backend::registry_rows::STRING_TO_INT_OFF_SYNTAX;
+    assert!(k_rust::k_rust_backend::registry_rows::pending(pending_row).is_some());
+    let pending = reading(pending_row, "some-reading");
+    let unknown = reading("no-such-row", "some-reading");
+    assert!(super::decided_reading(&decided));
+    for undecided in [&other, &pending, &unknown] {
+        assert!(!super::decided_reading(undecided), "{undecided:?}");
+    }
+    assert_eq!(super::undecided_readings(&[]), None);
+    assert_eq!(
+        super::undecided_readings(std::slice::from_ref(&decided)),
+        None
+    );
+    assert_eq!(
+        super::decided_readings(std::slice::from_ref(&decided)),
+        ["rule-with-two-priorities = priority-smaller"]
+    );
+    // A policy fixes one answer per case: each pick it takes is decided, and listed as one.
+    let policy =
+        k_rust::k_rust_backend::open_point::Parameter::named("rule-owise-beside-priority").unwrap();
+    assert!(matches!(
+        policy.choice,
+        k_rust::k_rust_backend::open_point::Choice::Policy { .. }
+    ));
+    let pick = reading(policy.name, "priority-owise");
+    assert!(super::decided_reading(&pick));
+    let readings = [decided, pick, other, pending];
+    let reason = super::undecided_readings(&readings).unwrap();
+    assert!(
+        reason.contains(&format!(
+            "(rule-with-two-priorities = priority-larger, {pending_row} = some-reading)"
+        )),
+        "{reason}"
+    );
+    assert_eq!(
+        super::decided_readings(&readings),
+        [
+            "rule-with-two-priorities = priority-smaller",
+            "rule-owise-beside-priority = priority-owise"
+        ]
+    );
+}
+
 /// A search or proof document that took no reading and stopped at no step depending on a
 /// parameter keeps its version and its keys (no `readings`, `open_points` or `reading_mode`); one
 /// that took a reading, or stopped at such a step in strict mode, is of its readings version and
