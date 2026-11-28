@@ -11,6 +11,9 @@ files = ["t193-hook-eq-user.k"]
 kompile = "accepts"
 frontend = "as-ruled"
 
+[rules]
+hook = ["INT.add"]
+
 [ruling]
 status = "settled"
 form = "means"

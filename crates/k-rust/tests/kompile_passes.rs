@@ -5050,11 +5050,11 @@ fn folds_string_chr_only_for_unicode_scalar_values() {
             .unwrap();
         (transformed, right)
     };
-    for (codepoint, token, scalar) in [
-        ("55295", r#""\ud7ff""#, "\u{d7ff}"),
-        ("57344", r#""\ue000""#, "\u{e000}"),
-        ("1114111", r#""\U0010ffff""#, "\u{10ffff}"),
-    ] {
+    // Moved: 55295, 57344 and 1114111 folded to "\ud7ff", "\ue000" and "\U0010ffff" here (cause:
+    // KCore's row string-code-point-above-255, decided rest: the byte sense holds no string of one
+    // such character, so outside a run the value is withheld and the fold writes none; they stay
+    // as written below).
+    for (codepoint, token, scalar) in [("65", r#""A""#, "A")] {
         let (transformed, right) = folded(codepoint);
         assert_eq!(
             right,
@@ -5073,8 +5073,9 @@ fn folds_string_chr_only_for_unicode_scalar_values() {
 
     // A number outside the code points is no character (undefined), and whether a String holds a
     // surrogate code point the definition does not settle (unspecified): the fold computes
-    // neither, and `chrChar` of one stays as written.
-    for codepoint in ["-1", "1114112", "55296", "57343"] {
+    // neither, and `chrChar` of one stays as written. Nor does it compute `chrChar` above 255,
+    // which rests on string-code-point-above-255.
+    for codepoint in ["-1", "1114112", "55296", "57343", "55295", "57344", "1114111"] {
         let right = constant_folded_right_hand_side(&source(codepoint));
         assert_eq!(
             Printer::new().print_term(&right),

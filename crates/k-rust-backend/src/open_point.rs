@@ -453,6 +453,14 @@ impl OpenPoint {
         parameter: "substr-end-past-length",
     };
 
+    /// kk:t713-string-code-point-above-255: a `STRING` hook whose answer at a String holding a
+    /// code point above U+00FF differs between the code-point sense and the UTF-8-bytes sense
+    /// (`builtin::string`'s `above_255`). Decided `rest`: a strict run stops there, and work that
+    /// must hold in every reading withholds.
+    pub const STRING_CODE_POINT_ABOVE_255: Self = Self {
+        parameter: "string-code-point-above-255",
+    };
+
     /// kk:t183-substr-negative-start: `substrString(S, START, END)` at `START < 0` and
     /// `START < END`, whatever `END` is (`builtin::string`). Its pairs and
     /// [`Self::SUBSTR_END_PAST_LENGTH`]'s are disjoint, so an instance meets one of the two.
@@ -2639,6 +2647,64 @@ pub const PARAMETERS: &[Parameter] = &[
         readings: &["injection-leaf", "injection-inclusion"],
         kind: RowKind::Choice,
         choice: Choice::Default("injection-inclusion"),
+    },
+    Parameter {
+        name: "string-code-point-above-255",
+        entry: "kk:t713-string-code-point-above-255",
+        point: None,
+        // The entry is settled and has no reading: the row departs from its code-point
+        // answers to `rest`, the decision's reserved outcome.
+        readings: &[],
+        kind: RowKind::Departure {
+            columns: &[
+                Column {
+                    source: "text",
+                    outcome: "code points: lengthString(\"Ā\") = 1, ordChar(\"Ā\") = 256, chrChar(256) = \"Ā\"",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "krs/semantics/kore/texts/t713-string-code-point-above-255/entry.toml",
+                    ),
+                    mutant: Some("code-points"),
+                },
+                Column {
+                    source: "llvm",
+                    outcome: "UTF-8 bytes at the KORE level: lengthString(\\dv \"Ā\") = 2; chrChar above 255 aborts",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-str13-cases.llvm.out",
+                    ),
+                    mutant: Some("utf8-bytes"),
+                },
+                Column {
+                    source: "haskell",
+                    outcome: "code points at the KORE level: lengthString(\\dv \"Ā\") = 1",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-str13-cases.haskell.out",
+                    ),
+                    mutant: Some("code-points"),
+                },
+                Column {
+                    source: "krust",
+                    outcome: "code points (its own pick)",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-str13-cases.krust.out",
+                    ),
+                    mutant: Some("code-points"),
+                },
+                Column {
+                    source: "kompile",
+                    outcome: "writes \"Ā\" as \\dv{SortString{}}(\"\\u0100\"), one code point",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-str13-cases.binding.out",
+                    ),
+                    mutant: Some("code-points"),
+                },
+            ],
+        },
+        choice: Choice::Default("rest"),
     },
 ];
 

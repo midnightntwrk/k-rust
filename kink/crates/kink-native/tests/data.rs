@@ -734,6 +734,18 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// of it, that a plain `anywhere` head is never rigid (kk:t490), so that the data heads lose
 /// exactly those heads, is probed in `the_symbol_classes_kink_reads_are_decided_by_the_declaration`.
 /// Every other entry is unchanged.
+///
+/// Re-pin for the functional-axiom rulings (a8, 2026-11-28; k-rust `f30c3e0c1d`, `f93a7abf73`,
+/// `3beb0e2716`): a symbol whose one value rests on `functional{}()` alone states no one value in
+/// its attributes (`exactly_one_value`, `at_most_one_value`), and each passage that concludes
+/// one (`data_heads`, `data_head_names`, `ground_defined`, `ceil_term_node`, `apply_ceil_equation`,
+/// `value_production_ceil_equations`, `ceil_theory_instance`, `irreducible_application_is_defined`,
+/// `power_region`, `repeat_reading_stated`) asks the scope-aware accessor, which reads
+/// kk:t397's `functional-axiom`: a default-mode scope, kink's runs' and its deciders'
+/// (`execution::under_decided_readings`), takes the decided reading and records it, and outside
+/// a scope the passage withholds. So what kink's data judgement concludes is concluded under the
+/// decided readings its verdicts hold under, and is no stronger outside a scope; the declaration
+/// classes are re-probed in `the_symbol_classes_kink_reads_are_decided_by_the_declaration`.
 #[test]
 fn the_data_judgement_kink_reads_is_pinned() {
     const DATA_TERM: &str = include_str!("../../../../crates/k-rust-backend/src/data_term.rs");
@@ -968,11 +980,11 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "data_heads",
-                "55b19db3d1a46d9d8e1b5fdf5a414097b4963eaff7292a4b28b2ebc81120858f"
+                "6af6231c3322b4ff59779c61dc6cbc598ad1430f26d9e94e5cad0140c0fe77f7"
             ),
             (
                 "data_head_names",
-                "14d95c66b6e051bf6cffa55e7f971059c97971a221544d3d39133e4247138cf4"
+                "8087edca85065f90c243e6f0bf52fe2533fe407cf4938fa8da2e66661c26c08e"
             ),
             (
                 "canonical_overload_equation",
@@ -1008,7 +1020,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "ground_defined",
-                "5295cb4b12c75239cd43496fd41a70aa3d17c5b6c6b7a369265b07152bc3ce60"
+                "1a3068a03d7b6dc297b1f0b9534a08bf512c810de12dae558ba1718cb6ea20c9"
             ),
             (
                 "only_top",
@@ -1028,15 +1040,15 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "ceil_term_node",
-                "fcd4ea77d21d48b0d35d7fb02e85548ca6851d851b70e8fa84151603fd871b74"
+                "113be859ad3f2953aff974ca0bf214eaf418f00c681e8f8eaefc854443a2417f"
             ),
             (
                 "apply_ceil_equation",
-                "23a500e523850e6ca05fd14345f6e42c18fa2535d6db54640efb15206ddf55c3"
+                "e7a27ecb91157f16c831f71230978be739a7000b6223ebd54bd14d995095117c"
             ),
             (
                 "value_production_ceil_equations",
-                "598695479062fe31242a62b02e1deafcda0a193fd5f1dde7225079f440425112"
+                "0aceaab7ce67c1653f66e1c03050fb0d6c7cd9375950f049aef1db40eb50826a"
             ),
             (
                 "ceil_theory_condition",
@@ -1044,11 +1056,11 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "ceil_theory_instance",
-                "a4336d1dbbc538985316ac0453ecf04d7a5e32bc0d09c412351b55d18d5857bc"
+                "21e0b77ca88677cdeab4246816f8d2e40cd963be00a1bc9f1a253efe05d5e9e6"
             ),
             (
                 "irreducible_application_is_defined",
-                "95e3daeee95491bae88f3a27720d407e293e1f26bd4243fcd2d2415d3dcc2268"
+                "24ec376a66deab2ec7c63dee11135af5cc1032c2147b2e42cac96d215eeca9eb"
             ),
             (
                 "is_value_production",
@@ -1124,7 +1136,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "power_region",
-                "28e0829f0e03ed7aee513b23a5023e731c1c8a8a7bb715c11ae1250c1d984abb"
+                "086689d7af89a15ad9f6420ff27b0cc37b4db3cf09d6dfa5f3ade1db0e7c0e63"
             ),
             (
                 "power_domain_in_every_reading",
@@ -1136,11 +1148,11 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "repeat_reading_stated",
-                "28ebdd14cb93ca55946b6bee18da90132c2c04325e57f83507f96d81242f1313"
+                "2e51b79cd5e58c6c7467ec0ab5d82de02ad382e1e8c726292c715117b62aa32f"
             ),
             (
                 "exactly_one_value",
-                "cb8640280f72339bea59b08793d6e71d1c1b5cac3a6e67c46e85c47c5c27ef4c"
+                "0afe740988e96b8f9844d2a5830524e4f8690077600b3ef1c9e2c4d4dbe9f571"
             ),
             (
                 "owes_definedness",
@@ -1148,7 +1160,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "at_most_one_value",
-                "7abbc30fec1970ac553a9bbd6e16c4818b919d88aa630fd4526422e7c93ec03c"
+                "8bab75aefa27d20d010bb184da84aeb72f9ef612ab945cabbe23ad7e24598094"
             ),
             (
                 "is_computed",
@@ -1261,9 +1273,11 @@ fn a_function_declared_injective_is_no_constructor_head() {
             attributes.head_role()
         );
         assert!(!attributes.is_constructed(), "{name}");
+        // `functional{}()` alone states no one value (k-rust `f30c3e0c1d`): only `Lbltotal`'s
+        // declaration does.
         assert_eq!(
             attributes.is_partial_function(),
-            name == "Lblpartial",
+            name != "Lbltotal",
             "{name}: partial"
         );
         assert!(!is_free_constructor(&definition, name), "{name}");
@@ -1351,9 +1365,12 @@ endmodule{tail}"#
             (false, true, true, true, true, false, false),
             function,
         ),
+        // functional-axiom rulings (k-rust `f30c3e0c1d`): `functional{}()` alone states no
+        // value count, so the attributes give a partial function; its one value is kk:t397's
+        // `functional-axiom`, which a step asks through the scope-aware accessor.
         (
             "clsFunctional",
-            (false, true, true, true, true, false, false),
+            (false, true, false, false, false, true, false),
             HeadRole::Uninterpreted,
         ),
         (
