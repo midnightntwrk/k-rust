@@ -27,13 +27,20 @@ definition_paths=(
 # and parser sources k-rust embeds, and the `cfg(not(feature = "z3-inference"))` assertions in
 # k-rust's integration tests that only the full portable suite runs), any manifest
 # that selects features, and the nextest profile the suite runs under can change its result.
+# So can the build scripts of k-rust and the backend and what they read: the registry
+# (`kcore/open-points.toml`) and the catalogue's `entry.toml` files, from which the backend
+# generates `open_point::PARAMETERS` and k-rust hashes that table into its build identity.
 portable_suite_paths=(
   '^crates/k-rust/src/'
   '^crates/k-rust/tests/'
   '^crates/k-rust/builtin/'
   '^crates/k-rust/cparser/'
+  '^crates/k-rust/build(\.rs$|/)'
   '^crates/k-rust-backend/src/'
   '^crates/k-rust-backend/tests/'
+  '^crates/k-rust-backend/build(\.rs$|/)'
+  '^kcore/open-points\.toml$'
+  '^krs/semantics/kore/texts/[^/]+/entry\.toml$'
   '^crates/k-rust-domain/src/'
   '^crates/k-rust-kore/src/'
   '^crates/k-rust-regex/src/'
