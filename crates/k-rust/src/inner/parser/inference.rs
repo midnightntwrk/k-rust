@@ -47,6 +47,7 @@ use std::rc::Rc;
 
 use k_rust_kore::measure::{self, Algorithm, Counter};
 
+use crate::definition::production_kind::mentions_parameter;
 use crate::definition::{PartialOrder, ProductionItem};
 use crate::kast::{FrontendSort, GeneratedLabel, InternalLabel, Label, Sort, Term, TermSpan};
 
@@ -292,8 +293,14 @@ struct Solver<'a> {
     /// `Grammar::insert_inferred_casts` walks the tree in the same order and reads them back by
     /// position, so a node is identified without a path, which would be as long as its depth.
     parameters: Vec<Vec<usize>>,
-    /// Every slot of `parameters`.
+    /// Every slot of `parameters`, and every slot of `instances`.
     parameter_slots: HashSet<usize>,
+    /// One slot per sort of a parametric production's signature that applies a head to its
+    /// formal parameters (`MInt{W}`): the sort the node gives that position, which the solver
+    /// determines among the grammar's declared instances (`Solver::determine_instances`).
+    instances: Vec<InstanceSlot>,
+    /// The slots `Solver::determine_instances` fixed, with the sort each is fixed to.
+    fixed: HashMap<usize, Sort>,
     constraint_cache: BTreeSet<(SortRef, SortRef)>,
     next_anonymous: usize,
     /// In an anywhere rule, the sort of the term each bracket node encloses, its own brackets
@@ -301,6 +308,17 @@ struct Solver<'a> {
     /// bounds the rule's rewrite by. A parametric term has none; its position, the outermost
     /// bracket, gives it one.
     bracket_contents: HashMap<*const ParsedTerm, SortRef>,
+}
+
+/// A position of a parametric production's node whose formal sort applies a head to the
+/// production's formal parameters (`MInt{W}`, `Map{K, V}`), as `Solver::infer` records it.
+struct InstanceSlot {
+    /// The bound-graph slot that stands for the sort of the position.
+    slot: usize,
+    /// The formal sort of the position, over the production's formal parameters.
+    formal: Sort,
+    /// The parameter slot of the node for each formal parameter.
+    parameters: BTreeMap<Sort, usize>,
 }
 
 /// The concrete sorts each variable reaches along its bounds of one direction.
@@ -330,12 +348,24 @@ impl Grammar {
                 lower,
             );
             #[cfg(not(feature = "z3-inference"))]
-            return self.infer_ambiguous_sorts_portable(
-                &term,
-                top_sort,
-                explicitly_anywhere,
-                lower,
-            );
+            {
+                // A forest without an ambiguity is one tree with parametric sorts, which the
+                // tree's own inference decides where its instances are determined.
+                if !self.packed_z3_reasons(&term).ambiguity {
+                    let unpacked = term.unpack();
+                    return lower.lower(self.infer_sorts(
+                        unpacked,
+                        top_sort,
+                        explicitly_anywhere,
+                    )?);
+                }
+                return self.infer_ambiguous_sorts_portable(
+                    &term,
+                    top_sort,
+                    explicitly_anywhere,
+                    lower,
+                );
+            }
         }
         let unpacked = term.unpack();
         lower.lower(self.infer_sorts(unpacked, top_sort, explicitly_anywhere)?)
@@ -1121,6 +1151,13 @@ impl Grammar {
             return self.infer_sorts_z3(term, top_sort, explicitly_anywhere);
             #[cfg(not(feature = "z3-inference"))]
             {
+                if self.parametric_tree_supported(&term) {
+                    return self.infer_parametric_sorts_portable(
+                        term,
+                        top_sort,
+                        explicitly_anywhere,
+                    );
+                }
                 let (ambiguity, parametric_sorts) = self.z3_reasons(&term);
                 return Err(ParseError::Z3InferenceRequired {
                     ambiguity,
@@ -1148,6 +1185,81 @@ impl Grammar {
             .map_err(PortableError::into_parse_error)
     }
 
+    /// Infer the sorts of one unambiguous tree with parametric sorts
+    /// (`Grammar::parametric_tree_supported`) without Z3: the portable engine's answer where it
+    /// determines the instance of every parametric position (`Solver::determine_instances`), and
+    /// `ParseError::Z3InferenceRequired` where the constraints leave a choice it does not make,
+    /// an instance or a variable's sort among incomparable candidates.
+    #[cfg(any(test, not(feature = "z3-inference")))]
+    fn infer_parametric_sorts_portable(
+        &self,
+        term: ParsedTerm,
+        top_sort: &Sort,
+        explicitly_anywhere: bool,
+    ) -> Result<ParsedTerm, ParseError> {
+        self.infer_typed_sorts_portable(term, top_sort, explicitly_anywhere)
+            .map(|typed| typed.term)
+            .map_err(|error| match error {
+                PortableError::Incomparable(_) => ParseError::Z3InferenceRequired {
+                    ambiguity: false,
+                    parametric_sorts: true,
+                },
+                error @ (PortableError::Unsatisfiable(_) | PortableError::Malformed(_)) => {
+                    error.into_parse_error()
+                }
+            })
+    }
+
+    /// Whether the portable engine models every sort of an unambiguous tree that
+    /// `Grammar::sort_inference_supported` leaves to Z3 for its parametric sorts: the tree has
+    /// no ambiguity, every token's sort is parameterless or a declared instance
+    /// (`Grammar::parametric_values`), and no production without a parametric origin has a
+    /// scaffolding placeholder (`Placeholder::Scaffolding`) in its signature, a sort that
+    /// denotes no set of terms. A production with a parametric origin is read through its
+    /// formal signature (`Solver::infer`), so its parse-time instance does not matter.
+    #[cfg(not(feature = "z3-inference"))]
+    fn parametric_tree_supported(&self, term: &ParsedTerm) -> bool {
+        fn supported<'g>(
+            grammar: &'g Grammar,
+            term: &ParsedTerm,
+            declared: &mut Option<BTreeSet<&'g Sort>>,
+        ) -> bool {
+            crate::stack::guarded(|| match term {
+                ParsedTerm::Ambiguity(_) => false,
+                ParsedTerm::Term(leaf) => match leaf.unannotated() {
+                    Term::Token { sort, .. } if !sort.parameters.is_empty() => declared
+                        .get_or_insert_with(|| grammar.parametric_values())
+                        .contains(sort),
+                    _ => true,
+                },
+                ParsedTerm::Production {
+                    production,
+                    children,
+                    ..
+                } => {
+                    let descriptor = &grammar.productions[*production];
+                    let scaffolding = |sort: &Sort| {
+                        grammar.placeholders.get(sort)
+                            == Some(&super::grammar::Placeholder::Scaffolding)
+                    };
+                    (descriptor.parametric_origin.is_some()
+                        || !(scaffolding(&descriptor.result)
+                            || descriptor.items.iter().any(
+                                |item| matches!(item, Item::NonTerminal(sort) if scaffolding(sort)),
+                            )))
+                        && children
+                            .iter()
+                            .all(|child| supported(grammar, child, declared))
+                }
+                ParsedTerm::InstantiatedProduction { .. } => {
+                    unreachable!("sort support is checked before inference")
+                }
+            })
+        }
+
+        supported(self, term, &mut None)
+    }
+
     /// Infer the sorts of one unambiguous tree and also return the variable typing the solver
     /// realized for it.
     fn infer_typed_sorts_portable(
@@ -1170,6 +1282,9 @@ impl Grammar {
         // rewrite's formal result parameter. Concrete caller sorts remain real constraints.
         if top_sort.in_inference_domain() || !solver.is_parameter_ref(&inferred) {
             solver.constrain(inferred, SortRef::Concrete(top_sort.clone()))?;
+        }
+        if !solver.instances.is_empty() {
+            solver.determine_instances(&self.parametric_values())?;
         }
         let (variable_sorts, parameter_sorts) = solver.realize()?;
         #[cfg(test)]
@@ -1469,6 +1584,8 @@ impl<'a> Solver<'a> {
             typing_variables: BTreeMap::new(),
             parameters: Vec::new(),
             parameter_slots: HashSet::new(),
+            instances: Vec::new(),
+            fixed: HashMap::new(),
             constraint_cache: BTreeSet::new(),
             next_anonymous: 0,
             bracket_contents: HashMap::new(),
@@ -1521,7 +1638,7 @@ impl<'a> Solver<'a> {
                         self.parameters.push(slots.clone());
                         self.parameter_slots.extend(slots.iter().copied());
                     }
-                    let parameter_substitution = production
+                    let mut parameter_substitution = production
                         .parametric_origin
                         .as_ref()
                         .zip(parameter_slots.as_ref())
@@ -1534,6 +1651,11 @@ impl<'a> Solver<'a> {
                                 .collect::<BTreeMap<_, _>>()
                         })
                         .unwrap_or_default();
+                    if let (Some(origin), Some(slots)) =
+                        (&production.parametric_origin, &parameter_slots)
+                    {
+                        self.instance_slots(origin, slots, &mut parameter_substitution)?;
+                    }
                     let child_sorts = children
                         .iter()
                         .map(|child| self.infer(grammar, child, anywhere_top))
@@ -1732,6 +1854,263 @@ impl<'a> Solver<'a> {
         Ok(SortRef::Variable(variable))
     }
 
+    /// Give each sort of `origin`'s signature that applies a head to its formal parameters
+    /// (`MInt{W}`) a slot of its own, an instance slot, and map the sort to it in
+    /// `substitution`, which maps each formal parameter to its slot in `slots`. One sort written
+    /// twice in the signature names one sort of the node, so it gets one slot.
+    ///
+    /// An instance slot stands for a ground sort the node's position has; it takes the place of
+    /// the formal sort in the node's constraints like a parameter slot does, and
+    /// `Solver::determine_instances` fixes it, and through it the parameters it applies, when
+    /// the constraints leave it one declared instance. A signature that also writes one of its
+    /// parameters bare is refused (`PortableError::Incomparable`): the parameter would then be
+    /// bounded as a sort of terms and fixed as an argument of a sort at once, which this
+    /// decision does not model.
+    fn instance_slots(
+        &mut self,
+        origin: &super::ParametricOrigin,
+        slots: &[usize],
+        substitution: &mut BTreeMap<Sort, SortRef>,
+    ) -> Result<(), PortableError> {
+        let signature = std::iter::once(&origin.result).chain(origin.items.iter().filter_map(
+            |item| match item {
+                ProductionItem::NonTerminal { sort, .. } => Some(sort),
+                ProductionItem::Terminal(_) | ProductionItem::RegexTerminal { .. } => None,
+            },
+        ));
+        let mut headed = BTreeSet::new();
+        let mut bare = false;
+        for sort in signature {
+            if origin.parameters.contains(sort) {
+                bare = true;
+            } else if mentions_parameter(sort, &origin.parameters) {
+                headed.insert(sort.clone());
+            }
+        }
+        if headed.is_empty() {
+            return Ok(());
+        }
+        if bare {
+            return Err(PortableError::Incomparable(inference_error(format!(
+                "production {} writes a sort parameter both bare and as an argument of a sort",
+                origin
+                    .label
+                    .as_ref()
+                    .map_or("without a label", |label| label.name.as_str())
+            ))));
+        }
+        let parameters = origin
+            .parameters
+            .iter()
+            .cloned()
+            .zip(slots.iter().copied())
+            .collect::<BTreeMap<_, _>>();
+        for formal in headed {
+            let slot = self.fresh_slot();
+            self.parameter_slots.insert(slot);
+            substitution.insert(formal.clone(), SortRef::Variable(slot));
+            self.instances.push(InstanceSlot {
+                slot,
+                formal,
+                parameters: parameters.clone(),
+            });
+        }
+        Ok(())
+    }
+
+    /// Fix every instance slot (`Solver::instance_slots`) to the one declared instance its
+    /// constraints admit, and each parameter it applies to the argument at that parameter's
+    /// place, after constraint propagation and before realization.
+    ///
+    /// The sort an instance slot stands for is, in every solution, a sort of the module with
+    /// the slot's head: one of `declared`, the declared instances
+    /// (`Grammar::parametric_values`), that has the formal sort's shape, its formal parameters
+    /// standing for arguments, and is at or above every concrete sort the slot reaches along
+    /// its lower bounds and at or below every one it reaches along its upper bounds
+    /// (`Solver::concrete_bounds`); and each parameter's argument is likewise within the
+    /// concrete sorts that parameter's slot reaches. A variable bounded by the slot is bounded
+    /// by its sort too: one below it (`A` in `bitwidthMInt(A)`, its argument `MInt{W}`) has a
+    /// sort at or below the slot's and within its own concrete bounds, so the slot's sort is
+    /// one that leaves such a sort (`Solver::has_sort_between`), and likewise for a variable
+    /// above it. Under `mintAt8(_, A, _)`, which bounds `A` by `MInt{8}`, no sort a variable can
+    /// have is below both `MInt{8}` and `MInt{64}`, so the slot is `MInt{8}`, though its own concrete
+    /// bounds name no width: the bound reaches it only through `A`, since a bound between two
+    /// variables is kept on the lesser one. Those are consequences of the
+    /// constraints, so the instances that meet them include the slot's sort in every
+    /// solution. When exactly one does, the slot and its parameters have that one value in
+    /// every solution, and fixing them (constraining each both ways to its value) leaves the
+    /// solutions as they were; the fixed values are new concrete bounds, so the other slots
+    /// are asked again until a pass fixes none. When none does, the constraints have no
+    /// solution. When a slot is left with two or more, its sort is a choice the constraints do
+    /// not make, and the engine refuses (`PortableError::Incomparable`) rather than choose.
+    /// Bounds outside the inference domain (rule-grammar scaffolding) are not read: such a
+    /// position states no bound on a sort parameter.
+    ///
+    /// With no instance slot it does nothing, so a monomorphic tree is solved as before.
+    fn determine_instances(&mut self, declared: &BTreeSet<&Sort>) -> Result<(), PortableError> {
+        let mut open = (0..self.instances.len()).collect::<Vec<_>>();
+        while !open.is_empty() {
+            let upper = self.concrete_bounds(true);
+            let lower = self.concrete_bounds(false);
+            let order = self.order;
+            let admits = |slot: usize, value: &Sort| {
+                lower[slot]
+                    .iter()
+                    .filter(|bound| bound.in_inference_domain())
+                    .all(|bound| order.less_than_eq(bound, value))
+                    && upper[slot]
+                        .iter()
+                        .filter(|bound| bound.in_inference_domain())
+                        .all(|bound| order.less_than_eq(value, bound))
+            };
+            let mut greater_than = vec![Vec::new(); self.bounds.len()];
+            for (variable, bounds) in self.bounds.iter().enumerate() {
+                for bound in &bounds.upper {
+                    if let SortRef::Variable(greater) = bound {
+                        greater_than[*greater].push(variable);
+                    }
+                }
+            }
+            let mut fixes = Vec::new();
+            let mut undetermined = Vec::new();
+            for index in open {
+                let instance = &self.instances[index];
+                let below = self.related_variables(instance.slot, |variable| {
+                    greater_than[variable].clone()
+                });
+                let above = self.related_variables(instance.slot, |variable| {
+                    self.bounds[variable]
+                        .upper
+                        .iter()
+                        .filter_map(|bound| match bound {
+                            SortRef::Variable(greater) => Some(*greater),
+                            SortRef::Concrete(_) => None,
+                        })
+                        .collect()
+                });
+                let mut candidates = declared.iter().filter_map(|value| {
+                    let mut arguments = BTreeMap::new();
+                    (match_formal(
+                        &instance.formal,
+                        value,
+                        &instance.parameters,
+                        &mut arguments,
+                    ) && admits(instance.slot, value)
+                        && arguments.iter().all(|(parameter, argument)| {
+                            admits(instance.parameters[parameter], argument)
+                        })
+                        && below.iter().all(|variable| {
+                            self.has_sort_between(&lower[*variable], &upper[*variable], value, true)
+                        })
+                        && above.iter().all(|variable| {
+                            self.has_sort_between(
+                                &lower[*variable],
+                                &upper[*variable],
+                                value,
+                                false,
+                            )
+                        }))
+                    .then(|| ((*value).clone(), arguments))
+                });
+                match (candidates.next(), candidates.next()) {
+                    (None, _) => {
+                        return Err(PortableError::Unsatisfiable(inference_error(format!(
+                            "no declared instance of {} satisfies the sort bounds of its position",
+                            instance.formal
+                        ))));
+                    }
+                    (Some(only), None) => fixes.push((index, only)),
+                    (Some(_), Some(_)) => undetermined.push(index),
+                }
+            }
+            if fixes.is_empty() {
+                let formal = &self.instances[undetermined[0]].formal;
+                return Err(PortableError::Incomparable(inference_error(format!(
+                    "the sort bounds of a position of sort {formal} admit several declared instances"
+                ))));
+            }
+            for (index, (value, arguments)) in fixes {
+                let slot = self.instances[index].slot;
+                self.fix(slot, value)?;
+                for (parameter, argument) in arguments {
+                    let slot = self.instances[index].parameters[&parameter];
+                    self.fix(slot, argument)?;
+                }
+            }
+            open = undetermined;
+        }
+        Ok(())
+    }
+
+    /// The variables other than `start` reached from it along `next`, in no particular order.
+    fn related_variables(&self, start: usize, next: impl Fn(usize) -> Vec<usize>) -> Vec<usize> {
+        let mut seen = HashSet::from([start]);
+        let mut stack = vec![start];
+        let mut related = Vec::new();
+        while let Some(variable) = stack.pop() {
+            for successor in next(variable) {
+                if seen.insert(successor) {
+                    related.push(successor);
+                    stack.push(successor);
+                }
+            }
+        }
+        related
+    }
+
+    /// Whether a variable whose concrete bounds are `lower` and `upper` (`Solver::concrete_bounds`)
+    /// can have a sort at or below `value` (`below`), or at or above it (`!below`): some sort of
+    /// the order that is at or above every sort of `lower`, at or below every sort of `upper`,
+    /// on the side of `value` asked, and not at or below `KBott`, the sorts no variable is given
+    /// (`Solver::realize_variable`). Bounds outside the inference domain are not read, as in
+    /// `Solver::determine_instances`. Where `value` or a bound is not a sort of the order, the
+    /// order states nothing about it, and the answer is `true`: the question rules nothing out.
+    fn has_sort_between(
+        &self,
+        lower: &BTreeSet<Sort>,
+        upper: &BTreeSet<Sort>,
+        value: &Sort,
+        below: bool,
+    ) -> bool {
+        let lower = lower.iter().filter(|bound| bound.in_inference_domain());
+        let upper = upper.iter().filter(|bound| bound.in_inference_domain());
+        if !self.order.contains(value)
+            || !lower
+                .clone()
+                .chain(upper.clone())
+                .all(|bound| self.order.contains(bound))
+        {
+            return true;
+        }
+        let k_bottom = Sort::frontend(FrontendSort::KBott);
+        let candidates = if below {
+            self.order
+                .lower_bounds(std::iter::once(value).chain(upper.clone()))
+        } else {
+            self.order
+                .upper_bounds(std::iter::once(value).chain(lower.clone()))
+        };
+        candidates.iter().any(|sort| {
+            !self.order.less_than_eq(sort, &k_bottom)
+                && lower.clone().all(|bound| self.order.less_than_eq(bound, sort))
+                && upper.clone().all(|bound| self.order.less_than_eq(sort, bound))
+        })
+    }
+
+    /// Constrain `slot` to equal `value` and record it as fixed.
+    fn fix(&mut self, slot: usize, value: Sort) -> Result<(), PortableError> {
+        self.constrain(SortRef::Variable(slot), SortRef::Concrete(value.clone()))?;
+        self.constrain(SortRef::Concrete(value.clone()), SortRef::Variable(slot))?;
+        if let Some(previous) = self.fixed.insert(slot, value.clone())
+            && previous != value
+        {
+            return Err(PortableError::Unsatisfiable(inference_error(format!(
+                "a sort parameter is fixed to both {previous} and {value}"
+            ))));
+        }
+        Ok(())
+    }
+
     fn fresh_slot(&mut self) -> usize {
         let variable = self.bounds.len();
         self.bounds.push(Bounds::default());
@@ -1826,6 +2205,9 @@ impl<'a> Solver<'a> {
         upper: &ConcreteBounds,
         lower: &ConcreteBounds,
     ) -> Result<Sort, PortableError> {
+        if let Some(value) = self.fixed.get(&variable) {
+            return Ok(value.clone());
+        }
         if self.bounds[variable].lower.is_empty() && self.bounds[variable].upper.is_empty() {
             return Ok(Sort::new("K"));
         }
@@ -2030,6 +2412,36 @@ fn signature_is_monomorphic(production: &Production) -> bool {
                 .iter()
                 .all(|item| !matches!(item, Item::NonTerminal(sort) if !sort.parameters.is_empty()))
     }
+}
+
+/// Whether the ground sort `value` is an instance of `formal`, a sort over the formal
+/// parameters `parameters`, extending `arguments` with the argument at each parameter's place:
+/// a parameter matches any sort, the same at every place it is written, and any other sort
+/// matches a sort of its name whose arguments match its own.
+fn match_formal(
+    formal: &Sort,
+    value: &Sort,
+    parameters: &BTreeMap<Sort, usize>,
+    arguments: &mut BTreeMap<Sort, Sort>,
+) -> bool {
+    crate::stack::guarded(|| {
+        if parameters.contains_key(formal) {
+            return match arguments.get(formal) {
+                Some(argument) => argument == value,
+                None => {
+                    arguments.insert(formal.clone(), value.clone());
+                    true
+                }
+            };
+        }
+        formal.name == value.name
+            && formal.parameters.len() == value.parameters.len()
+            && formal
+                .parameters
+                .iter()
+                .zip(&value.parameters)
+                .all(|(formal, value)| match_formal(formal, value, parameters, arguments))
+    })
 }
 
 fn substitute_sort_ref(sort: &Sort, substitution: &BTreeMap<Sort, SortRef>) -> SortRef {
@@ -2963,6 +3375,502 @@ mod tests {
             ParsedTerm::InstantiatedProduction { parameters, .. }
                 if parameters == &[Sort::new("K"), Sort::new("K")]
         ));
+    }
+
+    fn mint(width: &str) -> Sort {
+        Sort::with_parameters("MInt", vec![Sort::new(width)])
+    }
+
+    /// The productions of `mint_grammar_at`.
+    struct MintProductions {
+        int2mint: usize,
+        mint2unsigned: usize,
+        /// The function `MInt{N} ::= miN(Int)` of each width `N`.
+        mi: BTreeMap<&'static str, usize>,
+        /// The function `Int ::= at8(MInt{8})`, which fixes its argument at the first width.
+        at8: usize,
+        rewrite: usize,
+        rule_content: usize,
+    }
+
+    /// `mint_grammar_at` over the two declared instances `MInt{8}` and `MInt{16}`.
+    fn mint_grammar() -> (Grammar, MintProductions) {
+        mint_grammar_at(&["8", "16"])
+    }
+
+    /// The shape MINT gives its conversions, over one declared instance `MInt{N}` per width
+    /// of `widths`: `{W} MInt{W} ::= Int2MInt(Int)`, whose parameter only its result writes,
+    /// `{W} Int ::= MInt2Unsigned(MInt{W})`, whose parameter only its argument writes, the
+    /// functions `MInt{N} ::= miN(Int)` and `Int ::= at8(MInt{8})`, the rule grammar's
+    /// `{S} S ::= S "=>" S` and `#RuleContent ::= K`, the node a rule's body is parsed at, and
+    /// the semantic casts that record a variable's inferred sort. Each parametric production
+    /// is added at one parse-time instance; inference reads its formal signature.
+    fn mint_grammar_at(widths: &[&'static str]) -> (Grammar, MintProductions) {
+        assert_eq!(widths.first(), Some(&"8"), "at8 is at the first width");
+        let mut grammar = Grammar::default();
+        let add = |grammar: &mut Grammar,
+                   result: Sort,
+                   items: Vec<Sort>,
+                   label: Label,
+                   origin: Option<(Vec<Sort>, Sort, Vec<Sort>)>| {
+            let index = grammar.productions.len();
+            grammar
+                .add(
+                    result,
+                    items
+                        .into_iter()
+                        .map(|sort| ProductionItem::NonTerminal { sort, name: None })
+                        .collect(),
+                    Some(label.clone()),
+                    false,
+                    false,
+                )
+                .unwrap();
+            if let Some((parameters, result, items)) = origin {
+                let substitution = parameters
+                    .iter()
+                    .map(|parameter| (parameter.clone(), Sort::new("8")))
+                    .collect();
+                grammar.productions[index].parametric_origin = Some(ParametricOrigin {
+                    formal: std::sync::Arc::new(crate::inner::parser::FormalProduction {
+                        label: Some(label),
+                        parameters,
+                        result,
+                        items: items
+                            .into_iter()
+                            .map(|sort| ProductionItem::NonTerminal { sort, name: None })
+                            .collect(),
+                        attributes: Attributes::default(),
+                    }),
+                    substitution,
+                });
+            }
+            index
+        };
+        let width = Sort::new("W");
+        let int = Sort::new("Int");
+        let int2mint = add(
+            &mut grammar,
+            mint("8"),
+            vec![int.clone()],
+            Label::new("Int2MInt"),
+            Some((
+                vec![width.clone()],
+                Sort::with_parameters("MInt", vec![width.clone()]),
+                vec![int.clone()],
+            )),
+        );
+        let mint2unsigned = add(
+            &mut grammar,
+            int.clone(),
+            vec![mint("8")],
+            Label::new("MInt2Unsigned"),
+            Some((
+                vec![width.clone()],
+                int.clone(),
+                vec![Sort::with_parameters("MInt", vec![width])],
+            )),
+        );
+        let mut mi = BTreeMap::new();
+        for width in widths {
+            let index = add(
+                &mut grammar,
+                mint(width),
+                vec![int.clone()],
+                Label::new(format!("mi{width}")),
+                None,
+            );
+            grammar.productions[index].function = true;
+            mi.insert(*width, index);
+        }
+        let at8 = add(
+            &mut grammar,
+            int.clone(),
+            vec![mint("8")],
+            Label::new("at8"),
+            None,
+        );
+        grammar.productions[at8].function = true;
+        let s = Sort::new("S");
+        let rewrite = add(
+            &mut grammar,
+            Sort::new("K"),
+            vec![Sort::new("K"), Sort::new("K")],
+            Label::new("#KRewrite"),
+            Some((vec![s.clone()], s.clone(), vec![s.clone(), s])),
+        );
+        let rule_content = add(
+            &mut grammar,
+            Sort::frontend(FrontendSort::RuleContent),
+            vec![Sort::new("K")],
+            Label::new("#ruleNoConditions"),
+            None,
+        );
+        let sorts = std::iter::once(int)
+            .chain(widths.iter().map(|width| mint(width)))
+            .collect::<Vec<_>>();
+        for sort in sorts
+            .iter()
+            .cloned()
+            .chain([Sort::new("KItem"), Sort::new("K")])
+        {
+            add(
+                &mut grammar,
+                sort.clone(),
+                vec![sort.clone()],
+                Label::semantic_cast(&sort),
+                None,
+            );
+        }
+        grammar.subsort_relations.extend(
+            sorts
+                .into_iter()
+                .map(|sort| (sort, Sort::new("KItem")))
+                .chain([(Sort::new("KItem"), Sort::new("K"))]),
+        );
+        let productions = MintProductions {
+            int2mint,
+            mint2unsigned,
+            mi,
+            at8,
+            rewrite,
+            rule_content,
+        };
+        (grammar, productions)
+    }
+
+    fn variable(name: &str) -> ParsedTerm {
+        ParsedTerm::Term(Term::variable(name))
+    }
+
+    /// The instantiations of the parametric productions of an inferred tree, each with its
+    /// production's index, sorted (`parameter_instantiations`).
+    fn instantiations(term: &ParsedTerm) -> Vec<(usize, Vec<Sort>)> {
+        parameter_instantiations(term)
+            .into_iter()
+            .map(|(production, parameters)| (production, parameters.to_vec()))
+            .collect()
+    }
+
+    /// The body `lhs => rhs` of a rule, at the node the rule grammar parses a body at.
+    fn rule_body(p: &MintProductions, lhs: ParsedTerm, rhs: ParsedTerm) -> ParsedTerm {
+        production(p.rule_content, vec![production(p.rewrite, vec![lhs, rhs])])
+    }
+
+    /// `term` without the semantic casts whose operand is an instance of a parametric
+    /// production at exactly the cast's sort. Such a cast states the sort its operand has by
+    /// its instantiation, so it bounds nothing: the instance's parameters already record the
+    /// sort, and compilation gives a cast of a non-variable operand no side condition, only
+    /// the sort injection from the operand's sort to the cast's, none when they are equal
+    /// (`resolve_semantic_casts`). The Z3 engine's read-back writes one around every such
+    /// instance outside a cast (`declares_parametric_sort`), the portable engine none.
+    #[cfg(feature = "z3-inference")]
+    fn without_restating_casts(grammar: &Grammar, term: ParsedTerm) -> ParsedTerm {
+        fn instance(sort: &Sort, substitution: &BTreeMap<&Sort, &Sort>) -> Sort {
+            match substitution.get(sort) {
+                Some(value) => (*value).clone(),
+                None => Sort {
+                    name: sort.name.clone(),
+                    parameters: sort
+                        .parameters
+                        .iter()
+                        .map(|parameter| instance(parameter, substitution))
+                        .collect(),
+                },
+            }
+        }
+        match term.into_parts() {
+            ParsedParts::Production {
+                production,
+                children,
+                metadata,
+            } => {
+                let mut children = children
+                    .into_iter()
+                    .map(|child| without_restating_casts(grammar, child))
+                    .collect::<Vec<_>>();
+                let descriptor = &grammar.productions[production];
+                let cast = descriptor.label.as_ref().is_some_and(|label| {
+                    matches!(label.generated(), Some(GeneratedLabel::SemanticCast { .. }))
+                });
+                if cast
+                    && let [
+                        ParsedTerm::InstantiatedProduction {
+                            production: operand,
+                            parameters,
+                            ..
+                        },
+                    ] = children.as_slice()
+                    && let Some(origin) = &grammar.productions[*operand].parametric_origin
+                    && instance(
+                        &origin.result,
+                        &origin.parameters.iter().zip(parameters).collect(),
+                    ) == descriptor.result
+                {
+                    return children.pop().expect("one operand");
+                }
+                ParsedTerm::Production {
+                    production,
+                    children,
+                    metadata,
+                }
+            }
+            ParsedParts::InstantiatedProduction {
+                production,
+                parameters,
+                children,
+                metadata,
+            } => ParsedTerm::InstantiatedProduction {
+                production,
+                parameters,
+                children: children
+                    .into_iter()
+                    .map(|child| without_restating_casts(grammar, child))
+                    .collect(),
+                metadata,
+            },
+            ParsedParts::Term(leaf) => ParsedTerm::Term(leaf),
+            ParsedParts::Ambiguity(alternatives) => ParsedTerm::Ambiguity(
+                alternatives
+                    .into_iter()
+                    .map(|alternative| without_restating_casts(grammar, alternative))
+                    .collect(),
+            ),
+        }
+    }
+
+    /// The portable engine's inference of a parametric tree at `top`, and, in the z3 build,
+    /// the check that Z3 infers the same tree up to casts that restate an instance's sort
+    /// (`without_restating_casts`).
+    fn infer_parametric(grammar: &Grammar, term: ParsedTerm, top: &Sort) -> ParsedTerm {
+        let portable = grammar
+            .infer_parametric_sorts_portable(term.clone(), top, false)
+            .unwrap_or_else(|error| panic!("the portable engine decides {term:?}: {error}"));
+        #[cfg(feature = "z3-inference")]
+        assert_eq!(
+            grammar
+                .infer_sorts_z3(term.clone(), top, false)
+                .map(|z3| without_restating_casts(grammar, z3))
+                .as_ref(),
+            Ok(&portable),
+            "Z3 infers {term:?} as the portable engine does"
+        );
+        #[cfg(not(feature = "z3-inference"))]
+        assert_eq!(
+            grammar.infer_sorts(term, top, false).as_ref(),
+            Ok(&portable),
+            "the build without Z3 takes the portable decision"
+        );
+        portable
+    }
+
+    /// `rule mi8(U) => Int2MInt(U)`: the function's declared result `MInt{8}` bounds the
+    /// right-hand side, and of the declared instances only `MInt{8}` is at or below it, so
+    /// `Int2MInt`'s width is 8, which only its result sort writes. The rewrite is at the sort
+    /// of the term it rewrites, `MInt{8}`.
+    #[test]
+    fn a_parameter_written_only_in_the_result_takes_the_width_its_context_fixes() {
+        let (grammar, p) = mint_grammar();
+        let rule = rule_body(
+            &p,
+            production(p.mi["8"], vec![variable("U")]),
+            production(p.int2mint, vec![variable("U")]),
+        );
+        let inferred = infer_parametric(&grammar, rule, &Sort::frontend(FrontendSort::RuleContent));
+        assert_eq!(
+            instantiations(&inferred),
+            [
+                (p.int2mint, vec![Sort::new("8")]),
+                (p.rewrite, vec![mint("8")])
+            ]
+        );
+    }
+
+    /// The width a rule's context fixes stands through list completion beside three declared
+    /// instances: in `rule miN(U) => Int2MInt(U)` the rewrite's sides are completed at `K`,
+    /// below which `MInt{8}`, `MInt{64}` and `MInt{256}` all are, so `Int2MInt`'s position
+    /// leaves its width a choice among them, not a join of them (`ParameterBounds::choices`),
+    /// and inference made the choice: `N`.
+    #[test]
+    fn a_width_its_context_fixes_stands_beside_three_declared_instances() {
+        let (grammar, p) = mint_grammar_at(&["8", "64", "256"]);
+        let top = Sort::frontend(FrontendSort::RuleContent);
+        for width in ["8", "64", "256"] {
+            let rule = rule_body(
+                &p,
+                production(p.mi[width], vec![variable("U")]),
+                production(p.int2mint, vec![variable("U")]),
+            );
+            let inferred = infer_parametric(&grammar, rule, &top);
+            assert_eq!(
+                instantiations(&inferred),
+                [
+                    (p.int2mint, vec![Sort::new(width)]),
+                    (p.rewrite, vec![mint(width)])
+                ]
+            );
+            let completed = grammar
+                .add_empty_lists(inferred, &top)
+                .unwrap_or_else(|error| panic!("list completion at width {width}: {error}"));
+            assert_eq!(
+                instantiations(&completed),
+                [
+                    (p.int2mint, vec![Sort::new(width)]),
+                    (p.rewrite, vec![mint(width)])
+                ]
+            );
+        }
+    }
+
+    /// A variable the left-hand side fixes fixes the width of a parametric position it fills:
+    /// in `rule at8(A) => MInt2Unsigned(A)`, `A` is at or below `MInt{8}` and at or below
+    /// `MInt2Unsigned`'s argument `MInt{W}`, and no sort is below both `MInt{8}` and `MInt{64}`
+    /// or `MInt{256}`, so `W` is 8, though the bound reaches `W`'s position only through `A`.
+    #[test]
+    fn a_variable_its_left_side_fixes_fixes_the_width_of_the_position_it_fills() {
+        let (grammar, p) = mint_grammar_at(&["8", "64", "256"]);
+        let top = Sort::frontend(FrontendSort::RuleContent);
+        let rule = rule_body(
+            &p,
+            production(p.at8, vec![variable("A")]),
+            production(p.mint2unsigned, vec![variable("A")]),
+        );
+        let inferred = infer_parametric(&grammar, rule, &top);
+        assert_eq!(
+            instantiations(&inferred),
+            [
+                (p.mint2unsigned, vec![Sort::new("8")]),
+                (p.rewrite, vec![Sort::new("Int")])
+            ]
+        );
+        grammar
+            .add_empty_lists(inferred, &top)
+            .expect("list completion keeps the width");
+    }
+
+    /// Without a bound from its context the width stays a choice among three declared
+    /// instances, and the portable engine refuses it: `MInt2Unsigned(X)` and
+    /// `MInt2Unsigned(Int2MInt(U))`, also as the right-hand side of `at8(A) => ...`, where `A`
+    /// does not occur on the right.
+    #[test]
+    fn a_width_left_open_beside_three_declared_instances_is_refused() {
+        let (grammar, p) = mint_grammar_at(&["8", "64", "256"]);
+        let refused = ParseError::Z3InferenceRequired {
+            ambiguity: false,
+            parametric_sorts: true,
+        };
+        let open = [
+            production(p.mint2unsigned, vec![variable("X")]),
+            production(
+                p.mint2unsigned,
+                vec![production(p.int2mint, vec![variable("U")])],
+            ),
+        ];
+        for term in open.clone() {
+            assert_eq!(
+                grammar.infer_parametric_sorts_portable(term.clone(), &Sort::new("Int"), false),
+                Err(refused.clone()),
+                "{term:?}"
+            );
+        }
+        for rhs in open {
+            let rule = rule_body(&p, production(p.at8, vec![variable("A")]), rhs);
+            assert_eq!(
+                grammar.infer_parametric_sorts_portable(
+                    rule.clone(),
+                    &Sort::frontend(FrontendSort::RuleContent),
+                    false
+                ),
+                Err(refused.clone()),
+                "{rule:?}"
+            );
+        }
+    }
+
+    /// One parametric production at two instantiations in one grammar: `Int2MInt` at 8 under
+    /// `mi8` and at 16 under `mi16`, each fixed by its own rule's left-hand side.
+    #[test]
+    fn one_parametric_production_takes_two_widths_in_two_rules() {
+        let (grammar, p) = mint_grammar();
+        for width in ["8", "16"] {
+            let function = p.mi[width];
+            let rule = rule_body(
+                &p,
+                production(function, vec![variable("U")]),
+                production(p.int2mint, vec![variable("U")]),
+            );
+            let inferred =
+                infer_parametric(&grammar, rule, &Sort::frontend(FrontendSort::RuleContent));
+            assert_eq!(
+                instantiations(&inferred),
+                [
+                    (p.int2mint, vec![Sort::new(width)]),
+                    (p.rewrite, vec![mint(width)])
+                ]
+            );
+        }
+    }
+
+    /// `MInt2Unsigned`'s width is written only in its argument's sort, so its argument fixes
+    /// it: `MInt2Unsigned(mi16(U))` is at 16, also below `Int2MInt` at 8 in
+    /// `rule mi8(U) => Int2MInt(MInt2Unsigned(mi16(U)))`, where the two widths are fixed from
+    /// opposite sides.
+    #[test]
+    fn a_parameter_written_only_in_an_argument_takes_the_width_of_that_argument() {
+        let (grammar, p) = mint_grammar();
+        let unsigned = production(
+            p.mint2unsigned,
+            vec![production(p.mi["16"], vec![variable("U")])],
+        );
+        let inferred = infer_parametric(&grammar, unsigned.clone(), &Sort::new("Int"));
+        assert_eq!(
+            instantiations(&inferred),
+            [(p.mint2unsigned, vec![Sort::new("16")])]
+        );
+        let rule = rule_body(
+            &p,
+            production(p.mi["8"], vec![variable("U")]),
+            production(p.int2mint, vec![unsigned]),
+        );
+        let inferred = infer_parametric(&grammar, rule, &Sort::frontend(FrontendSort::RuleContent));
+        assert_eq!(
+            instantiations(&inferred),
+            [
+                (p.int2mint, vec![Sort::new("8")]),
+                (p.mint2unsigned, vec![Sort::new("16")]),
+                (p.rewrite, vec![mint("8")]),
+            ]
+        );
+    }
+
+    /// Where the constraints leave the width a choice between the declared instances, the
+    /// portable engine refuses instead of choosing: `MInt2Unsigned(Int2MInt(U))` and
+    /// `MInt2Unsigned(X)` are well sorted at 8 and at 16.
+    #[test]
+    fn a_width_the_constraints_leave_open_is_refused() {
+        let (grammar, p) = mint_grammar();
+        let refused = ParseError::Z3InferenceRequired {
+            ambiguity: false,
+            parametric_sorts: true,
+        };
+        for term in [
+            production(
+                p.mint2unsigned,
+                vec![production(p.int2mint, vec![variable("U")])],
+            ),
+            production(p.mint2unsigned, vec![variable("X")]),
+        ] {
+            assert_eq!(
+                grammar.infer_parametric_sorts_portable(term.clone(), &Sort::new("Int"), false),
+                Err(refused.clone()),
+                "{term:?}"
+            );
+            #[cfg(not(feature = "z3-inference"))]
+            assert_eq!(
+                grammar.infer_sorts(term, &Sort::new("Int"), false),
+                Err(refused.clone())
+            );
+        }
     }
 
     #[cfg(feature = "z3-inference")]

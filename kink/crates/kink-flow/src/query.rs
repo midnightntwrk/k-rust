@@ -46,7 +46,9 @@
 //! edit keeps every answer), the program digest (its bytes, start sort and variables), the
 //! pattern's digest (its KORE target and generated variables), the budget's bounds
 //! (`results::budget_value`, without `time_ms`: a stored answer is a hit or the `no` of a complete
-//! exploration, neither of which the clock decided), and the search's modality (search type all,
+//! exploration, neither of which the clock decided; `baseline_max_work` and `baseline_max_polls`
+//! each only when it is set, each a bound of the stopped run, so a key without them is the key
+//! it was before they bounded it), and the search's modality (search type all,
 //! state set, at most one result), and on the stopped route the program's stop
 //! (`FlowManifest::program_stop`: the rules, the program's count and the condition's identity)
 //! with the route's modality ([`crate::pattern::stopped_modality`]); a key without a stop keeps

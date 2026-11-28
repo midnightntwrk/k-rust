@@ -1,6 +1,6 @@
 // N1, slices 1 and 2 (partial): the universe ledger's grammar, validity, attribute-key, hook and
-// declaration rows, the census of what each catalogue entry exercises, and the uncovered list
-// (README.md beside this file; hook families wait on the binding's hookParts), through the
+// declaration rows (each hook row's family and dispatch from the binding's hookParts), the census
+// of what each catalogue entry exercises, and the uncovered list (README.md beside this file), through the
 // k-rust napi binding. No KORE or K text is parsed, printed, compared or rewritten here: the binding
 // reads every text and decides every sentence equality, and this script selects, routes, counts
 // and joins (by whole-value equality) fields of the binding's JSON answers.
@@ -65,12 +65,13 @@ type Native = {
   koreSentenceAttributeStringNative(sentence: string, key: string): string | null
   koreSentencesEqualNative(left: string, right: string, dropAttributes?: string[] | null): boolean
   decodeKoreLabelNative(symbol: string): string
+  hookPartsNative(hook: string): { namespace: string; name: string; dispatched: boolean } | null | undefined
 }
-const N1_FUNCTIONS = ['parseKoreDefinitionNative', 'koreSentenceAttributeStringNative', 'koreSentencesEqualNative', 'decodeKoreLabelNative']
+const N1_FUNCTIONS = ['parseKoreDefinitionNative', 'koreSentenceAttributeStringNative', 'koreSentencesEqualNative', 'decodeKoreLabelNative', 'hookPartsNative']
 
 type Row = {
   id: string; dir?: string; key: string; command: string; files: string[]; file_sha256: string[]
-  exit: number; definition_kore_sha256: string; text?: string
+  exit: number; definition_kore_sha256: string; text?: string; backend?: string
 }
 type Manifest = { pin: string; entry: Row[] }
 
@@ -209,13 +210,18 @@ type HandRows = {
 
 type HookParts = { family: string; dispatched: boolean | 'unknown' }
 /**
- * Each hook name's family (its namespace) and whether krust evaluates it. The family is keyed by
- * hook namespace (a8's ruling), to come from one call per hook name of the binding's hookParts (e1:
- * `{ namespace, name, dispatched } | null`), not on main yet; null will mean unknown. Until it lands
- * every name is unknown. Never split a hook name to fill these.
+ * Each hook name's family (its namespace) and whether krust evaluates it, from one call per hook
+ * name of the binding's hookPartsNative (the native function the binding's hookPartsAll maps over;
+ * only native functions are loaded here). The family is keyed by hook namespace (a8's ruling): the
+ * answer's `namespace`, and `dispatched` is the same answer's. A null answer (krust's code names no
+ * namespace for the name) is `unknown` in both columns, as hookPartsAll's `unknown: true`. The hook
+ * name is never split here.
  */
-function hookParts(hooks: string[]): Map<string, HookParts> {
-  return new Map(hooks.map(h => [h, { family: 'unknown', dispatched: 'unknown' }]))
+function hookParts(b: Native, hooks: string[]): Map<string, HookParts> {
+  return new Map(hooks.map(h => {
+    const p = b.hookPartsNative(h) ?? null
+    return [h, p === null ? { family: 'unknown', dispatched: 'unknown' } : { family: p.namespace, dispatched: p.dispatched }]
+  }))
 }
 
 type Entry = { id: string; kind: 'case' | 'text'; dir: string; cls: string; facts: Facts | null; residueSources?: number; note?: string }
@@ -225,8 +231,10 @@ const sorted = (s: Iterable<string>) => [...s].sort()
 function generate(b: Native): Obj {
   const manifest = readToml<Manifest>(join(PACKAGE, 'kompiled.toml'))
   const loc = { pin: manifest.pin, rows: new Map() }
-  const rowById = new Map(manifest.entry.map(r => [r.id, r]))
-  const rowByDir = new Map(manifest.entry.filter(r => r.dir !== undefined).map(r => [r.dir!, r]))
+  // By id alone, an id's haskell row where it has two (kompiled.toml's header): later rows win a Map.
+  const byIdOrder = [...manifest.entry.filter(r => r.backend !== 'haskell'), ...manifest.entry.filter(r => r.backend === 'haskell')]
+  const rowById = new Map(byIdOrder.map(r => [r.id, r]))
+  const rowByDir = new Map(byIdOrder.filter(r => r.dir !== undefined).map(r => [r.dir!, r]))
   const cached = (row: Row) => readCached(definitionPath(loc, row as never), row, 'kompiled.toml')
   const one = (id: string) => {
     const r = rowById.get(id)
@@ -450,7 +458,7 @@ function generate(b: Native): Obj {
     }
     return { ids, byTie }
   }
-  const parts = hookParts(hookNames)
+  const parts = hookParts(b, hookNames)
   for (const h of hookNames) {
     const { ids, byTie } = tiesOf([h])
     const p = parts.get(h)!
@@ -513,7 +521,7 @@ function generate(b: Native): Obj {
     return m
   }
   return {
-    n1: 'the universe ledger, slice 2 (partial): grammar, validity, attribute-key, hook and declaration rows, the census tie and the uncovered list; hook families pending (n1/README.md)',
+    n1: 'the universe ledger, slice 2 (partial): grammar, validity, attribute-key, hook and declaration rows, hook families and dispatch from the binding\'s hookParts, the census tie and the uncovered list; the comparison with HOOK-PLAN section 2 pending (n1/README.md)',
     source: {
       pin: manifest.pin,
       universe: { pin: n1Table.pin, key: universeRow.key, definition_kore_sha256: universeRow.definition_kore_sha256 },
@@ -545,7 +553,18 @@ function generate(b: Native): Obj {
         totalDeclarations: allDeclarations.filter(d => d.total === true).length,
         namesWithMoreThanOneDeclaration: hookNames.filter(h => declarationsOf.get(h)!.length > 1),
         classes: count(hookNames, h => (world.has(h) ? 'W' : 'P')),
-        families: 'pending: keyed by hook namespace through the binding\'s hookParts, not yet on main (n1/README.md)',
+        families: Object.fromEntries(sorted(new Set(hookNames.map(h => parts.get(h)!.family))).map(fam => {
+          const rows = ledger.filter(r => r.group === 'hook' && r.family === fam)
+          const names = rows.map(r => r.construct)
+          return [fam, {
+            names: rows.length,
+            tied: rows.filter(r => r.entries.length > 0).length,
+            dispatched: names.filter(h => parts.get(h)!.dispatched === true).length,
+            notDispatched: names.filter(h => parts.get(h)!.dispatched === false).length,
+            W: names.filter(h => world.has(h)).length,
+          }]
+        })),
+        unknownFamily: hookNames.filter(h => parts.get(h)!.family === 'unknown'),
       },
       sortDeclarations: { sorts: sortDeclarations.length, hooked: sortDeclarations.filter(s => s.hook !== undefined).length },
       hookValueHooksWithNoRow: hookValueHooksWithNoRow.length,

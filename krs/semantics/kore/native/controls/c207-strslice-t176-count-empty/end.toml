@@ -12,17 +12,20 @@ No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)): T is String's
 by their sort hooks, and cnt passes t405 (2)'s test at the sorts K's text states
 STRING.countAllOccurrences at, (String, String) : Int (domains.md:1855).
 The value of cnt("ab", ""). The needle is empty: kk:t176-count-empty-needle's point, unsettled, its
-readings letter (the library's equations hold as written; at the empty needle the second states
-c = 1 + c, which no integer satisfies, so the text has no model) and rest (the equation is not read
-at the empty needle, and the value is one integer no sentence names). They give different ends:
-no model under letter, a c-term at an integer no sentence names under rest. So the point is open,
-and no registry row decides it: kore.k answers the point's ticket, KK-WAVE0-S2-COUNT-EMPTY, the
-interim of that open end (kore.k section 11, STRSLICE).
-What this control tells. Under letter the run reaches no model, and since t176 is unsettled no
-settled id names it, so by k-rust-a8's ruling (a), 2026-11-25 (some reading's no model named by no
-settled id), as at c72, the answer is the interim unsupported("KK-EQ-NO-MODEL"). Under rest kore.k,
-which carries no value no sentence names, answers KK-WAVE0-S2-STR-UNNAMED. Neither is the point's
-ticket.
+three readings description (the prose holds: the count of the empty string in a string of length n
+is n + 1, by kk:t185-find-empty-needle (5), so c = 3), letter (the library's equations hold as
+written; at the empty needle the second states c = 1 + c, which no integer satisfies, so under the
+total declaration the text has no model) and rest (neither the prose nor the equation is read at
+the empty needle, and the value is one integer no sentence names, 3 or another). They give three
+different ends: the c-term c(3) under description, no model under letter, a c-term at an integer
+no sentence names under rest. So the point is open, and no registry row decides it: kore.k answers
+the point's ticket, KK-WAVE0-S2-COUNT-EMPTY, the interim of that open end (kore.k section 11,
+STRSLICE).
+What this control tells. Under description kore.k computes the count 3, and the run ends at c(3).
+Under letter the run reaches no model, and since t176 is unsettled no settled id names it, so by
+k-rust-a8's ruling (a), 2026-11-25 (some reading's no model named by no settled id), as at c72,
+the answer is the interim unsupported("KK-EQ-NO-MODEL"). Under rest kore.k, which carries no value
+no sentence names, answers KK-WAVE0-S2-STR-UNNAMED. None of the three is the point's ticket.
 '''
 
 [[end]]

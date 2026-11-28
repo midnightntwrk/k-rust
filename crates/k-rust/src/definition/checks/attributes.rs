@@ -278,14 +278,25 @@ fn check_rule(
             }
         }
     }
-    // `owise` is itself a priority (the rule applies only where no rule of its group with a
-    // higher priority does), so with `priority` the rule states its rank twice: two different
-    // ranks contradict each other, and equal ones say nothing the single attribute does not.
-    // Every consumer reads one rank per rule, so the pair is rejected whatever the value. On a
-    // simplification rule both are already rejected above.
+    // `owise` is itself a priority (200), so with `priority` the rule states its rank twice, and
+    // no sentence of K's text says which mark holds. The rule's axiom carries both marks as
+    // written, and the backend reads them, recording the reading it takes, so a rule with both
+    // is a definition, read as its sentences state (`kk:t112-prio-owise-written-rejected`,
+    // settled at sentences-as-written): a rewrite rule's axiom as the registry row
+    // rule-owise-beside-priority (`kk:t424-rewrite-owise-beside-another-priority`), a function
+    // rule's equation as equation-owise-beside-priority
+    // (`kk:t425-eq-owise-beside-another-priority`). That equation's premise states what `owise`
+    // states whatever the number, that no other equation of the function applies
+    // (`emit_owise_equation`). A macro or alias rule's rank is read here in the frontend by one
+    // mark (`expand_macros`'s `macro_priority`), and that row is ruled for a function's equations,
+    // not an anywhere rule's, so the pair is still refused on those. On a simplification rule both
+    // are already rejected above.
+    let macro_or_anywhere =
+        attributes.has(AttributeKey::Anywhere) || is_macro_rule(rule, productions);
     if attributes.has(AttributeKey::Owise)
         && attributes.has(AttributeKey::Priority)
         && !attributes.has(AttributeKey::Simplification)
+        && macro_or_anywhere
     {
         diagnostics.push(invalid_attribute(
             "owise attribute cannot be combined with a priority attribute: owise already gives the rule its priority.",

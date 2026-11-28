@@ -1,0 +1,36 @@
+# The end the native kore.k must give the control c185-t409-rule-orders-differ (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C185-T409-RULE-ORDERS-DIFFER"
+argument = '''
+The text: at the one sort SortS{}, the constants a, b and c, each stated to denote exactly one
+element, no two sharing one; the rewrite axioms r = a => b with priority{}("-1") and q = a => c
+with no priority attribute. The start is a.
+The numbers. q has 50 (kk:t02-step-successors [ruling.kore] (1): no attribute, 50). r's attribute
+states no natural number: kk:t409-priority-not-numeral's form, and q stands beside it at SortS, so
+its point bears ([ruling.kore], "Where it bears"). The registry decides it (parameter
+priority-not-a-numeral, default unstated; KDROWS3, k-rust-a8's ruling (A): the no-hypothesis run is
+the decision): r has a natural number n no sentence names, each interpretation fixing one. The step
+reads n only through its order against q's 50 (t02 (1): a rule applies only where no rule of a
+smaller number at its sort applies), so the interpretations fall in three classes:
+- n below 50: r restricts q at a, a's one successor is b (b exists, stated); no left side holds b
+  (a and b share no element), so b is final (kk:t06-final-configuration): the end {b};
+- n = 50: neither restricts the other, both apply at a, its successors are b and c, each final
+  (neither is a): the end {b, c};
+- n above 50: q restricts r at a, the end {c}.
+The end. The classes are interpretations of the one decided reading, and their ends combine as one
+theory's (as rule [t409-unstated-ends] combines an equation's classes): every class reaches a model
+here, and the three ends differ ({b}, {b, c}, {c}; b and c are apart, stated). So no list of
+patterns denotes the finals in every model of the text: the request has no answer under the decided
+default, and the default-mode end is refused, naming the entry (k-rust-a8's ruling, KDRULESITE;
+../SCHEMA.md 2.3, the refused row): refused("kk:t409-priority-not-numeral"). Taking the union {b, c}
+of the classes' successors would be unsound: no model has both b and c final except at n = 50.
+Before KDRULESITE kore.k answered open("kk:t409-priority-not-numeral"), the strict end.
+The alternatives part from it: under unread-is-50 r has 50, the tie, the end {b, c} (mutation
+t409-rule-unread-is-50-taken); left open, open("kk:t409-priority-not-numeral") (mutation
+opens-wherever-the-form-stands).
+'''
+
+[[end]]
+refused = "kk:t409-priority-not-numeral"

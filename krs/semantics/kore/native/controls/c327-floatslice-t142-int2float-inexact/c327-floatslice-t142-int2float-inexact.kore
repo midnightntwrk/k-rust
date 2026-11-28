@@ -1,0 +1,18 @@
+[]
+module C327-FLOATSLICE-T142-INT2FLOAT-INEXACT
+  sort SortS{} []
+  // F is Float's domain and N Int's, by their sort hooks; their names say nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortF{}) : SortS{} []
+  // Int2Float, by its hook attribute, a function not total, as K's text declares it (domains.md:1661)
+  hooked-symbol Lbli2f{}(SortN{}, SortN{}, SortN{}) : SortF{} [function{}(), hook{}("FLOAT.int2float")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortF{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortF{}))) []
+  // go steps to c of Int2Float(2^24 + 1, 24, 8): no datum of binary32, midway between 2^24 and 2^24 + 2
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbli2f{}(\dv{SortN{}}("16777217"), \dv{SortN{}}("24"), \dv{SortN{}}("8")))) []
+endmodule []

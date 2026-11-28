@@ -1,0 +1,19 @@
+[]
+module C342-MINTSLICE-T441-REM-ZERO
+  sort SortS{} []
+  // M is MInt by its sort hook, at one parameter; the names say nothing
+  hooked-sort SortM{W} [hook{}("MINT.MInt")]
+  sort SortEight{} []
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortM{SortEight{}}, SortM{SortEight{}}) : SortS{} []
+  // urem and srem are MINT.urem and MINT.srem by their hooks; both are declared function, not total
+  hooked-symbol Lblurem{}(SortM{SortEight{}}, SortM{SortEight{}}) : SortM{SortEight{}} [function{}(), hook{}("MINT.urem")]
+  hooked-symbol Lblsrem{}(SortM{SortEight{}}, SortM{SortEight{}}) : SortM{SortEight{}} [function{}(), hook{}("MINT.srem")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortM{SortEight{}}, K1:SortM{SortEight{}}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortM{SortEight{}}, X1:SortM{SortEight{}}))) []
+  // go steps to c(7p8 %uMInt 0p8, 7p8 %sMInt 0p8): kk:t441-mint-division-by-zero's point at the moduli
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblurem{}(\dv{SortM{SortEight{}}}("7p8"), \dv{SortM{SortEight{}}}("0p8")), Lblsrem{}(\dv{SortM{SortEight{}}}("7p8"), \dv{SortM{SortEight{}}}("0p8")))) []
+endmodule []

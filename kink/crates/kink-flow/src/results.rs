@@ -74,8 +74,11 @@
 //! the same run gets again, and the counts say where a larger budget could decide more. The cache
 //! is off where the key cannot name the solver: a solver the clock bounds ([`RESULT_CACHE_Z3`]),
 //! whose answers depend on the host's load, and a Z3 build that cannot be named (kink-native
-//! `UNNAMED_Z3_BUILD`). A baseline bounded by `[budget] baseline_max_work`
-//! that the bound stops is `unknown`, a function of the key, which names the bound.
+//! `UNNAMED_Z3_BUILD`). A baseline bounded by `[budget] baseline_max_work` (states) or
+//! `[budget] baseline_max_polls` (polls, the work inside a step included) that the bound stops
+//! is `unknown`, a function of the key, which names the bound: each count is a function of the
+//! request and the definition, so the bound stops the run at the same point on every host, and
+//! such an `unknown` is cached, unlike a timeout.
 
 use crate::{
     admit::{AdmittedSpec, CaseInputs, InputSession},
@@ -292,7 +295,9 @@ pub fn result_key(
 }
 
 /// The bounds of a program run that a stored class depends on, `{max_depth,
-/// max_simplification_iterations, max_breadth}` and `baseline_max_work` when it is set: each
+/// max_simplification_iterations, max_breadth}`, and `baseline_max_work` and
+/// `baseline_max_polls` each when it is set (so a key without them is the key it was before they
+/// existed): each
 /// stops a run deterministically, so a stored `unknown` depends on it. Under the Z3 profile it
 /// also has `smt` (kink-native `solver_value`): `[budget] smt_resource_limit`, the retries and
 /// the Z3 build, on which whether each solver query of a run is decided depends; under the no-Z3
@@ -310,6 +315,9 @@ pub fn budget_value(budget: Budget) -> Value {
     });
     if let Some(max_work) = budget.baseline_max_work {
         value["baseline_max_work"] = json!(max_work);
+    }
+    if let Some(max_polls) = budget.baseline_max_polls {
+        value["baseline_max_polls"] = json!(max_polls);
     }
     if let Some(solver) = kink_native::solver_value(budget.backend_options()) {
         value["smt"] = solver;
@@ -432,10 +440,11 @@ pub fn host_dependence(
     }
 }
 
-/// Whether the campaign's refusal of a baseline is the `unknown` of a run that
-/// `[budget] baseline_max_work` (`bound`) stopped, read from this command's live run with no
-/// diagnostic run: an oracle refusal (`kind`) that names no exclusion, of a run that ended in a
-/// `work-bound` leaf. Any other refusal of such a run goes to the diagnostic run: one that names
+/// Whether the campaign's refusal of a baseline is the `unknown` of a run that a counted
+/// baseline bound (`bound`: `[budget] baseline_max_work` or `baseline_max_polls`) stopped, read
+/// from this command's live run with no diagnostic run: an oracle refusal (`kind`) that names no
+/// exclusion, of a run that ended in that bound's leaf (`work_bound_leaf`: `work-bound` for
+/// `baseline_max_work`, `poll-bound` for `baseline_max_polls`). Any other refusal of such a run goes to the diagnostic run: one that names
 /// an exclusion, to name it (possibly one of the host), and an error side or an invalid baseline,
 /// which is an `error` and never cached.
 pub fn work_bound_refusal(
@@ -714,12 +723,18 @@ pub fn record_final_configuration(record: &Value) -> Option<Vec<&str>> {
 /// in-memory baseline session, so each program's baseline runs live at most once per command.
 pub struct BaselineRunner<'a> {
     spec: &'a AdmittedSpec,
+    /// The manifest the runner was built for, so that a worker thread builds its like
+    /// ([`Self::parts`]).
+    manifest: &'a FlowManifest,
     main_module: &'a str,
     module: String,
     generations: Vec<CandidateGeneration<'a>>,
     budget: ExecutionBudget,
     /// `[budget] baseline_max_work`: the work bound of every baseline result run of the command.
     baseline_max_work: Option<u64>,
+    /// `[budget] baseline_max_polls`: the bound of polls of every baseline result run of the
+    /// command.
+    baseline_max_polls: Option<u64>,
     /// `[budget] smt_resource_limit`: the solver budget of every run of the command.
     smt_resource_limit: std::num::NonZeroU32,
     /// `[stop]`: where every result run of the command ends besides its own end, each program
@@ -780,11 +795,13 @@ impl<'a> BaselineRunner<'a> {
         assert!(generation.candidates().is_empty());
         Ok(Self {
             spec,
+            manifest,
             main_module: &manifest.spec.main_module,
             module: k_rust::kast::identifier::encode(&manifest.spec.main_module),
             generations: vec![generation],
             budget: execution_budget(manifest.budget),
             baseline_max_work: manifest.budget.baseline_max_work,
+            baseline_max_polls: manifest.budget.baseline_max_polls,
             smt_resource_limit: manifest.budget.smt_resource_limit,
             stop: manifest.campaign_stop(),
             observe: manifest.campaign_observe(),
@@ -807,6 +824,76 @@ impl<'a> BaselineRunner<'a> {
     /// The depth up to which the command's baseline runs collect rule windows and syntax paths.
     pub const fn depth(&self) -> std::num::NonZeroUsize {
         self.depth
+    }
+
+    /// What builds a runner like this one ([`Self::with_depth`] of these), on another thread:
+    /// the runner itself is not shared between threads, since its session is the calling
+    /// thread's (`run --jobs`, [`update_results_with`]).
+    pub(crate) fn parts(&self) -> (&'a AdmittedSpec, &'a FlowManifest, std::num::NonZeroU64) {
+        let depth = std::num::NonZeroU64::try_from(self.depth).expect("a depth fits in 64 bits");
+        (self.spec, self.manifest, depth)
+    }
+
+    /// Takes the live runs `other` (a runner of [`Self::parts`], on a worker thread) made and
+    /// its counts of live, reused and diagnostic runs, as if they had been made through this
+    /// runner (kink-campaign `BaselineSession::adopt`), so that the command's later calls reuse
+    /// them and its `baseline_runs` counts them. The caller adopts only a runner whose runs are
+    /// inside k-rust's promise ([`BaselineAnswer::inside_promise`]).
+    fn adopt(&self, other: Self) {
+        self.diagnostic
+            .set(self.diagnostic.get() + other.diagnostic.get());
+        self.session.borrow_mut().adopt(other.session.into_inner());
+    }
+
+    /// A runner like this one ([`Self::parts`]) whose session is `session`, a fork of this
+    /// runner's ([`Self::fork_session`]), for a worker thread's mutant runs (`run --jobs`,
+    /// `Search::run_ahead`).
+    pub(crate) fn with_session(self, session: BaselineSession<'a>) -> Self {
+        *self.session.borrow_mut() = session;
+        self
+    }
+
+    /// A fork of this runner's session for a worker thread (kink-campaign
+    /// `BaselineSession::fork`): its stored baseline runs of the programs `ids`, keeping the
+    /// mutant runs its calls make.
+    pub(crate) fn fork_session(&self, ids: &[&str]) -> BaselineSession<'a> {
+        self.session.borrow().fork(ids)
+    }
+
+    /// The session of this runner, given back by a worker thread.
+    pub(crate) fn into_session(self) -> BaselineSession<'a> {
+        self.session.into_inner()
+    }
+
+    /// Takes the mutant runs `session` (a fork, [`Self::fork_session`]) kept for which `inside`
+    /// holds into this runner's session, so that its next calls take them in place of making
+    /// them (kink-campaign `BaselineSession::adopt_mutant_runs`).
+    pub(crate) fn adopt_mutant_runs(
+        &self,
+        session: BaselineSession<'a>,
+        inside: &dyn Fn(&kink_campaign::TestEvidence) -> bool,
+    ) -> usize {
+        self.session.borrow_mut().adopt_mutant_runs(session, inside)
+    }
+
+    /// How many mutant loads given to this runner's session its calls took in place of loading
+    /// (kink-campaign `BaselineSession::mutant_loads_taken`); the kill search's tests read it.
+    #[cfg(test)]
+    pub(crate) fn mutant_loads_taken(&self) -> usize {
+        self.session.borrow().mutant_loads_taken()
+    }
+
+    /// Drops every mutant run this runner's session was given; returns the programs they were
+    /// of, in the order they were taken.
+    pub(crate) fn clear_mutant_runs(&self) -> Vec<String> {
+        let mut session = self.session.borrow_mut();
+        let ids = session
+            .mutant_runs()
+            .into_iter()
+            .map(str::to_owned)
+            .collect();
+        session.clear_mutant_runs();
+        ids
     }
 
     /// What the last campaign call of this command ran: wall times, leaf censuses and baseline
@@ -888,7 +975,8 @@ impl<'a> BaselineRunner<'a> {
     /// One campaign call of this command over `tests` (their oracles as given): the
     /// specification's validator and module, the all-normal classifier, the manifest's budget,
     /// no step observation, and every baseline run through the command's session. Every baseline
-    /// result run of the call is bounded by `[budget] baseline_max_work`, whatever `options` say,
+    /// result run of the call is bounded by `[budget] baseline_max_work` and `baseline_max_polls`,
+    /// whatever `options` say,
     /// so every baseline of a command has one bound and the results update and the kill search
     /// share the session's runs; likewise every run's solver queries by `[budget]
     /// smt_resource_limit`, and every result run, baseline and mutant, ends at `[stop]`.
@@ -900,6 +988,7 @@ impl<'a> BaselineRunner<'a> {
     ) -> Result<CampaignRun, CampaignFailure> {
         let mut options = options.clone();
         options.run.baseline_max_work = self.baseline_max_work;
+        options.run.baseline_max_polls = self.baseline_max_polls;
         options.run.smt_resource_limit = self.smt_resource_limit;
         options.run.stop = self.stop;
         options.run.observe = self.observe;
@@ -986,6 +1075,7 @@ impl<'a> BaselineRunner<'a> {
     ) -> Result<CampaignRun, CampaignFailure> {
         let mut options = options.clone();
         options.run.baseline_max_work = self.baseline_max_work;
+        options.run.baseline_max_polls = self.baseline_max_polls;
         // The manifest's units bound every solver query of the kill search too, as `call`'s do:
         // the tier-1 context names them (`budget_value`'s `smt`), so a call under any other units
         // would write an outcome its key does not name (CF-33d review).
@@ -1030,6 +1120,7 @@ impl<'a> BaselineRunner<'a> {
     ) -> Result<kink_campaign::AloneRun, CampaignFailure> {
         let mut options = options.clone();
         options.run.baseline_max_work = self.baseline_max_work;
+        options.run.baseline_max_polls = self.baseline_max_polls;
         options.run.smt_resource_limit = self.smt_resource_limit;
         options.run.stop = self.stop;
         options.run.observe = self.observe;
@@ -1065,6 +1156,7 @@ impl<'a> BaselineRunner<'a> {
     ) -> Result<kink_campaign::ObservedDifference, String> {
         let options = kink_campaign::RunOptions {
             baseline_max_work: self.baseline_max_work,
+            baseline_max_polls: self.baseline_max_polls,
             smt_resource_limit: self.smt_resource_limit,
             stop: self.stop,
             observe: self.observe,
@@ -1118,6 +1210,7 @@ impl<'a> BaselineRunner<'a> {
             share_evidence: true,
             run: kink_campaign::RunOptions {
                 baseline_max_work: self.baseline_max_work,
+                baseline_max_polls: self.baseline_max_polls,
                 smt_resource_limit: self.smt_resource_limit,
                 stop: self.stop,
                 observe: self.observe,
@@ -1163,7 +1256,21 @@ impl<'a> BaselineRunner<'a> {
     /// Run one admitted program (its oracles are replaced by the specification's,
     /// [`crate::observed::ResultProjection::oracles`]). Its baseline runs live unless this
     /// command already ran the same program live.
-    pub fn run(&self, mut test: TestCase) -> ProgramResult {
+    pub fn run(&self, test: TestCase) -> ProgramResult {
+        self.run_noted(test).0
+    }
+
+    /// [`Self::run`], and whether a judgement kink made of the baseline run outside it was
+    /// left undecided for a reason that need not be the run's (kink-campaign
+    /// `RunNotes::unjudged`: a refused operation, or a stack stop inside it), which the result
+    /// does not otherwise carry: a comparable run's slots can then rest on the thread's stack.
+    pub(crate) fn run_noted(&self, test: TestCase) -> (ProgramResult, bool) {
+        let mut unjudged = false;
+        let result = self.run_judged(test, &mut unjudged);
+        (result, unjudged)
+    }
+
+    fn run_judged(&self, mut test: TestCase, unjudged: &mut bool) -> ProgramResult {
         test.oracles = self.spec.result.oracles();
         let options = CampaignOptions {
             schedule: ScheduleMode::FirstKill,
@@ -1181,6 +1288,7 @@ impl<'a> BaselineRunner<'a> {
             Ok(run) => {
                 assert!(run.mutants.is_empty() && run.baseline.len() == 1);
                 let evidence = &run.baseline[0];
+                *unjudged = evidence.notes.unjudged;
                 // The campaign admits a baseline run that contradicts a trusted claim and makes
                 // only its own test unknown (re-pin decision 2, per test): such a program is
                 // never comparable.
@@ -1276,7 +1384,7 @@ impl<'a> BaselineRunner<'a> {
                     class: ResultClass::Timeout,
                     cause: Some(timeout_cause(
                         self.budget.time.as_millis(),
-                        self.baseline_max_work,
+                        self.baseline_max_work.or(self.baseline_max_polls),
                         &live.run.census,
                         self.observable_rules(),
                     )),
@@ -1294,31 +1402,19 @@ impl<'a> BaselineRunner<'a> {
                     host: Some(HostDependence::Time),
                 }
             }
-            // A baseline that `[budget] baseline_max_work` stopped: the bound stops a run
-            // deterministically, so the class is `unknown`, a function of the key, which names
-            // the bound; the class and the cause come from this command's live run, with no
-            // diagnostic run ([`work_bound_refusal`]).
-            Err(failure)
-                if work_bound_refusal(
-                    failure.kind(),
-                    failure.exclusion(),
-                    self.baseline_max_work,
-                    live.is_some_and(|live| {
-                        live.run.census.leaves.contains_key(&HaltClass::WorkBound)
-                    }),
-                ) =>
-            {
-                let (bound, live) = (
-                    self.baseline_max_work.expect("checked"),
+            // A baseline that `[budget] baseline_max_work` or `baseline_max_polls` stopped: each
+            // bound stops a run deterministically (its count is a function of the request and
+            // the definition, the same on every host), so the class is `unknown`, a function of
+            // the key, which names the bound, and never a host event; the class and the cause
+            // come from this command's live run, with no diagnostic run ([`work_bound_refusal`]).
+            Err(failure) if self.bound_stop(&failure, live).is_some() => {
+                let (stop, live) = (
+                    self.bound_stop(&failure, live).expect("checked"),
                     live.expect("checked"),
                 );
                 ProgramResult {
                     class: ResultClass::Unknown,
-                    cause: Some(work_bound_cause(
-                        bound,
-                        &live.run.census,
-                        self.observable_rules(),
-                    )),
+                    cause: Some(stop.cause(&live.run.census, self.observable_rules())),
                     baseline: None,
                     final_configuration: None,
                     ends: None,
@@ -1389,6 +1485,29 @@ impl<'a> BaselineRunner<'a> {
         }
     }
 
+    /// The counted baseline bound whose stop is the campaign's refusal of a baseline (`failure`),
+    /// read from this command's live run of it (`live`) with no diagnostic run: the bound
+    /// ([`BaselineBoundStop::of`]) when the refusal is one [`work_bound_refusal`] admits of that
+    /// bound's leaf.
+    fn bound_stop(
+        &self,
+        failure: &CampaignFailure,
+        live: Option<&kink_campaign::BaselineRecording>,
+    ) -> Option<BaselineBoundStop> {
+        let stop = BaselineBoundStop::of(
+            self.baseline_max_work,
+            self.baseline_max_polls,
+            &live?.run.census,
+        )?;
+        work_bound_refusal(
+            failure.kind(),
+            failure.exclusion(),
+            Some(stop.bound()),
+            true,
+        )
+        .then_some(stop)
+    }
+
     /// The campaign refused the baseline run, or gave it no sides, and it did not stop on time:
     /// run the initial state once more through the execution adapter, for the class, the cause,
     /// the final states and the coverage. When the campaign named the exclusion of the baseline
@@ -1399,9 +1518,10 @@ impl<'a> BaselineRunner<'a> {
     /// [`exclusion_hint`] says it, a short-circuit reading with the entries of the diagnostic
     /// run's list that count against it (the step that excluded the run, which the result also
     /// carries as data, [`ProgramResult::short_circuit_readings`]). The diagnostic run is the
-    /// campaign's request: the same budget and `[budget] baseline_max_work`. `live_stop` is how
-    /// this command's live run of the baseline ended (`None` when none ran), which with the class
-    /// and the exclusion says whether the result depends on the host ([`host_dependence`]).
+    /// campaign's request: the same budget, `[budget] baseline_max_work` and `baseline_max_polls`.
+    /// `live_stop` is how this command's live run of the baseline ended (`None` when none ran),
+    /// which with the class and the exclusion says whether the result depends on the host
+    /// ([`host_dependence`]).
     fn diagnose(
         &self,
         test: &TestCase,
@@ -1441,6 +1561,7 @@ impl<'a> BaselineRunner<'a> {
             self.budget,
             ResultRun {
                 max_work: self.baseline_max_work,
+                max_polls: self.baseline_max_polls,
                 ..ResultRun::default()
             },
         ) {
@@ -1546,6 +1667,11 @@ impl<'a> BaselineRunner<'a> {
             .filter(|_| leaves.iter().any(|leaf| leaf.halt == HaltClass::WorkBound))
         {
             format!("the run reached baseline_max_work = {bound}")
+        } else if let Some(bound) = self
+            .baseline_max_polls
+            .filter(|_| leaves.iter().any(|leaf| leaf.halt == HaltClass::PollBound))
+        {
+            format!("{} = {bound}", BaselineBoundStop::POLLS_REACHED)
         } else if leaves.iter().any(|leaf| leaf.halt == HaltClass::DepthBound) {
             format!(
                 "the run reached max_depth = {}",
@@ -1964,6 +2090,68 @@ fn observed_nothing_cause(record: &kink_campaign::BaselineRecord) -> String {
 
 /// The reason a prefix program that observed nothing is `unknown` ([`observed_nothing_cause`]).
 pub const OBSERVED_NOTHING: &str = "observed-nothing";
+
+/// Which counted baseline bound stopped a baseline's live run ([`BaselineRunner::bound_stop`]):
+/// the bound of states, `[budget] baseline_max_work` (a `work-bound` leaf), or the bound of polls,
+/// `[budget] baseline_max_polls` (a `poll-bound` leaf), each with its value. Either bound, when
+/// it fires, ends the run, so one run ends at one of them; were both leaves in a census, the
+/// bound of states is named, and the class is the same `unknown` either way.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum BaselineBoundStop {
+    /// `[budget] baseline_max_work`: the most states the run may visit across its paths.
+    States(u64),
+    /// `[budget] baseline_max_polls`: the most polls the run may count, inside steps included.
+    Polls(u64),
+}
+
+impl BaselineBoundStop {
+    /// How a cause names a run the bound of polls stopped, before ` = {bound}`.
+    pub const POLLS_REACHED: &str = "the run reached its bound of polls, baseline_max_polls";
+
+    /// The bound that stopped a live run whose leaf census is `census`, of the bounds the run
+    /// was made under (`max_work`, `max_polls`): a bound that is set and whose leaf is there.
+    #[must_use]
+    pub fn of(
+        max_work: Option<u64>,
+        max_polls: Option<u64>,
+        census: &kink_campaign::LeafCensus,
+    ) -> Option<Self> {
+        let reached = |halt| census.leaves.contains_key(&halt);
+        max_work
+            .filter(|_| reached(HaltClass::WorkBound))
+            .map(Self::States)
+            .or_else(|| {
+                max_polls
+                    .filter(|_| reached(HaltClass::PollBound))
+                    .map(Self::Polls)
+            })
+    }
+
+    /// The bound's value.
+    const fn bound(self) -> u64 {
+        match self {
+            Self::States(bound) | Self::Polls(bound) => bound,
+        }
+    }
+
+    /// The cause of the `unknown` the bound gives: [`work_bound_cause`] for the bound of states,
+    /// and for the bound of polls the same with the bound named as [`Self::POLLS_REACHED`].
+    #[must_use]
+    pub fn cause(
+        self,
+        census: &kink_campaign::LeafCensus,
+        observable: &[BTreeSet<String>],
+    ) -> String {
+        match self {
+            Self::States(bound) => work_bound_cause(bound, census, observable),
+            Self::Polls(bound) => format!(
+                "{} = {bound}; {}",
+                Self::POLLS_REACHED,
+                census_hint(census, observable)
+            ),
+        }
+    }
+}
 
 /// The cause of a baseline that `[budget] baseline_max_work` stopped: the bound, the leaf
 /// census of the run and how many of the rules a run can observe its leaves had applied, as
@@ -2589,12 +2777,101 @@ pub fn update_results(
     verify: bool,
     progress: Option<&(dyn Fn(&str) + Sync)>,
 ) -> ResultsUpdate {
+    update_results_with(
+        spec, manifest, inputs, runner, cache, verify, progress, None,
+    )
+}
+
+/// [`update_results`], with `jobs` (`run --jobs` above one, [`crate::jobs`]) the programs'
+/// live baseline runs made on worker threads before any row is judged; `None` is
+/// [`update_results`] exactly.
+///
+/// Two passes, as `compare --jobs` makes them. The first, on the calling thread in corpus
+/// order, reads each program's inputs and its stored record and builds the test of each program
+/// whose baseline runs live ([`queued_test`]), and the pool runs each such test on a worker
+/// thread with a runner of its own ([`BaselineRunner::parts`]); every job ends before the second
+/// pass begins. The second pass is the serial one: each row is judged in corpus order on the
+/// calling thread, and where its program's live run is due it takes the worker's answer when
+/// that answer is of the very test the row builds and inside k-rust's promise
+/// ([`BaselineAnswer::inside_promise`]), adopting the worker's live run into the command's runner
+/// in that order ([`BaselineRunner::adopt`]), and otherwise runs the program there, alone, as the
+/// serial run does. So every row, record and count is the serial run's wherever that is a
+/// function of its inputs, and every input read, record written and progress line of a row is
+/// made on the calling thread in corpus order, as with one job: two jobs never write a record.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn update_results_with<'r>(
+    spec: &AdmittedSpec,
+    manifest: &FlowManifest,
+    inputs: &mut InputSession<'_>,
+    runner: &BaselineRunner<'r>,
+    cache: &Path,
+    verify: bool,
+    progress: Option<&(dyn Fn(&str) + Sync)>,
+    jobs: Option<&crate::jobs::Jobs>,
+) -> ResultsUpdate {
     let spec_digest = spec_digest(manifest, &spec.loaded.files);
     let execution = execution_digest(manifest, spec);
     let store = Store::new(cache);
     let directory = cache.join("results").join(execution.digest.to_string());
     let build = kink_campaign::kink_build().ok();
     let mut mismatches = Vec::new();
+    let context = ProgramContext {
+        spec_digest,
+        execution,
+        build,
+        store: result_store(manifest.budget.backend_options()),
+        directory: &directory,
+        cache,
+        writer: &store,
+        verify,
+    };
+    let mut answers = manifest
+        .programs
+        .iter()
+        .map(|_| None)
+        .collect::<Vec<Option<BaselineAnswer<'r>>>>();
+    if let Some(jobs) = jobs {
+        let queued = manifest
+            .programs
+            .iter()
+            .enumerate()
+            .filter_map(|(index, program)| {
+                queued_test(manifest, inputs, runner, &context, program).map(|test| (index, test))
+            })
+            .collect::<Vec<_>>();
+        if let Some(progress) = progress {
+            progress(&format!(
+                "run: {} to run live, up to {} at once",
+                crate::search::plural(queued.len(), "baseline"),
+                jobs.ceiling
+            ));
+        }
+        let (spec_of, manifest_of, depth) = runner.parts();
+        let ran = crate::jobs::run_all(jobs, queued, &|(index, test): (usize, TestCase)| {
+            let answer = BaselineRunner::with_depth(spec_of, manifest_of, depth)
+                .ok()
+                .map(|worker| {
+                    let (result, unjudged) = worker.run_noted(test.clone());
+                    BaselineAnswer {
+                        test,
+                        result,
+                        unjudged,
+                        runner: worker,
+                    }
+                });
+            // In the order the jobs end; the rows' lines follow in corpus order.
+            if let Some(progress) = progress {
+                progress(&format!(
+                    "run: baseline of `{}` ran on a job thread",
+                    manifest.programs[index].id
+                ));
+            }
+            (index, answer)
+        });
+        for (index, answer) in ran {
+            answers[index] = answer;
+        }
+    }
     let rows = manifest
         .programs
         .iter()
@@ -2605,18 +2882,10 @@ pub fn update_results(
                 manifest,
                 inputs,
                 runner,
-                &ProgramContext {
-                    spec_digest,
-                    execution,
-                    build,
-                    store: result_store(manifest.budget.backend_options()),
-                    directory: &directory,
-                    cache,
-                    writer: &store,
-                    verify,
-                },
+                &context,
                 program,
                 &mut mismatches,
+                answers[position].take(),
             );
             if let Some(progress) = progress {
                 progress(&format!(
@@ -2686,14 +2955,148 @@ struct ProgramContext<'a> {
     verify: bool,
 }
 
-fn program_row(
-    spec: &AdmittedSpec,
+/// A worker thread's baseline run of one program (`run --jobs`, [`update_results_with`]): the
+/// test it ran, its result, whether a judgement of it was left unjudged
+/// ([`BaselineRunner::run_noted`]), and the worker's runner, which holds the live run.
+pub(crate) struct BaselineAnswer<'r> {
+    test: TestCase,
+    result: ProgramResult,
+    unjudged: bool,
+    runner: BaselineRunner<'r>,
+}
+
+#[cfg(test)]
+thread_local! {
+    /// A test's programs (by id) whose worker answer the calling thread reads as outside
+    /// k-rust's promise, as an answer whose run met a stack stop is read
+    /// ([`BaselineAnswer::inside_promise`]).
+    pub(crate) static STACK_STOPPED_ANSWERS: std::cell::RefCell<BTreeSet<String>> =
+        const { std::cell::RefCell::new(BTreeSet::new()) };
+    /// The programs (by id) whose baseline the calling thread ran again after the pool, in the
+    /// order it ran them.
+    pub(crate) static RUN_AGAIN: std::cell::RefCell<Vec<String>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+    /// The programs (by id) of every worker's mutant run the command's session held for a
+    /// campaign call of the kill search (`run --jobs`), which the call took where it reached that
+    /// program, call after call.
+    pub(crate) static ADOPTED_MUTANT_RUNS: std::cell::RefCell<Vec<String>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+    /// How many leads made ahead across mutations (`run --jobs`, `search::ahead::Leads`) a call
+    /// of the kill search adopted a run of.
+    pub(crate) static ADOPTED_LEADS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// How many mutant loads of leads made ahead across mutations (`run --jobs`) a call of the
+    /// kill search took in place of loading and checking the mutant again.
+    pub(crate) static ADOPTED_LOADS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// Every worker's mutant load is read as one that met a stack stop, so none is adopted.
+    pub(crate) static STACK_STOPPED_LOADS: std::cell::Cell<bool> =
+        const { std::cell::Cell::new(false) };
+}
+
+impl<'r> BaselineAnswer<'r> {
+    /// Whether the answer is inside k-rust's promise that an execute result is the same on any
+    /// thread and on a fresh or a used backend (`docs/compatibility.md`, "Determinism and
+    /// concurrency"), read where kink already reads what falls outside it: the result is a
+    /// function of its key ([`ProgramResult::host`] is `None`), and no judgement of the run was
+    /// left unjudged. A host dependence names a stack stop of the run or of its load or of the
+    /// diagnostic run (`stack-stop`, `load-stack-stop`), the process's memory allowance, which
+    /// every thread shares (`allowance-refusal`), a failure, which can be a refused stack segment
+    /// (`StackSegmentRefused`), or an undecided stop condition: each may come from the thread or
+    /// the threads beside it, so such an answer is made again alone. A timeout (the watchdog at
+    /// `time_ms`) is the one host dependence kept: it depends on the clock wherever it is made,
+    /// so no run, serial or not, gives it as a function of its inputs, and making it again
+    /// would only spend `time_ms` once more.
+    fn inside_promise(&self) -> bool {
+        #[cfg(test)]
+        if STACK_STOPPED_ANSWERS.with(|ids| ids.borrow().contains(&self.test.id)) {
+            return false;
+        }
+        !self.unjudged && matches!(self.result.host, None | Some(HostDependence::Time))
+    }
+
+    /// The result of `test` this answer gives where it is of `test` and inside the promise,
+    /// with its live run adopted into `runner`; `None` otherwise, and the caller runs `test`.
+    fn take(self, test: &TestCase, runner: &BaselineRunner<'r>) -> Option<ProgramResult> {
+        if self.test != *test {
+            return None;
+        }
+        if !self.inside_promise() {
+            #[cfg(test)]
+            RUN_AGAIN.with(|ids| ids.borrow_mut().push(test.id.clone()));
+            return None;
+        }
+        runner.adopt(self.runner);
+        Some(self.result)
+    }
+}
+
+/// The record key of `program`, whose inputs have the digest `digest`, the path of its record,
+/// and the stored record that answers this command, if one does.
+fn stored_record(
+    manifest: &FlowManifest,
+    runner: &BaselineRunner<'_>,
+    context: &ProgramContext<'_>,
+    program: &Program,
+    digest: Sha256Digest,
+) -> (Value, PathBuf, Option<Value>) {
+    let key = result_key(
+        context.execution,
+        digest,
+        manifest.budget,
+        context.build,
+        manifest.program_stop(program),
+        manifest
+            .syntax
+            .as_ref()
+            .map(crate::manifest::SyntaxSelection::key_value),
+        manifest.observe_value(),
+    );
+    let path = context.directory.join(format!("{digest}.json"));
+    // Where the store is off (no build identity, an unnamed Z3 build or a solver the clock
+    // bounds: `result_store`), no record is honoured (packet CACHE-ID-fix-1).
+    // A record collected at a smaller window depth than the command's does not answer: the
+    // program runs again and its record is replaced.
+    let stored = context
+        .store
+        .ok()
+        .and_then(|_| read_record(&path, &key))
+        .flatten()
+        .filter(|record| record_answers(record, runner.depth()));
+    (key, path, stored)
+}
+
+/// The test [`program_row`] runs live for `program`, read as it reads it: none for a program
+/// that states a rejection, whose inputs are refused, or whose stored record answers outside
+/// `--verify`. The judging pass takes a worker's answer only for the test it builds itself, so
+/// this decides what runs ahead, never what a row is.
+fn queued_test(
     manifest: &FlowManifest,
     inputs: &mut InputSession<'_>,
     runner: &BaselineRunner<'_>,
     context: &ProgramContext<'_>,
     program: &Program,
+) -> Option<TestCase> {
+    if program.rejected.is_some() {
+        return None;
+    }
+    let case = inputs.read(program).ok()?;
+    let digest = program_digest(program, &case);
+    let (_, _, stored) = stored_record(manifest, runner, context, program, digest);
+    if stored.is_some() && !context.verify {
+        return None;
+    }
+    inputs.test_case(program, &case).ok()
+}
+
+#[allow(clippy::too_many_arguments)]
+fn program_row<'r>(
+    spec: &AdmittedSpec,
+    manifest: &FlowManifest,
+    inputs: &mut InputSession<'_>,
+    runner: &BaselineRunner<'r>,
+    context: &ProgramContext<'_>,
+    program: &Program,
     mismatches: &mut Vec<Value>,
+    answer: Option<BaselineAnswer<'r>>,
 ) -> ProgramRow {
     // `wall_ms`: the wall time of the program's live baseline run, from the record (outside
     // the key and the run digest; flow F-13).
@@ -2844,29 +3247,7 @@ fn program_row(
         Err(refusal) => return refused(None, refusal),
     };
     let digest = program_digest(program, &case);
-    let key = result_key(
-        context.execution,
-        digest,
-        manifest.budget,
-        context.build,
-        manifest.program_stop(program),
-        manifest
-            .syntax
-            .as_ref()
-            .map(crate::manifest::SyntaxSelection::key_value),
-        manifest.observe_value(),
-    );
-    let path = context.directory.join(format!("{digest}.json"));
-    // Where the store is off (no build identity, an unnamed Z3 build or a solver the clock
-    // bounds: `result_store`), no record is honoured (packet CACHE-ID-fix-1).
-    // A record collected at a smaller window depth than the command's does not answer: the
-    // program runs again and its record is replaced.
-    let stored = context
-        .store
-        .ok()
-        .and_then(|_| read_record(&path, &key))
-        .flatten()
-        .filter(|record| record_answers(record, runner.depth()));
+    let (key, path, stored) = stored_record(manifest, runner, context, program, digest);
     let stop = manifest.stop.as_ref();
     if let (Some(record), false) = (&stored, context.verify) {
         return ProgramRow {
@@ -2901,7 +3282,10 @@ fn program_row(
         Ok(test) => test,
         Err(refusal) => return refused(Some(digest), refusal),
     };
-    let result = runner.run(test.clone());
+    // A worker's answer of this very test, inside the promise (`run --jobs`), else the run here.
+    let result = answer
+        .and_then(|answer| answer.take(&test, runner))
+        .unwrap_or_else(|| runner.run(test.clone()));
     if let Some(record) = stored {
         let differences = verify_record(&record, &result);
         let relative = path
@@ -3227,6 +3611,81 @@ mod tests {
             bound,
             false
         ));
+    }
+
+    /// Each counted baseline bound is a member of the budget value only when it is set, so the
+    /// value of a budget without it, and every key built on it, is the value it had before the
+    /// bound existed.
+    #[test]
+    fn a_baseline_bound_is_a_budget_member_only_when_set() {
+        let budget = Budget::default();
+        let absent = budget_value(budget);
+        assert!(absent.get("baseline_max_work").is_none(), "{absent}");
+        assert!(absent.get("baseline_max_polls").is_none(), "{absent}");
+        let mut expected = json!({
+            "max_depth": budget.max_depth,
+            "max_simplification_iterations": SIMPLIFICATION_ITERATIONS,
+            "max_breadth": null,
+        });
+        if let Some(solver) = kink_native::solver_value(budget.backend_options()) {
+            expected["smt"] = solver;
+        }
+        assert_eq!(absent, expected);
+        let polls = budget_value(Budget {
+            baseline_max_polls: Some(3_000_000),
+            ..budget
+        });
+        let mut with_polls = expected.clone();
+        with_polls["baseline_max_polls"] = json!(3_000_000);
+        assert_eq!(polls, with_polls);
+        let both = budget_value(Budget {
+            baseline_max_work: Some(20_000),
+            baseline_max_polls: Some(3_000_000),
+            ..budget
+        });
+        with_polls["baseline_max_work"] = json!(20_000);
+        assert_eq!(both, with_polls);
+    }
+
+    /// The bound that stopped a baseline is one that is set and whose leaf the run's census
+    /// holds, and the cause names it: states for `baseline_max_work`, polls for
+    /// `baseline_max_polls`.
+    #[test]
+    fn a_baseline_bound_stop_names_the_bound_that_stopped_the_run() {
+        let census = |halt: Option<HaltClass>| kink_campaign::LeafCensus {
+            stop: RunStop::Finished,
+            leaves: halt.into_iter().map(|halt| (halt, 1)).collect(),
+            deepest: None,
+            rule_ids: BTreeSet::new(),
+            work: None,
+            open: Vec::new(),
+            leaf_open: Vec::new(),
+            open_points: BTreeMap::new(),
+        };
+        let (work, polls) = (Some(20_000), Some(3_000_000));
+        let poll_bound = census(Some(HaltClass::PollBound));
+        let work_bound = census(Some(HaltClass::WorkBound));
+        assert_eq!(
+            BaselineBoundStop::of(work, polls, &poll_bound),
+            Some(BaselineBoundStop::Polls(3_000_000))
+        );
+        assert_eq!(
+            BaselineBoundStop::of(work, polls, &work_bound),
+            Some(BaselineBoundStop::States(20_000))
+        );
+        // A leaf of a bound the run was not made under, or no bound's leaf, is no bound's stop.
+        assert_eq!(BaselineBoundStop::of(work, None, &poll_bound), None);
+        assert_eq!(BaselineBoundStop::of(None, polls, &work_bound), None);
+        assert_eq!(BaselineBoundStop::of(work, polls, &census(None)), None);
+        let cause = BaselineBoundStop::Polls(3_000_000).cause(&poll_bound, &[]);
+        assert!(
+            cause.starts_with("the run reached its bound of polls, baseline_max_polls = 3000000; "),
+            "{cause}"
+        );
+        assert_eq!(
+            BaselineBoundStop::States(20_000).cause(&work_bound, &[]),
+            work_bound_cause(20_000, &work_bound, &[])
+        );
     }
 
     /// A `ListItem(z)` list of `entries` entries, right-nested as k-rust hands an end in, built

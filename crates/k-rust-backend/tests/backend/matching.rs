@@ -6,6 +6,7 @@ use k_rust_backend::evaluation::{EvaluationMode, with_evaluation};
 use k_rust_backend::{
     definition::BackendDefinition,
     matching::*,
+    open_point::{ReadingMode, ReadingScope},
     simplify::SimplificationOptions,
     substitution::Substitution,
     term::{
@@ -598,6 +599,9 @@ fn keeps_matching_injective_functions_undecomposed_during_rewriting() {
 
 #[test]
 fn anywhere_heads_are_rigid_only_for_rewrite_matching() {
+    // The anywhere head's rigid normal forms rest on `functional{}()` alone: outside a run they
+    // withhold (krust-load-claims-carry-readings); a default run takes `functional-axiom`.
+    let _run = crate::support::default_run_taking_functional_axiom();
     let syntax = parse_definition(
         r#"[]
             module MAIN
@@ -976,6 +980,7 @@ fn lifts_a_direct_overload_across_a_sort_injection() {
         ),
     );
 
+    let scope = ReadingScope::enter(ReadingMode::Default);
     assert_eq!(
         match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &subject),
         MatchResult::Success(Substitution::from([(
@@ -983,10 +988,28 @@ fn lifts_a_direct_overload_across_a_sort_injection() {
             Term::injection(Sort::simple("SortSub"), Sort::simple("SortTop"), value,),
         )]))
     );
+    assert_eq!(scope.readings(), [function_overload_equal()]);
 }
 
+/// The reading the lift of an application of the function `lower` to the constructor `upper`
+/// overloading it rests on: `upper(inj(V)) = inj(lower(V))` is the overload equation at
+/// covered arguments, which `distinct` denies (kk:t330-ovl-fun-ctor, its decided default
+/// `overload-equal`). A default-mode scope, as a run's, takes and records it; outside every
+/// scope the lift withholds, the definition's load recording no reading of that row.
+fn function_overload_equal() -> k_rust_backend::open_point::ParameterReading {
+    k_rust_backend::open_point::ParameterReading {
+        parameter: "constructor-overloading-function",
+        reading: "overload-equal",
+    }
+}
+
+/// `upper(X)` on a rule's left side against `inj(value)`: `upper` is a constructor overloading
+/// the function `lower`, and whether `upper(X)` is `inj(value)` for some `X` turns on whether
+/// `lower` takes some element of `Sub` to `value`, which nothing in the text states
+/// (kk:t332-ovl-fun-lhs-int, decided `rest`). So no reading refutes the pair: the match is left
+/// indeterminate, outside every scope as in one.
 #[test]
-fn rejects_a_rigid_domain_value_outside_an_overload_family() {
+fn leaves_an_overloading_constructor_pattern_against_a_rigid_domain_value_open() {
     let definition = overload_definition();
     let pattern = Term::application(
         definition.symbols()["upper"].clone(),
@@ -1001,7 +1024,7 @@ fn rejects_a_rigid_domain_value_outside_an_overload_family() {
 
     assert!(matches!(
         match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &subject),
-        MatchResult::Failed(FailReason::DifferentSymbols(..))
+        MatchResult::Indeterminate { .. }
     ));
 }
 
@@ -1043,9 +1066,33 @@ fn refutes_sort_membership_when_a_ground_overload_cannot_lower() {
         "inj{SortExps{}, SortKItem{}}(exps{}(fun{}(), inj{SortVals{}, SortExps{}}(dotVals{}())))",
     );
 
+    // That `exps(fun(), .Vals)` is no `KResult` is its distinctness at arguments no lesser
+    // production covers, overload-equal of overload-uncovered-arguments (kk:t407, a family
+    // closed under meets): a default-mode scope, as a run's, refutes and records it; outside
+    // every scope the pair is withheld.
+    let scope = ReadingScope::enter(ReadingMode::Default);
     assert!(matches!(
         match_terms_in_definition(MatchMode::Evaluate, &definition, &pattern, &subject),
         MatchResult::Failed(FailReason::DifferentSorts(..))
+    ));
+    // As in `anywhere_heads_are_rigid_only_for_rewrite_matching`, the refutation also uses the
+    // rigid normal forms of an anywhere head, which rest on `functional{}()` alone, so the
+    // default scope records kk:t397's `functional-axiom` beside it; outside every scope both
+    // withhold.
+    assert_eq!(
+        scope.readings(),
+        [
+            crate::support::FUNCTIONAL_AXIOM,
+            k_rust_backend::open_point::ParameterReading {
+                parameter: "overload-uncovered-arguments",
+                reading: "overload-equal",
+            }
+        ]
+    );
+    drop(scope);
+    assert!(matches!(
+        match_terms_in_definition(MatchMode::Evaluate, &definition, &pattern, &subject),
+        MatchResult::Indeterminate { .. }
     ));
 }
 
@@ -1128,10 +1175,12 @@ fn lifts_a_direct_overload_in_the_pattern_orientation() {
         )],
     );
 
+    let scope = ReadingScope::enter(ReadingMode::Default);
     assert_eq!(
         match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &subject),
         MatchResult::Success(Substitution::from([(variable, value)]))
     );
+    assert_eq!(scope.readings(), [function_overload_equal()]);
 }
 
 #[test]
@@ -2201,6 +2250,304 @@ fn a_repeated_element_at_another_set_sort_refutes_only_under_hook_carries() {
     assert_eq!(scope.opened(), None);
 }
 
+/// A Set sort that is not the library's (`SetSortKind::Other`), with the library's symbols.
+fn other_set_definition() -> Arc<k_rust_backend::term::SetDefinition> {
+    Arc::new(k_rust_backend::term::SetDefinition {
+        set_kind: k_rust_backend::term::SetSortKind::Other,
+        ..(*set_definition()).clone()
+    })
+}
+
+/// The reading `hook-carries` of hook-at-declared-sort, as a scope records it.
+fn carries() -> k_rust_backend::open_point::ParameterReading {
+    k_rust_backend::open_point::ParameterReading {
+        parameter: k_rust_backend::open_point::OpenPoint::HOOK_AT_DECLARED_SORT.parameter,
+        reading: "hook-carries",
+    }
+}
+
+/// `{a}` against `{a, B}`: once the common `a` cancels, the closed pattern has no element left
+/// for the subject's `B`, a clash of item counts. That reads the subject's two elements as
+/// distinct, the reading `hook-carries` of hook-at-declared-sort at a Set sort that is not the
+/// library's; under `dedup` the subject is `{a}` where `B = a`, which the pattern matches. So a
+/// default-mode scope refutes the match by the clash, recording the reading; a strict scope
+/// stops at the point, and work that takes no reading leaves the pair to the collection solver,
+/// undecided. The contrast: at the library's Set the clash is K's text, in strict mode too.
+#[test]
+fn a_count_clash_at_another_set_sort_refutes_only_under_hook_carries() {
+    use k_rust_backend::open_point::{OpenPoint, ReadingMode, ReadingScope};
+    let element = || domain_value(Sort::simple("SetElement"), "a");
+    let b = var("B", Sort::simple("SetElement"));
+    let matched = |definition: &Arc<k_rust_backend::term::SetDefinition>| {
+        let pattern = Term::set(definition.clone(), vec![element()], None);
+        let subject = Term::set(definition.clone(), vec![element(), b.clone()], None);
+        match_terms(MatchMode::Rewrite, &sort_graph(), &pattern, &subject)
+    };
+    let clash = |result: &MatchResult, definition: &Arc<k_rust_backend::term::SetDefinition>| {
+        matches!(
+            result,
+            MatchResult::Failed(FailReason::DifferentContents(clash))
+                if *clash.pattern() == Term::set(definition.clone(), Vec::new(), None)
+                    && *clash.subject() == Term::set(definition.clone(), vec![b.clone()], None)
+        )
+    };
+    let other = other_set_definition();
+
+    let undecided = matched(&other);
+    assert!(
+        matches!(&undecided, MatchResult::Indeterminate { remainder, .. }
+            if remainder.len() == 1 && remainder[0].1 == Term::set(other.clone(), vec![element(), b.clone()], None)),
+        "{undecided:?}"
+    );
+
+    let scope = ReadingScope::enter(ReadingMode::Default);
+    assert!(clash(&matched(&other), &other));
+    assert_eq!(scope.readings(), [carries()]);
+    drop(scope);
+
+    let scope = ReadingScope::enter(ReadingMode::Strict);
+    assert!(matches!(matched(&other), MatchResult::Indeterminate { .. }));
+    assert_eq!(scope.readings(), []);
+    assert_eq!(scope.opened(), Some(OpenPoint::HOOK_AT_DECLARED_SORT));
+    drop(scope);
+
+    let library = set_definition();
+    let scope = ReadingScope::enter(ReadingMode::Strict);
+    assert!(clash(&matched(&library), &library));
+    assert_eq!(scope.readings(), []);
+    assert_eq!(scope.opened(), None);
+}
+
+/// `{X} REST` against `{a}`: `X` takes `a` and `REST` the subject's other elements, none. Under
+/// `dedup` at a Set sort that is not the library's, `REST` may also be `{a}`, the element `X`
+/// matched held again, so that solution is all of them only under `hook-carries`, which a
+/// default-mode scope takes and records; a strict scope stops at the point. The contrast: `{X}`
+/// alone against `{a}` has the one solution in every reading, and takes none; at the library's
+/// Set the frame binding is K's text, in strict mode too.
+#[test]
+fn a_frame_beside_an_element_at_another_set_sort_is_bound_only_under_hook_carries() {
+    use k_rust_backend::open_point::{OpenPoint, ReadingMode, ReadingScope};
+    let element = || domain_value(Sort::simple("SetElement"), "a");
+    let x = variable("X", Sort::simple("SetElement"));
+    let rest = variable("REST", Sort::simple("SetSort"));
+    let matched = |definition: &Arc<k_rust_backend::term::SetDefinition>, frame: bool| {
+        let pattern = Term::set(
+            definition.clone(),
+            vec![Term::variable(x.clone())],
+            frame.then(|| Term::variable(rest.clone())),
+        );
+        let subject = Term::set(definition.clone(), vec![element()], None);
+        match_terms(MatchMode::Rewrite, &sort_graph(), &pattern, &subject)
+    };
+    let bound = |definition: &Arc<k_rust_backend::term::SetDefinition>| {
+        MatchResult::Success(Substitution::from([
+            (x.clone(), element()),
+            (
+                rest.clone(),
+                Term::set(definition.clone(), Vec::new(), None),
+            ),
+        ]))
+    };
+    let other = other_set_definition();
+
+    assert!(matches!(
+        matched(&other, true),
+        MatchResult::Indeterminate { .. }
+    ));
+
+    let scope = ReadingScope::enter(ReadingMode::Default);
+    assert_eq!(matched(&other, true), bound(&other));
+    assert_eq!(scope.readings(), [carries()]);
+    drop(scope);
+
+    let scope = ReadingScope::enter(ReadingMode::Strict);
+    assert!(matches!(
+        matched(&other, true),
+        MatchResult::Indeterminate { .. }
+    ));
+    assert_eq!(scope.opened(), Some(OpenPoint::HOOK_AT_DECLARED_SORT));
+    drop(scope);
+
+    let scope = ReadingScope::enter(ReadingMode::Strict);
+    assert_eq!(
+        matched(&other, false),
+        MatchResult::Success(Substitution::from([(x.clone(), element())]))
+    );
+    let library = set_definition();
+    assert_eq!(matched(&library, true), bound(&library));
+    assert_eq!(scope.readings(), []);
+    assert_eq!(scope.opened(), None);
+}
+
+/// Explore modes assigning nothing and then each reading of hook-at-declared-sort.
+fn explore_modes() -> Vec<k_rust_backend::open_point::ReadingMode> {
+    use k_rust_backend::open_point::{Assignment, OpenPoint, ReadingMode};
+    std::iter::once(ReadingMode::explore(Assignment::empty()))
+        .chain(["hook-carries", "dedup", "rest"].map(|reading| {
+            ReadingMode::explore(
+                Assignment::empty()
+                    .with(OpenPoint::HOOK_AT_DECLARED_SORT.parameter, reading)
+                    .expect("a reading of the point"),
+            )
+        }))
+        .collect()
+}
+
+/// `{c}` against `{a, b}`, all three distinct domain values, at a Set sort that is not the
+/// library's: neither side has a rest and each fixes constructor-like elements, so no instance
+/// of either concatenates two sets with an element in common, and every reading of
+/// hook-at-declared-sort gives each the set of its elements' values. The match is refuted on `c`
+/// without reading the point: in no scope, and in a default, a strict and each Explore scope,
+/// none of which records a reading, stops, needs the point or records a gap. The contrast:
+/// `{c, X}`, whose `X` may be `c`, has an instance that concatenates `{c}` with `{c}`, whose
+/// value the reading `rest` leaves to the interpretation, so the match reads the point: a
+/// strict scope stops at it, and a default one refutes on `c`, recording `hook-carries`.
+#[test]
+fn a_closed_pattern_element_no_subject_element_holds_refutes_in_every_reading() {
+    use k_rust_backend::open_point::{OpenPoint, ReadingMode, ReadingScope};
+    let element = |value: &str| domain_value(Sort::simple("SetElement"), value);
+    let other = other_set_definition();
+    let matched = |symbolic: bool| {
+        let mut elements = vec![element("c")];
+        if symbolic {
+            elements.push(var("X", Sort::simple("SetElement")));
+        }
+        let pattern = Term::set(other.clone(), elements, None);
+        let subject = Term::set(other.clone(), vec![element("a"), element("b")], None);
+        match_terms(MatchMode::Rewrite, &sort_graph(), &pattern, &subject)
+    };
+    let refuted = |result: &MatchResult| matches!(result, MatchResult::Failed(FailReason::KeyNotFound(key)) if *key == element("c"));
+
+    let result = matched(false);
+    assert!(refuted(&result), "{result:?}");
+    let mut modes = vec![ReadingMode::Default, ReadingMode::Strict];
+    modes.extend(explore_modes());
+    for mode in modes {
+        let scope = ReadingScope::enter(mode);
+        let result = matched(false);
+        assert!(refuted(&result), "{mode:?}: {result:?}");
+        assert_eq!(scope.readings(), [], "{mode:?}");
+        assert_eq!(scope.opened(), None, "{mode:?}");
+        assert_eq!(scope.needed(), None, "{mode:?}");
+        assert_eq!(scope.gaps(), [], "{mode:?}");
+    }
+
+    let scope = ReadingScope::enter(ReadingMode::Strict);
+    assert!(matches!(matched(true), MatchResult::Indeterminate { .. }));
+    assert_eq!(scope.opened(), Some(OpenPoint::HOOK_AT_DECLARED_SORT));
+    drop(scope);
+    let scope = ReadingScope::enter(ReadingMode::Default);
+    let result = matched(true);
+    assert!(refuted(&result), "{result:?}");
+    assert_eq!(scope.readings(), [carries()]);
+}
+
+/// `{c} REST` against `{a, b}`, all three distinct domain values, at a Set sort that is not the
+/// library's: `c` is no subject element, but an instance of the pattern whose `REST` holds `c`
+/// concatenates two sets with an element in common, whose value the reading `rest` of
+/// hook-at-declared-sort leaves to the interpretation, possibly `{a, b}`. So the refutation
+/// reads the point: a default scope refutes on `c`, recording `hook-carries`; a strict scope
+/// stops at it; an Explore scope needs it where it assigns nothing, refutes recording the
+/// reading where it assigns `hook-carries`, records a gap where it assigns `dedup` (not
+/// computed), and takes and records `rest` where it assigns that, the match left undecided
+/// being its answer; work that takes no reading leaves the match
+/// undecided. The contrast: `{c}`, with no rest, is refuted in every reading
+/// (`a_closed_pattern_element_no_subject_element_holds_refutes_in_every_reading`); `{a} REST`
+/// binds `REST` to `{b}` only under `hook-carries` (under `dedup` it may be `{a, b}`), so a
+/// strict scope stops at the point and a default one records the reading.
+#[test]
+fn a_pattern_element_beside_a_frame_no_subject_element_holds_reads_the_point() {
+    use k_rust_backend::open_point::{ExploreGap, GapCause, OpenPoint, ReadingMode, ReadingScope};
+    let element = |value: &str| domain_value(Sort::simple("SetElement"), value);
+    let rest = variable("REST", Sort::simple("SetSort"));
+    let other = other_set_definition();
+    let matched = |fixed: &str| {
+        let pattern = Term::set(
+            other.clone(),
+            vec![element(fixed)],
+            Some(Term::variable(rest.clone())),
+        );
+        let subject = Term::set(other.clone(), vec![element("a"), element("b")], None);
+        match_terms(MatchMode::Rewrite, &sort_graph(), &pattern, &subject)
+    };
+    let refuted = |result: &MatchResult| matches!(result, MatchResult::Failed(FailReason::KeyNotFound(key)) if *key == element("c"));
+    let undecided = |result: &MatchResult| matches!(result, MatchResult::Indeterminate { .. });
+    const POINT: OpenPoint = OpenPoint::HOOK_AT_DECLARED_SORT;
+
+    let result = matched("c");
+    assert!(undecided(&result), "{result:?}");
+
+    let scope = ReadingScope::enter(ReadingMode::Default);
+    let result = matched("c");
+    assert!(refuted(&result), "{result:?}");
+    assert_eq!(scope.readings(), [carries()]);
+    drop(scope);
+
+    let scope = ReadingScope::enter(ReadingMode::Strict);
+    let result = matched("c");
+    assert!(undecided(&result), "{result:?}");
+    assert_eq!(scope.readings(), []);
+    assert_eq!(scope.opened(), Some(POINT));
+    drop(scope);
+
+    let explored = explore_modes();
+    let scope = ReadingScope::enter(explored[0]);
+    let result = matched("c");
+    assert!(undecided(&result), "{result:?}");
+    assert_eq!(scope.needed(), Some(POINT));
+    drop(scope);
+    let scope = ReadingScope::enter(explored[1]);
+    let result = matched("c");
+    assert!(refuted(&result), "{result:?}");
+    assert_eq!(scope.readings(), [carries()]);
+    assert_eq!(scope.gaps(), []);
+    drop(scope);
+    // Under `dedup` the union is one value the matcher does not compute: a gap. Under `rest` the
+    // match left undecided is the reading's answer, what holds under every interpretation: it is
+    // taken and recorded, with no gap.
+    let scope = ReadingScope::enter(explored[2]);
+    let result = matched("c");
+    assert!(undecided(&result), "dedup: {result:?}");
+    assert_eq!(scope.readings(), [], "dedup");
+    assert_eq!(
+        scope.gaps(),
+        [ExploreGap {
+            point: POINT,
+            reading: "dedup",
+            cause: GapCause::NotComputed,
+        }],
+        "dedup"
+    );
+    drop(scope);
+    let scope = ReadingScope::enter(explored[3]);
+    let result = matched("c");
+    assert!(undecided(&result), "rest: {result:?}");
+    assert_eq!(
+        scope.readings(),
+        [k_rust_backend::open_point::ParameterReading {
+            parameter: POINT.parameter,
+            reading: "rest",
+        }],
+        "rest"
+    );
+    assert_eq!(scope.gaps(), [], "rest");
+    drop(scope);
+
+    let scope = ReadingScope::enter(ReadingMode::Strict);
+    assert!(undecided(&matched("a")));
+    assert_eq!(scope.opened(), Some(POINT));
+    drop(scope);
+    let scope = ReadingScope::enter(ReadingMode::Default);
+    assert_eq!(
+        matched("a"),
+        MatchResult::Success(Substitution::from([(
+            rest.clone(),
+            Term::set(other.clone(), vec![element("b")], None)
+        )]))
+    );
+    assert_eq!(scope.readings(), [carries()]);
+}
+
 #[test]
 fn reports_duplicate_map_keys() {
     let definition = map_definition();
@@ -2248,7 +2595,8 @@ fn reports_the_least_duplicate_map_key() {
 /// subject variable `X` to the subject key: `pair(K, {K |-> V})` against `pair(X, {key(X) |->
 /// 1})` asks `X = key(X)`. Through the free constructor `succ` the equation has no finite
 /// solution, and the refutation carries the cycle; through the function `g` it holds when
-/// `g(X)` evaluates to `X`, so the pair is left to the caller in every mode.
+/// `g(X)` evaluates to `X`, so the pair is left to the caller in every mode, as it is through an
+/// injection.
 #[test]
 fn a_variable_cycle_refutes_a_match_only_through_free_constructors() {
     let key_sort = Sort::simple("MapKey");
@@ -2289,7 +2637,28 @@ fn a_variable_cycle_refutes_a_match_only_through_free_constructors() {
     let through_constructor =
         Term::application(successor, Vec::new(), vec![Term::variable(x.clone())]);
     let through_function = Term::application(g, Vec::new(), vec![Term::variable(x.clone())]);
+    // `X = wrap(inj(X))`: a cycle through an injection is withheld pending KRS's entry on it.
+    let wrap = Arc::new(Symbol::constructor("wrap", vec![sort()], key_sort));
+    let through_injection = Term::application(
+        wrap,
+        Vec::new(),
+        vec![Term::injection(key_sort, sort(), Term::variable(x.clone()))],
+    );
     for mode in [MatchMode::Rewrite, MatchMode::Evaluate] {
+        let result = match_terms(
+            mode,
+            &sort_graph(),
+            &pattern,
+            &subject(through_injection.clone()),
+        );
+        assert!(
+            matches!(
+                &result,
+                MatchResult::Indeterminate { remainder, .. }
+                    if remainder.contains(&(Term::variable(x.clone()), through_injection.clone()))
+            ),
+            "{mode:?}: {result:?}"
+        );
         let result = match_terms(
             mode,
             &sort_graph(),
@@ -2382,11 +2751,13 @@ const COMMUTATIVITY: &str = r"axiom{R} \equals{SortE{}, R}(
                 g{}(Y:SortE{}, X:SortE{})
             ) [comm{}()]";
 
+/// `SortResult` carries a hook the backend does not know: the equations write its literals as
+/// values.
 fn algebraic_argument_definition(attributes: &str, axiom: &str) -> BackendDefinition {
     let source = r#"[]
         module MAIN
             sort SortE{} []
-            sort SortResult{} [hasDomainValues{}()]
+            hooked-sort SortResult{} [hook{}("BOX.Box"), hasDomainValues{}()]
             symbol a{}() : SortE{} [constructor{}(), functional{}()]
             symbol b{}() : SortE{} [constructor{}(), functional{}()]
             symbol g{}(SortE{}, SortE{}) : SortE{} [functional{}()]

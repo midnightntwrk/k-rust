@@ -1737,7 +1737,7 @@ fn asked(
 /// The mutation list of the lists `manifest` names ([`FlowManifest::mutation_lists`]), each
 /// read as a list operand is, their mutations in the order the lists are named; an id two lists
 /// give is refused, since an obligation is named by its mutation's id.
-fn declared_list(manifest: &FlowManifest) -> Result<MutationList, String> {
+pub(crate) fn declared_list(manifest: &FlowManifest) -> Result<MutationList, String> {
     if manifest.mutation_lists.is_empty() {
         return Err(
             "the flow names no mutation list: a flow that prune is given by its manifest alone \
@@ -1747,10 +1747,12 @@ fn declared_list(manifest: &FlowManifest) -> Result<MutationList, String> {
     }
     let mut mutations = Vec::<crate::mutation::Mutation>::new();
     let mut grammar_sets = Vec::<crate::mutation::GrammarSet>::new();
+    let mut pending = Vec::<crate::mutation::PendingMarker>::new();
     let mut from = BTreeMap::<String, &str>::new();
     for path in &manifest.mutation_lists {
         let list = MutationList::read(&manifest.directory.join(path))
             .map_err(|error| format!("{path}: {error}"))?;
+        pending.extend(list.pending);
         for mutation in list.mutations {
             if let Some(first) = from.get(&mutation.id) {
                 return Err(format!(
@@ -1777,6 +1779,7 @@ fn declared_list(manifest: &FlowManifest) -> Result<MutationList, String> {
     Ok(MutationList {
         mutations,
         grammar_sets,
+        pending,
     })
 }
 

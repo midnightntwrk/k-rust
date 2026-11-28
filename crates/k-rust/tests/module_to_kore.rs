@@ -4023,22 +4023,39 @@ fn collection_reading_hooks_on_collections_of_their_kind_compile_and_load() {
 }
 
 /// B3 of the generated-input experiment: `owise` is itself a priority, so a rule carrying both
-/// `owise` and `priority` is rejected at the rule, whatever the priority's value.
+/// `owise` and `priority` states its rank twice. A macro rule's rank is read in the frontend by
+/// one mark, and equation-owise-beside-priority is ruled for a function's equations, not an
+/// anywhere rule's, so on those the pair is rejected at the rule, whatever the priority's value. A function rule with both
+/// compiles and loads: its equation carries both marks as written, the point
+/// equation-owise-beside-priority the backend reads (`kk:t425-eq-owise-beside-another-priority`).
+/// A rewrite rule with both compiles too: the backend reads its axiom's marks as
+/// rule-owise-beside-priority (`kk:t112-prio-owise-written-rejected`).
 #[test]
-fn owise_with_a_priority_is_a_located_error() {
+fn owise_with_a_priority_is_a_located_error_on_a_macro_or_anywhere_rule() {
     for priority in ["51", "200"] {
-        let source = format!(
-            "module MAIN\n  syntax Foo ::= \"a\" [symbol(a)] | f(Foo) [function, symbol(f)]\n  rule f(X) => X [priority({priority}), owise]\nendmodule\n"
-        );
-        let (start_line, message) = compile_error(&source, "MAIN");
-        assert_eq!(start_line, 3, "{message}");
-        assert!(
-            message.contains("owise") && message.contains("priority"),
-            "{message}"
+        for (declaration, rule, kind) in [
+            ("m(Foo) [macro, symbol(m)]", "m(X) => X", ""),
+            ("g(Foo) [symbol(g)]", "g(X) => X", "anywhere, "),
+        ] {
+            let source = format!(
+                "module MAIN\n  syntax Foo ::= \"a\" [symbol(a)] | {declaration}\n  rule {rule} [{kind}priority({priority}), owise]\nendmodule\n"
+            );
+            let (start_line, message) = compile_error(&source, "MAIN");
+            assert_eq!(start_line, 3, "{source}: {message}");
+            assert!(
+                message.contains("owise") && message.contains("priority"),
+                "{source}: {message}"
+            );
+        }
+        assert_compiles_and_loads(
+            &format!(
+                "module MAIN\n  syntax Foo ::= \"a\" [symbol(a)] | \"b\" [symbol(b)] | f(Foo) [function, symbol(f)]\n  rule f(a) => b\n  rule f(X) => X [priority({priority}), owise]\nendmodule\n"
+            ),
+            "MAIN",
         );
     }
-    // A rewrite rule is held to the same rule.
-    let (start_line, _) = compile_error(
+    // A rewrite rule: both marks reach the backend as written.
+    assert_compiles_and_loads(
         indoc! {r#"
             module MAIN
               syntax Foo ::= "a" | "b"
@@ -4047,7 +4064,6 @@ fn owise_with_a_priority_is_a_located_error() {
         "#},
         "MAIN",
     );
-    assert_eq!(start_line, 3);
 }
 
 /// Each of `owise` and `priority` alone gives a rule its one priority, which the backend reads.

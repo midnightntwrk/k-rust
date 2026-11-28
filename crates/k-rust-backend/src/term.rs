@@ -213,6 +213,16 @@ impl Variable {
     }
 }
 
+/// How many values a step concludes every application of a symbol has wherever its arguments do
+/// (`SymbolAttributes::has_one_value`).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum OneValue {
+    /// Exactly one: the application is defined, and owes no definedness.
+    Exactly,
+    /// At most one: the application denotes no more than one element.
+    AtMost,
+}
+
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum FunctionType {
     Partial,
@@ -360,12 +370,14 @@ pub enum HeadRole {
     /// symbol that is total only because it is `functional`; [`SymbolAttributes::head_role`]
     /// gives this role only to declared functions, so it is `true` wherever the role arises.
     ///
-    /// The role carries no injectivity. A declared `injective{}()` states that each application
-    /// has exactly one value (the decided unique-output reading of the registry row
-    /// `injective-attribute-meaning`, kk:t493); that two applications with different arguments
-    /// have different values is the alternative injectivity-axiom reading, which krust does not
-    /// take. So no consumer decomposes, refutes or separates two applications of a function by
-    /// their arguments on the attribute.
+    /// The role carries no injectivity. At a function written without `anywhere{}()` the
+    /// registry row `injective-attribute-meaning` (kk:t493) does not reach `injective{}()`
+    /// (`SymbolAttributes::injective_in_attribute_row_scope`), and krust reads nothing from it;
+    /// beside `anywhere{}()` the row's decided unique-output states that each application has
+    /// exactly one value, and that two applications with different arguments have different
+    /// values is the alternative injectivity-axiom reading, which krust does not take. So no
+    /// consumer decomposes, refutes or separates two applications of a function by their
+    /// arguments on the attribute.
     Function {
         declared: bool,
         /// A failed as-written argument match can refute the application match only when no
@@ -409,10 +421,13 @@ pub struct SymbolAttributes {
     /// total only because it is `functional`. Read through [`Self::head_role`].
     declared_function: bool,
     pub binder: bool,
-    /// The source symbol carries the KORE `injective` attribute. No algorithm reads it: under
-    /// the decided unique-output reading (kk:t493) it states exactly one value per application,
-    /// which licenses no decomposition or clash. It is kept as written for
-    /// [`Self::declaration`], from which the load records `kk:t493#attribute-only`.
+    /// The source symbol carries the KORE `injective` attribute. No decomposition, clash or role
+    /// reads it: where the registry row `injective-attribute-meaning` reaches it, its decided
+    /// unique-output reading states exactly one value per application, which licenses neither,
+    /// and at a `function{}()` without `anywhere{}()` the row does not reach it and krust reads
+    /// nothing from it. It is kept as written for [`Self::declaration`] and for
+    /// [`Self::injective_in_attribute_row_scope`], from which the load records
+    /// `kk:t493-injective-attribute-alone#attribute-only`.
     injective: bool,
     algebraic: AlgebraicAxioms,
     pub macro_or_alias: bool,
@@ -439,6 +454,27 @@ pub struct SymbolAttributes {
     /// ([`SymbolDeclaration`]): it is read from another sort's collection once every sort is
     /// known, so it is false until then.
     pub(crate) cell_collection_instance: bool,
+    /// The closure of the overload family the symbol is a production of
+    /// (`definition::OverloadGraph::family`), `None` where it overloads no symbol and none
+    /// overloads it. Under kk:t407-overload-uncovered, separating an application of a production
+    /// of a family of constructor productions from a term of another root, or decomposing two
+    /// applications of it into their arguments, is `overload-equal`'s distinctness at uncovered
+    /// arguments, which work makes only where the family's reading separates them
+    /// (`open_point::separates_overloaded`). Not part of the declaration: it is read from the
+    /// definition's overload axioms once every symbol and sort is known.
+    pub(crate) overload_family: Option<crate::definition::FamilyClosure>,
+    /// The symbol is declared `functional{}()` and nothing else gives it exactly one value at
+    /// every argument (`definition::functional_attribute_alone`: no written one-value sentence,
+    /// no constructed role, not `function{}()` beside `total{}()`), so that its one value is
+    /// the reading `functional-axiom` of kk:t397-functional-attribute-alone and nothing else.
+    /// Its attributes then state no one value ([`Self::exactly_one_value`] is false, so its
+    /// applications owe definedness, the weaker statement, which holds in every reading), and
+    /// the place that discharges an application's definedness asks the reading there
+    /// (`definedness::apply_ceil_equation`, `open_point::rests_on_functional_axiom`): a
+    /// default-mode run records it on the result that rests on it, a strict run stops there.
+    /// Not part of the declaration: it is read from the definition's sentences once every
+    /// symbol is known, so it is false until then.
+    pub(crate) functional_axiom_alone: bool,
 }
 
 /// Every field of [`SymbolAttributes`] but `cell_collection_instance` (which no declaration
@@ -504,6 +540,8 @@ impl From<SymbolDeclaration> for SymbolAttributes {
             result_collection,
             stated,
             cell_collection_instance: false,
+            overload_family: None,
+            functional_axiom_alone: false,
         }
     }
 }
@@ -532,6 +570,8 @@ impl SymbolAttributes {
             result_collection: None,
             stated: StatedSymbolFacts::default(),
             cell_collection_instance: false,
+            overload_family: None,
+            functional_axiom_alone: false,
         }
     }
 
@@ -548,16 +588,42 @@ impl SymbolAttributes {
 
     /// Every application has exactly one value wherever its arguments do. A constructor's (the
     /// reading built in today, kk:t400-ctor-functional, `docs/compatibility.md` "Backend
-    /// scope") and a total function's (`function{}()` beside `total{}()`, or `functional{}()`,
-    /// kk:t397-functional-attribute-alone's default reading) are attribute readings; a plain
-    /// symbol's is a written sentence, form F1, and nothing else.
+    /// scope") and a total function's (`function{}()` beside `total{}()`, or `functional{}()`
+    /// beside a written one-value sentence) are attribute readings; a plain symbol's is a
+    /// written sentence, form F1, and nothing else. Not a symbol whose one value rests on
+    /// `functional{}()` alone ([`Self::one_value_rests_on_functional_axiom`]): that one value is
+    /// a reading of kk:t397-functional-attribute-alone, asked where a step uses it.
     #[must_use]
     pub fn exactly_one_value(&self) -> bool {
         match self.symbol_type {
-            SymbolType::Constructor | SymbolType::Function(FunctionType::Total) => true,
+            SymbolType::Constructor => true,
+            SymbolType::Function(FunctionType::Total) => !self.functional_axiom_alone,
             SymbolType::Function(FunctionType::Partial) => false,
             SymbolType::Plain => self.stated.one_value,
         }
+    }
+
+    /// The symbol's one value at every argument is the reading `functional-axiom` of
+    /// kk:t397-functional-attribute-alone and nothing else (the field `functional_axiom_alone`):
+    /// a step that uses it asks the reading (`open_point::rests_on_functional_axiom`).
+    #[must_use]
+    pub(crate) fn one_value_rests_on_functional_axiom(&self) -> bool {
+        self.functional_axiom_alone
+    }
+
+    /// The symbol carries `injective{}()` where the registry row `injective-attribute-meaning`
+    /// (kk:t493-injective-attribute-alone) reaches it: at a symbol written without
+    /// `function{}()`, or written with `anywhere{}()` (the constructor-like and anywhere symbols;
+    /// ruling a8, 2026-11-28). The key is the attributes as written, never where an attribute
+    /// came from, so `functional{}()`, a macro or an alias does not count as `function{}()`
+    /// here. There the row's default unique-output states exactly one value at every argument.
+    /// At a symbol written with `function{}()` and without `anywhere{}()` unique-output would
+    /// add totality to a function the text declares partial, so the row does not reach it, and
+    /// what the attribute states there is that symbol's own catalogue entry's; krust reads
+    /// nothing from it there, and nothing of this row is recorded for it.
+    #[must_use]
+    pub(crate) fn injective_in_attribute_row_scope(&self) -> bool {
+        self.injective && (!self.declared_function || self.anywhere)
     }
 
     /// An application may denote no element where its arguments are defined, so its
@@ -570,13 +636,56 @@ impl SymbolAttributes {
     /// Every application has at most one value. For a constructor or a function this is the
     /// convention of a `function{}()` symbol (kk:t244-eq-many-valued-no-functional), built in
     /// for every constructed or computed symbol; a plain symbol carries no `function{}()` to key
-    /// it on, so it has at most one value only where a sentence states exactly one (F1).
+    /// it on, so it has at most one value only where a sentence states exactly one (F1). Not a
+    /// symbol written `functional{}()` without `function{}()` whose one value rests on that
+    /// attribute alone: its at most one value is the same reading of kk:t397 as its one value
+    /// ([`Self::one_value_rests_on_functional_axiom`]), asked where a step uses it.
     #[must_use]
     pub fn at_most_one_value(&self) -> bool {
         match self.symbol_type {
-            SymbolType::Constructor | SymbolType::Function(_) => true,
+            SymbolType::Constructor => true,
+            SymbolType::Function(_) => !self.at_most_one_value_rests_on_functional_axiom(),
             SymbolType::Plain => self.stated.one_value,
         }
+    }
+
+    /// The symbol's at most one value at every argument is kk:t397's reading `functional-axiom`
+    /// and nothing else: its one value rests on `functional{}()` alone, and no `function{}()`
+    /// gives it at most one value by that attribute's convention.
+    fn at_most_one_value_rests_on_functional_axiom(&self) -> bool {
+        self.functional_axiom_alone && !self.declared_function
+    }
+
+    /// Whether a step may conclude that every application of the symbol has `count` values
+    /// wherever its arguments do: the one accessor every step that concludes something from a
+    /// symbol's value count asks (data heads and data terms, the critical-pair check,
+    /// coverage, matching and unification, simplification, rewriting, SMT encoding).
+    ///
+    /// Where the attributes state the count ([`Self::exactly_one_value`],
+    /// [`Self::at_most_one_value`]) it holds and nothing is recorded. Where it rests on
+    /// `functional{}()` alone (kk:t397-functional-attribute-alone,
+    /// [`Self::one_value_rests_on_functional_axiom`]; for at most one value, at a symbol written
+    /// without `function{}()`), the reading `functional-axiom` is asked where the step uses it
+    /// (`open_point::rests_on_functional_axiom`): a default-mode run takes it and records it on
+    /// the result that rests on it, a strict run stops there (`open(functional-attribute-meaning)`),
+    /// and work that must hold in every reading withholds, answering as if the count were
+    /// unknown. Elsewhere it does not hold.
+    ///
+    /// The attribute forms ([`Self::exactly_one_value`], [`Self::owes_definedness`],
+    /// [`Self::is_total_function`], ...) answer as the attributes state, asking nothing: they
+    /// serve classification that concludes nothing, and attributes stored with a term or a rule
+    /// (`ceil_free`, a rule's undefined symbols), whose obligation is discharged later by a step
+    /// that asks here.
+    #[must_use]
+    pub fn has_one_value(&self, count: OneValue) -> bool {
+        let (stated, rests) = match count {
+            OneValue::Exactly => (self.exactly_one_value(), self.functional_axiom_alone),
+            OneValue::AtMost => (
+                self.at_most_one_value(),
+                self.at_most_one_value_rests_on_functional_axiom(),
+            ),
+        };
+        stated || (rests && crate::open_point::rests_on_functional_axiom())
     }
 
     /// An equation may replace an application by another term: a function, a macro or alias,
@@ -685,7 +794,8 @@ impl SymbolAttributes {
     /// otherwise a plain symbol is [`HeadRole::Plain`];
     /// otherwise it is [`HeadRole::Uninterpreted`].
     ///
-    /// No algorithm reads the `anywhere`, `declared_function` or `injective` flags; outside this
+    /// No algorithm reads the `anywhere`, `declared_function` or `injective` flags but this role
+    /// and the load's record of kk:t493 (`Self::injective_in_attribute_row_scope`); outside this
     /// module they are private:
     ///
     /// ```compile_fail
@@ -724,9 +834,10 @@ impl SymbolAttributes {
         match self.symbol_type {
             SymbolType::Constructor => HeadRole::FreeConstructor,
             SymbolType::Function(_) => {
-                // `injective{}()` is not read: under the decided unique-output reading
-                // (kk:t493) it states exactly one value per application, which a function's
-                // role does not depend on and `functional` already states.
+                // `injective{}()` is not read. At a `function{}()` without `anywhere{}()` the
+                // row kk:t493 does not reach it ([`Self::injective_in_attribute_row_scope`]) and
+                // krust reads nothing from it; beside `anywhere{}()` the row's unique-output
+                // states exactly one value per application, which the role does not depend on.
                 if self.declared_function {
                     HeadRole::Function {
                         declared: true,
@@ -756,16 +867,47 @@ impl SymbolAttributes {
     /// is ([`HeadRole::Plain`]): no refutation, no decomposition, no value claim. The root
     /// classifier (`term::head::classify`) consults this, as does every other reader of the
     /// role as rigidity.
+    ///
+    /// Rigidity derives from a one-value fact: a normal form is a value apart from the others
+    /// only where every application denotes exactly one element. At a head whose one value rests
+    /// on `functional{}()` alone ([`Self::one_value_rests_on_functional_axiom`]) it is read
+    /// through the same accessor as that one value ([`Self::has_one_value`]): a default run
+    /// takes kk:t397's reading `functional-axiom` and records it on the step that rests on it, a
+    /// strict run halts there, and work that must hold in every reading (no scope, or a
+    /// withholding one) withholds, reading the head as not rigid. A fact stored with a term (the
+    /// value bit, `may_be_rigid`) keeps the form under that reading
+    /// ([`Self::rigid_normal_forms_under_functional_axiom`]), and its reader asks
+    /// ([`TermAttributes::value_claimed`]).
     #[inline]
     #[must_use]
     pub fn has_rigid_normal_forms(&self) -> bool {
+        self.rigid_normal_forms_under_functional_axiom()
+            && (!self.functional_axiom_alone || self.has_one_value(OneValue::Exactly))
+    }
+
+    /// [`Self::has_rigid_normal_forms`] under kk:t397's reading `functional-axiom`, asking
+    /// nothing: an equation head that is not plain. For a fact stored with a term whose reader
+    /// asks the reading ([`Self::rigidity_rests_on_functional_axiom`]), and for a prefilter whose
+    /// `true` claims nothing (`may_be_rigid`).
+    #[inline]
+    #[must_use]
+    pub(crate) fn rigid_normal_forms_under_functional_axiom(&self) -> bool {
         self.head_role() == HeadRole::EquationHead && !self.is_plain()
+    }
+
+    /// Whether this head's rigid normal forms rest on kk:t397's reading `functional-axiom` and
+    /// nothing else: under that reading it has them, and its one value rests on `functional{}()`
+    /// alone ([`Self::one_value_rests_on_functional_axiom`]).
+    #[inline]
+    #[must_use]
+    pub(crate) fn rigidity_rests_on_functional_axiom(&self) -> bool {
+        self.rigid_normal_forms_under_functional_axiom() && self.functional_axiom_alone
     }
 
     /// The declaration as written, every field including the flags [`Self::head_role`] folds:
     /// for tests, and for a finding name's digest (`data_term::names::digest`), which hashes
     /// every field as the identity of the declaration and decides nothing from it. No algorithm
-    /// reads the flags.
+    /// reads the flags from it.
     pub(crate) fn declaration(&self) -> SymbolDeclaration {
         let Self {
             symbol_type,
@@ -784,6 +926,10 @@ impl SymbolAttributes {
             stated,
             // Read from another sort's cell collection, not declared by this symbol.
             cell_collection_instance: _,
+            // Read from the definition's overload axioms, not declared by this symbol.
+            overload_family: _,
+            // Read from the definition's sentences, not declared by this symbol.
+            functional_axiom_alone: _,
         } = self.clone();
         SymbolDeclaration {
             symbol_type,
@@ -1035,6 +1181,14 @@ pub struct TermAttributes {
     ceil_free: bool,
     /// See [`TermAttributes::has_macro_or_alias`]; set only by `Term::allocate`, from the kind.
     has_macro_or_alias: bool,
+    /// See [`TermAttributes::holds_hookless_literal`]; set only by `Term::allocate`: from the
+    /// kind for every node but a domain value, whose builder gives it.
+    hookless_literal: bool,
+    /// Some application in this term has a head whose rigid normal forms rest on kk:t397's
+    /// reading `functional-axiom` ([`SymbolAttributes::rigidity_rests_on_functional_axiom`]), so
+    /// that a value claim the term carries rests on it too ([`TermAttributes::value_claimed`]).
+    /// Set only by `Term::allocate`, from the kind (`rigidity_reading`).
+    rigidity_reading: bool,
     /// See [`TermAttributes::k_cells`]; set only by `Term::allocate`, from the kind.
     k_cells: u8,
     /// See [`TermAttributes::may_be_rigid`]; set only by `Term::allocate`, from the kind.
@@ -1060,6 +1214,8 @@ impl Default for TermAttributes {
             can_be_evaluated: true,
             ceil_free: false,
             has_macro_or_alias: false,
+            hookless_literal: false,
+            rigidity_reading: false,
             k_cells: 0,
             may_be_rigid: false,
             shape: head::Shape::Variable,
@@ -1086,6 +1242,8 @@ impl fmt::Debug for TermAttributes {
             .field("can_be_evaluated", &self.can_be_evaluated)
             .field("ceil_free", &self.ceil_free)
             .field("has_macro_or_alias", &self.has_macro_or_alias)
+            .field("hookless_literal", &self.hookless_literal)
+            .field("rigidity_reading", &self.rigidity_reading)
             .field("k_cells", &self.k_cells)
             .field("may_be_rigid", &self.may_be_rigid)
             .field("shape", &self.shape)
@@ -1114,8 +1272,16 @@ impl TermAttributes {
     /// The `evaluated` mark alone is the simplifier's cache, valid for every head. Implies
     /// `evaluated`; the readers of the mark as a value (`head::NormalEvidence::certified`,
     /// `head::certified_ground_normal_form`) read this instead.
+    ///
+    /// The stored bit is the claim under kk:t397's reading `functional-axiom`: a mark at a head
+    /// whose rigid normal forms rest on that reading certifies the value under it
+    /// (`Term::with_evaluated_cache`). Where some application of the term has such a head, the
+    /// claim rests on the reading, and this asks it in the reader's scope
+    /// (`SymbolAttributes::has_rigid_normal_forms`): a default run takes and records it, a
+    /// strict run halts, and work that must hold in every reading withholds the claim.
     pub fn value_claimed(&self) -> bool {
         self.value_claimed
+            && (!self.rigidity_reading || crate::open_point::rests_on_functional_axiom())
     }
 
     /// Whether `definedness::ceil_term` of this term is empty for every definition, by
@@ -1129,6 +1295,23 @@ impl TermAttributes {
     /// stores here.
     pub fn has_macro_or_alias(&self) -> bool {
         self.has_macro_or_alias
+    }
+
+    /// Whether some node of this term is a hookless literal: a domain value built at the kind
+    /// [`DomainKind::Token`], of a sort declared with domain values, no hook and no sort argument.
+    /// What such a value denotes is kk:t440-hookless-token-dv's open point
+    /// (`OpenPoint::HOOKLESS_TOKEN_LITERAL`). Within one definition it is a function of the
+    /// sort, so two equal terms agree on it; it is a shape fact, and a step that concludes
+    /// something from a hookless literal reads the point itself (`crate::hookless`).
+    ///
+    /// Term equality and hashing do not read it: a sort hooked in one definition and unhooked
+    /// in another gives domain values of one text that are equal terms with different marks.
+    /// So no cache keyed on terms may serve one definition's work to another's; the term-keyed
+    /// caches are each scoped to work on one definition (`simplify`'s condition memo and normal
+    /// forms, which also key on the definition, `deferred`'s hook values, `instance_normal`'s
+    /// scan).
+    pub fn holds_hookless_literal(&self) -> bool {
+        self.hookless_literal
     }
 
     /// The number of `<k>` cells of this term that are not nested in a `<k>` cell, saturated at
@@ -1573,7 +1756,7 @@ impl Term {
         value: impl Into<KoreString>,
     ) -> Self {
         let value = canonical_text(kind, &sort, value.into());
-        let term = Self::new_domain_value(sort, value);
+        let term = Self::new_domain_value(sort, value, kind == DomainKind::Token);
         domain::note_construction(&term, kind);
         term
     }
@@ -1591,7 +1774,7 @@ impl Term {
             canonical_text(kind, &sort, value.clone()) == value,
             "{value:?} is not in the canonical text of {kind:?}"
         );
-        let term = Self::new_domain_value(sort, value);
+        let term = Self::new_domain_value(sort, value, kind == DomainKind::Token);
         domain::note_construction(&term, kind);
         term
     }
@@ -1613,13 +1796,16 @@ impl Term {
             "{residue} is no residue of {sort:?}"
         );
         let value = format!("{residue}p{digits}").into();
-        let term = Self::new_domain_value(sort, value);
+        let term = Self::new_domain_value(sort, value, false);
         domain::note_construction(&term, DomainKind::MInt(width));
         term
     }
 
-    /// The `Int` domain value of `value`, at the sort `SortInt`, which has the `Int` kind by its
-    /// name whether or not a definition hooks it (`shared_domain_value_contract` C2).
+    /// The `Int` domain value of `value`, at the sort `SortInt` (`shared_domain_value_contract`
+    /// C2). It is a value of that sort only where the definition hooks `SortInt` `INT.Int`
+    /// (`BackendDefinition::reads_as`): the kind is the hook's, never the name's, and an
+    /// unhooked `SortInt` holds hookless literals, not integers (kk:t405-hook-attribute D), so a
+    /// caller building a term for a definition asks that first.
     pub fn int(value: impl Into<BigInt>) -> Self {
         Self::domain_value_of(
             DomainKind::Int,
@@ -1655,8 +1841,10 @@ impl Term {
         )
     }
 
-    /// The `Bool` domain value `true` or `false`, at the sort `SortBool`, which has the `Bool`
-    /// kind by its name whether or not a definition hooks it.
+    /// The `Bool` domain value `true` or `false`, at the sort `SortBool`. It is a Boolean of that
+    /// sort only where the definition hooks `SortBool` `BOOL.Bool` (`BackendDefinition::reads_as`):
+    /// at an unhooked `SortBool` the texts `true` and `false` are hookless literals, not Booleans
+    /// (kk:t405-hook-attribute D), and this value, built with the kind `Bool`, is none of them.
     pub fn bool(value: bool) -> Self {
         Self::domain_value_of(
             DomainKind::Bool,
@@ -1721,12 +1909,19 @@ impl Term {
     /// ([`Term::int`], [`Term::bool`], [`Term::string`], [`Term::bytes`]).
     #[cfg(any(test, feature = "raw-domain-values"))]
     pub fn raw_domain_value(sort: Sort, value: impl Into<KoreString>) -> Self {
-        Self::new_domain_value(sort, value.into())
+        Self::new_domain_value(sort, value.into(), false)
+    }
+
+    /// Whether some node of this term is a hookless literal
+    /// ([`TermAttributes::holds_hookless_literal`]).
+    #[inline]
+    pub fn holds_hookless_literal(&self) -> bool {
+        self.attributes().holds_hookless_literal()
     }
 
     /// The leaf a dropped handle is left on ([`DETACHED`]): no value of any sort.
     fn sentinel() -> Self {
-        Self::new_domain_value(Sort::variable(Name::from("")), KoreString::from(""))
+        Self::new_domain_value(Sort::variable(Name::from("")), KoreString::from(""), false)
     }
 
     pub fn variable(variable: Variable) -> Self {
@@ -2059,11 +2254,16 @@ impl Term {
         );
         // The mark caches that no equation applies, which is operational. It certifies a value
         // only at a head whose normal forms are rigid: a plain `anywhere` application to which
-        // no equation applies may still denote another normal form's value (`kk:t490`).
+        // no equation applies may still denote another normal form's value (`kk:t490`). The bit
+        // is stored under kk:t397's reading `functional-axiom` and asked where it is read
+        // (`TermAttributes::value_claimed`, the attribute `rigidity_reading`), so a term marked in
+        // one scope claims nothing in another that does not take the reading.
         let rigid = match self.kind() {
             TermKind::Application { symbol, .. } => {
                 symbol.attributes.head_role() != HeadRole::EquationHead
-                    || symbol.attributes.has_rigid_normal_forms()
+                    || symbol
+                        .attributes
+                        .rigid_normal_forms_under_functional_axiom()
             }
             _ => true,
         };
@@ -2346,13 +2546,44 @@ impl Term {
     ///
     /// Two injections from different source sorts decide nothing here; see
     /// `Self::structurally_distinct_with` for a caller that can compare the sorts.
+    ///
+    /// Different values are asked of two terms one of which has a value: a pair neither side of
+    /// which is `ceil_free`, such as `c(g)` and `d(g)` with `g` a plain constant whose value no
+    /// sentence states, decides nothing, since both are `\bottom` where `g` is
+    /// (`Self::structurally_distinct_with`).
     pub fn structurally_distinct_after_normalization(&self, other: &Self) -> bool {
         self.structurally_distinct_with(other, &|_, _| InjectionComparison::Undecided)
             .is_some()
     }
 
+    /// Whether two different constructor-like terms ([`TermAttributes::constructor_like`]) may
+    /// be read as different values. Their difference is read through the positions where they
+    /// differ: an ordinary root clash or a different literal separates them in every reading
+    /// of kk:t407-overload-uncovered, while a difference only at or below an application of a
+    /// production of a ruled overload family separates them by `overload-equal`'s
+    /// distinctness, or its injectivity, at uncovered arguments, which is made only where the
+    /// family's reading separates ([`crate::open_point::separates_overload_family`], which
+    /// records the reading or names the point). A collection that differs is read as one
+    /// position, the row's where either holds such an application.
+    pub(crate) fn constructor_like_terms_separate(&self, other: &Self) -> bool {
+        constructor_like_difference(self, other)
+            .is_none_or(crate::open_point::separates_overload_family)
+    }
+
     /// R-ground: restrict symbolic apartness to two concrete terms before minting [`head::Distinct`].
     /// Every subterm of a concrete term is concrete, so this preserves the ground decider's answers.
+    ///
+    /// R-eq: an [`head::Apart`] pair has disjoint denotations, and two disjoint denotations are
+    /// `\equals` exactly where both are empty, so the witness refutes their equality only where
+    /// one side is defined on every valuation. A concrete term need not be: a plain application
+    /// is a normal form whose value nothing states, so `c(g)` and `d(g)`, or `c(a, g)` and
+    /// `c(b, g)` with `a` and `b` stated apart, both denote `\bottom` where `g` does, and are
+    /// equal there. Application is pointwise, so an argument with no value leaves the whole term
+    /// with none, and the definedness of the pair the search finds apart says nothing about the
+    /// enclosing terms; the definedness is asked of the two terms compared. With no definition
+    /// at hand it is the stored `ceil_free`, which the definedness walk owes nothing for, or,
+    /// where the only obligations are one values resting on `functional{}()` alone, kk:t397's
+    /// reading `functional-axiom`, asked in the reader's scope ([`with_one_side_defined`]).
     #[must_use]
     pub(crate) fn structurally_distinct_with(
         &self,
@@ -2362,12 +2593,87 @@ impl Term {
         if !self.concrete_after_normalization() || !other.concrete_after_normalization() {
             return None;
         }
-        self.apart_with(other, injections)
+        with_one_side_defined(self, other, || self.apart_with(other, injections))
             .map(head::Distinct::of_concrete)
+    }
+
+    /// [`TermAttributes::ceil_free`] under kk:t397's reading `functional-axiom`, asking nothing:
+    /// the term is ceil-free, or every obligation in it is the one value of a symbol whose one
+    /// value rests on `functional{}()` alone
+    /// ([`SymbolAttributes::one_value_rests_on_functional_axiom`]), which that reading states,
+    /// and every node above such an application is defined once its parts are. Under the
+    /// reading each such application denotes exactly one element where its arguments do, so:
+    /// - an application of a symbol that owes nothing else, and an injection, is defined where
+    ///   its arguments are (application is pointwise);
+    /// - a list is defined where its items and its rest are: concatenation of lists owes
+    ///   nothing of its own;
+    /// - a map (a set) without a rest is defined where its keys and values (its elements) are
+    ///   and no two keys (elements) denote one element. That distinctness is not read from the
+    ///   reading: it is claimed only where the collection has fewer than two keys, or where its
+    ///   keys share one header and repeat none, without a hookless literal among them, the
+    ///   test `ceil_free` takes. A key with a header is built of free constructors, injections
+    ///   and domain values, so it is ceil-free itself, and the reading reaches only the values
+    ///   there. Any other map or set with two keys or more, and one with a rest, is not claimed;
+    /// - a conjunction of two sides each defined under the reading denotes the one element
+    ///   both denote, if they share one, so it is defined where their first conjuncts are one
+    ///   term ([`Self::first_conjunct`]; `definedness::and_side`). A set variable may denote
+    ///   several elements and is never claimed, so neither side holds one.
+    ///
+    /// What is not claimed holds in every reading. Only subterms that are not ceil-free are
+    /// walked, a collection's through its items' summaries (`Items::lacking`). Its `true` claims
+    /// nothing by itself: the reader asks the reading where it uses it
+    /// ([`with_one_side_defined`]).
+    #[must_use]
+    pub(crate) fn ceil_free_under_functional_axiom(&self) -> bool {
+        let defined = Self::ceil_free_under_functional_axiom;
+        self.attributes().ceil_free()
+            || match self.kind() {
+                TermKind::Application {
+                    symbol, arguments, ..
+                } => {
+                    (!symbol.attributes.owes_definedness()
+                        || symbol.attributes.one_value_rests_on_functional_axiom())
+                        && arguments.iter().all(defined)
+                }
+                TermKind::Injection { term, .. } => defined(term),
+                TermKind::List { heads, rest, .. } => {
+                    heads.lacking(Flag::CeilFree).all(defined)
+                        && rest.as_ref().is_none_or(|(middle, tails)| {
+                            defined(middle) && tails.lacking(Flag::CeilFree).all(defined)
+                        })
+                }
+                TermKind::Map { entries, rest, .. } => {
+                    let summary = entries.summary();
+                    rest.is_none()
+                        && (entries.len() < 2
+                            || (summary.extra.keys_share_one_header()
+                                && !summary.collision
+                                && !summary.extra.holds_hookless_key()))
+                        && entries
+                            .lacking(Flag::CeilFree)
+                            .all(|(key, value)| defined(key) && defined(value))
+                }
+                TermKind::Set { elements, rest, .. } => {
+                    let summary = elements.summary();
+                    rest.is_none()
+                        && (elements.len() < 2
+                            || (summary.extra.keys_share_one_header()
+                                && !summary.collision
+                                && !summary.extra.holds_hookless_key()))
+                        && elements.lacking(Flag::CeilFree).all(defined)
+                }
+                TermKind::And(left, right) => {
+                    defined(left)
+                        && defined(right)
+                        && left.first_conjunct() == right.first_conjunct()
+                }
+                TermKind::DomainValue { .. } | TermKind::Variable(_) => false,
+            }
     }
 
     /// A: no value of one term is a value of the other on any valuation.
     /// Only fixed roots classified with [`head::CertifiedOnly`] decide: different application roots accepted by `distinct_roots_decide`, different domain values, separated injection sorts, or an apart argument pair of one free symbol.
+    /// Besides them, two applications whose symbols a written sentence states apart decide where a root is not fixed and one side is defined by construction (`stated_apart_step`).
     /// Variables, functions, conjunctions, residual macros and uncertified equation heads decide nothing at their position; another argument pair may still decide.
     /// Collections are not separated by this comparison table.
     /// Symbolic equation heads have no certificate, because [`Self::with_evaluated_cache`] requires groundness.
@@ -2379,13 +2685,41 @@ impl Term {
     /// [`RECURSIVE_APART_LEVELS`] levels of pairs are searched by recursion over borrowed
     /// subterms, and a pair below them by [`apart_on_work_list`], which keeps the pairs above
     /// the one being tried on the heap.
+    ///
+    /// A pair of hookless literals of different texts ([`head::Apart::hookless_pair`]) decides
+    /// only where the search finds no other apart pair, and then only where the work takes the
+    /// reading of kk:t440-hookless-token-dv that states its sentence (a) ([`crate::hookless`]):
+    /// `f(1, k1)` and `f(2, k2)` are apart by their first arguments, with no reading.
     #[must_use]
     pub(crate) fn apart_with(
         &self,
         other: &Self,
         injections: &dyn Fn(&Self, &Self) -> InjectionComparison,
     ) -> Option<head::Apart> {
-        apart_by_recursion(self, other, injections, RECURSIVE_APART_LEVELS)
+        let outer = HOOKLESS_PAIR.replace(false);
+        let found = apart_by_recursion(self, other, injections, RECURSIVE_APART_LEVELS);
+        let hookless = HOOKLESS_PAIR.replace(outer);
+        found.or_else(|| {
+            hookless
+                .then(crate::hookless::decides)
+                .flatten()
+                .map(head::Apart::of_hookless_literals)
+        })
+    }
+
+    /// [`Self::apart_with`] without a reading: a pair of hookless literals of different texts
+    /// decides nothing ([`head::Apart::hookless_pair`]), so the answer holds in every reading of
+    /// kk:t440-hookless-token-dv and no point is answered.
+    #[must_use]
+    pub(crate) fn apart_reading_free(
+        &self,
+        other: &Self,
+        injections: &dyn Fn(&Self, &Self) -> InjectionComparison,
+    ) -> Option<head::Apart> {
+        let outer = HOOKLESS_PAIR.replace(false);
+        let found = apart_by_recursion(self, other, injections, RECURSIVE_APART_LEVELS);
+        HOOKLESS_PAIR.set(outer);
+        found
     }
 
     pub fn sort(&self) -> Sort {
@@ -2417,11 +2751,11 @@ impl Term {
     /// The node of a domain value, for its three builders only: [`Self::domain_value_of`] (every
     /// value, with its kind), `raw_domain_value` (test builds) and the drop sentinel. The source
     /// scan of `term::domain` counts its callers.
-    fn new_domain_value(sort: Sort, value: KoreString) -> Self {
-        Self::allocate(TermAllocation::Structural(TermKind::DomainValue {
-            sort,
-            value,
-        }))
+    fn new_domain_value(sort: Sort, value: KoreString, hookless: bool) -> Self {
+        Self::allocate(TermAllocation::DomainValue(
+            TermKind::DomainValue { sort, value },
+            hookless,
+        ))
     }
 
     #[deny(clippy::wildcard_enum_match_arm)]
@@ -2434,9 +2768,18 @@ impl Term {
                 validate_attributes(&kind, &attributes, EvaluatedCache::Structural);
                 (kind, attributes)
             }
+            TermAllocation::DomainValue(kind, hookless) => {
+                let (mut attributes, _) = synthesize_attributes(&kind);
+                set_kind_attributes(&kind, &mut attributes);
+                attributes.hookless_literal = hookless;
+                #[cfg(debug_assertions)]
+                validate_attributes(&kind, &attributes, EvaluatedCache::Structural);
+                (kind, attributes)
+            }
             TermAllocation::Marked(source, value) => {
                 let kind = source.kind().clone();
-                let attributes = marked_attributes(source, &kind, value);
+                let mut attributes = marked_attributes(source, &kind, value);
+                attributes.hookless_literal = source.attributes().hookless_literal;
                 #[cfg(debug_assertions)]
                 validate_attributes(&kind, &attributes, EvaluatedCache::Marked);
                 (kind, attributes)
@@ -2490,6 +2833,8 @@ impl Term {
 fn set_kind_attributes(kind: &TermKind, attributes: &mut TermAttributes) {
     attributes.ceil_free = ceil_free(kind);
     attributes.has_macro_or_alias = has_macro_or_alias(kind);
+    attributes.hookless_literal = holds_hookless_literal(kind);
+    attributes.rigidity_reading = rigidity_reading(kind);
     attributes.k_cells = k_cells(kind);
     attributes.may_be_rigid = may_be_rigid(kind);
     attributes.shape = head::Shape::of(kind);
@@ -2691,13 +3036,17 @@ fn ceil_free(kind: &TermKind) -> bool {
         TermKind::DomainValue { .. } => true,
         TermKind::Variable(variable) => variable.kind == VariableKind::Element,
         // The entries' summary: each key and value `ceil_free`, the keys' one header, and no
-        // repeated key (adjacent keys differ).
+        // repeated key (adjacent keys differ). Two keys that differ at a hookless literal are
+        // apart only under a reading of kk:t440-hookless-token-dv (its sentence (a)), so a map
+        // with two keys or more one of which holds one owes its definedness, which the
+        // definedness walk decides, reading the point there (`definedness::keys_apart`).
         TermKind::Map { entries, rest, .. } => {
             let summary = entries.summary();
             rest.is_none()
                 && summary.extra.holds(Flag::CeilFree)
                 && summary.extra.keys_share_one_header()
                 && !summary.collision
+                && (entries.len() < 2 || !summary.extra.holds_hookless_key())
         }
         // The items' summaries; a list has no obligation of its own.
         TermKind::List { heads, rest, .. } => {
@@ -2711,6 +3060,7 @@ fn ceil_free(kind: &TermKind) -> bool {
                 && summary.extra.holds(Flag::CeilFree)
                 && summary.extra.keys_share_one_header()
                 && !summary.collision
+                && (elements.len() < 2 || !summary.extra.holds_hookless_key())
         }
     }
 }
@@ -2785,14 +3135,79 @@ fn has_macro_or_alias(kind: &TermKind) -> bool {
     })
 }
 
+/// The `rigidity_reading` attribute of a node with this kind: whether the node is an application
+/// of a head whose rigid normal forms rest on kk:t397's reading `functional-axiom`
+/// ([`SymbolAttributes::rigidity_rests_on_functional_axiom`]), or some child's, or some item's of
+/// a collection, holds.
+fn rigidity_reading(kind: &TermKind) -> bool {
+    if let TermKind::List { heads, rest, .. } = kind {
+        return heads.summary().extra.has_rigidity_reading()
+            || rest.as_ref().is_some_and(|(middle, tails)| {
+                middle.attributes().rigidity_reading || tails.summary().extra.has_rigidity_reading()
+            });
+    }
+    let items = match kind {
+        TermKind::Map { entries, rest, .. } => {
+            Some((entries.summary().extra.has_rigidity_reading(), rest))
+        }
+        TermKind::Set { elements, rest, .. } => {
+            Some((elements.summary().extra.has_rigidity_reading(), rest))
+        }
+        _ => None,
+    };
+    if let Some((items, rest)) = items {
+        return items
+            || rest
+                .as_ref()
+                .is_some_and(|rest| rest.attributes().rigidity_reading);
+    }
+    let own = matches!(kind, TermKind::Application { symbol, .. }
+        if symbol.attributes.rigidity_rests_on_functional_axiom());
+    fold_children(kind, own, |found, child| {
+        found || child.attributes().rigidity_reading
+    })
+}
+
+/// The `hookless_literal` attribute of a node with this kind, a domain value aside (its builder
+/// gives it): whether some child's, or some item's of a collection, holds.
+fn holds_hookless_literal(kind: &TermKind) -> bool {
+    if let TermKind::List { heads, rest, .. } = kind {
+        return heads.summary().extra.holds_hookless_literal()
+            || rest.as_ref().is_some_and(|(middle, tails)| {
+                middle.attributes().hookless_literal
+                    || tails.summary().extra.holds_hookless_literal()
+            });
+    }
+    let items = match kind {
+        TermKind::Map { entries, rest, .. } => {
+            Some((entries.summary().extra.holds_hookless_literal(), rest))
+        }
+        TermKind::Set { elements, rest, .. } => {
+            Some((elements.summary().extra.holds_hookless_literal(), rest))
+        }
+        _ => None,
+    };
+    if let Some((items, rest)) = items {
+        return items
+            || rest
+                .as_ref()
+                .is_some_and(|rest| rest.attributes().hookless_literal);
+    }
+    fold_children(kind, false, |found, child| {
+        found || child.attributes().hookless_literal
+    })
+}
+
 /// The `may_be_rigid` attribute of a node with this kind: whether the node is a domain value, an
 /// injection, or an application of a symbol whose role is [`HeadRole::FreeConstructor`] or
-/// that is an equation head with rigid normal forms
-/// ([`SymbolAttributes::has_rigid_normal_forms`]), and every child's stored attribute holds. By
-/// induction over the term, the stored attribute is false exactly when some node of the term has
-/// another kind or role: a variable, a conjunction, a collection, or an application of a
-/// function, residual, uninterpreted or plain symbol, a plain `anywhere` one included, whose root
-/// the classifier never fixes as a value.
+/// that is an equation head with rigid normal forms under kk:t397's reading `functional-axiom`
+/// ([`SymbolAttributes::rigid_normal_forms_under_functional_axiom`]), and every child's stored
+/// attribute holds. By induction over the term, the stored attribute is false exactly when some
+/// node of the term has another kind or role: a variable, a conjunction, a collection, or an
+/// application of a function, residual, uninterpreted or plain symbol, a plain `anywhere` one
+/// included, whose root the classifier never fixes as a value. It asks no reading: a head whose
+/// rigidity rests on one is rigid in some scope, and `true` claims nothing; the walks ask the
+/// reader's scope where they classify the root (`head::NormalEvidence::fixes`).
 ///
 /// Those are the nodes at which the walks of [`rigid_apart_skeleton_hash`] and `has_key_header`
 /// stop with `None` and `false`: the root classification (`head::classify`) gives a variable
@@ -2810,7 +3225,9 @@ fn may_be_rigid(kind: &TermKind) -> bool {
             symbol, arguments, ..
         } => {
             (symbol.attributes.head_role() == HeadRole::FreeConstructor
-                || symbol.attributes.has_rigid_normal_forms())
+                || symbol
+                    .attributes
+                    .rigid_normal_forms_under_functional_axiom())
                 && arguments
                     .iter()
                     .all(|argument| argument.attributes().may_be_rigid)
@@ -2861,6 +3278,91 @@ fn k_cells(kind: &TermKind) -> u8 {
 /// applications, or an application and an injection, whose values have different roots. A
 /// domain value against another root, and every collection, stay undecided there.
 #[deny(clippy::wildcard_enum_match_arm)]
+/// Where two different constructor-like terms differ only through the row
+/// kk:t407-overload-uncovered ([`Term::constructor_like_terms_separate`]), whether every family
+/// their difference passes through is closed under meets; `None` where some position separates
+/// them in every reading of it. Walks the differing argument and operand pairs from the roots:
+/// two applications of one symbol outside every ruled family, or two injections of one source
+/// and target, differ where some pair below does; a root of a ruled family on either side
+/// (directly or under one injection) is the row's position; any other differing pair (two
+/// symbols outside every family, two literals, two injections of different sorts, a
+/// collection) is separated in every reading, unless it is a collection holding an application
+/// of a ruled family.
+fn constructor_like_difference(left: &Term, right: &Term) -> Option<bool> {
+    let mut gated: Option<bool> = None;
+    let mut pending = vec![(left, right)];
+    while let Some((left, right)) = pending.pop() {
+        if left == right {
+            continue;
+        }
+        if let Some(meet_closed) = crate::open_point::ruled_overload_family(&[left, right]) {
+            gated = Some(gated.unwrap_or(true) && meet_closed);
+            continue;
+        }
+        match (left.kind(), right.kind()) {
+            (
+                TermKind::Application {
+                    symbol: left_symbol,
+                    sort_arguments: left_sorts,
+                    arguments: left_arguments,
+                },
+                TermKind::Application {
+                    symbol: right_symbol,
+                    sort_arguments: right_sorts,
+                    arguments: right_arguments,
+                },
+            ) if left_symbol.name == right_symbol.name
+                && left_sorts == right_sorts
+                && left_arguments.len() == right_arguments.len() =>
+            {
+                pending.extend(left_arguments.iter().zip(right_arguments.iter()));
+            }
+            (
+                TermKind::Injection {
+                    source: left_source,
+                    target: left_target,
+                    term: left_operand,
+                },
+                TermKind::Injection {
+                    source: right_source,
+                    target: right_target,
+                    term: right_operand,
+                },
+            ) if left_source == right_source && left_target == right_target => {
+                pending.push((left_operand, right_operand));
+            }
+            (TermKind::Map { .. } | TermKind::List { .. } | TermKind::Set { .. }, _)
+            | (_, TermKind::Map { .. } | TermKind::List { .. } | TermKind::Set { .. }) => {
+                let meet_closed = [left, right]
+                    .into_iter()
+                    .filter_map(holds_ruled_overload)
+                    .reduce(|left, right| left && right)?;
+                gated = Some(gated.unwrap_or(true) && meet_closed);
+            }
+            _ => return None,
+        }
+    }
+    gated
+}
+
+/// Whether `term` holds an application of a production of a ruled overload family
+/// (`open_point::ruled_overload_family`) at any depth, and if so whether every such family is
+/// closed under meets.
+fn holds_ruled_overload(term: &Term) -> Option<bool> {
+    let mut held: Option<bool> = None;
+    let mut pending = vec![term];
+    while let Some(term) = pending.pop() {
+        if let Some(meet_closed) = crate::open_point::ruled_overload_family(&[term]) {
+            held = Some(held.unwrap_or(true) && meet_closed);
+        }
+        pending.extend(immediate_children(term.kind()));
+    }
+    held
+}
+
+/// Whether two distinct fixed roots decide apartness by their kinds alone. A pair whose roots
+/// are not fixed is still apart where a written sentence states its two symbols apart
+/// (`stated_apart_step`).
 fn distinct_roots_decide(left: head::FixedRoot, right: head::FixedRoot) -> bool {
     /// `Some(true)` for an application, `Some(false)` for an injection, `None` otherwise.
     #[deny(clippy::wildcard_enum_match_arm)]
@@ -3059,9 +3561,13 @@ fn apart_by_recursion(
     match apart_step(left, right, injections) {
         ApartStep::Apart(witness) => Some(witness),
         ApartStep::Undecided => None,
+        // Two applications of one overloaded production are apart through an argument pair only
+        // by the production's injectivity at uncovered arguments (kk:t407-overload-uncovered),
+        // which is asked once a pair is found apart, so nothing is read where none is.
         ApartStep::Arguments(same) if levels > 0 => same
             .pairs()
             .find_map(|(left, right)| apart_by_recursion(left, right, injections, levels - 1))
+            .filter(|_| crate::open_point::separates_overloaded(left, right))
             .map(|argument| head::Apart::through_argument(same, argument)),
         ApartStep::Operands(left, right) if levels > 0 => {
             apart_by_recursion(left, right, injections, levels - 1)
@@ -3087,12 +3593,24 @@ fn apart_on_work_list(
     right: Term,
     injections: &dyn Fn(&Term, &Term) -> InjectionComparison,
 ) -> Option<head::Apart> {
-    let mut frames = Vec::new();
+    let mut frames = Vec::<ApartFrame>::new();
     let mut next = Some((left, right));
     loop {
         if let Some((left, right)) = next.take() {
             let operands = match apart_step(&left, &right, injections) {
-                ApartStep::Apart(witness) => return Some(lift_apart(&frames, witness)),
+                // Lifted through an application pair of an overloaded production only by its
+                // injectivity at uncovered arguments (kk:t407-overload-uncovered): where the
+                // family's reading does not separate, that pair and every pair inside it is
+                // undecided, and its parent tries its next argument pair.
+                ApartStep::Apart(witness) => {
+                    match frames.iter().position(|frame| {
+                        !crate::open_point::separates_overloaded(&frame.left, &frame.right)
+                    }) {
+                        None => return Some(lift_apart(&frames, witness)),
+                        Some(refused) => frames.truncate(refused),
+                    }
+                    None
+                }
                 ApartStep::Undecided => None,
                 ApartStep::Arguments(_) => {
                     frames.push(ApartFrame {
@@ -3166,6 +3684,12 @@ impl<'t> ArgumentPairs<'t> {
     }
 }
 
+std::thread_local! {
+    /// Whether the innermost [`Term::apart_with`] search on this thread met a pair of hookless
+    /// literals of different texts, which it leaves to the end of the search.
+    static HOOKLESS_PAIR: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 /// What one pair of [`Term::apart_with`]'s search decides at its roots.
 enum ApartStep<'t> {
     Apart(head::Apart),
@@ -3200,6 +3724,53 @@ fn same_application<'t>(left: &'t Term, right: &'t Term) -> head::SameApplicatio
     same
 }
 
+/// A pair whose roots [`apart_step`] does not separate by their shape, apart where a written
+/// sentence states its two symbols apart ([`head::Apart::of_stated_symbols`]) and one side is
+/// defined by construction (`ceil_free`: for a plain application, its one value is stated too,
+/// and so are its arguments').
+///
+/// The sentence alone makes the two denotations disjoint. The defined side asked here does not
+/// make the enclosing terms defined: `c(a, g)` and `c(b, g)` are apart through `a` and `b` and
+/// still both `\bottom` where `g` is, so a reading of apartness as different values asks the
+/// definedness of the terms it compares (`Term::structurally_distinct_with`). The gate here keeps
+/// every other reader of [`Term::apart_with`] (the simplifier's `Apart::equality`, `KEQUAL`, key
+/// apartness) where it was before the stated sentence was read: two constants stated apart with
+/// no one value stay undecided. A side whose only obligations are one values resting on
+/// `functional{}()` alone is defined under kk:t397's reading `functional-axiom`, asked in the
+/// reader's scope ([`with_one_side_defined`]).
+#[inline]
+fn stated_apart_step<'t>(left: &'t Term, right: &'t Term) -> ApartStep<'t> {
+    with_one_side_defined(left, right, || head::Apart::of_stated_symbols(left, right))
+        .map_or(ApartStep::Undecided, ApartStep::Apart)
+}
+
+/// `decide`'s answer where one of `left` and `right` is defined on every valuation, and `None`
+/// elsewhere: R-eq's gate, which two apart denotations need before they refute their equality,
+/// since both are `\bottom` where neither side is defined.
+///
+/// A side is defined by construction where it is `ceil_free`, which asks nothing. Where neither
+/// is, but one is defined under kk:t397's reading `functional-axiom`
+/// ([`Term::ceil_free_under_functional_axiom`]), the reading is asked once `decide` has
+/// answered, so a run records it only on an answer that rests on it
+/// (`open_point::rests_on_functional_axiom`, as `SymbolAttributes::has_one_value` asks it): a
+/// default run takes and records it, a strict run halts, and work that must hold in every
+/// reading withholds.
+#[inline]
+fn with_one_side_defined<T>(
+    left: &Term,
+    right: &Term,
+    decide: impl FnOnce() -> Option<T>,
+) -> Option<T> {
+    if left.attributes().ceil_free() || right.attributes().ceil_free() {
+        return decide();
+    }
+    if !left.ceil_free_under_functional_axiom() && !right.ceil_free_under_functional_axiom() {
+        return None;
+    }
+    let decided = decide()?;
+    crate::open_point::rests_on_functional_axiom().then_some(decided)
+}
+
 /// One pair of [`Term::apart_with`]'s search, decided at its roots where they decide.
 ///
 /// Inlined into both searches: on all pairs of 400 map keys `inj{Int, KItem}(\dv{Int}(…))`, the
@@ -3216,13 +3787,20 @@ fn apart_step<'t>(
         return ApartStep::Undecided;
     }
     let (Some(left_root), Some(right_root)) = (apart_root(left), apart_root(right)) else {
-        return ApartStep::Undecided;
+        return stated_apart_step(left, right);
     };
     match head::compare_roots(left_root, right_root) {
         head::RootComparison::Distinct(witness) => {
-            if distinct_roots_decide(left_root.root(), right_root.root()) {
+            // Distinct roots one of which is an overloaded production are apart only by
+            // `overload-equal`'s distinctness at uncovered arguments (kk:t407-overload-uncovered).
+            if distinct_roots_decide(left_root.root(), right_root.root())
+                && crate::open_point::separates_overloaded(left, right)
+            {
                 ApartStep::Apart(head::Apart::of_roots(witness))
             } else {
+                // Two applications reach here only where the overload family's reading of
+                // kk:t407-overload-uncovered does not separate them, which that row names; a
+                // stated sentence does not answer the row here.
                 ApartStep::Undecided
             }
         }
@@ -3233,7 +3811,15 @@ fn apart_step<'t>(
         // the two terms are one term there.
         head::RootComparison::OpenSortArguments => ApartStep::Undecided,
         head::RootComparison::DomainValues => head::Apart::of_domain_values(left_root, right_root)
-            .map_or(ApartStep::Undecided, ApartStep::Apart),
+            .map_or_else(
+                || {
+                    if head::Apart::hookless_pair(left_root, right_root) {
+                        HOOKLESS_PAIR.set(true);
+                    }
+                    ApartStep::Undecided
+                },
+                ApartStep::Apart,
+            ),
         head::RootComparison::Injections => {
             let (
                 TermKind::Injection {
@@ -3588,6 +4174,9 @@ enum EvaluatedCache {
 /// source, never caller-selected attributes or a kind that could disagree with that source.
 enum TermAllocation<'a> {
     Structural(TermKind),
+    /// A domain value's kind, and whether it is a hookless literal
+    /// ([`TermAttributes::holds_hookless_literal`]), which its kind does not say.
+    DomainValue(TermKind, bool),
     /// The source, and whether the mark certifies its value ([`TermAttributes::value_claimed`]).
     Marked(&'a Term, bool),
 }
@@ -4500,7 +5089,7 @@ impl Term {
     pub(crate) fn unshared_copy(&self) -> Self {
         let copy = |term: &Self| term.unshared_copy();
         if let TermKind::DomainValue { sort, value } = self.kind() {
-            return Self::new_domain_value(*sort, value.clone());
+            return Self::new_domain_value(*sort, value.clone(), self.holds_hookless_literal());
         }
         Self::new(match self.kind() {
             TermKind::And(left, right) => TermKind::And(copy(left), copy(right)),
@@ -5708,7 +6297,9 @@ mod tests {
         assert_eq!(role("constructorMacro"), HeadRole::Residual);
         assert_eq!(role("functionalMacro"), HeadRole::Residual);
         assert_eq!(role("anywhereAlias"), HeadRole::Residual);
-        // `injective{}()` changes no role (kk:t493 unique-output): a declared function has the
+        // `injective{}()` changes no role (kk:t493 does not reach it at a function without
+        // `anywhere`, and its unique-output states one value beside it): a declared function has
+        // the
         // role of one without the attribute, with or without `anywhere`, and `functional` with
         // `injective` has the role of `functional` alone.
         assert_eq!(
@@ -5744,11 +6335,31 @@ mod tests {
         assert!(!attributes.exactly_one_value());
         assert!(!attributes.has_rigid_normal_forms());
         // Contrast: with `functional{}()` or `constructor{}()` beside `anywhere{}()` the equation
-        // head's normal forms are rigid.
+        // head's normal forms are rigid. `wrap`'s rest on `functional{}()` alone (no sentence
+        // states its one value), so they are kk:t397's reading `functional-axiom`: outside every
+        // run they withhold, a default run takes and records the reading, a strict run stops at
+        // the point taking none; under the reading, asking nothing, the form holds.
+        let wrap = &definition.symbols()["wrap"].attributes;
+        assert!(wrap.rigidity_rests_on_functional_axiom());
+        assert!(wrap.rigid_normal_forms_under_functional_axiom());
+        assert!(!wrap.has_rigid_normal_forms());
+        {
+            let run = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
+            assert!(wrap.has_rigid_normal_forms());
+            assert_eq!(run.readings(), [crate::open_point::FUNCTIONAL_AXIOM]);
+        }
+        {
+            let strict = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Strict);
+            assert!(!wrap.has_rigid_normal_forms());
+            assert_eq!(
+                strict.opened(),
+                Some(crate::open_point::OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING)
+            );
+        }
         assert!(
-            definition.symbols()["wrap"]
+            !definition.symbols()["anywhereConstructor"]
                 .attributes
-                .has_rigid_normal_forms()
+                .rigidity_rests_on_functional_axiom()
         );
         assert!(
             definition.symbols()["anywhereConstructor"]
@@ -5757,5 +6368,87 @@ mod tests {
         );
         // Contrast: `functional{}()` beside `injective{}()` is not plain.
         assert!(!plain("injectiveFunctional"));
+    }
+
+    /// A conjunction of two sides each defined under kk:t397's reading `functional-axiom`
+    /// denotes the one element both denote, if they share one, so it is defined where the sides'
+    /// first conjuncts are one term (`definedness::and_side`). `p` and `q` are plain symbols
+    /// stated apart (form F2), each with a written one value, and `tag` is declared
+    /// `functional{}()` alone: `p(tag(z) /\ tag(z))` and `q(tag(z) /\ tag(z))` are apart by the
+    /// sentence, and different values where one is defined (R-eq, `stated_apart_step`). A
+    /// default run takes the reading and records it, a strict run stops there, and outside every
+    /// run the pair withholds. A conjunction of two different first conjuncts owes their
+    /// equality, which the reading does not state, and one built without `tag` is defined by
+    /// construction: neither reads anything.
+    #[test]
+    fn a_functional_alone_conjunction_is_defined_under_the_reading_where_its_conjuncts_agree() {
+        use crate::open_point::{FUNCTIONAL_AXIOM, OpenPoint, ReadingMode, ReadingScope};
+        let syntax = k_rust_kore::kore::parser::parse_definition(
+            r#"[]
+            module MAIN
+                sort SortNat{} []
+                symbol z{}() : SortNat{} [constructor{}(), functional{}(), injective{}()]
+                symbol s{}(SortNat{}) : SortNat{} [constructor{}(), functional{}(), injective{}()]
+                symbol tag{}(SortNat{}) : SortNat{} [anywhere{}(), functional{}()]
+                symbol p{}(SortNat{}) : SortNat{} []
+                symbol q{}(SortNat{}) : SortNat{} []
+                axiom{R} \exists{R}(V:SortNat{}, \equals{SortNat{}, R}(p{}(X:SortNat{}), V:SortNat{})) []
+                axiom{R} \exists{R}(V:SortNat{}, \equals{SortNat{}, R}(q{}(X:SortNat{}), V:SortNat{})) []
+                axiom{} \not{SortNat{}}(\and{SortNat{}}(p{}(X:SortNat{}), q{}(Y:SortNat{}))) []
+            endmodule []"#,
+        )
+        .expect("definition should parse");
+        let definition = crate::definition::BackendDefinition::internalize(&syntax, "MAIN")
+            .expect("definition should internalize");
+        let term = |source: &str| {
+            definition
+                .internalize_term(
+                    &k_rust_kore::kore::parser::parse_pattern(source)
+                        .expect("term should parse"),
+                    &[],
+                )
+                .expect("term should internalize")
+        };
+        let pair = |argument: &str| {
+            (
+                term(&format!("p{{}}({argument})")),
+                term(&format!("q{{}}({argument})")),
+            )
+        };
+        let apart = |(left, right): &(Term, Term)| {
+            left.apart_with(right, &|_, _| InjectionComparison::Undecided)
+                .is_some()
+        };
+        let agreeing = pair(r"\and{SortNat{}}(tag{}(z{}()), tag{}(z{}()))");
+        let TermKind::Application { arguments, .. } = agreeing.0.kind() else {
+            panic!("an application: {:?}", agreeing.0);
+        };
+        assert!(matches!(arguments[0].kind(), TermKind::And(..)));
+        assert!(!arguments[0].attributes().ceil_free());
+        assert!(arguments[0].ceil_free_under_functional_axiom());
+        {
+            let run = ReadingScope::enter(ReadingMode::Default);
+            assert!(apart(&agreeing));
+            assert_eq!(run.readings(), [FUNCTIONAL_AXIOM]);
+        }
+        {
+            let strict = ReadingScope::enter(ReadingMode::Strict);
+            assert!(!apart(&agreeing));
+            assert_eq!(
+                strict.opened(),
+                Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING)
+            );
+        }
+        assert!(!apart(&agreeing));
+
+        let differing = pair(r"\and{SortNat{}}(tag{}(z{}()), tag{}(s{}(z{}())))");
+        let free = pair(r"\and{SortNat{}}(z{}(), z{}())");
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let run = ReadingScope::enter(mode);
+            assert!(!apart(&differing));
+            assert!(apart(&free));
+            assert!(run.readings().is_empty());
+            assert_eq!(run.opened(), None);
+        }
     }
 }

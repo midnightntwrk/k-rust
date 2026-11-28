@@ -39,6 +39,7 @@ kills its one-value half.
 '''
 
 [[end]]
+defaults = {injective-attribute-meaning = "unique-output"}
 unsupported = "KK-WAVE0-L3-UNSTATED"
 
 [[end]]

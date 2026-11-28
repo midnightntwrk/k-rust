@@ -311,7 +311,7 @@ impl Grammar {
             overloads: overload_order,
             role,
             // A parse halts at a token whose lexing may depend on an open point
-            // (`Grammar::lexing_halt`), in the program view or in the rule and configuration
+            // (`Grammar::lexing_walk`), in the program view or in the rule and configuration
             // views, which hold K's lexemes (`kk:t437-lexemes-in-rule-view`).
             halt_view: Some(match role {
                 ParserRole::Program => LexingView::Program,
@@ -952,7 +952,6 @@ impl Grammar {
     /// scaffolding placeholder denotes no set of terms, so it is left out. The sorts a position
     /// is only recognized at (`Production::item_sort_ids`) are not read: they describe what the
     /// recognizer accepts, not what a term is.
-    #[cfg(feature = "z3-inference")]
     #[expect(
         clippy::wildcard_enum_match_arm,
         reason = "Item is not a sentence kind; only the listed variants are special here"

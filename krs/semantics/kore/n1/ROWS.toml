@@ -128,6 +128,7 @@ family = "pattern"
 construct = "mu"
 locator = "kore-syntax.md:199"
 tags = ["Mu"]
+entries = ["t690-mu-nu-meaning"]
 
 [[row]]
 id = "g-pattern-nu"
@@ -136,6 +137,7 @@ family = "pattern"
 construct = "nu"
 locator = "kore-syntax.md:200"
 tags = ["Nu"]
+entries = ["t690-mu-nu-meaning"]
 
 [[row]]
 id = "g-pattern-ceil"
@@ -200,6 +202,7 @@ family = "pattern"
 construct = "left-assoc"
 locator = "kore-syntax.md:212, 216-219"
 tags = ["LeftAssoc"]
+entries = ["t691-assoc-chain"]
 
 [[row]]
 id = "g-pattern-right-assoc"
@@ -208,6 +211,7 @@ family = "pattern"
 construct = "right-assoc"
 locator = "kore-syntax.md:213, 216-219"
 tags = ["RightAssoc"]
+entries = ["t691-assoc-chain"]
 
 # Sorts, kore-syntax.md:140-157.
 [[row]]
@@ -290,6 +294,7 @@ family = "sentence"
 construct = "claim"
 locator = "kore-syntax.md:253, 276-277"
 kinds = ["Claim"]
+entries = ["t692-claim-sentence"]
 
 # Attributes, definition and modules, kore-syntax.md:221-237, 284-297.
 [[row]]
@@ -649,9 +654,11 @@ hooks = [
   "KREFLECTION.kompiledDir", "KREFLECTION.argv",
 ]
 
-# Hand ties of the hook rows: each hook-value entry (`form = "hook-value"`) and its `hook = [..]`,
-# a list of whole names (a single string where the entry writes one), transcribed from its
-# entry.toml [ruling], read with Read. No entry.toml is edited.
+# Hand ties of the hook rows: each entry whose [ruling] carries `hook = [..]`, a list of whole names
+# (a single string where the entry writes one), transcribed from its entry.toml [ruling], read with
+# Read. A hook-value entry (`form = "hook-value"`) carries the field by its form; an entry of another
+# form or an unsettled one carries it where its sentences or its ruling state the hook's value at
+# some argument (KDHOOKTIE, 2026-11-28: the entry is judged by its words, a bare mention ties nothing).
 [[hookValue]]
 entry = "t200-int-shift-log2"
 hooks = ["INT.shl", "INT.shr", "INT.log2"]
@@ -711,3 +718,307 @@ hooks = ["INT.not", "INT.and", "INT.xor", "INT.or"]
 [[hookValue]]
 entry = "t455-map-inclusion"
 hooks = ["MAP.inclusion"]
+
+[[hookValue]]
+entry = "t185-find-empty-needle"
+hooks = ["STRING.find"]
+
+[[hookValue]]
+entry = "t173-string2base-sign"
+hooks = ["STRING.string2base"]
+
+[[hookValue]]
+entry = "t177-bytes-valid-index"
+hooks = ["BYTES.update", "BYTES.get"]
+
+[[hookValue]]
+entry = "t178-replaceat-end-bound"
+hooks = ["BYTES.replaceAt"]
+
+[[hookValue]]
+entry = "t441-mint-division-by-zero"
+hooks = ["MINT.sdiv", "MINT.srem", "MINT.udiv", "MINT.urem"]
+
+[[hookValue]]
+entry = "t202-int-pow-negative"
+hooks = ["INT.pow"]
+
+[[hookValue]]
+entry = "t140-float-ieee-references"
+hooks = ["FLOAT.add", "FLOAT.sub", "FLOAT.mul", "FLOAT.div", "FLOAT.eq"]
+
+[[hookValue]]
+entry = "t144-float-comparisons"
+hooks = ["FLOAT.le", "FLOAT.lt", "FLOAT.ge", "FLOAT.gt", "FLOAT.eq"]
+
+[[hookValue]]
+entry = "t145-float-arith-two-formats"
+hooks = ["FLOAT.add"]
+
+[[hookValue]]
+entry = "t142-float-inexact-rounding"
+hooks = ["FLOAT.int2float", "FLOAT.round"]
+
+[[hookValue]]
+entry = "t442-float-nonpositive-format-field"
+hooks = ["FLOAT.round", "FLOAT.int2float", "FLOAT.maxValue", "FLOAT.minValue"]
+
+[[hookValue]]
+entry = "t447-replaceat-memset-negative-start"
+hooks = ["BYTES.replaceAt", "BYTES.memset"]
+
+[[hookValue]]
+entry = "t448-replaceat-empty-off-range"
+hooks = ["BYTES.replaceAt"]
+
+[[hookValue]]
+entry = "t181-pad-at-least"
+hooks = ["BYTES.padLeft", "BYTES.padRight"]
+
+[[hookValue]]
+entry = "t174-chr-off-range"
+hooks = ["STRING.chr", "STRING.ord"]
+
+[[hookValue]]
+entry = "t245-rfind-direction"
+hooks = ["STRING.rfind", "STRING.rfindChar"]
+
+[[hookValue]]
+entry = "t494-rfind-out-of-range"
+hooks = ["STRING.rfind", "STRING.rfindChar"]
+
+[[hookValue]]
+entry = "t466-string-int-conversions-off-syntax"
+hooks = ["STRING.string2int", "STRING.base2string", "STRING.string2base"]
+
+[[hookValue]]
+entry = "t206-collection-order-choice"
+hooks = ["MAP.choice", "SET.choice", "MAP.keys_list", "MAP.values", "SET.set2list"]
+
+[[hookValue]]
+entry = "t451-collection-member-order"
+hooks = ["SET.set2list", "MAP.keys_list", "MAP.values", "MAP.choice", "SET.choice"]
+
+[[hookValue]]
+entry = "t356-list-off-range"
+hooks = ["LIST.range", "LIST.get", "LIST.update", "LIST.make", "LIST.updateAll", "LIST.fill"]
+
+[[hookValue]]
+entry = "t476-substitution-capture-aware"
+hooks = ["SUBSTITUTION.substOne", "SUBSTITUTION.substMany"]
+
+[[hookValue]]
+entry = "t172-find-out-of-range"
+hooks = ["STRING.find"]
+
+[[hookValue]]
+entry = "t184-find-negative-index"
+hooks = ["STRING.find"]
+
+[[hookValue]]
+entry = "t359-rangemap-remove-absent"
+hooks = ["RANGEMAP.removeRng", "RANGEMAP.removeAll"]
+
+[[hookValue]]
+entry = "t467-rangemap-inclusion"
+hooks = ["RANGEMAP.inclusion"]
+
+[[hookValue]]
+entry = "t470-string2float-off-syntax"
+hooks = ["STRING.string2float"]
+
+[[hookValue]]
+entry = "t473-mint-bytes-conversion"
+hooks = ["MINT.MInt2bytes", "MINT.bytes2MInt"]
+
+[[hookValue]]
+entry = "t474-stringbuffer-modules"
+hooks = ["BUFFER.StringBuffer", "BUFFER.empty", "BUFFER.concat", "BUFFER.toString"]
+
+[[hookValue]]
+entry = "t475-json-string-conversions"
+hooks = ["JSON.json2string", "JSON.string2json"]
+
+[[hookValue]]
+entry = "t477-bytes2hex-letter-case"
+hooks = ["BYTES.bytes2hex"]
+
+[[hookValue]]
+entry = "t496-mint-bitwidth"
+hooks = ["MINT.bitwidth"]
+
+[[hookValue]]
+entry = "t497-mint-bitwise"
+hooks = ["MINT.not", "MINT.and", "MINT.xor", "MINT.or"]
+
+[[hookValue]]
+entry = "t498-mint-comparisons"
+hooks = ["MINT.slt", "MINT.ult", "MINT.sle", "MINT.ule", "MINT.sgt", "MINT.ugt", "MINT.sge", "MINT.uge", "MINT.eq", "MINT.ne"]
+
+[[hookValue]]
+entry = "t499-mint-result-outside-width"
+hooks = ["MINT.add", "MINT.sub", "MINT.mul", "MINT.neg", "MINT.shl"]
+
+[[hookValue]]
+entry = "t500-mint-right-shifts"
+hooks = ["MINT.ashr", "MINT.lshr"]
+
+[[hookValue]]
+entry = "t501-map-difference-removeall"
+hooks = ["MAP.difference", "MAP.removeAll", "MAP.keys"]
+
+[[hookValue]]
+entry = "t502-map-update-all"
+hooks = ["MAP.updateAll"]
+
+[[hookValue]]
+entry = "t503-set-difference-intersection"
+hooks = ["SET.difference", "SET.intersection"]
+
+[[hookValue]]
+entry = "t504-list-membership-list2set"
+hooks = ["LIST.in", "SET.list2set"]
+
+[[hookValue]]
+entry = "t520-bytes-substr"
+hooks = ["BYTES.substr"]
+
+[[hookValue]]
+entry = "t521-mint-to-int"
+hooks = ["MINT.svalue", "MINT.uvalue"]
+
+[[hookValue]]
+entry = "t522-float-root"
+hooks = ["FLOAT.root"]
+
+[[hookValue]]
+entry = "t523-float-max-min"
+hooks = ["FLOAT.max", "FLOAT.min"]
+
+[[hookValue]]
+entry = "t524-io-log-string"
+hooks = ["IO.logString"]
+
+[[hookValue]]
+entry = "t525-float-bounds-no-positive-datum"
+hooks = ["FLOAT.minValue", "FLOAT.maxValue"]
+
+[[hookValue]]
+entry = "t526-int-to-mint"
+hooks = ["MINT.integer"]
+
+[[hookValue]]
+entry = "t539-bytes-encode-decode-wellformed"
+hooks = ["BYTES.encodeBytes", "BYTES.decodeBytes"]
+
+[[hookValue]]
+entry = "t540-bytes-encoding-unlisted-name"
+hooks = ["BYTES.encodeBytes", "BYTES.decodeBytes"]
+
+[[hookValue]]
+entry = "t541-decodebytes-ill-formed"
+hooks = ["BYTES.decodeBytes"]
+
+[[hookValue]]
+entry = "t542-decodebytes-partial-code-unit"
+hooks = ["BYTES.decodeBytes"]
+
+[[hookValue]]
+entry = "t543-encodebytes-surrogate"
+hooks = ["BYTES.encodeBytes"]
+
+[[hookValue]]
+entry = "t533-findchar-ordinary"
+hooks = ["STRING.findChar"]
+
+[[hookValue]]
+entry = "t534-replace-ordinary"
+hooks = ["STRING.replace"]
+
+[[hookValue]]
+entry = "t175-replace-negative-count"
+hooks = ["STRING.replace"]
+
+[[hookValue]]
+entry = "t186-replace-empty-needle"
+hooks = ["STRING.replace"]
+
+[[hookValue]]
+entry = "t146-float-rem-tie"
+hooks = ["FLOAT.rem"]
+
+[[hookValue]]
+entry = "t535-float-pow-exact"
+hooks = ["FLOAT.pow"]
+
+[[hookValue]]
+entry = "t536-float-rem-non-tie"
+hooks = ["FLOAT.rem"]
+
+[[hookValue]]
+entry = "t537-rat2float-nearest"
+hooks = ["FLOAT.rat2float"]
+
+[[hookValue]]
+entry = "t538-bytes-mint-signedness"
+hooks = ["BYTES.getMInt", "BYTES.updateMInt", "BYTES.substrMInt", "BYTES.replaceAtMInt", "BYTES.padLeftMInt", "BYTES.padRightMInt"]
+
+[[hookValue]]
+entry = "t472-floatformat-mpfr-precision"
+hooks = ["STRING.floatFormat"]
+
+[[hookValue]]
+entry = "t468-rand-uuid-results"
+hooks = ["INT.rand", "INT.srand", "STRING.uuid"]
+
+[[hookValue]]
+entry = "t530-string-category-directionality"
+hooks = ["STRING.category", "STRING.directionality"]
+
+[[hookValue]]
+entry = "t531-float-log-tan-asin-acos"
+hooks = ["FLOAT.log", "FLOAT.tan", "FLOAT.asin", "FLOAT.acos"]
+
+[[hookValue]]
+entry = "t532-float-atan2"
+hooks = ["FLOAT.atan2"]
+
+[[hookValue]]
+entry = "t560-mint-min-max"
+hooks = ["MINT.smax", "MINT.smin", "MINT.umax", "MINT.umin"]
+
+[[hookValue]]
+entry = "t561-mint-pow"
+hooks = ["MINT.pow"]
+
+[[hookValue]]
+entry = "t562-mint-round"
+hooks = ["MINT.round"]
+
+[[hookValue]]
+entry = "t563-mint-sext"
+hooks = ["MINT.sext"]
+
+[[hookValue]]
+entry = "t564-list-push"
+hooks = ["LIST.push"]
+
+[[hookValue]]
+entry = "t565-rangemap-lookup-update"
+hooks = ["RANGEMAP.lookup", "RANGEMAP.find_range", "RANGEMAP.updateRng"]
+
+[[hookValue]]
+entry = "t566-rangemap-keys-list-values"
+hooks = ["RANGEMAP.keys_list", "RANGEMAP.values"]
+
+[[hookValue]]
+entry = "t456-list-mint-variants-off-range"
+hooks = ["LIST.getMInt", "LIST.updateMInt", "LIST.sizeMInt"]
+
+[[hookValue]]
+entry = "t469-rangemap-element-choice-writings"
+hooks = ["RANGEMAP.choice"]
+
+[[hookValue]]
+entry = "t712-chrchar-surrogate"
+hooks = ["STRING.chr"]

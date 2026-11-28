@@ -96,7 +96,7 @@ fn compile_bound(
     for (name, text) in bindings {
         assembler.bind(name, text).unwrap();
     }
-    let initial = assembler.finish().unwrap();
+    let initial = assembler.finish().unwrap().pattern;
     Compiled {
         kore: artifacts.definition_kore,
         initial,
@@ -1074,7 +1074,7 @@ fn aliased_instance_outcomes(collection: &str, programs: &[&str]) -> Vec<(String
                 &artifacts.configuration_variables,
             );
             assembler.program(&Sort::new("Pgm"), program).unwrap();
-            let initial = assembler.finish().unwrap();
+            let initial = assembler.finish().unwrap().pattern;
             let mut backend =
                 Backend::new(&artifacts.definition_kore, "TEST", BackendOptions::DEFAULT).unwrap();
             let run = match backend.execute_kore(ExecuteRequest::new(initial.clone())) {
@@ -2095,10 +2095,21 @@ fn an_undefined_instance_of_the_initial_configuration_has_no_result() {
             })
             .unwrap();
         assert!(response.incomplete.is_empty(), "{:?}", response.incomplete);
+        // The heads of each final's state, its term operand: a final's condition may hold the
+        // left side a rule matched it against (the writing convention's W1 and W2,
+        // `k_rust_backend::end_writer`), whose heads are no result's.
+        let state_term = |pattern: &Pattern| match pattern {
+            Pattern::And { arguments, .. } => arguments
+                .iter()
+                .find(|argument| matches!(argument, Pattern::Application { .. }))
+                .cloned()
+                .unwrap_or_else(|| pattern.clone()),
+            other => other.clone(),
+        };
         let mut found = response
             .states
             .iter()
-            .flat_map(|found| heads(&Printer::compact().print_pattern(&found.state.clone())))
+            .flat_map(|found| heads(&Printer::compact().print_pattern(&state_term(&found.state))))
             .collect::<Vec<_>>();
         found.sort();
         assert_eq!(&found, results, "{program} search");

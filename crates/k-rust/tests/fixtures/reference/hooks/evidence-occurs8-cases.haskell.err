@@ -1,0 +1,30 @@
+=== cycle: kprove (exit 1) ===
+kore-exec: Warning (WarnStuckClaimState):
+    The configuration's term doesn't unify with the destination's term and the configuration cannot be rewritten further. Location: evidence-occurs8-cases-cycle.k:4:9-4:43
+Context:
+    (InfoReachability) while checking the implication
+[Error] Prover: backend terminated because the configuration cannot be rewritten further. See output for more details.
+=== requires: kprove (exit 0) ===
+kore-exec: Warning (WarnTrivialClaim):
+    Claim proven during initialization: evidence-occurs8-cases-requires.k:4:9-4:56
+    The left-hand side of the claim may be undefined.
+=== control: kprove (exit 1) ===
+kore-exec: Warning (WarnStuckClaimState):
+    The configuration's term doesn't unify with the destination's term and the configuration cannot be rewritten further. Location: evidence-occurs8-cases-control.k:4:9-4:40
+Context:
+    (InfoReachability) while checking the implication
+[Warning] Compiler: Variable 'Y' defined but not used. Prefix variable name with underscore if this is intentional.
+	Source(evidence-occurs8-cases-control.k)
+	Location(4,19,4,20)
+	4 |	  claim <k> check(Y:T, z) => found </k>
+	  .	                  ^
+[Error] Prover: backend terminated because the configuration cannot be rewritten further. See output for more details.
+=== enabled: kprove (exit 0) ===
+=== inhabited: kprove (exit 1) ===
+kore-exec: Warning (WarnStuckClaimState):
+    The configuration's term doesn't unify with the destination's term and the configuration cannot be rewritten further. Location: evidence-occurs8-cases-inhabited.k:4:9-4:53
+Context:
+    (InfoReachability) while checking the implication
+[Error] Prover: backend terminated because the configuration cannot be rewritten further. See output for more details.
+=== cycle: kore-exec --searchType ONE, target found (exit 0) ===
+=== control: kore-exec --searchType ONE, target found (exit 0) ===

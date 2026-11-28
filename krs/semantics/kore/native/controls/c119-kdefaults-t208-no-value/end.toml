@@ -36,8 +36,11 @@ no final configuration, and the strict end is {}, done of the empty set, as at
 c46-h2-int-div-zero (KD-FORKCTL: before kdt03 merged, the strict end was t03's open point).
 Under t208's integer-power and rest, each taken at the whole point (the mutations
 t208-integer-power-taken and t208-rest-taken; no hypothesis kore.k reads), A ^%Int B C at |A| not 1
-is not stated, and kore.k answers its ticket, KK-WAVE0-S2-POWMOD-NEG, which is not this end.
+is not stated, so each pm application stays a residual of unknown definedness and the end holds
+c(pm(2, -1, 5), pm(0, -1, 5)) (since INTB2; before, kore.k answered the ticket
+KK-WAVE0-S2-POWMOD-NEG), which is not this end.
 '''
 
 [[end]]
+defaults = {int-powmod-negative = "no-value", rule-blocks-with-undefined-result = "applied-blocks"}
 finals = []

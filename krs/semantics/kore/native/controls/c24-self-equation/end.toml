@@ -31,8 +31,9 @@ where it is none, there is no final configuration. So the end is the one conditi
 kk:t423-unstated-fact-conditional-end's first pattern), by the writing convention W1 of
 ../SCHEMA.md 2.3's conditioned normal form (CONDNF, k-rust-a8's ruling of 2026-11-28), as at
 c13-t13-uncovered. kore.k does not write it yet: its matcher answers silentAnswer(),
-unsupported("KK-EQ-SILENT"), where the residual meets d's left side, and the document waits under
-native/tools/expect.ts's CONDITIONED_END_WAITS. (Before KD-DECIDE4 the point was a named silence,
+unsupported("KK-EQ-SILENT"), where the residual meets d's left side; native/FLOW.toml waives the
+expectation with that answer, ticket KK-EQ-SILENT, until kore.k computes the conditioned end.
+(Before KD-DECIDE4 the point was a named silence,
 unsupported("KK-EQ-OPEN-SET-PARTIAL"); from KD-DECIDE4 to KDROWS3 rule t13-rest answered
 KK-EQ-SILENT at the point itself.)
 '''

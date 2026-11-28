@@ -1,0 +1,28 @@
+# The end the native kore.k must give the control c560-strslice-t182-substr-past-length (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C560-STRSLICE-T182-SUBSTR-PAST-LENGTH"
+argument = '''
+The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); sub
+declared with hook{}("STRING.substr") at (T, N, N) : T, function{}() and total{}(); constants go and
+c of two arguments at T; the one-value axioms of go and of every c-term; the apart axiom
+\not(\and(go, c(X0, X1))); and the one rewrite axiom go => c(sub("abc", 0, 5), sub("abc", 4, 5)).
+The run starts at go. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)): T is
+String's domain and N Int's by their sort hooks, and sub passes t405 (2)'s test at the sorts K's
+text states STRING.substr at, (String, Int, Int) : String (domains.md:1758).
+The values. Both pairs have 0 <= startIndex < endIndex with endIndex 5 past the length 3:
+kk:t182-substr-past-length's point, unsettled, its readings characters-in-range (the characters of
+the string whose indices fall in [startIndex..endIndex): an endIndex past the length acts as the
+length) and rest (the symbol is total, the value is one string no sentence names). The registry
+decides the point: row substr-end-past-length, default characters-in-range (kcore/open-points.toml),
+which kore.k computes ([t182-substr-past-length], kore.k section 11, STRSLICE). So sub("abc", 0, 5)
+is "abc", the characters at 0, 1 and 2, and sub("abc", 4, 5) is "", no character standing at 4 (the
+entry's own answers). go's rule applies at go (no requires) and gives c("abc", ""), a c-term no rule
+rewrites: the end is {c("abc", "")} (kk:t06-final-configuration).
+What this control tells. t182-rest-taken answers KK-WAVE0-S2-STR-UNNAMED, kore.k carrying no value
+no sentence names; that is not {c("abc", "")}.
+'''
+
+[[end]]
+finals = ['Lblc{}(\dv{SortT{}}("abc"), \dv{SortT{}}(""))']

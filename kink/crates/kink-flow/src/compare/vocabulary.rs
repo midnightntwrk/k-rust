@@ -14,6 +14,27 @@ pub struct CompareOptions {
     pub lock: Option<PathBuf>,
     /// `--locked`: compare the section the run would write with the file's, and write nothing.
     pub locked: bool,
+    /// `--jobs N` (or `auto`, the host's available parallelism, which the caller resolves):
+    /// the most runs of the implementations in flight at once; `None` is one, each run after
+    /// the one before ([`super::jobs`]). Above one, a run also waits until the host's memory
+    /// admits it beside the runs in flight.
+    pub jobs: Option<std::num::NonZeroUsize>,
+    /// `--memory-reserve GIB`, in KiB: the memory admission keeps free with `jobs` above one;
+    /// `None`, a tenth of the host's total.
+    pub memory_reserve_kib: Option<u64>,
+    /// `--explain`: explain each difference by the mutants whose recorded end matches the
+    /// answer ([`explain`]).
+    pub explain: bool,
+    /// `--mutations MUTATIONS`: the mutation list `--explain` reads; `None`, the flow's
+    /// `[mutations] lists`.
+    pub mutations: Option<PathBuf>,
+    /// `--summary DOCUMENT`: run nothing, and answer with the summary of the compare document
+    /// the file holds ([`super::summary`]).
+    pub summary: Option<PathBuf>,
+    /// `--fill`: run the selected implementations' requests and keep their answers (their
+    /// records and the cache), computing no baseline of the definition and judging nothing
+    /// ([`super::fill`]).
+    pub fill: bool,
 }
 
 /// How a run of an implementation ended, by its own answer.

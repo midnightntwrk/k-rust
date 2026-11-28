@@ -9,8 +9,14 @@
 #   argument    why no in-place edit of kore.k expresses the reading
 #   reopens_if  what would make such an edit possible, and so call for a mutant
 # A row whose reading is no reading id of the catalogue, is recorded twice, is its point's default
-# or a policy pick, or is taken by a mutant (its -taken mutant, or one whose misunderstanding claims
-# it) is a fault, and fails check.py's run.
+# or a policy pick, is taken by a mutant (its -taken mutant, or one whose misunderstanding claims
+# it), is behind a ticket, or is a frontend id (FRONTEND-TESTS.toml) is a fault, and fails
+# check.py's run.
+#
+# A record is for an alternative kore.k reaches and cannot tell apart (a8, 2026-11-28). A reading
+# kore.k never reaches, because a construct ticket answers before its point is met, is no record
+# here: it is behind-ticket, its READINGS-BASELINE.toml row carrying `behind_ticket` (the tickets)
+# and `reason` beside its node, and it counts as uncovered (tools/check.py, "behind-ticket").
 
 [[unmutated]]
 reading = "kk:t396-ctor-attribute-alone#no-confusion"
@@ -18,11 +24,11 @@ argument = "no-confusion states what the decided default constructors-for-sort s
 reopens_if = "kore.k reads no junk (proof obligations, an owise equation's or a definition by cases' completeness over a sort's constructors): no junk then has a rule, the default's choice of it is one rule as the other defaults' are, and no-confusion is an edit of that rule, killed or argued equivalent on its own."
 
 [[unmutated]]
-reading = "kk:t172-find-out-of-range#rest"
-argument = "rest states that past the end of the haystack findString takes, in each interpretation, some value or none (findString is not total, domains.md:1768), so a run that meets findString(\"abc\", \"c\", 5) cannot be run to one end under every interpretation, and kore.k's answer under rest is the point's ticket, KK-WAVE0-S2-FIND-PAST, as t174-rest-taken's is KK-WAVE0-S2-CHR-ORD. No registry row decides the point, so the strict answer there is that same ticket, the interim of the open end (kore.k section 11, STRSLICE, findDom): the rule that takes rest is the rule as written, and no in-place edit of kore.k expresses rest that differs from kore.k. native/controls/c206-strslice-t172-find-past gives the ticket under both. An expect = \"survive\" mutation would be an empty edit, which no later kore.k could make fail."
-reopens_if = "The registry decides kk:t172-find-out-of-range's point (a row whose default is not-found): findDom's rule then states -1 past the end, and rest becomes the edit back to ticketFindPast, a t172-rest-taken mutant killed by c206; or kore.k writes an open end that names its entries, where rest's answer is no longer the strict ticket."
+reading = "kk:t443-hookless-token-beyond-regex#no-value"
+argument = "no-value is of a token of a hookless sort at a text no production of the sort parses: such a token denotes nothing, while one at a text the productions parse is an element (kk:t19-token-sort-pred (1)). kore.k reaches the point: in a KORE text that token is a \\dv of a sort declared with hasDomainValues{}() and no hook{}() (t443 (6)), which kore.k reads by the rule t440-distinct-elements (TOKENSLICE; controls c360-c362). But the written text holds no regular expression and no token production of the sort (kk:t440-hookless-token-dv [ruling.kore] (3)), so the two kinds of text are written alike, and no rule of kore.k can tell one from the other. An edit that makes a hookless \\dv denote nothing does so at every text, those the productions parse included, where t19 (1) settles an element: that is no reading of t443 but a departure from a settled entry, and a mutant of it would be killed for the wrong reason."
+reopens_if = "kore.k reads a text that carries a token sort's lexical syntax (a regular expression, or the texts its productions parse), so that a rule can key on whether a \\dv's decoded string is among them; no-value is then an edit of t440-distinct-elements's one-element flag at the other strings."
 
 [[unmutated]]
-reading = "kk:t245-rfind-direction#rest"
-argument = "rest states that where the two directions part (the needle occurs and its last occurrence is not at the index, as rfindString(\"abab\", \"ab\", 3)), rfindString takes, in each interpretation, some value or none (rfindString is not total, domains.md:1769), so a run that meets such an application cannot be run to one end under every interpretation, and kore.k's answer under rest is the point's ticket, KK-WAVE0-S2-RFIND-DIRECTION, as kk:t172-find-out-of-range#rest's is KK-WAVE0-S2-FIND-PAST. rfindChar, which t245 reads with the same readings, is not total either. No registry row decides the point, so the strict answer there is that same ticket, the interim of the open end (kore.k section 11, STRSLICE, rfindDir): the rule that takes rest is the rule as written, and no in-place edit of kore.k expresses rest that differs from kore.k. native/controls/c260-strslice-t245-rfind-direction gives the ticket under both. An expect = \"survive\" mutation would be an empty edit, which no later kore.k could make fail."
-reopens_if = "The registry decides kk:t245-rfind-direction's point (a row whose default is at-or-before or at-or-after): rfindDir's rule then states that reading's value, and rest becomes the edit back to ticketRfindDir, a t245-rest-taken mutant killed by c260; or kore.k writes an open end that names its entries, where rest's answer is no longer the strict ticket."
+reading = "kk:t443-hookless-token-beyond-regex#rest"
+argument = "rest leaves the choice of kk:t443-hookless-token-beyond-regex#no-value open per interpretation, at the same texts, so it is told from the default element exactly where no-value is, and the record of no-value holds for it: the written text holds no regular expression of the sort (kk:t440-hookless-token-dv [ruling.kore] (3)), so no rule of kore.k can key on whether the sort's productions parse a \\dv's text, and an edit that leaves the value open at every hookless \\dv is no reading of t443 at the texts the productions parse, where t19 (1) settles an element."
+reopens_if = "as kk:t443-hookless-token-beyond-regex#no-value's: kore.k reads a token sort's lexical syntax; rest is then an edit of the same flag at the other strings, giving the missing fact's answer."

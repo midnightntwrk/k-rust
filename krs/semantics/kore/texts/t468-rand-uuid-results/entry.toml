@@ -10,6 +10,7 @@ kompile = "not-run"
 
 [ruling]
 status = "unsettled"
+hook = ["INT.rand", "INT.srand", "STRING.uuid"]
 reason = '''
 What is stated, under every reading. A bare line number is a line of domains.md; "manual" is user_manual.md.
 (1) The declarations. randInt(Int) of sort Int, srandInt(Int) of sort K and newUUID, a constant of sort String, are each declared function and not total (1352-1353, 1885). function bounds each application to at most one value (manual:540-544), and nothing bounds it from below. So in each model randInt(5) denotes at most one integer, and every occurrence of randInt(5) in a text denotes that same set: one integer, or nothing at all. The same holds of srandInt(N) at each N, and of newUUID, which takes no argument: every occurrence of newUUID denotes one string, or every one denotes nothing. So randInt(5) ==Int randInt(5) is true or has no value, never false, and so is newUUID ==String newUUID.
@@ -89,15 +90,24 @@ name = "closure-none"
 statement = "randInt, srandInt and newUUID have no value at any argument, as kk:t13-fn-no-equation's closure-none takes of an application no sentence values."
 answer = "randInt(5), srandInt(1), newUUID and randInt(5) ==Int randInt(5) denote nothing."
 consequence = "A rule whose right side applies one of the three gives no successor there."
+value = "none"
 
 [[reading]]
 name = "any-member"
 statement = "Each application has one value of its sort, the same at every occurrence at one argument, which the text does not name: randInt(N) an integer, srandInt(N) a K, newUUID one string."
 answer = "randInt(5) is some integer n, the same at every occurrence; randInt(5) ==Int randInt(5) is true; srandInt(1) is some K; newUUID is some string s, the same at every occurrence."
 consequence = "A rule whose right side applies one of them has a successor holding a value the text does not determine; a consumer that computes one integer per call, different at two occurrences of randInt(5), computes no reading."
+value = "some"
 
 [[reading]]
 name = "rest"
 statement = "The text does not choose: in each interpretation each application has no value or one value of its sort, the same at every occurrence at one argument, as that interpretation gives."
 answer = "randInt(5) is, per interpretation, nothing or one integer; randInt(5) ==Int randInt(5) is nothing or true; srandInt(1) nothing or one K; newUUID nothing or one string."
 consequence = "Only what holds under closure-none and every choice of any-member is a consequence of the text: randInt(5) ==Int randInt(5) is never false, and no value of the three is ever named."
+value = "some-or-none"
+
+[default]
+parameter = "random-and-uuid-results"
+reading = "rest"
+decided_by = "KCore"
+reason = '''Composition: the point is kk:t13-fn-no-equation's, at hooked symbols whose hooks state no value, and it takes over that entry's readings closure-none, any-member and rest (kk:t468-rand-uuid-results (5)). Row function-application-without-equation decides rest there, so this point takes rest and stays coupled to that one choice. In each interpretation, each of randInt, srandInt and newUUID has no value or one value of its sort, the same at every occurrence at one argument, and a consumer computes none of them. LLVM was measured with each program in a fresh interpreter (crates/k-rust/tests/fixtures/reference/hooks/evidence-kkreg-batch.llvm.out:102, 106) [measured]. srandInt(1) is .K, one value of its sort, which any-member and rest admit. In the measured run, randInt(5) ==Int randInt(5) is false, a random draw, which every reading excludes (kk:t468-rand-uuid-results (1): true or no value, never false). LLVM draws anew at each occurrence (llvm-backend runtime/arithmetic/int.cpp:388-399) [source]. That false departs from the text's settled bound and is no reading. newUUID aborts with "not implemented: STRING.uuid" (evidence-kkreg-batch.llvm.err:107); that is a stub, and no evidence. Haskell is unmeasured. It leaves INT.rand and INT.srand unreduced (Kore/Builtin/Int.hs:255-256, Builtin.notImplemented) [source], which is no evidence either. A default names a hypothesis; it discharges nothing.'''

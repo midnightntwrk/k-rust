@@ -69,8 +69,8 @@ use crate::{
     },
     rewrite::{
         HaltReason, IndeterminateReason, Pattern, RecoveredMatch, Refutation, RemainderBranch,
-        RewriteResult, Sibling, TraceEntry, TraceKind, Truth, UndecidedStep, UndefinedDecision,
-        UndefinedGroup, UndefinedPart, collection_unification_definedness,
+        RewriteResult, Sibling, TraceEntry, TraceKind, Truth, UndecidedCause, UndecidedStep,
+        UndefinedDecision, UndefinedGroup, UndefinedPart, collection_unification_definedness,
         conjunctively_contains_alpha_equivalent, decide_undefined_step, entry_undefined_part,
         predicates_truth, quantify_introduced_variables, recover_indeterminate_match,
         rewrite_step_sequential_tracking_dropped, rewrite_step_sequential_with_options,
@@ -197,6 +197,14 @@ pub enum ProofIndeterminateReason {
     /// the destination's condition was not decided. The branch ends at that state: the search
     /// does not step it or apply a circularity to it.
     Implication,
+    /// Whether the state has an instance was left undecided at a step depending on `point`'s
+    /// parameter ([`crate::open_point`]), taking no reading of it: the solver query that would
+    /// show the state empty was not posed because it needs that reading (a strict run, or work
+    /// that withholds the point). The readings may differ on whether the state is empty, so the
+    /// branch ends at the state: neither stepped as a state with instances nor graded as empty.
+    EmptinessOpenPoint {
+        point: crate::open_point::OpenPoint,
+    },
     /// Whether the state has an instance was not decided: the solver answered neither `Unsat`
     /// nor `Sat` on its constraints (an `Unknown`, its per-query timeout among them, no solver,
     /// or a refused query; the payload), and the leaf's outcome rests on its having one. Where
@@ -730,13 +738,9 @@ fn search_claim(
                     solver,
                 ) {
                     Ok(ProofUndefined::Leaves(undefined)) => {
-                        for (undefined, outcome, contradicted_total) in undefined {
-                            if let Some(outcome) = undefined_outcome(&undefined, options, outcome) {
-                                record_leaf!(
-                                    undefined
-                                        .leaf(outcome)
-                                        .with_contradicted_total(contradicted_total)
-                                );
+                        for undefined in undefined {
+                            if let Some(leaf) = undefined.leaf(options) {
+                                record_leaf!(leaf);
                             }
                         }
                     }
@@ -827,7 +831,16 @@ fn search_claim(
             Refutation::Refuted => record_bottom!(contradicted_total),
             // The state has an instance, and so has every state on its trace.
             Refutation::NotRefuted => state.emptiness_undecided = None,
-            Refutation::Undecided(error) => {
+            // Whether the state is empty rests on the point: the branch ends here, in every
+            // vacuity mode, since an empty state's grading (`vacuous_outcome`) holds only in
+            // the readings where it is empty.
+            Refutation::Undecided(UndecidedCause::Point(point)) => {
+                record_leaf!(state.leaf(ProofLeafOutcome::Indeterminate(
+                    ProofIndeterminateReason::EmptinessOpenPoint { point },
+                )));
+                continue;
+            }
+            Refutation::Undecided(UndecidedCause::Solver(error)) => {
                 if state
                     .emptiness_undecided
                     .as_ref()
@@ -1317,16 +1330,8 @@ fn search_claim(
                     match decision {
                         Ok(UndefinedDecision::Groups(groups, _)) => {
                             for group in groups {
-                                let (undefined, outcome, contradicted_total) =
-                                    state.undefined_group(group);
-                                if let Some(outcome) =
-                                    undefined_outcome(&undefined, options, outcome)
-                                {
-                                    record_leaf!(
-                                        undefined
-                                            .leaf(outcome)
-                                            .with_contradicted_total(contradicted_total)
-                                    );
+                                if let Some(leaf) = state.undefined_group(group).leaf(options) {
+                                    record_leaf!(leaf);
                                 }
                             }
                         }
@@ -2201,16 +2206,17 @@ impl ProofState {
 
     /// The proof state of one group of a step's undefined step taken from `self`: the
     /// configuration under the group's conditions, one rewrite step below, on the path through
-    /// the remainder simplifications its first part went through, naming that part's rule, with
-    /// its leaf's outcome before the vacuity policy: `Trivial`. A group whose emptiness the
-    /// solver left undecided (an `Indeterminate` halt, `execute::undecided_part_halt`) is no
-    /// undefined step: whether its instances exist is not known, so its leaf is that state, not
-    /// stepped, ending `Indeterminate` with the halt's reason, never `Trivial` and never read by
-    /// the vacuity policy.
-    fn undefined_group(
-        &self,
-        group: UndefinedGroup,
-    ) -> (ProofState, ProofLeafOutcome, Option<Box<ContradictedTotal>>) {
+    /// the remainder simplifications its first part went through, naming that part's rule.
+    ///
+    /// Its outcome is the group's halt ([`UndefinedLeaf::outcome`]): `Trivial` for a group whose
+    /// instances were not shown empty, `Indeterminate` for one whose emptiness was left undecided
+    /// (`rewrite::execute`'s `undecided_part_halt`). A group whose emptiness the solver left
+    /// undecided (an `Indeterminate` halt with the solver's answer) is no undefined step:
+    /// whether its instances exist is not known, so its leaf is that state, not stepped, ending
+    /// `Indeterminate` with the halt's reason, never `Trivial` and never read by the vacuity
+    /// policy. One left undecided at an open point is the state one step below, naming the
+    /// part's rule, ending `Indeterminate` at the point.
+    fn undefined_group(&self, group: UndefinedGroup) -> UndefinedLeaf {
         let mut undefined = ProofState {
             producer: None,
             origin: StateOrigin::Successor,
@@ -2230,19 +2236,48 @@ impl ProofState {
                     }),
             );
         }
-        if let HaltReason::Indeterminate(reason) = group.halt {
-            undefined.pattern = group.pattern;
+        if let HaltReason::Indeterminate(reason) = &group.halt
+            && !matches!(reason, IndeterminateReason::OpenPoint { .. })
+        {
             let outcome =
-                ProofLeafOutcome::Indeterminate(ProofIndeterminateReason::Rewrite(reason));
-            return (undefined, outcome, None);
+                ProofLeafOutcome::Indeterminate(ProofIndeterminateReason::Rewrite(reason.clone()));
+            undefined.pattern = group.pattern;
+            return UndefinedLeaf {
+                state: undefined,
+                outcome,
+                contradicted_total: None,
+            };
         }
-        let (rule_id, label, contradicted_total) = match group.halt {
+        let (rule_id, label, contradicted_total, outcome) = match group.halt {
             HaltReason::Trivial {
                 rule_id,
                 label,
                 contradicted_total,
                 ..
-            } => (rule_id, label, contradicted_total),
+            } => (
+                rule_id,
+                label,
+                contradicted_total,
+                ProofLeafOutcome::Trivial,
+            ),
+            HaltReason::Indeterminate(reason) => {
+                let rule_id = match &reason {
+                    IndeterminateReason::OpenPoint { rule_id, .. }
+                    | IndeterminateReason::Match { rule_id, .. }
+                    | IndeterminateReason::Instantiation { rule_id, .. }
+                    | IndeterminateReason::Requires { rule_id, .. }
+                    | IndeterminateReason::Smt { rule_id, .. }
+                    | IndeterminateReason::UnstatedFact { rule_id, .. } => Some(rule_id.clone()),
+                    IndeterminateReason::SurvivingMacroOrAlias { .. }
+                    | IndeterminateReason::Remainder { .. } => None,
+                };
+                (
+                    rule_id,
+                    None,
+                    None,
+                    ProofLeafOutcome::Indeterminate(ProofIndeterminateReason::Rewrite(reason)),
+                )
+            }
             HaltReason::Stopped(_)
             | HaltReason::Stuck
             | HaltReason::Vacuous { .. }
@@ -2256,8 +2291,7 @@ impl ProofState {
             | HaltReason::DepthBound
             | HaltReason::BreadthBound
             | HaltReason::WorkBound
-            | HaltReason::Indeterminate(_)
-            | HaltReason::Simplification(_) => (None, None, None),
+            | HaltReason::Simplification(_) => (None, None, None, ProofLeafOutcome::Trivial),
         };
         undefined.pattern = group.pattern;
         undefined.depth += 1;
@@ -2267,7 +2301,40 @@ impl ProofState {
             label,
             unique_id: rule_id.unwrap_or_else(|| "trivial".into()),
         });
-        (undefined, ProofLeafOutcome::Trivial, contradicted_total)
+        UndefinedLeaf {
+            state: undefined,
+            outcome,
+            contradicted_total,
+        }
+    }
+}
+
+/// One group of a step's undefined step as a proof leaf ([`ProofState::undefined_group`]).
+struct UndefinedLeaf {
+    state: ProofState,
+    /// `Trivial`, or `Indeterminate` where the group's emptiness was left undecided: its query
+    /// needed a reading of a hookless literal and took none, or the solver did not decide it.
+    /// Such a group may have no instance, so a `Trivial` leaf would fail the claim on instances
+    /// that may not exist.
+    outcome: ProofLeafOutcome,
+    contradicted_total: Option<Box<ContradictedTotal>>,
+}
+
+impl UndefinedLeaf {
+    /// The leaf this group records, if any. A `Trivial` group is graded by the vacuity policy
+    /// ([`vacuous_outcome`]); an undecided one keeps its `Indeterminate` outcome whatever the
+    /// policy, so that no reading-dependent group becomes `Proven`.
+    fn leaf(self, options: ProofOptions) -> Option<ProofLeaf> {
+        let outcome = if self.outcome == ProofLeafOutcome::Trivial {
+            vacuous_outcome(&self.state, options, ProofLeafOutcome::Trivial)?
+        } else {
+            self.outcome
+        };
+        Some(
+            self.state
+                .leaf(outcome)
+                .with_contradicted_total(self.contradicted_total),
+        )
     }
 }
 
@@ -2286,7 +2353,7 @@ enum ClaimApplication {
 /// Apply `claim` to `subject` as a circularity.
 ///
 /// A match whose collection pairs were solved by one instance at a non-free head
-/// (`CollectionSolution::instance_head`) binds the claim's variables so that its left-hand side
+/// (`CollectionSolution::instance`) binds the claim's variables so that its left-hand side
 /// is the subject's term, but another instance may do so too. A claim is applied as an
 /// implication from its left-hand side, so one instance justifies the application: the covered
 /// sub-case, where the claim's conditions hold at this instance, reaches the claim's right-hand
@@ -2296,7 +2363,10 @@ enum ClaimApplication {
 /// remainder of an earlier application): the search reads it as leaving the state to the
 /// semantics alone, and grades the state stuck or tries its terminal instance on that reading.
 /// Under an instance each such verdict is withheld as undecided, naming the head's missing
-/// injectivity.
+/// injectivity. Another instance differs from the one taken only in its open variables
+/// (`matching::TakenInstance::open`); where the claim reads none of them (each occurs once in
+/// its left-hand side and nowhere else, [`claim_unread_variables`]), every instance gives the
+/// same conditions and the same right-hand sides, so the verdicts stand as at a forced match.
 fn apply_claim(
     definition: &BackendDefinition,
     claim: &ReachabilityClaim,
@@ -2449,7 +2519,10 @@ fn apply_claim_noting_instance(
                                     // binding the subject's variables, or a symbolic
                                     // configuration at the initial match. That case is left
                                     // withholding (ticket krust-proof-initial-instance).
-                                    instance.clone_from(&collection.instance_head);
+                                    *instance =
+                                        collection.instance.as_ref().and_then(|taken| {
+                                            taken.read_head(&claim_unread_variables(&claim))
+                                        });
                                     let mut matched = MatchSolution::from_parts(
                                         collection.matched.substitution().clone(),
                                         solution.into_parts().1,
@@ -2699,6 +2772,7 @@ fn apply_claim_noting_instance(
             effects: Vec::new(),
             simplifications: Vec::new(),
             indeterminate: None,
+            written: Vec::new(),
             diagnostics: Vec::new(),
             observations: Vec::new(),
         }
@@ -2827,6 +2901,20 @@ fn variables_of_claim(claim: &ReachabilityClaim) -> BTreeSet<crate::term::Variab
         }))
         .chain(claim.existentials.iter().cloned())
         .collect()
+}
+
+/// The variables of `claim`'s left-hand side term whose binding no part of the claim reads: each
+/// occurs once in that term and nowhere in its `requires`, its right-hand sides or their
+/// constraints, or its existentials (`rule::variables_once_and_unread`). A claim states no
+/// concreteness, so none is constrained otherwise.
+fn claim_unread_variables(claim: &ReachabilityClaim) -> BTreeSet<crate::term::Variable> {
+    let mut read = claim.existentials.clone();
+    crate::rule::collect_all_variables(&claim.lhs.constraints, &mut read);
+    for rhs in &claim.rhs {
+        read.extend(rhs.term.attributes().variables.iter().cloned());
+        crate::rule::collect_all_variables(&rhs.constraints, &mut read);
+    }
+    crate::rule::variables_once_and_unread(&claim.lhs.term, &read, |_| false)
 }
 
 /// ```toml algorithm-site
@@ -3182,9 +3270,9 @@ fn is_proven(leaf: &ProofLeaf) -> bool {
 
 /// What a proof state that denotes no state comes to ([`proof_undefined_step`]).
 enum ProofUndefined {
-    /// The undefined step of the step that produced it: its states, each with its leaf's outcome
-    /// before the vacuity policy ([`ProofState::undefined_group`]).
-    Leaves(Vec<(ProofState, ProofLeafOutcome, Option<Box<ContradictedTotal>>)>),
+    /// The undefined step of the step that produced it: its groups' leaves, `Trivial` or, where
+    /// a group's emptiness was left undecided, `Indeterminate` ([`ProofState::undefined_group`]).
+    Leaves(Vec<UndefinedLeaf>),
     /// No instance is left undefined: another candidate or the remainder takes every instance,
     /// or an earlier decision of the step already reported its instances.
     Covered,
@@ -3287,9 +3375,13 @@ fn proof_undefined_step(
 }
 
 /// Whether the state's constraints are shown unsatisfiable ([`Refutation::Refuted`]), shown
-/// satisfiable, or left undecided by the solver ([`Refutation::Undecided`]). A stop of the
-/// solver's query is returned, never read as "not bottom", which would keep the state from a
-/// missing answer; an undecided answer is not read as "not bottom" either.
+/// satisfiable, or left undecided ([`Refutation::Undecided`]). A stop of the solver's query is
+/// returned, never read as "not bottom", which would keep the state from a missing answer; an
+/// undecided answer is not read as "not bottom" either. A query not posed because it needs a
+/// reading of a hookless literal the work does not take is undecided at that point
+/// ([`UndecidedCause::Point`]): the readings that take it may refute the state, so keeping it
+/// as a state with instances would give it a step (an undefined one, a `Failed` claim) those
+/// readings do not have.
 fn state_is_bottom(state: &ProofState, solver: &dyn SmtSolver) -> Stoppable<Refutation> {
     solver_refutation(solver, &state.pattern.constraints)
 }
@@ -3305,22 +3397,6 @@ fn empty_state_holds(state: &ProofState, options: ProofOptions) -> bool {
             vacuous_outcome(state, options, ProofLeafOutcome::Vacuous),
             None | Some(ProofLeafOutcome::Proven(_))
         )
-}
-
-/// The leaf outcome of `state`, a group of an undefined step ([`ProofState::undefined_group`])
-/// whose outcome before the vacuity policy is `outcome`: the policy grades a `Trivial` one
-/// ([`vacuous_outcome`]); an undecided one is its leaf as it is, since whether its instances
-/// exist is not known.
-fn undefined_outcome(
-    state: &ProofState,
-    options: ProofOptions,
-    outcome: ProofLeafOutcome,
-) -> Option<ProofLeafOutcome> {
-    if outcome == ProofLeafOutcome::Trivial {
-        vacuous_outcome(state, options, outcome)
-    } else {
-        Some(outcome)
-    }
 }
 
 /// The leaf of a state shown to denote no configuration, decided by what the state is
@@ -3405,6 +3481,7 @@ fn uncovered_remainder(
         effects: Vec::new(),
         simplifications: Vec::new(),
         indeterminate: None,
+        written: Vec::new(),
         diagnostics: Vec::new(),
         observations: Vec::new(),
     }))
@@ -3758,14 +3835,24 @@ mod tests {
         head: &str,
         refuted: bool,
     ) -> ReachabilityClaim {
-        let constraints = if refuted {
-            vec![crate::rule::Predicate::Equals(
-                term(definition, "X:SortS{}"),
-                term(definition, "d{}()"),
-            )]
-        } else {
-            Vec::new()
-        };
+        let requires = refuted.then_some(("X:SortS{}", "d{}()"));
+        instance_claim_reading(definition, head, requires, "done{}(X:SortS{})")
+    }
+
+    /// The one-path claim `mapState(K |-> w(head(X)) REST) => rhs`, `requires left = right`
+    /// where `requires` names the two sides.
+    fn instance_claim_reading(
+        definition: &BackendDefinition,
+        head: &str,
+        requires: Option<(&str, &str)>,
+        rhs: &str,
+    ) -> ReachabilityClaim {
+        let constraints = requires
+            .map(|(left, right)| {
+                crate::rule::Predicate::Equals(term(definition, left), term(definition, right))
+            })
+            .into_iter()
+            .collect();
         ReachabilityClaim {
             lhs: Pattern {
                 term: term(
@@ -3777,7 +3864,7 @@ mod tests {
                 constraints,
             },
             rhs: vec![Pattern {
-                term: term(definition, "done{}(X:SortS{})"),
+                term: term(definition, rhs),
                 constraints: Vec::new(),
             }],
             existentials: BTreeSet::new(),
@@ -3864,6 +3951,64 @@ mod tests {
             };
             assert_eq!(verdict, expected, "{head}");
         }
+    }
+
+    /// The instance `X = a` of `mapState(K |-> w(f(X)) REST)` at `mapState(k1 |-> w(f(a)) k2 |->
+    /// v(c))` differs from another instance only in `X`; `K = k1` and `REST` are bound by the
+    /// entry the solution places. The claim `... => done(d) requires K = k2` reads no `X`: every
+    /// instance gives the same false `requires`, so the false `requires` is `NotApplicable`, as at
+    /// a forced match, and names no missing injectivity. Contrast: `... => done(X) requires K = k2`
+    /// reads `X` in its right-hand side, and its false `requires` is still withheld as
+    /// `UnstatedFact(Injectivity(f))` (as is `requires X = d`,
+    /// `a_claim_matched_by_one_instance_withholds_its_not_applicable_verdict`).
+    #[test]
+    fn a_claim_reading_no_variable_another_instance_binds_is_refuted_at_its_instance() {
+        let definition = instance_claim_definition();
+        let subject = Pattern {
+            term: term(
+                &definition,
+                r#"mapState{}(mapConcat{}(mapItem{}(\dv{SortKey{}}("k1"), w{}(f{}(a{}()))), mapItem{}(\dv{SortKey{}}("k2"), v{}(c{}()))))"#,
+            ),
+            constraints: Vec::new(),
+        };
+        let verdict = |requires: Option<(&str, &str)>, rhs: &str| {
+            let mut fresh = crate::fresh::FreshCounter::default();
+            match apply_claim(
+                &definition,
+                &instance_claim_reading(&definition, "f", requires, rhs),
+                &subject,
+                ProofOptions::default(),
+                &NoSolver,
+                &mut fresh,
+            )
+            .expect("no stop is armed")
+            {
+                ClaimApplication::Applied { patterns, .. } => format!(
+                    "applied {:?}",
+                    patterns
+                        .iter()
+                        .map(|pattern| &pattern.term)
+                        .collect::<Vec<_>>()
+                ),
+                ClaimApplication::NotApplicable => "not applicable".to_owned(),
+                ClaimApplication::Indeterminate(reason) => format!("{reason:?}"),
+            }
+        };
+        let key = ("K:SortKey{}", r#"\dv{SortKey{}}("k2")"#);
+        assert_eq!(
+            verdict(None, "done{}(d{}())"),
+            format!("applied {:?}", vec![&term(&definition, "done{}(d{}())")]),
+        );
+        assert_eq!(verdict(Some(key), "done{}(d{}())"), "not applicable");
+        assert_eq!(
+            verdict(Some(key), "done{}(X:SortS{})"),
+            format!(
+                "{:?}",
+                ClaimIndeterminateReason::UnstatedFact(crate::matching::MissingFact::Injectivity(
+                    "f".into()
+                ))
+            ),
+        );
     }
 
     fn claim_requires_definition() -> BackendDefinition {
@@ -6259,6 +6404,76 @@ mod tests {
                     }
                     assert_eq!(outcome(StateOrigin::Split), None, "{label}");
                 }
+            }
+        }
+    }
+
+    /// A group of a step's undefined step whose emptiness was left undecided (the halt
+    /// `decide_undefined_step` gives a part whose query needed a reading of a hookless literal
+    /// and took none) has instances in some readings and none in others: its leaf, one step
+    /// below, is `Indeterminate` at the point, naming the part's rule, and accepting vacuous
+    /// results does not make it `Proven`. The contrast is the same group decided non-empty
+    /// (a `Trivial` halt): a `Trivial` leaf, or `Proven(False)` where vacuous results are allowed.
+    #[test]
+    fn an_undecided_group_of_an_undefined_step_is_an_indeterminate_leaf() {
+        let definition = definition("", "");
+        let parent = ProofState::initial(Pattern {
+            term: term(&definition, "a{}()"),
+            constraints: Vec::new(),
+        });
+        let leaf = |halt: HaltReason, allow_vacuous: bool| {
+            parent
+                .undefined_group(UndefinedGroup {
+                    pattern: parent.pattern.clone(),
+                    halt,
+                    remainder_simplifications: Vec::new(),
+                })
+                .leaf(ProofOptions {
+                    allow_vacuous,
+                    ..ProofOptions::default()
+                })
+                .expect("a successor is a leaf")
+        };
+        let undecided = IndeterminateReason::OpenPoint {
+            rule_id: "drop".into(),
+            point: crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL,
+        };
+        let trivial = HaltReason::Trivial {
+            depth: 1,
+            rule_id: Some("drop".into()),
+            label: None,
+            obligation: crate::rule::Predicate::True,
+            contradicted_total: None,
+        };
+        let names_the_rule = |leaf: &ProofLeaf| {
+            leaf.depth == 1
+                && matches!(
+                    leaf.trace.as_slice(),
+                    [TraceEntry { depth: 1, kind: TraceKind::Rewrite, unique_id, .. }]
+                        if unique_id == "drop"
+                )
+        };
+        for allow_vacuous in [false, true] {
+            let left_open = leaf(HaltReason::Indeterminate(undecided.clone()), allow_vacuous);
+            assert_eq!(
+                left_open.outcome,
+                ProofLeafOutcome::Indeterminate(ProofIndeterminateReason::Rewrite(
+                    undecided.clone()
+                )),
+                "allow_vacuous {allow_vacuous}"
+            );
+            assert!(names_the_rule(&left_open), "{left_open:#?}");
+            assert_eq!(
+                leaf_status(&left_open),
+                Some(ProofStatus::Indeterminate),
+                "allow_vacuous {allow_vacuous}"
+            );
+            let decided = leaf(trivial.clone(), allow_vacuous);
+            assert!(names_the_rule(&decided), "{decided:#?}");
+            if allow_vacuous {
+                assert!(is_vacuous_proof(&decided.outcome), "{decided:#?}");
+            } else {
+                assert_eq!(decided.outcome, ProofLeafOutcome::Trivial);
             }
         }
     }

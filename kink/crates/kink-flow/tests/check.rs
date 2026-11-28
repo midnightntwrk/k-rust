@@ -1116,6 +1116,10 @@ fn run_parses_each_case_again_under_a_grammar_mutant() {
         &FlowManifest::read(&manifest).unwrap(),
         &kink_flow::MutationList::read(&mutations).unwrap(),
         &kink_flow::search::RunOptions {
+            programs: Vec::new(),
+            programs_from: None,
+            jobs: None,
+            memory_reserve_kib: None,
             only: Vec::new(),
             cache: None,
             compile_workers: None,
@@ -1368,6 +1372,10 @@ fn a_rule_mutation_of_a_macro_rule_is_judged_on_its_own_expansion() {
         &FlowManifest::read(&manifest).unwrap(),
         &kink_flow::MutationList::read(&mutations).unwrap(),
         &kink_flow::search::RunOptions {
+            programs: Vec::new(),
+            programs_from: None,
+            jobs: None,
+            memory_reserve_kib: None,
             only: Vec::new(),
             cache: None,
             compile_workers: None,
@@ -1577,6 +1585,10 @@ fn locked_run(manifest: &Path, mutations: &Path, lock: &Path, locked: bool) -> (
         &FlowManifest::read(manifest).unwrap(),
         &kink_flow::MutationList::read(mutations).unwrap(),
         &kink_flow::search::RunOptions {
+            programs: Vec::new(),
+            programs_from: None,
+            jobs: None,
+            memory_reserve_kib: None,
             only: Vec::new(),
             cache: None,
             compile_workers: None,
@@ -1595,6 +1607,10 @@ fn full_run(manifest: &Path, mutations: &Path, lock: Option<&Path>, locked: bool
         &FlowManifest::read(manifest).unwrap(),
         &kink_flow::MutationList::read(mutations).unwrap(),
         &kink_flow::search::RunOptions {
+            programs: Vec::new(),
+            programs_from: None,
+            jobs: None,
+            memory_reserve_kib: None,
             only: Vec::new(),
             cache: None,
             compile_workers: None,
@@ -1931,6 +1947,10 @@ fn a_projection_that_leaves_out_the_cell_a_parse_change_affects_lets_the_mutant_
         &FlowManifest::read(&manifest).unwrap(),
         &kink_flow::MutationList::read(&mutations).unwrap(),
         &kink_flow::search::RunOptions {
+            programs: Vec::new(),
+            programs_from: None,
+            jobs: None,
+            memory_reserve_kib: None,
             only: Vec::new(),
             cache: None,
             compile_workers: None,
@@ -2214,6 +2234,10 @@ fn a_generated_token_narrowing_is_killed_by_the_case_it_no_longer_parses() {
         &FlowManifest::read(&manifest).unwrap(),
         &kink_flow::MutationList::read(&mutations).unwrap(),
         &kink_flow::search::RunOptions {
+            programs: Vec::new(),
+            programs_from: None,
+            jobs: None,
+            memory_reserve_kib: None,
             only: vec![narrow.to_owned(), inserted.to_owned()],
             cache: None,
             compile_workers: None,
@@ -2249,6 +2273,10 @@ fn run_only(manifest: &Path, mutations: &Path, only: &[&str]) -> Value {
         &FlowManifest::read(manifest).unwrap(),
         &kink_flow::MutationList::read(mutations).unwrap(),
         &kink_flow::search::RunOptions {
+            programs: Vec::new(),
+            programs_from: None,
+            jobs: None,
+            memory_reserve_kib: None,
             only: only.iter().map(|id| (*id).to_owned()).collect(),
             cache: None,
             compile_workers: None,
@@ -2460,7 +2488,7 @@ fn a_set_names_its_forms_and_their_ids_are_kept_by_an_edit_elsewhere() {
 /// for `syntax Exp ::= Exp Exp [symbol(juxt)]` include their `initStdinCell` and
 /// `initStdoutCell`, which the compiled definition does not declare. They head no compiled
 /// equation, so kink-native's admission leaves them out of the checked heads instead of
-/// refusing the mutant (`not-admitted`, `inconsistent-mutant`).
+/// refusing the mutant (`not-admitted`, `inconsistent-mutant` or `consistency-open`).
 #[test]
 fn a_written_insertion_over_the_prelude_reaches_a_verdict() {
     let dir = calc_copy("grammar-insertion");
@@ -2488,6 +2516,7 @@ fn a_written_insertion_over_the_prelude_reaches_a_verdict() {
         "{juxt:#}"
     );
     assert_ne!(juxt["reason"], "inconsistent-mutant", "{juxt:#}");
+    assert_ne!(juxt["reason"], "consistency-open", "{juxt:#}");
 }
 
 /// PJ-34 (FX2): a written deletion of a production a rule still applies leaves the rule's term
@@ -3104,8 +3133,10 @@ fn cases_flow(name: &str, programs: &str) -> PathBuf {
 /// `no-value` at `A = 2`. In default mode the depth-0 run takes that decided reading and records
 /// it, the start has no value under it, and the case is refused (`initial-undefined`), as before
 /// strict runs. In strict mode the run stops at the open point before the vacuity, taking no
-/// reading: the case is admitted, and the run is unknown (one `Indeterminate` leaf) and names the
-/// point (its cause `open-point`, parameter `int-pow-negative`).
+/// reading of it: the case is admitted, and the run is unknown (one `Indeterminate` leaf, which
+/// lists only its start's reading, [`START_COUNTER`]) and names the point (its cause
+/// `open-point`, parameter `int-pow-negative`). Every leaf of either mode lists the start's
+/// reading.
 #[test]
 fn a_start_with_no_value_under_a_decided_reading_is_refused_in_default_mode_only() {
     use k_rust::backend::{ReadingModeArg, SearchFailureOutput};
@@ -3138,7 +3169,8 @@ variables = { ENTRY = "go", N = "2 ^Int -1", ROM = 'b""' }
         );
 
         // The value check refuses the case before it gives a test case, so the start is
-        // assembled by the strict session, which admits it; the assembly reads no mode.
+        // assembled by the strict session, which admits it; the assembly reads no mode, and each
+        // run admits the start in its own (kink-native `admitted_start`).
         let mut strict = inputs
             .session(&spec)
             .with_reading_mode(ReadingModeArg::Strict);
@@ -3149,7 +3181,7 @@ variables = { ENTRY = "go", N = "2 ^Int -1", ROM = 'b""' }
             panic!("one leaf: {:?}", run.leaves())
         };
         assert_eq!(leaf.halt, HaltClass::Indeterminate);
-        assert!(leaf.readings.is_empty(), "{:?}", leaf.readings);
+        assert_eq!(leaf.readings, [START_COUNTER]);
         assert!(
             matches!(
                 &leaf.cause,
@@ -3172,7 +3204,7 @@ variables = { ENTRY = "go", N = "2 ^Int -1", ROM = 'b""' }
                     .leaves()
                     .iter()
                     .all(|leaf| leaf.halt == HaltClass::Vacuous
-                        && leaf.readings == ["kk:t202-int-pow-negative#no-value"]),
+                        && leaf.readings == ["kk:t202-int-pow-negative#no-value", START_COUNTER]),
             "{:?}",
             run.leaves()
         );
@@ -3185,8 +3217,9 @@ variables = { ENTRY = "go", N = "2 ^Int -1", ROM = 'b""' }
 /// k-rust's DECIDE4. In default mode, kink's, the depth-0 run takes that reading and records it,
 /// the start has no value under it, and the case is refused (`initial-undefined`), as
 /// `a_start_with_no_value_under_a_decided_reading_is_refused_in_default_mode_only` refuses its
-/// power. In strict mode the run stops at the point, taking no reading: one `Indeterminate` leaf
-/// whose cause is the typed `OpenPoint` naming the parameter.
+/// power. In strict mode the run stops at the point, taking no reading of it: one `Indeterminate`
+/// leaf, which lists only its start's reading ([`START_COUNTER`]), whose cause is the typed
+/// `OpenPoint` naming the parameter.
 ///
 /// Until DECIDE4 the parameter was undecided, so the default-mode start was admitted and the
 /// program's baseline run stopped at the point: it was `unknown`, its cause naming the point
@@ -3238,7 +3271,7 @@ variables = { ENTRY = "go", N = 'lengthBytes(replaceAtBytes(b"abc", -1, b"xy"))'
             panic!("one leaf: {:?}", run.leaves())
         };
         assert_eq!(leaf.halt, HaltClass::Indeterminate);
-        assert!(leaf.readings.is_empty(), "{:?}", leaf.readings);
+        assert_eq!(leaf.readings, [START_COUNTER]);
         assert!(
             matches!(
                 &leaf.cause,
@@ -3257,12 +3290,23 @@ variables = { ENTRY = "go", N = 'lengthBytes(replaceAtBytes(b"abc", -1, b"xy"))'
         assert!(
             !run.leaves().is_empty()
                 && run.leaves().iter().all(|leaf| leaf.cause.is_none()
-                    && leaf.readings == ["kk:t447-replaceat-memset-negative-start#no-value"]),
+                    && leaf.readings
+                        == [
+                            "kk:t447-replaceat-memset-negative-start#no-value",
+                            START_COUNTER
+                        ]),
             "{:?}",
             run.leaves()
         );
     });
 }
+
+/// The reading every leaf of a run from `CASES_K`'s admitted start lists, in every mode: the
+/// start writes `<generatedCounter>`'s content itself, which takes kk:t439-kompiled-start's
+/// reading `initializer-value` (k-rust `KompiledStart::admit`, kink-native `admitted_start`).
+/// The admitted start compares no configuration keys, so no leaf lists
+/// kk:t440-hookless-token-dv's `distinct-elements`.
+const START_COUNTER: &str = "kk:t439-kompiled-start#initializer-value";
 
 #[track_caller]
 fn refusal_detail(admission: &FlowAdmission, id: &str) -> String {
@@ -3773,6 +3817,10 @@ inputs = { n = 1, rom = { "$file" = "rom.bin" } }
                 &manifest,
                 &list,
                 &kink_flow::search::RunOptions {
+                    programs: Vec::new(),
+                    programs_from: None,
+                    jobs: None,
+                    memory_reserve_kib: None,
                     only: Vec::new(),
                     cache: None,
                     compile_workers: Some(1),
@@ -4967,6 +5015,10 @@ inputs = { n = 1, rom = { "$file" = "rom.bin" } }
             &FlowManifest::read(&manifest).unwrap(),
             &kink_flow::MutationList::read(&mutations).unwrap(),
             &kink_flow::search::RunOptions {
+                programs: Vec::new(),
+                programs_from: None,
+                jobs: None,
+                memory_reserve_kib: None,
                 only: Vec::new(),
                 cache: None,
                 compile_workers: None,
@@ -5050,6 +5102,10 @@ inputs = { n = 1, rom = { "$file" = "rom.bin" } }
                 &FlowManifest::read(&manifest).unwrap(),
                 &kink_flow::MutationList::read(&mutations).unwrap(),
                 &kink_flow::search::RunOptions {
+                    programs: Vec::new(),
+                    programs_from: None,
+                    jobs: None,
+                    memory_reserve_kib: None,
                     only: ids.iter().map(|id| (*id).to_owned()).collect(),
                     cache: None,
                     compile_workers: None,

@@ -11,7 +11,8 @@
 //!
 //! The check compiles no mutant, so `ok` means that the mutation resolves, not that `run` will
 //! judge it: a mutant that kink does not compile (an unbound variable in the replacement, say) or
-//! whose equations may have no model (`inconsistent-mutant`), or that declares a plain symbol no
+//! whose equations may have no model (`inconsistent-mutant`, a pair shown to differ, or
+//! `consistency-open`, a pair the check could not decide), or that declares a plain symbol no
 //! written sentence states to have one value (`plain-one-value`), is found only by `run`, as the
 //! status `not-admitted`.
 //!
@@ -336,8 +337,9 @@ impl CorpusCoverage {
                  comparable program. A \
                  program without a record has not run under this specification (run `{}`), or its result is never \
                  cached (a timeout, an error, or an unknown the host caused; its row in `coverage` \
-                 says `not_cached`): bound baselines by work with [budget] baseline_max_work, so \
-                 that a run that does not finish is a cached unknown, and fix an error",
+                 says `not_cached`): bound baselines by work with [budget] baseline_max_work (states) \
+                 or baseline_max_polls (polls, the work inside a step included), so that a run \
+                 that does not finish is a cached unknown, and fix an error",
                 spelling.command(Verb::Coverage)
             ))
         };

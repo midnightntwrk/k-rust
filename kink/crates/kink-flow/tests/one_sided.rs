@@ -176,6 +176,7 @@ const fn options(work: WorkBudget) -> CampaignOptions {
             work,
             one_sided: OneSided::NoCrashClassifier,
             baseline_max_work: None,
+            baseline_max_polls: None,
             smt_resource_limit: kink_native::SMT_RESOURCE_LIMIT,
             stop: kink_campaign::Stop::NONE,
             observe: kink_campaign::Observe::NONE,
@@ -589,6 +590,10 @@ fn search(manifest: &Path) -> Value {
         &FlowManifest::read(manifest).unwrap(),
         &MutationList::read(&manifest.with_file_name("MUTATIONS.toml")).unwrap(),
         &SearchOptions {
+            programs: Vec::new(),
+            programs_from: None,
+            jobs: None,
+            memory_reserve_kib: None,
             only: Vec::new(),
             cache: None,
             compile_workers: None,

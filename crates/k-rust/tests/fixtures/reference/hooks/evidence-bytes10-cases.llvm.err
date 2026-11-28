@@ -1,0 +1,124 @@
+=== kompile mint8 (exit 113) ===
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  BYTES.getMInt: unsupported size 8
+<llvm-install>/bin/../lib/kllvm/scripts/utils.sh: line 25: <pid> Aborted (core dumped) "$@"
+[Error] Critical: llvm-kompile returned nonzero exit code: 134
+Examine output to see errors.
+=== kompile codec (exit 113) ===
+[Error] Inner Parser: Could not find any suitable productions for label
+decodeBytes
+	Source(evidence-bytes10-cases.codec.k)
+	Location(15,38,15,49)
+	15 |	  rule <k> dec(E,B) => inspectString(decodeBytes(E,B)) </k>
+	   .	                                     ^~~~~~~~~~~
+[Error] Inner Parser: Could not find any suitable productions for label
+encodeBytes
+	Source(evidence-bytes10-cases.codec.k)
+	Location(16,24,16,35)
+	16 |	  rule <k> enc(E,S) => encodeBytes(E,S) </k>
+	   .	                       ^~~~~~~~~~~
+[Error] Inner Parser: Could not find any suitable productions for label
+encodeBytes
+	Source(evidence-bytes10-cases.codec.k)
+	Location(17,27,17,38)
+	17 |	  rule <k> encChr(E,I) => encodeBytes(E,chrChar(I)) </k>
+	   .	                          ^~~~~~~~~~~
+[Error] Inner Parser: Could not find any suitable productions for label
+encodeBytes
+	Source(evidence-bytes10-cases.codec.k)
+	Location(18,30,18,41)
+	18 |	  rule <k> encAfterA(E,I) => encodeBytes(E,"A" +String chrChar(I)) </k>
+	   .	                             ^~~~~~~~~~~
+[Error] Compiler: Had 4 parsing errors.
+=== 013 mint getM(b"abc",9223372036854775808p64) (exit 255) ===
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [error_on_get]: Buffer overflow on get: off=9223372036854775808, len=3
+<k-install>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: <pid> Aborted (core dumped) "$@"
+[Error] krun: <scratch>/mint-llvm/interpreter <scratch>/<run>/tmp.in -1 <scratch>/<run>/result.kore
+Syntax error at <scratch>/<run>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition <scratch>/mint-llvm --output pretty <scratch>/<run>/result.kore --color off
+=== 014 mint putM(b"abc",9223372036854775808p64,90p64) (exit 255) ===
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [buffer_overflow_update]: Buffer overflow on update: off=3, len=9223372036854775808
+<k-install>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: <pid> Aborted (core dumped) "$@"
+[Error] krun: <scratch>/mint-llvm/interpreter <scratch>/<run>/tmp.in -1 <scratch>/<run>/result.kore
+Syntax error at <scratch>/<run>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition <scratch>/mint-llvm --output pretty <scratch>/<run>/result.kore --color off
+=== 015 mint putM(b"abc",1p64,9223372036854775808p64) (exit 255) ===
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [error_on_update]: Not a valid value for a byte in update: 9223372036854775808
+<k-install>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: <pid> Aborted (core dumped) "$@"
+[Error] krun: <scratch>/mint-llvm/interpreter <scratch>/<run>/tmp.in -1 <scratch>/<run>/result.kore
+Syntax error at <scratch>/<run>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition <scratch>/mint-llvm --output pretty <scratch>/<run>/result.kore --color off
+=== 016 mint subM(b"abc",9223372036854775808p64,2p64) (exit 255) ===
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [error_on_start_substr]: Invalid string slice: Requested start index 9223372036854775808 is greater than requested end index 2.
+<k-install>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: <pid> Aborted (core dumped) "$@"
+[Error] krun: <scratch>/mint-llvm/interpreter <scratch>/<run>/tmp.in -1 <scratch>/<run>/result.kore
+Syntax error at <scratch>/<run>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition <scratch>/mint-llvm --output pretty <scratch>/<run>/result.kore --color off
+=== 017 mint subM(b"abc",0p64,9223372036854775808p64) (exit 255) ===
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [error_on_end_substr]: Invalid string slice: Requested end index 9223372036854775808 is greater than string length 3
+<k-install>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: <pid> Aborted (core dumped) "$@"
+[Error] krun: <scratch>/mint-llvm/interpreter <scratch>/<run>/tmp.in -1 <scratch>/<run>/result.kore
+Syntax error at <scratch>/<run>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition <scratch>/mint-llvm --output pretty <scratch>/<run>/result.kore --color off
+=== 018 mint replM(b"abc",9223372036854775808p64,b"Z") (exit 255) ===
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [buffer_overflow_replace_at]: Buffer overflow on replaceAt: start=9223372036854775808, dest_len=3, src_len=1
+<k-install>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: <pid> Aborted (core dumped) "$@"
+[Error] krun: <scratch>/mint-llvm/interpreter <scratch>/<run>/tmp.in -1 <scratch>/<run>/result.kore
+Syntax error at <scratch>/<run>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition <scratch>/mint-llvm --output pretty <scratch>/<run>/result.kore --color off
+=== 019 mint leftM(b"ab",9223372036854775808p64,256p64) (exit 255) ===
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [integer_overflow]: Integer overflow on value: 256
+<k-install>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: <pid> Aborted (core dumped) "$@"
+[Error] krun: <scratch>/mint-llvm/interpreter <scratch>/<run>/tmp.in -1 <scratch>/<run>/result.kore
+Syntax error at <scratch>/<run>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition <scratch>/mint-llvm --output pretty <scratch>/<run>/result.kore --color off
+=== 020 mint leftM(b"ab",4p64,9223372036854775808p64) (exit 255) ===
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [integer_overflow]: Integer overflow on value: 9223372036854775808
+<k-install>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: <pid> Aborted (core dumped) "$@"
+[Error] krun: <scratch>/mint-llvm/interpreter <scratch>/<run>/tmp.in -1 <scratch>/<run>/result.kore
+Syntax error at <scratch>/<run>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition <scratch>/mint-llvm --output pretty <scratch>/<run>/result.kore --color off
+=== 021 mint rightM(b"ab",9223372036854775808p64,256p64) (exit 255) ===
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [integer_overflow]: Integer overflow on value: 256
+<k-install>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: <pid> Aborted (core dumped) "$@"
+[Error] krun: <scratch>/mint-llvm/interpreter <scratch>/<run>/tmp.in -1 <scratch>/<run>/result.kore
+Syntax error at <scratch>/<run>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition <scratch>/mint-llvm --output pretty <scratch>/<run>/result.kore --color off
+=== 022 mint rightM(b"ab",4p64,9223372036854775808p64) (exit 255) ===
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [integer_overflow]: Integer overflow on value: 9223372036854775808
+<k-install>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: <pid> Aborted (core dumped) "$@"
+[Error] krun: <scratch>/mint-llvm/interpreter <scratch>/<run>/tmp.in -1 <scratch>/<run>/result.kore
+Syntax error at <scratch>/<run>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition <scratch>/mint-llvm --output pretty <scratch>/<run>/result.kore --color off
+=== 060 string literal("\uD800") (exit 255) ===
+Scanner error at <scratch>/<run>/tmp.in:9.93-98: The surrogate code points in the range [U+D800, U+DFFF] are illegal in Unicode escape sequences
+
+[Error] krun: kore-expand-macros <scratch>/string-llvm <scratch>/<run>/tmp.in
+=== 061 string literal("A\uDC00") (exit 255) ===
+Scanner error at <scratch>/<run>/tmp.in:9.94-99: The surrogate code points in the range [U+D800, U+DFFF] are illegal in Unicode escape sequences
+
+[Error] krun: kore-expand-macros <scratch>/string-llvm <scratch>/<run>/tmp.in
+=== 062 string character(55296) (exit 255) ===
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_chr]: Ord must be <= 255: 55296
+<k-install>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: <pid> Aborted (core dumped) "$@"
+[Error] krun: <scratch>/string-llvm/interpreter <scratch>/<run>/tmp.in -1 <scratch>/<run>/result.kore
+Syntax error at <scratch>/<run>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition <scratch>/string-llvm --output pretty <scratch>/<run>/result.kore --color off
+=== 063 string character(56320) (exit 255) ===
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_STRING_chr]: Ord must be <= 255: 56320
+<k-install>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: <pid> Aborted (core dumped) "$@"
+[Error] krun: <scratch>/string-llvm/interpreter <scratch>/<run>/tmp.in -1 <scratch>/<run>/result.kore
+Syntax error at <scratch>/<run>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition <scratch>/string-llvm --output pretty <scratch>/<run>/result.kore --color off

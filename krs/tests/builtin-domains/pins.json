@@ -1122,7 +1122,7 @@
       "not-subset": [],
       "contains": [],
       "to-list": [
-        "SET.set2list order"
+        "collection-member-order = value-order"
       ],
       "from-list": [],
       "list-contains": []
@@ -1135,10 +1135,10 @@
       "keys": [],
       "keys-absent": [],
       "keys-list": [
-        "MAP.keys_list order"
+        "collection-member-order = value-order"
       ],
       "values": [
-        "MAP.values order"
+        "collection-member-order = value-order"
       ],
       "size": [],
       "update-all": [],
@@ -1211,16 +1211,24 @@
       "match-negative-zero": [],
       "negate-binary64": [],
       "negate-binary32": [],
-      "negate-infinity": [],
-      "negate-nan-binary32": [],
+      "negate-infinity": [
+        "FLOAT.neg outside-domain"
+      ],
+      "negate-nan-binary32": [
+        "FLOAT.neg nan-sign"
+      ],
       "negate-zero": [],
       "negate-subnormal": []
     },
     "krs-builtin-floats-outputs": {
       "negate-binary64": [],
       "negate-binary32": [],
-      "negate-infinity": [],
-      "negate-nan-binary32": [],
+      "negate-infinity": [
+        "FLOAT.neg outside-domain"
+      ],
+      "negate-nan-binary32": [
+        "FLOAT.neg nan-sign"
+      ],
       "negate-zero": [],
       "negate-subnormal": [],
       "literal-binary64": [],
@@ -1241,7 +1249,9 @@
       "kind-box": []
     },
     "krs-builtin-io": {
-      "sum": []
+      "sum": [
+        "hookless-token-literal = distinct-elements"
+      ]
     },
     "krs-builtin-io-log": {
       "trace": [],

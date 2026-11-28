@@ -14,6 +14,48 @@ use k_rust_backend::{
 };
 use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
 
+/// kk:t397-functional-attribute-alone's reading `functional-axiom`, as a scope records it.
+pub const FUNCTIONAL_AXIOM: k_rust_backend::open_point::ParameterReading =
+    k_rust_backend::open_point::ParameterReading {
+        parameter: "functional-attribute-meaning",
+        reading: "functional-axiom",
+    };
+
+/// A default-mode reading scope, for a test whose answer rests on the one value or the rigid
+/// normal forms of a head declared `functional{}()` alone: outside every run that answer
+/// withholds (it must hold in every reading, ticket `krust-load-claims-carry-readings`), and a
+/// default run takes `functional-axiom` and records it ([`assert_took_functional_axiom`]).
+pub fn default_run() -> k_rust_backend::open_point::ReadingScope {
+    k_rust_backend::open_point::ReadingScope::enter(k_rust_backend::open_point::ReadingMode::Default)
+}
+
+/// A [`default_run`] that asserts, when the test leaves it, that the run took `functional-axiom`:
+/// for a test whose answers rest on a head declared `functional{}()` alone, which a default run
+/// keeps by taking the reading and recording it.
+pub struct TakesFunctionalAxiom(k_rust_backend::open_point::ReadingScope);
+
+impl Drop for TakesFunctionalAxiom {
+    fn drop(&mut self) {
+        if !std::thread::panicking() {
+            assert_took_functional_axiom(&self.0);
+        }
+    }
+}
+
+/// See [`TakesFunctionalAxiom`].
+pub fn default_run_taking_functional_axiom() -> TakesFunctionalAxiom {
+    TakesFunctionalAxiom(default_run())
+}
+
+/// `scope` recorded `functional-axiom`.
+pub fn assert_took_functional_axiom(scope: &k_rust_backend::open_point::ReadingScope) {
+    assert!(
+        scope.readings().contains(&FUNCTIONAL_AXIOM),
+        "{:?}",
+        scope.readings()
+    );
+}
+
 /// The first written sentence of the one axiom of `definition` whose id is `unique_id`, as a
 /// diagnostic about that axiom names it.
 pub fn first_origin(definition: &BackendDefinition, unique_id: &str) -> Option<RuleOrigin> {
@@ -65,6 +107,7 @@ pub fn search_definition(rules: &str) -> BackendDefinition {
                 symbol check{{}}(SortS{{}}) : SortS{{}} [function{{}}()]
                 symbol norm{{}}(SortS{{}}) : SortS{{}} [function{{}}()]
                 symbol stall{{}}(SortS{{}}) : SortS{{}} [function{{}}()]
+                axiom{{R}} \exists{{R}}(V:SortS{{}}, \equals{{SortS{{}}, R}}(V:SortS{{}}, g{{}}(X:SortS{{}}))) []
                 axiom{{R}} \implies{{R}}(
                     \top{{R}}(),
                     \equals{{SortS{{}}, R}}(
@@ -227,6 +270,13 @@ impl SmtSolver for ScriptedSolver {
 
 /// A single-constructor cell sort collected in a hooked set, with rewrite rules that add either
 /// a distinct, unresolved cell value or an exact duplicate.
+///
+/// `SortValue` carries a hook the backend does not know (`BOX.Box`): the tests read its literals
+/// of different texts as different values and each as one element, as generic tokens, not
+/// strings. Its ordinary function `h` is not declared `injective`; declared so, it would still
+/// withdraw no claim of distinct normal forms of the `anywhere` applications of `f` and `g` that
+/// sort holds (kk:t493 unique-output; see
+/// `spawning_beside_a_total_injective_function_into_the_value_sort_keeps_the_claim`).
 pub fn ground_cell_set_definition() -> BackendDefinition {
     let syntax = parse_definition(include_str!("../fixtures/ground-cell-set.kore"))
         .expect("ground cell set fixture should parse");

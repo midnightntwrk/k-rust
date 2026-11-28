@@ -80,7 +80,7 @@ use super::{
     AppliedRule, GeneralUnificationRecovery, IndeterminateReason, NormalizedSuccessor, Pattern,
     RecoveredMatch, StateNames, TrivialApplication, Truth, collection_unification_definedness,
     conjunctively_contains_alpha_equivalent, extend_unique, freshen_unbound_rule_variables,
-    predicates::{Refutation, solver_refutation},
+    predicates::{Refutation, UndecidedCause, solver_refutation},
     predicates_truth, recover_boolean_matches, recover_equality_matches,
     recover_function_equality_match, recover_functional_symbolic_match,
     recover_general_unification, recover_indeterminate_match, recover_ite_matches,
@@ -517,6 +517,54 @@ fn set_variable_answer(
     }))
 }
 
+/// The readings a step through a rule whose `requires` reads the rows of `reads` takes
+/// ([`crate::rule::RequiresReads`]): each row's default, `can-evaluate-to-true` (a `requires`
+/// holds where `true` is among the values it denotes), which is what the condition slot's
+/// reading of `\equals{Bool, S}(P, true)` as "`P` holds" gives.
+fn requires_readings(
+    reads: crate::rule::RequiresReads,
+) -> Vec<crate::open_point::ParameterReading> {
+    use crate::open_point::{CAN_EVALUATE_TO_TRUE, OpenPoint, ParameterReading};
+    let mut readings = Vec::new();
+    if reads.several_values {
+        readings.push(ParameterReading::of(
+            OpenPoint::REQUIRES_OF_SEVERAL_VALUES_OR,
+            CAN_EVALUATE_TO_TRUE,
+        ));
+    }
+    if reads.predicate_at_bool {
+        readings.push(ParameterReading::of(
+            OpenPoint::REQUIRES_PREDICATE_AT_BOOL,
+            CAN_EVALUATE_TO_TRUE,
+        ));
+    }
+    readings
+}
+
+/// How an attempt of `rule` answers the registry rows its `requires` reads
+/// ([`crate::rule::RequiresReads`]), asked where what the attempt gives rests on them: where the
+/// rule applies by the condition slot's reading (every right-hand-side alternative it builds,
+/// `apply_rhs_alternative`), or, for an encoding in a position that is not positive, wherever
+/// the matched rule's `requires` is decided (`apply_rule_phases`). `None` where the rule reads
+/// none, or where the attempt takes `can-evaluate-to-true` (default mode, which records it on the
+/// scope and on the paths of what the attempt then gives, `open_point::takes_readings`); the open
+/// point otherwise, at which the attempt stops taking no reading (strict mode, a withholding
+/// scope, no scope, or an Explore scope that does not assign the reading).
+fn requires_reading_answer(rule: &RewriteRule) -> Option<IndeterminateReason> {
+    let readings = requires_readings(rule.computed_attributes.requires_reads);
+    let first = readings.first()?;
+    let point = crate::open_point::OpenPoint {
+        parameter: first.parameter,
+    };
+    if crate::open_point::takes_readings(point, &readings) {
+        return None;
+    }
+    Some(IndeterminateReason::OpenPoint {
+        rule_id: rule.attributes.unique_id.clone(),
+        point,
+    })
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn apply_rule(
     definition: &BackendDefinition,
@@ -781,9 +829,10 @@ impl RuleContext<'_> {
     }
 
     /// Record that this level's match took one instance at `head` beyond its initial match (a
-    /// collection solution's `instance_head`, `matching::CollectionSolution`), unless an instance
-    /// was recorded already: the attempt then applies by one instance ([`by_instance`]), as one
-    /// whose initial match took it does.
+    /// collection solution's instance whose open variables the rule reads,
+    /// `matching::CollectionSolution::read_instance_head`), unless an instance was recorded
+    /// already: the attempt then applies by one instance ([`by_instance`]), as one whose initial
+    /// match took it does.
     fn take_instance(&self, head: Option<crate::term::Name>) {
         if let Some(head) = head
             && !self.instance_taken()
@@ -1042,7 +1091,14 @@ fn apply_rule_phases(
     fresh_counter: &mut FreshCounter,
     matched: Option<PartialRuleMatch>,
 ) -> Phase<RuleAttempt> {
+    let split = matched.is_some();
     let (matching, mut inherited_conditions) = initial_match(context, matched);
+    // Whether the step's match conditions are exactly the residual of the left side's own match
+    // on the whole subject, no split of an earlier attempt among them: only then do they state
+    // that the subject meets the left side, which `crate::end_writer` records.
+    let residual_match = !split
+        && inherited_conditions.is_empty()
+        && matches!(matching, MatchResult::Indeterminate { .. });
     if !matches!(matching, MatchResult::Failed(_)) {
         // The left-hand side matched the subject, or its match is undecided: whatever the later
         // phases decide, before or after the `requires`, the rule competed at this subject
@@ -1066,6 +1122,30 @@ fn apply_rule_phases(
             },
         )));
     }
+    // A step that writes a hookless literal states its definedness, and one that uses a
+    // variable bound to a term holding one more than once reads both copies as one element:
+    // both rest on kk:t440-hookless-token-dv's sentence (b), read here, once the left-hand side
+    // matched (`crate::hookless`).
+    if reads_hookless_literal(context.rule, &substitution) && crate::hookless::decides().is_none() {
+        return Err(PhaseExit::Attempt(RuleAttempt::Indeterminate(
+            IndeterminateReason::OpenPoint {
+                rule_id: context.rule.attributes.unique_id.clone(),
+                point: crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL,
+            },
+        )));
+    }
+    // A variable bound to a pattern denotes one element of it: an instance that uses it twice,
+    // or in a predicate, is the instance with the pattern written in its place only where the
+    // pattern denotes at most one element (`matching::instance_missing_one_value`). Where that
+    // is not known, whether the rule applies, and to what, is withheld, naming the fact.
+    if let Some(fact) = crate::matching::instance_missing_one_value(context.rule, &substitution) {
+        return Err(PhaseExit::Attempt(RuleAttempt::Indeterminate(
+            IndeterminateReason::UnstatedFact {
+                rule_id: context.rule.attributes.unique_id.clone(),
+                fact,
+            },
+        )));
+    }
     let (substitution, conditions) = configuration_bindings(
         context,
         substitution,
@@ -1081,6 +1161,14 @@ fn apply_rule_phases(
         &mut match_conditions,
     )?;
     narrowing_sat(context, &match_conditions)?;
+    // A `requires` whose condition slot reads a row in a position that is not positive may hold
+    // under the row's other reading where the slot's reading refutes it, so whatever the attempt
+    // decides of it rests on the row (`crate::rule::RequiresReads::negative`).
+    if context.rule.computed_attributes.requires_reads.negative
+        && let Some(reason) = requires_reading_answer(context.rule)
+    {
+        return Err(PhaseExit::Attempt(RuleAttempt::Indeterminate(reason)));
+    }
     let (requires, match_knowledge, guard) = requires(
         context,
         fresh_counter,
@@ -1102,8 +1190,27 @@ fn apply_rule_phases(
         match_conditions,
         match_knowledge,
         unclear_requires,
-        applicability,
+        (applicability, residual_match),
     )
+}
+
+/// Whether a step of `rule` under `substitution` rests on what a hookless literal denotes beyond
+/// the subject's premise: the rule writes one that neither its left-hand side nor a term the
+/// match binds holds (`hookless::written_unheld`), or binds a variable it uses more than once
+/// outside its left-hand side to a term holding one.
+pub(crate) fn reads_hookless_literal(rule: &RewriteRule, substitution: &Substitution) -> bool {
+    crate::hookless::written_unheld(
+        &rule.computed_attributes.written_hookless_literals,
+        substitution,
+    ) || rule
+        .computed_attributes
+        .hookless_repeated
+        .iter()
+        .any(|variable| {
+            substitution
+                .get(variable)
+                .is_some_and(Term::holds_hookless_literal)
+        })
 }
 
 /// Re-enter the attempt with a partial match, the recursion of the invariant above.
@@ -1157,6 +1264,7 @@ fn initial_match(
             context.definition,
             &context.rule.lhs,
             &context.pattern.term,
+            &context.rule.computed_attributes.unread_variables,
         );
         context.instance.set(head);
         (matching, Vec::new())
@@ -1245,7 +1353,8 @@ fn dispatch_match(
                 }
                 UndecidedReason::SharedVariables(_)
                 | UndecidedReason::Subsorting(_)
-                | UndecidedReason::OpenSorts(..) => IndeterminateReason::Match {
+                | UndecidedReason::OpenSorts(..)
+                | UndecidedReason::HooklessLiteral => IndeterminateReason::Match {
                     rule_id,
                     substitution: Substitution::new(),
                     remainder: vec![(context.rule.lhs.clone(), context.pattern.term.clone())],
@@ -1433,10 +1542,11 @@ fn recover_by_split(
     }
     // A branch whose condition the path refutes, by its known predicates or then by the
     // solver, is dropped before its operand is matched (`recover_ite_matches`). A query the
-    // solver did not decide (`Refutation::Undecided`) leaves the branch undecided: keeping it
-    // would give a successor whose instances may not exist, and dropping it would lose one they
-    // may have, so the attempt ends undecided with the solver's answer instead.
-    let mut undecided: Option<SmtError> = None;
+    // solver did not decide, or one that took no reading of a hookless literal it needed
+    // (`Refutation::Undecided`), leaves the branch undecided: keeping it would give a successor
+    // whose instances may not exist, and dropping it would lose one they may have, so the
+    // attempt ends undecided with that cause instead (at the point, or with the solver's answer).
+    let mut undecided: Option<UndecidedCause> = None;
     let mut refuted = |condition: &Predicate| -> Stoppable<bool> {
         let mut known = pattern.constraints.clone();
         extend_unique(&mut known, inherited_conditions.iter().cloned());
@@ -1457,8 +1567,8 @@ fn recover_by_split(
         Ok(match solver_refutation(context.solver, &known)? {
             Refutation::Refuted => true,
             Refutation::NotRefuted => false,
-            Refutation::Undecided(error) => {
-                undecided.get_or_insert(error);
+            Refutation::Undecided(cause) => {
+                undecided.get_or_insert(cause);
                 false
             }
         })
@@ -1470,11 +1580,10 @@ fn recover_by_split(
             Ok(matches) => matches,
             Err(stop) => return Some(Err(stop)),
         };
-        if let Some(error) = undecided {
-            return Some(Ok(RuleAttempt::Indeterminate(IndeterminateReason::Smt {
-                rule_id: rule.attributes.unique_id.clone(),
-                error,
-            })));
+        if let Some(cause) = undecided {
+            return Some(Ok(RuleAttempt::Indeterminate(
+                cause.reason(rule.attributes.unique_id.clone()),
+            )));
         }
         return Some(combine_rule_attempts(
             matches
@@ -1498,12 +1607,14 @@ fn recover_by_split(
         // A solution by one instance at a non-free head: the rule applies by it, but another
         // instance may match too, so the solutions are not shown to be every way the rule
         // matches, and a condition false under one of them refutes nothing. The attempt applies
-        // by one instance as a whole ([`by_instance`]).
-        context.take_instance(
-            matches
-                .iter()
-                .find_map(|solution| solution.instance_head.clone()),
-        );
+        // by one instance as a whole ([`by_instance`]). Another instance differs from it only
+        // in its open variables, so where the rule reads none of them (each among its
+        // `unread_variables`) every instance gives the same conditions and successor, and the
+        // solutions decide the attempt as forced ones do.
+        context.take_instance(crate::matching::CollectionSolution::read_instance_head(
+            &matches,
+            &rule.computed_attributes.unread_variables,
+        ));
         return Some(combine_rule_attempts(matches.into_iter().map(|solution| {
             let (substitution, solution_conditions) = solution.matched.into_parts();
             let (substitution, _) = freshen_unbound_rule_variables(
@@ -2278,7 +2389,7 @@ fn instantiate(
     match_conditions: Vec<Predicate>,
     match_knowledge: Vec<Predicate>,
     unclear_requires: Vec<Predicate>,
-    applicability: Applicability,
+    (applicability, residual_match): (Applicability, bool),
 ) -> Phase<RuleAttempt> {
     let rule = context.rule;
     let pattern = context.pattern;
@@ -2341,6 +2452,14 @@ fn instantiate(
             .collect(),
         RuleRhs::Top => return Err(PhaseExit::Attempt(RuleAttempt::NotApplicable)),
         RuleRhs::Bottom => {
+            // The rule applies here, building no term, by its condition slot's reading, as an
+            // alternative does (`apply_rhs_alternative`): that it applies, and so that the rules
+            // of a later priority group are not tried, rests on `can-evaluate-to-true`.
+            if !rule.computed_attributes.requires_reads.negative
+                && let Some(reason) = requires_reading_answer(rule)
+            {
+                return Err(PhaseExit::Attempt(RuleAttempt::Indeterminate(reason)));
+            }
             // A declared `preserves-definedness` claims the result defined where the match and
             // the `requires` hold, and a `#Bottom` right-hand side is defined nowhere: the step
             // applies, so the claim is refuted at this instance. The right-hand side builds no
@@ -2404,7 +2523,13 @@ fn instantiate(
                         &substitution,
                         &existential_substitution,
                         &condition_knowledge,
-                        &match_conditions,
+                        // A match that took one instance at a non-free head
+                        // (`RuleContext::instance`) states less than that the subject meets
+                        // the left side, so it records nothing.
+                        (
+                            &match_conditions,
+                            residual_match && !context.instance_taken(),
+                        ),
                         &unclear_requires,
                         &applicability,
                         context.simplification_options,
@@ -2652,7 +2777,7 @@ fn apply_rhs_alternative(
     substitution: &Arc<Substitution>,
     existential_substitution: &Substitution,
     condition_knowledge: &[Predicate],
-    match_conditions: &[Predicate],
+    (match_conditions, residual_match): (&[Predicate], bool),
     unclear_requires: &[Predicate],
     applicability: &Applicability,
     simplification_options: SimplificationOptions,
@@ -2664,6 +2789,16 @@ fn apply_rhs_alternative(
     // held and its result is built (`ComputedRuleAttributes::discharged_by`): a refuted or
     // undecided `requires` builds nothing, and decides none of them.
     crate::coverage::replay(&rule.computed_attributes.discharged_by);
+    // The rule applies here by its condition slot's reading of `\equals{Bool, S}(P, true)` as
+    // "`P` holds", where the written equality may not hold (`crate::rule::RequiresReads`): what
+    // this alternative builds rests on `can-evaluate-to-true`, recorded on its unit's paths, and
+    // a strict run stops here. An encoding in a position that is not positive was answered
+    // before the `requires` was decided (`apply_rule_phases`).
+    if !rule.computed_attributes.requires_reads.negative
+        && let Some(reason) = requires_reading_answer(rule)
+    {
+        return Ok(RhsAlternativeAttempt::Indeterminate(reason));
+    }
     // Where that discharge rested on kk:t491-anywhere-production-value#is-value, so does this
     // construction: a strict run stops here, and the attempt names the parameter
     // (`apply_rule_reporting`); an Explore run that does not assign it needs it; a default run
@@ -2673,6 +2808,13 @@ fn apply_rhs_alternative(
         let _ = crate::open_point::rests_on_load_reading(
             crate::open_point::ANYWHERE_PRODUCTION_IS_VALUE,
         );
+    }
+    // Where it rested on kk:t397-functional-attribute-alone#functional-axiom, so does this
+    // construction, and the reading is asked here, where it is used: a default run records it
+    // on this alternative's results, a strict run stops here (the attempt names the
+    // parameter), an Explore run answers as at any other point.
+    if rule.computed_attributes.discharge_rests_on_functional_axiom {
+        let _ = crate::open_point::rests_on_functional_axiom();
     }
     let rhs = substitute(&substitute(rhs, substitution), existential_substitution);
     let io = io.filter(|_| {
@@ -2879,6 +3021,23 @@ fn apply_rhs_alternative(
                 .collect(),
         )
     };
+    // What the step knows of a match it left undecided, beside the residual it reasons with
+    // (`crate::end_writer`): its successor is where the subject meets the bound left side, its
+    // remainder the subject outside every instance of the left side.
+    let remainder = applicability.remainder();
+    let written = if !residual_match || match_conditions.is_empty() {
+        Vec::new()
+    } else {
+        crate::end_writer::WrittenCondition::of_undecided_match(
+            rule,
+            !alias_variables.is_empty(),
+            &pattern.term,
+            &substitute(&rule.lhs, substitution),
+            match_conditions,
+            unclear_requires,
+            remainder.as_predicate(),
+        )
+    };
     let mut rule_predicates = Vec::new();
     extend_unique(&mut rule_predicates, match_conditions.iter().cloned());
     extend_unique(&mut rule_predicates, unclear_requires.iter().cloned());
@@ -2949,6 +3108,7 @@ fn apply_rhs_alternative(
             substitution: Arc::clone(substitution),
             rule_substitution,
             rule_predicates,
+            written,
             effects,
             remainder_simplifications: Vec::new(),
             io: io_evaluation.map(|execution| execution.commit()),
@@ -2960,7 +3120,7 @@ fn apply_rhs_alternative(
             // (`mark_instance`).
             instance_head: None,
         },
-        remainder: applicability.remainder(),
+        remainder,
         defined,
         carried,
         right_side_carried,
@@ -3148,9 +3308,11 @@ mod tests {
 
         use crate::rewrite::{RewriteResult, TrivialKind, rewrite_step};
 
+        // `SortS` carries a hook the backend does not know: the rules write its literals as
+        // values, each one element, with no reading.
         let source = r#"[]
             module MAIN
-                sort SortS{} [hasDomainValues{}()]
+                hooked-sort SortS{} [hook{}("BOX.Box"), hasDomainValues{}()]
                 sort SortC{} []
                 symbol wrap{}(SortS{}) : SortC{} [constructor{}(), functional{}(), injective{}()]
                 symbol done{}(SortS{}) : SortC{} [constructor{}(), functional{}(), injective{}()]

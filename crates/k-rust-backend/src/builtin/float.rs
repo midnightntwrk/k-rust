@@ -46,7 +46,8 @@ impl Operand<'_> {
     }
 }
 
-/// What a pair of format arguments (`roundFloat`, `Int2Float`, `maxValueFloat`) names.
+/// What a pair of format arguments (`roundFloat`, `Int2Float`, `maxValueFloat`,
+/// `minValueFloat`) names.
 enum FormatArguments {
     /// A field of zero or below: the open point float-format-nonpositive-field
     /// ([`nonpositive_field`]).
@@ -710,12 +711,7 @@ pub(super) fn evaluate(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResu
                 }
             },
         ),
-        "FLOAT.isNaN" => from_token(
-            hook,
-            arguments,
-            |value| bool_term(value.is_nan()),
-            |body, _| bool_term(body == "NaN"),
-        ),
+        "FLOAT.isNaN" => is_nan(hook, arguments),
         "FLOAT.neg" | "FLOAT.abs" => negation_or_absolute_value(hook, arguments),
         // IEEE 754's roundToIntegral in the three directions (`docs/amendments.md`, AM-6): a NaN
         // to a NaN, an infinity to itself, a zero result with the argument's sign.
@@ -737,6 +733,7 @@ pub(super) fn evaluate(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResu
         "FLOAT.int2float" => int_to_float(hook, arguments),
         "FLOAT.float2int" => float_to_int(hook, arguments),
         "FLOAT.maxValue" => maximum_value(hook, arguments),
+        "FLOAT.minValue" => minimum_value(hook, arguments),
         _ => Ok(BuiltinResult::Unsupported(
             UnsupportedHookReason::NotImplemented,
         )),
@@ -964,10 +961,10 @@ fn root(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     ))))
 }
 
-/// `roundFloat`, `Int2Float` or `maxValueFloat` at the format arguments `precision` and
-/// `exponent_bits`, one of which is an integer that is not positive: the open point
-/// float-format-nonpositive-field (kk:t442-float-nonpositive-format-field), at the first such
-/// field. None of the three is `total`, and at a zero or a negative field K's text states neither
+/// `roundFloat`, `Int2Float`, `maxValueFloat` or `minValueFloat` at the format arguments
+/// `precision` and `exponent_bits`, one of which is an integer that is not positive: the open
+/// point float-format-nonpositive-field (kk:t442-float-nonpositive-format-field), at the first
+/// such field. None of the four is `total`, and at a zero or a negative field K's text states neither
 /// a value nor that there is none, whatever the other arguments are; the reading `no-value`
 /// gives none, which a default-mode run takes and records (`super::absent_at_open_point`).
 ///
@@ -1124,6 +1121,50 @@ fn maximum_value(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     Ok(BuiltinResult::Value(float_term(value)))
 }
 
+/// `minValueFloat(P, E)`: "the smallest positive finite value expressible in a specified
+/// precision and exponent range" (`domains.md`:1603-1604), in a format "represented like an
+/// IEEE754 floating-point type" (:1482). The subnormal values are values of such a format, so the
+/// smallest positive one is the least subnormal, `2^(emin - P + 1)`: `2^-149` in binary32 and
+/// `2^-1074` in binary64, the encodings whose bits are all clear but the lowest (not
+/// `MIN_POSITIVE`, the smallest normal value). The format arguments are read as `maxValueFloat`
+/// reads them: a field that is not positive is the open point [`nonpositive_field`].
+///
+/// One format with positive fields has no positive finite value: `p1x1`. On IEEE 754's binary
+/// encoding at those widths one exponent bit leaves no code for a normal value (the all-zeros
+/// code holds the zeros and the subnormal values, the all-ones code the infinities and NaN), and
+/// a precision of 1 leaves no trailing significand bit for a subnormal one, so its finite data
+/// are its two zeros, neither positive (kk:t525-float-bounds-no-positive-datum (3)). The
+/// sentence then describes a value no Float meets, which does not state that `minValueFloat`,
+/// not `total`, has no value there: the text is silent, the open point
+/// float-min-value-off-domain (point min-no-positive-datum, (4)). The reading `no-value` gives
+/// the application none, which a default-mode run takes and records and at which a strict run
+/// stops; `some-value` states a Float it does not name and `rest` names none, so both leave the
+/// application unevaluated (`super::absent_at_open_point`). Every other format the backend does
+/// not compute has a value, and its refusal names no row.
+fn minimum_value(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
+    expect_arity(hook, arguments, 2)?;
+    let format = match read_format(&arguments[0], &arguments[1]) {
+        FormatArguments::NoFormat => return nonpositive_field(&arguments[0], &arguments[1]),
+        FormatArguments::Symbolic => return Ok(BuiltinResult::NotApplicable),
+        FormatArguments::Format(format) => format,
+    };
+    let value = if format.is_binary32() {
+        KFloat::Binary32(f32::from_bits(1))
+    } else if format.is_binary64() {
+        KFloat::Binary64(f64::from_bits(1))
+    } else if format == FloatFormat::of(1, 1) {
+        return super::absent_at_open_point(
+            crate::open_point::OpenPoint::FLOAT_MIN_VALUE_OFF_DOMAIN,
+            crate::open_point::NO_VALUE,
+            &[],
+            &arguments[0],
+        );
+    } else {
+        return Ok(uncomputed_destination(hook, &format));
+    };
+    Ok(BuiltinResult::Value(float_term(value)))
+}
+
 /// The format a precision and an exponent-bits argument name. A field of zero or below is the
 /// open point [`nonpositive_field`], whatever the other field is; any two positive fields name
 /// one, however large.
@@ -1205,7 +1246,17 @@ fn binary(hook: &str, arguments: &[Term], operation: BinaryOperation) -> HookRes
 
 /// A comparison has a value over any two formats, so an operand of a format the backend does not
 /// compute is the unsupported-hook outcome naming it.
+///
+/// An infinite operand is written as the token `Infinity` or `-Infinity`, whether a literal or a
+/// hook wrote it, and no sentence states which value the token names (kk:t144-float-comparisons
+/// (6)): a comparison at it ([`at_an_infinity_token`]) is the open point
+/// float-infinity-token-order, read as `super::at_open_point` says. The reading `ends` names the
+/// values above and below every other value, of every format, so the comparison is that of the
+/// extended order, IEEE 754's (5.11), which [`KFloat::compare`] computes; `rest` names no value,
+/// and the application is left unevaluated. `isInfinite`'s equation reaches the point through
+/// these comparisons alone.
 fn compare(hook: &str, arguments: &[Term], comparison: Comparison) -> HookResult<BuiltinResult> {
+    use crate::open_point::{ENDS, OpenPoint};
     let Some((left, right)) = read_operands(hook, arguments)? else {
         return Ok(BuiltinResult::NotApplicable);
     };
@@ -1216,9 +1267,69 @@ fn compare(hook: &str, arguments: &[Term], comparison: Comparison) -> HookResult
             &right.format(),
         ));
     };
-    Ok(BuiltinResult::Value(bool_term(
-        left.compare(*right, comparison),
-    )))
+    let (left, right) = (*left, *right);
+    let holds = left.compare(right, comparison);
+    if !at_an_infinity_token(left, right, comparison) {
+        return Ok(BuiltinResult::Value(bool_term(holds)));
+    }
+    let at = if left.as_f64().is_infinite() {
+        &arguments[0]
+    } else {
+        &arguments[1]
+    };
+    let point = OpenPoint::FLOAT_INFINITY_TOKEN_ORDER;
+    let reading = crate::open_point::chosen_reading(point, false);
+    super::at_open_point(point, &[reading], at, || match reading? {
+        ENDS => Some(super::Stated::Answer(BuiltinResult::Value(bool_term(holds)))),
+        _ => None,
+    })
+}
+
+/// `isNaN(F)`, read from the token. At the token `Infinity` or `-Infinity` (of any format whose
+/// fields are at least 2) it is the value the token names that is or is not a NaN, which
+/// kk:t144-float-comparisons leaves open ("nor are isInfinite and isNaN at the tokens", its
+/// reading `rest`): the open point float-infinity-token-order, whose `ends` names an infinite
+/// value, no NaN, and `rest` none.
+fn is_nan(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
+    use crate::open_point::{ENDS, OpenPoint};
+    expect_arity(hook, arguments, 1)?;
+    let infinite = match read_float(hook, &arguments[0])? {
+        Some(Operand::Computed(value)) => value.as_f64().is_infinite(),
+        Some(Operand::Uncomputed { body, format }) => {
+            !format.has_a_field_of_one()
+                && body.strip_prefix(['+', '-']).unwrap_or(body) == "Infinity"
+        }
+        None => false,
+    };
+    if !infinite {
+        return from_token(
+            hook,
+            arguments,
+            |value| bool_term(value.is_nan()),
+            |body, _| bool_term(body == "NaN"),
+        );
+    }
+    let point = OpenPoint::FLOAT_INFINITY_TOKEN_ORDER;
+    let reading = crate::open_point::chosen_reading(point, false);
+    super::at_open_point(point, &[reading], &arguments[0], || match reading? {
+        ENDS => Some(super::Stated::Answer(BuiltinResult::Value(bool_term(false)))),
+        _ => None,
+    })
+}
+
+/// Whether a comparison of `left` and `right` is at a point of kk:t144-float-comparisons where
+/// its readings part: an operand is infinite and neither is a NaN, but `<Float` and `>Float` of
+/// one token with itself (the same infinity of one format), false whatever value the token names
+/// ((4)). A comparison with a NaN is false, or `=/=Float`'s true, under every reading ((2), (3)).
+fn at_an_infinity_token(left: KFloat, right: KFloat, comparison: Comparison) -> bool {
+    if left.is_nan() || right.is_nan() {
+        return false;
+    }
+    if !left.as_f64().is_infinite() && !right.as_f64().is_infinite() {
+        return false;
+    }
+    let one_token = left.format() == right.format() && left.as_f64() == right.as_f64();
+    !(one_token && matches!(comparison, Comparison::Less | Comparison::Greater))
 }
 
 fn inspect(
@@ -1400,6 +1511,208 @@ mod tests {
 
     fn float(token: &str) -> Term {
         Term::raw_domain_value(Sort::builtin(BuiltinSort::Float), token)
+    }
+
+    /// The value of a Float term as the evaluator reads it.
+    fn computed(term: &Term) -> KFloat {
+        match read_float("test", term) {
+            Ok(Some(Operand::Computed(value))) => value,
+            other => panic!("a computed Float: {term:?}: {other:?}"),
+        }
+    }
+
+    /// `minValueFloat` is "the smallest positive finite value expressible" in the format
+    /// (`domains.md`:1603-1604): the least subnormal, `2^-149` in binary32 and `2^-1074` in
+    /// binary64, read back as krust's Float value and compared with that of a literal of the
+    /// value, the power of two itself and the encoding whose one set bit is the lowest. It is
+    /// below the smallest normal value, and positive.
+    #[test]
+    fn min_value_is_the_least_positive_subnormal_of_binary32_and_binary64() {
+        let int = |value: i64| int_term(BigInt::from(value));
+        for (precision, exponent_bits, literal, power) in [
+            (24, 8, "1.40129846e-45f", -149),
+            (53, 11, "4.9406564584124654e-324", -1074),
+        ] {
+            let case = format!("minValueFloat({precision}, {exponent_bits})");
+            let Ok(BuiltinResult::Value(term)) =
+                evaluate("FLOAT.minValue", &[int(precision), int(exponent_bits)])
+            else {
+                panic!("{case} has a value");
+            };
+            let value = computed(&term);
+            let expected = computed(&float(literal));
+            // Two normal powers of two, whose product, a power of two the format holds, is exact.
+            let exact = 2.0_f64.powi(power / 2) * 2.0_f64.powi(power - power / 2);
+            match (value, expected) {
+                (KFloat::Binary32(value), KFloat::Binary32(expected)) => {
+                    assert_eq!(value.to_bits(), expected.to_bits(), "{case}");
+                    assert_eq!(value.to_bits(), 1, "{case}");
+                    assert!(value > 0.0 && value < f32::MIN_POSITIVE, "{case}");
+                }
+                (KFloat::Binary64(value), KFloat::Binary64(expected)) => {
+                    assert_eq!(value.to_bits(), expected.to_bits(), "{case}");
+                    assert_eq!(value.to_bits(), 1, "{case}");
+                    assert!(value > 0.0 && value < f64::MIN_POSITIVE, "{case}");
+                }
+                other => panic!("{case}: not of the literal's format: {other:?}"),
+            }
+            assert_eq!(value.as_f64(), exact, "{case}");
+        }
+    }
+
+    /// At `p1x1`, whose finite data are the two zeros, `minValueFloat` is the open point
+    /// float-min-value-off-domain: a strict run stops, and a default-mode run takes `no-value`,
+    /// records it, and gives no value. At every other positive pair it is refused at a format
+    /// the backend does not compute, naming no row and taking no reading, since the text gives
+    /// that format a value. `maxValueFloat(1, 1)` is 0, of a sign the text leaves open (point
+    /// max-zero-sign, no registry row): krust computes no datum of `p1x1`, so it is refused
+    /// naming the format and no row, taking no reading.
+    #[test]
+    fn min_value_is_the_point_float_min_value_off_domain_at_p1x1_alone() {
+        use crate::builtin::Undefinedness;
+        use crate::builtin::open_point_scopes::{assert_reads, in_mode};
+        use crate::open_point::{NO_VALUE, OpenPoint, ReadingMode};
+        const ROW: &str = "float-min-value-off-domain";
+        let int = |value: i64| int_term(BigInt::from(value));
+        assert_reads(
+            OpenPoint::FLOAT_MIN_VALUE_OFF_DOMAIN,
+            NO_VALUE,
+            &BuiltinResult::Bottom(Undefinedness::Stated),
+            || evaluate("FLOAT.minValue", &[int(1), int(1)]),
+        );
+        let detail = |hook: &str, precision: i64, exponent_bits: i64| {
+            let arguments = [int(precision), int(exponent_bits)];
+            let mut details =
+                [ReadingMode::Default, ReadingMode::Strict].map(|mode| {
+                    match in_mode(mode, || evaluate(hook, &arguments)) {
+                        Ok((
+                            BuiltinResult::Unsupported(UnsupportedHookReason::ArgumentOutOfRange {
+                                detail,
+                            }),
+                            readings,
+                        )) if readings.is_empty() => detail,
+                        other => panic!("{hook}({precision}, {exponent_bits}) {mode:?}: {other:?}"),
+                    }
+                });
+            assert_eq!(
+                details[0], details[1],
+                "{hook}({precision}, {exponent_bits})"
+            );
+            std::mem::take(&mut details[0])
+        };
+        let maximum = detail("FLOAT.maxValue", 1, 1);
+        assert!(
+            !maximum.contains(ROW) && maximum.contains("p1x1"),
+            "{maximum}"
+        );
+        for (precision, exponent_bits) in [(113, 15), (1, 8), (24, 1), (2, 1), (11, 5)] {
+            let uncomputed = detail("FLOAT.minValue", precision, exponent_bits);
+            assert!(
+                !uncomputed.contains(ROW),
+                "{precision}x{exponent_bits}: {uncomputed}"
+            );
+            assert!(
+                uncomputed.contains(&format!("p{precision}x{exponent_bits}"))
+                    && uncomputed.contains("does not evaluate FLOAT.minValue"),
+                "{precision}x{exponent_bits}: {uncomputed}"
+            );
+        }
+    }
+
+    /// A comparison with an infinity token and no NaN operand is the open point
+    /// float-infinity-token-order (kk:t144-float-comparisons): a strict run stops, a default-mode
+    /// run takes `ends`, records it and gives the extended order's truth value, and work in no
+    /// scope leaves it unevaluated, its definedness unknown. `<Float` and `>Float` of one token
+    /// with itself, a comparison with a NaN and one of finite values are stated under every
+    /// reading: computed in every mode, recording nothing.
+    #[test]
+    fn a_comparison_at_an_infinity_token_reads_float_infinity_token_order() {
+        use crate::builtin::open_point_scopes::{assert_reads, in_mode};
+        use crate::open_point::{ENDS, OpenPoint, ReadingMode};
+        let compare = |hook: &'static str, left: &'static str, right: &'static str| {
+            move || evaluate(hook, &[float(left), float(right)])
+        };
+        for (hook, left, right, holds) in [
+            ("FLOAT.gt", "Infinity", "1.0", true),
+            ("FLOAT.lt", "-Infinity", "1.0", true),
+            ("FLOAT.lt", "-Infinity", "Infinity", true),
+            ("FLOAT.eq", "Infinity", "Infinity", true),
+            ("FLOAT.le", "Infinity", "Infinity", true),
+            ("FLOAT.eq", "Infinity", "1.0", false),
+            ("FLOAT.lt", "Infinityf", "Infinity", false),
+            ("FLOAT.eq", "Infinityf", "Infinity", true),
+            ("FLOAT.ge", "1.0f", "-Infinity", true),
+            // isInfinite's equation: F >Float maxValueFloat(..) at the token.
+            ("FLOAT.gt", "Infinity", "1.7976931348623157e308", true),
+        ] {
+            let evaluation = compare(hook, left, right);
+            assert_reads(
+                OpenPoint::FLOAT_INFINITY_TOKEN_ORDER,
+                ENDS,
+                &BuiltinResult::Value(bool_term(holds)),
+                &evaluation,
+            );
+            assert!(
+                matches!(
+                    evaluation(),
+                    Ok(BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                        defined: false,
+                        point: Some(OpenPoint::FLOAT_INFINITY_TOKEN_ORDER),
+                        ..
+                    }))
+                ),
+                "{hook}({left}, {right}) in no scope: {:?}",
+                evaluation()
+            );
+        }
+        for (hook, left, right, holds) in [
+            ("FLOAT.lt", "Infinity", "Infinity", false),
+            ("FLOAT.gt", "-Infinity", "-Infinity", false),
+            ("FLOAT.gt", "Infinityf", "Infinityf", false),
+            ("FLOAT.lt", "NaN", "Infinity", false),
+            ("FLOAT.eq", "Infinity", "NaN", false),
+            ("FLOAT.lt", "1.0", "2.0", true),
+        ] {
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                assert_eq!(
+                    in_mode(mode, compare(hook, left, right)),
+                    Ok((BuiltinResult::Value(bool_term(holds)), Vec::new())),
+                    "{hook}({left}, {right}) {mode:?}"
+                );
+            }
+            assert_eq!(
+                compare(hook, left, right)(),
+                Ok(BuiltinResult::Value(bool_term(holds))),
+                "{hook}({left}, {right}) in no scope"
+            );
+        }
+        // isNaN at the token, of a format the backend computes or not, is the same point.
+        for token in ["Infinity", "-Infinityf", "Infinityp113x15"] {
+            let evaluation = || evaluate("FLOAT.isNaN", &[float(token)]);
+            assert_reads(
+                OpenPoint::FLOAT_INFINITY_TOKEN_ORDER,
+                ENDS,
+                &BuiltinResult::Value(bool_term(false)),
+                &evaluation,
+            );
+            assert!(
+                matches!(
+                    evaluation(),
+                    Ok(BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                        point: Some(OpenPoint::FLOAT_INFINITY_TOKEN_ORDER),
+                        ..
+                    }))
+                ),
+                "isNaN({token}) in no scope"
+            );
+        }
+        for (token, holds) in [("NaN", true), ("1.0", false), ("1e0p113x15", false)] {
+            assert_eq!(
+                in_mode(ReadingMode::Strict, || evaluate("FLOAT.isNaN", &[float(token)])),
+                Ok((BuiltinResult::Value(bool_term(holds)), Vec::new())),
+                "isNaN({token})"
+            );
+        }
     }
 
     /// Under a `choice_sampling` seed whose bit is set, a `Float2Int` tie (class

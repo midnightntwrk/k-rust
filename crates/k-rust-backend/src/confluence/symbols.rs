@@ -47,7 +47,8 @@ pub(crate) enum Class {
     /// Any other total symbol: a declared total function, a `functional` uninterpreted symbol, a
     /// total residual. `collapsible` when it has no algebraic axiom and is not a residual: then
     /// nothing but its totality constrains its value on new arguments. A declared `injective`
-    /// does not constrain it (kk:t493 unique-output).
+    /// does not constrain it: krust reads no injectivity from it (kk:t493 does not reach a
+    /// function without `anywhere`, and its unique-output elsewhere states one value).
     Total { collapsible: bool },
     /// Any other partial symbol: a partial uninterpreted or residual symbol.
     OtherPartial,
@@ -60,7 +61,7 @@ impl Class {
             return Self::Collection;
         }
         let role = attributes.head_role();
-        let total = !attributes.owes_definedness();
+        let total = attributes.has_one_value(crate::term::OneValue::Exactly);
         match role {
             HeadRole::FreeConstructor => return Self::Constructor,
             HeadRole::EquationHead => return Self::EquationHead,
@@ -75,8 +76,10 @@ impl Class {
         match role {
             HeadRole::FreeConstructor | HeadRole::EquationHead => unreachable!("decided above"),
             HeadRole::Function { declared: true, .. } if !total => Self::PartialFunction,
-            // A declared `injective` puts no constraint on the model (kk:t493 unique-output: one
-            // value per application, which totality already gives), so it may collapse.
+            // A declared `injective` puts no constraint on the model (krust reads no injectivity
+            // from it: kk:t493 does not reach a function without `anywhere`, and beside
+            // `anywhere` its unique-output states one value per application, which totality
+            // already gives), so it may collapse.
             HeadRole::Function { .. } if total => Self::Total {
                 collapsible: attributes.algebraic_axioms().is_empty(),
             },
@@ -111,7 +114,9 @@ impl Class {
         match self {
             Self::Constructor => true,
             Self::Collection | Self::EquationHead | Self::Hooked { .. } | Self::Total { .. } => {
-                !symbol.attributes.owes_definedness()
+                symbol
+                    .attributes
+                    .has_one_value(crate::term::OneValue::Exactly)
             }
             Self::PartialFunction | Self::OtherPartial => false,
         }

@@ -46,15 +46,24 @@ name = "letter"
 statement = "Of (4) only, as kk:t450-memset-value-range's letter: the range sentence holds by its letter, a v outside -128 to 127 is not an input memsetBytes accepts, and it has no value there, at count = 0 too."
 answer = 'memsetBytes(b"abcd", 2, 0, 200) and memsetBytes(b"abcd", 2, 0, -129) have no value; memsetBytes(b"abcd", 2, 0, 0) is b"abcd", as under every reading.'
 consequence = "Every memsetBytes with v outside -128 to 127 has no value, the empty run inside dest included."
+value = "none"
 
 [[reading]]
 name = "description"
 statement = "Of (4) only, as kk:t450-memset-value-range's description: the range sentence is the premise of the exception sentence after it and states nothing, so the description decides: at count = 0 inside dest, dest."
 answer = 'memsetBytes(b"abcd", 2, 0, 200), memsetBytes(b"abcd", 2, 0, -129) and memsetBytes(b"abcd", 2, 0, 0) are each b"abcd".'
 consequence = "memsetBytes(B, I, 0, v) is B at every integer v and every I with 0 <= I < lengthBytes(B)."
+value = "some"
 
 [[reading]]
 name = "rest"
 statement = "Of (4) only, as kk:t450-memset-value-range's rest: the text does not say whether the range sentence states which inputs are accepted: in each interpretation memsetBytes at count = 0 inside dest with v outside -128 to 127 takes some value or none, and the text holds of it only what holds under every choice."
 answer = 'memsetBytes(b"abcd", 2, 0, 200) and memsetBytes(b"abcd", 2, 0, -129) are what each interpretation gives: b"abcd", another Bytes, or none; memsetBytes(b"abcd", 2, 0, 0) is b"abcd", as under every reading.'
 consequence = "A consumer may compute memsetBytes at count = 0 inside dest only with v within -128 to 127, where the value is dest; outside that range a value it computes is one interpretation's, not the text's."
+value = "some-or-none"
+
+[default]
+parameter = "memset-empty-value-range"
+reading = "letter"
+decided_by = "KCore"
+reason = "Three grounds agree. Composition: the readings are kk:t450-memset-value-range's at count = 0, and row memset-value-range decides that entry on letter, a named value. Domain-sentence rule: 'The acceptable range of values for `v` is -128 to 127' (domains.md:2162-2163) places a v outside it outside the domain, so the default is no-value, letter's answer. Rule 2: LLVM's memsetBytes tests v after the index bounds pass and throws, a no-value, at v outside -128 to 127 at count = 0 too (llvm-backend runtime/strings/bytes.cpp:304-308) [source]. The Haskell backend has no memset evaluator [source]. memsetBytes(b\"abcd\", 2, 0, 200) and memsetBytes(b\"abcd\", 2, 0, -129) have no value. A default names a hypothesis; it discharges nothing."

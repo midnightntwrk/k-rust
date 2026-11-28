@@ -1,0 +1,77 @@
+id = "t522-float-root"
+kind = "text"
+family = "float"
+subject = "rootFloat(Float, Int) (FLOAT.root, function and not total): what K's text states of its value. Here rootFloat(4.0, 2), rootFloat(2.25, 2), rootFloat(8.0, 3), rootFloat(0.125f, 3) and rootFloat(5.0, 1), where the root is a datum of the operand's format, and rootFloat(2.0, 2) and rootFloat(10.0, 3), where it is none."
+rests_on = ["kk:t140-float-ieee-references", "kk:t247-float-round-integral", "kk:t296-total-silent-hook"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1607 (K 7.1.337)", quote = "syntax Float ::= rootFloat(Float, Int)        [function, hook(FLOAT.root)]" }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["FLOAT.root"]
+statement = "rootFloat(F, N) is the Nth root of F, N the integer argument: where F is a nonzero finite float, N >= 1, and the real number r > 0 with r^N equal to F's value is the value of a datum of F's format, rootFloat(F, N) is that datum. So rootFloat(4.0, 2) is 2.0, rootFloat(2.25, 2) is 1.5, rootFloat(8.0, 3) is 2.0, rootFloat(0.125f, 3) is 0.5f and rootFloat(5.0, 1) is 5.0. Where that root is the value of no datum of the format, as at rootFloat(2.0, 2) and rootFloat(10.0, 3), the text states neither a value nor that there is none: the sentence names no rounding (kk:t140-float-ieee-references (3)), and rootFloat is not total."
+points = [
+  { at = "rootFloat(4.0, 2), rootFloat(2.25, 2), rootFloat(8.0, 3)", value = "2.0, 1.5, 2.0" },
+  { at = "rootFloat(0.125f, 3), rootFloat(5.0, 1)", value = "0.5f, 5.0" },
+  { at = "rootFloat(2.0, 2), rootFloat(10.0, 3)", value = "unstated" },
+]
+reason = '''
+A bare line number is a line of domains.md.
+(1) The sentence. "Compute the Nth integer root `rootFloat` of a float." (1577). The declaration carries the hook FLOAT.root, function and not total, with a Float and an Int argument and a Float result (1607): at most one value at each argument (user_manual.md:540-544), and no sentence asks for one at every argument. An operation's value is stated by its own sentence (kk:t140-float-ieee-references (7)).
+(2) Which sense of "Nth integer root". The words admit two senses: the Nth root, N an integer, the argument of sort Int; or an integer-valued root, the greatest integer whose Nth power is at most the operand, as "integer square root" is said. The text decides between them. sqrtFloat computes "the square root" of a float (1600), and its one equation is sqrtFloat(F:Float) => rootFloat(F, 2) (1671), an equation over every Float with no premise (1667-1668). At 2.25 the square root is 1.5, a datum of binary64, so sqrtFloat(2.25) is 1.5 and, by the equation, so is rootFloat(2.25, 2); the integer-valued sense would make rootFloat(2.25, 2) the integer 1, and the two sentences would give one application two values, so that every text importing FLOAT would have no model. A sense under which the text's sentences have no model is not what the text states (kk:t296-total-silent-hook (4)). So "Nth integer root" is the Nth root, N the Int argument: "integer" names the index, as the name of the operation does where the sentence leaves a word open (kk:t247-float-round-integral (3)).
+(3) Where the value is stated. The Nth root of a positive real number x, N >= 1, is the one real r > 0 with r^N = x. A float names a real value by its format's representation (1478-1490), and a nonzero real value is the value of at most one datum of a format, as kk:t247-float-round-integral (4) reads at floorFloat: the result is that datum of the operand's format. So where F is a nonzero finite float of positive value, N >= 1, and r is the value of a datum of F's format, the sentence names it, and rootFloat(F, N) is it. 4.0 is 4 in binary64 and its square root 2 is 2.0; 2.25 has square root 1.5, 1.5 a datum of binary64; 8.0 has cube root 2.0; 0.125f is 1/8 in binary32, whose cube root 1/2 is 0.5f; and the first root of 5.0 is 5.0 itself.
+(4) Where the root is no datum, the silence. √2 and the cube root of 10 are irrational, the value of no datum of binary64. The sentence computes "the Nth integer root" and names no rounding, as the sentences of +Float, -Float, *Float and /Float name none (kk:t140-float-ieee-references (3)); the declaration is function and not total, and no sentence of the section says that rootFloat has no value there. So at rootFloat(2.0, 2) and rootFloat(10.0, 3) the text states neither which datum nor whether there is one: a silence, recorded as kk:t140-float-ieee-references records the rounding of an inexact sum, with no reading. sqrtFloat(2.0), equal to rootFloat(2.0, 2) by 1671, is the same silence, which kk:t140-float-ieee-references' statement names.
+(5) The step most open to reversal is (2)'s sense of "integer". If the sentence were held to mean the integer-valued root, 1600 and 1671 would contradict each other at 2.25, and the text would rule nothing of rootFloat but that contradiction; the Nth-root sense is the one under which the sentences agree. Next is (3)'s format of the result, the operand's, which kk:t247-float-round-integral (4) reads alike at the rounding operations.
+(6) Not ruled here: a negative operand, a zero operand (whose root is 0, of which no sign is stated), N <= 0, an infinite or NaN operand, the tokens Infinity and -Infinity; and, beyond (4)'s silence, nothing of an inexact root. A KORE text: the entry has no [ruling.kore].
+(7) Coverage. Read: domains.md 1461-1676 (FLOAT whole).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1577 (K 7.1.337)"
+quote = "* Compute the Nth integer root `rootFloat` of a float."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1607 (K 7.1.337)"
+quote = "  syntax Float ::= rootFloat(Float, Int)        [function, hook(FLOAT.root)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1600 (K 7.1.337)"
+quote = "* Compute the square root `sqrtFloat` of a float."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1667-1668 (K 7.1.337)"
+quote = '''The remainder of this section consists of an implementation in K of some of the
+operators above.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1671 (K 7.1.337)"
+quote = "  rule sqrtFloat(F:Float) => rootFloat(F, 2)"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1478-1490 (K 7.1.337)"
+quote = '''The value of a floating-point literal is computed as follows: First the
+mantissa is read as a rational number. Then it is multiplied by 10 to the
+power of the exponent, which is interpreted as an integer, and defaults to
+zero if it is not present. Finally, it is rounded to the nearest possible
+value in a floating-point type represented like an IEEE754 floating-point type,
+with the number of bits of precision and exponent specified by the suffix.
+A suffix of `f` or `f` represents the IEEE `binary32` format. A suffix of `d`
+or `D`, or no suffix, represents the IEEE `binary64` format. A suffix of
+`pNxM` (either upper or lowercase) specifies exactly `N` bits of precision and
+`M` bits of exponent. The number of bits of precision is assumed to include
+any optional `1` that precedes the IEEE 754 mantissa. In other words, `p24x8`
+is equal to the IEEE `binary32` format, and `p53x11` is equal to the IEEE
+`binary64` format.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."

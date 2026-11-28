@@ -1,7 +1,8 @@
 //! Questions about a KORE definition that a script asks in one call: its sentences by kind,
 //! module and attribute; its symbols by attribute or hook; its axioms by attribute or label; its
 //! claims; its cells; and its collection sorts. And one question about a pattern alone: the heads
-//! it applies ([`applied_symbols`]).
+//! it applies ([`applied_symbols`]). And one about a sentence alone: the K source span its
+//! `Source` and `Location` attributes state ([`source_location`]).
 //!
 //! Every answer reads only the definition's written text: a declaration, its sorts and its
 //! attributes as KORE writes them. Nothing is inferred from how a frontend names things, and
@@ -10,6 +11,7 @@
 //! [`super::definition_json`] form.
 
 use crate::json_tree::Node;
+use crate::names::KoreAttribute;
 
 use super::ast::{Attributes, Definition, Pattern, Sentence, Sort};
 use super::definition_json::sentence_node;
@@ -76,11 +78,62 @@ pub struct Filter<'a> {
     pub hook: Option<&'a str>,
     /// The sentence's `label` attribute is this string.
     pub label: Option<&'a str>,
+    /// The sentence's `label` attribute is this string qualified by the name of one of the
+    /// definition's modules, `<M>.<label>`, as kompile writes a rule's label (the declaring
+    /// module's name, a dot, the label the rule gives). The part after `<M>.` must be exactly
+    /// this string: `t13` selects no `M.t13-rest`, and `b` selects no `M.a.b` unless `M.a` is a
+    /// module's name. A label written with no module qualifier is not selected (the `label`
+    /// condition selects it), so the two conditions select disjoint sentences.
+    pub label_unqualified: Option<&'a str>,
+    /// A symbol declaration this name names ([`SymbolNameFilter`]); no sentence of another kind.
+    pub name: Option<SymbolNameFilter<'a>>,
+}
+
+/// The names [`Filter::name`] selects a symbol declaration by: the declaration is selected when
+/// `name` is
+///
+/// - its KORE symbol name (`LblticketClaim`), or
+/// - the string of its `symbol'Kywd'` attribute ([`KoreAttribute::Symbol`], K's `symbol`
+///   attribute, which kompile writes `symbol'Kywd'{}("ticketClaim")` holding the K label), or
+/// - the K label its KORE symbol name decodes to under `decode_label`.
+///
+/// K's identifier encoding is the frontend's business, not KORE's, so the caller supplies the
+/// decoder (`k_rust::kast::identifier::decode_label`); it answers `None` for a name that decodes
+/// to no label. Without one, the first two forms alone select.
+#[derive(Clone, Copy, Debug)]
+pub struct SymbolNameFilter<'a> {
+    pub name: &'a str,
+    pub decode_label: Option<fn(&str) -> Option<String>>,
+}
+
+impl SymbolNameFilter<'_> {
+    /// Whether `sentence` is a symbol declaration this filter's name names.
+    #[must_use]
+    pub fn admits(&self, sentence: &Sentence) -> bool {
+        let Sentence::SymbolDeclaration {
+            symbol, attributes, ..
+        } = sentence
+        else {
+            return false;
+        };
+        symbol.name == self.name
+            || attribute_string(attributes, KoreAttribute::Symbol.as_str()) == Some(self.name)
+            || self
+                .decode_label
+                .is_some_and(|decode| decode(&symbol.name).as_deref() == Some(self.name))
+    }
 }
 
 /// The sentences of `definition` that `filter` admits, in module and sentence order.
 #[must_use]
 pub fn sentences<'a>(definition: &'a Definition, filter: Filter<'_>) -> Vec<Located<'a>> {
+    let module_names = filter.label_unqualified.map(|_| {
+        definition
+            .modules
+            .iter()
+            .map(|module| module.name.as_str())
+            .collect::<std::collections::HashSet<_>>()
+    });
     definition
         .modules
         .iter()
@@ -112,8 +165,97 @@ pub fn sentences<'a>(definition: &'a Definition, filter: Filter<'_>) -> Vec<Loca
                 && filter
                     .label
                     .is_none_or(|label| attribute_string(attributes, "label") == Some(label))
+                && filter.label_unqualified.is_none_or(|label| {
+                    attribute_string(attributes, "label")
+                        .and_then(|written| written.strip_suffix(label))
+                        .and_then(|qualifier| qualifier.strip_suffix('.'))
+                        .is_some_and(|module| {
+                            module_names
+                                .as_ref()
+                                .is_some_and(|names| names.contains(module))
+                        })
+                })
+                && filter.name.is_none_or(|name| name.admits(located.sentence))
         })
         .collect()
+}
+
+/// Where a sentence was written in the K source it was compiled from, as its `Source` and
+/// `Location` attributes state ([`source_location`]): the span of the production or rule, its
+/// four numbers exactly as the attribute writes them (lines and columns numbered from 1). Whether
+/// the end column names the span's last character or the one after it is the writer's, and is
+/// not read here.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct SourceLocation<'a> {
+    /// The file the `Source` attribute names, where it is written well formed.
+    pub source: Option<&'a str>,
+    pub start_line: u32,
+    pub start_column: u32,
+    pub end_line: u32,
+    pub end_column: u32,
+}
+
+/// The K source span `attributes` state: the `Location` attribute
+/// ([`KoreAttribute::Location`]) written `Location(<startLine>,<startColumn>,<endLine>,<endColumn>)`
+/// with four unsigned decimal numbers, and the `Source` attribute ([`KoreAttribute::Source`])
+/// written `Source(<path>)`, the forms kompile writes them in. `None` when the `Location`
+/// attribute is absent or written otherwise; a `Source` attribute absent or written otherwise
+/// leaves [`SourceLocation::source`] `None`.
+#[must_use]
+pub fn source_location(attributes: &Attributes) -> Option<SourceLocation<'_>> {
+    let span = attribute_string(attributes, KoreAttribute::Location.as_str())?
+        .strip_prefix("Location(")?
+        .strip_suffix(')')?;
+    let mut numbers = span.split(',').map(|number| {
+        if number.is_empty() || !number.bytes().all(|byte| byte.is_ascii_digit()) {
+            return None;
+        }
+        number.parse::<u32>().ok()
+    });
+    let mut next = || numbers.next().flatten();
+    let (start_line, start_column, end_line, end_column) = (next()?, next()?, next()?, next()?);
+    if numbers.next().is_some() {
+        return None;
+    }
+    let source = attribute_string(attributes, KoreAttribute::Source.as_str())
+        .and_then(|source| source.strip_prefix("Source(")?.strip_suffix(')'));
+    Some(SourceLocation {
+        source,
+        start_line,
+        start_column,
+        end_line,
+        end_column,
+    })
+}
+
+/// The JSON of a [`SourceLocation`]: `{"source", "startLine", "startColumn", "endLine",
+/// "endColumn"}`, `source` `null` where it is not written.
+#[must_use]
+pub fn source_location_node(location: &SourceLocation<'_>) -> Node {
+    Node::Object(vec![
+        (
+            "source".to_owned(),
+            location
+                .source
+                .map_or(Node::Null, |source| Node::String(source.to_owned())),
+        ),
+        (
+            "startLine".to_owned(),
+            Node::Number(location.start_line.to_string()),
+        ),
+        (
+            "startColumn".to_owned(),
+            Node::Number(location.start_column.to_string()),
+        ),
+        (
+            "endLine".to_owned(),
+            Node::Number(location.end_line.to_string()),
+        ),
+        (
+            "endColumn".to_owned(),
+            Node::Number(location.end_column.to_string()),
+        ),
+    ])
 }
 
 /// The attributes of `sentence`.
@@ -1008,8 +1150,10 @@ pub fn located_node(located: Located<'_>, extra: Vec<(String, Node)>) -> Node {
 }
 
 /// The JSON of a [`sentences`] answer: each sentence's [`located_node`], with its `hook` and
-/// `label` attribute strings where written, and with `lines`, the lines each is written on in
-/// the text the definition was parsed from, as `"span": {"startLine", "endLine"}`.
+/// `label` attribute strings where written, its K source span as `"location"`
+/// ([`source_location_node`]) where its attributes state one, and with `lines`, the lines each is
+/// written on in the KORE text the definition was parsed from, as
+/// `"span": {"startLine", "endLine"}`.
 #[must_use]
 pub fn sentences_node(answer: &[Located<'_>], lines: Option<&SentenceLines>) -> Node {
     Node::Array(
@@ -1022,6 +1166,9 @@ pub fn sentences_node(answer: &[Located<'_>], lines: Option<&SentenceLines>) -> 
                     if let Some(value) = attribute_string(attributes, key) {
                         extra.push((key.to_owned(), Node::String(value.to_owned())));
                     }
+                }
+                if let Some(location) = source_location(attributes) {
+                    extra.push(("location".to_owned(), source_location_node(&location)));
                 }
                 if let Some(span) =
                     lines.and_then(|lines| lines.get(located.module_position, located.index))
@@ -1200,4 +1347,214 @@ fn symbol_node(located: Located<'_>, cell_name: Option<&str>) -> Node {
         members.push(("cellName".to_owned(), Node::String(name.to_owned())));
     }
     Node::Object(members)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::kore::parser::parse_definition;
+
+    /// Symbols and labelled axioms with `Source`, `Location`, `label` and `symbol'Kywd'`
+    /// attributes as kompile writes them, beside the same attributes absent or written otherwise.
+    const WHERE: &str = include_str!("../../tests/fixtures/query-where.kore");
+
+    fn places(definition: &Definition, filter: Filter<'_>) -> Vec<String> {
+        sentences(definition, filter)
+            .iter()
+            .map(|located| format!("{}#{}", located.module, located.index))
+            .collect()
+    }
+
+    /// A stand-in for the frontend's decoder, which this crate does not hold: the one KORE name
+    /// of the fixture that encodes a label other than its own spelling.
+    fn decode(name: &str) -> Option<String> {
+        (name == "Lbl'Unds'plus'Unds'").then(|| "_plus_".to_owned())
+    }
+
+    fn named(name: &str) -> Filter<'_> {
+        Filter {
+            name: Some(SymbolNameFilter {
+                name,
+                decode_label: Some(decode),
+            }),
+            ..Filter::default()
+        }
+    }
+
+    #[test]
+    fn location_is_read_from_source_and_location_attributes() {
+        let definition = parse_definition(WHERE).unwrap();
+        let location = |module: usize, index: usize| {
+            source_location(sentence_attributes(
+                &definition.modules[module].sentences[index],
+            ))
+        };
+        assert_eq!(
+            location(0, 1),
+            Some(SourceLocation {
+                source: Some("/src/where.k"),
+                start_line: 3,
+                start_column: 22,
+                end_line: 3,
+                end_column: 48,
+            })
+        );
+        assert_eq!(
+            location(1, 1),
+            Some(SourceLocation {
+                source: Some("/src/where.k"),
+                start_line: 9,
+                start_column: 8,
+                end_line: 10,
+                end_column: 30,
+            })
+        );
+        // A `Location` without a `Source`: the span, from no named file.
+        assert_eq!(
+            location(1, 6),
+            Some(SourceLocation {
+                source: None,
+                start_line: 12,
+                start_column: 1,
+                end_line: 12,
+                end_column: 9,
+            })
+        );
+        // No `Location` attribute, and one with three numbers: no location, and no error.
+        assert_eq!(location(0, 4), None);
+        assert_eq!(location(1, 2), None);
+        assert_eq!(location(0, 3), None);
+    }
+
+    #[test]
+    fn location_refuses_every_other_writing() {
+        let read = |value: &str| {
+            let attributes = Attributes(vec![Pattern::Application {
+                symbol: super::super::ast::Symbol {
+                    name: KoreAttribute::Location.as_str().to_owned(),
+                    sort_parameters: Vec::new(),
+                },
+                arguments: vec![Pattern::String(value.into())],
+            }]);
+            source_location(&attributes).map(|location| {
+                (
+                    location.start_line,
+                    location.start_column,
+                    location.end_line,
+                    location.end_column,
+                )
+            })
+        };
+        assert_eq!(read("Location(1,2,3,4)"), Some((1, 2, 3, 4)));
+        for malformed in [
+            "(1,2,3,4)",
+            "Location(1,2,3,4",
+            "Location(1,2,3,4,5)",
+            "Location(1,2,,4)",
+            "Location(1, 2,3,4)",
+            "Location(+1,2,3,4)",
+            "Location(-1,2,3,4)",
+            "Location(1,2,3,99999999999)",
+            "Location()",
+        ] {
+            assert_eq!(read(malformed), None, "{malformed}");
+        }
+    }
+
+    #[test]
+    fn name_selects_a_symbol_by_kore_name_symbol_attribute_or_decoded_label() {
+        let definition = parse_definition(WHERE).unwrap();
+        // Its KORE name, and its `symbol'Kywd'` attribute's string.
+        for name in ["LblticketClaim", "ticketClaim"] {
+            assert_eq!(
+                places(&definition, named(name)),
+                ["WHERE-SYNTAX#1"],
+                "{name}"
+            );
+        }
+        // All three forms of one symbol whose label is spelled otherwise than its attribute.
+        for name in ["Lbl'Unds'plus'Unds'", "plusInt", "_plus_"] {
+            assert_eq!(
+                places(&definition, named(name)),
+                ["WHERE-SYNTAX#2"],
+                "{name}"
+            );
+        }
+        // Without the decoder the decoded label selects nothing.
+        assert!(
+            places(
+                &definition,
+                Filter {
+                    name: Some(SymbolNameFilter {
+                        name: "_plus_",
+                        decode_label: None,
+                    }),
+                    ..Filter::default()
+                }
+            )
+            .is_empty()
+        );
+        // A different name, a prefix of one, or the name of an axiom's label: nothing.
+        for name in ["ticket", "plus", "LblticketClaimA", "t13-rest", "WHERE"] {
+            assert!(places(&definition, named(name)).is_empty(), "{name}");
+        }
+    }
+
+    #[test]
+    fn label_unqualified_is_the_label_after_a_module_qualifier_exactly() {
+        let definition = parse_definition(WHERE).unwrap();
+        let unqualified = |label| {
+            places(
+                &definition,
+                Filter {
+                    label_unqualified: Some(label),
+                    ..Filter::default()
+                },
+            )
+        };
+        // `ELSEWHERE` names no module of the definition, and the bare `t13-rest` is the `label`
+        // condition's.
+        assert_eq!(unqualified("t13-rest"), ["WHERE#1"]);
+        assert_eq!(unqualified("t13"), ["WHERE#2"]);
+        assert_eq!(unqualified("a.b"), ["WHERE#3"]);
+        for label in ["rest", "13-rest", "b", "WHERE.t13-rest", "t13-res"] {
+            assert!(unqualified(label).is_empty(), "{label}");
+        }
+        assert_eq!(
+            places(
+                &definition,
+                Filter {
+                    label: Some("t13-rest"),
+                    ..Filter::default()
+                }
+            ),
+            ["WHERE#5"]
+        );
+    }
+
+    #[test]
+    fn the_sentences_answer_carries_a_location_where_one_is_written() {
+        let definition = parse_definition(WHERE).unwrap();
+        let location_of = |name| {
+            let answer = sentences(&definition, named(name));
+            let node = sentences_node(&answer, None);
+            let Node::Array(items) = &node else {
+                panic!("an array");
+            };
+            let Node::Object(members) = &items[0] else {
+                panic!("an object");
+            };
+            members
+                .iter()
+                .find(|(key, _)| key == "location")
+                .map(|(_, node)| crate::json_tree::to_string(node, false))
+        };
+        assert_eq!(
+            location_of("ticketClaim").as_deref(),
+            Some(
+                r#"{"source":"/src/where.k","startLine":3,"startColumn":22,"endLine":3,"endColumn":48}"#
+            )
+        );
+        assert_eq!(location_of("Lblbare"), None);
+    }
 }

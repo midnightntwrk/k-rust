@@ -1,0 +1,30 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c345-mintslice-host-width.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort M{W} declared with hook{}("MINT.MInt"), a sort Thirteen with no attribute, a sort N
+#   declared with hook{}("INT.Int"); uv (MINT.uvalue) at (M{Thirteen}) : N; constants go and c of one
+#   argument at N; the one-value axioms of go and of every c-term; the apart axiom \not(\and(go, c(X1)));
+#   and the one rewrite axiom go => c(uv(\dv{M{Thirteen}}("5p13"))). No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1)).
+#   What K's text states. uv's declaration is an instance of MInt2Unsigned's, (MInt{W}) : Int
+#   (domains.md:2911-2915; kk:t454-sort-parametric-hook-signature, settled: stated at every width). 5p13
+#   is MInt's token at width 13 (kk:t427-mint-literal-width (2), (3)), and 0 <= 5 < 2^12, so it is the
+#   machine integer 5 under both readings; its unsigned reading is 5, and K's text gives the end
+#   {c(5)}. No catalogue point is met.
+#   What kore.k answers. An implementation limit of kore.k's, not a point of the theory: the host call
+#   needs the width written as a sort. kore.k applies MINT on its host at the sorts MInt{8}, MInt{64}
+#   and MInt{256} it writes in its own text (HOOK-PLAN 6.2, the static-width limit), and 13 is none of
+#   them, so uv's application answers KK-WAVE0-S2-MINT-HOST-WIDTH (native/TICKETS.toml). This end is
+#   open work, never coverage: it moves to {c(5)} when kore.k writes an instance at width 13, and no
+#   catalogue point is decided by it.
+
+[inputs]
+DEF = { "$file" = "c345-mintslice-host-width.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C345-MINTSLICE-HOST-WIDTH"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-MINT-HOST-WIDTH\\\"\",\"String\"))" } }]

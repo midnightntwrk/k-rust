@@ -86,12 +86,30 @@ fn an_irreducible_overload_application_over_data_is_data() {
         &heads,
         &format!("vals{{}}(one{{}}(), {EMPTY_VALS})")
     ));
-    // Nested: `[fun, .Exps]` as an `Exp`, inside a constructor.
-    assert!(data(
-        &definition,
-        &heads,
-        &format!("exps{{}}(listExp{{}}({FUN_EXPS}), {EMPTY_EXPS})")
-    ));
+    // Nested: `[fun, .Exps]` as an `Exp`, inside a constructor. That no overload equation of
+    // `exps` reaches it separates `listExp(..)` from `inj{Val, Exp}(V)` at arguments no lesser
+    // production covers, overload-equal of overload-uncovered-arguments (kk:t407, a family closed
+    // under meets): a default-mode scope, as a run's judgement of its ends, takes and records it;
+    // outside every scope it is withheld and the term is not judged data.
+    let nested = format!("exps{{}}(listExp{{}}({FUN_EXPS}), {EMPTY_EXPS})");
+    assert!(!data(&definition, &heads, &nested));
+    let scope = k_rust_backend::open_point::ReadingScope::enter(
+        k_rust_backend::open_point::ReadingMode::Default,
+    );
+    assert!(data(&definition, &heads, &nested));
+    // The judgement also uses the one value of a symbol that has it from `functional{}()` alone,
+    // so the scope records kk:t397's `functional-axiom` beside it.
+    assert_eq!(
+        scope.readings(),
+        [
+            crate::support::FUNCTIONAL_AXIOM,
+            k_rust_backend::open_point::ParameterReading {
+                parameter: "overload-uncovered-arguments",
+                reading: "overload-equal",
+            }
+        ]
+    );
+    drop(scope);
     // The constructor-like terms stay data whatever the heads.
     assert!(data(&definition, &DataHeads::default(), EMPTY_EXPS));
 }
@@ -550,13 +568,23 @@ fn attributed_equation(
     )
 }
 
-/// `cap(listVal(Vs)) = one`: a declared total function that no equation rewrites at `one`.
+/// `cap(two) = one`: a declared total function that no equation rewrites at `one`, with `two` a
+/// nullary `SortVal` constructor outside every overload family, so `cap`'s equation fails to
+/// match `one` by the freeness of constructors alone.
+///
+/// Moved: the equations of `cap`, [`CAP2`]'s `cap2` and `two_stuck_partial_reducts_stay_undecided`
+/// were at `listVal(_)`, a production of the meet-closed `listExp`/`listVal` family. Telling
+/// `one` apart from `listVal(_)` is overload-equal's distinctness at uncovered arguments
+/// (overload-uncovered-arguments, kk:t407-overload-uncovered), which work outside a run withholds
+/// since 9134f686f7; the ground-instance search takes no reading, so it no longer read `cap(one)`
+/// as stuck.
 const CAP: &str = r#"
+    symbol two{}() : SortVal{} [constructor{}()]
     symbol cap{}(SortVal{}) : SortVal{} [function{}(), total{}()]
     axiom{R} \implies{R}(
-        \and{R}(\top{R}(), \and{R}(\in{SortVal{}, R}(X0:SortVal{}, listVal{}(Vs:SortVals{})), \top{R}())),
+        \and{R}(\top{R}(), \and{R}(\in{SortVal{}, R}(X0:SortVal{}, two{}()), \top{R}())),
         \equals{SortVal{}, R}(cap{}(X0:SortVal{}), \and{SortVal{}}(one{}(), \top{SortVal{}}())))
-        [label{}("cap-list")]
+        [label{}("cap-two")]
 "#;
 
 /// `nb`: a declared partial function without an equation.
@@ -648,22 +676,23 @@ fn a_stuck_partial_application_under_a_constructor_against_a_constructor_is_genu
 
 /// S2B-T3: two reducts that are both undefined at every tried instance are no instance:
 /// `f(V) = g(V)` beside `f(V) = h(V)`, with `g` and `h` declared partial functions whose only
-/// equations match `listVal(_)` and agree there.
+/// equations match `two` (as at [`CAP`]) and agree there.
 #[test]
 fn two_stuck_partial_reducts_stay_undecided() {
     let definition = with_sentences(&format!(
         r#"
+    symbol two{{}}() : SortVal{{}} [constructor{{}}()]
     symbol g{{}}(SortVal{{}}) : SortVal{{}} [function{{}}()]
     symbol h{{}}(SortVal{{}}) : SortVal{{}} [function{{}}()]
     symbol f{{}}(SortVal{{}}) : SortVal{{}} [function{{}}(), total{{}}()]
     axiom{{R}} \implies{{R}}(
-        \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortVal{{}}, R}}(X0:SortVal{{}}, listVal{{}}(Vs:SortVals{{}})), \top{{R}}())),
+        \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortVal{{}}, R}}(X0:SortVal{{}}, two{{}}()), \top{{R}}())),
         \equals{{SortVal{{}}, R}}(g{{}}(X0:SortVal{{}}), \and{{SortVal{{}}}}(one{{}}(), \top{{SortVal{{}}}}())))
-        [label{{}}("g-list")]
+        [label{{}}("g-two")]
     axiom{{R}} \implies{{R}}(
-        \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortVal{{}}, R}}(X0:SortVal{{}}, listVal{{}}(Vs:SortVals{{}})), \top{{R}}())),
+        \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortVal{{}}, R}}(X0:SortVal{{}}, two{{}}()), \top{{R}}())),
         \equals{{SortVal{{}}, R}}(h{{}}(X0:SortVal{{}}), \and{{SortVal{{}}}}(one{{}}(), \top{{SortVal{{}}}}())))
-        [label{{}}("h-list")]
+        [label{{}}("h-two")]
 {}{}"#,
         equation("f", "SortVal{}", "g{}(V:SortVal{})", r"\top{R}()", "f-g"),
         equation("f", "SortVal{}", "h{}(V:SortVal{})", r"\top{R}()", "f-h"),
@@ -875,13 +904,14 @@ fn a_total_application_an_unapplied_axiom_matches_is_no_value() {
     );
 }
 
-/// `cap2(listVal(Vs)) = one`, a second declared total function like [`CAP`].
+/// `cap2(two) = one`, a second declared total function like [`CAP`], beside which it is read
+/// (`two` is [`CAP`]'s).
 const CAP2: &str = r#"
     symbol cap2{}(SortVal{}) : SortVal{} [function{}(), total{}()]
     axiom{R} \implies{R}(
-        \and{R}(\top{R}(), \and{R}(\in{SortVal{}, R}(X0:SortVal{}, listVal{}(Vs:SortVals{})), \top{R}())),
+        \and{R}(\top{R}(), \and{R}(\in{SortVal{}, R}(X0:SortVal{}, two{}()), \top{R}())),
         \equals{SortVal{}, R}(cap2{}(X0:SortVal{}), \and{SortVal{}}(one{}(), \top{SortVal{}}())))
-        [label{}("cap2-list")]
+        [label{}("cap2-two")]
 "#;
 
 /// Review N1: an undefined value against a stuck total one is genuine: at `s(one)`,

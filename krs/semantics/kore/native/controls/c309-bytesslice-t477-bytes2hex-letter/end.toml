@@ -1,0 +1,21 @@
+# The end the native kore.k must give the control c309-bytesslice-t477-bytes2hex-letter (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C309-BYTESSLICE-T477-BYTES2HEX-LETTER"
+argument = '''
+The text: as c308's, with LE for BE (the symbol attribute of K's LE, domains.md:2044) and the one
+rewrite axiom go => c(bh(i2b(1, 171, LE))). The run starts at go.
+The value. i2b(1, 171, LE) is the one byte 0xab (kk:t180-int2bytes-length). Its two digits are the
+letters a and b, whose case no sentence names: kk:t477-bytes2hex-letter-case (4) (settled) gives
+Bytes2Hex there one String no sentence names, "ab", "aB", "Ab" and "AB" being hypotheses, not
+readings. Those strings are apart as values of String (kk:t405-hook-attribute [ruling.kore] (3)), so
+c of it is one final whose String no sentence names. kore.k carries no such value: it answers
+KK-WAVE0-S2-STR-UNNAMED, decided before any host call, whatever the host computes.
+What this control tells. A Bytes2Hex applied as the host's at a letter digit would give one case,
+{c("ab")} or {c("AB")}, a value no sentence states; this control ends at the ticket instead, and
+c308 the stated side.
+'''
+
+[[end]]
+unsupported = "KK-WAVE0-S2-STR-UNNAMED"

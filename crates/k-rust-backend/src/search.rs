@@ -17,7 +17,7 @@
 //!
 //! [[cost]]
 //! mode = "deduplication memory"
-//! bound = "the keys of the depths not below the lowest depth queued or being expanded (forget_depths_below): the depths the frontier spans, two unless remainders are queued behind deeper successors, rather than every depth visited"
+//! bound = "the keys of the depths not below the lowest depth queued or being expanded (forget_depths_below): the depths the frontier spans, two unless remainders are queued behind deeper successors, rather than every depth visited; a Final search holds one key per distinct state expanded at any depth (ExpandedStates::AnyDepth), which is what ends its cycles"
 //!
 //! [[cost]]
 //! mode = "trace storage"
@@ -86,7 +86,9 @@
 //! Breadth-first search over configurations with `(depth, pattern, is_rewritable)`
 //! deduplication, the pattern compared up to the names of the variables the request did not
 //! name (`RequestNames::state_key`, a canonical numbering per state), O(distinct states per
-//! depth) rewrite steps, `Counter::SearchStatesDeduplicated`; breadth-first enumeration of
+//! depth) rewrite steps, `Counter::SearchStatesDeduplicated`; a `Final` search deduplicates
+//! `(pattern, is_rewritable)` across depths, a state expanded at a depth no deeper than its own
+//! standing for it, O(distinct states) rewrite steps; breadth-first enumeration of
 //! simple paths with a per-path visited set of the same keys (numbered per search), exponential
 //! in branching plus O(1) per pop; both count the states they take from their frontier
 //! (`Counter::SearchStatesVisited`); pattern search over the result set. A state result, and a
@@ -101,6 +103,7 @@ use std::{
     cell::{Cell, RefCell},
     collections::{BTreeMap, BTreeSet, HashMap, VecDeque, btree_map::Entry},
     rc::Rc,
+    sync::Arc,
 };
 
 use k_rust_kore::measure::{self, Algorithm, Counter};
@@ -249,6 +252,12 @@ pub struct SearchState {
     /// its path was left undecided; a caller collecting with `diagnostic::collect` around the
     /// search still receives every diagnostic.
     pub diagnostics: Vec<BackendDiagnostic>,
+    /// What the steps of the path knew of the matches they left undecided, beside the residuals
+    /// `pattern` holds for them, oldest first: the taken matches of the steps that produced the
+    /// path's states, and the untaken matches of the remainders it went through
+    /// (`crate::end_writer`). A reported state is written by them
+    /// ([`crate::end_writer::written_end`]) where they still apply.
+    pub written: Vec<Arc<crate::end_writer::WrittenCondition>>,
 }
 
 impl SearchState {
@@ -1060,11 +1069,13 @@ fn search_graph_collecting(
     // step by the number of distinct states rather than by the number of interleavings that
     // reach them. Comparing the patterns by name instead would keep two branches that each
     // introduced a variable apart, since the request's counter names the two variables apart.
-    // The keys are held per depth: a key is only ever compared with keys of its own depth, and
-    // the depths below every state still to be popped are dropped (`forget_depths_below`).
+    // A `Final` search also drops a state whose key was expanded at a depth no deeper than its
+    // own ([`ExpandedStates::AnyDepth`]): that is how a cycle ends. Other searches hold their
+    // keys per depth: a key is only ever compared with keys of its own depth, and the depths
+    // below every state still to be popped are dropped (`forget_depths_below`).
     // Each key holds the state kept for it ([`KeptState`]), which the duplicates dropped for it
     // give their path facts.
-    let mut expanded: BTreeMap<u64, HashMap<(Pattern, bool), Rc<KeptState>>> = BTreeMap::new();
+    let mut expanded = ExpandedStates::for_search(options.search_type);
     // The state being explored, once kept, with the index of its first entry in `incomplete`.
     let mut current: Option<(Rc<KeptState>, usize)> = None;
 
@@ -1084,6 +1095,7 @@ fn search_graph_collecting(
                 branch: Vec::new(),
                 observations: Vec::new(),
                 diagnostics: Vec::new(),
+                written: Vec::new(),
             },
             trace: PathTrace::default(),
             observation: None,
@@ -1146,7 +1158,10 @@ fn search_graph_collecting(
     }
 
     // `expanded` holds the key of every `(depth, simplified pattern)` expanded so far at a depth
-    // a state still to be popped can have, so a state is expanded once per depth.
+    // a state still to be popped can have, so a state is expanded once per depth; in a `Final`
+    // search, the key of every simplified pattern expanded so far, with the depth of the state
+    // kept for it, so a state is expanded again only at a lower depth (or to carry a path fact
+    // the kept state's derived states can no longer take, `ExpandedStates::admit`).
     // Invariant: `pending` holds unexpanded states no deeper than `max_depth`; `states` only grows.
     let end = loop {
         // The previous state's entries are all in `incomplete`.
@@ -1159,7 +1174,7 @@ fn search_graph_collecting(
         };
         work.inherit();
         measure::bump(Counter::SearchStatesVisited);
-        forget_depths_below(&mut expanded, pending.floor(work.state.depth));
+        expanded.forget_depths_below(pending.floor(work.state.depth));
         // Publish a stop of the state's exploration as its `Stopped` entry; the search ends when
         // the stop ends every remaining state ([`stop_ends_search`]). Never falls through.
         macro_rules! publish_stop {
@@ -1375,21 +1390,22 @@ fn search_graph_collecting(
         // reports the path recorded first, like its trace. Its path facts are not dropped: the
         // state kept for its key, its reports and every state derived from it carry them too
         // ([`KeptState`]).
-        let kept = match expanded.entry(state.depth).or_default().entry((
-            fresh_counter.request().state_key(&state.pattern),
-            is_rewritable,
-        )) {
-            std::collections::hash_map::Entry::Occupied(kept) => {
+        let kept = match expanded.admit(
+            state.depth,
+            (
+                fresh_counter.request().state_key(&state.pattern),
+                is_rewritable,
+            ),
+            &diagnostics,
+        ) {
+            Admission::Duplicate(kept) => {
                 measure::bump(Counter::SearchStatesDeduplicated);
                 if diagnostics.has_facts() {
-                    kept.get()
-                        .absorb(&diagnostics.to_vec(), &mut states, &mut incomplete);
+                    kept.absorb(&diagnostics, &mut states, &mut incomplete);
                 }
                 continue;
             }
-            std::collections::hash_map::Entry::Vacant(slot) => {
-                Rc::clone(slot.insert(Rc::new(KeptState::default())))
-            }
+            Admission::Expand(kept) => kept,
         };
         current = Some((Rc::clone(&kept), incomplete.len()));
         let at_depth_bound = state.depth >= options.max_depth;
@@ -1587,6 +1603,7 @@ fn search_graph_collecting(
                         options.retain_trace,
                         observation_head,
                         diagnostics,
+                        state.written,
                         applied,
                         &mut observation_log,
                         observation,
@@ -1616,6 +1633,7 @@ fn search_graph_collecting(
                             options.retain_trace,
                             observation_head,
                             diagnostics.clone(),
+                            state.written.clone(),
                             applied,
                             &mut observation_log,
                             observation,
@@ -1635,6 +1653,7 @@ fn search_graph_collecting(
                         options.retain_trace,
                         observation_head,
                         diagnostics,
+                        state.written,
                         state.pattern,
                         remainder,
                         &mut observation_log,
@@ -1738,6 +1757,99 @@ impl retention::Frontier for SearchFrontier {
     }
 }
 
+/// A state's deduplication key: its pattern's `RequestNames::state_key` and whether it was
+/// queued rewritable.
+type StateKey = (Pattern, bool);
+
+/// The keys of the states the configuration search expanded, each with the state kept for it.
+enum ExpandedStates {
+    /// The keys of each depth, for a search that selects states before their step (`One` and
+    /// `Plus` by their depth, `Star` every one): a key is compared only with the keys of its
+    /// own depth.
+    PerDepth(BTreeMap<u64, HashMap<StateKey, Rc<KeptState>>>),
+    /// The keys of every depth, each with the depth of the state kept for it, for a `Final`
+    /// search.
+    ///
+    /// A `Final` search selects the states reached within the depth bound that no rule
+    /// rewrites, and the states at the bound. What is reachable from a state, and in how many
+    /// steps, is a function of its pattern up to the renaming its key forgets, not of the path
+    /// that reached it: only the depth left before the bound depends on where it was met. So a
+    /// state whose key was expanded at a depth no deeper than its own selects nothing that
+    /// expansion does not: every state reachable from it within the bound is reachable from the
+    /// expanded one within the bound. Dropping it ends a cycle, a step that re-derives a state
+    /// it came from, where it closes instead of at the depth bound. A state met at a lower depth
+    /// than its key's has more depth left, so it is expanded again.
+    AnyDepth(HashMap<StateKey, (u64, Rc<KeptState>)>),
+}
+
+/// What [`ExpandedStates::admit`] decides of a state.
+enum Admission {
+    /// The state is a duplicate of the state kept for its key: its exploration is that state's.
+    Duplicate(Rc<KeptState>),
+    /// The state is expanded, kept for its key.
+    Expand(Rc<KeptState>),
+}
+
+impl ExpandedStates {
+    fn for_search(search_type: SearchType) -> Self {
+        match search_type {
+            SearchType::Final => Self::AnyDepth(HashMap::new()),
+            SearchType::One | SearchType::Star | SearchType::Plus => {
+                Self::PerDepth(BTreeMap::new())
+            }
+        }
+    }
+
+    /// Drop the keys no state still to be popped will be compared with ([`forget_depths_below`]);
+    /// an [`Self::AnyDepth`] key may be compared with a state of any depth, so it is kept.
+    fn forget_depths_below(&mut self, floor: u64) {
+        match self {
+            Self::PerDepth(expanded) => forget_depths_below(expanded, floor),
+            Self::AnyDepth(_) => {}
+        }
+    }
+
+    /// Decide whether the state of `key` popped at `depth`, whose path's diagnostics are
+    /// `diagnostics`, is expanded or is a duplicate of the state kept for `key`.
+    ///
+    /// A duplicate hands its path facts to the state kept for it ([`KeptState::absorb`]), which
+    /// passes them to the states derived from it, so it is a duplicate only while those states
+    /// can still take them: while none was popped yet, or when its facts are already the kept
+    /// state's. A state re-derived by a cycle descends from the state kept for it; when its path
+    /// took a fact the kept state's did not, it is expanded, so that the fact reaches every report
+    /// derived from it, and kept for its key in place of the earlier state.
+    fn admit(&mut self, depth: u64, key: StateKey, diagnostics: &PathDiagnostics) -> Admission {
+        let expand = || Rc::new(KeptState::new(diagnostics));
+        match self {
+            Self::PerDepth(expanded) => match expanded.entry(depth).or_default().entry(key) {
+                std::collections::hash_map::Entry::Occupied(kept) => {
+                    Admission::Duplicate(Rc::clone(kept.get()))
+                }
+                std::collections::hash_map::Entry::Vacant(slot) => {
+                    Admission::Expand(Rc::clone(slot.insert(expand())))
+                }
+            },
+            Self::AnyDepth(expanded) => match expanded.entry(key) {
+                std::collections::hash_map::Entry::Occupied(mut kept) => {
+                    let (kept_depth, state) = kept.get();
+                    if *kept_depth <= depth && state.takes_facts_of(diagnostics) {
+                        Admission::Duplicate(Rc::clone(state))
+                    } else {
+                        let state = expand();
+                        kept.insert((depth, Rc::clone(&state)));
+                        Admission::Expand(state)
+                    }
+                }
+                std::collections::hash_map::Entry::Vacant(slot) => {
+                    let state = expand();
+                    slot.insert((depth, Rc::clone(&state)));
+                    Admission::Expand(state)
+                }
+            },
+        }
+    }
+}
+
 /// Drop the deduplication keys of every depth below `floor`, the lowest depth a state still to
 /// be popped can have ([`SearchFrontier::floor`]). A key is only compared with the keys of its
 /// own depth, so no state will be compared with a dropped key: every deduplication decision,
@@ -1767,25 +1879,29 @@ struct SearchWorkState {
     /// state's normalization is that rule's work, so a contradicted claim it observes names it
     /// (`crate::path_facts::observed_by`).
     rule: Option<crate::path_facts::ObservingRule>,
-    /// The state this one was derived from by a step, as the per-depth deduplication kept it
+    /// The state this one was derived from by a step, as the deduplication kept it
     /// ([`KeptState`]): the path facts of the duplicates dropped for it are on this state's path
     /// too. `None` for an initial state.
     parent: Option<Rc<KeptState>>,
 }
 
-/// A state the per-depth deduplication kept (`expanded` in [`search_graph_collecting`]), with
-/// the path facts (`crate::path_facts`) of the duplicates dropped for it. A dropped duplicate
-/// has the kept state's successors, so the decisions its path rests on are theirs too: the
-/// kept state's own reports (its result and its incomplete entries) and every state derived
-/// from it carry its duplicates' facts.
+/// A state the deduplication kept (`expanded` in [`search_graph_collecting`]), with the path
+/// facts (`crate::path_facts`) of the duplicates dropped for it. A dropped duplicate has the
+/// kept state's successors, so the decisions its path rests on are theirs too: the kept state's
+/// own reports (its result and its incomplete entries) and every state derived from it carry
+/// its duplicates' facts.
 ///
-/// A duplicate of a state is popped before any state derived from it: the rewritable states
-/// are popped breadth-first, so every state of the duplicate's depth is queued before the
-/// kept state's step queues its successors, and the remainder the step queues at the kept
-/// state's own depth comes after them. So the facts are complete when a derived state is popped
-/// ([`SearchWorkState::inherit`]).
-#[derive(Default)]
+/// A duplicate of a state at its own depth is popped before any state derived from it: the
+/// rewritable states are popped breadth-first, so every state of the duplicate's depth is
+/// queued before the kept state's step queues its successors, and the remainder the step queues
+/// at the kept state's own depth comes after them. So the facts are complete when a derived
+/// state is popped ([`SearchWorkState::inherit`]). A duplicate at a deeper depth
+/// ([`ExpandedStates::AnyDepth`]) may be popped later, and is dropped then only when its facts
+/// are already the kept state's ([`Self::takes_facts_of`]).
 struct KeptState {
+    /// This state's path's diagnostics when it was kept, with the facts of the duplicates
+    /// dropped for it since: every report derived from it carries their path facts.
+    known: RefCell<PathDiagnostics>,
     /// The path facts of the duplicates dropped for this state, as diagnostics.
     facts: RefCell<Vec<BackendDiagnostic>>,
     /// The indices in the search's `states` of the results that hold this state's path: its own
@@ -1798,26 +1914,45 @@ struct KeptState {
 }
 
 impl KeptState {
-    /// Hand the path facts among `diagnostics`, a dropped duplicate's path, to this state's
-    /// reports and to the states derived from it.
+    /// The state kept for a key, whose path's diagnostics are `diagnostics`.
+    fn new(diagnostics: &PathDiagnostics) -> Self {
+        Self {
+            known: RefCell::new(diagnostics.clone()),
+            facts: RefCell::default(),
+            results: RefCell::default(),
+            incomplete: Cell::default(),
+            inherited: Cell::default(),
+        }
+    }
+
+    /// Whether a duplicate whose path's diagnostics are `diagnostics` can hand its path facts
+    /// to every report derived from this state ([`Self::absorb`]): no derived state took this
+    /// state's facts yet, or the duplicate's facts are already this state's.
+    fn takes_facts_of(&self, diagnostics: &PathDiagnostics) -> bool {
+        !self.inherited.get() || diagnostics.facts_are_subset_of(&self.known.borrow())
+    }
+
+    /// Hand the path facts of `diagnostics`, a dropped duplicate's path, to this state's
+    /// reports and to the states derived from it; the facts already this state's are on them.
     fn absorb(
         &self,
-        diagnostics: &[BackendDiagnostic],
+        diagnostics: &PathDiagnostics,
         states: &mut [SearchState],
         incomplete: &mut [IncompleteSearch],
     ) {
-        let facts = diagnostics
-            .iter()
-            .filter(|diagnostic| diagnostic.is_path_fact())
-            .cloned()
-            .collect::<Vec<_>>();
-        if facts.is_empty() {
+        if diagnostics.facts_are_subset_of(&self.known.borrow()) {
             return;
         }
+        let facts = diagnostics
+            .to_vec()
+            .into_iter()
+            .filter(BackendDiagnostic::is_path_fact)
+            .collect::<Vec<_>>();
         debug_assert!(
             !self.inherited.get(),
             "a duplicate is popped after a state derived from the state kept for it"
         );
+        self.known.borrow_mut().extend(&facts);
         extend_distinct(&mut self.facts.borrow_mut(), &facts);
         for &index in self.results.borrow().iter() {
             extend_distinct(&mut states[index].diagnostics, &facts);
@@ -2092,6 +2227,7 @@ fn next_search_work_state(
     retain_trace: bool,
     observation: ObservationHead,
     mut diagnostics: PathDiagnostics,
+    written: Vec<Arc<crate::end_writer::WrittenCondition>>,
     applied: AppliedRule,
     observation_log: &mut ObservationLog,
     observation_options: Option<&ObservationOptions>,
@@ -2114,6 +2250,7 @@ fn next_search_work_state(
     let state = next_state(
         depth,
         &mut RetainedTrace::new(&mut trace, retain_trace),
+        written,
         applied,
     );
     SearchWorkState {
@@ -2135,6 +2272,7 @@ fn remaining_search_work_state(
     retain_trace: bool,
     observation: ObservationHead,
     mut diagnostics: PathDiagnostics,
+    written: Vec<Arc<crate::end_writer::WrittenCondition>>,
     before: Pattern,
     remainder: RemainderBranch,
     observation_log: &mut ObservationLog,
@@ -2152,6 +2290,7 @@ fn remaining_search_work_state(
     let state = remaining_state(
         depth,
         &mut RetainedTrace::new(&mut trace, retain_trace),
+        written,
         remainder,
     );
     SearchWorkState {
@@ -2303,6 +2442,7 @@ fn search_paths_collecting(
             branch: Vec::new(),
             observations: Vec::new(),
             diagnostics: Vec::new(),
+            written: Vec::new(),
         },
         trace: PathTrace::default(),
         id: PathIds::default(),
@@ -2812,7 +2952,8 @@ fn next_path_state(
     path.observation =
         observation_log.append_applied(path.observation, &applied, observation_options);
     path.rule = Some(applied.observing_rule());
-    path.state = next_state(path.state.depth, &mut path.trace, applied);
+    let written = std::mem::take(&mut path.state.written);
+    path.state = next_state(path.state.depth, &mut path.trace, written, applied);
     path.kind = QueuedStateKind::Rewritable;
     path
 }
@@ -2838,7 +2979,8 @@ fn remaining_path_state(
         observation_options,
     );
     path.observation = observation;
-    path.state = remaining_state(path.state.depth, &mut path.trace, remainder);
+    let written = std::mem::take(&mut path.state.written);
+    path.state = remaining_state(path.state.depth, &mut path.trace, written, remainder);
     path.kind = kind;
     path.rule = None;
     path
@@ -3346,6 +3488,8 @@ fn witness_search_state(witness: PathWitness) -> SearchState {
         branch: witness.id,
         observations: witness.observations,
         diagnostics: witness.diagnostics,
+        // A path search's witness keeps the backend's spelling of its conditions.
+        written: Vec::new(),
     }
 }
 
@@ -4011,11 +4155,21 @@ fn record_applied_effects(
     record_effects(recorded, applied.effects.iter().cloned(), observe);
 }
 
+/// The successor state `applied` gives a state of depth `depth` whose path knew `written`
+/// (`SearchState::written`): its path knows that too, and what the step knew of the match it took.
 fn next_state(
     depth: u64,
     trace: &mut impl Extend<TraceEntry>,
+    mut written: Vec<Arc<crate::end_writer::WrittenCondition>>,
     applied: AppliedRule,
 ) -> SearchState {
+    written.extend(
+        applied
+            .written
+            .iter()
+            .filter(|record| record.is_taken())
+            .cloned(),
+    );
     for simplification in &applied.remainder_simplifications {
         trace.extend(
             simplification
@@ -4043,14 +4197,18 @@ fn next_state(
         branch: Vec::new(),
         observations: Vec::new(),
         diagnostics: Vec::new(),
+        written,
     }
 }
 
+/// The remainder state of a step of a state whose path knew `written`, as [`next_state`].
 fn remaining_state(
     depth: u64,
     trace: &mut impl Extend<TraceEntry>,
+    mut written: Vec<Arc<crate::end_writer::WrittenCondition>>,
     remainder: RemainderBranch,
 ) -> SearchState {
+    written.extend(remainder.written.iter().cloned());
     trace.extend(std::iter::once(TraceEntry {
         depth,
         kind: TraceKind::Remainder,
@@ -4078,6 +4236,7 @@ fn remaining_state(
         branch: Vec::new(),
         observations: Vec::new(),
         diagnostics: Vec::new(),
+        written,
     }
 }
 
@@ -4416,7 +4575,7 @@ mod tests {
             module INTERLEAVING
                 sort SortS{} []
                 sort SortK{} []
-                sort SortString{} [hasDomainValues{}()]
+                hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
                 symbol state{}(SortS{}, SortS{}, SortS{}) : SortS{} [constructor{}()]
                 symbol dotk{}() : SortK{} [constructor{}()]
                 hooked-symbol log{}(SortString{}) : SortK{}
@@ -4572,6 +4731,7 @@ mod tests {
             branch: Vec::new(),
             observations: Vec::new(),
             diagnostics: Vec::new(),
+            written: Vec::new(),
         };
         let unknown = || SmtError::Unknown("timeout".into());
         let failure = SimplificationError::Builtin(BuiltinError::WrongArity {
@@ -4642,6 +4802,7 @@ mod tests {
                 branch: Vec::new(),
                 observations: Vec::new(),
                 diagnostics: path,
+                written: Vec::new(),
             },
             diagnostics: matching,
         };
@@ -5862,6 +6023,7 @@ mod tests {
                 branch: Vec::new(),
                 observations: Vec::new(),
                 diagnostics: Vec::new(),
+                written: Vec::new(),
             },
             trace: PathTrace::default(),
             observation: None,

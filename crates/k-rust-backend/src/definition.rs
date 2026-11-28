@@ -1084,9 +1084,140 @@ impl<'a> Admitted<'a> {
 pub struct OverloadGraph {
     greater_than: BTreeMap<Name, BTreeSet<Name>>,
     members: BTreeSet<Name>,
+    /// The members of the families closed under meets ([`FamilyClosure::MeetClosed`]).
+    meet_closed: BTreeSet<Name>,
+    /// The members of the families with a function production ([`FamilyClosure::Unruled`]).
+    unruled: BTreeSet<Name>,
+}
+
+/// How kk:t407-overload-uncovered reads an overload family, a connected component of the
+/// overload relation, computed once at load ([`OverloadGraph::family`]).
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub enum FamilyClosure {
+    /// The family has a production declared `function`: the entry rules families of constructor
+    /// productions only, and no reading is taken.
+    Unruled,
+    /// For any two productions whose argument sorts share a lower bound (at every position a
+    /// common subsort), the family has a production at their meet, more specific than both
+    /// through the overload relation: a term at uncovered arguments has one most specific
+    /// production, and `overload-equal` has a model.
+    MeetClosed,
+    /// Some two productions share a lower bound and the family has no production at its meet
+    /// (or the order does not decide the meet: a sort variable, an unknown sort, two maximal
+    /// common subsorts at a position, which can only pick the weaker reading).
+    NotMeetClosed,
 }
 
 impl OverloadGraph {
+    /// The closure kind of the family of `symbol`; `None` where `symbol` is overloaded by no
+    /// symbol and overloads none.
+    pub fn family(&self, symbol: &Name) -> Option<FamilyClosure> {
+        if !self.members.contains(symbol) {
+            None
+        } else if self.unruled.contains(symbol) {
+            Some(FamilyClosure::Unruled)
+        } else if self.meet_closed.contains(symbol) {
+            Some(FamilyClosure::MeetClosed)
+        } else {
+            Some(FamilyClosure::NotMeetClosed)
+        }
+    }
+
+    /// Classify each family, a connected component of the relation, as [`FamilyClosure`] says:
+    /// the test is on the declared argument sorts and the subsort order alone, and ignores whether
+    /// a meet is inhabited.
+    fn close_families(
+        &mut self,
+        symbols: &BTreeMap<Name, Arc<crate::term::Symbol>>,
+        sorts: &SortGraph,
+    ) {
+        let mut neighbours = BTreeMap::<&Name, BTreeSet<&Name>>::new();
+        for (greater, lessers) in &self.greater_than {
+            for lesser in lessers {
+                neighbours.entry(greater).or_default().insert(lesser);
+                neighbours.entry(lesser).or_default().insert(greater);
+            }
+        }
+        let mut seen = BTreeSet::<&Name>::new();
+        let mut meet_closed = BTreeSet::new();
+        let mut unruled = BTreeSet::new();
+        for start in &self.members {
+            if !seen.insert(start) {
+                continue;
+            }
+            let mut family = vec![start];
+            let mut index = 0;
+            while let Some(&member) = family.get(index) {
+                index += 1;
+                for &next in neighbours.get(member).into_iter().flatten() {
+                    if seen.insert(next) {
+                        family.push(next);
+                    }
+                }
+            }
+            let productions = family
+                .iter()
+                .map(|name| symbols.get(*name))
+                .collect::<Option<Vec<_>>>();
+            let target = match productions {
+                Some(productions)
+                    if productions.iter().any(|symbol| {
+                        matches!(
+                            symbol.attributes.head_role(),
+                            crate::term::HeadRole::Function { declared: true, .. }
+                        )
+                    }) =>
+                {
+                    Some(&mut unruled)
+                }
+                Some(productions) if self.meets_closed(&productions, sorts) => {
+                    Some(&mut meet_closed)
+                }
+                _ => None,
+            };
+            if let Some(target) = target {
+                target.extend(family.into_iter().cloned());
+            }
+        }
+        self.meet_closed = meet_closed;
+        self.unruled = unruled;
+    }
+
+    /// Whether every two of `productions` whose argument sorts share a lower bound have a
+    /// production among them at their meet, below both through the relation.
+    fn meets_closed(&self, productions: &[&Arc<crate::term::Symbol>], sorts: &SortGraph) -> bool {
+        if productions
+            .iter()
+            .any(|symbol| !symbol.sort_variables.is_empty())
+        {
+            return false;
+        }
+        let below = |greater: &crate::term::Symbol, lesser: &crate::term::Symbol| {
+            greater.name == lesser.name || self.is_overloading(&greater.name, &lesser.name)
+        };
+        productions.iter().enumerate().all(|(index, left)| {
+            productions[index + 1..].iter().all(|right| {
+                if left.argument_sorts.len() != right.argument_sorts.len() {
+                    return true;
+                }
+                let mut meet = Vec::with_capacity(left.argument_sorts.len());
+                for (left_sort, right_sort) in left.argument_sorts.iter().zip(&right.argument_sorts)
+                {
+                    match sorts.maximal_common_subsorts(left_sort, right_sort) {
+                        // No common subsort at a position: the two share no lower bound.
+                        Some(common) if common.is_empty() => return true,
+                        Some(common) if common.len() == 1 => meet.push(common[0]),
+                        _ => return false,
+                    }
+                }
+                productions.iter().any(|candidate| {
+                    candidate.argument_sorts == meet
+                        && below(left, candidate)
+                        && below(right, candidate)
+                })
+            })
+        })
+    }
     fn from_relations(
         relations: impl IntoIterator<Item = (Name, Name)>,
     ) -> Result<Self, DefinitionError> {
@@ -1158,6 +1289,30 @@ pub struct PendingAxiom {
     pub attributes: kore::Attributes,
 }
 
+/// The symbol the one `topCellInitializer{}(F{}())` attribute of `attributes` names.
+fn written_top_cell_initializer(attributes: &kore::Attributes) -> Option<Name> {
+    let mut named = attributes.0.iter().filter_map(|attribute| match attribute {
+        kore::Pattern::Application { symbol, arguments }
+            if symbol.name == KoreAttribute::TopCellInitializer.as_str() =>
+        {
+            Some(arguments.as_slice())
+        }
+        _ => None,
+    });
+    let found = named.next()?;
+    if named.next().is_some() {
+        return None;
+    }
+    match found {
+        [kore::Pattern::Application { symbol, arguments }]
+            if arguments.is_empty() && symbol.sort_parameters.is_empty() =>
+        {
+            Some(Name::from(symbol.name.as_str()))
+        }
+        _ => None,
+    }
+}
+
 /// An axiom of the loaded text that is a compiler erratum, left out of every theory the
 /// definition builds ([`BackendDefinition::left_out_errata`]): a written sentence the K text does
 /// not state, recognised by the exact form its entry rules (`k_rust_kore::kore::errata`).
@@ -1215,32 +1370,60 @@ pub struct DischargeCounts {
 ///   beside it the symbol has exactly one value at every argument, and a written sentence that
 ///   states one value states its definedness too, so neither rests on what `total{}()` alone
 ///   means.
-/// - `kk:t493-injective-attribute-alone#attribute-only` where some symbol declared
-///   `injective{}()` is not known to have exactly one value at every argument
+/// - `kk:t493-injective-attribute-alone#attribute-only` where some symbol carries
+///   `injective{}()` in the row's scope, written without `function{}()` or with `anywhere{}()`
+///   (`term::SymbolAttributes::injective_in_attribute_row_scope`, ruling a8 2026-11-28), and is
+///   not known to have exactly one value at every argument
 ///   (`term::SymbolAttributes::exactly_one_value`). The default `unique-output` reads
-///   `injective{}()` as the functional pattern ∃y. σ(x̄) = y, exactly one value at every
+///   `injective{}()` there as the functional pattern ∃y. σ(x̄) = y, exactly one value at every
 ///   argument; krust's attribute-only states nothing. Exactly one value is known of a
 ///   constructor (the built-in one-value reading of kk:t400-ctor-functional), of a symbol
 ///   declared `functional{}()` or `function{}()` beside `total{}()`, and of a plain symbol a
 ///   written sentence states one of (F1); for those the default adds nothing, so no answer
-///   depends on the reading. Every other injective symbol records it: a plain symbol with no
-///   such sentence, and a partial function, whose role gives at most one value but no
-///   definedness, which the default would state and attribute-only does not. Beside a function
-///   role krust does not read `injective{}()` as injectivity either
+///   depends on the reading. Every other injective symbol in the scope records it: a plain
+///   symbol with no such sentence, and a partial function written with `anywhere{}()`, whose
+///   role gives at most one value but no definedness, which the default would state and
+///   attribute-only does not. At a symbol written with `function{}()` and without
+///   `anywhere{}()` the row does not reach the attribute, krust reads nothing from it, and
+///   nothing of the row is recorded. krust reads `injective{}()` as injectivity nowhere
 ///   (`term::SymbolAttributes::head_role`), so the row's `injectivity-axiom` reading is taken
 ///   nowhere.
 ///
 /// Each only withholds (`open_point::load_reading_withholds_only`): default-mode runs record it,
 /// and no run stops at it.
+///
+/// A symbol whose one value rests on `functional{}()` alone
+/// (`term::SymbolAttributes::one_value_rests_on_functional_axiom`) counts as one with exactly one
+/// value here: under kk:t397's default it has one, and a step that uses it records that reading
+/// where it does (`open_point::rests_on_functional_axiom`), so none of these readings is needed
+/// for it. The load lists no reading of kk:t397 (a8 ruling 2026-11-28: a reading is recorded
+/// where an answer rests on it, nowhere else).
+///
+/// Last, `kk:t197-overload-ctor#overload-equal` (`open_point::OVERLOAD_COVERED_EQUAL`, the
+/// registry's decided default of `overload-covered-arguments`) where some constructor production
+/// overloads a lesser constructor production in `overloads`, neither declared a function
+/// (`open_point::covered_overload_point`): lifting a term to a greater production of such a
+/// family, or lowering one to a lesser constructor, through the overload equation is that
+/// reading, and the load's verdicts and a client's analyses outside a run
+/// (`BackendDefinition::data_heads`) take it there (`open_point::takes_overload_equations`).
+/// It is listed at every such definition, whether or not any verdict of the load in fact rests on
+/// it: telling those apart would take a second full critical-pair check without the reading at
+/// every load. An over-listed decided reading is sound; it says the answers hold under it. A run's
+/// own scope asks the reading at each lift and lowering as at any other point, so a strict run
+/// stops there and a default run records it there too. This is interim (orchestrator ruling a8,
+/// 2026-11-28); ticket krust-load-claims-carry-readings replaces it with readings carried by
+/// each load claim and asked again in the run's scope.
 fn load_readings(
     value_productions: &BTreeSet<Name>,
     totals: &BTreeSet<Name>,
     symbols: &BTreeMap<Name, Arc<Symbol>>,
+    overloads: &OverloadGraph,
 ) -> Vec<crate::open_point::ParameterReading> {
     let owes_definedness = |name: &Name| {
-        symbols
-            .get(name)
-            .is_some_and(|symbol| symbol.attributes.owes_definedness())
+        symbols.get(name).is_some_and(|symbol| {
+            symbol.attributes.owes_definedness()
+                && !symbol.attributes.one_value_rests_on_functional_axiom()
+        })
     };
     let mut readings = Vec::new();
     if value_productions.iter().any(owes_definedness) {
@@ -1253,12 +1436,50 @@ fn load_readings(
         readings.push(crate::open_point::TOTAL_ALONE_STATES_NOTHING);
     }
     if symbols.values().any(|symbol| {
-        symbol.attributes.declaration().injective && !symbol.attributes.exactly_one_value()
+        symbol.attributes.injective_in_attribute_row_scope()
+            && !symbol.attributes.exactly_one_value()
+            && !symbol.attributes.one_value_rests_on_functional_axiom()
     }) {
         readings.push(crate::open_point::INJECTIVE_ALONE_ATTRIBUTE_ONLY);
     }
+    let covered_constructor_overload = overloads.greater_than.iter().any(|(greater, lessers)| {
+        symbols.get(greater).is_some_and(|greater| {
+            lessers
+                .iter()
+                .filter_map(|lesser| symbols.get(lesser))
+                .any(|lesser| {
+                    crate::open_point::covered_overload_point(greater, lesser)
+                        == Some(crate::open_point::OpenPoint::OVERLOAD_COVERED_ARGUMENTS)
+                })
+        })
+    });
+    if covered_constructor_overload {
+        readings.push(crate::open_point::OVERLOAD_COVERED_EQUAL);
+    }
     readings.sort();
     readings
+}
+
+/// Whether `symbol`, declared `functional{}()` (and `total{}()` too where `declared_total`), has
+/// its one value at every argument from that attribute alone, so that its answers rest on
+/// `kk:t397-functional-attribute-alone`'s reading: the load marks such a symbol
+/// (`term::SymbolAttributes::one_value_rests_on_functional_axiom`), and each step that uses its
+/// one value asks the reading there. Not where something else gives the one value:
+///
+/// - a written sentence of form F1 (`\exists V. V = f(X̄)`, `term::StatedSymbolFacts::one_value`),
+///   which states it whatever the attribute is read to state (kk:t397 reason (2)); kompile
+///   writes one for every K production it marks `functional`, so in a kompiled text this leaves
+///   the prelude's symbols declared without it;
+/// - `constructor{}()` or `sortInjection{}()`: krust reads the one value of a constructed symbol
+///   from that role (`term::SymbolAttributes::exactly_one_value`, the reading `one-value` of
+///   `constructor-term-value-count`, and injections' embedding), not from `functional{}()`;
+/// - `function{}()` beside `total{}()`, which states exactly one value by itself
+///   (kk:t465-total-with-function, settled).
+fn functional_attribute_alone(symbol: &Symbol, declared_total: bool) -> bool {
+    let attributes = &symbol.attributes;
+    !attributes.stated_facts().one_value()
+        && !attributes.is_constructed()
+        && !(declared_total && attributes.declaration().declared_function)
 }
 
 /// A validated immutable semantic snapshot of a selected KORE module closure.
@@ -1479,6 +1700,9 @@ pub struct BackendDefinition {
     sort_graph: SortGraph,
     overloads: OverloadGraph,
     axioms: Vec<PendingAxiom>,
+    /// The symbol the definition attribute `topCellInitializer{}(F{}())` names, as written;
+    /// `None` where the definition carries no such attribute or it names no symbol so.
+    top_cell_initializer: Option<Name>,
     /// The axioms of the loaded modules left out as compiler errata (`left_out_errata`), in the
     /// order the load reads the modules.
     left_out_errata: Vec<LeftOutErratum>,
@@ -1490,6 +1714,9 @@ pub struct BackendDefinition {
     /// The sorts at which the order of the rewrite axioms is an open point (`rule_order`), each
     /// with how a step from a term of the sort answers it.
     open_rule_orders: BTreeMap<Sort, crate::rule_order::OpenRuleOrder>,
+    /// The function symbols with an executable equation marked `owise{}()` beside one other
+    /// number (`rule_order::owise_beside_heads`).
+    owise_beside_heads: BTreeSet<Name>,
     claims: Vec<PendingAxiom>,
     reachability_claims: Vec<ReachabilityClaim>,
     rewrite_theory: RewriteTheory,
@@ -1790,6 +2017,19 @@ pub enum DefinitionError {
     /// hook evaluates a computed symbol, so the backend does not run this one (ticket
     /// `hooked-symbol-without-function-role`). Valid KORE, not a text without meaning.
     HookedSymbolWithoutFunctionRole(String),
+    /// A sort declared under the KORE name of a builtin (`SortInt`, `SortBool`, `SortString`,
+    /// `SortBytes`, `SortFloat`, `SortMInt`) with a hook other than that builtin's
+    /// (`reject_builtin_names_with_other_hooks`). The hook states the sort's domain, but the
+    /// backend's readers, its SMT translation and its literal storage take a value for the
+    /// builtin by the sort's name where no definition is at hand, and no mark on the value says
+    /// otherwise: they would read `\dv{SortBool{}}("false")` of a sort hooked `STRING.String`
+    /// as the Boolean `false`. The text is valid KORE; the backend does not run it until its
+    /// values carry their kind (ticket `krust-foreign-hook-bool-by-name`). A sort of that name
+    /// declared with no hook is not refused: it is a sort with no hook, read as one.
+    BuiltinNameWithOtherHook {
+        sort: String,
+        hook: String,
+    },
     /// The text breaks a condition of `kore-syntax.md`'s validity
     /// (`k_rust_kore::kore::validity`): it names no theory, so it is refused before anything is
     /// read from it.
@@ -1852,6 +2092,13 @@ pub enum DefinitionError {
         sort: Box<kore::Sort>,
         value: String,
         bound: DomainValueBound,
+    },
+    /// A domain value of a sort declared with domain values, no hook and sort arguments: what it
+    /// denotes is outside kk:t440-hookless-token-dv's scope ([ruling.kore] (3)), so the backend
+    /// builds no value there, in either reading mode, rather than one it would compare by text.
+    HooklessParametricDomainValue {
+        sort: Box<kore::Sort>,
+        value: String,
     },
     ExpectedTerm(&'static str),
     EmptyAssociativeApplication(String),
@@ -1928,8 +2175,9 @@ pub enum UnstatedDefinedness {
     TermReadAsPredicate,
     /// A claim's side has a predicate the backend's reading refuses
     /// (`PredicateReading`): a connective over terms conjoined to a term
-    /// ([`RulePatternError::TermConnectiveInConjunction`]) or a term of another sort than Bool
-    /// read as a predicate ([`RulePatternError::NonBoolTermAsPredicate`]).
+    /// ([`RulePatternError::TermConnectiveInConjunction`]), a term of another sort than Bool
+    /// read as a predicate ([`RulePatternError::NonBoolTermAsPredicate`]), or one of a `SortBool`
+    /// with no hook and no value `true` ([`RulePatternError::UnhookedBoolTermWithoutTrue`]).
     RefusedReading(Box<RulePatternError>),
     /// Not a definedness: the pattern holds this set variable, as written, free
     /// ([`Admitted::refuse_set_variables`]). It denotes any set of elements, while the
@@ -2063,6 +2311,10 @@ impl fmt::Display for DefinitionError {
                 formatter,
                 "unsupported: symbol '{symbol}' carries a hook but neither `function` nor `anywhere`, and the backend runs the hook of a computed symbol only (ticket hooked-symbol-without-function-role); the text is valid KORE, which this backend does not run"
             ),
+            Self::BuiltinNameWithOtherHook { sort, hook } => write!(
+                formatter,
+                "unsupported: sort '{sort}' is declared with the hook '{hook}', while the backend's readers take a value of a sort of that name for its builtin by the name, with no mark of the hook's domain on the value; admitting it is the work of ticket krust-foreign-hook-bool-by-name; the text is valid KORE, which this backend does not run"
+            ),
             Self::Invalid(violation) => {
                 write!(
                     formatter,
@@ -2174,6 +2426,12 @@ impl fmt::Display for DefinitionError {
                     ),
                 }
             }
+            Self::HooklessParametricDomainValue { sort, value } => write!(
+                formatter,
+                "Domain value {value:?} of sort {sort} is unsupported: the sort has domain values, \
+                 no hook and sort arguments, where what a domain value denotes is outside \
+                 hookless-token-literal's scope (kk:t440-hookless-token-dv)"
+            ),
             Self::DomainValueTooLarge { sort, value, bound } => {
                 write!(
                     formatter,
@@ -2675,10 +2933,16 @@ impl BackendDefinition {
                             // the rule relies on in place of the obligations it removes
                             // (`crate::coverage`).
                             let answered = crate::open_point::rested_mark();
-                            let ((is_defined, coverage), stops) =
-                                crate::confluence::budgeted(|| {
-                                    crate::coverage::collect(|| {
-                                        crate::definedness::rule_is_defined(definition, &rule.rule)
+                            // Inside the marking, so that a step resting on kk:t397's reading
+                            // answers by it here and marks the rule below.
+                            let (((is_defined, coverage), stops), _) =
+                                crate::open_point::marking_functional_axiom(|| {
+                                    crate::confluence::budgeted(|| {
+                                        crate::coverage::collect(|| {
+                                            crate::definedness::rule_is_defined(
+                                                definition, &rule.rule,
+                                            )
+                                        })
                                     })
                                 });
                             // A discharge that met an open point withheld it (the load takes
@@ -2690,7 +2954,9 @@ impl BackendDefinition {
                             // (`Self::load_readings`) stands, under that reading: the rule is
                             // marked, and a run that does not take the reading stops at, or
                             // needs, each step by it (`open_point::rests_on_load_reading`).
-                            let rested = answered.rested();
+                            // Which reading: kk:t491's, or kk:t397's functional-axiom
+                            // (`open_point::rests_on_functional_axiom`).
+                            let rested = (answered.rested(), answered.rested_on_functional_axiom());
                             counts.budget_stops += usize::from(stops.budget_exhausted);
                             counts.stack_stops += usize::from(stops.stack_exhausted);
                             // A rule declared `preserves-definedness` had its obligation cleared
@@ -2733,12 +2999,120 @@ impl BackendDefinition {
             // keeps the coverage of that discharge.
             if !rule.computed_attributes.undefined_symbols.is_empty() {
                 rule.computed_attributes.discharged_by = Arc::new(coverage);
-                rule.computed_attributes.discharge_rests_on_production_value = rested;
+                rule.computed_attributes.discharge_rests_on_production_value = rested.0;
+                rule.computed_attributes.discharge_rests_on_functional_axiom = rested.1;
             }
             // The declared attribute stays the author's claim; the discharge is recorded apart.
             rule.computed_attributes.definedness_discharged = true;
             rule.computed_attributes.undefined_symbols.clear();
         }
+    }
+
+    /// Whether the rest of the theory entails each of `next_axioms`, the sides of the text's next
+    /// axioms `\implies{S}(φ, \next{S}(ψ))` (`rule::next_axiom_sides`); the first that the load
+    /// does not show entailed is refused (`AxiomError::NextNotEntailed`).
+    ///
+    /// A next axiom holds in a model exactly where every element of φ has a successor in ψ
+    /// (introduction-to-matching-logic.tex:1965-1970). It is no rule (kk:t421-next-control
+    /// [ruling] (2)), so the steps are the rewrite axioms' alone, and it only constrains the
+    /// models: where the rest of the theory entails it, the theory has the models it has without
+    /// it and every answer is the one without it; elsewhere it may leave fewer models, or none,
+    /// which the load does not decide.
+    ///
+    /// The load shows it entailed by a rewrite axiom of the same sides, under one renaming
+    /// (`rule::same_rewrite_sides`): that axiom enters the theory as
+    /// `\rewrites{S}(\and{S}(φ, \not{S}(A_p), \ceil{S,S}(ψ)), ψ)` (kk:t02-step-successors
+    /// [ruling.kore] (1), (3)), which states φ => ψ, the next axiom, where both restrictions
+    /// are no restriction: `A_p` is `\bottom` when no other rewrite axiom of sort S may have a
+    /// number smaller than the axiom's (each candidate number of every other one is at least
+    /// each of its own), and `\ceil(ψ)` holds wherever φ does when the load discharged the
+    /// definedness of each of the axiom's rules (`definedness_discharged`, on no reading of the
+    /// load), its right side a term with no ensures. A rule the load does not take on every
+    /// instance of φ (not executable, or under a `concrete` or `symbolic` constraint) is not
+    /// read. A named limit: a next axiom whose sides no one rewrite axiom has, or that the
+    /// closure would entail through several, is refused though it may be entailed.
+    fn check_next_axioms(&self, next_axioms: &[ClassifiedAxiom]) -> Result<(), DefinitionError> {
+        let refused = |why| Err(DefinitionError::Axiom(AxiomError::NextNotEntailed(why)));
+        let sort_of = |axiom: &ClassifiedAxiom| match axiom {
+            ClassifiedAxiom::Rewrite {
+                lhs: kore::Pattern::And { sort, .. },
+                ..
+            } => Some(sort.clone()),
+            _ => None,
+        };
+        for next in next_axioms {
+            let Some((position, rewrite)) = self
+                .classified_axioms
+                .iter()
+                .enumerate()
+                .find(|(_, axiom)| crate::rule::same_rewrite_sides(next, axiom))
+            else {
+                return refused(crate::rule::NextNotEntailed::NoRewriteAxiom);
+            };
+            let attributes = rewrite.attributes();
+            let own = attributes.numbers.candidates();
+            let largest = own.last().copied().unwrap_or(crate::rule::UNSTATED_NUMBER);
+            let sort = sort_of(rewrite);
+            let competitor = self
+                .classified_axioms
+                .iter()
+                .enumerate()
+                .filter(|&(other, axiom)| {
+                    other != position
+                        && matches!(axiom, ClassifiedAxiom::Rewrite { .. })
+                        && sort_of(axiom) == sort
+                })
+                .any(|(_, axiom)| {
+                    axiom
+                        .attributes()
+                        .numbers
+                        .candidates()
+                        .iter()
+                        .any(|&number| number < largest)
+                });
+            if competitor {
+                return refused(crate::rule::NextNotEntailed::Competitor);
+            }
+            if !attributes.executable
+                || !matches!(
+                    attributes.concreteness,
+                    crate::rule::Concreteness::Unconstrained
+                )
+            {
+                return refused(crate::rule::NextNotEntailed::Restricted);
+            }
+            let Some(origin) = attributes
+                .origins
+                .first()
+                .and_then(|origin| origin.sentence.clone())
+            else {
+                return refused(crate::rule::NextNotEntailed::RightSideNotShownDefined);
+            };
+            let rules = self
+                .rewrite_theory
+                .values()
+                .flat_map(BTreeMap::values)
+                .flatten()
+                .filter(|rule| {
+                    rule.attributes
+                        .origins
+                        .first()
+                        .and_then(|origin| origin.sentence.as_ref())
+                        == Some(&origin)
+                })
+                .collect::<Vec<_>>();
+            let defined = !rules.is_empty()
+                && rules.iter().all(|rule| {
+                    matches!(rule.rhs, crate::rule::RuleRhs::Term(_))
+                        && rule.ensures.is_empty()
+                        && rule.computed_attributes.definedness_discharged
+                        && !rule.computed_attributes.discharge_rests_on_production_value
+                });
+            if !defined {
+                return refused(crate::rule::NextNotEntailed::RightSideNotShownDefined);
+            }
+        }
+        Ok(())
     }
 
     /// The stored main module of this semantic snapshot.
@@ -2808,6 +3182,15 @@ impl BackendDefinition {
         &self.axioms
     }
 
+    /// The symbol the definition attribute `topCellInitializer{}(F{}())` names, as written; `None`
+    /// where the definition carries no such attribute, carries more than one, or its argument is
+    /// not the nullary application of a symbol with no sort parameter. The attribute names a
+    /// symbol and states nothing else (kk:t439-kompiled-start [ruling.kore] (1)).
+    #[inline]
+    pub fn top_cell_initializer(&self) -> Option<&str> {
+        self.top_cell_initializer.as_deref()
+    }
+
     /// The axioms of the loaded modules that the load left out as compiler errata, each with its
     /// module, its position there and the erratum its form is: none of them is in
     /// [`Self::axioms`] or in any theory. A left-out sentence is never silent: this names each one
@@ -2829,6 +3212,13 @@ impl BackendDefinition {
             return None;
         }
         self.open_rule_orders.get(&sort())
+    }
+
+    /// Whether `symbol` has an executable function equation marked `owise{}()` beside one other
+    /// number (`rule_order::owise_beside_heads`): where its scan applies an equation, the order
+    /// it read may be equation-owise-beside-priority's point.
+    pub(crate) fn has_owise_beside_equation(&self, symbol: &Name) -> bool {
+        !self.owise_beside_heads.is_empty() && self.owise_beside_heads.contains(symbol)
     }
 
     pub fn classified_axioms(&self) -> &[ClassifiedAxiom] {
@@ -2946,7 +3336,10 @@ impl BackendDefinition {
                 })
             // At a head whose definedness no written sentence states, the answer is the reading
             // kk:t491-anywhere-production-value#is-value: given where the work takes it, a stop
-            // or a need where it does not.
+            // or a need where it does not. A head whose one value rests on `functional{}()`
+            // alone has its definedness from kk:t397's reading, asked before this route
+            // (`definedness::apply_ceil_equation`), and from no reading of kk:t491.
+            && !symbol.attributes.one_value_rests_on_functional_axiom()
             && (!symbol.attributes.owes_definedness()
                 || crate::open_point::rests_on_load_reading(
                     crate::open_point::ANYWHERE_PRODUCTION_IS_VALUE,
@@ -3143,7 +3536,9 @@ impl BackendDefinition {
         // A load that an RPC `add-module` extended (`added` not empty) keeps the load's own
         // errors, which are the RPC protocol's answers for the module the request writes
         // ("Module M not found.", "Unknown symbol 'f'" located at its term), naming the module
-        // as the request names it; there validity first decides only the plain-symbol refusal.
+        // as the request names it; there validity first decides only the refusals of a valid
+        // text the backend does not run (a plain hooked symbol, a builtin's name with another
+        // hook).
         let invalid = || {
             k_rust_kore::kore::validity::first_violation(definition)
                 .map(|violation| DefinitionError::Invalid(Box::new(violation)))
@@ -3151,9 +3546,10 @@ impl BackendDefinition {
         let loaded = match loaded {
             Ok(loaded) => invalid().map_or(Ok(loaded), Err),
             Err(error) if added.is_empty() => Err(invalid().unwrap_or(error)),
-            Err(DefinitionError::HookedSymbolWithoutFunctionRole(symbol)) => {
-                Err(invalid().unwrap_or(DefinitionError::HookedSymbolWithoutFunctionRole(symbol)))
-            }
+            Err(
+                error @ (DefinitionError::HookedSymbolWithoutFunctionRole(_)
+                | DefinitionError::BuiltinNameWithOtherHook { .. }),
+            ) => Err(invalid().unwrap_or(error)),
             Err(error) => Err(error),
         };
         loaded.map(|mut loaded| {
@@ -3277,6 +3673,7 @@ impl BackendDefinition {
                 }
             }
         }
+        reject_builtin_names_with_other_hooks(&sorts)?;
         validate_alias_declarations(ordered, &sorts)?;
 
         // The compiler errata are out of the theory before anything reads a sentence: no fact,
@@ -3422,6 +3819,10 @@ impl BackendDefinition {
                 hooks,
                 left_out,
             )
+            .map(|mut built| {
+                built.top_cell_initializer = written_top_cell_initializer(&definition.attributes);
+                built
+            })
         })?
     }
 
@@ -3437,7 +3838,7 @@ impl BackendDefinition {
         added: &BTreeSet<&str>,
         ordered: &[&kore::Module],
         sorts: BTreeMap<Name, SortInfo>,
-        symbols: BTreeMap<Name, Arc<Symbol>>,
+        mut symbols: BTreeMap<Name, Arc<Symbol>>,
         aliases: BTreeMap<String, AliasDefinition>,
         stated_sentences: &BTreeSet<SentenceKey>,
         passed_silences: Vec<(SentenceKey, Silence)>,
@@ -3540,29 +3941,39 @@ impl BackendDefinition {
             }
         }
 
-        let (mut classified_axioms, axiom_sentences): (Vec<_>, Vec<_>) = collapse_equal_axioms(
-            axioms
-                .iter()
-                .zip(axiom_sentences)
-                // A sentence read as a fact (`stated_facts_of`, on the sentence as written) is
-                // a law of the theory the symbols' attributes hold, and no rule: it is
-                // classified as nothing else, whatever attributes it carries.
-                .filter(|(_, sentence)| !stated_sentences.contains(sentence))
-                .filter_map(|(axiom, sentence)| {
-                    classify_axiom(
-                        axiom.module.clone(),
-                        axiom.parameters.clone(),
-                        &axiom.pattern,
-                        &axiom.attributes,
-                    )
-                    .map(|classified| classified.map(|classified| (classified, sentence)))
-                    .transpose()
-                })
-                .collect::<Result<Vec<_>, _>>()
-                .map_err(DefinitionError::Axiom)?,
-        )
-        .into_iter()
-        .unzip();
+        // A next axiom (`rule::next_axiom_sides`) is no rule: it is kept aside, by its sides, and
+        // read once the rewrite rules are loaded (`Self::check_next_axioms`).
+        let mut next_axioms = Vec::new();
+        let mut rule_axioms = Vec::new();
+        for (axiom, sentence) in axioms.iter().zip(axiom_sentences) {
+            // A sentence read as a fact (`stated_facts_of`, on the sentence as written) is a law
+            // of the theory the symbols' attributes hold, and no rule: it is classified as
+            // nothing else, whatever attributes it carries.
+            if stated_sentences.contains(&sentence) {
+                continue;
+            }
+            if let Some(sides) = crate::rule::next_axiom_sides(
+                axiom.module.clone(),
+                axiom.parameters.clone(),
+                &axiom.pattern,
+                &axiom.attributes,
+            ) {
+                next_axioms.push(sides.map_err(DefinitionError::Axiom)?);
+                continue;
+            }
+            if let Some(classified) = classify_axiom(
+                axiom.module.clone(),
+                axiom.parameters.clone(),
+                &axiom.pattern,
+                &axiom.attributes,
+            )
+            .map_err(DefinitionError::Axiom)?
+            {
+                rule_axioms.push((classified, sentence));
+            }
+        }
+        let (mut classified_axioms, axiom_sentences): (Vec<_>, Vec<_>) =
+            collapse_equal_axioms(rule_axioms).into_iter().unzip();
         let mut sort_graph = build_sort_graph(&sorts, subsorts);
         for (name, info) in &sorts {
             if let Some(cell_collection) = &info.cell_collection {
@@ -3579,7 +3990,16 @@ impl BackendDefinition {
                 return Err(DefinitionError::UnknownSymbol(lesser.to_string()));
             }
         }
-        let overloads = OverloadGraph::from_relations(overloads)?;
+        let mut overloads = OverloadGraph::from_relations(overloads)?;
+        overloads.close_families(&symbols, &sort_graph);
+        // Before any term is built from these symbols: each production carries its family's
+        // closure, which work reads where it separates or decomposes an application of it
+        // (`SymbolAttributes::overload_family`, kk:t407-overload-uncovered).
+        for (name, symbol) in &mut symbols {
+            if let Some(closure) = overloads.family(name) {
+                Arc::make_mut(symbol).attributes.overload_family = Some(closure);
+            }
+        }
         let declared_with = |attribute: KoreAttribute| -> BTreeSet<Name> {
             ordered
                 .iter()
@@ -3599,11 +4019,19 @@ impl BackendDefinition {
                 .collect()
         };
         let value_productions = declared_with(KoreAttribute::ValueProduction);
-        let load_readings = load_readings(
-            &value_productions,
-            &declared_with(KoreAttribute::Total),
-            &symbols,
-        );
+        let totals = declared_with(KoreAttribute::Total);
+        // Before any term is built from these symbols, as above: a symbol whose one value rests
+        // on `functional{}()` alone states no one value in its attributes, and the step that
+        // uses that one value asks kk:t397's reading where it does
+        // (`SymbolAttributes::one_value_rests_on_functional_axiom`).
+        for name in declared_with(KoreAttribute::Functional) {
+            if let Some(symbol) = symbols.get_mut(&name)
+                && functional_attribute_alone(symbol, totals.contains(&name))
+            {
+                Arc::make_mut(symbol).attributes.functional_axiom_alone = true;
+            }
+        }
+        let load_readings = load_readings(&value_productions, &totals, &symbols, &overloads);
         let impure_symbols = declared_with(KoreAttribute::Impure);
         let builtin_domain_kinds =
             BuiltinSort::ALL.map(|builtin| domain_kind_in(&sorts, &Sort::builtin(builtin)));
@@ -3612,6 +4040,7 @@ impl BackendDefinition {
         // law of its function (`injective`, an overload): the provider does not state it.
         let hooks = crate::hook_table::HookHost::bind(hooks, symbols.values(), &overloads)?;
         let open_rule_orders = crate::rule_order::open_rule_orders(&classified_axioms, &sorts);
+        let owise_beside_heads = crate::rule_order::owise_beside_heads(&classified_axioms);
         // The premises of the `owise` function equations, read against their functions' other
         // equations (`owise_premise`): discharged by the function's order, or evaluated as
         // written. Each `owise` equation beside a non-executable sibling its premise does not
@@ -3629,8 +4058,10 @@ impl BackendDefinition {
             sort_graph,
             overloads,
             axioms,
+            top_cell_initializer: None,
             left_out_errata,
             open_rule_orders,
+            owise_beside_heads,
             classified_axioms,
             passed_silences,
             claims,
@@ -3877,6 +4308,8 @@ impl BackendDefinition {
                     .collect();
             })
         });
+        // Once the rewrite rules' definedness is discharged, which the check reads.
+        result.check_next_axioms(&next_axioms)?;
         // Chosen values are withheld at load (the analyses run in `Proof`); none is kept. What
         // is kept is a fact about the definition, tagged so (`path_facts::ObservedIn::Load`).
         //
@@ -3921,7 +4354,8 @@ impl BackendDefinition {
     /// `kk:t493-injective-attribute-alone#attribute-only`, the weakest readings of their rows,
     /// recorded where the signature has a symbol whose answers they could change (`total{}()` on
     /// a symbol that owes definedness; `injective{}()` on a plain symbol without a stated one
-    /// value): krust is weaker than those rows' defaults there, and the record says so. Every
+    /// value, or on a partial function written with `anywhere{}()`): krust is weaker than those
+    /// rows' defaults there, and the record says so. Every
     /// mode shows them here; no run stops at them (`open_point::load_reading_withholds_only`).
     ///
     /// Beside them is `is-value` of `anywhere-production-value`
@@ -3933,6 +4367,23 @@ impl BackendDefinition {
     /// a functional axiom, which is a translation mutant of kompile's (KK-ANYWHERE-VALUE), not
     /// the ruled translation. `kk:t490`'s fact that `anywhere` adds no sentence is settled text
     /// and is recorded nowhere.
+    ///
+    /// And `overload-equal` of `overload-covered-arguments` (kk:t197-overload-ctor#overload-equal,
+    /// the row's decided default), recorded at every definition where a constructor production
+    /// overloads a constructor production (`load_readings`): the load's critical-pair check and
+    /// a client's [`Self::data_heads`] lift and lower through those overload equations under it
+    /// (`open_point::takes_overload_equations`). It is listed whether or not a verdict in fact
+    /// rests on it; an over-listed decided reading is sound. A strict run takes it nowhere and
+    /// stops at each lift or lowering of its own steps that rests on it; a verdict of the load
+    /// that rested on it (a value claim it admitted) is not yet marked, and is read by a strict
+    /// run as by any other until ticket krust-load-claims-carry-readings carries readings on
+    /// each load claim.
+    ///
+    /// `functional-axiom` of `functional-attribute-meaning`
+    /// (kk:t397-functional-attribute-alone#functional-axiom) is not among them: a symbol
+    /// declared `functional{}()` whose one value nothing else gives, such as the prelude's
+    /// `append`, has it recorded at each step whose answer rests on it
+    /// (`open_point::rests_on_functional_axiom`), and a strict run stops there.
     pub fn load_readings(&self) -> &[crate::open_point::ParameterReading] {
         &self.load_readings
     }
@@ -4337,15 +4788,7 @@ impl BackendDefinition {
         pattern: &'a kore::Pattern,
         sort_variables: &'a [Name],
     ) -> Result<Admitted<'a>, DefinitionError> {
-        crate::verify::verify_standalone(
-            &self.main_module,
-            pattern,
-            &self.sorts,
-            &self.symbols,
-            &self.aliases,
-            sort_variables,
-        )
-        .map_err(DefinitionError::Verification)?;
+        self.standalone_pattern_sort(pattern, sort_variables)?;
         Ok(Admitted {
             definition: self,
             pattern,
@@ -4354,6 +4797,26 @@ impl BackendDefinition {
             literals: None,
             match_target: false,
         })
+    }
+
+    /// The sort of a standalone KORE pattern under `sort_variables`, verified as
+    /// [`Self::verify_standalone_pattern`] verifies it: the sort its head's declaration, or its
+    /// domain value's or variable's written sort, gives it in this definition's main module.
+    pub fn standalone_pattern_sort(
+        &self,
+        pattern: &kore::Pattern,
+        sort_variables: &[Name],
+    ) -> Result<kore::Sort, DefinitionError> {
+        crate::verify::verify_standalone(
+            &self.main_module,
+            pattern,
+            &self.sorts,
+            &self.symbols,
+            &self.aliases,
+            sort_variables,
+        )
+        .map(|sort| crate::externalize::sort(&sort))
+        .map_err(DefinitionError::Verification)
     }
 
     /// Admit a KORE pattern to internalization under `sort_variables` without standalone
@@ -4741,21 +5204,44 @@ impl BackendDefinition {
     ///   [`DomainKind::Bytes`];
     /// - `MINT.MInt` gives [`DomainKind::MInt`] of the width of `SortMInt{Sort<digits>{}}`, and
     ///   no kind for any other sort with that hook, which names no width;
-    /// - any other sort with domain values gives [`DomainKind::Token`] (an unhooked `SortFloat`
-    ///   included), and a sort without domain values gives none.
+    /// - a sort with domain values and no hook gives [`DomainKind::Token`] (an unhooked
+    ///   `SortFloat` included), one with a hook the backend does not know
+    ///   [`DomainKind::UnknownHook`], and a sort without domain values gives none.
     ///
-    /// The kind is never read from a sort's name, with one exception: the sorts named `SortInt`
-    /// and `SortBool` are `Int` and `Bool` whether or not they carry the hook. The frontend's
-    /// generated equations (a `requires` clause, a sort predicate), the SMT translation and the
-    /// INT and BOOL hook readers all read these two names as the integers and the Booleans, and
-    /// a definition compiled without the prelude declares them without their hooks; reading
-    /// them otherwise here would let the backend hold two values (`07` and `7`) that the solver
-    /// reads as one.
+    /// The kind is never read from a sort's name: the hook attribute of a sort states which
+    /// domain it is, whichever its name (kk:t405-hook-attribute D and [ruling.kore] (1), (3):
+    /// the convention is keyed on the attribute's string). A sort named `SortInt` or `SortBool`
+    /// declared without its hook is a sort with domain values and no hook, whose texts are its
+    /// values, as any other such sort's.
     pub fn domain_kind(&self, sort: &Sort) -> Option<DomainKind> {
         if let Some(index) = sort.shared_builtin_index() {
             return self.builtin_domain_kinds[index];
         }
         domain_kind_in(&self.sorts, sort)
+    }
+
+    /// Whether the backend's builtin readers may read the domain values of `sort` as values of
+    /// `kind`: the readers take a value for an integer, a Boolean, a string or a byte sequence by
+    /// its sort's KORE name ([`DomainKind::named`]), and that reading is the value the sort
+    /// holds only where the definition gives the sort that kind by its hook
+    /// ([`Self::domain_kind`]). So it holds of `SortBool` declared with `hook{}("BOOL.Bool")`,
+    /// and of no sort named `SortBool` declared without it: that sort's `true` is a text of a
+    /// sort with no hook, which no reader takes for a Boolean.
+    ///
+    /// Both facts are asked: a sort hooked `BOOL.Bool` under another name is the Booleans by its
+    /// hook, but the readers, the SMT translation and the values the hooks build stand at the
+    /// builtin's name, so a reader asking here declines it, leaving it uninterpreted rather than
+    /// reading it at a sort it does not build.
+    pub fn reads_as(&self, sort: &Sort, kind: DomainKind) -> bool {
+        let builtin = match kind {
+            DomainKind::Int => BuiltinSort::Int,
+            DomainKind::Bool => BuiltinSort::Bool,
+            DomainKind::String => BuiltinSort::String,
+            DomainKind::Bytes => BuiltinSort::Bytes,
+            DomainKind::Float => BuiltinSort::Float,
+            _ => return false,
+        };
+        sort.is_builtin(builtin) && self.domain_kind(sort) == Some(kind)
     }
 
     /// The domain value of `sort` that `value` names in this definition, built with the kind
@@ -4819,6 +5305,12 @@ impl BackendDefinition {
                 value: text.unwrap_or_default().to_owned(),
                 bound,
             }),
+            Err(TextRejection::HooklessParametricSort) => {
+                Err(DefinitionError::HooklessParametricDomainValue {
+                    sort: Box::new(externalize::sort(sort)),
+                    value: text.unwrap_or_default().to_owned(),
+                })
+            }
         }
     }
 
@@ -5354,6 +5846,46 @@ fn flatten_or<'a>(pattern: &'a kore::Pattern, output: &mut Vec<&'a kore::Pattern
     }
 }
 
+/// Refuses a sort declared under the KORE name of a builtin with a hook other than that
+/// builtin's ([`DefinitionError::BuiltinNameWithOtherHook`]).
+///
+/// The hook decides which domain a sort is ([`BackendDefinition::domain_kind`]), but the
+/// readers that work without the definition at hand (the truth of a Boolean term, the integer,
+/// string and byte readers, the SMT translation, the literal storage of
+/// `LiteralEncoding::of_domain_value`) take a value of `SortInt`, `SortBool`, `SortString`,
+/// `SortBytes`, `SortFloat` or `SortMInt{W}` for that builtin by the sort's name. A value is
+/// marked only where its sort has no hook ([`DomainKind::Token`]), so at a sort of such a name
+/// hooked otherwise (another builtin's hook, or one the backend does not know) nothing on the
+/// value tells those readers apart from the builtin: `\dv{SortBool{}}("false")` of a `SortBool`
+/// hooked `STRING.String` would be read as the Boolean `false`, an answer about a string. Such
+/// a definition is refused at load rather than run on that reading.
+///
+/// Not refused: a sort of such a name with no hook (its values carry the mark of a sort with no
+/// hook), one with its builtin's own hook, and a sort hooked like a builtin under another name
+/// (no reader reads it by name, [`BackendDefinition::reads_as`]).
+fn reject_builtin_names_with_other_hooks(
+    sorts: &BTreeMap<Name, SortInfo>,
+) -> Result<(), DefinitionError> {
+    for (name, info) in sorts {
+        let Some(hook) = info.hook.as_deref() else {
+            continue;
+        };
+        let Some(builtin_hook) = name
+            .strip_prefix("Sort")
+            .and_then(|k_name| k_rust_domain::prelude_hook(k_name, info.parameters.len()))
+        else {
+            continue;
+        };
+        if hook != builtin_hook {
+            return Err(DefinitionError::BuiltinNameWithOtherHook {
+                sort: name.to_string(),
+                hook: hook.to_owned(),
+            });
+        }
+    }
+    Ok(())
+}
+
 fn validate_alias_declarations(
     modules: &[&kore::Module],
     sorts: &BTreeMap<Name, SortInfo>,
@@ -5520,9 +6052,10 @@ fn symbol_attributes(
     // `injective{}()` alone it is plain too, with no injectivity and no one value: the reading
     // attribute-only of the row injective-attribute-meaning (kk:t493-injective-attribute-alone),
     // weaker than its default unique-output (the functional pattern, exactly one value at every
-    // argument). The load records it for every injective symbol with no exactly-one-value fact,
-    // a partial function among them (`load_readings`,
-    // `open_point::INJECTIVE_ALONE_ATTRIBUTE_ONLY`).
+    // argument). The load records it for every injective symbol in the row's scope (written
+    // without `function{}()` or with `anywhere{}()`) with no exactly-one-value fact, a partial
+    // anywhere function among them, and for no function written without `anywhere{}()`, which
+    // the row does not reach (`load_readings`, `open_point::INJECTIVE_ALONE_ATTRIBUTE_ONLY`).
     let evaluated_by_preprocessing = [
         KoreAttribute::Macro,
         KoreAttribute::MacroRec,
@@ -6101,7 +6634,18 @@ fn build_sort_graph(
             break;
         }
     }
-    let graph = SortGraph::from_closure(sorts.keys().cloned(), closure);
+    let graph = SortGraph::from_closure(sorts.keys().cloned(), closure).with_builtin_readings(
+        [
+            (BuiltinSort::Int, DomainKind::Int),
+            (BuiltinSort::Bool, DomainKind::Bool),
+            (BuiltinSort::String, DomainKind::String),
+            (BuiltinSort::Bytes, DomainKind::Bytes),
+            (BuiltinSort::Float, DomainKind::Float),
+        ]
+        .into_iter()
+        .map(|(builtin, kind)| (Sort::builtin(builtin), kind))
+        .filter(|(sort, kind)| domain_kind_in(sorts, sort) == Some(*kind)),
+    );
     #[cfg(debug_assertions)]
     for (sub, sup) in &pairs {
         debug_assert_eq!(
@@ -7359,44 +7903,65 @@ mod tests {
         );
     }
 
-    /// The sorts named `SortInt` and `SortBool` are the integers and the Booleans whether or not
-    /// they carry the hook, as a definition compiled without the prelude declares them: `07` is
-    /// `7`, and a text that is no Boolean or no decimal integer is refused.
+    /// The sorts named `SortInt` and `SortBool` are the integers and the Booleans by their hooks
+    /// only (kk:t405-hook-attribute D, [ruling.kore] (1)). Declared without them, as a definition
+    /// compiled without the prelude declares them, they are sorts with domain values and no hook:
+    /// `07` is its own text, and `maybe` and `seven` are texts like any other. The contrast is
+    /// the same declarations with the hooks: `07` is `7`, and a text that is no Boolean or no
+    /// decimal integer is refused.
     #[test]
-    fn unhooked_builtin_names_keep_their_builtin_kind() {
-        let syntax = parse_definition(indoc! {r#"
-            []
-            module MAIN
-                sort SortInt{} [hasDomainValues{}()]
-                sort SortBool{} [hasDomainValues{}(), token{}()]
-            endmodule []
-        "#})
-        .expect("unhooked definition should parse");
-        let definition = BackendDefinition::internalize(&syntax, "MAIN")
-            .expect("unhooked definition should internalize");
-
-        assert_eq!(
-            definition.domain_kind(&Sort::simple("SortInt")),
-            Some(DomainKind::Int)
-        );
-        assert_eq!(
-            definition.domain_kind(&Sort::simple("SortBool")),
-            Some(DomainKind::Bool)
-        );
-        assert_eq!(
-            internalized_text(&definition, r#"\dv{SortInt{}}("07")"#),
-            "7"
-        );
-        assert_eq!(
-            internalized_text(&definition, r#"\dv{SortBool{}}("true")"#),
-            "true"
-        );
-        for pattern in [r#"\dv{SortBool{}}("maybe")"#, r#"\dv{SortInt{}}("seven")"#] {
-            let error = internalize_error(&definition, pattern);
-            assert!(
-                error.starts_with("Invalid domain value"),
-                "{pattern}: {error}"
+    fn builtin_names_take_their_builtin_kind_from_their_hooks_only() {
+        for hooked in [false, true] {
+            let (int, bool) = if hooked {
+                (
+                    r#"hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]"#,
+                    r#"hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}(), token{}()]"#,
+                )
+            } else {
+                (
+                    "sort SortInt{} [hasDomainValues{}()]",
+                    "sort SortBool{} [hasDomainValues{}(), token{}()]",
+                )
+            };
+            let source = format!("[]\nmodule MAIN\n    {int}\n    {bool}\nendmodule []\n");
+            let syntax = parse_definition(&source).expect("definition should parse");
+            let definition = BackendDefinition::internalize(&syntax, "MAIN")
+                .expect("definition should internalize");
+            assert_eq!(
+                definition.domain_kind(&Sort::simple("SortInt")),
+                Some(if hooked {
+                    DomainKind::Int
+                } else {
+                    DomainKind::Token
+                })
             );
+            assert_eq!(
+                definition.domain_kind(&Sort::simple("SortBool")),
+                Some(if hooked {
+                    DomainKind::Bool
+                } else {
+                    DomainKind::Token
+                })
+            );
+            assert_eq!(
+                internalized_text(&definition, r#"\dv{SortInt{}}("07")"#),
+                if hooked { "7" } else { "07" }
+            );
+            assert_eq!(
+                internalized_text(&definition, r#"\dv{SortBool{}}("true")"#),
+                "true"
+            );
+            for pattern in [r#"\dv{SortBool{}}("maybe")"#, r#"\dv{SortInt{}}("seven")"#] {
+                if hooked {
+                    let error = internalize_error(&definition, pattern);
+                    assert!(
+                        error.starts_with("Invalid domain value"),
+                        "{pattern}: {error}"
+                    );
+                } else {
+                    internalized_text(&definition, pattern);
+                }
+            }
         }
     }
 
@@ -7892,7 +8457,8 @@ mod tests {
         let definition = definition();
 
         // The declaration keeps `injective` as written, and the role does not read it (kk:t493
-        // unique-output): it is that of `item`, a declared function without the attribute.
+        // does not reach a function without `anywhere`): it is that of `item`, a declared
+        // function without the attribute.
         let injective = &definition.symbols["injectiveFunction"].attributes;
         assert!(injective.declaration().injective);
         assert!(
@@ -8855,5 +9421,17 @@ mod tests {
             definition.domain_kind(&Sort::builtin(BuiltinSort::Bytes)),
             None
         );
+        // `SortBool` is declared with domain values and no hook: a sort like any other, whose
+        // kind is the hook's (kk:t405-hook-attribute D), not its name's. `SortInt`, declared
+        // the same way with the hook, is the integers.
+        let (int, bool) = (
+            Sort::builtin(BuiltinSort::Int),
+            Sort::builtin(BuiltinSort::Bool),
+        );
+        assert_eq!(definition.domain_kind(&bool), Some(DomainKind::Token));
+        assert!(definition.reads_as(&int, DomainKind::Int));
+        assert!(!definition.reads_as(&bool, DomainKind::Bool));
+        assert!(definition.sort_graph().reads_as(&int, DomainKind::Int));
+        assert!(!definition.sort_graph().reads_as(&bool, DomainKind::Bool));
     }
 }

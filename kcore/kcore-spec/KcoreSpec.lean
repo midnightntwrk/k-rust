@@ -14,6 +14,9 @@ import KcoreSpec.Kore.Read
 import KcoreSpec.Kore.Reorder
 import KcoreSpec.Kore.ReorderTheory
 import KcoreSpec.Kore.SelectedScope
+import KcoreSpec.ScopedInert
+import KcoreSpec.ScopedValues
+import KcoreSpec.ScopedExecution
 import KcoreSpec.Kore.Signature
 import KcoreSpec.Kore.Translate
 import KcoreSpec.NoModel
@@ -504,6 +507,7 @@ import KcoreSpec.TieInstArity
 import KcoreSpec.InertEvBool
 import KcoreSpec.DetachedBHooks
 import KcoreSpec.NameCodesReg
+import KcoreSpec.GenEqsNodirChecks
 import KcoreSpec.TieTotals
 import KcoreSpec.FallbackGuard
 import KcoreSpec.SpecTransfer

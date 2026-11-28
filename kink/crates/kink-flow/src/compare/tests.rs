@@ -146,7 +146,10 @@ fn an_implementation_decodes_with_its_views() {
     assert_eq!(implementation.omits, ["k"]);
     assert_eq!(
         implementation.identity,
-        Some(IdentitySection::File("bin/cpu".to_owned()))
+        Some(IdentitySection {
+            files: IdentityFiles::File("bin/cpu".to_owned()),
+            env: Vec::new(),
+        })
     );
     assert_eq!(implementation.time_ms, Some(5));
     assert!(implementation.has_required_view());
@@ -2988,4 +2991,555 @@ fn the_definition_s_readings_are_its_ends_readings() {
         ]),
         readings(&["kk:t1-a#x", "kk:t2-b#y"])
     );
+}
+
+// ---- `--jobs N` ----
+
+/// A front end for compare on testdata/flow/unobservable: a program's inputs are its text, and
+/// every end view is `equal`.
+struct Texts;
+
+impl Vocabulary for Texts {
+    fn check(&self, _: &ImplementationSection) -> Result<(), String> {
+        Ok(())
+    }
+    fn start(&self, _: &Pattern) -> Result<Value, String> {
+        Err("no start is asked".to_owned())
+    }
+    fn inputs(
+        &self,
+        program: &Program,
+        _: &mut dyn crate::admit::InputFiles,
+    ) -> Result<Value, String> {
+        Ok(match &program.source {
+            Some(kink_corpus::ProgramSource::Text(text)) => json!({"PGM": text}),
+            _ => json!({}),
+        })
+    }
+    fn read_answer(&self, _: &ImplementationSection, _: &Value) -> Result<(), String> {
+        Ok(())
+    }
+    fn compare(&self, _: &Question<'_>) -> Result<Judged, String> {
+        Ok(Judged::Equal {
+            omitted: Vec::new(),
+            compared_cells: 1,
+        })
+    }
+    fn observe_request(&self, _: &[String]) -> Result<Vec<Value>, String> {
+        Err("no channel is asked".to_owned())
+    }
+    fn judge_trace(&self, _: &TraceQuestion<'_>) -> Result<TraceAnswer, String> {
+        Err("no channel is asked".to_owned())
+    }
+}
+
+/// The answer every fake implementation gives.
+const FAKE_ANSWER: &str = r#"echo '{"end": "final", "readings": [], "cells": {}}'"#;
+
+/// A fresh copy of testdata/flow/unobservable named `name`, with `FLOW.toml` its `[spec]`, the
+/// programs `programs` (id, text) and `implementations`, and each (file, text) of `scripts`
+/// beside it; an empty `runs/`, where a fake writes one file per run.
+fn jobs_flow(
+    name: &str,
+    programs: &[(&str, &str)],
+    implementations: &str,
+    scripts: &[(&str, String)],
+) -> PathBuf {
+    let flow = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/flow/unobservable");
+    let dir = std::env::temp_dir().join(format!(
+        "kink-flow-compare-jobs-{}-{name}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("runs")).unwrap();
+    for entry in std::fs::read_dir(&flow).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_some_and(|extension| extension == "k") {
+            std::fs::copy(&path, dir.join(path.file_name().unwrap())).unwrap();
+        }
+    }
+    let mut manifest = "[spec]\nentry = \"unobs.k\"\nmain_module = \"UNOBS\"\nsyntax_module = \
+                        \"UNOBS-SYNTAX\"\n"
+        .to_owned();
+    for (id, text) in programs {
+        manifest.push_str(&format!(
+            "\n[[program]]\nid = \"{id}\"\ntext = \"{text}\"\n"
+        ));
+    }
+    manifest.push_str(implementations);
+    std::fs::write(dir.join("FLOW.toml"), manifest).unwrap();
+    for (file, text) in scripts {
+        std::fs::write(dir.join(file), text).unwrap();
+    }
+    dir
+}
+
+/// A fake implementation that sleeps `seconds` and answers, writing its run's start and end
+/// (nanoseconds) to a file of its own under `runs/`.
+fn sleeping(seconds: f64) -> String {
+    format!(
+        "start=$(date +%s%N)\ncat > /dev/null\nsleep {seconds}\nrun=$(mktemp runs/run.XXXXXX)\n\
+         echo \"$start $(date +%s%N)\" > \"$run\"\n{FAKE_ANSWER}\n"
+    )
+}
+
+/// The most runs of `dir`'s fakes that were in flight at one instant.
+fn most_at_once(dir: &Path) -> usize {
+    let mut edges = Vec::new();
+    for entry in std::fs::read_dir(dir.join("runs")).unwrap() {
+        let text = std::fs::read_to_string(entry.unwrap().path()).unwrap();
+        let (start, end) = text.trim().split_once(' ').unwrap();
+        edges.push((start.parse::<u128>().unwrap(), 1_i64));
+        edges.push((end.parse::<u128>().unwrap(), -1_i64));
+    }
+    // An end before a start at one instant: two runs that only touch do not overlap.
+    edges.sort_unstable();
+    let (mut now, mut most) = (0_i64, 0_i64);
+    for (_, edge) in edges {
+        now += edge;
+        most = most.max(now);
+    }
+    usize::try_from(most).unwrap()
+}
+
+/// The document with each row's `wall_ms`, host time, its lock's path, the fixture's, and the
+/// implementations admitted on the reserve alone, which only N above one names, left out.
+fn without_wall_ms(mut document: Value) -> Value {
+    for row in document["rows"].as_array_mut().unwrap() {
+        row["wall_ms"] = Value::Null;
+    }
+    document["lock"]["path"] = Value::Null;
+    document
+        .as_object_mut()
+        .unwrap()
+        .remove(ADMITTED_ON_RESERVE);
+    document
+}
+
+/// A host whose memory holds every run.
+#[allow(clippy::unnecessary_wraps)]
+const fn ample_memory() -> Option<jobs::Memory> {
+    Some(jobs::Memory {
+        available_kib: u64::MAX / 4,
+        total_kib: 1 << 30,
+    })
+}
+
+/// A host with no memory available.
+#[allow(clippy::unnecessary_wraps)]
+const fn no_memory() -> Option<jobs::Memory> {
+    Some(jobs::Memory {
+        available_kib: 0,
+        total_kib: 1 << 30,
+    })
+}
+
+/// A host with 2100 MiB available, of 16 GiB.
+#[allow(clippy::unnecessary_wraps)]
+const fn memory_for_two() -> Option<jobs::Memory> {
+    Some(jobs::Memory {
+        available_kib: 2100 * 1024,
+        total_kib: 16 << 20,
+    })
+}
+
+/// A host whose memory cannot be read.
+const fn unknown_memory() -> Option<jobs::Memory> {
+    None
+}
+
+/// Compare's pools built on this thread read `memory` for the host's.
+fn with_memory(memory: jobs::MemoryReader) {
+    jobs::TEST_MEMORY.with(|reader| reader.set(Some(memory)));
+}
+
+/// Admission is a function of the memory available, the reserve, the next run's peak, the
+/// peaks and count of the runs in flight and the ceiling: with nothing in flight it admits
+/// whatever the memory; else never at the ceiling; else where the memory holds the next peak
+/// beside every peak in flight and the reserve; and where the memory is unknown, by the ceiling
+/// alone.
+#[test]
+fn jobs_admission_counts_every_run_in_flight_at_its_peak() {
+    use jobs::admits;
+    // Nothing in flight: the run starts, even with no memory, a peak above it or ceiling one.
+    assert!(admits(Some(0), 0, 0, 0, 0, 4));
+    assert!(admits(Some(0), 1 << 20, 40 << 20, 0, 0, 1));
+    assert!(admits(None, 0, u64::MAX, 0, 0, 2));
+    // The sum rule: next + in flight + reserve against what is available.
+    assert!(admits(Some(100), 10, 40, 50, 1, 4));
+    assert!(!admits(Some(99), 10, 40, 50, 1, 4));
+    assert!(!admits(Some(100), 11, 40, 50, 1, 4));
+    assert!(!admits(Some(100), 10, 41, 50, 1, 4));
+    assert!(!admits(Some(100), 10, 40, 51, 2, 4));
+    // Runs that declare no peak are admitted on the reserve alone.
+    assert!(admits(Some(10), 10, 0, 0, 3, 4));
+    assert!(!admits(Some(9), 10, 0, 0, 3, 4));
+    // No sum overflows into an admission.
+    assert!(!admits(
+        Some(u64::MAX - 1),
+        u64::MAX,
+        u64::MAX,
+        u64::MAX,
+        1,
+        4
+    ));
+    // The ceiling, whatever the memory.
+    assert!(!admits(Some(u64::MAX), 0, 0, 0, 4, 4));
+    assert!(admits(Some(u64::MAX), 0, 0, 0, 3, 4));
+    // No meminfo: the ceiling alone.
+    assert!(admits(None, u64::MAX, u64::MAX, u64::MAX, 3, 4));
+    assert!(!admits(None, 0, 0, 0, 4, 4));
+    // The reserve: as given, else a tenth of the total.
+    let memory = jobs::Memory {
+        available_kib: 5,
+        total_kib: 1000,
+    };
+    assert_eq!(jobs::reserve_of(None, memory), 100);
+    assert_eq!(jobs::reserve_of(Some(7), memory), 7);
+}
+
+/// `/proc/meminfo` is read for `MemAvailable` and `MemTotal`, in kB; a text missing either
+/// gives no memory, so admission falls back to the ceiling.
+#[test]
+fn jobs_meminfo_reads_available_and_total() {
+    let text = "MemTotal:       65536000 kB\nMemFree:         1000 kB\nMemAvailable:   \
+                32000000 kB\nBuffers:            8 kB\n";
+    assert_eq!(
+        jobs::meminfo(text),
+        Some(jobs::Memory {
+            available_kib: 32_000_000,
+            total_kib: 65_536_000
+        })
+    );
+    assert_eq!(jobs::meminfo("MemTotal: 10 kB\nMemFree: 5 kB\n"), None);
+    assert_eq!(jobs::meminfo("MemAvailable: 10 kB\n"), None);
+    assert_eq!(jobs::meminfo("MemTotal: x kB\nMemAvailable: 10 kB\n"), None);
+    assert_eq!(jobs::meminfo(""), None);
+}
+
+/// The files under `dir`, by name, with their contents.
+fn files_of(dir: &Path) -> BTreeMap<String, String> {
+    std::fs::read_dir(dir).map_or_else(
+        |_| BTreeMap::new(),
+        |entries| {
+            entries
+                .map(|entry| {
+                    let path = entry.unwrap().path();
+                    (
+                        path.file_name().unwrap().to_string_lossy().into_owned(),
+                        std::fs::read_to_string(&path).unwrap(),
+                    )
+                })
+                .collect()
+        },
+    )
+}
+
+/// `compare --jobs 3` gives the document, the lock, the committed answer records and the answer
+/// cache `--jobs 1` gives, but for each row's `wall_ms`; its runs overlap, at most three at a
+/// time, and each run's `wall_ms` is its own run's, not its wait. `again` asks what `one` asks,
+/// so with one run after another it is answered from what `one`'s run stored, and so it is with
+/// three.
+#[test]
+fn compare_jobs_overlaps_runs_and_changes_nothing_else() {
+    // Overlap is asked of a host whose memory holds every run, not of this one.
+    with_memory(ample_memory);
+    let programs = [
+        ("one", "emit(1)"),
+        ("two", "emit(2)"),
+        ("three", "emit(3)"),
+        ("again", "emit(1)"),
+    ];
+    let implementations = "\n[[implementation]]\nname = \"a\"\ngiven = \"inputs\"\ncommand = \
+                           [\"sh\", \"a.sh\"]\nidentity = { file = \"a.sh\" }\nanswers = \
+                           \"answers-a\"\nmemory_mb = 64\nviews = [{ name = \"end\", required = \
+                           true }]\n\n\
+                           [[implementation]]\nname = \"b\"\ngiven = \"inputs\"\ncommand = \
+                           [\"sh\", \"b.sh\"]\nviews = [{ name = \"end\", required = true }]\n";
+    let compared = |jobs: usize| {
+        let dir = jobs_flow(
+            &format!("same-{jobs}"),
+            &programs,
+            implementations,
+            &[("a.sh", sleeping(1.0)), ("b.sh", sleeping(1.0))],
+        );
+        let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
+        let options = CompareOptions {
+            lock: Some(dir.join("kink.lock")),
+            jobs: std::num::NonZeroUsize::new(jobs),
+            ..CompareOptions::default()
+        };
+        let document = command(&manifest, &options, Some(&Texts));
+        assert!(document["refusal"].is_null(), "{document:#}");
+        let cache = files_of(&dir.join(".kink-flow").join(ANSWERS_DIRECTORY));
+        let stored = (
+            std::fs::read_to_string(dir.join("kink.lock")).unwrap(),
+            files_of(&dir.join("answers-a")),
+            cache,
+        );
+        let most = most_at_once(&dir);
+        std::fs::remove_dir_all(&dir).unwrap();
+        (document, stored, most)
+    };
+    let (serial, serial_stored, serial_most) = compared(1);
+    let (parallel, parallel_stored, parallel_most) = compared(3);
+    // `b` declares no peak: N above one names it, N one names nothing.
+    assert!(serial.get(ADMITTED_ON_RESERVE).is_none(), "{serial:#}");
+    assert_eq!(parallel[ADMITTED_ON_RESERVE], json!(["b"]), "{parallel:#}");
+    let sources = |document: &Value| {
+        document["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| {
+                format!(
+                    "{} {} {}",
+                    row["implementation"].as_str().unwrap(),
+                    row["program"].as_str().unwrap(),
+                    row["answer_source"].as_str().unwrap()
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    // `again` is answered by what `one`'s run of `a` stored; `b`, which names no build, runs
+    // on every program.
+    let again = sources(&serial);
+    assert!(again.contains(&"a one run".to_owned()), "{again:?}");
+    assert!(
+        !again.contains(&"a again run".to_owned()) && again.contains(&"b again run".to_owned()),
+        "{again:?}"
+    );
+    assert_eq!(sources(&parallel), again);
+    assert_eq!(
+        without_wall_ms(parallel.clone()),
+        without_wall_ms(serial.clone())
+    );
+    assert_eq!(parallel_stored, serial_stored);
+    assert!(!serial_stored.1.is_empty() && !serial_stored.2.is_empty());
+    assert_eq!(serial_most, 1);
+    assert!((2..=3).contains(&parallel_most), "{parallel_most}");
+    // Each run's `wall_ms` is its own: seven runs of a second, three at a time, wait up to two
+    // seconds for a slot, and none is charged for it.
+    for row in parallel["rows"].as_array().unwrap() {
+        if let Some(wall_ms) = row["wall_ms"].as_u64() {
+            assert!((1000..1800).contains(&wall_ms), "{row}");
+        }
+    }
+}
+
+/// The outcome of a compare at `--jobs jobs` (none for `None`) of `programs` under fakes that
+/// sleep `seconds`, implementations `implementations`, on a host whose memory is `memory`:
+/// the document, the lock and the most runs in flight at once.
+fn compared_at(
+    name: &str,
+    programs: &[(&str, &str)],
+    implementations: &str,
+    seconds: f64,
+    jobs: Option<usize>,
+    reserve_kib: Option<u64>,
+    memory: jobs::MemoryReader,
+) -> (Value, String, usize) {
+    with_memory(memory);
+    let dir = jobs_flow(
+        name,
+        programs,
+        implementations,
+        &[("a.sh", sleeping(seconds)), ("b.sh", sleeping(seconds))],
+    );
+    let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
+    let options = CompareOptions {
+        lock: Some(dir.join("kink.lock")),
+        jobs: jobs.and_then(std::num::NonZeroUsize::new),
+        memory_reserve_kib: reserve_kib,
+        ..CompareOptions::default()
+    };
+    let document = command(&manifest, &options, Some(&Texts));
+    assert!(document["refusal"].is_null(), "{document:#}");
+    let lock = std::fs::read_to_string(dir.join("kink.lock")).unwrap();
+    let most = most_at_once(&dir);
+    std::fs::remove_dir_all(&dir).unwrap();
+    (document, lock, most)
+}
+
+const FOUR: [(&str, &str); 4] = [
+    ("one", "emit(1)"),
+    ("two", "emit(2)"),
+    ("three", "emit(3)"),
+    ("four", "emit(4)"),
+];
+
+/// `a`, which declares a peak of 1000 MiB, and `b`, which declares none.
+const A_AND_B: &str = "\n[[implementation]]\nname = \"a\"\ngiven = \"inputs\"\ncommand = [\"sh\", \
+                       \"a.sh\"]\nmemory_mb = 1000\nviews = [{ name = \"end\", required = true \
+                       }]\n\n[[implementation]]\nname = \"b\"\ngiven = \"inputs\"\ncommand = \
+                       [\"sh\", \"b.sh\"]\nviews = [{ name = \"end\", required = true }]\n";
+
+/// `a` alone, declaring a peak of 1000 MiB.
+const A_ALONE: &str = "\n[[implementation]]\nname = \"a\"\ngiven = \"inputs\"\ncommand = [\"sh\", \
+                       \"a.sh\"]\nmemory_mb = 1000\nviews = [{ name = \"end\", required = true \
+                       }]\n";
+
+/// `--jobs auto` is a ceiling like any N: the document, but for `wall_ms` and the
+/// implementations admitted on the reserve alone, and the lock are those of one run at a time.
+#[test]
+fn compare_jobs_auto_changes_nothing_but_the_host() {
+    let auto = std::thread::available_parallelism().unwrap().get();
+    let (serial, serial_lock, _) =
+        compared_at("auto-1", &FOUR, A_AND_B, 0.2, None, None, ample_memory);
+    let (parallel, parallel_lock, most) = compared_at(
+        "auto-n",
+        &FOUR,
+        A_AND_B,
+        0.2,
+        Some(auto),
+        None,
+        ample_memory,
+    );
+    assert_eq!(without_wall_ms(parallel.clone()), without_wall_ms(serial));
+    assert_eq!(parallel_lock, serial_lock);
+    assert!(most <= auto, "{most} > {auto}");
+    if auto > 1 {
+        assert_eq!(parallel[ADMITTED_ON_RESERVE], json!(["b"]), "{parallel:#}");
+    }
+}
+
+/// Admission follows the memory: with none available, runs are made one at a time whatever
+/// the ceiling (a run starts whenever none is in flight); with room for two runs of 1000 MiB
+/// beside a reserve of 50 MiB, at most two at once of a ceiling of four; with the memory
+/// unknown, up to the ceiling. Every outcome is the one run at a time gives.
+#[test]
+fn compare_jobs_admits_runs_as_memory_holds_them() {
+    let (serial, serial_lock, serial_most) =
+        compared_at("memory-1", &FOUR, A_ALONE, 0.4, None, None, ample_memory);
+    assert_eq!(serial_most, 1);
+    let (none, none_lock, none_most) =
+        compared_at("memory-0", &FOUR, A_ALONE, 0.4, Some(4), None, no_memory);
+    assert_eq!(none_most, 1);
+    let (two, two_lock, two_most) = compared_at(
+        "memory-2",
+        &FOUR,
+        A_ALONE,
+        1.0,
+        Some(4),
+        Some(50 * 1024),
+        memory_for_two,
+    );
+    assert_eq!(two_most, 2);
+    let (unknown, unknown_lock, unknown_most) = compared_at(
+        "memory-unknown",
+        &FOUR,
+        A_ALONE,
+        1.0,
+        Some(4),
+        None,
+        unknown_memory,
+    );
+    assert!((3..=4).contains(&unknown_most), "{unknown_most}");
+    for (document, lock) in [(none, none_lock), (two, two_lock), (unknown, unknown_lock)] {
+        // `a` declares its peak: no implementation is admitted on the reserve alone.
+        assert!(document.get(ADMITTED_ON_RESERVE).is_none(), "{document:#}");
+        assert_eq!(without_wall_ms(document), without_wall_ms(serial.clone()));
+        assert_eq!(lock, serial_lock);
+    }
+}
+
+/// The implementations that declare no `memory_mb` are named only with a ceiling above one
+/// (`--jobs 1` and no `--jobs` leave the document as it was), and `--output text` warns of them
+/// once.
+#[test]
+fn compare_jobs_names_the_implementations_admitted_on_the_reserve_alone() {
+    let programs = &FOUR[..1];
+    let mut serial = None;
+    for jobs in [None, Some(1)] {
+        let (document, _, _) = compared_at(
+            "reserve-1",
+            programs,
+            A_AND_B,
+            0.0,
+            jobs,
+            None,
+            ample_memory,
+        );
+        assert!(document.get(ADMITTED_ON_RESERVE).is_none(), "{document:#}");
+        assert!(!text(&document).unwrap().contains("memory_mb"));
+        serial = Some(document);
+    }
+    let (document, _, _) = compared_at(
+        "reserve-2",
+        programs,
+        A_AND_B,
+        0.0,
+        Some(2),
+        None,
+        ample_memory,
+    );
+    assert_eq!(document[ADMITTED_ON_RESERVE], json!(["b"]), "{document:#}");
+    // The verdicts rendering never reads it.
+    assert_eq!(
+        crate::verdicts::verdicts(&document),
+        crate::verdicts::verdicts(&serial.unwrap())
+    );
+    let rendered = text(&document).unwrap();
+    assert_eq!(
+        rendered
+            .lines()
+            .filter(|line| line.starts_with("warning:"))
+            .collect::<Vec<_>>(),
+        [
+            "warning: --jobs admits the runs of `b` on the memory reserve alone: declare \
+          `memory_mb`, the peak of one run in MiB"
+        ],
+        "{rendered}"
+    );
+    // Where every implementation declares its peak, nothing is named.
+    let (document, _, _) = compared_at(
+        "reserve-a",
+        programs,
+        A_ALONE,
+        0.0,
+        Some(2),
+        None,
+        ample_memory,
+    );
+    assert!(document.get(ADMITTED_ON_RESERVE).is_none(), "{document:#}");
+}
+
+/// A run the clock cancels at `--jobs 2` is that row's `timeout` alone: the other rows of its
+/// implementation, and the other implementation's, are answered as ever.
+#[test]
+fn compare_jobs_keeps_a_timeout_to_its_row() {
+    let flaky = format!(
+        "if mkdir first 2> /dev/null; then exec sleep 30; fi\ncat > /dev/null\n{FAKE_ANSWER}\n"
+    );
+    let dir = jobs_flow(
+        "timeout",
+        &[("one", "emit(1)"), ("two", "emit(2)"), ("three", "emit(3)")],
+        "\n[[implementation]]\nname = \"flaky\"\ngiven = \"inputs\"\ncommand = [\"sh\", \
+         \"flaky.sh\"]\ntime_ms = 1500\nviews = [{ name = \"end\", required = true }]\n\n\
+         [[implementation]]\nname = \"steady\"\ngiven = \"inputs\"\ncommand = [\"sh\", \
+         \"steady.sh\"]\nviews = [{ name = \"end\", required = true }]\n",
+        &[("flaky.sh", flaky), ("steady.sh", sleeping(0.2))],
+    );
+    let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
+    let options = CompareOptions {
+        jobs: std::num::NonZeroUsize::new(2),
+        ..CompareOptions::default()
+    };
+    let document = command(&manifest, &options, Some(&Texts));
+    std::fs::remove_dir_all(&dir).unwrap();
+    let rows = document["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 6, "{document:#}");
+    let (stopped, answered): (Vec<_>, Vec<_>) =
+        rows.iter().partition(|row| row["failure"].is_object());
+    assert_eq!(stopped.len(), 1, "{document:#}");
+    let stopped = stopped[0];
+    assert_eq!(stopped["implementation"], "flaky");
+    assert_eq!(stopped["failure"]["kind"], "timeout");
+    assert_eq!(stopped["clock_stopped"], "implementation");
+    assert!(stopped["wall_ms"].is_null());
+    for row in answered {
+        assert!(row["clock_stopped"].is_null(), "{row}");
+        assert_eq!(row["views"][0]["verdict"], "equal", "{row}");
+    }
+    assert_eq!(document["summary"]["failures"], 1, "{document:#}");
 }

@@ -68,6 +68,9 @@ use crate::support::{
 /// added later still and is left out, whatever its value: it counts the work, not the result.
 /// A rule's numbers (`RuleAttributes::numbers`, one line) were added after that and are left
 /// out: they restate the marks its rank was read from.
+/// A term node's hookless-literal mark (`hookless_literal` in its attributes, one line) was added
+/// after that. Its unmarked line is left out: no term these fixtures build holds a domain value
+/// of a sort without a hook, so it is `false` on every node; a marked node still moves the pin.
 fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
     let rendered = format!("{value:#?}");
     // The facts written sentences state of a symbol (`SymbolAttributes::stated_facts`) were
@@ -96,7 +99,8 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                 && !line.trim().starts_with("numbers: RuleNumbers {")
                 && !matches!(
                     line.trim(),
-                    "state_matches: None,"
+                    "hookless_literal: false,"
+                        | "state_matches: None,"
                         | "stops: 0,"
                         | "stops: 1,"
                         | "arrivals: 0,"
@@ -107,6 +111,20 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                         // `SymbolAttributes::cell_collection_instance`, added later: these pins'
                         // definitions have no cell collection, so it is false at every symbol.
                         | "cell_collection_instance: false,"
+                        // `SymbolAttributes::overload_family`, added later: these pins'
+                        // definitions have no overload relation, so it is None at every symbol.
+                        | "overload_family: None,"
+                        // `RemainderBranch::written`, added later: the record of what a step
+                        // knew of a match it left undecided, which no pinned remainder holds.
+                        | "written: [],"
+                        // `SymbolAttributes::functional_axiom_alone` and
+                        // `ComputedRuleAttributes::discharge_rests_on_functional_axiom`, added
+                        // later, and `TermAttributes`' `rigidity_reading`, added with them: no
+                        // symbol of these pins' definitions has its one value from
+                        // `functional{}()` alone, so all three are false everywhere.
+                        | "functional_axiom_alone: false,"
+                        | "discharge_rests_on_functional_axiom: false,"
+                        | "rigidity_reading: false,"
                 )
         })
         .collect::<Vec<_>>()
@@ -147,11 +165,15 @@ impl SmtSolver for FixedSolver {
     }
 }
 
+/// `SortS` carries a hook the backend does not know (`BOX.Box`): the tests read its literals of
+/// different texts as different values and each as one element, which a hookless sort's literals
+/// are only under a reading of kk:t440-hookless-token-dv. They are generic tokens, not strings, so
+/// no `STRING` hook applies to them and the solver sees each as an opaque constant.
 fn definition(axioms: &str) -> BackendDefinition {
     let source = format!(
         r#"[]
             module MAIN
-                sort SortS{{}} [hasDomainValues{{}}()]
+                hooked-sort SortS{{}} [hook{{}}("BOX.Box"), hasDomainValues{{}}()]
                 sort SortC{{}} []
                 symbol wrap{{}}(SortS{{}}) : SortC{{}}
                     [constructor{{}}(), functional{{}}(), injective{{}}()]
@@ -411,6 +433,10 @@ fn direct_rewrite_rejects_a_nested_surviving_macro_without_recovery() {
 
 #[test]
 fn spawning_a_distinct_normalized_ground_cell_has_no_residual_inequality() {
+    // The cells' values rest on `f`'s and `g`'s `functional{}()` alone: a step outside a run
+    // withholds them (krust-load-claims-carry-readings); a default run keeps the claim and
+    // records `functional-axiom`.
+    let _run = crate::support::default_run_taking_functional_axiom();
     let definition = ground_cell_set_definition();
     let value = r#"\dv{SortValue{}}("a")"#;
     let subject = Pattern {
@@ -450,6 +476,12 @@ fn spawning_a_distinct_normalized_ground_cell_has_no_residual_inequality() {
 /// has no value or is `SetItem(C)` is open, and the step that builds it stops, naming the entry.
 #[test]
 fn spawning_a_duplicate_ground_cell_reaches_an_open_point() {
+    // The cell's value, which makes `SetItem(C) SetItem(C)` a repeated element, rests on `f`'s
+    // `functional{}()` alone. A step outside every run withholds it, so it cannot tell the two
+    // elements one and stops at the instantiation (krust-load-claims-carry-readings); a default
+    // run takes `functional-axiom` and then hook-at-declared-sort's default `hook-carries`
+    // (Trivial); `a_duplicate_ground_cell_is_needed_or_a_gap_under_explore` reads the point
+    // under the scopes that take no reading of it.
     let definition = ground_cell_set_definition();
     let value = r#"\dv{SortValue{}}("a")"#;
     let subject = Pattern {
@@ -471,13 +503,102 @@ fn spawning_a_duplicate_ground_cell_reaches_an_open_point() {
             &result,
             RewriteResult::Indeterminate {
                 pattern,
-                reason: IndeterminateReason::OpenPoint { rule_id, point },
-            } if pattern == &subject
-                && rule_id == "spawn-duplicate"
-                && *point == k_rust_backend::open_point::OpenPoint::HOOK_AT_DECLARED_SORT
+                reason: IndeterminateReason::Instantiation { rule_id, .. },
+            } if pattern == &subject && rule_id == "spawn-duplicate"
         ),
-        "the duplicate set rule must reach open(hook-at-declared-sort): {result:#?}"
+        "outside a run the duplicate set rule stops at its instantiation: {result:#?}"
     );
+}
+
+/// The spawning rule of `ground_cell_set_definition` over its hooked value sort, beside a total
+/// function `h` into that sort declared with `h_attributes`.
+fn value_sort_beside_h_definition(h_attributes: &str) -> BackendDefinition {
+    let source = format!(
+        r#"[]
+            module MAIN
+                hooked-sort SortValue{{}} [hook{{}}("BOX.Box"), hasDomainValues{{}}()]
+                sort SortCell{{}} []
+                hooked-sort SortCellSet{{}}
+                    [hook{{}}("SET.Set"), unit{{}}(setUnit{{}}()), element{{}}(setItem{{}}()), concat{{}}(setConcat{{}}())]
+                sort SortState{{}} []
+                symbol f{{}}(SortValue{{}}) : SortValue{{}}
+                    [anywhere{{}}(), functional{{}}(), injective{{}}(), no-evaluators{{}}()]
+                symbol g{{}}(SortValue{{}}) : SortValue{{}}
+                    [anywhere{{}}(), functional{{}}(), injective{{}}(), no-evaluators{{}}()]
+                symbol h{{}}(SortValue{{}}) : SortValue{{}} [{h_attributes}]
+                symbol cell{{}}(SortValue{{}}) : SortCell{{}}
+                    [constructor{{}}(), functional{{}}(), injective{{}}()]
+                hooked-symbol setUnit{{}}() : SortCellSet{{}}
+                    [function{{}}(), total{{}}(), hook{{}}("SET.unit")]
+                hooked-symbol setItem{{}}(SortCell{{}}) : SortCellSet{{}}
+                    [function{{}}(), total{{}}(), hook{{}}("SET.element")]
+                hooked-symbol setConcat{{}}(SortCellSet{{}}, SortCellSet{{}}) : SortCellSet{{}}
+                    [function{{}}(), hook{{}}("SET.concat"), assoc{{}}(), comm{{}}(), idem{{}}()]
+                symbol spawnDistinct{{}}(SortCellSet{{}}) : SortState{{}} [constructor{{}}()]
+                axiom{{}} \rewrites{{SortState{{}}}}(
+                    \and{{SortState{{}}}}(
+                        spawnDistinct{{}}(setItem{{}}(cell{{}}(f{{}}(X:SortValue{{}})))),
+                        \top{{SortState{{}}}}()
+                    ),
+                    spawnDistinct{{}}(
+                        setConcat{{}}(
+                            setItem{{}}(cell{{}}(f{{}}(X:SortValue{{}}))),
+                            setItem{{}}(cell{{}}(g{{}}(X:SortValue{{}})))
+                        )
+                    )
+                ) [label{{}}("spawn-distinct")]
+            endmodule []"#
+    );
+    let syntax = parse_definition(&source).expect("definition should parse");
+    BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
+}
+
+/// `X = "a"` matches `f(X)` to `f("a")` as written, but a step must take every match, and `f(b)`
+/// is another one wherever it denotes the value `f("a")` does. Only a claim that `f`'s
+/// applications are distinct normal forms rules that out (the backend does not read `injective`
+/// on an `anywhere` symbol). A total `h` into the hooked sort that holds `f`'s and `g`'s
+/// applications would withdraw that claim at load only if no model could collapse it. Declared
+/// `injective` beside `function`, it states one value per application and nothing more
+/// (kk:t493 unique-output), which its totality already gives, so a model may collapse it like
+/// any other total function: it pins nothing, the claim stands, and the step spawns the cell,
+/// exactly as with `h` not injective. This holds before the hookless-literal reading too: the
+/// sort is hooked.
+#[test]
+fn spawning_beside_a_total_injective_function_into_the_value_sort_keeps_the_claim() {
+    // As in `spawning_a_distinct_normalized_ground_cell_has_no_residual_inequality`.
+    let _run = crate::support::default_run_taking_functional_axiom();
+    let subject_text = r#"spawnDistinct{}(setItem{}(cell{}(f{}(\dv{SortValue{}}("a")))))"#;
+    let solver = FixedSolver {
+        satisfiability: Ok(Satisfiability::Sat),
+        validity: Ok(Validity::Contingent),
+    };
+    let step = |definition: &BackendDefinition| {
+        let subject = Pattern {
+            term: internal_term(definition, subject_text),
+            constraints: Vec::new(),
+        };
+        rewrite_step_with_solver(definition, &subject, &mut FreshCounter::default(), &solver)
+    };
+
+    for h_attributes in [
+        "function{}(), functional{}(), injective{}(), no-evaluators{}()",
+        "function{}(), functional{}(), no-evaluators{}()",
+    ] {
+        let definition = value_sort_beside_h_definition(h_attributes);
+        let claims = definition.value_claims();
+        assert!(claims.violations().is_empty(), "{h_attributes}: {:?}", claims.violations());
+        assert!(
+            claims.tainted_symbols().is_empty(),
+            "{h_attributes}: {:?}",
+            claims.tainted_symbols()
+        );
+        let result = step(&definition);
+        let RewriteResult::Finished(applied) = result else {
+            panic!("{h_attributes}: with the claim the rule spawns the cell: {result:#?}");
+        };
+        assert_eq!(applied.unique_id, "spawn-distinct", "{h_attributes}");
+        assert!(applied.pattern.constraints.is_empty(), "{h_attributes}");
+    }
 }
 
 /// The step of [`spawning_a_duplicate_ground_cell_reaches_an_open_point`] under an Explore
@@ -510,7 +631,7 @@ fn a_duplicate_ground_cell_is_needed_or_a_gap_under_explore() {
         validity: Ok(Validity::Contingent),
     };
     let point = OpenPoint::HOOK_AT_DECLARED_SORT;
-    let stopped = |mode: ReadingMode| {
+    let stopped_at = |mode: ReadingMode, point: OpenPoint| {
         let scope = ReadingScope::enter(mode);
         let result =
             rewrite_step_with_solver(&definition, &subject, &mut FreshCounter::default(), &solver);
@@ -526,12 +647,26 @@ fn a_duplicate_ground_cell_is_needed_or_a_gap_under_explore() {
         );
         (scope.needed(), scope.gaps())
     };
-    assert_eq!(stopped(ReadingMode::Strict), (None, vec![]));
+    let stopped = |mode: ReadingMode| stopped_at(mode, point);
+    // The cell's value, which makes it a repeated element, rests on `f`'s `functional{}()`
+    // alone (kk:t397): the strict step stops there first, taking no reading (moved from
+    // hook-at-declared-sort, which it no longer reaches), and every Explore assignment below
+    // assigns that parameter its default `functional-axiom`, so that the step reaches the point.
     assert_eq!(
-        stopped(ReadingMode::explore(Assignment::empty())),
+        stopped_at(ReadingMode::Strict, OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING),
+        (None, vec![])
+    );
+    let functional = crate::support::FUNCTIONAL_AXIOM;
+    let assigned = || {
+        Assignment::empty()
+            .with(functional.parameter, functional.reading)
+            .expect("a reading of kk:t397-functional-attribute-alone")
+    };
+    assert_eq!(
+        stopped(ReadingMode::explore(assigned())),
         (Some(point), vec![])
     );
-    let dedup = Assignment::empty()
+    let dedup = assigned()
         .with(point.parameter, "dedup")
         .expect("a reading of kk:t207-hook-result-sort");
     assert_eq!(
@@ -545,7 +680,7 @@ fn a_duplicate_ground_cell_is_needed_or_a_gap_under_explore() {
             }]
         )
     );
-    let rest = Assignment::empty()
+    let rest = assigned()
         .with(point.parameter, "rest")
         .expect("a reading of kk:t207-hook-result-sort");
     {
@@ -570,11 +705,18 @@ fn a_duplicate_ground_cell_is_needed_or_a_gap_under_explore() {
                     .map(|reading| (reading.parameter, reading.reading))
                     .collect::<Vec<_>>()
             ),
-            (None, vec![], vec![(point.parameter, "rest")]),
+            (
+                None,
+                vec![],
+                vec![
+                    (functional.parameter, functional.reading),
+                    (point.parameter, "rest")
+                ]
+            ),
             "rest"
         );
     }
-    let carries = Assignment::empty()
+    let carries = assigned()
         .with(point.parameter, "hook-carries")
         .expect("a reading of kk:t207-hook-result-sort");
     let scope = ReadingScope::enter(ReadingMode::explore(carries));
@@ -597,16 +739,23 @@ fn a_duplicate_ground_cell_is_needed_or_a_gap_under_explore() {
         (
             None,
             vec![],
-            vec![k_rust_backend::open_point::ParameterReading {
-                parameter: point.parameter,
-                reading: "hook-carries",
-            }]
+            vec![
+                functional,
+                k_rust_backend::open_point::ParameterReading {
+                    parameter: point.parameter,
+                    reading: "hook-carries",
+                }
+            ]
         )
     );
 }
 
 #[test]
 fn ground_non_result_overload_heats_without_a_remainder_branch() {
+    // The ground condition's answer rests on a head declared `functional{}()` alone: a step
+    // outside a run withholds it (krust-load-claims-carry-readings); a default run takes
+    // `functional-axiom` and records it.
+    let _run = crate::support::default_run_taking_functional_axiom();
     let definition = ground_overload_definition();
     let subject = Pattern {
         term: internal_term(
@@ -616,10 +765,27 @@ fn ground_non_result_overload_heats_without_a_remainder_branch() {
         constraints: Vec::new(),
     };
 
+    // That `exps(fun(), .Vals)` is no `KResult` is its distinctness at arguments no lesser
+    // production covers (overload-uncovered-arguments, a family closed under meets), which a
+    // run takes: the step runs in a default-mode scope, as a run's step does
+    // (`rewrite_step` opens none of its own).
+    let scope = k_rust_backend::open_point::ReadingScope::enter(
+        k_rust_backend::open_point::ReadingMode::Default,
+    );
     let result = rewrite_step(&definition, &subject, &mut FreshCounter::default());
     let RewriteResult::Finished(applied) = result else {
         panic!("the ground heating condition must be decided: {result:?}");
     };
+    assert!(
+        scope
+            .readings()
+            .contains(&k_rust_backend::open_point::ParameterReading {
+                parameter: "overload-uncovered-arguments",
+                reading: "overload-equal",
+            }),
+        "{:?}",
+        scope.readings()
+    );
     assert_eq!(applied.unique_id, "heat-non-result");
     assert_eq!(
         applied.pattern.term,
@@ -1041,7 +1207,13 @@ fn cell_set_heating_rejects_rigid_heads_and_selects_the_literal_anywhere_head() 
 
     let definition = rigid_cell_set_coverage_definition();
     for subject in impossible(&definition) {
-        let result = rewrite_step(&definition, &subject, &mut FreshCounter::default());
+        // No task the heating pattern takes is among the subject's, but the pattern's task stands
+        // beside the collection's frame, which may hold it again: under the reading `rest` of
+        // hook-at-declared-sort that overlap's value is the interpretation's, so the refutation
+        // reads the point (`matching::collections::element_held_by_no_subject_element`).
+        let result = taking_hook_carries(|| {
+            rewrite_step(&definition, &subject, &mut FreshCounter::default())
+        });
         let RewriteResult::Finished(applied) = result else {
             panic!("an impossible Set-cell heating match must allow the fallback: {result:?}");
         };
@@ -1049,7 +1221,8 @@ fn cell_set_heating_rejects_rigid_heads_and_selects_the_literal_anywhere_head() 
         assert!(applied.pattern.constraints.is_empty());
     }
     let (subject, other) = literal(&definition);
-    let result = rewrite_step(&definition, &subject, &mut FreshCounter::default());
+    let result =
+        taking_hook_carries(|| rewrite_step(&definition, &subject, &mut FreshCounter::default()));
     let RewriteResult::Finished(applied) = result else {
         panic!("the literal heating head should select exactly one Set element: {result:?}");
     };
@@ -1073,7 +1246,12 @@ fn cell_set_heating_rejects_rigid_heads_and_selects_the_literal_anywhere_head() 
         .into_iter()
         .chain([literal(&definition).0])
     {
-        let result = rewrite_step(&definition, &subject, &mut FreshCounter::default());
+        // The heating pattern's task beside the frame reads hook-at-declared-sort here too (work
+        // taking no reading leaves the match undecided there, at the point); a default-mode step
+        // takes `hook-carries` and is then left open at `heat`'s plain head.
+        let result = taking_hook_carries(|| {
+            rewrite_step(&definition, &subject, &mut FreshCounter::default())
+        });
         assert!(left_open_at(&result, "heat"), "{result:?}");
     }
 }
@@ -1104,13 +1282,19 @@ fn any_mode_keeps_one_collection_candidate_while_all_keeps_both() {
     {
         let definition = cell_set_coverage_definition();
         let subject = state(&definition);
-        let all = rewrite_step(&definition, &subject, &mut FreshCounter::default());
-        let any = rewrite_step_sequential_with_solver(
-            &definition,
-            &subject,
-            &mut FreshCounter::default(),
-            &NoSolver,
-        );
+        // The heating pattern's task beside the frame reads hook-at-declared-sort, so each mode
+        // steps in a default-mode scope, which takes `hook-carries`, and is then left open at
+        // `heat`'s plain head.
+        let all =
+            taking_hook_carries(|| rewrite_step(&definition, &subject, &mut FreshCounter::default()));
+        let any = taking_hook_carries(|| {
+            rewrite_step_sequential_with_solver(
+                &definition,
+                &subject,
+                &mut FreshCounter::default(),
+                &NoSolver,
+            )
+        });
         for result in [&all, &any] {
             assert!(left_open_at(result, "heat"), "{result:?}");
         }
@@ -1119,19 +1303,21 @@ fn any_mode_keeps_one_collection_candidate_while_all_keeps_both() {
     let subject = state(&definition);
 
     let RewriteResult::Branch { branches, .. } =
-        rewrite_step(&definition, &subject, &mut FreshCounter::default())
+        taking_hook_carries(|| rewrite_step(&definition, &subject, &mut FreshCounter::default()))
     else {
         panic!("all mode must retain both Set candidates");
     };
     assert_eq!(branches.len(), 2);
 
     let before = snapshot();
-    let result = rewrite_step_sequential_with_solver(
-        &definition,
-        &subject,
-        &mut FreshCounter::default(),
-        &NoSolver,
-    );
+    let result = taking_hook_carries(|| {
+        rewrite_step_sequential_with_solver(
+            &definition,
+            &subject,
+            &mut FreshCounter::default(),
+            &NoSolver,
+        )
+    });
     let delta = snapshot().delta(&before);
     let RewriteResult::Finished(applied) = result else {
         panic!("any mode must retain one Set candidate: {result:?}");
@@ -1644,11 +1830,13 @@ fn concrete_disequality_does_not_invent_an_operand() {
     assert_eq!(fresh.next_index(), 0);
 }
 
+/// `SortS` carries a hook the backend does not know: the rule writes its literal as a value, an
+/// opaque constant to the solver.
 fn unresolved_function_rewrite_definition() -> BackendDefinition {
     let syntax = parse_definition(
         r#"[]
             module MAIN
-                sort SortS{} [hasDomainValues{}()]
+                hooked-sort SortS{} [hook{}("BOX.Box"), hasDomainValues{}()]
                 hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
                 symbol wrap{}(SortBool{}) : SortS{}
                     [function{}(), total{}(), injective{}(), no-evaluators{}()]
@@ -2750,12 +2938,14 @@ fn be08_s1_definition() -> BackendDefinition {
 /// The BE08 fixtures' definition. `dead` is declared `total` and its lemma's result is
 /// `\bottom`, so a step whose result applies it observes a contradicted claim: the captures of
 /// such steps hold its records, on the leaves that rest on them and on the result's list.
+///
+/// `SortString` is hooked `STRING.String`: its literals are the strings `IO.logString` writes.
 fn be08_portable_definition(rules: &str) -> BackendDefinition {
     let source = r#"[]
         module MAIN
             hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
             hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
-            sort SortString{} [hasDomainValues{}()]
+            hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
             sort SortIOError{} []
             sort SortIOInt{} []
             sort SortK{} []
@@ -5395,11 +5585,12 @@ fn a_request_spelled_like_a_mint_is_not_minted() {
     assert_eq!(encode_variable_name(&minted.name), "Ex-hX-b2");
 }
 
+/// `SortElement` carries a hook the backend does not know: its literals are distinct values.
 fn set_selection_definition() -> BackendDefinition {
     let syntax = parse_definition(
             r#"[]
             module MAIN
-                sort SortElement{} [hasDomainValues{}()]
+                hooked-sort SortElement{} [hook{}("BOX.Box"), hasDomainValues{}()]
                 hooked-sort SortSet{}
                     [hook{}("SET.Set"), unit{}(setUnit{}()), element{}(setItem{}()), concat{}(setConcat{}())]
                 sort SortState{} []
@@ -5518,12 +5709,14 @@ fn opaque_set_narrowing_definition() -> BackendDefinition {
         .expect("opaque Set definition should internalize")
 }
 
+/// The key and value sorts carry a hook the backend does not know: their literals are distinct
+/// values.
 fn map_selection_definition() -> BackendDefinition {
     let syntax = parse_definition(
             r#"[]
             module MAIN
-                sort SortKey{} [hasDomainValues{}()]
-                sort SortValue{} [hasDomainValues{}()]
+                hooked-sort SortKey{} [hook{}("BOX.Box"), hasDomainValues{}()]
+                hooked-sort SortValue{} [hook{}("BOX.Box"), hasDomainValues{}()]
                 hooked-sort SortMap{}
                     [hook{}("MAP.Map"), unit{}(mapUnit{}()), element{}(mapItem{}()), concat{}(mapConcat{}())]
                 sort SortState{} []
@@ -5554,12 +5747,14 @@ fn map_selection_definition() -> BackendDefinition {
 }
 
 #[cfg(feature = "z3")]
+/// The key and value sorts carry a hook the backend does not know: their literals are distinct
+/// values.
 fn closed_map_narrowing_definition() -> BackendDefinition {
     let syntax = parse_definition(
             r#"[]
             module MAIN
-                sort SortKey{} [hasDomainValues{}()]
-                sort SortValue{} [hasDomainValues{}()]
+                hooked-sort SortKey{} [hook{}("BOX.Box"), hasDomainValues{}()]
+                hooked-sort SortValue{} [hook{}("BOX.Box"), hasDomainValues{}()]
                 hooked-sort SortMap{}
                     [hook{}("MAP.Map"), unit{}(mapUnit{}()), element{}(mapItem{}()), concat{}(mapConcat{}())]
                 sort SortState{} []
@@ -5619,12 +5814,14 @@ fn closed_map_narrowing_definition() -> BackendDefinition {
 }
 
 #[cfg(feature = "z3")]
+/// The key and value sorts carry a hook the backend does not know: their literals are distinct
+/// values.
 fn symbolic_map_key_definition() -> BackendDefinition {
     let syntax = parse_definition(
             r#"[]
             module MAIN
-                sort SortKey{} [hasDomainValues{}()]
-                sort SortValue{} [hasDomainValues{}()]
+                hooked-sort SortKey{} [hook{}("BOX.Box"), hasDomainValues{}()]
+                hooked-sort SortValue{} [hook{}("BOX.Box"), hasDomainValues{}()]
                 hooked-sort SortMap{}
                     [hook{}("MAP.Map"), unit{}(mapUnit{}()), element{}(mapItem{}()), concat{}(mapConcat{}())]
                 sort SortState{} []
@@ -6077,6 +6274,7 @@ pub(crate) fn growing_equation_definition(branching: bool) -> BackendDefinition 
                 symbol b{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
                 symbol held{{}}(SortS{{}}) : SortS{{}} [constructor{{}}(), functional{{}}()]
                 symbol g{{}}(SortS{{}}) : SortS{{}} [function{{}}(), functional{{}}()]
+                axiom{{R}} \exists{{R}}(V:SortS{{}}, \equals{{SortS{{}}, R}}(V:SortS{{}}, g{{}}(X:SortS{{}}))) []
                 axiom{{R}} \implies{{R}}(
                     \top{{R}}(),
                     \equals{{SortS{{}}, R}}(
@@ -7927,7 +8125,7 @@ fn execution_preserves_user_log_effects() {
     let syntax = parse_definition(
         r#"[]
             module MAIN
-                sort SortString{} [hasDomainValues{}()]
+                hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
                 sort SortK{} []
                 symbol dotk{}() : SortK{} [constructor{}()]
                 hooked-symbol log{}(SortString{}) : SortK{}
@@ -7966,7 +8164,7 @@ fn builtin_effect_observer_is_observational() {
     let syntax = parse_definition(
         r#"[]
             module MAIN
-                sort SortString{} [hasDomainValues{}()]
+                hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
                 sort SortK{} []
                 symbol dotk{}() : SortK{} [constructor{}()]
                 hooked-symbol log{}(SortString{}) : SortK{}
@@ -9790,18 +9988,6 @@ fn pruned_to_growing_survivor_definition() -> BackendDefinition {
     BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
 }
 
-/// The contradicted `functional` claim of `dead` at `dead(a)`, observed by `to-dead`'s candidate.
-fn is_dead_contradiction(diagnostic: &BackendDiagnostic) -> bool {
-    let BackendDiagnostic::ContradictedClaim(claim) = diagnostic else {
-        return false;
-    };
-    claim.total().is_some_and(|total| total.symbol() == "dead")
-        && claim
-            .rule
-            .as_ref()
-            .is_some_and(|rule| rule.label.as_deref() == Some("to-dead"))
-        && claim.ground
-}
 
 fn execute_pruned_to_growing_survivor(
     definition: &BackendDefinition,
@@ -9853,16 +10039,26 @@ fn a_sole_branch_survivor_on_a_cut_point_rule_is_a_proposed_successor() {
     let [next] = next_states.as_slice() else {
         panic!("expected one proposed successor");
     };
-    let [contradiction] = leaf.diagnostics.as_slice() else {
-        panic!(
-            "expected the removed candidate's record: {:?}",
-            leaf.diagnostics
-        );
-    };
-    assert!(is_dead_contradiction(contradiction), "{contradiction:?}");
+    // `dead`'s claim (`functional{}()` alone) is kk:t397's reading `functional-axiom`: the
+    // contradiction of `dead(a)` that removes `to-dead` rests on that reading, so the path fact
+    // is dependent and not ground, and the leaf records the reading in place of a ground
+    // contradiction's record (moved from the `ContradictedClaim` of `dead` at `to-dead`).
+    assert_eq!(
+        leaf.diagnostics,
+        [BackendDiagnostic::ParameterReading(
+            crate::support::FUNCTIONAL_AXIOM
+        )]
+    );
     assert!(leaf.branch.is_empty());
     assert!(leaf.observations.is_empty(), "{:?}", leaf.observations);
-    assert_eq!(next.diagnostics, [term_budget_exhausted(3)]);
+    // The successor's normalization rests on the same reading (moved from the budget alone).
+    assert_eq!(
+        next.diagnostics,
+        [
+            BackendDiagnostic::ParameterReading(crate::support::FUNCTIONAL_AXIOM),
+            term_budget_exhausted(3)
+        ]
+    );
     let stream = observed_stream(&next.observations);
     assert_eq!(
         stream.first(),
@@ -9906,11 +10102,15 @@ fn a_sole_branch_survivor_on_a_terminal_rule_ends_the_path_after_it() {
         }
     );
     assert_eq!(leaf.depth, 1);
-    let [budget, contradiction] = leaf.diagnostics.as_slice() else {
-        panic!("expected the budget and the record: {:?}", leaf.diagnostics);
-    };
-    assert_eq!(*budget, term_budget_exhausted(3));
-    assert!(is_dead_contradiction(contradiction), "{contradiction:?}");
+    // As in `a_sole_branch_survivor_on_a_cut_point_rule_is_a_proposed_successor`: the reading
+    // the contradiction rests on, in place of the ground contradiction's record.
+    assert_eq!(
+        leaf.diagnostics,
+        [
+            BackendDiagnostic::ParameterReading(crate::support::FUNCTIONAL_AXIOM),
+            term_budget_exhausted(3)
+        ]
+    );
     assert_observations_anchor_into_branch(leaf);
     let stream = observed(leaf);
     assert_eq!(
@@ -11424,7 +11624,7 @@ fn terminal_result_resimplification_does_not_duplicate_an_effect() {
     let syntax = parse_definition(
         r#"[]
             module MAIN
-                sort SortString{} [hasDomainValues{}()]
+                hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
                 sort SortK{} []
                 sort SortState{} []
                 symbol initial{}() : SortState{} [constructor{}()]
@@ -11473,7 +11673,7 @@ fn builtin_observation_owns_its_user_log_effect() {
     let syntax = parse_definition(
         r#"[]
             module MAIN
-                sort SortString{} [hasDomainValues{}()]
+                hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
                 sort SortK{} []
                 symbol dotk{}() : SortK{} [constructor{}()]
                 hooked-symbol log{}(SortString{}) : SortK{}
@@ -11614,7 +11814,7 @@ fn stopped_branch_keeps_candidate_effects_out_of_the_committed_stream() {
     let syntax = parse_definition(
         r#"[]
             module MAIN
-                sort SortString{} [hasDomainValues{}()]
+                hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
                 sort SortK{} []
                 symbol initial{}() : SortK{} [constructor{}()]
                 symbol dotk{}() : SortK{} [constructor{}()]
@@ -11671,7 +11871,7 @@ fn effectful_branch_definition() -> (BackendDefinition, Pattern) {
     let syntax = parse_definition(
         r#"[]
             module MAIN
-                sort SortString{} [hasDomainValues{}()]
+                hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
                 sort SortK{} []
                 sort SortState{} []
                 symbol initial{}() : SortState{} [constructor{}()]
@@ -11856,7 +12056,7 @@ fn rolled_back_branch_effects_are_classified_without_committing() {
     let syntax = parse_definition(
         r#"[]
             module MAIN
-                sort SortString{} [hasDomainValues{}()]
+                hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
                 sort SortK{} []
                 symbol initial{}() : SortK{} [constructor{}()]
                 symbol dotk{}() : SortK{} [constructor{}()]
@@ -11930,7 +12130,7 @@ fn failed_higher_priority_candidate_effects_are_only_uncommitted_diagnostics() {
     let syntax = parse_definition(
         r#"[]
             module MAIN
-                sort SortString{} [hasDomainValues{}()]
+                hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
                 sort SortK{} []
                 symbol initial{}() : SortK{} [constructor{}()]
                 symbol dotk{}() : SortK{} [constructor{}()]
@@ -14194,6 +14394,28 @@ fn recursively_splits_nested_symbolic_if_then_else() {
     );
 }
 
+/// `step` run in a default-mode scope, which takes the reading `hook-carries` of
+/// hook-at-declared-sort, asserting that it took that reading and no other. A fixture's Set sort
+/// whose element is declared at a sort other than `KItem`, or a cell collection's, is no library
+/// Set: a set match there that pairs a pattern element and a frame with the subject's elements,
+/// cancels common parts, or refutes by item counts reads the elements as distinct, which is
+/// that reading (`matching::elements_read_distinct`); under `dedup` a frame may hold an element
+/// the pattern matched again. Taking no reading, such a match is undecided.
+fn taking_hook_carries<T>(step: impl FnOnce() -> T) -> T {
+    let scope = k_rust_backend::open_point::ReadingScope::enter(
+        k_rust_backend::open_point::ReadingMode::Default,
+    );
+    let result = step();
+    assert_eq!(
+        scope.readings(),
+        [k_rust_backend::open_point::ParameterReading {
+            parameter: k_rust_backend::open_point::OpenPoint::HOOK_AT_DECLARED_SORT.parameter,
+            reading: "hook-carries",
+        }]
+    );
+    result
+}
+
 #[test]
 fn branches_for_every_concrete_set_element_selection() {
     let definition = set_selection_definition();
@@ -14212,7 +14434,7 @@ fn branches_for_every_concrete_set_element_selection() {
         branches,
         remainder: None,
         ..
-    } = rewrite_step(&definition, &subject, &mut fresh)
+    } = taking_hook_carries(|| rewrite_step(&definition, &subject, &mut fresh))
     else {
         panic!("set selection should produce one exhaustive branch per element");
     };
@@ -14259,7 +14481,9 @@ fn narrows_a_closed_set_pattern_into_an_empty_subject_frame() {
         branches,
         remainder: Some(remainder),
         ..
-    } = rewrite_step_with_solver(&definition, &subject, &mut fresh, &solver)
+    } = taking_hook_carries(|| {
+        rewrite_step_with_solver(&definition, &subject, &mut fresh, &solver)
+    })
     else {
         panic!("closed Set matching should produce applied and complementary branches");
     };
@@ -14529,7 +14753,9 @@ fn rewrites_after_cancelling_common_opaque_set_chunks() {
         branches,
         remainder: Some(_),
         ..
-    } = rewrite_step_with_solver(&definition, &subject, &mut fresh, &solver)
+    } = taking_hook_carries(|| {
+        rewrite_step_with_solver(&definition, &subject, &mut fresh, &solver)
+    })
     else {
         panic!("common opaque chunks should cancel before Set frame narrowing");
     };
@@ -16255,6 +16481,76 @@ fn a_rule_at_a_non_free_head_steps_by_its_instance_beside_an_open_alternative() 
         ),
         "{exact:#?}"
     );
+}
+
+/// An instance at a non-free head differs from another only in the variables of its pattern that
+/// another instance may bind otherwise. `f(X) => d()` reads no such variable: every instance from
+/// `f(a)` gives `d()`, so `d()` is every successor, and the run ends there with nothing open, at a
+/// declared function and at an uninterpreted head alike. `f(\and(a, X)) => b(X)` binds `X` to
+/// `a` at every instance (one binding it otherwise gives the conjunction no value), so `b(a)` is
+/// every successor too. Contrast: `f(X) => b(X)` reads `X`, and leaves `f(a)` open
+/// (`a_rule_at_a_non_free_head_steps_by_its_instance_beside_an_open_alternative`). Such an
+/// instance also refutes: a `requires` reading no variable another instance binds otherwise,
+/// false at it, hands the subject to a lower priority.
+#[test]
+fn an_instance_step_reading_no_variable_another_instance_binds_is_every_successor() {
+    for head in ["f", "u"] {
+        for (left, right, successor) in [
+            (format!("{head}{{}}(X:SortS{{}})"), "d{}()", "d{}()"),
+            (
+                format!("{head}{{}}(\\and{{SortS{{}}}}(a{{}}(), X:SortS{{}}))"),
+                "b{}(X:SortS{})",
+                "b{}(a{}())",
+            ),
+        ] {
+            let definition = instance_step_definition(&[(
+                &left,
+                None,
+                right,
+                r#"UNIQUE'Unds'ID{}("exact-instance-step")"#,
+            )]);
+            let initial = format!("{head}{{}}(a{{}}())");
+            let leaves =
+                instance_step_leaves(&definition, &initial, ExecutionBranchMode::ExploreAll);
+            assert!(
+                matches!(
+                    leaves.as_slice(),
+                    [leaf] if leaf.pattern.term == internal_term(&definition, successor)
+                        && matches!(leaf.halt_reason, HaltReason::Stuck)
+                ),
+                "{left}: {leaves:#?}"
+            );
+        }
+        // A `requires` that reads no such variable is false at every instance once it is false
+        // at this one: the higher rule `f(\and(a, X)) => b(X) requires X = c` is refuted at
+        // `f(a)`, as every instance binds `X` to `a`, so the lower `f(Y) => d()` takes it, and
+        // `d()` is the one leaf. Contrast: `a_requires_false_at_an_instance_decides_no_priority`,
+        // whose `requires` reads an `X` another instance may bind otherwise.
+        let definition = instance_step_definition(&[
+            (
+                &format!("{head}{{}}(\\and{{SortS{{}}}}(a{{}}(), X:SortS{{}}))"),
+                Some(r"\equals{SortS{}, SortS{}}(X:SortS{}, c{}())"),
+                "b{}(X:SortS{})",
+                r#"UNIQUE'Unds'ID{}("exact-instance-high"), priority{}("40")"#,
+            ),
+            (
+                &format!("{head}{{}}(Y:SortS{{}})"),
+                None,
+                "d{}()",
+                r#"UNIQUE'Unds'ID{}("exact-instance-low"), priority{}("60")"#,
+            ),
+        ]);
+        let initial = format!("{head}{{}}(a{{}}())");
+        let leaves = instance_step_leaves(&definition, &initial, ExecutionBranchMode::ExploreAll);
+        assert!(
+            matches!(
+                leaves.as_slice(),
+                [leaf] if leaf.pattern.term == internal_term(&definition, "d{}()")
+                    && matches!(leaf.halt_reason, HaltReason::Stuck)
+            ),
+            "{head}: {leaves:#?}"
+        );
+    }
 }
 
 /// kk:t493 + a8 option 3: `f(X) => b(X) requires X = c` from `f(a)`: the instance `X = a` fails

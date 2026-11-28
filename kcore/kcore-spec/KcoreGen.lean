@@ -102,6 +102,7 @@
   (`rhs_sorted`, `step_of_apply`); no surface, kinds or certificates.
 -/
 import KcoreSpec
+import KcoreSpec.ReadSingleton
 import KcoreSpec.RefusalKind
 import Lake.Toml.Load
 
@@ -1807,7 +1808,7 @@ theorem refused_nil : scanAll.refused = [] := by kernel_rfl
 theorem valid : Kore.valid kore = .ok () := by kernel_rfl
 
 theorem parse_defn : KCore.Parse.parse kore = .ok defn :=
-  KCore.Parse.parse_of_scan valid last_module prelude_eq scan_eq refused_nil finish_defn
+  KCore.Parse.parse_of_scan valid last_module prelude_eq (by kernel_rfl) scan_eq refused_nil finish_defn
 
 end {ns}
 ")
@@ -2008,7 +2009,7 @@ def gen (koreFile : String) (out : System.FilePath) (ns : String) (budgetPairs :
   let d ← match Parse.parse k with
     | .ok d => pure d
     | .error _ =>
-      let rs := Parse.refusals k
+      let rs := Parse.configuredRefusals k
       IO.eprintln s!"{koreFile}: KCore's parse refuses it: {rs.length} refusals"
       -- each reason's count, beside its kind and ticket; each refusal with its kind and ticket
       let reasons := rs.map (·.reason)
@@ -2017,10 +2018,10 @@ def gen (koreFile : String) (out : System.FilePath) (ns : String) (budgetPairs :
       for r in rs do IO.eprintln s!"  {r.toText} [{r.reason.kind.name}, {r.reason.ticket}]"
       jsonLines rs
       -- the definition of the sentences read, when their stages pass, accounted for all the same
-      match k.modules.getLast? with
-      | some m => if let .ok d := Parse.finish m (Parse.scan m.sentences) then
-          let _ ← reportUnconsumed d
-      | none => pure ()
+      if k.modules.dropLast = preludeModules ∧ Parse.prefixInScope k = true then
+        if let some m := k.modules.getLast? then
+          if let .ok d := Parse.finish m (Parse.scan m.sentences) then
+            let _ ← reportUnconsumed d
       return 1
   if !certs.isEmpty && !CExec.execReady d.sem then
     IO.eprintln CExec.unsupportedReadiness
@@ -2878,6 +2879,18 @@ def account (koreFile : String) : IO UInt32 := do
   let text ← IO.FS.readFile koreFile
   let .ok k := Kore.parseDefinition text | IO.eprintln s!"{koreFile}: KORE read error"; return 1
   let some m := k.modules.getLast? | IO.eprintln s!"{koreFile}: no module"; return 1
+  if let some result := Parse.readSingleton? k then
+    IO.println s!"{koreFile}: import-free module {m.name.ident.name}, {m.sentences.length} sentences"
+    match result with
+    | .error (first, rest) =>
+      for r in first :: rest do IO.println r.toText
+    | .ok d =>
+      IO.println s!"read {d.names.sorts.length} sort declarations and {d.names.symbols.length} symbol declarations"
+      for it in d.items do IO.println s!"  {it.rule}  {it.label}"
+    return 0
+  if k.modules.dropLast = preludeModules ∧ Parse.prefixInScope k = false then
+    for r in Parse.refusals k do IO.println r.toText
+    return 0
   let off := Parse.preludeLength k
   -- where the modules before the last differ from the prelude, the refusal is the reader's own
   -- (`Parse.parse`'s prelude arm), not a second test of the same condition
@@ -3370,7 +3383,7 @@ def roundTrip (koreFile : String) : IO UInt32 := do
   let d ← match Parse.parse k with
     | .ok d => pure d
     | .error r =>
-      IO.println s!"cannot {koreFile}: KCore's parse refuses it ({(Parse.refusals k).length} refusals; first: {r.toText})"
+      IO.println s!"cannot {koreFile}: KCore's parse refuses it ({(Parse.configuredRefusals k).length} refusals; first: {r.toText})"
       return 3
   let e := d.emit
   let mut probs : Array String := #[]
@@ -4255,9 +4268,9 @@ private def readOracleRegistry (registry path : String) : IO (List String) := do
     "kk:t13-fn-no-equation#closure-none",
     "kk:t13-fn-no-equation#rest", "kk:t447-replaceat-memset-negative-start#no-value",
     "kk:t447-replaceat-memset-negative-start#rest", "kk:t448-replaceat-empty-off-range#letter",
-    "kk:t173-string2base-sign#signed", "kk:t181-pad-at-least#fewest",
+    "kk:t181-pad-at-least#fewest",
     "kk:t143-float-special-operands#signed-limits", "kk:t144-float-comparisons#ends",
-    "kk:t147-float-defined-ops#ends", "kk:t290-float-literal-neg-zero#written-sign", "kk:t90-float-literal-forms#prose-form"]
+    "kk:t147-float-defined-ops#ends", "kk:t290-float-literal-neg-zero#written-sign", "kk:t90-float-literal-forms/literal-forms#prose-form"]
   for row in rows do
     let .table _ t := row | throw (IO.userError "invalid registry parameter")
     let some (.string _ entry) := t.find? `entry | throw (IO.userError "missing registry entry")
@@ -4301,6 +4314,43 @@ elab "oracle_readings%" : term => do
 
 private def oracleReadings : List String := oracle_readings%
 
+/-- The scoped oracle reports the selected value reading and the declaration that justifies
+a start. The returned pattern is the supplied closed tree whose denotation Final.sound proves. -/
+private def scopedOracle {k : Kore.Definition} (d : Parse.DeclarationRead (Parse.selectedText k 0))
+    (p : Kore.Pattern) : List (String × Lean.Json) := Id.run do
+  let rs := [Spec.ReadingId.functionalAttr].filter fun r => oracleReadings.contains r.key
+  let profile := [("readings", jsonStrs (rs.map Spec.ReadingId.key))]
+  let refusal := fun (kind ticket why : String) =>
+    [("oracle", Lean.Json.bool false), ("refusal_kind", .str kind), ("refusal", .str ticket),
+     ("reason", .str why), ("ticket", .str (Kore.Printer.strLit ticket))] ++ profile
+  let unsupported := fun ticket why => ("verdict", Lean.Json.str "unsupported") :: refusal "unsupported" ticket why
+  match d.declaredStart rs p with
+  | .error (.invalidPattern fault) =>
+    let ticket := "kk:t463-start-not-valid-pattern"
+    let detail := (Parse.validityRefusal (Parse.selectedText k 0) ⟨0, none, fault⟩).detail
+    return refusal (if fault.noMeaning then "no-meaning" else "invalid") ticket s!"{ticket}: invalid start: {detail}"
+  | .error (.valueHead f) =>
+    return unsupported "kcore:scoped-start-value"
+      s!"the start head {f} needs constructor and functional on its declaration and the functional-axiom reading"
+  | .error (.sortDomain s) =>
+    return unsupported "kcore:scoped-sort-inhabitants"
+      s!"the declarations do not enumerate the inhabitants of {Kore.Printer.sort s} for this start"
+  | .error .patternForm =>
+    return unsupported "kcore:scoped-start-pattern" "the start is outside the closed constructor fragment"
+  | .error .argumentSorts =>
+    return unsupported "kcore:scoped-start-sort" "the constructor value does not have the requested declared sort"
+  | .error .closure =>
+    return unsupported "kcore:scoped-step-closure" "the scoped tie could not establish the empty rule closure"
+  | .error .schema =>
+    return unsupported "kcore:scoped-value-schema" "the scoped constructor domain could not be certified"
+  | .ok f =>
+    let start := Kore.Printer.pattern p
+    let row := Lean.Json.mkObj [("config", .str start), ("kind", .str "N"), ("successors", .arr #[])]
+    return [("oracle", .bool true), ("reason", .str ""), ("execReady", .bool true),
+      ("exact", .str "DeclarationRead.Final.sound"), ("start_sort", .str f.sort), ("input_value", .bool true),
+      ("reached", .num 1), ("configurations", .arr #[row]), ("N", jsonStrs [start]),
+      ("U", .arr #[]), ("vs_expected", .str "none")] ++ profile
+
 /-- One oracle verdict, as a JSON object: KCore's own successors of every configuration reachable
 from the input, the sets N (no rule applies) and U (a rule applies, no successor), whether
 `CExec.execReady` holds and whether `CoherentAll` is decided (`coherentVerdict`); `oracle` is true
@@ -4314,14 +4364,14 @@ def oracleOne (path : String) (readInput : IO (Option String)) (expected : Optio
   unless ← System.FilePath.pathExists path do return ← fail s!"no text at {path}"
   let .ok k := Kore.parseDefinition (← IO.FS.readFile path) | return ← fail "the text is not KORE"
   if let some (requestedModule, hypotheses) := nativeRequest then
-    -- Parse.parse reads the last module. The oracle has its own fixed mode and
+    -- The reader selects the last module. The oracle has its own fixed mode and
     -- cannot select extra hypotheses supplied in the native READINGS input.
     unless k.modules.getLast?.map (·.name.ident.name) == some requestedModule do
       return ← fail s!"KCore can only read the final module; requested {requestedModule}"
     let .ok (.app h [] []) := Kore.parsePattern hypotheses
       | return ← fail "KCore requires the empty native READINGS assignment"
     unless h.ident.name == "readings" do return ← fail "expected the native readings pattern"
-  match Parse.parse k with
+  match Parse.readDefinition k with
   | .error r =>
     let kind := r.reason.kind
     let ticket := match kind with
@@ -4329,7 +4379,15 @@ def oracleOne (path : String) (readInput : IO (Option String)) (expected : Optio
       | _ => []
     return [("oracle", .bool false), ("reason", .str s!"the text is refused by the reader ({r.toText})"),
       ("refusal", .str r.reason.name), ("refusal_kind", .str kind.name), ("detail", .str r.detail)] ++ ticket
-  | .ok d =>
+  | .ok (.declarations d) =>
+    unless nativeRequest.isSome do
+      return [("oracle", .bool false), ("verdict", .str "unsupported"),
+        ("reason", .str "a declaration-only text takes its start through oracle --native")]
+    let input ← try readInput catch e => return ← fail s!"cannot read the start: {e}"
+    let some input := input | return ← fail "missing native start"
+    let .ok p := Kore.parsePattern input | return ← fail "the start is not KORE pattern syntax"
+    return scopedOracle d p
+  | .ok (.configured d) =>
     let c := d.sem
     let .ok ready := CExec.ready? c | return [("oracle", Lean.Json.bool false), ("execReady", Lean.Json.bool false),
       ("verdict", Lean.Json.str "unsupported"), ("reason", Lean.Json.str "readiness")]
@@ -4386,7 +4444,8 @@ does not compare with a backend, except `vs_expected` where a case carries an ex
 def oracle (args : List String) : IO UInt32 := do
   let readings := jsonStrs oracleReadings
   let output (fields : List (String × Lean.Json)) :=
-    IO.println (Lean.Json.compress (Lean.Json.mkObj (("readings", readings) :: fields)))
+    let fields := if (fields.lookup "readings").isSome then fields else ("readings", readings) :: fields
+    IO.println (Lean.Json.mkObj fields).compress
   let unsupported (fs : List (String × Lean.Json)) := fs.lookup "verdict" == some (.str "unsupported")
   let mut hasUnsupported := false
   match args with

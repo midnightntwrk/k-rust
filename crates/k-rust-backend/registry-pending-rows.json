@@ -1,21 +1,5 @@
 [
   {
-    "name": "substr-off-range",
-    "point": "substrString off 0 <= start <= end <= length, or an empty range strictly inside"
-  },
-  {
-    "name": "find-start-off-range",
-    "point": "findString and rfindString from a start outside [0, length]"
-  },
-  {
-    "name": "find-char-off-range",
-    "point": "findChar and rfindChar from a start outside [0, length]"
-  },
-  {
-    "name": "empty-needle",
-    "point": "countAllOccurrences and replaceAll at an empty needle"
-  },
-  {
     "name": "string-to-int-off-syntax",
     "point": "String2Int of a text off INT's syntax"
   },
@@ -26,10 +10,6 @@
   {
     "name": "string-to-token-no-element",
     "point": "String2Token of a text that names no element of the sort"
-  },
-  {
-    "name": "chr-surrogate",
-    "point": "chrChar at a surrogate code point U+D800..U+DFFF"
   },
   {
     "name": "decode-bytes-undecodable",
@@ -48,16 +28,8 @@
     "point": "rootFloat at a degree <= 0, or an even degree of a negative value or -0.0"
   },
   {
-    "name": "float-to-int-non-finite",
-    "point": "Float2Int of a NaN or an infinity"
-  },
-  {
     "name": "float-rem-off-domain",
     "point": "%Float where the text gives no value"
-  },
-  {
-    "name": "float-min-value-off-domain",
-    "point": "minValueFloat where the text gives no value"
   },
   {
     "name": "list-fill-negative-length",
@@ -86,10 +58,6 @@
   {
     "name": "nan-sign",
     "point": "the sign bit signFloat gives of a NaN"
-  },
-  {
-    "name": "letter-case",
-    "point": "the case of Base2String's letter digits"
   },
   {
     "name": "signed-zero",

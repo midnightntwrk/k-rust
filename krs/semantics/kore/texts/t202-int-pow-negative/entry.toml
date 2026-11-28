@@ -11,6 +11,7 @@ kompile = "not-run"
 
 [ruling]
 status = "unsettled"
+hook = ["INT.pow"]
 reason = """
 What every reading shares:
 (1) domains.md:1228: ^Int is the exponentiation of two integers. For B >= 0, A ^Int B is A to the power B: 2 ^Int 3 = 8 and (-2) ^Int 3 = -8.
@@ -107,7 +108,7 @@ value = "none"
 
 [[note]]
 implementation = "kore.k"
-text = "KD-POW (KDEFAULTS, k-rust-a8's ruling (A), 2026-11-27): the native kore.k computes this entry's default in every run, the strict run included (kore.k H2, \"the decided defaults at INT.pow and INT.powmod\"). At a passing signature and a literal exponent B < 0, powDom answers powNeg(A, B), whose two rules are the policy's two picks: at |A| = 1 the rule citing kk:t202-int-pow-negative#integer-power gives A ^Int (0 -Int B), the power at -B, which at |A| = 1 is its own inverse (1 ^Int -3 = 1, (-1) ^Int -3 = -1), so the host's operation is never asked at B < 0; at |A| > 1 and at A = 0 the rule citing kk:t202-int-pow-negative#no-value gives no value (h2None), and the application denotes nothing, so a right side holding it meets kk:t03-applied-rule-blocks's point. Before KD-POW kore.k answered the ticket KK-WAVE0-S2-POW-NEG at every B < 0. No hypothesis of this entry is read (KK-READINGS-UNREAD). Each other reading is a mutation: t202-rest-taken (the ticket at every B < 0) and t202-integer-power-taken (the ticket at |A| not 1), which native/controls/c52-h2-int-pow-negative kills (its end open(kk:t03-applied-rule-blocks)), and t202-no-value-taken (no value at |A| = 1 too), which native/controls/c118-kdefaults-t202-unit-base kills (its end {c(1, -1, 1, -1, 0)})."
+text = "KD-POW (KDEFAULTS, k-rust-a8's ruling (A), 2026-11-27): the native kore.k computes this entry's default in every run, the strict run included (kore.k H2, \"the decided defaults at INT.pow and INT.powmod\"). At a passing signature and a literal exponent B < 0, powDom answers powNeg(A, B), whose two rules are the policy's two picks: at |A| = 1 the rule citing kk:t202-int-pow-negative#integer-power gives A ^Int (0 -Int B), the power at -B, which at |A| = 1 is its own inverse (1 ^Int -3 = 1, (-1) ^Int -3 = -1), so the host's operation is never asked at B < 0; at |A| > 1 and at A = 0 the rule citing kk:t202-int-pow-negative#no-value gives no value (h2None), and the application denotes nothing, so a right side holding it meets kk:t03-applied-rule-blocks's point. Before KD-POW kore.k answered the ticket KK-WAVE0-S2-POW-NEG at every B < 0. No hypothesis of this entry is read (KK-READINGS-UNREAD). Each other reading is a mutation: t202-rest-taken (a residual of unknown definedness at every B < 0, h2Rest; the ticket before INTB2) and t202-integer-power-taken (the same at |A| not 1), which native/controls/c52-h2-int-pow-negative kills (its end open(kk:t03-applied-rule-blocks)), and t202-no-value-taken (no value at |A| = 1 too), which native/controls/c118-kdefaults-t202-unit-base kills (its end {c(1, -1, 1, -1, 0)})."
 
 [default]
 parameter = "int-pow-negative"

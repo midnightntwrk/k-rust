@@ -18,9 +18,10 @@
 //!   A run the time bound cancelled is `Failed(TimeLimit)` (k-rust answers a cancellation with an
 //!   error and publishes no leaf), a mutant's run its work budget stopped ([`WorkBudget`], a bound
 //!   of polls) ends in a `poll-bound` leaf, and a baseline's result run
-//!   [`RunOptions::baseline_max_work`] stopped ends in a `work-bound` leaf; every other incomplete
-//!   run is `Unknown`, including a backend diagnostic. A baseline's `work-bound` side is
-//!   `Unknown`, so admission refuses the campaign (`BaselineOracleFailed`). A poll-bound mutant
+//!   [`RunOptions::baseline_max_work`] stopped ends in a `work-bound` leaf, and one
+//!   [`RunOptions::baseline_max_polls`] stopped in a `poll-bound` leaf; every other incomplete
+//!   run is `Unknown`, including a backend diagnostic. A baseline's `work-bound` or `poll-bound`
+//!   side is `Unknown`, so admission refuses the campaign (`BaselineOracleFailed`). A poll-bound mutant
 //!   side is `Unknown` too, but its slot can still distinguish one-sidedly from a clean, ground,
 //!   stuck leaf outside the baseline's complete set (re-pin L1-2, decision 6; [`OneSided`], off by
 //!   default).
@@ -105,7 +106,9 @@
 //! to one input with different values leave the mutant with no model, and k-rust's verdict would
 //! be its listing order. k-rust's critical-pair check decides it over every pair of equations of
 //! a symbol the edit can change ([`kink_native::consistency`]); a pair not shown to join refuses
-//! the mutant as `InconsistentMutant`, invalid and outside the score. Before that check, a
+//! the mutant as `InconsistentMutant` when some pair is shown to differ and as `ConsistencyOpen`
+//! when none is (a pair the check could not decide), invalid and outside the score alike. Before
+//! that check, a
 //! claim-free mutant that declares a plain symbol no written sentence states to have one value is
 //! `PlainOneValue`, invalid and outside the score alike ([`kink_native::plain`]); a baseline
 //! that declares one refuses the campaign (`BaselineInvalid`). What the edit changes is read
@@ -630,6 +633,15 @@ pub struct RunOptions {
     /// ends in a `work-bound` leaf, whose side is `Unknown`. `None` (the default): baselines are
     /// bounded by the campaign's [`ExecutionBudget`] only.
     pub baseline_max_work: Option<u64>,
+    /// The `max_polls` of every baseline result run of the call (k-rust: the most polls a run may
+    /// count, every stop check inside a step included, each solver query once), never of a
+    /// stepped run, for [`WorkBudget`]'s reason. It bounds the work inside a step, which
+    /// [`Self::baseline_max_work`] (a count of states) does not see. A bound only stops a run: a
+    /// baseline run it does not stop is the run without it, and one it stops ends in a
+    /// `poll-bound` leaf, whose side is `Unknown`. The count is a function of the request and the
+    /// definition, so where the bound stops a run is too, on every host. `None` (the default):
+    /// no baseline is bounded by polls.
+    pub baseline_max_polls: Option<u64>,
     /// The first attempt's Z3 resource units of every backend the call's runs execute on, the
     /// baseline's and each mutant's ([`Self::backend_options`]): with the fixed retries, the
     /// bound of every Z3 attempt of a run, so whether a query is decided is a function of the
@@ -651,6 +663,7 @@ impl Default for RunOptions {
             work: WorkBudget::default(),
             one_sided: OneSided::default(),
             baseline_max_work: None,
+            baseline_max_polls: None,
             smt_resource_limit: kink_native::SMT_RESOURCE_LIMIT,
             stop: Stop::NONE,
             observe: Observe::NONE,
@@ -669,7 +682,7 @@ impl RunOptions {
     /// Every option as a JSON object, `{result_modality, work, one_sided}`: `work` is null
     /// without a work budget, else `{unit: "polls", factor, floor}`; `one_sided` is
     /// [`OneSided::name`]; and
-    /// `baseline_max_work` only when it is set, so the value of every option set without it, a
+    /// `baseline_max_work` and `baseline_max_polls` each only when it is set, so the value of every option set without it, a
     /// kink-corpus index entry's included, is the value it had before the option existed, and
     /// absence means exactly `None`; `stop` likewise only with a stop ([`Stop::value`]), and
     /// `observe` only with an observation declaration ([`Observe::value`]).
@@ -687,6 +700,7 @@ impl RunOptions {
             work,
             one_sided,
             baseline_max_work,
+            baseline_max_polls,
             smt_resource_limit,
             stop,
             observe,
@@ -704,6 +718,9 @@ impl RunOptions {
         });
         if let Some(max_work) = baseline_max_work {
             value["baseline_max_work"] = json!(max_work);
+        }
+        if let Some(max_polls) = baseline_max_polls {
+            value["baseline_max_polls"] = json!(max_polls);
         }
         if SolverProfile::BUILD == SolverProfile::Z3 {
             value["smt_resource_limit"] = json!(smt_resource_limit.get());
@@ -1351,6 +1368,9 @@ struct BaselineKey {
     /// The result run's work bound (`Runtime::execute`; [`RunOptions::baseline_max_work`]), so a
     /// session never answers a request with a run made under another bound.
     max_work: Option<u64>,
+    /// The result run's bound of polls (`Runtime::execute`; [`RunOptions::baseline_max_polls`]),
+    /// for the same reason.
+    max_polls: Option<u64>,
     /// The result run's stop (`Runtime::execute`; [`RunOptions::stop`]).
     stop: Stop,
     /// The result run's observation declaration (`Runtime::execute_against`;
@@ -1359,7 +1379,9 @@ struct BaselineKey {
     observe: Observe,
 }
 
-/// A stored live baseline run, under its key.
+/// A stored live baseline run, under its key. Its parts are shared, so that a session forked for
+/// a worker thread ([`BaselineSession::fork`]) holds the run without copying it.
+#[derive(Clone)]
 struct StoredBaseline {
     key: BaselineKey,
     run: StoredRun,
@@ -1369,6 +1391,7 @@ struct StoredBaseline {
 /// judged with the exclusions of the load it executed on, and every call prepares its own
 /// baseline `Runtime`, so its own load: a hit must not judge a stored run against the requesting
 /// call's load alone.
+#[derive(Clone)]
 enum StoredRun {
     /// A run whose producing load had no definition-level exclusion: its classifier-independent
     /// part, exactly as [`Runtime::execute`] returned it (the adapter's execution and the run
@@ -1377,8 +1400,8 @@ enum StoredRun {
     /// requesting campaign's classifier (flow F-16), under the producing load's facts combined
     /// with the requesting call's ([`DefinitionExclusions::combined`]).
     Executed {
-        executed: Box<Executed>,
-        load: Box<DefinitionExclusions>,
+        executed: Arc<Executed>,
+        load: Arc<DefinitionExclusions>,
     },
     /// A run whose producing load was excluded ([`DefinitionExclusions::definition_exclusion`]:
     /// a load stack stop, an implementation-chosen hook, a condition equating two terms): the
@@ -1389,7 +1412,7 @@ enum StoredRun {
     /// run cache (coverage and recording, never evidence) is kept for the call's recording.
     Excluded {
         exclusion: Exclusion,
-        cache: Box<RunCache>,
+        cache: Arc<RunCache>,
     },
 }
 
@@ -1651,6 +1674,156 @@ pub struct BaselineSession<'v> {
     /// A value run's request while its call runs ([`observed_values`]), and what its baseline
     /// run kept; `None` for every other call.
     capture: Option<ValueCapture>,
+    /// The live mutant runs the session keeps or was given ([`Self::fork`],
+    /// [`Self::adopt_mutant_runs`]); empty and unread in every other session.
+    mutants: MutantRuns,
+}
+
+/// Mutant runs made on another session (kink-flow `run --jobs`: a worker thread's fork of the
+/// command's session) and kept for the command's own calls, which take a stored run in place of
+/// making it ([`run_tests`]).
+///
+/// A mutant's run of one test ([`Runtime::run_compared`]) is a function of its key: the
+/// claim-free mutant's compiled definition (its runtime's digest), the request (the test or the
+/// start it runs from, the call's module, budget, solver, modality and stop, the observation
+/// declaration and the test's own stop set) and the bounds, against the baseline's record of the
+/// test, wherever it is made, under k-rust's promise that an execute result is the same on any
+/// thread and on a fresh or a used backend for a run with no stack stop on a load with none. So
+/// a run is kept only from a load with no definition-level exclusion and a full critical-pair
+/// check that did not stop for lack of stack, and taken only by a call whose own load and check
+/// are such: the stored run is then the run the call would make. Which stored runs are inside
+/// the promise beside that (no stack stop of the run itself, no refused segment, nothing left
+/// unjudged) is the adopting caller's reading ([`BaselineSession::adopt_mutant_runs`]).
+/// Everything after the run (the judgement across both definitions, the observation slot, the
+/// plan, the report) is made by the requesting call as for a live run.
+#[derive(Default)]
+struct MutantRuns {
+    /// Whether the session's calls keep their live mutant runs (a fork).
+    keep: bool,
+    /// At most this many of each mutant's tests are run, the rest left skipped: a fork's call
+    /// that runs only the first test of the caller's order ([`BaselineSession::with_mutant_test_limit`]).
+    limit: Option<usize>,
+    runs: Vec<StoredMutantRun>,
+    /// Whether the session's calls keep each mutant's load once its tests ran (a fork's lead
+    /// call, [`BaselineSession::with_mutant_load_kept`]).
+    keep_load: bool,
+    /// The kept or given loads ([`StoredLoad`]).
+    loads: Vec<StoredLoad>,
+    /// How many given loads the session's calls took in place of loading.
+    loads_taken: usize,
+}
+
+/// A mutant's load and check kept for another session's call (kink-flow `run --jobs`): the
+/// claim-free mutant prepared for its runs ([`prepare_mutant`]: its validation, compile,
+/// backend load, full critical-pair check and consistency check), and the claims it withdrew,
+/// under its key.
+///
+/// The claim-free mutant, its load's value claims and definedness discharge, its data facts and
+/// its consistency verdict are functions of the patch, the baseline and the admission (the
+/// validator's, one per command) and of the load's module, budget and solver options, under
+/// k-rust's promise for a load that met no stop for lack of stack (`docs/compatibility.md`,
+/// "Determinism and concurrency"): so a load is kept only where its runtime is
+/// [`MutantRuns::shareable`] (no definition-level exclusion, whose stack stops of the
+/// discharge and of the critical-pair check's value claims are one, and a full critical-pair
+/// check with no stack stop). Its backend has run the lead's tests; k-rust promises an execute
+/// result is the same on a fresh or a used backend for a run with no stack stop, and the adopting
+/// caller takes a load only where every run kept from it is inside the promise
+/// ([`BaselineSession::adopt_mutant_runs`]). The call that takes it makes it ready for its own
+/// options and observation as for a load of its own ([`ready_mutant_runtime`]).
+struct StoredLoad {
+    key: MutantLoadKey,
+    sides: MutantSides,
+    claims: Withdrawal,
+}
+
+/// Every input of one mutant load ([`StoredLoad`]) besides the validator, its baseline and the
+/// admission, which every session that shares loads has from one command.
+#[derive(Clone, Debug, PartialEq)]
+struct MutantLoadKey {
+    patch: Patch,
+    module: String,
+    budget: ExecutionBudget,
+    solver: BackendOptions,
+    declarations: bool,
+}
+
+impl MutantLoadKey {
+    fn of(
+        campaign: &Campaign<'_>,
+        patch: &Patch,
+        admission: &MutantAdmission,
+        options: &CampaignOptions,
+    ) -> Self {
+        Self {
+            patch: patch.clone(),
+            module: campaign.module.to_owned(),
+            budget: campaign.budget,
+            solver: admission.solver,
+            declarations: options.run.stop.when().is_some() || !options.run.observe.is_none(),
+        }
+    }
+}
+
+/// One kept mutant run ([`MutantRuns`]).
+struct StoredMutantRun {
+    key: MutantRunKey,
+    evidence: TestEvidence,
+    cache: RunCache,
+}
+
+/// Every input of one mutant run ([`MutantRuns`]) besides the command's campaign and options,
+/// which every call of the sessions that share runs is made with.
+#[derive(Clone, Debug, PartialEq)]
+struct MutantRunKey {
+    digest: Sha256Digest,
+    test: TestCase,
+    module: String,
+    budget: ExecutionBudget,
+    solver: BackendOptions,
+    modality: ResultModality,
+    stop: Stop,
+    observe: Observe,
+    test_stops: Option<BTreeSet<String>>,
+    max_polls: Option<u64>,
+    against: Option<BaselineRecord>,
+}
+
+impl MutantRunKey {
+    fn of(
+        campaign: &Campaign<'_>,
+        runtime: &Runtime,
+        test: &TestCase,
+        id: &str,
+        max_polls: Option<u64>,
+        against: Option<&BaselineRecord>,
+    ) -> Self {
+        let declared = runtime
+            .observe
+            .as_ref()
+            .map_or(Observe::NONE, |observing| observing.declared);
+        Self {
+            digest: runtime.digest,
+            test: test.clone(),
+            module: campaign.module.to_owned(),
+            budget: campaign.budget,
+            solver: runtime.solver,
+            modality: runtime.modality,
+            stop: runtime.stop,
+            observe: declared.without_test_stops(),
+            test_stops: declared.test_stops(id).cloned(),
+            max_polls,
+            against: against.cloned(),
+        }
+    }
+}
+
+impl MutantRuns {
+    /// Whether a run on `runtime` is kept or taken: its load had no definition-level exclusion
+    /// and its full critical-pair check no stack stop ([`MutantRuns`]).
+    fn shareable(runtime: &Runtime) -> bool {
+        runtime.exclusions.definition_exclusion().is_none()
+            && !runtime.data.as_ref().is_some_and(DataFacts::stack_stopped)
+    }
 }
 
 /// A value run's request ([`observed_values`]): the channels whose elements' values the call's
@@ -1676,7 +1849,137 @@ impl<'v> BaselineSession<'v> {
             bindings: None,
             depth: std::num::NonZeroUsize::MIN,
             capture: None,
+            mutants: MutantRuns::default(),
         }
+    }
+
+    /// A session for another thread's calls (kink-flow `run --jobs`): this one's validator,
+    /// assumptions, baseline data, bindings and depth, its stored baseline runs of the tests
+    /// `test_ids` (shared, not copied), no counts and no recording, keeping every live mutant
+    /// run its calls make ([`MutantRuns`]) for [`Self::adopt_mutant_runs`].
+    #[must_use]
+    pub fn fork(&self, test_ids: &[&str]) -> Self {
+        Self {
+            validator: self.validator,
+            compiled: self.compiled.clone(),
+            runs: self
+                .runs
+                .iter()
+                .filter(|stored| test_ids.contains(&stored.key.test_id.as_str()))
+                .cloned()
+                .collect(),
+            live: 0,
+            reused: 0,
+            last_call: CallRecording::default(),
+            assume_joined: self.assume_joined.clone(),
+            baseline_data: self.baseline_data.clone(),
+            bindings: self.bindings.clone(),
+            depth: self.depth,
+            capture: None,
+            mutants: MutantRuns {
+                keep: true,
+                ..MutantRuns::default()
+            },
+        }
+    }
+
+    /// The session, each mutant of its calls running at most `limit` tests of its order, the
+    /// rest left skipped (a fork's lead call, kink-flow `run --jobs`: the first test of the
+    /// caller's order, whose plan then names that order). A call made under a limit is no
+    /// mutant's verdict: only its kept runs and its order are read.
+    #[must_use]
+    pub fn with_mutant_test_limit(mut self, limit: usize) -> Self {
+        self.mutants.limit = Some(limit);
+        self
+    }
+
+    /// The session, each mutant of its calls kept once its tests ran, its load and check
+    /// ([`StoredLoad`]) for [`Self::adopt_mutant_runs`] (a fork's lead call, kink-flow `run
+    /// --jobs`), where the load is shareable.
+    #[must_use]
+    pub fn with_mutant_load_kept(mut self) -> Self {
+        self.mutants.keep_load = true;
+        self
+    }
+
+    /// Whether the session holds a mutant's load ([`Self::with_mutant_load_kept`]).
+    #[must_use]
+    pub fn holds_mutant_load(&self) -> bool {
+        !self.mutants.loads.is_empty()
+    }
+
+    /// Drops every mutant load the session holds, its runs kept.
+    pub fn drop_mutant_loads(&mut self) {
+        self.mutants.loads.clear();
+    }
+
+    /// How many given mutant loads this session's calls took in place of loading, since the
+    /// last [`Self::clear_mutant_runs`].
+    #[must_use]
+    pub const fn mutant_loads_taken(&self) -> usize {
+        self.mutants.loads_taken
+    }
+
+    /// Takes the mutant runs `other` (a [`Self::fork`] of this session) kept for which `inside`
+    /// holds, after this session's, so that this session's calls take them in place of running
+    /// them; a run whose key this session already holds is not taken twice. The caller passes
+    /// only runs inside k-rust's promise (no stack stop, no refused segment, nothing unjudged).
+    /// Each load `other` kept ([`StoredLoad`]) is taken too where every run it kept of that
+    /// mutant is inside, so that this session's next call of the mutant takes it in place of
+    /// loading and checking again. Returns how many runs were taken.
+    ///
+    /// # Panics
+    ///
+    /// When `other` is a session of another validator.
+    pub fn adopt_mutant_runs(
+        &mut self,
+        other: Self,
+        inside: &dyn Fn(&TestEvidence) -> bool,
+    ) -> usize {
+        assert!(
+            std::ptr::eq(self.validator, other.validator),
+            "a session adopts only the runs of a session of its own validator"
+        );
+        let mut taken = 0;
+        for load in other.mutants.loads {
+            let digest = load.sides.runtime.digest;
+            if other
+                .mutants
+                .runs
+                .iter()
+                .filter(|stored| stored.key.digest == digest)
+                .all(|stored| inside(&stored.evidence))
+                && !self.mutants.loads.iter().any(|held| held.key == load.key)
+            {
+                self.mutants.loads.push(load);
+            }
+        }
+        for stored in other.mutants.runs {
+            if inside(&stored.evidence)
+                && !self.mutants.runs.iter().any(|run| run.key == stored.key)
+            {
+                self.mutants.runs.push(stored);
+                taken += 1;
+            }
+        }
+        taken
+    }
+
+    /// Drops every mutant run the session was given ([`Self::adopt_mutant_runs`]).
+    pub fn clear_mutant_runs(&mut self) {
+        self.mutants.runs.clear();
+        self.mutants.loads.clear();
+        self.mutants.loads_taken = 0;
+    }
+
+    /// The test ids of the mutant runs the session holds, in the order it took or kept them.
+    #[must_use]
+    pub fn mutant_runs(&self) -> Vec<&str> {
+        self.mutants
+            .runs
+            .iter()
+            .map(|stored| stored.key.test.id.as_str())
+            .collect()
     }
 
     /// The session, every baseline result run of its calls collecting the bindings of its fired
@@ -1791,6 +2094,31 @@ impl<'v> BaselineSession<'v> {
         self.runs.len()
     }
 
+    /// Takes `other`'s stored live runs after this session's, and its counts of live and reused
+    /// runs, as if its calls had been made through this session (kink-flow `run --jobs`: a
+    /// baseline run on a worker thread's session of its own, kept by the command's session for
+    /// its later calls). A stored run is a function of its key wherever it was made, unless its
+    /// run or its load met a stack stop or a refused stack segment; the caller adopts only a
+    /// session whose runs met neither. A run whose key this session already stores is not taken
+    /// twice: the first one stays, as a lookup finds it first.
+    ///
+    /// # Panics
+    ///
+    /// When `other` is a session of another validator: every call through one session is.
+    pub fn adopt(&mut self, other: Self) {
+        assert!(
+            std::ptr::eq(self.validator, other.validator),
+            "a session adopts only the runs of a session of its own validator"
+        );
+        self.live += other.live;
+        self.reused += other.reused;
+        for stored in other.runs {
+            if !self.runs.iter().any(|run| run.key == stored.key) {
+                self.runs.push(stored);
+            }
+        }
+    }
+
     /// The session's validator's compiled baseline (`kore_sha256`) and compile options; `None`
     /// when its baseline does not compile.
     pub fn compiled_baseline(&self) -> Option<(Sha256Digest, &k_rust::kompile::CompileOptions)> {
@@ -1842,19 +2170,14 @@ impl<'v> BaselineSession<'v> {
         // judge, and a stored run keeps no values.
         if let Some(capture) = &mut self.capture {
             runtime.values = Some(capture.channels.clone());
-            let (evidence, mut executed) = runtime.run_keeping(
-                campaign,
-                test,
-                RunBounds::work(runtime.baseline_max_work),
-                None,
-            );
+            let (evidence, mut executed) =
+                runtime.run_keeping(campaign, test, runtime.baseline_bounds(), None);
             runtime.values = None;
             capture.taken = executed.values.take();
             return (evidence, executed.cache);
         }
         if !memoise {
-            let (evidence, cache) =
-                runtime.run_bounded(campaign, test, RunBounds::work(runtime.baseline_max_work));
+            let (evidence, cache) = runtime.run_bounded(campaign, test, runtime.baseline_bounds());
             self.record_baseline(&cache, false);
             return (evidence, cache);
         }
@@ -1868,6 +2191,7 @@ impl<'v> BaselineSession<'v> {
             solver: runtime.solver,
             modality: runtime.modality,
             max_work: runtime.baseline_max_work,
+            max_polls: runtime.baseline_max_polls,
             stop: runtime.stop,
             observe: runtime
                 .observe
@@ -1902,12 +2226,8 @@ impl<'v> BaselineSession<'v> {
             self.record_baseline(&cache, true);
             return (evidence, cache);
         }
-        let (evidence, executed) = runtime.run_keeping(
-            campaign,
-            test,
-            RunBounds::work(runtime.baseline_max_work),
-            None,
-        );
+        let (evidence, executed) =
+            runtime.run_keeping(campaign, test, runtime.baseline_bounds(), None);
         let cache = executed.cache.clone();
         self.record_baseline(&cache, false);
         self.live += 1;
@@ -1915,11 +2235,11 @@ impl<'v> BaselineSession<'v> {
         let run = match runtime.exclusions.definition_exclusion() {
             Some(exclusion) => StoredRun::Excluded {
                 exclusion,
-                cache: Box::new(executed.cache),
+                cache: Arc::new(executed.cache),
             },
             None => StoredRun::Executed {
-                executed: Box::new(executed),
-                load: Box::new(runtime.exclusions.clone()),
+                executed: Arc::new(executed),
+                load: Arc::new(runtime.exclusions.clone()),
             },
         };
         self.runs.push(StoredBaseline { key, run });
@@ -2413,6 +2733,7 @@ fn prepare_call(
     }
     runtime.modality = options.run.result_modality;
     runtime.baseline_max_work = options.run.baseline_max_work;
+    runtime.baseline_max_polls = options.run.baseline_max_polls;
     runtime.stop = options.run.stop;
     if !options.run.stop.is_none() {
         // A stop ends result runs; a pattern oracle's stepped run has none, so its sides would be
@@ -2720,6 +3041,7 @@ fn run_campaign_session(
             &admission,
             &mut observations,
             first.as_deref_mut(),
+            &mut session.mutants,
         );
         session
             .last_call
@@ -3000,12 +3322,12 @@ fn capture_element(
         .map_err(|failure| failure.to_string())?;
     let trusted = observing.trusted && runtime.exclusions.collections_trusted();
     // The baseline's request (`Runtime::execute_against` on the runtime that reads coverage):
-    // its modality, work bound and stop; the guard outcomes and bindings it records do not move
+    // its modality, work bounds and stop; the guard outcomes and bindings it records do not move
     // the run.
     let run = ResultRun {
         modality: runtime.modality,
         max_work: options.baseline_max_work,
-        max_polls: None,
+        max_polls: options.baseline_max_polls,
         guards: true,
         bindings: false,
     };
@@ -3563,14 +3885,25 @@ fn run_mutant(
     admission: &MutantAdmission,
     observations: &mut BaselineObservations<'_>,
     first: Option<&mut FirstTests<'_>>,
+    mutants: &mut MutantRuns,
 ) -> MutantExecution {
-    match mutant_sides(
+    let load_key = MutantLoadKey::of(campaign, patch, admission, options);
+    let given = mutants
+        .loads
+        .iter()
+        .position(|load| load.key == load_key)
+        .map(|at| mutants.loads.remove(at));
+    if given.is_some() {
+        mutants.loads_taken += 1;
+    }
+    match mutant_sides_given(
         campaign,
         patch,
         compiled_baseline,
         options,
         admission,
         observations.runtime.observe.clone(),
+        given.map(|load| (load.sides, load.claims)),
     ) {
         Err(refusal) => {
             let MutantRefusal {
@@ -3617,14 +3950,22 @@ fn run_mutant(
                 (None, Some(order)) => order.clone(),
                 (None, None) => campaign.tests.iter().map(|test| test.id.clone()).collect(),
             };
-            let (tests, evidence, recordings) = run_tests(
+            let (tests, evidence, recordings) = run_tests_sharing(
                 campaign,
                 &mut sides,
                 paired,
                 &order,
                 options.schedule,
                 observations,
+                mutants,
             );
+            if mutants.keep && mutants.keep_load && MutantRuns::shareable(&sides.runtime) {
+                mutants.loads.push(StoredLoad {
+                    key: load_key,
+                    sides,
+                    claims: claims.clone(),
+                });
+            }
             MutantExecution {
                 tests,
                 failure: None,
@@ -3652,6 +3993,28 @@ fn mutant_sides(
     admission: &MutantAdmission,
     observe: Option<Arc<Observing>>,
 ) -> Result<(MutantSides, Withdrawal), Box<MutantRefusal>> {
+    mutant_sides_given(
+        campaign,
+        patch,
+        compiled_baseline,
+        options,
+        admission,
+        observe,
+        None,
+    )
+}
+
+/// [`mutant_sides`], the claim-free mutant and its claims taken from `given` (a load another
+/// session kept, [`StoredLoad`]) in place of [`prepare_mutant`] where given.
+fn mutant_sides_given(
+    campaign: &Campaign<'_>,
+    patch: &Patch,
+    compiled_baseline: &ValidatedDefinition,
+    options: &CampaignOptions,
+    admission: &MutantAdmission,
+    observe: Option<Arc<Observing>>,
+    given: Option<(MutantSides, Withdrawal)>,
+) -> Result<(MutantSides, Withdrawal), Box<MutantRefusal>> {
     // fz26 KINK-BASELINE-FINDINGS: no end of a baseline with a finding left is data, so no
     // comparison on it can kill, and the mutant is unknown before it compiles.
     let (mut sides, claims) = match &admission.data {
@@ -3659,13 +4022,16 @@ fn mutant_sides(
             MutantScopeFailure::BaselineFindings,
             Withdrawal::default(),
         )),
-        _ => prepare_mutant(
-            campaign,
-            patch,
-            compiled_baseline,
-            admission,
-            options.run.stop.when().is_some() || !options.run.observe.is_none(),
-        ),
+        _ => match given {
+            Some(given) => Ok(given),
+            None => prepare_mutant(
+                campaign,
+                patch,
+                compiled_baseline,
+                admission,
+                options.run.stop.when().is_some() || !options.run.observe.is_none(),
+            ),
+        },
     }?;
     match ready_mutant_runtime(&mut sides.runtime, options, admission, observe) {
         Some(failure) => Err(MutantRefusal::new(failure, claims)),
@@ -3902,8 +4268,10 @@ impl std::fmt::Debug for ClaimFreeMutant {
 /// symbol whose compiled equations differ from the baseline's or reach one, or that the patch
 /// redefines or reaches by kink-patch's source reading ([`ClaimSupport::effect`]), must join by
 /// k-rust's critical-pair check ([`kink_native::consistency::admit_mutant_with`], re-pin
-/// R0c-fix-4). A pair not shown to join, or a check that cannot run, refuses the mutant as
-/// `InconsistentMutant`, invalid and outside the score, with the pairs named. A compiled equation
+/// R0c-fix-4). A pair not shown to join, or a check that cannot run, refuses the mutant, invalid
+/// and outside the score, with the pairs named: as `InconsistentMutant` when some pair is shown to
+/// differ ([`kink_native::consistency::Inconsistency::differs`]), as `ConsistencyOpen` when none
+/// is (the check could not decide, or did not run). A compiled equation
 /// of a sentence the patch touches whose head the source reading does not redefine leaves the
 /// claims the edit unbacks unknown, so the mutant is `UnsupportedClaims`, each such equation
 /// recorded as an unsupported claim with key [`UNREAD_EQUATION_CLAIM`]. The check reads the
@@ -4035,8 +4403,15 @@ pub fn claim_free_mutant(
             ));
         }
         Err(MutantFailure::Inconsistent(inconsistency)) => {
+            // Shown to differ is the author's slip; a pair the check could not decide is a limit
+            // of the check. Both are refused, without a verdict, naming the pairs.
+            let failure = if inconsistency.differs() {
+                MutantScopeFailure::InconsistentMutant
+            } else {
+                MutantScopeFailure::ConsistencyOpen
+            };
             return Err(Box::new(MutantRefusal {
-                failure: MutantScopeFailure::InconsistentMutant,
+                failure,
                 claims,
                 inconsistent_pairs: inconsistency.pairs(),
             }));
@@ -4093,7 +4468,7 @@ impl MutantAdmission {
     /// `assume_joined` names as assumed: its claim support, its compiled equations, which every
     /// mutant's are read against, and its data facts, which every mutant's are compared with
     /// (computed here on `compiled` loaded on kink's route). A baseline whose equations do not
-    /// internalize again leaves every mutant unchecked (`InconsistentMutant`); one that does not
+    /// internalize again leaves every mutant unchecked (`ConsistencyOpen`); one that does not
     /// load leaves every mutant `Infrastructure`. Every mutant loads with kink's solver options
     /// ([`kink_native::BACKEND_OPTIONS`]) unless [`Self::with_solver`] gives others; the data
     /// facts read the loaded definition only, which no solver option changes (a load runs no
@@ -4141,7 +4516,7 @@ impl MutantAdmission {
 }
 
 /// Why a mutant runs no test: its mutant-scope failure, the claims its patch leaves unbacked (as
-/// far as the preparation got), and the pairs of equations that refuse an inconsistent mutant.
+/// far as the preparation got), and the pairs of equations that refuse a mutant for consistency.
 #[derive(Debug)]
 pub struct MutantRefusal {
     pub failure: MutantScopeFailure,
@@ -4176,6 +4551,7 @@ impl MutantSides {
 
 /// A prepared mutant's test plans and runs, in manifest order, and the session's recordings of
 /// its live runs (recording only: nothing here reads them).
+#[cfg(test)]
 fn run_tests(
     campaign: &Campaign<'_>,
     sides: &mut MutantSides,
@@ -4184,6 +4560,29 @@ fn run_tests(
     schedule: ScheduleMode,
     observations: &mut BaselineObservations<'_>,
 ) -> (Vec<TestPlan>, Vec<TestEvidence>, Vec<RunRecording>) {
+    run_tests_sharing(
+        campaign,
+        sides,
+        paired,
+        order,
+        schedule,
+        observations,
+        &mut MutantRuns::default(),
+    )
+}
+
+/// [`run_tests`], keeping each live mutant run in `mutants` or taking a run it holds in place of
+/// making it ([`MutantRuns`]), and running at most its limit of tests.
+fn run_tests_sharing(
+    campaign: &Campaign<'_>,
+    sides: &mut MutantSides,
+    paired: &BTreeMap<&str, PairedTest<'_>>,
+    order: &[String],
+    schedule: ScheduleMode,
+    observations: &mut BaselineObservations<'_>,
+    mutants: &mut MutantRuns,
+) -> (Vec<TestPlan>, Vec<TestEvidence>, Vec<RunRecording>) {
+    let shareable = MutantRuns::shareable(&sides.runtime);
     let mut tests = Vec::with_capacity(campaign.tests.len());
     let mut evidence = Vec::with_capacity(campaign.tests.len());
     let mut recordings = Vec::new();
@@ -4191,7 +4590,8 @@ fn run_tests(
     for id in order {
         let pair = &paired[id.as_str()];
         let (test, baseline) = (pair.test, pair.baseline);
-        if killed {
+        // A fork's lead call past its limit leaves the rest skipped (no verdict reads it).
+        if killed || mutants.limit.is_some_and(|limit| evidence.len() >= limit) {
             tests.push(TestPlan {
                 test_id: test.id.clone(),
                 run: TestRun::SkippedAfterKill,
@@ -4236,15 +4636,48 @@ fn run_tests(
                 },
                 RunCache::default(),
             ),
-            None => sides.runtime.run_compared(
-                campaign,
-                pair.mutant_test.as_ref().unwrap_or(test),
-                RunBounds {
-                    max_work: None,
-                    max_polls: pair.mutant_max_polls,
-                },
-                baseline_record(baseline),
-            ),
+            None => {
+                let request = pair.mutant_test.as_ref().unwrap_or(test);
+                let shared = (shareable && (mutants.keep || !mutants.runs.is_empty())).then(|| {
+                    MutantRunKey::of(
+                        campaign,
+                        &sides.runtime,
+                        request,
+                        &test.id,
+                        pair.mutant_max_polls,
+                        baseline_record(baseline),
+                    )
+                });
+                let stored = shared.as_ref().and_then(|key| {
+                    mutants
+                        .runs
+                        .iter()
+                        .find(|stored| stored.key == *key)
+                        .map(|stored| (stored.evidence.clone(), stored.cache.clone()))
+                });
+                match stored {
+                    Some(stored) => stored,
+                    None => {
+                        let (evidence, cache) = sides.runtime.run_compared(
+                            campaign,
+                            request,
+                            RunBounds {
+                                max_work: None,
+                                max_polls: pair.mutant_max_polls,
+                            },
+                            baseline_record(baseline),
+                        );
+                        if let Some(key) = shared.filter(|_| mutants.keep) {
+                            mutants.runs.push(StoredMutantRun {
+                                key,
+                                evidence: evidence.clone(),
+                                cache: cache.clone(),
+                            });
+                        }
+                        (evidence, cache)
+                    }
+                }
+            }
         };
         if let Some(recording) = &cache.recording {
             recordings.push(recording.clone());
@@ -5145,6 +5578,9 @@ struct Runtime {
     /// ([`RunOptions::baseline_max_work`]; the baseline's only, a mutant's runs take
     /// [`WorkBudget`]).
     baseline_max_work: Option<u64>,
+    /// The `max_polls` of the side's result runs a [`BaselineSession`] makes
+    /// ([`RunOptions::baseline_max_polls`]; the baseline's only).
+    baseline_max_polls: Option<u64>,
     /// What the side's definition contributes to the exclusions of each of its runs, read from
     /// its compiled KORE and from the definition its backend selected for the default module
     /// (the only module a request names), on the thread that runs it (re-pin R0b).
@@ -5307,6 +5743,7 @@ impl Runtime {
             one_sided: OneSided::Off,
             stop: Stop::NONE,
             baseline_max_work: None,
+            baseline_max_polls: None,
             exclusions,
             data: None,
             functions,
@@ -5335,6 +5772,15 @@ impl Runtime {
         Ok(facts)
     }
 
+    /// The counted bounds of the side's baseline result runs: [`RunOptions::baseline_max_work`]
+    /// and [`RunOptions::baseline_max_polls`], whichever the run reaches first.
+    const fn baseline_bounds(&self) -> RunBounds {
+        RunBounds {
+            max_work: self.baseline_max_work,
+            max_polls: self.baseline_max_polls,
+        }
+    }
+
     /// [`Runtime::run_bounded`] without a work budget (tests only: every campaign run names its
     /// bound).
     #[cfg(test)]
@@ -5342,8 +5788,8 @@ impl Runtime {
         self.run_bounded(campaign, test, RunBounds::NONE)
     }
 
-    /// [`Runtime::run`] with the counted bounds of a result run (a baseline's `max_work`,
-    /// [`RunOptions::baseline_max_work`]; a mutant's `max_polls`, [`WorkBudget`]).
+    /// [`Runtime::run`] with the counted bounds of a result run (a baseline's `max_work` and
+    /// `max_polls`, [`Self::baseline_bounds`]; a mutant's `max_polls`, [`WorkBudget`]).
     fn run_bounded(
         &mut self,
         campaign: &Campaign<'_>,
@@ -7316,12 +7762,13 @@ mod tests {
                             solver: kink_native::BACKEND_OPTIONS,
                             modality: ResultModality::default(),
                             max_work: None,
+                            max_polls: None,
                             stop: Stop::NONE,
                             observe: Observe::NONE,
                         },
                         run: StoredRun::Executed {
-                            executed: Box::new(executed),
-                            load: Box::default(),
+                            executed: Arc::new(executed),
+                            load: Arc::default(),
                         },
                     });
                     let (evidence, _) = session.baseline_run(&mut runtime, &campaign, test, true);
@@ -7575,12 +8022,13 @@ mod tests {
                             solver: kink_native::BACKEND_OPTIONS,
                             modality: ResultModality::default(),
                             max_work: None,
+                            max_polls: None,
                             stop: Stop::NONE,
                             observe: Observe::NONE,
                         },
                         run: StoredRun::Executed {
-                            executed: Box::new(executed),
-                            load: Box::default(),
+                            executed: Arc::new(executed),
+                            load: Arc::default(),
                         },
                     });
                     let (reused, _) = session.baseline_run(&mut runtime, &campaign, test, true);
@@ -7647,6 +8095,7 @@ mod tests {
             },
             one_sided: OneSided::NoCrashClassifier,
             baseline_max_work: None,
+            baseline_max_polls: None,
             smt_resource_limit: kink_native::SMT_RESOURCE_LIMIT,
             stop: Stop::NONE,
             observe: Observe::NONE,
@@ -7678,6 +8127,20 @@ mod tests {
                 "baseline_max_work": 20_000,
             }))
         );
+        // So is a baseline bound of polls.
+        assert_eq!(
+            RunOptions {
+                baseline_max_polls: Some(3_000_000),
+                ..options
+            }
+            .value(),
+            solver(json!({
+                "result_modality": "path-set",
+                "work": {"unit": "polls", "factor": 4, "floor": 10_000},
+                "one_sided": "no-crash-classifier",
+                "baseline_max_polls": 3_000_000,
+            }))
+        );
         for changed in [
             RunOptions {
                 result_modality: ResultModality::StateSet,
@@ -7693,6 +8156,10 @@ mod tests {
             },
             RunOptions {
                 baseline_max_work: Some(1),
+                ..options
+            },
+            RunOptions {
+                baseline_max_polls: Some(1),
                 ..options
             },
             RunOptions {
@@ -9613,6 +10080,68 @@ mod tests {
                     let (again, _) = session.baseline_run(&mut runtime, campaign, test, true);
                     assert_eq!(again.run, bounded.run);
                     runtime.baseline_max_work = None;
+                    let (again, _) = session.baseline_run(&mut runtime, campaign, test, true);
+                    assert_eq!(again.run, unbounded.run);
+                    assert_eq!(
+                        (
+                            session.live_runs(),
+                            session.reused_runs(),
+                            session.stored_runs()
+                        ),
+                        (2, 2, 2)
+                    );
+                },
+            );
+        }
+
+        /// Likewise under another baseline bound of polls ([`RunOptions::baseline_max_polls`]):
+        /// two requests that differ only in the bound are two live runs, and each is reused only
+        /// for its own bound. A bound of one poll stops the run in a `poll-bound` leaf, whose side
+        /// is `Unknown`.
+        #[test]
+        #[ignore = "kink"]
+        fn a_baseline_run_is_reused_only_under_its_own_poll_bound() {
+            let z = || input_test_support::app("Lblz", vec![]);
+            let program = input_test_support::app(
+                "Lblcounter",
+                vec![z(), input_test_support::app("Lbls", vec![z()])],
+            );
+            with_one_test(
+                "counter.k",
+                "COUNTER",
+                program,
+                "SortCounter",
+                |validator, compiled, campaign| {
+                    let test = &campaign.tests[0];
+                    let mut session = BaselineSession::new(validator);
+                    let mut runtime =
+                        Runtime::prepare(campaign, compiled).unwrap_or_else(|_| panic!());
+                    let (unbounded, _) = session.baseline_run(&mut runtime, campaign, test, true);
+                    let normal = |run: &SideRun| {
+                        matches!(run, SideRun::Sides { sides }
+                            if matches!(sides.as_slice(), [OracleSide::Normal(_)]))
+                    };
+                    assert!(normal(&unbounded.run), "{:?}", unbounded.run);
+                    runtime.baseline_max_polls = Some(1);
+                    let (bounded, cache) = session.baseline_run(&mut runtime, campaign, test, true);
+                    assert_eq!((session.live_runs(), session.reused_runs()), (2, 0));
+                    assert_eq!(
+                        bounded.run,
+                        SideRun::Sides {
+                            sides: vec![OracleSide::Unknown]
+                        }
+                    );
+                    assert!(
+                        cache.recording.as_ref().is_some_and(|run| run
+                            .census
+                            .leaves
+                            .contains_key(&HaltClass::PollBound)),
+                        "{:?}",
+                        cache.recording
+                    );
+                    let (again, _) = session.baseline_run(&mut runtime, campaign, test, true);
+                    assert_eq!(again.run, bounded.run);
+                    runtime.baseline_max_polls = None;
                     let (again, _) = session.baseline_run(&mut runtime, campaign, test, true);
                     assert_eq!(again.run, unbounded.run);
                     assert_eq!(

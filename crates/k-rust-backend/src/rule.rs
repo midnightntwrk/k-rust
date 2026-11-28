@@ -456,6 +456,15 @@ pub struct ComputedRuleAttributes {
     /// the reading, so a strict run stops there and an Explore run that does not assign it needs
     /// it (`open_point::rests_on_load_reading`, `rewrite::apply`). False for every other rule.
     pub discharge_rests_on_production_value: bool,
+    /// For a rewrite rule whose definedness the definition's load discharged
+    /// ([`Self::definedness_discharged`]), whether that discharge rested on the reading
+    /// `kk:t397-functional-attribute-alone#functional-axiom`: it showed an application of a
+    /// symbol whose one value rests on `functional{}()` alone defined by that reading
+    /// (`definedness::apply_ceil_equation`). A step by such a rule rests on the reading, so a
+    /// default-mode run records it on the step's results, a strict run stops there and an
+    /// Explore run that does not assign it needs it (`open_point::rests_on_functional_axiom`,
+    /// `rewrite::apply`). False for every other rule.
+    pub discharge_rests_on_functional_axiom: bool,
     /// The rule's shared identity, built at its first use (`path_facts::RuleIdentity::of`).
     pub identity: crate::path_facts::RuleIdentityCell,
     /// For a rewrite rule, whether it is association-open ([`association_open`]): its
@@ -466,6 +475,10 @@ pub struct ComputedRuleAttributes {
     /// any other form. False for every other rule. Set when the definition is loaded, on every
     /// route.
     pub association_open: bool,
+    /// For a rewrite rule, the registry rows its `requires` reads where its condition slot's
+    /// encoding `\equals{Bool, S}(P, true)` is read as "`P` holds" ([`RequiresReads`]). Empty for
+    /// every other rule. Set when the definition is loaded, on every route.
+    pub requires_reads: RequiresReads,
     /// The literals of the sentence whose element the literal rules leave open, as written, in
     /// first-read order (`crate::literal`): an execution marks every attempt of the rule, and
     /// every other evaluation stops it there. Set when the definition is loaded, for every rule
@@ -477,6 +490,17 @@ pub struct ComputedRuleAttributes {
     /// left-hand side matches a subject does not depend on any literal's element, so a proof
     /// route decides a failed match before it stops the attempt. Set with `open_literals`.
     pub open_literal_in_lhs: bool,
+    /// The variables an instance of the rule uses more than once outside its left side
+    /// (`crate::hookless::repeated_variables`): a step binding one to a term holding a hookless
+    /// literal reads kk:t440-hookless-token-dv there, and one binding one to a term not known to
+    /// denote at most one element withholds (`crate::matching::instance_missing_one_value`).
+    /// Set when the definition is loaded.
+    pub hookless_repeated: Arc<BTreeSet<Variable>>,
+    /// The hookless literals the rule's right-hand side or `ensures` writes that its left side
+    /// does not hold (`crate::hookless::written_literals`): a step of it reads
+    /// kk:t440-hookless-token-dv there unless a term its match binds holds each of them
+    /// (`crate::hookless::written_unheld`). Set when the definition is loaded.
+    pub written_hookless_literals: Arc<Vec<Term>>,
     /// For a function or simplification equation, what the arguments of its left-hand side
     /// state about the roots of a matching subject's arguments
     /// (`matching::LeftSideKey`): the term scan does not attempt the equation on a subject the
@@ -745,7 +769,18 @@ pub enum CellIndex {
     /// its equations may still rewrite, is `Anything` (`subject_index`). A function that is
     /// evaluated rather than matched is `Anything` on both sides.
     Anywhere(Name),
+    /// A domain value of a hooked sort, by its canonical text: the hook makes two distinct texts
+    /// distinct elements, so the matcher refutes a value against another of a different text.
     Value(KoreString),
+    /// A hookless literal (`Term::holds_hookless_literal`), keyed without its text. That two
+    /// such literals of different texts share no element is a reading of
+    /// kk:t440-hookless-token-dv (`crate::hookless`, sentence (a)), which the matcher takes only
+    /// where its run does, so the key covers every value key, and a value key covers it: the
+    /// index, which selects the same candidates in every reading mode and over every priority
+    /// group at once, never drops a rule at a pair of domain values that only a reading makes
+    /// apart. The matcher answers the point for the candidates it attempts. Against any other
+    /// rigid head it is a value, refuted as one.
+    HooklessValue,
     Map,
     List,
     Set,
@@ -758,7 +793,10 @@ impl CellIndex {
             || (self == subject && !matches!(self, Self::None))
             || matches!(
                 (self, subject),
-                (Self::Overloaded, Self::Anywhere(_)) | (Self::Anywhere(_), Self::Overloaded)
+                (Self::Overloaded, Self::Anywhere(_))
+                    | (Self::Anywhere(_), Self::Overloaded)
+                    | (Self::HooklessValue, Self::Value(_))
+                    | (Self::Value(_), Self::HooklessValue)
             )
     }
 
@@ -766,7 +804,9 @@ impl CellIndex {
     /// same term, so the conjunction is refuted where either conjunct is, and the key must still
     /// cover every term that both conjuncts' keys cover. A function conjunct is `Anything` and
     /// leaves the other key; two distinct `Overloaded`/`Anywhere` keys both cover `Overloaded`;
-    /// any other two distinct keys share only `Anything`, which `None` covers.
+    /// two distinct value keys (a hookless literal's among them) both cover `HooklessValue`, and
+    /// `HooklessValue` covers what either covers; any other two distinct keys share only
+    /// `Anything`, which `None` covers.
     pub fn meet(self, other: Self) -> Self {
         match (self, other) {
             (Self::None, _) | (_, Self::None) => Self::None,
@@ -774,6 +814,9 @@ impl CellIndex {
             (left, right) if left == right => left,
             (Self::Overloaded | Self::Anywhere(_), Self::Overloaded | Self::Anywhere(_)) => {
                 Self::Overloaded
+            }
+            (Self::Value(_) | Self::HooklessValue, Self::Value(_) | Self::HooklessValue) => {
+                Self::HooklessValue
             }
             _ => Self::None,
         }
@@ -785,7 +828,8 @@ pub struct RuleIndex(Vec<CellIndex>);
 
 impl RuleIndex {
     /// These keys with every key that reads a domain value's text made `Anything`: a value key,
-    /// and a `None` that a conjunction of a value with another rigid head gives. The keys of a
+    /// a `HooklessValue` that a conjunction of two value keys gives, and a `None` that a
+    /// conjunction of a value with another rigid head gives. The keys of a
     /// rule holding a literal whose element the definition leaves open (`crate::literal`), whose
     /// value keys hold k-rust's element: in another model the rule may match a subject they
     /// reject, so it is attempted there, and the attempt is marked.
@@ -794,7 +838,9 @@ impl RuleIndex {
             self.0
                 .into_iter()
                 .map(|key| match key {
-                    CellIndex::Value(_) | CellIndex::None => CellIndex::Anything,
+                    CellIndex::Value(_) | CellIndex::HooklessValue | CellIndex::None => {
+                        CellIndex::Anything
+                    }
                     key => key,
                 })
                 .collect(),
@@ -917,6 +963,9 @@ pub enum RuleKind {
     Ceil,
 }
 
+// A value of the load only, moved once into its theory: boxing the larger variant would cost an
+// allocation per rule and save nothing that lasts.
+#[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum InternalizedRule {
     Term(RuleKind, RewriteRule),
@@ -957,10 +1006,20 @@ pub enum RulePatternError {
     },
     /// A term of another sort than `SortBool{}` (`sort`, in its KORE form) where a predicate is
     /// read: a term read as a predicate states that it is `true`, which has a meaning only for a
-    /// Boolean term. When the term is in a definition's axiom, carries its sentence, and the
-    /// axiom's name and position ([`RuleAttributes::written_name`]) if it has either.
+    /// term of a sort named `SortBool`, the Boolean where the sort is hooked `BOOL.Bool` and an
+    /// equality with its hookless value `true` where it is not. When the term is in a
+    /// definition's axiom, carries its sentence, and the axiom's name and position
+    /// ([`RuleAttributes::written_name`]) if it has either.
     NonBoolTermAsPredicate {
         sort: Box<kore::Sort>,
+        axiom: Option<String>,
+        sentence: Option<Box<SentenceKey>>,
+    },
+    /// A term of a `SortBool{}` declared with no hook `BOOL.Bool` and no domain values where a
+    /// predicate is read. Read as written, the term is compared with the sort's value `true`;
+    /// the cause of the refusal is that the sort has no domain values, so there is no `true` to
+    /// compare it with. Located as [`Self::NonBoolTermAsPredicate`] is.
+    UnhookedBoolTermWithoutTrue {
         axiom: Option<String>,
         sentence: Option<Box<SentenceKey>>,
     },
@@ -1060,6 +1119,23 @@ impl std::fmt::Display for RulePatternError {
                     formatter,
                     "a term of sort {sort} is read as a predicate, which states that the term is \
                      true and has a meaning only for a term of sort SortBool{{}}"
+                )?;
+                match sentence {
+                    Some(sentence) => write!(
+                        formatter,
+                        ", in the axiom {}",
+                        located_axiom(axiom.as_deref(), sentence)
+                    ),
+                    None => Ok(()),
+                }
+            }
+            Self::UnhookedBoolTermWithoutTrue { axiom, sentence } => {
+                write!(
+                    formatter,
+                    "a term of sort SortBool{{}} is read as a predicate, which compares the term \
+                     with the value true; SortBool{{}} has no domain values (no hook BOOL.Bool \
+                     and no hasDomainValues attribute), so there is no value true to compare \
+                     the term with"
                 )?;
                 match sentence {
                     Some(sentence) => write!(
@@ -1357,15 +1433,37 @@ pub enum AxiomError {
     /// A stated number larger than [`MAX_RULE_PRIORITY`], which the wire does not carry exactly
     /// (ticket krust-priority-numbers); the text is valid KORE.
     UnsupportedPriority(String),
-    /// An equation whose marks state several numbers ([`SeveralNumbers`]). KCore's registry
-    /// names owise beside one other number on an equation as the parameter
-    /// equation-owise-beside-priority (kk:t425-eq-owise-beside-another-priority), whose policy
-    /// k-rust does not read yet, and no entry rules an equation of two stated numbers: both are
-    /// refused as unsupported.
+    /// An equation whose marks state several numbers ([`SeveralNumbers`]) where no entry rules
+    /// them: two stated numbers, on any equation, and owise beside one other number on a
+    /// simplification or ceil equation. On a function equation owise beside one other number is
+    /// the parameter equation-owise-beside-priority (kk:t425-eq-owise-beside-another-priority),
+    /// which the function's scan reads (`simplify::scan`), so it loads.
     EquationSeveralNumbers(Vec<u64>),
     InvalidConcreteness(String),
     ConcretenessOverlap(String),
     MalformedAttribute(String),
+    /// A next axiom `\implies{S}(φ, \next{S}(ψ))` ([`next_axiom_sides`]) that the load does not
+    /// show the rest of the theory to entail, for the reason given. It is valid KORE and no rule
+    /// (kk:t421-next-control [ruling] (2)): a constraint on the models, which may leave the
+    /// theory fewer models than its other sentences, or none, so k-rust refuses it.
+    NextNotEntailed(NextNotEntailed),
+}
+
+/// Why the load does not show a next axiom entailed by the rest of the theory
+/// ([`AxiomError::NextNotEntailed`]).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum NextNotEntailed {
+    /// No rewrite axiom of the text has the axiom's two sides.
+    NoRewriteAxiom,
+    /// Another rewrite axiom of the same sort may have a smaller number than the one of the
+    /// axiom's sides, so the priority restriction may cut that one's left side.
+    Competitor,
+    /// The rewrite axiom of the axiom's sides is not executable, or carries a `concrete` or
+    /// `symbolic` constraint, so the load does not take every instance of its left side.
+    Restricted,
+    /// The load does not show the rewrite axiom's right side, with its ensures, defined wherever
+    /// its left side holds, so the result restriction may cut its left side.
+    RightSideNotShownDefined,
 }
 
 impl AxiomError {
@@ -1379,6 +1477,7 @@ impl AxiomError {
                 | Self::UnsupportedPriority(_)
                 | Self::PriorityNotANumeral(_)
                 | Self::EquationSeveralNumbers(_)
+                | Self::NextNotEntailed(_)
         )
     }
 }
@@ -1401,8 +1500,13 @@ impl std::fmt::Display for AxiomError {
                 "the equation's argument condition is not \\top or \\in memberships of \
                  variables joined by \\and",
             ),
-            Self::Unexpected => formatter
-                .write_str("the axiom is an implication whose conclusion is not an equation"),
+            // Every form no arm of the classification reads: an implication whose conclusion is
+            // no equation, and as well a bare `\equals`, `\or` or other pattern whose attributes
+            // give it no role the backend reads (kk:t413-inj-no-subsort-pair's two axioms).
+            Self::Unexpected => formatter.write_str(
+                "the axiom has no form the backend reads: no rewrite, no equation under an \
+                 implication, and no sentence its attributes give a role",
+            ),
             Self::ConflictingPriorities(attributes) => write!(
                 formatter,
                 "unsupported: the attributes {} each state an equation's number, and no catalogue \
@@ -1434,22 +1538,13 @@ impl std::fmt::Display for AxiomError {
                     .map(u64::to_string)
                     .collect::<Vec<_>>()
                     .join(", ");
-                if numbers.len() == 2 && numbers.contains(&OWISE_NUMBER) {
-                    write!(
-                        formatter,
-                        "unsupported: the marks of an equation state the numbers {stated}: \
-                         owise beside another number is the registry row {}, whose policy \
-                         k-rust does not read, so it refuses the equation; the text is valid KORE",
-                        crate::registry_rows::EQUATION_OWISE_BESIDE_PRIORITY
-                    )
-                } else {
-                    write!(
-                        formatter,
-                        "unsupported: the marks of an equation state the numbers {stated}, and no \
-                         catalogue entry rules an equation of several numbers (ticket \
-                         equation-several-priorities); the text is valid KORE"
-                    )
-                }
+                write!(
+                    formatter,
+                    "unsupported: the marks of an equation state the numbers {stated}, and no \
+                     catalogue entry rules such an equation (owise beside one other number is \
+                     ruled on a function equation alone; ticket equation-several-priorities); \
+                     the text is valid KORE"
+                )
             }
             Self::InvalidConcreteness(text) => write!(
                 formatter,
@@ -1462,6 +1557,31 @@ impl std::fmt::Display for AxiomError {
             ),
             Self::MalformedAttribute(attribute) => {
                 write!(formatter, "malformed attribute: {attribute}")
+            }
+            Self::NextNotEntailed(why) => {
+                let why = match why {
+                    NextNotEntailed::NoRewriteAxiom => "no rewrite axiom of the text has its sides",
+                    NextNotEntailed::Competitor => {
+                        "a rewrite axiom of its sort may have a smaller number than the rewrite \
+                         axiom of its sides"
+                    }
+                    NextNotEntailed::Restricted => {
+                        "the rewrite axiom of its sides is not executable or carries a concrete \
+                         or symbolic constraint"
+                    }
+                    NextNotEntailed::RightSideNotShownDefined => {
+                        "the load does not show the right side of the rewrite axiom of its sides \
+                         defined wherever its left side holds"
+                    }
+                };
+                write!(
+                    formatter,
+                    "unsupported: the axiom \\implies(φ, \\next(ψ)) is no rule but a constraint on \
+                     the models (kk:t421-next-control); k-rust reads it only where the rewrite \
+                     axiom φ => ψ, by which every element of φ steps, states it too, and here \
+                     {why}, so the theory may have fewer models than without it, or none; the \
+                     text is valid KORE"
+                )
             }
         }
     }
@@ -1524,14 +1644,128 @@ pub fn classify_axiom(
     if let Some(facts) = algebraic_axiom_roots(pattern, syntax_attributes) {
         return facts.map(|_| None);
     }
-    // Marks that state several numbers are ruled for rewrite axioms (`RuleNumbers`); an
-    // equation's are ruled by no entry.
-    if !matches!(pattern, kore::Pattern::Rewrites { .. }) && attributes.numbers.several().is_some()
+    // Marks that state several numbers are ruled for rewrite axioms (`RuleNumbers`). On an
+    // equation, owise beside one other number is the registry row equation-owise-beside-priority
+    // (kk:t425-eq-owise-beside-another-priority), ruled for function equations: such an equation
+    // ranks at the least of the two (its `priority`), and where that order bears the function's
+    // scan takes the row's pick or stops (`simplify::scan`). No entry rules an equation of two
+    // stated numbers, nor owise beside a number on an equation of another kind.
+    let several = attributes.numbers.several();
+    let refused = || {
+        AxiomError::EquationSeveralNumbers(attributes.numbers.candidates().into_iter().collect())
+    };
+    if !matches!(pattern, kore::Pattern::Rewrites { .. })
+        && several == Some(SeveralNumbers::TwoNumbers)
     {
-        return Err(AxiomError::EquationSeveralNumbers(
-            attributes.numbers.candidates().into_iter().collect(),
-        ));
+        return Err(refused());
     }
+    let classified = classify_axiom_of(
+        module,
+        sort_parameters,
+        pattern,
+        syntax_attributes,
+        attributes.clone(),
+    )?;
+    if several == Some(SeveralNumbers::OwiseBeside)
+        && matches!(
+            classified,
+            Some(ClassifiedAxiom::Simplification { .. } | ClassifiedAxiom::Ceil { .. })
+        )
+    {
+        return Err(refused());
+    }
+    Ok(classified)
+}
+
+/// The two sides of a next axiom, `\implies{S}(φ, \next{S}(ψ))`, as the rewrite axiom
+/// `\rewrites{S}(φ, ψ)` classifies them (its left side wrapped as a bare one is, its right
+/// side's `\exists` binders taken as existentials), or `None` for any other axiom.
+///
+/// Such an axiom holds in a model exactly where every element of φ has a successor in ψ
+/// (introduction-to-matching-logic.tex:1965-1970), what φ => ψ states; but it is no rewrite
+/// axiom, so it is no rule of the step and no competitor in a guard (kk:t421-next-control
+/// [ruling] (2); kk:t02-step-successors [ruling.kore] (2)). The load reads it only as a sentence
+/// the rest of the theory entails (`BackendDefinition::check_next_axioms`), and refuses it
+/// otherwise. An axiom carrying `simplification{}()` is a claim, no sentence of the theory
+/// (kk:t217-simp-ens), and is not one.
+pub(crate) fn next_axiom_sides(
+    module: Name,
+    sort_parameters: Vec<Name>,
+    pattern: &kore::Pattern,
+    syntax_attributes: &kore::Attributes,
+) -> Option<Result<ClassifiedAxiom, AxiomError>> {
+    let kore::Pattern::Implies { sort, left, right } = pattern else {
+        return None;
+    };
+    let kore::Pattern::Next { argument, .. } = right.as_ref() else {
+        return None;
+    };
+    if syntax_attributes.has(KoreAttribute::Simplification) {
+        return None;
+    }
+    let sides = kore::Pattern::Rewrites {
+        sort: sort.clone(),
+        left: left.clone(),
+        right: argument.clone(),
+    };
+    Some(
+        RuleAttributes::parse(syntax_attributes).and_then(|attributes| {
+            classify_axiom_of(
+                module,
+                sort_parameters,
+                &sides,
+                syntax_attributes,
+                attributes,
+            )?
+            .ok_or(AxiomError::Unexpected)
+        }),
+    )
+}
+
+/// Whether two classified rewrite axioms have one sort parameter list and the same two sides,
+/// existentials included, under one renaming of their variables ([`collapse_equal_axioms`]'s
+/// comparison of the patterns, without the attributes): every element of the one's left side
+/// has a successor in its right side exactly where the other's has.
+pub(crate) fn same_rewrite_sides(left: &ClassifiedAxiom, right: &ClassifiedAxiom) -> bool {
+    let (
+        ClassifiedAxiom::Rewrite {
+            sort_parameters: left_parameters,
+            lhs: left_lhs,
+            rhs: left_rhs,
+            existentials: left_existentials,
+            ..
+        },
+        ClassifiedAxiom::Rewrite {
+            sort_parameters: right_parameters,
+            lhs: right_lhs,
+            rhs: right_rhs,
+            existentials: right_existentials,
+            ..
+        },
+    ) = (left, right)
+    else {
+        return false;
+    };
+    let mut renaming = VariableRenaming::default();
+    left_parameters == right_parameters
+        && left_existentials.len() == right_existentials.len()
+        && left_existentials
+            .iter()
+            .zip(right_existentials)
+            .all(|(left, right)| renaming.variable(left, right))
+        && renaming.pattern(left_lhs, right_lhs)
+        && renaming.pattern(left_rhs, right_rhs)
+}
+
+/// [`classify_axiom`] past its check of the marks' numbers, with the axiom's parsed
+/// `attributes`.
+fn classify_axiom_of(
+    module: Name,
+    sort_parameters: Vec<Name>,
+    pattern: &kore::Pattern,
+    syntax_attributes: &kore::Attributes,
+    attributes: RuleAttributes,
+) -> Result<Option<ClassifiedAxiom>, AxiomError> {
     match pattern {
         kore::Pattern::Rewrites { sort, left, right } => {
             let lhs = match left.as_ref() {
@@ -2228,6 +2462,7 @@ pub fn internalize_axiom(
             let split = lhs_alternatives.len() > 1;
             let mut live = Vec::new();
             for (index, lhs) in lhs_alternatives.into_iter().enumerate() {
+                let reads = requires_slot_reads(&lhs);
                 if let Some((lhs, requires)) =
                     live_matched(internalize_rule_pattern_with_position(
                         definition,
@@ -2239,7 +2474,7 @@ pub fn internalize_axiom(
                         PredicateReading::Written,
                     ))?
                 {
-                    live.push((index, lhs, requires));
+                    live.push((index, lhs, requires, reads));
                 }
             }
             if live.is_empty() {
@@ -2280,7 +2515,7 @@ pub fn internalize_axiom(
                 .map(|variable| renaming.rename(variable, VariableProvenance::Existential))
                 .collect::<BTreeSet<_>>();
             live.into_iter()
-                .map(|(index, lhs, requires)| {
+                .map(|(index, lhs, requires, reads)| {
                     let mut rule = make_rule(
                         rename_term(&lhs, rule_renaming),
                         rhs.clone(),
@@ -2311,6 +2546,7 @@ pub fn internalize_axiom(
                     }
                     rule.computed_attributes.association_open =
                         association_open(&rule.lhs, &rule.rhs);
+                    rule.computed_attributes.requires_reads = reads;
                     Ok(InternalizedRule::Term(RuleKind::Rewrite, rule))
                 })
                 .collect()
@@ -2662,6 +2898,10 @@ pub fn internalize_axiom(
                 rule.computed_attributes.open_literals = Arc::clone(&open_literals);
                 rule.computed_attributes.open_literal_in_lhs = !open_literals.is_empty()
                     && crate::literal::may_hold_open_literal(definition, &rule.lhs);
+                rule.computed_attributes.hookless_repeated =
+                    Arc::new(crate::hookless::repeated_variables(rule));
+                rule.computed_attributes.written_hookless_literals =
+                    Arc::new(crate::hookless::written_literals(rule));
             }
             InternalizedRule::Predicate(rule) => rule.open_literals = Arc::clone(&open_literals),
         }
@@ -2756,6 +2996,13 @@ pub(crate) fn located_axiom_error(
             axiom: name(),
             sentence: Some(sentence()),
         }),
+        DefinitionError::RulePattern(RulePatternError::UnhookedBoolTermWithoutTrue {
+            sentence: None,
+            ..
+        }) => DefinitionError::RulePattern(RulePatternError::UnhookedBoolTermWithoutTrue {
+            axiom: name(),
+            sentence: Some(sentence()),
+        }),
         DefinitionError::RulePattern(RulePatternError::TermConnectiveInConjunction {
             connective,
             sentence: None,
@@ -2789,8 +3036,17 @@ pub fn insert_theory(theory: &mut Theory, rule: RewriteRule) {
 
 pub fn insert_rewrite_theory(theory: &mut RewriteTheory, rule: RewriteRule, index: RuleIndex) {
     let priority = rule.attributes.priority;
+    // A left side whose root is a production of a ruled overload family may share a value with
+    // a subject of any root (`overload-equal`'s distinctness at uncovered arguments,
+    // kk:t407-overload-uncovered, is what would separate them), so the rule is offered to every
+    // subject, as a variable-rooted one is, and the matcher reads the family's reading there.
+    let bucket = if crate::open_point::ruled_overload_family(&[&rule.lhs]).is_some() {
+        TermIndex::Variable
+    } else {
+        term_index(&rule.lhs)
+    };
     theory
-        .entry(term_index(&rule.lhs))
+        .entry(bucket)
         .or_default()
         .entry(priority)
         .or_default()
@@ -2860,6 +3116,13 @@ fn cell_keys(definition: &BackendDefinition, cell: Option<&Term>, side: KeySide)
 pub fn subject_index(definition: &BackendDefinition, term: &Term) -> SubjectKey {
     let index = term_index(term);
     let top = match classify_value(term, &mut CertifiedOrScanned(definition)) {
+        // A fixed root of a production of a ruled overload family is apart from the roots of
+        // other buckets only by `overload-equal`'s distinctness at uncovered arguments
+        // (kk:t407-overload-uncovered), so it sees every bucket and the matcher reads the
+        // family's reading.
+        Head::Fixed(_) if crate::open_point::ruled_overload_family(&[term]).is_some() => {
+            TopKey::Open(index)
+        }
         Head::Fixed(_) | Head::Residual => TopKey::Fixed(index),
         Head::Open(_) => TopKey::Open(index),
     };
@@ -3213,6 +3476,12 @@ fn cell_index(definition: &BackendDefinition, term: &Term, side: KeySide) -> Cel
                 // against a rigid head outside every overload relation: overload resolution
                 // needs both heads in one (`Matcher::resolve_overloads`), and the matcher then
                 // fails the two distinct roots.
+                // A production of a family kk:t407-overload-uncovered rules is refuted against
+                // another rigid head only by `overload-equal`'s distinctness at uncovered
+                // arguments, which the matcher reads; the key drops nothing for it.
+                Head::Fixed(_) if crate::open_point::ruled_overload_family(&[term]).is_some() => {
+                    CellIndex::Anything
+                }
                 Head::Fixed(_) if overloaded => CellIndex::Overloaded,
                 Head::Fixed(fixed) => match fixed.root() {
                     FixedRoot::FreeConstructor => CellIndex::Constructor(symbol.name.clone()),
@@ -3231,6 +3500,9 @@ fn cell_index(definition: &BackendDefinition, term: &Term, side: KeySide) -> Cel
                 Head::Open(_) | Head::Residual => CellIndex::Anything,
             }
         }
+        // A hookless literal's text keys nothing: two different texts are apart only under a
+        // reading the index does not take (`CellIndex::HooklessValue`).
+        TermKind::DomainValue { .. } if term.holds_hookless_literal() => CellIndex::HooklessValue,
         TermKind::DomainValue { value, .. } => CellIndex::Value(value.clone()),
         TermKind::Map { .. } => CellIndex::Map,
         TermKind::List { .. } => CellIndex::List,
@@ -3743,7 +4015,10 @@ fn contains_strict_bottom(pattern: &kore::Pattern) -> bool {
 pub(crate) enum PredicateReading {
     /// As written, a term in a predicate position being the predicate that it is `true`
     /// ([`Predicate::Term`]), which has a meaning only for a term of sort Bool, so a term of
-    /// another sort is refused ([`RulePatternError::NonBoolTermAsPredicate`]).
+    /// another sort is refused ([`RulePatternError::NonBoolTermAsPredicate`]). At a `SortBool`
+    /// without the hook `BOOL.Bool` the term is read as its equality with the sort's hookless
+    /// value `true` ([`Predicate::Equals`]), refused where the sort has no such value
+    /// ([`RulePatternError::UnhookedBoolTermWithoutTrue`]).
     Written,
     /// A frontend's condition slot ([`ConditionSlot`], an equation's `requires`): as
     /// [`Self::Written`], and an `\equals{Bool, R}(P, true)` with `P` not a term (as k-rust's
@@ -3960,8 +4235,18 @@ pub(crate) fn internalize_predicate_reading(
             definition.internalize_variable(variable, sort_parameters)?,
             Arc::new(predicate(body)?),
         )),
-        // A term read as a predicate states that it is `true`, which says something only of a
-        // Boolean term.
+        // A term read as a predicate states that it is `true`. At a sort the definition hooks
+        // `BOOL.Bool` that `true` is the Boolean (kk:t405-hook-attribute D), and the predicate is
+        // `Predicate::Term`. At a `SortBool` declared without the hook, `true` is the sort's
+        // domain value of that text, a value with no hook, and the predicate is read as written:
+        // the equality of the term and that value, an equality of hookless values, which holds
+        // by identity and is otherwise left to the equality's own reading. A `SortBool` that
+        // declares no domain values has no such value, so the term states nothing there, and a
+        // term of any other sort says nothing as a predicate. The readings that take a term of
+        // any sort as a conjunct (`Conjunct`, `Unchecked`) keep it as `Predicate::Term` at every
+        // sort, an unhooked `SortBool` included, whose truth only a Boolean decides
+        // (`rewrite::predicates::bool_term_truth`): no text of an unhooked `SortBool` is read
+        // there as the Boolean `false` or `true`.
         pattern if is_term_pattern(pattern) => {
             let term = term(pattern)?;
             let sort = term.sort();
@@ -3969,7 +4254,10 @@ pub(crate) fn internalize_predicate_reading(
                 reading,
                 PredicateReading::Conjunct | PredicateReading::Unchecked
             );
-            if !any_sort && !sort.is_builtin(k_rust_kore::names::BuiltinSort::Bool) {
+            if any_sort || definition.reads_as(&sort, crate::term::DomainKind::Bool) {
+                return Ok(Predicate::Term(term));
+            }
+            if !sort.is_builtin(k_rust_kore::names::BuiltinSort::Bool) {
                 return Err(DefinitionError::RulePattern(
                     RulePatternError::NonBoolTermAsPredicate {
                         sort: Box::new(crate::externalize::sort(&sort)),
@@ -3978,7 +4266,24 @@ pub(crate) fn internalize_predicate_reading(
                     },
                 ));
             }
-            Ok(Predicate::Term(term))
+            let truth = kore::Pattern::DomainValue {
+                sort: crate::externalize::sort(&sort),
+                value: "true".into(),
+            };
+            match definition.internalize_term_with_validation(
+                &truth,
+                sort_parameters,
+                injection_role,
+            ) {
+                Ok(truth) => Ok(Predicate::Equals(term, truth)),
+                Err(DefinitionError::SortWithoutDomainValues { .. }) => Err(
+                    DefinitionError::RulePattern(RulePatternError::UnhookedBoolTermWithoutTrue {
+                        axiom: None,
+                        sentence: None,
+                    }),
+                ),
+                Err(error) => Err(error),
+            }
         }
         kore::Pattern::Next { .. } => Err(DefinitionError::RulePattern(
             RulePatternError::UnsupportedPredicate("next"),
@@ -4135,10 +4440,24 @@ pub(crate) fn term_connective(component: &kore::Pattern) -> Option<&'static str>
 }
 
 /// Whether `\equals(left, right)` is a frontend's encoding of the condition "`P` holds": one
-/// operand the Boolean `true` and the other not a term, `true` on the right as k-rust's compiler
-/// and the pinned frontend write it, or on the left as pyk's `mlEqualsTrue` writes it.
+/// operand `\dv{SortBool{}}("true")` and the other not a term, `true` on the right as k-rust's
+/// compiler and the pinned frontend write it, or on the left as pyk's `mlEqualsTrue` writes it.
+///
+/// The encoding is read as the `\iff` of `P` and `true` read as a predicate, which needs no hook:
+/// at a `SortBool` hooked `BOOL.Bool` that is `true = true` of the Boolean, and at a `SortBool`
+/// without the hook it is the equality of the hookless value `true` with itself
+/// (`internalize_predicate_reading`), which holds by identity; either way the `\iff` is `P`.
 fn is_condition_encoding(left: &kore::Pattern, right: &kore::Pattern) -> bool {
-    fn is_true(pattern: &kore::Pattern) -> bool {
+    encoded_condition(left, right).is_some()
+}
+
+/// The condition `P` of `\equals(left, right)` where that is a frontend's encoding of "`P`
+/// holds" ([`is_condition_encoding`]), `None` elsewhere.
+fn encoded_condition<'p>(
+    left: &'p kore::Pattern,
+    right: &'p kore::Pattern,
+) -> Option<&'p kore::Pattern> {
+    let is_true = |pattern: &kore::Pattern| {
         matches!(
             pattern,
             kore::Pattern::DomainValue {
@@ -4146,8 +4465,120 @@ fn is_condition_encoding(left: &kore::Pattern, right: &kore::Pattern) -> bool {
                 value,
             } if name == "SortBool" && arguments.is_empty() && value.as_utf8().ok() == Some("true")
         )
+    };
+    if is_true(right) && !is_term_pattern(left) {
+        Some(left)
+    } else if is_true(left) && !is_term_pattern(right) {
+        Some(right)
+    } else {
+        None
     }
-    (is_true(right) && !is_term_pattern(left)) || (is_true(left) && !is_term_pattern(right))
+}
+
+/// The registry rows a rewrite rule's `requires` reads where its condition slot encodes a
+/// condition `P` as `\equals{Bool, S}(P, true)`, `P` not a term, and krust reads the encoding as
+/// "`P` holds" ([`PredicateReading::Slot`]), that is, as holding where `true` is among the values
+/// `P` denotes. The written equality holds where `P` denotes `true` and nothing else. The two
+/// agree where `P` denotes at most one value ([`denotes_at_most_one_value`]); where `P` may
+/// denote two, `true` and `false`, the slot's reading is the reading `can-evaluate-to-true` of:
+///
+/// - `requires-predicate-at-bool` (kk:t307-req-predicate-at-bool), where `P` has no term in a
+///   predicate position: a predicate at Bool, which denotes nothing or the whole of Bool, so the
+///   written equality holds nowhere and the slot's reading wherever `P` holds;
+/// - `requires-of-several-values-or` (kk:t125-req-or), where `P` is a connective with a term in a
+///   predicate position (`\or(X >Int 0, X <Int -5)`, which denotes `true` and `false` where
+///   exactly one comparison holds).
+///
+/// A rewrite step reads these rows only where the rule applies by the slot's reading
+/// (`rewrite::apply::requires_reading_answer`): where `P` is refuted, neither reading holds.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct RequiresReads {
+    /// An encoding of a predicate at Bool (`requires-predicate-at-bool`).
+    pub predicate_at_bool: bool,
+    /// An encoding of a connective over terms that may denote several values
+    /// (`requires-of-several-values-or`).
+    pub several_values: bool,
+    /// Whether one of those encodings stands in a position that is not positive: under a
+    /// `\not`, in an `\implies`' premise, or under an `\iff`. There the written equality's
+    /// failing makes the `requires` hold where the slot's reading may refute it, so an attempt
+    /// rests on the rows whatever it decides of its `requires`, not only where the rule applies.
+    pub negative: bool,
+}
+
+impl RequiresReads {
+    /// Whether the `requires` reads a row.
+    #[must_use]
+    pub fn any(self) -> bool {
+        self.predicate_at_bool || self.several_values
+    }
+}
+
+/// [`RequiresReads`] of a rewrite rule's left-hand side `lhs`, from its condition slot
+/// ([`ConditionSlot::Last`], [`side_components`]) as the load reads it.
+fn requires_slot_reads(lhs: &kore::Pattern) -> RequiresReads {
+    let mut reads = RequiresReads::default();
+    for (component, in_slot) in side_components(lhs, ConditionSlot::Last) {
+        if in_slot {
+            visit_condition_encodings(component, true, &mut reads);
+        }
+    }
+    reads
+}
+
+/// Note in `reads` each encoding [`PredicateReading::Slot`] reads as "`P` holds" in `pattern`,
+/// reached from the slot's root through connectives only, `positive` saying whether `pattern`
+/// stands in a positive position.
+fn visit_condition_encodings(pattern: &kore::Pattern, positive: bool, reads: &mut RequiresReads) {
+    match pattern {
+        kore::Pattern::Equals { left, right, .. }
+            if !(is_term_pattern(left) && is_term_pattern(right)) =>
+        {
+            let Some(condition) = encoded_condition(left, right) else {
+                return;
+            };
+            // `#Not(B)` of a term `B` is ruled (kk:t235-req-not-term, settled): the condition
+            // holds exactly where `B` denotes `false`, no point of these rows.
+            if denotes_at_most_one_value(condition)
+                || matches!(condition, kore::Pattern::Not { argument, .. } if is_term_pattern(argument))
+            {
+                return;
+            }
+            if has_term_in_predicate_position(condition) {
+                reads.several_values = true;
+            } else {
+                reads.predicate_at_bool = true;
+            }
+            reads.negative |= !positive;
+        }
+        kore::Pattern::Not { argument, .. } => visit_condition_encodings(argument, false, reads),
+        kore::Pattern::And { arguments, .. } | kore::Pattern::Or { arguments, .. } => {
+            for argument in arguments {
+                visit_condition_encodings(argument, positive, reads);
+            }
+        }
+        kore::Pattern::Implies { left, right, .. } => {
+            visit_condition_encodings(left, false, reads);
+            visit_condition_encodings(right, positive, reads);
+        }
+        kore::Pattern::Iff { left, right, .. } => {
+            visit_condition_encodings(left, false, reads);
+            visit_condition_encodings(right, false, reads);
+        }
+        kore::Pattern::Exists { body, .. } | kore::Pattern::Forall { body, .. } => {
+            visit_condition_encodings(body, positive, reads);
+        }
+        _ => {}
+    }
+}
+
+/// Whether `pattern`, read at Bool, denotes at most one value at every valuation: a term, or an
+/// `\and` with such an argument (an intersection with a set of at most one value). A term here is
+/// what [`is_term_pattern`] accepts, as the slot reads it; an alias application or a set variable,
+/// which may denote more, is taken as one too and reads no row (not yet covered).
+fn denotes_at_most_one_value(pattern: &kore::Pattern) -> bool {
+    is_term_pattern(pattern)
+        || matches!(pattern, kore::Pattern::And { arguments, .. }
+            if arguments.iter().any(denotes_at_most_one_value))
 }
 
 /// Whether `pattern` has a term pattern in a predicate position: `pattern` itself, or reached
@@ -5025,11 +5456,16 @@ where
             discharged_by: computed.discharged_by.clone(),
             definedness_discharged: computed.definedness_discharged,
             discharge_rests_on_production_value: computed.discharge_rests_on_production_value,
+            discharge_rests_on_functional_axiom: computed.discharge_rests_on_functional_axiom,
             // A renaming of variables keeps the rule's id, label, origin and claim.
             identity: computed.identity.sharing(),
             association_open: computed.association_open,
+            requires_reads: computed.requires_reads,
             open_literals: Arc::clone(&computed.open_literals),
             open_literal_in_lhs: computed.open_literal_in_lhs,
+            hookless_repeated: Arc::new(rename_set(computed.hookless_repeated.as_ref())),
+            // Domain values hold no variables.
+            written_hookless_literals: Arc::clone(&computed.written_hookless_literals),
             // The key reads the left-hand side's symbols and sorts, none of its variables.
             left_side_key: computed.left_side_key.clone(),
             lhs_alias_variables: LhsAliasCell::default(),
@@ -5250,20 +5686,7 @@ fn unread_variables(
     existentials: &BTreeSet<Variable>,
     concreteness: &Concreteness,
 ) -> BTreeSet<Variable> {
-    fn visit(term: &Term, occurrences: &mut BTreeMap<Variable, usize>) {
-        if let TermKind::Variable(variable) = term.kind() {
-            *occurrences.entry(variable.clone()).or_default() += 1;
-        }
-        for child in crate::term::immediate_children(term.kind()) {
-            visit(child, occurrences);
-        }
-    }
-    if matches!(concreteness, Concreteness::All(_)) {
-        return BTreeSet::new();
-    }
-    let mut occurrences = BTreeMap::new();
-    visit(lhs, &mut occurrences);
-    if occurrences.is_empty() {
+    if matches!(concreteness, Concreteness::All(_)) || lhs.attributes().variables.is_empty() {
         return BTreeSet::new();
     }
     let mut read = existentials.clone();
@@ -5293,6 +5716,27 @@ fn unread_variables(
             constrained.contains_key(&(Name::from(unmarked), variable.sort))
         }
     };
+    variables_once_and_unread(lhs, &read, constrained)
+}
+
+/// The variables that occur once in `lhs`, are not in `read` (the variables of every other part
+/// of the sentence, free or bound) and are not `constrained`: those whose binding no part of the
+/// sentence reads ([`unread_variables`] for a rule; a claim's, `proof::claim_unread_variables`).
+pub(crate) fn variables_once_and_unread(
+    lhs: &Term,
+    read: &BTreeSet<Variable>,
+    constrained: impl Fn(&Variable) -> bool,
+) -> BTreeSet<Variable> {
+    fn visit(term: &Term, occurrences: &mut BTreeMap<Variable, usize>) {
+        if let TermKind::Variable(variable) = term.kind() {
+            *occurrences.entry(variable.clone()).or_default() += 1;
+        }
+        for child in crate::term::immediate_children(term.kind()) {
+            visit(child, occurrences);
+        }
+    }
+    let mut occurrences = BTreeMap::new();
+    visit(lhs, &mut occurrences);
     occurrences
         .into_iter()
         .filter(|(variable, count)| {
@@ -6718,8 +7162,10 @@ mod tests {
 
     /// The numbers each mark states (kk:t02-step-successors [ruling.kore] (1)): a rewrite axiom
     /// whose marks state several keeps them all and ranks by the least
-    /// (`rule_order` answers where the readings differ); an equation's several numbers are
-    /// unsupported; a priority beside `simplification` is unsupported.
+    /// (`rule_order` answers where the readings differ); a function equation of owise beside one
+    /// other number ranks by the less (`simplify::scan` answers where the readings differ); two
+    /// stated numbers on an equation are unsupported; a priority beside `simplification` is
+    /// unsupported.
     #[test]
     fn several_numbers_are_kept_on_a_rewrite_and_unsupported_on_an_equation() {
         let rewrite = |attributes: &str| {
@@ -6771,19 +7217,30 @@ mod tests {
             (attributes.priority, attributes.numbers.several()),
             (OWISE_NUMBER, None)
         );
+        // A function equation of owise beside another number loads and ranks at the less of the
+        // two, equation-owise-beside-priority's pick (40 here, 200 beside 300).
+        for (stated, rank) in [(40, 40), (300, OWISE_NUMBER)] {
+            let classified = classify(&format!(
+                r#"axiom{{R}} \implies{{R}}(
+                    \and{{R}}(\top{{R}}(), \and{{R}}(\in{{S{{}}, R}}(X:S{{}}, arg{{}}()), \top{{R}}())),
+                    \equals{{S{{}}, R}}(f{{}}(X:S{{}}), \and{{S{{}}}}(result{{}}(), \top{{S{{}}}}()))
+                ) [priority{{}}("{stated}"), owise{{}}()]"#
+            ));
+            let Ok(Some(ClassifiedAxiom::Function { attributes, .. })) = classified else {
+                panic!("expected a function equation: {classified:?}")
+            };
+            assert_eq!(
+                (attributes.priority, attributes.numbers.several()),
+                (rank, Some(SeveralNumbers::OwiseBeside))
+            );
+        }
+        // Two stated numbers on an equation are ruled by no entry.
         assert_eq!(
             classify(
                 r#"axiom{R} \implies{R}(\top{R}(), \equals{S{}, R}(f{}(), g{}()))
-                    [priority{}("40"), owise{}()]"#
+                    [priority{}("40"), priority{}("60")]"#
             ),
-            Err(AxiomError::EquationSeveralNumbers(vec![40, OWISE_NUMBER]))
-        );
-        // The refusal of owise beside another number names its registry row; two stated
-        // numbers without owise are no row's point, and the refusal names none.
-        let owise = AxiomError::EquationSeveralNumbers(vec![40, OWISE_NUMBER]).to_string();
-        assert!(
-            owise.contains("registry row equation-owise-beside-priority"),
-            "{owise}"
+            Err(AxiomError::EquationSeveralNumbers(vec![40, 60]))
         );
         let numbers = AxiomError::EquationSeveralNumbers(vec![40, 60]).to_string();
         assert!(!numbers.contains("registry row"), "{numbers}");
@@ -7490,6 +7947,10 @@ mod tests {
     /// is `Anything`; the same head with no equation reaching any instance keys `Overloaded`.
     #[test]
     fn an_uncertified_redex_of_an_overloaded_equation_head_keys_anything() {
+        // The fixture's anywhere heads state their one value by `functional{}()` alone: their
+        // rigidity is read in a default run, which takes `functional-axiom` (outside every run
+        // it withholds, ticket krust-load-claims-carry-readings).
+        let _run = crate::open_point::default_run_taking_functional_axiom();
         let definition = selection_definition();
         let in_k = |head: &str| {
             selection_term(
@@ -7522,13 +7983,17 @@ mod tests {
                 .instance_normal(&selection_term(&definition, normal))
                 .is_some()
         );
+        // `app`'s family of constructor productions is one kk:t407-overload-uncovered rules: its
+        // instance-normal head is refuted against `plus` only by `overload-equal`'s
+        // distinctness at uncovered arguments, which the matcher reads (and records), so the
+        // key drops nothing there either.
         assert_eq!(
             subject_index(&definition, &in_k(normal)).cells(),
-            &[CellIndex::Overloaded, CellIndex::Anything]
+            &[CellIndex::Anything, CellIndex::Anything]
         );
         assert_eq!(
             candidate_labels(&definition, &subject_index(&definition, &in_k(normal))),
-            ["app", "any-top"]
+            ["app", "plus", "any-top"]
         );
     }
 
@@ -7538,6 +8003,8 @@ mod tests {
     /// remainder's key changes, does not hand one the groups selected for the other.
     #[test]
     fn subject_keys_differ_in_top_rigidity_alone() {
+        // As in `an_uncertified_redex_of_an_overloaded_equation_head_keys_anything`.
+        let _run = crate::open_point::default_run_taking_functional_axiom();
         let definition = selection_definition();
         let open = selection_term(&definition, "wrap{}(s{}(z{}()))");
         let fixed = selection_term(&definition, "wrap{}(s{}(s{}(z{}())))");

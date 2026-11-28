@@ -35,10 +35,13 @@ open point).
 Before KDEFAULTS the end was the interim ticket KK-WAVE0-S2-POW-NEG: under rest the run goes on from
 c(V), V an element no sentence names, so t202's readings could not all be run to an end, and by
 ruling (a) of k-rust-a8 with KCore on open-set completeness the answer was unsupported, never open.
-That ticket is now what rest and integer-power, each taken at the whole point, answer (the mutations
-t202-rest-taken and t202-integer-power-taken: at |A| not 1 neither states a value or its absence),
-which is not this end.
+Under rest and integer-power, each taken at the whole point (the mutations t202-rest-taken and
+t202-integer-power-taken: at |A| not 1 neither states a value or its absence), pow(2, -1) is in each
+interpretation its value there or nothing, so it stays a residual of unknown definedness, and the
+end holds c(pow(2, -1)) (since INTB2; before, those mutations answered KK-WAVE0-S2-POW-NEG), which
+is not this end.
 '''
 
 [[end]]
+defaults = {int-pow-negative = "no-value", rule-blocks-with-undefined-result = "applied-blocks"}
 finals = []

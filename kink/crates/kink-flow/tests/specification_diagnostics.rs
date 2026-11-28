@@ -253,6 +253,10 @@ mod kink_tier {
             &manifest,
             &list,
             &RunOptions {
+                programs: Vec::new(),
+                programs_from: None,
+                jobs: None,
+                memory_reserve_kib: None,
                 only: Vec::new(),
                 cache: None,
                 compile_workers: Some(1),

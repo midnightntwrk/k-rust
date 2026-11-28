@@ -16,8 +16,8 @@
 //! Syntactic first-order unification (Robinson / Martelli-Montanari work queue with eager
 //! composition) for symbolic KORE terms: each pop re-substitutes both sides and each bind
 //! composes the whole substitution, with the callee costs and normality scans on the card; a
-//! variable cycle through free constructors and injections only is bottom, and any other cycle
-//! stays an equation; `Counter::UnificationProblems`.
+//! variable cycle through free constructors only is bottom, and any other cycle (one through a
+//! function or an injection) stays an equation; `Counter::UnificationProblems`.
 //!
 //! Collection and hook-specific theories remain separate because they may produce more than one
 //! solution. This procedure handles the common syntactic theory, saturates bindings in both
@@ -29,9 +29,11 @@
 //! symbol have equal arguments on every instance: two fixed roots of one symbol (a free
 //! constructor, by the constructor readings kk:t396 constructors-for-sort and kk:t400 one-value,
 //! or an equation head whose two applications are both instance-normal). A function declared
-//! `injective{}()` is not decomposed: the attribute states one value per application (the
-//! decided unique-output reading of kk:t493), and that equal values have equal arguments is the
-//! alternative injectivity-axiom reading, which krust does not take. An equation head's equations
+//! `injective{}()` is not decomposed: at a function written without `anywhere{}()` the row
+//! kk:t493 does not reach the attribute and krust reads nothing from it; beside `anywhere{}()`
+//! the row's decided unique-output states one value per application; and that equal values
+//! have equal arguments is the alternative injectivity-axiom reading, which krust does not
+//! take. An equation head's equations
 //! may identify applications with different arguments (`wrap(s(z)) = wrap(z)` makes
 //! `wrap(s(X)) = wrap(z)` true for `X = z`), so decomposing such a pair could turn a
 //! satisfiable equation into a false clash; it stays a residual equation instead. The
@@ -161,9 +163,10 @@ pub enum UnificationFailure {
 /// pair is replaced by its argument pairs when its head is a free constructor (kk:t396
 /// constructors-for-sort, kk:t400 one-value) or an equation head whose two applications are
 /// normal on every instance (derived from the definition's equations). The `injective`
-/// attribute is never read: under the decided unique-output reading (kk:t493) it states one
-/// value per application, so two applications of a function declared `injective` keep their
-/// equation. Sort injections are also decomposed (injection injectivity,
+/// attribute is never read: at a function written without `anywhere` the row kk:t493 does not
+/// reach it and krust reads nothing from it, and beside `anywhere` the row's unique-output
+/// states one value per application, so two applications of a function declared `injective`
+/// keep their equation. Sort injections are also decomposed (injection injectivity,
 /// `docs/compatibility.md`). Only distinct free-constructor, domain-value
 /// and injection roots clash; other equations are retained as constraints. AC collections are
 /// returned as unsupported so their dedicated multi-solution solvers can run.
@@ -290,6 +293,15 @@ impl Unifier<'_> {
             ) => {
                 if left_sort == right_sort && left_value == right_value {
                     Ok(())
+                } else if left_sort == right_sort
+                    && (left.holds_hookless_literal() || right.holds_hookless_literal())
+                {
+                    // Two hookless literals of different texts share no element only under
+                    // sentence (a) of kk:t440-hookless-token-dv: the equation is kept, and the
+                    // predicate layer that decides it reads the point there
+                    // (`definedness::terms_apart`).
+                    self.equations.push((left, right));
+                    Ok(())
                 } else {
                     Err(UnificationFailure::DifferentValues(left, right))
                 }
@@ -355,12 +367,31 @@ impl Unifier<'_> {
                 let same_symbol = one_symbol(&left, &right).is_some();
                 let (left_head, right_head) = self.classify(&left, &right, same_symbol);
                 match unification_root_policy(left_head, right_head) {
+                    // Two applications of one overloaded production have equal arguments only
+                    // by its injectivity at uncovered arguments (kk:t407-overload-uncovered):
+                    // where the family's reading does not separate, the pair stays an equation.
+                    UnifierStep::Decompose(Decomposition::SameApplication(_))
+                        if !crate::open_point::separates_overloaded(&left, &right) =>
+                    {
+                        self.equations.push((left, right));
+                        Ok(())
+                    }
                     UnifierStep::Decompose(decomposition) => {
                         self.decompose(decomposition);
                         Ok(())
                     }
                     UnifierStep::ArgumentLengthsDiffer => {
                         Err(UnificationFailure::ArgumentLengthsDiffer(left, right))
+                    }
+                    // Two fixed roots one of which is an overloaded production: their clash is
+                    // `overload-equal`'s distinctness at uncovered arguments
+                    // (kk:t407-overload-uncovered), and where the family's reading does not
+                    // separate them the pair stays an equation.
+                    UnifierStep::Refute(_)
+                        if !crate::open_point::separates_overloaded(&left, &right) =>
+                    {
+                        self.equations.push((left, right));
+                        Ok(())
                     }
                     UnifierStep::Refute(witness) => Err(UnificationFailure::DifferentSymbols(
                         HeadClash::new(witness, left, right),
@@ -420,13 +451,17 @@ impl Unifier<'_> {
     fn bind(&mut self, variable: Variable, term: Term) -> Result<(), UnificationFailure> {
         let term = substitute(&term, &self.substitution);
         if term.attributes().variables.contains(&variable) {
-            // A free constructor or an injection builds a value strictly larger than each of its
-            // arguments, so no finite value equals one built around itself through such roots
-            // only. Below any other root (a function, an equation head, a collection) the
-            // occurrence may vanish when that root is evaluated (`X = incPos(X -Int 1)` holds
-            // for every `X`), so the equation is kept for evaluation to decide: it is neither a
-            // binding nor a contradiction.
-            if let Some(cycle) = rigid_occurrence(&variable, &term) {
+            // A free constructor builds a value strictly larger than each of its arguments, so
+            // no finite value equals one built around itself through such roots only. Below any
+            // other root (a function, an equation head, a collection) the occurrence may vanish
+            // when that root is evaluated (`X = incPos(X -Int 1)` holds for every `X`), so the
+            // equation is kept for evaluation to decide: it is neither a binding nor a
+            // contradiction. A cycle through an injection is kept so too, withheld pending KRS's
+            // entry on it (`rigid_occurrence`). A cycle through `kseq` refutes only where the
+            // step reads `k-sequence-freeness` (`RigidCycle::refutes`); otherwise it is kept so.
+            if let Some(cycle) = rigid_occurrence(&variable, &term)
+                && cycle.refutes()
+            {
                 return Err(UnificationFailure::VariableRecursion(cycle));
             }
             self.equations.push((Term::variable(variable), term));
@@ -495,8 +530,9 @@ enum Decomposition<'t> {
 /// arguments are by the constructor readings krust takes (kk:t396 constructors-for-sort,
 /// kk:t400 one-value); an instance-normal equation head's by its normal forms. A function
 /// application, declared `injective{}()` or not, is no fixed root, so it keeps its equation
-/// (kk:t493 unique-output). A collection is left to the collection solvers, and every other
-/// pair, among them a macro or alias root, keeps its equation.
+/// (krust reads no injectivity from the attribute, kk:t493). A collection is left to the
+/// collection solvers, and every other pair, among them a macro or alias root, keeps its
+/// equation.
 #[must_use]
 #[deny(clippy::wildcard_enum_match_arm)]
 fn unification_root_policy<'t>(left: Head<'t>, right: Head<'t>) -> UnifierStep<'t> {
@@ -532,12 +568,15 @@ fn unification_root_policy<'t>(left: Head<'t>, right: Head<'t>) -> UnifierStep<'
             Head::Open(_) | Head::Residual => UnifierStep::Keep,
         },
         // A function application keeps its equation against every root, its own symbol's
-        // included: a declared `injective{}()` states one value per application (the decided
-        // unique-output reading of kk:t493), not that equal values have equal arguments, so
+        // included: krust reads no injectivity from a declared `injective{}()`, so
         // `f(a) = f(b)` is no `a = b`, and `f(a)` against `f(b, c)` is no ill-formed pair either.
-        // This is the registry row `injective-attribute-meaning` (kcore/open-points.toml, entry
-        // kk:t493-injective-attribute-alone, default `unique-output`). One value per application
-        // says nothing of the values at two distinct arguments, so `state("l") = state("x")` with
+        // The registry row `injective-attribute-meaning` (kcore/open-points.toml, entry
+        // kk:t493-injective-attribute-alone, default `unique-output`) does not reach the
+        // attribute at a function written without `anywhere{}()` (its scope, ruling a8
+        // 2026-11-28), and krust reads nothing from it there; beside `anywhere{}()` the row's
+        // default states one value per application, not that equal values have equal
+        // arguments. Neither says anything of the values at two distinct arguments, so
+        // `state("l") = state("x")` with
         // `"l"` and `"x"` distinct has models: those where `state` takes one value at both. The
         // equation is then neither refuted nor decomposed, and a rule whose left side is
         // `state("l")` applies to `state("x")` under it as a path condition, which is exact
@@ -675,13 +714,165 @@ mod tests {
         ));
     }
 
+    /// `X = c(inj(X))` is no rigid cycle: that a value built through an injection is never one
+    /// of its own parts is withheld pending KRS's catalogue entry on it, and no registry
+    /// parameter covers it, so default, strict and no-scope work alike keep the equation,
+    /// reading nothing and opening nothing. `X = g(X)`, through a free constructor only, stays
+    /// refuted in all three, as does `X = p(X, kseq(inj(X), a))` without reading
+    /// `k-sequence-freeness`.
+    #[test]
+    fn keeps_a_cycle_through_an_injection_as_an_equation() {
+        use crate::open_point::{ReadingMode, ReadingScope};
+        let sub = Sort::simple("SortSub");
+        let syntax = parse_definition(
+            r#"[]
+            module MAIN
+                sort SortS{} []
+                sort SortSub{} []
+                symbol inj{From, To}(From) : To [sortInjection{}(), injective{}()]
+                axiom{R} \exists{R}(Value:SortS{},
+                    \equals{SortS{}, R}(Value:SortS{}, inj{SortSub{}, SortS{}}(From:SortSub{})))
+                    [subsort{SortSub{}, SortS{}}()]
+            endmodule []"#,
+        )
+        .expect("subsort definition should parse");
+        let subsorted = BackendDefinition::internalize(&syntax, "MAIN")
+            .expect("subsort definition should internalize");
+        let x = Term::variable(Variable::new("X", sub));
+        let cycle = Term::application(
+            Arc::new(Symbol::constructor("c", vec![sort()], sub)),
+            Vec::new(),
+            vec![Term::injection(sub, sort(), x.clone())],
+        );
+        let check = || {
+            let UnificationResult::Unified(result) = unify_term_pairs(
+                &subsorted,
+                Substitution::new(),
+                [(x.clone(), cycle.clone())],
+            ) else {
+                panic!("X = c(inj(X)) is not refuted");
+            };
+            assert!(result.substitution.is_empty(), "{result:?}");
+            assert_eq!(
+                result.constraints,
+                [Predicate::Equals(x.clone(), cycle.clone())]
+            );
+            // Rooted at the injection: `Y = inj(c'(Y))` is kept as well.
+            let y = Term::variable(variable("Y"));
+            let rooted = Term::injection(
+                sub,
+                sort(),
+                Term::application(
+                    Arc::new(Symbol::constructor("c'", vec![sort()], sub)),
+                    Vec::new(),
+                    vec![y.clone()],
+                ),
+            );
+            let UnificationResult::Unified(result) = unify_term_pairs(
+                &subsorted,
+                Substitution::new(),
+                [(y.clone(), rooted.clone())],
+            ) else {
+                panic!("Y = inj(c'(Y)) is not refuted");
+            };
+            assert!(result.substitution.is_empty(), "{result:?}");
+            assert_eq!(result.constraints, [Predicate::Equals(y, rooted)]);
+            assert!(matches!(
+                unify_term_pairs(
+                    &definition(),
+                    Substitution::new(),
+                    [(var("X"), constructor("g", vec![var("X")]))],
+                ),
+                UnificationResult::Bottom(UnificationFailure::VariableRecursion(_))
+            ));
+            // `X = p(X, kseq(inj(X), a))` is a cycle through `p` alone; the occurrence below
+            // `kseq` lies under an injection, so it is no path of the cycle and the refutation
+            // reads nothing of `k-sequence-freeness`.
+            let beside_kseq = Term::application(
+                Arc::new(Symbol::constructor("p", vec![sub, sort()], sub)),
+                Vec::new(),
+                vec![
+                    x.clone(),
+                    constructor(
+                        "kseq",
+                        vec![
+                            Term::injection(sub, sort(), x.clone()),
+                            constructor("a", Vec::new()),
+                        ],
+                    ),
+                ],
+            );
+            assert!(matches!(
+                unify_term_pairs(&subsorted, Substitution::new(), [(x.clone(), beside_kseq)]),
+                UnificationResult::Bottom(UnificationFailure::VariableRecursion(_))
+            ));
+        };
+
+        check();
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let scope = ReadingScope::enter(mode);
+            check();
+            assert!(scope.readings().is_empty(), "{mode:?}");
+            assert_eq!(scope.opened(), None, "{mode:?}");
+        }
+    }
+
+    /// `X = kseq(a, X)` has no solution only among finite sequences, sentence (c) of
+    /// kk:t104-kseq-attributes, which no attribute of the written KORE carries: a default-mode
+    /// run refutes it and records `free-sequences`, a strict run stops there, and work no run
+    /// answers with keeps the equation.
+    #[test]
+    fn a_cycle_through_kseq_reads_k_sequence_freeness() {
+        use crate::open_point::{
+            K_SEQUENCE_FREE_SEQUENCES, OpenPoint, ReadingMode, ReadingScope,
+        };
+        let cycle = || {
+            unify_term_pairs(
+                &definition(),
+                Substitution::new(),
+                [(
+                    var("X"),
+                    constructor("kseq", vec![constructor("a", Vec::new()), var("X")]),
+                )],
+            )
+        };
+        let refuted = |result: &UnificationResult| {
+            matches!(
+                result,
+                UnificationResult::Bottom(UnificationFailure::VariableRecursion(_))
+            )
+        };
+
+        assert!(!refuted(&cycle()), "no run's scope: the equation is kept");
+
+        let default = ReadingScope::enter(ReadingMode::Default);
+        assert!(refuted(&cycle()));
+        assert_eq!(default.readings(), [K_SEQUENCE_FREE_SEQUENCES]);
+        drop(default);
+
+        let strict = ReadingScope::enter(ReadingMode::Strict);
+        assert!(!refuted(&cycle()));
+        assert_eq!(strict.opened(), Some(OpenPoint::K_SEQUENCE_FREENESS));
+        drop(strict);
+
+        // A cycle through another free constructor reads nothing of the row.
+        let default = ReadingScope::enter(ReadingMode::Default);
+        let other = unify_term_pairs(
+            &definition(),
+            Substitution::new(),
+            [(var("X"), constructor("g", vec![var("X")]))],
+        );
+        assert!(refuted(&other));
+        assert!(default.readings().is_empty());
+    }
+
     /// regression-new spec-rule-application def62: after `Y2 := X2 -Int 1` the deferred pair
     /// `incPos(Y2) ~ X2` becomes `X2 ~ incPos(X2 -Int 1)`, a cycle through a function symbol.
     /// Such an equation can hold, since a function application may denote any value of its
     /// sort, `X2`'s included (`incPos(X2 -Int 1)` evaluates to `X2`). It is no contradiction,
     /// and a substitution cannot bind `X2` to a term containing `X2`, so it stays an equality
-    /// for evaluation to discharge. Only a cycle through free constructors and injections alone
-    /// is bottom: a value they build is never one of its own proper parts.
+    /// for evaluation to discharge. Only a cycle through free constructors alone is bottom: a
+    /// value they build is never one of its own proper parts.
     #[test]
     fn retains_a_function_cycle_as_an_equality() {
         let cycle = function("f", vec![var("X")]);
@@ -767,9 +958,10 @@ mod tests {
     }
 
     /// `injective{}()` alone on a declared function licenses no decomposition and no clash: the
-    /// decided reading of the registry row `injective-attribute-meaning` (kk:t493,
-    /// unique-output) states exactly one value per application, and `f(a) = f(b)` implies
-    /// `a = b` only under the alternative injectivity-axiom reading, which krust does not take.
+    /// registry row `injective-attribute-meaning` (kk:t493) does not reach the attribute at a
+    /// function written without `anywhere{}()` (ruling a8, 2026-11-28), and krust reads nothing
+    /// from it there; `f(a) = f(b)` implies `a = b` only if the attribute is read as
+    /// injectivity, which krust does nowhere.
     /// Cause: `f` (`function`, `total`, `injective`) keeps every equation exactly as `g`, the same
     /// declaration without `injective`, does; `f(a) = f(b)` over two distinct constructors is
     /// neither decomposed nor refuted. Contrast: a free constructor `c` (kk:t396
@@ -1028,6 +1220,10 @@ mod tests {
     /// normal form distinct from `wrap(z)`.
     #[test]
     fn refutes_an_anywhere_pair_no_equation_reaches() {
+        // `wrap` states its one value by `functional{}()` alone: its rigid normal forms are read
+        // in a default run, which takes `functional-axiom` (outside every run they withhold,
+        // ticket krust-load-claims-carry-readings).
+        let _run = crate::open_point::default_run_taking_functional_axiom();
         assert!(matches!(
             unify_anywhere("wrap{}(s{}(s{}(X:SortNat{})))", "wrap{}(z{}())"),
             UnificationResult::Bottom(UnificationFailure::DifferentSymbols(_))
@@ -1037,6 +1233,8 @@ mod tests {
     /// A ground application no equation reaches is refuted by the scan.
     #[test]
     fn refutes_ground_anywhere_applications_no_equation_reaches() {
+        // As in `refutes_an_anywhere_pair_no_equation_reaches`.
+        let _run = crate::open_point::default_run_taking_functional_axiom();
         assert!(matches!(
             unify_anywhere("wrap{}(s{}(s{}(z{}())))", "wrap{}(z{}())"),
             UnificationResult::Bottom(UnificationFailure::DifferentSymbols(_))
@@ -1075,6 +1273,8 @@ mod tests {
     /// Instance-normal applications of an equal `anywhere` head decompose into their arguments.
     #[test]
     fn decomposes_instance_normal_anywhere_applications() {
+        // As in `refutes_an_anywhere_pair_no_equation_reaches`, for `pair`.
+        let _run = crate::open_point::default_run_taking_functional_axiom();
         let UnificationResult::Unified(result) = unify_anywhere(
             "pair{}(X:SortNat{}, s{}(s{}(Y:SortNat{})))",
             "pair{}(z{}(), s{}(s{}(z{}())))",
@@ -1197,8 +1397,9 @@ mod tests {
             ),
             UnificationResult::Bottom(UnificationFailure::ArgumentLengthsDiffer(left, right))
         );
-        // A function declared `injective` is never compared by its arguments (kk:t493
-        // unique-output), so the pair is not even read as ill-formed: it keeps its equation.
+        // A function declared `injective` is never compared by its arguments (krust reads no
+        // injectivity from the attribute, kk:t493), so the pair is not even read as ill-formed:
+        // it keeps its equation.
         let (left, right) = (
             injective_application(vec![var("X")]),
             injective_application(vec![var("Y"), var("Z")]),
@@ -1362,8 +1563,9 @@ mod tests {
                     && definition.instance_normal(right).is_some()
             }
             // Second departure: the base decomposed two applications of a function declared
-            // `injective`, which is the injectivity-axiom reading of kk:t493; under the decided
-            // unique-output reading the pair keeps its equation.
+            // `injective`, which reads the attribute as injectivity; krust reads no injectivity
+            // from it (kk:t493 does not reach a function without `anywhere`, and its
+            // unique-output beside `anywhere` states one value), so the pair keeps its equation.
             HeadRole::Function { .. } => false,
             HeadRole::Uninterpreted | HeadRole::Plain | HeadRole::Residual => false,
         };

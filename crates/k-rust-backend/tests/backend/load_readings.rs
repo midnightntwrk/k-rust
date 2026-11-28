@@ -7,9 +7,15 @@
 //!
 //! Two of them only withhold: `kk:t464-total-attribute-alone#states-nothing` and
 //! `kk:t493-injective-attribute-alone#attribute-only`, the weakest readings krust takes of
-//! `total{}()` read alone and of `injective{}()` on a symbol nothing else gives exactly one value
-//! (a partial function included). They are recorded and folded into default runs,
+//! `total{}()` read alone and of `injective{}()` on a symbol nothing else gives exactly one value,
+//! in the row's scope: a symbol written without `function{}()`, or with `anywhere{}()` (a partial
+//! anywhere function included; ruling a8, 2026-11-28). They are recorded and folded into default
+//! runs,
 //! and no run stops at them (orchestrator ruling 2026-11-27); the tests at the end cover them.
+//!
+//! The load records no reading of `kk:t397-functional-attribute-alone`: where a symbol's one
+//! value rests on `functional{}()` alone, the step that uses it records `functional-axiom`, and
+//! a strict run stops there (a8 ruling 2026-11-28); the last tests cover it.
 //!
 //! The reading a step rests on is `kk:t491-anywhere-production-value#is-value`: an irreducible
 //! application of a `value-production` head whose definedness no written sentence states is
@@ -503,6 +509,15 @@ const ATTRIBUTE_ONLY: ParameterReading = ParameterReading {
 /// `else-j` do the same at `qj` for `j(z)`. Whether `ask-t` (`ask-j`) applies is exactly whether
 /// `t(z)` (`j(z)`) is defined.
 fn attribute_definition(t_attributes: &str, j_attributes: &str) -> BackendDefinition {
+    attribute_definition_with(t_attributes, j_attributes, "")
+}
+
+/// [`attribute_definition`] with the written sentences `sentences` beside its rules.
+fn attribute_definition_with(
+    t_attributes: &str,
+    j_attributes: &str,
+    sentences: &str,
+) -> BackendDefinition {
     let rule = |label: &str, subject: &str, requires: &str, result: &str, attributes: &str| {
         format!(
             r#"  axiom{{}} \rewrites{{SortS{{}}}}(
@@ -545,7 +560,7 @@ module MAIN
   symbol qj{{}}() : SortS{{}} [constructor{{}}()]
   symbol t{{}}(SortNat{{}}) : SortS{{}} [{t_attributes}]
   symbol j{{}}(SortNat{{}}) : SortS{{}} [{j_attributes}]
-{rules}endmodule []"#
+{rules}{sentences}endmodule []"#
     );
     let syntax = parse_definition(&source).expect("the fixture parses");
     BackendDefinition::internalize(&syntax, "MAIN").expect("the fixture internalizes")
@@ -604,25 +619,148 @@ fn an_attribute_read_alone_is_recorded_on_the_load_and_its_contrast_is_not() {
 }
 
 /// `kk:t493-injective-attribute-alone`'s default `unique-output` reads `injective{}()` as the
-/// functional pattern: exactly one value at every argument. The load records `attribute-only`
-/// wherever an injective symbol is not otherwise known to have exactly one value, so an injective
-/// partial function (`function{}()` without `total{}()`), which has at most one value but owes
-/// definedness, records it. `function{}()` beside `total{}()`, and `functional{}()`, give exactly
-/// one value, so beside either `injective{}()` records nothing. `t` is a total function in every
-/// row, so only `j` can record.
+/// functional pattern, exactly one value at every argument, at a symbol written without
+/// `function{}()` or with `anywhere{}()` (ruling a8, 2026-11-28). The load records
+/// `attribute-only` wherever such a symbol is not otherwise known to have exactly one value: an
+/// injective plain symbol, with or without `anywhere{}()`, and an injective partial function
+/// written with `anywhere{}()`, which has at most one value but owes definedness.
+/// `function{}()` beside `total{}()`, and `functional{}()`, give exactly one value, so beside
+/// either `injective{}()` records nothing, `anywhere{}()` or not. `t` is a total function in
+/// every row, so only `j` can record.
 #[test]
-fn an_injective_symbol_records_attribute_only_unless_it_has_exactly_one_value() {
+fn an_injective_symbol_in_the_row_scope_records_attribute_only_unless_it_has_one_value() {
     let t = "function{}(), total{}()";
-    let partial = attribute_definition(t, "function{}(), injective{}()");
-    assert_eq!(partial.load_readings(), [ATTRIBUTE_ONLY]);
+    let plain = attribute_definition(t, "injective{}()");
+    assert_eq!(plain.load_readings(), [ATTRIBUTE_ONLY]);
+    let anywhere_plain = attribute_definition(t, "anywhere{}(), injective{}()");
+    assert_eq!(anywhere_plain.load_readings(), [ATTRIBUTE_ONLY]);
+    let anywhere_partial = attribute_definition(t, "function{}(), anywhere{}(), injective{}()");
+    assert_eq!(anywhere_partial.load_readings(), [ATTRIBUTE_ONLY]);
     assert_eq!(
-        partial.load_readings().iter().map(id).collect::<Vec<_>>(),
+        anywhere_partial
+            .load_readings()
+            .iter()
+            .map(id)
+            .collect::<Vec<_>>(),
         ["kk:t493-injective-attribute-alone#attribute-only"]
     );
+    let anywhere_total =
+        attribute_definition(t, "function{}(), total{}(), anywhere{}(), injective{}()");
+    assert_eq!(anywhere_total.load_readings(), []);
     let total = attribute_definition(t, "function{}(), total{}(), injective{}()");
     assert_eq!(total.load_readings(), []);
+    // `functional{}()` gives the one value, so `injective{}()` records nothing; that one value
+    // rests on `functional{}()` alone, no sentence stating it, so a step that uses it records
+    // the row's default there, and the load records nothing of it (the tests below).
     let functional = attribute_definition(t, "functional{}(), injective{}()");
     assert_eq!(functional.load_readings(), []);
+}
+
+/// `kk:t397-functional-attribute-alone#functional-axiom`, the default krust takes of
+/// `functional{}()` where no written sentence states the one value.
+const FUNCTIONAL_AXIOM: ParameterReading = ParameterReading {
+    parameter: "functional-attribute-meaning",
+    reading: "functional-axiom",
+};
+
+/// The written one-value sentence (form F1) of `j`: exactly one value at every argument.
+const J_ONE_VALUE: &str = r"  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, j{}(K0:SortNat{}))) []
+";
+
+/// The load records no reading of kk:t397-functional-attribute-alone (a8 ruling 2026-11-28: a
+/// reading is recorded where an answer rests on it, nowhere else), whether a symbol's one value
+/// rests on `functional{}()` alone (alone, beside `function{}()` as the prelude's `append`, or
+/// beside `total{}()` without `function{}()`, which states no one value) or something else gives
+/// it (a written one-value sentence, `constructor{}()`, `function{}()` beside `total{}()`). `t`
+/// is a total function in every row.
+#[test]
+fn the_load_records_no_reading_of_the_functional_attribute() {
+    let t = "function{}(), total{}()";
+    for j in [
+        "functional{}()",
+        "function{}(), functional{}()",
+        "total{}(), functional{}()",
+        "constructor{}(), functional{}()",
+        "function{}(), total{}(), functional{}()",
+    ] {
+        assert_eq!(attribute_definition(t, j).load_readings(), [], "{j}");
+        let written = attribute_definition_with(t, j, J_ONE_VALUE);
+        assert_eq!(written.load_readings(), [], "{j} with its sentence");
+    }
+}
+
+/// Where `j`'s one value rests on `functional{}()` alone, the step that uses it records it: a
+/// default-mode run from `qj`, whose `ask-j` asks whether `j(z)` is defined, takes
+/// `functional-axiom`, applies `ask-j` and records the reading on its leaf; a run from `qt`,
+/// which never meets `j`, records nothing. A strict run from `qj` stops at `ask-j`, taking no
+/// reading (the `open(functional-attribute-meaning)` halt): under `stated-laws-only` `j(z)` may
+/// denote nothing, so whether `ask-j` or `else-j` applies differs between the readings. A
+/// strict run from `qt` is untouched. The contrasts, `j` with its one-value sentence written or
+/// declared `function{}()` beside `total{}()`, apply `ask-j` in both modes with no reading.
+#[test]
+fn a_step_using_a_functional_alone_one_value_records_it_and_a_strict_run_stops_there() {
+    let t = "function{}(), total{}()";
+    for j in [
+        "functional{}()",
+        "function{}(), functional{}()",
+        "total{}(), functional{}()",
+    ] {
+        let alone = attribute_definition(t, j);
+        let default = run_from(&alone, "qj{}()", ReadingMode::Default);
+        assert_eq!(trace(&default), ["ask-j"], "{j}: {default:#?}");
+        assert_eq!(default.readings(), [FUNCTIONAL_AXIOM], "{j}: {default:#?}");
+        assert_eq!(
+            default.readings().iter().map(id).collect::<Vec<_>>(),
+            ["kk:t397-functional-attribute-alone#functional-axiom"],
+            "{j}"
+        );
+        let elsewhere = run_from(&alone, "qt{}()", ReadingMode::Default);
+        assert_eq!(trace(&elsewhere), ["ask-t"], "{j}: {elsewhere:#?}");
+        assert_eq!(elsewhere.readings(), [], "{j}: {elsewhere:#?}");
+        let strict = run_from(&alone, "qj{}()", ReadingMode::Strict);
+        assert_eq!(strict.readings(), [], "{j}: {strict:#?}");
+        assert_eq!(trace(&strict), Vec::<&str>::new(), "{j}: {strict:#?}");
+        assert!(
+            matches!(
+                &strict.halt_reason,
+                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point })
+                    if rule_id == "ask-j" && *point == OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING
+            ),
+            "{j}: {strict:#?}"
+        );
+        let strict_elsewhere = run_from(&alone, "qt{}()", ReadingMode::Strict);
+        assert_eq!(trace(&strict_elsewhere), ["ask-t"], "{j}: {strict_elsewhere:#?}");
+    }
+    for contrast in [
+        attribute_definition_with(t, "functional{}()", J_ONE_VALUE),
+        attribute_definition(t, "function{}(), total{}(), functional{}()"),
+    ] {
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let leaf = run_from(&contrast, "qj{}()", mode);
+            assert_eq!(trace(&leaf), ["ask-j"], "{leaf:#?}");
+            assert_eq!(leaf.readings(), [], "{leaf:#?}");
+        }
+    }
+}
+
+/// At a symbol written with `function{}()` and without `anywhere{}()` the row
+/// `injective-attribute-meaning` does not reach `injective{}()` (ruling a8, 2026-11-28): its
+/// default `unique-output` would add totality to a function the text declares partial. krust
+/// reads nothing from the attribute there, so the load of a definition whose one injective
+/// symbol is such a partial function records nothing of the row, and its default-mode runs
+/// carry no reading of it. Before the ruling this definition recorded `attribute-only`.
+#[test]
+fn an_injective_partial_function_without_anywhere_records_nothing_of_the_row() {
+    let partial = attribute_definition("function{}(), total{}()", "function{}(), injective{}()");
+    assert_eq!(partial.load_readings(), []);
+    let leaves = leaves_from(&partial, "qj{}()", ReadingMode::Default);
+    assert!(
+        !leaves.is_empty()
+            && leaves
+                .iter()
+                .all(|leaf| !leaf.readings().contains(&ATTRIBUTE_ONLY)),
+        "{leaves:#?}"
+    );
 }
 
 /// The definedness question `\ceil(head(z))` in a strict request over `definition`.

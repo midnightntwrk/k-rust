@@ -404,6 +404,25 @@ fn k_rust_backend() -> PathBuf {
 /// definition-level status moves, and `K_RUST_IMPLEMENTATION_CHOSEN_HOOKS` is unchanged; a run
 /// that reads one of the new values carries its mark and is excluded by its list
 /// (`implementation-chosen-value`), where before it read k-rust's IEEE 754 value unmarked.
+///
+/// Re-pin for the decided String rows (2026-11-28; k-rust DECIDE-STR `a9298024b9`, DECIDE-STR2
+/// `8e2546db62`, STRING rows `96fa98522a`; ca8c5b52 -> adce228c): `chosen_value` loses exactly its
+/// two `STRING` value arms, `STRING.substr` on an empty range strictly inside
+/// (`string::takes_an_empty_range`) and `STRING.find` and `STRING.rfind` from a start that is no
+/// position of the haystack (`string::starts_outside_the_haystack`); both helpers are gone from
+/// `builtin/string.rs`, so the GAP K2 fix round 2 paragraph above is history. The hooks are listed
+/// in [`K_RUST_STRING_ROWS_HOOKS`]. Each of those inputs is now a decided row of the registry
+/// (`substr-start-after-end`, `substr-empty-range-inside`, `substr-end-past-length`,
+/// `substr-negative-start`, `find-negative-index`, `rfind-below-zero`, `search-at-length`;
+/// `findString` past the length is `-1` with no reading): a strict run stops at it with an
+/// `open(<parameter>)` halt and a default-mode run, as kink's are since KDEFRUN, takes the decided
+/// default and records it, so no application of the three gives a chosen value any more, as at G9
+/// and the silent points. No other arm changed (the function's text differs from ca8c5b52 by those
+/// arms alone), so the classifier narrows exactly there; the three were K2 hooks and none is a
+/// census hook (K2's assertion below), so no definition-level status moves. A run that reached
+/// such an input carried a mark and was excluded by its list; it now goes on under the recorded
+/// reading, and its leaves hold under that decided reading (kink `trust.md`, "What every verdict
+/// holds under").
 #[test]
 fn implementation_chosen_hooks_are_k_rusts() {
     let backend = k_rust_backend();
@@ -427,7 +446,8 @@ fn implementation_chosen_hooks_are_k_rusts() {
     // three LIST hooks off their domain an open point; -> 804645ee at the silent points, `ordChar`
     // and `replaceAtBytes` out of the `\bottom` arm, the collection classes documented as
     // outside an execution only; -> ca8c5b52 at floatrows, the `special_operand_outside_domain`
-    // arm and the `zero_difference` disjunct; as the doc above says),
+    // arm and the `zero_difference` disjunct; -> adce228c at the decided String rows, the
+    // `STRING.substr` and `STRING.find`/`STRING.rfind` arms gone; as the doc above says),
     // `float::nan_sign`'s at GAP K6 (c17041cf -> f7e3a96f: only its reason string changed,
     // "k-rust's reading, false" to "k-rust's pick, false", so it classifies the same hook on the
     // same arguments and the list derived from it is unchanged; -> f446cc37 at floatrows, which
@@ -449,7 +469,7 @@ fn implementation_chosen_hooks_are_k_rusts() {
         [
             (
                 "chosen_value",
-                "ca8c5b52d31502948eb2fb2919ea05f741b9a4ded34d252740364c2e9fdcc251".to_owned()
+                "adce228c439d06c78b55330d5784987eaf721cdf0f6dba3c6c1296a078c34675".to_owned()
             ),
             (
                 "float::mixed_destination",
@@ -508,7 +528,8 @@ fn implementation_chosen_hooks_are_k_rusts() {
         8 + K_RUST_GAP_K1_HOOKS.len() + K_RUST_GAP_K2_HOOKS.len()
             - K_RUST_GAP_A1_HOOKS.len()
             - K_RUST_LIST_OFF_RANGE_HOOKS.len()
-            - K_RUST_SILENT_POINT_HOOKS.len(),
+            - K_RUST_SILENT_POINT_HOOKS.len()
+            - K_RUST_STRING_ROWS_HOOKS.len(),
         "{chosen}"
     );
     hooks.extend(served);
@@ -557,6 +578,7 @@ fn implementation_chosen_hooks_are_k_rusts() {
             !K_RUST_GAP_A1_HOOKS.contains(*hook)
                 && !K_RUST_LIST_OFF_RANGE_HOOKS.contains(*hook)
                 && !K_RUST_SILENT_POINT_HOOKS.contains(*hook)
+                && !K_RUST_STRING_ROWS_HOOKS.contains(*hook)
         })
         .map(|hook| (*hook).to_owned())
         .collect::<BTreeSet<_>>();
@@ -570,6 +592,7 @@ fn implementation_chosen_hooks_are_k_rusts() {
             - K_RUST_GAP_A1_HOOKS.len()
             - K_RUST_LIST_OFF_RANGE_HOOKS.len()
             - K_RUST_SILENT_POINT_HOOKS.len()
+            - K_RUST_STRING_ROWS_HOOKS.len()
     );
     // floatrows: its hooks were on no list before, and none is a census hook.
     for hook in K_RUST_FLOATROWS_HOOKS {
@@ -587,6 +610,16 @@ fn implementation_chosen_hooks_are_k_rusts() {
             K_RUST_GAP_K2_HOOKS.contains(&hook)
                 && !K_RUST_GAP_A1_HOOKS.contains(&hook)
                 && !K_RUST_LIST_OFF_RANGE_HOOKS.contains(&hook),
+            "{hook}"
+        );
+    }
+    // The decided String rows: each hook they removed was a K2 hook, and none another's.
+    for hook in K_RUST_STRING_ROWS_HOOKS {
+        assert!(
+            K_RUST_GAP_K2_HOOKS.contains(&hook)
+                && !K_RUST_GAP_A1_HOOKS.contains(&hook)
+                && !K_RUST_LIST_OFF_RANGE_HOOKS.contains(&hook)
+                && !K_RUST_SILENT_POINT_HOOKS.contains(&hook),
             "{hook}"
         );
     }
@@ -712,6 +745,13 @@ const K_RUST_LIST_OFF_RANGE_HOOKS: [&str; 3] = ["LIST.update", "LIST.range", "LI
 /// `replaceAtBytes` at a negative index whose end is an index is refused as unsupported
 /// (`implementation_chosen_hooks_are_k_rusts`).
 const K_RUST_SILENT_POINT_HOOKS: [&str; 2] = ["STRING.ord", "BYTES.replaceAt"];
+
+/// The hooks the decided String rows (k-rust `a9298024b9`, `8e2546db62`, `96fa98522a`) removed
+/// from k-rust's `chosen_value`: `substrString` of an empty range strictly inside, and
+/// `findString` and `rfindString` from a start off the haystack, each now a decided registry row
+/// that a strict run stops at and a default-mode run records
+/// (`implementation_chosen_hooks_are_k_rusts`).
+const K_RUST_STRING_ROWS_HOOKS: [&str; 3] = ["STRING.substr", "STRING.find", "STRING.rfind"];
 
 /// The hooks floatrows (k-rust `d5ed006fc3`, krust t143) added to k-rust's `chosen_value`: the
 /// marked `rest` rows of `kk:t143-float-special-operands`, `absFloat`, `--Float` and `floorFloat`
@@ -1080,7 +1120,7 @@ fn builtin_files_leave_these_hook_values_open() {
 /// Every hook k-rust 501f18b9's builtin dispatch evaluates: each hook literal written before a
 /// match arm's `=>` or `|` in k-rust-backend `src/builtin.rs` and `src/builtin/**/*.rs`, and
 /// (hook-modules HM-13) each name its default hook table serves, `hook_table::default_table_names`.
-const K_RUST_EVALUATED_HOOKS: [&str; 196] = [
+const K_RUST_EVALUATED_HOOKS: [&str; 197] = [
     "BOOL.and",
     "BOOL.andThen",
     "BOOL.eq",
@@ -1123,6 +1163,7 @@ const K_RUST_EVALUATED_HOOKS: [&str; 196] = [
     "FLOAT.max",
     "FLOAT.maxValue",
     "FLOAT.min",
+    "FLOAT.minValue",
     "FLOAT.mul",
     "FLOAT.neg",
     "FLOAT.precision",
@@ -2049,6 +2090,17 @@ fn the_console_passage_the_run_list_rests_on_is_pinned() {
 /// implication and model functions by their pattern and JSON forms), where the passage named
 /// `Backend::prove` and `get_model`, which the facade no longer has. No route changes mode, so
 /// the census reads the same.
+///
+/// Re-pin of the second passage (1faa97a3 -> 4dac5537; k-rust `05e8bb7107` and `385c38172d`):
+/// the list of withheld classes and how each is left are byte-identical; two sentences follow it.
+/// The first says application is pointwise: a withheld application is defined only where every
+/// argument is defined by its own construction, and over an unevaluated partial application among
+/// its arguments it is of unknown definedness (`defined: false`). That takes fewer applications as
+/// defined, which only takes less, as the GAP K1 re-pin above argued. The second says which of
+/// these leftovers are warned of (`UnsupportedHookUnevaluated`), a diagnostic no part of the census
+/// reads. Outside `Execution` every class that is a value is still withheld, so no class value
+/// enters the fold, the load, a proof route or kink's feasibility checks, and the census reads the
+/// same.
 #[test]
 fn the_passages_the_census_leaves_to_the_run_list_are_pinned() {
     let passage = |anchor, opening, lines, digest| passage::Passage {
@@ -2071,7 +2123,7 @@ fn the_passages_the_census_leaves_to_the_run_list_are_pinned() {
                 "## Implementation-chosen hook values",
                 "Every class that is a value is withheld there:",
                 1,
-                "1faa97a36648bad6c95129a6434dd7f5504b2efde24e464047442b3bed53cc7e",
+                "4dac5537e6bb4e30cc5936b8ab7f5d8f9758a8673402c513142e030122ab776d",
             ),
             passage(
                 "## Implementation-chosen hook values",
@@ -2151,6 +2203,13 @@ fn the_passages_the_census_leaves_to_the_run_list_are_pinned() {
 /// open values are still exactly class `outside-domain`, their other values a text's, and the
 /// census reads the same.
 ///
+/// Re-pin for the decided String rows (2026-11-28; k-rust `a9298024b9`, `96fa98522a`; text only):
+/// the `outside-domain` row (9cd367fe -> 39c3bc24) drops its `substrString` and
+/// `findString`/`rfindString` clause, those inputs now being decided registry rows
+/// (`implementation_chosen_hooks_are_k_rusts`). The dropped clause names `STRING` hooks, none of
+/// this list; the ECDSA and BN128 clauses of the row are byte-identical. So the crypto hooks' open
+/// values are still exactly class `outside-domain`, and the census reads the same.
+///
 /// Where these hold, a run that reads an open value of one of these hooks lists it on its
 /// `implementationChosenValues` and is excluded by it (`every_crypto_open_value_is_judged_per_run`
 /// in `tests/run_facts.rs` runs each), and every other value it reads is the contract's.
@@ -2195,7 +2254,7 @@ fn the_crypto_contract_the_census_leaves_to_the_run_list_is_pinned() {
                 "## Implementation-chosen hook values",
                 "| `outside-domain` |",
                 1,
-                "9cd367fe4f67b65fdff59452aaecc205267a841b8a3174d303e0eaf49a4c57c2",
+                "39c3bc244a251b4f1bf83ea7621df99cd169084a4d2dec5ab2c7cca0b0c7a41f",
             ),
             passage(
                 "## Implementation-chosen hook values",

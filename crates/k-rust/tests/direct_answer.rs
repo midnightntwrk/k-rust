@@ -12,14 +12,20 @@ use k_rust::{
     builtin::embedded,
     direct_answer::{
         Budget, DirectAnswer, DirectFailure, RecordDocument, direct_answer, direct_record,
-        search_answer, tickets,
+        normal_end, search_answer, tickets,
     },
     kast::Sort,
     kompile::{
         CompilationBackend, CompileOptions, ConfigurationAssembler, ProgramGrammar,
         compile_loaded_definition,
     },
-    kore::{ast::Pattern, parser::parse_pattern, printer::Printer},
+    kore::{
+        ast::Pattern,
+        canonical::CollectionLaws,
+        end_form,
+        parser::{parse_definition, parse_pattern},
+        printer::Printer,
+    },
     outer::{LoadOptions, ResolvedSource, load_with_options},
 };
 use serde_json::{Value, json};
@@ -100,7 +106,12 @@ fn every_malformed_native_program_is_refused_naming_its_entry() {
         }
         seen += 1;
     }
-    assert_eq!(seen, 26, "the native flow's malformed programs");
+    // Not the corpus size, which krs grows: only that the sweep found a program to answer.
+    assert!(
+        seen > 0,
+        "the sweep found no malformed native program under {}",
+        catalogue().join("malformed").display()
+    );
 }
 
 /// A valid text whose load fails is no refusal: validity names no entry, so the load's own error
@@ -234,6 +245,134 @@ fn a_bare_left_side_answers_the_finals_of_its_conjunction_with_top() {
     assert_eq!(bare, answer(WRAPPED_LEFT, "M", "Lbla{}()"));
 }
 
+// A plain constant, whose definedness no sentence states: it may denote no element, one or
+// several.
+const PLAIN_START: &str = r"
+[]
+module M
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} [constructor{}()]
+endmodule []
+";
+
+const PLAIN_START_STEPS: &str = r"
+[]
+module M
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} [constructor{}()]
+  axiom{} \rewrites{SortS{}} (Lbla{}(), Lblb{}()) []
+endmodule []
+";
+
+// A plain constant of `SortB` and a rule that matches an injection along no stated subsort, which
+// the load does not take: whether `Lblb{}()` is in the image of `inj{SortA{}, SortB{}}` no sentence
+// states (kk:t413-inj-no-subsort-pair [ruling] (2), (3)).
+const PLAIN_START_UNTAKEN_RULE: &str = r"
+[]
+module M
+  sort SortA{} []
+  sort SortB{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lblb{}() : SortB{} []
+  symbol Lblc{}() : SortB{} [constructor{}()]
+  axiom{} \rewrites{SortB{}}(inj{SortA{}, SortB{}}(X:SortA{}), Lblc{}()) []
+endmodule []
+";
+
+/// In a theory that states no rewrite axiom a start is final, whatever it denotes: no state has
+/// a successor (kk:t02-step-successors), so the final states reached from `Lbla{}()` are exactly
+/// the states it denotes, none, one or several, and the end is `{Lbla{}()}` in every model,
+/// although no sentence decides `Lbla{}()`'s definedness. Strict and default runs answer it, and
+/// take no reading. The contrasts still answer that the definedness is undecided: the same start
+/// stepped to `Lblb{}()`, which denotes one element where `Lbla{}()` may denote none; and a start
+/// at no step under a rule the load does not take, where that no rule rewrites it is more than
+/// the theory states.
+#[test]
+fn a_start_of_a_theory_with_no_rewrite_is_its_own_end_whatever_it_denotes() {
+    for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+        let record = direct_record(PLAIN_START, "M", "Lbla{}()", BUDGET, mode).unwrap();
+        match &record.answer {
+            DirectAnswer::Finals(finals) => assert_eq!(printed(finals), [compact("Lbla{}()")]),
+            other => panic!("{other:?}"),
+        }
+        assert!(record.readings.is_empty(), "{:?}", record.readings);
+    }
+    for (text, start) in [
+        (PLAIN_START_STEPS, "Lbla{}()"),
+        (PLAIN_START_UNTAKEN_RULE, "Lblb{}()"),
+    ] {
+        match answer(text, "M", start) {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(ticket, tickets::UNDECIDED, "{cause}");
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+}
+
+/// kk:t413-inj-no-subsort-pair: `inj` applied at `SortA{}, SortB{}` and at `SortA{}, SortA{}`
+/// with no subsort sentence, in two unattributed `\equals` axioms, and no rewrite axiom. The text
+/// is valid and has a meaning, so krust may not refuse it as having none ([ruling] (4)); its
+/// ruled end is `finals {Lbla{}()}` ([ruling.kore.end]), which is krust's target. Today the load
+/// reads neither axiom (no rewrite, no equation under an implication, no sentence its attributes
+/// give a role), so the run answers that it does not read that axiom's form. The same text
+/// without the two axioms answers the ruled end: the start's undecided definedness is no reason
+/// in a theory with no rewrite axiom.
+#[test]
+fn t413s_text_is_unsupported_at_its_unread_axioms_never_refused() {
+    let document = catalogue().join("texts/t413-inj-no-subsort-pair/kore-k.toml");
+    let (text, start, module) = case_inputs(&document);
+    for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+        let record = direct_record(&text, &module, &start, BUDGET, mode).unwrap();
+        match &record.answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(*ticket, tickets::AXIOM, "{cause}");
+                assert!(cause.contains("no form the backend reads"), "{cause}");
+            }
+            other => panic!("{other:?}"),
+        }
+        assert!(record.readings.is_empty(), "{:?}", record.readings);
+    }
+    let without_axioms = r"
+[]
+module T413-INJ-NO-SUBSORT-PAIR
+  sort SortA{} []
+  sort SortB{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lbla{}() : SortA{} []
+  symbol Lblb{}() : SortB{} []
+endmodule []
+";
+    match answer(without_axioms, &module, &start) {
+        DirectAnswer::Finals(finals) => assert_eq!(printed(&finals), [compact("Lbla{}()")]),
+        other => panic!("{other:?}"),
+    }
+}
+
+/// A start holding a constructor with a `unit{}()` attribute keeps its undecided definedness as a
+/// reason even in a theory with no rewrite axiom: krust does not yet read the unit law, so its
+/// final would be the start spelled outside the theory's normal form (`c(e(), e())` for `e()`;
+/// a8 ruling 2026-11-28, ticket krust-constructor-attribute-sites). The controls c171 and c173.
+#[test]
+fn a_start_holding_a_unit_constructor_stays_undecided_without_rewrite_axioms() {
+    for control in [
+        "native/controls/c171-nomodel-t396-unit-near-miss/kore-k.toml",
+        "native/controls/c173-nomodel-unit-c-unvalued/kore-k.toml",
+    ] {
+        let (text, start, module) = case_inputs(&catalogue().join(control));
+        for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+            let record = direct_record(&text, &module, &start, BUDGET, mode).unwrap();
+            assert!(
+                !matches!(record.answer, DirectAnswer::Finals(_)),
+                "{control} {mode:?}: {:?}",
+                record.answer
+            );
+        }
+    }
+}
+
 /// A valid text whose `$MODULE` names none of its modules denotes no theory, so the request is
 /// refused naming kk:t462-requested-module-absent. The contrast, the text's own module, answers
 /// finals.
@@ -256,16 +395,98 @@ fn a_module_the_text_lacks_is_refused_by_its_entry() {
     ));
 }
 
-/// A start that applies a symbol the theory does not declare is no valid pattern of it; krust's
-/// search refuses it with an error it gives also to a start it cannot take, so the answer is the
-/// start ticket, not kore.k's unruled input. The contrast, a declared start, answers finals
-/// (`a_run_of_constructors_answers_its_finals`).
+/// A start that is no valid pattern of the module's theory denotes no state to run from: the
+/// request is refused naming kk:t463-start-not-valid-pattern, whichever pattern condition the
+/// start fails (that entry's (5)): here an undeclared head (condition 3), an argument of another
+/// sort (1b) and an application of another arity (1b). The cause says the start is no valid
+/// pattern, never that the text is invalid KORE (its (4) and (7)). The contrast, a declared
+/// start, answers finals.
 #[test]
-fn a_start_the_search_refuses_answers_the_start_ticket() {
-    match answer(CONSTRUCTORS, "M", "Lbld{}()") {
+fn a_start_that_is_no_valid_pattern_is_refused_by_its_entry() {
+    let text = r"
+[]
+module M
+  sort SortA{} []
+  sort SortC{} []
+  symbol Lbla{}() : SortA{} [constructor{}()]
+  symbol Lblc{}() : SortC{} [constructor{}()]
+  symbol Lblf{}(SortA{}) : SortA{} [constructor{}()]
+endmodule []
+";
+    for (start, named) in [
+        ("Lbld{}()", "Lbld"),
+        ("Lblf{}(Lblc{}())", "Lblf"),
+        ("Lblf{}(Lbla{}(), Lbla{}())", "Lblf"),
+    ] {
+        match answer(text, "M", start) {
+            DirectAnswer::Refused { entry, cause } => {
+                assert_eq!(
+                    entry,
+                    k_rust::direct_answer::START_NOT_VALID_PATTERN,
+                    "{start}: {cause}"
+                );
+                assert_eq!(entry, "kk:t463-start-not-valid-pattern");
+                assert!(
+                    cause.starts_with("the start is no valid pattern of the module M: "),
+                    "{start}: {cause}"
+                );
+                assert!(cause.contains(named), "{start}: {cause}");
+                assert!(!cause.contains("invalid KORE"), "{start}: {cause}");
+            }
+            other => panic!("{start}: {other:?}"),
+        }
+    }
+    match answer(text, "M", "Lblf{}(Lbla{}())") {
+        DirectAnswer::Finals(finals) => {
+            assert_eq!(printed(&finals), [compact("Lblf{}(Lbla{}())")]);
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+/// The catalogue's own case, texts/t463-start-not-valid-pattern, read from its native document
+/// as the native flow reads it, answers the end its entry rules:
+/// refused("kk:t463-start-not-valid-pattern").
+#[test]
+fn the_catalogues_start_that_is_no_valid_pattern_is_refused() {
+    let directory = catalogue().join("texts/t463-start-not-valid-pattern");
+    let (definition, start, module) = case_inputs(&directory.join("kore-k.toml"));
+    let entry: toml::Table = fs::read_to_string(directory.join("entry.toml"))
+        .unwrap()
+        .parse()
+        .unwrap();
+    let expected = entry["ruling"]["kore"]["end"]["refused"].as_str().unwrap();
+    match answer(&definition, &module, &start) {
+        DirectAnswer::Refused { entry, cause } => assert_eq!(entry, expected, "{cause}"),
+        other => panic!("{other:?}"),
+    }
+}
+
+/// A start that is a valid pattern of the theory but one the backend does not take, a predicate
+/// that states no term, is no refusal: the search refuses it, and the answer is the start ticket.
+#[test]
+fn a_valid_start_the_search_refuses_answers_the_start_ticket() {
+    match answer(CONSTRUCTORS, "M", r"\top{SortS{}}()") {
         DirectAnswer::Unsupported { ticket, cause } => {
             assert_eq!(ticket, tickets::START, "{cause}");
-            assert!(cause.contains("Lbld"), "{cause}");
+            assert!(cause.starts_with("the search refuses: "), "{cause}");
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+/// A start whose sort is a sort variable no request declares is read as an `axiom{}`'s pattern,
+/// with none in scope, and breaks no condition kk:t463-start-not-valid-pattern's class names: it
+/// answers the start ticket, never a refusal by that entry.
+#[test]
+fn a_start_with_a_sort_variable_answers_the_start_ticket() {
+    match answer(CONSTRUCTORS, "M", r"\top{S}()") {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::START, "{cause}");
+            assert!(
+                cause.starts_with("the start is no valid pattern of the module M: "),
+                "{cause}"
+            );
         }
         other => panic!("{other:?}"),
     }
@@ -359,7 +580,9 @@ fn compile(source: &str, program: &str) -> (String, String) {
     let mut assembler =
         ConfigurationAssembler::new(&grammar, "MAIN", "MAIN", &artifacts.configuration_variables);
     assembler.program(&Sort::new("Pgm"), program).unwrap();
-    let start = Printer::compact().print_pattern(&assembler.finish().unwrap());
+    // The assembled application, a request pattern of the theory, as the direct answer reads
+    // a request's start.
+    let start = Printer::compact().print_pattern(&assembler.finish().unwrap().pattern);
     (artifacts.definition_kore, start)
 }
 
@@ -401,10 +624,17 @@ fn state(term: &str) -> Value {
     json!({"state": term, "depth": 1, "trace": []})
 }
 
+/// The answer of `response` in a strict search, its end taken as it is: the stage of the end is
+/// [`normal_end`]'s, tested on KORE patterns below. The theory states a rewrite axiom.
 fn classify(response: &SearchResponse) -> Result<DirectAnswer<Value>, DirectFailure> {
-    search_answer(response, ReadingModeArg::Strict, |state| {
-        state != "conditioned"
-    })
+    search_answer(response, ReadingModeArg::Strict, true, Ok)
+}
+
+/// [`classify`] of a search in a theory that states no rewrite axiom.
+fn classify_with_no_rewrite(
+    response: &SearchResponse,
+) -> Result<DirectAnswer<Value>, DirectFailure> {
+    search_answer(response, ReadingModeArg::Strict, false, Ok)
 }
 
 fn open_point(parameter: &str) -> Value {
@@ -434,6 +664,46 @@ fn a_start_with_no_instance_has_no_finals() {
         json!({"initialBottom": true}),
     );
     assert!(classify(&marked).is_err());
+}
+
+/// In a theory that states no rewrite axiom, the start's undecided definedness is no reason on a
+/// final: no state has a successor, so the final is the start and denotes exactly its states,
+/// however many the start denotes. The contrasts keep the row: the same final where the theory
+/// states a rewrite axiom (no rule was found to rewrite the start, a finding that may read more
+/// than the theory states), and the same mark on a state the search left incomplete.
+#[test]
+fn the_starts_open_definedness_bears_on_no_final_of_a_theory_with_no_rewrite() {
+    let marked = |depth: u64| {
+        json!({"state": "a", "depth": depth, "trace": [],
+            "diagnostics": [{"kind": "undefined-initial-instances", "definedness": ["d"]}]})
+    };
+    assert_eq!(
+        classify_with_no_rewrite(&response(json!([marked(0)]), json!([]), json!({}))),
+        Ok(DirectAnswer::Finals(vec![json!("a")]))
+    );
+    let ticket = |answer: Result<DirectAnswer<Value>, DirectFailure>| match answer.unwrap() {
+        DirectAnswer::Unsupported { ticket, .. } => ticket,
+        other => panic!("{other:?}"),
+    };
+    for depth in [0, 1] {
+        assert_eq!(
+            ticket(classify(&response(
+                json!([marked(depth)]),
+                json!([]),
+                json!({})
+            ))),
+            tickets::UNDECIDED
+        );
+    }
+    // Without the mark the entry alone is a spent budget, `exhausted`.
+    assert_eq!(
+        ticket(classify_with_no_rewrite(&response(
+            json!([]),
+            json!([{"kind": "depth-bound", "state": marked(0)}]),
+            json!({})
+        ))),
+        tickets::UNDECIDED
+    );
 }
 
 /// The answer of several reasons does not depend on their order: an unsupported reason beats a
@@ -481,8 +751,7 @@ fn a_stop_of_the_host_gives_no_answer() {
 }
 
 /// A reading taken in a strict search is a defect, no answer; a value the definition leaves open
-/// that the run read, a contradicted claim and a final that is no term each answer their
-/// ticket. Each contrast is the same finals without the member, which answer finals.
+/// that the run read and a contradicted claim each answer their ticket. Each contrast is the same finals without the member, which answer finals.
 #[test]
 fn every_mark_of_the_response_has_its_answer() {
     let plain = response(json!([state("a")]), json!([]), json!({}));
@@ -494,7 +763,7 @@ fn every_mark_of_the_response_has_its_answer() {
     );
     assert!(classify(&read).is_err());
     assert_eq!(
-        search_answer(&read, ReadingModeArg::Default, |_| true),
+        search_answer(&read, ReadingModeArg::Default, true, Ok),
         Ok(DirectAnswer::Finals(vec![json!("a")])),
         "a default search's readings are its record's, no reason"
     );
@@ -514,10 +783,30 @@ fn every_mark_of_the_response_has_its_answer() {
     let marked = json!([{"state": "a", "depth": 1, "trace": [],
         "diagnostics": [{"kind": "implementation-chosen-value", "hook": "H", "class": "c"}]}]);
     assert_eq!(ticket(json!({}), marked), tickets::CHOSEN_VALUE);
+}
+
+/// The stage of the end decides the answer of finals only: an end it rejects is a defect, no
+/// answer, never a refusal or `unsupported`; an end it rewrites is answered rewritten. The
+/// contrast, an answer that is no `finals`, is not taken to the stage at all.
+#[test]
+fn the_stage_of_the_end_decides_only_an_answer_of_finals() {
+    let plain = response(json!([state("a")]), json!([]), json!({}));
+    let defect = |_: Vec<Value>| Err(DirectFailure("an end the search may not report".to_owned()));
     assert_eq!(
-        ticket(json!({}), json!([state("conditioned")])),
-        tickets::END_FORM
+        search_answer(&plain, ReadingModeArg::Strict, true, defect),
+        Err(DirectFailure("an end the search may not report".to_owned()))
     );
+    assert_eq!(
+        search_answer(&plain, ReadingModeArg::Strict, true, |_| Ok(vec![json!(
+            "b"
+        )])),
+        Ok(DirectAnswer::Finals(vec![json!("b")]))
+    );
+    let spent = response(json!([state("a")]), json!([depth_bound()]), json!({}));
+    assert!(matches!(
+        search_answer(&spent, ReadingModeArg::Strict, true, defect),
+        Ok(DirectAnswer::Exhausted { .. })
+    ));
 }
 
 /// A mark's answer names the registry row the mark carries, on a path and in the run's list; a
@@ -537,8 +826,12 @@ fn a_marks_answer_names_its_row() {
         )
     };
     assert!(
-        listed(json!({"hook": "STRING.base2string", "class": "letter-case", "row": "letter-case"}))
-            .contains("(letter-case, row letter-case)")
+        listed(json!({
+            "hook": "STRING.base2string",
+            "class": "letter-case",
+            "row": "base2string-letter-case"
+        }))
+        .contains("(letter-case, row base2string-letter-case)")
     );
     let unrowed = listed(json!({"hook": "MYHOOKS.off", "class": "outside-domain"}));
     assert!(unrowed.contains("(outside-domain)"), "{unrowed}");
@@ -546,11 +839,11 @@ fn a_marks_answer_names_its_row() {
     let on_path = cause(
         json!({}),
         json!([{"state": "a", "depth": 1, "trace": [], "diagnostics": [{
-            "kind": "implementation-chosen-value", "hook": "STRING.substr",
-            "class": "outside-domain", "row": "substr-off-range"}]}]),
+            "kind": "implementation-chosen-value", "hook": "STRING.rfind",
+            "class": "outside-domain", "row": "find-start-off-range"}]}]),
     );
     assert!(
-        on_path.contains("(outside-domain, row substr-off-range)"),
+        on_path.contains("(outside-domain, row find-start-off-range)"),
         "{on_path}"
     );
 }
@@ -656,6 +949,118 @@ fn a_start_with_a_raw_character_is_refused_by_its_entry() {
     let escaped = r#"Lblbox{}(\dv{SortString{}}("caf\xe9"))"#;
     match answer(BOXED_STRING, "M", escaped) {
         DirectAnswer::Finals(finals) => assert_eq!(printed(&finals), [compact(escaped)]),
+        other => panic!("{other:?}"),
+    }
+}
+
+// A symbolic run: `f(a)` rewrites to `b`, and `f(X)` with `X` unknown is either.
+const SYMBOLIC: &str = r"
+[]
+module M
+  sort SortS{} []
+  sort SortW{} []
+  symbol Lbla{}() : SortS{} [constructor{}()]
+  symbol Lblb{}() : SortS{} [constructor{}()]
+  symbol Lblf{}(SortS{}) : SortS{} [constructor{}()]
+  symbol Lblw{}() : SortW{} [constructor{}()]
+  axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lblf{}(Lbla{}()), \top{SortS{}}()), Lblb{}()) []
+endmodule []
+";
+
+fn sort_s() -> k_rust::kore::ast::Sort {
+    k_rust::kore::ast::Sort::Application {
+        name: "SortS".to_owned(),
+        arguments: Vec::new(),
+    }
+}
+
+/// `normal_end` of the finals written `finals` over `SYMBOLIC`.
+fn end_of(finals: &[&str]) -> Result<Vec<Pattern>, DirectFailure> {
+    let definition = parse_definition(SYMBOLIC).unwrap();
+    let finals: Vec<_> = finals
+        .iter()
+        .map(|text| parse_pattern(text).unwrap())
+        .collect();
+    normal_end(&definition, "M", &sort_s(), &finals)
+}
+
+/// A conditioned end, a final whose state carries the condition under which it is reached, is
+/// answered, in normal form: the end's own normal form is itself, and every final has the shape
+/// of one. The written final applies a law (a `\top` operand), so the answer is not the text as
+/// written. A ground end is answered too, and an `\or` at the end's sort is two finals.
+#[test]
+fn a_conditioned_end_is_answered_in_normal_form() {
+    let definition = parse_definition(SYMBOLIC).unwrap();
+    let laws = CollectionLaws::of(&definition);
+    let written =
+        r"\and{SortS{}}(\top{SortS{}}(), \not{SortS{}}(Lblf{}(Lbla{}())), Lblf{}(X:SortS{}))";
+    let normal = end_of(&[written]).expect("a conditioned end is answered");
+    assert_eq!(normal.len(), 1);
+    assert!(end_form::is_normal_end(&sort_s(), &normal, &laws));
+    assert_eq!(end_form::end_shape_violation(&sort_s(), &normal), None);
+    assert_ne!(normal, [parse_pattern(written).unwrap()]);
+    assert_eq!(
+        end_of(&["Lblb{}()"]).unwrap(),
+        [parse_pattern("Lblb{}()").unwrap()]
+    );
+    let split = end_of(&[r"\or{SortS{}}(Lbla{}(), Lblb{}())"]).unwrap();
+    assert!(end_form::is_normal_end(&sort_s(), &split, &laws));
+    assert_eq!(split.len(), 2);
+}
+
+/// Each final is sort-checked as the search wrote it, before the normal form is taken: the
+/// normal form of `\and(\bottom, w)` is `\bottom`, which the end drops, so the ill-sorted `w`
+/// (of sort W in a conjunction at S) would leave no trace after it. It is a defect. So is a
+/// final at a sort other than the start's.
+#[test]
+fn a_final_is_sort_checked_before_its_normal_form() {
+    let definition = parse_definition(SYMBOLIC).unwrap();
+    let absorbed = parse_pattern(r"\and{SortS{}}(\bottom{SortS{}}(), Lblw{}())").unwrap();
+    let after = end_form::normalize_end(
+        &sort_s(),
+        std::slice::from_ref(&absorbed),
+        &CollectionLaws::of(&definition),
+    );
+    assert!(after.is_empty(), "the normal form drops it: {after:?}");
+    assert_eq!(end_form::end_shape_violation(&sort_s(), &after), None);
+    let failure = end_of(&[r"\and{SortS{}}(\bottom{SortS{}}(), Lblw{}())"]).unwrap_err();
+    assert!(failure.0.contains("final 0"), "{failure}");
+    let other_sort = end_of(&["Lblb{}()", "Lblw{}()"]).unwrap_err();
+    assert!(other_sort.0.contains("final 1"), "{other_sort}");
+}
+
+/// A well-sorted final whose normal form fails the shape of a final (a conjunction of two
+/// states) is a defect, no answer.
+#[test]
+fn a_final_that_fails_the_shape_is_a_defect() {
+    let failure = end_of(&[r"\and{SortS{}}(Lbla{}(), Lblb{}())"]).unwrap_err();
+    assert!(failure.0.contains("shape"), "{failure}");
+}
+
+/// A run from a start with a variable, whose one rule applies only where `X` is `a`, ends in
+/// conditioned finals (the untaken branch keeps `f(X)` under the condition that the rule's left
+/// side does not hold): krust answers them, in normal form, where it answered `unsupported`
+/// before.
+#[test]
+fn a_symbolic_run_answers_its_end_in_normal_form() {
+    let definition = parse_definition(SYMBOLIC).unwrap();
+    let laws = CollectionLaws::of(&definition);
+    match answer(SYMBOLIC, "M", "Lblf{}(X:SortS{})") {
+        DirectAnswer::Finals(finals) => {
+            assert!(
+                finals
+                    .iter()
+                    .any(|pattern| matches!(pattern, Pattern::And { .. })),
+                "a conditioned final: {:?}",
+                printed(&finals)
+            );
+            assert!(
+                end_form::is_normal_end(&sort_s(), &finals, &laws),
+                "{:?}",
+                printed(&finals)
+            );
+            assert_eq!(end_form::end_shape_violation(&sort_s(), &finals), None);
+        }
         other => panic!("{other:?}"),
     }
 }

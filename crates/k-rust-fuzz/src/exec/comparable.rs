@@ -513,6 +513,7 @@ mod tests {
     fn result(leaves: Vec<LeafReport>) -> CaseResult {
         CaseResult {
             leaves,
+            readings: Vec::new(),
             work: 1,
             coverage: None,
             stack_stops: 0,

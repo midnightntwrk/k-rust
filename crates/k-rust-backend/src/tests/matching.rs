@@ -42,13 +42,16 @@ fn map_definition() -> Arc<MapDefinition> {
     })
 }
 
+/// Collections over elements, keys and values hooked `STRING.String`: the tests read literals of
+/// different texts as different values, which a hookless sort's literals are only under a
+/// reading of kk:t440-hookless-token-dv.
 fn collection_definition() -> BackendDefinition {
     let syntax = parse_definition(
             r#"[]
             module MAIN
-                sort SortElement{} [hasDomainValues{}()]
-                sort SortKey{} [hasDomainValues{}()]
-                sort SortValue{} [hasDomainValues{}()]
+                hooked-sort SortElement{} [hook{}("STRING.String"), hasDomainValues{}()]
+                hooked-sort SortKey{} [hook{}("STRING.String"), hasDomainValues{}()]
+                hooked-sort SortValue{} [hook{}("STRING.String"), hasDomainValues{}()]
                 hooked-sort SortList{}
                     [hook{}("LIST.List"), unit{}(listUnit{}()), element{}(listItem{}()), concat{}(listConcat{}())]
                 hooked-sort SortSet{}
@@ -109,6 +112,36 @@ fn solve_with_test_frames(
     )
 }
 
+/// [`solve_with_test_frames`] in a default-mode scope, which takes the reading `hook-carries` of
+/// hook-at-declared-sort, asserting that it took that reading and no other. `collection_definition`'s
+/// Set sort declares its element at `SortElement`, not `KItem`, so it is no library Set: a
+/// solution that pairs set elements with a frame, cancels common parts, or claims to be every
+/// solution reads each side's elements as distinct, none of them in its rest, which is that
+/// reading (`matching::elements_read_distinct`); under `dedup` a frame may hold an element again.
+/// The contrast is asserted too: taking no reading, the solver claims no solution set.
+fn solve_taking_hook_carries(
+    definition: &BackendDefinition,
+    pairs: &[(Term, Term)],
+) -> Option<Vec<CollectionSolution>> {
+    assert_eq!(solve_with_test_frames(definition, pairs), None);
+    taking_hook_carries(|| solve_with_test_frames(definition, pairs))
+}
+
+/// `work` in a default-mode scope, asserting that it took the reading `hook-carries` of
+/// hook-at-declared-sort and no other ([`solve_taking_hook_carries`] says why).
+fn taking_hook_carries<T>(work: impl FnOnce() -> T) -> T {
+    let scope = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
+    let result = work();
+    assert_eq!(
+        scope.readings(),
+        [crate::open_point::ParameterReading::of(
+            crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT,
+            crate::open_point::HOOK_CARRIES,
+        )]
+    );
+    result
+}
+
 #[test]
 fn a_collection_solution_states_an_element_equation_under_a_later_element_binding() {
     let syntax = parse_definition(
@@ -146,7 +179,7 @@ fn a_collection_solution_states_an_element_equation_under_a_later_element_bindin
         "the kept element equation must precede the binding of X",
     );
 
-    let solutions = solve_with_test_frames(&definition, &[(pattern, subject)])
+    let solutions = solve_taking_hook_carries(&definition, &[(pattern, subject)])
         .expect("both constructor elements should solve with narrowing");
     let [solution] = solutions.as_slice() else {
         panic!("distinct constructor heads should give exactly one solution");
@@ -190,7 +223,7 @@ fn symmetrically_unifies_a_closed_list_with_an_open_list() {
             ])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
-            instance_head: None,
+            instance: None,
         }])
     );
 }
@@ -221,7 +254,7 @@ fn symmetrically_enumerates_set_selections_from_a_closed_set() {
             ])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
-            instance_head: None,
+            instance: None,
         },
         CollectionSolution {
             matched: MatchSolution::new(Substitution::from([
@@ -233,13 +266,13 @@ fn symmetrically_enumerates_set_selections_from_a_closed_set() {
             ])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
-            instance_head: None,
+            instance: None,
         },
     ];
     expected.sort();
 
     assert_eq!(
-        solve_with_test_frames(&definition, &[(closed, open)]),
+        solve_taking_hook_carries(&definition, &[(closed, open)]),
         Some(expected)
     );
 }
@@ -279,7 +312,7 @@ fn symmetrically_enumerates_map_selections_from_a_closed_map() {
             ])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
-            instance_head: None,
+            instance: None,
         },
         CollectionSolution {
             matched: MatchSolution::new(Substitution::from([
@@ -295,7 +328,7 @@ fn symmetrically_enumerates_map_selections_from_a_closed_map() {
             ])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
-            instance_head: None,
+            instance: None,
         },
     ];
     expected.sort();
@@ -308,8 +341,9 @@ fn symmetrically_enumerates_map_selections_from_a_closed_map() {
 
 /// `nested` is declared `function`, `total` and `injective`. The map entry's key is bound, and
 /// the value pair `nested(ELEMENT REST) = nested(...)` is kept as the one condition of the one
-/// solution, not descended into: `injective` states one value per application (kk:t493
-/// unique-output), never that equal applications have equal arguments. Before that ruling the
+/// solution, not descended into: krust reads nothing from `injective` at a function without
+/// `anywhere`, which kk:t493 does not reach, so never that equal applications have equal
+/// arguments. Before that ruling the
 /// pair was decomposed and the two-element subject gave two solutions.
 #[test]
 fn a_nested_collection_under_a_declared_injective_function_is_kept_as_a_condition() {
@@ -332,6 +366,8 @@ fn a_nested_collection_under_a_declared_injective_function_is_kept_as_a_conditio
         &format!("mapItem{{}}({key}, nested{{}}(setItem{{}}({first})))"),
     );
 
+    // The nested Set pair is kept as a condition and not solved, so no reading of
+    // hook-at-declared-sort is taken: the solution holds with no scope.
     for subject in [two, one] {
         let solutions = solve_with_test_frames(&definition, &[(pattern.clone(), subject)])
             .expect("the map pair should be handled by the collection solver");
@@ -460,7 +496,7 @@ fn cancels_common_opaque_set_chunks_before_solving_the_residual_frame() {
     );
 
     assert_eq!(
-        solve_with_test_frames(&definition, &[(left, right)]),
+        solve_taking_hook_carries(&definition, &[(left, right)]),
         Some(vec![CollectionSolution {
             matched: MatchSolution::new(Substitution::from([
                 (
@@ -474,7 +510,7 @@ fn cancels_common_opaque_set_chunks_before_solving_the_residual_frame() {
             ])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
-            instance_head: None,
+            instance: None,
         }])
     );
 }
@@ -510,7 +546,7 @@ fn cancels_common_opaque_map_chunks_before_solving_the_residual_frame() {
             ])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
-            instance_head: None,
+            instance: None,
         }])
     );
 }
@@ -650,7 +686,7 @@ fn solves_the_frame_branch_for_a_symbolic_set_element() {
     );
     let fresh = Variable::new("Ex#Frame!0", Sort::simple("SortSet"));
 
-    let solutions = solve_with_test_frames(&definition, &[(pattern, subject)])
+    let solutions = solve_taking_hook_carries(&definition, &[(pattern, subject)])
         .expect("the supported set shape should be decidable");
 
     assert_eq!(solutions.len(), 3);
@@ -817,7 +853,7 @@ fn solves_a_closed_map_pattern_into_a_variable_frame() {
             )])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
-            instance_head: None,
+            instance: None,
         }])
     );
 
@@ -832,7 +868,7 @@ fn solves_a_closed_map_pattern_into_a_variable_frame() {
             )])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
-            instance_head: None,
+            instance: None,
         }])
     );
 
@@ -868,7 +904,7 @@ fn solves_a_closed_list_pattern_into_a_variable_frame() {
             )])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
-            instance_head: None,
+            instance: None,
         }])
     );
 
@@ -893,7 +929,7 @@ fn solves_a_closed_list_pattern_into_a_variable_frame() {
             )])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
-            instance_head: None,
+            instance: None,
         }])
     );
 
@@ -945,7 +981,7 @@ fn solves_one_sided_residuals_between_variable_list_frames() {
             )])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
-            instance_head: None,
+            instance: None,
         }])
     );
 
@@ -1138,6 +1174,105 @@ fn an_item_between_two_list_parts_of_an_empty_list_has_no_branch() {
         expand_list_pair(&definition, &pattern, &concat_list(&definition, &[&a])),
         Some(Vec::new())
     );
+}
+
+/// The lists of [`collection_definition`] over an unhooked `SortElement`, whose literals are
+/// hookless: what they denote is open (`crate::hookless`).
+fn hookless_list_definition() -> BackendDefinition {
+    let syntax = parse_definition(
+            r#"[]
+            module MAIN
+                sort SortElement{} [hasDomainValues{}()]
+                hooked-sort SortList{}
+                    [hook{}("LIST.List"), unit{}(listUnit{}()), element{}(listItem{}()), concat{}(listConcat{}())]
+                hooked-symbol listUnit{}() : SortList{} [function{}(), total{}(), hook{}("LIST.unit")]
+                hooked-symbol listItem{}(SortElement{}) : SortList{} [function{}(), total{}(), hook{}("LIST.element")]
+                hooked-symbol listConcat{}(SortList{}, SortList{}) : SortList{} [function{}(), hook{}("LIST.concat"), assoc{}()]
+            endmodule []"#,
+        )
+        .expect("hookless list definition should parse");
+    BackendDefinition::internalize(&syntax, "MAIN")
+        .expect("hookless list definition should internalize")
+}
+
+/// An empty list has no position for the item `b`, whatever the literal denotes: the expansion
+/// has no branch and asks nothing of the literal, with no reading scope, in a strict one, and in a
+/// default one, which records no reading. The
+/// contrast is the one-item list `a`, where the item has a position and only the reading that
+/// literals of different texts share no element rules it out: with no scope that position stays
+/// a branch, a strict scope stops there, and a default one records that reading.
+#[test]
+fn an_item_between_two_list_parts_of_an_empty_hookless_list_has_no_branch_and_reads_nothing() {
+    use crate::open_point::{
+        DISTINCT_ELEMENTS, OpenPoint, ParameterReading, ReadingMode, ReadingScope,
+    };
+
+    let definition = hookless_list_definition();
+    let (a, b) = (list_element("a"), list_element("b"));
+    let pattern = concat_list(&definition, &["A:SortList{}", &b, "C:SortList{}"]);
+    let empty = concat_list(&definition, &[]);
+
+    assert_eq!(crate::open_point::current(), None);
+    let mark = crate::hookless::unread_mark();
+    assert_eq!(
+        expand_list_pair(&definition, &pattern, &empty),
+        Some(Vec::new())
+    );
+    assert!(!crate::hookless::unread_since(mark));
+
+    {
+        let scope = ReadingScope::enter(ReadingMode::Strict);
+        let mark = crate::hookless::unread_mark();
+        assert_eq!(
+            expand_list_pair(&definition, &pattern, &empty),
+            Some(Vec::new())
+        );
+        assert!(!crate::hookless::unread_since(mark));
+        assert_eq!(scope.opened(), None);
+        assert_eq!(scope.readings(), Vec::new());
+    }
+    {
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        assert_eq!(
+            expand_list_pair(&definition, &pattern, &empty),
+            Some(Vec::new())
+        );
+        assert_eq!(scope.opened(), None);
+        assert_eq!(scope.readings(), Vec::new());
+    }
+
+    let one_item = concat_list(&definition, &[&a]);
+    let mark = crate::hookless::unread_mark();
+    let withheld = expand_list_pair(&definition, &pattern, &one_item);
+    assert!(crate::hookless::unread_since(mark));
+    assert_eq!(
+        withheld.map(|branches| branches.len()),
+        Some(1),
+        "with no scope the position of `b` at `a` stays a branch"
+    );
+    {
+        let scope = ReadingScope::enter(ReadingMode::Strict);
+        let mark = crate::hookless::unread_mark();
+        let expanded = expand_list_pair(&definition, &pattern, &one_item);
+        assert!(crate::hookless::unread_since(mark), "{expanded:?}");
+        assert_eq!(scope.opened(), Some(OpenPoint::HOOKLESS_TOKEN_LITERAL));
+        assert_eq!(scope.readings(), Vec::new());
+    }
+    {
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        assert_eq!(
+            expand_list_pair(&definition, &pattern, &one_item),
+            Some(Vec::new())
+        );
+        assert_eq!(scope.opened(), None);
+        assert_eq!(
+            scope.readings(),
+            vec![ParameterReading {
+                parameter: OpenPoint::HOOKLESS_TOKEN_LITERAL.parameter,
+                reading: DISTINCT_ELEMENTS,
+            }]
+        );
+    }
 }
 
 #[test]
@@ -1406,7 +1541,7 @@ fn carries_an_open_set_subject_frame_through_every_selection() {
         ),
     );
 
-    let solutions = solve_with_test_frames(&definition, &[(pattern, subject)])
+    let solutions = solve_taking_hook_carries(&definition, &[(pattern, subject)])
         .expect("the open Set selection should be decidable");
     assert_eq!(solutions.len(), 3);
     let subject_rest = Variable::new("SUBJECTREST", Sort::simple("SortSet"));
@@ -2151,8 +2286,12 @@ fn each_candidate_frame_of_a_symbolic_element_is_one_removal_from_the_subject() 
         "setConcat{}(setItem{}(ELEMENT:SortElement{}), REST:SortSet{})",
     );
     let mut solutions = None;
+    // At `collection_definition`'s Set sort the candidates are all the solutions only under
+    // `hook-carries` ([`solve_taking_hook_carries`]).
     let summarized = crate::term::items::element_summaries_during(|| {
-        solutions = solve_with_test_frames(&definition, &[(pattern, subject.clone())]);
+        solutions = taking_hook_carries(|| {
+            solve_with_test_frames(&definition, &[(pattern, subject.clone())])
+        });
     });
     let solutions = solutions.expect("a closed subject set is decided");
     assert_eq!(solutions.len(), ELEMENTS);
@@ -2190,11 +2329,12 @@ fn each_candidate_frame_of_a_symbolic_element_is_one_removal_from_the_subject() 
 /// A set of the constructor terms `wrap(K)`, whose elements a pattern can alias, a constructor
 /// pairing one with such a set, and a map between such terms, keyed like a `multiplicity="*"`
 /// cell's instances by a part of their values, with a constructor pairing a key with such a map.
+/// Keys hooked `STRING.String`, as in [`collection_definition`].
 fn wrapped_collections_definition() -> BackendDefinition {
     let syntax = parse_definition(
         r#"[]
         module MAIN
-            sort SortKey{} [hasDomainValues{}()]
+            hooked-sort SortKey{} [hook{}("STRING.String"), hasDomainValues{}()]
             sort SortWrapped{} []
             hooked-sort SortWrappedSet{}
                 [hook{}("SET.Set"), unit{}(wrappedSetUnit{}()), element{}(wrappedSetItem{}()), concat{}(wrappedSetConcat{}())]
@@ -2264,14 +2404,19 @@ fn an_aliased_set_element_among_several_binds_its_alias_to_each_element_its_patt
             .all(|(pattern, _)| !holds_a_conjunction(pattern)),
         "{remainder:?}"
     );
-    let solutions = solve_collection_pairs_in_definition(
-        MatchMode::Rewrite,
-        &definition,
-        substitution,
-        &remainder,
-        None,
-    )
-    .expect("a closed subject set is decidable");
+    // `SortWrappedSet` declares its element at `SortWrapped`: no library Set, so the solutions
+    // are all of them only under `hook-carries` ([`solve_taking_hook_carries`]).
+    let solve = || {
+        solve_collection_pairs_in_definition(
+            MatchMode::Rewrite,
+            &definition,
+            substitution.clone(),
+            &remainder,
+            None,
+        )
+    };
+    assert_eq!(solve(), None);
+    let solutions = taking_hook_carries(solve).expect("a closed subject set is decidable");
     let alias = variable("A", Sort::simple("SortWrapped"));
     let key = variable("K", Sort::simple("SortKey"));
     let aliased = internal_term(&definition, "wrap{}(K:SortKey{})");
@@ -2295,7 +2440,12 @@ fn an_aliased_set_element_among_several_binds_its_alias_to_each_element_its_patt
 
 /// When the alias's variable is bound before its set is matched, the element is that value,
 /// which the aliased pattern must match: the set holding it is matched as one holding the
-/// value, without a deferred conjunction.
+/// value, without a deferred conjunction. Binding the frame to the subject's other elements
+/// reads them as distinct, none in the frame: at `SortWrappedSet`, no library Set, the reading
+/// `hook-carries` ([`solve_taking_hook_carries`]). A bound value no subject element is refutes
+/// the match only under that reading too, since the frame beside it may hold it again, an
+/// overlap whose value the reading `rest` leaves to the interpretation: a strict scope stops at
+/// the point (`matching::collections::element_held_by_no_subject_element`).
 #[test]
 fn an_aliased_set_element_whose_alias_is_bound_is_the_bound_value() {
     let definition = wrapped_collections_definition();
@@ -2311,9 +2461,9 @@ fn an_aliased_set_element_whose_alias_is_bound_is_the_bound_value() {
             ),
         )
     };
-    let MatchResult::Success(substitution) =
+    let MatchResult::Success(substitution) = taking_hook_carries(|| {
         match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &subject("2"))
-    else {
+    }) else {
         panic!("the bound value is found among the subject's elements");
     };
     assert_eq!(
@@ -2327,10 +2477,26 @@ fn an_aliased_set_element_whose_alias_is_bound_is_the_bound_value() {
             r#"wrappedSetConcat{}(wrappedSetItem{}(wrap{}(\dv{SortKey{}}("1"))), wrappedSetItem{}(wrap{}(\dv{SortKey{}}("3"))))"#
         ))
     );
-    assert!(matches!(
-        match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &subject("4")),
-        MatchResult::Failed(_)
-    ));
+    let missing = internal_term(&definition, r#"wrap{}(\dv{SortKey{}}("4"))"#);
+    let refuted = taking_hook_carries(|| {
+        match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &subject("4"))
+    });
+    assert!(
+        matches!(&refuted, MatchResult::Failed(FailReason::KeyNotFound(key)) if *key == missing),
+        "{refuted:?}"
+    );
+    let scope = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Strict);
+    let withheld =
+        match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &subject("4"));
+    assert!(
+        matches!(&withheld, MatchResult::Indeterminate { .. }),
+        "{withheld:?}"
+    );
+    assert_eq!(scope.readings(), []);
+    assert_eq!(
+        scope.opened(),
+        Some(crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT)
+    );
 }
 
 /// The wrapped map `{wrap(1) |-> wrap-value(1), wrap(2) |-> ..., wrap(3) |-> ...}`, each value
@@ -2510,14 +2676,19 @@ fn an_alias_inside_an_aliased_set_element_is_read_as_its_pattern() {
             .all(|(pattern, _)| !holds_a_conjunction(pattern)),
         "{remainder:?}"
     );
-    let solutions = solve_collection_pairs_in_definition(
-        MatchMode::Rewrite,
-        &definition,
-        substitution,
-        &remainder,
-        None,
-    )
-    .expect("a closed subject set is decidable");
+    // `SortWrappedSet` declares its element at `SortWrapped`: no library Set, so the solutions
+    // are all of them only under `hook-carries` ([`solve_taking_hook_carries`]).
+    let solve = || {
+        solve_collection_pairs_in_definition(
+            MatchMode::Rewrite,
+            &definition,
+            substitution.clone(),
+            &remainder,
+            None,
+        )
+    };
+    assert_eq!(solve(), None);
+    let solutions = taking_hook_carries(solve).expect("a closed subject set is decidable");
     let wrapped_sort = Sort::simple("SortWrapped");
     let key_pattern = internal_term(&definition, "wrap{}(I:SortKey{})");
     let element_pattern = internal_term(
@@ -2940,6 +3111,57 @@ fn two_ordered_list_items_are_scanned_in_order() {
     assert_eq!(ways.solutions.len(), 1, "{:?}", ways.solutions);
 }
 
+/// One variable in two list items over hookless literals: binding it to `"a"` twice names one
+/// element only where a literal denotes at most one, and to `"a"` and `"b"` refutes the placement
+/// only where literals of different texts share no element (kk:t440-hookless-token-dv). A
+/// default-mode scope reads the point, so the scan is complete with the one placement `a .. a`,
+/// and records the reading. Contrast: with no scope nothing reads it, and the placements are left
+/// open, so the scan is not complete.
+#[test]
+fn a_variable_shared_by_list_items_over_hookless_literals_is_decided_by_a_default_reading() {
+    let syntax = parse_definition(
+        r#"[]
+        module MAIN
+            sort SortElement{} [hasDomainValues{}()]
+            hooked-sort SortList{}
+                [hook{}("LIST.List"), unit{}(listUnit{}()), element{}(listItem{}()), concat{}(listConcat{}())]
+            hooked-symbol listUnit{}() : SortList{} [function{}(), total{}(), hook{}("LIST.unit")]
+            hooked-symbol listItem{}(SortElement{}) : SortList{} [function{}(), total{}(), hook{}("LIST.element")]
+            hooked-symbol listConcat{}(SortList{}, SortList{}) : SortList{} [function{}(), hook{}("LIST.concat"), assoc{}()]
+        endmodule []"#,
+    )
+    .expect("hookless list definition should parse");
+    let definition = BackendDefinition::internalize(&syntax, "MAIN")
+        .expect("hookless list definition should internalize");
+    let (a, b) = (list_element("a"), list_element("b"));
+    let subject = concat_list(&definition, &[&a, &b, &a]);
+    let shared = concat_list(
+        &definition,
+        &[
+            "A:SortList{}",
+            "listItem{}(X:SortElement{})",
+            "B:SortList{}",
+            "listItem{}(X:SortElement{})",
+            "C:SortList{}",
+        ],
+    );
+    let unscoped = list_ways(&definition, &shared, &subject);
+    assert!(!unscoped.complete && !unscoped.bounded);
+
+    let scope = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
+    let ways = list_ways(&definition, &shared, &subject);
+    assert!(ways.complete && !ways.bounded);
+    assert_eq!(ways.solutions.len(), 1, "{:?}", ways.solutions);
+    assert!(
+        scope
+            .readings()
+            .contains(&crate::open_point::ParameterReading::of(
+                crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL,
+                crate::open_point::DISTINCT_ELEMENTS,
+            ))
+    );
+}
+
 /// A subject list with an opaque part: a placement on its known items is a way of its own, but a
 /// pattern item may lie in the part, so the ways are incomplete; an end block that fails at the
 /// subject's known first item refutes the pair whatever the part holds.
@@ -3035,9 +3257,9 @@ fn rule_application_does_not_scan_lists() {
 }
 
 /// `injective{}()` on a declared function licenses no decomposition and no clash in matching:
-/// the decided reading of `injective-attribute-meaning` (kk:t493, unique-output) states one
-/// value per application, and comparing `f(a)` with `f(b)` by their arguments is the
-/// alternative injectivity-axiom reading. Cause: in `Rewrite` and `Implies`, `f` (`function`,
+/// `injective-attribute-meaning` (kk:t493) does not reach the attribute at a function without
+/// `anywhere{}()`, krust reads nothing from it there, and comparing `f(a)` with `f(b)` by their
+/// arguments would read it as injectivity. Cause: in `Rewrite` and `Implies`, `f` (`function`,
 /// `total`, `injective`) answers exactly as `g`, the same declaration without the attribute:
 /// `f(X)` against `f(b)` binds nothing, and `f(a)` against `f(b)` is not refuted. Contrast: a
 /// free constructor (kk:t396 constructors-for-sort, kk:t400 one-value) and a sort injection
@@ -3212,13 +3434,22 @@ fn a_rewrite_collection_solution_by_one_instance_names_its_head() {
             );
             assert_eq!(
                 solution
-                    .instance_head
+                    .instance
                     .as_ref()
-                    .map(ToString::to_string)
+                    .map(|instance| instance.head.to_string())
                     .as_deref(),
                 instance_head,
                 "{head}, narrowed {narrowed}: {solution:#?}"
             );
+            // Another instance may bind `X` otherwise, and nothing else: `K` and `REST` are
+            // bound by the entry the solution places, not by the instance.
+            if let Some(instance) = &solution.instance {
+                assert_eq!(
+                    instance.open,
+                    BTreeSet::from([x.clone()]),
+                    "{head}, narrowed {narrowed}: {solution:#?}"
+                );
+            }
         }
     }
 }

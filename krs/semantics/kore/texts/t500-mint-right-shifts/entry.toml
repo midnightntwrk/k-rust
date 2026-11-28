@@ -1,0 +1,70 @@
+id = "t500-mint-right-shifts"
+kind = "text"
+family = "integers"
+subject = "The right shifts of MINT, >>aMInt and >>lMInt (MINT.ashr, MINT.lshr, function and not total): what K's text states of their values, of the reading of the shift amount, and of an amount at or above the width."
+rests_on = ["kk:t497-mint-bitwise", "kk:t200-int-shift-log2", "kk:t405-hook-attribute", "kk:t454-sort-parametric-hook-signature", "kk:t140-float-ieee-references"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:3014-3015 (K 7.1.337)", quote = '''| MInt{Width} ">>aMInt" MInt{Width} [function, hook(MINT.ashr), smt-hook(bvashr)] | MInt{Width} ">>lMInt" MInt{Width} [function, hook(MINT.lshr), smt-hook(bvlshr)]''' }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["MINT.ashr", "MINT.lshr"]
+statement = "For m and n of MInt{N}, with s and u the signed (2's complement) and unsigned readings of kk:t497-mint-bitwise, the amount is k = u(n), the unsigned reading of the second operand, never negative. m >>aMInt n is the machine integer of MInt{N} whose signed reading is the floor of s(m) / 2^k: m's bits moved k places toward bit 0, copies of the top bit entering above. m >>lMInt n is the machine integer of MInt{N} whose unsigned reading is the floor of u(m) / 2^k: the same move with 0 bits entering. Both values lie in range at every k, so each operation has a value at every argument: at k >= N, m >>aMInt n is N zero bits where s(m) >= 0 and N one bits where s(m) < 0, and m >>lMInt n is N zero bits. The declarations are not total, which names no argument without a value."
+points = [
+  { at = "6p8 >>aMInt 1p8, 6p8 >>lMInt 1p8, 5p8 >>aMInt 0p8", value = "3p8, 3p8, 5p8" },
+  { at = "M >>aMInt 1p8, M >>lMInt 1p8, with M = ~MInt 0p8 (eight 1 bits: signed -1, unsigned 255)", value = "M (signed -1), 127p8" },
+  { at = "(~MInt 5p8) >>aMInt 1p8, (~MInt 5p8) >>lMInt 1p8 (~MInt 5p8: signed -6, unsigned 250)", value = "the machine integer of 8 bits 11111101 (signed -3, unsigned 253), 125p8" },
+  { at = "5p8 >>lMInt M, 5p8 >>aMInt M, with M = ~MInt 0p8 (the amount read unsigned, 255)", value = "0p8, 0p8" },
+  { at = "5p8 >>lMInt 8p8, 5p8 >>aMInt 9p8, M >>aMInt 8p8, M >>lMInt 8p8", value = "0p8, 0p8, M (signed -1), 0p8" },
+]
+reason = '''
+A bare line number is a line of domains.md.
+(1) The sentences. "Compute the arithmetic right shift `>>aMInt` of two `MInt`s. The second `MInt` is always interpreted as positve." and "Compute the logical right shift `>>lMInt` of two `MInt`s. The second `MInt` is always interpreted as positive." (2991-2994). The declarations carry the hooks MINT.ashr and MINT.lshr, function and not total, at {Width}, the operands and the result of one sort MInt{Width} (3014-3015). function gives at most one value at each argument (user_manual.md:540-544); not being total names no argument without one (kk:t405-hook-attribute (5)), and no sentence of the MINT section (2869-3072) speaks of a right shift without a value.
+(2) The amount. An MInt is read "either as a signed integer or as an unsigned integer" (2911-2915): the signed reading s is negative where the top bit is 1, the unsigned reading u never (kk:t497-mint-bitwise (1)). "Always interpreted as positive" names, of the two, the one that is never negative: u. It does not exclude a zero amount, since no machine integer of N zero bits is positive under either reading, and the sentence says how the operand is interpreted, "always", not that some are refused. So the amount is u(n), at every n: an n whose top bit is 1 is a large amount, not a negative one. Where INT says of its shifts that shifting by a negative quantity is #False (1239-1242, kk:t200-int-shift-log2), here no amount is negative.
+(3) The shifts. A right shift moves the bits of the first operand toward bit 0 by the amount. K's text names an arithmetic right shift at INT, which kk:t200-int-shift-log2 reads as the floor of X / 2^N at every N >= 0; the arithmetic right shift of a machine integer moves its bits so that the signed reading is kept to that floor, copies of the top bit entering above, and the logical right shift moves them with 0 bits entering, so that the unsigned reading becomes the floor of u(m) / 2^k. The first operand of the arithmetic shift is read signed and of the logical one unsigned: that is what tells the two apart, the sentences naming no other difference. Both floors lie in range: 0 <= floor(u(m) / 2^k) <= u(m) < 2^N, and floor(s(m) / 2^k) lies between s(m) and 0 or -1, so within -2^(N-1) to 2^(N-1) - 1. So each names one machine integer of MInt{N}, and the result, of the operands' sort, is it.
+(4) An amount at or above the width. Neither sentence bounds the amount, and the floors of (3) are defined at every k >= 0: at k >= N, floor(u(m) / 2^k) is 0 and floor(s(m) / 2^k) is 0 where s(m) >= 0 and -1 where s(m) < 0, the value of every bit moved out. So the text states a value there too. This is the step most open to reversal: if the words "arithmetic right shift" and "logical right shift" were held to describe a shift by fewer places than the width only, the value at k >= N would be unstated, at most one value and maybe none (function, not total), and no sentence would name one: a silence with no reading, as kk:t140-float-ieee-references records the rounding of an inexact sum. No sentence of K's text gives the words that narrower sense.
+(5) The literals used here. 0p8, 1p8, 3p8, 5p8, 6p8, 8p8, 9p8, 125p8 and 127p8 have 0 <= v < 2^(N-1) and are the machine integers of 8 bits whose readings are both v (2878-2882, 2890-2891; kk:t497-mint-bitwise (2)). ~MInt 0p8 is 8 one bits and ~MInt 5p8 is 11111010 (kk:t497-mint-bitwise).
+(6) The points. 6 / 2 = 3 under both readings, and a zero amount moves nothing. Eight 1 bits: signed, floor(-1 / 2) = -1, the same bits; unsigned, floor(255 / 2) = 127. 11111010: signed, floor(-6 / 2) = -3, 11111101; unsigned, floor(250 / 2) = 125. An amount of eight 1 bits is 255 by (2), so 5p8 moved 255 places gives 0 under both shifts, its top bit being 0. At k = 8 or 9, the cases of (4).
+(7) Sentences checked against the ruling, none of which states another value: the smt-hook attributes bvashr and bvlshr (3014-3015), which give the term a query encodes the production by and state nothing of its value (user_manual.md:2387-2389; kk:t140-float-ieee-references (6)).
+(8) Not ruled here: the left shift <<MInt, whose result can leave the width (kk:t499-mint-result-outside-width). A KORE text: which KORE sort writes a width no sentence of K's text says (kk:t454-sort-parametric-hook-signature [ruling.kore] (4)), so this entry states the operations at the K sorts MInt{N} and has no [ruling.kore].
+(9) Coverage. Read: domains.md 2869-3073 (MINT whole) and 1239-1242.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2991-2994 (K 7.1.337)"
+quote = '''* Compute the arithmetic right shift `>>aMInt` of two `MInt`s. The second
+  `MInt` is always interpreted as positve.
+* Compute the logical right shift `>>lMInt` of two `MInt`s. The second `MInt`
+  is always interpreted as positive.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:3014-3015 (K 7.1.337)"
+quote = '''| MInt{Width} ">>aMInt" MInt{Width} [function, hook(MINT.ashr), smt-hook(bvashr)]
+                               | MInt{Width} ">>lMInt" MInt{Width} [function, hook(MINT.lshr), smt-hook(bvlshr)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2911-2915 (K 7.1.337)"
+quote = '''You can convert from an `MInt` to an `Int` using the `MInt2Signed` and
+`MInt2Unsigned` functions. an `MInt` does not have a sign; its sign is instead
+reflected in how operators interpret its value either as a signed integer or as
+an unsigned integer.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1239-1242 (K 7.1.337)"
+quote = "* Compute the arithmetic right shift `>>Int` of two integers. Shifting by a negative quantity is `#False`. * Compute the left shift of two integers. Shifting by a negative quantity is `#False`."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2387-2389 (K 7.1.337)"
+quote = "`smt-hook(...)` allows you to specify a term in SMTLIB2 format which should be used to encode that production, and assumes that all symbols appearing in the term are already declared by the SMT solver."

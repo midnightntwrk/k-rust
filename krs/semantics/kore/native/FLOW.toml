@@ -48,10 +48,42 @@ function = "answerUnsupported"
 reason = "answerReason"
 incomplete = true
 
-# kore.k's runs are deterministic and short: a few hundred steps on texts under 1 KB.
+# kore.k's runs are deterministic. A run is bounded by work, not by the clock (a8, from kink):
+# baseline_max_work is kink's bound of one baseline run of kore.k by krust (L4), in states visited
+# across all its paths (k-rust max_work, the execute result's `work`); it binds no
+# [[implementation]], whose runs are outside commands. A run that reaches it is an `unknown` with
+# the bound in its cause, a function of the result key, which names the bound, so it is cached and
+# the same on every host; a clock timeout is never cached and compares nothing.
+# Measured 2026-11-28 by a state-set execute through the binding at max_depth 100000:
+# - every program of this corpus (237 documents: texts, malformed, controls) visits at most 70
+#   states (c186-t409-rule-orders-agree; next c185 64, c188 54), each run ending in one stuck leaf;
+# - the catalogue cases under kdparam's kore.k: k-c58-final 17 states (757121 polls), k-c16-final
+#   21 to 40 (a bound of 20 cuts it, one of 40 does not; 768393 polls).
+# The bound is 1000: over 14 times the corpus's largest (70) and 25 times c16's upper bound (40).
+# A kore.k step is one rewrite of the answer machine, and its cost is the equations it evaluates,
+# which max_work does not count: a state's step runs its ground function evaluations to their
+# value. So the bound catches a run that keeps stepping; a run that hangs inside one step's
+# equations is stopped by baseline_max_polls below, and by time_ms where the clock fires first.
+# time_ms = 600000 is there for such hangs only.
+# baseline_max_polls bounds the work inside a step (k-rust max_polls: interruption points,
+# simplifier rounds and a step's phases), a count that is a function of the request and the
+# definition, so a run it stops is an `unknown` naming the bound, cached, the same on every host.
+# Measured 2026-11-28 in the all-legs record under the Z3 profile (kink's numbers, relayed by a8):
+# the completed baselines top out at 1.42M polls, and the runs time_ms cut (c05 to c10) had counted
+# about 1.6M when it fired. The bound is 1500000: above every completed run, below where the clock
+# cut the hangs, so those become cached unknowns instead of a ten-minute timeout every command
+# pays. The margin over the largest completed run is about 6%; a legitimate run cut at the bound
+# is visible as an unknown whose cause names it. Polls are deterministic and their rate is not, so
+# under load a hang can still reach the clock first, which is no worse than without the bound.
+# memory_mb is the declared peak of one baseline result run of kore.k (L4), which `run --jobs`
+# reserves before admitting a job beside those in flight (kink, 2026-11-28: 2560 MiB). Without it
+# admission keeps only the reserve. It bounds no run and enters no result key.
 [budget]
-time_ms = 60000
+memory_mb = 2560
+time_ms = 600000
 max_depth = 100000
+baseline_max_work = 1000
+baseline_max_polls = 1500000
 work_factor = 4
 
 # Projections. `answer` is the answer cell, what a kill compares and what the expectations state;
@@ -91,6 +123,14 @@ cases = "native/controls/*/kore-k.toml"
 [[program]]
 cases = "native/controls/*/kore-k.*.toml"
 
+# The legacy cases (RETIRE-CASES.toml; tools/expect.ts, CASE_TEXTS): DEF a case's kompiled haskell
+# text as krs-gate kore-canonicalize writes it (../SCHEMA.md 1), PGM its start.kore, kk:t439's ground
+# start of that text built by k-rust's start builder through the binding (tools/start.ts, a8's Q1),
+# MODULE its ../kompiled.toml row's --main-module, READINGS readings{}(). A case's llvm document,
+# kore-k-llvm.toml, gets its own [[program]] once a case has an llvm text.
+[[program]]
+cases = "cases/*/kore-k.toml"
+
 # Waived expectations (kink-flow's README, "Waived expectations"): a program whose expectation
 # states the ruled end, which kore.k does not reach yet. `reaches` is what it reaches today, written
 # as an expectation is; `cites` is the catalogue entry that rules the end, and `ticket` the work that
@@ -111,6 +151,39 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L2\\
 cites = "kk:t463-start-not-valid-pattern"
 ticket = "KK-WAVE0-L2"
 reason = "the ruling refuses a start that is no valid pattern in the module's scope, naming this entry; kore.k answers its wave ticket there"
+
+# Conditioned ends (../SCHEMA.md 2.3, CONDNF), written since the binding gives the normal form
+# (KDCONDNF2: tools/expect.ts's WRITTEN_END, which replaced CONDITIONED_END_WAITS). kore.k does not
+# compute a conditioned end yet and answers an interim ticket where one is due. Each `reaches` is
+# kore.k's answer on the program's four inputs by krust krun of main's kompiled kore.k when written
+# (2026-11-28; kink's own run, the record step, confirms it). c13 and c24: the residual f(c), f(a)
+# meets d's left side, an unnamed value inspected (KK-EQ-SILENT). t423: whether the start b is
+# a's element, the apart fact the text leaves unstated (KK-WAVE0-L3-UNSTATED).
+# cases/c42-total-no-equation is written too and has no waiver: its DEF, a kompiled text, exceeds
+# the argument limit of krust krun's -c, so kore.k's answer there was not run when written.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c13-t13-uncovered/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
+cites = "kk:t13-fn-no-equation"
+ticket = "KK-EQ-SILENT"
+reason = "under t13's decided default rest the residual f(c) stays in the state, and the end is W1's one conditioned final, f(c) cut by d's left side (end.toml's argument); kore.k answers KK-EQ-SILENT where the residual meets d's left side"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c24-self-equation/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
+cites = "kk:t13-fn-no-equation"
+ticket = "KK-EQ-SILENT"
+reason = "t13 reason (6): the self-equation f(a) = f(a) fixes no value, so under the decided default rest the residual f(a) stays, and the end is W1's one conditioned final, f(a) cut by d's left side (end.toml's argument); kore.k answers KK-EQ-SILENT where the residual meets d's left side"
+
+[[waiver]]
+check = "expectation"
+program = "texts/t423-unstated-fact-conditional-end/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "the ruling's end is one list in every model: the start b where it is not a's element (W1), and c, a => c's result, where it is (W2); kore.k answers the ticket of the unstated apart fact of a and b"
 
 # A \dv at a sort with no hook, in a start no rule applies to (INTEG-D): the start is final as
 # written, a \dv of no domain. kore.k's gate answers the construct ticket of a \dv of a sort not
@@ -139,35 +212,19 @@ cites = "kk:t405-hook-attribute"
 ticket = "KK-WAVE0-S2-DV"
 reason = "depends on c80-h1-unhooked-sortint's waived expectation (ticket KK-WAVE0-S2-DV) and expires with it: c80, the one program with a sort named SortInt, kills the mutant once its expectation holds, and until then counts towards no kill; by t405 [ruling.kore] (1) to (3) a sort is a hook's domain by its sort hook, never its name"
 
-# A survivor no program can kill yet (k-rust-a8's ruling, graph v85): t396-stated-laws-only-taken-apart
-# withholds the apart fact of two constructor{}() symbols of a sort where one of them carries the
-# unit law, and every text where that changes kore.k's answer has no model under the decided
-# default (t396 [ruling.kore] (4), reason (5)). kore.k does not decide that a theory has no model at
-# a fact, so no control can state an end that kore.k gives and the mutant does not. No waived
-# expectation stands behind it, so it has no `while_waived`. Its ticket names the work, not an
-# answer: node NOMODEL, kore.k detecting no model under the decided defaults (no TICKETS.toml row,
-# which holds the tickets of unsupported answers). The waiver lapses once a program kills it.
-[[waiver]]
-check = "mutation"
-mutation = "t396-stated-laws-only-taken-apart"
-cites = "kk:t396-ctor-attribute-alone"
-ticket = "NOMODEL"
-reason = "the mutant parts from the default constructors-for-sort only on texts with two constructor{}() symbols of one sort, one with the unit law, which have no model under the default by t396 [ruling.kore] (4) and reason (5); kore.k does not detect that no model, so no program states an end that tells the two apart; waits on NOMODEL, no-model detection under the decided defaults, as c72 and c73 detect it across t12's readings"
+# t396-stated-laws-only-taken-apart (t396-stated-laws-only-apart before KDINTEG Q1's rename) had a
+# mutation waiver here (ticket NOMODEL): no program could kill it while kore.k did not detect a
+# theory with no model at a fact. NOMODEL built that check (kore.k section 3, "no model under the
+# unit law"), and native/controls/c170-nomodel-t396-unit-ctor kills it, so the waiver is gone.
 
 # The order controls c67-c69 and c83 had expectation waivers here (INTEG-G, ticket KK-GUARDED-FACT):
 # dropped by GUARD, which builds the guarded fact (kore.k section 12, headValueWhy), so they hold
 # their ordered finals.
 #
-# KK-GUARDED-FACT's unsettled control (GUARD): two hookless literals as set items, kk:t440's point;
-# the strict end is open on t440. kore.k's gate answers the construct ticket of a \dv of a sort not
-# hooked INT.Int or BOOL.Bool in the start (TICKETS.toml, KK-WAVE0-S2-DV) before any pair is crossed.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c111-guard-hookless-items/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-DV\\\"\",\"String\"))" } }] }
-cites = "kk:t440-hookless-token-dv"
-ticket = "KK-WAVE0-S2-DV"
-reason = "whether two hookless literals of different strings are different elements is t440's open point, so the guard does not hold on its own and the strict end is open on t440; kore.k's gate answers the \\dv's construct ticket first"
+# c111-guard-hookless-items had an expectation waiver here (GUARD, ticket KK-WAVE0-S2-DV, citing
+# kk:t440-hookless-token-dv): dropped by TOKENSLICE, which reads a hookless \dv and computes t440's
+# decided default distinct-elements (kore.k, choice rule t440-distinct-elements), so c111 holds the
+# default's finals.
 
 # The malformed program n16-map-two-frames's point, carried by a control: a rewrite axiom whose left
 # side is a Map pattern of two frame variables, a(concat(M1, M2)) => b(M1), at the map 1 |-> 2,
@@ -195,30 +252,124 @@ cites = "kk:t35-set-concat-overlap"
 ticket = "KK-WAVE0-S2-HOOK-EQ"
 reason = "statements (3) and (4) of the ruling: the idempotency equality under a premise is not the erratum's form and stays, and the theory has no model; kore.k answers its interim hook-equation ticket at the start's application of cat"
 
-# t100 (4)(b) with its inner pairs exchanged (KERR-4): not of the erratum's form, so it stays, and it
-# states the negation of the unit law, so the theory has no model by kk:t100-ctor-unit (3) and (4).
-# kore.k reads it as a one-way fact and decides no model only at an evaluated application; at the
-# start plus(x, x) against the left side x it answers c99's interim apart ticket (TICKETS.toml,
-# KK-NOMODEL-UNIT-FACT; a8's ruling of 2026-11-27 on KERR-3's question).
+# c106-kerr-t100-b-swapped (t100 (4)(b) with its inner pairs exchanged, KERR-4) had an expectation
+# waiver here (ticket KK-NOMODEL-UNIT-FACT): NOMODEL's check (kore.k section 3, "no model under the
+# unit law", case (b)) reaches its ruled end nomodel(kk:t100-ctor-unit), so the waiver is gone.
+
+# A LIST hook a sentence of the text applies (COLLSLICE, the LIST increment's gaps): the equation
+# size(nil) = 0 states the value LIST.size's hook gives (kk:t405-hook-attribute A; kk:t11-eq-applies),
+# so the end is ruled. kore.k reads no hook a sentence applies and answers the interim ticket
+# (TICKETS.toml, KK-WAVE0-S2-HOOK-EQ; listAt's eqTicket).
 [[waiver]]
 check = "expectation"
-program = "native/controls/c106-kerr-t100-b-swapped/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t100-ctor-unit"
-ticket = "KK-NOMODEL-UNIT-FACT"
-reason = "statements (3) and (4) of the ruling: (4)(b) with its inner pairs exchanged is not the erratum's form and stays, and with the unit law the theory has no model; kore.k reads it as a fact and answers the interim missing-apart-fact ticket at plus(x, x) against x"
+program = "native/controls/c248-collslice-list-hook-eq/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-EQ\\\"\",\"String\"))" } }] }
+cites = "kk:t405-hook-attribute"
+ticket = "KK-WAVE0-S2-HOOK-EQ"
+reason = "ruling (A): the hook gives size(nil) the empty sequence's number of items, 0, and the text's own equation size(nil) = 0 states that value, so the end is r(nil, k(0), 0); kore.k answers its interim hook-equation ticket at the start's application of size"
+
+# A BYTES hook kore.k's host does not evaluate (BYTESSLICE increment 2, HOOK-PLAN.md 6.2 (c)): memset
+# of a run ending at the length has the description's value (kk:t449-memset-end-bound, settled), the
+# host's BYTES.memset inside its domain. krust does not evaluate BYTES.memset, so kore.k does not
+# apply it and answers its host ticket (TICKETS.toml, KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-MEMSET).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c307-bytesslice-memset-host/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-MEMSET\\\"\",\"String\"))" } }] }
+cites = "kk:t449-memset-end-bound"
+ticket = "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-MEMSET"
+reason = "the ruling gives memset of a run ending at the length the description's value, so mset(i2b(3, 0, LE), 1, 2, -1) is the bytes 0x00, 0xff, 0xff and the end is c(65535); kore.k answers the host ticket of BYTES.memset, which its host krust does not evaluate"
+
+# The same for BYTES.bytes2hex: at a Bytes with no hexadecimal letter digit kk:t477-bytes2hex-letter-case
+# (settled) states the value, two digits per byte in order, the host's BYTES.bytes2hex, which krust
+# does not evaluate; kore.k answers its host ticket (TICKETS.toml,
+# KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-BYTES2HEX). The letter side, one String no sentence names, is
+# c309's, an end at KK-WAVE0-S2-STR-UNNAMED with no waiver.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c308-bytesslice-t477-bytes2hex-host/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-BYTES2HEX\\\"\",\"String\"))" } }] }
+cites = "kk:t477-bytes2hex-letter-case"
+ticket = "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-BYTES2HEX"
+reason = "the ruling gives Bytes2Hex each byte in order as two hexadecimal digits, the more significant first, so bh(i2b(2, 4660, BE)) is \"1234\" and the end is c(\"1234\"); kore.k answers the host ticket of BYTES.bytes2hex, which its host krust does not evaluate"
 
 # The reference leg (README.md, "The reference leg"): kore.k kompiled by reference K on the Haskell
 # backend (reference-k.pin), run by reference krun on each program's four inputs, its answer cell
 # read back through the k-rust binding. Its identity is the adapter, the pin and kore.k's two files,
 # and its answers are committed records (answers/), so a host without the reference reads them.
-# Both projections are required: the answer cell, and acceptance.
+# Both projections are required: the answer cell, and acceptance. time_ms is 600000: reference K
+# running a kompiled catalogue case under kore.k takes 1.5 to 4.5 minutes, and a run stopped by the
+# clock is never cached and compares nothing. An implementation's run is an outside command, which
+# [budget] baseline_max_work does not bound; only its own time_ms stops it. memory_mb (here and on
+# reference-k-direct) is 16384, the MemoryMax of the reference memory guard's scope
+# (scripts/reference-memory-guard.sh), so `compare --jobs` admits a run only where that fits.
 [[implementation]]
 name = "reference-k-kore-k"
 command = ["bun", "adapters/reference-k-kore-k.mts"]
 given = "inputs"
+time_ms = 600000
+memory_mb = 16384
 identity = { files = ["adapters/reference-k-kore-k.mts", "reference-k.pin", "kore.k", "kore-syntax.k"] }
 answers = "answers/"
+views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
+
+# L2, reference K run directly (adapters/reference-k-direct.mts): a case's kompiled definition.kore
+# run by the pinned Haskell backend from the reference's own initialization of PGM, no kore.k in
+# between, its finals written as kore.k's answer cell (adapters/finals-answer.mts). Its identity is
+# the two adapter files, the pin, and kore-syntax.k, whose grammar reads each final at KorePattern
+# (through KORE_K_KRUST_DEFINITION), so the answer's text is a function of it; kore.k's own
+# sentences do not enter the answer. time_ms is 300000: a reference run of a kompiled case takes
+# minutes. It is given the inputs as every implementation here is: DEF is the text the
+# case document's `$file` names (tools/expect.ts), which the adapter writes to its own temporary
+# directory. Its pair claim with reference-k-kore-k is the [[check]] l2-agrees-with-l1 below.
+[[implementation]]
+name = "reference-k-direct"
+command = ["bun", "adapters/reference-k-direct.mts"]
+given = "inputs"
+time_ms = 300000
+memory_mb = 16384
+identity = { files = ["adapters/reference-k-direct.mts", "adapters/finals-answer.mts", "reference-k.pin", "kore-syntax.k"] }
+answers = "answers-l2/"
+views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
+
+# L3, krust run directly (adapters/krust-direct.mts): a case's own KORE text read, checked and run
+# by krust's KORE parser and backend through the binding (KORE_K_BINDING), no kore.k in between, its
+# finals written as kore.k's answer cell (adapters/finals-answer.mts, through
+# KORE_K_KRUST_DEFINITION) and krust's refusals answered by k-rust's refusal-reason table. It runs in
+# krust's default reading mode, the command's first argument (kink's manifest has no key for a mode):
+# gates compare decided answers, so at a decided open point (two priority attributes on one rule,
+# owise beside a priority) the run takes the registry's default or policy and lists the readings it
+# took in the answer's `readings`, which no comparison reads; at an undecided one it stops, and the
+# adapter answers krust's open-set ticket. Its identity names krust's build by the binding's own
+# bytes (k-rust-a8's ruling, 2026-11-28): `env` names KORE_K_BINDING, and kink digests the file it
+# points to (an absolute path; unset, empty, relative or unreadable refuses the command at reason
+# `identity`), so a rebuilt binding is another build and its answers are asked again; the lock
+# records the variable's name, never the path. krust-direct.pin describes that build (its features
+# and its Z3) for a reader and keeps no digest. With the two adapter files and kore-syntax.k, whose
+# grammar reads each final at KorePattern (as L2's identity has it).
+# No committed answers: krust answers a case in about a second (measured 2026-11-28). time_ms
+# defaults to [budget] time_ms; krust's own depth and breadth bounds (the adapter's DEPTH and
+# BREADTH) stop a run that keeps stepping. Its pair claim with reference-k-kore-k is the [[check]] l3-agrees-with-l1 below.
+# The memory bound: the command is adapters/krust-direct-capped.sh, which runs the adapter in a user
+# systemd scope of MemoryMax=8G (no swap), so a run of krust that keeps growing is killed alone and
+# reported a failed run, instead of starving the host (2026-11-28: two runs reached 43G and 48G at
+# a looping `\equals` branch); where no scope can be made it fails closed. memory_mb is that bound.
+# The identity names the wrapper, since the bound is part of what the leg runs.
+# DEPTH, the command's second argument, is krust's step bound for the search, 100 here rather than
+# the adapter's default 100000. Measured 2026-11-28 by capped `compare --only krust-direct` runs of
+# the whole corpus (269 rows) at several bounds: with the binding at 56d858ba62, every row's end,
+# refusal end and verdict at depth 10 equal those at depth 100 (at depth 2, ten rows are still
+# exhausted), so the deepest finishing case takes between 3 and 10 steps, and 100 is at least ten
+# times that; with the binding at f817a673c3, depths 2, 3, 10 and 1000 equal 100000 on every row
+# but c94-alias-capture-read. That case answers unsupported within seconds at depth 100, while at
+# depth 1000 and 100000 it keeps stepping under the memory bound until the clock stops it at
+# time_ms: a larger bound buys no answer of this corpus and costs ten minutes of a slot.
+[[implementation]]
+name = "krust-direct"
+command = ["bash", "adapters/krust-direct-capped.sh", "default", "100"]
+memory_mb = 8192
+given = "inputs"
+identity = { files = ["adapters/krust-direct-capped.sh", "adapters/krust-direct.mts", "adapters/finals-answer.mts", "krust-direct.pin", "kore-syntax.k"], env = ["KORE_K_BINDING"] }
 views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
 
 # KCore reports acceptance under its own reading IDs. Run the configured oracle
@@ -229,3 +380,22 @@ command = ["bun", "../tools/kcore.mts"]
 given = "inputs"
 time_ms = 60000
 views = [{ projection = "kore-text", required = true }]
+
+# L2 against L1 (kink-flow's README, "Checks between subjects"): reference K run directly on a case's
+# text and reference K running kore.k on it give one answer cell. A leg that gives no value of the
+# projection (could-not-apply, unavailable, a failed run) stands beside the classes and splits
+# nothing, so the check bears only where both legs answer; there a split is a finding.
+[[check]]
+name = "l2-agrees-with-l1"
+projection = "answer"
+subjects = ["reference-k-kore-k", "reference-k-direct"]
+
+# L3 against L1, as L2 against L1 above: krust run directly on a case's text and reference K
+# running kore.k on it give one answer cell. A leg that gives no value of the projection, or ends
+# at the declared incomplete end (an unsupported answer, krust's tickets among them), stands beside
+# the classes and splits nothing, so the check bears only where both legs answer; there a split is
+# a finding.
+[[check]]
+name = "l3-agrees-with-l1"
+projection = "answer"
+subjects = ["reference-k-kore-k", "krust-direct"]

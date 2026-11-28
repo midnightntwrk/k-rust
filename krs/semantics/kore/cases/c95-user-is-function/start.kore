@@ -1,0 +1,14 @@
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      inj{SortS{}, SortKItem{}}(
+        Lblgo'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'T'Unds'T{}(
+          Lbla'Unds'CASE-SYNTAX'Unds'T{}(),
+          Lblb'Unds'CASE-SYNTAX'Unds'T{}()
+        )
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)

@@ -56,6 +56,7 @@ use super::location::{TextPositions, locate_ambiguity_places_in_text};
 use super::parser::{
     DiagnosticWork, Grammar, LexingView, ParseError, named_projection_productions,
 };
+use k_rust_backend::open_point::ParameterReading;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ProgramError {
@@ -115,6 +116,9 @@ pub struct ProgramParseError {
     pub error: Box<ParseError>,
     /// The failed item reading when a configuration value subsequently failed at K.
     pub item_attempt: Option<Box<ProgramParseError>>,
+    /// The readings of registry rows the failure rests on ([`ParsedProgram::readings`]); no
+    /// message names them, as the failure is an ordinary one under them.
+    pub readings: Vec<ParameterReading>,
 }
 
 impl fmt::Display for ProgramParseError {
@@ -178,12 +182,22 @@ impl std::error::Error for ProgramParseError {}
 ///     crate::kompile::MacroExpansionDefinition::expand_program
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[must_use]
-pub struct ParsedProgram(Term);
+pub struct ParsedProgram(Term, Vec<ParameterReading>);
 
 impl ParsedProgram {
     /// A program term built without the parser, at the parser's stage.
     pub fn from_term(term: Term) -> Self {
-        Self(term)
+        Self(term, Vec::new())
+    }
+
+    /// The readings of registry rows the parse rests on, each the row's decided default: at
+    /// `literal-equal-prec-regex`, `literal-first` where a token of the program is a literal
+    /// token production's literal that a regex at the same written precedence matches at its
+    /// whole length (`kk:t434-literal-equal-prec-regex`). Empty for a term built without the
+    /// parser.
+    #[must_use]
+    pub fn readings(&self) -> &[ParameterReading] {
+        &self.1
     }
 
     /// The typed parser term, for inspection only.
@@ -571,12 +585,15 @@ impl ProgramParser {
                 ParseError::Ambiguous { readings, .. } if !readings.is_empty() => Ok(readings
                     .iter()
                     .map(|reading| {
-                        ParsedProgram(without_source_spans(self.locate(
-                            start_sort,
-                            source,
-                            UNNAMED_PROGRAM,
-                            reading.clone(),
-                        )))
+                        ParsedProgram(
+                            without_source_spans(self.locate(
+                                start_sort,
+                                source,
+                                UNNAMED_PROGRAM,
+                                reading.clone(),
+                            )),
+                            error.readings.clone(),
+                        )
                     })
                     .collect()),
                 _ => Err(error),
@@ -592,14 +609,39 @@ impl ProgramParser {
         file: &str,
         diagnostic_work: DiagnosticWork,
     ) -> Result<ParsedProgram, ProgramParseError> {
-        self.grammar
-            .parse_with_diagnostic_work(start_sort, source, diagnostic_work)
-            .map(|term| {
-                ParsedProgram(without_source_spans(
-                    self.locate(start_sort, source, file, term),
-                ))
-            })
-            .map_err(|error| self.parse_error(start_sort, source, error))
+        let (parsed, readings) =
+            self.grammar
+                .parse_recording_with_diagnostic_work(start_sort, source, diagnostic_work);
+        self.parsed(start_sort, source, file, parsed, readings, true)
+    }
+
+    /// A parse's result as a program: the term located in `file` (its source spans removed
+    /// unless `spans`), or the failure, each with the readings the parse rests on.
+    fn parsed(
+        &self,
+        start_sort: &Sort,
+        source: &str,
+        file: &str,
+        parsed: Result<Term, ParseError>,
+        readings: Vec<ParameterReading>,
+        without_spans: bool,
+    ) -> Result<ParsedProgram, ProgramParseError> {
+        match parsed {
+            Ok(term) => {
+                let term = self.locate(start_sort, source, file, term);
+                let term = if without_spans {
+                    without_source_spans(term)
+                } else {
+                    term
+                };
+                Ok(ParsedProgram(term, readings))
+            }
+            Err(error) => {
+                let mut error = self.parse_error(start_sort, source, error);
+                error.readings = readings;
+                Err(error)
+            }
+        }
     }
 
     /// `term`, parsed from `source` at `start_sort`, with its `[locations]` sorts located in
@@ -629,6 +671,7 @@ impl ProgramParser {
             start_sort: start_sort.clone(),
             error: Box::new(error),
             item_attempt: None,
+            readings: Vec::new(),
         }
     }
 
@@ -694,10 +737,10 @@ impl ProgramParser {
         source: &str,
         source_id: SourceId,
     ) -> Result<ParsedProgram, ProgramParseError> {
-        self.grammar
-            .parse_with_provenance(start_sort, source, source_id, 0)
-            .map(|term| ParsedProgram(self.locate(start_sort, source, UNNAMED_PROGRAM, term)))
-            .map_err(|error| self.parse_error(start_sort, source, error))
+        let (parsed, readings) = self
+            .grammar
+            .parse_recording_with_provenance(start_sort, source, source_id, 0);
+        self.parsed(start_sort, source, UNNAMED_PROGRAM, parsed, readings, false)
     }
 
     /// Present a parse as user-facing KAST: remove from its labels the sort arguments that
@@ -732,7 +775,7 @@ pub(crate) fn program_start_sort(
         .clone()
 }
 
-/// The view a halt of `module`'s program parse is judged in ([`Grammar::lexing_halt`]), and the
+/// The view a halt of `module`'s program parse is judged in ([`Grammar::lexing_walk`]), and the
 /// sorts whose regex lexemes that view may not hold, on which no halt rests.
 ///
 /// A main syntax module whose imports reach `ID-SYNTAX`, through public imports below a direct

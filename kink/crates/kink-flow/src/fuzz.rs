@@ -19,7 +19,8 @@
 //! (kink-campaign `claim_free_mutant`, admitted with the campaign's module and the flow's
 //! `[spec] assume_joined`), converted with the baseline's source table: a mutant shares the
 //! baseline's sources, and its provenance indexes them. A mutation kink would refuse
-//! (`invalid-mutation`, `equivalent`, an invalid or inconsistent mutant, unsupported claims) ends
+//! (`invalid-mutation`, `equivalent`, an invalid mutant, one refused for consistency as
+//! `inconsistent-mutant` or `consistency-open`, unsupported claims) ends
 //! the command with kink's status and reason, and nothing is fuzzed. So does a mutation kink
 //! decides from its edit alone (kink-patch `ClaimSupport::weakening`, on a baseline without an
 //! unassumed finding, as `run` decides it): `unkillable` (reason `weakening`) or `equivalent`
@@ -1649,6 +1650,22 @@ fn last_run(
         ));
         return json!({"found": true, "current": false});
     }
+    // A run restricted to named programs (`run --full --program`, `--programs-from`) judged the
+    // mutants on those programs alone: a status it gives (`not-killed-on-selection`, and an
+    // `unknown` or `timeout` of the selection) says nothing of the corpus's other programs.
+    if !document["programs_selected"].is_null() {
+        warnings.push(warning(
+            "stale-run-document",
+            format!(
+                "the last run document is of a run restricted to named programs \
+                 (`programs_selected`), so its statuses and witnesses are of those programs \
+                 alone: run `{}` again without --program or --programs-from for the mutation's \
+                 witnesses",
+                spelling.verb(Verb::Run)
+            ),
+        ));
+        return json!({"found": true, "current": false});
+    }
     // The corpus's programs as `run` keys them: each id with its program digest, null for a
     // program whose inputs are refused (as its row's).
     let corpus = manifest
@@ -2195,6 +2212,7 @@ pub fn fuzz_derived(
             let list = MutationList {
                 mutations: entry.mutation().into_iter().collect(),
                 grammar_sets: Vec::new(),
+                pending: Vec::new(),
             };
             fuzz_front(
                 manifest,
@@ -4156,6 +4174,12 @@ fn confirm(
                     .cloned()
                     .collect(),
                 grammar_sets: Vec::new(),
+                pending: list
+                    .pending
+                    .iter()
+                    .filter(|marker| marker.mutation == mutation)
+                    .cloned()
+                    .collect(),
             };
             let (run, _) = crate::search::run_with(
                 &overlay,

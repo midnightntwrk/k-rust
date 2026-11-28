@@ -65,11 +65,9 @@ theorem projSortName_kitem (h : "KItem" ∉ c.sortNames) : c.sortName Srt.kitem 
   change registrySpelling c.sortNames "KItem" = "KItem"
   simp [registrySpelling, h]
 
-theorem projKseq_mem : projKseqSig ∈ c.ctorSigs := by
-  unfold Semantics.ctorSigs; exact List.mem_append_left _ (List.mem_append_left _ (by simp [fixedCtors, projKseqSig]))
+theorem projKseq_mem : projKseqSig ∈ c.ctorSigs := (lookupSig_spec (lookup_kseq c)).1
 
-theorem projDotk_mem : projDotkSig ∈ c.ctorSigs := by
-  unfold Semantics.ctorSigs; exact List.mem_append_left _ (List.mem_append_left _ (by simp [fixedCtors, projDotkSig]))
+theorem projDotk_mem : projDotkSig ∈ c.ctorSigs := (lookupSig_spec (lookup_dotk c)).1
 
 theorem projKseq_fnOvl : c.fnOvl (.ctor projKseqSig) = false := fnOvl_ctorSigs projKseq_mem
 

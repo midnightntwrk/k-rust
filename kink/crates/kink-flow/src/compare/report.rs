@@ -364,7 +364,11 @@ pub fn clock_lines(document: &Value) -> Vec<String> {
 /// snapshot or a metric view (`snapshots`, `metrics`), since only those have that verdict, and `improved`, `regressed`,
 /// `stayed` and `measured` only in one with a metric view; `agree-incomplete` and `incomplete`
 /// only in one of a flow that declares an incomplete end (`incomplete`).
-fn counted(snapshots: bool, metrics: bool, incomplete: bool) -> impl Iterator<Item = &'static str> {
+pub(super) fn counted(
+    snapshots: bool,
+    metrics: bool,
+    incomplete: bool,
+) -> impl Iterator<Item = &'static str> {
     [
         "equal",
         "agree-up-to",
@@ -784,6 +788,17 @@ pub fn text(document: &Value) -> Result<String, String> {
             refusal["detail"].as_str().unwrap_or("")
         ));
     }
+    if let Some(names) = document[ADMITTED_ON_RESERVE].as_array() {
+        let names = names
+            .iter()
+            .map(|name| format!("`{}`", name.as_str().unwrap_or("?")))
+            .collect::<Vec<_>>();
+        text.push_str(&format!(
+            "warning: --jobs admits the runs of {} on the memory reserve alone: declare \
+             `memory_mb`, the peak of one run in MiB\n",
+            names.join(", ")
+        ));
+    }
     if document["spec"]["outcome"] == "refused" {
         text.push_str(&format!(
             "specification refused at {} ({}): {}\n",
@@ -890,8 +905,12 @@ pub fn text(document: &Value) -> Result<String, String> {
                 .as_str()
                 .map(|reason| format!("; waiver: {}", quoted_line(reason)))
                 .unwrap_or_default();
+            // `--explain`: the mutants whose recorded end matches the answer (`explain`).
+            let explained = super::explain::text(&view["explain"])
+                .map(|line| format!("; {line}"))
+                .unwrap_or_default();
             text.push_str(&format!(
-                "{name} {} ({required}): {verdict}{detail}{testing}{reason}\n",
+                "{name} {} ({required}): {verdict}{detail}{testing}{reason}{explained}\n",
                 view["view"].as_str().unwrap_or("?")
             ));
         }

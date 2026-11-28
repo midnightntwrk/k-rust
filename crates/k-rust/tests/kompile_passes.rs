@@ -4491,8 +4491,9 @@ fn folds_binary64_float_constants_in_every_build() {
 }
 
 /// The fold leaves as written every `FLOAT` application the backend does not compute outside an
-/// execution, in every build: the 13 hooks it has no evaluator for, arithmetic in a format other
-/// than binary32 and binary64, an operation over a binary32 and a binary64 operand and the sign of
+/// execution, in every build: the 12 hooks it has no evaluator for, arithmetic and
+/// `minValueFloat` in a format other than binary32 and binary64 (`p1x1`, which has no positive
+/// finite value, included), an operation over a binary32 and a binary64 operand and the sign of
 /// a NaN (values only an execution chooses), and `Float2Int` of a NaN (a value the definition does
 /// not determine). Execution does not compute them either outside a run, so a fold evaluated in
 /// the execution mode, which would write k-rust's choices, fails here.
@@ -4511,7 +4512,8 @@ fn leaves_float_hooks_the_backend_does_not_evaluate_unfolded() {
         "2.0 ^Float 0.5",
         "5.0 %Float 3.0",
         "exponentFloat(1.0)",
-        "minValueFloat(53, 11)",
+        "minValueFloat(113, 15)",
+        "minValueFloat(1, 1)",
         "1.0p113x15 +Float 2.0p113x15",
         "roundFloat(1.0, 113, 15)",
         "1.0f +Float 2.0",
@@ -4648,7 +4650,9 @@ module MAIN
 /// kk:t143-float-special-operands: the operation, not the literal, is open at the entry's points,
 /// which only a run reads (a recorded reading), so the fold leaves them as written
 /// though it reads their literals: `--Float` and `absFloat` of an infinity, among them the two
-/// applications A2 folded, now replaced by determined neighbours reading the same literals.
+/// applications A2 folded, now replaced by determined neighbours reading the same literals. So
+/// too kk:t144-float-comparisons: a comparison at an infinity token reads which value the token
+/// names, and the two A2 folded are replaced by products of the same literals.
 #[test]
 fn the_fold_reads_no_open_literal_and_folds_every_float_literal() {
     let open = ["m2s(256p8)"];
@@ -4657,8 +4661,8 @@ fn the_fold_reads_no_open_literal_and_folds_every_float_literal() {
         "1.0e308 *Float 10.0",
         "signFloat(1.0e308 *Float 10.0)",
         "1.0e400 *Float 0.5",
-        "-1.0e400 <Float 0.0",
-        "Infinity <Float 1.0",
+        "-1.0e400 *Float 0.5",
+        "Infinity *Float 0.5",
         "signFloat(-1.0e-400)",
         "1.0e308 *Float 1.5",
         "--Float 0.0",
@@ -4685,6 +4689,10 @@ fn the_fold_reads_no_open_literal_and_folds_every_float_literal() {
         "--Float NaN",
         // t143 float-floor-infinity.
         "floorFloat(Infinity)",
+        // t144 float-infinity-token-order: decided, recorded only in a default-mode run, so the
+        // fold leaves the comparisons at an infinity token as written.
+        "-1.0e400 <Float 0.0",
+        "Infinity <Float 1.0",
     ];
     let rules = open
         .iter()

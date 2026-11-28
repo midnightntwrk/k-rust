@@ -1,0 +1,61 @@
+id = "t527-token2string"
+kind = "text"
+family = "tokens"
+subject = "STRING.token2string (Id2String, and a production of the text's own declared with the hook, FooToString(Foo)) at a token sort with no hook: what K's text states of its value, here Id2String of the Id whose text is x."
+rests_on = ["kk:t405-hook-attribute", "kk:t19-token-sort-pred", "kk:t296-total-silent-hook"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:2295 (K 7.1.337)", quote = "  syntax String ::= Id2String ( Id )    [function, total, hook(STRING.token2string)]" }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["STRING.token2string"]
+statement = "At a token sort with no hook, as Id, STRING.token2string is total, and its value at a token is the String whose characters are the token's text: Id2String of the Id whose text is x is \"x\". The same holds of every production declared with the hook at a token sort with no hook, FooToString(Foo) among them. At a sort with a hook, as Int, the entry states nothing (reason (4))."
+points = [
+  { at = "Id2String(x), x the Id whose text is x", value = "\"x\"" },
+]
+reason = '''
+A bare line number is a line of domains.md.
+(1) The declaration. Id2String takes an Id and has sort String, declared function and total with the hook STRING.token2string (2295): exactly one value at every argument (user_manual.md:546-551; kk:t296-total-silent-hook (1)). Id is declared syntax Id [token] with no hook (2287-2289).
+(2) The value. The section's list says what the production computes: Id2String converts "an `Id` to a `String` containing its name" (2274). A token of a sort with no hook is given by its sort and its text (kk:t19-token-sort-pred (4)), and its name is that text: the String the conversion gives holds the token's text, and nothing else, since a String is its sequence of characters (kk:t405-hook-attribute D at String). So Id2String of the Id x is "x".
+(3) The reach. The manual states the hook at any token sort: "The hook `STRING.token2string` allows conversion of any token to a string", of FooToString(Foo) declared with the hook at a sort Foo of the text's own (user_manual.md:620-625). By kk:t405-hook-attribute (A) the hook gives that production the operation as K's text states it, at any token sort, so the value of (2) is FooToString's at a token sort with no hook: the String of the token's text.
+(4) A sort with a hook. Where the token sort carries a hook, two texts may write one element (Int's 7 and 07, kk:t405-hook-attribute D), so the text of a token is not a function of the element it denotes (kk:t19-token-sort-pred (6), second bullet), and "containing its name" does not say which text the conversion gives at the element 7. This entry is of a sort with no hook, where each element is given by one text (kk:t19-token-sort-pred (4)); the hooked sort's conversions are kk:t529-string2token-hooked-sort's subject at STRING.string2token, and token2string there is not ruled here.
+(5) A KORE text: the entry has no [ruling.kore]. Coverage: read domains.md 2262-2302 (program identifiers) and user_manual.md 608-649 (the token attribute and the conversions between token sorts).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2274 (K 7.1.337)"
+quote = "* `Id2String` - Convert an `Id` to a `String` containing its name"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2295 (K 7.1.337)"
+quote = "  syntax String ::= Id2String ( Id )    [function, total, hook(STRING.token2string)]"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2287-2289 (K 7.1.337)"
+quote = '''module ID-SYNTAX
+  syntax Id [token]
+endmodule'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:620-625 (K 7.1.337)"
+quote = '''You can convert between tokens of one sort via `String`s by defining functions
+implemented by builtin hooks.
+The hook `STRING.token2string` allows conversion of any token to a string:
+
+```k
+syntax String ::= FooToString(Foo)  [function, total, hook(STRING.token2string)]'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-551 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments. It can be added to a production with the `function` attribute to indicate to the symbolic reasoning engine that a given symbol is a *total function*, that is it has *exactly* one return value for every possible input."
+
+[[note]]
+implementation = "kore.k"
+text = "kore.k reads STRING.token2string at a sort declared with hasDomainValues{}() and no hook{}() (TOKENSLICE, hookSig and hookValue at STRING.token2string): the value is the String of the token's decoded text (native/controls/c362-tokslice-token-hooks)."

@@ -87,3 +87,30 @@ regenerate = [
 ]
 cited_as = "page, clause: the printed page number (the PDF page is 8 more; the front matter, cover to Introduction, is PDF pages 1-8) and the clause number, the clauses having no numbered paragraphs (\"3 clause 4\"); a paragraph within a clause is counted from 1 where needed (\"1 clause 1 par 2\")"
 quoted_by = ["kk:t475-json-string-conversions"]
+
+[[spec]]
+name = "unicode-18.0.0"
+path = "specs/local/unicode-18.0.0/UnicodeStandard-18.0.pdf"
+upstream = "The Unicode Standard, Version 18.0 – Core Specification, The Unicode Consortium (its cover), ISBN 978-1-936213-36-8, published September 16, 2026 (its page 2), the whole core specification in one PDF as unicode.org publishes it for version 18.0.0 (the URL's and the version page's number; the file itself says \"Version 18.0\")"
+sha256 = "a652dbf40c3f26ae5e51c5cd7b292cabb827a50e4e23560f5cc646ad2a1a6571"
+taken_from = "https://www.unicode.org/versions/Unicode18.0.0/UnicodeStandard-18.0.pdf, fetched 2026-11-28 with curl (HTTP 200, 12665205 bytes, application/pdf, 1280 PDF pages, no redirect; Last-Modified Tue, 15 Sep 2026 21:54:54 GMT), with the owner's approval of 2026-11-28 to pin the Unicode Standard from unicode.org as the source of what K's Bytes encodings UTF-8, UTF-16 and UTF-32 mean"
+upstream_equality = "the cover says: \"The HTML version of the Unicode Standard is authoritative. For archival purposes, this PDF version is produced directly from the HTML.\" (the cover, PDF page 1, unnumbered). So this PDF is the archival rendering, and the authoritative text is the HTML, pinned by digest as unicode-18.0.0-chapter-3-html for Chapter 3. Whether a passage quoted from this PDF reads the same in the HTML is unverified for each passage unless the entry says it compared them."
+edition = "version 18.0.0, the version https://www.unicode.org/versions/latest/ redirected to on 2026-11-28 (HTTP 302 to /versions/Unicode18.0.0/) and the newest row of https://www.unicode.org/versions/enumeratedversions.html that day. The 18.0.0 version page, fetched the same day, still carried the banner \"STATUS: This is a preliminary draft page for an upcoming release\" beside the release date \"2026 September 16\"; the PDF's cover and page 2 carry no draft marking. K names no version of Unicode, so every other version (17.0.0 and earlier) is unread, and a point read only here is settled for 18.0 alone, with the cross-version check not done (SCHEMA.md 2.2, \"A value stated by reference\")"
+regenerate = [
+  "curl -o specs/local/unicode-18.0.0/UnicodeStandard-18.0.pdf https://www.unicode.org/versions/Unicode18.0.0/UnicodeStandard-18.0.pdf, then check sha256 against this row; a different hash means the pages the entries quote must be read again.",
+]
+cited_as = "page and label: the printed page number, which equals the PDF page at least over the pages read (2, 122, 168-179), then the definition or clause label printed beside the passage (\"170 D84\", \"176 D93\"), or the table's number (\"175 Table 3-7\"); a passage with no label is cited by its page and its paragraph counted from 1 among the page's body paragraphs, a bullet being one paragraph (\"176 par 3\"). A label covers its definition or clause and the bullets under it, \"...\" marking what the quote leaves out; one bullet alone is \"<page> <label> bullet N\" (\"173 D91 bullet 2\"), counted from 1 under that label. In counting a page's paragraphs (kdunient, 2026-11-28) a labeled definition or clause and each bullet count as one, a displayed line counts as one (the URL at 177), a paragraph continued from the page before counts as the page's first, and headings and tables are not counted (so 177 par 6 is \"Although the Unicode Standard does not require this practice...\", and 179 par 2 is the paragraph after Table 3-11). A table whose rows run onto the next page is cited by the page of its caption (\"174 Table 3-6\"). Chapter 3 Conformance: 3.2.4 Character Encoding Forms, clauses C8, C9 and C10, at 122; section 3.9 Unicode Encoding Forms at 168-179 (D76-D85a at 168-170, D86-D89 at 171, D90 UTF-32 and D91 UTF-16 at 173, Table 3-5 at 174, D92 UTF-8 and Table 3-6 at 174-175, Table 3-7 at 175, D93 and 3.9.5 Constraints on Conversion Processes at 176-177, 3.9.6 U+FFFD Substitution of Maximal Subparts at 177-179); section 3.10 Unicode Encoding Schemes, D94-D101, at 180-184. Pages 122 and 168-184 read whole (kdunient, 2026-11-28: the extracted text of each page, and the page images of 122, 173, 175 and 179 for their subscripts and tables)"
+quoted_by = ["kk:t539-bytes-encode-decode-wellformed", "kk:t540-bytes-encoding-unlisted-name", "kk:t541-decodebytes-ill-formed", "kk:t542-decodebytes-partial-code-unit", "kk:t543-encodebytes-surrogate"]
+
+[[spec]]
+name = "unicode-18.0.0-chapter-3-html"
+path = "specs/local/unicode-18.0.0-chapter-3-html/index.html"
+upstream = "The Unicode Standard, Version 18.0, Core Specification, Chapter 3 Conformance, the HTML page unicode.org serves at /versions/Unicode18.0.0/core-spec/chapter-3/: the form the PDF's cover calls authoritative (see unicode-18.0.0's upstream_equality)"
+sha256 = "f9e158a640c88cb0aebf60e5f724ea4f957eca539c620fb1e161cb6c8f8fb22e"
+taken_from = "https://www.unicode.org/versions/Unicode18.0.0/core-spec/chapter-3/, fetched 2026-11-28 with curl (HTTP 200, 428731 bytes, text/html; charset=UTF-8, no redirect; Last-Modified Tue, 15 Sep 2026 21:54:57 GMT), with the owner's approval of 2026-11-28"
+read = "no: fetched and hashed, not read. The file is generated HTML of 204 physical lines, the chapter's prose on a few lines thousands of characters long, so a line locator cannot address a passage; it is pinned so that the authoritative text of what entries quote from unicode-18.0.0 is identified by digest. No entry quotes it."
+edition = "as unicode-18.0.0"
+regenerate = [
+  "curl -o specs/local/unicode-18.0.0-chapter-3-html/index.html https://www.unicode.org/versions/Unicode18.0.0/core-spec/chapter-3/, then check sha256 against this row; a page served again by the site's generator may differ in markup alone, which makes a different hash no evidence of a changed text until the two are compared.",
+]
+quoted_by = []

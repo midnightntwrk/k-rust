@@ -1,0 +1,44 @@
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'t'-GT-'{}(
+    Lbl'-LT-'k'-GT-'{}(
+      kseq{}(
+        inj{SortCmds{}, SortKItem{}}(
+          Lblalt'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'Cmds'Unds'Cmds'Unds'Cmds{}(
+            Lbl'UndsSClnUndsUnds'CASE-SYNTAX'Unds'Cmds'Unds'Cmd'Unds'Cmds{}(
+              Lblnew'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'Cmd'Unds'Int'Unds'Int{}(
+                \dv{SortInt{}}("1"),
+                \dv{SortInt{}}("10")
+              ),
+              Lbl'UndsSClnUndsUnds'CASE-SYNTAX'Unds'Cmds'Unds'Cmd'Unds'Cmds{}(
+                Lblnew'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'Cmd'Unds'Int'Unds'Int{}(
+                  \dv{SortInt{}}("2"),
+                  \dv{SortInt{}}("20")
+                ),
+                Lbl'UndsSClnUndsUnds'CASE-SYNTAX'Unds'Cmds'Unds'Cmd'Unds'Cmds{}(
+                  Lblpick'Unds'CASE-SYNTAX'Unds'Cmd{}(),
+                  Lblend'Unds'CASE-SYNTAX'Unds'Cmds{}()
+                )
+              )
+            ),
+            Lbl'UndsSClnUndsUnds'CASE-SYNTAX'Unds'Cmds'Unds'Cmd'Unds'Cmds{}(
+              Lblnew'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'Cmd'Unds'Int'Unds'Int{}(
+                \dv{SortInt{}}("1"),
+                \dv{SortInt{}}("10")
+              ),
+              Lbl'UndsSClnUndsUnds'CASE-SYNTAX'Unds'Cmds'Unds'Cmd'Unds'Cmds{}(
+                Lblnew'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'Cmd'Unds'Int'Unds'Int{}(
+                  \dv{SortInt{}}("1"),
+                  \dv{SortInt{}}("20")
+                ),
+                Lblend'Unds'CASE-SYNTAX'Unds'Cmds{}()
+              )
+            )
+          )
+        ),
+        dotk{}()
+      )
+    ),
+    Lbl'-LT-'accts'-GT-'{}(Lbl'Stop'AcctCellMap{}())
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)

@@ -1,0 +1,22 @@
+# The end the native kore.k must give the control c501-floatslice-signed-nan (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C501-FLOATSLICE-SIGNED-NAN"
+argument = '''
+The text: a sort F declared with hook{}("FLOAT.Float"); abs declared with hook{}("FLOAT.abs") at the
+sorts K's text declares it (domains.md:1608); constants go and c of one argument; the one-value
+axioms of go and of every c-term; the apart axiom; and the one rewrite axiom go => c(abs(L)), L a
+\dv of F. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+L holds +NaN. By kk:t90-float-literal-forms (1), the third production is NaN with no sign before
+an optional suffix, and the second, Infinity, alone takes an optional sign (domains.md:1496-1497);
+the prose's form has digits (1469-1476). So +NaN is of neither of t90's readings' forms, a string
+t90's "Strings outside both forms" names (+NaN), and no sentence gives this \dv a denotation; abs's
+value there is stated by no sentence either.
+The end: a hook applied at a \dv whose string is no literal of its hooked sort answers
+KK-WAVE0-S2-HOOK-LIT (native/HOOK-PLAN.md section 4 (a); native/TICKETS.toml), and no host
+operation is applied.
+'''
+
+[[end]]
+unsupported = "KK-WAVE0-S2-HOOK-LIT"

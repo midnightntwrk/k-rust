@@ -11,18 +11,15 @@ and c of one argument at N; the one-value axioms of go and of every c-term; the 
 No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)): T is String's domain and N Int's
 by their sort hooks, and fnd passes t405 (2)'s test at the sorts K's text states STRING.find at,
 (String, String, Int) : Int (domains.md:1768).
-The value of fnd("abc", "c", 5). Index 5 is past the end of "abc": kk:t172-find-out-of-range's
-point, unsettled, its readings not-found (the search finds nothing, and the value is -1) and rest
-(the sentence speaks of a search from an index of the string, so in each interpretation some value
-or none). They give different ends at go's step: {c(-1)} under not-found; under rest the end is not
-one list in every interpretation (a value, another integer, or none, with kk:t03-applied-rule-blocks's
-decided default applied-blocks giving {} where there is none). So the point is open, and no
-registry row decides it: kore.k answers the point's ticket, KK-WAVE0-S2-FIND-PAST, the interim of
-that open end (kore.k section 11, STRSLICE).
-What this control tells. Under not-found the end is {c(-1)}, which is not the point's ticket. Under
-rest kore.k answers the ticket too, since rest runs to no one end (native/UNMUTATED.toml,
-kk:t172-find-out-of-range#rest).
+The value of fnd("abc", "c", 5). Index 5 is past the length of "abc", 3: kk:t172-find-out-of-range,
+settled. The sentence speaks at every index, and "c" occurs in "abc" only at 2 (the occurrences of a
+needle are at indices from 0 to the length, kk:t185-find-empty-needle (2)), so no occurrence is at or
+after 5, the substring is not found, and the value is -1 (domains.md:1763-1765). So go steps to
+c(-1), a c-term, which no rule rewrites: the end is that one final (kk:t06-final-configuration).
+What this control tells. A reader that answers a ticket past the length, as kore.k did while t172
+was open (KK-WAVE0-S2-FIND-PAST, now retired), or that gives findString no value there, does not
+end at {c(-1)}.
 '''
 
 [[end]]
-unsupported = "KK-WAVE0-S2-FIND-PAST"
+finals = ['Lblc{}(\dv{SortN{}}("-1"))']

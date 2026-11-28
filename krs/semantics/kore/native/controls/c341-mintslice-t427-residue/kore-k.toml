@@ -1,0 +1,32 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c341-mintslice-t427-residue.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort M{W} declared with hook{}("MINT.MInt") and a sort 64 with no attribute; constants
+#   go and b and a symbol a at (M{64}) : S; the one-value axioms of go, of every a-term and of b; the
+#   three apart axioms between go, the a-terms and b; the rewrite axioms go => a(\dv{M{64}}("0p64")) and
+#   a(\dv{M{64}}("1180591620717411303424p64")) => b. The run starts at go. No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1)); M{64} is MInt at one instance by its sort hook
+#   (kk:t454-sort-parametric-hook-signature).
+#   The literals (kk:t427-mint-literal-width (2), (3)). Each \dv's string is MInt's token, its width the
+#   suffix's 64. 0p64 is the machine integer of 64 zero bits under every reading (t427 (2)). The literal
+#   of 2^70 at width 64 is the value of no machine integer of 64 bits under either reading: t427's
+#   point, (5). The registry decides it (parameter mint-literal-out-of-range, default residue): it
+#   denotes the machine integer whose unsigned value is 2^70 modulo 2^64, which is 0, so the two literals
+#   are one element (t427's residue reading, its answer: "a(0p64) steps to b()"). Under no-value the
+#   left side would denote nothing and give no step; under rest the step would be each interpretation's.
+#   The steps. go is go's left side and a(0p64) denotes one element, so go steps to it alone
+#   (kk:t02-step-successors). At a(0p64) the second rule's left side a(2^70 p64) is the same element,
+#   the two literals being one machine integer, so a(0p64) steps to b, and to nothing else, go's rule
+#   being apart from it. b is no rule's left side by the apart axioms, so it is final
+#   (kk:t06-final-configuration). The end is {b} under the registry's default.
+
+[inputs]
+DEF = { "$file" = "c341-mintslice-t427-residue.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C341-MINTSLICE-T427-RESIDUE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

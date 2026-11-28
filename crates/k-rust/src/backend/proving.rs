@@ -12,6 +12,7 @@ pub use k_rust_backend::provided_hooks::ProvidedHooks;
 use k_rust_backend::{
     claim::{ReachabilityClaim, ReachabilityMode},
     definition::BackendDefinition,
+    open_point::{Choice, Parameter, ParameterReading},
     proof::{ProofError, ProofOptions, ProofResult, prove_claim},
     smt::SmtSolver,
 };
@@ -51,13 +52,20 @@ pub const SAVED_PROOFS_MODULE: &str =
 /// run now computes ([`saved_proofs_digest`] names the hook providers), so its proofs are set
 /// aside by the digest, with its warning, and the format keeps `V2`. A claim that carries no such
 /// attribute is not reused either.
-const SAVED_PROOFS_FORMAT: &str = "kRustSavedProofsV2";
+///
+/// `V3` adds, to each claim, the decided readings of open parameters its proof rests on
+/// ([`DECIDED_READINGS_ATTRIBUTE`]; a8 ruling 2026-11-28: a proof resting only on decided readings is
+/// saved, listing them). The format moves to `V3` so that a k-rust that predates the attribute,
+/// which would reuse such a proof without warning of its readings, refuses the file as a later
+/// format instead; a `V2` file, like every earlier format, is refused with a message naming its
+/// format and asking for the file to be removed, so its claims are proved again.
+const SAVED_PROOFS_FORMAT: &str = "kRustSavedProofsV3";
 
 /// The prefix every k-rust saved-proof format marker from V2 on shares.
 const SAVED_PROOFS_FORMAT_PREFIX: &str = "kRustSavedProofsV";
 
 /// The saved-proof format markers k-rust wrote before [`SAVED_PROOFS_FORMAT`].
-const EARLIER_SAVED_PROOFS_FORMATS: &[&str] = &["kRustModalitySafeProofsV1"];
+const EARLIER_SAVED_PROOFS_FORMATS: &[&str] = &["kRustModalitySafeProofsV1", "kRustSavedProofsV2"];
 
 /// The attribute of a V2 saved-proof module that holds the SHA-256 digest, in lowercase hex, of
 /// what the proofs were made under: the compiled definition without its claims and the run's
@@ -70,6 +78,56 @@ pub const SAVED_PROOFS_DEFINITION: &str = "kRustSavedProofsDefinition";
 /// it with no argument. The proof is reused with that set, so a claim reported proven from a
 /// saved proof states the same dependence as when it was proven.
 pub const PROVIDED_HOOKS_ATTRIBUTE: &str = "kRustProvidedHooks";
+
+/// The attribute of each claim of a saved-proof module that lists the decided readings its proof
+/// took at KCore's parameters (`k_rust_backend::open_point`): string arguments in pairs, each
+/// a parameter's registry name followed by the reading. A proof is saved only when every reading
+/// it rests on is decided ([`decided_reading`]): a decided reading is the semantics' answer at
+/// its point, and the file's digest keys the reading mode and the whole registry
+/// ([`saved_proofs_digest`]), so a saved proof cannot outlive the decisions it rests on (a8
+/// ruling 2026-11-28). The proof is reused with that list, so a claim reported proven from a
+/// saved proof reports the same readings (`--report-readings`, [`super::readings`]), and a run
+/// that applies it as a circularity rests on them too.
+///
+/// A claim without the attribute rests on none: under this digest a k-rust that wrote no such
+/// attribute saved only proofs that took no reading. A claim whose attribute is not such a list,
+/// or names a pair the registry's choice does not admit, supports nothing.
+pub const DECIDED_READINGS_ATTRIBUTE: &str = "kRustDecidedReadings";
+
+/// The readings of open parameters a proof rests on.
+pub type ProofReadings = BTreeSet<ParameterReading>;
+
+/// What a saved proof depends on beyond the definition and the assumptions its digest keys: the
+/// provided hooks ([`PROVIDED_HOOKS_ATTRIBUTE`]) and the readings of open parameters
+/// ([`DECIDED_READINGS_ATTRIBUTE`]) its proof and the circularities it may apply rest on.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct ProofDependence {
+    pub hooks: ProvidedHooks,
+    pub readings: ProofReadings,
+}
+
+/// `reading` of the registry parameter named `parameter` when the parameter's choice admits it
+/// (its default, or one of its policy's picks): a decided reading, the semantics' answer at the
+/// point. `None` for an unknown parameter, an undecided one, and a reading its choice does not
+/// take, such as an Explore assignment's other reading or a load reading that only withholds.
+pub fn decided_reading(parameter: &str, reading: &str) -> Option<ParameterReading> {
+    let parameter = Parameter::named(parameter)?;
+    let reading = match &parameter.choice {
+        Choice::Default(default) => (*default == reading).then_some(*default)?,
+        Choice::Policy { picks, .. } => picks.iter().find(|pick| **pick == reading).copied()?,
+        Choice::Undecided => return None,
+    };
+    Some(ParameterReading {
+        parameter: parameter.name,
+        reading,
+    })
+}
+
+/// Whether `reading` is decided ([`decided_reading`]), so that a proof resting on it may be
+/// saved.
+pub fn is_decided(reading: ParameterReading) -> bool {
+    decided_reading(reading.parameter, reading.reading).is_some()
+}
 
 /// The unique id `k-rust-backend` gives a claim with neither a unique id nor a label, which every
 /// such claim shares: it names no claim.
@@ -673,15 +731,17 @@ impl SavedProofs {
     }
 
     /// The proof identities of the claims of `spec_module` a saved proof supports, among those
-    /// whose id is in `reusable` ([`reusable_proof_ids`]), each with the provided hooks the
-    /// saved proofs that support it depend on ([`PROVIDED_HOOKS_ATTRIBUTE`]; their union, when
-    /// several do). A saved claim without the attribute supports none: what its proof depends on
-    /// is unknown, and no set may stand for it.
+    /// whose id is in `reusable` ([`reusable_proof_ids`]), each with the provided hooks and the
+    /// readings the saved proofs that support it depend on ([`PROVIDED_HOOKS_ATTRIBUTE`],
+    /// [`DECIDED_READINGS_ATTRIBUTE`]; their union, when several do). A saved claim without the
+    /// hooks attribute supports none: what its proof depends on is unknown, and no set may stand
+    /// for it; nor does one whose readings attribute is malformed or names a reading that is not
+    /// decided.
     pub fn proven_ids(
         &self,
         spec_module: &Module,
         reusable: &BTreeSet<String>,
-    ) -> BTreeMap<ProvenClaim, ProvidedHooks> {
+    ) -> BTreeMap<ProvenClaim, ProofDependence> {
         spec_module
             .sentences
             .iter()
@@ -691,28 +751,32 @@ impl SavedProofs {
                     return None;
                 }
                 let mut supported = false;
-                let mut hooks = ProvidedHooks::new();
+                let mut dependence = ProofDependence::default();
                 for saved in &self.claims {
                     if !saved_claim_supports(saved, sentence) {
                         continue;
                     }
-                    if let Some(saved_hooks) = saved_claim_provided_hooks(saved) {
+                    if let (Some(saved_hooks), Some(saved_readings)) = (
+                        saved_claim_provided_hooks(saved),
+                        saved_claim_readings(saved),
+                    ) {
                         supported = true;
-                        hooks.extend(saved_hooks);
+                        dependence.hooks.extend(saved_hooks);
+                        dependence.readings.extend(saved_readings);
                     }
                 }
-                supported.then_some((id, hooks))
+                supported.then_some((id, dependence))
             })
             .collect()
     }
 
     /// Write the claims of `spec_module` whose identity is in `proven_ids`, each with the
-    /// provided hooks it maps to ([`PROVIDED_HOOKS_ATTRIBUTE`]), under the definition digest
-    /// `definition`.
+    /// provided hooks and readings it maps to ([`PROVIDED_HOOKS_ATTRIBUTE`],
+    /// [`DECIDED_READINGS_ATTRIBUTE`]), under the definition digest `definition`.
     pub fn save(
         &self,
         spec_module: &Module,
-        proven_ids: &BTreeMap<ProvenClaim, ProvidedHooks>,
+        proven_ids: &BTreeMap<ProvenClaim, ProofDependence>,
         definition: &str,
     ) -> Result<(), Box<dyn Error>> {
         let Some(path) = &self.path else {
@@ -727,7 +791,7 @@ impl SavedProofs {
 #[doc(hidden)]
 pub fn saved_proof_definition(
     spec_module: &Module,
-    proven_ids: &BTreeMap<ProvenClaim, ProvidedHooks>,
+    proven_ids: &BTreeMap<ProvenClaim, ProofDependence>,
     definition: &str,
 ) -> Definition {
     let declarations = spec_module
@@ -736,14 +800,18 @@ pub fn saved_proof_definition(
         .filter(|sentence| !matches!(sentence, Sentence::Axiom { .. } | Sentence::Claim { .. }))
         .cloned();
     let claims = spec_module.sentences.iter().filter_map(|sentence| {
-        let hooks = proven_ids.get(&claim_proof_key(sentence)?)?;
+        let dependence = proven_ids.get(&claim_proof_key(sentence)?)?;
         let mut sentence = sentence.clone();
         if let Sentence::Claim { attributes, .. } = &mut sentence {
             attributes.0.retain(|attribute| {
                 !matches!(attribute, Pattern::Application { symbol, .. }
-                    if symbol.name == PROVIDED_HOOKS_ATTRIBUTE)
+                    if symbol.name == PROVIDED_HOOKS_ATTRIBUTE
+                        || symbol.name == DECIDED_READINGS_ATTRIBUTE)
             });
-            attributes.0.push(provided_hooks_attribute(hooks));
+            attributes
+                .0
+                .push(provided_hooks_attribute(&dependence.hooks));
+            attributes.0.push(readings_attribute(&dependence.readings));
         }
         Some(sentence)
     });
@@ -801,6 +869,54 @@ pub fn saved_claim_provided_hooks(sentence: &Sentence) -> Option<ProvidedHooks> 
             Pattern::String(hook) => hook.as_utf8().ok().map(str::to_owned),
             _ => None,
         })
+        .collect()
+}
+
+/// The [`DECIDED_READINGS_ATTRIBUTE`] of a saved claim whose proof rests on `readings`.
+fn readings_attribute(readings: &ProofReadings) -> Pattern {
+    Pattern::Application {
+        symbol: Symbol {
+            name: DECIDED_READINGS_ATTRIBUTE.into(),
+            sort_parameters: Vec::new(),
+        },
+        arguments: readings
+            .iter()
+            .flat_map(|reading| [reading.parameter, reading.reading])
+            .map(|text| Pattern::String(KoreString::from_bytes(text.as_bytes())))
+            .collect(),
+    }
+}
+
+/// The readings a saved claim's [`DECIDED_READINGS_ATTRIBUTE`] lists: none when it has no such
+/// attribute (see the attribute's documentation); `None` when the attribute is not a list of
+/// parameter and reading string pairs, or names a pair that is not decided
+/// ([`decided_reading`]), so what its proof rests on is unknown here.
+#[doc(hidden)]
+pub fn saved_claim_readings(sentence: &Sentence) -> Option<ProofReadings> {
+    let Sentence::Claim { attributes, .. } = sentence else {
+        return None;
+    };
+    let Some(arguments) = attributes.0.iter().find_map(|attribute| match attribute {
+        Pattern::Application { symbol, arguments } if symbol.name == DECIDED_READINGS_ATTRIBUTE => {
+            Some(arguments)
+        }
+        _ => None,
+    }) else {
+        return Some(ProofReadings::new());
+    };
+    fn text(argument: &Pattern) -> Option<&str> {
+        match argument {
+            Pattern::String(text) => text.as_utf8().ok(),
+            _ => None,
+        }
+    }
+    let (pairs, remainder) = arguments.as_chunks::<2>();
+    if !remainder.is_empty() {
+        return None;
+    }
+    pairs
+        .iter()
+        .map(|[parameter, reading]| decided_reading(text(parameter)?, text(reading)?))
         .collect()
 }
 
@@ -1214,7 +1330,10 @@ mod tests {
             mode: ReachabilityMode::AllPath,
         };
         let reusable = BTreeSet::from(["first".to_owned()]);
-        let keccak = hooks(&["KRYPTO.keccak256"]);
+        let keccak = ProofDependence {
+            hooks: hooks(&["KRYPTO.keccak256"]),
+            readings: ProofReadings::new(),
+        };
         let file = saved_proof_definition(
             spec,
             &BTreeMap::from([(first.clone(), keccak.clone())]),
@@ -1243,5 +1362,82 @@ mod tests {
                 .collect(),
         };
         assert!(unrecorded.proven_ids(spec, &reusable).is_empty());
+    }
+
+    /// A saved claim lists the readings its proof rests on (`kRustDecidedReadings`), and a later
+    /// run reads them back with it. Only decided readings are read back: a listed pair the
+    /// registry's choice does not admit (here the weakest reading of `total{}()` alone, which
+    /// only withholds) leaves the claim unsupported. A claim without the attribute rests on none.
+    #[test]
+    fn a_saved_claim_is_reused_with_the_decided_readings_it_lists() {
+        let residue = decided_reading("mint-literal-out-of-range", "residue")
+            .expect("residue is the parameter's default");
+        assert!(is_decided(residue));
+        let withholding = ParameterReading {
+            parameter: "total-attribute-meaning",
+            reading: "states-nothing",
+        };
+        assert!(!is_decided(withholding));
+        assert_eq!(
+            decided_reading("mint-literal-out-of-range", "no-value"),
+            None
+        );
+        assert_eq!(decided_reading("no-such-parameter", "residue"), None);
+
+        let definition = parse_definition(
+            r#"[]
+            module SPEC
+              sort SortS{} []
+              claim{} \implies{SortS{}}(\top{SortS{}}(), weakAlwaysFinally{SortS{}}(\top{SortS{}}())) [UNIQUE'Unds'ID{}("first")]
+            endmodule []"#,
+        )
+        .unwrap();
+        let spec = &definition.modules[0];
+        let first = ProvenClaim {
+            id: "first".into(),
+            mode: ReachabilityMode::AllPath,
+        };
+        let reusable = BTreeSet::from(["first".to_owned()]);
+        let reloaded = |readings: ProofReadings| {
+            let file = saved_proof_definition(
+                spec,
+                &BTreeMap::from([(
+                    first.clone(),
+                    ProofDependence {
+                        hooks: ProvidedHooks::new(),
+                        readings,
+                    },
+                )]),
+                "digest",
+            );
+            let claims = file.modules[0]
+                .sentences
+                .iter()
+                .filter(|sentence| matches!(sentence, Sentence::Claim { .. }))
+                .cloned()
+                .collect::<Vec<_>>();
+            SavedProofs { path: None, claims }.proven_ids(spec, &reusable)
+        };
+        let decided = ProofReadings::from([residue]);
+        assert_eq!(
+            reloaded(decided.clone()),
+            BTreeMap::from([(
+                first.clone(),
+                ProofDependence {
+                    hooks: ProvidedHooks::new(),
+                    readings: decided,
+                }
+            )])
+        );
+        assert!(reloaded(ProofReadings::from([residue, withholding])).is_empty());
+        // The spec's own claim carries neither attribute: no hooks attribute, so unsupported;
+        // with an empty hooks attribute and no readings attribute, it rests on no reading.
+        let mut bare = spec.sentences[1].clone();
+        if let Sentence::Claim { attributes, .. } = &mut bare {
+            attributes
+                .0
+                .push(provided_hooks_attribute(&ProvidedHooks::new()));
+        }
+        assert_eq!(saved_claim_readings(&bare), Some(ProofReadings::new()));
     }
 }

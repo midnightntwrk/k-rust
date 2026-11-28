@@ -154,11 +154,15 @@
 pub mod claims;
 
 mod command;
+pub mod explain;
+pub mod fill;
+pub(crate) mod jobs;
 mod protocol;
 mod report;
 mod rows;
 mod silence;
 mod store;
+pub mod summary;
 mod vocabulary;
 
 pub use command::*;
@@ -175,14 +179,14 @@ use crate::cli::{EXIT_NO, EXIT_UNANSWERED, EXIT_UNASKED, EXIT_YES, exit_join};
 use crate::clock::Kept;
 use crate::lock::{Lock, LockKind, Settle, compare_row_id};
 use crate::manifest::{
-    CheckSection, FlowManifest, Given, IdentitySection, ImplementationSection, Membership,
-    MetricSection, ObserveSection, Program, ProjectionDomain, ProjectionSection, RejectedStage,
-    ViewSection,
+    CheckSection, FlowManifest, Given, IdentityFiles, IdentitySection, ImplementationSection,
+    Membership, MetricSection, ObserveSection, Program, ProjectionDomain, ProjectionSection,
+    RejectedStage, ViewSection,
 };
 use crate::own_vocabulary::OwnVocabulary;
 use crate::results::{
     BaselineRunner, ProgramRow, ResultClass, cache_directory, current_record,
-    record_final_configuration, result_key, result_store, runner_refusal, update_results,
+    record_final_configuration, result_key, result_store, runner_refusal,
 };
 use crate::snapshot::{self, Judgement, SNAPSHOT_DIFFERENCE_FORMAT, SnapshotKind};
 use k_rust::kore::{ast::Pattern, parser::parse_pattern};
@@ -206,6 +210,10 @@ use std::{
 
 /// The schema of the `compare` document.
 pub const COMPARE_SCHEMA: &str = "kink-flow-compare";
+/// The compare document's member naming, with `--jobs` above one, each selected implementation
+/// that declares no `memory_mb`: its runs are admitted on the memory reserve alone, nothing
+/// held for their own peak. Absent with one run at a time, and where every one declares it.
+pub const ADMITTED_ON_RESERVE: &str = "admitted_on_reserve";
 /// The protocol every request names (`protocol`) and every answer is read by
 /// ([`read_answer`]): the one protocol kink speaks with implementations. An adapter checks the name
 /// to refuse a request of another build's protocol; it is also in every answer record's key, so a

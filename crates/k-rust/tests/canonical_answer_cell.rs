@@ -11,7 +11,10 @@
 //! The answer's text is a real one, control c1's (`native/controls/c1-t409-alone/kore-k.toml`,
 //! `[expect] ends`, the content of `answer`), read as textual KAST for the canonical side; the
 //! pattern side reads the same text in the fixture `canonical-answer/answer-cell.pattern`, which
-//! holds the pattern `read_cell` composes, so no K text is composed here.
+//! holds the pattern `read_cell` composes, so no K text is composed here. c1 is read from a frozen
+//! copy, `canonical-answer/c1-t409-alone` (copied at 30eeea335b), so that a krs decision moving
+//! c1's end does not move this test of the canonical form; `kore.k` and `kore-syntax.k`, the
+//! native semantics the claim is about, are read live.
 
 use std::path::{Path, PathBuf};
 
@@ -33,9 +36,10 @@ fn native() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../krs/semantics/kore/native")
 }
 
-/// Control c1's expected answer cell, the text of its only end's `answer`.
+/// Control c1's expected answer cell, the text of its only end's `answer`, from the frozen copy.
 fn c1_answer_text() -> String {
-    let path = native().join("controls/c1-t409-alone/kore-k.toml");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/canonical-answer/c1-t409-alone/kore-k.toml");
     let document: toml::Table = std::fs::read_to_string(&path)
         .unwrap_or_else(|error| panic!("{}: {error}", path.display()))
         .parse()

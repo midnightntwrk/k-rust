@@ -10,6 +10,7 @@ kompile = "not-run"
 
 [ruling]
 status = "unsettled"
+hook = ["LIST.getMInt", "LIST.updateMInt", "LIST.sizeMInt"]
 reason = '''
 What is stated, under every reading. A bare line number is a line of domains.md; "manual" is user_manual.md.
 (1) MInt's values. MInt{W} is the sort of machine integers of W bits in 2's complement (2872-2873, 2878-2882, 2886-2888). An MInt has no sign: an operator reads its value as a signed or as an unsigned integer (2911-2915), so a machine integer of W bits has one unsigned value in 0 to 2^W - 1 and one signed value in -2^(W-1) to 2^(W-1) - 1, the two equal where its top bit is 0. The points here are stated at machine integers. 0p64, 1p8 and 2p64 are literals whose integer v has 0 <= v < 2^(N-1), each one machine integer of its width (2878-2882, 2890-2891), as kk:t427-mint-literal-width (2) finds under every reading of its point; a machine integer whose top bit is 1 is written m8(k) or m64(k) by its unsigned value, since kk:t427-mint-literal-width (9) leaves the literals with 2^(N-1) <= v < 2^N, such as 255p8, unruled. Whether MInt{W} has an element that is no machine integer is not ruled there (its (1)); at such an element, if any, nothing is stated here. Which width a sort of a KORE text writes is kk:t454-sort-parametric-hook-signature (4)'s, unruled; this entry is of K's text.
@@ -111,15 +112,25 @@ name = "no-value"
 statement = "Each of the three has no value at every point named: getMInt and updateMInt at an index off the list, updateMInt at an index whose top bit is 1, and sizeMInt at a list longer than the width's unsigned bound. No sentence states it; it is the candidate that reads each description as holding of every value, so that none is left where it names no element or list, the update's sentence as naming no index where it names no reading, and sizeMInt's bound by its letter."
 answer = "L[2p64], L[m8(255)], L[2p64 <- 9], L[m64(2^64 - 1) <- 9], L200[m8(150) <- 9] and size(L256) at MInt{8} denote nothing; L[0p64] = 1, L[1p8] = 2, L[0p64 <- 9] = ListItem(9) ListItem(2) and size(L) at MInt{64} = 2p64."
 consequence = "A rule whose right side applies one of the three at such a point gives no successor there; an update at an MInt index is computed only where the index's top bit is 0 and it lies in the list."
+value = "none"
 
 [[reading]]
 name = "unsigned-index"
 statement = "updateMInt reads an MInt index as an unsigned integer, as getMInt's sentence reads its index: at an index whose top bit is 1 the index is its unsigned value, and where that lies in the list the update sets it. The points off the list, and sizeMInt beyond the bound, are as rest leaves them."
 answer = "L200[m8(150) <- 9] = makeList(150, 0) ListItem(9) makeList(49, 0), L200 with 9 at index 150; L[2p64], L[m8(255)], L[2p64 <- 9], L[m64(2^64 - 1) <- 9] (index 2^64 - 1, off the list) and size(L256) at MInt{8} are what each interpretation gives: a value of the result sort, or none; L[0p64] = 1, L[1p8] = 2, L[0p64 <- 9] = ListItem(9) ListItem(2) and size(L) at MInt{64} = 2p64."
 consequence = "A consumer may compute an update at any MInt index that, read unsigned, lies in the list, as getMInt reads its index; off the list a value it computes is one interpretation's."
+value = "some-or-none"
 
 [[reading]]
 name = "rest"
 statement = "The text does not choose: at each point named, each interpretation gives the application some value of its result sort or none, and the text holds of it only what holds under every choice."
 answer = "L[2p64], L[m8(255)], L[2p64 <- 9], L[m64(2^64 - 1) <- 9], L200[m8(150) <- 9] and size(L256) at MInt{8} are what each interpretation gives: a KItem (L[2p64], L[m8(255)]), a list or a machine integer of 8 bits, or none; for L200[m8(150) <- 9], L200 with 9 at index 150 (the unsigned value) and L200 with 9 at index 94 (the signed value -106, counted from the end) are among the candidates. L[0p64] = 1, L[1p8] = 2, L[0p64 <- 9] = ListItem(9) ListItem(2) and size(L) at MInt{64} = 2p64."
 consequence = "A consumer may compute the three only where their prose describes the value: getMInt at an unsigned index in the list, updateMInt at an index whose top bit is 0 and that lies in the list, sizeMInt at a list within the width's unsigned bound; elsewhere a value it computes is one interpretation's, not the text's."
+value = "some-or-none"
+
+[default]
+parameter = "list-mint-variants-off-range"
+policy = "unsigned-index-else-none"
+picks = ["unsigned-index", "no-value"]
+decided_by = "KCore"
+reason = "Rule 2, the sense of the evaluating backend, per instance. Off the list LLVM throws, a no-value: L[m <- v] at an index at least the size (llvm-backend runtime/collections/lists.cpp:143-150) and L[m] there (lists.cpp:69-75, through immer's checked at, deps/immer/immer/flex_vector.hpp:212) [source]. At an update index whose top bit is 1, LLVM's updateMInt takes the index as an unsigned 64-bit integer (lists.cpp:143, uint64_t idx), unsigned-index's sense [source]; the policy picks unsigned-index at an update whose index, read unsigned, lies in the list, and no-value at every other point. sizeMInt beyond the width's bound: the domain sentence rule, 'the size of the list must match the bounds of this `MInt` type, that is the size can't be larger than `2^64 - 1` for `MInt{64}`' (domains.md:1034-1036), places such a list outside the domain, so no-value; LLVM has no evidence there (sizeMInt at a width other than 64 and 256 is refused at code generation, lib/codegen/CreateTerm.cpp:514-518). The Haskell backend has no MInt List evaluator (kore/src/Kore/Builtin/List.hs) [source]. A default names a hypothesis; it discharges nothing."

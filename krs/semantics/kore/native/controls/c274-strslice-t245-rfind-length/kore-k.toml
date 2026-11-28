@@ -6,19 +6,15 @@
 #   The text: c263-strslice-t172-rfind-past's, with the rewrite axiom go => c(rfnd("abc", "d", 3)).
 #   rfnd is STRING.rfind at a signature that passes kk:t405-hook-attribute [ruling.kore] (2)'s test, as
 #   in c263.
-#   The value of rfnd("abc", "d", 3). 3 is the length of "abc", and "d" occurs at no position of it.
-#   Whether the length is an index of the haystack is kk:t245-rfind-direction (4)'s point. Under
-#   length-an-index the sentence speaks at 3 under both directions, and the needle occurring nowhere,
-#   each gives -1: {c(-1)}. Under length-past-the-end 3 is no index at which a search starts and stands
-#   as an index past the haystack, so rfindString there takes kk:t494-rfind-out-of-range's readings: read
-#   as a bound, bound-at-or-before and bound-at-or-after each give -1, {c(-1)}; no-value gives go no
-#   successor, {}; some-value and rest no one end in every interpretation. length-rest leaves 3 to each
-#   interpretation, -1 included (t245's consequence of length-rest). So no end is every reading's, and no
-#   registry row decides t245 (4) or t494: kore.k answers the length's ticket, KK-WAVE0-S2-RFIND-LENGTH
-#   (kore.k section 11, STRSLICE, rfindDom), before any direction rule.
-#   What this control tells. A reader that took -1 at the length where the needle occurs nowhere, the
-#   value of every reading that names one there, would give {c(-1)}; length-past-the-end's no-value gives
-#   none, so that is not the ticket.
+#   The value of rfnd("abc", "d", 3). 3 is the length of "abc", and the needle "d" is not empty.
+#   kk:t245-rfind-direction's length point is whether the empty string occurs at index n (KCore's staged
+#   row search-at-length); a non-empty needle occurs at no position at or past the length under every
+#   reading of it, so the point is not met here. The positions at most 3 are those of "abc", and "d"
+#   occurs at none of them, so under rfind's decided direction at-or-before (KCore's staged registry row
+#   rfind-direction; kore.k section 11, [t245-direction-at-or-before], rfindDom) the value is -1. So go
+#   steps to c(-1), a c-term no rule rewrites: the end is that one final (kk:t06-final-configuration).
+#   What this control tells. The length is no point of its own at a non-empty needle: a reader that
+#   asked the length point there would leave a residual or answer a ticket, neither {c(-1)}.
 
 [inputs]
 DEF = { "$file" = "c274-strslice-t245-rfind-length.kore" }
@@ -27,4 +23,4 @@ MODULE = "C274-STRSLICE-T245-RFIND-LENGTH"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-RFIND-LENGTH\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

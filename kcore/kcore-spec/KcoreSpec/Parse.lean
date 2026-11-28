@@ -36,7 +36,7 @@ import KcoreSpec.ParseAttr
 import KcoreSpec.CellCollectionForm
 import KcoreSpec.TopFunctionConflict
 import KcoreSpec.ClausePlainEx
-import KoreParser.Validity
+import KcoreSpec.Kore.SelectedScope
 
 set_option autoImplicit false
 
@@ -52,8 +52,8 @@ open KoreAML (Var)
 inductive RefusalReason where
   /-- The definition has no module. -/
   | noModule
-  /-- The modules before the last are not K's prelude (`preludeModules`), whose symbols the
-  registry stands for. -/
+  /-- The configured reader lacks K's canonical prelude (`preludeModules`) in scope, through
+  a different physical prefix or a missing import path. -/
   | preludeDiffers
   /-- The user module's `Source` attribute is not readable (`srcReadable`: not of its form
   `Source(PATH)`, or written twice); a missing `Source` is no refusal. -/
@@ -6020,9 +6020,11 @@ def projUidOf (_syms : List Kore.SentenceSymbol) (eqs : List RawEqn) (X : String
   | some e => Rd.within (.attrs e.attrs) (need (attrStr? e.attrs "UNIQUE'Unds'ID") .sentenceInfo)
   | none => pure ""
 
-def sortUidOf (syms : List Kore.SentenceSymbol) (eqs : List RawEqn) (X : String) : Rd SortUids := do
-  pure ⟨← projUidOf syms eqs X, ← uidOf eqs (KoreAML.isLabel X) false,
-        ← uidOf eqs (KoreAML.isLabel X) true⟩
+def sortUidOf (syms : List Kore.SentenceSymbol) (eqs : List RawEqn) (c : Semantics) (X : Srt) : Rd SortUids := do
+  let proj ← projUidOf syms eqs (c.sortName X)
+  match c.sortPredicate? X with
+  | none => pure ⟨proj, "", ""⟩
+  | some p => pure ⟨proj, ← uidOf eqs (c.symName p) false, ← uidOf eqs (c.symName p) true⟩
 
 /-- The pattern holds the configuration variable `$PGM`, `\dv{SortKConfigVar{}}("$PGM")` (fuel: the
 depth searched). -/
@@ -8651,7 +8653,12 @@ def coreBase (S : Scan) (E : Env) (prods : List Prod) (rules : List (Rule × Rul
          pgmSort := pgm, rules := rules.map (·.1)
          params := usedLibParams E.imports (fns.map (·.1)) (rules.map (·.1)) ++ E.params.map (·.1)
          colls := E.colls, ovls := E.ovls, writtenKItem := writtenKItemOf S E }
-  pure core
+  -- A reserved symbol number fixes the numbering of later declarations even when
+  -- this sort has no predicate. Only a declared predicate contributes a function.
+  let preds := (S.syms.map (·.symbol.ident.ident.name)).filter (·.startsWith "Lblis")
+  let absent := core.sortsBelowKItem.filter fun X =>
+    (predOf X).any fun p => !preds.contains (core.symName p)
+  pure { core with absentSortPreds := absent }
 
 /-- The character `c` as it is written inside a string literal: `\n`, `\t`, `\\` and `\"` escaped,
 another character below 32 and DEL as `\x` and two hexadecimal digits, any other as itself. -/
@@ -9466,8 +9473,8 @@ def cellPartsOf (S : Scan) (E : Env) (core : Semantics) : Rd CellParts := do
   let pgmCell := (cells.findSome? fun x => match x with
     | .leaf n _ _ => if (eqs.find? (·.fn == x.initLabel core)).any (holdsPgm 16 ·.rhs) then some n else none
     | _ => none)
-  pure { sortUids := ← E.userSortNames.mapM (sortUidOf S.syms eqs)
-         cellUids := ← (Cell.topSorts E.config).mapM fun X => do pure (X, ← sortUidOf S.syms eqs (core.sortName X))
+  pure { sortUids := ← E.userSorts.mapM (sortUidOf S.syms eqs core)
+         cellUids := ← (Cell.topSorts E.config).mapM fun X => do pure (X, ← sortUidOf S.syms eqs core X)
          cellInits := ← cells.mapM fun x => do pure (x.name, ← initUidOf eqs (x.initLabel core))
          cellValues := cells.filterMap fun x => match x with
            | .leaf n _ _ => if pgmCell == some n || n == "generatedCounter" then none
@@ -9731,6 +9738,26 @@ def preludeRefusal (k : Kore.Definition) : Refusal :=
 /-- The number of sentences in the modules before the user module. -/
 def preludeLength (k : Kore.Definition) : Nat := (k.modules.dropLast.map (·.sentences.length)).sum
 
+/-- The configured reader uses the entire physical prefix. Each of those modules must be in
+the selected module's import closure, including modules with no sentences. -/
+def prefixInScope (k : Kore.Definition) : Bool :=
+  let root := k.modules.length - 1
+  let scope := k.scope root
+  (List.range root).all scope.contains
+
+theorem prefixInScope_iff (k : Kore.Definition) :
+    prefixInScope k = true ↔ ∀ i < k.modules.length - 1, k.ImportPath (k.modules.length - 1) i := by
+  simp only [prefixInScope, List.all_eq_true, List.mem_range, List.contains_iff_mem,
+    Kore.Definition.mem_scope_iff_importPath]
+
+/-- The physical prefix matches, but some modules do not supply declarations to the root. -/
+def prefixScopeRefusal (k : Kore.Definition) : Refusal :=
+  let scope := k.scope (k.modules.length - 1)
+  let missing := k.modules.zipIdx.filterMap fun (m, i) =>
+    if scope.contains i then none else some m.name.ident.name
+  ⟨none, (k.modules.getLast?.map (·.name.ident.name)).getD "", .preludeDiffers,
+    "prelude modules outside the selected import scope: " ++ ", ".intercalate missing⟩
+
 /-- The refusal of a text that is no valid KORE definition (`Kore.valid`), at the first violation
 in the order of the validity entries: the sentence's position in the file and head (the module's
 name for a module as a whole), the reason of the violated condition's entry and kind, and the
@@ -9791,7 +9818,86 @@ def Refusal.checkFunctionBound (r : Refusal) (k : Kore.Definition) : Refusal :=
       "no model: an equation gives a function all integers at argument 0, including the distinct results 0 and 1; its declaration permits at most one"⟩
   else r
 
-/-- KCore's reading of a KORE text: a text that is no valid KORE definition (`Kore.valid`) is
+/-- The theory and the diagnostic checks take the same projection of the original text. -/
+def selectedText (k : Kore.Definition) (root : Nat) : Kore.Definition :=
+  { k with modules := (k.selectedModules root).map Prod.fst }
+
+private abbrev Problem := RefusalReason × String
+
+/-- Source locations and the attributes ruled inert at this sentence class add no premise.
+An attribute with a semantic reading needs a reader for that reading. -/
+private def declarationAttrProblem (c : AttrClassE2) (unknown : AttrRefusalE2)
+    (attrs : List Kore.AppPattern) : Option Problem :=
+  if !placesReadable attrs then some (.location, "unreadable source or location")
+  else (placeFree attrs).findSome? fun a =>
+    let key := a.head.ident.name
+    match attrVerdictOf c unknown key with
+    | .inert _ => none
+    | .read =>
+      if c == .symbol && ["constructor", "functional", "function"].contains key &&
+          a.sorts.isEmpty && a.args.isEmpty then none
+      else some (.unaccounted, s!"the scoped declaration reader has no reading for {key} at this shape")
+    | .refused r detail => some (r.reason, s!"{key}: {detail}")
+
+/-- A bare symbol contributes its signature even when the text gives no functionality or
+constructor premise. Registry spellings, hooked declarations and sentences imposing further
+laws require their own readings. No lookup against a synthetic prelude is made here. -/
+private def declarationProblem : Kore.Sentence → Option Problem
+  | .sort s =>
+    let n := s.sort.ident.name
+    if !s.sortVars.isEmpty then some (.parametricSort, n)
+    else if (KoreAML.Parse.dropPrefix? "Sort" n).any regSortNames.contains then
+      some (.registrySortName, s!"local declaration of {n}")
+    else declarationAttrProblem .sort .sortAttribute s.attributes
+  | .symbol s =>
+    let f := s.symbol.ident.ident.name
+    if !s.symbol.sortVars.isEmpty then some (.parametricSymbol, f)
+    else if regHas f then some (.registrySymbolName, s!"local declaration of {f}")
+    else declarationAttrProblem .symbol .symbolAttribute s.attributes
+  | .hookedSort _ => some (.unaccounted, "local hooked sort")
+  | .hookedSymbol _ => some (.unaccounted, "local hooked symbol")
+  | .alias _ => some (.aliasDeclaration, "local alias")
+  | .axiom a => some (.unaccounted, s!"scoped axiom: {connective a.pattern}")
+  | .claim _ => some (.unaccounted, "scoped claim")
+  | .import i => some (.unaccounted, s!"import {i.module.ident.name}")
+
+/-- Every refusal in the singleton's declaration scan, with the original file positions.
+The priority guard uses the written rewrite sentences before the declaration reader reports
+which axioms it cannot read. -/
+def scanDeclarations (k : Kore.Definition) (m : Kore.Module) : List Refusal :=
+  let named := fun (r : RefusalReason) (why : String) => (⟨none, m.name.ident.name, r, why⟩ : Refusal)
+  let definitionAttrs := if !placesReadable k.attributes then some (named .location "definition place") else
+    (placeFree k.attributes).head?.map fun a => named .unaccounted s!"definition attribute {a.head.ident.name}"
+  let moduleAttrs := (declarationAttrProblem .module .outsideE2 m.attributes).map fun (r, why) => named r why
+  let attrs := definitionAttrs.toList ++ moduleAttrs.toList
+  let priority := match priorityGuard m with
+    | .ok () => []
+    | .error f => [f.toRefusal 0 m]
+  let sentences := (k.selectedSentences 0).filterMap fun at_ =>
+    (declarationProblem at_.sentence).map fun (r, why) =>
+      ⟨some at_.fileIndex, headOf at_.sentence, r, why⟩
+  (attrs ++ priority ++ sentences).map (·.checkFunctionBound (selectedText k 0))
+
+/-- Recognize the empty-prefix route without consulting any registered name. A syntactic
+import counts even when it is invalid and resolves to no module. -/
+def importFreeSingleton? (k : Kore.Definition) : Option Kore.Module :=
+  match k.modules with
+  | [m] => if m.sentences.any Kore.Sentence.isImport then none else some m
+  | _ => none
+
+/-- Clients requiring a configured Definition cannot consume a bare declaration theory. They
+still get the scoped scan's actual diagnostic when it refuses the text. -/
+def configuredSingletonRefusals (k : Kore.Definition) (m : Kore.Module) : Refusal × List Refusal :=
+  match scanDeclarations k m with
+  | first :: rest => (first, rest)
+  | [] => (⟨none, m.name.ident.name, .configuration, "the selected declarations have no configuration"⟩, [])
+
+def configuredPrefixRefusal (k : Kore.Definition) : Refusal :=
+  match importFreeSingleton? k with
+  | some m => (configuredSingletonRefusals k m).1
+  | none => preludeRefusal k
+
+/-- The reader for clients requiring a configured `Definition`. A text that is no valid KORE definition (`Kore.valid`) is
 refused first, at its first violation in the order of the validity entries (`validityRefusal`);
 else its last module is the user module, the modules before it K's prelude; the user module's
 sentences classified read are scanned, and the definition is built from the scan (`finish`). -/
@@ -9803,20 +9909,22 @@ def parse (k : Kore.Definition) : Except Refusal Definition :=
   | none => .error ⟨none, "", .noModule, ""⟩
   | some m =>
     if k.modules.dropLast = preludeModules then
+      if !prefixInScope k then .error (prefixScopeRefusal k) else
       let S := scan m.sentences
       match S.refused with
       | [] => (finish m S).mapError fun f => (f.toRefusal (preludeLength k) m).checkFunctionBound k
       | _ :: _ => .error (classRefusal (preludeLength k) m)
-    else .error (preludeRefusal k)
+    else .error (configuredPrefixRefusal k)
 
-/-- `parse` from its stages: the prelude, the scan of the user module's sentences (none refused),
+/-- `parse` from its configured stages: the reachable prelude, the scan of the user module's sentences (none refused),
 and `finish`. -/
 theorem parse_of_scan {k : Kore.Definition} {m : Kore.Module} {S : Scan} {d : Definition}
     (hw : Kore.valid k = .ok ())
     (h₁ : k.modules.getLast? = some m) (h₀ : k.modules.dropLast = preludeModules)
+    (scope : prefixInScope k = true)
     (h₂ : scan m.sentences = S) (hr : S.refused = []) (h₃ : finish m S = .ok d) :
     parse k = .ok d := by
-  simp only [parse, hw, h₁, h₀, ite_true, h₂, hr, h₃]
+  simp only [parse, hw, h₁, h₀, ite_true, scope, Bool.not_true, Bool.false_eq_true, ite_false, h₂, hr, h₃]
   rfl
 
 /-- A text `parse` reads is valid KORE: it meets every condition of kore-syntax.md's Validity, each

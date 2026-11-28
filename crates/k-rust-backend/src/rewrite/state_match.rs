@@ -25,9 +25,10 @@
 //!
 //! The verdict of a state ([`Verdict`]) is decided as a final configuration's would be: a state
 //! *reaches* when it is decided (no constraint, no variable), shown to exist
-//! ([`BackendDefinition::ground_defined`]: it denotes exactly one value; it runs in `Proof` mode
-//! whatever the run's mode, so it reads no value the definition leaves to the implementation and
-//! gives the answer a final configuration read back would get) and the pattern matches it with
+//! ([`BackendDefinition::ground_defined_in_scope`]: it denotes exactly one value; it runs in
+//! `Proof` evaluation mode whatever the run's evaluation mode, so it reads no value the
+//! definition leaves to the implementation, and in the run's reading mode, as below) and
+//! the pattern matches it with
 //! empty constraints, in execution mode and, when the
 //! request asks for proof agreement, in proof mode too, where a value the definition leaves to
 //! the implementation stays unevaluated. It is *refuted* when every required mode refutes it,
@@ -46,8 +47,11 @@
 //! A reach is *clean* when the diagnostics of the path that reached the state, up to the state,
 //! hold nothing the existence of that path may rest on without having been decided: no
 //! implementation-chosen value (in another model the path may differ), no contradicted claim (a
-//! model of the claim may decide otherwise), no reading of an open parameter (under another
-//! reading the path may differ), no simplification budget exhaustion and no failed
+//! model of the claim may decide otherwise), no reading of a parameter that KCore's registry
+//! does not decide so, one only an Explore assignment gives (under another reading the path may
+//! differ; a decided reading, which a default-mode run takes, is KCore's own answer at the step,
+//! recorded with the reach, and leaves it clean), no simplification budget exhaustion and no
+//! failed
 //! condition simplification (a rule may have been left unapplied for lack of budget, or because
 //! simplifying its condition failed, rather than because its condition is open, so the path
 //! taken may not exist), and no undecided definedness of the initial configuration (the path
@@ -63,11 +67,37 @@
 //!
 //! The summary keeps at most five matched states (the first clean reach, the first dirty
 //! reach, and the first undecided state of each of the four reasons), each with a copy of its
-//! path's diagnostics up to it; nothing else grows with the run.
+//! path's diagnostics up to it, and, for each count of states without an entry of their own,
+//! the readings their matches took, each once ([`CountReadings`]); nothing else grows with the
+//! run.
+//!
+//! A state's match (its normalization, its match and the existence walk,
+//! [`BackendDefinition::ground_defined_in_scope`]) is part of the run's answer, so it reads
+//! the registry's open parameters in the run's reading mode, as the run's steps do
+//! ([`ExecutionOptions::reading_mode`](super::ExecutionOptions::reading_mode)): a default run's
+//! match takes a decided parameter's default reading (two hookless `Id` keys of a map are apart
+//! under `distinct-elements` of `hookless-token-literal`), an Explore run's its assignment's, and
+//! a strict run's none, its match being left undecided where it would rest on one. It reads apart
+//! from the run (`open_point::read_apart`): a point it takes no reading of leaves the match
+//! undecided and never stops the run, and the readings it took are the state's own
+//! ([`StateMatch::readings`]), never the run's. A count is an answer too, and it holds under the
+//! readings the matches of the states it counts took. A state with an entry (the first clean
+//! reach, the first dirty reach, the first undecided state of a reason) lists its own; a
+//! refuted state, a dirty reach after the first, and a clean reach not kept as the first have
+//! none, so the readings of those are kept with each count that counts them
+//! ([`StateMatches::count_readings`]: `refuted`, `dirty_reaches`, and `matched` for every refuted
+//! state or reach without an entry). An undecided state after its reason's first is no answer and is not
+//! listed. A strict
+//! run's match takes none, so it decides no state where the verdict would rest on one: a matcher
+//! asks a parameter only where its answer depends on it, and a match that takes no reading there
+//! is left undecided (`undecided-match`). A chain's match takes no reading (a completion
+//! would rest on the readings of every step and unless that made it): it is withheld undecided
+//! where it would rest on one, in every mode.
 //!
 //! Matching is isolated from the run (`coverage::isolated_on_the_clock`): it reports to no
-//! coverage set, notes no path fact into the run, emits no diagnostic into the run, takes
-//! nothing from the run's `FreshCounter`, and fills none of the run's memos. Its solver queries
+//! coverage set, notes no path fact into the run, emits no diagnostic into the run, records no
+//! reading into the run, takes nothing from the run's `FreshCounter`, and fills none of the
+//! run's memos. Its solver queries
 //! go to the request's solver without the run's count of undecided answers, and are counted in
 //! [`StateMatches::smt_unknowns`] instead; its stops for lack of native stack are counted in
 //! [`StateMatches::stack_stops`], not the run's. It runs on the run's clock, so a request's step
@@ -87,6 +117,7 @@ use crate::{
     definition::BackendDefinition,
     diagnostic::{BackendDiagnostic, PathDiagnostics},
     evaluation::{EvaluationMode, with_evaluation},
+    open_point::{ParameterReading, ReadingMode},
     search::{
         PatternMatchError, PatternMatches, match_disjunction_decided_with_solver,
         match_disjunction_existential_with_solver,
@@ -157,6 +188,11 @@ pub struct StateMatch {
     pub depth: u64,
     pub pattern: Pattern,
     pub diagnostics: Vec<BackendDiagnostic>,
+    /// The readings of open parameters the state's own match took (its normalization and its
+    /// match, in the run's reading mode; module documentation), sorted, each once; the verdict
+    /// holds under them. Those the path's steps took are among `diagnostics`. Empty in strict
+    /// mode and for a chain's match.
+    pub readings: Vec<ParameterReading>,
     /// The state's term holds a term-level `\and` (equal sides included); `false` for an
     /// undecided state.
     pub term_conjunction: bool,
@@ -189,6 +225,9 @@ pub struct StateMatches {
     pub matched: u64,
     /// The states every required mode refuted.
     pub refuted: u64,
+    /// For each count of states that have no entry of their own, the readings their matches
+    /// took (module documentation).
+    pub count_readings: CountReadings,
     /// The undecided answers the solver gave the matcher, which the run's own count leaves out.
     pub smt_unknowns: usize,
     /// The matcher's stops for lack of native stack, which the run's own count leaves out. A
@@ -200,15 +239,57 @@ pub struct StateMatches {
     pub chain: Option<ChainMatches>,
 }
 
+/// For each count of [`StateMatches`] whose states have no entry of their own, the readings of
+/// open parameters those states' own matches took (each a default or Explore run's, in the run's
+/// reading mode; module documentation), sorted, each once: a count holds under the readings its
+/// states' verdicts took. Those their paths took are the run's own. Every list is empty in strict
+/// mode, where a verdict that would rest on a reading is undecided instead.
+///
+/// The other counts need no list: `smt_unknowns` and `stack_stops` count answers and stops, not
+/// states, and an undecided state, counted per reason, is no answer.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct CountReadings {
+    /// Those of the refuted states (`refuted`).
+    pub refuted: Vec<ParameterReading>,
+    /// Those of the dirty reaches after the first (`dirty_reaches`); the first lists its own
+    /// ([`StateMatch::readings`]).
+    pub dirty_reaches: Vec<ParameterReading>,
+    /// Those of the states counted in `matched` and left without an entry: a refuted state, a
+    /// clean reach the first clean reach replaced or never kept, and a dirty reach after the
+    /// first (so these overlap `refuted` and `dirty_reaches`, each list being what its own count
+    /// rests on). Undecided states are no answer and are not listed.
+    pub matched: Vec<ParameterReading>,
+}
+
+impl CountReadings {
+    /// Whether no count lists a reading.
+    pub fn is_empty(&self) -> bool {
+        self.refuted.is_empty() && self.dirty_reaches.is_empty() && self.matched.is_empty()
+    }
+}
+
+/// Add `readings` to the sorted `list`, each once.
+fn add_readings(list: &mut Vec<ParameterReading>, readings: &[ParameterReading]) {
+    for reading in readings {
+        if let Err(index) = list.binary_search(reading) {
+            list.insert(index, *reading);
+        }
+    }
+}
+
 /// What the merge table keeps of a recorded state's verdict: whether it reaches, so that an
 /// arrival merged into it on a cleaner prefix can be reported.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(super) enum MatchMark {
     /// Not matched, refuted or undecided.
     #[default]
     Other,
-    /// It reaches the target (on a clean prefix or not).
-    Reach { term_conjunction: bool },
+    /// It reaches the target (on a clean prefix or not), under the readings its match took
+    /// ([`StateMatch::readings`]).
+    Reach {
+        term_conjunction: bool,
+        readings: Vec<ParameterReading>,
+    },
 }
 
 /// One state's verdict.
@@ -307,10 +388,14 @@ impl StateWays {
 }
 
 /// What the state matcher and the chain matcher share to read one state: the solver without
-/// the run's count, the simplification bounds, and whether proof agreement is required. Every
-/// call runs isolated from the run (module documentation).
+/// the run's count, the simplification bounds, whether proof agreement is required, and the
+/// reading mode its matches read in. Every call runs isolated from the run, inside
+/// [`StateReader::apart`] (module documentation).
 struct StateReader<'a> {
     proof_agreement: bool,
+    /// The run's reading mode for the state matcher; strict, which withholds, for the chain
+    /// matcher.
+    reading_mode: ReadingMode,
     solver: UndecidedCounting<'a>,
     options: SimplificationOptions,
     max_iterations: usize,
@@ -321,6 +406,9 @@ pub(super) struct StateMatcher<'a> {
     target: Pattern,
     reader: StateReader<'a>,
     found: StateMatches,
+    /// The kept first clean reach is a state counted in `matched` (not a merged arrival), so its
+    /// readings go to [`CountReadings::matched`] if a later reach replaces it.
+    first_clean_counted: bool,
 }
 
 /// ```toml algorithm-site
@@ -329,15 +417,23 @@ pub(super) struct StateMatcher<'a> {
 /// sites = ["StateMatcher", "StateMatchOptions", "impl StateMatcher"]
 /// ```
 impl<'a> StateMatcher<'a> {
+    /// The matcher of a run whose reading mode is `reading_mode`, which its matches read in.
     pub(super) fn new(
         options: StateMatchOptions,
         solver: &'a dyn SmtSolver,
         max_iterations: usize,
+        reading_mode: ReadingMode,
     ) -> Self {
         Self {
             target: options.target,
-            reader: StateReader::new(options.proof_agreement, solver, max_iterations),
+            reader: StateReader::new(
+                options.proof_agreement,
+                solver,
+                max_iterations,
+                reading_mode,
+            ),
             found: StateMatches::default(),
+            first_clean_counted: false,
         }
     }
 
@@ -350,10 +446,20 @@ impl<'a> StateMatcher<'a> {
     }
 
     /// Keep `reach` as the first clean reach unless one is kept already (which, matching not
-    /// being over, holds a term-level `\and`) and `reach` is no better.
-    fn keep_clean(&mut self, reach: StateMatch) {
+    /// being over, holds a term-level `\and`) and `reach` is no better. `counted` says whether
+    /// `reach` is counted in `matched` (a merged arrival is not); a counted reach left without an
+    /// entry, `reach` not kept or the reach it replaces, lists its readings under
+    /// [`CountReadings::matched`].
+    fn keep_clean(&mut self, reach: StateMatch, counted: bool) {
         if self.found.first_clean_reach.is_none() || !reach.term_conjunction {
-            self.found.first_clean_reach = Some(reach);
+            let counted = std::mem::replace(&mut self.first_clean_counted, counted);
+            if let Some(replaced) = self.found.first_clean_reach.replace(reach)
+                && counted
+            {
+                add_readings(&mut self.found.count_readings.matched, &replaced.readings);
+            }
+        } else if counted {
+            add_readings(&mut self.found.count_readings.matched, &reach.readings);
         }
     }
 
@@ -369,30 +475,43 @@ impl<'a> StateMatcher<'a> {
         if self.done() {
             return MatchMark::Other;
         }
-        let (normalized, normalizing_stops) = self.reader.normalized(definition, pattern);
-        let (verdict, matching_stops) = isolated(|| self.verdict(definition, &normalized));
+        let ((normalized, normalizing_stops, verdict, matching_stops), readings) =
+            self.reader.apart(|| {
+                let (normalized, normalizing_stops) = self.reader.normalized(definition, pattern);
+                let (verdict, matching_stops) = isolated(|| self.verdict(definition, &normalized));
+                (normalized, normalizing_stops, verdict, matching_stops)
+            });
         self.found.stack_stops += normalizing_stops + matching_stops;
         self.found.matched += 1;
         let state = |term_conjunction| StateMatch {
             depth,
             pattern: normalized.clone(),
             diagnostics: diagnostics.to_vec(),
+            readings: readings.clone(),
             term_conjunction,
         };
         match verdict {
             Verdict::Reach { term_conjunction } => {
                 if clean(diagnostics) {
-                    self.keep_clean(state(term_conjunction));
+                    self.keep_clean(state(term_conjunction), true);
                 } else {
                     self.found.dirty_reaches += 1;
                     if self.found.first_dirty_reach.is_none() {
                         self.found.first_dirty_reach = Some(state(term_conjunction));
+                    } else {
+                        add_readings(&mut self.found.count_readings.dirty_reaches, &readings);
+                        add_readings(&mut self.found.count_readings.matched, &readings);
                     }
                 }
-                MatchMark::Reach { term_conjunction }
+                MatchMark::Reach {
+                    term_conjunction,
+                    readings,
+                }
             }
             Verdict::Refuted => {
                 self.found.refuted += 1;
+                add_readings(&mut self.found.count_readings.refuted, &readings);
+                add_readings(&mut self.found.count_readings.matched, &readings);
                 MatchMark::Other
             }
             Verdict::Undecided(reason) => {
@@ -431,15 +550,22 @@ impl<'a> StateMatcher<'a> {
         if self.done() {
             return;
         }
-        if let MatchMark::Reach { term_conjunction } = mark
+        if let MatchMark::Reach {
+            term_conjunction,
+            readings,
+        } = mark
             && clean(diagnostics)
         {
-            self.keep_clean(StateMatch {
-                depth,
-                pattern: pattern.clone(),
-                diagnostics: diagnostics.to_vec(),
-                term_conjunction,
-            });
+            self.keep_clean(
+                StateMatch {
+                    depth,
+                    pattern: pattern.clone(),
+                    diagnostics: diagnostics.to_vec(),
+                    readings,
+                    term_conjunction,
+                },
+                false,
+            );
         }
     }
 
@@ -457,7 +583,7 @@ impl<'a> StateMatcher<'a> {
         }
         let ways = self.reader.ways(definition, &self.target, pattern, &[]);
         if !ways.found.is_empty() {
-            return if definition.ground_defined(&pattern.term) {
+            return if definition.ground_defined_in_scope(&pattern.term) {
                 Verdict::Reach {
                     term_conjunction: holds_term_conjunction(&pattern.term),
                 }
@@ -482,9 +608,15 @@ fn isolated<T>(action: impl FnOnce() -> T) -> (T, usize) {
 }
 
 impl<'a> StateReader<'a> {
-    fn new(proof_agreement: bool, solver: &'a dyn SmtSolver, max_iterations: usize) -> Self {
+    fn new(
+        proof_agreement: bool,
+        solver: &'a dyn SmtSolver,
+        max_iterations: usize,
+        reading_mode: ReadingMode,
+    ) -> Self {
         Self {
             proof_agreement,
+            reading_mode,
             solver: UndecidedCounting::new(solver),
             options: SimplificationOptions {
                 max_iterations,
@@ -492,6 +624,12 @@ impl<'a> StateReader<'a> {
             },
             max_iterations,
         }
+    }
+
+    /// Run `action`, the reading of one state, in the reader's reading mode apart from the run
+    /// (`open_point::read_apart`), with the readings it took (module documentation).
+    fn apart<T>(&self, action: impl FnOnce() -> T) -> (T, Vec<ParameterReading>) {
+        crate::open_point::read_apart(self.reading_mode, action)
     }
 
     /// The state `pattern` as it is matched, isolated from the run, with the stops for lack of
@@ -579,9 +717,9 @@ impl<'a> StateReader<'a> {
         carried: &[Variable],
         mode: EvaluationMode,
     ) -> StateWays {
-        // A match is no step of the run: it takes no reading of an open parameter, and an
-        // evaluation that would rest on one is left undecided, which claims nothing.
-        let _withholding = crate::open_point::ReadingScope::withholding();
+        // The match reads open parameters in the scope its caller opened apart from the run
+        // (`StateReader::apart`); an evaluation that would rest on a parameter that scope takes
+        // no reading of is left undecided, which claims nothing.
         let outcome: Stoppable<PatternMatches> = with_evaluation(mode, || {
             let subjects = std::slice::from_ref(pattern);
             if carried.is_empty() {
@@ -617,18 +755,26 @@ impl<'a> StateReader<'a> {
 /// Whether a path whose diagnostics are `diagnostics` is clean for a reach (module
 /// documentation).
 fn clean(diagnostics: &PathDiagnostics) -> bool {
-    !diagnostics.any(|diagnostic| {
-        matches!(
+    !diagnostics.any(|diagnostic| match diagnostic {
+        BackendDiagnostic::ParameterReading(reading) => !decided_reading(*reading),
+        diagnostic => matches!(
             diagnostic,
             BackendDiagnostic::ImplementationChosenValue { .. }
                 | BackendDiagnostic::ContradictedClaim(_)
-                | BackendDiagnostic::ParameterReading(_)
                 | BackendDiagnostic::SimplificationBudgetExhausted { .. }
                 | BackendDiagnostic::RuleConditionUnsimplified { .. }
                 | BackendDiagnostic::RuleConditionFailed { .. }
                 | BackendDiagnostic::UndefinedInitialInstances { .. }
-        )
+        ),
     })
+}
+
+/// Whether `reading` is one KCore's registry decides for its parameter (its default, or a pick
+/// of its policy: `Choice::admits`), as a default-mode run takes it, rather than one only an
+/// Explore assignment gives.
+fn decided_reading(reading: ParameterReading) -> bool {
+    crate::open_point::Parameter::named(reading.parameter)
+        .is_some_and(|parameter| parameter.choice.admits(reading.reading))
 }
 
 /// Whether `term` holds a term-level `\and` anywhere, with equal sides or not; iterative, so a
@@ -647,6 +793,7 @@ fn holds_term_conjunction(term: &Term) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::open_point::OpenPoint;
     use crate::term::{Sort, Variable};
 
     fn pattern(name: &str) -> Pattern {
@@ -661,6 +808,7 @@ mod tests {
             depth: 1,
             pattern: pattern(name),
             diagnostics: Vec::new(),
+            readings: Vec::new(),
             term_conjunction,
         }
     }
@@ -679,6 +827,7 @@ mod tests {
             },
             &solver,
             10,
+            ReadingMode::Default,
         );
         let kept = |matcher: &StateMatcher<'_>| {
             matcher
@@ -687,12 +836,252 @@ mod tests {
                 .as_ref()
                 .map(|reach| reach.pattern.clone())
         };
-        matcher.keep_clean(reach("a", true));
+        matcher.keep_clean(reach("a", true), true);
         assert!(!matcher.done());
-        matcher.keep_clean(reach("b", true));
+        matcher.keep_clean(reach("b", true), true);
         assert_eq!(kept(&matcher), Some(pattern("a")));
-        matcher.keep_clean(reach("c", false));
+        matcher.keep_clean(reach("c", false), true);
         assert!(matcher.done());
         assert_eq!(kept(&matcher), Some(pattern("c")));
+    }
+
+    /// A path whose steps took the registry's decided reading of `hookless-token-literal`
+    /// (`distinct-elements`, what a default-mode run takes) is clean: that reading is KCore's
+    /// answer at the step. The contrast is `unconstrained`, a reading of the same entry the
+    /// registry does not decide, which only an Explore assignment gives: under another reading
+    /// the path may differ, so it is not clean.
+    #[test]
+    fn a_decided_reading_leaves_a_path_clean_and_an_explored_one_does_not() {
+        let path = |reading: &'static str| {
+            let mut path = PathDiagnostics::new_request();
+            path.extend(&[BackendDiagnostic::ParameterReading(ParameterReading {
+                parameter: OpenPoint::HOOKLESS_TOKEN_LITERAL.parameter,
+                reading,
+            })]);
+            path
+        };
+        assert!(clean(&PathDiagnostics::new_request()));
+        assert!(clean(&path(crate::open_point::DISTINCT_ELEMENTS)));
+        assert!(!clean(&path("unconstrained")));
+    }
+
+    /// A map of an unhooked `SortId`, whose literals are hookless (`crate::hookless`), in a
+    /// constructor cell.
+    fn hookless_map_definition() -> BackendDefinition {
+        let syntax = k_rust_kore::kore::parser::parse_definition(
+            r#"[]
+            module MAIN
+                sort SortId{} [hasDomainValues{}()]
+                sort SortV{} []
+                sort SortCfg{} []
+                hooked-sort SortMap{}
+                    [hook{}("MAP.Map"), unit{}(mapUnit{}()), element{}(mapItem{}()), concat{}(mapConcat{}())]
+                hooked-symbol mapUnit{}() : SortMap{} [function{}(), total{}(), hook{}("MAP.unit")]
+                hooked-symbol mapItem{}(SortId{}, SortV{}) : SortMap{} [function{}(), total{}(), hook{}("MAP.element")]
+                hooked-symbol mapConcat{}(SortMap{}, SortMap{}) : SortMap{} [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}()]
+                symbol v{}() : SortV{} [constructor{}(), functional{}()]
+                symbol cfg{}(SortMap{}) : SortCfg{} [constructor{}(), functional{}()]
+            endmodule []"#,
+        )
+        .expect("the hookless map definition parses");
+        BackendDefinition::internalize(&syntax, "MAIN").expect("the hookless map definition loads")
+    }
+
+    fn decided(definition: &BackendDefinition, source: &str) -> Pattern {
+        Pattern {
+            term: definition
+                .internalize_term(
+                    &k_rust_kore::kore::parser::parse_pattern(source).expect("the term parses"),
+                    &[],
+                )
+                .expect("the term internalizes"),
+            constraints: Vec::new(),
+        }
+    }
+
+    /// A state match inside a run answers in the run's reading mode, its existence walk too. The
+    /// state `cfg(x |-> v  y |-> v)`, `x` and `y` literals of the hookless `SortId`, matches the
+    /// target `cfg(x |-> V  R)`, but its map exists only if its keys are apart, which only the
+    /// reading that literals of different texts denote distinct elements (`distinct-elements` of
+    /// `hookless-token-literal`) gives. In a default-mode run the match takes that reading: the
+    /// state reaches, and the reach lists the reading. In a strict run, or an Explore run that
+    /// assigns nothing, the match takes no reading: the state is undecided (`not-ceil-free`, its
+    /// existence owed), and the run's own record of stops is unchanged.
+    #[test]
+    fn a_state_match_inside_a_run_takes_the_runs_readings() {
+        use crate::open_point::{Assignment, DISTINCT_ELEMENTS, ReadingScope};
+
+        let definition = hookless_map_definition();
+        let key = |name: &str| format!(r#"\dv{{SortId{{}}}}("{name}")"#);
+        let state = decided(
+            &definition,
+            &format!(
+                "cfg{{}}(mapConcat{{}}(mapItem{{}}({}, v{{}}()), mapItem{{}}({}, v{{}}())))",
+                key("x"),
+                key("y")
+            ),
+        );
+        let target = decided(
+            &definition,
+            &format!(
+                "cfg{{}}(mapConcat{{}}(mapItem{{}}({}, V:SortV{{}}), R:SortMap{{}}))",
+                key("x")
+            ),
+        );
+        let solver = crate::smt::NoSolver;
+        let options = || StateMatchOptions {
+            target: target.clone(),
+            proof_agreement: false,
+            chain: None,
+        };
+        let path = PathDiagnostics::new_request();
+        let distinct = ParameterReading {
+            parameter: OpenPoint::HOOKLESS_TOKEN_LITERAL.parameter,
+            reading: DISTINCT_ELEMENTS,
+        };
+
+        // The match's own answer, in each mode: the verdict and its readings.
+        for (mode, verdict, readings) in [
+            (
+                ReadingMode::Default,
+                Verdict::Reach {
+                    term_conjunction: false,
+                },
+                vec![distinct],
+            ),
+            (
+                ReadingMode::Strict,
+                Verdict::Undecided(UndecidedMatchReason::NotCeilFree),
+                Vec::new(),
+            ),
+            (
+                ReadingMode::explore(Assignment::empty()),
+                Verdict::Undecided(UndecidedMatchReason::NotCeilFree),
+                Vec::new(),
+            ),
+        ] {
+            let run = ReadingScope::enter(mode);
+            let matcher = StateMatcher::new(options(), &solver, 10, mode);
+            let (taken, taken_readings) =
+                matcher.reader.apart(|| matcher.verdict(&definition, &state));
+            assert_eq!(taken, verdict, "{mode:?}");
+            assert_eq!(taken_readings, readings, "{mode:?}");
+            // Nothing of the match reaches the run's scope.
+            assert_eq!(run.opened(), None, "{mode:?}");
+            assert_eq!(run.readings(), Vec::new(), "{mode:?}");
+        }
+
+        // Reported through the run's matcher: the default reach carries its reading.
+        let default = {
+            let _run = ReadingScope::enter(ReadingMode::Default);
+            let mut matcher = StateMatcher::new(options(), &solver, 10, ReadingMode::Default);
+            let mark = matcher.observe(&definition, 1, &state, &path);
+            assert_eq!(
+                mark,
+                MatchMark::Reach {
+                    term_conjunction: false,
+                    readings: vec![distinct],
+                }
+            );
+            matcher.finish()
+        };
+        let reach = default.first_clean_reach.expect("a clean reach");
+        assert_eq!(reach.readings, vec![distinct]);
+        assert_eq!(
+            crate::diagnostic::parameter_readings(&reach.diagnostics),
+            Vec::new()
+        );
+        assert!(default.undecided.is_empty(), "{:?}", default.undecided);
+
+        let strict = {
+            let _run = ReadingScope::enter(ReadingMode::Strict);
+            let mut matcher = StateMatcher::new(options(), &solver, 10, ReadingMode::Strict);
+            assert_eq!(
+                matcher.observe(&definition, 1, &state, &path),
+                MatchMark::Other
+            );
+            matcher.finish()
+        };
+        assert!(strict.first_clean_reach.is_none());
+        assert!(strict.first_dirty_reach.is_none());
+        let [undecided] = strict.undecided.as_slice() else {
+            panic!("one undecided reason: {:?}", strict.undecided);
+        };
+        assert_eq!(undecided.reason, UndecidedMatchReason::NotCeilFree);
+        assert_eq!(undecided.first.readings, Vec::new());
+    }
+
+    /// A clean reach counted in `matched` and left without an entry lists its match's readings
+    /// under `matched`: `b`, which the kept `a` (with a term-level `\and`) keeps out, and `a`,
+    /// which `c` (with none) replaces. The kept `c` lists its own only. The contrast: a merged
+    /// arrival `d`, not counted in `matched`, that is not kept lists nothing.
+    #[test]
+    fn a_clean_reach_left_without_an_entry_lists_its_readings_under_matched() {
+        let solver = crate::smt::NoSolver;
+        let mut matcher = StateMatcher::new(
+            StateMatchOptions {
+                target: pattern("T"),
+                proof_agreement: false,
+                chain: None,
+            },
+            &solver,
+            10,
+            ReadingMode::Default,
+        );
+        let read = |reading: &'static str| ParameterReading {
+            parameter: "hook-at-declared-sort",
+            reading,
+        };
+        let with = |name: &str, term_conjunction: bool, reading: &'static str| StateMatch {
+            readings: vec![read(reading)],
+            ..reach(name, term_conjunction)
+        };
+        matcher.keep_clean(with("a", true, "rest"), true);
+        matcher.keep_clean(with("d", true, "dedup"), false);
+        assert_eq!(matcher.found.count_readings, CountReadings::default());
+        matcher.keep_clean(with("b", true, "hook-carries"), true);
+        assert_eq!(matcher.found.count_readings.matched, [read("hook-carries")]);
+        matcher.keep_clean(with("c", false, "hook-carries"), true);
+        let found = matcher.finish();
+        assert_eq!(found.first_clean_reach.unwrap().pattern, pattern("c"));
+        assert_eq!(
+            found.count_readings,
+            CountReadings {
+                matched: vec![read("hook-carries"), read("rest")],
+                ..CountReadings::default()
+            }
+        );
+    }
+
+    /// A clean arrival merged into a recorded reaching state shares its verdict, so it is
+    /// reported with the readings the recorded state's match took.
+    #[test]
+    fn a_merged_clean_reach_carries_the_recorded_match_s_readings() {
+        let solver = crate::smt::NoSolver;
+        let mut matcher = StateMatcher::new(
+            StateMatchOptions {
+                target: pattern("T"),
+                proof_agreement: false,
+                chain: None,
+            },
+            &solver,
+            10,
+            ReadingMode::Default,
+        );
+        let readings = vec![ParameterReading {
+            parameter: "hook-at-declared-sort",
+            reading: "hook-carries",
+        }];
+        matcher.absorbed(
+            MatchMark::Reach {
+                term_conjunction: false,
+                readings: readings.clone(),
+            },
+            2,
+            &pattern("a"),
+            &PathDiagnostics::new_request(),
+        );
+        let reach = matcher.finish().first_clean_reach.expect("a clean reach");
+        assert_eq!((reach.depth, reach.readings), (2, readings));
     }
 }

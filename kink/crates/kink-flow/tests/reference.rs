@@ -217,6 +217,7 @@ fn every_word_a_status_reads_is_in_the_checks_table() {
     for status in kink_flow::search::STATUSES {
         listed("kill", status);
     }
+    listed("kill", kink_flow::search::NOT_KILLED_ON_SELECTION);
     for word in [
         kink_flow::flips::DISTINGUISHED,
         kink_flow::flips::UNDISTINGUISHED,
@@ -280,6 +281,7 @@ fn every_word_a_status_reads_is_in_the_checks_table() {
         }
     }
     listed("expectation", kink_flow::expect::WAIVED);
+    listed("mutation-expectation", kink_flow::report::PENDING);
     listed("obligation", kink_flow::coverage::WAIVED);
     listed("flip", kink_flow::coverage::WAIVED);
     for word in ["hit", "no", "unknown", "invalid-pattern", "error"] {

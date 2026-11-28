@@ -275,6 +275,10 @@ fn rows_in(dir: &Path, mode: RunMode) -> (Vec<Value>, bool) {
     let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
     let mutations = MutationList::read(&dir.join("MUTATIONS.toml")).unwrap();
     let options = RunOptions {
+        programs: Vec::new(),
+        programs_from: None,
+        jobs: None,
+        memory_reserve_kib: None,
         only: Vec::new(),
         cache: None,
         compile_workers: None,
@@ -304,6 +308,12 @@ fn cause(row: &Value) -> &str {
 
 /// `bytes-negative-start`'s decided reading, as a leaf records it.
 const NO_VALUE: &str = "kk:t447-replaceat-memset-negative-start#no-value";
+
+/// The reading every leaf of a run from the admitted start lists (kink-native
+/// `execution::admitted_start`): the start writes `<generatedCounter>`'s content, which takes
+/// kk:t439-kompiled-start's `initializer-value`. Each leaf lists it after its own readings, in the
+/// sorted order a leaf keeps.
+const START: &str = "kk:t439-kompiled-start#initializer-value";
 
 /// The clause a cause names an open point by (kink-flow `report::open_point_clause`), which no
 /// default-mode run gives since DECIDE4.
@@ -360,7 +370,7 @@ fn a_mutant_ending_under_the_decided_no_value_is_killed_and_its_end_records_the_
     let fixture = || ends(&[("to-open", "mid(I)")], Function::None);
     assert_eq!(
         leaf_readings("open-leaves", fixture(), "to-open"),
-        [(Trivial, vec![NO_VALUE.to_owned()])]
+        [(Trivial, vec![NO_VALUE.to_owned(), START.to_owned()])]
     );
     let rows = rows("open", fixture());
     let open = row(&rows, "to-open");
@@ -396,7 +406,10 @@ fn a_settled_end_beside_ends_under_the_decided_no_value_kills_cold_warm_and_veri
     };
     assert_eq!(
         leaf_readings("fork-leaves", fixture(), "to-fork"),
-        [(Trivial, vec![NO_VALUE.to_owned()]), (Stuck, Vec::new())]
+        [
+            (Trivial, vec![NO_VALUE.to_owned(), START.to_owned()]),
+            (Stuck, vec![START.to_owned()])
+        ]
     );
     let runs = runs(
         "fork",
@@ -480,7 +493,7 @@ fn an_owise_equation_beside_a_guard_with_no_value_under_the_decided_reading_appl
 fn a_right_hand_side_with_no_value_under_the_decided_reading_ends_its_step() {
     use kink_native::execution::HaltClass::Trivial;
     let fixture = || ends(&[("to-lit", "lit(I)")], Function::None);
-    let no_value = || (Trivial, vec![NO_VALUE.to_owned()]);
+    let no_value = || (Trivial, vec![NO_VALUE.to_owned(), START.to_owned()]);
     assert_eq!(
         leaf_readings("lit-leaves", fixture(), "to-lit"),
         [no_value(), no_value()]
@@ -504,9 +517,9 @@ fn a_settled_end_beside_undefined_steps_kills() {
     assert_eq!(
         leaf_readings("undef-leaves", fixture(), "to-undef"),
         [
-            (Trivial, vec![NO_VALUE.to_owned()]),
-            (Stuck, Vec::new()),
-            (Trivial, Vec::new())
+            (Trivial, vec![NO_VALUE.to_owned(), START.to_owned()]),
+            (Stuck, vec![START.to_owned()]),
+            (Trivial, vec![START.to_owned()])
         ]
     );
     let rows = rows("undef", fixture());
@@ -535,7 +548,10 @@ fn an_undefined_step_a_lower_rule_may_take_reads_the_decided_applied_blocks() {
         panic!("{leaves:#?}")
     };
     assert_eq!(leaf.halt, kink_native::execution::HaltClass::Trivial);
-    assert_eq!(leaf.readings, ["kk:t03-applied-rule-blocks#applied-blocks"]);
+    assert_eq!(
+        leaf.readings,
+        ["kk:t03-applied-rule-blocks#applied-blocks", START]
+    );
     let rows = rows("zop", ends(&[("to-zop", "zop(I)")], Function::None));
     let zop = row(&rows, "to-zop");
     assert_eq!(zop["status"], "killed", "{zop:#}");
@@ -588,7 +604,7 @@ fn a_difference_settled_on_a_channel_before_the_mutants_end_kills() {
     use kink_native::execution::HaltClass::Trivial;
     assert_eq!(
         leaf_readings("channel-leaves", channel(), "say-louder"),
-        [(Trivial, vec![NO_VALUE.to_owned()])]
+        [(Trivial, vec![NO_VALUE.to_owned(), START.to_owned()])]
     );
     let rows = rows("channel", channel());
     let louder = row(&rows, "say-louder");

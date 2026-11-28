@@ -16,7 +16,10 @@ use crate::support::{internal_term, unstopped::simplify};
 /// `wrap` carries the anywhere equation `wrap(s(z)) = wrap(z)` and `into` the anywhere equation
 /// `into(s(X)) = addr(X)`, both emitted with `\in` binders as kompile emits anywhere rules; the
 /// symbols also carry `injective`, as KORE from other frontends may declare it, which matching
-/// must not rely on. `f` is a total function with the equation `f(wrap(z)) = done`.
+/// must not rely on. `f` is a total function with the equation `f(wrap(z)) = done`. `wrap` and
+/// `into` state their one value by the sentence kompile writes for a `functional` production, so
+/// their rigid normal forms rest on no reading (with `functional{}()` alone they would rest on
+/// kk:t397's `functional-axiom`, which these tests, read outside every run, do not take).
 fn definition() -> BackendDefinition {
     definition_with("")
 }
@@ -67,6 +70,8 @@ fn definition_source(attribute: &str) -> String {
                 symbol wrap{{}}(SortNat{{}}) : SortW{{}} [anywhere{{}}(), functional{{}}(), injective{{}}()]
                 symbol into{{}}(SortNat{{}}) : SortW{{}} [anywhere{{}}(), functional{{}}(), injective{{}}()]
                 symbol f{{}}(SortW{{}}) : SortW{{}} [function{{}}(), total{{}}()]
+                axiom{{R}} \exists{{R}}(V:SortW{{}}, \equals{{SortW{{}}, R}}(V:SortW{{}}, wrap{{}}(X:SortNat{{}}))) []
+                axiom{{R}} \exists{{R}}(V:SortW{{}}, \equals{{SortW{{}}, R}}(V:SortW{{}}, into{{}}(X:SortNat{{}}))) []
                 axiom{{R}} \implies{{R}}(
                     \and{{R}}(
                         \top{{R}}(),

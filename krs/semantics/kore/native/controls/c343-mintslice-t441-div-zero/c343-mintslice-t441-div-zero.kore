@@ -1,0 +1,18 @@
+[]
+module C343-MINTSLICE-T441-DIV-ZERO
+  sort SortS{} []
+  // M is MInt by its sort hook, at one parameter; the names say nothing
+  hooked-sort SortM{W} [hook{}("MINT.MInt")]
+  sort SortEight{} []
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortM{SortEight{}}) : SortS{} []
+  // udiv is MINT.udiv by its hook; it is declared function, not total
+  hooked-symbol Lbludiv{}(SortM{SortEight{}}, SortM{SortEight{}}) : SortM{SortEight{}} [function{}(), hook{}("MINT.udiv")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortM{SortEight{}}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortM{SortEight{}}))) []
+  // go steps to c(7p8 /uMInt 0p8): kk:t441-mint-division-by-zero's point at a quotient
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbludiv{}(\dv{SortM{SortEight{}}}("7p8"), \dv{SortM{SortEight{}}}("0p8")))) []
+endmodule []

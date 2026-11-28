@@ -1,0 +1,428 @@
+# The retirement trigger's case list (../README.md, "Retired", item 1; a8's ruling Q2, 2026-11-28):
+# every case with a kore.pgm (the 61 legacy cases, c01 to c61) and every malformed program with one
+# (the four encoded ones, n16, n18, n19 twice), each either carried by a native program, named, or
+# dropped, each with its reason. Written by hand; a8 signs it off. It is the deleting lane's input,
+# kept beside the native corpus; ../RETIRE-INVENTORY.toml is not changed by it.
+#
+# Signed off: a8, 2026-11-28, the 59 [[case]] rows with status = "carried" (c01 to c61 but c42 and
+# c59), on the basis that each carried program file exists on main and tools/expect.ts --check is at
+# 0 differ. Not signed: the two carrying rows (c42 waits on CONDNF, c59 on e1's t425 capability, each
+# row's `waits`) and n16 (remaining). The two n19
+# rows are carried, a8 confirming the same day that t413 carries them with its finals end, not as a
+# refusal (their reasons).
+#
+# status:
+#   carried    the end is carried by the native program `program` (its case document, written by
+#              native/tools/expect.ts from the entry's ruling, or an entry's or control's document).
+#   carrying   to be carried by `program`, which is not written yet: `waits` names what it waits for.
+#              Not yet carried: the trigger does not hold for such a row.
+#   proposed   a carrying program named for a8 to confirm; not carried until confirmed.
+#   remaining  not carried yet and not dropped: `lane` names the lane that states its native end.
+#   dropped    no native program carries it; `reason` says why.
+#
+# A legacy case's native program (tools/expect.ts, CASE_TEXTS): DEF its kompiled text as
+# krs-gate kore-canonicalize --source-root writes it (../SCHEMA.md 1), cases/<id>/
+# definition.kompile-7.1.337-haskell.kore (and -llvm.kore once kompiled, its document
+# kore-k-llvm.toml); PGM start.kore, t439's ground start <generatedTop>(<k>(kseq(inj{S,KItem}(P),
+# dotk)), C), C the value the text's own initGeneratedCounterCell equation states, built by k-rust's
+# start builder through the binding (a8's Q1; written by tools/start.ts, KoreDefinition.kompiledStart);
+# MODULE CASE; READINGS readings{}(). Its end is
+# [ruling.kore.default_end] where the case states one, else [ruling.kore].end (a8's Q3,
+# expect.ts's CASE_DEFAULT_END).
+#
+# Malformed programs (a8's Q2): one is dropped only where its malformation cannot be stated as a KORE
+# text file because it lives only in the old harness's encoding; where it can be stated, it is
+# carried by a program whose answer is native kore.k's refusal and its reason.
+
+[[malformed]]
+id = "n16-map-two-frames"
+status = "remaining"
+statable = true
+reason = "statable: a rewrite axiom whose left side is a Map concatenation of an element pattern and two frame variables is a KORE text, and a valid one (no validity condition of kore-syntax.md bears on how many variables a concatenation holds). colFrames was the retired kore.k's limit of representation (../README.md, the well-formedness list: two frames would match a union of two maps, which it does not represent), not a refusal of the text. So the refusal to carry is native kore.k's own answer on that text, which is no catalogue entry's refusal (no entry rules such a text invalid, so `refused` has no kk: id to name); the end is native kore.k's answer there (finals over every split, or an unsupported ticket), known only from a run. Owed to a8: carry it as a control with that end, or state the end by an entry"
+
+[[malformed]]
+id = "n18-hook-code"
+status = "dropped"
+statable = false
+reason = "encoding-only: its malformation is the operation code 999, a number of the retired encoder's numbering of hooks (hookOp), which names no hook. A KORE text names a hook by its hook attribute's string, never by a code, so no KORE text states a code of no hook. The nearest KORE statement, a hook attribute naming no hook of K's, is another question (a name, not a code), for which native/controls/c34-h0b-hook-no-name is the native program of a hooked symbol without a name"
+
+[[malformed]]
+id = "n19-inj-no-subsort"
+status = "carried"
+statable = true
+program = "texts/t413-inj-no-subsort-pair/kore-k.toml"
+reason = "statable: inj{A,B}(P) with no subsort axiom relating A and B is a KORE text. Its native program is t413-inj-no-subsort-pair, a settled entry whose [ruling.kore].end is finals, not a refusal: the text is valid and gives an end. injSubsort was the retired kore.k's check that a program is an encoding of what kompile writes (kompile writes an injection only along a stated subsort), a K-level fact, not a condition of KORE. So it is carried by t413 with t413's end, not as a refusal; a8 confirmed it so, 2026-11-28 (the refusal is not wanted at the KORE level)"
+
+[[malformed]]
+id = "n19-inj-same-sort"
+status = "carried"
+statable = true
+program = "texts/t413-inj-no-subsort-pair/kore-k.toml"
+reason = "statable: inj{S,S}(P), an injection of a sort into itself, is a KORE text (inj is parametric in its two sorts, and no validity condition of kore-syntax.md asks them to differ). t413-inj-no-subsort-pair's text applies inj at SortA{}, SortA{} as well as at SortA{}, SortB{}, with no subsort sentence for either (its subject), and the entry is settled with a finals end: a well-sorted application of a declared symbol, not a refusal. injSubsort rested on kompile writing no such injection, a K-level fact. So it is carried by t413 with t413's end, as n19-inj-no-subsort is; a8 confirmed it so, 2026-11-28"
+
+[[case]]
+id = "c01-fn-prio"
+status = "carried"
+program = "cases/c01-fn-prio/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text (KK-CASES: krs-gate kore-canonicalize of its kompiled.toml cache text), MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c02-rule-prio"
+status = "carried"
+program = "cases/c02-rule-prio/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c03-nondet"
+status = "carried"
+program = "cases/c03-nondet/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c04-subsort"
+status = "carried"
+program = "cases/c04-subsort/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c05-hooks"
+status = "carried"
+program = "cases/c05-hooks/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c06-nonlinear"
+status = "carried"
+program = "cases/c06-nonlinear/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c07-strict-args"
+status = "carried"
+program = "cases/c07-strict-args/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c08-undef-rhs-blocks"
+status = "carried"
+program = "cases/c08-undef-rhs-blocks/kore-k.toml"
+reason = "strict end open on kk:t03-applied-rule-blocks, kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, rule-blocks-with-undefined-result = applied-blocks, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c09-undef-requires"
+status = "carried"
+program = "cases/c09-undef-requires/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c10-strict-ite"
+status = "carried"
+program = "cases/c10-strict-ite/kore-k.toml"
+reason = "strict end open on kk:t03-applied-rule-blocks, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under rule-blocks-with-undefined-result = applied-blocks, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c11-fn-no-equation"
+status = "carried"
+program = "cases/c11-fn-no-equation/kore-k.toml"
+reason = "strict end open on kk:t03-applied-rule-blocks, kk:t13-fn-no-equation, kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a open end, under functional-attribute-meaning = functional-axiom, rule-blocks-with-undefined-result = applied-blocks, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c12-undef-init"
+status = "carried"
+program = "cases/c12-undef-init/kore-k.toml"
+reason = "strict end finals (0 finals), stated as it is (no default_end); DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c13-inj-bool"
+status = "carried"
+program = "cases/c13-inj-bool/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c14-fn-undef-requires"
+status = "carried"
+program = "cases/c14-fn-undef-requires/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c15-nonlinear-rule"
+status = "carried"
+program = "cases/c15-nonlinear-rule/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c16-bool-pattern"
+status = "carried"
+program = "cases/c16-bool-pattern/kore-k.toml"
+reason = "strict end open on kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c17-init-function"
+status = "carried"
+program = "cases/c17-init-function/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c18-div-signs"
+status = "carried"
+program = "cases/c18-div-signs/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c19-map-choice"
+status = "carried"
+program = "cases/c19-map-choice/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text (KK-CASES: krs-gate kore-canonicalize of its kompiled.toml cache text), MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c20-map-key-fixed"
+status = "carried"
+program = "cases/c20-map-key-fixed/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text (KK-CASES: krs-gate kore-canonicalize of its kompiled.toml cache text), MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c21-map-concat"
+status = "carried"
+program = "cases/c21-map-concat/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text (KK-CASES: krs-gate kore-canonicalize of its kompiled.toml cache text), MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c22-map-hooks"
+status = "carried"
+program = "cases/c22-map-hooks/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text (KK-CASES: krs-gate kore-canonicalize of its kompiled.toml cache text), MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c23-map-lookup-missing"
+status = "carried"
+program = "cases/c23-map-lookup-missing/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text (KK-CASES: krs-gate kore-canonicalize of its kompiled.toml cache text), MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c24-map-fn-pattern"
+status = "carried"
+program = "cases/c24-map-fn-pattern/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c25-map-equal"
+status = "carried"
+program = "cases/c25-map-equal/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text (KK-CASES: krs-gate kore-canonicalize of its kompiled.toml cache text), MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c26-map-strict"
+status = "carried"
+program = "cases/c26-map-strict/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text (KK-CASES: krs-gate kore-canonicalize of its kompiled.toml cache text), MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c27-set-choice"
+status = "carried"
+program = "cases/c27-set-choice/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text (KK-CASES: krs-gate kore-canonicalize of its kompiled.toml cache text), MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c28-set-overlap"
+status = "carried"
+program = "cases/c28-set-overlap/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text (KK-CASES: krs-gate kore-canonicalize of its kompiled.toml cache text), MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c29-set-hooks"
+status = "carried"
+program = "cases/c29-set-hooks/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text (KK-CASES: krs-gate kore-canonicalize of its kompiled.toml cache text), MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c30-list-positions"
+status = "carried"
+program = "cases/c30-list-positions/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text (KK-CASES: krs-gate kore-canonicalize of its kompiled.toml cache text), MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c31-list-concat"
+status = "carried"
+program = "cases/c31-list-concat/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text (KK-CASES: krs-gate kore-canonicalize of its kompiled.toml cache text), MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c32-elem-strict"
+status = "carried"
+program = "cases/c32-elem-strict/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text (KK-CASES: krs-gate kore-canonicalize of its kompiled.toml cache text), MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c33-list-middle-frame"
+status = "carried"
+program = "cases/c33-list-middle-frame/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text (KK-CASES: krs-gate kore-canonicalize of its kompiled.toml cache text), MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c34-cells-several"
+status = "carried"
+program = "cases/c34-cells-several/kore-k.toml"
+reason = "strict end open on kk:t03-applied-rule-blocks, kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, rule-blocks-with-undefined-result = applied-blocks, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c35-cell-map"
+status = "carried"
+program = "cases/c35-cell-map/kore-k.toml"
+reason = "strict end open on kk:t260-cell-collection-subsort, kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under cell-below-its-collection = one-cell-collection, functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text (KK-CASES: krs-gate kore-canonicalize of its kompiled.toml cache text), MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c36-cell-key-twice"
+status = "carried"
+program = "cases/c36-cell-key-twice/kore-k.toml"
+reason = "strict end open on kk:t03-applied-rule-blocks, kk:t260-cell-collection-subsort, kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under cell-below-its-collection = one-cell-collection, functional-attribute-meaning = functional-axiom, rule-blocks-with-undefined-result = applied-blocks, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text (KK-CASES: krs-gate kore-canonicalize of its kompiled.toml cache text), MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c37-keq"
+status = "carried"
+program = "cases/c37-keq/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text (KK-CASES: krs-gate kore-canonicalize of its kompiled.toml cache text), MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c38-keq-strict"
+status = "carried"
+program = "cases/c38-keq-strict/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text (KK-CASES: krs-gate kore-canonicalize of its kompiled.toml cache text), MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c39-tokens-preds"
+status = "carried"
+program = "cases/c39-tokens-preds/kore-k.toml"
+reason = "strict end open on kk:t03-applied-rule-blocks, kk:t397-functional-attribute-alone, kk:t439-kompiled-start, kk:t440-hookless-token-dv; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, hookless-token-literal = distinct-elements, rule-blocks-with-undefined-result = applied-blocks, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c40-as-patterns"
+status = "carried"
+program = "cases/c40-as-patterns/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text (KK-CASES: krs-gate kore-canonicalize of its kompiled.toml cache text), MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c41-total-requires"
+status = "carried"
+program = "cases/c41-total-requires/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c42-total-no-equation"
+status = "carrying"
+program = "cases/c42-total-no-equation/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+waits = "a8's sign-off: its document is written since KDCONDNF2 (CONDITIONED_END_WAITS lifted; its default_end's conditioned finals pass expect.ts's WRITTEN_END), and kore.k's answer on it has not been recorded yet"
+
+[[case]]
+id = "c43-ensures"
+status = "carried"
+program = "cases/c43-ensures/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c44-ensures-priority"
+status = "carried"
+program = "cases/c44-ensures-priority/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c45-fn-owise-recursion"
+status = "carried"
+program = "cases/c45-fn-owise-recursion/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c46-prio-nonterm-requires"
+status = "carried"
+program = "cases/c46-prio-nonterm-requires/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c47-undef-rhs-same-prio"
+status = "carried"
+program = "cases/c47-undef-rhs-same-prio/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c48-fn-undef-requires-larger"
+status = "carried"
+program = "cases/c48-fn-undef-requires-larger/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c49-string-bool-eq"
+status = "carried"
+program = "cases/c49-string-bool-eq/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c50-fn-ensures"
+status = "carried"
+program = "cases/c50-fn-ensures/kore-k.toml"
+reason = "strict end open on kk:t03-applied-rule-blocks, kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, rule-blocks-with-undefined-result = applied-blocks, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text (KK-CASES: krs-gate kore-canonicalize of its kompiled.toml cache text), MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c51-fn-ensures-owise"
+status = "carried"
+program = "cases/c51-fn-ensures-owise/kore-k.toml"
+reason = "strict end open on kk:t03-applied-rule-blocks, kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, rule-blocks-with-undefined-result = applied-blocks, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text (KK-CASES: krs-gate kore-canonicalize of its kompiled.toml cache text), MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c52-subsort-one-entry"
+status = "carried"
+program = "cases/c52-subsort-one-entry/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c53-eq-several-owise"
+status = "carried"
+program = "cases/c53-eq-several-owise/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c54-eq-owise-prio200"
+status = "carried"
+program = "cases/c54-eq-owise-prio200/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c55-eq-prio200-no-owise"
+status = "carried"
+program = "cases/c55-eq-prio200-no-owise/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c56-rule-owise-prio200-only"
+status = "carried"
+program = "cases/c56-rule-owise-prio200-only/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c57-string-lt-prefix"
+status = "carried"
+program = "cases/c57-string-lt-prefix/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c58-ctor-library-name"
+status = "carried"
+program = "cases/c58-ctor-library-name/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c59-eq-owise-prio40"
+status = "carried"
+program = "cases/c59-eq-owise-prio40/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}(); PGM start.kore since KDC59: k-rust's start builder loads the text since e1's t425 change (2ea8e5c1a9, equation-owise-beside-priority: an equation marked owise beside priority N is loaded at rank min(N, 200)), so its refusal is lifted"
+
+[[case]]
+id = "c60-eq-owise-prio250"
+status = "carried"
+program = "cases/c60-eq-owise-prio250/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+
+[[case]]
+id = "c61-rule-owise-prio40-only"
+status = "carried"
+program = "cases/c61-rule-owise-prio40-only/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"

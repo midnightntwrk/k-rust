@@ -71,8 +71,8 @@ macro_rules! usage_line {
          coverage FLOW.toml [--tier 1|2] [--depth N] [--verify] [--lock FILE [--locked]] \
          [--cache DIR] [--output json|text|verdicts] | kink-flow run \
          FLOW.toml MUTATIONS [--only ID]... [--verify] \
-         [--full] [--lock FILE [--locked]] [--compile-workers N] [--no-memo] [--progress] [--cache DIR] [--output \
-         json|verdicts] | kink-flow report \
+         [--full [--program ID]... [--programs-from SUMMARY]] [--lock FILE [--locked]] [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] \
+         [--no-memo] [--progress] [--cache DIR] [--output json|verdicts] | kink-flow report \
          FLOW.toml [--cache DIR] [--output json|verdicts] | kink-flow query FLOW.toml [PATTERNS.toml] \
          [--only ID]... [--verify] [--full] [--lock FILE [--locked]] [--no-explain] [--cache DIR] | kink-flow fuzz FLOW.toml \
          TEMPLATES.toml --template ID (--kill MUTATION --mutations MUTATIONS \
@@ -82,7 +82,11 @@ macro_rules! usage_line {
          [--no-confirm] [--no-filter]; MUTATIONS is a MUTATIONS.toml or a directory of \
          <topic>.toml files; PATTERNS.toml replaces the patterns FLOW.toml declares \
          ([[patterns]]) | kink-flow compare FLOW.toml [--only NAME]... [--lock FILE \
-         [--locked]] [--cache DIR] [--output json|text|verdicts] | kink-flow prune FLOW.toml \
+         [--locked]] [--jobs N|auto [--memory-reserve GIB]] [--cache DIR] [--explain \
+         [--mutations MUTATIONS]] [--output json|text|verdicts] | kink-flow compare FLOW.toml \
+         --summary DOCUMENT [--output json|text] | kink-flow compare FLOW.toml --fill [--only \
+         NAME]... [--jobs N|auto [--memory-reserve GIB]] [--cache DIR] [--output json|text] | \
+         kink-flow prune FLOW.toml \
          (MUTATIONS [PATTERNS.toml] | [FLOW.toml]...) [--full] [--lock FILE] \
          [--compile-workers N] [--progress] [--cache DIR] [--output json|text] | kink-flow admit FLOW.toml FILE... [--found-by TEXT] \
          [--reason TEXT] [--cache DIR] [--mutations MUTATIONS [--lock FILE] [--only ID]...] \
@@ -701,6 +705,17 @@ const RUN_OPTIONS: &[VerbOption] = &[
         "run every comparable program on every mutation, and list every killer (killed_by)",
     ),
     option(
+        "--program ID",
+        "with --full: run the mutants on this program only (repeatable); every baseline still \
+         runs, each recorded cell is the one a full run records, a mutation none of them kills is \
+         not-killed-on-selection, and the lock is read, never written",
+    ),
+    option(
+        "--programs-from SUMMARY",
+        "with --full: also run the mutants on each program a saved compare --summary document \
+         lists under its unexplained and open differences, the cells compare --explain lacks",
+    ),
+    option(
         "--lock FILE",
         "the killer record: try each mutation's recorded killer first, and rewrite FILE after a \
          run that judged the whole list",
@@ -712,6 +727,19 @@ const RUN_OPTIONS: &[VerbOption] = &[
     option(
         "--compile-workers N",
         "compile mutants ahead of their turn on up to N threads (default: 4)",
+    ),
+    option(
+        "--jobs N|auto",
+        "run up to N baseline result runs, or mutant runs of one campaign call, at once (auto: \
+         the host's available parallelism; default: 1), each on its own thread and starting only \
+         when the host's memory holds [budget] memory_mb beside the runs in flight and the \
+         reserve; a run that met a stack stop is made again alone, and the document, the records \
+         and the lock are those of one run at a time",
+    ),
+    option(
+        "--memory-reserve GIB",
+        "with --jobs: the memory, in GiB (a positive decimal), kept free when admitting a run \
+         (default: a tenth of the host's total)",
     ),
     option("--no-memo", "read and write none of the warm path's memos"),
     option(
@@ -853,14 +881,50 @@ const COMPARE_OPTIONS: &[VerbOption] = &[
          section",
     ),
     option(
+        "--jobs N|auto",
+        "run up to N implementation runs at once (auto: the host's available parallelism; \
+         default: 1), each starting only when the host's memory holds its declared memory_mb \
+         beside the runs in flight and the reserve; each run's clock starts when it does, and \
+         the records and the lock are those of one run at a time",
+    ),
+    option(
+        "--memory-reserve GIB",
+        "with --jobs: the memory, in GiB (a positive decimal), kept free when admitting a run \
+         (default: a tenth of the host's total)",
+    ),
+    option(
         "--cache DIR",
         "the cache of the definition's baseline runs and of the answers of each implementation \
          that declares identity (default: .kink-flow beside FLOW.toml)",
     ),
     option(
+        "--explain",
+        "list, beside each difference, the mutants whose recorded end at the program matches \
+         the answer (read from the mutant ends `run` keeps; report only)",
+    ),
+    option(
+        "--mutations MUTATIONS",
+        "with --explain: the mutation list (default: the flow's [mutations] lists)",
+    ),
+    option(
         "--output json|text|verdicts",
         "print the JSON document (default), one line per verdict and a summary, or the \
          deterministic verdicts rendering",
+    ),
+    option(
+        "--summary DOCUMENT",
+        "run nothing: print the triage summary of DOCUMENT, a compare document saved with \
+         --output json (json or text; per leg and check, its verdicts and, made with \
+         --explain, its differences by explanation); a --lock is read for nothing",
+    ),
+    option(
+        "--fill",
+        "run each selected implementation's requests and keep its answers (its committed \
+         records and the cache) as compare keeps them, running no baseline of the definition \
+         and judging nothing: per implementation, the runs made, the answers already kept, the \
+         programs not asked and the failures (json or text); an implementation whose requests \
+         rest on a run of the definition (given start, a trace view, or in no [[check]] with \
+         two implementation subjects) is refused; a --lock is read for nothing",
     ),
 ];
 
@@ -1071,8 +1135,9 @@ impl Verb {
                  [--locked]] [--cache DIR] [--output json|text|verdicts]"
             }
             Self::Run => {
-                "run FLOW.toml MUTATIONS [--only ID]... [--verify] [--full] [--lock FILE \
-                 [--locked]] [--compile-workers N] [--no-memo] [--progress] [--cache DIR] [--output \
+                "run FLOW.toml MUTATIONS [--only ID]... [--verify] [--full [--program ID]... \
+                 [--programs-from SUMMARY]] [--lock FILE [--locked]] [--compile-workers N] [--jobs \
+                 N|auto [--memory-reserve GIB]] [--no-memo] [--progress] [--cache DIR] [--output \
                  json|verdicts]"
             }
             Self::Report => "report FLOW.toml [--cache DIR] [--output json|verdicts]",
@@ -1089,8 +1154,11 @@ impl Verb {
                  [--no-filter]"
             }
             Self::Compare => {
-                "compare FLOW.toml [--only NAME]... [--lock FILE [--locked]] [--cache DIR] \
-                 [--output json|text|verdicts]"
+                "compare FLOW.toml [--only NAME]... [--lock FILE [--locked]] [--jobs N|auto \
+                 [--memory-reserve GIB]] [--cache DIR] [--explain [--mutations MUTATIONS]] \
+                 [--output json|text|verdicts] | kink-flow compare FLOW.toml --summary DOCUMENT \
+                 [--output json|text] | kink-flow compare FLOW.toml --fill [--only NAME]... \
+                 [--jobs N|auto [--memory-reserve GIB]] [--cache DIR] [--output json|text]"
             }
             Self::Prune => {
                 "prune FLOW.toml (MUTATIONS [PATTERNS.toml] | [FLOW.toml]...) [--full] [--lock \
@@ -1599,6 +1667,9 @@ impl FlowCommand {
             }
             Verb::Compare => {
                 let (options, output) = compare_options(options)?;
+                if let Some(path) = options.summary.as_ref().filter(|path| !path.is_file()) {
+                    return Err(not_file(path));
+                }
                 Ok(Self::Compare { options, output })
             }
             Verb::Prune => {
@@ -1900,6 +1971,12 @@ pub fn run_command(
     command: &FlowCommand,
     front: &FrontEnd<'_>,
 ) -> (Value, u8) {
+    // `compare --summary` reads the saved document alone: no domain, cache, run or lock.
+    if let FlowCommand::Compare { options, .. } = command
+        && let Some(path) = &options.summary
+    {
+        return crate::compare::summary::command(path);
+    }
     // A projection's behavioral domain is resolved once, before the command reads it, by every
     // command that reads membership (`crate::domain`).
     let resolved = match command.domain_cache() {
@@ -1996,6 +2073,13 @@ pub fn run_command(
         FlowCommand::Fuzz { templates, request } => {
             fuzz_command(manifest, templates, request, front)
         }
+        FlowCommand::Compare { options, .. } if options.fill => crate::compare::fill::command(
+            manifest,
+            options,
+            front
+                .implementations
+                .map(|vocabulary| vocabulary as &dyn crate::compare::Vocabulary),
+        ),
         FlowCommand::Compare { options, .. } => {
             let document = crate::compare::command(
                 manifest,
@@ -2289,10 +2373,13 @@ fn mismatch_status(document: &Value) -> u8 {
 /// `equivalent`, `unkillable`), whatever verdict the mutation expects, which [`run_status`] joins
 /// apart ([`expectation_status`]); `timeout` and `unknown` have none ([`EXIT_UNANSWERED`]);
 /// `invalid-mutation` and `not-admitted` name a mutation its author must fix before it is judged
-/// ([`EXIT_UNASKED`]); `error` is a finding ([`EXIT_NO`]) when it reports a stored record
-/// `--verify` found different from the live one (`outcome-mismatch`, `resolution-mismatch`), and
-/// otherwise a failure that left the mutation unjudged ([`EXIT_UNASKED`]: a corpus error, no
-/// comparable program, a failed run).
+/// ([`EXIT_UNASKED`]), except `not-admitted` with reason [`CONSISTENCY_OPEN`], which has none
+/// ([`EXIT_UNANSWERED`]): k-rust's consistency check could not decide a pair of the mutant's
+/// equations, a limit of the check, not shown to be the author's error, so it is unjudged as a
+/// `timeout` is ([`run_status`] gives a waived one [`EXIT_UNASKED`]); `error` is a finding
+/// ([`EXIT_NO`]) when it reports a stored record `--verify` found different from the live one
+/// (`outcome-mismatch`, `resolution-mismatch`), and otherwise a failure that left the mutation
+/// unjudged ([`EXIT_UNASKED`]: a corpus error, no comparable program, a failed run).
 #[must_use]
 pub fn mutation_exit_status(status: &str, reason: Option<&str>) -> u8 {
     if status == "error"
@@ -2302,13 +2389,45 @@ pub fn mutation_exit_status(status: &str, reason: Option<&str>) -> u8 {
     {
         return EXIT_NO;
     }
+    if status == "not-admitted" && reason == Some(CONSISTENCY_OPEN) {
+        return EXIT_UNANSWERED;
+    }
     crate::determination::status("kill", "run", status).unwrap_or(EXIT_UNASKED)
+}
+
+/// The reason of a `not-admitted` mutation whose pairs k-rust's consistency check could not
+/// decide (kink-campaign `MutantScopeFailure::ConsistencyOpen`): no pair is shown to differ, so
+/// the refusal is a limit of the check, not shown to be the author's error
+/// ([`mutation_exit_status`]).
+pub const CONSISTENCY_OPEN: &str = "consistency-open";
+
+/// Whether a run document's row is a `not-admitted` mutation that a mutation waiver names: the
+/// waiver accepts a survival, and a mutant kink did not admit has no verdict to accept, so the
+/// waiver is the author's error ([`EXIT_UNASKED`]) whatever the reason, `consistency-open`
+/// included, whose row alone has no answer.
+fn waived_without_verdict(row: &Value) -> bool {
+    row["status"] == "not-admitted" && row["expectation"]["waiver"].is_object()
+}
+
+/// Whether a run document's row is a `not-admitted` mutation with reason [`CONSISTENCY_OPEN`]
+/// whose `pending` marker holds (`crate::report::pending_expectation`): the row has no answer, and
+/// the marker names the ticket whose work would let the check decide the mutant, so the row is
+/// accounted for ([`EXIT_YES`]) where it would otherwise be unanswered ([`EXIT_UNANSWERED`]). The
+/// row's status and reason are read again here, not only the marker's outcome, so that no other
+/// row is ever excused by a member that says it is pending.
+fn pending_accounted(row: &Value) -> bool {
+    row["status"] == "not-admitted"
+        && row["reason"] == CONSISTENCY_OPEN
+        && crate::report::pending_holds(&row["expectation"])
 }
 
 /// The exit status of a run document, which `run` prints and `report` prints again: the join of
 /// every mutation's ([`mutation_exit_status`]) and its expectation's ([`expectation_status`]: an
 /// unmet one [`EXIT_NO`], an inconclusive one [`EXIT_UNANSWERED`], checked from the row on every
-/// run, with or without `--locked`) and each program's baseline row's ([`baseline_status`]),
+/// run, with or without `--locked`; [`EXIT_UNASKED`] for a waiver of a `not-admitted` row,
+/// [`waived_without_verdict`]; [`EXIT_YES`] in place of the row's own [`EXIT_UNANSWERED`] for a
+/// consistency-open row whose `pending` marker holds, [`pending_accounted`], and [`EXIT_NO`] for
+/// a marker that has lapsed) and each program's baseline row's ([`baseline_status`]),
 /// [`EXIT_NO`] for a `--verify` mismatch and for a lock `--locked` found the run would change
 /// (`lock.status` `stale`: a stored record that differs from the live value, as `--verify`
 /// reports one), and [`EXIT_UNASKED`] for a refused specification or lock, or a record, report or
@@ -2329,17 +2448,28 @@ pub fn run_status(document: &Value) -> u8 {
         .into_iter()
         .flatten()
         .map(|row| {
-            let status = mutation_exit_status(
-                row["status"].as_str().unwrap_or_default(),
-                row["reason"].as_str(),
-            );
-            exit_join(
-                exit_join(
-                    status,
-                    expectation_status("mutation-expectation", "run", row),
-                ),
+            let status = if waived_without_verdict(row) {
+                EXIT_UNASKED
+            } else if pending_accounted(row) {
+                EXIT_YES
+            } else {
+                mutation_exit_status(
+                    row["status"].as_str().unwrap_or_default(),
+                    row["reason"].as_str(),
+                )
+            };
+            let lapsed = if crate::report::pending_lapsed(&row["expectation"]) {
+                EXIT_NO
+            } else {
+                EXIT_YES
+            };
+            [
+                expectation_status("mutation-expectation", "run", row),
+                lapsed,
                 record_status(row),
-            )
+            ]
+            .into_iter()
+            .fold(status, exit_join)
         })
         .fold(EXIT_YES, exit_join);
     exit_join(
@@ -2741,6 +2871,18 @@ fn run_options(args: &[String]) -> Result<(RunOptions, RunMode, OutputFormat, bo
                     options.only.push(id.clone());
                 }
             }
+            "--program" => {
+                let id = args.next().ok_or("--program needs a program id")?;
+                if !options.programs.contains(id) {
+                    options.programs.push(id.clone());
+                }
+            }
+            "--programs-from" if options.programs_from.is_none() => {
+                let file = args
+                    .next()
+                    .ok_or("--programs-from needs a summary document")?;
+                options.programs_from = Some(PathBuf::from(file));
+            }
             "--cache" if options.cache.is_none() => {
                 let directory = args.next().ok_or("--cache needs a directory")?;
                 options.cache = Some(PathBuf::from(directory));
@@ -2751,11 +2893,33 @@ fn run_options(args: &[String]) -> Result<(RunOptions, RunMode, OutputFormat, bo
                 options.lock = Some(PathBuf::from(file));
             }
             "--locked" if !options.locked => options.locked = true,
+            "--jobs" if options.jobs.is_none() => options.jobs = Some(jobs_value(args.next())?),
+            "--memory-reserve" if options.memory_reserve_kib.is_none() => {
+                options.memory_reserve_kib = Some(memory_reserve_value(args.next())?);
+            }
             _ => return Err(repeated(arg)),
         }
     }
     if options.locked && options.lock.is_none() {
         return Err("--locked compares the run with its lock: give --lock FILE".to_owned());
+    }
+    if options.memory_reserve_kib.is_some() && options.jobs.is_none() {
+        return Err(
+            "--memory-reserve is the memory --jobs keeps free between jobs: give --jobs".to_owned(),
+        );
+    }
+    // A selection of programs: the cells of `run --full`, never re-proved or locked; a summary
+    // that does not read is a usage error here, an id that names no program of the corpus one
+    // the run refuses once the manifest is read (`search::program_selection`).
+    if options.selects_programs() {
+        if let Some(conflict) =
+            crate::search::selection_conflict(options.schedule, mode, options.locked)
+        {
+            return Err(conflict.to_owned());
+        }
+        if let Some(path) = &options.programs_from {
+            crate::compare::summary::selected_programs(path)?;
+        }
     }
     Ok((options, mode, output.unwrap_or_default(), progress))
 }
@@ -2863,6 +3027,20 @@ fn compare_options(
                 options.lock = Some(PathBuf::from(file));
             }
             "--locked" if !options.locked => options.locked = true,
+            "--jobs" if options.jobs.is_none() => options.jobs = Some(jobs_value(args.next())?),
+            "--memory-reserve" if options.memory_reserve_kib.is_none() => {
+                options.memory_reserve_kib = Some(memory_reserve_value(args.next())?);
+            }
+            "--explain" if !options.explain => options.explain = true,
+            "--mutations" if options.mutations.is_none() => {
+                let list = args.next().ok_or("--mutations needs a mutation list")?;
+                options.mutations = Some(PathBuf::from(list));
+            }
+            "--summary" if options.summary.is_none() => {
+                let document = args.next().ok_or("--summary needs a compare document")?;
+                options.summary = Some(PathBuf::from(document));
+            }
+            "--fill" if !options.fill => options.fill = true,
             "--output" if output.is_none() => {
                 let value = args.next().ok_or("--output needs json, text or verdicts")?;
                 output = Some(match value.as_str() {
@@ -2879,10 +3057,116 @@ fn compare_options(
             _ => return Err(repeated(arg)),
         }
     }
+    // A summary runs nothing, so it takes no option of a run. `--lock` is the exception: a front
+    // end names the corpus record by default (`krs kink compare`), and a summary reads it for
+    // nothing.
+    if options.summary.is_some() {
+        let run = [
+            ("--only", !options.only.is_empty()),
+            ("--locked", options.locked),
+            ("--jobs", options.jobs.is_some()),
+            ("--cache", options.cache.is_some()),
+            ("--explain", options.explain),
+            ("--mutations", options.mutations.is_some()),
+            ("--memory-reserve", options.memory_reserve_kib.is_some()),
+        ];
+        if let Some((flag, _)) = run.iter().find(|(_, given)| *given) {
+            return Err(format!(
+                "--summary renders a saved compare document and runs nothing: {flag} is an \
+                 option of a run"
+            ));
+        }
+        if output == Some(OutputFormat::Verdicts) {
+            return Err(
+                "--summary prints the summary as json or text: a verdicts rendering is of the \
+                 compare document itself"
+                    .to_owned(),
+            );
+        }
+    }
+    // A fill keeps answers and judges nothing, so it takes no option of a judgement. `--lock` is
+    // accepted and read for nothing, as under `--summary`: a front end names the corpus record by
+    // default (`krs kink compare`).
+    if options.fill {
+        let judging = [
+            ("--summary", options.summary.is_some()),
+            ("--locked", options.locked),
+            ("--explain", options.explain),
+            ("--mutations", options.mutations.is_some()),
+        ];
+        if let Some((flag, _)) = judging.iter().find(|(_, given)| *given) {
+            return Err(format!(
+                "--fill keeps the implementations' answers and judges nothing: {flag} is an \
+                 option of a comparison"
+            ));
+        }
+        if output == Some(OutputFormat::Verdicts) {
+            return Err(
+                "--fill prints what it ran and kept as json or text: a verdicts rendering is of \
+                 a compare document"
+                    .to_owned(),
+            );
+        }
+    }
     if options.locked && options.lock.is_none() {
         return Err("--locked compares the run with its lock: give --lock FILE".to_owned());
     }
+    if options.mutations.is_some() && !options.explain {
+        return Err("--mutations names the list --explain reads: give --explain".to_owned());
+    }
+    if options.memory_reserve_kib.is_some() && options.jobs.is_none() {
+        return Err(
+            "--memory-reserve is the memory --jobs keeps free between runs: give --jobs".to_owned(),
+        );
+    }
     Ok((options, output.unwrap_or_default()))
+}
+
+/// `--jobs N|auto` (`compare`, `run`): a positive integer, or the host's available parallelism.
+fn jobs_value(value: Option<&String>) -> Result<std::num::NonZeroUsize, String> {
+    let value = value.ok_or("--jobs needs a positive integer or auto")?;
+    if value == "auto" {
+        std::thread::available_parallelism().map_err(|error| {
+            format!(
+                "--jobs auto: the host's available parallelism is unknown ({error}): give --jobs N"
+            )
+        })
+    } else {
+        value
+            .parse::<std::num::NonZeroUsize>()
+            .map_err(|_| format!("--jobs {value:?}: expected a positive integer or auto"))
+    }
+}
+
+/// `--memory-reserve GIB` (`compare`, `run`) in KiB ([`gib_in_kib`]).
+fn memory_reserve_value(value: Option<&String>) -> Result<u64, String> {
+    let value = value.ok_or("--memory-reserve needs a positive number of GiB")?;
+    gib_in_kib(value)
+        .ok_or_else(|| format!("--memory-reserve {value:?}: expected a positive number of GiB"))
+}
+
+/// A positive decimal number of GiB (`2`, `0.5`; at most nine fractional digits) in KiB,
+/// rounded up; `None` for anything else, zero included.
+fn gib_in_kib(text: &str) -> Option<u64> {
+    const KIB_PER_GIB: u64 = 1024 * 1024;
+    let (whole, fraction) = text.split_once('.').unwrap_or((text, ""));
+    let digits = |part: &str| part.bytes().all(|byte| byte.is_ascii_digit());
+    if whole.is_empty()
+        || !digits(whole)
+        || !digits(fraction)
+        || fraction.len() > 9
+        || (text.contains('.') && fraction.is_empty())
+    {
+        return None;
+    }
+    let whole = whole.parse::<u64>().ok()?.checked_mul(KIB_PER_GIB)?;
+    let fraction = if fraction.is_empty() {
+        0
+    } else {
+        let scale = 10_u64.pow(u32::try_from(fraction.len()).ok()?);
+        (fraction.parse::<u64>().ok()? * KIB_PER_GIB).div_ceil(scale)
+    };
+    Some(whole.checked_add(fraction)?).filter(|kib| *kib > 0)
 }
 
 /// The `--output text` rendering of a document: a `compare` document's lines
@@ -2896,6 +3180,10 @@ pub fn text(document: &Value) -> Result<String, String> {
         crate::prune::text_rendering(document)
     } else if document["schema"] == crate::compare::COMPARE_SCHEMA {
         crate::compare::text(document)
+    } else if document["schema"] == crate::compare::summary::SUMMARY_SCHEMA {
+        crate::compare::summary::text(document)
+    } else if document["schema"] == crate::compare::fill::FILL_SCHEMA {
+        crate::compare::fill::text(document)
     } else if document["schema"] == crate::accept::ACCEPT_SCHEMA {
         crate::accept::text(document)
     } else {
@@ -3406,7 +3694,8 @@ pub fn report(manifest: &Path, options: &ReportOptions) -> (Value, u8) {
 /// `--locked` found that the run would change its lock; [`EXIT_UNANSWERED`] when a mutation is
 /// `timeout` or `unknown`; [`EXIT_UNASKED`] when the manifest, the mutation list, the lock, the
 /// specification or a program is refused, a selected mutation is invalid (`invalid-mutation` or
-/// `not-admitted`: [`invalid_mutations`]), a run failed, a cache file could not be written, no
+/// `not-admitted`: [`invalid_mutations`]; a `not-admitted` one with reason [`CONSISTENCY_OPEN`]
+/// is [`EXIT_UNANSWERED`] instead, unless a waiver names it), a run failed, a cache file could not be written, no
 /// program is comparable, or a baseline run no longer matches its cached result (the run then
 /// stops); a run with several of these exits with their [`exit_join`].
 pub fn run(manifest: &Path, mutations: &Path, options: &RunOptions) -> (Value, u8) {
@@ -3435,9 +3724,11 @@ pub fn run_mode(
 
 /// The number of a run document's rows whose mutation its author must fix before it is judged:
 /// status `invalid-mutation` (it does not resolve, or a front end refused it) or `not-admitted` (its
-/// mutant does not compile, may have no model: `inconsistent-mutant`, or declares a plain symbol
-/// with no stated one value: `plain-one-value`). Every other status is a
-/// verdict about the corpus or a fault of the tool or the host, not of the mutation.
+/// mutant does not compile, may have no model: `inconsistent-mutant` or `consistency-open`, or
+/// declares a plain symbol with no stated one value: `plain-one-value`). Every other status is a
+/// verdict about the corpus or a fault of the tool or the host, not of the mutation. A
+/// `consistency-open` row is counted here, as the document's counts are by status, though its
+/// exit status is [`EXIT_UNANSWERED`] ([`mutation_exit_status`]).
 pub fn invalid_mutations(document: &Value) -> u64 {
     [crate::search::INVALID_MUTATION, "not-admitted"]
         .iter()
@@ -4137,6 +4428,178 @@ mod tests {
             error.starts_with("accept needs --projection NAME"),
             "{error}"
         );
+    }
+
+    /// `compare --jobs N` takes a positive integer, given once; without it, one run at a time.
+    #[test]
+    fn compare_jobs_is_a_positive_integer() {
+        let parse = |args: &[&str]| {
+            compare_options(&args.iter().map(|arg| (*arg).to_owned()).collect::<Vec<_>>())
+        };
+        assert_eq!(parse(&[]).unwrap().0.jobs, None);
+        assert_eq!(
+            parse(&["--jobs", "3"]).unwrap().0.jobs,
+            std::num::NonZeroUsize::new(3)
+        );
+        // `auto` is the host's available parallelism, resolved once.
+        assert_eq!(
+            parse(&["--jobs", "auto"]).unwrap().0.jobs,
+            std::thread::available_parallelism().ok()
+        );
+        for (args, refusal) in [
+            (
+                &["--jobs", "0"][..],
+                "--jobs \"0\": expected a positive integer or auto",
+            ),
+            (
+                &["--jobs", "two"][..],
+                "--jobs \"two\": expected a positive integer or auto",
+            ),
+            (
+                &["--jobs", "1.5"][..],
+                "--jobs \"1.5\": expected a positive integer or auto",
+            ),
+            (
+                &["--jobs", "-2"][..],
+                "--jobs \"-2\": expected a positive integer or auto",
+            ),
+            (
+                &["--jobs", "Auto"][..],
+                "--jobs \"Auto\": expected a positive integer or auto",
+            ),
+            (&["--jobs"][..], "--jobs needs a positive integer or auto"),
+            (
+                &["--jobs", "2", "--jobs", "3"][..],
+                "--jobs specified more than once",
+            ),
+        ] {
+            assert_eq!(parse(args).err().as_deref(), Some(refusal), "{args:?}");
+        }
+    }
+
+    /// `compare --summary DOCUMENT` runs nothing, so it takes no option of a run but the `--lock`
+    /// a front end names by default, and prints json or text; `parse` refuses a file that is not
+    /// one.
+    #[test]
+    fn compare_summary_takes_no_option_of_a_run() {
+        let parse = |args: &[&str]| {
+            compare_options(&args.iter().map(|arg| (*arg).to_owned()).collect::<Vec<_>>())
+        };
+        let (options, output) = parse(&[
+            "--summary",
+            "c.json",
+            "--lock",
+            "kink.lock",
+            "--output",
+            "text",
+        ])
+        .unwrap();
+        assert_eq!(options.summary, Some(PathBuf::from("c.json")));
+        assert_eq!(output, OutputFormat::Text);
+        for run in [
+            &["--only", "a"][..],
+            &["--locked", "--lock", "kink.lock"],
+            &["--jobs", "2"],
+            &["--cache", "dir"],
+            &["--explain"],
+            &["--mutations", "m.toml"],
+            &["--memory-reserve", "2"],
+            &["--locked"],
+        ] {
+            let args = [&["--summary", "c.json"][..], run].concat();
+            let error = parse(&args).unwrap_err();
+            assert!(
+                error.starts_with("--summary renders a saved compare document"),
+                "{args:?}: {error}"
+            );
+        }
+        assert!(
+            parse(&["--summary", "c.json", "--output", "verdicts"])
+                .unwrap_err()
+                .starts_with("--summary prints the summary as json or text")
+        );
+        let missing = [
+            "--summary".to_owned(),
+            "/nonexistent/compare.json".to_owned(),
+        ];
+        assert_eq!(
+            FlowCommand::parse("compare", CommandFiles::default(), &missing).unwrap_err(),
+            "/nonexistent/compare.json is not a file"
+        );
+    }
+
+    /// `compare --memory-reserve GIB` takes a positive decimal number of GiB, given once and
+    /// with `--jobs`, read in KiB rounded up; without it the reserve is a tenth of the total.
+    #[test]
+    fn compare_memory_reserve_is_a_positive_number_of_gib_with_jobs() {
+        let parse = |args: &[&str]| {
+            compare_options(&args.iter().map(|arg| (*arg).to_owned()).collect::<Vec<_>>())
+        };
+        let reserve = |value: &str| {
+            parse(&["--jobs", "2", "--memory-reserve", value])
+                .unwrap()
+                .0
+                .memory_reserve_kib
+        };
+        assert_eq!(parse(&["--jobs", "2"]).unwrap().0.memory_reserve_kib, None);
+        assert_eq!(reserve("4"), Some(4 * 1024 * 1024));
+        assert_eq!(reserve("0.5"), Some(512 * 1024));
+        assert_eq!(reserve("1.25"), Some(1280 * 1024));
+        assert_eq!(reserve("0.000000001"), Some(1));
+        assert_eq!(
+            parse(&["--jobs", "auto", "--memory-reserve", "8"])
+                .unwrap()
+                .0
+                .memory_reserve_kib,
+            Some(8 * 1024 * 1024)
+        );
+        for value in [
+            "0",
+            "0.0",
+            "-1",
+            "",
+            ".5",
+            "5.",
+            "1e3",
+            "inf",
+            "NaN",
+            "2G",
+            "1.0000000001",
+        ] {
+            assert_eq!(
+                parse(&["--jobs", "2", "--memory-reserve", value])
+                    .err()
+                    .as_deref(),
+                Some(
+                    format!("--memory-reserve {value:?}: expected a positive number of GiB")
+                        .as_str()
+                ),
+                "{value:?}"
+            );
+        }
+        for (args, refusal) in [
+            (
+                &["--jobs", "2", "--memory-reserve"][..],
+                "--memory-reserve needs a positive number of GiB",
+            ),
+            (
+                &["--memory-reserve", "4"][..],
+                "--memory-reserve is the memory --jobs keeps free between runs: give --jobs",
+            ),
+            (
+                &[
+                    "--jobs",
+                    "2",
+                    "--memory-reserve",
+                    "4",
+                    "--memory-reserve",
+                    "5",
+                ][..],
+                "--memory-reserve specified more than once",
+            ),
+        ] {
+            assert_eq!(parse(args).err().as_deref(), Some(refusal), "{args:?}");
+        }
     }
 
     /// A listed option given twice is refused as a repetition, never as an option the verb does

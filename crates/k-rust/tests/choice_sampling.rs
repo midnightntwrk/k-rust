@@ -239,8 +239,6 @@ const POWER: &[Program] = &[
     program("outside-domain", GAP, "rec(29)"),
     program("outside-domain", GAP, r#"pub(b"")"#),
     program("outside-domain", GAP, "rt(-4.0, 2)"),
-    program("outside-domain", GAP, "sub(1)"),
-    program("outside-domain", GAP, "fnd(-1)"),
     program("outside-domain", GAP, "add(1, 3)"),
     program("outside-domain", GAP, "upd(1)"),
     program("outside-domain", GAP, r#"dec(b"\xff")"#),
@@ -292,6 +290,12 @@ const CONTROLS: &[Program] = &[
     program("bytes-negative-start", GAP, "rpl(-1)"),
     program("chr-ord-off-range", GAP, r#"ord("ab")"#),
     program("chr-ord-off-range", GAP, r#"cnd("ab")"#),
+    // Moved from the probes, where they were `outside-domain`: `sub(1)`, an empty range strictly
+    // inside, reads `empty-range` of substr-empty-range-inside (KCore's row of
+    // kk:t171-substr-empty-range), and `fnd(-1)` reads `rest` of find-negative-index (KCore's row
+    // of kk:t184-find-negative-index), both recorded and no class.
+    program("substr-empty-range-inside", GAP, "sub(1)"),
+    program("find-negative-index", GAP, "fnd(-1)"),
     program("float-rounding", GAP, "i2f(3)"),
     program("float-rounding", GAP, "f2i(2.4)"),
     program("float-rounding", GAP, "rt(4.0, 2)"),
@@ -356,7 +360,10 @@ fn compile(source: &str, program: &str) -> (String, Pattern) {
     let mut assembler =
         ConfigurationAssembler::new(&grammar, "MAIN", "MAIN", &artifacts.configuration_variables);
     assembler.program(&Sort::new("Pgm"), program).unwrap();
-    (artifacts.definition_kore, assembler.finish().unwrap())
+    (
+        artifacts.definition_kore,
+        assembler.finish().unwrap().pattern,
+    )
 }
 
 /// Per class name, the open values the chooser's sites took (`choice_sampling::take_counts`).

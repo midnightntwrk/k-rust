@@ -35,6 +35,8 @@ mod framed_collection_owise;
 mod hook_open_points;
 #[path = "backend/hook_result_sorts.rs"]
 mod hook_result_sorts;
+#[path = "backend/hookless_literals.rs"]
+mod hookless_literals;
 #[path = "backend/issue_4114_overload.rs"]
 mod issue_4114_overload;
 #[path = "backend/left_side_key.rs"]
@@ -71,6 +73,8 @@ mod plain_heads;
 mod properties;
 #[path = "backend/provided_hooks.rs"]
 mod provided_hooks;
+#[path = "backend/requires_readings.rs"]
+mod requires_readings;
 #[path = "backend/rewrite.rs"]
 mod rewrite;
 #[path = "backend/rule_blocks.rs"]
@@ -83,6 +87,8 @@ mod rule_order;
 mod search;
 #[path = "backend/set_aside_equations.rs"]
 mod set_aside_equations;
+#[path = "backend/shared_bindings.rs"]
+mod shared_bindings;
 #[path = "backend/simplify.rs"]
 mod simplify;
 #[path = "backend/smt_unknowns.rs"]
@@ -105,6 +111,8 @@ mod term_order;
 mod text_validity;
 #[path = "backend/undecided_feasibility.rs"]
 mod undecided_feasibility;
+#[path = "backend/unhooked_builtin_conditions.rs"]
+mod unhooked_builtin_conditions;
 #[path = "backend/unification.rs"]
 mod unification;
 #[path = "backend/unimplemented_partial_hooks.rs"]

@@ -15,3 +15,994 @@ The [empty-needle probe](evidence-empty-needle.k) measures three counts and five
 [Haskell stdout](evidence-empty-needle.haskell.out) gives `replace` with limits 1, 2 and 3, then `replaceFirst`.
 The [krun adapter](evidence-empty-needle-rpc.sh) uses one plain Haskell `kore-rpc` process, captures the [branch point](evidence-empty-needle.haskell.branch.json), and submits its four successors together with a one-second step timeout per successor.
 The [raw batch response](evidence-empty-needle.haskell.cases.json) retains each timeout and its last configuration.
+
+## KCore registry measurements
+
+The K 7.1.337 batch (`4a46d123`) numbers 40 inputs.
+The stdout captures label each invocation with its input and exit status, including kompile refusals and runs with empty stdout.
+The stderr captures label only invocations that emitted diagnostics.
+The text after each label preserves the command's output, with absolute tool and temporary paths replaced by `<k-install>` and `<scratch>` paths.
+Each program ran in a fresh interpreter. [LLVM stdout](evidence-kkreg-batch.llvm.out) · [LLVM stderr](evidence-kkreg-batch.llvm.err) · [Haskell stdout](evidence-kkreg-batch.haskell.out) · [Haskell stderr](evidence-kkreg-batch.haskell.err)
+
+**01–08, requires and overloading.** The first three fixtures import the entries' own definitions.
+LLVM kompile refused t125 with a missing `Var'Unds'Gen0` and t307 with a missing `VarY`, before any input could run.
+On t125, Haskell returned `done` for 1 and −10 and left `go(0)` in the cell.
+On t307, `gc(0)` reached `other`. Both `gt(0)` and `gc(1)` reached `done` with the residual condition `true #Equals #Top`.
+Haskell final-state search printed the same conditional result for each.
+On t332, both backends returned `done(1)` for both 3 and 4. [t125](evidence-kkreg-req-or.k) · [t307](evidence-kkreg-predicate.k) · [t332](evidence-kkreg-overload.k)
+
+**09–29, LLVM floats.** At t90, `String2Float` and a direct Float domain value gave the same results for all four spellings.
+`+.5`, `-.5` and `1e3` gave 0.5, −0.5 and 1000. Both forms of `1.0p0x0` aborted at MPFR's precision assertion.
+At t142, the integer 5 rounded to 4 in p2x3. In p3x5, the tie at 22 rounded to 24, the non-tie at 21 rounded to 20, and `roundFloat` at 18.0 rounded to 16.
+At t470, `"1.0p24"` gave 1 in p24x1. Both `"1.0\x00abc"` and `" 1.0"` gave 1 in binary64.
+`"+NaN"` and `"nan"` gave NaN. Each of `"abc"`, `""`, `"1,5"` and `"inf"` aborted with `Can't convert to float`. [Hook inputs](evidence-kkreg-hooks.k)
+
+**30–40, LLVM JSON, range maps and impure hooks.** At t475, `"null\x00x"` parsed as `null`. The empty string and `"NaN"` both aborted without a JSON diagnostic.
+At t469, the empty range element aborted with `Insert empty range in range map`. Choice returned the integer 0 for the map on [0, 2) and aborted with `Cannot choose from an empty range map` for the empty map.
+The contiguous equal-valued split had size 1. At t359, removing [5, 7) returned the original binding on [0, 2).
+At t468, `newUUID` aborted with `not implemented: STRING.uuid`, `srandInt(1)` left `.K`, and `randInt(5) ==Int randInt(5)` returned `false` in this run. [Hook inputs](evidence-kkreg-hooks.k)
+
+To reproduce, use `kompile FIXTURE -I REPO --backend BACKEND --main-module MAIN --syntax-module SYNTAX -o DIR`, with the repository root as `REPO` and a scratch directory for each output.
+For 01–08 both module names are the entry module named in the fixture. For 09–40 they are `EVIDENCE-KKREG-HOOKS` and `EVIDENCE-KKREG-HOOKS-SYNTAX`.
+Pass the input from the stdout label in a file to `krun --color off -d DIR FILE`. Haskell uses krun's default `kore-exec`.
+For 13–16 the input is the literal KORE program in the label. Add `--parser cat --no-expand-macros` to pass that spelling to LLVM.
+For the two Haskell search labels add `--search-final`.
+The batch checked for at least 8 GiB available with `free -g` before every invocation and used `systemd-run --user --scope -q -p MemoryMax=12G -p MemorySwapMax=0`. All runs finished within the 60-second run limit.
+
+## PROBE3 · Float at binary32 and binary64
+
+LLVM 7.1.337 (`4a46d123`), default-mode krust built at `e5188f125f`, and KCore's Lean model were given the same 192 observations each.
+The clearest disagreement is at the bounds of a format. LLVM reads a finite number greater than the largest finite value and a positive number smaller than the smallest subnormal, through both a source literal and `String2Float`.
+krust's literal reader returns infinity and positive zero. Lean's literal reader declines both inputs.
+Where LLVM and krust both computed an inexact arithmetic result, they chose the same nearest-even result, including the upper neighbor in the multiplication and subnormal division ties.
+Lean's interpreted arithmetic hooks leave those points open. [Numbered definition](evidence-float3-cases.k) · [Lean evaluations and kernel-checked examples](../../../../../../kcore/kcore-spec/test/FloatProbe3.lean)
+
+Each executor stdout label gives the program and process exit status. Stderr includes only programs that emitted diagnostics. The text under the labels is the command output with local paths redacted to `<scratch>`.
+LLVM completed 138 programs and krun exited 255 on the other 54. krust 0.8.0 exited 0 on 71 programs, including six residual applications, and halted with exit 1 on 121.
+Lean prints IEEE interchange bits in hexadecimal. In the tables, **none** at an interpreted hook means the fixed model supplies no value at that input. **Parameter** means the named hook has no interpreted entry at all.
+The Lean capture also reports the independent literal reader on every string in case 5. A missing evaluator or parameter gives no evidence for a particular spelling or rounding direction.
+[LLVM stdout](evidence-float3-cases.llvm.out) · [LLVM stderr](evidence-float3-cases.llvm.err) · [krust stdout](evidence-float3-cases.krust.out) · [krust stderr](evidence-float3-cases.krust.err) · [Lean stdout](evidence-float3-cases.lean.out)
+
+In both tables, `P` is 24 or 53 and `E` is 8 or 11 respectively. Write `B = 2^P`, `u` for the smallest positive subnormal, `L = (2^(P−1)−1)u` for the largest subnormal, `M` for the largest finite value, and `H` for the next power of two after `M` (2^128 or 2^1024).
+Cases 103 and 106 use `2B+1`, one unit above the lower neighbor where the spacing is four.
+All rows cover both formats unless the cell names one format.
+
+| Case and input | LLVM | krust | Lean | Verdict and kk entry |
+|---|---|---|---|---|
+| 101–103 · Int2Float of B+1, −(B+1), 2B+1 | B, −B, 2B | B, −B, 2B | none | Convention dispute, concrete rounding versus an open result · t142 |
+| 104–106 · roundFloat of the same exact values | B, −B, 2B | Same at binary32. Halts on the p113x15 source for binary64 | none | Same t142 dispute. krust's wider-source result is unmeasured |
+| 107–108 · B+1 by addition, (B/2+1) × 3 | B, 3B/2+4 | B, 3B/2+4 | none | Convention dispute, rounding inexact arithmetic · t140 |
+| 201–205 · literal u, literal L, minimum normal divided by 2^(P−1), minimum normal minus u, u+u | u, L, u, L, 2u | Same | Same | Agree · t90, t140 |
+| 206 · 3u/2 | 2u | 2u | none | Convention dispute, rounding an inexact quotient · t140 |
+| 207 · minValueFloat(P,E) | u | Halts on FLOAT.minValue | u | Implementation bug, krust lacks the evaluator at a stated value · t140, domains.md 1603–1604 |
+| 301–302 · (±M) × 2 | +∞, −∞ with signs false, true | Same | none | Convention dispute, overflow of an exact mathematical product · t140 |
+| 303–306 · (+u)/2, (−u)/2, (+u)/3, (−u)/3 | +0, −0, +0, −0 with signs false, true, false, true | Same | none | Convention dispute, underflow and the sign of its result · t140, t143 |
+| 401–412 · unary Float2String | Strings below | Halts on STRING.float2string | Parameter | krust implementation gap at a total hook. Only LLVM supplied a spelling · t471, t290 |
+| 401–412 · FloatFormat with `%.0RNe` and `%.1Rf` | Aborts on STRING.floatFormat, krun exits 255 | Halts on STRING.floatFormat, exits 1 | Parameter | Agree on absence of a formatted string. The t472 formatting conventions remain unmeasured |
+| 401–412 · String2Float(Float2String(F)) ==K F | true for all 24 operands | Halts at inner STRING.float2string | Parameters | LLVM agrees with the round-trip guarantee · t471 |
+| 501–502 · String2Float of decimal M and M+1 | M, M | Halts on STRING.string2float | Parameter. Reader gives M, none | M agrees with the reader. At M+1 the choice of a datum is open · t90, t471 |
+| 503, 505 · String2Float of decimal H and of 1e−46 (32) or 1e−325 (64) | Finite H, positive value below u | Halts on STRING.string2float | Parameter. Reader gives none for both | LLVM implementation bug, values outside the format · t90, t140, t471. Controls 521–525 below |
+| 504, 518–519 · String2Float of a decimal for u, of 2^63 and of 2^64 | u, 2^63, 2^64 | Halts on STRING.string2float | Parameter. Reader gives u, 2^63, 2^64 | LLVM and reader agree. krust implementation gap on in-syntax inputs · t90, t471 |
+| 506, 516–517 · Int2Float of M, 2^63, 2^64 | M, 2^63, 2^64 | Same | Same | Agree · t142 |
+| 507–508 · Int2Float of M+1 and H | M, +∞ | Same | none | Convention dispute, inexact conversion and overflow · t142 |
+| 509–510, 514–515 · Float2Int of M, u, 2^63, 2^64 | M, 0, 2^63, 2^64 as integers | Same | Parameter | Executors agree · t140, domains.md 1653–1658 |
+| 511–513 · Float2Int of +∞, −∞, NaN | Interpreter aborts on each, krun exits 255 | Residual Float2Int, warning, exit 0 | Parameter | Agree on absence of a concrete integer. LLVM's abort fails the total operation in t296 |
+| 520 · Int2Float of integer zero | +0 | +0 | none | Convention dispute, sign of the zero produced by conversion · t143 |
+| 521–523 · parsed H above M and equal to +∞, Float2Int of parsed H, parsed tiny strictly between 0 and u | (true,false), integer H, (true,true) | Halts on STRING.string2float | No hook result | Confirms LLVM implementation bug in 503 and 505 · t90, t140, t144, t471 |
+| 524–525 · same two decimals as 503 and 505, as Float literals | Same out-of-format finite spellings | +∞, +0 | Reader gives none, none | LLVM implementation bug. krust picks valid data at the open points · t90, t140 |
+| 526–527 · Float2Int after converting integer M+1 or reading the below-u literal | M, 0 | M, 0 | Parameter, inputs also open | Executors agree on the resulting integers despite the different inputs to 527 · t90, t142 |
+
+**Strings in case 4.** `spell(N,P)` calls the unary hook, `fmt(N,P,S)` calls the binary overload, and `readBack(N,P)` tests the unary string with term equality, including at NaN and negative zero.
+The installed K declarations name the hooks `STRING.float2string` and `STRING.floatFormat`. The latter has the symbol `FloatFormat`.
+The two MPFR formats are the examples examined in kk:t472-floatformat-mpfr-precision. 85 and 95 tie when printed with one significant digit, and 1.25 ties at one fractional digit.
+The LLVM interpreter reports `not implemented: STRING.floatFormat` for all 48 calls. krust reports that it has no evaluator for either overload.
+
+| Case | Operand | LLVM unary, p24x8 | LLVM unary, p53x11 |
+|---|---|---|---|
+| 401 | 1 | `0.100000000e1f` | `0.10000000000000000e1` |
+| 402 | 100 | `0.100000000e3f` | `0.10000000000000000e3` |
+| 403 | 1.0e22 | `0.999999978e22f` | `0.10000000000000000e23` |
+| 404 | 85 | `0.850000000e2f` | `0.85000000000000000e2` |
+| 405 | 95 | `0.950000000e2f` | `0.95000000000000000e2` |
+| 406 | 1.25 | `0.125000000e1f` | `0.12500000000000000e1` |
+| 407 | u | `0.140129846e-44f` | `0.49406564584124654e-323` |
+| 408 | M | `0.340282347e39f` | `0.17976931348623157e309` |
+| 409 | NaN | `NaNf` | `NaN` |
+| 410 | +∞ | `Infinityf` | `Infinity` |
+| 411 | −∞ | `-Infinityf` | `-Infinity` |
+| 412 | −0 | `-0.000000000e0f` | `-0.00000000000000000e0` |
+
+**Catalogue scope.** kk:t142-float-inexact-rounding records nearest-even as an LLVM implementation choice. kk:t140-float-ieee-references explains why the arithmetic prose supplies no inexact result.
+kk:t143-float-special-operands covers the sign of a zero result. kk:t290-float-literal-neg-zero applies to the written input in 412.
+The bounds checks compare operands of the same format. The experiment uses neither mixed-format arithmetic (kk:t145-float-arith-two-formats), a remainder (kk:t146-float-rem-tie), nor a derived operation such as isInfinite (kk:t147-float-defined-ops).
+Every string in case 5 is syntactically valid under both readings. kk:t470-string2float-off-syntax concerns other strings. The relevant facts here are the literal's format in kk:t90-float-literal-forms and conversion of a valid spelling in kk:t471-float2string-spelling.
+The rounding choice for an out-of-range decimal is open, but every result still belongs to the suffix's format. Cases 521–523 establish the violation using Float comparisons and an integer result.
+
+**krust diagnostics.** In 207 the diagnostic names `float-min-value-off-domain` and says krust declined to read that row. Both inputs are on-domain.
+At 511–513 the registry row is `float-to-int-non-finite`. The CLI warns that the result may be incompletely simplified and exits successfully with the application still present.
+kk:t296-total-silent-hook requires an integer at these points and leaves its identity to the interpretation. The LLVM exception, the krust residual and the Lean parameter are distinct observations.
+
+**Reproduction.** Compile the numbered definition with the K and krust commands below, using scratch output directories.
+For LLVM, check `free -g` for at least 8 GiB available and prefix each kompile and krun invocation with `systemd-run --user --scope -q -p MemoryMax=12G -p MemorySwapMax=0`.
+Write each stdout label's program to `INPUT` and run a fresh `krun --color off -d llvm INPUT` for it, including each formatted print and nonfinite conversion.
+For krust use the same input with `KRUST_READING_MODE=default krust krun --definition krust-dir --sort Pgm INPUT`. The capture passed the contents of INPUT via `--expression`.
+The Lean command runs from `kcore/kcore-spec`.
+
+```sh
+kompile evidence-float3-cases.k --backend llvm --main-module EVIDENCE-FLOAT3-CASES --syntax-module EVIDENCE-FLOAT3-CASES-SYNTAX -o llvm
+CARGO_TARGET_DIR=<scratch-target> with-z3-static-5.3.3 cargo build --release -p k-rust --no-default-features --features cli --locked
+krust kcompile evidence-float3-cases.k --main-module EVIDENCE-FLOAT3-CASES --syntax-module EVIDENCE-FLOAT3-CASES-SYNTAX -o krust-dir
+lake env lean test/FloatProbe3.lean
+```
+
+## PROBE4 · MInt arithmetic outside the result width
+
+The inputs exercise the five hooks in [t499-mint-result-outside-width](../../../../../../krs/semantics/kore/texts/t499-mint-result-outside-width/entry.toml) on reference K 7.1.337 (`4a46d123`) and default-mode krust built at `80dc6d94f2`.
+The [definition](evidence-mint4-cases.k) takes the operands from the program, evaluates the operation, then prints the resulting MInt, `MInt2Unsigned` and `MInt2Signed` of that same word.
+The all-ones operands are the unsigned decimal literals `255p8` and `18446744073709551615p64`.
+Each stdout label gives the program and its exit status. Each stderr label precedes the diagnostic from that invocation.
+[LLVM stdout](evidence-mint4-cases.llvm.out) · [LLVM stderr](evidence-mint4-cases.llvm.err) · [Haskell stdout](evidence-mint4-cases.haskell.out) · [Haskell stderr](evidence-mint4-cases.haskell.err) · [krust stdout](evidence-mint4-cases.krust.out) · [krust stderr](evidence-mint4-cases.krust.err)
+
+Haskell kompile succeeded. On all 17 programs, kore-exec reported `Error: missing hook` for the arithmetic operation in the input, including all five in-range controls.
+krun exited 1 with empty stdout on every program. These failures give no evidence for a value or a wrapping convention.
+
+LLVM and krust returned the low eight bits at each out-of-range input (01–08) and agreed on all five in-range controls (09–13).
+At 64 bits both wrapped the sum and difference. Only krust returned the low 64 bits for the shift by 64.
+The table gives the bits followed by the unsigned and signed readings. At width 64, `Z` is 64 zero bits, `F` is 64 one bits, `I` is 63 zero bits followed by one, and `U` is 18446744073709551615.
+The three line numbers locate the LLVM result, the Haskell exit status and the first krust result field in the respective stdout files.
+
+| Case | Input | LLVM bits (unsigned, signed) | Haskell missing hook | krust bits (unsigned, signed) | .out lines LLVM / Haskell / krust |
+|---|---|---|---|---|---|
+| 01 | `255p8 +MInt 1p8` | `00000000` (0, 0) | MINT.add | same | 3 / 1 / 6 |
+| 02 | `64p8 +MInt 64p8` | `10000000` (128, −128) | MINT.add | same | 7 / 2 / 20 |
+| 03 | `2p8 -MInt 7p8` | `11111011` (251, −5) | MINT.sub | same | 11 / 3 / 34 |
+| 04 | `16p8 *MInt 16p8` | `00000000` (0, 0) | MINT.mul | same | 15 / 4 / 48 |
+| 05 | `--MInt 1p8` | `11111111` (255, −1) | MINT.neg | same | 19 / 5 / 62 |
+| 06 | `1p8 <<MInt 8p8` | `00000000` (0, 0) | MINT.shl | same | 23 / 6 / 76 |
+| 07 | `1p8 <<MInt 9p8` | `00000000` (0, 0) | MINT.shl | same | 27 / 7 / 90 |
+| 08 | `128p8 <<MInt 1p8` | `00000000` (0, 0) | MINT.shl | same | 31 / 8 / 104 |
+| 09 | `2p8 +MInt 3p8` | `00000101` (5, 5) | MINT.add | same | 35 / 9 / 118 |
+| 10 | `7p8 -MInt 2p8` | `00000101` (5, 5) | MINT.sub | same | 39 / 10 / 132 |
+| 11 | `3p8 *MInt 5p8` | `00001111` (15, 15) | MINT.mul | same | 43 / 11 / 146 |
+| 12 | `--MInt 0p8` | `00000000` (0, 0) | MINT.neg | same | 47 / 12 / 160 |
+| 13 | `3p8 <<MInt 2p8` | `00001100` (12, 12) | MINT.shl | same | 51 / 13 / 174 |
+| 14 | `18446744073709551615p64 +MInt 1p64` | Z (0, 0) | MINT.add | same | 55 / 14 / 188 |
+| 15 | `0p64 -MInt 1p64` | F (U, −1) | MINT.sub | same | 59 / 15 / 202 |
+| 16 | `1p64 <<MInt 64p64` | I (1, 1) | MINT.shl | Z (0, 0) | 63 / 16 / 216 |
+| 17 | Same shift with literals in the rule | I (1, 1) | MINT.shl | Z (0, 0) | 67 / 17 / 230 |
+
+**Native-width shift.** With the default LLVM build on x86-64, both the program `shl64(1p64,64p64)` and the rule containing the literal expression `1p64 <<MInt 64p64` gave `1p64`.
+At `-O2`, the program with runtime operands again gave `1p64`, but the literal expression gave `94012435387464p64` and then `94877822297160p64` in fresh runs of the same compiled definition. Both integer conversions agreed with the MInt on each run.
+kk:t499-mint-result-outside-width is settled at wrap, so 1p64 <<MInt 64p64 is 0p64, as krust gives and as LLVM itself gives at width 8 (case 06, 1p8 <<MInt 8p8 = 0p8). LLVM's 1p64 at the native width contradicts that answer of its own, and at `-O2` one application gives two values, while a K function has at most one value at the same arguments: a recorded LLVM defect, not a reading. [Runtime operands](evidence-mint4-cases.llvm.out#L71) · [First literal run](evidence-mint4-cases.llvm.out#L75) · [Second literal run](evidence-mint4-cases.llvm.out#L79)
+
+**Reproduction.** Build krust from the repository root with the locked dependencies. Replace `<scratch-target>` with a dedicated absolute build directory and put its `debug` directory on `PATH`.
+
+```sh
+CARGO_TARGET_DIR='<scratch-target>' RUSTC_WRAPPER= with-z3-static-5.3.3 cargo build -p k-rust --no-default-features --features cli --locked
+```
+
+Copy the definition into a scratch directory and run the commands below there with the reference K binaries on `PATH`.
+Check `free -g` before each reference kompile and proceed only with at least 20 GiB available.
+Run one reference job at a time. For each stdout label, set `program` to its K input and `backend` to the corresponding reference output directory. Start a fresh process for each run.
+Cases 18–20 use `llvm-opt` and cases 19–20 use the same program twice.
+
+```bash
+ref() { systemd-run --user --scope -q -p MemoryMax=16G -p MemorySwapMax=0 "$@"; }
+export K_OPTS='-Xmx2048m -Xss1m -XX:+UseSerialGC -XX:ActiveProcessorCount=2'
+export GHCRTS=-N2
+modules=(--main-module EVIDENCE-MINT4-CASES --syntax-module EVIDENCE-MINT4-CASES-SYNTAX)
+ref kompile evidence-mint4-cases.k --backend llvm "${modules[@]}" -o llvm
+ref kompile evidence-mint4-cases.k --backend llvm "${modules[@]}" -O2 -o llvm-opt
+ref kompile evidence-mint4-cases.k --backend haskell "${modules[@]}" -o haskell
+printf '%s\n' "$program" > INPUT
+ref krun --temp-dir . --no-exc-wrap --color off -d "$backend" INPUT
+krust kcompile evidence-mint4-cases.k "${modules[@]}" -o krust-dir
+KRUST_READING_MODE=default krust krun --definition krust-dir --sort Pgm --expression "$program"
+```
+
+## PROBE5 · Float bounds at thin formats
+
+K 7.1.337 (`4a46d12314`) compiled the same definition for LLVM and Haskell. krust 0.8.0 used the CLI build at `1b32ae4e3e` in default reading mode.
+`lo(P,E)` calls `minValueFloat(P,E)`, `hi(P,E)` calls `maxValueFloat(P,E)`, and `literal(F)` takes a Float from the input program.
+Each stdout label gives the program and exit code. Each stderr label identifies a run that emitted a diagnostic. Local paths use `<scratch-target>`. [Definition](evidence-float5-cases.k) · [LLVM stdout](evidence-float5-cases.llvm.out) · [LLVM stderr](evidence-float5-cases.llvm.err) · [Haskell stdout](evidence-float5-cases.haskell.out) · [Haskell stderr](evidence-float5-cases.haskell.err) · [krust stdout](evidence-float5-cases.krust.out) · [krust stderr](evidence-float5-cases.krust.err)
+
+The table gives minimum / maximum. The integer column gives LLVM's two `Float2Int` results, which krust also produced for the controls.
+For every returned bound the precision and exponent width matched the input. At p1x1 LLVM classified the minimum as positive, unequal to zero, infinite and non-NaN, and the maximum as equal to zero, nonpositive, noninfinite and non-NaN.
+Every other returned bound compared greater than zero and unequal to zero, with both `isInfinite` and `isNaN` false. The raw results, predicates and integers occur consecutively for each bound in the captures.
+
+| P,E | LLVM min / max | Haskell min / max | krust min / max | Float2Int min / max |
+|---|---|---|---|---|
+| 1,1 | [`Infinityp1x1`](evidence-float5-cases.llvm.out#L3) ([facts](evidence-float5-cases.llvm.out#L7), [int](evidence-float5-cases.llvm.err#L3)) / [`0.00e0p1x1`](evidence-float5-cases.llvm.out#L12) ([facts](evidence-float5-cases.llvm.out#L16), [int](evidence-float5-cases.llvm.out#L20)) | [missing](evidence-float5-cases.haskell.err#L7) / [missing](evidence-float5-cases.haskell.err#L39) | [two-zero refusal](evidence-float5-cases.krust.err#L2) / [unsupported](evidence-float5-cases.krust.err#L8) | abort / 0 |
+| 1,2 | [`0.10e1p1x2`](evidence-float5-cases.llvm.out#L24) ([facts](evidence-float5-cases.llvm.out#L28), [int](evidence-float5-cases.llvm.out#L32)) / [`0.20e1p1x2`](evidence-float5-cases.llvm.out#L36) ([facts](evidence-float5-cases.llvm.out#L40), [int](evidence-float5-cases.llvm.out#L44)) | [missing](evidence-float5-cases.haskell.err#L71) / [missing](evidence-float5-cases.haskell.err#L103) | [unsupported](evidence-float5-cases.krust.err#L14) / [unsupported](evidence-float5-cases.krust.err#L20) | 1 / 2 |
+| 2,1 | [`0.10e1p2x1`](evidence-float5-cases.llvm.out#L48) ([facts](evidence-float5-cases.llvm.out#L52), [int](evidence-float5-cases.llvm.out#L56)) / [`0.20e1p2x1`](evidence-float5-cases.llvm.out#L60) ([facts](evidence-float5-cases.llvm.out#L64), [int](evidence-float5-cases.llvm.out#L68)) | [missing](evidence-float5-cases.haskell.err#L135) / [missing](evidence-float5-cases.haskell.err#L167) | [unsupported](evidence-float5-cases.krust.err#L26) / [unsupported](evidence-float5-cases.krust.err#L32) | 1 / 2 |
+| 1,3 | [`0.25e0p1x3`](evidence-float5-cases.llvm.out#L72) ([facts](evidence-float5-cases.llvm.out#L76), [int](evidence-float5-cases.llvm.out#L80)) / [`0.80e1p1x3`](evidence-float5-cases.llvm.out#L84) ([facts](evidence-float5-cases.llvm.out#L88), [int](evidence-float5-cases.llvm.out#L92)) | [missing](evidence-float5-cases.haskell.err#L199) / [missing](evidence-float5-cases.haskell.err#L231) | [unsupported](evidence-float5-cases.krust.err#L38) / [unsupported](evidence-float5-cases.krust.err#L44) | 0 / 8 |
+| 3,1 | [`0.50e0p3x1`](evidence-float5-cases.llvm.out#L96) ([facts](evidence-float5-cases.llvm.out#L100), [int](evidence-float5-cases.llvm.out#L104)) / [`0.20e1p3x1`](evidence-float5-cases.llvm.out#L108) ([facts](evidence-float5-cases.llvm.out#L112), [int](evidence-float5-cases.llvm.out#L116)) | [missing](evidence-float5-cases.haskell.err#L263) / [missing](evidence-float5-cases.haskell.err#L295) | [unsupported](evidence-float5-cases.krust.err#L50) / [unsupported](evidence-float5-cases.krust.err#L56) | 0 / 2 |
+| 2,2 | [`0.50e0p2x2`](evidence-float5-cases.llvm.out#L120) ([facts](evidence-float5-cases.llvm.out#L124), [int](evidence-float5-cases.llvm.out#L128)) / [`0.30e1p2x2`](evidence-float5-cases.llvm.out#L132) ([facts](evidence-float5-cases.llvm.out#L136), [int](evidence-float5-cases.llvm.out#L140)) | [missing](evidence-float5-cases.haskell.err#L327) / [missing](evidence-float5-cases.haskell.err#L359) | [unsupported](evidence-float5-cases.krust.err#L62) / [unsupported](evidence-float5-cases.krust.err#L68) | 0 / 3 |
+| 24,8 | [`0.140129846e-44f`](evidence-float5-cases.llvm.out#L144) ([facts](evidence-float5-cases.llvm.out#L148), [int](evidence-float5-cases.llvm.out#L152)) / [`0.340282347e39f`](evidence-float5-cases.llvm.out#L156) ([facts](evidence-float5-cases.llvm.out#L160), [int](evidence-float5-cases.llvm.out#L164)) | [missing](evidence-float5-cases.haskell.err#L391) / [missing](evidence-float5-cases.haskell.err#L423) | [`1.40129846e-45p24x8`](evidence-float5-cases.krust.out#L16) ([facts](evidence-float5-cases.krust.out#L25), [int](evidence-float5-cases.krust.out#L39)) / [`3.40282347e+38p24x8`](evidence-float5-cases.krust.out#L45) ([facts](evidence-float5-cases.krust.out#L54), [int](evidence-float5-cases.krust.out#L70)) | 0 / (2²⁴−1)·2¹⁰⁴ |
+| 53,11 | [`0.49406564584124654e-323`](evidence-float5-cases.llvm.out#L168) ([facts](evidence-float5-cases.llvm.out#L172), [int](evidence-float5-cases.llvm.out#L176)) / [`0.17976931348623157e309`](evidence-float5-cases.llvm.out#L180) ([facts](evidence-float5-cases.llvm.out#L184), [int](evidence-float5-cases.llvm.out#L188)) | [missing](evidence-float5-cases.haskell.err#L455) / [missing](evidence-float5-cases.haskell.err#L487) | [`4.9406564584124654e-324p53x11`](evidence-float5-cases.krust.out#L80) ([facts](evidence-float5-cases.krust.out#L91), [int](evidence-float5-cases.krust.out#L105)) / [`1.7976931348623157e+308p53x11`](evidence-float5-cases.krust.out#L112) ([facts](evidence-float5-cases.krust.out#L123), [int](evidence-float5-cases.krust.out#L140)) | 0 / (2⁵³−1)·2⁹⁷¹ |
+
+Haskell's `kore-exec` reported missing hooks `FLOAT.minValue` and `FLOAT.maxValue` at all eight formats, including the controls. krun exited 1 on each.
+At p1x1 krust's minimum diagnostic says its finite values are the two zeros and names `float-min-value-off-domain`. The maximum diagnostic says krust computes only binary32 and binary64. The other five small formats hit the same implementation limit at both bounds.
+Only the controls produced krust values. In particular, the binary32 and binary64 minima now return the least subnormals measured in PROBE3 case 207.
+
+For the literal inputs, the six facts in order are `>Float` same-format zero, `==Float` that zero, `isInfinite`, `isNaN`, `precisionFloat` and `exponentBitsFloat`.
+Haskell accepted and printed each spelling. Each of the seven individual operations failed with a missing hook, including `FLOAT.precision` while evaluating `isInfinite`.
+Each linked Haskell stderr group starts with the combined call, followed by separate calls for `Float2Int` and the six facts in order.
+krust's input reader refused each literal because a format field was 1.
+
+| Literal | LLVM value | LLVM facts | LLVM Float2Int | Haskell | krust |
+|---|---|---|---|---|---|
+| `1.0p1x1` | [`0.10e1p1x1`](evidence-float5-cases.llvm.out#L192) | [true, false, true, false, 1, 1](evidence-float5-cases.llvm.out#L196) | [1](evidence-float5-cases.llvm.out#L200) | [`1.0p1x1`](evidence-float5-cases.haskell.out#L19), [missing hooks](evidence-float5-cases.haskell.err#L513) | [literal refused](evidence-float5-cases.krust.err#L74) |
+| `0.0p1x1` | [`0.00e0p1x1`](evidence-float5-cases.llvm.out#L204) | [false, true, false, false, 1, 1](evidence-float5-cases.llvm.out#L208) | [0](evidence-float5-cases.llvm.out#L212) | [`0.0p1x1`](evidence-float5-cases.haskell.out#L31), [missing hooks](evidence-float5-cases.haskell.err#L769) | [literal refused](evidence-float5-cases.krust.err#L76) |
+| `Infinityp1x1` | [`Infinityp1x1`](evidence-float5-cases.llvm.out#L216) | [true, false, true, false, 1, 1](evidence-float5-cases.llvm.out#L220) | [abort](evidence-float5-cases.llvm.err#L13) | [`Infinityp1x1`](evidence-float5-cases.haskell.out#L43), [missing hooks](evidence-float5-cases.haskell.err#L1025) | [literal refused](evidence-float5-cases.krust.err#L78) |
+| `NaNp1x1` | [`NaNp1x1`](evidence-float5-cases.llvm.out#L225) | [false, false, false, true, 1, 1](evidence-float5-cases.llvm.out#L229) | [abort](evidence-float5-cases.llvm.err#L23) | [`NaNp1x1`](evidence-float5-cases.haskell.out#L55), [missing hooks](evidence-float5-cases.haskell.err#L1281) | [literal refused](evidence-float5-cases.krust.err#L80) |
+
+**The p1x1 contradiction.** LLVM's minimum equals the infinity literal, exceeds its maximum and aborts when converted to an integer. Its maximum compares equal to zero and converts to 0. [Minimum comparisons](evidence-float5-cases.llvm.out#L232) · [Minimum conversion](evidence-float5-cases.llvm.err#L3) · [Maximum observations](evidence-float5-cases.llvm.out#L10)
+LLVM reads the literal `1.0p1x1` as a positive value strictly between that maximum and the infinity literal, and converts it to integer 1.
+Yet `isInfinite` returns true for this same value. Its defining rule in `domains.md` line 1673 compares the operand against the bounds, so the zero maximum explains that answer. [Literal observations](evidence-float5-cases.llvm.out#L190) · [Above maximum](evidence-float5-cases.llvm.out#L242) · [Unequal to infinity](evidence-float5-cases.llvm.out#L246) · [Below infinity](evidence-float5-cases.llvm.out#L250)
+Haskell's four printed tokens supply no numeric classification. krust's minimum refusal states the two-zero interpretation, but no successful thin bound or literal observation tests it. [Haskell](evidence-float5-cases.haskell.err#L513) · [krust](evidence-float5-cases.krust.err#L1)
+The format fields in these cases are positive. The bounds at p1x1 are left open by [t141](../../../../../../krs/semantics/kore/texts/t141-float-thin-formats/entry.toml). [t442](../../../../../../krs/semantics/kore/texts/t442-float-nonpositive-format-field/entry.toml) concerns zero or negative fields.
+
+**Reproduction.** From the repository root, set `target` to a fresh scratch directory and put the reference K binaries on `PATH`.
+Check `free -g` for at least 20 GiB available immediately before each kompile. Compile and run one reference job at a time.
+Use the program from each stdout label as `program`. Selector 0 returns the Float, 1 the six facts, and 2 the integer. Selectors 3–8 ask the six questions separately. Selector 9 compares with the computed maximum.
+
+```bash
+fixture=crates/k-rust/tests/fixtures/reference/hooks/evidence-float5-cases.k
+main=EVIDENCE-FLOAT5-CASES
+target='<scratch-target>'
+guard=(systemd-run --user --scope -q -p MemoryMax=16G -p MemorySwapMax=0)
+
+# Run once with backend=llvm and once with backend=haskell.
+free -g
+"${guard[@]}" kompile "$fixture" --backend "$backend" --main-module "$main" --syntax-module "$main-SYNTAX" -o "$target/$backend"
+printf '%s\n' "$program" > "$target/input"
+"${guard[@]}" krun --color off -d "$target/$backend" "$target/input"
+
+CARGO_TARGET_DIR="$target" RUSTC_WRAPPER= with-z3-static-5.3.3 cargo build -p k-rust --no-default-features --features cli --locked
+krust="$target/debug/krust"
+"$krust" kcompile "$fixture" --main-module "$main" --syntax-module "$main-SYNTAX" -o "$target/krust"
+KRUST_READING_MODE=default "$krust" krun --definition "$target/krust" --sort Pgm --expression "$program"
+```
+
+## PROBE6 · Does the width-1 maximum survive arithmetic?
+
+At **both p2x1 and p3x1**, LLVM gives `maxValueFloat(N,1)` (M) and the literal 2.0 the same finite value.
+M compares strictly below the same-format infinity, yet adding zero or multiplying by one produces a value equal to that infinity.
+These failures of the additive and multiplicative identities establish a defect at the two measured formats using LLVM’s own answers, independently of the subnormal scale one assigns to the width-1 encoding. [Literal specification, domains.md lines 1478–1483](https://github.com/runtimeverification/k/blob/4a46d1231473b599c699160132fd6e76a5c46406/k-distribution/include/kframework/builtin/domains.md#L1478-L1483)
+
+The five flags in capture order are `>Float 0.0`, `<Float Infinity`, `==Float Infinity`, `isInfinite` and `isNaN`, using same-format operands.
+Every finite row returned `true, true, false, false, false`. Each infinity row returned `true, false, true, true, false`.
+Each “vs M” entry reports the sole true comparison among `<Float`, `==Float` and `>Float`.
+The linked capture gives the predicates and conversions immediately after each value.
+
+| Input | LLVM p2x1 | LLVM p3x1 | Float2Int at both | Literal vs M at both |
+|---|---|---|---|---|
+| M | [`0.20e1p2x1`](evidence-float6-cases.llvm.out#L3) | [`0.20e1p3x1`](evidence-float6-cases.llvm.out#L109) | 2 | |
+| M +Float 0.0 | [`Infinityp2x1`](evidence-float6-cases.llvm.out#L15) | [`Infinityp3x1`](evidence-float6-cases.llvm.out#L121) | abort | |
+| 2.0 | [`0.20e1p2x1`](evidence-float6-cases.llvm.out#L24) | [`0.20e1p3x1`](evidence-float6-cases.llvm.out#L130) | 2 | == |
+| 1.0 | [`0.10e1p2x1`](evidence-float6-cases.llvm.out#L40) | [`0.10e1p3x1`](evidence-float6-cases.llvm.out#L146) | 1 | < |
+| 0.5 | [`0.50e0p2x1`](evidence-float6-cases.llvm.out#L56) | [`0.50e0p3x1`](evidence-float6-cases.llvm.out#L162) | 0 | < |
+| 0.25 | [`0.25e0p2x1`](evidence-float6-cases.llvm.out#L72) | [`0.25e0p3x1`](evidence-float6-cases.llvm.out#L178) | 0 | < |
+| 0.5 +Float 0.5 | [`0.10e1p2x1`](evidence-float6-cases.llvm.out#L88) | [`0.10e1p3x1`](evidence-float6-cases.llvm.out#L194) | 1 | |
+| M *Float 1.0 | [`Infinityp2x1`](evidence-float6-cases.llvm.out#L100) | [`Infinityp3x1`](evidence-float6-cases.llvm.out#L206) | abort | |
+
+The four literal comparisons agree with a maximum of 2, and adding the two halves prints the same 1 as the literal with the same predicates and integer conversion.
+Converting M to an integer gives 2, but all four conversions of M +Float 0.0 or M *Float 1.0 abort with `[hook_FLOAT_float2int]: Not a finite number` and krun exits 255. [LLVM stderr](evidence-float6-cases.llvm.err#L1)
+
+At **p2x2**, LLVM prints M as `0.30e1p2x2` and literal 2.0 as `0.20e1p2x2`.
+They have the finite predicates above, convert to 3 and 2, and only `2.0p2x2 <Float M` is true. [Maximum](evidence-float6-cases.llvm.out#L215) · [Literal](evidence-float6-cases.llvm.out#L227) · [Comparison](evidence-float6-cases.llvm.out#L239)
+
+**krust 0.8.0** at `f817a673c3` in default reading mode refused `FLOAT.maxValue` at all three formats and refused every input literal with exponent width 1.
+Those errors give no width-1 value or arithmetic evidence. [p2x1 maximum](evidence-float6-cases.krust.err#L2) · [p2x1 literal](evidence-float6-cases.krust.err#L22) · [p3x1 maximum](evidence-float6-cases.krust.err#L66) · [p3x1 literal](evidence-float6-cases.krust.err#L86) · [p2x2 maximum](evidence-float6-cases.krust.err#L130)
+At p2x2 krust printed `2e0p2x2` and returned `false` for `isNaN` when asked separately.
+The separate `>Float`, `<Float` and `==Float` calls and `Float2Int` each reported an unsupported hook.
+Both `isInfinite` and the comparison with M stopped at `FLOAT.maxValue`. [Literal](evidence-float6-cases.krust.out#L62) · [isNaN](evidence-float6-cases.krust.out#L74) · [Conversion and comparisons](evidence-float6-cases.krust.err#L154)
+Haskell was skipped because the same K 7.1.337 release (`4a46d12314`) reported missing FLOAT hooks in PROBE5, including `FLOAT.maxValue` at these formats. [PROBE5 Haskell stderr](evidence-float5-cases.haskell.err#L167)
+
+**Reproduction.** Both implementations compile the [same definition](evidence-float6-cases.k).
+Each stdout label gives the input and exit status of a fresh run. [LLVM stdout](evidence-float6-cases.llvm.out) · [krust stdout](evidence-float6-cases.krust.out)
+Cases 64–68 ask for the control literal’s five predicates separately because krust stops at the first unsupported hook in the combined call.
+In LLVM stderr, local installation and temporary paths use `<scratch-target>`.
+From the repository root, put the reference binaries on `PATH` and use a fresh absolute scratch directory.
+Check `free -g` immediately before LLVM kompile and proceed with at least 20 GiB available.
+Run reference commands one at a time and set `program` to the input from each label.
+
+```bash
+target='<scratch-target>'
+fixture="$PWD/crates/k-rust/tests/fixtures/reference/hooks/evidence-float6-cases.k"
+main=EVIDENCE-FLOAT6-CASES
+modules=(--main-module "$main" --syntax-module "$main-SYNTAX")
+guard=(systemd-run --user --scope -q -p MemoryMax=16G -p MemorySwapMax=0)
+export K_OPTS='-Xmx2048m -Xss1m -XX:+UseSerialGC -XX:ActiveProcessorCount=2'
+CARGO_TARGET_DIR="$target" RUSTC_WRAPPER= with-z3-static-5.3.3 cargo build -p k-rust --no-default-features --features cli --locked
+cd "$target"
+free -g
+"${guard[@]}" kompile "$fixture" --backend llvm "${modules[@]}" -o llvm
+debug/krust kcompile "$fixture" "${modules[@]}" -o krust
+printf '%s\n' "$program" > INPUT
+"${guard[@]}" krun --temp-dir . --no-exc-wrap --color off -d llvm INPUT
+KRUST_READING_MODE=default debug/krust krun --definition krust --sort Pgm --expression "$program"
+```
+
+## PROBE7 · Which operand is which at atan2Float and ^Float?
+
+K 7.1.337 (`4a46d12314`) and krust 0.8.0 (`e387c5c523`, default reading mode) compiled the same definition.
+Each input is binary64. The raw result, the comparison `result ==Float 0.0` (angles only) and `Float2Int(result *Float 1000000.0)` were requested in separate runs.
+The scaled column gives the observed integer. LLVM's conversion calls `mpfr_get_z(result, a->f, MPFR_RNDN)`, which rounds to nearest. [LLVM conversion](https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/arithmetic/float.cpp#L105-L112)
+
+**Which argument is the ordinate?** The declaration is `atan2Float(Float, Float)` at line 1621 of `domains.md`. The catalogue records both readings of its two unnamed arguments. [Declaration](https://github.com/runtimeverification/k/blob/4a46d1231473b599c699160132fd6e76a5c46406/k-distribution/include/kframework/builtin/domains.md#L1621) · [t532](../../../../../../krs/semantics/kore/texts/t532-float-atan2/entry.toml)
+
+| Arguments | LLVM angle (radians) | LLVM ==Float 0.0 | LLVM scaled | krust |
+|---|---|---|---|---|
+| (0.0, 1.0) | [0](evidence-order7-cases.llvm.out#L3) | [true](evidence-order7-cases.llvm.out#L7) | [0](evidence-order7-cases.llvm.out#L11) | [unsupported](evidence-order7-cases.krust.err#L2) |
+| (1.0, 0.0) | [1.5707963267948966](evidence-order7-cases.llvm.out#L15) | [false](evidence-order7-cases.llvm.out#L19) | [1570796](evidence-order7-cases.llvm.out#L23) | [unsupported](evidence-order7-cases.krust.err#L20) |
+| (1.0, 1.0) | [0.78539816339744828](evidence-order7-cases.llvm.out#L27) | [false](evidence-order7-cases.llvm.out#L31) | [785398](evidence-order7-cases.llvm.out#L35) | [unsupported](evidence-order7-cases.krust.err#L38) |
+| (0.0, 0.0) | [0](evidence-order7-cases.llvm.out#L39) | [true](evidence-order7-cases.llvm.out#L43) | [0](evidence-order7-cases.llvm.out#L47) | [unsupported](evidence-order7-cases.krust.err#L56) |
+| (1.0, 2.0) | [0.46364760900080609](evidence-order7-cases.llvm.out#L51) | [false](evidence-order7-cases.llvm.out#L55) | [463648](evidence-order7-cases.llvm.out#L59) | [unsupported](evidence-order7-cases.krust.err#L74) |
+| (2.0, 1.0) | [1.1071487177940904](evidence-order7-cases.llvm.out#L63) | [false](evidence-order7-cases.llvm.out#L67) | [1107149](evidence-order7-cases.llvm.out#L71) | [unsupported](evidence-order7-cases.krust.err#L92) |
+
+LLVM takes the ordinate first. The axis swap changes 0 to π/2, and the off-axis swap changes the angle from about 0.464 to 1.107 radians. The hook calls `mpfr_atan2(result->f, a->f, b->f, MPFR_RNDN)`. [LLVM runtime line 208](https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/arithmetic/float.cpp#L205-L211)
+
+**Which operand is the base?** Line 1563 of `domains.md` declares `Float "^Float" Float` with hook `FLOAT.pow`. [Declaration](https://github.com/runtimeverification/k/blob/4a46d1231473b599c699160132fd6e76a5c46406/k-distribution/include/kframework/builtin/domains.md#L1563)
+
+| Expression | LLVM power | LLVM scaled | krust |
+|---|---|---|---|
+| 2.0 ^Float 3.0 | [8](evidence-order7-cases.llvm.out#L75) | [8000000](evidence-order7-cases.llvm.out#L79) | [unsupported](evidence-order7-cases.krust.err#L110) |
+| 3.0 ^Float 2.0 | [9](evidence-order7-cases.llvm.out#L83) | [9000000](evidence-order7-cases.llvm.out#L87) | [unsupported](evidence-order7-cases.krust.err#L122) |
+| 2.0 ^Float 0.5 | [1.4142135623730951](evidence-order7-cases.llvm.out#L91) | [1414214](evidence-order7-cases.llvm.out#L95) | [unsupported](evidence-order7-cases.krust.err#L134) |
+
+LLVM takes the left operand as the base. Swapping 2 and 3 changes 8 to 9, and the exponent 0.5 gives the binary64 approximation to √2. The hook calls `mpfr_pow(result->f, a->f, b->f, MPFR_RNDN)`. [LLVM runtime line 429](https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/arithmetic/float.cpp#L426-L432)
+
+**krust** reported an unsupported hook in all 18 angle runs and all six power runs (exit 1), leaving both operand orders undetermined on this backend. [FLOAT.atan2](evidence-order7-cases.krust.err#L2) · [FLOAT.pow](evidence-order7-cases.krust.err#L110)
+
+**Haskell** was skipped for both operations. The pinned `kore-exec` evaluator registry has no FLOAT entry, consistent with PROBE5's missing-hook diagnostics. [Evaluator registry](https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Builtin.hs#L91-L104) · [PROBE5 Haskell stderr](evidence-float5-cases.haskell.err#L7)
+
+**Reproduction.** From the repository root, choose a fresh scratch directory under the worktree.
+Each stdout label gives the program and exit status for one run. Set `program` to the expression in that label and repeat the two run commands. [Definition](evidence-order7-cases.k) · [LLVM stdout](evidence-order7-cases.llvm.out) · [LLVM stderr](evidence-order7-cases.llvm.err) · [krust stdout](evidence-order7-cases.krust.out) · [krust stderr](evidence-order7-cases.krust.err)
+
+```bash
+target=$(mktemp -d "$PWD/.probe7.XXXXXX")
+export PATH="$PWD/k/result/bin:$PATH"
+export K_OPTS='-Xmx2048m -Xss1m -XX:+UseSerialGC -XX:ActiveProcessorCount=2'
+fixture="$PWD/crates/k-rust/tests/fixtures/reference/hooks/evidence-order7-cases.k"
+main=EVIDENCE-ORDER7-CASES
+modules=(--main-module "$main" --syntax-module "$main-SYNTAX")
+guard=(systemd-run --user --scope -q -p MemoryMax=12G -p MemorySwapMax=0)
+require_memory() { free -g | awk '{print} /^Mem:/ {enough = ($NF >= 20)} END {exit !enough}'; }
+require_memory || exit 1
+CARGO_TARGET_DIR="$target/target" RUSTC_WRAPPER= with-z3-static-5.3.3 cargo build -p k-rust --no-default-features --features cli --locked
+cd "$target"
+require_memory || exit 1
+"${guard[@]}" kompile "$fixture" --backend llvm "${modules[@]}" -o llvm
+krust="$target/target/debug/krust"
+"$krust" kcompile "$fixture" "${modules[@]}" -o krust
+printf '%s\n' "$program" > INPUT
+"${guard[@]}" krun --temp-dir . --no-exc-wrap --color off -d llvm INPUT
+KRUST_READING_MODE=default "${guard[@]}" "$krust" krun --definition krust --sort Pgm --expression "$program"
+```
+
+## PROBE8 · Does a backend refute X = s(X) at a free constructor?
+
+**Haskell refutes the cycle. krust refutes it during rule unification and retains it in a claim's path condition.**
+The definition uses t710's two constructor productions, `z` and `s(T)`, and a single rule, `check(X, X) => found`.
+The operation `hold` has no rule, so a claim from `hold(Y)` to `found` isolates whether its guard leaves any initial states.
+In t710's *one-step* reading, a model can contain a fixed point of `s`. In its *generated* reading, every element is a finite constructor term and the equation has no solution. [Definition](evidence-occurs8-cases.k) · [t710 readings](../../../../../../krs/semantics/kore/texts/t710-ctor-terms-finite/entry.toml)
+
+Each claim below has target `found` and symbolic `Y:T`.
+The two provers report reachability. The two RPC columns report `execute` on the `check` states and `simplify` on the guarded `hold` states, using the left-hand side emitted by reference `kprove`.
+
+| Claim input | Haskell `kprove` (default `kore-exec`) | `kore-rpc-booster` (default proxy) | Same server, `booster-only=true` | krust `kprove` (default reading) |
+|---|---|---|---|---|
+| [`check(Y, s(Y))`](evidence-occurs8-cases-cycle.k) | [Failed, entire input stuck](evidence-occurs8-cases.haskell.out#L1) | [Stuck at depth 0, no condition](evidence-occurs8-cases.booster.out#L1) | [Aborted at depth 0, uncertain match on `Y = s(Y)`](evidence-occurs8-cases.booster.err#L71) | [Disproved, certified stuck at depth 0, no condition](evidence-occurs8-cases.krust.out#L1) |
+| [`hold(Y)` if `Y ==K s(Y)`](evidence-occurs8-cases-requires.k) | [Vacuous `#Top` during initialization](evidence-occurs8-cases.haskell.err#L7) | [`Bottom`](evidence-occurs8-cases.booster.out#L4) | [Kept `hold(Y)` and `true = (Y ==K s(Y))`](evidence-occurs8-cases.booster.out#L19) | [Failed, stuck with `\equals(Y, s(Y))`](evidence-occurs8-cases.krust.out#L10) |
+| [`check(Y, z)`](evidence-occurs8-cases-control.k) | [Failed only on `Y ≠ z`](evidence-occurs8-cases.haskell.out#L7) | [Two branches, `found` on `Y = z` and the original input on `Y ≠ z`](evidence-occurs8-cases.booster.out#L7) | [Aborted, uncertain match on `Y = z`](evidence-occurs8-cases.booster.err#L85) | [Failed only on `Y ≠ z`](evidence-occurs8-cases.krust.out#L20) |
+| [`check(Y, z)` if `Y ==K z`](evidence-occurs8-cases-enabled.k) | [Proved](evidence-occurs8-cases.haskell.out#L17) | [Reached `found` in one step](evidence-occurs8-cases.booster.out#L10) | [Reached `found` in one step](evidence-occurs8-cases.booster.out#L25) | [Proven in two states](evidence-occurs8-cases.krust.out#L32) |
+| [`hold(Y)` if `Y ==K z`](evidence-occurs8-cases-inhabited.k) | [Failed at `hold(z)`](evidence-occurs8-cases.haskell.out#L19) | [`hold(z)`, `Y = z`](evidence-occurs8-cases.booster.out#L13) | [`hold(z)`, `Y = z`](evidence-occurs8-cases.booster.out#L28) | [Failed at `hold(z)`, `Y = z`](evidence-occurs8-cases.krust.out#L34) |
+
+**Haskell.** K 7.1.337 defaults to `kore-exec` 0.1.155. Its one-step search for `found` returns `\bottom` from the cyclic input and a solution from the cycle-free input (the printed equality just carries the generated counter through the match).
+Both the rule and guard exhibit the *generated* reading's refutation. [Default command, HaskellKRunOptions.java:20](https://github.com/runtimeverification/k/blob/4a46d1231473b599c699160132fd6e76a5c46406/haskell-backend/src/main/java/org/kframework/backend/haskell/HaskellKRunOptions.java#L20) · [Search results](evidence-occurs8-cases.haskell.out#L23)
+
+At the pinned Haskell revision, `nonSimplifiableAbove` carries variable dependencies through a constructor-like symbol. On an element-variable cycle, `normalize` takes the `mixedCtorCycle` branch, whose definition is `mixedCtorCycle _ = empty`.
+The unifier `unifyTerms'` checks `normalize finalBindings` and drops the solution in the `Nothing -> empty` branch. [SubstitutionNormalization.hs:268–276](https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Unification/SubstitutionNormalization.hs#L268-L276) · [SubstitutionNormalization.hs:66–100](https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Unification/SubstitutionNormalization.hs#L66-L100) · [NewUnifier.hs:412–421](https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Unification/NewUnifier.hs#L412-L421)
+
+**Booster.** The default proxy exhibits *generated* on both probes. Its log shows the cyclic match abort, `kore-execute-fallback`, and the Kore simplifier changing the guarded state to bottom.
+Booster alone leaves the equation open, consistent with *one-step*. Its abort on the solvable control shows that an uncertain match alone settles neither reading.
+For a repeated rule variable, `bindVariable` records `addIndeterminate oldTerm term` when the two symbolic bindings may still agree. [Fallback and guard simplification](evidence-occurs8-cases.booster.err#L8) · [Match.hs:789–810](https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/booster/library/Booster/Pattern/Match.hs#L789-L810)
+
+**krust.** At `7edd77f50f` (0.8.0), rule unification exhibits *generated*. The guard stays open even with `--allow-vacuous`, so there is no single reading across the two probes.
+In `bind`, a successful `rigid_occurrence` check returns `UnificationFailure::VariableRecursion(cycle)`. In substitution extraction, an equation removed from a cyclic set of bindings stays in the remaining constraints. [Vacuity flag rerun](evidence-occurs8-cases.krust.out#L44) · [unification.rs:451–464](../../../../../k-rust-backend/src/unification.rs#L451-L464) · [head.rs:1072–1076](../../../../../k-rust-backend/src/term/head.rs#L1072-L1076) · [substitution.rs:245–283](../../../../../k-rust-backend/src/substitution.rs#L245-L283)
+
+**LLVM.** Its concrete executor cannot pose this symbolic equation. Every ground term it builds is finite, which gives no evidence for either t710 reading.
+
+**Reproduction.** Run from the repository root in Bash. Exit 1 is an expected proof result for the failed claims.
+The capture labels give exit codes. Stderr uses fixture basenames and omits the Haskell log timestamps and temporary diff paths and dates. [Haskell stderr](evidence-occurs8-cases.haskell.err) · [krust stderr](evidence-occurs8-cases.krust.err) · [Booster server and client stderr](evidence-occurs8-cases.booster.err)
+
+```bash
+target=$(mktemp -d "$PWD/.probe8.XXXXXX")
+export PATH="$PWD/k/result/bin:$PATH" KRUST_READING_MODE=default
+export K_OPTS='-Xmx2048m -Xss1m -XX:+UseSerialGC -XX:ActiveProcessorCount=2'
+fixture="$PWD/crates/k-rust/tests/fixtures/reference/hooks/evidence-occurs8-cases"
+main=EVIDENCE-OCCURS8-CASES
+guarded() {
+  free -g | awk '{print > "/dev/stderr"} /^Mem:/ {ok = ($NF >= 20)} END {exit !ok}' || return 97
+  systemd-run --user --scope -q -p MemoryMax=16G -p MemorySwapMax=0 timeout -k 3s 590s "$@"
+}
+guarded env CARGO_TARGET_DIR="$target/target" RUSTC_WRAPPER= with-z3-static-5.3.3 cargo build -p k-rust --no-default-features --features cli --locked || exit 1
+cd "$target" || exit 1
+guarded kompile "$fixture.k" --backend haskell --main-module "$main" --syntax-module "$main-SYNTAX" -o haskell || exit 1
+for id in cycle requires control enabled inhabited; do
+  mkdir "$id"
+  guarded kprove "$fixture-$id.k" --definition haskell --spec-module "$main-${id^^}" --debug-warnings --temp-dir "$id" --color off --no-exc-wrap
+  guarded target/debug/krust kprove "$fixture-$id.k" --definition-module "$main" --main-module "$main-${id^^}"
+  # Extract the first operand of the compiled reachability implication.
+  awk '/^  claim\{\}/ {lhs=1; next} lhs && sub(/, weakAlwaysFinally.*/, "") {print; exit} lhs {print}' "$id"/.kprove*/spec.kore > "$id/lhs.kore"
+  kore-parser haskell/definition.kore --module "$main" --pattern "$id/lhs.kore" --print-pattern-json > "$id/lhs.json" || exit 1
+done
+guarded target/debug/krust kprove "$fixture-requires.k" --definition-module "$main" --main-module "$main-REQUIRES" --allow-vacuous
+cat > found.kore <<'KORE'
+\and{SortGeneratedTopCell{}}(
+  Lbl'-LT-'generatedTop'-GT-'{}(
+    Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortPgm{},SortKItem{}}(Lblfound{}()),dotk{}())),
+    Lbl'-LT-'generatedCounter'-GT-'{}(Count:SortInt{})),
+  \top{SortGeneratedTopCell{}}())
+KORE
+for id in cycle control; do
+  guarded kore-exec haskell/definition.kore --module "$main" --pattern "$id/lhs.kore" --search found.kore --searchType ONE
+done
+```
+
+For RPC, start the server from the same scratch directory on an unused port. Run the client commands there in a second shell with the reference binaries on `PATH`.
+Each client exits 0 when it receives a response, including a response with reason `aborted`.
+
+```bash
+guarded kore-rpc-booster haskell/definition.kore --module "$main" --server-port 49186 --log-level KoreCalls --log-level Rewrite --log-format oneline
+```
+
+```bash
+for id in cycle requires control enabled inhabited; do
+  method=execute
+  case $id in requires|inhabited) method=simplify;; esac
+  kore-rpc-client -l Error -p 49186 "$method" "$id/lhs.json"
+  kore-rpc-client -l Error -p 49186 "$method" "$id/lhs.json" -O booster-only=true
+done
+```
+
+## PROBE9 · Does a backend refute X = c(inj(X)) through an injection?
+
+**Haskell and the default Booster proxy refute the injected cycle. Booster alone leaves the equation open. krust refutes it during rule unification and retains it in a claim guard.**
+
+Here `T` is a subsort of `U`, `z : T`, and `s : U → T`.
+The repeated-variable rule `check(X, X) => found` must solve `Y = s(inj(Y))` on the cyclic input.
+The compiled claim contains `Lblcheck{}(VarY:SortT{},Lbls{}(inj{SortT{}, SortU{}}(VarY:SortT{})))`.
+The control replaces only the inner `Y` with `z`, so both inputs exercise the same constructor and injection. [Definition](evidence-occurs9-cases.k) · [Compiled cyclic claim LHS](evidence-occurs9-cases.kore) · [Cycle claim](evidence-occurs9-cases-cycle.k) · [Control claim](evidence-occurs9-cases-control.k)
+
+The table uses K surface notation, where `s(Y)` and `s(z)` include the injection into `U`.
+Each claim has target `found`. Since `hold` has no rewrite rule, its guarded claim tests whether the guard leaves an initial state. The RPC runs use the same compiled claim inputs. [Guarded claim](evidence-occurs9-cases-requires.k)
+
+| Backend | `check(Y, s(Y))` | `hold(Y)` requires `Y ==K s(Y)` | Cycle-free `check(Y, s(z))` |
+|---|---|---|---|
+| Haskell `kprove`, default `kore-exec` | [Failed, entire input stuck](evidence-occurs9-cases.haskell.out#L1). One-step search for `found` returned [`⊥`](evidence-occurs9-cases.haskell.out#L23). | [Vacuously proved at initialization](evidence-occurs9-cases.haskell.err#L7), [`#Top`](evidence-occurs9-cases.haskell.out#L5). | [Failed only on `Y ≠ s(z)`](evidence-occurs9-cases.haskell.out#L7). [Search found a successor](evidence-occurs9-cases.haskell.out#L25). |
+| Default `kore-rpc-booster` proxy | [Fell back to Kore](evidence-occurs9-cases.booster.err#L8) and returned [`stuck` at depth 0, no condition](evidence-occurs9-cases.booster.out#L1). | [Simplified to `Bottom`](evidence-occurs9-cases.booster.out#L4). | [Branched to `found` on `Y = s(z)` and to the original input on `Y ≠ s(z)`](evidence-occurs9-cases.booster.out#L7). |
+| Same server, `booster-only=true` | [Aborted at depth 0](evidence-occurs9-cases.booster.out#L16). The matcher [left the injected equation undecided](evidence-occurs9-cases.booster.err#L78). | [Retained `hold(Y)` with `true = (Y ==K s(Y))`](evidence-occurs9-cases.booster.out#L19). | [Aborted on the solvable match too](evidence-occurs9-cases.booster.err#L92). |
+| krust `kprove`, default reading | [Disproved, certified stuck at depth 0, no condition](evidence-occurs9-cases.krust.out#L1). | [Failed with `\equals(Y, s(inj(Y)))` in the remainder](evidence-occurs9-cases.krust.out#L15), including [with `--allow-vacuous`](evidence-occurs9-cases.krust.out#L64). | [Failed only on `Y ≠ s(z)`](evidence-occurs9-cases.krust.out#L28). |
+
+With `Y ==K s(z)` supplied, both provers proved the `check` claim and both RPC modes reached `found` in one step. [Claim](evidence-occurs9-cases-enabled.k) · [Haskell](evidence-occurs9-cases.haskell.out#L17) · [Default proxy](evidence-occurs9-cases.booster.out#L10) · [Booster only](evidence-occurs9-cases.booster.out#L25) · [krust](evidence-occurs9-cases.krust.out#L47)
+The same guard on `hold(Y)` left the inhabited state `hold(s(z))` in all four runs, distinguishing a satisfiable guard from vacuity. [Claim](evidence-occurs9-cases-inhabited.k) · [Haskell](evidence-occurs9-cases.haskell.out#L19) · [Default proxy](evidence-occurs9-cases.booster.out#L13) · [Booster only](evidence-occurs9-cases.booster.out#L28) · [krust](evidence-occurs9-cases.krust.out#L49)
+
+**Haskell.** The injection carries the dependency on `Y` through the cycle test. In `nonSimplifiableAbove`, line 275 explicitly says `InjF _ -> dependencies`, alongside the constructor-like symbol case at lines 272–274.
+The resulting element-variable cycle reaches `mixedCtorCycle _ = empty`. `unifyTerms'` drops the solution when `normalize finalBindings` returns `Nothing`. [SubstitutionNormalization.hs:268–276](https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Unification/SubstitutionNormalization.hs#L268-L276) · [SubstitutionNormalization.hs:66–100](https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Unification/SubstitutionNormalization.hs#L66-L100) · [NewUnifier.hs:418–421](https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Unification/NewUnifier.hs#L418-L421)
+
+**krust.** In `rigid_occurrence`, both a free constructor and an injection enter `occurs_rigidly`.
+The walk descends into `s`'s argument and through the injection with `TermKind::Injection { term, .. } => occurs_rigidly(variable, term)`.
+Finding `Y` here makes `bind` return `UnificationFailure::VariableRecursion(cycle)`. [head.rs:1072–1076](../../../../../k-rust-backend/src/term/head.rs#L1072-L1076) · [head.rs:1103–1110](../../../../../k-rust-backend/src/term/head.rs#L1103-L1110) · [unification.rs:460–461](../../../../../k-rust-backend/src/unification.rs#L460-L461)
+
+The injection puts this equation outside both t710 readings under paragraph (7). The refutations and the retained guards describe these implementations. [t710 scope](../../../../../../krs/semantics/kore/texts/t710-ctor-terms-finite/entry.toml#L28)
+
+**Reproduction.** Use the PROBE8 commands above with `fixture="$PWD/crates/k-rust/tests/fixtures/reference/hooks/evidence-occurs9-cases"`, `main=EVIDENCE-OCCURS9-CASES`, and a fresh `.probe9.XXXXXX` scratch directory.
+Run each command with the same memory check and scope (at least 20 GiB available, 16 GiB limit, zero swap, 590-second timeout with a 3-second kill grace).
+The reference is K 7.1.337 with Haskell backend 0.1.155. The krust build is 0.8.0 at `7afd43245d`. For the RPC captures, add `--pretty-print with-injections` to the server command and use a fresh server for each request on an unused port.
+The checked-in KORE is the extracted `cycle/lhs.kore`. Stderr uses fixture basenames and omits Haskell log timestamps and temporary diff paths and dates. [Haskell stderr](evidence-occurs9-cases.haskell.err) · [Booster server and client stderr](evidence-occurs9-cases.booster.err) · [krust stderr](evidence-occurs9-cases.krust.err)
+
+## PROBE10 · BYTES MInt signedness and encode/decode at ill-formed input
+
+K 7.1.337 (`4a46d12314`) used LLVM 0.1.140 and Haskell 0.1.155 (default `kore-exec`).
+krust 0.8.0 used default reading mode at `18a7a8ed0c`.
+Case numbers identify independent programs in the [LLVM stdout](evidence-bytes10-cases.llvm.out), [Haskell stdout](evidence-bytes10-cases.haskell.out) and [krust stdout](evidence-bytes10-cases.krust.out).
+
+### t538 · BYTES MInt signedness
+
+`H = 9223372036854775808p64` represents either 2⁶³ or −2⁶³.
+The 64-bit cases distinguish the conversions by the failing bound, the reported number and the path through the evaluator.
+A 64-bit high-bit index cannot be in range in these buffers under either reading.
+Cases 27–37 use the entry's 8-bit witnesses, including `b200 = Int2Bytes(200,0,BE)`, where only the unsigned reading would succeed at index 150.
+The declarations are at `domains.md` lines 2109, 2119, 2133, 2153 and 2185–2186. [Catalogue entry][p10-t538] · [Declarations][p10-mdecl] · [64-bit fixture](evidence-bytes10-cases.mint.k) · [8-bit fixture](evidence-bytes10-cases.mint8.k)
+
+| Hook | High-bit test, width 64 | LLVM diagnostic or value | LLVM control, MInt / Int | Haskell MInt | krust MInt |
+|---|---|---|---|---|---|
+| `getMInt` | `b"abc"[H]` | Abort, offset 2⁶³, length 3 | `98p64` / `98` | Missing hook | Unsupported |
+| `updateMInt` | Index H, then byte H at index 1 | Abort, reports `off=3, len=9223372036854775808`, then invalid byte 2⁶³ | Both `b"aZc"` | Missing hook | Unsupported |
+| `substrMInt` | Bounds (H,2), then (0,H) | Abort, start greater than end, then end greater than length 3 | Both `b"ab"` | Missing hook | Unsupported |
+| `replaceAtMInt` | Replace one byte at H | Abort, start 2⁶³, destination length 3, source length 1 | Both `b"aZc"` | Missing hook | Unsupported |
+| `padLeftMInt` | (length,byte) = (H,256), then (4,H) | Abort on byte 256, then on byte 2⁶³ | Both `b"ZZab"` | Missing hook | Unsupported |
+| `padRightMInt` | Same length and byte probes | Abort on byte 256, then on byte 2⁶³ | Both `b"abZZ"` | Missing hook | Unsupported |
+
+**LLVM takes unsigned arguments at width 64.** In `runtime/strings/bytes.cpp` the arguments are `uint64_t`. The bounds are `off >= len(b)` at get/update, `end < start` and `end > input_len` at substr, and `start + len(b2) > len(b)` at replaceAt.
+Both pads pass the early length check and report invalid byte 256 when the requested length is H. This observes the length comparison without allocating 2⁶³ bytes.
+`CreateTerm.cpp` selects widths 64 and 256 for these hooks. The 8-bit definition failed during LLVM code generation with `BYTES.getMInt: unsupported size 8`.
+[Get/update][p10-get] · [Substring][p10-sub] · [Replace][p10-repl] · [Pad right][p10-right] · [Pad left][p10-left] · [Width dispatch][p10-dispatch] · [Diagnostics](evidence-bytes10-cases.llvm.err)
+
+**LLVM update diagnostic defect.** At the same out-of-range index, get reports the offset and length correctly (13), while update swaps them (14). The caller passes `buffer_overflow_update(off, len(b))` to a helper declared `(uint64_t len, uint64_t off)`. [Call][p10-get] · [Formatter][p10-swap]
+
+**LLVM padding defect.** With byte H and requested length 2, both pads returned `b"ab"` (23, 25). With the same byte and length 4 both aborted (20, 22).
+Both readings exclude that byte. The early `return b;` precedes the byte check. The equivalent Int calls at length 2 also returned `b"ab"` (24, 26). [Pad right][p10-right] · [Pad left][p10-left]
+
+**Haskell takes neither reading.** At widths 8 and 64 each MInt hook stopped `kore-exec` with `Error: missing hook`. The six low-bit Int controls returned the values in the control column.
+`InternalBytes.hs` registers the six Int evaluators and ends with `otherwise = Nothing`. [Evaluator registry][p10-hreg] · [Diagnostics](evidence-bytes10-cases.haskell.err)
+
+**krust takes neither reading.** All six low-bit Int controls evaluated. The MInt calls at both widths stopped with exit 1, naming the unsupported hook. All six MInt names are in `NOT_EVALUATED`. [Registry][p10-rreg] · [Diagnostics](evidence-bytes10-cases.krust.err)
+
+### t541 · decodeBytes on ill-formed whole code units
+
+Each space-separated pair below is one hex byte. The observer reports `lengthString(S)` and `ordChar(substrString(S,I,I+1))` for every position.
+Cases 53–57 encode U+FFFD followed by U+0041 as valid input in each encoding. Both evaluating backends returned exactly length 2, code points [65533, 65].
+On malformed input, bottom means there is no output string, including when well-formed ASCII follows the malformed prefix. [Entry and maximal-subpart expectations][p10-t541] · [Observer](evidence-bytes10-cases.string.k)
+
+| Encoding | Malformed inputs (one case per comma) | LLVM | Haskell | krust default |
+|---|---|---|---|---|
+| UTF-8 | `FF`, `C3`, `E2 82`, `C2 41 42`, `E1 80 41`, `F0 80 80 41` | Unsupported | Bottom ×6 | Bottom ×6 |
+| UTF-16LE | `00 D8 41 00` | Unsupported | Bottom | Bottom |
+| UTF-16BE | `D8 00 00 41` | Unsupported | Bottom | Bottom |
+| UTF-32LE | `00 00 11 00` | Unsupported | Bottom | Bottom |
+| UTF-32BE | `00 11 00 00` | Unsupported | Bottom | Bottom |
+
+**LLVM gives no reading.** Its frontend excludes `Att.SYMBOLIC()`. The declaration lives in `BYTES-STRING-ENCODE [symbolic]`. Kompile stopped at `Could not find any suitable productions for label decodeBytes`. [Module][p10-codecs] · [Exclusion][p10-excl] · [Compiler diagnostics](evidence-bytes10-cases.llvm.err)
+
+**Haskell takes no-value.** All ten calls evaluated to `#Bottom` (exit 0). Each `Text.decodeUtf*` runs under `tryDecode`, with `Left _ -> Pattern.bottomOf resultSort`. [InternalBytes.hs 281–293][p10-hdec] · [Cases 38–47](evidence-bytes10-cases.haskell.out#L62)
+
+**krust takes no-value in default execution.** All ten calls returned `\bottom{SortGeneratedTopCell{}}()` (exit 0) with an `outside-domain` warning naming `decode-bytes-undecodable`.
+The decoder uses `from_utf8(...).ok()`, `String::from_utf16(&units).ok()` or `char::from_u32(...)`, mapping failure to `Bottom(Undefinedness::Undescribed)`. [Dispatch][p10-rdec] · [UTF-16][p10-r16] · [UTF-32][p10-r32] · [Cases 38–47](evidence-bytes10-cases.krust.out#L64)
+
+### t542 · decodeBytes with a trailing partial code unit
+
+| Encoding | Input bytes | LLVM | Haskell | krust default |
+|---|---|---|---|---|
+| UTF-16LE | `41`, `41 00 41` | Unsupported | Bottom for both | Bottom for both |
+| UTF-16BE | `00 41 00` | Unsupported | Bottom | Bottom |
+| UTF-32LE | `41 00 00 00 41` | Unsupported | Bottom | Bottom |
+| UTF-32BE | `00 00 00 41 00` | Unsupported | Bottom | Bottom |
+
+**LLVM gives no reading.** The same module exclusion prevents compilation for all four names. [Entry][p10-t542] · [Declaration][p10-codecs] · [Exclusion][p10-excl]
+
+**Haskell takes no-value.** Even with a complete U+0041 before the trailing byte, the whole decode evaluated to `#Bottom`. All four strict decoders use the same exception-to-bottom handler. [InternalBytes.hs 283–293][p10-hdec] · [Cases 48–52](evidence-bytes10-cases.haskell.out#L82)
+
+**krust takes no-value in default execution.** The same five programs returned bottom with the `decode-bytes-undecodable` warning. Both decoders test `if !remainder.is_empty() { return None; }` before decoding the whole units. [bytes.rs 675–679][p10-r16] · [bytes.rs 700–704][p10-r32] · [Cases 48–52](evidence-bytes10-cases.krust.out#L84)
+
+### t543 · encodeBytes on a String holding a surrogate
+
+The entry applies only if the argument String actually contains a surrogate. Cases 58–63 observe the argument before encoding. Both reference runners reject the literal escapes for D800 and DC00 in `kore-expand-macros`. krust rejects both as `invalid String token: invalid Unicode scalar`. [Entry][p10-t543] · [t405 (12)][p10-t405] · [KOREScanner.l 147–150][p10-scanner] · [krust literal reader][p10-rlit]
+
+| Encoding | LLVM | Haskell bytes from `chrChar(55296)` (observed U+FFFD) | krust from `chrChar(55296)` | Haskell and krust encoding of `"A"` |
+|---|---|---|---|---|
+| UTF-8 | Unsupported | `EF BF BD` | Unevaluated | `41` |
+| UTF-16LE | Unsupported | `FD FF` | Unevaluated | `41 00` |
+| UTF-16BE | Unsupported | `FF FD` | Unevaluated | `00 41` |
+| UTF-32LE | Unsupported | `FD FF 00 00` | Unevaluated | `41 00 00 00` |
+| UTF-32BE | Unsupported | `00 00 FF FD` | Unevaluated | `00 00 00 41` |
+
+**LLVM gives no reading.** Kompile could not find the `encodeBytes` production. The independent constructor probe aborted with `[hook_STRING_chr]: Ord must be <= 255: 55296` (likewise 56320). [Codec declaration][p10-codecs] · [LLVM exclusion][p10-excl] · [strings.cpp 79–83][p10-lchr] · [Diagnostics](evidence-bytes10-cases.llvm.err)
+
+**Haskell gives no reading on a surrogate String.** `Text.singleton (chr $ fromIntegral _n)` yielded length 1, ordinal 65533 for both D800 and DC00. Each encoder evaluated on that replacement character. Case 79 also returned `41 00 FD FF` for `"A" +String chrChar(56320)` in UTF-16LE. [Character constructor][p10-hchr] · [Encoding dispatch][p10-henc] · [Argument and bytes](evidence-bytes10-cases.haskell.out#L122)
+
+**krust gives no reading on a surrogate String.** `char::from_u32` takes the `Unsupported(Unspecified)` branch at both surrogates. Each `encChr` run retained `encodeBytes(E,chrChar(55296))` and its definedness condition, with exit 0. The literal runs exited 1 before encoding. [Constructor][p10-rchr] · [Encoder][p10-renc] · [Residual application](evidence-bytes10-cases.krust.out#L269)
+
+**Reproduction.** From the repository root, use a fresh scratch directory and select a case from the stdout labels.
+The labels give the fixture (`mint`, `mint8`, `codec` or `string`), input and process exit status.
+The two failed LLVM compilations have their own labels. [MInt 64](evidence-bytes10-cases.mint.k) · [MInt 8](evidence-bytes10-cases.mint8.k) · [Codecs](evidence-bytes10-cases.codec.k) · [String observer](evidence-bytes10-cases.string.k)
+Stderr omits the memory preflight and normalizes local paths, process IDs and Haskell log timestamps. [LLVM stderr](evidence-bytes10-cases.llvm.err) · [Haskell stderr](evidence-bytes10-cases.haskell.err) · [krust stderr](evidence-bytes10-cases.krust.err)
+
+```bash
+root=$PWD
+scratch=$(mktemp -d "$root/.probe10.XXXXXX")
+fixture="$root/crates/k-rust/tests/fixtures/reference/hooks/evidence-bytes10-cases"
+export PATH="$root/k/result/bin:$PATH"
+export K_OPTS='-Xmx2048m -Xss1m -XX:+UseSerialGC -XX:ActiveProcessorCount=2'
+export KRUST_READING_MODE=default
+guarded() (
+  free -g | awk '{print > "/dev/stderr"} /^Mem:/ {ok = ($NF >= 20)} END {exit !ok}' || exit 125
+  ulimit -c 0
+  echo 0 > /proc/self/coredump_filter
+  exec systemd-run --user --scope -q -p MemoryMax=16G -p MemorySwapMax=0 timeout -k 3s 590s "$@"
+)
+export CARGO_TARGET_DIR="$scratch/target" CARGO_BUILD_JOBS=4 RUSTC_WRAPPER=
+guarded with-z3-static-5.3.3 cargo build -p k-rust --no-default-features --features cli --locked
+krust="$CARGO_TARGET_DIR/debug/krust"
+cd "$scratch"
+part=mint
+program='getM(b"abc",1p64)'
+main=BYTES10-${part^^}
+modules=(--main-module "$main" --syntax-module "$main-SYNTAX")
+printf '%s\n' "$program" > INPUT
+for backend in llvm haskell; do
+  guarded kompile "$fixture.$part.k" --backend "$backend" "${modules[@]}" -o "$part-$backend" &&
+    guarded krun --temp-dir . --no-exc-wrap --color off -d "$part-$backend" INPUT
+done
+guarded "$krust" kcompile "$fixture.$part.k" "${modules[@]}" -o "$part-krust" &&
+  guarded "$krust" krun --definition "$part-krust" --sort Pgm --expression "$program"
+```
+
+[p10-t538]: ../../../../../../krs/semantics/kore/texts/t538-bytes-mint-signedness/entry.toml
+[p10-t541]: ../../../../../../krs/semantics/kore/texts/t541-decodebytes-ill-formed/entry.toml
+[p10-t542]: ../../../../../../krs/semantics/kore/texts/t542-decodebytes-partial-code-unit/entry.toml
+[p10-t543]: ../../../../../../krs/semantics/kore/texts/t543-encodebytes-surrogate/entry.toml
+[p10-t405]: ../../../../../../krs/semantics/kore/texts/t405-hook-attribute/entry.toml
+[p10-mdecl]: https://github.com/runtimeverification/k/blob/4a46d1231473b599c699160132fd6e76a5c46406/k-distribution/include/kframework/builtin/domains.md#L2101-L2186
+[p10-codecs]: https://github.com/runtimeverification/k/blob/4a46d1231473b599c699160132fd6e76a5c46406/k-distribution/include/kframework/builtin/domains.md#L2007-L2017
+[p10-excl]: https://github.com/runtimeverification/k/blob/4a46d1231473b599c699160132fd6e76a5c46406/llvm-backend/src/main/java/org/kframework/backend/llvm/LLVMBackend.java#L259-L262
+[p10-dispatch]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/lib/codegen/CreateTerm.cpp#L523-L796
+[p10-get]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/strings/bytes.cpp#L228-L245
+[p10-sub]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/strings/bytes.cpp#L202-L209
+[p10-repl]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/strings/bytes.cpp#L263-L270
+[p10-left]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/strings/bytes.cpp#L354-L361
+[p10-right]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/strings/bytes.cpp#L323-L329
+[p10-swap]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/strings/bytes.cpp#L78-L81
+[p10-lchr]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/strings/strings.cpp#L79-L88
+[p10-hreg]: https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Builtin/InternalBytes.hs#L545-L562
+[p10-hdec]: https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Builtin/InternalBytes.hs#L281-L293
+[p10-henc]: https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Builtin/InternalBytes.hs#L303-L311
+[p10-hchr]: https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Builtin/String.hs#L379-L387
+[p10-rreg]: ../../../../../k-rust-backend/src/builtin/evaluated.rs#L31-L40
+[p10-rdec]: ../../../../../k-rust-backend/src/builtin/bytes.rs#L94-L120
+[p10-r16]: ../../../../../k-rust-backend/src/builtin/bytes.rs#L675-L688
+[p10-r32]: ../../../../../k-rust-backend/src/builtin/bytes.rs#L700-L714
+[p10-rchr]: ../../../../../k-rust-backend/src/builtin/string.rs#L693-L708
+[p10-renc]: ../../../../../k-rust-backend/src/builtin/bytes.rs#L122-L137
+[p10-rlit]: ../../../../../k-rust-domain/src/string.rs#L214-L233
+[p10-scanner]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/lib/parser/KOREScanner.l#L147-L150
+
+## PROBE11 · STRING characters above 255
+
+**LLVM observed two positions in `"Ā"`, with ordinals 196 and 128, and rejected the whole string at `ordChar`'s length-one check.**
+Its largest single-position ordinal was 255, also the largest argument accepted by `chrChar` in these runs.
+The bound seen in PROBE10 cases 62–63 agrees with LLVM's byte representation and its ordinal hook. [LLVM output](evidence-str11-cases.llvm.out) · [LLVM diagnostics](evidence-str11-cases.llvm.err) · [PROBE10 diagnostics](evidence-bytes10-cases.llvm.err)
+
+K 7.1.337 (`4a46d12314`) ran LLVM 0.1.140 and Haskell 0.1.155 (default `kore-exec`). krust 0.8.0 ran at `8931ea9e62` in default reading mode.
+Each case is an independent program. For a String result `S`, the fixture returns `S`, `lengthString(S)` and the PROBE10 list of `ordChar(substrString(S,I,I+1))` at every position.
+The tables give **length [ordinals]** for String results and the value itself for Int and Bytes results. Exit codes are 0 unless shown. [Fixture](evidence-str11-cases.k) · [PROBE10 observer](evidence-bytes10-cases.string.k) · [LLVM stdout](evidence-str11-cases.llvm.out) · [Haskell stdout](evidence-str11-cases.haskell.out) · [krust stdout](evidence-str11-cases.krust.out)
+
+### What does each literal contain?
+
+| Cases | K source spelling | LLVM | Haskell | krust |
+|---|---|---|---|---|
+| 1, 2 | `"\u0100"`, `"Ā"` | 2 [196, 128] | 2 [196, 128] | 1 [256] |
+| 3 | `"\u00FF"` | 2 [195, 191] | 2 [195, 191] | 1 [255] |
+| 4, 22 | `"ÿ"`, `"\xFF"` | 1 [255] | 1 [255] | 1 [255] |
+| 5, 6 | `"\u4E2D"`, `"中"` | 3 [228, 184, 173] | 3 [228, 184, 173] | 1 [20013] |
+| 7, 8 | `"\U0001F600"`, `"😀"` | 4 [240, 159, 152, 128] | 4 [240, 159, 152, 128] | 1 [128512] |
+
+Both reference runners use the K frontend's String token conversion. It preserves ASCII in an existing escape and writes a verbatim `ÿ` as `\xff`.
+Default `krun` expands macros before invoking the backend. The LLVM scanner appends one byte for `\x` and UTF-8 bytes for `\u` and `\U`.
+The KORE printer writes nonprintable bytes as separate hex escapes. The Haskell lexer reads each hex escape as a character.
+This gives two positions for the literal `"Ā"` even on the Haskell runner. [Token conversion][p11-frontend] · [Escape selection][p11-escape] · [krun][p11-driver] · [Scanner][p11-scanner] · [Printer][p11-printer] · [Haskell lexer][p11-lexer]
+
+### What does ordChar return on the whole literal?
+
+| Case | Operation | LLVM | Haskell | krust |
+|---|---|---|---|---|
+| 9 | `ordChar("Ā")` | Length-one check aborted (255) | `#Bottom` | 256 |
+| 10 | `ordChar("\U0001F600")` | Length-one check aborted (255) | `#Bottom` | 128512 |
+
+### Which arguments to chrChar produce a single character?
+
+| Case | Argument | LLVM | Haskell | krust |
+|---|---:|---|---|---|
+| 11 | 255 | 1 [255] | 1 [255] | 1 [255] |
+| 12 | 256 | Aborted (255) | 1 [256] | 1 [256] |
+| 13 | 19968 | Aborted (255) | 1 [19968] | 1 [19968] |
+| 14 | 128512 | Aborted (255) | 1 [128512] | 1 [128512] |
+| 15 | 1114111 | Aborted (255) | 1 [1114111] | 1 [1114111] |
+| 16 | 1114112 | Aborted (255) | `chr` out of range (1) | Bottom |
+
+LLVM reported `[hook_STRING_chr]: Ord must be <= 255` with the supplied integer in cases 12–16. Haskell reported `Prelude.chr: bad argument: 1114112` in case 16. [LLVM stderr](evidence-str11-cases.llvm.err#L15) · [Haskell stderr](evidence-str11-cases.haskell.err#L1)
+
+**LLVM.** `SortString` and `SortBytes` both point to a block header followed by `char data[]`.
+`hook_STRING_chr` checks `uord > 255` and creates a length-one token containing the byte. `hook_STRING_ord` requires `len(input) == 1` and returns `data[0]` as an unsigned char.
+Concat, length and substring call their BYTES hooks. Find searches the byte buffer and returns the pointer difference. [Layout][p11-layout] · [Sort aliases][p11-types] · [chr and ord][p11-chrord] · [Concat and length][p11-length] · [Substring and find][p11-index]
+
+**Haskell.** The pretty-printer displays `"\xc4\x80"` for both the literal (case 2) and the constructed string (case 12). Inside the evaluator, the former has two positions and the latter has one position with ordinal 256. [Literal](evidence-str11-cases.haskell.out#L5) · [Constructed string](evidence-str11-cases.haskell.out#L41)
+`evalChr` applies `Text.singleton (chr $ fromIntegral _n)`. `evalOrd` applies `ord` to the head of a length-one `Text` and returns bottom at other lengths.
+Length, slice and find use `Text.length`, `Text.take` / `Text.drop` and a prefix test over `Text.tails`. [chr and ord][p11-hchrord] · [Length, slice and find][p11-hindex] · [Haskell diagnostics](evidence-str11-cases.haskell.err)
+
+**krust.** The literal reader copies verbatim characters and decodes hex escapes to scalars.
+Length counts `.chars()`. The constructor checks the upper bound 0x10FFFF and uses `char::from_u32`. The ordinal hook requires exactly one Rust `char` and converts it to `u32`.
+At 1114112 the constructor takes the off-range branch and the run ends with an undefined-result warning. [Literal reader][p11-rliteral] · [Length][p11-rlength] · [chr and ord][p11-rchrord] · [Off-range branch][p11-roff] · [krust diagnostics](evidence-str11-cases.krust.err)
+
+### What survives the round trip, indexing and conversion to Bytes?
+
+| Case | Operation | LLVM | Haskell | krust |
+|---|---|---|---|---|
+| 17 | `chrChar(ordChar("Ā"))` | Aborted in `ordChar` (255) | `#Bottom` | 1 [256] |
+| 18 | `"Ā" +String "a"` | 3 [196, 128, 97] | 3 [196, 128, 97] | 2 [256, 97] |
+| 19 | `substrString("aĀb",1,2)` | 1 [196] | 1 [196] | 1 [256] |
+| 20 | `findString("aĀb","b",0)` | 3 | 3 | 2 |
+| 21 | `String2Bytes("Ā")` | `C4 80` | `C4 80` | Unevaluated |
+
+Case 21 gives bytes in hexadecimal. LLVM copies the String buffer. Haskell's `encode8Bit` converts each character below 256 to one byte, here 196 and 128.
+krust checks each scalar with `u8::try_from` and leaves the application unevaluated on 256. [LLVM copy][p11-copy] · [Haskell conversion][p11-hbytes] · [8-bit encoder][p11-henc] · [krust conversion][p11-rbytes]
+
+**Reproduction.** From the repository root, use the PROBE10 `guarded` Bash function above (including its `free -g` preflight).
+Compile each definition once and run each stdout label's program separately. Stderr omits the memory preflight and normalizes local paths, process IDs and Haskell log timestamps.
+
+```bash
+root=$PWD
+scratch=$(mktemp -d "$root/.probe11.XXXXXX")
+export PATH="$root/k/result/bin:$PATH" KRUST_READING_MODE=default
+export K_OPTS='-Xmx2048m -Xss1m -XX:+UseSerialGC -XX:ActiveProcessorCount=2'
+export K_KOMPILE="$root/k/result/bin/kompile"
+fixture="$root/crates/k-rust/tests/fixtures/reference/hooks/evidence-str11-cases.k"
+main=EVIDENCE-STR11-CASES
+modules=(--main-module "$main" --syntax-module "$main-SYNTAX")
+export CARGO_TARGET_DIR="$scratch/target" CARGO_BUILD_JOBS=4 RUSTC_WRAPPER=
+guarded with-z3-static-5.3.3 cargo build -p k-rust --no-default-features --features cli --locked
+krust="$CARGO_TARGET_DIR/debug/krust"
+cd "$scratch"
+for backend in llvm haskell; do
+  guarded kompile "$fixture" --backend "$backend" "${modules[@]}" -o "string-$backend"
+done
+guarded "$krust" kcompile "$fixture" "${modules[@]}" -o string-krust
+program='literal("\u0100")'
+printf '%s\n' "$program" > INPUT
+for backend in llvm haskell; do
+  guarded krun --temp-dir . --no-exc-wrap --color off -d "string-$backend" INPUT
+done
+guarded "$krust" krun --definition string-krust --sort Pgm --expression "$program"
+```
+
+[p11-layout]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/include/runtime/types.h#L29-L33
+[p11-types]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/include/runtime/types.h#L72-L76
+[p11-length]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/strings/strings.cpp#L64-L70
+[p11-chrord]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/strings/strings.cpp#L79-L99
+[p11-index]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/strings/strings.cpp#L101-L120
+[p11-copy]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/strings/bytes.cpp#L151-L164
+[p11-frontend]: https://github.com/runtimeverification/k/blob/4a46d1231473b599c699160132fd6e76a5c46406/k-frontend/src/main/java/org/kframework/backend/kore/ModuleToKORE.java#L2254-L2265
+[p11-escape]: https://github.com/runtimeverification/k/blob/4a46d1231473b599c699160132fd6e76a5c46406/k-frontend/src/main/java/org/kframework/utils/StringUtil.java#L219-L230
+[p11-driver]: https://github.com/runtimeverification/k/blob/4a46d1231473b599c699160132fd6e76a5c46406/k-distribution/src/main/scripts/bin/krun#L570-L578
+[p11-scanner]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/lib/parser/KOREScanner.l#L83-L86
+[p11-printer]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/lib/ast/AST.cpp#L1440-L1458
+[p11-lexer]: https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Parser/Lexer.x#L293-L315
+[p11-hchrord]: https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Builtin/String.hs#L379-L403
+[p11-hindex]: https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Builtin/String.hs#L258-L302
+[p11-hbytes]: https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Builtin/InternalBytes.hs#L242-L252
+[p11-henc]: https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Builtin/Encoding.hs#L46-L64
+[p11-rliteral]: ../../../../../k-rust-domain/src/string.rs#L118-L137
+[p11-rchrord]: ../../../../../k-rust-backend/src/builtin/string.rs#L687-L725
+[p11-roff]: ../../../../../k-rust-backend/src/builtin/string.rs#L668-L676
+[p11-rlength]: ../../../../../k-rust-backend/src/builtin/string.rs#L263-L270
+[p11-rbytes]: ../../../../../k-rust-backend/src/builtin/bytes.rs#L72-L91
+
+## PROBE12 · Float values between MAX and the rounding midpoint
+
+K 7.1.337 (`4a46d12314`) ran the same definition on LLVM 0.1.140 and default Haskell `kore-exec` 0.1.155. krust 0.8.0 used default reading mode at `31f15c3686`.
+For each spelling in A–C the first three programs take a Float literal and the next three apply `String2Float` to the same text.
+Within each triple, the programs return four comparisons, `Float2Int(X)`, and `Float2String(X)`, respectively.
+The comparisons in capture order are `X ==Float maxValueFloat(P,E)`, `X <Float Infinity`, `X ==Float Infinity`, and `X >Float maxValueFloat(P,E)`, with a same-format infinity literal.
+[Definition](evidence-floatband12-cases.k) · [LLVM stdout](evidence-floatband12-cases.llvm.out) · [LLVM stderr](evidence-floatband12-cases.llvm.err) · [krust stdout](evidence-floatband12-cases.krust.out) · [krust stderr](evidence-floatband12-cases.krust.err)
+
+LLVM exited 0 with empty stderr on all 102 programs.
+On Haskell, case 001 exited 1 with empty stdout and `Error: missing hook` for `FLOAT.maxValue`. Cases 002–102 were skipped.
+The pinned `kore-exec` registry omits FLOAT and its string evaluator omits both Float conversions. [Haskell stdout](evidence-floatband12-cases.haskell.out) · [Haskell stderr](evidence-floatband12-cases.haskell.err) · [Evaluator registry][p12-hreg] · [String evaluator][p12-hstr]
+
+In A and B, krust exited 0 on the literal comparisons and finite integer conversions. The four literals equal to infinity were omitted from the krust integer runs (020, 026, 050, 056).
+Every literal spelling call stopped on `STRING.float2string` and every parsed program stopped on `STRING.string2float`, all with exit 1.
+
+For binary32 and binary64, `M` is the integer value of the largest finite Float, `H` is the next power of two (2¹²⁸ or 2¹⁰²⁴), and `T = (M + H)/2`.
+PROBE3 cases 503 and 524 supplied H itself through the string and literal readers.
+In the value columns, `M` records flags `(true,true,false,false)` and integer M, and `H` records `(false,true,false,true)` and integer H.
+`+∞` records `(false,false,true,true)`. Each row gives the literal case numbers first and the `String2Float` case numbers second.
+
+**A · binary32.** `M = 2^128 − 2^104` and `T = 2^128 − 2^103`. Cases 019–024 and 031–036 pass the full decimal integers with `.0f`.
+The first three decimals lie between M and T. The fifth lies just above T. [Exact T input](evidence-floatband12-cases.llvm.out#L73) · [Exact M input](evidence-floatband12-cases.llvm.out#L121)
+
+| Cases (literal / parsed) | Decimal input | LLVM value, both | LLVM `Float2String`, both | krust literal |
+|---|---|---|---|---|
+| 001–003 / 004–006 | `3.4028235e38f` | M | `0.340282347e39f` | M |
+| 007–009 / 010–012 | `3.40282347e38f` | M | `0.340282347e39f` | M |
+| 013–015 / 016–018 | `3.4028235677973366e38f` | M | `0.340282347e39f` | M |
+| 019–021 / 022–024 | Exact T | H | `0.340282367e39f` | +∞ |
+| 025–027 / 028–030 | `3.40282357e38f` | H | `0.340282367e39f` | +∞ |
+| 031–033 / 034–036 | Exact M | M | `0.340282347e39f` | M |
+
+**B · binary64.** `M = 2^1024 − 2^971` and `T = 2^1024 − 2^970`. Cases 049–054 and 061–066 pass the full decimal integers with `.0`.
+The first decimal lies below M, the second between M and T, and the fourth just above T. [Exact T input](evidence-floatband12-cases.llvm.out#L193) · [Exact M input](evidence-floatband12-cases.llvm.out#L241)
+
+| Cases (literal / parsed) | Decimal input | LLVM value, both | LLVM `Float2String`, both | krust literal |
+|---|---|---|---|---|
+| 037–039 / 040–042 | `1.7976931348623157e308` | M | `0.17976931348623157e309` | M |
+| 043–045 / 046–048 | `1.7976931348623158e308` | M | `0.17976931348623157e309` | M |
+| 049–051 / 052–054 | Exact T | H | `0.17976931348623159e309` | +∞ |
+| 055–057 / 058–060 | `1.797693134862315808e308` | H | `0.17976931348623159e309` | +∞ |
+| 061–063 / 064–066 | Exact M | M | `0.17976931348623157e309` | M |
+
+**C · p2x1.** The input grid uses 1, spacing 0.5 and midpoint 1.25. The comparisons use the bound returned by `maxValueFloat(2,1)`, which LLVM spells `0.20e1p2x1` in case 101.
+All ten LLVM comparisons returned `(false,true,false,false)`. Cases 085–090 show the separate string and integer results for 1.3. LLVM's `FLOAT.float2int` calls `mpfr_get_z` with `MPFR_RNDN`. [Comparisons and conversions](evidence-floatband12-cases.llvm.out#L265) · [Integer conversion](https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/arithmetic/float.cpp#L105-L113)
+
+| Cases (literal / parsed) | Decimal input | LLVM `Float2Int`, both | LLVM `Float2String`, both |
+|---|---|---|---|
+| 067–069 / 070–072 | `1.2p2x1` | 1 | `0.10e1p2x1` |
+| 073–075 / 076–078 | `1.24p2x1` | 1 | `0.10e1p2x1` |
+| 079–081 / 082–084 | `1.25p2x1` | 1 | `0.10e1p2x1` |
+| 085–087 / 088–090 | `1.3p2x1` | 2 | `0.15e1p2x1` |
+| 091–093 / 094–096 | `1.0p2x1` | 1 | `0.10e1p2x1` |
+
+krust exited 1 on all 30 programs in C. Each literal program refused the input Float because its exponent width was 1.
+In the parsed triples, the comparison refused the `Infinityp2x1` operand at input and the integer and spelling calls stopped on `STRING.string2float`. [krust diagnostics](evidence-floatband12-cases.krust.err)
+
+**D · Spelling the computed maximum.** Each pair first calls `Float2String(M)` and then tests `String2Float(Float2String(M)) ==Float M`, with `M = maxValueFloat(P,E)`.
+
+| Cases (spell / read back) | P,E | LLVM `Float2String(M)` | LLVM `==Float` | krust, both (exit 1) |
+|---|---|---|---|---|
+| 097 / 098 | 24,8 | `0.340282347e39f` | true | Unsupported `STRING.float2string` |
+| 099 / 100 | 53,11 | `0.17976931348623157e309` | true | Unsupported `STRING.float2string` |
+| 101 / 102 | 2,1 | `0.20e1p2x1` | true | Unsupported `FLOAT.maxValue` at p2x1 |
+
+**Source.** LLVM's generated input parser calls `init_float` for a Float token. Both `init_float` and `hook_STRING_string2float` call `init_float2`.
+It stores the suffix's exponent width in `result->exp`, initializes MPFR at the suffix's precision and calls `mpfr_set_str` in base 10 with `MPFR_RNDN`.
+The static Float literal emitter also uses `mpfr_init2` and `mpfr_set_str`. Both readers leave MPFR's current exponent range in effect. [Input parser][p12-input] · [Runtime literal][p12-init] · [String hooks][p12-hooks] · [Shared reader][p12-reader] · [Static literals][p12-static]
+
+The interpreter links MPFR 4.2.1. Its `src/set_str.c` lines 25–34 call `mpfr_strtofr` with the destination, base and rounding mode, then check that the whole string was consumed.
+In `src/strtofr.c` the finite conversion calls `mpfr_check_range` on the rounded result (line 918).
+LLVM's arithmetic helpers explicitly set MPFR's exponent limits on entry, check the range and subnormalize on exit, then restore the saved limits.
+`FLOAT.maxValue` enters that range, sets positive infinity, takes `mpfr_nextbelow` and leaves the range. [MPFR 4.2.1 source][p12-mpfr] · [Range helpers][p12-range] · [Maximum][p12-max]
+
+LLVM's `STRING.float2string` calls `float_to_string`. For finite values it requests base 10, digit count 0 and `MPFR_RNDN` from `mpfr_get_str`, then writes `0.`, the digits, `e`, the returned exponent and the suffix.
+The suffix is `f` for binary32, empty for binary64 and `p2x1` for the measured thin format. [String hooks][p12-hooks] · [Printer][p12-print]
+
+krust's literal reader selects binary32 or binary64 from the suffix and passes the decimal body to Rust's `parse::<f32>` or `parse::<f64>` through the return type of `parse_f32` or `parse_f64`.
+A format field of 1 returns `UncomputedFormat`. The maximum hook returns `f32::MAX` or `f64::MAX` for the two native formats and declines other positive formats.
+`STRING.string2float` and `STRING.float2string` are both listed in `NOT_EVALUATED`. [Literal dispatch][p12-canon] · [Format check][p12-format] · [Native parsing][p12-native] · [Maximum hook][p12-rmax] · [Hook registry][p12-reg]
+
+**Reproduction.** Use the full program from a stdout label as `program`. Each label records the case number and process exit status.
+Stderr labels appear only for nonempty diagnostics. The Haskell capture normalizes its log timestamp and temporary run paths as in PROBE10.
+
+```bash
+root=$PWD
+scratch=$(mktemp -d "$root/.probe12.XXXXXX")
+fixture="$root/crates/k-rust/tests/fixtures/reference/hooks/evidence-floatband12-cases.k"
+main=EVIDENCE-FLOATBAND12-CASES
+modules=(--main-module "$main" --syntax-module "$main-SYNTAX")
+export PATH="$root/k/result/bin:$PATH" K_KOMPILE="$root/k/result/bin/kompile"
+export K_OPTS='-Xmx2048m -Xss1m -XX:+UseSerialGC -XX:ActiveProcessorCount=2'
+export KRUST_READING_MODE=default CARGO_TARGET_DIR="$scratch/target" CARGO_BUILD_JOBS=4 RUSTC_WRAPPER=
+guard=(systemd-run --user --scope -q -p MemoryMax=16G -p MemorySwapMax=0)
+preflight() {
+  free -g | awk '{print > "/dev/stderr"} /^Mem:/ {ok=($NF >= 20)} END {exit !ok}'
+}
+"${guard[@]}" with-z3-static-5.3.3 cargo build -p k-rust --no-default-features --features cli --locked
+krust="$CARGO_TARGET_DIR/debug/krust"
+cd "$scratch"
+for backend in llvm haskell; do
+  preflight && "${guard[@]}" kompile "$fixture" --backend "$backend" "${modules[@]}" -o "$backend" || exit 1
+done
+preflight && "${guard[@]}" "$krust" kcompile "$fixture" "${modules[@]}" -o krust || exit 1
+program='compare(literal(3.4028235e38f),24,8,Infinityf)'
+printf '%s\n' "$program" > INPUT
+for backend in llvm haskell; do
+  "${guard[@]}" krun --temp-dir . --no-exc-wrap --color off -d "$backend" INPUT
+done
+"${guard[@]}" "$krust" krun --definition krust --sort Pgm --expression "$program"
+```
+
+[p12-input]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/lib/codegen/EmitConfigParser.cpp#L573-L584
+[p12-init]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/util/ConfigurationParser.cpp#L43-L46
+[p12-hooks]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/strings/strings.cpp#L255-L264
+[p12-reader]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/strings/strings.cpp#L446-L480
+[p12-static]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/lib/codegen/CreateStaticTerm.cpp#L208-L248
+[p12-mpfr]: https://www.mpfr.org/mpfr-4.2.1/mpfr-4.2.1.tar.xz
+[p12-range]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/arithmetic/float.cpp#L23-L52
+[p12-max]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/arithmetic/float.cpp#L270-L287
+[p12-print]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/strings/numeric.cpp#L10-L54
+[p12-hreg]: https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Builtin.hs#L91-L104
+[p12-hstr]: https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Builtin/String.hs#L423-L439
+[p12-canon]: https://github.com/midnightntwrk/k-rust/blob/31f15c36864157749584061aa985ed61cb300db8/crates/k-rust-domain/src/float/canonical.rs#L99-L109
+[p12-format]: https://github.com/midnightntwrk/k-rust/blob/31f15c36864157749584061aa985ed61cb300db8/crates/k-rust-domain/src/float/canonical.rs#L175-L193
+[p12-native]: https://github.com/midnightntwrk/k-rust/blob/31f15c36864157749584061aa985ed61cb300db8/crates/k-rust-domain/src/float.rs#L157-L175
+[p12-rmax]: https://github.com/midnightntwrk/k-rust/blob/31f15c36864157749584061aa985ed61cb300db8/crates/k-rust-backend/src/builtin/float.rs#L1030-L1046
+[p12-reg]: https://github.com/midnightntwrk/k-rust/blob/31f15c36864157749584061aa985ed61cb300db8/crates/k-rust-backend/src/builtin/evaluated.rs#L86-L95
+
+## PROBE13 · STRING above U+00FF at the KORE level
+
+**For both K spellings of Ā, `kompile` wrote `\dv{SortString{}}("\u0100")` in `definition.kore`. Default `krun` passed `\dv{SortString{}}("\xc4\x80")` to both backends.**
+Cases 001–003 use the literal as a rule result in the definition and as the argument of `lengthOf` in a program.
+The definition captures contain the verbatim axiom lines selected by the binding's source spans. The `krun` captures are copies of the input files named by `--dry-run`. [K fixture](evidence-str13-cases.k) · [LLVM axioms](evidence-str13-cases.kore/definition.llvm.kore) · [Haskell axioms](evidence-str13-cases.kore/definition.haskell.kore) · [Frontend token conversion][p11-frontend] · [Escape selection][p11-escape]
+
+| Case | K source spelling | String literal in both kompiled definitions | String literal in both default `krun` inputs | Parsed code points, definition → input |
+|---|---|---|---|---|
+| 001 | `"\u0100"` | `"\u0100"` | `"\xc4\x80"` | [256] → [196, 128] |
+| 002 | `"Ā"` | `"\u0100"` | `"\xc4\x80"` | [256] → [196, 128] |
+| 003 | `"aĀb"` | `"a\u0100b"` | `"a\xc4\x80b"` | [97, 256, 98] → [97, 196, 128, 98] |
+
+In case 002, `kparse` and `krun --no-expand-macros --dry-run` on the LLVM definition both retained `"\u0100"`.
+Default `krun` invokes `kore-expand-macros` on the assembled configuration. That tool loads the pattern and prints it even with an empty macro list. Its printer writes each nonprintable byte as a separate hex escape. [Program parser output](evidence-str13-cases.kore/002-kparse.kore) · [Before expansion](evidence-str13-cases.kore/002-before-expand.kore) · [LLVM input](evidence-str13-cases.kore/002-krun-llvm.kore) · [Haskell input](evidence-str13-cases.kore/002-krun-haskell.kore) · [Driver][p11-driver] · [Expander][p13-expand] · [Printer][p11-printer]
+
+**Consequence for every reference run through `krun`.** Any K program run through default `krun` whose String literal holds a character above U+00FF reaches both reference backends as that character's UTF-8 bytes, one code point per byte. The bytes come from `kore-expand-macros`, not from `kompile`, which writes the literal as its code point. So a reference result at such a literal, on LLVM or Haskell, answers a different KORE text than the K program's. It is no evidence on what the K text's String holds. Measure such points on hand-written KORE, as cases 004–013 do, or with `krun --no-expand-macros` where the definition has no macros. Registry row string-code-point-above-255 cites this.
+
+### What do the backends read from the same KORE pattern?
+
+Cases 004–013 bypass `krun`. All three runners use the LLVM kompilation's `definition.kore` and the same ten hand-written top-cell configurations.
+The binding read `"\u0100"` as [256], `"a\u0100b"` as [97, 256, 98] and the equality operand `"\xc4\x80"` as [196, 128] before execution. The KORE grammar spells non-ASCII characters with escapes. [Patterns](evidence-str13-cases.kore) · [Bun reader](evidence-str13-cases.inspect.ts) · [Binding output](evidence-str13-cases.binding.out) · [KORE string syntax][p13-syntax]
+
+K 7.1.337 (`4a46d12314`) supplied LLVM 0.1.140 and Haskell `kore-exec` 0.1.155. krust 0.8.0 (`dedcb6d2a8`) ran `kore-exec` in default reading mode.
+Within each cell, the first result is for `S = "Ā"` and the second for `S = "aĀb"`. Brackets give the slice's decimal ordinals. [LLVM stdout](evidence-str13-cases.llvm.out) · [Haskell stdout](evidence-str13-cases.haskell.out) · [krust stdout](evidence-str13-cases.krust.out)
+
+| Cases | Operation | LLVM (bytes) | Haskell (code points) | krust (code points) |
+|---|---|---|---|---|
+| 004 / 009 | `lengthString(S)` | 2 / 4 | 1 / 3 | 1 / 3 |
+| 005 / 010 | `ordChar(S)` | abort / abort | 256 / `⊥` | 256 / `⊥` |
+| 006 / 011 | `substrString(S,1,2)` | [128] / [196] | [] / [256] | [] / [256] |
+| 007 / 012 | `findString(S,"b",0)` | −1 / 3 | −1 / 2 | −1 / 2 |
+| 008 / 013 | `S ==String "\xc4\x80"` | true / false | false / false | false / false |
+
+The direct LLVM interpreter terminated with `SIGABRT` (shell status 134) at the length-one check in both ordinal cases. All other processes exited 0. In case 010 Haskell returned bottom with empty stderr and krust returned bottom with an undefined-result warning. [LLVM stderr](evidence-str13-cases.llvm.err) · [Haskell stderr](evidence-str13-cases.haskell.err) · [krust stderr](evidence-str13-cases.krust.err)
+
+**LLVM.** The scanner appends one byte for `\xhh` and UTF-8 bytes for `\uhhhh` or `\Uhhhhhhhh`. Its U+0100 branch produces `C4 80`.
+The parser puts the scanner's buffer in a string pattern. For a `\dv`, the configuration loader passes the buffer and its byte length to `get_token`, whose generated code stores the length and copies the bytes into `char data[]`. [Scanner][p13-scanner] · [UTF-8 conversion][p13-utf8] · [Parser][p13-parser] · [Loader][p13-loader] · [Copy][p13-copy] · [Layout][p11-layout]
+
+Length and substring call the BYTES hooks. Ordinal requires one byte and reads it as unsigned. Find returns a byte offset, and equality on these tokens compares lengths and bytes. [Length][p11-length] · [Ordinal][p11-chrord] · [Slice and find][p11-index] · [Equality][p13-eq]
+
+**Haskell.** The lexer decodes the token bytes as UTF-8, then reads each hex escape as one integer and applies `chr`. Thus `\u0100` contributes one character and `\xc4\x80` contributes two.
+The parser puts the token in a `StringLiteral` and the String verifier retains its `Text` as `internalStringValue`.
+The hooks use `Text.length`, `ord`, `Text.take` / `Text.drop`, a prefix test over `Text.tails` and `(==)`. [Lexer][p13-hlex] · [Unescape][p11-lexer] · [Parser][p13-hparse] · [Internal string][p13-hstring] · [Length, slice and find][p11-hindex] · [Ordinal][p11-hchrord] · [Equality][p13-heq]
+
+**krust.** Length and ordinal iterate Rust `char` values. Slice and find map code-point indices to UTF-8 offsets with `char_indices`. [Length][p11-rlength] · [Ordinal][p11-rchrord] · [Slice][p13-rslice] · [Find][p13-rfind]
+
+**Reproduction.** From the repository root, build the runners under a fresh worktree-local scratch directory. The successful `free -g` preflights reported 42 GiB available for LLVM and 43 GiB for Haskell.
+
+```bash
+root=$PWD
+scratch=$(mktemp -d "$root/.probe13.XXXXXX")
+fixture="$root/crates/k-rust/tests/fixtures/reference/hooks/evidence-str13-cases"
+export PATH="$root/k/result/bin:$PATH" KRUST_READING_MODE=default
+export K_OPTS='-Xmx2048m -Xss1m -XX:+UseSerialGC -XX:ActiveProcessorCount=2'
+export CARGO_TARGET_DIR="$scratch/target" CARGO_BUILD_JOBS=3 CARGO_PROFILE_DEV_DEBUG=0 RUSTC_WRAPPER=
+with-z3-static-5.3.3 cargo build --locked --no-default-features -p k-rust -p k-rust-napi --features k-rust/cli
+cd "$scratch"
+main=EVIDENCE-STR13-CASES
+for backend in llvm haskell; do
+  free -g | awk '{print > "/dev/stderr"} /^Mem:/ {ok = ($NF >= 20)} END {exit !ok}' || exit 125
+  kompile "$fixture.k" --main-module "$main" --syntax-module "$main-SYNTAX" --backend "$backend" -o "$backend" || exit 1
+done
+ln "$CARGO_TARGET_DIR/debug/libk_rust_napi.so" probe.node
+export PROBE13_NAPI="$scratch/probe.node"
+# The host-linked addon and Nix Bun use the host loader for this run.
+bun_host=(/usr/lib/ld-linux-x86-64.so.2 --library-path /usr/lib "$(command -v bun)")
+for backend in llvm haskell; do
+  "${bun_host[@]}" "$fixture.inspect.ts" definition "$backend/definition.kore" "definition.$backend.kore"
+done
+"${bun_host[@]}" "$fixture.inspect.ts" patterns "$fixture.kore"/0*.kore
+```
+
+For case 002, put `lengthOf("Ā")` in `INPUT`. Run `krun --dry-run -d llvm INPUT` and copy the interpreter's first argument. For `-d haskell`, copy the file named by `--pattern`. Cases 001 and 003 use the other source spellings in the first table.
+For a direct case, select one of the numbered input files and run the following commands in the scratch directory.
+
+```bash
+pattern="$fixture.kore/004-lengthOf.kore"
+ulimit -c 0
+llvm/interpreter "$pattern" -1 /dev/stdout
+kore-exec llvm/definition.kore --module "$main" --pattern "$pattern" --disable-log-timestamps --no-bug-report
+"$CARGO_TARGET_DIR/debug/krust" kore-exec llvm/definition.kore --module "$main" --pattern "$pattern"
+```
+
+[p13-expand]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/tools/kore-expand-macros/main.cpp#L47-L67
+[p13-syntax]: https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/docs/kore-syntax.md#L17-L78
+[p13-scanner]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/lib/parser/KOREScanner.l#L75-L91
+[p13-utf8]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/lib/parser/KOREScanner.l#L132-L146
+[p13-parser]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/lib/parser/KOREParser.cpp#L325-L329
+[p13-loader]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/util/ConfigurationParser.cpp#L138-L146
+[p13-copy]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/lib/codegen/EmitConfigParser.cpp#L663-L674
+[p13-eq]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/strings/strings.cpp#L48-L57
+[p13-hlex]: https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Parser/Lexer.x#L132-L141
+[p13-hparse]: https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Parser/Parser.y#L221-L225
+[p13-hstring]: https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Builtin/String.hs#L201-L217
+[p13-heq]: https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Builtin/String.hs#L423-L432
+[p13-rslice]: ../../../../../k-rust-backend/src/builtin/string.rs#L181-L197
+[p13-rfind]: ../../../../../k-rust-backend/src/builtin/string.rs#L525-L561

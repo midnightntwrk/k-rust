@@ -1,0 +1,182 @@
+=== 01 raw(hi(2,1)) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'FLOAT.maxValue' on constructor-like arguments: this backend does not evaluate FLOAT.maxValue to the format p2x1 (precision 2, 1 exponent bits); it evaluates FLOAT.maxValue to binary32 (p24x8) and binary64 (p53x11) only
+LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}(
+  \dv{SortInt{}}("2"),
+  \dv{SortInt{}}("1")
+)
+=== 02 facts(hi(2,1),0.0p2x1,Infinityp2x1) (exit 1) ===
+error: Domain value "0.0p2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 03 integer(hi(2,1)) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'FLOAT.maxValue' on constructor-like arguments: this backend does not evaluate FLOAT.maxValue to the format p2x1 (precision 2, 1 exponent bits); it evaluates FLOAT.maxValue to binary32 (p24x8) and binary64 (p53x11) only
+LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}(
+  \dv{SortInt{}}("2"),
+  \dv{SortInt{}}("1")
+)
+=== 04 raw(plus(hi(2,1),0.0p2x1)) (exit 1) ===
+error: Domain value "0.0p2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 05 facts(plus(hi(2,1),0.0p2x1),0.0p2x1,Infinityp2x1) (exit 1) ===
+error: Domain value "0.0p2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 06 integer(plus(hi(2,1),0.0p2x1)) (exit 1) ===
+error: Domain value "0.0p2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 07 raw(literal(2.0p2x1)) (exit 1) ===
+error: Domain value "2.0p2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 08 facts(literal(2.0p2x1),0.0p2x1,Infinityp2x1) (exit 1) ===
+error: Domain value "2.0p2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 09 integer(literal(2.0p2x1)) (exit 1) ===
+error: Domain value "2.0p2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 10 versus(literal(2.0p2x1),2,1) (exit 1) ===
+error: Domain value "2.0p2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 11 raw(literal(1.0p2x1)) (exit 1) ===
+error: Domain value "1.0p2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 12 facts(literal(1.0p2x1),0.0p2x1,Infinityp2x1) (exit 1) ===
+error: Domain value "1.0p2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 13 integer(literal(1.0p2x1)) (exit 1) ===
+error: Domain value "1.0p2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 14 versus(literal(1.0p2x1),2,1) (exit 1) ===
+error: Domain value "1.0p2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 15 raw(literal(0.5p2x1)) (exit 1) ===
+error: Domain value "0.5p2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 16 facts(literal(0.5p2x1),0.0p2x1,Infinityp2x1) (exit 1) ===
+error: Domain value "0.5p2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 17 integer(literal(0.5p2x1)) (exit 1) ===
+error: Domain value "0.5p2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 18 versus(literal(0.5p2x1),2,1) (exit 1) ===
+error: Domain value "0.5p2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 19 raw(literal(0.25p2x1)) (exit 1) ===
+error: Domain value "0.25p2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 20 facts(literal(0.25p2x1),0.0p2x1,Infinityp2x1) (exit 1) ===
+error: Domain value "0.25p2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 21 integer(literal(0.25p2x1)) (exit 1) ===
+error: Domain value "0.25p2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 22 versus(literal(0.25p2x1),2,1) (exit 1) ===
+error: Domain value "0.25p2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 23 raw(plus(literal(0.5p2x1),0.5p2x1)) (exit 1) ===
+error: Domain value "0.5p2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 24 facts(plus(literal(0.5p2x1),0.5p2x1),0.0p2x1,Infinityp2x1) (exit 1) ===
+error: Domain value "0.5p2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 25 integer(plus(literal(0.5p2x1),0.5p2x1)) (exit 1) ===
+error: Domain value "0.5p2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 26 raw(times(hi(2,1),1.0p2x1)) (exit 1) ===
+error: Domain value "1.0p2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 27 facts(times(hi(2,1),1.0p2x1),0.0p2x1,Infinityp2x1) (exit 1) ===
+error: Domain value "1.0p2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 28 integer(times(hi(2,1),1.0p2x1)) (exit 1) ===
+error: Domain value "1.0p2x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 29 raw(hi(3,1)) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'FLOAT.maxValue' on constructor-like arguments: this backend does not evaluate FLOAT.maxValue to the format p3x1 (precision 3, 1 exponent bits); it evaluates FLOAT.maxValue to binary32 (p24x8) and binary64 (p53x11) only
+LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}(
+  \dv{SortInt{}}("3"),
+  \dv{SortInt{}}("1")
+)
+=== 30 facts(hi(3,1),0.0p3x1,Infinityp3x1) (exit 1) ===
+error: Domain value "0.0p3x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 31 integer(hi(3,1)) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'FLOAT.maxValue' on constructor-like arguments: this backend does not evaluate FLOAT.maxValue to the format p3x1 (precision 3, 1 exponent bits); it evaluates FLOAT.maxValue to binary32 (p24x8) and binary64 (p53x11) only
+LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}(
+  \dv{SortInt{}}("3"),
+  \dv{SortInt{}}("1")
+)
+=== 32 raw(plus(hi(3,1),0.0p3x1)) (exit 1) ===
+error: Domain value "0.0p3x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 33 facts(plus(hi(3,1),0.0p3x1),0.0p3x1,Infinityp3x1) (exit 1) ===
+error: Domain value "0.0p3x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 34 integer(plus(hi(3,1),0.0p3x1)) (exit 1) ===
+error: Domain value "0.0p3x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 35 raw(literal(2.0p3x1)) (exit 1) ===
+error: Domain value "2.0p3x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 36 facts(literal(2.0p3x1),0.0p3x1,Infinityp3x1) (exit 1) ===
+error: Domain value "2.0p3x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 37 integer(literal(2.0p3x1)) (exit 1) ===
+error: Domain value "2.0p3x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 38 versus(literal(2.0p3x1),3,1) (exit 1) ===
+error: Domain value "2.0p3x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 39 raw(literal(1.0p3x1)) (exit 1) ===
+error: Domain value "1.0p3x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 40 facts(literal(1.0p3x1),0.0p3x1,Infinityp3x1) (exit 1) ===
+error: Domain value "1.0p3x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 41 integer(literal(1.0p3x1)) (exit 1) ===
+error: Domain value "1.0p3x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 42 versus(literal(1.0p3x1),3,1) (exit 1) ===
+error: Domain value "1.0p3x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 43 raw(literal(0.5p3x1)) (exit 1) ===
+error: Domain value "0.5p3x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 44 facts(literal(0.5p3x1),0.0p3x1,Infinityp3x1) (exit 1) ===
+error: Domain value "0.5p3x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 45 integer(literal(0.5p3x1)) (exit 1) ===
+error: Domain value "0.5p3x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 46 versus(literal(0.5p3x1),3,1) (exit 1) ===
+error: Domain value "0.5p3x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 47 raw(literal(0.25p3x1)) (exit 1) ===
+error: Domain value "0.25p3x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 48 facts(literal(0.25p3x1),0.0p3x1,Infinityp3x1) (exit 1) ===
+error: Domain value "0.25p3x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 49 integer(literal(0.25p3x1)) (exit 1) ===
+error: Domain value "0.25p3x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 50 versus(literal(0.25p3x1),3,1) (exit 1) ===
+error: Domain value "0.25p3x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 51 raw(plus(literal(0.5p3x1),0.5p3x1)) (exit 1) ===
+error: Domain value "0.5p3x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 52 facts(plus(literal(0.5p3x1),0.5p3x1),0.0p3x1,Infinityp3x1) (exit 1) ===
+error: Domain value "0.5p3x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 53 integer(plus(literal(0.5p3x1),0.5p3x1)) (exit 1) ===
+error: Domain value "0.5p3x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 54 raw(times(hi(3,1),1.0p3x1)) (exit 1) ===
+error: Domain value "1.0p3x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 55 facts(times(hi(3,1),1.0p3x1),0.0p3x1,Infinityp3x1) (exit 1) ===
+error: Domain value "1.0p3x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 56 integer(times(hi(3,1),1.0p3x1)) (exit 1) ===
+error: Domain value "1.0p3x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== 57 raw(hi(2,2)) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'FLOAT.maxValue' on constructor-like arguments: this backend does not evaluate FLOAT.maxValue to the format p2x2 (precision 2, 2 exponent bits); it evaluates FLOAT.maxValue to binary32 (p24x8) and binary64 (p53x11) only
+LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}(
+  \dv{SortInt{}}("2"),
+  \dv{SortInt{}}("2")
+)
+=== 58 facts(hi(2,2),0.0p2x2,Infinityp2x2) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'FLOAT.maxValue' on constructor-like arguments: this backend does not evaluate FLOAT.maxValue to the format p2x2 (precision 2, 2 exponent bits); it evaluates FLOAT.maxValue to binary32 (p24x8) and binary64 (p53x11) only
+LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}(
+  \dv{SortInt{}}("2"),
+  \dv{SortInt{}}("2")
+)
+=== 59 integer(hi(2,2)) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'FLOAT.maxValue' on constructor-like arguments: this backend does not evaluate FLOAT.maxValue to the format p2x2 (precision 2, 2 exponent bits); it evaluates FLOAT.maxValue to binary32 (p24x8) and binary64 (p53x11) only
+LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}(
+  \dv{SortInt{}}("2"),
+  \dv{SortInt{}}("2")
+)
+=== 61 facts(literal(2.0p2x2),0.0p2x2,Infinityp2x2) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'FLOAT.gt' on constructor-like arguments: this backend does not evaluate FLOAT.gt on a Float of the format p2x2 (precision 2, 2 exponent bits); it evaluates FLOAT.gt on binary32 (p24x8) and binary64 (p53x11) Floats only
+Lbl'Unds-GT-'Float'UndsUnds'FLOAT'Unds'Bool'Unds'Float'Unds'Float{}(
+  \dv{SortFloat{}}("2e0p2x2"),
+  \dv{SortFloat{}}("0e0p2x2")
+)
+=== 62 integer(literal(2.0p2x2)) (exit 1) ===
+error: in-process backend halted at depth 1: unsupported hook 'FLOAT.float2int' on constructor-like arguments: this backend does not evaluate FLOAT.float2int on a Float of the format p2x2 (precision 2, 2 exponent bits); it evaluates FLOAT.float2int on binary32 (p24x8) and binary64 (p53x11) Floats only
+LblFloat2Int'LParUndsRParUnds'FLOAT'Unds'Int'Unds'Float{}(\dv{SortFloat{}}("2e0p2x2"))
+=== 63 versus(literal(2.0p2x2),2,2) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'FLOAT.maxValue' on constructor-like arguments: this backend does not evaluate FLOAT.maxValue to the format p2x2 (precision 2, 2 exponent bits); it evaluates FLOAT.maxValue to binary32 (p24x8) and binary64 (p53x11) only
+LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}(
+  \dv{SortInt{}}("2"),
+  \dv{SortInt{}}("2")
+)
+=== 64 greater(literal(2.0p2x2),0.0p2x2) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'FLOAT.gt' on constructor-like arguments: this backend does not evaluate FLOAT.gt on a Float of the format p2x2 (precision 2, 2 exponent bits); it evaluates FLOAT.gt on binary32 (p24x8) and binary64 (p53x11) Floats only
+Lbl'Unds-GT-'Float'UndsUnds'FLOAT'Unds'Bool'Unds'Float'Unds'Float{}(
+  \dv{SortFloat{}}("2e0p2x2"),
+  \dv{SortFloat{}}("0e0p2x2")
+)
+=== 65 less(literal(2.0p2x2),Infinityp2x2) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'FLOAT.lt' on constructor-like arguments: this backend does not evaluate FLOAT.lt on a Float of the format p2x2 (precision 2, 2 exponent bits); it evaluates FLOAT.lt on binary32 (p24x8) and binary64 (p53x11) Floats only
+Lbl'Unds-LT-'Float'UndsUnds'FLOAT'Unds'Bool'Unds'Float'Unds'Float{}(
+  \dv{SortFloat{}}("2e0p2x2"),
+  \dv{SortFloat{}}("Infinityp2x2")
+)
+=== 66 equal(literal(2.0p2x2),Infinityp2x2) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'FLOAT.eq' on constructor-like arguments: this backend does not evaluate FLOAT.eq on a Float of the format p2x2 (precision 2, 2 exponent bits); it evaluates FLOAT.eq on binary32 (p24x8) and binary64 (p53x11) Floats only
+Lbl'UndsEqlsEqls'Float'Unds'{}(\dv{SortFloat{}}("2e0p2x2"), \dv{SortFloat{}}("Infinityp2x2"))
+=== 67 infinite(literal(2.0p2x2)) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'FLOAT.maxValue' on constructor-like arguments: this backend does not evaluate FLOAT.maxValue to the format p2x2 (precision 2, 2 exponent bits); it evaluates FLOAT.maxValue to binary32 (p24x8) and binary64 (p53x11) only
+LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}(
+  \dv{SortInt{}}("2"),
+  \dv{SortInt{}}("2")
+)

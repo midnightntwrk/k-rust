@@ -27,6 +27,7 @@ pub(crate) mod unread_cells;
 pub use unread_cells::{CandidateCell, CellReader, EquationKey, EquationTheory, RuleClause};
 mod work;
 
+pub(crate) use apply::reads_hookless_literal;
 use apply::{
     BooleanSplit, EqualitySplit, MapNotInKeysSplit, PartialRuleMatch, RuleAttempt, apply_rule,
 };
@@ -38,9 +39,10 @@ pub(crate) use execute::{
 };
 pub use predicates::substitute_predicates;
 pub(crate) use predicates::{
-    Refutation, alpha_normal, check_concreteness, conjunctively_contains_alpha_equivalent,
-    free_variables_by_first_occurrence, predicate_root_truth, predicate_truth, predicates_truth,
-    quantify_introduced_variables, solver_refutation, violates_finite_constructor_domain,
+    Refutation, UndecidedCause, alpha_normal, check_concreteness,
+    conjunctively_contains_alpha_equivalent, free_variables_by_first_occurrence,
+    predicate_root_truth, predicate_truth, predicates_truth, quantify_introduced_variables,
+    solver_refutation, violates_finite_constructor_domain,
 };
 use predicates::{StateNames, extend_unique, pattern_variable_names};
 pub use probe::{
@@ -61,8 +63,9 @@ pub(crate) use recover::{
 use roles::{Applicability, Remainder};
 pub use state_match::{
     ChainCompletion, ChainMatches, ChainOptions, ChainPart, ChainStep, ChainUndecided,
-    CheckedChain, InvalidChain, PartialKey, Payload, Progress, StateMatch, StateMatchOptions,
-    StateMatches, StepHit, UndecidedMatchReason, UndecidedStateMatches, UnlessPart,
+    CheckedChain, CountReadings, InvalidChain, PartialKey, Payload, Progress, StateMatch,
+    StateMatchOptions, StateMatches, StepHit, UndecidedMatchReason, UndecidedStateMatches,
+    UnlessPart,
 };
 #[cfg(test)]
 pub(crate) use step::rewrite_step_all_first_group_for_tests;
@@ -197,6 +200,11 @@ pub struct AppliedRule {
     /// Conditions introduced by this rule application, before they are merged with the incoming
     /// path constraints. RPC diagnostics use this provenance to report `rule-predicate` exactly.
     pub rule_predicates: Vec<Predicate>,
+    /// What the step knows of the match it left undecided, beside the residual among
+    /// `rule_predicates` (`crate::end_writer`): the taken match's record, which the successor's
+    /// path carries, and the remainder's, which the step's remainder carries. Empty where the
+    /// match was decided or the convention does not apply.
+    pub(crate) written: Vec<Arc<crate::end_writer::WrittenCondition>>,
     pub effects: Vec<BuiltinEffect>,
     /// Simplifications of a higher-priority remainder that precede this lower-priority rewrite.
     pub(crate) remainder_simplifications: Vec<RemainderSimplification>,
@@ -295,6 +303,9 @@ pub struct RemainderBranch {
     /// A lower priority group that could not be decided. Earlier branches remain valid, while
     /// this remainder alone is reported as undecided.
     pub indeterminate: Option<UndecidedStep>,
+    /// What the step knows of the matches it left undecided and did not take, beside their
+    /// negated applicabilities among `pattern`'s constraints (`crate::end_writer`, W1).
+    pub written: Vec<Arc<crate::end_writer::WrittenCondition>>,
     /// The backend diagnostics of the work this remainder's path went through in the step: the
     /// simplification of its conditions and term, the lower-priority attempts on it, and the
     /// step work shared by every candidate. Each distinct diagnostic once, in emission order.
@@ -480,10 +491,11 @@ impl TrivialApplication {
     /// example when an `ensures ?X >Int 0` always has a witness. An empty set holds no instance,
     /// so a caller reports nothing for it; a set not shown empty (satisfiable or undecided) is
     /// kept, with the emptiness query's answer ([`predicates::Refutation`]: a query the solver
-    /// did not decide is `Undecided`, and the caller's leaf ends undecided with that answer,
-    /// never a `Trivial` final). A failed or stopped simplification only loses precision, so the
-    /// unsimplified constraints are kept then; a stop of the emptiness query itself is returned,
-    /// since keeping the set would then report an undefined step from a missing answer.
+    /// did not decide, or one that took no reading of a hookless literal it needed, is
+    /// `Undecided`, and the caller's leaf ends undecided with that cause, never a `Trivial`
+    /// final). A failed or stopped simplification only loses precision, so the unsimplified
+    /// constraints are kept then; a stop of the emptiness query itself is returned, since
+    /// keeping the set would then report an undefined step from a missing answer.
     pub(crate) fn decided_undefined_instances(
         &self,
         definition: &BackendDefinition,

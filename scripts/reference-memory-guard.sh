@@ -55,10 +55,11 @@ esac
 # The release binary that `cargo build --release "${krust_gate_cargo_args[@]}"` writes.
 # shellcheck disable=SC2034  # the gate scripts that source this file execute it
 krust_gate_binary="$krust_gate_target_dir/release/krust"
-# Gates compare decided answers: every krust run, search, proof, kore-exec and RPC server a gate
-# compares runs in the default reading mode, so a step whose successors depend on a decided
-# parameter of KCore's registry (kcore/open-points.toml) takes its default or its policy's pick and
-# krust warns which reading it took (reference_krust_readings reads those warnings back), while a
+# Gates compare decided answers: every krust run, search, proof, kore-exec, RPC server and
+# kore-simplify a gate compares runs in the default reading mode, so a step whose successors
+# depend on a decided parameter of KCore's registry (kcore/open-points.toml) takes its default or
+# its policy's pick, and krust lists the readings it took in its readings report
+# (`KRUST_REPORT_READINGS`; reference_krust_readings reads the report back), while a
 # step depending on an undecided parameter still stops there in either mode, naming
 # open(<parameter>) (k_rust_backend::open_point). Each comparing gate calls
 # reference_use_gate_reading_mode right after sourcing this file, so the mode is exported rather
@@ -78,13 +79,16 @@ krust_gate_reading_args=()
 # shellcheck disable=SC2034  # the gate scripts that source this file pass it
 krust_gate_strict_reading_args=(--strict-readings)
 
-# reference_krust_readings STDERR
-#   Prints the readings a default-mode krust run took, one `<parameter> <reading>` line per
-#   distinct pair, sorted, read from the warning krust writes on standard error once per run per
-#   parameter ("the run took the reading R of the open parameter P, its default; ..."). It reads
-#   krust's own diagnostic, which names registry identifiers only; nothing of K or KORE is read.
+# reference_krust_readings REPORT
+#   Prints the readings a default-mode krust run or kore-simplify took, one `<parameter> <reading>`
+#   line per distinct pair, sorted, read from the readings report it wrote where
+#   `KRUST_REPORT_READINGS` (or `--report-readings`) named: a JSON array of
+#   `{"parameter": P, "reading": R, "entry": "kk:<dir>"}` (k_rust::backend::readings), written on
+#   success and failure alike. A decided reading warns of nothing on standard error, so the report
+#   is the one record. It reads JSON of registry identifiers only; nothing of K or KORE is read.
+#   A missing or malformed report fails (jq's status, under pipefail).
 reference_krust_readings() {
-  sed -n 's/^warning: the run took the reading \([a-z0-9-]*\) of the open parameter \([a-z0-9-]*\), .*/\2 \1/p' "$1" |
+  jq -r '.[] | "\(.parameter) \(.reading)"' "$1" |
     LC_ALL=C sort -u
 }
 

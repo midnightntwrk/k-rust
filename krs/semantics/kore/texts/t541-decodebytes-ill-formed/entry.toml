@@ -1,0 +1,195 @@
+id = "t541-decodebytes-ill-formed"
+kind = "text"
+family = "strings"
+subject = '''decodeBytes(String, Bytes) (BYTES.decodeBytes, function and not total) at one of the five encodings domains.md names and Bytes of whole code units whose code unit sequence is ill-formed in that encoding form, as the Unicode Standard, Version 18.0 (pin unicode-18.0.0), defines it: here decodeBytes("UTF-8", <C2 41 42>), decodeBytes("UTF-8", <E1 80 41>), decodeBytes("UTF-8", <F0 80 80 41>), decodeBytes("UTF-16LE", <00 D8 41 00>) (an isolated high surrogate before U+0041) and decodeBytes("UTF-32BE", <00 11 00 00>) (a code unit above 10FFFF). The standard requires that the ill-formed part be treated as an error and not as characters, and leaves a converter otherwise unconstrained: one open point, ill-formed-input (no-value, maximal-subparts, rest). Read in Unicode 18.0 alone; the cross-version check is not done.'''
+rests_on = ["kk:t405-hook-attribute", "kk:t539-bytes-encode-decode-wellformed"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:2015 (K 7.1.337)", quote = "syntax String ::= decodeBytes ( encoding: String , contents: Bytes ) [function, hook(BYTES.decodeBytes)]" }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+hook = ["BYTES.decodeBytes"]
+reason = '''
+A bare line number is a line of domains.md; "manual" is user_manual.md. <C2 41 42> names the Bytes of those bytes, as in kk:t539-bytes-encode-decode-wellformed. external_quote[N] is a passage of the pin unicode-18.0.0, transcribed from the PDF and unverified by tool.
+What every reading shares.
+(1) The sentences. "You can encode/decode between Bytes and String using" the five names (2012), and decodeBytes declared function and not total (2015): at most one value at each argument (manual:540-544), and at least one is not stated. The sentence states the value by reference to the Unicode Standard's encodings (kk:t539-bytes-encode-decode-wellformed (3)), read in Version 18.0 alone: the cross-version check is not done, and a version read later that documents the point otherwise makes it a version point (SCHEMA.md 2.2, "A value stated by reference").
+(2) The inputs of the point. Bytes B whose length is a whole number of E's code units (any length at UTF-8, an even one at the UTF-16 names, a multiple of 4 at the UTF-32 names), read by E's byte order into a code unit sequence, which is ill-formed: it does not follow the encoding form's specification (external_quote[2]). At UTF-8 that is a byte sequence matching no pattern of Table 3-7 (external_quote[5]): <C2 41 42>, where C2 is not followed by a byte 80..BF; <E1 80 41>, a three-byte sequence cut after two; <F0 80 80 41>, where 80 is not a second byte after F0. At UTF-16 an isolated surrogate code unit (external_quote[4]): <00 D8 41 00> at UTF-16LE is D800 then 0041. At UTF-32 a code unit in D800..DFFF or above 10FFFF (external_quote[3]): <00 11 00 00> at UTF-32BE is 00110000. Every sequence of code units partitions into minimal well-formed subsequences and ill-formed ones, which do not overlap (external_quote[6], [7]).
+(3) What the standard requires there, under every reading. A process interpreting such a sequence shall treat the ill-formed sequences as an error condition and shall not interpret them as characters (external_quote[0], C10), and a conformant conversion "will treat any ill-formed code unit sequence as an error condition" (external_quote[9]). It must not treat adjacent well-formed code unit sequences as part of the ill-formed ones (external_quote[8]), and a UTF-8 converter must not consume, as part of an ill-formed subsequence, successor bytes that are part of a well-formed one: at <C2 41 42> a converter that continues past the error must not return <U+FFFD> or <U+FFFD, U+0042>, and its expected return is <U+FFFD, U+0041, U+0042> (external_quote[10], [11]). Beyond that, a converter "is not otherwise constrained in how it deals with any ill-formed subsequence itself": a subsequence of several code units may be one error or several, and at <F0 80 80 41> the only formal requirement is that <41> be interpreted as U+0041 (external_quote[12], [13]).
+What the text does not determine.
+(4) Whether decodeBytes has a value there, and which. The definitions K's sentence refers to map scalar values to code unit sequences and are not onto (kk:t539-bytes-encode-decode-wellformed (5)), so they give no String at an ill-formed sequence; the conformance clauses ((3)) say how a process that meets one must behave, and leave two senses of "decode", which the standard itself names:
+  - error, no value. C10's "error condition", "signaling an error" in its first example (external_quote[1]), and a process that "stops at the first error encountered" (external_quote[11]): decoding finds no String, and decodeBytes, being not total, has no value at B. The reading no-value.
+  - substitution of maximal subparts. The standard describes, and says it does not require for conformance, the practice of replacing each maximal subpart of an ill-formed subsequence by one U+FFFD and continuing after it (external_quote[14], [15], [16]), "trivially applied to the UTF-32 or UTF-16 encoding forms" (external_quote[17]); C10's first example names the marker U+FFFD (external_quote[1]). Under it decodeBytes(E, B) is the String of B's minimal well-formed subsequences' scalar values, in order, with one U+FFFD in place of each maximal subpart. The reading maximal-subparts.
+  K's text names neither, and the standard requires neither: a converter "is not otherwise constrained" (external_quote[12]). So the text does not choose, and rest leaves the choice to each interpretation.
+(5) Not readings. The other outcomes the standard shows for <F0 80 80 41>, <U+FFFD, U+0041> (one error for the three bytes) and <U+FFFD, U+FFFD, U+FFFD, U+0041> (one per byte), it gives as what a converter "could return" in one example, beside "other approaches" (external_quote[13]); it defines neither as a practice over every input, so each is one interpretation among rest's, as is a marker other than U+FFFD ("a marker such as U+FFFD", external_quote[1]). Dropping the ill-formed subsequence silently the standard names only to discourage it (external_quote[18]); it is no sense of "decode" the text states, and is again among rest's interpretations, C10 not forbidding it. Interpreting the ill-formed code units as characters (a surrogate code unit as the surrogate code point, a non-shortest UTF-8 form as the code point it would denote) C10 forbids (external_quote[0]), so it is no reading. At UTF-16 and UTF-32 every maximal subpart is one code unit (external_quote[15]), so there maximal-subparts gives one U+FFFD per ill-formed code unit.
+(6) Not ruled here: Bytes whose length is no whole number of E's code units (kk:t542-decodebytes-partial-code-unit); an unlisted name (kk:t540-bytes-encoding-unlisted-name, no value whatever the Bytes). A declaration quoted alone: the entry has no [ruling.kore].
+(7) Coverage: as kk:t539-bytes-encode-decode-wellformed (9). Section 5.22 of the standard, "U+FFFD Substitution in Conversion" (named at page 179), is not read; it speaks of other character sets (external_quote[19]).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2012 (K 7.1.337)"
+quote = "You can encode/decode between Bytes and String using `UTF-8`, `UTF-16LE`, `UTF-16BE`, `UTF-32LE`, and `UTF-32BE`"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2015 (K 7.1.337)"
+quote = "    syntax String ::= decodeBytes ( encoding: String , contents: Bytes ) [function, hook(BYTES.decodeBytes)]"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[ruling.external_quote]]
+pin = "unicode-18.0.0"
+locator = "122 C10"
+text = "C10 When a process interprets a code unit sequence which purports to be in a Unicode character encoding form, it shall treat ill-formed code unit sequences as an error condition and shall not interpret such sequences as characters."
+verified = false
+
+[[ruling.external_quote]]
+pin = "unicode-18.0.0"
+locator = "122 C10 bullet 1"
+text = "When faced with this ill-formed code unit sequence while transforming or interpreting text, a conformant process must treat the first code unit 110xxxxx₂ as an illegally terminated code unit sequence—for example, by signaling an error or representing the code unit with a marker such as U+FFFD REPLACEMENT CHARACTER."
+verified = false
+
+[[ruling.external_quote]]
+pin = "unicode-18.0.0"
+locator = "170 D84"
+text = "D84 Ill-formed: A Unicode code unit sequence that purports to be in a Unicode encoding form is called ill-formed if and only if it does not follow the specification of that Unicode encoding form."
+verified = false
+
+[[ruling.external_quote]]
+pin = "unicode-18.0.0"
+locator = "173 D90 bullets 2-3"
+text = "• Because surrogate code points are not included in the set of Unicode scalar values, UTF-32 code units in the range 0000D800₁₆..0000DFFF₁₆ are ill-formed. • Any UTF-32 code unit greater than 0010FFFF₁₆ is ill-formed."
+verified = false
+
+[[ruling.external_quote]]
+pin = "unicode-18.0.0"
+locator = "173 D91 bullet 2"
+text = "Because surrogate code points are not Unicode scalar values, isolated UTF-16 code units in the range D800₁₆..DFFF₁₆ are ill-formed."
+verified = false
+
+[[ruling.external_quote]]
+pin = "unicode-18.0.0"
+locator = "174 D92 bullet 2"
+text = "Any UTF-8 byte sequence that does not match the patterns listed in Table 3-7 is ill-formed."
+verified = false
+
+[[ruling.external_quote]]
+pin = "unicode-18.0.0"
+locator = "170 D84a"
+text = "D84a Ill-formed code unit subsequence: A non-empty subsequence of a Unicode code unit sequence X which does not contain any code units which also belong to any minimal well-formed subsequence of X. • In other words, an ill-formed code unit subsequence cannot overlap with a minimal well-formed subsequence."
+verified = false
+
+[[ruling.external_quote]]
+pin = "unicode-18.0.0"
+locator = "171 par 1"
+text = "Any Unicode code unit sequence can be partitioned into subsequences that are either well-formed or ill-formed. The sequence as a whole is well-formed if and only if it contains no ill-formed subsequence. The sequence as a whole is ill-formed if and only if it contains at least one ill-formed subsequence."
+verified = false
+
+[[ruling.external_quote]]
+pin = "unicode-18.0.0"
+locator = "172 par 7"
+text = "A process which interprets a Unicode string must not interpret any ill-formed code unit subsequences in the string as characters. (See conformance clause C10.) Furthermore, such a process must not treat any adjacent well-formed code unit sequences as being part of those ill-formed code unit sequences."
+verified = false
+
+[[ruling.external_quote]]
+pin = "unicode-18.0.0"
+locator = "176 D93 bullet 2"
+text = "A conformant encoding form conversion will treat any ill-formed code unit sequence as an error condition. (See conformance clause C10.) This guarantees that it will neither interpret nor emit an ill-formed code unit sequence."
+verified = false
+
+[[ruling.external_quote]]
+pin = "unicode-18.0.0"
+locator = "176 par 4"
+text = "If the converter encounters an ill-formed UTF-8 code unit sequence which starts with a valid first byte, but which does not continue with valid successor bytes (see Table 3-7), it must not consume the successor bytes as part of the ill-formed subsequence whenever those successor bytes themselves constitute part of a well-formed UTF-8 code unit subsequence."
+verified = false
+
+[[ruling.external_quote]]
+pin = "unicode-18.0.0"
+locator = "176 par 5"
+text = "If an implementation of a UTF-8 conversion process stops at the first error encountered, without reporting the end of any ill-formed UTF-8 code unit subsequence, then the requirement makes little practical difference. However, the requirement does introduce a significant constraint if the UTF-8 converter continues past the point of a detected error, perhaps by substituting one or more U+FFFD replacement characters for the uninterpretable, ill-formed UTF-8 code unit subsequence. For example, with the input UTF-8 code unit sequence <C2 41 42>, such a UTF-8 conversion process must not return <U+FFFD> or <U+FFFD, U+0042>, because either of those outputs would be the result of misinterpreting a well-formed subsequence as being part of the ill-formed subsequence. The expected return value for such a process would instead be <U+FFFD, U+0041, U+0042>."
+verified = false
+
+[[ruling.external_quote]]
+pin = "unicode-18.0.0"
+locator = "177 par 2"
+text = "Although a UTF-8 conversion process is required to never consume well-formed subsequences as part of its error handling for ill-formed subsequences, such a process is not otherwise constrained in how it deals with any ill-formed subsequence itself. An ill-formed subsequence consisting of more than one code unit could be treated as a single error or as multiple errors."
+verified = false
+
+[[ruling.external_quote]]
+pin = "unicode-18.0.0"
+locator = "177 par 3"
+text = "For example, in processing the UTF-8 code unit sequence <F0 80 80 41>, the only formal requirement mandated by Unicode conformance for a converter is that the <41> be processed and correctly interpreted as <U+0041>. The converter could return <U+FFFD, U+0041>, handling <F0 80 80> as a single error, or <U+FFFD, U+FFFD, U+FFFD, U+0041>, handling each byte of <F0 80 80> as a separate error, or could take other approaches to signalling <F0 80 80> as an ill-formed code unit subsequence."
+verified = false
+
+[[ruling.external_quote]]
+pin = "unicode-18.0.0"
+locator = "177 par 6"
+text = "Although the Unicode Standard does not require this practice for conformance, the following text describes this practice and gives detailed examples."
+verified = false
+
+[[ruling.external_quote]]
+pin = "unicode-18.0.0"
+locator = "177 D93a-D93b"
+text = "D93a Unconvertible offset: An offset in a code unit sequence for which no code unit subsequence starting at that offset is well-formed. D93b Maximal subpart of an ill-formed subsequence: The longest code unit subsequence starting at an unconvertible offset that is either: a. the initial subsequence of a well-formed code unit sequence, or b. a subsequence of length one."
+verified = false
+
+[[ruling.external_quote]]
+pin = "unicode-18.0.0"
+locator = "178 par 2"
+text = "Whenever an unconvertible offset is reached during conversion of a code unit sequence: 1. The maximal subpart at that offset is replaced by a single U+FFFD. 2. The conversion proceeds at the offset immediately after the maximal subpart."
+verified = false
+
+[[ruling.external_quote]]
+pin = "unicode-18.0.0"
+locator = "178 par 3"
+text = "This practice of substituting maximal subparts can be trivially applied to the UTF-32 or UTF-16 encoding forms, but is primarily of interest when converting UTF-8 strings."
+verified = false
+
+[[ruling.external_quote]]
+pin = "unicode-18.0.0"
+locator = "122 C10 bullet 2"
+text = "Silently ignoring ill-formed sequences is strongly discouraged because joining text from before and after the ill-formed sequence can cause the resulting text to take a new meaning."
+verified = false
+
+[[ruling.external_quote]]
+pin = "unicode-18.0.0"
+locator = "179 par 2"
+text = "For a discussion of the generalization of this approach for conversion of other character sets to Unicode, see Section 5.22, U+FFFD Substitution in Conversion."
+verified = false
+
+[[ruling.external_quote]]
+pin = "unicode-18.0.0"
+locator = "179 Table 3-11"
+text = "Table 3-11. U+FFFD for Truncated Sequences Bytes E1 80 E2 F0 91 92 F1 BF 41 Output FFFD FFFD FFFD FFFD 0041"
+verified = false
+
+[[reading]]
+name = "no-value"
+statement = "At Bytes of whole code units whose code unit sequence is ill-formed in E's encoding form, decodeBytes(E, B) has no value: the ill-formed subsequence is an error condition (C10), read as no value of the function, which is not total."
+answer = 'decodeBytes("UTF-8", <C2 41 42>), decodeBytes("UTF-8", <E1 80 41>), decodeBytes("UTF-8", <F0 80 80 41>), decodeBytes("UTF-16LE", <00 D8 41 00>) and decodeBytes("UTF-32BE", <00 11 00 00>) denote nothing.'
+consequence = "A rule whose right side holds such an application has no successor there, and an equation whose requires holds it does not apply."
+value = "none"
+
+[[reading]]
+name = "maximal-subparts"
+statement = "decodeBytes(E, B) is the String the standard's practice of U+FFFD substitution of maximal subparts gives (3.9.6, D93a, D93b): the scalar values of B's minimal well-formed subsequences in order, each maximal subpart of an ill-formed subsequence replaced by one U+FFFD."
+answer = 'decodeBytes("UTF-8", <C2 41 42>) is the String of U+FFFD, U+0041, U+0042; decodeBytes("UTF-8", <E1 80 41>) is U+FFFD, U+0041 (<E1 80> one maximal subpart, as Table 3-11, external_quote[20], replaces <E1 80>); decodeBytes("UTF-8", <F0 80 80 41>) is U+FFFD, U+FFFD, U+FFFD, U+0041; decodeBytes("UTF-16LE", <00 D8 41 00>) is U+FFFD, U+0041; decodeBytes("UTF-32BE", <00 11 00 00>) is U+FFFD.'
+consequence = "decodeBytes then has a value at every Bytes of whole code units at the five names, and a U+FFFD in it may stand for an ill-formed part or for an encoded U+FFFD."
+value = "some"
+
+[[reading]]
+name = "rest"
+statement = "The text does not choose: in each interpretation decodeBytes(E, B) at ill-formed input has no value, or is a String in which each minimal well-formed subsequence of B gives its scalar value, in its place and order, and no ill-formed subsequence is interpreted as characters (C10, 3.9.5), its handling (one U+FFFD per maximal subpart, per code unit or per subsequence, another marker, or none) as that interpretation gives."
+answer = 'decodeBytes("UTF-8", <C2 41 42>) is no value, or a String that ends in U+0041, U+0042 after what the interpretation gives for <C2>; likewise at each input of the subject, per interpretation.'
+consequence = "A consumer may not compute it: a value it computes at ill-formed input is one interpretation's, not the text's; what holds under every interpretation is only that a value, where there is one, keeps the well-formed parts as their characters."
+value = "some-or-none"
+
+[default]
+parameter = "decodebytes-ill-formed-input"
+reading = "no-value"
+decided_by = "KCore"
+reason = '''The text leaves a choice (a8, 2026-11-28: where the text itself leaves a choice, take the sense the evaluating backend takes and make the others mutants, as at base2string-letter-case and atan2-argument-order). At Bytes of whole code units whose sequence is ill-formed in E's encoding form, the entry's readings are no-value (C10's error condition read as no value of the non-total decodeBytes), maximal-subparts (the standard's U+FFFD substitution practice) and rest (kk:t541-decodebytes-ill-formed). Haskell evaluates decodeBytes, and its decoders map a decoding exception to bottom (haskell-backend kore/src/Kore/Builtin/InternalBytes.hs:281-293) [source]. It gives #Bottom at all ten malformed inputs across the five encodings, including <C2 41 42>, <E1 80 41> and <F0 80 80 41>, where well-formed ASCII follows the ill-formed part, while the valid U+FFFD, U+0041 control decodes to length 2 with ordinals [65533, 65] in every encoding [measured: PROBE10 cases 38-47 and 53-57, crates/k-rust/tests/fixtures/reference/hooks/evidence-bytes10-cases.haskell.out:62-81, :92-111]. That is no-value: maximal-subparts would give a String there, and Haskell substitutes no U+FFFD for an ill-formed part. krust gives bottom at the same ten inputs (decode-bytes-undecodable), as kore.k's default asks, so it is not counted as separate evidence. LLVM excludes the [symbolic] module that declares decodeBytes and cannot compile the cases, so it is no evidence. Default no-value. maximal-subparts and rest are the text-reading mutants, killed by decodeBytes("UTF-8", <C2 41 42>): no value under no-value, U+FFFD U+0041 U+0042 under maximal-subparts, and left to the interpretation under rest. The row decides ill-formed whole code units only: a trailing partial code unit is kk:t542-decodebytes-partial-code-unit's point (row decodebytes-partial-code-unit), and well-formed input is kk:t539-bytes-encode-decode-wellformed's. A default names a hypothesis; it discharges nothing.'''

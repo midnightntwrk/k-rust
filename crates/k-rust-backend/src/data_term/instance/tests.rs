@@ -90,25 +90,34 @@ fn a_stuck_partial_side_is_marked_partial() {
 }
 
 /// V7: `f(V) = g(V)` beside `f(V) = h(V)`, with `g` and `h` partial and equation-free but for
-/// one agreeing equation each at `listVal(_)`, stays undecided: both reducts are undefined at
-/// `f(one)`. Reading a stuck partial application as a value, `stuck_partial_is_value` labels the
-/// pair genuine there, which this test sees.
+/// one agreeing equation each at `two`, stays undecided: both reducts are undefined at `f(one)`.
+/// Reading a stuck partial application as a value, `stuck_partial_is_value` labels the pair
+/// genuine there, which this test sees.
+///
+/// `two` is a nullary constructor outside every overload family, so `g(one)` and `h(one)` are
+/// stuck by the freeness of constructors alone. Moved: the agreeing equations were at
+/// `listVal(_)`, a production of the meet-closed `listExp`/`listVal` family; telling `one` apart
+/// from `listVal(_)` is overload-equal's distinctness at uncovered arguments
+/// (overload-uncovered-arguments, kk:t407-overload-uncovered), a reading that work outside a run
+/// withholds since 9134f686f7. The search takes no reading, so it no longer read `g(one)` as
+/// stuck, and the switch had nothing to show.
 #[test]
 fn reading_a_stuck_partial_application_as_a_value_is_caught() {
     let definition = || {
         with_sentences(&format!(
             r#"
+    symbol two{{}}() : SortVal{{}} [constructor{{}}()]
     symbol g{{}}(SortVal{{}}) : SortVal{{}} [function{{}}()]
     symbol h{{}}(SortVal{{}}) : SortVal{{}} [function{{}}()]
     symbol f{{}}(SortVal{{}}) : SortVal{{}} [function{{}}(), total{{}}()]
     axiom{{R}} \implies{{R}}(
-        \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortVal{{}}, R}}(X0:SortVal{{}}, listVal{{}}(Vs:SortVals{{}})), \top{{R}}())),
+        \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortVal{{}}, R}}(X0:SortVal{{}}, two{{}}()), \top{{R}}())),
         \equals{{SortVal{{}}, R}}(g{{}}(X0:SortVal{{}}), \and{{SortVal{{}}}}(one{{}}(), \top{{SortVal{{}}}}())))
-        [label{{}}("g-list")]
+        [label{{}}("g-two")]
     axiom{{R}} \implies{{R}}(
-        \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortVal{{}}, R}}(X0:SortVal{{}}, listVal{{}}(Vs:SortVals{{}})), \top{{R}}())),
+        \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortVal{{}}, R}}(X0:SortVal{{}}, two{{}}()), \top{{R}}())),
         \equals{{SortVal{{}}, R}}(h{{}}(X0:SortVal{{}}), \and{{SortVal{{}}}}(one{{}}(), \top{{SortVal{{}}}}())))
-        [label{{}}("h-list")]
+        [label{{}}("h-two")]
 {}{}"#,
             equation("f", "SortVal{}", "g{}(V:SortVal{})", "f-g"),
             equation("f", "SortVal{}", "h{}(V:SortVal{})", "f-h"),
@@ -171,7 +180,8 @@ fn int(value: &str) -> String {
 const NEAR: &str = "255p8";
 
 /// The largest finite double. GAP A2: `1.0e400` names the infinity in every model (AM-8), so a
-/// sentence holding it decides as one holding a determined literal does.
+/// sentence holding it decides as one holding a determined literal does, but at a comparison,
+/// whose operand's canonical text is the token `Infinity` (float-infinity-token-order).
 const MAX: &str = "1.7976931348623157e308";
 
 /// `\dv{SORT}(value)` for the sort of `NEAR` (`SortMInt{Sort8{}}`) or of `MAX` (`SortFloat{}`).
@@ -213,7 +223,11 @@ fn a_determined_false_guard_leaves_the_lower_pair_genuine() {
 /// d1: with the guard `256p8 ==MInt 255p8`, true in the model where the literal's element is
 /// `255p8`, the priority-10 equation then always applies and the pair never fires. The search
 /// does not decide the guard on k-rust's element (`0p8`), so the pair is undecided, not genuine.
-/// GAP A2: with `1.0e400 ==Float MAX` the guard is false in every model, as d0's is.
+/// GAP A2: a Float literal is determined (AM-8), so with `1.0 ==Float MAX` the guard is false in
+/// every model, as d0's is. `1.0e400 ==Float MAX` is false in every model too, but the literal's
+/// canonical text is the token `Infinity`, and a comparison at that token is the open point
+/// float-infinity-token-order (kk:t144-float-comparisons), which the search, in no scope,
+/// withholds: the pair is undecided there, a loss beside the literal's determined value.
 #[test]
 fn a_guard_holding_an_open_literal_leaves_the_lower_pair_undecided() {
     let definition = guarded(&format!(
@@ -223,12 +237,17 @@ fn a_guard_holding_an_open_literal_leaves_the_lower_pair_undecided() {
     ));
     let finding = pair_finding(&definition, "f-zero");
     assert!(!finding.is_genuine(), "{finding}");
-    let definition = guarded(&format!(
-        "eqFloat{{}}({}, {})",
-        literal(FLOAT, "1.0e400"),
-        literal(FLOAT, MAX)
-    ));
-    assert!(pair_finding(&definition, "f-zero").is_genuine());
+    let float_guard = |value: &str| {
+        guarded(&format!(
+            "eqFloat{{}}({}, {})",
+            literal(FLOAT, value),
+            literal(FLOAT, MAX)
+        ))
+    };
+    let finding = pair_finding(&float_guard("1.0"), "f-zero");
+    assert!(finding.is_genuine(), "{finding}");
+    let finding = pair_finding(&float_guard("1.0e400"), "f-zero");
+    assert!(!finding.is_genuine(), "{finding}");
 }
 
 /// d2: `g(LITERAL) = 5` is the only equation of the partial `g` over `sort`, beside

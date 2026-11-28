@@ -279,7 +279,7 @@ fn order_operands(pattern: &mut Pattern) {
 }
 
 /// The operands of a nest of `\and` (`is_and`) or `\or` of one sort, in order.
-fn flatten_connective(
+pub(crate) fn flatten_connective(
     is_and: bool,
     sort: &Sort,
     operands: Vec<Pattern>,
@@ -671,7 +671,7 @@ fn concatenation_operands<'p>(symbol: &Symbol, pattern: &'p Pattern) -> Vec<&'p 
 /// Whether `pattern` is a term: built only from applications (written out or in the
 /// `\left-assoc` or `\right-assoc` notation for a nest of them), domain values and element
 /// variables, with no connective, quantifier or set variable anywhere in it.
-fn is_term(pattern: &Pattern) -> bool {
+pub(crate) fn is_term(pattern: &Pattern) -> bool {
     let mut work = vec![pattern];
     // Invariant: every pattern of `pattern` visited and not in `work` is an application, a
     // domain value or an element variable.
@@ -738,6 +738,38 @@ pub fn order_collections(pattern: &mut Pattern, laws: &CollectionLaws) {
     for operand in &mut written {
         order_collections(operand, laws);
     }
+    *pattern = order_nest(&symbol, concatenation, written);
+}
+
+/// The concatenation symbol `pattern` applies, where it is an application of a concatenation of
+/// `laws` ([`CollectionLaws`]); `None` otherwise.
+pub(crate) fn nest_symbol<'p>(pattern: &'p Pattern, laws: &CollectionLaws) -> Option<&'p Symbol> {
+    laws.concatenation(pattern).map(|(symbol, _)| symbol)
+}
+
+/// [`order_collections`]'s step at `pattern` alone, where every operand of its maximal nest is
+/// already in that form (or in a form that contains it, as the end normal form's): at an
+/// application of a concatenation of `laws`, the nest is flattened, its units dropped, its
+/// operands ordered for SET and MAP, and it is rebuilt right-nested; any other pattern is left as
+/// it is. No operand is visited.
+pub(crate) fn order_collection_nest(pattern: &mut Pattern, laws: &CollectionLaws) {
+    let Some((symbol, concatenation)) = laws.concatenation(pattern) else {
+        return;
+    };
+    let symbol = Symbol {
+        name: symbol.name.clone(),
+        sort_parameters: Vec::new(),
+    };
+    let mut written = Vec::new();
+    let nest = std::mem::replace(pattern, Pattern::String(String::new().into()));
+    flatten_concatenation(&symbol, nest, &mut written);
+    *pattern = order_nest(&symbol, concatenation, written);
+}
+
+/// The nest of `symbol` over `written`, its operands each in [`order_collections`]'s form, in
+/// that form: units dropped, operands ordered where the concatenation commutes, rebuilt
+/// right-nested.
+fn order_nest(symbol: &Symbol, concatenation: &Concatenation, written: Vec<Pattern>) -> Pattern {
     // An operand's own form can be a nest of the same symbol, where another concatenation of the
     // sort around it was left with one operand.
     let mut operands = Vec::new();
@@ -746,7 +778,7 @@ pub fn order_collections(pattern: &mut Pattern, laws: &CollectionLaws) {
     // so far, the applications of the sort's units in `units` and the others in `operands`.
     for operand in written {
         let mut flat = Vec::new();
-        flatten_concatenation(&symbol, operand, &mut flat);
+        flatten_concatenation(symbol, operand, &mut flat);
         for operand in flat {
             if matches!(&operand, Pattern::Application { symbol, arguments }
                 if arguments.is_empty()
@@ -768,11 +800,10 @@ pub fn order_collections(pattern: &mut Pattern, laws: &CollectionLaws) {
         });
     }
     let Some(mut chain) = operands.pop() else {
-        *pattern = units
+        return units
             .into_iter()
             .min()
             .expect("a concatenation has operands, and here every one is a unit");
-        return;
     };
     // Invariant: `chain` is the right-nested chain of the operands popped so far, in order.
     while let Some(operand) = operands.pop() {
@@ -781,7 +812,7 @@ pub fn order_collections(pattern: &mut Pattern, laws: &CollectionLaws) {
             arguments: vec![operand, chain],
         };
     }
-    *pattern = chain;
+    chain
 }
 
 /// The operands of the maximal nest of applications of the concatenation `symbol` at `pattern`,
@@ -1286,6 +1317,15 @@ fn first_bound_occurrence(pattern: &Pattern, target: &Variable) -> Option<usize>
 
 fn alpha_normalize_pattern(pattern: &mut Pattern, names: &mut Names) {
     alpha_normalize_pattern_with(pattern, names, Renaming::Every);
+}
+
+/// `pattern` with its variables, free and bound, renamed injectively in order of first
+/// occurrence, on its own: two patterns that differ only by an injective renaming of their
+/// variables are equal after it. A key to order by, never a form to keep.
+pub(crate) fn renamed_by_first_occurrence(pattern: &Pattern) -> Pattern {
+    let mut key = pattern.clone();
+    alpha_normalize_pattern(&mut key, &mut Names::default());
+    key
 }
 
 /// The new names a per-sentence renaming has given, by kind, old name and sort, and the names it

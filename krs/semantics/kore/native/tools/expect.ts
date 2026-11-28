@@ -24,12 +24,31 @@
 //     CONTROLS_ARGUE_THEIR_END below: its module, its `argument`, and its ends as `[[end]]` blocks
 //     (END_BLOCKS, below), each block the form of `[ruling.kore].end` and optionally `readings`,
 //     the hypotheses it is taken under. Each block is a document of its own.
+//   - cases/<id>/: every legacy case with `[ruling.kore].end` and a committed kompiled text
+//     (CASE_TEXTS): DEF the text, `definition.kompile-7.1.337-<backend>.kore` as krs-gate
+//     kore-canonicalize --source-root writes it (../SCHEMA.md 1), MODULE its ../kompiled.toml row's
+//     --main-module (checked to be one of the text's modules), READINGS readings{}(), PGM `start.kore`.
+//     The haskell text's document is `kore-k.toml`, an llvm text's `kore-k-llvm.toml` (outside the
+//     `kore-k.<R>.toml` names of readings); a case with no llvm text is counted as skipped, never a
+//     failure. Its end is CASE_DEFAULT_END's. start.kore is t439's ground start of the kompiled text
+//     (a8's Q1), built by k-rust's start builder through the binding (`KoreDefinition.kompiledStart`,
+//     written by tools/start.ts), never here; a case without it (one the builder refuses) is named
+//     waiting (START_FROM_THE_BINDING) and `--check` names a document beside it unwritten. An llvm
+//     document states the haskell document's end only where the two texts are one AST
+//     (LLVM_END_FROM_HASKELL, below); otherwise it is named waiting.
+// CASE_DEFAULT_END (a8's Q3, 2026-11-28): a case has no [default] of its own, its defaults being its
+// points' entries'; where it states `[ruling.kore.default_end]` (its points decided) that is its
+// no-hypothesis document's end, else its strict `[ruling.kore].end` (a case whose points are all
+// undecided keeps open). A default_end beside an end that is not open is refused.
 // END_BLOCKS: a control's end.toml holds one or more `[[end]]` blocks, and exactly one of them is
 // strict (no `readings`, or an empty list); no two blocks name one set of readings (compared as
 // sets). A plain `[end]` table, or `readings` outside a block, is refused. The strict block's
 // document is `kore-k.toml`; a block with readings has the document `kore-k.<R>.toml`, R its
 // hypotheses' read-table rows, each `<entry>.<reading>` from the row's two fields, sorted and joined
 // by `+` (never cut out of an id), matched by native/FLOW.toml's second controls [[program]].
+// END_DEFAULTS: the strict block may also hold `defaults = {parameter = reading}`, the decided
+// readings its end rests on, and `[[end.spurious]]` markers (`mutant`, `reason`); expect.ts checks
+// their shape and writes the same documents as without them (tools/check.py reads them).
 // MODULE_ABSENT: a control whose end.toml has `module_absent = true` asks of a module the text does
 // not have (kk:t462-requested-module-absent): its module must be none of the text's modules (the
 // module check inverted, never skipped), and each of its ends is `refused` by that entry.
@@ -40,18 +59,22 @@
 // `[ruling.kore].end` and no README row states its end; its `end.toml` states the end by hand and
 // `argument` derives it from the entries' rulings, citing each by full id. The document carries the
 // argument as its comment, so that the end and its argument are read together.
-// One rule leaves a program unwritten, by name (`CONDITIONED_END_WAITS`): a `finals` end one of
-// whose patterns is no term (an application of symbols to terms, a variable or a domain value),
-// read through the binding's KORE parser (`parseKore`) and judged on its typed KORE JSON. Under
-// ../SCHEMA.md 2.3 ("The patterns") such a pattern carries a condition (`\and{S}(T, \ceil(..))`,
-// `\and{S}(T, \not(..))`), and the normal form by which a conditioned end is matched is not ruled
-// yet, so every executor answers `unsupported` where one is due: the native kore.k's answer there
-// is no end the entry states, and the document waits for that ruling. Such a program is named on
-// stdout as waiting, and `--check` names a `kore-k.toml` beside it as unwritten.
-// Outside that rule, an entry whose end kore.k does not reach yet, because it answers `unsupported`
-// there, is written as any other: its document states the entry's end, and native/FLOW.toml states
-// what kore.k reaches today in the program's expectation waiver (`[[waiver]] check = "expectation"`,
-// its `reaches`), with the work that closes it as its `ticket`.
+// WRITTEN_END (../SCHEMA.md 2.3, "The normal form of a conditioned end", CONDNF): every `finals` end
+// a document states, a conditioned one (a pattern `\and{S}(T, C..)` carrying conditions) as a
+// term's, is checked through the binding in this order, and refused (exit 2) where it fails, never
+// repaired. (1) The sort check: each final, read by the binding's KORE parser (`parseKore`), reads
+// against the program's module at the end's sort, the sort of the program's `start.kore`
+// (`KoreDefinition.patternViolation`, no violation and `sortMatches`). It comes first, before any
+// normal form, since absorption, E1 and A3 may drop an ill-sorted subpattern. (2) The shape of an
+// end (`endShapeViolation`). (3) The fixed point: the written end is its own normal form up to the
+// names of its variables (`KoreDefinition.isNormalEnd`), so its shape is its normal form's. The
+// document then states each final in its own normal form (`normalizeEnd` of it alone, printed by
+// the binding), which is the written final up to its variables' names: the form an answer's finals
+// take before kink compares them (adapters/finals-answer.mts).
+// An entry whose end kore.k does not reach yet, because it answers `unsupported` there, is written
+// as any other, a conditioned end included: its document states the entry's end, and
+// native/FLOW.toml states what kore.k reaches today in the program's expectation waiver
+// (`[[waiver]] check = "expectation"`, its `reaches`), with the work that closes it as its `ticket`.
 //
 // DEFAULT_MODE_DOCUMENT (a8's ruling (D), 2: kore.k's no-hypothesis run answers each decided
 // point's default, ruling (A)): an entry with a `[default]` (or `[[default]]`) and a
@@ -73,8 +96,8 @@
 // (and makes a write write nothing). Ends are compared by meaning through the binding (ENDS_AGREE).
 // ENDS_AGREE: two ends agree where they have one key and, for `open`, one set of ids; for `nomodel`,
 // `refused` and `unsupported`, one id or ticket; for `finals`, lists of one length matched one to one,
-// each pattern taken to k-rust-kore's canonical form (`KoreDefinition.orderCollections`, keyed on the
-// text's hook attributes), read at KorePattern by kore.k's grammar, and compared as terms by the
+// each pattern taken, after WRITTEN_END's checks, to its own normal form (`normalizeEnd`, whose
+// collection laws are keyed on the text's hook attributes), read at KorePattern by kore.k's grammar, and compared as terms by the
 // binding (`kastFirstDifference`), the comparison kink makes of an answer; the order of the list
 // does not count.
 //
@@ -115,7 +138,11 @@
 // itself) in each id form, with classify over them. It checks DEFAULT_MODE_DOCUMENT and
 // DEFAULT_END_RESTATES on fixture entries (tables as entry.toml parses to); the fixtures that
 // compare finals need the binding, and run only where `--binding` and `--definition` are given
-// (their patterns are typed KORE JSON printed by the binding, read against t410's text). Exit 0
+// (their patterns are typed KORE JSON printed by the binding, read against t410's text), and so do
+// WRITTEN_END's (a term and a conditioned final written; an \or, a \bottom, a final twice, a \ceil
+// absorption removes, and an ill-sorted condition refused) and EXCERPT_TEXT's (a case's kore.txt
+// read as an excerpt, its finals refused as read against no signature; a file that is no KORE
+// refused). Exit 0
 // when every case comes out as stated, 1
 // otherwise.
 //
@@ -144,8 +171,25 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 
 type Kast = unknown;
+// A sort as KORE JSON v1 writes one, held here only to hand back to the binding.
+type KoreSort = unknown;
+type KoreDocument = { format: "KORE"; version: 1; term: KorePattern };
+// The binding's reading of a pattern against a module (KorePatternReading).
+type PatternReading = { sort: KoreSort | null; violation: unknown; sortMatches: boolean | null };
+// The binding's normal form of a conditioned end and its checks (../SCHEMA.md 2.3, CONDNF).
+interface EndForms {
+  patternViolation(module: string, pattern: KoreDocument, expectedSort?: KoreSort): PatternReading;
+  normalizeEnd(sort: KoreSort, finals: KoreDocument[]): KoreDocument[];
+  isNormalEnd(sort: KoreSort, finals: KoreDocument[]): boolean;
+}
+type ShapeViolation = { index: number; kind: string; operand: number | null; first: number | null; found: KoreSort | null; message: string };
 interface Binding {
-  KoreDefinition: { parse(source: string): { moduleNames(): string[]; orderCollections(pattern: string, width?: number): string } };
+  KoreDefinition: {
+    parse(source: string): EndForms & { moduleNames(): string[]; orderCollections(pattern: string, width?: number): string; sentences(): { module: string; sentence: unknown }[] };
+    fromJson(document: { format: "KORE-DEFINITION"; version: 1; definition: { attributes: unknown[]; modules: { name: string; attributes: unknown[]; sentences: unknown[] }[] } }): { moduleNames(): string[]; orderCollections(pattern: string, width?: number): string };
+  };
+  parseKoreSentences(source: string): { sentences: { sentence: unknown }[] };
+  koreSentencesEqual(left: unknown, right: unknown, dropAttributes?: string[]): boolean;
   RunnableDefinition: {
     open(directory: string): {
       mainModule: string;
@@ -158,24 +202,41 @@ interface Binding {
   kastFirstDifference(left: Kast, right: Kast): unknown;
   printKast(kast: Kast): string;
   parseKast(source: string): { kast: Kast };
-  parseKore(source: string): { kore: { term: KorePattern } };
-  printKore(kore: { format: "KORE"; version: 1; term: KorePattern }): string;
+  parseKore(source: string): { kore: KoreDocument };
+  printKore(kore: KoreDocument): string;
+  endShapeViolation(sort: KoreSort, finals: KoreDocument[]): ShapeViolation | null;
 }
 
 // Typed KORE JSON v1 as the binding gives it; only the tags and the arguments of an application
 // are read here, and the value of a string literal as the binding decoded it.
 type KorePattern = { tag: string; name?: string; sorts?: unknown[]; args?: KorePattern[]; value?: string };
 
-// The rule that leaves a program unwritten (the head of this file).
-const CONDITIONED_END_WAITS =
-  "a conditioned finals end waits for the normal-form ruling (../SCHEMA.md 2.3, \"The patterns\")";
+// The rule every written finals end passes (the head of this file), named in each refusal.
+const WRITTEN_END =
+  "a written finals end reads against its module at its start's sort (patternViolation), has the shape of an end (endShapeViolation) and is a fixed point of the normal form (isNormalEnd), checked in that order (../SCHEMA.md 2.3 CONDNF)";
 
 // The rule that reads the control programs (the head of this file), and their directory.
 const CONTROLS_ARGUE_THEIR_END =
   "a control is no catalogue entry: end.toml states its end by hand and argues it from the entries' rulings";
 const CONTROLS_DIR = "native/controls";
+// The rules that read the legacy cases (the head of this file), their directory, their texts and
+// their documents.
+const CASES_DIR = "cases";
+const CASE_TEXTS = "a case's DEF is its kompiled text as krs-gate kore-canonicalize --source-root writes it (../SCHEMA.md 1), one per backend; MODULE is its kompiled.toml row's --main-module";
+const CASE_TEXT: Record<string, string> = {
+  haskell: "definition.kompile-7.1.337-haskell.kore",
+  llvm: "definition.kompile-7.1.337-llvm.kore",
+};
+const CASE_DOCUMENT: Record<string, string> = { haskell: "kore-k.toml", llvm: "kore-k-llvm.toml" };
+const START_FROM_THE_BINDING =
+  "a case's start.kore is t439's ground start, built by k-rust's start builder through the binding (a8's Q1, tools/start.ts); a case the builder refuses has none and waits";
+const LLVM_END_FROM_HASKELL =
+  "an llvm document states the haskell document's end only where the llvm text and the haskell text are one AST: the same modules in order, and in each the same sentences in order, koreSentencesEqual through the binding";
+const CASE_DEFAULT_END =
+  "a case's no-hypothesis document states [ruling.kore.default_end] where the entry states one (a8's Q3), else its strict [ruling.kore].end";
+const NO_LLVM_TEXT = "a case with no committed llvm text has its haskell document only";
 // The directories whose `kore-k.toml` this file writes, for `--check`'s unwritten files.
-const PROGRAM_DIRS = ["texts", "malformed", CONTROLS_DIR];
+const PROGRAM_DIRS = ["texts", "malformed", CONTROLS_DIR, CASES_DIR];
 
 // The rules of the hypotheses (the head of this file), the read-table, and the ticket of an
 // inadmissible set.
@@ -187,7 +248,7 @@ const END_BLOCKS =
   "a control's end.toml holds [[end]] blocks, exactly one strict, no set of readings twice; a plain [end] is refused";
 const STRICT_DOCUMENT = "kore-k.toml";
 // A file name expect.ts writes, strict or of a block with readings (END_BLOCKS), for `--check`.
-const DOCUMENT_NAME = /^kore-k(\.[^/]+)?\.toml$/;
+const DOCUMENT_NAME = /^kore-k(\.[^/]+|-llvm)?\.toml$/;
 
 // MODULE_ABSENT (the head of this file) and the entry that rules such a request.
 const MODULE_ABSENT =
@@ -222,12 +283,67 @@ function readingEndOf(r: Record<string, unknown>): unknown {
 }
 // The text DEFAULT_END_RESTATES's finals fixtures are read against, relative to the corpus root.
 const FIXTURE_TEXT = "texts/t410-two-priority-attributes/t410-two-priority-attributes.kore";
+// EXCERPT_TEXT (canonicalReader): the name of the one module an excerpt's sentences are held in.
+const EXCERPT_MODULE = "EXCERPT";
+// EXCERPT_TEXT's self-test: a case with a kore.txt and no .kore text, and a file that is no KORE.
+const FIXTURE_EXCERPT_CASE = "cases/c01-fn-prio";
+const FIXTURE_NOT_KORE = "native/README.md";
 
-// A term: an application of symbols to terms, a variable, or a domain value. Any other node is a
-// connective, and a finals pattern holding one carries a condition.
-function isTerm(p: KorePattern): boolean {
-  if (p.tag === "App") return (p.args ?? []).every(isTerm);
-  return p.tag === "EVar" || p.tag === "DV";
+// WRITTEN_END. The end's sort is the start's: a rewrite axiom `\rewrites{S}(L, R)` keeps its sort,
+// so every state reachable from the start, and every final, is of the start's sort. `startFile` is
+// relative to the corpus root.
+function endSort(binding: Binding, def: EndForms, module: string, startFile: string, where: string): KoreSort {
+  let start: KoreDocument;
+  try {
+    start = binding.parseKore(read(startFile)).kore;
+  } catch (e) {
+    if (e instanceof Refusal) throw e;
+    throw new Refusal(`${startFile}: the binding does not read it as KORE: ${e}`);
+  }
+  let reading: PatternReading;
+  try {
+    reading = def.patternViolation(module, start);
+  } catch (e) {
+    throw new Refusal(`${where}: ${startFile} cannot be read against module ${module}: ${e}`);
+  }
+  if (reading.violation !== null || reading.sort === null) {
+    throw new Refusal(`${where}: ${startFile} does not read against module ${module}, so the end has no sort (${WRITTEN_END}): ${JSON.stringify(reading.violation)}`);
+  }
+  return reading.sort;
+}
+
+// WRITTEN_END over the finals `finals` of an end at the sort `sort`, the text `def` at `module`.
+// First each final is read against the module at the end's sort (patternViolation; the sort check
+// comes before any normal form, since absorption, E1 and A3 may drop an ill-sorted subpattern that
+// the check would then never see). Then the written end has the shape of an end
+// (endShapeViolation) and is a fixed point of the normal form up to the names of its variables
+// (isNormalEnd): being a fixed point, its shape is its normal form's, which the shape check reads.
+// A final that fails is refused, never repaired. The result is each final's own normal form
+// (normalizeEnd of it alone, which renames its variables by first occurrence and applies no other
+// law to a final in normal form), printed by the binding, in the written order: the form every
+// answer's finals take before kink compares them (adapters/finals-answer.mts).
+function writtenFinals(binding: Binding, def: EndForms, module: string, sort: KoreSort, finals: string[], where: string): string[] {
+  const docs = finals.map((p, i) => {
+    let doc: KoreDocument;
+    try {
+      doc = binding.parseKore(p).kore;
+    } catch (e) {
+      throw new Refusal(`${where}.finals[${i}]: the binding does not read it as KORE: ${e}`);
+    }
+    const reading = def.patternViolation(module, doc, sort);
+    if (reading.violation !== null || reading.sortMatches !== true) {
+      throw new Refusal(`${where}.finals[${i}]: it does not read against module ${module} at the start's sort (${WRITTEN_END}): ${JSON.stringify(reading.violation ?? { sort: reading.sort })}`);
+    }
+    return doc;
+  });
+  const shape = binding.endShapeViolation(sort, docs);
+  if (shape !== null) throw new Refusal(`${where}.finals[${shape.index}]: no final's shape, ${shape.kind} (${WRITTEN_END}): ${shape.message}`);
+  if (!def.isNormalEnd(sort, docs)) throw new Refusal(`${where}: not a fixed point of the normal form of a conditioned end (${WRITTEN_END})`);
+  return docs.map((doc, i) => {
+    const normal = def.normalizeEnd(sort, [doc]);
+    if (normal.length !== 1) throw new Refusal(`${where}.finals[${i}]: its normal form is ${normal.length} finals, not one (${WRITTEN_END})`);
+    return binding.printKore(normal[0]);
+  });
 }
 
 // `open` is one id or a set of ids (../SCHEMA.md 2.3), held here as the ids once each, sorted by
@@ -249,9 +365,11 @@ interface Program {
   text: string;        // the `.kore` file, relative to the program's directory
   module: string;
   end: End;
+  finals?: string[];   // a finals end's patterns, each its own normal form (WRITTEN_END)
   readings: string[];  // the hypotheses, admitted, in code-unit order; [] for the strict run
   argument?: string;   // a control's, CONTROLS_ARGUE_THEIR_END
-  defaultMode?: boolean; // an entry's end taken from default_end (DEFAULT_MODE_DOCUMENT)
+  defaultMode?: boolean; // an entry's end taken from default_end (DEFAULT_MODE_DOCUMENT, CASE_DEFAULT_END)
+  backend?: string;    // a case's: the backend that kompiled its text (CASE_TEXTS)
 }
 
 // ---------------------------------------------------------------- the default-mode end
@@ -286,6 +404,40 @@ function noHypothesisEnd(entry: Record<string, unknown>, where: string): { end: 
   if (strict.open === undefined) throw new Refusal(`${where} ruling.kore.default_end: beside an end that is not open (../SCHEMA.md 2.3)`);
   if (defaultsOf(entry).length === 0) return { end: strict, defaultMode: false };
   return { end: stated.end, defaultMode: true };
+}
+
+// CASE_DEFAULT_END: the end of a case's no-hypothesis document, and whether it is default_end. A case
+// has no [default] of its own: the defaults it is under are its points' entries', which default_end's
+// `readings` names; a case whose points are all undecided states no default_end and keeps its strict
+// end. A default_end beside an end that is not open is refused, as for an entry.
+function caseEnd(entry: Record<string, unknown>, where: string): { end: End; defaultMode: boolean } {
+  const kore = table(table(entry.ruling ?? {}, `${where} ruling`).kore, `${where} ruling.kore`);
+  const strict = endOf(kore.end, `${where} ruling.kore.end`);
+  if (kore.default_end === undefined) return { end: strict, defaultMode: false };
+  const stated = defaultEndOf(kore.default_end, `${where} ruling.kore.default_end`);
+  if (strict.open === undefined) throw new Refusal(`${where} ruling.kore.default_end: beside an end that is not open (../SCHEMA.md 2.3)`);
+  return { end: stated.end, defaultMode: true };
+}
+
+// LLVM_END_FROM_HASKELL: two canonical texts are one AST where they hold the same modules in order
+// and, in each, the same sentences in order, each pair equal by the binding's koreSentencesEqual
+// (nothing dropped). Both texts are in krs-gate kore-canonicalize's sentence order, so the order is
+// the canonical form's, never the kompile's.
+function oneAst(binding: Binding, a: ReturnType<Binding["KoreDefinition"]["parse"]>, b: ReturnType<Binding["KoreDefinition"]["parse"]>): boolean {
+  if (JSON.stringify(a.moduleNames()) !== JSON.stringify(b.moduleNames())) return false;
+  const sa = a.sentences(), sb = b.sentences();
+  if (sa.length !== sb.length) return false;
+  return sa.every((s, i) => s.module === sb[i].module && binding.koreSentencesEqual(s.sentence, sb[i].sentence));
+}
+
+// A case's main module: the --main-module of its haskell row in ../kompiled.toml, keyed (id, backend) (plumbing over the row's
+// command line, a TOML string), or undefined where it has no row or the row names none.
+function caseMainModule(rows: Record<string, unknown>[], id: string): string | undefined {
+  const row = rows.find((r) => r.id === id && r.backend === "haskell");
+  if (row === undefined || typeof row.command !== "string") return undefined;
+  const args = row.command.split(" ");
+  const i = args.indexOf("--main-module");
+  return i >= 0 && i + 1 < args.length ? args[i + 1] : undefined;
 }
 
 // ENDS_AGREE. `canonicalTerm` reads a finals pattern as its canonical term; it is called only where
@@ -343,13 +495,14 @@ function restatement(entry: Record<string, unknown>, where: string, agree: (a: E
     : { kind: "mismatch", parameter, reading, defaultEnd: stated.end, readingEnd };
 }
 
-// The text an entry's finals are read against for canonical forms: its one .kore file, else a
-// case's kore.txt; undefined where it has neither.
-function entryText(entry: Record<string, unknown>, dir: string): string | undefined {
+// The text an entry's finals are read against for canonical forms: its one .kore file, a
+// definition; else a case's kore.txt, an excerpt (EXCERPT_TEXT); undefined where it has neither.
+type TextRef = { file: string; excerpt: boolean };
+function entryText(entry: Record<string, unknown>, dir: string): TextRef | undefined {
   const files = (typeof entry.text === "object" && entry.text !== null ? (entry.text as Record<string, unknown>).files : undefined);
   const kore = Array.isArray(files) ? files.filter((f) => typeof f === "string" && f.endsWith(".kore")) : [];
-  if (kore.length === 1) return path.join(dir, kore[0] as string);
-  return fs.existsSync(path.join(corpusRoot, dir, "kore.txt")) ? path.join(dir, "kore.txt") : undefined;
+  if (kore.length === 1) return { file: path.join(dir, kore[0] as string), excerpt: false };
+  return fs.existsSync(path.join(corpusRoot, dir, "kore.txt")) ? { file: path.join(dir, "kore.txt"), excerpt: true } : undefined;
 }
 
 class Refusal extends Error {}
@@ -362,9 +515,42 @@ function usage(message: string): never {
   process.exit(2);
 }
 
+// TOML is read by Python's tomllib (plumbing over TOML: no KORE is read here), one process for all
+// the corpus's TOML files at once (prefetchToml): a process per file made a run's time that of a few
+// hundred process starts, minutes at nice 19 on a loaded host. Each file is read in the batch as
+// readTomlOne reads it alone; a file the batch did not read (none prefetched, or one tomllib refuses)
+// is read alone, so its error is the one a single read gives. Every call parses afresh.
+const TOML_ONE = "import json, sys, tomllib\nwith open(sys.argv[1], 'rb') as f:\n    json.dump(tomllib.load(f), sys.stdout)\n";
+const TOML_MANY = "import json, sys, tomllib\nout = {}\nfor p in sys.argv[1:]:\n    try:\n        with open(p, 'rb') as f:\n            out[p] = json.dumps(tomllib.load(f))\n    except Exception:\n        pass\njson.dump(out, sys.stdout)\n";
+const tomlRead = new Map<string, string>();
+
+function readTomlOne(file: string): Record<string, unknown> {
+  return JSON.parse(execFileSync("python3", ["-I", "-c", TOML_ONE, file], { encoding: "utf8" }));
+}
+
+function readTomlMany(files: string[]): Map<string, string> {
+  if (files.length === 0) return new Map();
+  const out = JSON.parse(execFileSync("python3", ["-I", "-c", TOML_MANY, ...files], { encoding: "utf8", maxBuffer: 1 << 30 })) as Record<string, string>;
+  return new Map(Object.entries(out));
+}
+
+function prefetchToml(files: string[]): void {
+  const wanted = [...new Set(files.map((f) => path.resolve(f)))].filter((f) => !tomlRead.has(f) && fs.existsSync(f));
+  for (const [file, json] of readTomlMany(wanted)) tomlRead.set(file, json);
+}
+
+// The TOML files a run reads: the read-table, every text's and case's entry.toml, and every
+// malformed program's and control's end.toml.
+function corpusTomlFiles(): string[] {
+  const files = [path.join(corpusRoot, READINGS_TABLE)];
+  for (const dir of ["texts", "cases"]) for (const name of sortedDirs(dir)) files.push(path.join(corpusRoot, dir, name, "entry.toml"));
+  for (const dir of ["malformed", CONTROLS_DIR]) for (const name of sortedDirs(dir)) files.push(path.join(corpusRoot, dir, name, "end.toml"));
+  return files;
+}
+
 function readToml(file: string): Record<string, unknown> {
-  const script = "import json, sys, tomllib\nwith open(sys.argv[1], 'rb') as f:\n    json.dump(tomllib.load(f), sys.stdout)\n";
-  return JSON.parse(execFileSync("python3", ["-I", "-c", script, file], { encoding: "utf8" }));
+  const json = tomlRead.get(path.resolve(file));
+  return json === undefined ? readTomlOne(file) : JSON.parse(json);
 }
 
 function table(value: unknown, where: string): Record<string, unknown> {
@@ -530,9 +716,43 @@ function controlKeys(doc: Record<string, unknown>, where: string): void {
 
 // A control's blocks (END_BLOCKS), read from its end.toml's `end` value: each block's end and its
 // readings as written; the shape is checked here, the readings against the read-table by classify.
+// END_DEFAULTS (k-rust-a8's ruling 2, 2026-11-28): the strict block may state `defaults`, a table
+// parameter = reading of the decided readings its end rests on (each a registry parameter's default
+// reading, or the pick of its policy), and `[[end.spurious]]` markers, each exactly `mutant` and
+// `reason`, a kill of a decided parameter's alternative mutant that the end does not rest on. Neither
+// is a hypothesis: `readings` stays the list a document is run under, and neither changes which
+// documents are written or what they hold. Their shape is checked here; tools/check.py checks them
+// against the registry and the kills.
 interface Block {
   end: End;
   readings: string[];
+  defaults?: Record<string, string>;
+  spurious?: { mutant: string; reason: string }[];
+}
+
+const END_DEFAULTS = "a control's strict block may state defaults (parameter = reading) and [[end.spurious]] markers; neither is a hypothesis";
+
+function defaultsOfBlock(value: unknown, where: string): Record<string, string> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)
+    || Object.keys(value).length === 0 || !Object.values(value).every((r) => typeof r === "string" && r !== "")) {
+    throw new Refusal(`${where}: not a non-empty table of parameter = reading (${END_DEFAULTS})`);
+  }
+  return value as Record<string, string>;
+}
+
+function spuriousOfBlock(value: unknown, where: string): { mutant: string; reason: string }[] {
+  if (!Array.isArray(value) || value.length === 0) throw new Refusal(`${where}: not a non-empty array of [[end.spurious]] tables (${END_DEFAULTS})`);
+  const out = value.map((v, i) => {
+    const t = table(v, `${where}[${i}]`);
+    const keys = Object.keys(t).sort();
+    if (JSON.stringify(keys) !== JSON.stringify(["mutant", "reason"])
+      || typeof t.mutant !== "string" || t.mutant === "" || typeof t.reason !== "string" || t.reason.trim() === "") {
+      throw new Refusal(`${where}[${i}]: a marker is exactly a non-empty mutant and a non-empty reason (${END_DEFAULTS})`);
+    }
+    return { mutant: t.mutant, reason: t.reason };
+  });
+  if (new Set(out.map((s) => s.mutant)).size !== out.length) throw new Refusal(`${where}: a mutant marked twice (${END_DEFAULTS})`);
+  return out;
 }
 
 function blocksOf(value: unknown, where: string): Block[] {
@@ -542,8 +762,15 @@ function blocksOf(value: unknown, where: string): Block[] {
     const w = `${where}[${i}]`;
     const t = { ...table(v, w) };
     const readings = t.readings === undefined ? [] : readingIds(t.readings, `${w}.readings`);
+    const defaults = t.defaults === undefined ? undefined : defaultsOfBlock(t.defaults, `${w}.defaults`);
+    const spurious = t.spurious === undefined ? undefined : spuriousOfBlock(t.spurious, `${w}.spurious`);
+    if ((defaults !== undefined || spurious !== undefined) && readings.length !== 0) {
+      throw new Refusal(`${w}: defaults and spurious stand on the strict block only (${END_DEFAULTS})`);
+    }
     delete t.readings;
-    return { end: endOf(t, w), readings };
+    delete t.defaults;
+    delete t.spurious;
+    return { end: endOf(t, w), readings, ...(defaults ? { defaults } : {}), ...(spurious ? { spurious } : {}) };
   });
   const strict = blocks.filter((b) => b.readings.length === 0).length;
   if (strict !== 1) throw new Refusal(`${where}: ${strict} strict blocks, exactly one is (${END_BLOCKS})`);
@@ -572,24 +799,18 @@ function readingsText(binding: Binding, kore: ReturnType<Binding["RunnableDefini
 
 // ---------------------------------------------------------------- the programs
 
-// Whether an end waits under CONDITIONED_END_WAITS: a finals pattern that is no term.
-function conditioned(binding: Binding, end: End, where: string): boolean {
-  return (end.finals ?? []).some((p, i) => {
-    let term: KorePattern;
-    try {
-      term = binding.parseKore(p).kore.term;
-    } catch (e) {
-      throw new Refusal(`${where}.finals[${i}]: the binding does not read it as KORE: ${e}`);
-    }
-    return !isTerm(term);
-  });
+// WRITTEN_END over a program's end: its finals each in its own normal form, or undefined where the
+// end is not `finals`. The start is the program's `start.kore`.
+function finalsOf(binding: Binding, def: EndForms, module: string, id: string, end: End, where: string): string[] | undefined {
+  if (end.finals === undefined) return undefined;
+  return writtenFinals(binding, def, module, endSort(binding, def, module, path.join(id, "start.kore"), where), end.finals, where);
 }
 
 // The programs: entries with an end, then malformed programs with end.toml, then the controls, each
-// sorted by name. `waiting` receives the program directories CONDITIONED_END_WAITS leaves unwritten,
-// each with the rule; `refused` the controls READINGS_INADMISSIBLE leaves unwritten, each with why.
+// sorted by name. `waiting` receives the program directories left unwritten (a case with no text or
+// no start, an llvm text that is not the haskell text's AST), each with the rule; `refused` the controls READINGS_INADMISSIBLE leaves unwritten, each with why.
 // `elsewhere` receives the entries REQUEST_IN_A_CONTROL leaves unwritten, each with its control.
-function programs(binding: Binding, readingsOf: Map<string, Hypothesis>, waiting: Map<string, string>, refused: Map<string, string>, elsewhere: Map<string, string>): Program[] {
+function programs(binding: Binding, readingsOf: Map<string, Hypothesis>, waiting: Map<string, string>, refused: Map<string, string>, elsewhere: Map<string, string>, skipped: Map<string, string>): Program[] {
   const out: Program[] = [];
   for (const name of sortedDirs("texts")) {
     const id = `texts/${name}`;
@@ -613,15 +834,56 @@ function programs(binding: Binding, readingsOf: Map<string, Hypothesis>, waiting
     if (!Array.isArray(files) || files.length !== 1 || typeof files[0] !== "string" || !files[0].endsWith(".kore")) {
       throw new Refusal(`${id}/entry.toml: an end needs one .kore file in [text].files`);
     }
-    const modules = binding.KoreDefinition.parse(read(path.join(id, files[0]))).moduleNames();
+    const def = binding.KoreDefinition.parse(read(path.join(id, files[0])));
+    const modules = def.moduleNames();
     if (modules.length !== 1) throw new Refusal(`${id}/${files[0]}: ${modules.length} modules; the module is the text's one module`);
     const { end: parsed, defaultMode } = noHypothesisEnd(entry, `${id}/entry.toml`);
     const where = `${id}/entry.toml ruling.kore.${defaultMode ? "default_end" : "end"}`;
-    if (conditioned(binding, parsed, where)) {
-      waiting.set(id, CONDITIONED_END_WAITS);
+    const finals = finalsOf(binding, def, modules[0], id, parsed, where);
+    out.push({ id, document: STRICT_DOCUMENT, source: `${id}/entry.toml`, text: files[0], module: modules[0], end: parsed, finals, readings: [], defaultMode });
+  }
+  const rows = (readToml(path.join(corpusRoot, "kompiled.toml")).entry ?? []) as Record<string, unknown>[];
+  for (const name of sortedDirs(CASES_DIR)) {
+    const id = `${CASES_DIR}/${name}`;
+    const entryFile = path.join(corpusRoot, id, "entry.toml");
+    if (!fs.existsSync(entryFile)) continue;
+    const entry = readToml(entryFile);
+    const kore = table(entry.ruling ?? {}, `${id}/entry.toml ruling`).kore;
+    if (kore === undefined || table(kore, `${id}/entry.toml ruling.kore`).end === undefined) continue;
+    const texts = Object.keys(CASE_TEXT).filter((b) => fs.existsSync(path.join(corpusRoot, id, CASE_TEXT[b])));
+    if (texts.length === 0) {
+      waiting.set(id, "CASE_TEXTS: no committed kompiled text");
       continue;
     }
-    out.push({ id, document: STRICT_DOCUMENT, source: `${id}/entry.toml`, text: files[0], module: modules[0], end: parsed, readings: [], defaultMode });
+    if (!texts.includes("haskell")) throw new Refusal(`${id}: an llvm text with no haskell text (${CASE_TEXTS})`);
+    const module = caseMainModule(rows, name);
+    if (module === undefined) throw new Refusal(`${id}: no ../kompiled.toml row naming --main-module (${CASE_TEXTS})`);
+    const { end: parsed, defaultMode } = caseEnd(entry, `${id}/entry.toml`);
+    const where = `${id}/entry.toml ruling.kore.${defaultMode ? "default_end" : "end"}`;
+    const defs = new Map<string, ReturnType<Binding["KoreDefinition"]["parse"]>>();
+    for (const backend of texts) {
+      const text = CASE_TEXT[backend];
+      const def = binding.KoreDefinition.parse(read(path.join(id, text)));
+      if (!def.moduleNames().includes(module)) {
+        throw new Refusal(`${id}/${text}: no module ${module} (${CASE_TEXTS})`);
+      }
+      defs.set(backend, def);
+    }
+    // The start is checked last, so that every check above runs on a case that waits for it.
+    if (!fs.existsSync(path.join(corpusRoot, id, "start.kore"))) {
+      waiting.set(id, "START_FROM_THE_BINDING: no start.kore");
+      continue;
+    }
+    if (!texts.includes("llvm")) skipped.set(id, NO_LLVM_TEXT);
+    else if (!oneAst(binding, defs.get("haskell")!, defs.get("llvm")!)) {
+      waiting.set(`${id}/${CASE_DOCUMENT.llvm}`, `LLVM_END_FROM_HASKELL: the llvm text is not the haskell text's AST`);
+      texts.splice(texts.indexOf("llvm"), 1);
+    }
+    for (const backend of texts) {
+      const text = CASE_TEXT[backend];
+      const finals = finalsOf(binding, defs.get(backend)!, module, id, parsed, `${where} (the ${backend} text)`);
+      out.push({ id, document: CASE_DOCUMENT[backend], source: `${id}/entry.toml`, text, module, end: parsed, finals, readings: [], defaultMode, backend });
+    }
   }
   for (const name of sortedDirs("malformed")) {
     const id = `malformed/${name}`;
@@ -632,15 +894,12 @@ function programs(binding: Binding, readingsOf: Map<string, Hypothesis>, waiting
     if (JSON.stringify(keys) !== JSON.stringify(["end", "module"])) throw new Refusal(`${id}/end.toml: keys must be module and end, found ${JSON.stringify(keys)}`);
     if (typeof doc.module !== "string") throw new Refusal(`${id}/end.toml: module is not a string`);
     const text = `${name}.kore`;
-    const modules = binding.KoreDefinition.parse(read(path.join(id, text))).moduleNames();
-    if (!modules.includes(doc.module)) throw new Refusal(`${id}/${text}: no module ${doc.module}`);
+    const def = binding.KoreDefinition.parse(read(path.join(id, text)));
+    if (!def.moduleNames().includes(doc.module)) throw new Refusal(`${id}/${text}: no module ${doc.module}`);
     const where = `${id}/end.toml end`;
     const parsed = endOf(doc.end, where);
-    if (conditioned(binding, parsed, where)) {
-      waiting.set(id, CONDITIONED_END_WAITS);
-      continue;
-    }
-    out.push({ id, document: STRICT_DOCUMENT, source: `${id}/end.toml`, text, module: doc.module, end: parsed, readings: [] });
+    const finals = finalsOf(binding, def, doc.module, id, parsed, where);
+    out.push({ id, document: STRICT_DOCUMENT, source: `${id}/end.toml`, text, module: doc.module, end: parsed, finals, readings: [] });
   }
   for (const name of sortedDirs(CONTROLS_DIR)) {
     const id = `${CONTROLS_DIR}/${name}`;
@@ -654,7 +913,8 @@ function programs(binding: Binding, readingsOf: Map<string, Hypothesis>, waiting
     const module = doc.module;
     const argument = doc.argument.trim();
     const text = `${name}.kore`;
-    const modules = binding.KoreDefinition.parse(read(path.join(id, text))).moduleNames();
+    const def = binding.KoreDefinition.parse(read(path.join(id, text)));
+    const modules = def.moduleNames();
     if (!absent && !modules.includes(doc.module)) throw new Refusal(`${id}/${text}: no module ${doc.module}`);
     if (absent && modules.includes(doc.module)) throw new Refusal(`${id}/${text}: a module ${doc.module}, against ${MODULE_ABSENT}`);
     const blocks = blocksOf(doc.end, `${id}/end.toml end`);
@@ -669,11 +929,8 @@ function programs(binding: Binding, readingsOf: Map<string, Hypothesis>, waiting
         return;
       }
       if (statesInadmissible) throw new Refusal(`${where}: its end is ${TICKET_INADMISSIBLE}, but its readings are admissible`);
-      if (conditioned(binding, block.end, where)) {
-        waiting.set(`${id}/${hyps.document}`, CONDITIONED_END_WAITS);
-        return;
-      }
-      out.push({ id, document: hyps.document, source: `${id}/end.toml`, text, module, end: block.end, readings: hyps.readings, argument });
+      const finals = finalsOf(binding, def, module, id, block.end, where);
+      out.push({ id, document: hyps.document, source: `${id}/end.toml`, text, module, end: block.end, finals, readings: hyps.readings, argument });
     });
   }
   return out;
@@ -686,7 +943,7 @@ function read(relative: string): string {
 }
 
 // The content of kore.k's answer cell for an end, as a term.
-function answerTerm(binding: Binding, kore: ReturnType<Binding["RunnableDefinition"]["open"]>, end: End, where: string): Kast {
+function answerTerm(binding: Binding, kore: ReturnType<Binding["RunnableDefinition"]["open"]>, end: End, finals: string[] | undefined, where: string): Kast {
   const str = (id: string): Kast => binding.kastToken(`"${id}"`, "String");
   // A ground K Set of the items, in their order: no frame, each item once.
   const setOf = (items: Kast[]): Kast => {
@@ -696,7 +953,8 @@ function answerTerm(binding: Binding, kore: ReturnType<Binding["RunnableDefiniti
   };
   let answer: Kast;
   if (end.finals !== undefined) {
-    const items = end.finals.map((p, i) => {
+    if (finals === undefined || finals.length !== end.finals.length) throw new Refusal(`${where}: its finals are not in normal form (${WRITTEN_END})`);
+    const items = finals.map((p, i) => {
       try {
         return binding.kastApply("SetItem", [kore.parseProgram(p, { sort: "KorePattern" }).kast]);
       } catch (e) {
@@ -725,7 +983,7 @@ function documentOf(binding: Binding, kore: ReturnType<Binding["RunnableDefiniti
     throw new Refusal(`${p.id}: the module name ${p.module} does not read at KoreId: ${e}`);
   }
   if (binding.kastFirstDifference(read, token) !== null) throw new Refusal(`${p.id}: the module name ${p.module} does not read as its KoreId token`);
-  const term = answerTerm(binding, kore, p.end, p.source);
+  const term = answerTerm(binding, kore, p.end, p.finals, p.source);
   const content = binding.printKast(term);
   if (binding.kastFirstDifference(binding.parseKast(content).kast, term) !== null) {
     throw new Refusal(`${p.id}: the printed answer does not read back as the term built`);
@@ -739,7 +997,9 @@ function documentOf(binding: Binding, kore: ReturnType<Binding["RunnableDefiniti
     `# A kink case of the native kore.k (native/FLOW.toml): ${p.id}.`,
     `# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.`,
     `# Written by native/tools/expect.ts from ${path.basename(p.source)}; do not edit it by hand.`,
-    ...(p.defaultMode ? [`# Its end is [ruling.kore.default_end]: the entry has a [default] (expect.ts's rule DEFAULT_MODE_DOCUMENT).`] : []),
+    ...(p.defaultMode && p.backend === undefined ? [`# Its end is [ruling.kore.default_end]: the entry has a [default] (expect.ts's rule DEFAULT_MODE_DOCUMENT).`] : []),
+    ...(p.defaultMode && p.backend !== undefined ? [`# Its end is [ruling.kore.default_end]: the case states one (expect.ts's rule CASE_DEFAULT_END).`] : []),
+    ...(p.backend !== undefined ? [`# Its text is the case's ${p.backend} kompiled text (expect.ts's rule CASE_TEXTS).`] : []),
     ...argument,
     ``,
     `[inputs]`,
@@ -758,7 +1018,8 @@ function documentOf(binding: Binding, kore: ReturnType<Binding["RunnableDefiniti
 
 // CANONICAL_FIXED_POINT over the programs' finals ends: the count of patterns that move or that the
 // binding does not order, each named on stdout by its program, document and index (no pattern is
-// printed here).
+// printed here). Every program reached here has passed WRITTEN_END in `programs`, so each final was
+// read against its module at its start's sort before orderCollections takes it to a canonical form.
 function canonicalCheck(binding: Binding, kore: ReturnType<Binding["RunnableDefinition"]["open"]>, progs: Program[]): number {
   type TextDefinition = ReturnType<Binding["KoreDefinition"]["parse"]>;
   const texts = new Map<string, TextDefinition>();
@@ -804,17 +1065,46 @@ function canonicalCheck(binding: Binding, kore: ReturnType<Binding["RunnableDefi
 
 // ---------------------------------------------------------------- DEFAULT_END_RESTATES
 
-// The reader of ENDS_AGREE's finals: a pattern's canonical form under the text `textFile`, read at
-// KorePattern by kore.k's grammar.
-function canonicalReader(binding: Binding, kore: ReturnType<Binding["RunnableDefinition"]["open"]>, textFile: string | undefined): (pattern: string, where: string) => Kast {
-  let def: ReturnType<Binding["KoreDefinition"]["parse"]> | undefined;
+// The reader of ENDS_AGREE's finals: a pattern's own normal form (WRITTEN_END: read against the
+// text's one module at the sort of the start beside the text, then its shape and the fixed point,
+// then normalizeEnd), read at KorePattern by kore.k's grammar. A text that does not read is
+// refused, never thrown as a binding error. EXCERPT_TEXT: a case's kore.txt is a bare sequence of
+// sentences, no definition; it is read by the binding's sentence reader (parseKoreSentences) and
+// held as one module of exactly those sentences (KoreDefinition.fromJson, typed KORE JSON). An
+// excerpt leaves declarations out, so it is no signature: the sort check, which comes before the
+// normal form, cannot be made against it, and a finals pattern over an excerpt is refused
+// (NoSignature) once the excerpt reads. No entry reaches it today: a case has no [default] of its
+// own, so DEFAULT_END_RESTATES compares no case's ends.
+class NoSignature extends Refusal {}
+function canonicalReader(binding: Binding, kore: ReturnType<Binding["RunnableDefinition"]["open"]>, text: TextRef | undefined): (pattern: string, where: string) => Kast {
+  let frame: { def: EndForms; module: string; sort: KoreSort } | undefined;
   return (pattern, where) => {
-    if (textFile === undefined) throw new Refusal(`${where}: no text to read a finals pattern against`);
-    def ??= binding.KoreDefinition.parse(read(textFile));
+    if (text === undefined) throw new Refusal(`${where}: no text to read a finals pattern against`);
+    if (frame === undefined) {
+      let def: ReturnType<Binding["KoreDefinition"]["parse"]> | undefined;
+      try {
+        if (text.excerpt) {
+          binding.KoreDefinition.fromJson({
+            format: "KORE-DEFINITION",
+            version: 1,
+            definition: { attributes: [], modules: [{ name: EXCERPT_MODULE, attributes: [], sentences: binding.parseKoreSentences(read(text.file)).sentences.map((s) => s.sentence) }] },
+          });
+        } else {
+          def = binding.KoreDefinition.parse(read(text.file));
+        }
+      } catch (e) {
+        throw new Refusal(`${where}: ${text.file} does not read as ${text.excerpt ? "a sentence excerpt (parseKoreSentences)" : "a KORE definition"}: ${e}`);
+      }
+      if (def === undefined) throw new NoSignature(`${where}: ${text.file} is an excerpt, no signature, so its finals cannot be read against one (${WRITTEN_END}; EXCERPT_TEXT)`);
+      const modules = def.moduleNames();
+      if (modules.length !== 1) throw new Refusal(`${where}: ${text.file} has ${modules.length} modules; its finals are read against its one module`);
+      frame = { def, module: modules[0], sort: endSort(binding, def, modules[0], path.join(path.dirname(text.file), "start.kore"), where) };
+    }
+    const [normal] = writtenFinals(binding, frame.def, frame.module, frame.sort, [pattern], where);
     try {
-      return kore.parseProgram(def.orderCollections(pattern), { sort: "KorePattern" }).kast;
+      return kore.parseProgram(normal, { sort: "KorePattern" }).kast;
     } catch (e) {
-      throw new Refusal(`${where}: no canonical form kore.k's grammar reads: ${e}`);
+      throw new Refusal(`${where}: kore.k's grammar does not read its normal form: ${e}`);
     }
   };
 }
@@ -896,6 +1186,24 @@ function defaultEndSelfTest(run?: { binding: Binding; kore: ReturnType<Binding["
     }
     report(got === want, `default-mode document: ${name}`, got, want);
   }
+  // CASE_DEFAULT_END: a case has no [default] of its own; default_end is its document's end where stated.
+  const caseModes: [string, Record<string, unknown>, string][] = [
+    ["a case with a default_end and no [default]: default_end", entryOf({ open: [own, other] }, { ...nomodelEnd, readings: { "other-point": "x" } }, undefined), JSON.stringify({ end: nomodelEnd, defaultMode: true })],
+    ["a case with no default_end: the strict open end", entryOf({ open: [own, other] }, undefined, undefined), JSON.stringify({ end: { open: [own, other] }, defaultMode: false })],
+    ["a case with no default_end: the strict finals end", entryOf({ finals: [] }, undefined, undefined), JSON.stringify({ end: { finals: [] }, defaultMode: false })],
+    ["a case's default_end beside an end that is not open", entryOf({ finals: [] }, { ...nomodelEnd, readings: { "other-point": "x" } }, undefined), "refused"],
+    ["a case's default_end with no readings", entryOf(openOwn, { ...nomodelEnd }, undefined), "refused"],
+  ];
+  for (const [name, entry, want] of caseModes) {
+    let got: string;
+    try {
+      got = JSON.stringify(caseEnd(entry, name));
+    } catch (e) {
+      if (!(e instanceof Refusal)) throw e;
+      got = "refused";
+    }
+    report(got === want, `case document: ${name}`, got, want);
+  }
   // DEFAULT_END_RESTATES without the binding: ends of keys other than finals, and the outcome's kind.
   const noFinals = (a: End, b: End, w: string): boolean => endsAgree(a, b, () => { throw new Refusal(`${w}: finals read without the binding`); }, () => null, w);
   const kindOf = (r: Restatement): string => r.kind === "agrees" ? `agrees:${r.reading}` : r.kind === "mismatch" ? `mismatch:${r.reading}` : r.kind;
@@ -932,7 +1240,7 @@ function defaultEndSelfTest(run?: { binding: Binding; kore: ReturnType<Binding["
   }
   const constant = (name: string): string => run.binding.printKore({ format: "KORE", version: 1, term: { tag: "App", name, sorts: [], args: [] } });
   const [b, c] = ["Lblb", "Lblc"].map(constant);
-  const reader = canonicalReader(run.binding, run.kore, FIXTURE_TEXT);
+  const reader = canonicalReader(run.binding, run.kore, { file: FIXTURE_TEXT, excerpt: false });
   const agree = (x: End, y: End, w: string): boolean => endsAgree(x, y, reader, run.binding.kastFirstDifference, w);
   const finals: [string, End, End, boolean][] = [
     ["one final, the same", { finals: [b] }, { finals: [b] }, true],
@@ -947,7 +1255,40 @@ function defaultEndSelfTest(run?: { binding: Binding; kore: ReturnType<Binding["
     const got = agree(x, y, name);
     report(got === want, `${ENDS_AGREE.split(" by ")[0]}: ${name}`, got ? "agree" : "differ", want ? "agree" : "differ");
   }
-  const t410Like = (defaultEnd: string[], readingEnd: string[]): Record<string, unknown> =>
+  // WRITTEN_END on fixed ends over t410's text, at its start's sort: patterns built as typed KORE
+  // JSON and printed by the binding.
+  {
+    const S = { tag: "SortApp", name: "SortS", args: [] };
+    const K = { tag: "SortApp", name: "SortK", args: [] };
+    const app = (name: string): KorePattern => ({ tag: "App", name, sorts: [], args: [] }) as KorePattern;
+    const print = (term: unknown): string => run.binding.printKore({ format: "KORE", version: 1, term: term as KorePattern });
+    const and = (...patterns: unknown[]) => ({ tag: "And", sort: S, patterns });
+    const def = run.binding.KoreDefinition.parse(read(FIXTURE_TEXT));
+    const module = def.moduleNames()[0];
+    const sort = endSort(run.binding, def, module, path.join(path.dirname(FIXTURE_TEXT), "start.kore"), "WRITTEN_END fixture");
+    const ends: [string, unknown[], "written" | "refused"][] = [
+      ["a term", [app("Lblb")], "written"],
+      ["W1's conditioned final", [and(app("Lblb"), { tag: "Not", sort: S, arg: app("Lbla") })], "written"],
+      ["an \\or final", [{ tag: "Or", sort: S, patterns: [app("Lblb"), app("Lblc")] }], "refused"],
+      ["a \\bottom final", [{ tag: "Bottom", sort: S }], "refused"],
+      ["a final written twice", [app("Lblb"), app("Lblb")], "refused"],
+      ["a \\ceil absorption removes", [and(app("Lblb"), { tag: "Ceil", argSort: S, sort: S, arg: app("Lblb") })], "refused"],
+      ["a condition of an undeclared symbol", [and(app("Lblb"), { tag: "Not", sort: S, arg: app("Lblz") })], "refused"],
+      ["a condition at an undeclared sort", [and(app("Lblb"), { tag: "Top", sort: K })], "refused"],
+    ];
+    for (const [name, terms, want] of ends) {
+      let got: string;
+      try {
+        writtenFinals(run.binding, def, module, sort, terms.map(print), name);
+        got = "written";
+      } catch (e) {
+        if (!(e instanceof Refusal)) throw e;
+        got = "refused";
+      }
+      report(got === want, `written end: ${name}`, got, want);
+    }
+  }
+  const t410Like =(defaultEnd: string[], readingEnd: string[]): Record<string, unknown> =>
     entryOf(openOwn, { finals: defaultEnd, readings: { "fixture-point": "first" } }, single, [reading("first", { finals: readingEnd }), reading("second", { finals: [c] })]);
   for (const [name, entry, want] of [
     ["finals: default_end is the reading's", t410Like([b], [b]), "agrees:first"],
@@ -955,6 +1296,28 @@ function defaultEndSelfTest(run?: { binding: Binding; kore: ReturnType<Binding["
   ] as [string, Record<string, unknown>, string][]) {
     const got = kindOf(restatement(entry, name, agree));
     report(got === want, `restates: ${name}`, got, want);
+  }
+  // EXCERPT_TEXT: a case's kore.txt is named as an excerpt and read as one; a file that reads as
+  // neither a definition nor an excerpt is refused (a Refusal, not the binding's error).
+  const excerpt = entryText(readToml(path.join(corpusRoot, FIXTURE_EXCERPT_CASE, "entry.toml")), FIXTURE_EXCERPT_CASE);
+  report(excerpt !== undefined && excerpt.excerpt && excerpt.file === path.join(FIXTURE_EXCERPT_CASE, "kore.txt"), `excerpt: ${FIXTURE_EXCERPT_CASE} names its kore.txt as an excerpt`, JSON.stringify(excerpt), "its kore.txt, excerpt");
+  const readsAs = (text: TextRef): string => {
+    try {
+      canonicalReader(run.binding, run.kore, text)(b, `excerpt fixture ${text.file}`);
+      return "read";
+    } catch (e) {
+      if (e instanceof NoSignature) return "no signature";
+      if (e instanceof Refusal) return "refused";
+      return `thrown: ${e}`;
+    }
+  };
+  for (const [name, text, want] of [
+    [`${FIXTURE_EXCERPT_CASE}'s kore.txt reads as an excerpt, no signature for a final`, excerpt ?? { file: "", excerpt: true }, "no signature"],
+    [`${FIXTURE_NOT_KORE} as a definition is refused`, { file: FIXTURE_NOT_KORE, excerpt: false }, "refused"],
+    [`${FIXTURE_NOT_KORE} as an excerpt is refused`, { file: FIXTURE_NOT_KORE, excerpt: true }, "refused"],
+  ] as [string, TextRef, string][]) {
+    const got = readsAs(text);
+    report(got === want, `excerpt: ${name}`, got, want);
   }
   return { failed, cases };
 }
@@ -990,6 +1353,19 @@ function selfTest(run?: { binding: Binding; kore: ReturnType<Binding["RunnableDe
     ["strict and each t03 reading", [{ open: "kk:t03-applied-rule-blocks" }, { finals: [], readings: [blocks] }, { unsupported: "KK-PLACEHOLDER", readings: [noBlock] }],
       [STRICT_DOCUMENT, "kore-k.t03-applied-rule-blocks.applied-blocks.toml", "kore-k.t03-applied-rule-blocks.undefined-rhs-does-not-block.toml"]],
     ["a block with two end keys", [{ finals: [], open: "kk:t03-applied-rule-blocks" }], "refused"],
+    // END_DEFAULTS: the keys change no document
+    ["strict with defaults", [{ finals: [], defaults: { "constructor-term-value-count": "one-value" } }], [STRICT_DOCUMENT]],
+    ["strict with defaults and a marker, beside a reading block",
+      [{ open: "kk:t03-applied-rule-blocks", defaults: { "constructor-term-value-count": "one-value" }, spurious: [{ mutant: "t400-at-least-one-taken", reason: "r" }] }, { finals: [], readings: [blocks] }],
+      [STRICT_DOCUMENT, "kore-k.t03-applied-rule-blocks.applied-blocks.toml"]],
+    ["defaults empty", [{ finals: [], defaults: {} }], "refused"],
+    ["defaults not a table", [{ finals: [], defaults: ["one-value"] }], "refused"],
+    ["a default's reading not a string", [{ finals: [], defaults: { "constructor-term-value-count": 1 } }], "refused"],
+    ["defaults on a reading block", [{ finals: [] }, { finals: [], readings: [blocks], defaults: { "constructor-term-value-count": "one-value" } }], "refused"],
+    ["a marker with no reason", [{ finals: [], spurious: [{ mutant: "t400-at-least-one-taken" }] }], "refused"],
+    ["a marker with a blank reason", [{ finals: [], spurious: [{ mutant: "t400-at-least-one-taken", reason: " " }] }], "refused"],
+    ["a marker with another key", [{ finals: [], spurious: [{ mutant: "m", reason: "r", readings: [] }] }], "refused"],
+    ["one mutant marked twice", [{ finals: [], spurious: [{ mutant: "m", reason: "r" }, { mutant: "m", reason: "s" }] }], "refused"],
   ];
   for (const [name, value, want] of shapes) {
     let got: string[] | "refused";
@@ -1098,9 +1474,21 @@ function selfTest(run?: { binding: Binding; kore: ReturnType<Binding["RunnableDe
     if (!ok) failed++;
     process.stdout.write(`${ok ? "ok" : "FAIL"}: ${name}: ${got}${ok ? "" : `, expected ${want}`}\n`);
   }
+  // The batched TOML read (prefetchToml) gives each committed file what a single read gives, and a
+  // file it was not given is not in its answer.
+  const tomlFiles = [path.join(corpusRoot, READINGS_TABLE), path.join(corpusRoot, "texts", E, "entry.toml"), path.join(corpusRoot, CONTROLS_DIR, "c232-collslice-cell-map-order", "end.toml")];
+  const batch = readTomlMany(tomlFiles.slice(0, 2));
+  const tomlCases: [string, boolean][] = [
+    ...tomlFiles.slice(0, 2).map((f): [string, boolean] => [`batched read of ${path.relative(corpusRoot, f)} equals its single read`, batch.get(f) !== undefined && JSON.stringify(JSON.parse(batch.get(f) as string)) === JSON.stringify(readTomlOne(f))]),
+    [`a file not given to the batch is not in its answer`, !batch.has(tomlFiles[2])],
+  ];
+  for (const [name, ok] of tomlCases) {
+    if (!ok) failed++;
+    process.stdout.write(`${ok ? "ok" : "FAIL"}: ${name}\n`);
+  }
   const defaults = defaultEndSelfTest(run);
   failed += defaults.failed;
-  const total = cases.length + shapes.length + keyCases.length + rowCases.length + severalCases.length + defaults.cases;
+  const total = cases.length + shapes.length + keyCases.length + rowCases.length + severalCases.length + tomlCases.length + defaults.cases;
   process.stdout.write(`${total} cases, ${failed} failed\n`);
   return failed === 0 ? 0 : 1;
 }
@@ -1146,14 +1534,16 @@ function main(): number {
   }
   if (bindingPath === undefined || definition === undefined) usage("--binding and --definition are required");
   const { binding, kore } = openKore(bindingPath, definition);
+  prefetchToml(corpusTomlFiles());
   let progs: Program[];
   let mismatches = 0;
   const docs = new Map<string, string>();
   const waiting = new Map<string, string>();
   const refused = new Map<string, string>();
   const elsewhere = new Map<string, string>();
+  const skipped = new Map<string, string>();
   try {
-    progs = programs(binding, readingsTable(), waiting, refused, elsewhere);
+    progs = programs(binding, readingsTable(), waiting, refused, elsewhere, skipped);
     if (canonical) return canonicalCheck(binding, kore, progs) === 0 ? 0 : 1;
     for (const p of progs) {
       const file = `${p.id}/${p.document}`;
@@ -1171,6 +1561,7 @@ function main(): number {
   for (const [id, why] of waiting) process.stdout.write(`waiting: ${id} (${why})\n`);
   for (const [id, why] of refused) process.stdout.write(`refused: ${id} (${why})\n`);
   for (const [id, why] of elsewhere) process.stdout.write(`elsewhere: ${id} (${why})\n`);
+  if (skipped.size > 0) process.stdout.write(`skipped: the llvm document of ${skipped.size} cases (${NO_LLVM_TEXT})\n`);
   const counts = `${waiting.size} waiting, ${refused.size} refused, ${elsewhere.size} elsewhere`;
   if (!check) {
     if (mismatches > 0) {

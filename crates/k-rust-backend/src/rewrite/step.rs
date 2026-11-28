@@ -72,7 +72,7 @@ use crate::{
         SimplificationError, SimplificationOptions, simplify_predicates_with_solver,
         simplify_with_solver,
     },
-    smt::{Satisfiability, SmtError, SmtSolver},
+    smt::{Satisfiability, SmtSolver},
     stop::Stoppable,
     substitution::{Substitution, substitute},
     term::{HeadRole, Sort, Symbol, Term, TermKind},
@@ -87,7 +87,7 @@ use super::{
     apply_rule,
     execute::{SuccessorCheck, UndefinedSuccessor, normalize_successor},
     extend_unique,
-    predicates::{Refutation, solver_refutation},
+    predicates::{Refutation, UndecidedCause, solver_refutation},
     predicates_truth,
     refutation_memo::RefutationMemo,
     restricted_to,
@@ -99,6 +99,9 @@ use super::{
 /// while it was computed to the candidates it concerns (`AppliedRule::diagnostics`,
 /// `RemainderBranch::diagnostics`); the other outcomes attribute none, and the caller's own
 /// collection holds them.
+// One outcome per priority group, returned and matched at once: the inline remainder costs no
+// copy worth a box.
+#[allow(clippy::large_enum_variant)]
 enum PriorityGroupOutcome {
     NotProductive,
     Productive {
@@ -303,12 +306,26 @@ fn apply_priority_group<'r>(
             &mut remainder_pattern.constraints,
             remainder.iter().cloned(),
         );
+        // What each application knows of the instances its undecided match did not take
+        // (`crate::end_writer`, W1). A trivial entry's remainder records nothing, so where the
+        // group has one, its negated applicability keeps the backend's spelling.
+        let mut written = Vec::new();
+        for record in applied
+            .iter()
+            .flat_map(|application| &application.applied.written)
+            .filter(|record| !record.is_taken())
+        {
+            if !written.contains(record) {
+                written.push(Arc::clone(record));
+            }
+        }
         Some(RemainderBranch {
             pattern: remainder_pattern,
             rule_ids,
             effects: Vec::new(),
             simplifications: Vec::new(),
             indeterminate: None,
+            written,
             diagnostics: {
                 // The attempts all precede the remainder's simplification.
                 let mut diagnostics = in_emission_order([remainder_work.as_slice()]);
@@ -902,6 +919,9 @@ fn blocking_entry<'t>(
         // verdict here: the entry then blocks, which takes `applied-blocks` (recorded) or stops
         // at `rule-blocks-with-undefined-result` (`blocking_answer`). Either way, where the
         // instances are in fact empty, blocking on them withholds nothing from the lower rules.
+        // So does a query undecided at a hookless literal: it is undecided only in work that
+        // takes no reading (no scope, a withholding or a strict scope), which stops at the
+        // entry's own point, `rule-blocks-with-undefined-result`, so no step is decided by it.
         if !may_have_instance(definition, &instances.constraints, solver)?.refuted() {
             // Where it may apply, its place in the order decides the step: listed, as a
             // candidate whose left-hand side may match the subject (`coverage::Selection`).
@@ -935,9 +955,11 @@ fn blocking_entry<'t>(
 ///   stored in its kind's canonical text (`term::domain`). At a hooked sort the hook makes
 ///   distinct canonical texts distinct elements; at an unhooked sort, whose values KORE gives no
 ///   domain and no axiom separates, that distinct token texts are distinct elements (and each
-///   text one element) is the reading `distinct-elements` of `hookless-token-literal`
-///   (`kk:t440-hookless-token-dv`, unsettled; execution's default, decided by KCore, not a
-///   ruling of K's), which the backend builds in (the matcher too) and records nowhere;
+///   text one element) is sentence (a) of `hookless-token-literal` (`kk:t440-hookless-token-dv`),
+///   read only where the walk takes the reading `distinct-elements`
+///   (`hookless::decides_symbolically`: a default-mode scope, which records it). Elsewhere two
+///   hookless literals do not clash: "no clash" is the weaker answer here, a rule that may
+///   apply, so no step rests on the point;
 /// - a conjunction on either side, which clashes where one of its conjuncts does.
 ///
 /// Anything else may match: a variable on either side, a function or partial application, an
@@ -973,6 +995,7 @@ fn clashes_at_every_instance(
             pattern_sort == subject_sort
                 && !pattern_sort.has_variable()
                 && pattern_value != subject_value
+                && (!pattern.holds_hookless_literal() || crate::hookless::decides_symbolically())
         }
         (
             TermKind::Injection {
@@ -1196,6 +1219,7 @@ fn with_set_variable_alternative(
             effects: Vec::new(),
             simplifications: Vec::new(),
             indeterminate: Some(UndecidedStep::Incomplete(open)),
+            written: Vec::new(),
             diagnostics: vec![reading.clone()],
             observations: Vec::new(),
         },
@@ -1267,6 +1291,7 @@ fn with_instance_alternative(
             effects: Vec::new(),
             simplifications: Vec::new(),
             indeterminate: Some(UndecidedStep::Incomplete(open)),
+            written: Vec::new(),
             diagnostics: Vec::new(),
             observations: Vec::new(),
         },
@@ -1789,7 +1814,10 @@ pub(super) struct SequentialDeterminism {
 
 impl SequentialDeterminism {
     /// Whether the two sub-cases are not shown disjoint. A stop is no answer, so it is returned
-    /// rather than read as a possible overlap.
+    /// rather than read as a possible overlap. A query not posed (undecided, or one that took no
+    /// reading of a hookless literal, [`Refutation::Undecided`]) is a possible overlap, the
+    /// weaker verdict: it marks the trace as one that may have dropped a successor, which only
+    /// keeps a proof from certifying it.
     fn may_overlap(
         left: &[Predicate],
         right: &[Predicate],
@@ -1932,8 +1960,9 @@ fn rule_has_one_successor(rule: &RewriteRule) -> bool {
 }
 
 /// Whether `constraints` may have an instance: refuted by their constants, a finite constructor
-/// domain or an `Unsat` answer; undecided where the solver did not decide the query
-/// ([`Refutation::Undecided`]). A stop is no answer, so it is returned.
+/// domain or an `Unsat` answer; undecided where the solver did not decide the query, or where
+/// the query took no reading of a hookless literal it needed ([`Refutation::Undecided`]). A stop
+/// is no answer, so it is returned.
 fn may_have_instance(
     definition: &BackendDefinition,
     constraints: &[Predicate],
@@ -1949,14 +1978,12 @@ fn may_have_instance(
     })
 }
 
-/// The step that ends undecided because the solver did not decide a feasibility query of
-/// `rule_id`'s candidate (`error`, [`Refutation::Undecided`]): keeping the candidate would give a
-/// successor whose instances may not exist, and dropping it would lose one they may have.
-fn undecided_feasibility(rule_id: &str, error: SmtError) -> IndeterminateReason {
-    IndeterminateReason::Smt {
-        rule_id: rule_id.to_owned(),
-        error,
-    }
+/// The step that ends undecided because a feasibility query of `rule_id`'s candidate was not
+/// decided (`cause`, [`Refutation::Undecided`]): at a hookless literal the query needed, or with
+/// the solver's answer. Keeping the candidate would give a successor whose instances may not
+/// exist, and dropping it would lose one they may have.
+fn undecided_feasibility(rule_id: &str, cause: UndecidedCause) -> IndeterminateReason {
+    cause.reason(rule_id.to_owned())
 }
 
 /// Simplify the constraints of `remaining` under those of `pattern`, recording the work.
@@ -2033,15 +2060,15 @@ pub(super) enum SuccessorSatisfiability {
 
 /// `checked`, a candidate's successor check, with a successor its normalization counted defined
 /// shown undefined when `satisfiability` asks and its normalized constraints have no instance.
-/// The obligation named is those refuted constraints. `Err` with the solver's answer where it
-/// did not decide the query ([`Refutation::Undecided`]): the successor is neither kept nor
-/// rejected.
+/// The obligation named is those refuted constraints. `Err` with the cause where the query was
+/// not decided ([`Refutation::Undecided`]: the solver's answer, or a hookless literal it took no
+/// reading of): the successor is neither kept nor rejected.
 fn check_successor_satisfiability(
     definition: &BackendDefinition,
     mut checked: SuccessorCheck,
     satisfiability: SuccessorSatisfiability,
     solver: &dyn SmtSolver,
-) -> Stoppable<Result<SuccessorCheck, SmtError>> {
+) -> Stoppable<Result<SuccessorCheck, UndecidedCause>> {
     if satisfiability == SuccessorSatisfiability::Asked
         && checked.undefined.is_none()
         && let Some(constraints) = &checked.constraints
@@ -2054,7 +2081,7 @@ fn check_successor_satisfiability(
                 });
             }
             Refutation::NotRefuted => {}
-            Refutation::Undecided(error) => return Ok(Err(error)),
+            Refutation::Undecided(cause) => return Ok(Err(cause)),
         }
     }
     Ok(Ok(checked))
@@ -2386,7 +2413,7 @@ fn rewrite_step_any_ranked(
                             solver,
                         )? {
                             Ok(checked) => checked,
-                            Err(error) => {
+                            Err(cause) => {
                                 if let Some(guards) = group_guards.take() {
                                     guards.enter(definition, simplification_options);
                                 }
@@ -2394,7 +2421,7 @@ fn rewrite_step_any_ranked(
                                     pattern: remaining.into_pattern(),
                                     reason: undecided_feasibility(
                                         &application.applied.unique_id,
-                                        error,
+                                        cause,
                                     ),
                                 });
                             }
@@ -2462,7 +2489,7 @@ fn rewrite_step_any_ranked(
                                     continue;
                                 }
                                 Refutation::NotRefuted => {}
-                                Refutation::Undecided(error) => {
+                                Refutation::Undecided(cause) => {
                                     if let Some(guards) = group_guards.take() {
                                         guards.enter(definition, simplification_options);
                                     }
@@ -2470,7 +2497,7 @@ fn rewrite_step_any_ranked(
                                         pattern: remaining.into_pattern(),
                                         reason: undecided_feasibility(
                                             &application.applied.unique_id,
-                                            error,
+                                            cause,
                                         ),
                                     });
                                 }
@@ -2700,6 +2727,7 @@ fn rewrite_step_any_ranked(
         effects: Vec::new(),
         simplifications: Vec::new(),
         indeterminate: None,
+        written: Vec::new(),
         diagnostics: remaining_diagnostics,
         observations: Vec::new(),
     });

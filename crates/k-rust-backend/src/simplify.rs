@@ -175,7 +175,7 @@ use crate::{
     stop::{self, Layered, Stoppable, Unwind},
     substitution::{Substitution, compose, substitute, substitution_binding},
     term::{
-        Symbol, Term, TermKind, Variable, VariableKind,
+        DomainKind, Symbol, Term, TermKind, Variable, VariableKind,
         head::{
             CertifiedOnly, Head, NormalFormCertificate, RootComparison, classify_value,
             compare_roots,
@@ -342,7 +342,8 @@ fn is_total_application(term: &Term) -> bool {
     matches!(
         term.kind(),
         TermKind::Application { symbol, .. }
-            if symbol.attributes.is_total_function()
+            if symbol.attributes.is_computed()
+                && symbol.attributes.has_one_value(crate::term::OneValue::Exactly)
     )
 }
 
@@ -825,7 +826,12 @@ fn occurs_under_total_context(term: &Term, subject: &Term) -> bool {
     match term.kind() {
         TermKind::Application {
             symbol, arguments, ..
-        } => !symbol.attributes.owes_definedness() && arguments.iter().any(occurs),
+        } => {
+            arguments.iter().any(occurs)
+                && symbol
+                    .attributes
+                    .has_one_value(crate::term::OneValue::Exactly)
+        }
         TermKind::Injection { term, .. } => occurs(term),
         TermKind::And(left, right) => occurs(left) || occurs(right),
         TermKind::Map { entries, rest, .. } => {
@@ -2281,9 +2287,11 @@ pub enum ConditionIndeterminacy {
     /// The SMT encoding could not pose the query. The limit belongs to the encoding, not to
     /// the pattern: the predicates are still constraints, and the verdict is open.
     Untranslatable(TranslationError),
-    /// The match binds an element variable to a pattern that contains a set variable, so the
-    /// binding is not known to be functional and the equation's instance is not justified;
-    /// see `binds_element_variable_to_set_pattern`.
+    /// The match binds an element variable to a pattern that contains a set variable, or to a
+    /// pattern not known to denote at most one element that the instance uses twice or in a
+    /// predicate, so the binding is not known to be functional and the equation's instance is
+    /// not justified; see `binds_element_variable_to_set_pattern` and
+    /// `matching::instance_missing_one_value`.
     NonFunctionalBinding,
     /// The equation's right-hand side or `ensures` has variables, named here as the definition
     /// spells them, that its left-hand side does not bind
@@ -3749,6 +3757,10 @@ fn decompose_free_application(
             classify_value(left, &mut CertifiedOnly),
             classify_value(right, &mut CertifiedOnly),
         ) && let RootComparison::SameApplication(same) = compare_roots(left_head, right_head)
+            // Equal applications of an overloaded production have equal arguments only by its
+            // injectivity at uncovered arguments (kk:t407-overload-uncovered), which its
+            // family's reading decides.
+            && crate::open_point::separates_overloaded(left, right)
         {
             let unary = same.pairs().count() == 1;
             let left_defined = left_defined || (!unary && !right_defined && defined(left));
@@ -5023,6 +5035,10 @@ fn normalize_injection_equality(
 /// cover it. An effect is the error at once: left unevaluated, later steps would run before it,
 /// and a constraint must never hold one. (An operand that `#if`, `andThenBool` or `orElseBool`
 /// discards is never simplified, so neither applies to it; `crate::deferred`.)
+///
+/// An argument of a sort that carries no hook the hook reads it by (`ArgumentSortUnhooked`) is
+/// deferred as `NotImplemented` is: the hook's description states nothing there, neither a
+/// value nor the application's definedness, so its `\ceil` at a partial symbol is unknown.
 fn defers_uncomputed(
     definition: &BackendDefinition,
     symbol: &Symbol,
@@ -5031,23 +5047,35 @@ fn defers_uncomputed(
 ) -> bool {
     !definition.is_impure(&symbol.name)
         && !hook.starts_with("IO.")
-        && (symbol.attributes.is_total_function()
-            || matches!(reason, UnsupportedHookReason::NotImplemented))
+        && ((symbol.attributes.is_computed()
+            && symbol
+                .attributes
+                .has_one_value(crate::term::OneValue::Exactly))
+            || matches!(
+                reason,
+                UnsupportedHookReason::NotImplemented
+                    | UnsupportedHookReason::ArgumentSortUnhooked { .. }
+            ))
 }
 
 /// Why a hooked application on constructor-like arguments that neither its evaluator (whose
 /// `outcome` is `None` for `NotApplicable`) nor an equation reduced has a value this backend
-/// does not compute: no evaluator and no equations (`NotImplemented`), arguments the evaluator
+/// does not compute: no evaluator and no equations (`NotImplemented`), an argument of a sort
+/// without the hook's kind and no equations (`ArgumentSortUnhooked`), arguments the evaluator
 /// does not support (`ArgumentOutOfRange`), an evaluator that did not reduce constructor-like
 /// arguments, or a result above a size bound (`ResultTooLarge`). `None` when the definition
-/// leaves the value open (`Unspecified`) or the symbol's equations define it (a hook without an
-/// evaluator but with equations is an ordinary function).
+/// leaves the value open (`Unspecified`) or the symbol's equations define it (a hook whose
+/// description states nothing at these arguments, but with equations, is an ordinary function
+/// there).
 fn uncomputed_reason(
     outcome: Option<UnsupportedHookReason>,
     has_equations: bool,
 ) -> Option<UnsupportedHookReason> {
     match outcome {
-        Some(UnsupportedHookReason::NotImplemented) if has_equations => None,
+        Some(
+            UnsupportedHookReason::NotImplemented
+            | UnsupportedHookReason::ArgumentSortUnhooked { .. },
+        ) if has_equations => None,
         Some(UnsupportedHookReason::Unspecified { .. }) => None,
         Some(reason) => Some(reason),
         None => Some(UnsupportedHookReason::ArgumentOutOfRange {
@@ -5111,7 +5139,8 @@ fn uncomputed_refusal(
 fn uncomputed_ceil_holds(term: &Term, reason: &UnsupportedHookReason) -> bool {
     matches!(reason, UnsupportedHookReason::ResultTooLarge { .. })
         || matches!(term.kind(), TermKind::Application { symbol, .. }
-            if symbol.attributes.is_total_function())
+            if symbol.attributes.is_computed()
+                && symbol.attributes.has_one_value(crate::term::OneValue::Exactly))
 }
 
 /// What a run reads of a term that a condition or a state carries: its value, or only its
@@ -5231,7 +5260,8 @@ fn push_predicate_terms(
     match predicate {
         Predicate::Ceil(term) => {
             let total = matches!(term.kind(), TermKind::Application { symbol, .. }
-                if symbol.attributes.is_total_function());
+                if symbol.attributes.is_computed()
+                    && symbol.attributes.has_one_value(crate::term::OneValue::Exactly));
             if !total
                 && crate::builtin::evaluated_definedness(definition, term)?
                     .map_err(SimplificationError::of_builtin)?
@@ -5369,7 +5399,7 @@ fn apply_ceil_theory(
             }
             // k-rust's own ceil equation of a power beside a definition's own: read only where
             // the scope takes its reading (`builtin::ceil_equation_may_state`).
-            if !crate::builtin::ceil_equation_may_state(rule, term) {
+            if !crate::builtin::ceil_equation_may_state(definition, rule, term) {
                 return Ok(EquationAttempt::Indeterminate(
                     ConditionIndeterminacy::ImplicationIndeterminate,
                 ));
@@ -6086,6 +6116,7 @@ impl PredicateOperands {
         // The reading of each binding is the one `EquationInstance::new` states it by, so that
         // an operand's obligation a bound term already states is recognised below.
         let deferred = DeferredVariables::of(
+            definition,
             operands
                 .iter()
                 .map(|(pattern, subject, _)| (*pattern, *subject)),
@@ -6545,6 +6576,7 @@ fn match_predicate(
         MatchResult::Undecided(
             UndecidedReason::Subsorting(_)
             | UndecidedReason::OpenSorts(..)
+            | UndecidedReason::HooklessLiteral
             | UndecidedReason::UnstatedFact(_),
         )
         | MatchResult::Indeterminate { .. } => PredicateMatch::Indeterminate,
@@ -6786,13 +6818,20 @@ fn normalize_hooked_boolean_predicate(
     known: &dyn Fn(&Predicate) -> bool,
 ) -> Predicate {
     if let Predicate::Term(term) = &predicate {
+        // The Boolean `true` is a value of the definition's Booleans only where its `SortBool`
+        // carries the hook `BOOL.Bool` (kk:t405-hook-attribute D).
+        if !definition.reads_as(&term.sort(), DomainKind::Bool) {
+            return predicate;
+        }
         let normalized = normalize_hooked_boolean_predicate(
             definition,
             Predicate::Equals(term.clone(), Term::bool(true)),
             known,
         );
         return match &normalized {
-            Predicate::Equals(left, right) if left == term && bool_value(right) == Some(true) => {
+            Predicate::Equals(left, right)
+                if left == term && bool_value(definition, right) == Some(true) =>
+            {
                 Predicate::Term(term.clone())
             }
             _ => normalized,
@@ -6801,9 +6840,9 @@ fn normalize_hooked_boolean_predicate(
     let Predicate::Equals(left, right) = predicate else {
         return predicate;
     };
-    let (application, value) = if let Some(value) = bool_value(&right) {
+    let (application, value) = if let Some(value) = bool_value(definition, &right) {
         (&left, value)
-    } else if let Some(value) = bool_value(&left) {
+    } else if let Some(value) = bool_value(definition, &left) {
         (&right, value)
     } else {
         return Predicate::Equals(left, right);
@@ -7133,11 +7172,13 @@ fn collect_stated_comparisons(
             return;
         }
         Predicate::Term(term) => (term, true),
-        Predicate::Equals(left, right) => match (bool_value(left), bool_value(right)) {
-            (None, Some(value)) => (left, value),
-            (Some(value), None) => (right, value),
-            _ => return,
-        },
+        Predicate::Equals(left, right) => {
+            match (bool_value(definition, left), bool_value(definition, right)) {
+                (None, Some(value)) => (left, value),
+                (Some(value), None) => (right, value),
+                _ => return,
+            }
+        }
         _ => return,
     };
     let Some(comparison) = stated_comparison(definition, term, value) else {
@@ -7262,9 +7303,14 @@ fn set_membership_equations(
     };
     // `Term::set` keeps the elements in the order of `Term`, under which equal means identical.
     let identical = elements.search_by(|existing| existing.cmp(element)).is_ok();
+    // A constructor-like element holding a hookless literal may be one of the set's
+    // constructor-like elements under a reading of kk:t440-hookless-token-dv that does not state
+    // its sentence (a): every element is a candidate then, and the equations decide it.
     let candidates: Vec<&Term> = if identical {
         vec![element]
-    } else if element.attributes().constructor_like {
+    } else if element.attributes().constructor_like
+        && !(element.holds_hookless_literal() && elements.summary().extra.holds_hookless_key())
+    {
         elements.symbolic_keyed().collect()
     } else {
         elements.iter().collect()
@@ -7305,7 +7351,9 @@ fn boolean_literal_equality(
     value: bool,
     known: &dyn Fn(&Predicate) -> bool,
 ) -> Option<Predicate> {
-    if !term.sort().is_builtin(BuiltinSort::Bool) || bool_value(term).is_some() {
+    if !definition.reads_as(&term.sort(), DomainKind::Bool)
+        || bool_value(definition, term).is_some()
+    {
         return None;
     }
     if value {
@@ -7369,11 +7417,14 @@ fn align_subsort_operands(sorts: &SortGraph, left: &Term, right: &Term) -> Optio
     None
 }
 
-fn bool_value(term: &Term) -> Option<bool> {
+/// The Boolean a domain value denotes: `true` or `false` of a sort the definition gives the
+/// Booleans' kind by its hook ([`BackendDefinition::reads_as`]). The same texts at a sort without
+/// the hook `BOOL.Bool`, whatever its name, are no Booleans (kk:t405-hook-attribute D).
+fn bool_value(definition: &BackendDefinition, term: &Term) -> Option<bool> {
     let TermKind::DomainValue { sort, value } = term.kind() else {
         return None;
     };
-    if !sort.is_builtin(BuiltinSort::Bool) {
+    if !definition.reads_as(sort, DomainKind::Bool) {
         return None;
     }
     match value.as_utf8().ok()? {
@@ -9133,7 +9184,7 @@ fn simplify_other_children(
             let operator = symbol.attributes.hook.as_deref();
             let mut operands = Vec::with_capacity(arguments.len());
             operands.push(deciding.clone());
-            match bool_literal(&deciding) {
+            match bool_literal(definition, &deciding) {
                 Some(value) => {
                     let (selected, discarded) = kind.select(value);
                     for (position, operand) in arguments.iter().enumerate().skip(1) {
@@ -9225,7 +9276,7 @@ fn simplify_other_children(
             // A right operand whose simplification failed, as a console hook does where this
             // simplification has no console, performed nothing; the solver may still decide the
             // connective from the left operand alone.
-            if bool_literal(&left) == Some(hook == "BOOL.or")
+            if bool_literal(definition, &left) == Some(hook == "BOOL.or")
                 && (child_moved_console.get()
                     || (crate::evaluation::console_attached()
                         && crate::deferred::holds_console_effect(
@@ -9455,7 +9506,9 @@ fn note_strict_connective_reading(
         return;
     }
     let absorbing = hook == "BOOL.or";
-    if left_definedness == ChildDefinedness::Bottom || bool_literal(left) == Some(!absorbing) {
+    if left_definedness == ChildDefinedness::Bottom
+        || bool_literal(definition, left) == Some(!absorbing)
+    {
         return;
     }
     let outcome = match right_definedness {
@@ -9677,7 +9730,9 @@ fn root_builtin(
     // syntactically equal may still denote one element; that stays the definedness condition
     // `ceil_term` states for the node. A `ceil_free` collection has pairwise distinct
     // elements and keys, so only other collections are scanned.
-    if !term.attributes().ceil_free() && term.repeated_collection_key().is_some() {
+    if !term.attributes().ceil_free()
+        && let Some(repeated) = term.repeated_collection_key()
+    {
         // At a `SET.Set` sort other than the library's, whether the repeat has no value is the
         // open point hook-at-declared-sort (`SetSortKind`), answered as every point is
         // (`open_point::answer_readings`). A default-mode run takes the parameter's reading;
@@ -9711,6 +9766,22 @@ fn root_builtin(
                     term: term.clone(),
                 }
                 .into());
+            }
+        }
+        // A repeated key holding a hookless literal makes the collection `\bottom` only where
+        // the literal denotes at most one element (kk:t440-hookless-token-dv, sentence (b)):
+        // under a reading with two, the two bindings are of two elements.
+        if repeated.holds_hookless_literal() {
+            match crate::hookless::answer() {
+                crate::open_point::Answer::Read => {}
+                crate::open_point::Answer::Open => {
+                    return Err(SimplificationError::OpenPoint {
+                        point: crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL,
+                        term: term.clone(),
+                    }
+                    .into());
+                }
+                crate::open_point::Answer::Withhold => return Ok(ControlFlow::Continue(None)),
             }
         }
         return Ok(ControlFlow::Break((
@@ -11199,7 +11270,7 @@ pub(crate) fn hook_argument_definedness(
     let TermKind::Application { arguments, .. } = application.kind() else {
         unreachable!("only applications have builtin hooks")
     };
-    let deferred = deferred_positions(application);
+    let deferred = deferred_positions(definition, application);
     let mut evaluated_facts = None;
     let mut obligations = Vec::new();
     for (position, argument) in arguments.iter().enumerate() {
@@ -11823,6 +11894,9 @@ fn apply_literal_equation_instance(
     }
     match classify_equation_instance(rule, term, substitution, Bindings::Forced) {
         Instance::Usable(substitution) => {
+            if let Some(attempt) = hookless_equation_attempt(rule, term, &substitution) {
+                return attempt;
+            }
             let condition = Condition::new(
                 equalities
                     .into_iter()
@@ -11999,7 +12073,9 @@ pub(crate) enum Instance {
     /// equation reads it as `Unused`.
     SetAside(Substitution),
     /// The matching binds an element variable to a pattern with a set variable
-    /// ([`binds_element_variable_to_set_pattern`]), which does not justify the instance.
+    /// ([`binds_element_variable_to_set_pattern`]), or to a pattern not known to denote at most
+    /// one element that the instance uses twice or in a predicate
+    /// (`matching::instance_missing_one_value`), which does not justify the instance.
     NonFunctionalBinding,
     /// The matchings that matching modulo the map and set axioms could not decide, beside the
     /// decided instances before it: there may be more instances of the equation than those. It
@@ -12152,6 +12228,12 @@ fn classify_equation_instance(
         Instance::NonFunctionalBinding
     } else if check_concreteness(rule, &substitution).is_some() {
         Instance::SetAside(substitution)
+    } else if crate::matching::instance_missing_one_value(rule, &substitution).is_some() {
+        // After the attributes, so that the one-value fact is asked only of an instance the
+        // evaluator would use: the instance uses a binding twice or in a predicate, and is the
+        // equation's instance with the bound pattern written in place of the variable only
+        // where that pattern denotes at most one element.
+        Instance::NonFunctionalBinding
     } else {
         Instance::Usable(substitution)
     }
@@ -12173,6 +12255,9 @@ fn apply_equation_instance(
     active_conditions: &ActiveConditions,
     solver: &dyn SmtSolver,
 ) -> SimplifyResult<EquationAttempt<Box<Simplification>, MatchFailed>> {
+    if let Some(attempt) = hookless_equation_attempt(rule, term, &substitution) {
+        return attempt;
+    }
     let instance = equation_instance(definition, rule, term, substitution)?;
     apply_prepared_equation_instance(
         definition,
@@ -12184,6 +12269,33 @@ fn apply_equation_instance(
         active_conditions,
         solver,
     )
+}
+
+/// The attempt of the equation `rule` at `term` under `substitution` where the instance rests on
+/// what a hookless literal denotes beyond the subject's premise
+/// (`rewrite::reads_hookless_literal`: it writes one that no term its match binds holds, or uses
+/// a variable bound to a term holding one more than once), and the evaluation takes no reading of kk:t440-hookless-token-dv there:
+/// a strict run stops, naming the point, and work no run answers with leaves the attempt
+/// undecided. `None` where the instance goes on, recorded in a default-mode run.
+fn hookless_equation_attempt(
+    rule: &RewriteRule,
+    term: &Term,
+    substitution: &Substitution,
+) -> Option<SimplifyResult<EquationAttempt<Box<Simplification>, MatchFailed>>> {
+    if !crate::rewrite::reads_hookless_literal(rule, substitution) {
+        return None;
+    }
+    match crate::hookless::answer() {
+        crate::open_point::Answer::Read => None,
+        crate::open_point::Answer::Open => Some(Err(SimplificationError::OpenPoint {
+            point: crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL,
+            term: term.clone(),
+        }
+        .into())),
+        crate::open_point::Answer::Withhold => Some(Ok(EquationAttempt::Indeterminate(
+            ConditionIndeterminacy::ImplicationIndeterminate,
+        ))),
+    }
 }
 
 /// The instance of `rule` at `term` under `substitution` ([`apply_equation_instance`]). Out of
@@ -12656,12 +12768,14 @@ mod tests {
 
     /// `wrap` is a constructor, `partial` and `opaque` are partial functions without equations,
     /// `discard` and `guarded` are total functions whose equations discard their argument;
-    /// `guarded` additionally requires its argument to be the value `expected`.
+    /// `guarded` additionally requires its argument to be the value `expected`. `SortS` carries a
+    /// hook the backend does not know, so each of its literals is one value, apart from the
+    /// others by its text.
     fn definedness_definition() -> BackendDefinition {
         let syntax = parse_definition(
             r#"[]
             module MAIN
-                sort SortS{} [hasDomainValues{}()]
+                hooked-sort SortS{} [hook{}("BOX.Box"), hasDomainValues{}()]
                 sort SortC{} []
                 symbol wrap{}(SortS{}) : SortC{} [constructor{}(), functional{}(), injective{}()]
                 symbol partial{}(SortS{}) : SortS{} [function{}()]
@@ -13204,7 +13318,7 @@ mod tests {
                 r#"[]
             module MAIN
                 sort SortK{} []
-                sort SortString{} [hasDomainValues{}()]
+                hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
                 symbol a{}() : SortK{} [constructor{}(), functional{}(), injective{}()]
                 symbol b{}() : SortK{} [constructor{}(), functional{}(), injective{}()]
                 symbol dotk{}() : SortK{} [constructor{}()]

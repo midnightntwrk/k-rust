@@ -1679,8 +1679,14 @@ fn search_state_output<K: WireKore>(
 ) -> Result<SearchStateOutput<K>, BackendError> {
     let result_sort = state.pattern.term.sort();
     let (diagnostics, readings) = diagnostics_output(state.diagnostics, &result_sort)?;
+    // A reported state is an end: its conditions are spelled by the writing convention where its
+    // path's steps recorded what they knew (`k_rust_backend::end_writer`).
+    let written = k_rust_backend::end_writer::written_end(&state.pattern, &state.written);
     Ok(SearchStateOutput {
-        state: encode_constrained(&state.pattern)?,
+        state: match &written {
+            Some(written) => encode_pattern_source(written)?,
+            None => encode_constrained(&state.pattern)?,
+        },
         diagnostics,
         readings,
         depth: state.depth,
@@ -1953,7 +1959,8 @@ fn diagnostic_output<K: WireKore>(
 /// parameter's registry name, `reading` one of its catalogue entry's readings, the one its
 /// default or policy gave there. A state, leaf, candidate or match lists those of its path as
 /// `readings`, sorted and each once, and omits the key when there are none; a strict-mode run
-/// takes none.
+/// takes none. A state match (`stateMatches`) lists beside them those its own match took in
+/// the run's reading mode.
 #[derive(Clone, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct ReadingOutput {
@@ -2665,6 +2672,11 @@ fn state_matches_output<K: WireKore>(
             .collect::<Result<_, BackendError>>()?,
         matched: found.matched,
         refuted: found.refuted,
+        count_readings: super::CountReadingsOutput {
+            refuted: readings_output(found.count_readings.refuted),
+            dirty_reaches: readings_output(found.count_readings.dirty_reaches),
+            matched: readings_output(found.count_readings.matched),
+        },
         smt_unknowns: found.smt_unknowns,
         stack_stops: found.stack_stops,
         chain: found.chain.map(chain_matches_output).transpose()?,
@@ -2774,7 +2786,12 @@ fn state_match_output<K: WireKore>(
     found: k_rust_backend::rewrite::StateMatch,
 ) -> Result<super::StateMatchOutput<K>, BackendError> {
     let result_sort = found.pattern.term.sort();
-    let (diagnostics, readings) = diagnostics_output(found.diagnostics, &result_sort)?;
+    let (diagnostics, mut readings) = diagnostics_output(found.diagnostics, &result_sort)?;
+    // The verdict holds under the readings its path's steps took and those its own match took
+    // (`StateMatch::readings`), listed together, sorted, each once.
+    readings.extend(readings_output(found.readings));
+    readings.sort();
+    readings.dedup();
     Ok(super::StateMatchOutput {
         depth: found.depth,
         state: encode_constrained(&found.pattern)?,
@@ -3604,6 +3621,7 @@ mod tests {
             rule_ids: vec!["r".into()],
             effects: Vec::new(),
             simplifications: Vec::new(),
+            written: Vec::new(),
             indeterminate: None,
             diagnostics: vec![BackendDiagnostic::SimplificationBudgetExhausted {
                 limit: 3,
@@ -4473,6 +4491,7 @@ endmodule []"#;
             branch: Vec::new(),
             observations: Vec::new(),
             diagnostics: Vec::new(),
+            written: Vec::new(),
         };
         let cause = StopCause::SolverPrelude(k_rust_backend::stop::PreludeFailure::Inconsistent);
         let error = stopped_search_output::<KorePattern>(state, cause.clone()).unwrap_err();

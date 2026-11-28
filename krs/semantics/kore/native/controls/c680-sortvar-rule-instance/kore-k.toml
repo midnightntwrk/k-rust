@@ -1,0 +1,23 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c680-sortvar-rule-instance.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: one sort SortS{}, a constant a of SortS{} stated to denote one element, and one rewrite
+#   axiom with the sort variable X, axiom{X} \rewrites{X}(V:X, V:X). The start is a.
+#   The end. A rewrite axiom with sort parameters stands for its instances, and enters the closure
+#   instance by instance, at the sort of each (kk:t02-step-successors [ruling]). Its instance at X :=
+#   SortS{} is \rewrites{SortS{}}(V:SortS{}, V:SortS{}), a rule of the start's sort whose left side
+#   matches a with V bound to a, which denotes one element, so a steps to a (t02 (2)); no other rule
+#   stands at SortS{}. So a rule applies to a, a is not final (kk:t06-final-configuration), and the
+#   only state reachable from a is a itself: no final configuration is reachable. The end is the
+#   empty finals list.
+
+[inputs]
+DEF = { "$file" = "c680-sortvar-rule-instance.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C680-SORTVAR-RULE-INSTANCE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]

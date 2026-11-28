@@ -6,6 +6,7 @@ use k_rust_backend::{
     definition::BackendDefinition,
     fresh::FreshCounter,
     matching::{FailReason, MatchMode, MatchResult, match_terms_in_definition},
+    open_point::{ParameterReading, ReadingMode, ReadingScope},
     rewrite::{Pattern, RewriteResult},
     rule::Predicate,
     simplify::SimplificationOptions,
@@ -22,6 +23,12 @@ use crate::support::{
 };
 
 const MODES: [MatchMode; 3] = [MatchMode::Rewrite, MatchMode::Evaluate, MatchMode::Implies];
+
+/// The reading `overload-uncovered-arguments#overload-equal` (kk:t407-overload-uncovered).
+const UNCOVERED_OVERLOAD_EQUAL: ParameterReading = ParameterReading {
+    parameter: "overload-uncovered-arguments",
+    reading: "overload-equal",
+};
 
 /// `Int < Exp`, both below `KItem`; the constant `one` of `Int`; the free constructor `lam` of
 /// `Exp`; and three plain constants of `Exp`: `pick` with no attribute, `pickTotal` with
@@ -219,6 +226,9 @@ const FREE: &str = "constructor{}(), functional{}()";
 /// contrast: `f`, with `functional{}()` beside `anywhere{}()`, has rigid normal forms.
 #[test]
 fn a_plain_anywhere_head_fires_its_equations_but_is_not_rigid() {
+    // The rigid contrast head's rigidity rests on `functional{}()` alone: outside a run it
+    // withholds (krust-load-claims-carry-readings); a default run takes `functional-axiom`.
+    let _run = crate::support::default_run_taking_functional_axiom();
     for attributes in PLAIN_ANYWHERE {
         let definition = anywhere_definition(attributes, RULE_G_OF_B);
         let w = &definition.symbols()["w"].attributes;
@@ -320,6 +330,8 @@ fn a_plain_anywhere_application_is_not_apart_from_a_constructor() {
 /// equation reaches, apart from `b`: false.
 #[test]
 fn a_rigid_head_over_a_plain_anywhere_argument_is_not_apart() {
+    // As in `a_plain_anywhere_head_fires_its_equations_but_is_not_rigid`.
+    let _run = crate::support::default_run_taking_functional_axiom();
     for attributes in PLAIN_ANYWHERE {
         let plain = equality(attributes, "f{}(w{}(a{}()))", "b{}()");
         assert_ne!(plain, Predicate::False, "{attributes}");
@@ -361,6 +373,11 @@ fn a_plain_anywhere_equation_is_not_decomposed_into_a_refutation() {
 /// This is FUN's `fun [] [] -> []`: matching the overload axiom of application, whose function
 /// position is `inj{Cons, Exp}(K)`, against the list value `inj{Val, Exp}([...])`, left the
 /// lesser list constructor open, so the `anywhere` rule desugaring the case never fired.
+///
+/// Refuting a list constructor as an injection from a sort no lesser overload reaches is its
+/// distinctness at the arguments no lesser production covers, overload-equal of
+/// overload-uncovered-arguments (kk:t407-overload-uncovered): the refutations are made in a
+/// default-mode scope, as a run's, which records the reading; outside every scope they withhold.
 #[test]
 fn an_overloaded_constructor_is_an_injection_only_from_its_lesser_overloads_sorts() {
     let definition = overload_definition();
@@ -405,8 +422,14 @@ fn an_overloaded_constructor_is_an_injection_only_from_its_lesser_overloads_sort
             ),
         ];
         for (arm, pattern, subject) in refuted {
+            let scope = ReadingScope::enter(ReadingMode::Default);
             let result = match_terms_in_definition(mode, &definition, &pattern, &subject);
             assert!(is_different_sorts(&result), "{mode:?} {arm}: {result:?}");
+            assert_eq!(
+                scope.readings(),
+                [UNCOVERED_OVERLOAD_EQUAL],
+                "{mode:?} {arm}"
+            );
         }
         let kept = [
             (

@@ -266,6 +266,12 @@ pub fn command(
         cache: options.cache.clone(),
         lock: None,
         locked: false,
+        jobs: None,
+        memory_reserve_kib: None,
+        explain: false,
+        mutations: None,
+        summary: None,
+        fill: false,
     };
     let (compared, observed) = crate::compare::observed_snapshots(&selected, &compare, vocabulary);
     let mut document = json!({

@@ -64,12 +64,14 @@ name = "literal-first"
 statement = '''The order of user_manual.md:683-686 does not place a literal against a regular expression, whatever precedence the literal's production writes, equal to the regular expression's as well as lower (kk:t433-literal-own-prec-before-regex, reading literal-first). Kw's abc is taken ahead of Name's r"[a-c]+", though both productions write prec(2).'''
 answer = '''In the program parser abc is lexed as a token of sort Kw. The program kw(abc) parses; name(abc) does not, as sharp(foo) does not in user_manual.md:673-679. Every other string of a, b and c, such as cab, is a token of sort Name. The text is valid.'''
 consequence = "A consumer lexes abc as Kw and refuses name(abc) as a parse error at abc; it accepts the text."
+value = "not-a-value"
 
 [[reading]]
 name = "prec-order"
 statement = '''A literal token production that writes prec(N) is ordered by N against a regular expression of equal length, as user_manual.md:684-685 orders token productions (kk:t433-literal-own-prec-before-regex, reading prec-order). Kw's production and Name's both write 2, the order tries neither first, and the lexer chooses between the two tokens arbitrarily, as it chooses an arbitrary sort where nothing orders two tokens of equal length (user_manual.md:673-677).'''
 answer = '''In the program parser abc is lexed as a token of sort Kw or as a token of sort Name, and the text does not determine which; the program that needs the other does not parse. Every other string of a, b and c, such as cab, is a token of sort Name. The text is valid.'''
 consequence = "Exactly one of kw(abc) and name(abc) parses, and the text does not say which; a consumer accepts the text and must name the choice it makes."
+value = "not-a-value"
 
 [[observe]]
 file = "kompile.txt"
@@ -78,3 +80,9 @@ contains = "Inconsistent token precedence detected"
 [[note]]
 implementation = "kompile"
 text = '''kompile 7.1.337 refuses the text (kompile.txt) with "Inconsistent token precedence detected", located at Kw's "abc" [token, prec(2)], though no other production writes abc: the message it gives at kk:t433-literal-own-prec-before-regex, where the literal's precedence is the lower. No reading makes the text invalid; the difference is recorded in [text], and the refusal is no evidence for either reading.'''
+
+[default]
+parameter = "literal-equal-prec-regex"
+reading = "literal-first"
+decided_by = "KCore"
+reason = "Common-value: literal-first lexes abc as Kw, and prec-order leaves the lexer an arbitrary choice between Kw and Name at equal precedence, Kw among them. So Kw is the one lexing both allow, and kw(abc) parses under the default. Both readings accept the text, and every other string of a, b and c is Name under both. It holds whatever kk:t433-literal-own-prec-before-regex decides, since at equal precedence both of that entry's readings allow Kw."

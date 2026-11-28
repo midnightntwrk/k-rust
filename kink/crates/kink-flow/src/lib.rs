@@ -77,6 +77,7 @@ pub mod fuzz_filter;
 pub(crate) mod fuzz_goal;
 pub mod grammar_set;
 pub mod guards;
+pub(crate) mod jobs;
 pub mod lock;
 pub mod manifest;
 pub mod memo;
@@ -128,16 +129,17 @@ pub use kink_campaign::{StopOracle, StopWhen};
 pub use kink_native::data::SentenceNames;
 pub use manifest::{
     Budget, CaseRoot, CorpusSection, Count, Decoder, Direction, ExpectFor, FlowManifest, Given,
-    HookModule, IdentitySection, ImplementationSection, KrsSpec, LogSection, ManifestError,
-    ManifestFile, MaxRegression, Membership, MetricSection, MetricSource, ObserveFunctionsSlot,
-    ObserveSection, PatternsEntry, PointSection, Program, ProjectionKind, ProjectionSection,
-    RecordCell, RejectedStage, Relation, SpecDecl, SpecSection, StopSection, StopWhenSection,
-    StopWhenSlot, ViewSection,
+    HookModule, IdentityFiles, IdentitySection, ImplementationSection, KrsSpec, LogSection,
+    ManifestError, ManifestFile, MaxRegression, Membership, MetricSection, MetricSource,
+    ObserveFunctionsSlot, ObserveSection, PatternsEntry, PointSection, Program, ProjectionKind,
+    ProjectionSection, RecordCell, RejectedStage, Relation, SpecDecl, SpecSection, StopSection,
+    StopWhenSection, StopWhenSlot, ViewSection,
 };
 pub use mutation::{
     EditAction, EditSpec, EditedKind, EditedRule, Expect, Expected, GrammarSet, GrammarSetName,
-    InvalidMutation, InvalidReason, LabelMatch, Mutation, MutationList, ResolvedEdit,
-    ResolvedMutation, RuleText, addressed_item, addressed_rule, label_match, resolve, rule_texts,
+    InvalidMutation, InvalidReason, LabelMatch, Mutation, MutationList, PendingMarker,
+    ResolvedEdit, ResolvedMutation, RuleText, addressed_item, addressed_rule, label_match, resolve,
+    rule_texts,
 };
 pub use names::{RuleRef, visit_rules};
 pub use observed::{ResultProjection, ResultRefusal, result_projection};

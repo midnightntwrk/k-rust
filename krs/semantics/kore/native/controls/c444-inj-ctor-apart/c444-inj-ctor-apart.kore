@@ -1,0 +1,20 @@
+[]
+module C444-INJ-CTOR-APART
+  sort SortS{} []
+  sort SortT{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lbla{}() : SortS{} []
+  symbol Lblc{}() : SortT{} []
+  symbol Lbld{}() : SortT{} []
+  // each constant denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblc{}())) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lbld{}())) []
+  // c and d denote no element in common
+  axiom{} \not{SortT{}} (\and{SortT{}} (Lblc{}(), Lbld{}())) []
+  // the subsort pair S < T
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, inj{SortS{}, SortT{}} (From:SortS{}))) [subsort{SortS{}, SortT{}}()]
+  // r1: inj(a) => c and r2: d => c at SortT{}
+  axiom{} \rewrites{SortT{}} (inj{SortS{}, SortT{}} (Lbla{}()), Lblc{}()) []
+  axiom{} \rewrites{SortT{}} (Lbld{}(), Lblc{}()) []
+endmodule []

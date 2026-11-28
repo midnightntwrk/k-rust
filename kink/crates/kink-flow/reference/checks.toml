@@ -78,8 +78,8 @@ member = "mutations[].status"
 stake = { run = "asked" }
 rename = false
 words = { killed = "does-not-hold", survived = "holds", equivalent = "holds", unkillable = "holds", timeout = "inconclusive", unknown = "inconclusive" }
-not_run = { not-admitted = 2, invalid-mutation = 2, error = 2 }
-note = "survived holds on the corpus, equivalent for every input (the mutant's theory is the specification's), unkillable because the edit only weakens. An error that reports a stored record --verify found different (`outcome-mismatch:`, `resolution-mismatch`) exits 1: it is the verify check's finding."
+not_run = { not-admitted = 2, invalid-mutation = 2, error = 2, not-killed-on-selection = 0 }
+note = "survived holds on the corpus, equivalent for every input (the mutant's theory is the specification's), unkillable because the edit only weakens. not-killed-on-selection: run --full --program ran the mutant on a selection of programs and none of them kills it; nothing was asked of the corpus (a program left out may kill it), so the check is not run there, and the row's expectation is not checked. An error that reports a stored record --verify found different (`outcome-mismatch:`, `resolution-mismatch`) exits 1: it is the verify check's finding. A not-admitted row with reason `consistency-open` exits 3: k-rust's consistency check could not decide a pair of the mutant's equations, which is not shown to be the author's error; 0 where its mutation is `pending` on a ticket (check mutation-expectation, word `pending`); a mutation waiver of any not-admitted row exits 2, since there is no verdict to waive."
 
 [[check]]
 name = "mutation-expectation"
@@ -89,7 +89,8 @@ member = "mutations[].expectation.verdict"
 stake = { run = "asserted" }
 rename = true
 words = { holds = "holds", does-not-hold = "does-not-hold", inconclusive = "inconclusive", waived = "waived" }
-note = "A mutation without `expect` is held to be killed (`implied`): a survivor nothing accounts for does not hold (`expectations.unaccounted`). waived: a survivor a [[waiver]] check = \"mutation\" accepts. A waiver of a killed, equivalent or unkillable row accepts nothing and lapses (`expectations.lapsed`), exit 1."
+not_run = { pending = 0 }
+note = "A mutation without `expect` is held to be killed (`implied`): a survivor nothing accounts for does not hold (`expectations.unaccounted`). waived: a survivor a [[waiver]] check = \"mutation\" accepts. A waiver of a killed, equivalent or unkillable row accepts nothing and lapses (`expectations.lapsed`), exit 1. pending: a not-admitted consistency-open row whose mutation states `pending = { ticket, reason }`; the row has no verdict, so the expectation is not checked, and the ticket accounts for it: the row exits 0 in place of the kill check's 3, and the document lists it (`pending`). A marker on a row with a verdict has lapsed (`expectation.pending.outcome` `lapsed`), exit 1; on any other row it moves nothing."
 
 [[check]]
 name = "obligation"

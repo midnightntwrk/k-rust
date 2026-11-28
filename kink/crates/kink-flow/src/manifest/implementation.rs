@@ -2,7 +2,7 @@
 //! every program and compares with the definition under each of its views ([`crate::compare`]).
 //!
 //! kink-flow reads the declaration's shape and its own keys (`name`, `command`,
-//! `given`, `omits`, `identity`, `answers`, `time_ms`, each view's `name`, `required` and
+//! `given`, `omits`, `identity`, `answers`, `time_ms`, `memory_mb`, each view's `name`, `required` and
 //! `channels`); a
 //! view's `compare`, `views` and `observer` are the front end's, which only a front end that
 //! reads the definition's values resolves (`crate::compare::Vocabulary::check`). An
@@ -53,8 +53,8 @@ pub struct ImplementationSection {
     /// `omits`: the cells the implementation does not state, by the front end's cell names;
     /// every other cell a view compares must be in its answer.
     pub omits: Vec<String>,
-    /// `identity = { file = .. }` or `identity = { files = [..] }`: the files whose digest names
-    /// the implementation's build, under which its answers are cached (`crate::compare`); `None`:
+    /// `identity = { file = .. }` or `identity = { files = [..] }`, either with `env = [..]`: the
+    /// files whose digest names the implementation's build, under which its answers are cached (`crate::compare`); `None`:
     /// it runs on every command.
     pub identity: Option<IdentitySection>,
     /// `answers = "<dir>"`: the directory, relative to the manifest's, of the implementation's
@@ -65,6 +65,11 @@ pub struct ImplementationSection {
     /// `time_ms`: the wall clock that cancels one run of the implementation; `None`: the
     /// manifest's `budget.time_ms`. It decides no verdict.
     pub time_ms: Option<u64>,
+    /// `memory_mb`: the declared peak memory of one run of the implementation, in MiB, which
+    /// `compare --jobs` reserves for each run in flight before it starts another
+    /// (`crate::compare`, "Runs at once"); `None`: undeclared, which counts as 0, so such a run
+    /// is admitted on the reserve alone. It decides no verdict and is in no digest or key.
+    pub memory_mb: Option<u64>,
     /// `views`: the views it is compared under, in the order written; at least one.
     pub views: Vec<ViewSection>,
     /// The flow's `[[waiver]]`s of `check = "view"` naming the implementation: the programs on
@@ -128,10 +133,26 @@ impl Given {
     }
 }
 
-/// `identity`: what names the implementation's build, each file relative to the manifest's
-/// directory. Its digest (`crate::compare`) is the `sha256` of the document's `identity`.
+/// `identity`: what names the implementation's build: files relative to the manifest's
+/// directory ([`IdentityFiles`]) and, with `env`, files outside the flow that the environment
+/// names. Its digest (`crate::compare`) is the `sha256` of the document's `identity`.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub enum IdentitySection {
+pub struct IdentitySection {
+    /// `file` or `files`.
+    pub files: IdentityFiles,
+    /// `env = [..]`: environment variables, each naming by an absolute path a file the
+    /// implementation's answers depend on and the flow does not hold (a native module an adapter
+    /// loads, rebuilt outside the flow), in the order written, each once; empty when absent. The
+    /// digest covers each named file's bytes, read when the command starts, so a rebuild of the
+    /// file names another build by itself; documents name the variables, never their paths, so
+    /// the key is the same on every host that holds the same bytes. An adapter inherits kink's
+    /// environment, so the file kink reads is the file the adapter is given.
+    pub env: Vec<String>,
+}
+
+/// The flow's own files of an [`IdentitySection`].
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum IdentityFiles {
     /// `{ file = .. }`: the digest of the file's bytes.
     File(String),
     /// `{ files = [..] }`: the digest of the files' digests, in the order written (an adapter
@@ -140,22 +161,27 @@ pub enum IdentitySection {
 }
 
 impl IdentitySection {
-    /// The files whose bytes name the build, in the order written.
+    /// The flow's files whose bytes name the build, in the order written.
     #[must_use]
     pub fn files(&self) -> &[String] {
-        match self {
-            Self::File(file) => std::slice::from_ref(file),
-            Self::Files(files) => files,
+        match &self.files {
+            IdentityFiles::File(file) => std::slice::from_ref(file),
+            IdentityFiles::Files(files) => files,
         }
     }
 
-    /// The key as documents name it: `{file}` or `{files}`, as written.
+    /// The key as documents name it: `{file}` or `{files}`, as written, with `env` (the
+    /// variables' names) when it names any, so an identity without `env` keeps its value.
     #[must_use]
     pub fn value(&self) -> serde_json::Value {
-        match self {
-            Self::File(file) => serde_json::json!({ "file": file }),
-            Self::Files(files) => serde_json::json!({ "files": files }),
+        let mut value = match &self.files {
+            IdentityFiles::File(file) => serde_json::json!({ "file": file }),
+            IdentityFiles::Files(files) => serde_json::json!({ "files": files }),
+        };
+        if !self.env.is_empty() {
+            value["env"] = serde_json::json!(self.env);
         }
+        value
     }
 }
 
@@ -198,6 +224,10 @@ impl ImplementationSection {
         // Absent where undeclared, so a declaration without records has the value it had.
         if let Some(answers) = &self.answers {
             value["answers"] = serde_json::json!(answers);
+        }
+        // Absent where undeclared, so a declaration without it has the value it had.
+        if let Some(memory_mb) = self.memory_mb {
+            value["memory_mb"] = serde_json::json!(memory_mb);
         }
         if !self.differences.is_empty() {
             value["waivers"] = self
@@ -369,7 +399,15 @@ fn implementation(entry: &Table, prefix: &str) -> Result<ImplementationSection, 
         entry,
         prefix,
         &[
-            "name", "command", "given", "omits", "identity", "answers", "time_ms", "views",
+            "name",
+            "command",
+            "given",
+            "omits",
+            "identity",
+            "answers",
+            "time_ms",
+            "memory_mb",
+            "views",
         ],
     )?;
     let name = nonblank(entry, prefix, "name")?;
@@ -423,8 +461,9 @@ fn implementation(entry: &Table, prefix: &str) -> Result<ImplementationSection, 
         Some(value) => {
             let key = join(prefix, "identity");
             let identity = table(value, &key)?;
-            known_keys(identity, &key, &["file", "files"])?;
-            if identity.contains_key("files") {
+            known_keys(identity, &key, &["file", "files", "env"])?;
+            let env = identity_env(identity, &key)?;
+            let files = if identity.contains_key("files") {
                 if identity.contains_key("file") {
                     return Err(ManifestError::new(
                         key,
@@ -438,12 +477,11 @@ fn implementation(entry: &Table, prefix: &str) -> Result<ImplementationSection, 
                         "names no file: the build is named by the files listed",
                     ));
                 }
-                Some(IdentitySection::Files(files))
+                IdentityFiles::Files(files)
             } else {
-                Some(IdentitySection::File(required_string(
-                    identity, &key, "file",
-                )?))
-            }
+                IdentityFiles::File(required_string(identity, &key, "file")?)
+            };
+            Some(IdentitySection { files, env })
         }
     };
     let answers = optional_string(entry, prefix, "answers")?;
@@ -477,6 +515,23 @@ fn implementation(entry: &Table, prefix: &str) -> Result<ImplementationSection, 
             return Err(ManifestError::new(
                 join(prefix, "time_ms"),
                 "expected an integer",
+            ));
+        }
+    };
+    let memory_mb = match entry.get("memory_mb") {
+        None => None,
+        Some(Value::Integer(value)) if *value > 0 => Some(u64::try_from(*value).expect("positive")),
+        Some(Value::Integer(_)) => {
+            return Err(ManifestError::new(
+                join(prefix, "memory_mb"),
+                "must be positive: the peak memory of one run, in MiB (leave it out where \
+                 unknown)",
+            ));
+        }
+        Some(_) => {
+            return Err(ManifestError::new(
+                join(prefix, "memory_mb"),
+                "expected an integer, the peak memory of one run in MiB",
             ));
         }
     };
@@ -521,9 +576,31 @@ fn implementation(entry: &Table, prefix: &str) -> Result<ImplementationSection, 
         identity,
         answers,
         time_ms,
+        memory_mb,
         views,
         differences: Vec::new(),
     })
+}
+
+/// `identity.env`: the variables, as [`IdentitySection::env`] reads them; empty when absent. A
+/// present list names at least one variable, and each is a name a process environment can hold
+/// (no `=`, no NUL). Whether a variable is set is the command's to ask, when it reads the files.
+fn identity_env(identity: &Table, key: &str) -> Result<Vec<String>, ManifestError> {
+    let env = names(identity, key, "env", "environment variables")?;
+    let env_key = join(key, "env");
+    if identity.contains_key("env") && env.is_empty() {
+        return Err(ManifestError::new(
+            env_key,
+            "names no variable: drop `env`, or name the variables whose files the build depends on",
+        ));
+    }
+    if let Some(name) = env.iter().find(|name| name.contains(['=', '\0'])) {
+        return Err(ManifestError::new(
+            env_key,
+            format!("`{name}` is no environment variable name: it holds `=` or NUL"),
+        ));
+    }
+    Ok(env)
 }
 
 fn view_entry(entry: &Table, key: &str) -> Result<ViewSection, ManifestError> {
@@ -779,7 +856,7 @@ fn nonblank(entry: &Table, prefix: &str, name: &str) -> Result<String, ManifestE
 
 #[cfg(test)]
 mod tests {
-    use super::{IdentitySection, ImplementationSection};
+    use super::{IdentityFiles, IdentitySection, ImplementationSection};
     use crate::admit::InputFiles;
     use crate::compare::{
         CompareOptions, Judged, Question, TraceAnswer, TraceQuestion, Vocabulary, command,
@@ -831,6 +908,50 @@ mod tests {
         assert_eq!(serde_json::to_string(&declared.value()).unwrap(), V1_VALUE);
         assert!(declared.views.iter().all(|view| !view.is_trace()));
         assert_eq!(declared.declaration(None), Ok(()));
+    }
+
+    /// `memory_mb` is a positive integer, in the declared value as written and absent from it
+    /// where undeclared, so a declaration without it has the value it had.
+    #[test]
+    fn memory_mb_is_a_positive_integer_in_the_value_where_written() {
+        let end = "{ name = \"end\" }";
+        let absent = one(&x(V2, end));
+        assert_eq!(absent.memory_mb, None);
+        assert!(absent.value().get("memory_mb").is_none());
+        let set = one(&x("memory_mb = 16384\n", end));
+        assert_eq!(set.memory_mb, Some(16384));
+        assert_eq!(set.value()["memory_mb"], json!(16384));
+        let mut without = set.value();
+        without.as_object_mut().unwrap().remove("memory_mb");
+        assert_eq!(without, absent.value());
+        for (keys, refusal) in [
+            (
+                "memory_mb = 0\n",
+                "implementation[0].memory_mb: must be positive: the peak memory of one run, in \
+                 MiB (leave it out where unknown)",
+            ),
+            (
+                "memory_mb = -1\n",
+                "implementation[0].memory_mb: must be positive: the peak memory of one run, in \
+                 MiB (leave it out where unknown)",
+            ),
+            (
+                "memory_mb = 1.5\n",
+                "implementation[0].memory_mb: expected an integer, the peak memory of one run \
+                 in MiB",
+            ),
+            (
+                "memory_mb = \"16G\"\n",
+                "implementation[0].memory_mb: expected an integer, the peak memory of one run \
+                 in MiB",
+            ),
+        ] {
+            assert_eq!(
+                decoded(&x(keys, end)).unwrap_err().to_string(),
+                refusal,
+                "{keys}"
+            );
+        }
     }
 
     #[test]
@@ -950,10 +1071,10 @@ mod tests {
         ));
         assert_eq!(
             files.identity,
-            Some(IdentitySection::Files(vec![
-                "adapter.sh".to_owned(),
-                "pin.txt".to_owned()
-            ]))
+            Some(IdentitySection {
+                files: IdentityFiles::Files(vec!["adapter.sh".to_owned(), "pin.txt".to_owned()]),
+                env: Vec::new(),
+            })
         );
         assert_eq!(
             files.value()["identity"],
@@ -961,6 +1082,15 @@ mod tests {
         );
         let file = one(&x("identity = { file = \"adapter.sh\" }\n", end));
         assert_eq!(file.value()["identity"], json!({"file": "adapter.sh"}));
+        let env = one(&x(
+            "identity = { file = \"adapter.sh\", env = [\"BINDING\", \"OTHER\"] }\n",
+            end,
+        ));
+        assert_eq!(env.identity.as_ref().unwrap().env, ["BINDING", "OTHER"]);
+        assert_eq!(
+            env.value()["identity"],
+            json!({"file": "adapter.sh", "env": ["BINDING", "OTHER"]})
+        );
         for (identity, expected) in [
             (
                 "identity = { file = \"a\", files = [\"b\"] }\n",
@@ -977,6 +1107,22 @@ mod tests {
             (
                 "identity = { files = \"a\" }\n",
                 "implementation[0].identity.files: expected an array of files",
+            ),
+            (
+                "identity = { file = \"a\", env = [] }\n",
+                "implementation[0].identity.env: names no variable",
+            ),
+            (
+                "identity = { file = \"a\", env = [\"B\", \"B\"] }\n",
+                "implementation[0].identity.env: names `B` twice",
+            ),
+            (
+                "identity = { file = \"a\", env = [\"A=B\"] }\n",
+                "implementation[0].identity.env: `A=B` is no environment variable name",
+            ),
+            (
+                "identity = { env = [\"B\"] }\n",
+                "implementation[0].identity.file",
             ),
             (
                 "identity = { digest = \"a\" }\n",

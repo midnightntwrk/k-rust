@@ -42,4 +42,5 @@ t424-priority-owise-taken) ends in {Lblc{}()}. c120-kdprio-t424-above-200 holds 
 '''
 
 [[end]]
+defaults = {rule-owise-beside-priority = "priority-attribute"}
 finals = ["Lblb{}()"]

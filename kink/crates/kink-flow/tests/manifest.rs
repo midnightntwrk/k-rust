@@ -39,10 +39,12 @@ fn a_minimal_manifest_takes_every_default() {
     assert_eq!(
         manifest.budget,
         Budget {
+            memory_mb: None,
             time_ms: 10_000,
             max_depth: 100_000,
             work_factor: 5,
             baseline_max_work: None,
+            baseline_max_polls: None,
             smt_resource_limit: kink_native::SMT_RESOURCE_LIMIT,
         }
     );
@@ -92,6 +94,7 @@ time_ms = 250
 max_depth = 7
 work_factor = 3
 baseline_max_work = 20000
+baseline_max_polls = 3000000
 smt_resource_limit = 50000
 
 [[program]]
@@ -113,10 +116,12 @@ text = "1 + 2"
     assert_eq!(
         manifest.budget,
         Budget {
+            memory_mb: None,
             time_ms: 250,
             max_depth: 7,
             work_factor: 3,
             baseline_max_work: Some(20_000),
+            baseline_max_polls: Some(3_000_000),
             smt_resource_limit: std::num::NonZeroU32::new(50_000).unwrap(),
         }
     );
@@ -483,6 +488,21 @@ fn required_keys_types_and_bounds_are_checked() {
         &format!("{SPEC}[budget]\nbaseline_max_work = 0\n"),
         "budget.baseline_max_work",
         "must be positive",
+    );
+    assert_error(
+        &format!("{SPEC}[budget]\nbaseline_max_polls = 0\n"),
+        "budget.baseline_max_polls",
+        "must be positive",
+    );
+    assert_error(
+        &format!("{SPEC}[budget]\nbaseline_max_polls = 1.5\n"),
+        "budget.baseline_max_polls",
+        "expected an integer",
+    );
+    assert_error(
+        &format!("{SPEC}[budget]\nbaseline_max_polls = \"100\"\n"),
+        "budget.baseline_max_polls",
+        "expected an integer",
     );
     assert_error(
         &format!("{SPEC}[budget]\nsmt_resource_limit = 0\n"),
@@ -1848,6 +1868,131 @@ fn a_waiver_states_its_check_its_key_its_cites_and_its_reason() {
     }
 }
 
+/// A mutation's `pending = { ticket, reason }` decodes beside the mutation, not in it, so nothing
+/// that resolves or digests a mutation reads it; in a mutations directory it names the row by
+/// its qualified id. Refused at decode, naming `mutation "ID".pending`: a value that is no table,
+/// an unknown key, a missing or blank `ticket` or `reason`, a marker beside `expect`, and one on
+/// a generated grammar set. A marker on a mutation a `[[waiver]] check = "mutation"` names is
+/// refused where the list is read with its flow (`check_flow`, which `run` and `check
+/// --mutations` call), at the same key.
+#[test]
+fn a_pending_marker_names_a_ticket_and_a_reason_and_nothing_else() {
+    let edit = "\n  [[mutation.edit]]\n  rule = \"r\"\n  find = \"a\"\n  replace = \"b\"\n";
+    let marked = |pending: &str| {
+        format!("[[mutation]]\nid = \"m\"\nmisunderstanding = \"x\"\n{pending}\n{edit}")
+    };
+    let list = kink_flow::MutationList::decode(&marked(
+        "pending = { ticket = \"T-1\", reason = \"the check does not refute C against notBool C\" }",
+    ))
+    .unwrap();
+    assert_eq!(
+        list.pending,
+        vec![kink_flow::PendingMarker {
+            mutation: "m".to_owned(),
+            ticket: "T-1".to_owned(),
+            reason: "the check does not refute C against notBool C".to_owned(),
+        }]
+    );
+    assert_eq!(list.pending_of("m"), list.pending.first());
+    // The mutation itself is the mutation without the marker.
+    assert_eq!(
+        list.mutations,
+        kink_flow::MutationList::decode(&marked(""))
+            .unwrap()
+            .mutations
+    );
+    for (pending, key, message) in [
+        (
+            "pending = \"T-1\"",
+            "mutation \"m\".pending",
+            "expected a table",
+        ),
+        (
+            "pending = { ticket = \"T\", reason = \"r\", zz = 1 }",
+            "mutation \"m\".pending.zz",
+            "unknown key",
+        ),
+        (
+            "pending = { reason = \"r\" }",
+            "mutation \"m\".pending.ticket",
+            "missing required key",
+        ),
+        (
+            "pending = { ticket = \"T\" }",
+            "mutation \"m\".pending.reason",
+            "missing required key",
+        ),
+        (
+            "pending = { ticket = \" \", reason = \"r\" }",
+            "mutation \"m\".pending.ticket",
+            "must not be blank",
+        ),
+        (
+            "pending = { ticket = \"T\", reason = \"\" }",
+            "mutation \"m\".pending.reason",
+            "must not be blank",
+        ),
+        (
+            "pending = { ticket = 1, reason = \"r\" }",
+            "mutation \"m\".pending.ticket",
+            "expected a string",
+        ),
+        (
+            "expect = \"kill\"\npending = { ticket = \"T\", reason = \"r\" }",
+            "mutation \"m\".pending",
+            "keep one of them",
+        ),
+        (
+            "expect = { default = \"survive\" }\npending = { ticket = \"T\", reason = \"r\" }",
+            "mutation \"m\".pending",
+            "keep one of them",
+        ),
+    ] {
+        let error = kink_flow::MutationList::decode(&marked(pending)).unwrap_err();
+        assert_eq!(error.key, key, "{pending}: {error:?}");
+        assert!(error.message.contains(message), "{pending}: {error:?}");
+    }
+    let error = kink_flow::MutationList::decode(
+        "[[mutation]]\nid = \"g\"\ngrammar = \"default\"\npending = { ticket = \"T\", reason = \"r\" }\n",
+    )
+    .unwrap_err();
+    assert_eq!(error.key, "mutation \"g\".pending", "{error:?}");
+    assert!(error.message.contains("one by one"), "{error:?}");
+
+    // A waiver of a pending mutation: refused by the list read with its flow, at the marker.
+    let waiver = |id: &str| {
+        format!(
+            "{SPEC}[[waiver]]\ncheck = \"mutation\"\nmutation = \"{id}\"\ncites = \"c\"\nreason = \"r\"\n"
+        )
+    };
+    let list = kink_flow::MutationList::decode(&format!(
+        "{}\n[[mutation]]\nid = \"plain\"\nmisunderstanding = \"x\"\n{edit}",
+        marked("pending = { ticket = \"T\", reason = \"r\" }")
+    ))
+    .unwrap();
+    list.check_flow(&decode(&waiver("plain")).unwrap()).unwrap();
+    let error = list.check_flow(&decode(&waiver("m")).unwrap()).unwrap_err();
+    assert_eq!(error.key, "mutation \"m\".pending", "{error:?}");
+    assert!(error.message.contains("keep one of them"), "{error:?}");
+
+    // A mutations directory qualifies the marker's id as it qualifies the mutation's.
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!(
+        "kink-flow-pending-directory-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("topic.toml"),
+        marked("pending = { ticket = \"T\", reason = \"r\" }"),
+    )
+    .unwrap();
+    let read = kink_flow::MutationList::read(&dir).unwrap();
+    assert_eq!(read.mutations[0].id, "topic/m");
+    assert_eq!(read.pending[0].mutation, "topic/m");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 /// `[[waiver]] check = "mutation"`: decoded with its `mutation`, `cites`, `reason` and `ticket`,
 /// once per mutation, its cite a catalogue id under `[citations] form = "kk"`; `run` checks it
 /// against its list (`MutationList::check_waivers`): a mutation the list does not name, a
@@ -1951,5 +2096,42 @@ fn a_mutation_waiver_names_a_mutation_the_list_holds_that_states_no_expectation(
         assert_eq!(error.key, format!("waiver of mutation \"{id}\""));
         assert!(error.message.contains(refusal), "{id}: {error:?}");
         assert_eq!(list.check_flow(&manifest).unwrap_err(), error);
+    }
+}
+
+/// `[[implementation]] memory_mb`, the declared peak of one run in MiB that `compare --jobs`
+/// admits it by: absent where undeclared (and then not in the declaration's value), a positive
+/// integer where written, and refused, naming the key, as zero, negative or not an integer.
+#[test]
+fn an_implementation_declares_its_peak_memory_in_mib() {
+    let implementation = |keys: &str| {
+        format!(
+            "{SPEC}[[implementation]]\nname = \"x\"\ncommand = [\"x\"]\ngiven = \
+             \"inputs\"\n{keys}views = [{{ name = \"end\" }}]\n"
+        )
+    };
+    let absent = decode(&implementation(""))
+        .unwrap()
+        .implementations
+        .remove(0);
+    assert_eq!(absent.memory_mb, None);
+    assert!(absent.value().get("memory_mb").is_none());
+    let set = decode(&implementation("memory_mb = 43008\n"))
+        .unwrap()
+        .implementations
+        .remove(0);
+    assert_eq!(set.memory_mb, Some(43_008));
+    assert_eq!(set.value()["memory_mb"], 43_008);
+    for (keys, message) in [
+        ("memory_mb = 0\n", "must be positive"),
+        ("memory_mb = -4\n", "must be positive"),
+        ("memory_mb = 2.5\n", "expected an integer"),
+        ("memory_mb = \"16G\"\n", "expected an integer"),
+    ] {
+        assert_error(
+            &implementation(keys),
+            "implementation[0].memory_mb",
+            message,
+        );
     }
 }

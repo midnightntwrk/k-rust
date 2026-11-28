@@ -41,8 +41,8 @@ use k_rust::{
         Backend, BackendError, BackendOptions, SmtBudget, SolverReport,
         execution::{BackendRunOptions, SearchRunOptions},
         proving::{
-            ClaimFilter, ClaimSettlement, ProvidedHook, ProvidedHooks, ProviderIdentity,
-            SavedProofs, filter_claims,
+            ClaimFilter, ClaimSettlement, ProofDependence, ProvidedHook, ProvidedHooks,
+            ProviderIdentity, SavedProofs, filter_claims,
         },
         simplification::model_substitution,
     },
@@ -261,19 +261,29 @@ fn run(cli: Cli) -> Result<ExitCode, Box<dyn Error>> {
             kast(options.into())
         }
         .map(|()| ExitCode::SUCCESS),
-        Command::Krun(options) => krun(options.into()),
-        Command::KoreExec(options) => run_kore_measured(
-            "kore-exec",
-            options.timings.clone(),
-            options.trace_aggregate.clone(),
-            move || kore_exec(options),
-        ),
-        Command::KoreSimplify(options) => run_kore_measured(
-            "kore-simplify",
-            options.timings.clone(),
-            options.trace_aggregate.clone(),
-            move || kore_simplify(options).map(|()| ExitCode::SUCCESS),
-        ),
+        Command::Krun(options) => {
+            with_readings_report("krun", options.report.target(), || krun(options.into()))
+        }
+        Command::KoreExec(options) => {
+            with_readings_report("kore-exec", options.report.target(), || {
+                run_kore_measured(
+                    "kore-exec",
+                    options.timings.clone(),
+                    options.trace_aggregate.clone(),
+                    move || kore_exec(options),
+                )
+            })
+        }
+        Command::KoreSimplify(options) => {
+            with_readings_report("kore-simplify", options.report.target(), || {
+                run_kore_measured(
+                    "kore-simplify",
+                    options.timings.clone(),
+                    options.trace_aggregate.clone(),
+                    move || kore_simplify(options).map(|()| ExitCode::SUCCESS),
+                )
+            })
+        }
         Command::KoreGetModel(options) => kore_get_model(options).map(|()| ExitCode::SUCCESS),
         Command::KoreImplies(options) => run_kore_measured(
             "kore-implies",
@@ -290,7 +300,9 @@ fn run(cli: Cli) -> Result<ExitCode, Box<dyn Error>> {
         Command::KoreMatchDisjunction(options) => {
             kore_match_disjunction_command(options).map(|()| ExitCode::SUCCESS)
         }
-        Command::Kprove(options) => kprove(options.into()).map(|()| ExitCode::SUCCESS),
+        Command::Kprove(options) => with_readings_report("kprove", options.report.target(), || {
+            kprove(options.into()).map(|()| ExitCode::SUCCESS)
+        }),
         Command::CheckHookLaws(options) => {
             check_hook_laws(options.into()).map(|()| ExitCode::SUCCESS)
         }
@@ -777,15 +789,17 @@ struct SearchArgs {
     search_bound: Option<usize>,
 }
 
-/// How a run, search or proof reads the parameters of KCore's registry
-/// (`k_rust_backend::open_point`).
+/// How a run, search, proof or simplification (`kore-simplify`) reads the parameters of KCore's
+/// registry (`k_rust_backend::open_point`).
 #[derive(Debug, Args)]
 struct ReadingArgs {
-    /// Take no default reading of a parameter of KCore's registry: the run stops at a step
-    /// depending on one, taking no reading of it, instead. Without it, a step takes the parameter's
-    /// default (or its policy's pick) and the run warns which reading it took. The conformance
-    /// gates and reference differentials run in default mode and compare its answers; they pass
-    /// it only to check that a program halts at a parameter its decided-readings table lists.
+    /// Take no default reading of a parameter of KCore's registry: the run (or simplification)
+    /// stops at a step depending on one, taking no reading of it, instead. Without it, a step takes
+    /// the parameter's default (or its policy's pick), a decided reading, which is the semantics'
+    /// answer there and warns of nothing; `--report-readings` lists the readings taken. The
+    /// conformance gates and reference differentials run in default mode and compare its
+    /// answers; they pass it only to check that a program halts at a parameter its
+    /// decided-readings table lists.
     /// Without the flag, the environment variable `KRUST_READING_MODE` (`strict` or `default`)
     /// chooses; the flag takes precedence.
     #[arg(long = "strict-readings")]
@@ -824,6 +838,58 @@ impl ReadingArgs {
                 eprintln!("error: {message}");
                 std::process::exit(2);
             }
+        }
+    }
+}
+
+/// Where a run, search, proof or simplification reports the readings of KCore's parameters it
+/// took (`k_rust::backend::readings`).
+#[derive(Debug, Args)]
+struct ReportReadingsArgs {
+    /// Write the readings of KCore's open parameters the command took, decided or not, to FILE:
+    /// a JSON array of `{"parameter": P, "reading": R, "entry": "kk:<dir>"}`, one per distinct
+    /// reading, sorted, `[]` when none. It is written on failure too. When FILE is an existing
+    /// directory, the command writes a file of its own in it, `<command>-<process id>.json`.
+    /// Without the flag, the environment variable `KRUST_REPORT_READINGS` names the file; the
+    /// flag takes precedence.
+    #[arg(long = "report-readings", value_name = "FILE")]
+    report_readings: Option<PathBuf>,
+}
+
+impl ReportReadingsArgs {
+    fn target(&self) -> Option<PathBuf> {
+        k_rust::backend::readings::report_target(self.report_readings.clone())
+    }
+}
+
+/// Run `command`, the subcommand `name`, and then write the readings it took to `target` when
+/// one is asked for, whether it succeeded or failed. A report that cannot be written fails a
+/// command that succeeded; a failed command keeps its own error, and the report's is a warning.
+fn with_readings_report(
+    name: &str,
+    target: Option<PathBuf>,
+    command: impl FnOnce() -> Result<ExitCode, Box<dyn Error>>,
+) -> Result<ExitCode, Box<dyn Error>> {
+    let outcome = command();
+    let Some(target) = target else {
+        return outcome;
+    };
+    match (
+        k_rust::backend::readings::write_report(&target, name),
+        outcome,
+    ) {
+        (Ok(_), outcome) => outcome,
+        (Err(error), Ok(_)) => Err(format!(
+            "could not write the readings report {}: {error}",
+            target.display()
+        )
+        .into()),
+        (Err(error), Err(failure)) => {
+            eprintln!(
+                "warning: could not write the readings report {}: {error}",
+                target.display()
+            );
+            Err(failure)
         }
     }
 }
@@ -998,6 +1064,9 @@ struct KrunArgs {
     readings: ReadingArgs,
 
     #[command(flatten)]
+    report: ReportReadingsArgs,
+
+    #[command(flatten)]
     smt: SmtArgs,
 
     /// Write phase timings in seconds as JSON (excludes process startup and teardown). A run
@@ -1090,6 +1159,9 @@ struct KoreExecArgs {
     readings: ReadingArgs,
 
     #[command(flatten)]
+    report: ReportReadingsArgs,
+
+    #[command(flatten)]
     smt: SmtArgs,
 }
 
@@ -1114,6 +1186,12 @@ struct KoreSimplifyArgs {
     /// Write the simplified KORE pattern to this file instead of standard output.
     #[arg(short, long, value_name = "OUTPUT_KORE")]
     output: Option<PathBuf>,
+
+    #[command(flatten)]
+    readings: ReadingArgs,
+
+    #[command(flatten)]
+    report: ReportReadingsArgs,
 
     #[command(flatten)]
     smt: SmtArgs,
@@ -1349,6 +1427,9 @@ struct KproveArgs {
 
     #[command(flatten)]
     readings: ReadingArgs,
+
+    #[command(flatten)]
+    report: ReportReadingsArgs,
 
     #[command(flatten)]
     smt: SmtArgs,
@@ -3204,7 +3285,7 @@ fn krun(options: KrunOptions) -> Result<ExitCode, Box<dyn Error>> {
     // for standard input to end (`docs/compatibility.md`, "Whenever a run takes console input").
     let execution_input = if !io {
         None
-    } else if reads_console_input(&syntax, &initial) {
+    } else if reads_console_input(&syntax, &initial.pattern) {
         if std::io::stdin().is_terminal() {
             eprintln!(
                 "note: pre-buffering standard input until end of file (--io on batch mode); \
@@ -3223,7 +3304,7 @@ fn krun(options: KrunOptions) -> Result<ExitCode, Box<dyn Error>> {
         k_rust::kompile::assert_frontend_pattern(
             &syntax,
             &compiled.main_module,
-            &initial,
+            &initial.pattern,
             "krun initial configuration ($PGM and configuration bindings)",
         );
         if let Some(MatchTargetSource::Surface(surface)) = &match_target_source {
@@ -3247,6 +3328,7 @@ fn krun(options: KrunOptions) -> Result<ExitCode, Box<dyn Error>> {
     let (output, backend, internalize_seconds, execute_seconds) = with_initial_term(
         backend,
         &initial,
+        options.reading_mode,
         |backend, term: InitialTerm| -> Result<_, Box<dyn Error>> {
             let match_target = match match_target_source {
                 Some(MatchTargetSource::Surface(compiled)) => {
@@ -3570,8 +3652,31 @@ fn kore_simplify(options: KoreSimplifyArgs) -> Result<(), Box<dyn Error>> {
     })?;
     let mut backend = Backend::from_definition(definition, &options.module, options.smt.options())?;
     let syntax = load_kore_syntax(&options.pattern, "simplification")?;
-    let output = backend.simplify_kore(None, &syntax, Admission::Verified)?;
-    write_kore_result(&output, options.output.as_deref())
+    let mode = options.readings.mode();
+    match backend.simplify_kore_reading(None, &syntax, Admission::Verified, mode)? {
+        // The simplification took no reading of a parameter a step depends on (strict mode, or
+        // an undecided parameter): no simplified form is the answer, so nothing is written.
+        k_rust_backend::open_point::RequestAnswer::Open(point) => Err(format!(
+            "the simplification stopped at a step depending on {parameter}, taking no reading of it (open-point halt open({parameter}))",
+            parameter = point.parameter
+        )
+        .into()),
+        k_rust_backend::open_point::RequestAnswer::Answered { value, readings } => {
+            // The output is the pattern alone, so the readings it rests on go to the readings
+            // report (`--report-readings`), and a reading that is not decided is also a warning,
+            // once per reading (`k_rust::backend::readings`).
+            for reading in &readings {
+                if !k_rust::backend::readings::take(*reading) {
+                    continue;
+                }
+                eprintln!(
+                    "warning: the simplification took the reading {} of the open parameter {}, its default; under another reading the result may differ (--strict-readings stops at a step depending on {}, taking no reading of it)",
+                    reading.reading, reading.parameter, reading.parameter
+                );
+            }
+            write_kore_result(&value, options.output.as_deref())
+        }
+    }
 }
 
 fn kore_get_model(options: KoreGetModelArgs) -> Result<(), Box<dyn Error>> {
@@ -4390,10 +4495,24 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
                 ClaimSettlement::Saved(
                     supporting
                         .iter()
-                        .flat_map(|(_, hooks)| hooks.iter().cloned())
+                        .flat_map(|(_, dependence)| dependence.hooks.iter().cloned())
                         .collect(),
                 )
             };
+            // A saved proof holds under the decided readings it lists, as when it was made: the
+            // claim is proven under them, and so is every claim of the run that may apply it as a
+            // circularity (`run_readings`), so a reuse cannot launder them away.
+            let saved_readings = supporting
+                .iter()
+                .filter(|(proven, _)| saved_ids.contains_key(*proven))
+                .flat_map(|(_, dependence)| dependence.readings.iter().copied())
+                .collect::<BTreeSet<_>>();
+            // A saved proof lists decided readings only (`proving::DECIDED_READINGS_ATTRIBUTE`), so
+            // they go to the readings report and warn of nothing.
+            for reading in &saved_readings {
+                k_rust::backend::readings::take(*reading);
+            }
+            run_readings.extend(saved_readings);
             settlements.push((name.clone(), settlement));
             timings.claims.push(ClaimTiming {
                 label: name,
@@ -4490,20 +4609,32 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
         if result.status == ProofStatus::Proven {
             run_readings.extend(result.readings.iter().copied());
         }
+        // Each reading goes to the readings report; one that is not decided is also a warning
+        // (`k_rust::backend::readings`).
         for reading in &result.readings {
+            if !k_rust::backend::readings::take(*reading) {
+                continue;
+            }
             eprintln!(
                 "warning: the proof of claim {name} took the reading {} of the open parameter {}, its default; under another reading the status may differ (--strict-readings stops at a step depending on {}, taking no reading of it)",
                 reading.reading, reading.parameter, reading.parameter
             );
         }
         if result.status == ProofStatus::Proven {
-            // A proof that rests on a reading is no proof of the claim under every reading, so
-            // its claim is not saved for reuse.
-            if result.readings.is_empty() {
+            // A proof that rests only on decided readings proves the claim under the semantics'
+            // answers at those points (the saved-proof digest keys the registry), and is saved
+            // listing them; one that rests on a reading no registry choice admits (an Explore
+            // assignment, a load reading that only withholds) is no such proof, and its claim is
+            // not saved (a8 ruling 2026-11-28).
+            if result
+                .readings
+                .iter()
+                .all(|reading| k_rust::backend::proving::is_decided(*reading))
+            {
                 disjuncts_proven += 1;
             }
             if disjuncts_proven == disjuncts && reusable.contains(&claim.attributes.unique_id) {
-                proven_ids.insert(identity.clone(), ProvidedHooks::new());
+                proven_ids.insert(identity.clone(), ProofDependence::default());
                 proven_in_run_ids.push((identity, settlements.len() - 1));
                 proven_in_run.push(label);
             }
@@ -4616,18 +4747,27 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
             dependent.push(name.as_str());
         }
     }
-    // A claim this run proves rests on the readings any proof of the run took, through the
-    // circularities it may apply: each is named, and none of them is saved, since its proof is
-    // no proof under every reading.
-    if !run_readings.is_empty() {
-        for name in &proven_in_run {
-            for reading in &run_readings {
-                eprintln!(
-                    "warning: claim {name} is proven through circularities whose proofs took the reading {} of the open parameter {}; it is not saved",
-                    reading.reading, reading.parameter
-                );
-            }
+    // A claim this run proves rests on the readings any proof of the run took, and those of the
+    // saved proofs it reused, through the circularities it may apply, all of them in the
+    // readings report. When all are decided, each such claim is saved listing them all, and
+    // nothing is warned of; when one is not, none is saved, since its proof is no proof under
+    // the semantics' answers (a8 ruling 2026-11-28), and each claim is warned of with each
+    // reading that is not decided (`k_rust::backend::readings::warns`).
+    let undecided = run_readings
+        .iter()
+        .any(|reading| k_rust::backend::readings::warns(*reading));
+    for name in &proven_in_run {
+        for reading in run_readings
+            .iter()
+            .filter(|reading| k_rust::backend::readings::warns(**reading))
+        {
+            eprintln!(
+                "warning: claim {name} is proven through circularities whose proofs took the reading {} of the open parameter {}; it is not saved, since the run rests on a reading no registry choice admits",
+                reading.reading, reading.parameter
+            );
         }
+    }
+    if undecided {
         for (identity, _) in &proven_in_run_ids {
             proven_ids.remove(identity);
         }
@@ -4635,9 +4775,15 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
         proven_in_run.clear();
     }
     // A claim this run proves is saved with what it depends on, to which the claims proven after
-    // it may have added.
+    // it may have added, and with every reading the run rests on.
     for (identity, index) in proven_in_run_ids {
-        proven_ids.insert(identity, dependence[index].clone());
+        proven_ids.insert(
+            identity,
+            ProofDependence {
+                hooks: dependence[index].clone(),
+                readings: run_readings.clone(),
+            },
+        );
     }
     // Every claim of the run is a circularity of every proof of it, so a proof is sound on its
     // own only when every claim it could assume is proven, saved or trusted: otherwise none of
@@ -7002,7 +7148,8 @@ mod tests {
         );
     }
 
-    /// `--strict-readings` asks krun, kore-exec, kprove and the RPC server for strict readings;
+    /// `--strict-readings` asks krun, kore-exec, kprove, the RPC server and kore-simplify for
+    /// strict readings;
     /// without it each reads K's open parameters by their defaults.
     #[test]
     fn parses_strict_readings() {
@@ -7014,6 +7161,7 @@ mod tests {
                 Command::KoreExec(options) => options.readings.mode(),
                 Command::Kprove(options) => options.readings.mode(),
                 Command::KoreRpc(options) => options.readings.mode(),
+                Command::KoreSimplify(options) => options.readings.mode(),
                 other => panic!("unexpected command {other:?}"),
             }
         };
@@ -7062,6 +7210,18 @@ mod tests {
                     "MAIN",
                     "--server-port",
                     "0",
+                ])),
+                expected
+            );
+            assert_eq!(
+                mode(&with(&[
+                    "krust",
+                    "kore-simplify",
+                    "definition.kore",
+                    "--module",
+                    "MAIN",
+                    "--pattern",
+                    "pattern.kore",
                 ])),
                 expected
             );
@@ -7859,7 +8019,10 @@ mod tests {
                     id: "second".into(),
                     mode: ReachabilityMode::AllPath,
                 },
-                ProvidedHooks::from(["KRYPTO.keccak256".to_owned()]),
+                ProofDependence {
+                    hooks: ProvidedHooks::from(["KRYPTO.keccak256".to_owned()]),
+                    readings: Default::default(),
+                },
             )]),
             "digest",
         );

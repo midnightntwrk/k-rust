@@ -1,0 +1,27 @@
+# The end the native kore.k must give the control c521-mintslice-t473-mint2bytes-host (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C521-MINTSLICE-T473-MINT2BYTES-HOST"
+argument = '''
+The text: a sort M{W} declared with hook{}("MINT.MInt"), a sort B declared with
+hook{}("BYTES.Bytes"), a sort Word with no attribute; m2b (MINT.MInt2bytes) at (M{Word}) : B;
+constants go and c of one argument at B; the one-value axioms of go and of every c-term; the apart
+axiom \not(\and(go, c(X1))); and the one rewrite axiom go => c(m2b(\dv{M{Word}}("258p256"))). No
+name is read (kk:t405-hook-attribute [ruling.kore] (1)).
+What K's text states. m2b's declaration is an instance of MInt2Bytes's, {Width} Bytes ::=
+MInt2Bytes(MInt{Width}) (domains.md:2933; kk:t454-sort-parametric-hook-signature, settled). 258p256
+is the machine integer of width 256 and value 258 under both readings (kk:t427-mint-literal-width
+(2), (3)); its width is its suffix's (t427 (4)). kk:t473-mint-bytes-conversion (settled) states
+MInt2Bytes(258p256): 30 bytes 0x00 and then 0x01, 0x02, the 32 bytes of the word, most significant
+first. K's text gives the end {c(that Bytes)}.
+What kore.k answers. That value is the host's MINT.MInt2bytes, which krust's backend, kore.k's host,
+does not evaluate (e1's E4 inventory); such a gap is a kore.k ticket at that hook, never a reason to
+compute the hook in K (a8, 2026-11-28). So the application answers
+KK-WAVE0-S2-MINT-HOST-UNEVALUATED-MINT2BYTES (native/TICKETS.toml). This end is open work, never
+coverage: it moves to the stated Bytes when krust evaluates MINT.MInt2bytes. c522 holds the other
+side, a width other than 256.
+'''
+
+[[end]]
+unsupported = "KK-WAVE0-S2-MINT-HOST-UNEVALUATED-MINT2BYTES"

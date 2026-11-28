@@ -14,6 +14,7 @@
 //!
 //! ```no_run
 //! # use k_rust::{backend::BackendOptions, krun::{KrunDefinition, KrunInputs, ProgramText}};
+//! # use k_rust::k_rust_backend::open_point::ReadingMode;
 //! # fn run(definition: KrunDefinition<'_>, programs: &[String]) -> Result<(), Box<dyn std::error::Error>> {
 //! let grammar = definition.program_grammar()?;
 //! let mut assembler = definition.assembler(&grammar);
@@ -29,7 +30,7 @@
 //!         },
 //!         || Ok::<_, k_rust::kompile::ConfigurationError>(Vec::new()),
 //!     )?;
-//!     k_rust::krun::with_initial_term_on(&mut backend, &initial, |backend, term| {
+//!     k_rust::krun::with_initial_term_on(&mut backend, &initial, ReadingMode::Default, |backend, term| {
 //!         // run `term.pattern` on `backend`, for example with `Backend::run_cli`
 //! #       let _ = (backend, term);
 //!         Ok(())
@@ -46,14 +47,16 @@ use std::{
     sync::Arc,
 };
 
-use k_rust_backend::{definition::BackendDefinition, nesting, rewrite};
+use k_rust_backend::{definition::BackendDefinition, nesting, open_point::ReadingMode, rewrite};
 
 use crate::{
     backend::{Backend, BackendError, BackendOptions},
     definition::Definition,
     inner::UNNAMED_PROGRAM,
     kast::Sort as KastSort,
-    kompile::{ConfigurationAssembler, ConfigurationError, ProgramGrammar},
+    kompile::{
+        ConfigurationAssembler, ConfigurationError, ContentReading, KompiledStart, ProgramGrammar,
+    },
     kore::{
         ast::{Definition as KoreDefinition, Pattern},
         parser::{ParseError, parse_definition},
@@ -374,7 +377,7 @@ impl<'g> KrunAssembler<'g> {
     /// # Errors
     ///
     /// When a declared variable is unbound; nothing changes then.
-    pub fn finish(&mut self) -> Result<Pattern, ConfigurationError> {
+    pub fn finish(&mut self) -> Result<KompiledStart, ConfigurationError> {
         let initial = self.assembler.finish()?;
         self.program_from_standard_input = false;
         Ok(initial)
@@ -401,7 +404,7 @@ impl<'g> KrunAssembler<'g> {
         &mut self,
         inputs: &KrunInputs<'_>,
         read_standard_input: impl FnOnce() -> Result<Vec<u8>, E>,
-    ) -> Result<Pattern, E> {
+    ) -> Result<KompiledStart, E> {
         self.clear();
         let assembled = self.assemble_steps(inputs, read_standard_input);
         if assembled.is_err() {
@@ -414,7 +417,7 @@ impl<'g> KrunAssembler<'g> {
         &mut self,
         inputs: &KrunInputs<'_>,
         read_standard_input: impl FnOnce() -> Result<Vec<u8>, E>,
-    ) -> Result<Pattern, E> {
+    ) -> Result<KompiledStart, E> {
         // krun takes the same steps in the same order in `krun` (`crates/k-rust/src/main.rs`),
         // one by one, around its timing phases and its own `NAME=VALUE` split: a change of the
         // order or a new step is made in both.
@@ -442,6 +445,9 @@ pub struct InitialTerm {
     /// The configuration's literals whose element the definition leaves open, as written, which
     /// the run marks ([`crate::backend::execution::BackendRunOptions::request_literals`]).
     pub request_literals: Vec<std::sync::Arc<str>>,
+    /// The positions of the configuration whose content rests on a reading
+    /// ([`crate::kompile::AdmittedStart::content_readings`] of the admitted start it was prepared from).
+    pub content_readings: Vec<ContentReading>,
 }
 
 /// krun's preparation of `initial`: the function symbols, the check that it is an executable
@@ -465,6 +471,7 @@ fn prepare_initial(
         },
         function_symbols,
         request_literals: literals.to_vec(),
+        content_readings: Vec::new(),
     })
 }
 
@@ -487,24 +494,28 @@ fn on_initial_stack<T>(
     })?
 }
 
-/// krun's route from an internalized definition and an assembled initial configuration to a run:
-/// on the stack the backend measures for `initial`, prepare it ([`InitialTerm`]) and call `run`
-/// with the definition and the prepared term. krun builds its [`Backend`] from the definition
-/// inside `run` ([`Backend::from_internalized`]) and runs it there.
+/// krun's route from an internalized definition and an assembled start to a run in reading mode
+/// `mode`: admit the start ([`KompiledStart::admit`]), then on the stack the backend measures
+/// for it, prepare it ([`InitialTerm`]) and call `run` with the definition and the prepared
+/// term. krun builds its [`Backend`] from the definition inside `run`
+/// ([`Backend::from_internalized`]) and runs it there.
 ///
 /// # Errors
 ///
-/// When the configuration is too deep for any stack, is not executable, or does not
-/// internalize; or `run`'s error.
+/// When the constructor start cannot be built, or the configuration is too deep for any stack,
+/// is not executable, or does not internalize; or `run`'s error.
 pub fn with_initial_term<T>(
     definition: BackendDefinition,
-    initial: &Pattern,
+    start: &KompiledStart,
+    mode: ReadingMode,
     run: impl FnOnce(BackendDefinition, InitialTerm) -> Result<T, Box<dyn Error>>,
 ) -> Result<T, Box<dyn Error>> {
-    let initial = definition.associated_collections(initial);
+    let start = start.admit(&definition, mode)?;
+    let initial = definition.associated_collections(&start.pattern);
     let zone = definition.operation_depth(&[&initial]);
     on_initial_stack(zone, || {
-        let term = prepare_initial(&definition, &initial)?;
+        let mut term = prepare_initial(&definition, &initial)?;
+        term.content_readings = start.content_readings;
         run(definition, term)
     })
 }
@@ -521,14 +532,17 @@ pub fn with_initial_term<T>(
 /// As [`with_initial_term`], and when the backend has no definition selected.
 pub fn with_initial_term_on<T>(
     backend: &mut Backend,
-    initial: &Pattern,
+    start: &KompiledStart,
+    mode: ReadingMode,
     run: impl FnOnce(&mut Backend, InitialTerm) -> Result<T, Box<dyn Error>>,
 ) -> Result<T, Box<dyn Error>> {
     let definition = backend.select_definition(None)?;
-    let initial = definition.associated_collections(initial);
+    let start = start.admit(&definition, mode)?;
+    let initial = definition.associated_collections(&start.pattern);
     let zone = definition.operation_depth(&[&initial]);
     on_initial_stack(zone, || {
-        let term = prepare_initial(&definition, &initial)?;
+        let mut term = prepare_initial(&definition, &initial)?;
+        term.content_readings = start.content_readings;
         run(backend, term)
     })
 }

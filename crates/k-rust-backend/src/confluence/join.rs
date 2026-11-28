@@ -762,7 +762,10 @@ impl Join<'_, '_> {
                 symbol, arguments, ..
             } => {
                 let total = symbol.attributes.head_role() == HeadRole::FreeConstructor
-                    || symbol.attributes.is_total_function();
+                    || (symbol.attributes.is_computed()
+                        && symbol
+                            .attributes
+                            .has_one_value(crate::term::OneValue::Exactly));
                 total
                     && arguments
                         .iter()

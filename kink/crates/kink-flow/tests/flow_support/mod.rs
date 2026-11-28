@@ -94,6 +94,10 @@ pub fn corpus_run(manifest: &Path, mutations: &Path) -> (Value, bool) {
         &manifest,
         &list,
         &RunOptions {
+            programs: Vec::new(),
+            programs_from: None,
+            jobs: None,
+            memory_reserve_kib: None,
             only: Vec::new(),
             cache: None,
             compile_workers: None,
@@ -205,7 +209,8 @@ pub const MUTATIONS_LEGEND: &str = "\
 # program's result differs on the mutant; `killer` names it), survived (every program agreed;
 # `horizon`, those that agreed only up to an observation horizon), equivalent or unkillable (no
 # program can tell the mutant apart), timeout, unknown or error (no verdict), invalid-mutation
-# or not-admitted (its author must fix it; `reason` says why).
+# or not-admitted (no verdict; `reason` says why: at consistency-open the consistency check
+# decided neither way, and at any other reason the mutation's author must fix it).
 ";
 
 /// The lines a verdicts rendering of this build writes for its solver, after `document`:
