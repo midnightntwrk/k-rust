@@ -3552,8 +3552,9 @@ fn kore_simplify_in(root: &Path, definition: &Path, pattern: &str) -> String {
 /// amount of work, counted in definedness discharges (`--trace-aggregate`), not in time: of a
 /// symbolic `Keccak256(B)`, which no evaluation reads, it keeps the parse unevaluated, and of
 /// `Keccak256(String2Bytes("execute()"))`, the shape KEVM's `#abiCallData` reaches, whose
-/// conversion and digest are determined (AM-1 and AM-2 of `docs/amendments.md`), it gives the
-/// digest's bytes. Between GAP K1 and A1 a proof withheld that conversion, and the parse of the
+/// conversion the default reading mode reads as bytes-string-char-map's decided `latin1` and
+/// whose digest is determined (AM-2 of `docs/amendments.md`), it gives the digest's bytes.
+/// Between GAP K1 and A1 a proof withheld that conversion, and the parse of the
 /// digest stayed unevaluated as of the symbolic one. Two faults made this diverge. The predicate simplifier expanded
 /// `\ceil(findString(Keccak256(B), "0x", 0))` (`findString` and `Keccak256` are partial) to
 /// itself beside `\ceil(Keccak256(B))`, which the known `lengthString(replace(Keccak256(B), ..))
@@ -3606,8 +3607,9 @@ fn kore_simplify_of_a_hex_parse_of_an_unread_digest_ends_with_bounded_work() {
 
 /// The same parse of a partial `Bytes2String` of a symbolic `B` (`B2S` of
 /// `fixtures/hex-parse-unread.k`, hooked `BYTES.bytes2string` and not declared `total`) ends with
-/// a bounded amount of work and keeps the parse unevaluated. AM-1 gives the conversion a value on
-/// every byte sequence, which `builtin::defined_on_every_argument` states since GAP ticket K9;
+/// a bounded amount of work and keeps the parse unevaluated. Every reading of
+/// bytes-string-char-map gives the conversion a value on every byte sequence, which
+/// `builtin::defined_on_every_argument` states since GAP ticket K9;
 /// before K9 fixed the predicate simplifier's recursion on `\ceil(findString(B2S(B), "0x", 0))`,
 /// which the digests met too, stating it made this simplification exhaust its native stack.
 /// `String2Bytes` at a partial symbol stays undecided on a symbolic string (nothing is stated
@@ -15642,11 +15644,13 @@ fn krun_lists_keys_in_the_documented_order() {
     );
 }
 
-/// Both results of the search read the letter case of `Base2String(255, 16)`, a value the
-/// definition leaves open (docs/compatibility.md, "Marks in executions"): `krun` warns of the mark
-/// once per run, not once per result. (Moved: they read the listing order of `keys_list`, the
-/// mark `order`, which became the open point collection-member-order,
-/// kk:t451-collection-member-order, and marks nothing.)
+/// Both results of the search read the tie `Float2Int(2.5)` (class `float-rounding`), a value
+/// the definition leaves open (docs/compatibility.md, "Marks in executions"): `krun` warns of the
+/// mark once per run, not once per result. (Moved: they read the listing order of `keys_list`,
+/// the mark `order`, which became the open point collection-member-order,
+/// kk:t451-collection-member-order, and marks nothing; then the letter case of
+/// `Base2String(255, 16)`, which became the decided open point base2string-letter-case, a
+/// recorded reading and no mark.)
 #[test]
 fn krun_warns_of_a_mark_once_per_run() {
     let (root, definition) = fixture();
@@ -15655,10 +15659,11 @@ fn krun_warns_of_a_mark_once_per_run() {
         r#"
 module ONCE
   imports DOMAINS
-  syntax Pgm ::= s(Int) | a(String) | b(String)
+  imports FLOAT
+  syntax Pgm ::= s(Float) | a(Int) | b(Int)
   configuration <k> $PGM:Pgm </k>
-  rule s(N) => a(Base2String(N, 16))
-  rule s(N) => b(Base2String(N, 16))
+  rule s(F) => a(Float2Int(F))
+  rule s(F) => b(Float2Int(F))
 endmodule
 "#,
     )
@@ -15666,7 +15671,7 @@ endmodule
     let output = Command::new(env!("CARGO_BIN_EXE_krust"))
         .args(["krun", definition.to_str().unwrap()])
         .args(["--main-module", "ONCE", "--syntax-module", "ONCE"])
-        .args(["--sort", "Pgm", "--expression", "s(255)", "--io", "off"])
+        .args(["--sort", "Pgm", "--expression", "s(2.5)", "--io", "off"])
         .arg("--search-final")
         .stdin(Stdio::null())
         .output()
@@ -15681,17 +15686,19 @@ endmodule
     );
     let warnings = stderr
         .lines()
-        .filter(|line| line.starts_with("warning: ") && line.contains("STRING.base2string"))
+        .filter(|line| line.starts_with("warning: ") && line.contains("FLOAT.float2int"))
         .count();
     assert_eq!(warnings, 1, "{stderr}");
 }
 
 /// A mark on the run's list alone still warns, once: under strategy all, the candidate that read
-/// the letter case of `Base2String(255, 16)` is undefined on its two digits and vanishes beside
-/// its defined sibling, so no result carries the mark, but in another model the candidate may be
-/// defined and give another result. (Moved: the candidate read the listing order of `keys_list`,
-/// the mark `order`, which became the open point collection-member-order,
-/// kk:t451-collection-member-order, and marks nothing.)
+/// the tie `Float2Int(2.5)` is undefined under k-rust's rounding to the even 2 and vanishes
+/// beside its defined sibling, so no result carries the mark, but in the model that rounds up to
+/// 3 the candidate is defined and gives another result. (Moved: the candidate read the listing
+/// order of `keys_list`, the mark `order`, which became the open point collection-member-order,
+/// kk:t451-collection-member-order, and marks nothing; then the letter case of
+/// `Base2String(255, 16)`, which became the decided open point base2string-letter-case, a
+/// recorded reading and no mark.)
 #[test]
 fn krun_warns_of_a_mark_on_the_run_list_alone() {
     let (root, definition) = fixture();
@@ -15700,9 +15707,10 @@ fn krun_warns_of_a_mark_on_the_run_list_alone() {
         r#"
 module ALONE
   imports DOMAINS
-  syntax Pgm ::= s(Int) | x(Int) | y(Int)
+  imports FLOAT
+  syntax Pgm ::= s(Float) | x(Int) | y(Int)
   configuration <k> $PGM:Pgm </k>
-  rule s(N) => x(1 /Int (lengthString(Base2String(N, 16)) -Int 2))
+  rule s(F) => x(1 /Int (Float2Int(F) -Int 2))
   rule s(_) => y(1)
 endmodule
 "#,
@@ -15712,7 +15720,7 @@ endmodule
         let output = Command::new(env!("CARGO_BIN_EXE_krust"))
             .args(["krun", definition.to_str().unwrap()])
             .args(["--main-module", "ALONE", "--syntax-module", "ALONE"])
-            .args(["--sort", "Pgm", "--expression", "s(255)", "--io", "off"])
+            .args(["--sort", "Pgm", "--expression", "s(2.5)", "--io", "off"])
             .args(extra)
             .stdin(Stdio::null())
             .output()
@@ -15726,7 +15734,7 @@ endmodule
         );
         let warnings = stderr
             .lines()
-            .filter(|line| line.starts_with("warning: ") && line.contains("STRING.base2string"))
+            .filter(|line| line.starts_with("warning: ") && line.contains("FLOAT.float2int"))
             .collect::<Vec<_>>();
         assert_eq!(warnings.len(), 1, "{extra:?}: {stderr}");
         assert!(
@@ -15884,18 +15892,30 @@ endmodule
     }
 }
 
-/// A claim whose truth depends on a value the definition leaves open (Base2String's letter
-/// case, `minFloat` and `maxFloat` of `+0.0` and `-0.0`, the names `substOne` gives the binders
-/// it traverses, and since GAP K1 a `Float2Int` tie, an inexact `Int2Float` or root, a floor
-/// rounding to a zero and the empty Bytes of a failed ECDSA recovery) holds in some models of the
-/// definition and not in others, so
-/// it is neither proven nor disproved, whether its verdict came from the final state, from a rule
-/// condition (`cond-upper`) or from the apartness of `==K` against the other case (`eqk-false`). A
-/// withheld application is an unknown value of its sort, so `rt-valid`, which holds for every
-/// value the hook admits, is not proven either. Claims that need only that a value exists, and
-/// claims over determined neighbours, are proven; but a value outside a partial hook's described
-/// domain may also be `\bottom` (class `outside-domain`, `defined: false`), so even the claim that
-/// some value is reached is not proven there (`ecdsa-some`, `rtf-negative-some`).
+/// A claim whose truth depends on a value the definition leaves open (`minFloat` and `maxFloat`
+/// of `+0.0` and `-0.0`, the names `substOne` gives the binders it traverses, and since GAP K1 a
+/// `Float2Int` tie, an inexact `Int2Float` or root, a floor rounding to a zero and the empty Bytes
+/// of a failed ECDSA recovery) holds in some models of the definition and not in others, so it
+/// is neither proven nor disproved, whether its verdict came from the final state (`tie-cmp`),
+/// from a rule condition (`cond-up`) or from the apartness of `==K` against the other case
+/// (`eqk-false`). A withheld application is an unknown value of its sort, so `tie-bounded`, which
+/// holds for both values a tie between 2 and 3 may round to, is not proven either. Claims that
+/// need only that a value exists, and claims over determined neighbours, are proven; but a value
+/// outside a partial hook's described domain may also be `\bottom` (class `outside-domain`,
+/// `defined: false`), so even the claim that some value is reached is not proven there
+/// (`ecdsa-some`, `rtf-negative-some`).
+///
+/// A decided open point is no open value in a default-mode proof: `Base2String(255, 16)` takes
+/// base2string-letter-case's `lowercase` and `String2Bytes("\xe9")` bytes-string-char-map's
+/// `latin1`, each recorded in the readings, so `b2s-lower` and `s2b-latin1` are proven and
+/// `b2s-upper` is disproved.
+///
+/// Moved: `case-cmp`, `rt-valid`, `cond-upper` and `eqk-false` read Base2String's letter case,
+/// undecided while it was the class `letter-case`; under the decided point they are proven or
+/// disproved, so the final-state, condition, apartness and every-admitted-value cases read a
+/// `Float2Int` tie instead (`tie-cmp`, `tie-bounded`, `cond-up`, `eqk-false`). `b2s-lower` and
+/// `b2s-upper` were undecided (cause: the point base2string-letter-case, `lowercase` taken and
+/// recorded).
 ///
 /// GAP K1 re-pin: `s2b-latin1`, `f2i-tie` and `ecdsa-failure` were proven, on k-rust's then
 /// stated readings (byte per code point, ties to even, the empty Bytes). No text fixes them:
@@ -15903,10 +15923,10 @@ endmodule
 /// `krypto.md` describes `ECDSARecover` only on a 32-byte hash with a recoverable signature, so
 /// each claim fails in a model the definition admits, and none is a consequence of it.
 ///
-/// GAP A1 re-pin: `s2b-latin1` and `kec-lower` (undecided from K1) are proven: AM-1 of
-/// `docs/amendments.md` reads `String2Bytes` as one byte per code point and AM-2 a hex digest as
-/// lowercase, so in every model the definition with its amendments admits `String2Bytes("\xe9")`
-/// is `b"\xe9"` and `Keccak256(b"")` the lowercase hex of its digest.
+/// GAP A1 re-pin: `s2b-latin1` and `kec-lower` (undecided from K1) are proven: AM-2 reads a hex
+/// digest as lowercase, so in every model the definition with its amendments admits
+/// `Keccak256(b"")` is the lowercase hex of its digest. `s2b-latin1` was proven by AM-1, since
+/// retired: it is proven now by the recorded reading `latin1`.
 ///
 /// GAP A2 re-pin: `i2f-inexact`, `rtf-inexact` and `fl-half` are proven, and `i2f-zero` with
 /// them. `Int2Float` and an inexact root are correctly rounded under roundTiesToEven, `Int2Float`
@@ -15929,13 +15949,13 @@ module OPEN-SPEC
   imports OPEN
   claim [b2s-lower]: <k> b2s(255, 16) => r("ff") </k>
   claim [b2s-upper]: <k> b2s(255, 16) => r("FF") </k>
-  claim [case-cmp]: <k> ccase(255) => r(true) </k>
+  claim [tie-cmp]: <k> tcmp(2.5) => r(true) </k>
   claim [min-zeros]: <k> mn(0.0, -0.0) => r(-0.0) </k>
   claim [subst-y0]: <k> sub(lam(String2KVar("y"), app(String2KVar("x"), String2KVar("y"))), String2KVar("y"), String2KVar("x")) => r(lam(String2KVar("y0"), app(String2KVar("y"), String2KVar("y0")))) </k>
-  claim [rt-valid]: <k> rt(255, 16) => r(255) </k>
+  claim [tie-bounded]: <k> bnd(2.5) => r(true) </k>
   claim [max-zeros]: <k> mx(-0.0, 0.0) => r(0.0) </k>
-  claim [cond-upper]: <k> g(255) => r(2) </k>
-  claim [eqk-false]: <k> eqk(255) => r(false) </k>
+  claim [cond-up]: <k> g(2.5) => r(2) </k>
+  claim [eqk-false]: <k> eqk(2.5) => r(false) </k>
   claim [b2s-some]: <k> b2s(255, 16) => r(?_S:String) </k>
   claim [b2s-digits]: <k> b2s(9, 10) => r("9") </k>
   claim [mn-determined]: <k> mn(1.0, -0.0) => r(-0.0) </k>
@@ -15969,16 +15989,15 @@ endmodule
 "#,
         include_str!("fixtures/open-values.k")
     );
-    let (verdicts, output) = order_claim_verdicts(&source, "OPEN", "OPEN-SPEC");
+    let (verdicts, output, readings) =
+        claim_verdicts_and_readings(&source, "OPEN", "OPEN-SPEC", &[]);
     for claim in [
-        "b2s-lower",
-        "b2s-upper",
-        "case-cmp",
+        "tie-cmp",
         "min-zeros",
         "subst-y0",
-        "rt-valid",
+        "tie-bounded",
         "max-zeros",
-        "cond-upper",
+        "cond-up",
         "eqk-false",
         "f2i-tie",
         "ecdsa-failure",
@@ -16013,11 +16032,26 @@ endmodule
         "kraw-digest",
         "s2b-latin1",
         "kec-lower",
+        "b2s-lower",
     ] {
         assert_eq!(
             claim_verdict(&verdicts, claim, &output),
             "proven",
             "{claim}: {output}"
+        );
+    }
+    assert_eq!(
+        claim_verdict(&verdicts, "b2s-upper", &output),
+        "disproved",
+        "{output}"
+    );
+    for reading in [
+        "base2string-letter-case=lowercase",
+        "bytes-string-char-map=latin1",
+    ] {
+        assert!(
+            readings.iter().any(|taken| taken == reading),
+            "{reading}: {readings:?}"
         );
     }
 }

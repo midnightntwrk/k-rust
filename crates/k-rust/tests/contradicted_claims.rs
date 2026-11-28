@@ -2197,7 +2197,10 @@ endmodule
         assert_recorded("kb(0)", &[]);
     }
 
-    /// The same for `Base2String`'s letter case (`ca(0)`, mirror `cb(0)`).
+    /// The same for `Base2String`'s letter case (`ca(0)`, mirror `cb(0)`), the open point
+    /// base2string-letter-case: a default-mode run takes and records `lowercase`, a reading
+    /// another model need not take, so the record rests on it as on a chosen value. (Moved: it
+    /// was the mark `letter-case`.)
     #[test]
     fn a_total_bottom_that_rests_on_a_chosen_letter_case_is_not_ground() {
         assert_recorded("ca(0)", &[total("tca", "tcaeq", "ca", false)]);

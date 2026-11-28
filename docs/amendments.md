@@ -54,7 +54,7 @@ Each entry has these fields:
 - Status: `local` while the proposal has not been sent upstream; `proposed` once it has; `upstream` once the pinned release holds it, when the entry is removed with the next pin; `retired` once a catalogue entry rules the passage open, so that the reading is no longer k-rust's (its `k-rust reads` names that entry, and the entry is kept on record, numbered as it was); `retracted` once a catalogue entry settles the passage against the reading, so that k-rust gives the value the entry rules instead (its `k-rust reads` names that entry, and the entry is kept on record, numbered as it was).
 - Replaces: what the amendment determines (a class of [implementation-chosen hook values](compatibility.md#implementation-chosen-hook-values) and its construct), or, for K text, `K text` with the marked lines of the embedded file and the upstream lines they replace.
 
-### AM-1: `String2Bytes` and `Bytes2String` write one byte per code point
+### AM-1: `String2Bytes` and `Bytes2String` write one byte per code point (retired)
 
 - Upstream: `domains.md` at K v7.1.337, :1683-1685; `domains.md` at K v7.1.337, :2089-2091; `domains.md` at K v7.1.337, :2094-2096
 - Passage:
@@ -73,8 +73,9 @@ Each entry has these fields:
     syntax Bytes ::= String2Bytes(String) [function, total, hook(BYTES.string2bytes)]
   ```
 
-- k-rust reads: `Bytes2String(B)` is the string of the same length whose code point at each index is the value of the byte of `B` there, and `String2Bytes(S)`, for a string `S` whose code points are all below 256, is the `Bytes` of the same length whose byte at each index is the code point of `S` there; on those strings the two are inverse.
-  Of a string holding a code point above U+00FF the reading says nothing.
+- k-rust reads: nothing since `kk:t461-bytes-string-char-map`, which rules the map open: the copy sentence, read of the content, states the map below (`latin1`), and read of the storage it states none, and the text does not say which sense it means. The open point `bytes-string-char-map` is decided `latin1` in KCore's registry (`kcore/open-points.toml`): at every `Bytes2String`, and at every `String2Bytes` of a string whose code points are each at most 255, a default-mode run takes it and records it, a strict run stops there, and work that must hold in every reading leaves the application unevaluated ([Hook values at the edges of their domains](compatibility.md#hook-values-at-the-edges-of-their-domains)).
+  It read: `Bytes2String(B)` is the string of the same length whose code point at each index is the value of the byte of `B` there, and `String2Bytes(S)`, for a string `S` whose code points are all below 256, is the `Bytes` of the same length whose byte at each index is the code point of `S` there; on those strings the two are inverse.
+  Of a string holding a code point above U+00FF it said nothing.
 - Ground: convention
 - Reason: a `Bytes` is a sequence of bytes, the values 0 to 255, and the strings the String domain supports are the sequences of the first 256 code points, the values 0 to 255: the two sorts' supported elements are sequences over alphabets of the same 256 values, and the text calls the operations a conversion between them, of linear cost.
   Both are declared `total`, so `Bytes2String` gives a string for every byte sequence and `String2Bytes` a byte sequence for every supported string.
@@ -85,7 +86,7 @@ Each entry has these fields:
   It is the convention of the implementation the evidence covers beside k-rust: the KRS `builtin-domains` gate runs its `strings` cases through k-rust and Java K's LLVM backend, whose results must agree, and they agree that `"\xc1"` converts to one byte and that ASCII text converts there and back unchanged; no differential compares the value of a byte past ASCII.
   Nothing in the text makes the encoding a choice of the implementation, as it does for `Float2String`'s format (:1801-1802) or `Base2String`'s letter case (:1829-1831), but the correspondence is not in the text either, so the ground is convention, not evident intent.
   Beyond U+00FF the text warns that strings are incompletely supported, so the amendment states nothing there, and k-rust leaves `String2Bytes` of such a string unevaluated.
-- Evidence: `byte_conversions_are_determined` in [builtin.rs](../crates/k-rust-backend/src/builtin.rs), `a_hook_whose_text_gives_every_argument_a_value_is_defined_on_symbolic_arguments` in the [backend tests](../crates/k-rust-backend/tests/backend/evaluation_mode.rs) (a partial `Bytes2String` of a symbolic `Bytes` defined, since the reading gives it a value on every byte sequence, and a partial `String2Bytes` of a symbolic string undecided, since it says nothing above U+00FF; `kore_simplify_of_a_hex_parse_of_a_partial_bytes_to_string_ends_with_bounded_work` in [cli.rs](../crates/k-rust/tests/cli.rs) keeps KEVM's hex parse of such a `Bytes2String` bounded), `string_to_bytes_above_255_is_unspecified` in [bytes.rs](../crates/k-rust-backend/src/builtin/bytes.rs), `an_amended_value_is_evaluated_outside_an_execution` in the [backend tests](../crates/k-rust-backend/tests/backend/evaluation_mode.rs), and `kprove_proves_no_claim_that_depends_on_an_open_value` (`s2b-latin1`) in [cli.rs](../crates/k-rust/tests/cli.rs).
+- Evidence: of the reading that replaces it, `the_byte_string_conversions_read_latin1` in [bytes.rs](../crates/k-rust-backend/src/builtin/bytes.rs) and `byte_conversions_read_the_decided_map_and_are_no_class` in [builtin.rs](../crates/k-rust-backend/src/builtin.rs), `a_hook_whose_text_gives_every_argument_a_value_is_defined_on_symbolic_arguments` in the [backend tests](../crates/k-rust-backend/tests/backend/evaluation_mode.rs) (a partial `Bytes2String` of a symbolic `Bytes` defined, since the reading gives it a value on every byte sequence, and a partial `String2Bytes` of a symbolic string undecided, since it says nothing above U+00FF; `kore_simplify_of_a_hex_parse_of_a_partial_bytes_to_string_ends_with_bounded_work` in [cli.rs](../crates/k-rust/tests/cli.rs) keeps KEVM's hex parse of such a `Bytes2String` bounded), `string_to_bytes_above_255_is_unspecified` in [bytes.rs](../crates/k-rust-backend/src/builtin/bytes.rs), `the_byte_conversions_are_evaluated_only_where_a_run_reads_the_map` in the [backend tests](../crates/k-rust-backend/tests/backend/evaluation_mode.rs) (no scope leaves the conversions unevaluated in either mode, a default-mode run takes `latin1` and records it), and `kprove_proves_no_claim_that_depends_on_an_open_value` (`s2b-latin1`) in [cli.rs](../crates/k-rust/tests/cli.rs).
   The KRS `builtin-domains` gate's `strings` cases `from-string*` and `to-string` run the conversions on Latin-1 text.
 - Upstream proposal:
 
@@ -99,8 +100,8 @@ Each entry has these fields:
   +`Bytes2Hex` uses hexadecimal encoding.
   ```
 
-- Status: local
-- Replaces: class `byte-encoding` (every `String2Bytes` and `Bytes2String`).
+- Status: retired
+- Replaces: nothing since `kk:t461-bytes-string-char-map` (the map is the open point `bytes-string-char-map`, a recorded reading). It replaced class `byte-encoding` (every `String2Bytes` and `Bytes2String`).
 
 ### AM-2: A hex-encoded `String` is lowercase
 

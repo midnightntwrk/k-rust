@@ -1708,7 +1708,7 @@ impl From<&k_rust_backend::path_facts::UnevaluatedHook> for UnevaluatedHookOutpu
 
 /// A value the definition leaves open that a run read: the hook that computed it and what the
 /// definition leaves open about it (`class`, docs/compatibility.md, "Implementation-chosen hook
-/// values": `order`, `item`, `float-destination`, `letter-case`, `signed-zero`,
+/// values": `order`, `item`, `float-destination`, `signed-zero`,
 /// `fresh-name`, `effect-order`, `fresh-association`, `float-rounding`, `outside-domain`,
 /// `literal`). For `fresh-association`, the
 /// compiler's association of a rule's two or more `!` names with counter offsets, `hook` is that
@@ -5962,7 +5962,6 @@ mod tests {
             ChosenClass::Order,
             ChosenClass::Item,
             ChosenClass::FloatDestination,
-            ChosenClass::LetterCase,
             ChosenClass::SignedZero,
             ChosenClass::FreshName,
             ChosenClass::EffectOrder,

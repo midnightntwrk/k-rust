@@ -190,7 +190,7 @@ pub const LISTED_HOOKS: usize = 8;
 /// A hook that a fact behind an unjudged reason or a failed comparable condition names
 /// (UNNAMED-HOOK), read from k-rust's typed records, never from their text: the hook of an
 /// `implementation-chosen-value` mark with the `class` of the value the definition leaves open
-/// (`letter-case`, `outside-domain`, ...), or the hook of an application left unevaluated as an
+/// (`float-rounding`, `outside-domain`, ...), or the hook of an application left unevaluated as an
 /// unsupported hook
 /// (an `unsupported-hook` halt's cause, an `unsupported-hook-unevaluated` diagnostic, a run's or
 /// a load's `unsupportedHooks` record), with no class. Ordered by hook, then class.
@@ -270,7 +270,7 @@ impl ReasonHooks {
         })
     }
 
-    /// The hooks as a reader sees them in a sentence: `hook STRING.base2string [letter-case]`,
+    /// The hooks as a reader sees them in a sentence: `hook FLOAT.float2int [float-rounding]`,
     /// `hooks A, B`, `hooks A, B and 3 more`.
     #[must_use]
     pub fn describe(&self) -> String {
@@ -291,8 +291,8 @@ impl ReasonHooks {
 
 /// `count` cases of `reason` as the reports' sentences name them, with the hooks the reason's
 /// cases named and how many of them named one ([`ReasonHooks::cases`]): `4
-/// implementation-chosen-value (hook STRING.base2string [letter-case] named in 4 of them)`, `5
-/// run-fact-off-leaves (hook STRING.base2string [letter-case] named in 1 of them)`.
+/// implementation-chosen-value (hook FLOAT.float2int [float-rounding] named in 4 of them)`, `5
+/// run-fact-off-leaves (hook FLOAT.float2int [float-rounding] named in 1 of them)`.
 #[must_use]
 pub fn describe_reason(reason: UnjudgedReason, count: u64, hooks: Option<&ReasonHooks>) -> String {
     match hooks {
@@ -2821,7 +2821,7 @@ mod tests {
     #[test]
     fn typescript_declarations_name_the_reason_hooks() {
         let hooks = ReasonHooks::of(&BTreeSet::from([
-            ReasonHook::chosen("STRING.base2string", "letter-case"),
+            ReasonHook::chosen("SUBSTITUTION.substOne", "fresh-name"),
             ReasonHook::unsupported("INT.shl"),
         ]))
         .expect("hooks");
@@ -2829,7 +2829,7 @@ mod tests {
             serde_json::to_value(&hooks).expect("serializes"),
             serde_json::json!({"hooks": [
                 {"hook": "INT.shl"},
-                {"hook": "STRING.base2string", "class": "letter-case"}
+                {"hook": "SUBSTITUTION.substOne", "class": "fresh-name"}
             ]})
         );
         let totals = Totals {

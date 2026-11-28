@@ -445,6 +445,16 @@ fn k_rust_backend() -> PathBuf {
 /// `BinaryOperation::of`'s six), none of which is a census hook, so no definition-level status
 /// moves. A run that read one of those values carried its mark and was excluded by its list; it
 /// now goes on under the recorded reading.
+///
+/// Re-pin for k-rust's decided hook readings (2026-11-28; k-rust krust-decided-hook-readings
+/// `cb493117ab`; 9ab42e4f -> 80b1853a): `chosen_value` loses exactly its `letter-case`
+/// arm, `STRING.base2string` with a letter digit, now the decided open point
+/// `base2string-letter-case` (default `lowercase`), which a strict run stops at and a
+/// default-mode run, as kink's are, takes and records. The hook keeps its `outside-domain` arm
+/// (an undescribed `\bottom` off its domain), so the classifier's hook set is unchanged and
+/// `STRING.base2string` stays on `K_RUST_IMPLEMENTATION_CHOSEN_HOOKS`: no census hook, no
+/// definition-level status moves, and a run that writes a letter digit, which carried its mark
+/// and was excluded by its list, now goes on under the recorded reading.
 #[test]
 fn implementation_chosen_hooks_are_k_rusts() {
     let backend = k_rust_backend();
@@ -478,8 +488,8 @@ fn implementation_chosen_hooks_are_k_rusts() {
     // `STRING.substr` and `STRING.find`/`STRING.rfind` arms gone; -> 9ab42e4f at the decided t143
     // rows, the `special_operand_outside_domain` arm and the `zero_difference` disjunct gone;
     // -> 1fa91a73 at rel22, the `nan_sign` arm gone, K_RUST_NAN_LITERAL_HOOKS; -> 4fa3611a at rel25,
-    // the `RANGEMAP.choice` arm (class `item`) added; as the doc above
-    // says), and
+    // the `RANGEMAP.choice` arm (class `item`) added; -> 1bb0c8ce at the decided hook readings, the
+    // `letter-case` arm gone; as the doc above says), and
     // `float::nan_sign`'s at GAP K6 (c17041cf -> f7e3a96f: only its reason string changed,
     // "k-rust's reading, false" to "k-rust's pick, false", so it classifies the same hook on the
     // same arguments and the list derived from it is unchanged; -> f446cc37 at floatrows, which
@@ -498,7 +508,7 @@ fn implementation_chosen_hooks_are_k_rusts() {
         [
             (
                 "chosen_value",
-                "4fa3611afe6314edff72babdf0e2d820b637cb69a9096e47c14289a7afabbed2".to_owned()
+                "1bb0c8cefabf54375c30770d5fdc5c9bbc55bdea073769e620c6cc7e66b75bf9".to_owned()
             ),
             (
                 "float::mixed_destination",
@@ -548,7 +558,7 @@ fn implementation_chosen_hooks_are_k_rusts() {
             - K_RUST_LIST_OFF_RANGE_HOOKS.len()
             - K_RUST_SILENT_POINT_HOOKS.len()
             - K_RUST_STRING_ROWS_HOOKS.len(),
-        "{chosen}"
+        "{hooks:?} {served:?}"
     );
     hooks.extend(served);
     assert!(mixed.contains("BinaryOperation::of(hook)?"), "{mixed}");
@@ -1231,9 +1241,17 @@ fn builtin_files_leave_these_hook_values_open() {
 /// Every hook k-rust 501f18b9's builtin dispatch evaluates: each hook literal written before a
 /// match arm's `=>` or `|` in k-rust-backend `src/builtin.rs` and `src/builtin/**/*.rs`, and
 /// (hook-modules HM-13) each name its default hook table serves, `hook_table::default_table_names`.
-/// k-rust `83dd8e9b0b` added the seven `BYTES` MInt variants (`getMInt` .. `updateMInt`), which
-/// `domains.md` documents and which answer through their Int operations' code, so their open
-/// points are the Int variants' and t538's `bytes-mint-argument-signedness`, judged per run.
+///
+/// k-rust `83dd8e9b0b` added the seven `BYTES` MInt variants: the dispatch evaluates
+/// `BYTES.getMInt`, `BYTES.lengthMInt`, `BYTES.padLeftMInt`, `BYTES.padRightMInt`,
+/// `BYTES.replaceAtMInt`, `BYTES.substrMInt` and `BYTES.updateMInt`, which answer through their
+/// Int operations' code. Each is declared by a `hook(..)` attribute of the shipped `domains.md`
+/// (its sections "Bytes update", "Bytes lookup", "Bytes substring", "Multiple bytes update",
+/// "Bytes padding" and "Bytes length", beside its `Int` form), so each is documented: none joins
+/// `UNDOCUMENTED_EVALUATED_HOOKS`, and the census list is unchanged
+/// (`evaluated_hooks_no_builtin_file_documents_are_open` checks both). Their open points are the
+/// Int variants' and t538's `bytes-mint-argument-signedness`, how an argument's bits are read as
+/// an integer, which a run reads and records per run, not a class.
 /// k-rust 91dfa947e3 added nine `RANGEMAP` observers (`choice`, `concat`, `elementRng`,
 /// `find_range`, `in_keys`, `inclusion`, `lookup`, `lookupOrDefault`, `size`), whose open points
 /// are KCore's `rangemap-*` rows, every one decided and recorded on the run; `keys_list` and
@@ -2239,6 +2257,16 @@ fn the_console_passage_the_run_list_rests_on_is_pinned() {
 /// reads. Outside `Execution` every class that is a value is still withheld, so no class value
 /// enters the fold, the load, a proof route or kink's feasibility checks, and the census reads the
 /// same.
+///
+/// Re-pin of the second passage for the decided hook readings (4dac5537 -> d787a8dc; k-rust
+/// krust-decided-hook-readings, text only): the list of withheld classes drops "`Base2String`
+/// with a letter digit", whose letter case is no class now but the decided open point
+/// `base2string-letter-case` (default `lowercase`), which work that takes no reading leaves
+/// unevaluated and a default-mode run takes and records on its leaves, where kink reads it
+/// (`trust.md`, "What every verdict holds under"). Every other class, how each is left and the
+/// sentences after the list are byte-identical. So every class that remains is still withheld
+/// outside `Execution`, no class value enters the fold, the load, a proof route or kink's
+/// feasibility checks, and the census reads the same.
 #[test]
 fn the_passages_the_census_leaves_to_the_run_list_are_pinned() {
     let passage = |anchor, opening, lines, digest| passage::Passage {
@@ -2261,7 +2289,7 @@ fn the_passages_the_census_leaves_to_the_run_list_are_pinned() {
                 "## Implementation-chosen hook values",
                 "Every class that is a value is withheld there:",
                 1,
-                "4dac5537e6bb4e30cc5936b8ab7f5d8f9758a8673402c513142e030122ab776d",
+                "d787a8dc1e29a8cb31bdb5c9182907c9c67ea977701514cf581a272b7cab7d8c",
             ),
             passage(
                 "## Implementation-chosen hook values",
@@ -2358,6 +2386,14 @@ fn the_passages_the_census_leaves_to_the_run_list_are_pinned() {
 /// byte-identical. So the crypto hooks' open values are still exactly class `outside-domain`,
 /// their other values a text's, and the census reads the same.
 ///
+/// Re-pin for the decided hook readings (2026-11-28; k-rust krust-decided-hook-readings; text
+/// only): the "Not open" line (cd16990f -> 4a67d066) drops its clause "`String2Bytes` and
+/// `Bytes2String` (one byte per code point, AM-1)": AM-1 is retired and the map is the decided
+/// open point `bytes-string-char-map`, a registry reading. The dropped clause names `BYTES`
+/// hooks, none of this list; the digest, hex-case, ECDSA and BN128 clauses of the line are
+/// byte-identical. So the crypto hooks' open values are still exactly class `outside-domain`,
+/// their other values a text's, and the census reads the same.
+///
 /// Where these hold, a run that reads an open value of one of these hooks lists it on its
 /// `implementationChosenValues` and is excluded by it (`every_crypto_open_value_is_judged_per_run`
 /// in `tests/run_facts.rs` runs each), and every other value it reads is the contract's.
@@ -2408,7 +2444,7 @@ fn the_crypto_contract_the_census_leaves_to_the_run_list_is_pinned() {
                 "## Implementation-chosen hook values",
                 "Not open, because a text fixes them",
                 1,
-                "cd16990f57068acca6387642cccb8075ed97e7126c5df6e627e6366de6d43874",
+                "4a67d066ad46944d4bcdaf2374f31679bf75e69b36bc2e8b83d0a6539ca329e9",
             ),
         ],
     );
@@ -3925,8 +3961,19 @@ fn every_short_circuit_operator_evaluates_a_skippable_operand_and_every_other_on
 /// (`letter-case`), judged per run, so the census no longer flags the definition; `start(255)`
 /// lists the class and is `implementation-chosen-value`, and `start(9)` (`"9"`, no letter digit)
 /// reads a determined value and is not excluded. Before: both `implementation-chosen-hook`.
+///
+/// Re-pin for k-rust's base2string-letter-case (`cb493117ab`): the letter case is no class but
+/// that decided open point (default `lowercase`), read where the result holds a digit from 10
+/// up. So `start(255)` lists no mark and its list excludes nothing in either mode: a default-mode
+/// run, as kink's are, takes `lowercase` and records it on its one Stuck leaf (`str("ff")`), so its
+/// end holds under that decided reading (kink `trust.md`, "What every verdict holds under"), and a
+/// strict run ends in one open-point leaf naming `base2string-letter-case`, which no verdict reads
+/// as an end. `start(9)` is unchanged and records nothing. Renamed from
+/// `a_base2string_rule_excludes_the_runs_that_read_a_letter_digit`, which no longer holds; that a
+/// class value an execution marks excludes exactly the runs that read it is `run_facts.rs`'s
+/// `an_open_value_on_the_run_list_excludes_the_run`.
 #[test]
-fn a_base2string_rule_excludes_the_runs_that_read_a_letter_digit() {
+fn a_base2string_rule_records_the_decided_letter_case() {
     on_a_big_stack(|| {
         let (side, module) = fixture("r0c", "base16");
         let exclusions = DefinitionExclusions::of_validated(&side, &module).unwrap();
@@ -3934,12 +3981,9 @@ fn a_base2string_rule_excludes_the_runs_that_read_a_letter_digit() {
             exclusions.implementation_chosen.is_empty(),
             "{exclusions:?}"
         );
-        for (argument, marked) in [(255, true), (9, false)] {
-            let execution = run(
-                &side,
-                &module,
-                support::app("Lblstart", vec![support::int(argument)]),
-            );
+        for (argument, reads) in [(255, true), (9, false)] {
+            let program = support::app("Lblstart", vec![support::int(argument)]);
+            let execution = run(&side, &module, program.clone());
             assert_eq!(
                 execution
                     .leaves()
@@ -3948,26 +3992,51 @@ fn a_base2string_rule_excludes_the_runs_that_read_a_letter_digit() {
                     .collect::<Vec<_>>(),
                 [HaltClass::Stuck]
             );
-            assert_eq!(
-                chosen(&execution),
-                if marked {
-                    vec![("STRING.base2string".to_owned(), "letter-case".to_owned())]
-                } else {
-                    Vec::new()
-                },
-                "start({argument})"
-            );
+            assert!(chosen(&execution).is_empty(), "start({argument})");
             assert_eq!(
                 exclusions.run_exclusion(&execution),
-                marked.then_some(Exclusion::ImplementationChosenValue),
+                None,
                 "start({argument})"
             );
-            // The open read is the run's only obstacle, so its determinacy is open; the run that
-            // reads a determined value is decided (kink `trust.md`, "What a determinacy kill
-            // trusts").
+            let read = execution
+                .leaves()
+                .iter()
+                .map(|leaf| {
+                    leaf.readings
+                        .iter()
+                        .filter(|id| {
+                            *id == "kk:t466-string-int-conversions-off-syntax/base2string-letter-case#lowercase"
+                        })
+                        .count()
+                })
+                .collect::<Vec<_>>();
+            assert_eq!(
+                read,
+                [usize::from(reads)],
+                "start({argument}): {execution:?}"
+            );
+            let execution = strict_run(&side, &module, program);
+            assert!(chosen(&execution).is_empty(), "start({argument})");
+            assert_eq!(
+                exclusions.run_exclusion(&execution),
+                None,
+                "start({argument})"
+            );
+            assert_eq!(
+                open_points(&execution),
+                if reads {
+                    vec![(true, Some("base2string-letter-case"))]
+                } else {
+                    vec![(false, None)]
+                },
+                "start({argument}): {execution:?}"
+            );
+            // The strict run's open-point leaf at the letter case is its only obstacle, so its
+            // determinacy is open; the run that reads a determined value is decided (kink
+            // `trust.md`, "What a determinacy kill trusts").
             assert_eq!(
                 exclusions.determinacy(&execution, None),
-                if marked {
+                if reads {
                     Determinacy::Open
                 } else {
                     Determinacy::Decided
@@ -4072,7 +4141,9 @@ fn a_runs_determinacy_is_open_only_where_an_open_value_is_its_one_obstacle() {
 /// mode and reads `value-order` there in default mode, below). The
 /// test is renamed from `an_implementation_chosen_hook_excludes_the_runs_that_read_its_value`,
 /// which no longer holds of `keys_list`; that a class value an execution still marks excludes
-/// exactly the runs that read it is `a_base2string_rule_excludes_the_runs_that_read_a_letter_digit`.
+/// exactly the runs that read it was `a_base2string_rule_excludes_the_runs_that_read_a_letter_digit`,
+/// and since base2string-letter-case is `run_facts.rs`'s
+/// `an_open_value_on_the_run_list_excludes_the_run`.
 #[test]
 fn a_listing_of_two_keys_stops_at_collection_member_order() {
     on_a_big_stack(|| {

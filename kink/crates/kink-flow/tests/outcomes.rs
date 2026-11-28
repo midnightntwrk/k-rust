@@ -2115,6 +2115,14 @@ misunderstanding = "a test mutation"
     /// `unknown`, so an open point's `unknown` is cached exactly as every judged `unknown` is
     /// (`an_unknown_is_cacheable_only_when_the_run_was_judged`), and its cause names the point
     /// (kink-flow `report::tests::a_census_names_each_open_point_its_leaves_stopped_at`).
+    ///
+    /// Re-pin for k-rust's base2string-letter-case (`cb493117ab`): Base2String's letter case is
+    /// that decided open point, a recorded reading and no mark, so `letter-case` would read no
+    /// implementation-chosen value. The value moves to the new `float-tie`, which stores
+    /// `V +Int Float2Int(2.5) /Int 2 -Int 1`: the same value `V` in every model (the tie rounds to
+    /// 2 or 3, and either halves to 1), but its run reads the tie, class `float-rounding`, which an
+    /// execution marks, so it is `unknown`, reason `implementation-chosen-value`, and never
+    /// cached, as `letter-case` was. The scratch copy imports `FLOAT` for it.
     #[test]
     #[ignore = "kink"]
     fn an_implementation_chosen_mutant_is_unknown_and_never_cached() {
@@ -2146,12 +2154,12 @@ misunderstanding = "a test mutation"
   find = "M[K <- V]"
   replace = "M[K <- choice(M (K |-> V) (V |-> K))]"
 [[mutation]]
-id = "letter-case"
+id = "float-tie"
 misunderstanding = "a test mutation"
   [[mutation.edit]]
   rule = "store"
   find = "M[K <- V]"
-  replace = "M[K <- V +Int lengthString(Base2String(255, 16)) -Int 2]"
+  replace = "M[K <- V +Int Float2Int(2.5) /Int 2 -Int 1]"
 [[mutation]]
 id = "negative-start"
 misunderstanding = "a test mutation"
@@ -2163,14 +2171,14 @@ misunderstanding = "a test mutation"
         );
         let (document, ok) = search(&manifest, &mutations, &[]);
         assert!(ok, "{document:#}");
-        let row = mutation(&document, "letter-case");
+        let row = mutation(&document, "float-tie");
         assert_eq!(
             (row["status"].as_str(), row["reason"].as_str()),
             (Some("unknown"), Some("implementation-chosen-value")),
             "{row:#}"
         );
         assert_eq!(
-            executed(&document, "letter-case"),
+            executed(&document, "float-tie"),
             [("store".to_owned(), "unknown".to_owned(), false)],
             "{row:#}"
         );
@@ -2228,7 +2236,7 @@ misunderstanding = "a test mutation"
                 ),
             ]
         );
-        assert!(!outcome_file(&manifest, &document, "letter-case").exists());
+        assert!(!outcome_file(&manifest, &document, "float-tie").exists());
         for id in [
             "choice-agrees",
             "choice-differs",
@@ -2278,7 +2286,8 @@ misunderstanding = "a test mutation"
     const MAP_STORE_WITH_STRING: &str = r#"// Flow fixture (F-03): a program that writes a value into a Map cell and halts.
 // A final configuration holding a ground natural Map is comparable.
 // Collections with entries kink cannot compare remain class unknown.
-// (Imports STRING and BYTES: a test's copy, for mutants that read Base2String and replaceAtBytes.)
+// (Imports STRING, FLOAT and BYTES: a test's copy, for mutants that read Float2Int and
+// replaceAtBytes.)
 module MAP-STORE-SYNTAX
   imports INT-SYNTAX
   syntax Stmt ::= "store" "(" Int "," Int ")" [symbol(store)]
@@ -2289,6 +2298,7 @@ module MAP-STORE
   imports INT
   imports MAP
   imports STRING
+  imports FLOAT
   imports BYTES
   configuration <k> $PGM:Stmt </k> <mem> .Map </mem>
 

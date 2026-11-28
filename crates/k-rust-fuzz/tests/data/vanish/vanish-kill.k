@@ -1,6 +1,6 @@
 // Mutant of vanish.k: only `plain`, which ends with 10. Its end 10 is outside the baseline's
-// reported leaves {0}, yet the baseline reaches 10 in the model that writes
-// `Base2String(255, 16)` in upper case, so a kill is not established: the baseline is incomplete
+// reported leaves {0}, yet the baseline reaches 10 in the model that rounds the tie
+// `Float2Int(2.5)` up to 3, so a kill is not established: the baseline is incomplete
 // (`run_facts_off_leaves`, D16).
 
 module VANISH-SYNTAX

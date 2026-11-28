@@ -345,16 +345,17 @@ fn an_undefined_step_is_never_a_hit() {
 
 #[test]
 fn a_run_that_reads_an_implementation_chosen_value_is_never_a_hit() {
-    // `hex(10)` ends naturally, but its `<out>` holds the letter case of `Base2String(10, 16)`,
+    // `tie(10)` ends naturally, but its `<out>` holds the rounding of the tie `Float2Int(10.5)`,
     // which the definition leaves open: the leaf is not clean, so neither a hit nor a pass.
-    // (Moved: it was `listKeys(1, 2)`, whose mark `order` became the open point
-    // collection-member-order, kk:t451-collection-member-order, which marks nothing.)
+    // (Moved: it was `hex(10)`, the letter case of `Base2String(10, 16)`, now the open point
+    // base2string-letter-case, a recorded reading; before that `listKeys(1, 2)`, now the open
+    // point collection-member-order.)
     let mut setup = Setup::new(
         &CHOSEN,
-        "chosen/hex.pgm",
+        "chosen/tie.pgm",
         final_pattern(ANY_NATURAL_END, true),
     );
-    setup.holes = vec![int_hole("N", "chosen/hex.pgm", "10)", "10")];
+    setup.holes = vec![int_hole("N", "chosen/tie.pgm", "10)", "10")];
     setup.proposers = anchors_only();
     assert_eq!(single_class(&setup).0, OutcomeClass::Unsupported);
 }

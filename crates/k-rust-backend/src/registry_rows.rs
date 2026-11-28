@@ -71,9 +71,6 @@ pub const BN128_OFF_DOMAIN: &str = "bn128-off-domain";
 pub const MINT_SORT_WITHOUT_WIDTH: &str = "mint-sort-without-width";
 /// The chosen class `float-destination`.
 pub const FLOAT_DESTINATION: &str = "float-destination";
-/// The case of `STRING.base2string`'s letter digits, the row of the chosen class `letter-case`
-/// (kk:t466-string-int-conversions-off-syntax, point base2string-letter-case).
-pub const BASE2STRING_LETTER_CASE: &str = "base2string-letter-case";
 /// The chosen class `signed-zero`.
 pub const SIGNED_ZERO: &str = "signed-zero";
 /// The chosen class `fresh-name`.
@@ -265,16 +262,14 @@ pub fn is_frontend_row(name: &str) -> bool {
 
 /// The row a recorded implementation-chosen value of class `class` at `hook` names: a class
 /// names its own row, except `order` and `item` (collection-member-order; `item` at
-/// `RANGEMAP.choice` rangemap-choice-which-key), `letter-case` (base2string-letter-case) and
-/// `outside-domain`, whose row is the hook's. `None` for an `outside-domain` value of a hook the
-/// shared set has no row for: a hook a definition's own table serves outside krust's default
-/// table.
+/// `RANGEMAP.choice` rangemap-choice-which-key) and `outside-domain`, whose row is the hook's.
+/// `None` for an `outside-domain` value of a hook the shared set has no row for: a hook a
+/// definition's own table serves outside krust's default table.
 pub fn chosen_row(hook: &str, class: ChosenClass) -> Option<&'static str> {
     Some(match class {
         ChosenClass::Item if hook == "RANGEMAP.choice" => "rangemap-choice-which-key",
         ChosenClass::Order | ChosenClass::Item => "collection-member-order",
         ChosenClass::FloatDestination => FLOAT_DESTINATION,
-        ChosenClass::LetterCase => BASE2STRING_LETTER_CASE,
         ChosenClass::SignedZero => SIGNED_ZERO,
         ChosenClass::FreshName => FRESH_NAME,
         ChosenClass::EffectOrder => EFFECT_ORDER,
@@ -425,7 +420,6 @@ mod tests {
             ChosenClass::Order,
             ChosenClass::Item,
             ChosenClass::FloatDestination,
-            ChosenClass::LetterCase,
             ChosenClass::SignedZero,
             ChosenClass::FreshName,
             ChosenClass::EffectOrder,
@@ -435,11 +429,8 @@ mod tests {
             let named = chosen_row("ANY.hook", class).expect("a class names its row");
             assert!(is_known_row(named), "{class:?}: {named}");
             // A class of its own row is spelled as the row, so a warning naming the class
-            // names the row; `letter-case`'s row is the registry's base2string-letter-case.
-            if !matches!(
-                class,
-                ChosenClass::Order | ChosenClass::Item | ChosenClass::LetterCase
-            ) {
+            // names the row.
+            if !matches!(class, ChosenClass::Order | ChosenClass::Item) {
                 assert_eq!(named, class.name(), "{class:?}");
             }
         }
@@ -489,11 +480,6 @@ mod tests {
         assert_eq!(
             chosen_row("FLOAT.sub", ChosenClass::SignedZero),
             Some(SIGNED_ZERO)
-        );
-        // base2string's letter digits are its own row, told apart by class.
-        assert_eq!(
-            chosen_row("STRING.base2string", ChosenClass::LetterCase),
-            Some(BASE2STRING_LETTER_CASE)
         );
         assert_eq!(
             chosen_row("STRING.length", ChosenClass::OutsideDomain),

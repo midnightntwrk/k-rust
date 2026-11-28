@@ -1287,7 +1287,10 @@ const MARKED_SPEC: &str = r#"
 // `letter-case`), which k-rust writes in lower case and marks wherever an execution takes a value
 // with a letter digit (testdata/k/r0c/base16.k). Moved for k-rust's collection-member-order: the
 // rule listed a map's two keys (class `order`, testdata/k/r0b/implchosen.k), which an execution no
-// longer marks.
+// longer marks. Moved for k-rust's base2string-letter-case: the rule wrote `Base2String(I, 16)`,
+// whose letter case is now that decided open point, a recorded reading and no mark; it now writes
+// the tie `Float2Int(25.5)` at 255 (class `float-rounding`, which an execution marks; k-rust
+// rounds to the even 26), as a string so the patterns are unchanged.
 module MARKED-SYNTAX
   imports INT-SYNTAX
   imports STRING-SYNTAX
@@ -1298,9 +1301,10 @@ endmodule
 module MARKED
   imports MARKED-SYNTAX
   imports INT
+  imports FLOAT
   imports STRING
   configuration <k> $PGM:Prog </k>
-  rule [start]: <k> start(I) => str(Base2String(I, 16)) </k>
+  rule [start]: <k> start(I) => str(Int2String(Float2Int(Int2Float(I, 53, 11) /Float 10.0))) </k>
   rule [count]: <k> count(I) => str(Int2String(I)) </k>
 endmodule
 "#;
@@ -3514,6 +3518,11 @@ programs = ["add"]
     /// `Base2String(255, 16)` (`"ff"`, class `letter-case`, which an execution still marks wherever
     /// it takes a value with a letter digit, k-rust's own mark tests' site): the match's path and
     /// the search read that value, so the answers, causes and records are those asserted before.
+    ///
+    /// Re-pin for k-rust's base2string-letter-case (`cb493117ab`): the letter case is that decided
+    /// open point, a recorded reading and no mark, so the spec now writes the tie
+    /// `Float2Int(25.5)` (class `float-rounding`, which an execution marks) as a string; the
+    /// answers, causes and records are those asserted before.
     #[test]
     #[ignore = "kink"]
     fn a_marked_search_gives_no_hit_and_no_no() {
@@ -3533,8 +3542,9 @@ programs = ["add"]
         assert_eq!(status, EXIT_UNANSWERED, "{document:#}");
         // Re-pin probe P-1 (k-rust 58720d2e5; KINK-17/1, head 728e7eb34, merge 3a196ed14, which
         // adds marks of open values, and they reach the four search responses too): the match's
-        // path read `Base2String(255, 16)` (formerly `keys_list` of two keys, class `order`), so it
-        // carries an `implementation-chosen-value` mark (class `letter-case`), and a hit needs a match without any
+        // path read the tie `Float2Int(25.5)` (formerly `Base2String(255, 16)`, class
+        // `letter-case`, and before it `keys_list` of two keys, class `order`), so it carries an
+        // `implementation-chosen-value` mark (class `float-rounding`), and a hit needs a match without any
         // backend diagnostic, so the would-be hit is `unknown` and is not cached. Fail-closed (hit ->
         // unknown); adopting the marks (probe P-1 deliverable 5) decides whether a marked witness
         // may be a hit.

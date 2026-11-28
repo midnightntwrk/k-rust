@@ -6,12 +6,13 @@
 //   anything. Under `state-set` the `ab` arrival is met first, so `ac` fires on a path the
 //   result shows on no leaf (B1, `fired-off-trace`).
 // - `mark(N)`: the same diamond, where the branch met first (`me`, `ed`) reads an
-//   implementation-chosen value (`lengthString(Base2String(255, 16))`, `STRING.base2string`,
-//   class `letter-case`; 2 in either letter case) and the other (`mf`, `fd`) reads nothing. Under
-//   `state-set` without `max_work` the one leaf carries the first arrival's mark (V1); under
-//   `path-set` the `fd` leaf is clean. (Moved: `ed` read the size of a two-key `keys_list`, whose
-//   mark `order` became the open point collection-member-order,
-//   kk:t451-collection-member-order, which marks nothing.)
+//   implementation-chosen value (`Float2Int(2.5) /Int 2`, `FLOAT.float2int`, class
+//   `float-rounding`; 1 whether the tie rounds to 2 or to 3) and the other (`mf`, `fd`) reads
+//   nothing. Under `state-set` without `max_work` the one leaf carries the first arrival's mark
+//   (V1); under `path-set` the `fd` leaf is clean. (Moved: `ed` read
+//   `lengthString(Base2String(255, 16))`, the mark `letter-case`, now the open point
+//   base2string-letter-case, a recorded reading that marks nothing; before that the size of a
+//   two-key `keys_list`, now the open point collection-member-order.)
 // - `pick(N)`: two candidates of one priority; `bad` divides 10 by N, `good` writes 0. On
 //   `pick(0)` `bad`'s successor is undefined beside `good`'s, so it is rolled back: `bad` is in
 //   coverage `applied` and on no path.
@@ -41,11 +42,14 @@ module MERGE-SYNTAX
                | both(Int)  [symbol(both)]
                | stall(Int) [symbol(stall)]
 
-  // Whether `Base2String(X +Int 250, 16)` is `FF`, which at X = 5 rests on the letter case the
-  // definition leaves to the backend: k-rust writes `ff` in execution mode and leaves the
-  // application unevaluated in proof mode (FZ-STATESET-MATCH).
-  // Moved off the first key `keys_list` lists: an open point, which a match withholds.
-  syntax Bool ::= isUpperFF(Int) [function, symbol(isUpperFF)]
+  // Whether `Float2Int(Int2Float(X, 53, 11) /Float 2.0)` is `(X +Int 1) /Int 2`, half of X
+  // rounded up, which at X = 5 rests on the rounding of the tie 2.5 the definition does
+  // not fix: k-rust rounds to 2 (false) in execution mode and leaves the application unevaluated
+  // in proof mode (FZ-STATESET-MATCH).
+  // (Moved: it was whether `Base2String(X +Int 250, 16)` is `FF`, the letter case now the open
+  // point base2string-letter-case, a recorded reading; before that the first key `keys_list`
+  // lists, the open point collection-member-order.)
+  syntax Bool ::= roundsHalfUp(Int) [function, symbol(roundsHalfUp)]
 endmodule
 
 module MERGE
@@ -53,7 +57,7 @@ module MERGE
   imports INT
   imports MAP
   imports LIST
-  imports STRING
+  imports FLOAT
   imports BOOL
 
   syntax KItem ::= b(Int) | c(Int) | e(Int) | f(Int) | g(Int) | h(Int) | l(Int) | r(Int)
@@ -70,7 +74,7 @@ module MERGE
   rule [me]: <k> mark(N) => e(N) ... </k>
   rule [mf]: <k> mark(N) => f(N) ... </k>
   rule [ed]: <k> e(N) => .K ... </k>
-             <out> _ => N +Int lengthString(Base2String(255, 16)) -Int 2 </out>
+             <out> _ => N +Int Float2Int(2.5) /Int 2 -Int 1 </out>
   rule [fd]: <k> f(N) => .K ... </k> <out> _ => N </out>
 
   rule [bad]:  <k> pick(N) => .K ... </k> <out> _ => 10 /Int N </out>
@@ -90,7 +94,7 @@ module MERGE
 
   rule [bm]: <k> both(N) => mark(5) ~> chain(N) ... </k>
 
-  rule isUpperFF(X) => Base2String(X +Int 250, 16) ==String "FF"
+  rule roundsHalfUp(X) => Float2Int(Int2Float(X, 53, 11) /Float 2.0) ==Int (X +Int 1) /Int 2
 
   rule [sa]: <k> stall(N) => y(N) ... </k>
   rule [sb]: <k> stall(N) => w(N) ... </k>
