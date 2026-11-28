@@ -929,3 +929,15 @@ hooks = ["RANGEMAP.lookup", "RANGEMAP.find_range", "RANGEMAP.updateRng"]
 [[hookValue]]
 entry = "t566-rangemap-keys-list-values"
 hooks = ["RANGEMAP.keys_list", "RANGEMAP.values"]
+
+[[hookValue]]
+entry = "t468-rand-uuid-results"
+hooks = ["INT.rand", "INT.srand"]
+
+[[hookValue]]
+entry = "t456-list-mint-variants-off-range"
+hooks = ["LIST.getMInt", "LIST.updateMInt", "LIST.sizeMInt"]
+
+[[hookValue]]
+entry = "t469-rangemap-element-choice-writings"
+hooks = ["RANGEMAP.choice"]

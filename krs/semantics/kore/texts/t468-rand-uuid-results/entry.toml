@@ -10,6 +10,7 @@ kompile = "not-run"
 
 [ruling]
 status = "unsettled"
+hook = ["INT.rand", "INT.srand"]
 reason = '''
 What is stated, under every reading. A bare line number is a line of domains.md; "manual" is user_manual.md.
 (1) The declarations. randInt(Int) of sort Int, srandInt(Int) of sort K and newUUID, a constant of sort String, are each declared function and not total (1352-1353, 1885). function bounds each application to at most one value (manual:540-544), and nothing bounds it from below. So in each model randInt(5) denotes at most one integer, and every occurrence of randInt(5) in a text denotes that same set: one integer, or nothing at all. The same holds of srandInt(N) at each N, and of newUUID, which takes no argument: every occurrence of newUUID denotes one string, or every one denotes nothing. So randInt(5) ==Int randInt(5) is true or has no value, never false, and so is newUUID ==String newUUID.
