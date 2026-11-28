@@ -1182,7 +1182,18 @@ fn builtin_files_leave_these_hook_values_open() {
 /// Every hook k-rust 501f18b9's builtin dispatch evaluates: each hook literal written before a
 /// match arm's `=>` or `|` in k-rust-backend `src/builtin.rs` and `src/builtin/**/*.rs`, and
 /// (hook-modules HM-13) each name its default hook table serves, `hook_table::default_table_names`.
-const K_RUST_EVALUATED_HOOKS: [&str; 197] = [
+///
+/// Re-pin for the `BYTES` `MInt` variants (k-rust krust-bytes-mint-hooks, merged into main): the
+/// dispatch now evaluates `BYTES.getMInt`, `BYTES.lengthMInt`, `BYTES.padLeftMInt`,
+/// `BYTES.padRightMInt`, `BYTES.replaceAtMInt`, `BYTES.substrMInt` and `BYTES.updateMInt`. Each is
+/// declared by a `hook(..)` attribute of the shipped `domains.md` (its sections "Bytes update",
+/// "Bytes lookup", "Bytes substring", "Multiple bytes update", "Bytes padding" and "Bytes
+/// length", beside its `Int` form), so each is documented: none joins
+/// `UNDOCUMENTED_EVALUATED_HOOKS`, and the census list is unchanged
+/// (`evaluated_hooks_no_builtin_file_documents_are_open` checks both). What their text leaves open,
+/// how an argument's bits are read as an integer, is the registry point
+/// bytes-mint-argument-signedness, which a run reads and records, not a class.
+const K_RUST_EVALUATED_HOOKS: [&str; 204] = [
     "BOOL.and",
     "BOOL.andThen",
     "BOOL.eq",
@@ -1199,15 +1210,22 @@ const K_RUST_EVALUATED_HOOKS: [&str; 197] = [
     "BYTES.empty",
     "BYTES.encodeBytes",
     "BYTES.get",
+    "BYTES.getMInt",
     "BYTES.int2bytes",
     "BYTES.length",
+    "BYTES.lengthMInt",
     "BYTES.padLeft",
+    "BYTES.padLeftMInt",
     "BYTES.padRight",
+    "BYTES.padRightMInt",
     "BYTES.replaceAt",
+    "BYTES.replaceAtMInt",
     "BYTES.reverse",
     "BYTES.string2bytes",
     "BYTES.substr",
+    "BYTES.substrMInt",
     "BYTES.update",
+    "BYTES.updateMInt",
     "FLOAT.abs",
     "FLOAT.add",
     "FLOAT.ceil",
@@ -2164,6 +2182,16 @@ fn the_console_passage_the_run_list_rests_on_is_pinned() {
 /// reads. Outside `Execution` every class that is a value is still withheld, so no class value
 /// enters the fold, the load, a proof route or kink's feasibility checks, and the census reads the
 /// same.
+///
+/// Re-pin of the second passage for the decided hook readings (4dac5537 -> d787a8dc; k-rust
+/// krust-decided-hook-readings, text only): the list of withheld classes drops "`Base2String`
+/// with a letter digit", whose letter case is no class now but the decided open point
+/// `base2string-letter-case` (default `lowercase`), which work that takes no reading leaves
+/// unevaluated and a default-mode run takes and records on its leaves, where kink reads it
+/// (`trust.md`, "What every verdict holds under"). Every other class, how each is left and the
+/// sentences after the list are byte-identical. So every class that remains is still withheld
+/// outside `Execution`, no class value enters the fold, the load, a proof route or kink's
+/// feasibility checks, and the census reads the same.
 #[test]
 fn the_passages_the_census_leaves_to_the_run_list_are_pinned() {
     let passage = |anchor, opening, lines, digest| passage::Passage {
@@ -2186,7 +2214,7 @@ fn the_passages_the_census_leaves_to_the_run_list_are_pinned() {
                 "## Implementation-chosen hook values",
                 "Every class that is a value is withheld there:",
                 1,
-                "4dac5537e6bb4e30cc5936b8ab7f5d8f9758a8673402c513142e030122ab776d",
+                "d787a8dc1e29a8cb31bdb5c9182907c9c67ea977701514cf581a272b7cab7d8c",
             ),
             passage(
                 "## Implementation-chosen hook values",
@@ -2283,6 +2311,14 @@ fn the_passages_the_census_leaves_to_the_run_list_are_pinned() {
 /// byte-identical. So the crypto hooks' open values are still exactly class `outside-domain`,
 /// their other values a text's, and the census reads the same.
 ///
+/// Re-pin for the decided hook readings (2026-11-28; k-rust krust-decided-hook-readings; text
+/// only): the "Not open" line (cd16990f -> 4a67d066) drops its clause "`String2Bytes` and
+/// `Bytes2String` (one byte per code point, AM-1)": AM-1 is retired and the map is the decided
+/// open point `bytes-string-char-map`, a registry reading. The dropped clause names `BYTES`
+/// hooks, none of this list; the digest, hex-case, ECDSA and BN128 clauses of the line are
+/// byte-identical. So the crypto hooks' open values are still exactly class `outside-domain`,
+/// their other values a text's, and the census reads the same.
+///
 /// Where these hold, a run that reads an open value of one of these hooks lists it on its
 /// `implementationChosenValues` and is excluded by it (`every_crypto_open_value_is_judged_per_run`
 /// in `tests/run_facts.rs` runs each), and every other value it reads is the contract's.
@@ -2333,7 +2369,7 @@ fn the_crypto_contract_the_census_leaves_to_the_run_list_is_pinned() {
                 "## Implementation-chosen hook values",
                 "Not open, because a text fixes them",
                 1,
-                "cd16990f57068acca6387642cccb8075ed97e7126c5df6e627e6366de6d43874",
+                "4a67d066ad46944d4bcdaf2374f31679bf75e69b36bc2e8b83d0a6539ca329e9",
             ),
         ],
     );

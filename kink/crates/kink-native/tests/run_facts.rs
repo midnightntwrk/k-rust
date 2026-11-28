@@ -400,6 +400,17 @@ fn every_adapted_run_carries_the_run_level_facts() {
 /// run-level record passage now excludes from both run-level lists an application left
 /// unevaluated at a registry open point with no reading taken; the leaf's `OpenPoint` cause is
 /// its only record. So what A-1 admits does not change. `72de04fe` is re-pinned.
+///
+/// Re-pin for the decided hook readings (k-rust krust-decided-hook-readings; fa972748 ->
+/// 654b9470): `Base2String`'s letter case is the decided open point `base2string-letter-case`,
+/// no class, so "Marks in executions" moved its three examples of a marked value (the discarded
+/// operand under `total` applications, the one under `/Int` that marks, and the state-set
+/// diamond) from a letter case to a `Float2Int` tie (class `float-rounding`), and its
+/// parenthetical names the letter case beside `collection-member-order` as marking nothing in
+/// an execution. Where a mark is noted, which evaluations do not mark, what the run-level list
+/// covers and the guarantee for an empty list are unchanged; the letter case a run reads is a
+/// recorded reading on its leaves, as the KDEFRUN note above says of every decided point. So
+/// A-1's exclusions read the same.
 const A1_PASSAGES: [passage::Passage; 7] = [
     passage::Passage {
         file: "docs/compatibility.md",
@@ -427,7 +438,7 @@ const A1_PASSAGES: [passage::Passage; 7] = [
         anchor: "### Marks in executions",
         opening: "A mark is noted where the evaluator takes",
         lines: 26,
-        digest: "fa97274870e18e97cea16b6b5ea52a3816371c11f8438b79db3d5a85705c09f6",
+        digest: "654b947085efc0240b379f30d6cf850334f79c20daf5bf09954e81056e8b94fc",
     },
     passage::Passage {
         file: "docs/compatibility.md",
