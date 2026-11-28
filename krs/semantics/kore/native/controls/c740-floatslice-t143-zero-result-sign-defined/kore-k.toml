@@ -31,8 +31,7 @@
 #   interpretation where the product has none. Under undefined-rhs-does-not-block go's rule then does not
 #   apply there and go is final, while elsewhere the run ends in d: the end is conditioned on the
 #   product's definedness (KK-EQ-SILENT, the reading document's answer under it). The strict document
-#   does not part the two: under t03's decided default applied-blocks the run's end is written {d} under
-#   either.
+#   does not kill it: kore.k's strict answer is {d} under either.
 
 [inputs]
 DEF = { "$file" = "c740-floatslice-t143-zero-result-sign-defined.kore" }
