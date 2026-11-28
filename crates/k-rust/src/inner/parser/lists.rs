@@ -1459,7 +1459,12 @@ impl Grammar {
     /// position it occupies. A parameter that neither the expected sort nor any child constrains
     /// is not determined by the node and keeps the parser's inferred instantiation. A parameter
     /// with bounds must have a unique least upper bound; otherwise no one instantiation is the
-    /// least that holds them. The rewrite production (`#KRewrite`) is the exception: the lowered
+    /// least that holds them. A parameter whose position admits several instances of a headed
+    /// sort (`MInt{W}` expected at `K`, below which `MInt{8}`, `MInt{64}` and `MInt{256}` are
+    /// declared) is one of their arguments, not their join: its bounds are a choice
+    /// (`ParameterBounds::choices`), which the node does not make, so where they have no least
+    /// upper bound the parser's inferred instantiation stands when it is one of the admitted
+    /// alternatives (`chosen_by_inference`). The rewrite production (`#KRewrite`) is the exception: the lowered
     /// rewrite carries no sort, so a parameter of the rewrite whose bounds have several minimal
     /// upper bounds (sides of sorts `A` and `B` under two common supersorts) keeps the parser's
     /// inferred instantiation, which holds both sides. A rule's sides are placed at the position
@@ -1481,7 +1486,7 @@ impl Grammar {
     ) -> Result<(Vec<Sort>, Sort), ParseError> {
         let fresh = fresh_list_parameters(origin, expected);
         let declared = declared_list_sorts(origin);
-        let mut bounds = BTreeMap::<Sort, Vec<Sort>>::new();
+        let mut bounds = BTreeMap::<Sort, ParameterBounds>::new();
         for (index, (declared_sort, child_expected)) in declared
             .iter()
             .zip(list_child_expectations(origin, expected))
@@ -1512,13 +1517,14 @@ impl Grammar {
             // filters the candidate upper bounds and never joins them.
             // `1 => foo(1)` at a user-list position therefore instantiates `#KRewrite` at `Int`
             // and the parent wraps the whole rewrite, as K does.
-            let entries = bounds.get(parameter).cloned().unwrap_or_default();
+            let bound = bounds.get(parameter).cloned().unwrap_or_default();
+            let entries = &bound.entries;
             let argument = if entries.is_empty() {
                 fresh
                     .clone()
                     .or_else(|| inferred.get(index).cloned())
                     .unwrap_or_else(|| parameter.clone())
-            } else if let Some(bound) = least_upper_bound(&entries, fresh.as_ref(), subsorts) {
+            } else if let Some(bound) = least_upper_bound(entries, fresh.as_ref(), subsorts) {
                 bound
             } else if rewrite {
                 // The lowered rewrite carries no sort, so its instance only sets the sort its
@@ -1528,6 +1534,13 @@ impl Grammar {
                     .cloned()
                     .or_else(|| fresh.clone())
                     .unwrap_or_else(|| parameter.clone())
+            } else if let Some(argument) = inferred
+                .get(index)
+                .filter(|argument| chosen_by_inference(&bound, argument, fresh.as_ref(), subsorts))
+            {
+                // The node's positions leave the parameter a choice among the instances their
+                // sorts admit, and inference, which reads the whole term, made it.
+                argument.clone()
             } else {
                 return Err(ParseError::SortInference {
                     message: format!(
@@ -1624,24 +1637,38 @@ impl Grammar {
     }
 }
 
+/// What the positions of one node state about one formal parameter of its production
+/// (`match_parameters`).
+#[derive(Clone, Debug, Default)]
+struct ParameterBounds {
+    /// Every sort recorded for the parameter, the ones of `choices` included.
+    entries: Vec<Sort>,
+    /// The sorts recorded outside any choice: each is the sort of a value the parameter holds.
+    lower: Vec<Sort>,
+    /// One set per headed position whose sort admits several instances of its head: the
+    /// parameter's argument in each instance. The parameter is one of them, not each of them.
+    choices: Vec<BTreeSet<Sort>>,
+}
+
 /// Record which concrete sorts flow into each parameter of `origin` when a nonterminal declared
 /// as `declared` holds a child of sort `actual`. A parameter declared as the whole sort is
 /// bounded by `actual`, and a sort without parameters records nothing. A sort that applies a head
 /// to parameters, such as `MInt{Width}`, is matched argument by argument against each instance of
 /// that head among `actual` and the sorts below it, the instances a value of sort `actual` in
-/// that position can belong to.
+/// that position can belong to. The position's sort is one of those instances, so where there
+/// are several, a parameter's arguments in them are alternatives (`ParameterBounds::choices`),
+/// recorded as one choice when every instance gives the parameter some argument.
 fn match_parameters(
     origin: &ParametricOrigin,
     declared: &Sort,
     actual: &Sort,
-    bounds: &mut BTreeMap<Sort, Vec<Sort>>,
+    bounds: &mut BTreeMap<Sort, ParameterBounds>,
     subsorts: &PartialOrder<Sort>,
 ) {
     if origin.parameters.contains(declared) {
-        bounds
-            .entry(declared.clone())
-            .or_default()
-            .push(actual.clone());
+        let bound = bounds.entry(declared.clone()).or_default();
+        bound.entries.push(actual.clone());
+        bound.lower.push(actual.clone());
         return;
     }
     if declared.parameters.is_empty() {
@@ -1649,15 +1676,46 @@ fn match_parameters(
     }
     let candidates = std::iter::once(actual.clone())
         .chain(subsorts.lower_bounds([actual]))
+        .filter(|candidate| {
+            candidate.name == declared.name
+                && candidate.parameters.len() == declared.parameters.len()
+        })
         .collect::<BTreeSet<_>>();
-    for candidate in candidates {
-        if candidate.name == declared.name
-            && candidate.parameters.len() == declared.parameters.len()
-        {
+    if candidates.len() <= 1 {
+        for candidate in candidates {
             for (declared, actual) in declared.parameters.iter().zip(&candidate.parameters) {
                 match_parameters(origin, declared, actual, bounds, subsorts);
             }
         }
+        return;
+    }
+    let mut per_candidate = Vec::with_capacity(candidates.len());
+    for candidate in &candidates {
+        let mut alternative = BTreeMap::new();
+        for (declared, actual) in declared.parameters.iter().zip(&candidate.parameters) {
+            match_parameters(origin, declared, actual, &mut alternative, subsorts);
+        }
+        per_candidate.push(alternative);
+    }
+    let parameters = per_candidate
+        .iter()
+        .flat_map(|alternative| alternative.keys().cloned())
+        .collect::<BTreeSet<_>>();
+    for parameter in parameters {
+        let bound = bounds.entry(parameter.clone()).or_default();
+        let mut choice = Some(BTreeSet::new());
+        for alternative in &per_candidate {
+            match alternative.get(&parameter) {
+                Some(given) => {
+                    bound.entries.extend(given.entries.iter().cloned());
+                    if let Some(choice) = &mut choice {
+                        choice.extend(given.entries.iter().cloned());
+                    }
+                }
+                None => choice = None,
+            }
+        }
+        bound.choices.extend(choice);
     }
 }
 
@@ -1702,6 +1760,34 @@ fn least_upper_bound(
         .collect::<BTreeSet<_>>();
     let minimal = subsorts.minimal(bounds.iter());
     (minimal.len() == 1).then(|| minimal.into_iter().next().expect("one minimum"))
+}
+
+/// Whether `inferred`, the parser's inferred argument of a parameter with `bound`, is an
+/// instantiation the node's positions admit where they leave a choice: the parameter has at
+/// least one choice (`ParameterBounds::choices`), `inferred` is in each, and it is the least
+/// upper bound of itself and every sort the parameter holds (`ParameterBounds::lower`) under
+/// `expected` (`least_upper_bound`). The positions then hold at `inferred` exactly as at any
+/// other admitted alternative, and inference chose among them from the whole term.
+fn chosen_by_inference(
+    bound: &ParameterBounds,
+    inferred: &Sort,
+    expected: Option<&Sort>,
+    subsorts: &PartialOrder<Sort>,
+) -> bool {
+    !bound.choices.is_empty()
+        && bound.choices.iter().all(|choice| choice.contains(inferred))
+        && least_upper_bound(
+            &bound
+                .lower
+                .iter()
+                .chain(std::iter::once(inferred))
+                .cloned()
+                .collect::<Vec<_>>(),
+            expected,
+            subsorts,
+        )
+        .as_ref()
+            == Some(inferred)
 }
 
 fn has_visible_terminal(production: &super::Production) -> bool {
