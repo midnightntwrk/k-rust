@@ -947,13 +947,6 @@ function = "ticketFloatField"
 prose = "maxValueFloat or Int2Float at a precision or an exponent width not positive under kk:t442-float-nonpositive-format-field's reading rest (some value or none, per interpretation). No rule of kore.k as written produces it: the registry decides no-value (rule t442-float-format-nonpositive-field), and this is what t442-rest-taken answers."
 
 [[ticket]]
-ticket = "KK-WAVE0-S2-FLOAT-NEG-ZERO"
-family = "KK-WAVE0-S2"
-construct = "FLOAT point"
-function = "ticketFloatNegZero"
-prose = "A zero literal with the sign - written, kk:t290-float-literal-neg-zero's point (written-sign, rest; no registry row), and a negative zero written in a term: no literal both readings read as negative zero, and kore.k carries a value between hooks as a written \\dv."
-
-[[ticket]]
 ticket = "KK-WAVE0-S2-FLOAT-INFINITY"
 family = "KK-WAVE0-S2"
 construct = "FLOAT point"
@@ -979,7 +972,7 @@ ticket = "KK-WAVE0-S2-FLOAT-UNNAMED"
 family = "KK-WAVE0-S2"
 construct = "FLOAT value"
 function = "ticketFloatUnnamed"
-prose = "A Float datum that no sentence names, which kore.k does not carry: Int2Float at 0, whose zero is kk:t143-float-special-operands's question of a zero result's sign (kk:t142-float-inexact-rounding, \"What is stated\"); +Float, -Float, *Float and /Float at an exact zero result but binary64's 0.0 -Float 0.0 (t143's point zero-result-sign, decided rest, whose value is one datum of value 0: rule t143-zero-result-sign-rest, c508) and at operands of two formats (kk:t145-float-arith-two-formats, decided some-value: rule t145-mixed-formats-some-value, c506); and what t143-abs-zero-rest-taken (kk:t143-float-special-operands/abs-zero#rest) and t442-some-value-taken answer. The unnamed application (hUnnamed) is not taken at the arithmetic: a step to it asks a one-value sentence of the symbol that a text declaring it function{}() alone does not write."
+prose = "A Float datum that no sentence names, which kore.k does not carry: Int2Float at 0, whose zero is kk:t143-float-special-operands's question of a zero result's sign (kk:t142-float-inexact-rounding, \"What is stated\"); +Float, -Float, *Float and /Float at an exact zero result but binary64's 0.0 -Float 0.0 (t143's point zero-result-sign, decided rest, whose value is one datum of value 0: rule t143-zero-result-sign-rest, c508) and at operands of two formats (kk:t145-float-arith-two-formats, decided some-value: rule t145-mixed-formats-some-value, c506); and what t143-abs-zero-rest-taken (kk:t143-float-special-operands/abs-zero#rest), t143-neg-zero-rest-taken, t290-rest-taken and t442-some-value-taken answer. The unnamed application (hUnnamed) is not taken at the arithmetic: a step to it asks a one-value sentence of the symbol that a text declaring it function{}() alone does not write."
 
 
 [[ticket]]

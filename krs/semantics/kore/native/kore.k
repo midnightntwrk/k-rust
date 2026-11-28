@@ -7880,11 +7880,14 @@ module KORE-NATIVE
   rule dvValue(dvLitFloat(fVal(F)), R:KoreSort, _) => floatDv(R, F)
   // Two Float literals of stated values matched: one element where they are one datum, the same
   // format (precisionFloat, exponentBitsFloat) and the same number (==Float, t144 (1), (2): the
-  // numbers' equality, and no NaN reaches fVal); else apart, literals of different values being
-  // apart (t405 [ruling.kore] (3)). Never by host ==K, which t90 (3) leaves no ground for.
+  // numbers' equality, and no NaN reaches fVal) of the same sign (signFloat, 1532-1536: ==Float
+  // equates the two zeros, 1638, which are two data, the zero of each written sign by t290's
+  // written-sign); else apart, literals of different values being apart (t405 [ruling.kore] (3)).
+  // Never by host ==K, which t90 (3) leaves no ground for.
   rule dvMatchBy(false, dvLitFloat(fVal(A)), dvLitFloat(fVal(B))) => #if fSame(A, B) #then matched(.Map) #else apart #fi [priority(40)]
   syntax Bool ::= fSame(Float, Float) [function, total, symbol(fSame)]
   rule fSame(A, B) => precisionFloat(A) ==Int precisionFloat(B) andBool exponentBitsFloat(A) ==Int exponentBitsFloat(B) andBool A ==Float B
+                      andBool signFloat(A) ==Bool signFloat(B)
 
   // The Float case of litOf and dvRead (as STRSLICE's String case, tried first). A sort whose hook
   // is FLOAT.Float carries no other hook (hookIs), so it is neither String's sort, nor Bytes's, nor a
@@ -7900,7 +7903,6 @@ module KORE-NATIVE
                   | ticketFloatRound()    [function, total, symbol(ticketFloatRound)]     // t90 (3): a literal midway
                   | ticketFloatRange()    [function, total, symbol(ticketFloatRange)]     // t90 (3): a literal past the format's range
                   | ticketFloatField()    [function, total, symbol(ticketFloatField)]     // t442's rest (its -rest-taken mutant)
-                  | ticketFloatNegZero()  [function, total, symbol(ticketFloatNegZero)]   // t290
                   | ticketFloatInfinity() [function, total, symbol(ticketFloatInfinity)]  // t144; t143's infinities
                   | ticketFloatNaN()      [function, total, symbol(ticketFloatNaN)]       // t90 (3); t143's NaN points
                   | ticketFloatFormat()   [function, total, symbol(ticketFloatFormat)]    // a format the host does not compute
@@ -7910,7 +7912,6 @@ module KORE-NATIVE
   rule ticketFloatRound()    => "KK-WAVE0-S2-FLOAT-ROUND"
   rule ticketFloatRange()    => "KK-WAVE0-S2-FLOAT-RANGE"
   rule ticketFloatField()    => "KK-WAVE0-S2-FLOAT-FIELD"
-  rule ticketFloatNegZero()  => "KK-WAVE0-S2-FLOAT-NEG-ZERO"
   rule ticketFloatInfinity() => "KK-WAVE0-S2-FLOAT-INFINITY"
   rule ticketFloatNaN()      => "KK-WAVE0-S2-FLOAT-NAN"
   rule ticketFloatFormat()   => "KK-WAVE0-S2-FLOAT-FORMAT"
@@ -8115,15 +8116,13 @@ module KORE-NATIVE
   // between two data, or above the format's largest value or below its smallest, t90 (3) states no
   // value (and the implementations part there) and kore.k answers ticketFloatRound or
   // ticketFloatRange. No rounding rule is kore.k's: kk:t142-float-inexact-rounding's points are of
-  // Int2Float and roundFloat. A zero: with the sign - written, kk:t290-float-literal-neg-zero's
-  // point (written-sign or rest); with none or +, read as positive zero, which is t290's reading
-  // written-sign (its registry row is staged, not yet a DEFAULTS row: HOOK-PLAN 6.2 (a)).
+  // Int2Float and roundFloat. A zero: the zero of its written sign, kk:t290-float-literal-neg-zero's
+  // decided written-sign (fZeroLit, below).
   syntax FDat ::= fDecAt(String, Bool, Int, Int, Int, Int) [function, total, symbol(fDecAt)]   // the format's ticket, negative, D, X, N, M
                 | fNum(FCls, Bool, Int, Int, Int, Int)     [function, total, symbol(fNum)]
   rule fDec(Neg, D, X, N, M) => dvLitFloat(fDecAt(fFmtTk(N, M), Neg, D, X, N, M))
   rule fDecAt(T, _, _, _, _, _) => fTkDat(T) requires notBool T ==String ""
-  rule fDecAt(T, Neg, D, _, N, M) => fVal(Int2Float(0, N, M)) requires T ==String "" andBool D ==Int 0 andBool notBool Neg
-  rule fDecAt(T, Neg, D, _, _, _) => fSome(ticketFloatNegZero()) requires T ==String "" andBool D ==Int 0 andBool Neg
+  rule fDecAt(T, Neg, D, _, N, M) => fZeroLit(Neg, N, M) requires T ==String "" andBool D ==Int 0
   rule fDecAt(T, Neg, D, X, N, M) => fNum(fClass(D, X, N, M), Neg, D, X, N, M) requires T ==String "" andBool D >Int 0
   rule fNum(fcExact, Neg, D, X, N, M) => fVal(fBuild(Neg, D, X, N, M))
   rule fNum(fcInexact, Neg, D, X, N, M) => fVal(fBuild(Neg, D, X, N, M))
@@ -8149,10 +8148,17 @@ module KORE-NATIVE
   rule fScale(F, U, N, M) => fScale(F /Float Int2Float(2 ^Int minInt(0 -Int U, 64), N, M), U +Int minInt(0 -Int U, 64), N, M) requires U <Int 0
   rule fNum(fcTie, _, _, _, _, _) => fSome(ticketFloatRound())
   rule fNum(fcRange, _, _, _, _, _) => fSome(ticketFloatRange())
-  // Nearer 0 than any datum (fClass): the zero of the literal's sign, by t290's written-sign as at a
-  // zero literal (fDecAt): with none or +, the positive zero; with -, ticketFloatNegZero.
-  rule fNum(fcZero, false, _, _, N, M) => fVal(Int2Float(0, N, M))
-  rule fNum(fcZero, true, _, _, _, _) => fSome(ticketFloatNegZero())
+  // Nearer 0 than any datum (fClass): the value 0, so which zero is t290's point as at a zero
+  // literal (fDecAt), read by the same rule.
+  rule fNum(fcZero, Neg, _, _, N, M) => fZeroLit(Neg, N, M)
+  // A literal of value 0 (a zero literal, or one nearer 0 than any datum): which zero it names is
+  // kk:t290-float-literal-neg-zero's point, decided written-sign as a departure (registry parameter
+  // float-zero-literal-sign, the evaluating backend's measured sense): the zero of its written sign,
+  // -0.0 the negative zero, 0.0 and +0.0 the positive one. The negative zero is built on the host as
+  // --Float of the positive one, which 1554 states at binary64 and t143's decided neg-flip-zero at
+  // binary32. Alternative: t290's rest, t290-rest-taken.
+  syntax FDat ::= fZeroLit(Bool, Int, Int) [function, total, symbol(fZeroLit)]   // negative, N, M
+  rule [t290-written-sign]: fZeroLit(Neg, N, M) => fVal(#if Neg #then --Float Int2Float(0, N, M) #else Int2Float(0, N, M) #fi)
 
   // Where a positive rational A / B lies in a format of N bits of precision and M of exponent (IEEE
   // 754's binary formats, kk:t140-float-ieee-references): emax = 2^(M-1) - 1, the largest value
@@ -8221,8 +8227,8 @@ module KORE-NATIVE
   // finite one): an integer part, a point, a fractional part, then pNxM, which both of t90's readings
   // read, and read as this datum with no rounding. (The host's own spelling, STRING.token2string at
   // Float, is not called: kink admits that hook at a token sort with no sort hook alone.) A zero is
-  // written 0.0pNxM; a negative zero has no literal both readings read as it (t290):
-  // ticketFloatNegZero. A NaN and an infinity: their tickets (which NaN, and which value the token
+  // written 0.0pNxM and the negative zero -0.0pNxM, which the reader reads back as that zero by
+  // t290's decided written-sign (fZeroLit). A NaN and an infinity: their tickets (which NaN, and which value the token
   // names, are open). This spelling is kore.k's own written form, not arithmetic (why it is in K: the
   // note before the literal's value, above).
   syntax EvRes ::= floatDv(KoreSort, Float)                    [function, total, symbol(floatDv)]
@@ -8235,7 +8241,7 @@ module KORE-NATIVE
   rule floatDvBy(_, _, true, _, _) => evStop(unsupported(ticketFloatNaN()))
   rule floatDvBy(_, _, false, true, _) => evStop(unsupported(ticketFloatInfinity()))
   rule floatDvBy(R:KoreSort, F, false, false, true) => vals(ListItem(fZeroDv(R, precisionFloat(F), exponentBitsFloat(F)))) requires notBool signFloat(F)
-  rule floatDvBy(_, F, false, false, true) => evStop(unsupported(ticketFloatNegZero())) requires signFloat(F)
+  rule floatDvBy(R:KoreSort, F, false, false, true) => vals(ListItem(fTextDv(R, "-0.0" +String fSuf(precisionFloat(F), exponentBitsFloat(F))))) requires signFloat(F)
   rule floatDvBy(R:KoreSort, F, false, false, false)
     => vals(ListItem(fTextDv(R, #if signFloat(F) #then "-" #else "" #fi
                                +String fDatText(absFloat(F), precisionFloat(F), exponentBitsFloat(F)) +String fSuf(precisionFloat(F), exponentBitsFloat(F)))))
@@ -8319,8 +8325,9 @@ module KORE-NATIVE
   rule fPrec(_, fMaybe(T)) => hTicket(T)
   // signFloat: the sign bit (1532-1536) of a number. At a zero literal it is which zero the literal
   // names (signFloat(0.0) is in kk:t290-float-literal-neg-zero's list): the slice reads and writes a
-  // zero literal by t290's written-sign throughout (fDecAt, the writer), so a literal 0.0pNxM is the
-  // positive zero, sign false. At a NaN literal, which NaN; at a token, which value: their tickets.
+  // zero literal by t290's decided written-sign throughout (fZeroLit, the writer), so 0.0pNxM is the
+  // positive zero, sign false, and -0.0pNxM the negative one, sign true. At a NaN literal, which
+  // NaN; at a token, which value: their tickets.
   rule fSign(fVal(F)) => hBool(signFloat(F))
   rule fSign(fNaN(_, _)) => hTicket(ticketFloatNaN())
   rule fSign(fInf(_, _, _)) => hTicket(ticketFloatInfinity())
@@ -8377,12 +8384,12 @@ module KORE-NATIVE
   // every other format) is kk:t143-float-special-operands's point neg-zero, which the registry
   // decides (parameter float-neg-zero, default neg-flip-zero: the zero of the other sign). Its
   // infinities and NaNs are the points neg-infinity and neg-nan, decided rest: the strict tickets.
-  // The operand here is a number (fVal): its zero is the positive zero kore.k reads (fDecAt).
+  // The operand here is a number (fVal), either zero by t290's written-sign (fZeroLit).
   syntax HVal ::= fNeg(FDat)               [function, total, symbol(fNeg)]
-                | fNegBy(Bool, Bool, Float) [function, total, symbol(fNegBy)]   // zero, binary64
+                | fNegBy(Bool, Bool, Float) [function, total, symbol(fNegBy)]   // zero, binary64's positive zero
                 | fAbs(FDat)               [function, total, symbol(fAbs)]
                 | fAbsBy(Bool, Float)      [function, total, symbol(fAbsBy)]    // zero
-  rule fNeg(fVal(F)) => fNegBy(F ==Float 0.0, precisionFloat(F) ==Int 53 andBool exponentBitsFloat(F) ==Int 11, F)
+  rule fNeg(fVal(F)) => fNegBy(F ==Float 0.0, fPosZero64(F), F)
   rule fNegBy(false, _, F) => hFloat(--Float F)
   rule fNegBy(true, true, F) => hFloat(--Float F)
   rule [t143-neg-flip-zero]: fNegBy(true, false, F) => hFloat(--Float F)

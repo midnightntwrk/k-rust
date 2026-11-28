@@ -1,0 +1,24 @@
+[]
+module C511-FLOATSLICE-T290-WRITTEN-SIGN
+  sort SortS{} []
+  // F is Float's domain and B Bool's, by their sort hooks; their names say nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lble{}() : SortS{} []
+  // d is one way, by its constructor attribute
+  symbol Lbld{}(SortF{}, SortB{}) : SortS{} [constructor{}()]
+  // signFloat, by its hook attribute, total, as K's text declares it (domains.md:1536)
+  hooked-symbol Lblsign{}(SortF{}) : SortB{} [function{}(), total{}(), hook{}("FLOAT.sign")]
+  // go, e and every d-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lble{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}(K0:SortF{}, K1:SortB{}))) []
+  // no two of go, e and a d-term share an element
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lble{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbld{}(X0:SortF{}, X1:SortB{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lble{}(), Lbld{}(X0:SortF{}, X1:SortB{}))) []
+  // go steps to d of the literal -0.0 and its sign; d at the literal 0.0 steps to e
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbld{}(\dv{SortF{}}("-0.0"), Lblsign{}(\dv{SortF{}}("-0.0")))) []
+  axiom{} \rewrites{SortS{}} (Lbld{}(\dv{SortF{}}("0.0"), X:SortB{}), Lble{}()) []
+endmodule []
