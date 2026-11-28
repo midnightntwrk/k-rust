@@ -1976,7 +1976,7 @@ impl<'a> Solver<'a> {
             for index in open {
                 let instance = &self.instances[index];
                 let below = self.related_variables(instance.slot, |variable| {
-                    greater_than[variable].iter().copied().collect()
+                    greater_than[variable].clone()
                 });
                 let above = self.related_variables(instance.slot, |variable| {
                     self.bounds[variable]
