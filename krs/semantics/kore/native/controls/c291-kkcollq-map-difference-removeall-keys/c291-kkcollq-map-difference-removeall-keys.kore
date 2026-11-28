@@ -1,0 +1,25 @@
+[]
+module C291-KKCOLLQ-MAP-DIFFERENCE-REMOVEALL-KEYS
+  sort SortS{} []
+  sort SortKItem{} []
+  // N is Int's domain by its sort hook; M is Map's domain by its sort hook, its element bind at
+  // (KItem, KItem); T is Set's domain by its sort hook, its element el at KItem
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortM{} [concat{}(Lblmerge{}()), element{}(Lblbind{}()), hook{}("MAP.Map"), unit{}(Lblempty{}())]
+  hooked-sort SortT{} [concat{}(Lblcat{}()), element{}(Lblel{}()), hook{}("SET.Set"), unit{}(Lblnil{}())]
+  // r and k are constructors; each k-term is one element, k(m) and k(n) apart at apart m and n
+  symbol Lblr{}(SortM{}, SortM{}, SortM{}, SortM{}, SortT{}, SortT{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblk{}(SortN{}) : SortKItem{} [constructor{}(), functional{}(), injective{}()]
+  // merge, bind, empty, cat, el, nil, diff, rmAll and keys are MAP.concat, MAP.element, MAP.unit,
+  // SET.concat, SET.element, SET.unit, MAP.difference, MAP.removeAll and MAP.keys by their hooks;
+  // their names say nothing
+  hooked-symbol Lblmerge{}(SortM{}, SortM{}) : SortM{} [function{}(), hook{}("MAP.concat")]
+  hooked-symbol Lblbind{}(SortKItem{}, SortKItem{}) : SortM{} [function{}(), functional{}(), hook{}("MAP.element"), total{}()]
+  hooked-symbol Lblempty{}() : SortM{} [function{}(), functional{}(), hook{}("MAP.unit"), total{}()]
+  hooked-symbol Lblcat{}(SortT{}, SortT{}) : SortT{} [function{}(), hook{}("SET.concat")]
+  hooked-symbol Lblel{}(SortKItem{}) : SortT{} [function{}(), functional{}(), hook{}("SET.element"), total{}()]
+  hooked-symbol Lblnil{}() : SortT{} [function{}(), functional{}(), hook{}("SET.unit"), total{}()]
+  hooked-symbol Lbldiff{}(SortM{}, SortM{}) : SortM{} [function{}(), functional{}(), hook{}("MAP.difference"), total{}()]
+  hooked-symbol LblrmAll{}(SortM{}, SortT{}) : SortM{} [function{}(), functional{}(), hook{}("MAP.removeAll"), total{}()]
+  hooked-symbol Lblkeys{}(SortM{}) : SortT{} [function{}(), functional{}(), hook{}("MAP.keys"), total{}()]
+endmodule []

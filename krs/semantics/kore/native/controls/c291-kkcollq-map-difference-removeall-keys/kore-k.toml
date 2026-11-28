@@ -1,0 +1,37 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c291-kkcollq-map-difference-removeall-keys.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane KKCOLLQ: MAP.difference, MAP.removeAll and MAP.keys at their stated values (n1 CASEPLAN group
+#   map-difference-removeall-keys).
+#   The text: N declared with INT.Int's sort hook; M with MAP.Map's, its element bind at (SortKItem{},
+#   SortKItem{}); T with SET.Set's, its element el at (SortKItem{}). merge, bind, empty, cat, el and nil
+#   are the units, elements and concatenations of M and T by their hooks; diff at (M, M) : M
+#   (MAP.difference), rmAll at (M, T) : M (MAP.removeAll) and keys at (M) : T (MAP.keys), so each passes
+#   kk:t405-hook-attribute [ruling.kore] (2)'s test; r and k are constructors, so k(1) to k(7) are seven
+#   elements, pairwise apart. Write a|->b for bind(k(a), k(b)). Every concatenation written joins
+#   collections with no key or item in common (kk:t34-collection-values; t35 and t36 not reached).
+#   The start is r(diff((1|->2)(3|->4), (1|->2)(3|->5)(6|->7)), rmAll((1|->2)(3|->4), el(k(1)) el(k(6))),
+#   rmAll(1|->2, el(k(6))), rmAll((1|->2)(3|->4), keys((3|->5)(6|->7))), keys((1|->2)(3|->4)), keys(empty)).
+#   The values (kk:t501-map-difference-removeall, points 1, 3, 4, 5, 6). M1 -Map M2 is the map of the pairs
+#   of M1 that are not pairs of M2: 1|->2 is in both, 3 is bound to 4 and to 5, so 3|->4. removeAll(M, S) is
+#   the map of the pairs of M whose key is no member of S, a member M does not bind removing nothing: 3|->4,
+#   then 1|->2. keys((3|->5)(6|->7)) is the set of 3 and 6, so removeAll at it removes 3, giving 1|->2.
+#   keys((1|->2)(3|->4)) is the set of 1 and 3, keys(.Map) the empty set. Each hook gives the operation's
+#   value, one element (kk:t405-hook-attribute (A)), and r of values is one element.
+#   The end. One final: r at those values, each Map and Set value written in SCHEMA 2.3's normal form (the
+#   empty set as the unit nil), and no rule, so the run ends there. The end is settled. It kills a mutant
+#   that removes a pair by its key alone (c1-map-difference-keys-only: the first argument .Map), one that
+#   removes from the second map (c1-map-difference-operands-swapped: (3|->5)(6|->7)), one under which a
+#   member removeAll's map does not bind leaves no value (c1-map-remove-all-unbound-no-value: no final), and
+#   one under which keys(.Map) has no value (c1-map-keys-empty-no-value: no final).
+
+[inputs]
+DEF = { "$file" = "c291-kkcollq-map-difference-removeall-keys.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C291-KKCOLLQ-MAP-DIFFERENCE-REMOVEALL-KEYS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblbind\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"3\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"4\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"Lblbind\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"3\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"4\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"Lblbind\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"Lblbind\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"Lblcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"3\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"Lblnil\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))))))))))" } }]
