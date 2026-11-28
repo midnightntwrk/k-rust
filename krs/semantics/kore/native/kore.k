@@ -8452,11 +8452,13 @@ module KORE-NATIVE
   //   - an exact result 0: the sentence states the value 0, which both zeros have (1638); which zero
   //     is kk:t143's point zero-result-sign, decided rest (parameter float-zero-result-sign), whose
   //     value there is some (the entry's reading rest): the operation is a function, so the
-  //     application is one datum of value 0, none named, which kore.k does not carry
-  //     (ticketFloatUnnamed; rule t143-zero-result-sign-rest). The unnamed application (hUnnamed,
-  //     maxValueFloat's form) is not taken: a step to it asks a one-value sentence of the symbol,
-  //     which a text declaring +Float function{}() alone does not write (KK-WAVE0-L3-UNSTATED,
-  //     measured at c508), though the hook's sentence states the value. The one stated instance, 0.0 -Float
+  //     application is one datum of value 0, none named. Its answer (k-rust-a8's ruling,
+  //     2026-11-28) is the unnamed application (hUnnamed, maxValueFloat's form), with no claim of
+  //     which zero, the one-value fact being the decided row's, not a text sentence's. kore.k's
+  //     one-value facts (oneValueWhy, headValueWhy) read none from a decided row of a hook's point,
+  //     so a step to the application meets KK-WAVE0-L3-UNSTATED at a +Float declared function{}()
+  //     alone (measured at c508); until they do, the interim answer is ticketFloatUnnamed (rule
+  //     t143-zero-result-sign-rest; native/TICKETS.toml names the gap). The one stated instance, 0.0 -Float
   //     0.0 at binary64's two positive zeros, is positive zero (1553, an example stating its own
   //     instance);
   //   - an exact result that is a datum of the format (fClassQ, fcExact): that datum, the stated
