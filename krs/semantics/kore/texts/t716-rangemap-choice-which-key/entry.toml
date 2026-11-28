@@ -76,6 +76,10 @@ value = "some"
 implementation = "llvm"
 text = "Measured (an observation, outside the reason), K 7.1.337's LLVM backend, by a probe definition of 2026-11-28 kept outside the checkout (the KRS lane kdrangemap), Int keys, each range bound to its own value: choice(([0, 1) r|-> 1) ([10, 11) r|-> 2)) = 0 and the same map written ([10, 11) r|-> 2) ([0, 1) r|-> 1) gives 10, and so built by updates from .RangeMap in the two orders (0, 10); choice(([0, 2) r|-> 1) ([5, 7) r|-> 2)) = 0 and written in the other order 5; at ([0, 1) r|-> 1) ([10, 11) r|-> 2) ([20, 21) r|-> 3) it gives 10 in all six orders of updates and three orders of writing; choice([0, 2) r|-> 1) = 0 (crates/k-rust/tests/fixtures/reference/hooks/evidence-kkreg-batch.llvm.out:88). It gives a lower bound of a range: at two ranges the first written or inserted, at three the middle one. At two ranges it gives two keys at one range map, which (3) excludes, so the result is no reading of this entry, and at three it is not the least key by Int's order. This matches the source note of kk:t469-rangemap-element-choice-writings's registry row rangemap-choice-key-or-range, the start of the range at the root of its tree. The Haskell backend has no RANGEMAP builtin."
 
+[[note]]
+implementation = "kcore"
+text = '''KCore's registry (kcore/open-points.toml, parameter rangemap-choice-which-key, kind = "depart", default rest) records the llvm note above as its llvm column, departing with mutant writing-dependent-key: the key choice gives depends on how the range map is written (0 and 10 at two writings of one map), which (3) excludes under every reading, so it is a recorded defect and no reading of this entry. The name is the registry column's; native/MUTATIONS.toml holds no mutation of that name.'''
+
 [default]
 parameter = "rangemap-choice-which-key"
 reading = "rest"
