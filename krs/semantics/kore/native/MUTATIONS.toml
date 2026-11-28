@@ -1456,6 +1456,78 @@ misunderstanding = "kk:t445-bytes2int-empty's point (Bytes2Int of .Bytes) is rea
   replace = '''rule [t445-bytes2int-zero]: b2iVal(B, E, G) => hTicket(ticketBytes2IntEmpty())'''
 
 [[mutation]]
+id = "t460-rest-taken"
+misunderstanding = "kk:t460-memset-negative-count's point (memset at a negative count, any index and v) is read by rest, one value or none, so the run is not run to one end there (KK-WAVE0-S2-MEMSET-NEG-COUNT); the registry's decided default is no-value (kcore/open-points.toml memset-negative-count). The edit is at the labelled rule t460-memset-negative-count (kore.k BYTESSLICE). native/controls/c540-bytes3-t460-memset-negative-count kills it: {} under the default; the ticket under rest"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t460-memset-negative-count]: msDom(_, _, C, _) => h2None'''
+  replace = '''rule [t460-memset-negative-count]: msDom(_, _, C, _) => h2Open(ticketMemsetNegCount())'''
+
+[[mutation]]
+id = "t478-description-taken"
+misunderstanding = "kk:t478-memset-empty-in-range's point (4) (memset of count 0 inside dest at a v outside -128..127) is read by the description, which names dest whatever v is; the registry's decided default is letter, no value (kcore/open-points.toml memset-empty-value-range). The edit is at the labelled rule t478-memset-empty-value-letter (kore.k BYTESSLICE). native/controls/c541-bytes3-t478-memset-empty-value kills it: {} under the default; c(258) under description"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t478-memset-empty-value-letter]: msDom(L, I, C, V) => h2None'''
+  replace = '''rule [t478-memset-empty-value-letter]: msDom(L, I, C, V) => h2Dest'''
+
+[[mutation]]
+id = "t478-rest-taken"
+misunderstanding = "kk:t478-memset-empty-in-range's point (4) is read by rest, one value or none, so the run is not run to one end there (KK-WAVE0-S2-MEMSET-EMPTY-VALUE); the registry's decided default is letter. The edit is at the labelled rule t478-memset-empty-value-letter (kore.k BYTESSLICE). native/controls/c541-bytes3-t478-memset-empty-value kills it: {} under the default; the ticket under rest"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t478-memset-empty-value-letter]: msDom(L, I, C, V) => h2None'''
+  replace = '''rule [t478-memset-empty-value-letter]: msDom(L, I, C, V) => h2Open(ticketMemsetEmptyValue())'''
+
+[[mutation]]
+id = "t459-end-no-value-taken"
+misunderstanding = "kk:t459-memset-empty-off-range's point at an index equal to dest's length (memset of count 0 there, v within -128..127) is read by no-value, the empty run asking a position of dest at its start; the registry's decided policy valid-end-else-none picks description there, dest (kcore/open-points.toml memset-empty-off-range). The edit is at the labelled rule t459-memset-empty-end-description (kore.k BYTESSLICE). native/controls/c542-bytes3-t459-memset-empty-end kills it: c(258) under the policy; {} under no-value"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t459-memset-empty-end-description]: msDom(L, I, C, V) => h2Dest'''
+  replace = '''rule [t459-memset-empty-end-description]: msDom(L, I, C, V) => h2None'''
+
+[[mutation]]
+id = "t459-off-description-taken"
+misunderstanding = "kk:t459-memset-empty-off-range's point at an index below 0 or past dest's length (memset of count 0 there, v within -128..127) is read by description, dest; the registry's decided policy valid-end-else-none picks no-value there (kcore/open-points.toml memset-empty-off-range). The edit is at the labelled rule t459-memset-empty-off-no-value (kore.k BYTESSLICE). native/controls/c543-bytes3-t459-memset-empty-off kills it: {} under the policy; c(258) under description"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t459-memset-empty-off-no-value]: msDom(L, I, C, V) => h2None'''
+  replace = '''rule [t459-memset-empty-off-no-value]: msDom(L, I, C, V) => h2Dest'''
+
+[[mutation]]
+id = "t459-rest-taken"
+misunderstanding = "kk:t459-memset-empty-off-range's point is read by rest at every index off dest, one value or none, so the run is not run to one end there (KK-WAVE0-S2-MEMSET-EMPTY-OFF); the registry's decided policy is valid-end-else-none. The edits are at the labelled rules t459-memset-empty-end-description and t459-memset-empty-off-no-value, one point (kore.k BYTESSLICE). native/controls/c542-bytes3-t459-memset-empty-end (c(258) under the policy) and c543-bytes3-t459-memset-empty-off ({} under the policy) each kill it: the ticket under rest"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t459-memset-empty-end-description]: msDom(L, I, C, V) => h2Dest'''
+  replace = '''rule [t459-memset-empty-end-description]: msDom(L, I, C, V) => h2Open(ticketMemsetEmptyOff())'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t459-memset-empty-off-no-value]: msDom(L, I, C, V) => h2None'''
+  replace = '''rule [t459-memset-empty-off-no-value]: msDom(L, I, C, V) => h2Open(ticketMemsetEmptyOff())'''
+
+[[mutation]]
+id = "t181-rest-taken"
+misunderstanding = "kk:t181-pad-at-least's point (how many bytes padLeftBytes and padRightBytes add at a length >= 0 and a value in 0..255) is read by rest, the number one interpretation's, so the run is not run to one end there (KK-WAVE0-S2-PAD-AT-LEAST); at-least leaves the number unnamed too, so it answers the same ticket and is this edit. The registry's decided default is fewest (kcore/open-points.toml bytes-pad-added-length). The edit is at the labelled rule t181-pad-fewest (kore.k BYTESSLICE). native/controls/c544-bytes3-t181-pad-fewest kills it: c(5, 327680, 258, 3) under the default; the ticket under rest"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t181-pad-fewest]: padDom(ListItem(hBytes(_)) ListItem(hInt(N)) ListItem(hInt(V))) => h2In'''
+  replace = '''rule [t181-pad-fewest]: padDom(ListItem(hBytes(_)) ListItem(hInt(N)) ListItem(hInt(V))) => h2Open(ticketPadAtLeast())'''
+
+[[mutation]]
+id = "t461-rest-taken"
+misunderstanding = "kk:t461-bytes-string-char-map's point (the map between a byte and a character of Bytes2String and String2Bytes) is read by rest, so no String and no Bytes is every interpretation's at any argument (KK-WAVE0-S2-BYTES-STRING-MAP); the registry's decided default is latin1, a byte b the code point b (kcore/open-points.toml bytes-string-char-map). The edits are at the labelled rules t461-bytes2string-latin1 and t461-string2bytes-latin1, one point (kore.k BYTESSLICE). native/controls/c545-bytes3-t461-latin1 kills it: c(233, 2, 24930) under the default; the ticket under rest"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t461-bytes2string-latin1]: hookValue("BYTES.bytes2string", ListItem(hBytes(B))) => hStr(Bytes2String(B))'''
+  replace = '''rule [t461-bytes2string-latin1]: hookValue("BYTES.bytes2string", ListItem(hBytes(_))) => hTicket(ticketBytesStringMap())'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t461-string2bytes-latin1]: hookValue("BYTES.string2bytes", ListItem(hStr(T))) => hBytes(String2Bytes(T))'''
+  replace = '''rule [t461-string2bytes-latin1]: hookValue("BYTES.string2bytes", ListItem(hStr(T))) => hTicket(ticketBytesStringMap())'''
+
+[[mutation]]
 id = "t143-abs-zero-rest-taken"
 misunderstanding = "kk:t143-float-special-operands's point abs-zero is taken at its reading rest: absFloat at a zero is some datum of the operand's format that no sentence names, which kore.k does not carry (KK-WAVE0-S2-FLOAT-UNNAMED), against the registry's decided default (parameter float-abs-zero, default abs-positive-zero). The edit is at the rule t143-abs-positive-zero (kore.k, FLOATSLICE). native/controls/c321-floatslice-t143-abs-zero kills it: under the default abs(0.0) and abs(0.0p24x8) are their formats' positive zeros and the end is a c-term; taken, KK-WAVE0-S2-FLOAT-UNNAMED. The point's other reading, keeps-zero, parts from the default at a negative zero only, which kore.k reads from no literal and carries in no term, so no control kills it yet"
   [[mutation.edit]]
