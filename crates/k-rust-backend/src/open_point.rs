@@ -203,6 +203,14 @@ impl OpenPoint {
         parameter: "float-zero-literal-sign",
     };
 
+    /// kk:t90-float-literal-forms, point `out-of-range-literal`: a Float literal whose exact
+    /// value lies above its format's largest finite value names no value (`rest`), so an
+    /// answer that compares, identifies or separates it with another value rests on the row
+    /// (`term::float_class`).
+    pub const FLOAT_LITERAL_ABOVE_RANGE: Self = Self {
+        parameter: "float-literal-above-range",
+    };
+
     /// kk:t445-bytes2int-empty: `Bytes2Int` at `.Bytes` (`builtin::bytes`).
     pub const BYTES_TO_INT_EMPTY: Self = Self {
         parameter: "bytes-to-int-empty",
