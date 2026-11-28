@@ -212,13 +212,14 @@ impl OpenPoint {
 
     /// kk:t397-functional-attribute-alone: what `functional{}()` states of a symbol's
     /// applications where no written sentence states it. krust takes the default
-    /// `functional-axiom`, exactly one value at every argument (`definition::symbol_attributes`
-    /// reads the symbol as a total function); a definition with a symbol whose one value rests
-    /// on the attribute alone records it once, at load
-    /// ([`crate::definition::BackendDefinition::load_readings`]), and every default-mode run
-    /// over it carries it ([`take_load_readings`]). A strict run takes no reading of it and
-    /// stops nowhere for it: the one value is read where the symbol's attributes are built, so a
-    /// strict run computes it as a default-mode run does, and names it nowhere.
+    /// `functional-axiom`, exactly one value at every argument. Where that one value rests on
+    /// the attribute alone (no written one-value sentence, no constructed role, not
+    /// `function{}()` beside `total{}()`) the symbol's attributes state none
+    /// (`term::SymbolAttributes::one_value_rests_on_functional_axiom`), and the step that
+    /// discharges such an application's definedness asks the reading
+    /// ([`rests_on_functional_axiom`]): a default-mode run records it on that step's results, a
+    /// strict run stops there, taking no reading (the `open(functional-attribute-meaning)`
+    /// halt). A run that never uses that one value records nothing (a8 ruling 2026-11-28).
     pub const FUNCTIONAL_ATTRIBUTE_MEANING: Self = Self {
         parameter: "functional-attribute-meaning",
     };
@@ -648,8 +649,8 @@ pub(crate) const INJECTIVE_ALONE_ATTRIBUTE_ONLY: ParameterReading = ParameterRea
 };
 /// kk:t397-functional-attribute-alone's reading `functional-axiom`, the registry's decided
 /// default: `functional{}()` states the pattern ∀x̄ ∃y. f(x̄) = y, exactly one value at every
-/// argument, as though that sentence were written. The load records it wherever a symbol's one
-/// value rests on the attribute alone (`definition::load_readings`).
+/// argument, as though that sentence were written. Asked where a step uses the one value of a
+/// symbol whose one value rests on the attribute alone ([`rests_on_functional_axiom`]).
 pub(crate) const FUNCTIONAL_AXIOM: ParameterReading = ParameterReading {
     parameter: OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.parameter,
     reading: "functional-axiom",
@@ -2700,12 +2701,70 @@ pub(crate) fn rests_on_load_reading(reading: ParameterReading) -> bool {
     rests
 }
 
+thread_local! {
+    /// How often the load's work on this thread answered by [`FUNCTIONAL_AXIOM`]
+    /// ([`rests_on_functional_axiom`]), apart from [`RESTED`]'s count of kk:t491's reading.
+    static FUNCTIONAL_RESTED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// Whether work that uses the one value of a symbol whose one value rests on `functional{}()`
+/// alone (`term::SymbolAttributes::one_value_rests_on_functional_axiom`) answers by the reading
+/// [`FUNCTIONAL_AXIOM`], the default of kk:t397-functional-attribute-alone, and so rests on it.
+/// The reading is recorded where it is used (a8 ruling 2026-11-28), as a point of the registry:
+///
+/// - A run's scope answers as at any other point ([`answer`]): default mode takes it and records
+///   it on the path, strict mode stops there, taking no reading (the
+///   `open(functional-attribute-meaning)` halt), Explore mode as its assignment says. A scope
+///   apart in a run's mode ([`read_apart`]) answers in that mode and gives its readings back.
+/// - A withholding scope inside a strict or Explore run answers as that run does, as
+///   [`rests_on_load_reading`] does there.
+/// - A withholding scope inside a default-mode run (a `Proof` judgement, a probe's or an
+///   observer's work) withholds: its answer must hold in every reading, and nothing would record
+///   the reading on the run's results.
+/// - No scope, and a withholding scope no run encloses (the load), answer by it and count it
+///   ([`RestedMark::rested_on_functional_axiom`]): the load's discharge of a rule's definedness
+///   marks each rule whose discharge rested on it, and a step by that rule asks again here,
+///   inside the run (`rewrite::apply`).
+///
+/// Where the answer is no, the caller keeps the weaker statement, which holds in every reading:
+/// the application's definedness stays an obligation.
+pub(crate) fn rests_on_functional_axiom() -> bool {
+    let point = OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING;
+    let reading = FUNCTIONAL_AXIOM;
+    let scope = SCOPE.with_borrow(|scope| {
+        scope
+            .as_ref()
+            .map(|record| (record.answers_open, record.run))
+    });
+    match scope {
+        Some((false, Some(run @ (ReadingMode::Strict | ReadingMode::Explore(_))))) => {
+            ANSWERED.set(ANSWERED.get().wrapping_add(1));
+            let answer = SCOPE.with_borrow_mut(|scope| {
+                let record = scope.as_mut().expect("the scope just read");
+                answer_in(record, run, true, point, true, &[reading])
+            });
+            answer == Answer::Read
+        }
+        Some((false, None)) | None => {
+            ANSWERED.set(ANSWERED.get().wrapping_add(1));
+            let (rested, answered) = RESTED.get();
+            RESTED.set((rested, answered.wrapping_add(1)));
+            FUNCTIONAL_RESTED.set(FUNCTIONAL_RESTED.get().wrapping_add(1));
+            true
+        }
+        Some((true, _) | (false, Some(ReadingMode::Default))) => {
+            answer(point, &[reading]) == Answer::Read
+        }
+    }
+}
+
 /// A mark of the answers on this thread so far, and of how many of them rested on a reading of
 /// a definition's load ([`rested_mark`], [`rests_on_load_reading`]): the load's discharge of a
 /// rule's definedness reads one around each rule.
 pub(crate) struct RestedMark {
     rested: (u64, u64),
     answered: u64,
+    functional: u64,
 }
 
 /// A mark of the answers on this thread so far ([`RestedMark`]).
@@ -2713,6 +2772,7 @@ pub(crate) fn rested_mark() -> RestedMark {
     RestedMark {
         rested: RESTED.get(),
         answered: ANSWERED.get(),
+        functional: FUNCTIONAL_RESTED.get(),
     }
 }
 
@@ -2720,6 +2780,12 @@ impl RestedMark {
     /// Whether work since the mark answered by a reading of a definition's load.
     pub(crate) fn rested(&self) -> bool {
         RESTED.get().0 != self.rested.0
+    }
+
+    /// Whether the load's work since the mark answered by [`FUNCTIONAL_AXIOM`]
+    /// ([`rests_on_functional_axiom`]).
+    pub(crate) fn rested_on_functional_axiom(&self) -> bool {
+        FUNCTIONAL_RESTED.get() != self.functional
     }
 
     /// Whether work since the mark answered a point other than by resting on a reading of a

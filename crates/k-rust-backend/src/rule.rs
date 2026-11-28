@@ -456,6 +456,15 @@ pub struct ComputedRuleAttributes {
     /// the reading, so a strict run stops there and an Explore run that does not assign it needs
     /// it (`open_point::rests_on_load_reading`, `rewrite::apply`). False for every other rule.
     pub discharge_rests_on_production_value: bool,
+    /// For a rewrite rule whose definedness the definition's load discharged
+    /// ([`Self::definedness_discharged`]), whether that discharge rested on the reading
+    /// `kk:t397-functional-attribute-alone#functional-axiom`: it showed an application of a
+    /// symbol whose one value rests on `functional{}()` alone defined by that reading
+    /// (`definedness::apply_ceil_equation`). A step by such a rule rests on the reading, so a
+    /// default-mode run records it on the step's results, a strict run stops there and an
+    /// Explore run that does not assign it needs it (`open_point::rests_on_functional_axiom`,
+    /// `rewrite::apply`). False for every other rule.
+    pub discharge_rests_on_functional_axiom: bool,
     /// The rule's shared identity, built at its first use (`path_facts::RuleIdentity::of`).
     pub identity: crate::path_facts::RuleIdentityCell,
     /// For a rewrite rule, whether it is association-open ([`association_open`]): its
@@ -5157,6 +5166,7 @@ where
             discharged_by: computed.discharged_by.clone(),
             definedness_discharged: computed.definedness_discharged,
             discharge_rests_on_production_value: computed.discharge_rests_on_production_value,
+            discharge_rests_on_functional_axiom: computed.discharge_rests_on_functional_axiom,
             // A renaming of variables keeps the rule's id, label, origin and claim.
             identity: computed.identity.sharing(),
             association_open: computed.association_open,

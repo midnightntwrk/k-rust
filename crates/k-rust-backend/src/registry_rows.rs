@@ -393,7 +393,7 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     row(
         "functional-attribute-meaning",
         "follows",
-        "definition.rs symbol_attributes reads functional{}() as a total function (functional-axiom), and BackendDefinition::load_readings records it wherever a symbol's one value rests on the attribute alone (definition::functional_attribute_alone: no written one-value sentence, no constructed role, not function{}() beside total{}(); open_point::FUNCTIONAL_AXIOM), so every default-mode run over the definition carries it; a strict run computes under it and names it nowhere, stopping at no step for it",
+        "where a symbol's one value rests on functional{}() alone (definition::functional_attribute_alone: no written one-value sentence, no constructed role, not function{}() beside total{}()) its attributes state no one value (SymbolAttributes::one_value_rests_on_functional_axiom), and the step that discharges such an application's definedness asks functional-axiom there (definedness::apply_ceil_equation, open_point::rests_on_functional_axiom; a rule whose load discharge rested on it asks at each step by it, rewrite::apply): a default-mode run records it on that step's results, a strict run halts there (open(functional-attribute-meaning)); the load records nothing of it (a8 ruling 2026-11-28)",
     ),
     row(
         "rule-with-two-priorities",

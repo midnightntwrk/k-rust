@@ -1392,25 +1392,22 @@ pub struct DischargeCounts {
 /// Each only withholds (`open_point::load_reading_withholds_only`): default-mode runs record it,
 /// and no run stops at it.
 ///
-/// Beside them, a default krust takes where the attribute is read alone:
-/// `kk:t397-functional-attribute-alone#functional-axiom` where some symbol of `functionals`
-/// (declared `functional{}()`) has its one value from that attribute alone
-/// ([`functional_attribute_alone`]). Under the row's other reading, `stated-laws-only`, such a
-/// symbol is any relation its sentences allow, so every answer that takes one of its
-/// applications as exactly one value (defined, and equal wherever its arguments are) could
-/// change. A default-mode run records it; a strict run takes it as the symbol's attributes were
-/// built, computing its answers under it, and names it nowhere (`open_point::take_load_readings`
-/// takes no reading in strict mode, and no step stops at it).
+/// A symbol whose one value rests on `functional{}()` alone
+/// (`term::SymbolAttributes::one_value_rests_on_functional_axiom`) counts as one with exactly one
+/// value here: under kk:t397's default it has one, and a step that uses it records that reading
+/// where it does (`open_point::rests_on_functional_axiom`), so none of these readings is needed
+/// for it. The load lists no reading of kk:t397 (a8 ruling 2026-11-28: a reading is recorded
+/// where an answer rests on it, nowhere else).
 fn load_readings(
     value_productions: &BTreeSet<Name>,
     totals: &BTreeSet<Name>,
-    functionals: &BTreeSet<Name>,
     symbols: &BTreeMap<Name, Arc<Symbol>>,
 ) -> Vec<crate::open_point::ParameterReading> {
     let owes_definedness = |name: &Name| {
-        symbols
-            .get(name)
-            .is_some_and(|symbol| symbol.attributes.owes_definedness())
+        symbols.get(name).is_some_and(|symbol| {
+            symbol.attributes.owes_definedness()
+                && !symbol.attributes.one_value_rests_on_functional_axiom()
+        })
     };
     let mut readings = Vec::new();
     if value_productions.iter().any(owes_definedness) {
@@ -1425,15 +1422,9 @@ fn load_readings(
     if symbols.values().any(|symbol| {
         symbol.attributes.injective_in_attribute_row_scope()
             && !symbol.attributes.exactly_one_value()
+            && !symbol.attributes.one_value_rests_on_functional_axiom()
     }) {
         readings.push(crate::open_point::INJECTIVE_ALONE_ATTRIBUTE_ONLY);
-    }
-    if functionals.iter().any(|name| {
-        symbols
-            .get(name)
-            .is_some_and(|symbol| functional_attribute_alone(symbol, totals.contains(name)))
-    }) {
-        readings.push(crate::open_point::FUNCTIONAL_AXIOM);
     }
     readings.sort();
     readings
@@ -1441,7 +1432,9 @@ fn load_readings(
 
 /// Whether `symbol`, declared `functional{}()` (and `total{}()` too where `declared_total`), has
 /// its one value at every argument from that attribute alone, so that its answers rest on
-/// `kk:t397-functional-attribute-alone`'s reading. Not where something else gives the one value:
+/// `kk:t397-functional-attribute-alone`'s reading: the load marks such a symbol
+/// (`term::SymbolAttributes::one_value_rests_on_functional_axiom`), and each step that uses its
+/// one value asks the reading there. Not where something else gives the one value:
 ///
 /// - a written sentence of form F1 (`\exists V. V = f(X̄)`, `term::StatedSymbolFacts::one_value`),
 ///   which states it whatever the attribute is read to state (kk:t397 reason (2)); kompile
@@ -2922,7 +2915,9 @@ impl BackendDefinition {
                             // (`Self::load_readings`) stands, under that reading: the rule is
                             // marked, and a run that does not take the reading stops at, or
                             // needs, each step by it (`open_point::rests_on_load_reading`).
-                            let rested = answered.rested();
+                            // Which reading: kk:t491's, or kk:t397's functional-axiom
+                            // (`open_point::rests_on_functional_axiom`).
+                            let rested = (answered.rested(), answered.rested_on_functional_axiom());
                             counts.budget_stops += usize::from(stops.budget_exhausted);
                             counts.stack_stops += usize::from(stops.stack_exhausted);
                             // A rule declared `preserves-definedness` had its obligation cleared
@@ -2965,7 +2960,8 @@ impl BackendDefinition {
             // keeps the coverage of that discharge.
             if !rule.computed_attributes.undefined_symbols.is_empty() {
                 rule.computed_attributes.discharged_by = Arc::new(coverage);
-                rule.computed_attributes.discharge_rests_on_production_value = rested;
+                rule.computed_attributes.discharge_rests_on_production_value = rested.0;
+                rule.computed_attributes.discharge_rests_on_functional_axiom = rested.1;
             }
             // The declared attribute stays the author's claim; the discharge is recorded apart.
             rule.computed_attributes.definedness_discharged = true;
@@ -3187,7 +3183,10 @@ impl BackendDefinition {
                 })
             // At a head whose definedness no written sentence states, the answer is the reading
             // kk:t491-anywhere-production-value#is-value: given where the work takes it, a stop
-            // or a need where it does not.
+            // or a need where it does not. A head whose one value rests on `functional{}()`
+            // alone has its definedness from kk:t397's reading, asked before this route
+            // (`definedness::apply_ceil_equation`), and from no reading of kk:t491.
+            && !symbol.attributes.one_value_rests_on_functional_axiom()
             && (!symbol.attributes.owes_definedness()
                 || crate::open_point::rests_on_load_reading(
                     crate::open_point::ANYWHERE_PRODUCTION_IS_VALUE,
@@ -3857,12 +3856,19 @@ impl BackendDefinition {
                 .collect()
         };
         let value_productions = declared_with(KoreAttribute::ValueProduction);
-        let load_readings = load_readings(
-            &value_productions,
-            &declared_with(KoreAttribute::Total),
-            &declared_with(KoreAttribute::Functional),
-            &symbols,
-        );
+        let totals = declared_with(KoreAttribute::Total);
+        // Before any term is built from these symbols, as above: a symbol whose one value rests
+        // on `functional{}()` alone states no one value in its attributes, and the step that
+        // uses that one value asks kk:t397's reading where it does
+        // (`SymbolAttributes::one_value_rests_on_functional_axiom`).
+        for name in declared_with(KoreAttribute::Functional) {
+            if let Some(symbol) = symbols.get_mut(&name)
+                && functional_attribute_alone(symbol, totals.contains(&name))
+            {
+                Arc::make_mut(symbol).attributes.functional_axiom_alone = true;
+            }
+        }
+        let load_readings = load_readings(&value_productions, &totals, &symbols);
         let impure_symbols = declared_with(KoreAttribute::Impure);
         let builtin_domain_kinds =
             BuiltinSort::ALL.map(|builtin| domain_kind_in(&sorts, &Sort::builtin(builtin)));
@@ -4195,12 +4201,11 @@ impl BackendDefinition {
     /// the ruled translation. `kk:t490`'s fact that `anywhere` adds no sentence is settled text
     /// and is recorded nowhere.
     ///
-    /// And `functional-axiom` of `functional-attribute-meaning`
-    /// (kk:t397-functional-attribute-alone#functional-axiom), the row's default, recorded where
-    /// the signature has a symbol declared `functional{}()` whose one value nothing else gives
-    /// (no written one-value sentence, no constructed role, not `function{}()` beside
-    /// `total{}()`), such as the prelude's `append`. A strict run computes under
-    /// it and names it nowhere.
+    /// `functional-axiom` of `functional-attribute-meaning`
+    /// (kk:t397-functional-attribute-alone#functional-axiom) is not among them: a symbol
+    /// declared `functional{}()` whose one value nothing else gives, such as the prelude's
+    /// `append`, has it recorded at each step whose answer rests on it
+    /// (`open_point::rests_on_functional_axiom`), and a strict run stops there.
     pub fn load_readings(&self) -> &[crate::open_point::ParameterReading] {
         &self.load_readings
     }

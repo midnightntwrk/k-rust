@@ -1240,6 +1240,17 @@ pub(crate) fn apply_ceil_equation(
     definition: &BackendDefinition,
     term: &Term,
 ) -> Option<Vec<Predicate>> {
+    // An application of a symbol whose one value rests on `functional{}()` alone: its
+    // definedness is that one value, kk:t397-functional-attribute-alone#functional-axiom, and
+    // is asked here, where it is used. Taken, the application owes nothing beyond its arguments
+    // and the reading is recorded (default mode); not taken, the other routes answer, or the
+    // `\ceil` stays opaque, which holds in every reading (a strict run stops here too).
+    if let TermKind::Application { symbol, .. } = term.kind()
+        && symbol.attributes.one_value_rests_on_functional_axiom()
+        && crate::open_point::rests_on_functional_axiom()
+    {
+        return Some(Vec::new());
+    }
     if let Some(exists) = crate::observation::selector_domain(definition, term) {
         return Some(if exists {
             Vec::new()

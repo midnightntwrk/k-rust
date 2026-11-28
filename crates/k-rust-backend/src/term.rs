@@ -453,6 +453,18 @@ pub struct SymbolAttributes {
     /// (`open_point::separates_overloaded`). Not part of the declaration: it is read from the
     /// definition's overload axioms once every symbol and sort is known.
     pub(crate) overload_family: Option<crate::definition::FamilyClosure>,
+    /// The symbol is declared `functional{}()` and nothing else gives it exactly one value at
+    /// every argument (`definition::functional_attribute_alone`: no written one-value sentence,
+    /// no constructed role, not `function{}()` beside `total{}()`), so that its one value is
+    /// the reading `functional-axiom` of kk:t397-functional-attribute-alone and nothing else.
+    /// Its attributes then state no one value ([`Self::exactly_one_value`] is false, so its
+    /// applications owe definedness, the weaker statement, which holds in every reading), and
+    /// the place that discharges an application's definedness asks the reading there
+    /// (`definedness::apply_ceil_equation`, `open_point::rests_on_functional_axiom`): a
+    /// default-mode run records it on the result that rests on it, a strict run stops there.
+    /// Not part of the declaration: it is read from the definition's sentences once every
+    /// symbol is known, so it is false until then.
+    pub(crate) functional_axiom_alone: bool,
 }
 
 /// Every field of [`SymbolAttributes`] but `cell_collection_instance` (which no declaration
@@ -519,6 +531,7 @@ impl From<SymbolDeclaration> for SymbolAttributes {
             stated,
             cell_collection_instance: false,
             overload_family: None,
+            functional_axiom_alone: false,
         }
     }
 }
@@ -548,6 +561,7 @@ impl SymbolAttributes {
             stated: StatedSymbolFacts::default(),
             cell_collection_instance: false,
             overload_family: None,
+            functional_axiom_alone: false,
         }
     }
 
@@ -564,17 +578,27 @@ impl SymbolAttributes {
 
     /// Every application has exactly one value wherever its arguments do. A constructor's (the
     /// reading built in today, kk:t400-ctor-functional, `docs/compatibility.md` "Backend
-    /// scope") and a total function's (`function{}()` beside `total{}()`, or `functional{}()`,
-    /// kk:t397-functional-attribute-alone's default reading, which the load records where the
-    /// one value rests on `functional{}()` alone, `definition::load_readings`) are attribute
-    /// readings; a plain symbol's is a written sentence, form F1, and nothing else.
+    /// scope") and a total function's (`function{}()` beside `total{}()`, or `functional{}()`
+    /// beside a written one-value sentence) are attribute readings; a plain symbol's is a
+    /// written sentence, form F1, and nothing else. Not a symbol whose one value rests on
+    /// `functional{}()` alone ([`Self::one_value_rests_on_functional_axiom`]): that one value is
+    /// a reading of kk:t397-functional-attribute-alone, asked where a step uses it.
     #[must_use]
     pub fn exactly_one_value(&self) -> bool {
         match self.symbol_type {
-            SymbolType::Constructor | SymbolType::Function(FunctionType::Total) => true,
+            SymbolType::Constructor => true,
+            SymbolType::Function(FunctionType::Total) => !self.functional_axiom_alone,
             SymbolType::Function(FunctionType::Partial) => false,
             SymbolType::Plain => self.stated.one_value,
         }
+    }
+
+    /// The symbol's one value at every argument is the reading `functional-axiom` of
+    /// kk:t397-functional-attribute-alone and nothing else (the field `functional_axiom_alone`):
+    /// a step that uses it asks the reading (`open_point::rests_on_functional_axiom`).
+    #[must_use]
+    pub(crate) fn one_value_rests_on_functional_axiom(&self) -> bool {
+        self.functional_axiom_alone
     }
 
     /// The symbol carries `injective{}()` where the registry row `injective-attribute-meaning`
@@ -820,6 +844,8 @@ impl SymbolAttributes {
             cell_collection_instance: _,
             // Read from the definition's overload axioms, not declared by this symbol.
             overload_family: _,
+            // Read from the definition's sentences, not declared by this symbol.
+            functional_axiom_alone: _,
         } = self.clone();
         SymbolDeclaration {
             symbol_type,
