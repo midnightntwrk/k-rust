@@ -1,0 +1,27 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1042-gram-claim-sentence.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (n1 CASEPLAN group gram-claim-sentence), K-shaped: constructors go, c, d of S, each with
+#   kompile's one-value axiom, pairwise apart, and S's no-junk axiom. One rewrite axiom go => c, and two
+#   claim sentences: claim{} \rewrites{S}(go, d) [] and claim{R} \equals{S,R}(c, d) [].
+#   A claim is no axiom of its module's theory: it adds no condition on the theory's models and no rewrite
+#   step, and a run by the theory's axioms does not use it (kk:t692-claim-sentence (2)). So the theory is
+#   that of the declarations and the axioms alone. The second claim is false in every model of that theory
+#   (c and d are apart), and since it is no axiom the theory keeps its models; the first claim adds no step
+#   from go to d.
+#   The run. go's one rule has no condition and applies at go (kk:t01-rule-applies), giving c, one
+#   element (kk:t02-step-successors); no point of kk:t03-applied-rule-blocks is met. No rule's left side
+#   holds c (c is apart from go), so c is final (kk:t06-final-configuration). The end is {c}.
+#   What this control tells. Reading the first claim as an axiom adds d to the finals; reading the second
+#   as one contradicts the no-confusion axiom of c and d, and the theory has no model.
+
+[inputs]
+DEF = { "$file" = "c1042-gram-claim-sentence.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1042-GRAM-CLAIM-SENTENCE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
