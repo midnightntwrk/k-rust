@@ -35,9 +35,10 @@ open point bears.
 Under the other readings, each taken at the whole point (the mutations of MUTATIONS.toml; no
 hypothesis kore.k reads): t202's or t208's no-value gives some argument no value, so the right side
 is empty, go's rule applies and gives go no successor (kk:t03-applied-rule-blocks's decided default
-applied-blocks), and the end is {}, as at c46-h2-int-div-zero; t202's
-or t208's rest answers its ticket, KK-WAVE0-S2-POW-NEG or KK-WAVE0-S2-POWMOD-NEG. Neither is this
-end.
+applied-blocks), and the end is {}, as at c46-h2-int-div-zero; under t202's
+or t208's rest the applications at B < 0 state no value and no absence, and stay residuals of
+unknown definedness in the end's c-term (since INTB2; before, the tickets KK-WAVE0-S2-POW-NEG and
+KK-WAVE0-S2-POWMOD-NEG). Neither is this end.
 '''
 
 [[end]]
