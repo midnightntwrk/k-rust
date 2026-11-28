@@ -1,0 +1,84 @@
+id = "t786-replacefirst-empty-empty"
+kind = "text"
+family = "strings"
+subject = '''replaceFirst with the empty needle on the empty haystack, here replaceFirst("", "", "x"), whose equation applies substrString("", 0, 0), an empty range of the empty string, which kk:t171-substr-empty-range's derivation of its edge empty ranges covers only for a non-empty string.'''
+rests_on = ["kk:t185-find-empty-needle", "kk:t730-string-concat", "kk:t732-string-count-replace-ordinary"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1854 (K 7.1.337)", quote = '''  syntax String ::= "replaceFirst" "(" haystack: String "," needle: String "," replacement: String ")"    [function, total, hook(STRING.replaceFirst)]''' }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["STRING.replaceFirst", "STRING.substr"]
+statement = '''replaceFirst("", "", R) is R: the empty string occurs in the empty string once, at 0, and replaceFirst replaces that occurrence by R. Its equation then states that substrString("", 0, 0) +String R +String substrString("", 0, 0) is R, so substrString("", 0, 0) is the empty string. The value rests on findString("", "", 0) = 0, kk:t245-rfind-direction (5)'s value at the length of the haystack.'''
+points = [
+  { at = 'replaceFirst("", "", "x"), replaceFirst("", "", "")', value = '"x", ""' },
+  { at = 'substrString("", 0, 0)', value = '""' },
+]
+reason = '''
+A bare line number is a line of domains.md.
+(1) What is stated. replaceFirst "replaces exactly one ocurrence of the string, the first occurrence" (1843-1845); it is declared total, hooked STRING.replaceFirst (1854), so replaceFirst("", "", R) is exactly one string (user_manual.md:546-551). Its equations (1901-1905), plain rules of the module's own K text (1877-1879), state the part of Source before the first occurrence, then Replacement, then the part after it, where findString(Source, ToReplace, 0) >= 0, and Source where it is < 0. substrString is declared total, hooked STRING.substr (1758), and +String concatenates two strings (1721, 1725; kk:t730-string-concat).
+(2) The occurrence. T occurs in S at i exactly when S is u T v with u of length i (kk:t185-find-empty-needle (2)). At S = T = "", "" is u "" v only for u = v = "", so the empty string occurs in "" once, at 0, and at no other index. The search for the first occurrence from 0 finds it: findString("", "", 0) = 0 (1763-1765; kk:t245-rfind-direction (5), which states that value on the search sentence and this premise alone).
+(3) The prose gives R. replaceFirst replaces exactly one occurrence, the first (1843-1845): there is one, at 0, "" = u "" v with u and v empty. Replacing it in place by R gives u R v, that is R. So replaceFirst("", "", "x") = "x" and replaceFirst("", "", "") = "". This step uses no substring.
+(4) The equation agrees, and fixes the empty range. By (2) the requires of 1901-1903 holds, and the equation states replaceFirst("", "", R) = x +String R +String x, x = substrString("", 0, 0) (the second range is (0 + 0, 0)). x is one string (1758), and by (3) x +String R +String x is R, of the length of R, so x is the empty string. This is kk:t171-substr-empty-range's derivation of its edge empty ranges, read at the empty string, as kk:t186-replace-empty-needle (7) reads it: (0, 0) of "" is at the start and at the end of the string, and no index k with 0 < k < 0 gives an empty range inside it, where alone kk:t171-substr-empty-range's readings part. The range sentence gives the same value ([0..0) holds no index, 1751-1752). So every sentence on the application gives R: the prose ((3)) and the equation with substrString's total declaration ((4)). The second fact of 1753-1755, read as a statement that substrString has no value at (0, 0), would leave the equation's right side without a value, against replaceFirst's total declaration and (3); as at the edges of a non-empty string, kk:t171-substr-empty-range confines that reading to the empty ranges inside a string.
+(5) Only one occurrence is replaced, so the conflict at the empty needle between the prose and an equation whose search resumes at the occurrence just replaced (kk:t176-count-empty-needle, kk:t186-replace-empty-needle (4)) does not reach replaceFirst, as at a non-empty haystack (kk:t732-string-count-replace-ordinary (8)).
+(6) What the value rests on. findString("", "", 0) = 0 ((2)). A reading under which the empty string does not occur at the length of the haystack, so that findString("", "", 0) is -1, rests on no sentence (kk:t245-rfind-direction (5)); under it 1904-1905 would state "". That choice, whether the empty string occurs at index n, is kk:t245-rfind-direction's point length, and its decision is this application's: the group that point fixes names replaceFirst("", "", R) (R or ""). This entry rules the text's value, R.
+(7) A KORE text: the entry has no [ruling.kore]. Read: domains.md 1719-1770, 1840-1856 and 1877-1905.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1843-1845 (K 7.1.337)"
+quote = '''The `replaceAll`, `replace`, and `replaceFirst` methods
+are identical, except `replaceFirst` replaces exactly one ocurrence of the
+string, the first occurrence.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1854 (K 7.1.337)"
+quote = '''  syntax String ::= "replaceFirst" "(" haystack: String "," needle: String "," replacement: String ")"    [function, total, hook(STRING.replaceFirst)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1877-1879 (K 7.1.337)"
+quote = "What follows is a few String hooks which are deprecated and only are supported on certain outdated backends of K, as well as an implementation of several of the above operations in K."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1901-1905 (K 7.1.337)"
+quote = '''  rule replaceFirst(Source:String, ToReplace:String, Replacement:String) => substrString(Source, 0, findString(Source, ToReplace, 0))
+                +String Replacement +String substrString(Source, findString(Source, ToReplace, 0) +Int lengthString(ToReplace), lengthString(Source))
+                requires findString(Source, ToReplace, 0) >=Int 0
+  rule replaceFirst(Source:String, ToReplace:String, _:String) => Source
+        requires findString(Source, ToReplace, 0) <Int 0'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1763-1765 (K 7.1.337)"
+quote = "You can find the first (respectively, last) occurrence of a substring, starting at a certain `index`, in another string in O(N*M) time. Returns `-1` if the substring is not found."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1751-1755 (K 7.1.337)"
+quote = "1. the range generated includes the character at `startIndex` but excludes the character at `endIndex`, i.e., the range is `[startIndex..endIndex)`. 2. this function is only defined on valid indices (i.e., it is defined when `startIndex < endIndex` and `endIndex` is less than or equal to the string length)."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1758 (K 7.1.337)"
+quote = "syntax String ::= substrString ( String , startIndex: Int , endIndex: Int ) [function, total, hook(STRING.substr)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1721 (K 7.1.337)"
+quote = "You can concatenate two strings in O(N) time. For successive concatenation"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1725 (K 7.1.337)"
+quote = '''  syntax String ::= String "+String" String    [function, total, left, hook(STRING.concat)]'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-551 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments. It can be added to a production with the `function` attribute to indicate to the symbolic reasoning engine that a given symbol is a *total function*, that is it has *exactly* one return value for every possible input."
