@@ -2160,6 +2160,14 @@ pub const PARAMETERS: &[Parameter] = &[
         kind: RowKind::Choice,
         choice: Choice::Default("no-value"),
     },
+    Parameter {
+        name: "bytes-mint-argument-signedness",
+        entry: "kk:t538-bytes-mint-signedness",
+        point: None,
+        readings: &["unsigned", "signed"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("unsigned"),
+    },
 ];
 
 /// How a run reads the parameters it meets (module documentation).
