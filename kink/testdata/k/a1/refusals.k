@@ -3,9 +3,12 @@
 // - run(N): `fpad` pads to N bytes; at 2^40 the memory allowance refuses that on every host, the
 //   condition stays undecided, and `fpos` gives 2: the leaf `val(2)` carries no diagnostic and
 //   `allowanceRefusals` holds the refusal.
-// - runh(N): `hcount` reads `countAllOccurrences("a", "")`, a value the definition does not
-//   determine, left unevaluated as an unsupported hook; the equation is passed over and `hpos`
-//   gives 2: `unsupportedHooks` holds it.
+// - runh(N): `hcount` reads `categoryChar("a")`, an application of `STRING.category`, which
+//   k-rust does not evaluate (a Unicode property query; no registry row, the same on every host),
+//   left unevaluated as an unsupported hook; the equation is passed over and `hpos` gives 2:
+//   `unsupportedHooks` holds it. It read `countAllOccurrences("a", "")` until k-rust's decided
+//   String rows made the empty needle the point `count-empty-needle`, which a run of a total
+//   symbol leaves unevaluated with no unsupported hook.
 module REFUSALS-SYNTAX
   imports INT-SYNTAX
   syntax Prog ::= run(Int) [symbol(run)]
@@ -23,7 +26,7 @@ module REFUSALS
   configuration <k> $PGM:Prog </k>
   rule [fpad]: f(N) => 1 requires lengthBytes(padRightBytes(.Bytes, N, 0)) >Int 0
   rule [fpos]: f(N) => 2 requires N >Int 0
-  rule [hcount]: h(N) => 1 requires countAllOccurrences("a", "") >Int N
+  rule [hcount]: h(N) => 1 requires lengthString(categoryChar("a")) >Int N
   rule [hpos]: h(N) => 2 requires N >Int 0
   rule [run]: <k> run(N) => val(f(N)) </k>
   rule [runh]: <k> runh(N) => val(h(N)) </k>

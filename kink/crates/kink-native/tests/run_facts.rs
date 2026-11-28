@@ -987,8 +987,9 @@ mod kink_tier {
     /// ADOPTION.md section 2.3: a refusal and an unsupported hook in a passed-over equation leave no
     /// diagnostic but are on the run's lists (compat 92). `run(2^40)`: the allowance refuses the
     /// padding on every host (twice a TiB exceeds any allowance), `fpad` is passed over and `fpos`
-    /// gives `val(2)`: `allowance-refusal`. `runh(1)`: `countAllOccurrences("a", "")` is a value the
-    /// definition does not determine, `hcount` is passed over and `hpos` gives `val(2)`:
+    /// gives `val(2)`: `allowance-refusal`. `runh(1)`: `categoryChar("a")` applies `STRING.category`, which k-rust does
+    /// not evaluate (a run-list hook: kink judges it by the run's list, no census hook), `hcount`
+    /// is passed over and `hpos` gives `val(2)`:
     /// `unsupported-hook`. Neither hook is in decision 1's census. `run(1)` meets neither.
     #[test]
     #[ignore = "kink"]
@@ -1005,7 +1006,7 @@ mod kink_tier {
                 ),
                 (
                     call("runh", 1),
-                    "STRING.countAllOccurrences",
+                    "STRING.category",
                     Exclusion::UnsupportedHook,
                 ),
             ] {
