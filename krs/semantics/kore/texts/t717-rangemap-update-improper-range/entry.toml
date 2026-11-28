@@ -1,0 +1,90 @@
+id = "t717-rangemap-update-improper-range"
+kind = "text"
+family = "collections"
+subject = '''The RangeMap update and removals at a range that holds no key, empty or reversed: M [ R <- V ] (RANGEMAP.updateRng), M [ R <- undef ] (RANGEMAP.removeRng) and removeAll(M, S) (RANGEMAP.removeAll), none total, here at ([0, 5) r|-> 1) with R = [3, 3), [4, 2), [9, 9) and [9, 7). The update at a proper range is kk:t565-rangemap-lookup-update's, the removals at a proper range none of which is present kk:t359-rangemap-remove-absent's, and the element r|-> at a range that holds no key kk:t469-rangemap-element-choice-writings's. Keys are Int keys here.'''
+rests_on = ["kk:t405-hook-attribute", "kk:t467-rangemap-inclusion", "kk:t565-rangemap-lookup-update", "kk:t359-rangemap-remove-absent", "kk:t469-rangemap-element-choice-writings"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:569 (K 7.1.337)", quote = "[function, symbol(RangeMap:update), hook(RANGEMAP.updateRng), prefer]" }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+hook = ["RANGEMAP.updateRng", "RANGEMAP.removeRng", "RANGEMAP.removeAll"]
+reason = '''
+A bare line number is a line of domains.md.
+What is stated, under every reading.
+(1) Ranges that hold no key. A Range [A, B) is "bounded inclusively below and exclusively above" (488, 498-499): at Int keys it holds the keys K with A <= K < B. [3, 3) holds none (no K with 3 <= K < 3), nor does [4, 2), nor [9, 9) or [9, 7). The Range production builds each of them (491), so each is a Range the three operations accept as an argument. A range map binds keys, each to one value (kk:t467-rangemap-inclusion (2)), so ([0, 5) r|-> 1) binds 0 to 4 to 1. None of the three is declared total (569, 579, 616), no #False is written of them, and K's library states no rule of RANGEMAP's symbols (the module, 480-683). The hooks give each production the operation as K's text states it (kk:t405-hook-attribute A).
+(2) The removals, which the text fixes. "For every range in the set, all or any part of it that is present in the range map will be removed" (610-613) speaks of every range of the set with no condition on its presence: of each it removes the part present. The part of a range that holds no key present in any map is no key, so removing it removes no binding: removeAll(([0, 5) r|-> 1), SetItem([3, 3))) and removeAll(([0, 5) r|-> 1), SetItem([4, 2))) are [0, 5) r|-> 1. "You can remove a range/value pair from a `RangeMap` ... If all or any part of the range is present in the range map, it will be removed" (574-576) describes the removal of the range's keys from the map; at a range none of whose keys M binds that is M, as kk:t359-rangemap-remove-absent (3) reads it at a proper range of keys M does not bind: a range that holds no key is one such range. The pair that sentence removes is one of M's: the operation takes a Range alone, and no value (579), and the second sentence says what is removed, the part of the range present in M. So no pair is built from the arguments, and whether r|-> has a value at a range that holds no key (kk:t469-rangemap-element-choice-writings (3)) does not bear on it. So ([0, 5) r|-> 1) [ [3, 3) <- undef ] and [ [4, 2) <- undef ] are [0, 5) r|-> 1, and so at [9, 9) and [9, 7). The reading is kk:t359-rangemap-remove-absent's, at the same sentences, and its step most open to reversal is that entry's (5). No sentence says that a removal has no value at a range holding no key, and RANGEMAP writes an exception where it means one (502-504, 533-535); so no such value is a reading of the text (kk:t359-rangemap-remove-absent (4)). Whether the map after a removal stores its keys in the ranges M stores them in is kk:t469-rangemap-element-choice-writings (5)'s kind of point; the bindings are M's under every reading.
+What the text does not determine.
+(3) The update. "You can insert a range/value pair into a `RangeMap` ... Any ranges adjacent to or overlapping with the range to be inserted will be updated accordingly" (564-566). At a proper range kk:t565-rangemap-lookup-update (4) reads it: after it the keys of R are bound to V and every other key keeps M's binding. The sentence names no case where the range of the pair holds no key, and the update is declared function and not total (569). Two candidates. Read as at a proper range, inserting a pair whose range holds no key binds no key to V and leaves every key as M binds it, and no range overlaps one that holds no key, so M [ R <- V ] is M (update-unchanged). Read with the element sentence, a range/value pair of a range map is what r|-> constructs ("An element of a `RangeMap` is constructed via the `r|->` operator. The range of keys is on the left, and the value is on the right", 521-522), and whether there is a pair at a range that holds no key is kk:t469-rangemap-element-choice-writings (3)'s point, which that entry leaves open; where the pair to insert is none, the sentence describes no insertion, and M [ R <- V ] has no value (update-no-value). Unlike the removal's, the update's pair is built from its arguments, the range R and the value V (569), so the element's point reaches it. The update does not apply r|->, so its point is its own: neither reading of it follows from a reading of the element, and none contradicts one. rest leaves it to each interpretation.
+(4) So the one open point is the update at a range that holds no key, (3); every reading takes (2)'s removals. Scope: Int keys and range maps whose writing has a value; the update and the removals at a proper range are kk:t565-rangemap-lookup-update's and kk:t359-rangemap-remove-absent's. Read: domains.md 480-684 (RANGEMAP whole); docs/user_manual.md names no RangeMap operation (located by grep -c).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:564-566 (K 7.1.337)"
+quote = '''You can insert a range/value pair into a `RangeMap` in O(log(N)) time (where N
+is the size of the `RangeMap`). Any ranges adjacent to or overlapping with the
+range to be inserted will be updated accordingly.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:569 (K 7.1.337)"
+quote = "[function, symbol(RangeMap:update), hook(RANGEMAP.updateRng), prefer]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:574-576 (K 7.1.337)"
+quote = "You can remove a range/value pair from a `RangeMap` in O(log(N)) time (where N is the size of the `RangeMap`). If all or any part of the range is present in the range map, it will be removed."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:579 (K 7.1.337)"
+quote = '''syntax RangeMap ::= RangeMap "[" Range "<-" "undef" "]" [function, hook(RANGEMAP.removeRng), symbol(_r[_<-undef])]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:610-613 (K 7.1.337)"
+quote = "You can remove a `Set` of ranges from a `RangeMap` in O(N*log(M)) time (where M is the size of the `RangeMap` and N is the size of the `Set`). For every range in the set, all or any part of it that is present in the range map will be removed."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:616 (K 7.1.337)"
+quote = '''syntax RangeMap ::= removeAll(RangeMap, Set) [function, hook(RANGEMAP.removeAll)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:498-499 (K 7.1.337)"
+quote = "The `RangeMap` sort represents a map whose keys are stored as ranges, bounded inclusively below and exclusively above."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:521-522 (K 7.1.337)"
+quote = "An element of a `RangeMap` is constructed via the `r|->` operator. The range of keys is on the left, and the value is on the right."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:491 (K 7.1.337)"
+quote = '''syntax Range ::= "[" KItem "," KItem ")"    [symbol(RangeMap:Range)]'''
+
+[[reading]]
+name = "update-unchanged"
+statement = "At a range R that holds no key, empty or reversed, M [ R <- V ] is M: the insertion binds no key to V and leaves every key as M binds it. The removals are as (2) states."
+answer = "([0, 5) r|-> 1) [ [3, 3) <- 2 ] = ([0, 5) r|-> 1) [ [4, 2) <- 2 ] = ([0, 5) r|-> 1) [ [9, 9) <- 2 ] = [0, 5) r|-> 1; the removals at the same ranges are [0, 5) r|-> 1."
+consequence = "A consumer may drop an update at a range that holds no key, and names this reading."
+
+[[reading]]
+name = "update-no-value"
+statement = "At a range R that holds no key, empty or reversed, M [ R <- V ] has no value: the pair to insert is the element r|-> constructs, and at such a range the sentence describes no insertion. The removals are as (2) states."
+answer = "([0, 5) r|-> 1) [ [3, 3) <- 2 ] and ([0, 5) r|-> 1) [ [4, 2) <- 2 ] denote nothing; the removals at the same ranges are [0, 5) r|-> 1."
+consequence = "A rule whose right side updates a range map at a range that holds no key gives no successor there."
+
+[[reading]]
+name = "rest"
+statement = "The text does not choose: at a range that holds no key M [ R <- V ] is M or has no value, as each interpretation gives. The removals are as (2) states. The text holds of the update there only what holds under every choice."
+answer = "([0, 5) r|-> 1) [ [3, 3) <- 2 ] is [0, 5) r|-> 1 or nothing, per interpretation; the removals at the same ranges are [0, 5) r|-> 1."
+consequence = "A consumer may rely only on (1) and (2): the removals at a range that holds no key give the map unchanged; the update there is one interpretation's."
+
+[[note]]
+implementation = "llvm"
+text = "Measured (an observation, outside the reason), K 7.1.337's LLVM backend, by a probe definition of 2026-11-28 kept outside the checkout (the KRS lane kdrangemap), at ([0, 5) r|-> 1) and R each of [3, 3), [4, 2), [9, 9) and [9, 7): the update M [ R <- 2 ] aborts with \"Insert empty range in range map\", and so does .RangeMap [ [3, 3) <- 2 ]; the removal M [ R <- undef ] and removeAll(M, SetItem(R)) abort with \"Delete empty range from range map\". The interpreter was stopped after 40 seconds, the abort printed and no result written. An abort counts as no value. At the update that is update-no-value's answer. At the removals it is no reading: (2) gives the map unchanged, so LLVM departs from the text there, as an implementation's alternative for KCore's registry, not a reading. The Haskell backend has no RANGEMAP builtin."
