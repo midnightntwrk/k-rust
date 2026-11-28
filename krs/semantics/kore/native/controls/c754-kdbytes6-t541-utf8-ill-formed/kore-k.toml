@@ -1,0 +1,29 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c754-kdbytes6-t541-utf8-ill-formed.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: as c751-kdbytes5-t541-decode-ill-formed's, with the one rewrite axiom
+#   go => c(slen(dec("UTF-8", i2b(3, 12730690, BE)))). The run starts at go.
+#   The values. i2b(3, 12730690, BE) is the bytes C2 41 42 (kk:t180-int2bytes-length (2)). "UTF-8" is a
+#   listed name (kk:t540-bytes-encoding-unlisted-name), and a UTF-8 code unit is one byte, so three bytes
+#   are three whole code units. C2 can start only Table 3-7's row C2..DF 80..BF, and 41 is not in 80..BF,
+#   so no row matches at the first byte and the sequence is ill-formed (kk:t539-bytes-encode-decode-wellformed
+#   (10), external_quote[9], [22]; kk:t541-decodebytes-ill-formed (2), the entry's own instance). That is
+#   t541's point, which the registry decides (decodebytes-ill-formed-input, default no-value; kore.k rule
+#   t541-decodebytes-ill-formed-no-value): dec has no value, and neither has the right side. So go has no
+#   successor and the end is {} (kk:t06-final-configuration).
+#   What this control tells. It is the input t541's [default] names as the kill of its two text-reading
+#   mutants: under maximal-subparts the value is the String U+FFFD U+0041 U+0042, which kore.k does not
+#   compute (t541-maximal-subparts-taken answers KK-WAVE0-S2-DECODEBYTES-SUBST); under rest the
+#   application stays (t541-rest-taken). It also shows the UTF-8 recogniser rejecting a lead byte whose
+#   continuation is missing, where the standard forbids a converter to consume 41 (t541 external_quote[11]).
+
+[inputs]
+DEF = { "$file" = "c754-kdbytes6-t541-utf8-ill-formed.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C754-KDBYTES6-T541-UTF8-ILL-FORMED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]

@@ -1,0 +1,24 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c752-kdbytes5-t542-decode-partial.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: as c751-kdbytes5-t541-decode-ill-formed's, with the one rewrite axiom
+#   go => c(slen(dec("UTF-16LE", i2b(1, 65, BE)))). The run starts at go.
+#   The values. i2b(1, 65, BE) is the one byte 41 (kk:t180-int2bytes-length (2)). "UTF-16LE" is a listed
+#   name (kk:t540-bytes-encoding-unlisted-name), whose code unit is two bytes: one byte is half a code
+#   unit, the serialization of no code unit sequence (kk:t542-decodebytes-partial-code-unit (2)). That is
+#   t542's point, which the registry decides (decodebytes-partial-code-unit, default no-value, a departure
+#   from the text's rest; kore.k rule t542-decodebytes-partial-no-value): dec has no value, and neither has
+#   the right side. So go has no successor and the end is {} (kk:t06-final-configuration).
+#   What this control tells. Under rest the application stays, lengthString's argument (t542-rest-taken
+#   answers KK-WAVE0-S2-HOOK-ARG).
+
+[inputs]
+DEF = { "$file" = "c752-kdbytes5-t542-decode-partial.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C752-KDBYTES5-T542-DECODE-PARTIAL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]

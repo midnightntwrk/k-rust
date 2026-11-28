@@ -1,0 +1,35 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c508-floatslice-t143-zero-result-sign.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort F declared with hook{}("FLOAT.Float"); sub and add declared with hook{}("FLOAT.sub")
+#   and ("FLOAT.add"), functions and not total, at the sorts K's text declares -Float and +Float
+#   (domains.md:1565-1570); constants go and c of two arguments; the one-value axioms of go and of
+#   every c-term; the apart axiom; and the one rewrite axiom go => c(sub(1.0, 1.0), add(-0.0f, -0.0f)),
+#   each literal a \dv of F. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The exact difference of 1.0 and 1.0 (binary64) is 0, and so is the exact sum of -0.0f and -0.0f
+#   (binary32; each literal the negative zero by t290's decided written-sign): the sentences state the
+#   value 0 (1556-1559), which both zeros of each format have (1638). Which zero is
+#   kk:t143-float-special-operands's point zero-result-sign; the one stated instance is 0.0 -Float 0.0
+#   at binary64 (1553), neither of these. The registry decides it per case (parameter
+#   float-zero-result-sign; q-floatm, measured; picks signed-limits and nan-and-negative-zero): at equal
+#   nonzero operands cancelling the pick is signed-limits, the positive zero, so sub(1.0, 1.0) is
+#   0.0p53x11 (rule t143-zero-result-sign-signed-limits); where both addends are negative zeros the pick
+#   is nan-and-negative-zero, the negative zero, so add(-0.0f, -0.0f) is -0.0p24x8 (rule
+#   t143-zero-result-sign-nan-and-negative-zero). c's one-value axiom gives the c-term one value, and
+#   nothing applies to c-terms, so the end is {c(0.0p53x11, -0.0p24x8)}.
+#   What this control tells. Under signed-limits at every case (mutation
+#   t143-zero-result-sign-signed-limits-taken) the results are c(0.0p53x11, 0.0p24x8); under
+#   nan-and-negative-zero at every case (mutation t143-zero-result-sign-nan-and-negative-zero-taken)
+#   c(-0.0p53x11, -0.0p24x8); under the reading rest (mutation t143-zero-result-sign-rest-taken) the
+#   unnamed applications c(sub(1.0p53x11, 1.0p53x11), add(-0.0p24x8, -0.0p24x8)).
+
+[inputs]
+DEF = { "$file" = "c508-floatslice-t143-zero-result-sign.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C508-FLOATSLICE-T143-ZERO-RESULT-SIGN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0.0p53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-0.0p24x8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

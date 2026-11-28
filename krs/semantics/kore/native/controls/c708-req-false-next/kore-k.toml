@@ -1,0 +1,23 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c708-req-false-next.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text is c707-req-true-applies's: r1 = go(X) => b requires gt(X, 0) (50) and r2 = go(X) => c
+#   [priority(60)], as kompile writes them. The start is go(-1).
+#   r1's requires under the match X = -1 is -1 >Int 0, false (domains.md:1324-1325). A rule whose
+#   requires evaluates to anything but true does not apply, gives no step, and the rules of a larger
+#   number are tried as where its left side does not match (kk:t01-rule-applies [ruling]). So r2 is
+#   tried; it applies, and go(-1) steps to c alone. c is in no left side: it is final
+#   (kk:t06-final-configuration).
+#   The end: {c}. The mutation t01-requires-ignored-taken, which reads r1 as its term part alone, steps
+#   go(-1) to b and ends {b}.
+
+[inputs]
+DEF = { "$file" = "c708-req-false-next.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C708-REQ-FALSE-NEXT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

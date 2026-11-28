@@ -1,0 +1,25 @@
+# The end the native kore.k must give the control c700-inj-closure-pair (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it.
+module = "C700-INJ-CLOSURE-PAIR"
+argument = '''
+The text: c443-param-inj-triangle's text without the subsort sentence of S < U. Sorts S, T and U,
+the one injection inj with sortInjection{}(), two constants a and b of S each stated to denote one
+element and stated to share none, the subsort sentences of S < T and T < U, and one rewrite axiom
+r at U: inj{T,U}(inj{S,T}(b)) => inj{T,U}(inj{S,T}(a)). The start is inj{S,U}(b), an instance at
+a pair the text writes no sentence for.
+The relation. Its pairs are those of the subsort{A, B}() attributes closed under transitivity
+(kk:t399-inj-coherence-convention [ruling.kore] (4)): S < T, T < U and S < U. At the chain
+S < T < U the convention adds inj{T,U}(inj{S,T}(x)) = inj{S,U}(x), and at each pair the injection
+is one-to-one ([ruling.kore] (3), (5)). inj{S,T}(x) and inj{T,U}(y) are one element each by the
+written subsort sentences, so inj{S,U}(x) is one element, by the triangle alone ([ruling.kore] (5)).
+The end. The start's element inj{S,U}(b) is inj{T,U}(inj{S,T}(b)), r's left side (kk:t16-match-inj's
+ruling, at the chain of the relation); by r and the closure (kk:t02-step-successors) its successors
+are the one element of r's right side, inj{S,U}(a) by the triangle. It is not in r's left side: a
+and b share no element, and inj{S,T} and inj{S,U} are one-to-one. It is final
+(kk:t06-final-configuration). The end is {inj{SortS{}, SortU{}}(Lbla{}())}, as c443's, where S < U
+is written: the closure gives the pair what the sentence gives it there.
+'''
+
+[[end]]
+finals = ["inj{SortS{}, SortU{}}(Lbla{}())"]

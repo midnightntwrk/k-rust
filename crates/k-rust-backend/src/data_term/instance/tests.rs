@@ -225,8 +225,9 @@ fn a_determined_false_guard_leaves_the_lower_pair_genuine() {
 /// does not decide the guard on k-rust's element (`0p8`), so the pair is undecided, not genuine.
 /// A Float literal in range is determined (AM-8), so with `1.0 ==Float MAX` the guard is false in
 /// every model, as d0's is. `1.0e400` lies above binary64's range and names no value
-/// (float-literal-above-range, decided `rest`), so `1.0e400 ==Float MAX` has none: `==Float`
-/// withholds at it in every mode, and the search, in no scope, leaves the pair undecided.
+/// the text states (float-literal-above-range, decided `rest`), so `1.0e400 ==Float MAX` has
+/// none in every reading: only a default-mode run computes it, under krust's pick, and the
+/// search, in no scope, leaves `==Float` unevaluated and the pair undecided.
 #[test]
 fn a_guard_holding_an_open_literal_leaves_the_lower_pair_undecided() {
     let definition = guarded(&format!(
@@ -283,9 +284,10 @@ fn partial_at(sort: &str, value: &str, near: &str) -> BackendDefinition {
 /// d2 with `1p8`, apart from `255p8` in every model: `g(255p8)` is stuck at a partial symbol,
 /// so `k(0)` reduces to an undefined term and to `5`: the pair is genuine. The Float case,
 /// `1.0e400` beside MAX, is not: whether the above-range term is apart from MAX rests on
-/// float-literal-above-range, whose `rest` lets an interpretation give the literal MAX's value,
-/// and the pair-level route (`term::float_class`) answers that separation in no reading, so the
-/// search leaves the pair undecided.
+/// float-literal-above-range, whose `rest` lets an interpretation give the literal MAX's value.
+/// Only krust's pick `overflow-to-infinity`, taken in a default-mode run alone, separates them
+/// (`term::head::ReadingPair::FloatAboveRange`); the search, in no scope, takes none and leaves
+/// the pair undecided, which holds in every reading.
 #[test]
 fn a_partial_application_stuck_in_every_model_leaves_the_pair_genuine() {
     assert!(pair_finding(&partial_at(MINT, "1p8", NEAR), "k-g").is_genuine());

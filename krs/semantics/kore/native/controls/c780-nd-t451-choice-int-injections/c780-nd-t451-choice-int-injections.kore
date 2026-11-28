@@ -1,0 +1,19 @@
+[]
+module C780-ND-T451-CHOICE-INT-INJECTIONS
+  sort SortS{} []
+  sort SortKItem{} []
+  // N is Int's domain by its sort hook; T is Set's domain by its sort hook, its element it at KItem
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortT{} [concat{}(Lblcat{}()), element{}(Lblit{}()), hook{}("SET.Set"), unit{}(Lblnil{}())]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  // r is a constructor
+  symbol Lblr{}(SortKItem{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // cat, it, nil and ch are SET.concat, SET.element, SET.unit and SET.choice by their hooks; their
+  // names say nothing
+  hooked-symbol Lblcat{}(SortT{}, SortT{}) : SortT{} [function{}(), hook{}("SET.concat")]
+  hooked-symbol Lblit{}(SortKItem{}) : SortT{} [function{}(), functional{}(), hook{}("SET.element"), total{}()]
+  hooked-symbol Lblnil{}() : SortT{} [function{}(), functional{}(), hook{}("SET.unit"), total{}()]
+  hooked-symbol Lblch{}(SortT{}) : SortKItem{} [function{}(), hook{}("SET.choice")]
+  // the one subsort pair N < KItem; no sort is below N
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortN{}, SortKItem{}} (From:SortN{}))) [subsort{SortN{}, SortKItem{}}()]
+endmodule []

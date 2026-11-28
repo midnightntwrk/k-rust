@@ -1,0 +1,34 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c771-strslice-t173-string2base-signed.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); s2b
+#   declared with hook{}("STRING.string2base") at (T, N) : N, function{}() and no total{}(); constants
+#   go and c of three arguments at N; the one-value axioms of go and of every c-term; the apart axiom
+#   \not(\and(go, c(X0, X1, X2))); and the one rewrite axiom go => c(s2b("-10", 2), s2b("+10", 2),
+#   s2b("-Ff", 16)). The run starts at go. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to
+#   (3)): T is String's domain and N Int's by their sort hooks, and s2b passes t405 (2)'s test at the
+#   sorts K's text states STRING.string2base at, (String, Int) : Int (domains.md:1837).
+#   The values. kk:t173-string2base-sign is settled: on the reach premise, 1820-1822's parenthetical ("a
+#   nonempty sequence of digits optionally prefixed by a sign") carried into the radix paragraph with
+#   the radix's digits in place of base ten's, String2Base reads an optional sign before the digits,
+#   String2Base("-10", 2) = -2 (t173 (2)). The sign is either sign, + or -, as INT's syntax has it.
+#   - s2b("-10", 2) = -2: t173's own instance.
+#   - s2b("+10", 2) = 2: the digits 1 0 write 2 in radix 2, after the sign +.
+#   - s2b("-Ff", 16) = -255: the letters of either case are digits of radix 16 (1828-1829;
+#     kk:t466-string-int-conversions-off-syntax (3)), F and f each 15, so Ff writes 255, negated after -.
+#   So go steps to c(-2, 2, -255), a c-term no rule rewrites, and the end is that one final
+#   (kk:t06-final-configuration).
+#   What this control tells. A String2Base with no value at a signed string (no sentence reads so; a
+#   probe) ends {}; one that read the sign as no part of the string ends at a ticket or {}; one that
+#   negated after + too gives c(-2, -2, -255).
+
+[inputs]
+DEF = { "$file" = "c771-strslice-t173-string2base-signed.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C771-STRSLICE-T173-STRING2BASE-SIGNED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-2\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-255\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]

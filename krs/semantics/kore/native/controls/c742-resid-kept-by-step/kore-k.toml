@@ -1,0 +1,35 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c742-resid-kept-by-step.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort F declared with hook{}("FLOAT.Float"); div declared with hook{}("FLOAT.div"), a
+#   function and not total, at the sorts K's text declares /Float (domains.md:1566); constants go, and c
+#   and e of one argument; the one-value axioms of go, of every c-term and of every e-term; the three
+#   apart axioms; and the two rewrite axioms go => c(div(1.0, 0.0)) and c(X) => e(X), each literal a \dv
+#   of F. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The value of div(1.0, 0.0). A zero divisor is kk:t143-float-special-operands's point zero-divisor,
+#   decided rest (parameter float-zero-divisor): the application a residual of unknown definedness
+#   (rule t143-zero-divisor-rest), as in native/controls/c507-floatslice-t143-zero-divisor.
+#   Strict (t03's decided default applied-blocks). Where the quotient denotes nothing, go's rule applies
+#   and gives no successor, and go is no final configuration; where it has a value, go steps to the
+#   c-term holding it, the c-term to the e-term holding it (c(X) holds it at X that value), and the
+#   e-term is final, apart from go and every c-term. The pattern e(div(1.0, 0.0)) denotes nothing exactly
+#   where the quotient does, so it denotes the final states in every model, the definedness condition
+#   carried by the pattern itself (as c507's c-term does): {e(div(1.0p53x11, 0.0p53x11))}, each operand
+#   in its one spelling. The step from the c-term keeps the residual, so it is no conditioned end.
+#   Under kk:t03-applied-rule-blocks#undefined-rhs-does-not-block: where the quotient has none, go's rule
+#   fails and go is final; elsewhere the run ends in the e-term. The end is conditioned on the quotient's
+#   definedness, KK-EQ-SILENT (residStepBy, at go's step).
+#   What this control tells. Read the e-term as a successor that drops the residual (mutation
+#   step-kept-residual-unread), the strict end is KK-EQ-SILENT, though no state is reached where the
+#   residual has no value.
+
+[inputs]
+DEF = { "$file" = "c742-resid-kept-by-step.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C742-RESID-KEPT-BY-STEP"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lble\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbldiv\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1.0p53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0.0p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

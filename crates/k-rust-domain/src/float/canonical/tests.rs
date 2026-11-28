@@ -545,6 +545,30 @@ fn a_remote_exponent_is_decided_from_its_length() {
     assert!(started.elapsed() < std::time::Duration::from_secs(60));
 }
 
+/// float-literal-above-range, krust's pick `overflow-to-infinity`: an above-range text reads as
+/// the infinity of its format and sign, the text an `Infinity` lexeme of that format and sign
+/// has; no other text has such a value.
+#[test]
+fn an_above_range_text_overflows_to_the_infinity_of_its_format_and_sign() {
+    for (token, infinity) in [
+        ("1.0e400", "Infinity"),
+        ("-2.0e400", "-Infinity"),
+        ("1.0e39f", "Infinityf"),
+        ("-1.0e39f", "-Infinityf"),
+        ("1.0e400p11x5", "Infinityp11x5"),
+        ("-1.0e400p11x5", "-Infinityp11x5"),
+    ] {
+        assert_eq!(
+            above_range_overflow_text(&canonical(token)),
+            Some(canonical(infinity)),
+            "{token}"
+        );
+    }
+    for token in ["1.0", "-0.0", "Infinity", "NaN", "1.7976931348623158e308", "1.0p11x5"] {
+        assert_eq!(above_range_overflow_text(&canonical(token)), None, "{token}");
+    }
+}
+
 /// float-literal-above-range: a literal above range is its own term, keyed by its format and its
 /// exact rational. Literals of one format and one exact rational give one text, every other pair
 /// two; the text keeps the sign, reads back as itself, and is recognised by its shape.

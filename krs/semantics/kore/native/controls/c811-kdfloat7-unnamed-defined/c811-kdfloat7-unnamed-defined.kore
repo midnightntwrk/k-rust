@@ -1,0 +1,24 @@
+[]
+module C811-KDFLOAT7-UNNAMED-DEFINED
+  sort SortS{} []
+  // F is Float's domain, by its sort hook; its name says nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortF{}, SortF{}) : SortS{} []
+  symbol Lbld{}() : SortS{} []
+  // +Float, a function not total (domains.md:1569), and --Float, a function and total (1562), by their hook attributes
+  hooked-symbol Lbladd{}(SortF{}, SortF{}) : SortF{} [function{}(), hook{}("FLOAT.add")]
+  hooked-symbol Lblneg{}(SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.neg")]
+  // go, every c-term and d denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortF{}, K1:SortF{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  // no element is two of go, a c-term and d
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortF{}, X1:SortF{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbld{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortF{}, X1:SortF{}), Lbld{}())) []
+  // go steps to c of 1.0f +Float 1.0 (two formats) and --Float Infinity
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbladd{}(\dv{SortF{}}("1.0f"), \dv{SortF{}}("1.0")), Lblneg{}(\dv{SortF{}}("Infinity")))) []
+  // every c-term steps to d
+  axiom{} \rewrites{SortS{}} (Lblc{}(X:SortF{}, Y:SortF{}), Lbld{}()) []
+endmodule []

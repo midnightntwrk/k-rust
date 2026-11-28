@@ -1,0 +1,22 @@
+# The end the native kore.k must give the control c625-keq-k-sort-hook (README.md, "Controls"): the
+# module whose theory is read, the end, and the argument for it from the entries' rulings. Written by
+# hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C625-KEQ-K-SORT-HOOK"
+argument = '''
+The text: c56-h3-keq-true's, but for K's sorts: SortK{} declared with hook{}("K.K") and SortKItem{}
+with hook{}("K.KItem"), the sort hooks K's text writes on its sorts K and KItem (kast.md:27, 38). The
+rest is c56's: N and B by INT.Int's and BOOL.Bool's sort hooks, eqk declared with hook{}("KEQUAL.eq")
+at (K, K) : B, and the rewrite axiom go => c(eqk(kseq(k(\dv{N}("7")), dotk), kseq(k(\dv{N}("07")),
+dotk))).
+The sorts. kk:t405-hook-attribute [ruling.kore] (2)'s test reads SortK{} by its declared name,
+whole, whatever attributes the sort's declaration carries, hook{}("K.K") among them, and on SortK{}
+and SortKItem{} the two hooks add no sentence: no literal, no element, no law of K's sequences
+(kk:t453-k-kitem-sort-hooks [ruling.kore] (2), (3)). So eqk passes the test as at c56, and the theory
+is c56's.
+The value and the step are c56's: \dv{N}("7") and \dv{N}("07") are one element, the two sequences one
+element, eqk of them true, and go steps to c(true), which is final.
+The end: the finals pattern c(\dv{B}("true")), c56's. No unsettled entry bears.
+'''
+
+[[end]]
+finals = ['''Lblc{}(\dv{SortB{}}("true"))''']

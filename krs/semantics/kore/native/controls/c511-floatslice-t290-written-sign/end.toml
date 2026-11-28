@@ -1,0 +1,29 @@
+# The end the native kore.k must give the control c511-floatslice-t290-written-sign (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C511-FLOATSLICE-T290-WRITTEN-SIGN"
+argument = '''
+The text: a sort F declared with hook{}("FLOAT.Float") and B with hook{}("BOOL.Bool"); sign declared
+with hook{}("FLOAT.sign"), a function and total, at the sorts K's text declares signFloat
+(domains.md:1536); constants go and e and d of two arguments, d with constructor{}() (one way,
+kk:t396-ctor-attribute-alone's decided constructors-for-sort); the one-value axioms of go, of e and
+of every d-term; the three apart axioms; and two rewrite axioms, go => d(-0.0, sign(-0.0)) and
+d(0.0, X) => e, each literal a \dv of F. No name is read (kk:t405-hook-attribute [ruling.kore] (1)
+to (3)).
+-0.0 and 0.0 are binary64 literals of value 0 (kk:t290-float-literal-neg-zero (2)). Which zero each
+names is t290's point, decided written-sign (registry parameter float-zero-literal-sign): -0.0 is
+binary64's negative zero, 0.0 its positive zero. So sign(-0.0) is the negative zero's sign bit, true
+(1532-1536), and go steps to d(-0.0, true). The two zeros are two data of the format, which the text
+tells apart (t290 (4)): the literal 0.0 of the second rule's left side is apart from the negative
+zero (kk:t405-hook-attribute [ruling.kore] (3)), though 0.0 ==Float -0.0 (1638), so d(-0.0, true)
+does not step. The negative zero is written in its one spelling, -0.0p53x11. So the end is
+{d(-0.0p53x11, true)}.
+What this control tells. Under t290's rest (mutation t290-rest-taken) a literal of value 0 names a
+zero the text does not name, which kore.k does not carry: KK-WAVE0-S2-FLOAT-UNNAMED. A match that
+takes ==Float's equality of the zeros for one datum (mutation float-match-zero-sign-unread) steps
+d(-0.0, true) to e.
+'''
+
+[[end]]
+finals = ['Lbld{}(\dv{SortF{}}("-0.0p53x11"), \dv{SortB{}}("true"))']

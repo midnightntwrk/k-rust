@@ -1,0 +1,24 @@
+[]
+module C793-RESID-DROPPED-BY-MAP-CHOICE
+  sort SortS{} []
+  sort SortKItem{} []
+  // M is Map's domain by its sort hook, its element mel at (KItem, KItem)
+  hooked-sort SortM{} [concat{}(Lblmcat{}()), element{}(Lblmel{}()), hook{}("MAP.Map"), unit{}(Lblmnil{}())]
+  // go and q are constructors of S; a, b and c are constructors of KItem
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblq{}(SortKItem{}) : SortS{} [constructor{}(), functional{}()]
+  symbol Lbla{}() : SortKItem{} [constructor{}(), functional{}()]
+  symbol Lblb{}() : SortKItem{} [constructor{}(), functional{}()]
+  symbol Lblc{}() : SortKItem{} [constructor{}(), functional{}()]
+  // f is a function with one equation, f(a) = b; none applies at c
+  symbol Lblf{}(SortKItem{}) : SortKItem{} [function{}()]
+  // mcat, mel, mnil and ch are MAP.concat, MAP.element, MAP.unit and MAP.choice by their hooks;
+  // their names say nothing
+  hooked-symbol Lblmcat{}(SortM{}, SortM{}) : SortM{} [function{}(), hook{}("MAP.concat")]
+  hooked-symbol Lblmel{}(SortKItem{}, SortKItem{}) : SortM{} [function{}(), functional{}(), hook{}("MAP.element"), total{}()]
+  hooked-symbol Lblmnil{}() : SortM{} [function{}(), functional{}(), hook{}("MAP.unit"), total{}()]
+  hooked-symbol Lblch{}(SortM{}) : SortKItem{} [function{}(), hook{}("MAP.choice")]
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortKItem{}, R} (X0:SortKItem{}, Lbla{}()), \top{R} ())), \equals{SortKItem{}, R} (Lblf{}(X0:SortKItem{}), \and{SortKItem{}} (Lblb{}(), \top{SortKItem{}} ()))) []
+  // go steps to q of a key of the map a |-> f(c)
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblq{}(Lblch{}(Lblmel{}(Lbla{}(), Lblf{}(Lblc{}()))))) []
+endmodule []

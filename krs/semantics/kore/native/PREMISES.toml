@@ -40,6 +40,9 @@ t409-as-integer-taken = ["defaults"]
 t409-rule-unread-is-50-taken = ["defaults"]
 t409-rule-refuses-when-agree = ["ends"]
 t411-outside-step-taken = ["defaults"]
+t411-outside-step-taken-positive = ["defaults"]
+t411-set-variable-occurrences-linked = ["defaults"]
+t481-least-fixpoint-taken = ["defaults"]
 eq-restriction-ignored = ["equations"]
 eq-owise-last = ["equations"]
 eq-larger-number-first = ["equations"]
@@ -121,6 +124,8 @@ t174-some-value-taken = ["defaults"]
 t174-rest-taken = ["defaults"]
 t175-some-value-taken = ["defaults"]
 t175-rest-taken = ["defaults"]
+# t466-base2string-letter-case-uppercase-taken: removed on kdhostrev with its mutant (Base2String
+# answers KK-WAVE0-S2-HOST-CHOSEN-WAIT, a8 2026-11-28 route (c)); the branch kdhostdec restores it.
 # The substr points KCore's rows decide (KDSTR3): their -taken mutants edit a labelled rule of a
 # decided default, as t174's and t175's do, and are `defaults`.
 t170-rest-taken = ["defaults"]
@@ -128,15 +133,18 @@ t171-prose-holds-taken = ["defaults"]
 t171-rest-taken = ["defaults"]
 t182-rest-taken = ["defaults"]
 t183-rest-taken = ["defaults"]
-# The undecided STRING points have no registry row: their -taken mutants break the hooks premise's
-# "its point's ticket where an unsettled entry leaves the point open". Each is classed by what the
-# mutated rule computes (k-rust-a8's ruling, 2026-11-28): every one edits a hook's domain rule, so
-# a hook's value, and is `hooks`; t176-letter-taken too, though its taken answer is the no-model
-# interim, since the rule it edits is countDom's.
 # kk:t172-find-out-of-range's rest has no mutation and so no entry: it answers the point's ticket,
 # the strict answer (native/UNMUTATED.toml).
-t176-letter-taken = ["hooks"]
-t176-rest-taken = ["hooks"]
+# The empty-needle points KCore's rows decide (KDSTR4): count-empty-needle (rest) and
+# replace-empty-needle (policy); their -taken mutants edit a labelled rule of a decided default and
+# are `defaults`.
+t176-description-taken = ["defaults"]
+t176-below-length-taken = ["defaults"]
+t176-1898-holds-taken = ["defaults"]
+t186-rest-taken = ["defaults"]
+t186-equation-taken = ["defaults"]
+t186-description-past-length-taken = ["defaults"]
+t186-not-past-length-taken = ["defaults"]
 # The STRING points KCore's staged rows decide (KDSTRLAG): their -taken mutants edit a labelled
 # rule of a decided default, as t174's and t175's do, and are `defaults`;
 # t494-below-zero-bound-at-or-after-taken edits the two rules that reach t494's labelled rule, which
@@ -175,19 +183,80 @@ t178-letter-taken = ["defaults"]
 t178-rest-taken = ["defaults"]
 t179-rest-taken = ["defaults"]
 t447-rest-taken = ["defaults"]
+t448-letter-taken = ["defaults"]
+t448-description-taken = ["defaults"]
+t712-no-value-taken = ["defaults"]
+t712-fffd-substitution = ["defaults"]
 t450-description-taken = ["defaults"]
 t450-rest-taken = ["defaults"]
 t445-rest-taken = ["defaults"]
+# BYTES3: the decided points of rows memset-negative-count, memset-empty-value-range,
+# memset-empty-off-range, bytes-pad-added-length and bytes-string-char-map, each -taken mutant
+# editing a labelled default rule.
+t460-rest-taken = ["defaults"]
+t478-description-taken = ["defaults"]
+t478-rest-taken = ["defaults"]
+t459-end-no-value-taken = ["defaults"]
+t459-off-description-taken = ["defaults"]
+t459-rest-taken = ["defaults"]
+t181-rest-taken = ["defaults"]
+t461-rest-taken = ["defaults"]
 t143-abs-zero-rest-taken = ["defaults"]
 float-literal-exponent-unread = ["hooks"]
 t442-some-value-taken = ["defaults"]
 t442-rest-taken = ["defaults"]
 float-literal-tie-host-read = ["hooks"]
 float-literal-range-host-read = ["hooks"]
+float-literal-range-above-max-taken = ["hooks"]
+float-literal-range-threshold-excluded = ["hooks"]
+t144-rest-taken = ["defaults"]
 t142-rest-taken = ["defaults"]
 t90-literal-forms-prose-form-taken = ["defaults"]
 t90-literal-forms-productions-taken = ["defaults"]
 float-literal-underflow-range-taken = ["hooks"]
+t140-rest-taken = ["defaults"]
+t145-no-value-taken = ["defaults"]
+t145-rest-taken = ["defaults"]
+t143-zero-divisor-signed-limits-taken = ["defaults"]
+t143-zero-divisor-nan-and-negative-zero-taken = ["defaults"]
+t143-zero-result-sign-signed-limits-taken = ["defaults"]
+t143-zero-result-sign-nan-and-negative-zero-taken = ["defaults"]
+t143-zero-result-sign-rest-taken = ["defaults"]
+step-dropped-residual-unchecked = ["silent"]
+step-kept-residual-unread = ["silent"]
+coll-dropped-residual-unchecked = ["silent"]
+ite-dropped-residual-unchecked = ["silent"]
+resid-defined-read-unknown = ["silent"]
+hook-unnamed-one-value-unread = ["defaults"]
+t290-rest-taken = ["defaults"]
+float-match-zero-sign-unread = ["hooks"]
+t143-neg-zero-neg-keeps-zero-taken = ["defaults"]
+t143-neg-zero-rest-taken = ["defaults"]
+t143-abs-zero-keeps-zero-taken = ["defaults"]
+# KDFLOATM: t143's points neg-infinity and abs-infinity, decided neg-infinity and abs-infinity
+# (q-floatm, measured), kore.k's written token. The two -rest-taken mutants are the entry's reading
+# rest; t144-infinity-token-one-value-unread is a probe, no reading claimed.
+t143-neg-infinity-rest-taken = ["defaults"]
+t143-abs-infinity-rest-taken = ["defaults"]
+t144-infinity-token-one-value-unread = ["defaults"]
+# KDFLOAT8: signFloat at a token by t144's decided ends (t144-infinity-sign-rest-taken a reading,
+# t144-infinity-sign-unread a probe); a past-range literal one element with its match undecided (the
+# registry row float-literal-above-range's columns finite-outside-format and overflow-to-infinity
+# as readings; the -unread mutants probes).
+t144-infinity-sign-rest-taken = ["defaults"]
+t144-infinity-sign-unread = ["defaults"]
+t90-out-of-range-one-value-unread = ["defaults"]
+t90-out-of-range-finite-outside-format-taken = ["defaults"]
+t90-out-of-range-overflow-to-infinity-taken = ["defaults"]
+t90-out-of-range-match-unread = ["defaults"]
+# KDFLOAT9: signFloat, isNaN and --Float at a past-range literal, total hooks of one value by the
+# settled kk:t296-total-silent-hook, the unnamed application. All four are probes, no reading claimed.
+t296-range-sign-unread = ["hooks"]
+t296-range-isnan-unread = ["hooks"]
+t296-range-neg-unread = ["hooks"]
+# KDFLOAT10: absFloat there too (a8's ruling: declared total, domains.md:1608); a probe.
+t296-range-abs-unread = ["hooks"]
+t296-range-total-some-unread = ["hooks"]
 t440-unconstrained-taken = ["defaults"]
 t440-distinct-texts-taken = ["defaults"]
 t440-every-string-one-element-taken = ["defaults"]
@@ -196,8 +265,16 @@ t451-rest-taken = ["defaults"]
 nd-choice-greatest-in-kore-order = ["defaults"]
 nd-choice-first-written = ["collections"]
 nd-choice-unnamed-ordered = ["collections"]
+t451-least-first-taken = ["defaults"]
+t451-greatest-first-taken = ["defaults"]
+nd-choice-injection-unread = ["conventions"]
+nd-choice-inj-source-below = ["conventions"]
 "t197-distinct-taken" = ["defaults"]
 "t197-as-written-taken" = ["defaults"]
+"t407-overload-equal-covered-only-taken" = ["defaults"]
+"t407-as-written-taken" = ["defaults"]
+"t407-distinct-taken" = ["defaults"]
+"t407-meet-test-dropped" = ["defaults"]
 t401-inj-ctor-unread = ["conventions"]
 t401-relation-written-pairs-only = ["conventions"]
 t401-overload-unread = ["conventions"]
@@ -206,3 +283,27 @@ lhs-and-second-operand-unread = ["final"]
 inj-same-sort-identity = ["t413"]
 sortvar-rule-no-instance = ["final"]
 sortvar-rule-every-sort = ["final"]
+t399-closure-unread = ["conventions", "t413"]
+t413-off-relation-as-written-pair = ["t413"]
+t401-inj-inj-unread = ["conventions"]
+t401-inj-inj-common-lower-ignored = ["conventions"]
+rhs-empty-axiom-alone = ["final"]
+lhs-top-matches-nothing = ["final"]
+ite-branches-swapped = ["kequal"]
+ite-unchosen-branch-unevaluated = ["kequal"]
+ite-undefined-condition-else = ["kequal"]
+ite-signature-by-declaration = ["kequal"]
+t01-requires-ignored-taken = ["final"]
+t538-signed-taken = ["defaults"]
+t541-maximal-subparts-taken = ["defaults"]
+t541-rest-taken = ["defaults"]
+t542-rest-taken = ["defaults"]
+# KDBYTES6: decodeBytes' domain guard at UTF-8 and UTF-16, the recogniser of t539's quoted rows; each
+# mutant hands the host bytes outside the ruled domain, so `hooks`. Their classes (k-rust-a8, batch D):
+# t539-utf8-non-shortest-taken is a reading, a version one (../SCHEMA.md 2.2): K names no version of
+# Unicode, and before Version 3.1 the non-shortest forms were decoded (D92 bullet 3). The other two
+# are probes, no reading claimed: t539-utf8-surrogates-taken (killed by c758) and
+# t539-utf16-adjacent-surrogates-taken (killed by c756).
+t539-utf8-non-shortest-taken = ["hooks"]
+t539-utf8-surrogates-taken = ["hooks"]
+t539-utf16-adjacent-surrogates-taken = ["hooks"]

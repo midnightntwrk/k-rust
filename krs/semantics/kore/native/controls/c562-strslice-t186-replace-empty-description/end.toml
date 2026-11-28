@@ -1,0 +1,32 @@
+# The end the native kore.k must give the control c562-strslice-t186-replace-empty-description
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C562-STRSLICE-T186-REPLACE-EMPTY-DESCRIPTION"
+argument = '''
+The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); rpl
+declared with hook{}("STRING.replace") at (T, T, T, N) : T, function{}() and no total{}(); constants
+go and c of two arguments at T; the one-value axioms of go and of every c-term; the apart axiom
+\not(\and(go, c(X0, X1))); and the one rewrite axiom
+go => c(rpl("ab", "", "x", 1), rpl("ab", "", "x", 2)). The run starts at go. No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)): T is String's domain and N Int's by their sort
+hooks, and rpl passes t405 (2)'s test at the sorts K's text states STRING.replace at,
+(String, String, String, Int) : String (domains.md:1853).
+The values. Both applications are of the empty needle at a count k with 1 <= k <= n, n = 2 the
+length of "ab": kk:t186-replace-empty-needle's point, unsettled, its readings description (the
+prose, 1845: the first k occurrences of the empty string, at the indices 0 to k - 1 by
+kk:t185-find-empty-needle (5), each replaced by R, which puts R before the character at each) and
+equation (1911-1916: R repeated k times, then S). At k = 1 they agree, "xab" (t186 (4)); at k = 2
+description gives "xaxb" and equation "xxab". The registry decides the point: row
+replace-empty-needle, policy description-within-length-else-rest (kcore/open-points.toml), whose pick
+at k <= n is description, the occurrences replaced being those at 0 to k - 1 whether or not the
+empty string occurs at n; kore.k computes it ([t186-replace-empty-description], kore.k section 11,
+STRSLICE, replaceEmptyPick). So rpl("ab", "", "x", 1) is "xab" and rpl("ab", "", "x", 2) is "xaxb".
+go's rule applies at go (no requires) and gives c("xab", "xaxb"), a c-term no rule rewrites: the end
+is {c("xab", "xaxb")} (kk:t06-final-configuration).
+What this control tells. t186-rest-taken leaves both applications residuals; t186-equation-taken
+gives {c("xab", "xxab")}; neither is {c("xab", "xaxb")}.
+'''
+
+[[end]]
+finals = ['Lblc{}(\dv{SortT{}}("xab"), \dv{SortT{}}("xaxb"))']

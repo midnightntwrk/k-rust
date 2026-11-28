@@ -1,0 +1,31 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c641-ovl-covered-down.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c381-ovl-uncovered-ticket's (kk:t197-overload-ctor's sumEE and sumEI at SortE{} and
+#   SortV{} below it, the constants a and c of SortE, apart, and v of SortV, each one element, t197's
+#   kore.txt:78 and :90 sentences) with the one rewrite axiom r = sumEI(E, I) => c. The start is
+#   sumEE(a, inj{SortV{}, SortE{}}(v)), a term of the general production at covered arguments, written
+#   as the overload axiom's left side writes them; c380-ovl-covered-lower holds the other direction (a
+#   pattern of the general production against a term of the specific one).
+#   The point. KCore's registry decides kk:t197-overload-ctor (row overload-covered-arguments, default
+#   overload-equal) and kk:t407-overload-uncovered (row overload-uncovered-arguments, policy
+#   meet-closed-family; this two-member family is meet-closed, c380's argument). Both hold the
+#   restriction at covered arguments: by the overload axiom (user_manual.md:387-389) the start is the
+#   element sumEI(a, v), and the written kore.txt:78 is false there.
+#   The end. r's left side sumEI(E, I) matches sumEI(a, v) at E = a, I = v: r applies, and the successor
+#   is c, one element. c and sumEI both carry constructor{}() and c is named by no overload attribute,
+#   so they are apart (kk:t396-ctor-attribute-alone, default constructors-for-sort), r does not apply to
+#   c, and the end is the finals {c}. Under kk:t407-overload-uncovered#distinct (t197's distinct, the
+#   restriction dropped) the start is apart from every sumEI term and the end is {sumEE(a, inj(v))};
+#   under #as-written the theory has no model at that pair.
+
+[inputs]
+DEF = { "$file" = "c641-ovl-covered-down.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C641-OVL-COVERED-DOWN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
