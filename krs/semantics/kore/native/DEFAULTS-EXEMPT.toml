@@ -22,9 +22,10 @@
 # rule, a DEFAULTS.toml row and the -taken mutant of apart, so it is kore.k's to take.
 # constructor-terms-finite (kk:t710-ctor-terms-finite) and constructor-cycle-through-injection
 # (kk:t711-ctor-cycle-through-inj) stay owed as well: their readings part only at an element that no
-# finite term of the family denotes, which kore.k meets only at a non-ground start
-# (KK-WAVE0-S2-NONGROUND) or an inspected unnamed value (KK-EQ-SILENT's interim), so equal answers
-# today rest on tickets answering first, which is behind-ticket, never equivalence.
+# finite term of the family denotes. By native/README.md (kore.k's matcher not read, nothing run)
+# kore.k meets such an element only at a non-ground start (KK-WAVE0-S2-NONGROUND) or an inspected
+# unnamed value (KK-EQ-SILENT's interim), so any equal answers today would rest on a ticket
+# answering first, not on the readings agreeing: no EQUIVALENT.toml row is argued for either.
 
 # --- frontend --------------------------------------------------------------------------------
 
@@ -36,12 +37,12 @@ reason = "A lexer point of K's text: how the frontend tokenizes a literal two to
 [[exempt]]
 parameter = "literal-keyword-and-token-production"
 class = "frontend"
-reason = "A lexer point of K's text: whether a string a keyword and a token production both write lexes as one or the other. kompile rejects the text (kk:t431-literal-keyword-and-token [text].kompile), so there is no KORE of it for kore.k to read; its readings are frontend ids (FRONTEND-TESTS.toml), decided by krs's parser."
+reason = "A lexer point of K's text: at one string written as the keyword of an ordinary production and as a token production's literal, whether the keyword has a precedence and which of the two the string lexes as. kompile rejects the text (kk:t431-literal-keyword-and-token [text].kompile), so there is no KORE of it for kore.k to read; its readings are frontend ids (FRONTEND-TESTS.toml), decided by krs's parser."
 
 [[exempt]]
 parameter = "literal-own-prec-below-regex"
 class = "frontend"
-reason = "A lexer point of K's text: a literal token production's own prec against a regular expression's. kompile rejects the text (kk:t433-literal-own-prec-before-regex [text].kompile), so there is no KORE of it for kore.k to read; its readings are frontend ids (FRONTEND-TESTS.toml), decided by krs's parser."
+reason = "A lexer point of K's text: how a literal lexes whose token production declares a lower precedence than a regular expression matching it at its whole length. kompile rejects the text (kk:t433-literal-own-prec-before-regex [text].kompile), so there is no KORE of it for kore.k to read; its readings are frontend ids (FRONTEND-TESTS.toml), decided by krs's parser."
 
 [[exempt]]
 parameter = "literal-equal-prec-regex"
@@ -51,7 +52,7 @@ reason = "A lexer point of K's text: a literal token production at a prec equal 
 [[exempt]]
 parameter = "literal-own-prec-in-rule-view"
 class = "frontend"
-reason = "A lexer point of K's text: how a rule's body lexes a literal a token production with its own prec writes. kompile rejects the text (kk:t435-literal-rule-view [text].kompile), so there is no KORE of it for kore.k to read; its readings are frontend ids (FRONTEND-TESTS.toml), decided by krs's parser."
+reason = "A lexer point of K's text: whether K's own lexemes are in view at a literal token production's literal, which writes its own precedence, in the rule parser and the configuration parser. kompile rejects the text (kk:t435-literal-rule-view [text].kompile), so there is no KORE of it for kore.k to read; its readings are frontend ids (FRONTEND-TESTS.toml), decided by krs's parser."
 
 [[exempt]]
 parameter = "claim-without-path-attribute"
