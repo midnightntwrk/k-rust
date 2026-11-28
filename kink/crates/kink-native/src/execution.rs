@@ -806,7 +806,9 @@ pub struct AdaptedLeaf {
     /// decided ([`reading_decided`]): a leaf of k-rust's that lists another is adapted as an
     /// open-point leaf (`AdaptedLeaf::of`), whose `readings` stays the list k-rust gave. It is
     /// carried from the result, not assumed, so a reader that states what a definition's end
-    /// rests on (kink-flow `compare`) reads it from the run.
+    /// rests on (kink-flow `compare`) reads it from the run. A run from an admitted start also
+    /// lists, on every leaf, the readings the start's content rests on ([`admitted_start`]):
+    /// kk:t439-kompiled-start's `initializer-value` where the start writes `<generatedCounter>`.
     pub readings: Vec<String>,
 }
 
@@ -2159,7 +2161,16 @@ fn request(
 /// carries the mode ([`ExecutionAdapter::reading_mode`]), and every run kink judges or stores
 /// is made in [`READING_MODE`], so this version keys every store by the mode: a v10 (strict)
 /// record misses under v11 and is never read as a default-mode one.
-pub const EXECUTION_REQUEST_VERSION: &str = "kink-native/execution-request/v11";
+/// v12 (krust-starts-admitted-everywhere): a request from an application of the definition's top
+/// cell initializer, the start kink-corpus assembles, sends the start that side's definition
+/// admits in the adapter's mode instead ([`admitted_start`], k-rust `KompiledStart::admit`): the
+/// constructor pattern the initializers' equations give, which denotes the configuration the
+/// application denotes and holds no `KConfigVar` domain value, so no run compares the
+/// configuration map's keys and none records kk:t440-hookless-token-dv's `distinct-elements` for
+/// it. Every leaf of such a run lists the readings the start's content rests on
+/// ([`rest_on_start`]), kk:t439-kompiled-start's `initializer-value` where the start writes
+/// `<generatedCounter>`'s content. Ends are those of v11; the leaves' `readings` differ.
+pub const EXECUTION_REQUEST_VERSION: &str = "kink-native/execution-request/v12";
 
 /// The request of a stepped run: an observed path set without a work budget or stop rules.
 const STEPPED: Requested<'static> = Requested::unstopped(ResultRun {
@@ -3550,6 +3561,16 @@ fn execute_with_watchdog(
     reading_mode: ReadingModeArg,
     execute: impl FnOnce(&mut Backend, ExecuteRequest) -> Result<KoreExecutionResult, BackendError>,
 ) -> Result<(KoreExecutionResult, bool), ExecutionAdapterFailure> {
+    // The request starts at the start this side's definition admits, and every answer the run
+    // gives rests on it ([`admitted_start`], [`rest_on_start`]).
+    let start = with_definition(backend, |definition| {
+        admitted_start(definition, &state, reading_mode)
+            .map_err(|error| ExecutionAdapterFailure::InvalidState(error.to_string()))
+    })?;
+    let (state, start_readings) = match start {
+        Some(start) => (start.pattern, start_readings(&start.content_readings)),
+        None => (state, Vec::new()),
+    };
     let token = CancellationToken::new();
     let fired = Arc::new(AtomicBool::new(false));
     // A zero budget has already expired; do not race the solver's entry poll against
@@ -3590,9 +3611,91 @@ fn execute_with_watchdog(
     drop(watched);
     watchdog.join().expect("watchdog thread does not panic");
     let modality = requested.run.modality;
-    let (result, timed_out) = settle(outcome, fired.load(Ordering::Acquire), modality)?;
+    let (mut result, timed_out) = settle(outcome, fired.load(Ordering::Acquire), modality)?;
     assert_eq!(result.modality, modality.output());
+    rest_on_start(&mut result, &start_readings);
     Ok((result, timed_out))
+}
+
+/// The start a run of `state` on `definition` begins at in reading mode `mode`, where `state` is
+/// an application of the definition's top cell initializer (its `topCellInitializer`
+/// attribute), as kink-corpus assembles every program's start: the admitted start
+/// (k-rust `KompiledStart::admit`), the constructor pattern the initializers' equations give,
+/// with the positions whose content rests on a reading. `None` for every other state (a KORE
+/// state a case gives, a state a run reached), which no initializer's equation names, and for
+/// a definition with no top cell initializer, whose start is run as given.
+///
+/// Each side of a comparison admits its start against its own definition, since the unfolding
+/// reads that definition's equations: a mutant whose edits reach none of them admits the
+/// baseline's start, with the same readings, and one whose edits reach one (a nullary function
+/// a cell's initial content applies) starts where its own equations say. The start holds no
+/// domain value of the hookless sort `KConfigVar`, so no run compares its keys, and no run reads
+/// kk:t440-hookless-token-dv's point there.
+///
+/// Where the constructor start cannot be built, admission decides by `mode` as its docs direct:
+/// in default mode, kink's ([`READING_MODE`]), the start is the application, whose evaluation
+/// the run reads and records, with no content reading; in strict mode, and in an Explore mode
+/// that does not read the point `distinct-elements`, it is refused, and the run with it
+/// ([`ExecutionAdapterFailure::InvalidState`], with the refusal's reason).
+///
+/// # Errors
+///
+/// Admission's refusal: a variable an initializer looks up that `state` does not bind, or, in
+/// a mode that does not read the evaluation, a start that cannot be built.
+pub fn admitted_start(
+    definition: &k_rust_backend::definition::BackendDefinition,
+    state: &Pattern,
+    mode: ReadingModeArg,
+) -> Result<Option<k_rust::kompile::AdmittedStart>, k_rust::kompile::ConfigurationError> {
+    let Pattern::Application { symbol, .. } = state else {
+        return Ok(None);
+    };
+    if definition.top_cell_initializer() != Some(symbol.name.as_str()) {
+        return Ok(None);
+    }
+    k_rust::kompile::KompiledStart {
+        pattern: state.clone(),
+        content_readings: Vec::new(),
+    }
+    .admit(definition, mode.into())
+    .map(Some)
+}
+
+/// The readings an admitted start's content rests on ([`admitted_start`],
+/// `AdmittedStart::content_readings`), as a leaf lists them: sorted, each once.
+#[must_use]
+pub fn start_readings(content: &[k_rust::kompile::ContentReading]) -> Vec<ReadingOutput> {
+    let mut readings = content
+        .iter()
+        .map(|reading| ReadingOutput {
+            parameter: reading.parameter.to_owned(),
+            reading: reading.reading.to_owned(),
+        })
+        .collect::<Vec<_>>();
+    readings.sort();
+    readings.dedup();
+    readings
+}
+
+/// `result`, a run from a start whose content rests on `start` ([`start_readings`]), with
+/// those readings on every leaf, each mark's leaf and each leaf a mark lists: every answer the
+/// run gives rests on its start, whether or not its path reads the position. A reading a leaf
+/// may not rest on only narrows what it is claimed to hold under, so the list stays true. Each
+/// list stays as k-rust gives it, sorted and each once.
+fn rest_on_start(result: &mut KoreExecutionResult, start: &[ReadingOutput]) {
+    if start.is_empty() {
+        return;
+    }
+    let merge = |leaf: &mut KoreExecutionLeaf| {
+        leaf.readings.extend(start.iter().cloned());
+        leaf.readings.sort();
+        leaf.readings.dedup();
+    };
+    result.leaves.iter_mut().for_each(merge);
+    for mark in &mut result.marks {
+        merge(&mut mark.leaf);
+        mark.leaves.iter_mut().for_each(merge);
+    }
 }
 
 /// How a run ended (re-pin finding A-04/A-05, answers section 2.3): a timeout exactly when kink's

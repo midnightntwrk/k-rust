@@ -2,14 +2,19 @@
 // KORE text read by krust's own KORE parser and backend, with no kore.k in between, and its answer
 // written in kore.k's vocabulary so that kink compares it with every other leg.
 //
-//   bun adapters/krust-direct.mts MODE      (kink runs it in native/, one request on stdin)
+//   bun adapters/krust-direct.mts MODE [DEPTH]   (kink runs it in native/, one request on stdin)
 //
-// MODE is krust's reading mode, `default` or `strict`, the one argument, which the FLOW.toml row
+// MODE is krust's reading mode, `default` or `strict`, the first argument, which the FLOW.toml row
 // states in its `command` (kink's manifest has no key for it; where an answer is cached, kink keys
-// it by the command too, so the two modes' answers are never confused). In `default` mode a
+// it by the command too, so the two modes' answers are never confused). DEPTH, the optional
+// second argument, is the search's step bound (below), a positive integer of at most 2^32 - 1
+// (the binding's u32), 100000 when absent; it is an argument rather than an environment variable
+// for the same reason: the command keys a cached answer, so answers under two bounds are never
+// confused. In `default` mode a
 // step at a decided open point (a registry parameter with a default or a policy) takes the
 // decided reading and records it; at an undecided one it stops as strict mode stops everywhere.
-// No argument, or another word, is a malformed command: exit 2, with no answer.
+// No argument, another word, a DEPTH that is no such integer, or a third argument is a malformed
+// command: exit 2, with no answer.
 //
 // kink-implementation/6, `given = "inputs"`: the request's `inputs` are DEF (the KORE text), PGM
 // (the start pattern) and MODULE (the name of the module whose theory is read), each
@@ -64,9 +69,10 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { doneAnswer, type FinalsBinding, type KoreKDefinition, type ObjectDefinition } from "./finals-answer.mts";
 
-// krust's own budget: the step bound, the same number as FLOW.toml's [budget] max_depth for
-// kore.k's run, and the states of the search's frontier.
-const DEPTH = 100000;
+// krust's own budget: the default step bound (the command's DEPTH overrides it), the same number
+// as FLOW.toml's [budget] max_depth for kore.k's run, and the states of the search's frontier.
+const DEFAULT_DEPTH = 100000;
+const MAX_DEPTH = 0xffffffff;
 const BREADTH = 1000;
 const PROTOCOL = "kink-implementation/6";
 const VARIABLES = ["DEF", "PGM", "MODULE"] as const;
@@ -138,14 +144,19 @@ function setup(): { binding: Binding; krust: string } {
   return { binding, krust };
 }
 
-function readMode(args: string[]): Mode {
-  if (args.length !== 1 || !(MODES as readonly string[]).includes(args[0])) {
-    fail(2, `the command names no reading mode: give one argument, ${MODES.join(" or ")}, not ${JSON.stringify(args)}`);
+function readArguments(args: string[]): { mode: Mode; depth: number } {
+  if (args.length < 1 || args.length > 2 || !(MODES as readonly string[]).includes(args[0])) {
+    fail(2, `the command names no reading mode: give ${MODES.join(" or ")}, then optionally DEPTH, not ${JSON.stringify(args)}`);
   }
-  return args[0] as Mode;
+  let depth = DEFAULT_DEPTH;
+  if (args.length === 2) {
+    depth = /^[1-9][0-9]*$/.test(args[1]) ? Number(args[1]) : NaN;
+    if (!(depth <= MAX_DEPTH)) fail(2, `the command's DEPTH ${JSON.stringify(args[1])} is no positive integer of at most ${MAX_DEPTH}`);
+  }
+  return { mode: args[0] as Mode, depth };
 }
 
-function respond(mode: Mode, stdin: string): unknown {
+function respond(mode: Mode, depth: number, stdin: string): unknown {
   const inputs = readRequest(stdin);
   let s: { binding: Binding; krust: string };
   try {
@@ -156,7 +167,7 @@ function respond(mode: Mode, stdin: string): unknown {
   }
   let answer: Answer;
   try {
-    const json = s.binding.krustDirectAnswerNative!(inputs.get("DEF")!, inputs.get("MODULE")!, inputs.get("PGM")!, DEPTH, BREADTH, mode);
+    const json = s.binding.krustDirectAnswerNative!(inputs.get("DEF")!, inputs.get("MODULE")!, inputs.get("PGM")!, depth, BREADTH, mode);
     answer = JSON.parse(json) as Answer;
   } catch (e) {
     fail(1, `krust gives no answer: ${e instanceof Error ? e.message : e}`);
@@ -182,7 +193,14 @@ function respond(mode: Mode, stdin: string): unknown {
             throw new Error(`krust's final ${index} does not read against module ${inputs.get("MODULE")} of DEF: ${JSON.stringify(reading.violation)}`);
           }
         });
-        done = doneAnswer(s.binding, koreK, object, answer.finals.map((json) => ({ json })));
+        // The end's sort is the start's (finals-answer.mts, `end`), which also reads each final
+        // at that sort before the end's normal form.
+        const start = JSON.parse(object.patternViolation(inputs.get("MODULE")!, s.binding.parseKoreNative(inputs.get("PGM")!).json)) as { sort: unknown; violation: unknown };
+        if (start.violation !== null || start.sort === null) {
+          throw new Error(`the start does not read against module ${inputs.get("MODULE")} of DEF: ${JSON.stringify(start.violation)}`);
+        }
+        const end = { module: inputs.get("MODULE")!, sort: JSON.stringify(start.sort) };
+        done = doneAnswer(s.binding, koreK, object, end, answer.finals.map((json) => ({ json })));
       } catch (e) {
         fail(1, e instanceof Error ? e.message : String(e));
       }
@@ -198,8 +216,8 @@ function respond(mode: Mode, stdin: string): unknown {
 }
 
 try {
-  const mode = readMode(process.argv.slice(2));
-  process.stdout.write(JSON.stringify(respond(mode, fs.readFileSync(0, "utf8"))) + "\n");
+  const { mode, depth } = readArguments(process.argv.slice(2));
+  process.stdout.write(JSON.stringify(respond(mode, depth, fs.readFileSync(0, "utf8"))) + "\n");
 } catch (e) {
   if (!(e instanceof Failure)) throw e;
   process.stderr.write(`krust-direct: ${e.message}\n`);
