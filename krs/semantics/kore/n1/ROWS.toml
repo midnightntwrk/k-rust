@@ -923,6 +923,18 @@ entry = "t146-float-rem-tie"
 hooks = ["FLOAT.rem"]
 
 [[hookValue]]
+entry = "t535-float-pow-exact"
+hooks = ["FLOAT.pow"]
+
+[[hookValue]]
+entry = "t536-float-rem-non-tie"
+hooks = ["FLOAT.rem"]
+
+[[hookValue]]
+entry = "t537-rat2float-nearest"
+hooks = ["FLOAT.rat2float"]
+
+[[hookValue]]
 entry = "t472-floatformat-mpfr-precision"
 hooks = ["STRING.floatFormat"]
 

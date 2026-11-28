@@ -1,0 +1,74 @@
+id = "t537-rat2float-nearest"
+kind = "text"
+family = "float"
+subject = '''Rat2Float(Rat, precision, exponentBits) (hook FLOAT.rat2float, at the function #Rat2Float(Int, Int, Int, Int) the two Rat2Float equations rewrite to): "the nearest floating point number that is representable in a Float of a specified number of precision and exponent bits", here Rat2Float(1 /Rat 2, 53, 11), Rat2Float(3, 24, 8), Rat2Float(7 /Rat 4, 24, 8) and Rat2Float(1 /Rat 3, 24, 8), where the nearest representable float is unique. A rational halfway between two floats, one beyond the format's range, and a non-positive precision or exponent field are not ruled here.'''
+rests_on = ["kk:t405-hook-attribute", "kk:t141-float-thin-formats"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/rat.md:226 (K 7.1.337)", quote = "syntax Float ::= #Rat2Float(Int, Int, Int, Int) [function, hook(FLOAT.rat2float)]" }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["FLOAT.rat2float"]
+statement = '''For a rational r and a format of P bits of precision and E bits of exponent (p24x8 is binary32 and p53x11 is binary64), where among the floats of that format exactly one is nearest to r, Rat2Float(r, P, E) is that float. Where r is itself the value of a float of the format, that float is the nearest, and the value is it: Rat2Float(1 /Rat 2, 53, 11) is 0.5, Rat2Float(3, 24, 8) is 3.0f and Rat2Float(7 /Rat 4, 24, 8) is 1.75f. Where r is the value of none and one float is nearest, the value is that float: Rat2Float(1 /Rat 3, 24, 8) is 0.33333334f, the binary32 float nearest to 1/3.'''
+points = [
+  { at = "Rat2Float(1 /Rat 2, 53, 11)", value = "0.5" },
+  { at = "Rat2Float(3, 24, 8), Rat2Float(7 /Rat 4, 24, 8)", value = "3.0f, 1.75f" },
+  { at = "Rat2Float(1 /Rat 3, 24, 8)", value = "0.33333334f" },
+]
+reason = '''
+A bare line number is a line of rat.md; "domains" is domains.md.
+(1) The sentences. "You can convert a rational number to the nearest floating point number that is representable in a `Float` of a specified number of precision and exponent bits" (73-75); the declaration of the public operation, Rat2Float(Rat, precision: Int, exponentBits: Int), is function and not total, with no hook of its own (78). Its two equations (227-228) rewrite it to #Rat2Float(Num, Dem, Prec, Exp), at an Int argument with Dem = 1 and at < Num, Dem >Rat with its own numerator and denominator; #Rat2Float is hooked FLOAT.rat2float (226). So the value of Rat2Float is the hook's at (Num, Dem, Prec, Exp), and the hook gives the production what K's text states of it (kk:t405-hook-attribute A): the sentence at 73-75, which is the prose of the operation the equations define.
+(2) The format. The Float section states the formats of the sort: "a suffix of `pNxM` ... specifies exactly `N` bits of precision and `M` bits of exponent", "`p24x8` is equal to the IEEE `binary32` format, and `p53x11` is equal to the IEEE `binary64` format" (domains.md:1486-1490). The arguments `precision` and `exponentBits` of Rat2Float are the N and M of that sentence: the declaration names its arguments as the Float-sort operations Int2Float and roundFloat do (domains.md:1609, 1661), which read a Float "with the specified precision and exponent range" (1580-1582, 1653-1654). The result is "a Float" of the format, so a float of precision P and exponent field E.
+(3) "The nearest". Among the floats of the format, the nearest to r is the one at the least distance from r. Where r is the value of a float of the format, that float is at distance zero and no other is as near: it is the nearest, so Rat2Float(1 /Rat 2, 53, 11) is the float of value 1/2, 0.5 (binary64, p53x11, no suffix). 3 is the value of 3.0f in binary32, and 7/4 the value of 1.75f. Where r is the value of none, the nearest float is the one at the least distance; where one is nearest the sentence names it. 1/3 lies in [1/4, 1/2), where binary32 floats are 2^-25 apart (24 bits of precision, the leading bit at 2^-2). 1/3 = (2^25/3) * 2^-25 = 11184810.67 * 2^-25, so it lies between the floats at 11184810 * 2^-25 and at 11184811 * 2^-25, at 0.67 and 0.33 of a spacing from them: the one nearest is 11184811 * 2^-25 = 0.3333333432674408..., not a tie. The literal 0.33333334f names that same float: by the literal sentence (domains.md:1478-1483) it is the binary32 float nearest to the decimal 0.33333334, which differs from 11184811 * 2^-25 by about 3 * 10^-10, far less than half a spacing (1.5 * 10^-8).
+(4) The silence this entry does not fill. At a rational halfway between two floats of the format, "the nearest" names neither: the same shape as a tie in kk:t146-float-rem-tie, and no sentence of rat.md names a tie rule. At a rational beyond the largest float of the format, or below the smallest positive one, no sentence says whether an infinity or a zero is "representable" or nearest. At a precision or exponent field that is not positive, kk:t141-float-thin-formats and kk:t442-float-nonpositive-format-field are the points. At the sign of a zero value: Rat2Float(0, ...) is not ruled. None of these is a point of this entry, and none is a reading drafted here.
+(5) The step most open to reversal is (2): that the two Int arguments are the format's precision and exponent field, read through the same words of the Float section. The words of rat.md name "a specified number of precision and exponent bits", the argument names are precision and exponentBits, and Int2Float, roundFloat are declared with the same two names; no other reading of them is carried by a sentence. Next is the arithmetic of (3), which the reviewer can check at the binary32 floats near 1/3.
+(6) A KORE text: the entry has no [ruling.kore]. Coverage: read rat.md 1-90 and 200-232; domains.md 1461-1676 (FLOAT).'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/rat.md:73-75 (K 7.1.337)"
+quote = '''You can convert a rational number to the nearest floating point number that
+is representable in a `Float` of a specified number of precision and exponent
+bits:'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/rat.md:78 (K 7.1.337)"
+quote = "syntax Float ::= Rat2Float(Rat, precision: Int, exponentBits: Int) [function]"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/rat.md:226-228 (K 7.1.337)"
+quote = '''syntax Float ::= #Rat2Float(Int, Int, Int, Int) [function, hook(FLOAT.rat2float)]
+  rule Rat2Float(Num:Int, Prec:Int, Exp:Int) => #Rat2Float(Num, 1, Prec, Exp)
+  rule Rat2Float(< Num, Dem >Rat, Prec, Exp) => #Rat2Float(Num, Dem, Prec, Exp)'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1478-1490 (K 7.1.337)"
+quote = '''The value of a floating-point literal is computed as follows: First the
+mantissa is read as a rational number. Then it is multiplied by 10 to the
+power of the exponent, which is interpreted as an integer, and defaults to
+zero if it is not present. Finally, it is rounded to the nearest possible
+value in a floating-point type represented like an IEEE754 floating-point type,
+with the number of bits of precision and exponent specified by the suffix.
+A suffix of `f` or `f` represents the IEEE `binary32` format. A suffix of `d`
+or `D`, or no suffix, represents the IEEE `binary64` format. A suffix of
+`pNxM` (either upper or lowercase) specifies exactly `N` bits of precision and
+`M` bits of exponent. The number of bits of precision is assumed to include
+any optional `1` that precedes the IEEE 754 mantissa. In other words, `p24x8`
+is equal to the IEEE `binary32` format, and `p53x11` is equal to the IEEE
+`binary64` format.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1651-1658 (K 7.1.337)"
+quote = '''You can convert an integer to a floating-point number with the specified
+precision and exponent range. You can also convert a floating-point number
+to the nearest integer. This operation rounds to the nearest integer, but it
+also avoids the double-rounding that is present in `ceilFloat` and `floorFloat`
+if the nearest integer is not representable in the specified floating-point
+type.'''
