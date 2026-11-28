@@ -1,7 +1,7 @@
 id = "t692-claim-sentence"
 kind = "text"
-family = "validity"
-subject = "The claim sentence of a KORE module, claim{S1, ...} P [attributes]: whether the text gives it a meaning, whether it is a sentence of the theory the way an axiom is, and what the validity conditions say of it."
+family = "frontend"
+subject = "The claim sentence of a KORE module, claim{S1, ...} P [attributes]: what it means, whether it is a sentence of the theory the way an axiom is, and what the validity conditions say of it."
 
 [text]
 declaration = { source = "kore-syntax", locator = "haskell-backend/docs/kore-syntax.md:276-277 (K 7.1.337)", quote = '<sentence-claim> ::= "claim" "{" <sort-variables> "}" <pattern> "[" <attributes> "]"' }
@@ -10,14 +10,16 @@ kompile = "not-run"
 [ruling]
 status = "settled"
 form = "means"
-statement = '''The text column is settled on the form of a claim and on the validity conditions that reach it, and records that it states no meaning for it (no readings are named: nothing in the text carries one).
-(1) Stated. A claim is a sentence of the form claim{sort-variables} pattern [attributes], the same form as an axiom (kore-syntax.md:273-277), a sentence inside a module (kore-syntax.md:241-253). The condition on sentences (kore-syntax.md:303-305) holds of it as of any sentence: its sort variables are distinct and every sort variable it uses is in the list. Its pattern is a pattern, so the conditions on patterns (kore-syntax.md:323-331) hold of it.
-(2) Not stated. No sentence of kore-syntax.md says what a claim means: not whether it is an axiom of the theory, whether it is a statement to be proved from the theory, whether it is an obligation of the definition, or whether it adds nothing to the theory. The sentence on attributes says that all semantic information contained in attributes should correspond to axioms declared explicitly (kore-syntax.md:225-226), and the attributes of a claim are hints of the same kind (which of them a claim carries, the text does not say). The text-column entries about claims (kk:t230's registry rows) are of K claims, not of the KORE sentence; this entry did not read K's manual or tutorial on claims for a sentence that states the KORE claim's meaning, so it records kore-syntax.md's silence only, and a reviewer should read those texts before the point is closed.
-(3) What follows for the theory a text defines. The entry does not decide whether a claim is in the theory: a run of the written KORE that rewrites by a theory's axioms does not meet a claim unless some sentence says it does, and none does. A statement that the claim is out of the theory, or in it, would be a reading, and the text carries neither.'''
-reason = '''(1) The grammar and the validity conditions are the whole of what the text says of a claim (kore-syntax.md:253, 276-277, 303-305, 323-331). They name claim among the sentences and give its form, which is an axiom's.
-(2) That the text gives an axiom's form to a claim does not say it has an axiom's meaning: nothing in the text equates them, and the one place that speaks of meaning in KORE sentences, the attributes sentence, is about attributes. A meaning for a claim would be a reading with no sentence behind it.
-(3) The same text states that a valid definition is one that conforms to the grammar and the conditions (kore-syntax.md:301): a text with a claim is valid by them, with no condition on what the claim says.
-(4) The entry is recorded so that the claim row of the grammar has a ruling on what is stated, and an open point on what is not.'''
+statement = '''The text column is settled on the form of a claim, on the validity conditions that reach it, and on what a claim is; it records where it is silent (no readings are named at a silent point: no sentence of the text gives a second sense).
+(1) The form. A claim is a sentence of the form claim{sort-variables} pattern [attributes], an axiom's form (kore-syntax.md:273-277), a sentence inside a module (:241-253). The condition on sentences (:303-305) holds of it as of any sentence: its sort variables are distinct and every sort variable it uses is in its list. Its pattern is a pattern, so the conditions on patterns (:323-331) hold of it. kore-syntax.md says nothing else of it.
+(2) What a claim is. K's text states that a claim is a statement about a specification, to be proved of it, not a sentence the specification consists of. Theorem proving is "verifying whether a set of claims about a K specification hold" (user_manual.md:185-186); "K claims are a notation for describing how certain K programs should execute (which are checked by our theorem prover kprove)" (:226-227); the tutorial states claims "using the claim keyword" and has the prover report that "all claims have been proven correctly" (22_proofs/README.md:187-198); and a trusted claim is added "to the list of proven circularities, instead of trying to discharge it separately" (user_manual.md:1344-1346), so a claim that is not trusted is an obligation to discharge. Every one of these sentences carries that one sense; no sentence of K's text or of kore-syntax.md says that a claim is an axiom of the definition or adds to what the definition's other sentences state. So a KORE claim sentence is no axiom of its module's theory: it states its pattern as a property claimed of that theory, it adds no condition on the theory's models and no rewrite step, and a run of the text by the theory's axioms does not use it. Whether the claim holds is a question asked of the theory; the claim does not answer it.
+(3) What the text does not state.
+  (a) The bridge. kore-syntax.md names the sentence claim (:87, 253, 276-277), the keyword K's claims are stated with (22_proofs/README.md:188), and the manual says that kompile turns a K specification into "a lower-level Kore specification that encodes the same information" (user_manual.md:232-234). No sentence says that a KORE claim sentence is a K claim, or what a hand-written KORE claim means. (2) rests on the shared word and on that encoding sentence. No sentence gives a KORE claim another sense, so the silence has no reading.
+  (b) What a trusted claim states beyond the prover's treatment of it, and what kind of claim a claim sentence is (one-path or all-path), which K's text gives by attributes and options of the K claim (user_manual.md:2317-2331; kk:t230-claim-reading's point at the K level), are not this entry's: (2) holds of a claim of either kind.'''
+reason = '''(1) The grammar and the validity conditions are the whole of what kore-syntax.md says of a claim (kore-syntax.md:87, 253, 276-277, 303-305, 323-331). They name claim among a module's sentences and give it an axiom's form; that the form is an axiom's does not say that the meaning is.
+(2) K's manual and tutorial say what a claim is: a statement about a specification that a prover checks, discharged unless trusted (user_manual.md:185-186, 226-227, 1344-1346; 22_proofs/README.md:187-198). The trusted attribute does not give a second sense: it says how the prover treats the claim, taking it as proven instead of discharging it, and not that the claim is a sentence of the specification. No sentence reads a claim as an axiom of the definition.
+(3) The one step not stated is (3)(a), that the KORE sentence named claim is a K claim: (2) rests on the keyword and on the manual's sentence that the Kore specification encodes the information of the K specification. If that were refused, the text would give a KORE claim its form and validity only, and its meaning would be unstated; no sentence would give it an axiom's meaning either.
+(4) A valid definition is one that conforms to the grammar and the conditions (kore-syntax.md:301): a text with a claim is valid by them, with no condition on what the claim says. A KORE text: the entry has no [ruling.kore]. Coverage: kore-syntax.md whole; user_manual.md:175-285, 1342-1346, 1457-1460, 2317-2331, 2443-2509; 22_proofs/README.md:1-10, 185-252.'''
 
 [[ruling.basis]]
 source = "kore-syntax"
@@ -35,6 +37,31 @@ locator = "haskell-backend/docs/kore-syntax.md:301-305 (K 7.1.337)"
 quote = "A valid Kore definition conforms to the grammar of `<definition>` described above and the following conditions: 1. In any sentence, a. every sort variable used in the sentence appears in the sort variable list; b. the sort variable list contains only distinct sort variable names (without duplicates)."
 
 [[ruling.basis]]
-source = "kore-syntax"
-locator = "haskell-backend/docs/kore-syntax.md:223-228 (K 7.1.337)"
-quote = "Attributes are hints to the backend, often collected by the frontend. Some attributes express syntactic information, while others express semantic information. All semantic information contained in attributes should correspond to axioms declared explicitly. The hints indicate when the backend may use faster algorithms, more efficent data structures, and so on. The meaning of particular attributes is implementation-defined."
+source = "manual"
+locator = "docs/user_manual.md:185-186 (K 7.1.337)"
+quote = "theorem proving, i.e., verifying whether a set of claims about a K specification hold"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:226-227 (K 7.1.337)"
+quote = "K claims are a notation for describing *how* certain K programs *should* execute (which are checked by our theorem prover `kprove`)"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:232-234 (K 7.1.337)"
+quote = "a black box that transforms a K specification into a lower-level Kore specification that encodes the same information"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1344-1346 (K 7.1.337)"
+quote = "You may add the `trusted` attribute to a given claim for the K prover to automatically add it to the list of proven circularities, instead of trying to discharge it separately."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/22_proofs/README.md:188-189 (K 7.1.337)"
+quote = "Claims are stated using the `claim` keyword, followed by the claim statement:"
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/22_proofs/README.md:196-198 (K 7.1.337)"
+quote = "command `kprove lesson-22-spec.k`. You should get back the output `#Top`, which denotes the Matching Logic equivalent of `true` and means, in this context, that all claims have been proven correctly."
