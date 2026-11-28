@@ -1,0 +1,61 @@
+id = "t755-smt-hook-smtlib"
+kind = "text"
+family = "attributes"
+subject = "The production attributes smt-hook(T) and smtlib(N), written as the KORE keys smt-hook and smtlib on a symbol's declaration, as on +Int, ~Int and the other INT operations: whether either states anything of the text's theory, a value of the symbol included."
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1266 (K 7.1.337)", quote = '''Int "+Int" Int                 [function, total, symbol(_+Int_), left, comm, smt-hook(+), hook(INT.add)]''' }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = "smt-hook(T) and smtlib(N) on a symbol's declaration are instructions to the prover on how to encode the symbol in the queries it sends to the SMT solver: smt-hook names the SMTLIB2 term T to encode it by, whose symbols the solver declares, and smtlib declares a new solver symbol N with uninterpreted function semantics. Neither states a sentence of the text's theory, and neither gives the symbol a value: a text holding them means what it means with both removed, and the value of +Int, ~Int or any symbol carrying them is what its own declaration, hook and rules state. That the solver's encoding agrees with the text's values is not something either attribute states."
+reason = """
+(1) What K's text says of the two attributes. They control how K makes queries to an SMT solver when doing symbolic execution, and guide the prover when it tries to apply rules to discharge a proof obligation (user_manual.md:2379-2385). smt-hook(...) specifies a term in SMTLIB2 format to be used to encode the production, and assumes that the symbols in the term are already declared by the solver; smtlib(...) declares a new SMT symbol, used when the production is sent to Z3, with uninterpreted function semantics (2387-2391). The example says the same in the form of what the solver is told: use uninterpreted function semantics for ~Int_ via the SMTLIB2 symbol notInt, and the term (mod (^ #1 #2) #3) for _^%Int__, where mod and ^ already are declared by the solver (2404-2411). The attribute index gives both the type prod, the syntactic category where an attribute is not ignored (3081-3082, 3128-3129).
+(2) What they would state. A sentence of the text's theory is a pattern over the text's signature (introduction-to-matching-logic.tex:697-698). smt-hook's argument is a term of SMTLIB2 whose symbols are declared by the solver, not by the text (2388-2389, 2410-2411), and smtlib's argument names a new symbol of the solver, not of the text (2390-2391). Neither argument is a pattern of the text's signature, and no sentence of K's text says that the attribute adds one: every sentence that names them speaks of the queries and of what the solver is told. An uninterpreted function is one the solver's encoding constrains by nothing, so smtlib does not even name a property of the symbol. So no text names a sentence of the theory that either attribute would state, and with no sentence to state the attribute states none (kk:t490-anywhere-symbol-attribute (3)-(4), on kore-syntax.md:223-228). This is not kk:t396-ctor-attribute-alone's or kk:t397-functional-attribute-alone's case, where the attribute's word names a definite set of patterns of the theory.
+(3) Not a value stated by reference (SCHEMA 2.2). A sentence that defines an operation's value by naming an external function states it by reference. The manual's sentences on smt-hook state which term encodes the production in a query, not that the production's value is that term's; the values of the INT operations are stated by domains.md's own prose and rules (as kk:t715-int-min-max-abs reads minInt, maxInt and absInt, which carry smt-hook terms too), and that ruling uses no smt-hook.
+(4) Not ruled here: smt-lemma, an attribute of a rule (2392-2395), which is no row of these; and what a query to the solver answers."""
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2379-2385 (K 7.1.337)"
+quote = "#### SMT Translation K makes queries to an SMT solver (Z3) to discharge proof obligations when doing symbolic execution. You can control how these queries are made using the attributes `smtlib`, `smt-hook`, and `smt-lemma` on declared productions. These attributes guide the prover when it tries to apply rules to discharge a proof obligation."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2387-2391 (K 7.1.337)"
+quote = "- `smt-hook(...)` allows you to specify a term in SMTLIB2 format which should be used to encode that production, and assumes that all symbols appearing in the term are already declared by the SMT solver. - `smtlib(...)` allows you to declare a new SMT symbol to be used when that production is sent to Z3, and gives it _uninterpreted function_ semantics."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2404-2411 (K 7.1.337)"
+quote = "In the example above, we declare two productions `~Int_` and `_^%Int__`, and tell the SMT solver to: -   use uninterpreted function semantics for `~Int_` via SMTLIB2 symbol `notInt`, and -   use the SMTLIB2 term `(mod (^ #1 #2) #3)` (where `#N` marks the `N`th production non-terminal argument positions) for `_^%Int__`, where `mod` and `^` already are declared by the SMT solver."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:3081-3082 (K 7.1.337)"
+quote = "| `smt-hook(_)`          | prod  | haskell | [SMT Translation](#smt-translation)"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:3128-3129 (K 7.1.337)"
+quote = "-   `Type` - the syntactic categories where this attribute is *not* ignored;"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1248 (K 7.1.337)"
+quote = '''syntax Int ::= "~Int" Int                     [function, symbol(~Int_), total, hook(INT.not), smtlib(notInt)]'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:697-698 (K 7.1.337)"
+quote = '''A matching logic \emph{theory} is a triple $(S, \Sigma, A)$ where $(S,\Sigma)$ is a signature and $A$ is a set of patterns called \emph{axioms}.'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:223-228 (K 7.1.337)"
+quote = "Attributes are hints to the backend, often collected by the frontend. Some attributes express syntactic information, while others express semantic information. All semantic information contained in attributes should correspond to axioms declared explicitly. The hints indicate when the backend may use faster algorithms, more efficent data structures, and so on. The meaning of particular attributes is implementation-defined."
+
+[rules]
+attribute = ["smt-hook", "smtlib"]
