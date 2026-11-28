@@ -1,0 +1,80 @@
+id = "t531-float-log-tan-asin-acos"
+kind = "text"
+family = "float"
+subject = "logFloat, tanFloat, asinFloat and acosFloat (FLOAT.log, FLOAT.tan, FLOAT.asin, FLOAT.acos, each function and not total): what K's text states of their values at the arguments where the mathematical value is the integer 0, here logFloat(1.0), tanFloat(0.0), asinFloat(0.0) and acosFloat(1.0), and at arguments where it is not a datum or not a real, here logFloat(2.0), tanFloat(1.0), asinFloat(2.0) and logFloat(-1.0)."
+rests_on = ["kk:t140-float-ieee-references", "kk:t522-float-root", "kk:t523-float-max-min"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1614-1619 (K 7.1.337)", quote = "| logFloat(Float) [function, hook(FLOAT.log)] | sinFloat(Float) [function, total, hook(FLOAT.sin)] | cosFloat(Float) [function, total, hook(FLOAT.cos)] | tanFloat(Float) [function, hook(FLOAT.tan)] | asinFloat(Float) [function, hook(FLOAT.asin)] | acosFloat(Float) [function, hook(FLOAT.acos)]" }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["FLOAT.log", "FLOAT.tan", "FLOAT.asin", "FLOAT.acos"]
+statement = "At the four arguments where the function's real value is 0, logFloat(1.0), tanFloat(0.0), asinFloat(0.0) and acosFloat(1.0), the value the sentences name is the real number 0, which is the value of two data of binary64, 0.0 and -0.0: the text states that the result has the value 0 and names neither datum (0.0 ==Float -0.0 is true, and no sentence states the sign). At every other argument the text states no value of the four: the mathematical value there is not named as a datum by any sentence, a result that is not exactly a datum is rounded by no stated rule, and where the function has no real value (logFloat(-1.0), asinFloat(2.0)) no sentence says that the application has no value. Arguments other than these are not ruled here."
+points = [
+  { at = "logFloat(1.0), tanFloat(0.0), asinFloat(0.0), acosFloat(1.0)", value = "a zero of binary64, 0.0 or -0.0, the sign unstated" },
+  { at = "logFloat(2.0), tanFloat(1.0), asinFloat(0.5), acosFloat(0.5)", value = "unstated" },
+  { at = "logFloat(-1.0), asinFloat(2.0), acosFloat(2.0)", value = "unstated" },
+]
+reason = '''
+A bare line number is a line of domains.md.
+(1) The sentences. "Compute the natural logarithm `logFloat` of a float.", "Compute the tangent `tanFlooat` of a float.", "Compute the arcsine `asinFloat` of a float." and "Compute the arccosine `acosFloat` of a float." (1590, 1593-1595; the sentence of 1593 misspells the operation's name, tanFloat, as it is declared at 1617). The declarations carry the hooks FLOAT.log, FLOAT.tan, FLOAT.asin and FLOAT.acos, function and not total (1614-1619): at most one value at each argument (user_manual.md:540-544), and no sentence asks for one at every argument. An operation's value is stated by its own sentence (kk:t140-float-ieee-references (7)).
+(2) What the sentences state. The sentence of each names a mathematical function of one float: the natural logarithm, the tangent, the arcsine, the arccosine. A float names a real value by its format's representation (1478-1490). At 1.0 the natural logarithm is the real 0, at 0.0 the tangent and the arcsine are 0, and at 1.0 the arccosine is 0. So the sentences name the real value 0 at those four arguments.
+(3) Which datum. A real value is the value of a datum of a format when the format represents it; the real 0 is the value of two data of binary64, 0.0 and -0.0, which are equal under ==Float and are two data (1636-1638). Neither is named by a sentence of the four: the text gives the application the value 0 and does not state its sign, as kk:t523-float-max-min (5) records for two floats of one value that are two data. So the point is recorded as the value 0 with the sign unstated, with no reading: no sentence carries a sense of either sign.
+(4) The other arguments. Where the real value is not the value of a datum (the natural logarithm of 2, the tangent of 1, the arcsine of 1/2, which is pi/6, and the arccosine of 1/2, which is pi/3, are irrational real numbers, and the value of a datum of a binary format is a rational number), the sentences name no rounding, as those of +Float, -Float, *Float and /Float name none (kk:t140-float-ieee-references (3)); so the text states neither which datum nor whether there is one. Where the function has no real value, logFloat at a negative operand, asinFloat and acosFloat at an operand of absolute value above 1, the sentences compute a function at an argument outside its domain and say nothing of what that gives, and the declarations are not total: no sentence says the application has no value there, none gives it one. These arguments are silences recorded with no reading.
+(5) The step most open to reversal is (2)'s claim that the sentences name the function's real value at the four points: it reads "Compute the natural logarithm" and its fellows as naming the mathematical function and not an implementation's approximation. If the sentences were held to name no value, the four points would join (4)'s silence; no sentence gives the verbs "compute" a sense other than the function's own value, and kk:t522-float-root (3) reads rootFloat's sentence the same way at its exact points. A second open step is (4)'s claim that the listed other arguments give no datum: it rests on the irrationality of those four values, the entry rules nothing at any further argument, and where a further argument had a datum as its real value, kk:t522-float-root (3)'s reading of a sentence at a nonzero value would name that datum, which this entry does not rule.
+(6) Not ruled here: an infinite or NaN operand, a zero or negative zero operand of logFloat, the sign of a zero result, the tokens Infinity and -Infinity, and operands of formats other than binary64 (the zero results above are zeros of the operand's format). A KORE text: the entry has no [ruling.kore].
+(7) Coverage. Read: domains.md 1461-1676 (FLOAT whole).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1589-1596 (K 7.1.337)"
+quote = '''* Compute the natural exponential `expFloat` of a float (i.e. e^x).
+* Compute the natural logarithm `logFloat` of a float.
+* Compute the sine `sinFloat` of a float.
+* Compute the cosine `cosFloat` of a float.
+* Compute the tangent `tanFlooat` of a float.
+* Compute the arcsine `asinFloat` of a float.
+* Compute the arccosine `acosFloat` of a float.
+* Compute the arctangent `atanFloat` of a float.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1614-1619 (K 7.1.337)"
+quote = '''                 | logFloat(Float)              [function, hook(FLOAT.log)]
+                 | sinFloat(Float)              [function, total, hook(FLOAT.sin)]
+                 | cosFloat(Float)              [function, total, hook(FLOAT.cos)]
+                 | tanFloat(Float)              [function, hook(FLOAT.tan)]
+                 | asinFloat(Float)             [function, hook(FLOAT.asin)]
+                 | acosFloat(Float)             [function, hook(FLOAT.acos)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1478-1490 (K 7.1.337)"
+quote = '''The value of a floating-point literal is computed as follows: First the
+mantissa is read as a rational number. Then it is multiplied by 10 to the
+power of the exponent, which is interpreted as an integer, and defaults to
+zero if it is not present. Finally, it is rounded to the nearest possible
+value in a floating-point type represented like an IEEE754 floating-point type,
+with the number of bits of precision and exponent specified by the suffix.
+A suffix of `f` or `f` represents the IEEE `binary32` format. A suffix of `d`
+or `D`, or no suffix, represents the IEEE `binary64` format. A suffix of
+`pNxM` (either upper or lowercase) specifies exactly `N` bits of precision and
+`M` bits of exponent. The number of bits of precision is assumed to include
+any optional `1` that precedes the IEEE 754 mantissa. In other words, `p24x8`
+is equal to the IEEE `binary32` format, and `p53x11` is equal to the IEEE
+`binary64` format.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1636-1638 (K 7.1.337)"
+quote = '''the `==` operator of a programming language. In particular, `NaN =/=Float NaN`
+is true, because `NaN` compares unequal to all values, including itself, in
+IEEE 754 arithmetic. `0.0 ==Float -0.0` is also true.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
