@@ -549,7 +549,7 @@ fn requires_readings(
 /// none, or where the attempt takes `can-evaluate-to-true` (default mode, which records it on the
 /// scope and on the paths of what the attempt then gives, `open_point::takes_readings`); the open
 /// point otherwise, at which the attempt stops taking no reading (strict mode, a withholding
-/// scope, no scope, or an Explore scope that does not assign the reading).
+/// scope, or no scope).
 fn requires_reading_answer(rule: &RewriteRule) -> Option<IndeterminateReason> {
     let readings = requires_readings(rule.computed_attributes.requires_reads);
     let first = readings.first()?;
@@ -633,7 +633,7 @@ pub(super) fn apply_rule_reporting(
     // so a refutation the attempt reached all the same rests on the rest of its work and holds
     // in every reading: the rule gives no successor at this subject whichever reading the point
     // has, and the step does not depend on it. Its stops are withdrawn, with what the scope
-    // recorded of them, so that an Explore run needs no point a refuted attempt met.
+    // recorded of them.
     //
     // over-stop: an attempt that unifies, or ends undecided, after such a stop stops at the
     // point although its outcome may hold nothing the stopped work computed (a sub-case of a
@@ -2834,9 +2834,7 @@ fn apply_rhs_alternative(
     }
     // Where that discharge rested on kk:t491-anywhere-production-value#is-value, so does this
     // construction: a strict run stops here, and the attempt names the parameter
-    // (`apply_rule_reporting`); an Explore run that does not assign it needs it; a default run
-    // took it before its first step. Under an assigned mutant the scope records a gap and the
-    // construction goes on, as work at a point the assignment leaves uncomputed does.
+    // (`apply_rule_reporting`); a default run took it before its first step.
     if rule.computed_attributes.discharge_rests_on_production_value {
         let _ = crate::open_point::rests_on_load_reading(
             crate::open_point::ANYWHERE_PRODUCTION_IS_VALUE,
@@ -2844,8 +2842,8 @@ fn apply_rhs_alternative(
     }
     // Where it rested on kk:t397-functional-attribute-alone#functional-axiom, so does this
     // construction, and the reading is asked here, where it is used: a default run records it
-    // on this alternative's results, a strict run stops here (the attempt names the
-    // parameter), an Explore run answers as at any other point.
+    // on this alternative's results, and a strict run stops here (the attempt names the
+    // parameter).
     if rule.computed_attributes.discharge_rests_on_functional_axiom {
         let _ = crate::open_point::rests_on_functional_axiom();
     }
