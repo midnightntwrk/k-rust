@@ -300,8 +300,10 @@ pub enum MissingFact {
     OneValue(Name),
     /// The symbol is injective: equal applications of it have equal arguments, so a match of
     /// `f(X)` against `f(t)` by the instance `X = t` is the only one. No sentence states it of
-    /// a non-free symbol: `injective{}()` states one value per application (kk:t493
-    /// unique-output), and a function's equations do not state it. A step by such an instance
+    /// a non-free symbol: krust reads no injectivity from `injective{}()` (kk:t493's
+    /// unique-output states one value per application where the row reaches the attribute, and
+    /// it does not reach a function without `anywhere`), and a function's equations do not
+    /// state it. A step by such an instance
     /// exists, but a refutation by its conditions and the completeness of its successors need
     /// the fact (`rewrite::step::with_instance_alternative`).
     Injectivity(Name),
@@ -2188,8 +2190,10 @@ impl<'a> Matcher<'a> {
     /// side is otherwise not compared by its root; in `Evaluate` mode the latter alone, since an
     /// equation's left-hand side is already compared by arguments with an application of a
     /// declared function. Neither is free, so the arguments are those of one instance, never of
-    /// every value the subject denotes: `injective{}()` states one value per application
-    /// (kk:t493 unique-output), not that equal applications have equal arguments. An `Implies`
+    /// every value the subject denotes: krust reads no injectivity from `injective{}()`
+    /// (kk:t493 does not reach a function without `anywhere`; elsewhere its unique-output
+    /// states one value per application, not that equal applications have equal arguments).
+    /// An `Implies`
     /// pattern is left as it is.
     #[deny(clippy::wildcard_enum_match_arm)]
     fn instance_application(&self, pattern: &Term, subject: &Term, subject_head: Head<'_>) -> bool {
@@ -3810,7 +3814,8 @@ impl<'t> ComparedSubject<'t> {
 /// refutes an equation-head subject by its root (Q7), and reads no evidence for a pattern. In
 /// every mode an equation-head pattern, read up to equations outside `Rewrite`, is compared by
 /// arguments with an application of its own symbol (Q1), a function declared `injective` is
-/// compared as any other function is (kk:t493 unique-output), and an overloaded root is refuted
+/// compared as any other function is (krust reads no injectivity from it, kk:t493), and an
+/// overloaded root is refuted
 /// against a rigid one (Q2).
 #[must_use]
 #[deny(clippy::wildcard_enum_match_arm)]
@@ -3862,9 +3867,10 @@ fn compares_applications(
         // An equation-head pattern against an application of its own symbol, whose root is fixed
         // (the gate), so that its arguments are those of the normal form it denotes; the pattern
         // is read as written, although its instances need not be normal forms (Q1). A function
-        // declared `injective` is not compared by its arguments here: the attribute states one
-        // value per application (the decided unique-output reading of kk:t493), not that equal
-        // values have equal arguments.
+        // declared `injective` is not compared by its arguments here: krust reads no
+        // injectivity from the attribute (kk:t493 does not reach a function without
+        // `anywhere`, and beside `anywhere` its unique-output states one value per
+        // application, not that equal values have equal arguments).
         || (is_equation_head(pattern) && facts.same_name())
         || match mode {
             // A rule's left-hand side is matched as written: its fixed or residual root against
@@ -4516,7 +4522,7 @@ mod tests {
     fn head_is_injective(flags: Flags, symbol: &Symbol) -> bool {
         match flags {
             Flags::Declared => symbol.attributes.declaration().injective,
-            // No role carries injectivity (kk:t493 unique-output).
+            // No role carries injectivity (krust reads none from `injective`, kk:t493).
             Flags::Roles => false,
         }
     }
@@ -4772,9 +4778,9 @@ mod tests {
     /// Whether the root of `term` is an application of a symbol whose role CBC-02-T2 changed
     /// (B1: `constructor` and `anywhere`; B2: a macro or alias; B3: `anywhere`, `function` and
     /// `injective`), or FU-20-T1 changed (B4: uninterpreted), or the kk:t493 ruling changed (a
-    /// declared function with `injective`, with or without `anywhere`: the attribute is the
-    /// unique-output reading, so the role no longer decomposes it), so that the declared flags
-    /// and the role disagree.
+    /// declared function with `injective`, with or without `anywhere`: krust reads no
+    /// injectivity from the attribute, so the role no longer decomposes it), so that the
+    /// declared flags and the role disagree.
     fn changed_role(term: &Term) -> bool {
         symbol(term).is_some_and(|symbol| {
             let declared = symbol.attributes.declaration();

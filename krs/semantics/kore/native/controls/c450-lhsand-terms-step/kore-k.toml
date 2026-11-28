@@ -1,0 +1,37 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c450-lhsand-terms-step.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: at sort Exp the constants a and b and d of two arguments; at sort S, e, h and r of one
+#   argument of Exp. Each constant and every d-, e-, h- and r-term is stated to denote exactly one
+#   element; a, b and the d-terms are stated pairwise apart, and so are the e-, h- and r-terms; d, e, h
+#   and r are stated one way. Two rewrite axioms at S, with no priority attribute:
+#   r1 = e(\and(d(X, _Gen0), d(_Gen1, b))) => h(d(X, X)), and r2 = h(\and(d(X, _Gen0), d(_Gen1, X))) =>
+#   r(X). The start is e(d(a, b)).
+#   The conjunction. \and denotes the intersection of what its two operands denote
+#   (kk:t234-lhs-and-pred [ruling] (3), reason (1)), and an argument position holds it as
+#   kk:t233-rule-conn-cut (1) states: r1's left side denotes, at a valuation, e(z) for the z that both
+#   d(X, _Gen0) and d(_Gen1, b) denote there.
+#   The first step. d(a, b) is one element. It is in d(X, _Gen0) exactly at X = a and _Gen0 = b, d being
+#   one way and a, b each one element; it is in d(_Gen1, b) exactly at _Gen1 = a. The two operands share
+#   no variable, so at X = a, _Gen0 = b, _Gen1 = a it is in both, and e(d(a, b)) is in r1's left side
+#   there; at no valuation is it in r2's left side, e-terms and h-terms being apart. So by
+#   kk:t02-step-successors [ruling.kore] (1) the start's one successor is r1's right side there,
+#   h(d(a, a)), one element.
+#   The second step. d(a, a) is in d(X, _Gen0) at X = a, _Gen0 = a, and in d(_Gen1, X) at _Gen1 = a,
+#   X = a: the shared variable X is a in both (kk:t17-nonlinear's reading of one variable at two
+#   places, here one in each operand), a one element. So h(d(a, a)) is in r2's left side at X = a, not
+#   in r1's (h and e apart), and its one successor is r(a).
+#   r(a) is in neither left side (r apart from e and from h): it is final
+#   (kk:t06-final-configuration).
+#   The end: {r(a)}. Before KDLHSAND kore.k answered the side-form ticket KK-WAVE0-S2-SIDE at r1's \and.
+
+[inputs]
+DEF = { "$file" = "c450-lhsand-terms-step.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C450-LHSAND-TERMS-STEP"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
