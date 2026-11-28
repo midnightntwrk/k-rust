@@ -1,0 +1,65 @@
+id = "t562-mint-round"
+kind = "text"
+family = "integers"
+subject = "roundMInt (MINT.round, total, MInt{Width2} to MInt{Width1}): what K's text states of its value where the result is narrower than the operand and where it is wider, and where the two widths are one. Here roundMInt(21p8) and roundMInt(~MInt 0p8) (eight 1 bits: signed -1, unsigned 255) at the sort contexts MInt{4} and MInt{16}, and roundMInt(5p8) at MInt{8}."
+rests_on = ["kk:t497-mint-bitwise", "kk:t14-total-no-equation", "kk:t296-total-silent-hook", "kk:t140-float-ieee-references", "kk:t454-sort-parametric-hook-signature", "kk:t526-int-to-mint"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:3066 (K 7.1.337)", quote = "syntax {Width1, Width2} MInt{Width1} ::= roundMInt(MInt{Width2}) [function, total, hook(MINT.round)]" }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["MINT.round"]
+statement = "For m of MInt{N2} and the width N1 of the sort context MInt{N1}: where N1 < N2, roundMInt(m) is the machine integer of N1 bits that keeps the low N1 bits of m and drops the top N2 - N1, so its unsigned value is u(m) modulo 2^N1; where N1 > N2, it is the machine integer of N1 bits whose low N2 bits are m's and whose top N1 - N2 bits are zero, so its unsigned value is u(m). Both have a value at every operand, as total requires. Where N1 = N2 neither sentence speaks and the text states exactly one value of MInt{N1} and names none: a hypothesis of kk:t14-total-no-equation's kind, not a reading."
+points = [
+  { at = "roundMInt(21p8) at MInt{4}", value = "5p4 (21 = 00010101, its low 4 bits 0101)" },
+  { at = "roundMInt(M) at MInt{4}, with M = ~MInt 0p8", value = "~MInt 0p4 (four 1 bits, unsigned 15)" },
+  { at = "roundMInt(5p8) at MInt{16}", value = "5p16" },
+  { at = "roundMInt(M) at MInt{16}, with M = ~MInt 0p8", value = "255p16 (zero-extended: unsigned 255, signed 255; the signed value of M, -1, is not kept)" },
+  { at = "roundMInt(5p8) at MInt{8}", value = "exactly one machine integer of MInt{8}, none named by the text" },
+]
+reason = '''
+A bare line number is a line of domains.md; "manual" is user_manual.md.
+(1) The sentences. "You can convert an `MInt` of one width to another width with `roundMInt`. The resulting `MInt` will be truncated starting from the most significant bit if the resulting width is smaller than the input. The resulting `MInt` will be zero-extended with the same low-order bits if the resulting width is larger than the input." (3059-3063). The declaration carries the hook MINT.round at {Width1, Width2}, the operand of sort MInt{Width2} and the result of sort MInt{Width1}, and is function and total (3066): exactly one value at every argument (manual:546-551; kk:t296-total-silent-hook (1)). The result's width is the sort context's (kk:t454-sort-parametric-hook-signature (3); kk:t526-int-to-mint (1) reads Int2MInt's sort context so).
+(2) Narrower. A value of MInt{N2} is N2 bits (kk:t497-mint-bitwise (1)). "Truncated starting from the most significant bit" drops bits from the top, the most significant, and keeps the rest: the result is the N1 low bits of m, unsigned value u(m) modulo 2^N1. roundMInt(21p8) at MInt{4}: 21 is 00010101, the low four bits 0101, 5p4. roundMInt(~MInt 0p8) at MInt{4}: the low four of eight 1 bits, four 1 bits, ~MInt 0p4 (literals with 0 <= v < 2^(N-1), kk:t497-mint-bitwise (2); ~MInt 0p8 is eight 1 bits, signed -1, unsigned 255, its points).
+(3) Wider. "Zero-extended with the same low-order bits": the N2 bits of m are the low bits of the result and the N1 - N2 bits above them are zero. The unsigned value is kept, u(m); the signed value is kept only where m's top bit is 0. roundMInt(5p8) at MInt{16} is 5p16; roundMInt(~MInt 0p8) at MInt{16} has the eight low bits all 1 and the eight above them 0, unsigned 255, so 255p16. The sentence is a zero extension, not a sign one: it states the extension bits as zero, whatever m's top bit.
+(4) At one width, the step most open to reversal. The two sentences name a result "smaller" than the input and one "larger", and the first sentence converts to "another width". At N1 = N2 neither condition holds, and no sentence says what the conversion gives. A conversion that keeps all the bits is the one machine integer with the same bits, and "the same low-order bits" of the zero-extension sentence would give it too, but that sentence is said "if the resulting width is larger", not at one width; so the identity is a value the text does not state there. With total, the application has kk:t14-total-no-equation's shape at N1 = N2: exactly one value, none named, which leaves no point open and gives no reading. The value of roundMInt(5p8) at MInt{8} is a hypothesis, and the entry holds of it only what holds under each.
+(5) Sentences checked against the ruling, none of which states another value: the heading "MInt to MInt conversion" (3057), which says what kind of operation follows and no value; the declaration of signExtendMInt beside it (3067), another operation, with no sentence of its own (kk:t563-mint-sext); the sentence "an `MInt` does not have a sign" (2911-2915), which gives the operation no reading of the operand: the truncation and the extension are of bits, the same under both readings.
+(6) Not ruled here: a width of 0, at either width, and which KORE sort writes a width (kk:t454-sort-parametric-hook-signature [ruling.kore] (4)), so this entry states the operation at the K sorts MInt{N} and has no [ruling.kore].
+(7) Coverage. Read: domains.md 2869-3073 (MINT whole).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:3059-3063 (K 7.1.337)"
+quote = '''You can convert an `MInt` of one width to another width with `roundMInt`.
+The resulting `MInt` will be truncated starting from the most significant bit
+if the resulting width is smaller than the input. The resulting `MInt` will be
+zero-extended with the same low-order bits if the resulting width is larger
+than the input.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:3066 (K 7.1.337)"
+quote = "syntax {Width1, Width2} MInt{Width1} ::= roundMInt(MInt{Width2}) [function, total, hook(MINT.round)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2911-2915 (K 7.1.337)"
+quote = '''You can convert from an `MInt` to an `Int` using the `MInt2Signed` and
+`MInt2Unsigned` functions. an `MInt` does not have a sign; its sign is instead
+reflected in how operators interpret its value either as a signed integer or as
+an unsigned integer.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2886-2888 (K 7.1.337)"
+quote = '''/*@\section{Description} The MInt implements machine integers of arbitrary
+   * bit width represented in 2's complement. */
+  syntax {Width} MInt{Width} [hook(MINT.MInt)]'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-551 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments. It can be added to a production with the `function` attribute to indicate to the symbolic reasoning engine that a given symbol is a *total function*, that is it has *exactly* one return value for every possible input."

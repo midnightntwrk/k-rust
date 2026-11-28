@@ -901,3 +901,31 @@ hooks = ["FLOAT.minValue", "FLOAT.maxValue"]
 [[hookValue]]
 entry = "t526-int-to-mint"
 hooks = ["MINT.integer"]
+
+[[hookValue]]
+entry = "t560-mint-min-max"
+hooks = ["MINT.smax", "MINT.smin", "MINT.umax", "MINT.umin"]
+
+[[hookValue]]
+entry = "t561-mint-pow"
+hooks = ["MINT.pow"]
+
+[[hookValue]]
+entry = "t562-mint-round"
+hooks = ["MINT.round"]
+
+[[hookValue]]
+entry = "t563-mint-sext"
+hooks = ["MINT.sext"]
+
+[[hookValue]]
+entry = "t564-list-push"
+hooks = ["LIST.push"]
+
+[[hookValue]]
+entry = "t565-rangemap-lookup-update"
+hooks = ["RANGEMAP.lookup", "RANGEMAP.find_range", "RANGEMAP.updateRng"]
+
+[[hookValue]]
+entry = "t566-rangemap-keys-list-values"
+hooks = ["RANGEMAP.keys_list", "RANGEMAP.values"]

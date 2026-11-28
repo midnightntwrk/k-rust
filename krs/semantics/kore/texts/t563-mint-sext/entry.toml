@@ -1,0 +1,47 @@
+id = "t563-mint-sext"
+kind = "text"
+family = "integers"
+subject = "signExtendMInt (MINT.sext, total, MInt{Width2} to MInt{Width1}): what K's text states of its value. Its declaration is the only sentence that names it; the prose of the MInt-to-MInt conversion section describes roundMInt. Here signExtendMInt(5p8) and signExtendMInt(~MInt 0p8) (eight 1 bits: signed -1, unsigned 255) at the sort context MInt{16}."
+rests_on = ["kk:t14-total-no-equation", "kk:t296-total-silent-hook", "kk:t405-hook-attribute", "kk:t454-sort-parametric-hook-signature", "kk:t140-float-ieee-references"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:3067 (K 7.1.337)", quote = "syntax {Width1, Width2} MInt{Width1} ::= signExtendMInt(MInt{Width2}) [function, total, hook(MINT.sext)]" }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["MINT.sext"]
+statement = "signExtendMInt(m), for m of MInt{N2} and the width N1 of the sort context MInt{N1}, has exactly one value, a machine integer of MInt{N1}, at every m and every pair of widths, as total requires. K's text names no value of it at any argument: no sentence describes the operation, and a name is no sentence. So the value is a hypothesis of kk:t14-total-no-equation's kind at every argument, not a reading, and the entry holds of it only what holds under each."
+points = [
+  { at = "signExtendMInt(5p8) at MInt{16}", value = "exactly one machine integer of MInt{16}, none named by the text" },
+  { at = "signExtendMInt(M) at MInt{16}, with M = ~MInt 0p8", value = "exactly one machine integer of MInt{16}, none named by the text" },
+]
+reason = '''
+A bare line number is a line of domains.md; "manual" is user_manual.md.
+(1) The sentences. The section "MInt to MInt conversion" (3057-3068) holds one prose paragraph and two declarations. The paragraph is "You can convert an `MInt` of one width to another width with `roundMInt`. The resulting `MInt` will be truncated starting from the most significant bit if the resulting width is smaller than the input. The resulting `MInt` will be zero-extended with the same low-order bits if the resulting width is larger than the input." (3059-3063): it names roundMInt, and no other operation. The second declaration is "syntax {Width1, Width2} MInt{Width1} ::= signExtendMInt(MInt{Width2}) [function, total, hook(MINT.sext)]" (3067): the hook MINT.sext at {Width1, Width2}, an operand of sort MInt{Width2}, a result of sort MInt{Width1}, function and total. No other sentence of K's text read names signExtendMInt (the MINT section, 2869-3073, whole; located by file name only: signExtendMInt occurs in domains.md alone among the builtin files, docs/ and the tutorial).
+(2) What is stated. The declaration is total: exactly one value at every argument (manual:546-551; kk:t296-total-silent-hook (1)), a machine integer of the result sort, whose width is the sort context's (kk:t454-sort-parametric-hook-signature (3)). The hook gives the production the operation as K's text states it, at every argument at which K's text states its value (kk:t405-hook-attribute A), and K's text states none here.
+(3) What is not a reading. The operation's name says sign extension, and a sign extension has a well-known value, the machine integer whose low N2 bits are m's and whose top bits copy m's top bit. A name is no sentence: it says nothing of a value in K's text, and the one sentence of the section that describes a conversion describes roundMInt's, a zero extension, and does not say that this operation differs from it or agrees with it. The heading "MInt to MInt conversion" says what kind of operation the declarations are, as the section's opening does (kk:t140-float-ieee-references (2)), and no value. So no sense of any sentence gives a value of signExtendMInt, and, SCHEMA.md 2.2 holding that a silence gives no reading, the entry has none.
+(4) The point. The application is total and K's text names no value: kk:t14-total-no-equation's shape, exactly one value and none named, which leaves no point open (SCHEMA.md 2.2, "A value the text leaves open"). The entry is settled and has no readings; the value of signExtendMInt(5p8) and of signExtendMInt(M) at MInt{16} is a hypothesis of that kind, and the entry holds of it only what holds under each: some one machine integer of MInt{16}. That the two values are, or are not, related to roundMInt's, is no sentence of K's text.
+(5) The step most open to reversal is (3): reading the name as a sentence that gives the extension its usual value. It would add a rule to the text where no sentence is, which K's text does where it means a value (the equations of the same module, as pushList's at 955, or the sentence of roundMInt at 3059-3063).
+(6) Not ruled here: which KORE sort writes a width (kk:t454-sort-parametric-hook-signature [ruling.kore] (4)), so this entry states the operation at the K sorts MInt{N} and has no [ruling.kore]; roundMInt (kk:t562-mint-round).
+(7) Coverage. Read: domains.md 2869-3073 (MINT whole).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:3059-3063 (K 7.1.337)"
+quote = '''You can convert an `MInt` of one width to another width with `roundMInt`.
+The resulting `MInt` will be truncated starting from the most significant bit
+if the resulting width is smaller than the input. The resulting `MInt` will be
+zero-extended with the same low-order bits if the resulting width is larger
+than the input.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:3067 (K 7.1.337)"
+quote = "syntax {Width1, Width2} MInt{Width1} ::= signExtendMInt(MInt{Width2}) [function, total, hook(MINT.sext)]"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-551 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments. It can be added to a production with the `function` attribute to indicate to the symbolic reasoning engine that a given symbol is a *total function*, that is it has *exactly* one return value for every possible input."
