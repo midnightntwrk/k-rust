@@ -1,0 +1,31 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c761-kdfloat6-literal-at-threshold.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort F declared with hook{}("FLOAT.Float"); abs declared with hook{}("FLOAT.abs") at the
+#   sorts K's text declares it (domains.md:1608); constants go and c of one argument; the one-value
+#   axioms of go and of every c-term; the apart axiom; and the one rewrite axiom go => c(abs(L)), L a
+#   \dv of F. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   L holds 340282356779733661637539395458142568448.0f, of both of kk:t90-float-literal-forms's
+#   readings' forms, in binary32 (the suffix f, domains.md:1484). Its rational value is binary32's
+#   rounding threshold T itself: its largest finite value MAX = (2^24 - 1) * 2^104 plus half its unit in
+#   the last place, 2^103, so T = 2^128 - 2^103. t90 (3): at T the two values of the precision nearest
+#   are MAX and 2^128 at one distance, the second no finite datum of the format, and what a magnitude at
+#   or above T rounds to, T included, is stated by no sentence: the point out-of-range-literal, which the
+#   registry decides rest (parameter float-literal-above-range): in each interpretation the literal names
+#   some datum of its format, which kore.k does not carry. So the argument of abs has a value kore.k does
+#   not compute, and the run answers the point's ticket, KK-WAVE0-S2-FLOAT-RANGE, before any host call.
+#   What this control tells. A reader that leaves T out of the point reads it as a midway mantissa and
+#   answers KK-WAVE0-S2-FLOAT-ROUND (mutation float-literal-range-threshold-excluded); one that builds
+#   it on the host gets the host's infinity, which kore.k writes in no term, KK-WAVE0-S2-FLOAT-INFINITY
+#   (mutation float-literal-range-host-read).
+
+[inputs]
+DEF = { "$file" = "c761-kdfloat6-literal-at-threshold.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C761-KDFLOAT6-LITERAL-AT-THRESHOLD"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-RANGE\\\"\",\"String\"))" } }]

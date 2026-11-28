@@ -8826,10 +8826,10 @@ module KORE-NATIVE
   // The value (1478-1483; t90 (2)): the digits D times 10^X, the rational q, rounded to the nearest
   // value of the suffix's format. kore.k tests q before the host reads the literal (fClass, below):
   // where q is a datum or lies nearer one datum than any other, the text states the value, that
-  // datum (fBuild); where q is midway
-  // between two data, or above the format's largest value or below its smallest, t90 (3) states no
-  // value (and the implementations part there) and kore.k answers ticketFloatRound or
-  // ticketFloatRange. No rounding rule is kore.k's: kk:t142-float-inexact-rounding's points are of
+  // datum (fBuild), the largest value too where q lies between it and the rounding threshold T (the
+  // largest value plus half its unit in the last place; t90 (3): every sense gives the largest value
+  // there); where q is midway between two data, or at or above T, t90 (3) states no value (and the
+  // implementations part there) and kore.k answers ticketFloatRound or ticketFloatRange. No rounding rule is kore.k's: kk:t142-float-inexact-rounding's points are of
   // Int2Float and roundFloat. A zero: the zero of its written sign, kk:t290-float-literal-neg-zero's
   // decided written-sign (fZeroLit, below).
   syntax FDat ::= fDecAt(String, Bool, Int, Int, Int, Int) [function, total, symbol(fDecAt)]   // the format's ticket, negative, D, X, N, M
@@ -8877,7 +8877,10 @@ module KORE-NATIVE
   // Where a positive rational A / B lies in a format of N bits of precision and M of exponent (IEEE
   // 754's binary formats, kk:t140-float-ieee-references): emax = 2^(M-1) - 1, the largest value
   // (2^N - 1) * 2^(emax - N + 1), the least bit's exponent minE = 2 - emax - N (the subnormals
-  // included). Above the largest value, fcRange. Below half the least datum 2^minE, fcZero: q is
+  // included). At or above the rounding threshold T, the largest value plus half its unit in the
+  // last place, fcRange (t90 (3)'s point out-of-range-literal, T included); between the largest
+  // value and T, q is nearer the largest value than any datum, fcInexact (by the test below).
+  // Below half the least datum 2^minE, fcZero: q is
   // nearer 0 than any datum, so t90 (2) states 0, the literal's sign choosing the zero (t290's
   // decided written-sign, registry parameter float-zero-literal-sign; t90's row
   // float-literal-above-range: "Below the smallest subnormal the text gives 0"); at half of it q is
@@ -8897,6 +8900,7 @@ module KORE-NATIVE
                 | fClassAbove(Bool, Int, Int, Int, Int) [function, total, symbol(fClassAbove)]   // q above the largest value, A, B, N, M
                 | fClassBelow(Bool, Int, Int, Int, Int) [function, total, symbol(fClassBelow)]   // q below 2^(minE-1), A, B, N, M
   syntax Int ::= fMaxV(Int, Int)                 [function, total, symbol(fMaxV)]
+               | fUlpMax(Int, Int)               [function, total, symbol(fUlpMax)]   // the unit in the last place of fMaxV
                | fMinE(Int, Int)                 [function, total, symbol(fMinE)]
                | fLog2Q(Int, Int)                [function, total, symbol(fLog2Q)]
                | fLog2By(Int, Int, Int)          [function, total, symbol(fLog2By)]
@@ -8909,13 +8913,18 @@ module KORE-NATIVE
     requires X +Int lengthString(Int2String(D)) <=Int 400 andBool X +Int lengthString(Int2String(D)) >=Int 0 -Int 400 andBool X >=Int 0
   rule fClass(D, X, N, M) => fClassQ(D, 10 ^Int (0 -Int X), N, M)
     requires X +Int lengthString(Int2String(D)) <=Int 400 andBool X +Int lengthString(Int2String(D)) >=Int 0 -Int 400 andBool X <Int 0
-  rule fMaxV(N, M) => (2 ^Int N -Int 1) *Int (2 ^Int (2 ^Int (M -Int 1) -Int N))
+  rule fMaxV(N, M) => (2 ^Int N -Int 1) *Int fUlpMax(N, M)
+  rule fUlpMax(N, M) => 2 ^Int (2 ^Int (M -Int 1) -Int N)
   rule fMinE(N, M) => 3 -Int (2 ^Int (M -Int 1)) -Int N
   // Dispatched by Bool (fClassAbove, fClassBelow): the test below the least bit, a power 2^-minE
   // which ^Int leaves undefined where minE > 0 (a format the host does not compute, never reached:
   // fClass and fI2fAt read fClassQ at binary32 and binary64 alone), is read only where q is not
-  // above the largest value, so no andBool holds it after the test that decides.
-  rule fClassQ(A, B, N, M) => fClassAbove(A >Int fMaxV(N, M) *Int B, A, B, N, M)
+  // at or above T, so no andBool holds it after the test that decides.
+  // The test (t90 (3)): q >= T, the largest value MAX plus half its unit in the last place, stated in
+  // integers as 2A >= (2 MAX + ulp(MAX)) B. q in (MAX, T) is nearer MAX than any other datum (the next
+  // multiple of ulp(MAX) above it, 2^(emax+1), is no datum, and an infinity is at no finite distance),
+  // so it is fcInexact below and read as MAX, as every sense of t90's value sentence gives it.
+  rule fClassQ(A, B, N, M) => fClassAbove(2 *Int A >=Int (2 *Int fMaxV(N, M) +Int fUlpMax(N, M)) *Int B, A, B, N, M)
   rule fClassAbove(true, _, _, _, _) => fcRange
   rule fClassAbove(false, A, B, N, M) => fClassBelow(A *Int (2 ^Int (1 -Int fMinE(N, M))) <Int B, A, B, N, M)
   rule fClassBelow(true, _, _, _, _) => fcZero
