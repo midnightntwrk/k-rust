@@ -446,7 +446,9 @@ impl Scanner {
     /// `prec(p)` is another case: K's text does not settle whether such a literal is still taken
     /// ahead of a regex of equal length or is ordered by `p` as a token production
     /// (`kk:t433-literal-own-prec-before-regex`, a regex at a higher precedence, and
-    /// `kk:t434-literal-equal-prec-regex`, at the same one, both unsettled). The text is valid
+    /// `kk:t434-literal-equal-prec-regex`, at the same one, both unsettled; KCore's registry
+    /// decides the first's row, `literal-own-prec-below-regex`, `rest`, and in a program view
+    /// the frontend's choice there is this stop, whose headline names the row). The text is valid
     /// under each reading, which differ only in how such a string lexes, so the point bears only
     /// on a parse that meets the string: lexing stops at a token that such a literal spells, at
     /// the longest length any token reaches there, where a regex lexeme at a precedence of `p`
@@ -475,8 +477,10 @@ impl Scanner {
     /// A literal two productions give two precedences stops lexing at a token it spells
     /// (`kk:t430-literal-two-prec`, two token productions, and
     /// `kk:t431-literal-keyword-and-token`, a keyword beside one, both unsettled): which of its
-    /// precedences, if either, orders it is the open point itself. One case is left to the
-    /// parse ([`TokenLexing::DecidedByParse`]): every production that writes the literal is a
+    /// precedences, if either, orders it is the open point itself. KCore's registry decides both
+    /// rows (`literal-two-token-productions`, `literal-keyword-and-token-production`) `rest`, and
+    /// the frontend's choice there is this stop, whose headline names the row. One case is left
+    /// to the parse ([`TokenLexing::DecidedByParse`]): every production that writes the literal is a
     /// token production that writes `prec`, one sort holds the highest precedence
     /// ([`Lexeme::only_top_sort`]), and no regex matches the token at its whole length. The
     /// scanner keys a literal by its text, so the parse reads the token as one-terminal does,

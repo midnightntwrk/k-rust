@@ -86,12 +86,30 @@ fn an_irreducible_overload_application_over_data_is_data() {
         &heads,
         &format!("vals{{}}(one{{}}(), {EMPTY_VALS})")
     ));
-    // Nested: `[fun, .Exps]` as an `Exp`, inside a constructor.
-    assert!(data(
-        &definition,
-        &heads,
-        &format!("exps{{}}(listExp{{}}({FUN_EXPS}), {EMPTY_EXPS})")
-    ));
+    // Nested: `[fun, .Exps]` as an `Exp`, inside a constructor. That no overload equation of
+    // `exps` reaches it separates `listExp(..)` from `inj{Val, Exp}(V)` at arguments no lesser
+    // production covers, overload-equal of overload-uncovered-arguments (kk:t407, a family closed
+    // under meets): a default-mode scope, as a run's judgement of its ends, takes and records it;
+    // outside every scope it is withheld and the term is not judged data.
+    let nested = format!("exps{{}}(listExp{{}}({FUN_EXPS}), {EMPTY_EXPS})");
+    assert!(!data(&definition, &heads, &nested));
+    let scope = k_rust_backend::open_point::ReadingScope::enter(
+        k_rust_backend::open_point::ReadingMode::Default,
+    );
+    assert!(data(&definition, &heads, &nested));
+    // The judgement also uses the one value of a symbol that has it from `functional{}()` alone,
+    // so the scope records kk:t397's `functional-axiom` beside it.
+    assert_eq!(
+        scope.readings(),
+        [
+            crate::support::FUNCTIONAL_AXIOM,
+            k_rust_backend::open_point::ParameterReading {
+                parameter: "overload-uncovered-arguments",
+                reading: "overload-equal",
+            }
+        ]
+    );
+    drop(scope);
     // The constructor-like terms stay data whatever the heads.
     assert!(data(&definition, &DataHeads::default(), EMPTY_EXPS));
 }

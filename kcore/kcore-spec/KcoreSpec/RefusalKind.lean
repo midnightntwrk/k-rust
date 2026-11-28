@@ -152,6 +152,8 @@ def RefusalReason.kind : RefusalReason → RefusalKind
   | .location => .unsupported
   -- `hooked-symbol` naming no hook: as logic an uninterpreted symbol; KCore reads none such
   | .hookAttribute => .unsupported
+  -- The written signature is meaningful. The local declaration does not bind this implementation.
+  | .localHookSignature => .unsupported
   -- an element symbol of another arity than the hook's would be ill-formed, but no entry rules it;
   -- one declared and refused, or the library's, is a cascade
   | .collectionShape => .unsupported
@@ -333,6 +335,8 @@ def RefusalReason.ticket : RefusalReason → String
   | .location => "reader-attrs"
   -- read an uninterpreted hooked symbol
   | .hookAttribute => "reader-attrs"
+  -- read the local parameter at the signature actually written
+  | .localHookSignature => "reader-attrs"
   -- read collections without the element symbol
   | .collectionShape => "reader-collections"
   -- a reader gap, case by case
@@ -438,7 +442,7 @@ def RefusalReason.all : List RefusalReason :=
    .existentialAxiom, .ctorResultSort, .hookEquation, .hookEqualityUnstated, .generatedEquation,
    .attrOutsideE2, .unkompiledForm, .symbolAttrUnkeyed, .rhsOperandSort, .sortAboveK,
    .ambiguousName, .duplicateDeclaration, .unboundSortVariable, .binderVariableSort, .undefinedImport,
-   .importOrder, .undeclaredInScope, .undeclaredUse, .sortArity, .illFormedAlias]
+   .importOrder, .undeclaredInScope, .undeclaredUse, .sortArity, .illFormedAlias, .localHookSignature]
 
 theorem RefusalReason.mem_all (r : RefusalReason) : r ∈ RefusalReason.all := by
   cases r <;> decide

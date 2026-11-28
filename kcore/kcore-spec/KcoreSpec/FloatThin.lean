@@ -22,8 +22,8 @@
   where it is a nonzero datum of the format (FloatDomain.lean), found by this rounding and kept where
   it is the value itself (`tnHeld?`, `tnQuot?`); the operations are the formulas of FloatDomain.lean
   over it (`sumBy` … `ofIntBy`, of which the operations there are the instances at Lean core's
-  rounding). At `(1, 1)` the format has no largest finite and no smallest positive datum
-  (`tnMax?`, `tnMin?`), so no arithmetic result is stated there.
+  rounding). At `(1, 1)` the format has no nonzero finite datum (`tnMax?`, `tnMin?`).
+  Its zeros, infinities and NaN take the same measured special-operand results as in other formats.
 -/
 import KcoreSpec.FloatDomain
 
@@ -145,23 +145,6 @@ def heldBy (nr : Int → Int → Option UnpackedFloat) (a q : Int) : Option Unpa
     | some (b, e) => cmpScaled a q b e == .eq
     | none => false
 
-/-- `sum?` over the rounding `nr`. -/
-def sumBy (nr : Int → Int → Option UnpackedFloat) (u v : UnpackedFloat) : Option UnpackedFloat :=
-  match exact u, exact v with
-  | some (a, qa), some (b, qb) =>
-    nr (a * 2 ^ (qa - min qa qb).toNat + b * 2 ^ (qb - min qa qb).toNat) (min qa qb)
-  | _, _ => none
-
-/-- `diff?` over the rounding `nr`. -/
-def diffBy (nr : Int → Int → Option UnpackedFloat) (u v : UnpackedFloat) : Option UnpackedFloat :=
-  match u, v with
-  | .zero .positive, .zero .positive => some (.zero .positive)
-  | _, _ =>
-    match exact u, exact v with
-    | some (a, qa), some (b, qb) =>
-      nr (a * 2 ^ (qa - min qa qb).toNat - b * 2 ^ (qb - min qa qb).toNat) (min qa qb)
-    | _, _ => none
-
 /-- `prod?` over the rounding `nr`. -/
 def prodBy (nr : Int → Int → Option UnpackedFloat) (u v : UnpackedFloat) : Option UnpackedFloat :=
   match exact u, exact v with
@@ -178,20 +161,6 @@ def remainderBy (hd : Int → Int → Option UnpackedFloat) : UnpackedFloat → 
     if 2 * r = Y then none
     else hd (sx.apply (if Y < 2 * r then (r : Int) - Y else r)) q
   | _, _ => none
-
-/-- `roundToIntegral` over `hd`, the datum of a value the format holds. -/
-def roundToIntegralBy (hd : Int → Int → Option UnpackedFloat) (d : Dir) : UnpackedFloat → Option UnpackedFloat
-  | .zero _ => none
-  | .finite sg m q h =>
-    if 0 ≤ q then some (.finite sg m q h)
-    else
-      let k := (-q).toNat
-      let up := match d, sg with
-        | .down, .negative => true
-        | .up, .positive => true
-        | _, _ => false
-      hd (sg.apply (if up && m % 2 ^ k != 0 then m / 2 ^ k + 1 else m / 2 ^ k : Nat)) 0
-  | _ => none
 
 /-- `convertFormat` over `hd`, the datum of a value the target format holds. -/
 def convertBy (hd : Int → Int → Option UnpackedFloat) : UnpackedFloat → Option UnpackedFloat

@@ -306,7 +306,8 @@ pub enum Disposition {
     /// in any mode.
     Follows,
     /// krust refuses the step at the row's point, and the refusal names the row
-    /// ([`refusal_rows`]).
+    /// ([`refusal_rows`], a load refusal, or a frontend lexing halt at a row decided `rest`
+    /// where the frontend's choice is to refuse).
     Refuses,
     /// krust answers the point in fewer cases than a reading would, contradicting none: it
     /// leaves the application unevaluated, withholds it outside an execution, or takes one
@@ -404,6 +405,11 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "mint-literal-out-of-range",
         "follows",
         "literal.rs reads residue and records it (OpenPoint::MINT_LITERAL_OUT_OF_RANGE)",
+    ),
+    row(
+        "overload-uncovered-arguments",
+        "follows",
+        "every separation or decomposition by roots of a production of an overload family of constructor productions asks open_point::separates_overload_family, the family's closure read at load (OverloadGraph::family): the matcher's and the unifier's root refutations and same-application decompositions (Matcher::conclude, past a decomposition, asks only where a refutation rests on it), the overload lowering (Matcher::no_lowering, may_be_injected_from), the instance-normal scan's root test, Term::apart_with, predicate_truth, KEQUAL and the rule index; a meet-closed family reads overload-equal and records it, one that is not reads overload-equal-covered-only, separating nothing and naming the point, and a strict run stops (OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS)",
     ),
     row(
         "cell-below-its-collection",
@@ -686,6 +692,21 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "STRING.string2float has no evaluator (builtin::evaluated NOT_EVALUATED): on values the step is the unsupported-hook refusal, naming no row, so no value is taken at any string",
     ),
     row(
+        "overload-covered-arguments",
+        "follows",
+        "Matcher::resolve_overloads' lift to a common production and the overload lowering (Matcher::lower_normalized_overload_to_sort) take overload-equal through open_point::takes_overload_equations, recording it in a run's scope, and a strict run stops; BackendDefinition::load_readings records it at every definition where a constructor production overloads a constructor production, and the load's verdicts and data_heads lift and lower under it (open_point::OVERLOAD_COVERED_EQUAL; interim, ticket krust-load-claims-carry-readings)",
+    ),
+    row(
+        "constructor-overloading-function",
+        "follows",
+        "the lift of a function's application to the constructor production overloading it, the lowering to it, and the root separation of a subject's application of the constructor take overload-equal through open_point::takes_overload_equations, recording it in a run's scope; a strict run stops and work outside a run withholds (OpenPoint::CONSTRUCTOR_OVERLOADING_FUNCTION)",
+    ),
+    row(
+        "overloading-constructor-in-left-side",
+        "weaker",
+        "the matcher never refutes a left side's application of a constructor production overloading a function against a term of another root (open_point::separates_overloading_constructor_pattern, Matcher::may_be_injected_from): the pair is left undecided and a run stops there, open(overloading-constructor-in-left-side), in every mode (a strict run stops first at another point the step rests on, if any: functional-attribute-meaning where the constructor has its one value from functional{}() alone), also at an even n, where the text states done0() through the overload axiom",
+    ),
+    row(
         "bytes-conversion-added-enum-constructor",
         "weaker",
         "builtin::bytes bytes_to_int and int_to_bytes read only BYTES' own Endianness and Signedness constructors (read_endianness, read_signedness; bytes.rs:618-647), so at a foreign value the application is NotApplicable and left unevaluated on every route, and Int2BytesNoLen, held only by BYTES' equations, is left as no equation fixes it",
@@ -818,23 +839,23 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     ),
     row(
         LITERAL_TWO_TOKEN_PRODUCTIONS,
-        "weaker",
-        "a program parse parses where the entry's readings agree (bar(abc) at the catalogue's text) recording no reading, and elsewhere stops lexing at the token, citing kk:t430-literal-two-prec as unsettled (k-rust inner/parser.rs:1009-1016); it records no rest (tests/frontend_registry_rows.rs)",
+        "refuses",
+        "refuses as kompile does; frontend's choice at a rest row: lexing stops at the token where the entry's readings part, the halt naming this row (k-rust inner/parser.rs two_precedences_halt_message), and a program parse where every reading parses alike (bar(abc) at the catalogue's text) parses with no reading recorded (tests/frontend_registry_rows.rs)",
     ),
     row(
         LITERAL_KEYWORD_AND_TOKEN_PRODUCTION,
-        "weaker",
-        "a program parse stops lexing at the literal, citing kk:t431-literal-keyword-and-token as unsettled (k-rust inner/parser.rs:1009-1016; exp(abc) and foo(abc) at the catalogue's text); it records no rest (tests/frontend_registry_rows.rs)",
+        "refuses",
+        "refuses as kompile does; frontend's choice at a rest row: lexing stops at the literal, the halt naming this row (k-rust inner/parser.rs two_precedences_halt_message; exp(abc) and foo(abc) at the catalogue's text; tests/frontend_registry_rows.rs)",
     ),
     row(
         LITERAL_OWN_PREC_BELOW_REGEX,
-        "weaker",
-        "a program parse stops lexing at the token a regex of a higher precedence matches at its whole length, citing kk:t433-literal-own-prec-before-regex as unsettled (k-rust inner/parser.rs:1195-1208; kw(abc) and name(abc) at the catalogue's text); it records no rest (tests/frontend_registry_rows.rs)",
+        "refuses",
+        "refuses as kompile does; frontend's choice at a rest row: a program parse stops lexing at the token a regex of a higher precedence matches at its whole length, the halt naming this row (k-rust inner/parser.rs beside_regex_halt_message; kw(abc) and name(abc) at the catalogue's text; tests/frontend_registry_rows.rs)",
     ),
     row(
         LITERAL_OWN_PREC_IN_RULE_VIEW,
         "weaker",
-        "a rule, context, claim or configuration stops lexing at the token with the t433 or t434 halt, citing the entry as unsettled with kk:t437-lexemes-in-rule-view as the view's basis, by kk:t435-literal-rule-view (k-rust inner/parser.rs:1195-1208); it records no rest",
+        "a rule, context, claim or configuration stops lexing at the token with the t433 or t434 halt, citing the entry as unsettled with kk:t437-lexemes-in-rule-view as the view's basis, by kk:t435-literal-rule-view (k-rust inner/parser.rs beside_regex_halt_message); it records no rest",
     ),
     // The pending rows, in PENDING_ROWS' order.
     row(
@@ -938,12 +959,6 @@ pub struct BlockedRow {
 
 /// The rows no disposition fits yet ([`BlockedRow`]).
 pub const BLOCKED: &[BlockedRow] = &[
-    // On main overload-equal was taken silently; most sites now read the row, three still
-    // separate or decompose a ruled family's production without a reading.
-    BlockedRow {
-        row: "overload-uncovered-arguments",
-        problem: "overload-equal, unrecorded at three sites: for an overload family of constructor productions (a family with a function production is outside the row), OverloadGraph::family classifies it at load as closed under meets or not (SymbolAttributes::overload_family), and every separation or decomposition by roots asks open_point::separates_overloaded (a meet-closed family reads overload-equal and records OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS, one that is not separates nothing and names the point, a strict scope stops) in the matcher's and the unifier's root refutations, the unifier's and simplify::decompose_free_application's same-application decomposition, Term::apart_with, predicate_truth (Term::constructor_like_terms_separate), KEQUAL and the rule index; still unread: (i) the matcher's own same-symbol decomposition of an overloaded production, which refutes it at different uncovered arguments (injectivity); (ii) the overload sort lowering, Matcher::lower_normalized_overload_to_sort and may_be_injected_from, which refute an overloaded application as an injection from a sort below its lesser overloads'; (iii) the instance-normal scan's syntactic unification test (instance_normal.rs, separated(compare_roots(..))), which separates a fixed overloaded root from another fixed root and so can exclude an equation and mint a token",
-    },
     // Pre-existing behaviour found on main: the default is taken but recorded nowhere, the
     // silent-decision defect, so no disposition fits.
     BlockedRow {
@@ -964,7 +979,7 @@ pub const BLOCKED: &[BlockedRow] = &[
     // reading taken silently, in the registry's order.
     BlockedRow {
         row: "float-zero-literal-sign",
-        problem: "written-sign, the default, but silent and in every reading mode: KFloat::parse keeps a literal's written sign, so -0.0 is negative zero (builtin/float.rs:437-454, parse_f32 and parse_f64), and no open point records it (ticket krust-float-zero-literal-sign)",
+        problem: "written-sign, the default, read and recorded at the FLOAT hooks (builtin::float float_sign, at_zero_operand_signs and negation_or_absolute_value read OpenPoint::FLOAT_ZERO_LITERAL_SIGN at signFloat of a zero token and at a result whose datum rests on a zero operand's sign; a strict run stops there), but still silent in the term layer: a positive and a negative zero token of one format are distinct domain values, so Apart::of_domain_values (term/head.rs) separates them and ==K, the matcher, the unifier and the rule index decide 0.0 against -0.0 with no reading; and the canonicalizer writes every zero literal of one sign as one token (k-rust-domain float canonical_float_text), identifying -0.0 with a hook's negative zero (ticket krust-float-zero-literal-sign)",
     },
     BlockedRow {
         row: "bytes-string-char-map",
@@ -973,18 +988,6 @@ pub const BLOCKED: &[BlockedRow] = &[
     BlockedRow {
         row: "hookless-token-beyond-regex",
         problem: "element, the default, but silent and in every reading mode, in the frontend: the row is K level only (kk:t443 (6)), and k-rust's rule parser lowers #token(t, S) to the token of S whose text is t at every text, one no production of S parses included (inner/parser.rs, InternalLabel::KToken), with no record; the backend holds no token regex, and what the written \\dv denotes there is hookless-token-literal's, which crate::hookless reads and records at every site (ticket krust-hookless-dv-reading)",
-    },
-    BlockedRow {
-        row: "overload-covered-arguments",
-        problem: "overload-equal, unrecorded: Matcher::resolve_overloads (matching/mod.rs:2486) lifts both sides to a common overload, the covered arguments equal, with no open-point check (ticket krust-overload-resolve)",
-    },
-    BlockedRow {
-        row: "constructor-overloading-function",
-        problem: "overload-equal, unrecorded: Matcher::resolve_overloads (matching/mod.rs:2486) lifts a constructor and the function it overloads to a common overload, with no open-point check (ticket krust-overload-resolve)",
-    },
-    BlockedRow {
-        row: "overloading-constructor-in-left-side",
-        problem: "rest, the default, but no open point records it or stops a run: whatever krust's resolve_overloads takes at run(dblExp(V)) is a value taken silently (Matcher::resolve_overloads, matching/mod.rs:2486; ticket krust-overload-resolve)",
     },
     BlockedRow {
         row: "bytes-pad-added-length",
@@ -1044,14 +1047,16 @@ pub enum DispositionProblem {
     UnknownToken { row: String, token: String },
     /// A disposition whose reason is empty or longer than one line.
     Reason(String),
-    /// A `refuses` row that no refusal names ([`refusal_rows`]).
+    /// A `refuses` row that no refusal names: no hook's ([`refusal_rows`]), no load refusal's
+    /// and no frontend lexing halt's.
     RefusalNamesNoRow(String),
 }
 
 /// The problems of `table` against the row set `rows`: every row of `rows` has exactly one
 /// disposition, every disposition names a row of `rows`, its token is one of `follows`,
 /// `refuses`, `weaker`, `n/a` (never `differs`), its reason is one non-empty line, and a
-/// `refuses` row is named by some refusal ([`refusal_rows`]).
+/// `refuses` row is named by some refusal: a hook's ([`refusal_rows`]), a load refusal's or a
+/// frontend lexing halt's.
 ///
 /// A row of `blocked` stands in for a disposition: it counts as the row's one entry, must name a
 /// row of `rows`, and must state its problem in one line.
@@ -1085,7 +1090,8 @@ pub fn disposition_problems(
         match Disposition::parse(entry.krust) {
             Ok(Disposition::Refuses)
                 if !REFUSALS.iter().any(|(_, named)| named.contains(&entry.row))
-                    && !LOAD_REFUSALS.contains(&entry.row) =>
+                    && !LOAD_REFUSALS.contains(&entry.row)
+                    && !FRONTEND_REFUSALS.contains(&entry.row) =>
             {
                 problems.push(DispositionProblem::RefusalNamesNoRow(entry.row.to_owned()));
             }
@@ -1193,6 +1199,15 @@ pub const PRIORITY_NOT_A_NUMERAL: &str = "priority-not-a-numeral";
 /// decimal numeral of digits only is refused at load naming [`PRIORITY_NOT_A_NUMERAL`]
 /// (`rule::AxiomError::PriorityNotANumeral`).
 const LOAD_REFUSALS: &[&str] = &[PRIORITY_NOT_A_NUMERAL];
+
+/// The frontend rows a lexing halt of krust's K frontend names (k-rust `inner::HaltReason`):
+/// rows decided `rest` where the frontend's choice is to refuse, halting at the token, its
+/// headline naming the row.
+const FRONTEND_REFUSALS: &[&str] = &[
+    LITERAL_TWO_TOKEN_PRODUCTIONS,
+    LITERAL_KEYWORD_AND_TOKEN_PRODUCTION,
+    LITERAL_OWN_PREC_BELOW_REGEX,
+];
 
 /// The rows the unsupported-hook refusal of `hook` names ([`REFUSALS`]); empty for a hook whose
 /// refusal is about capability alone.

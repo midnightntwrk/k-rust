@@ -374,7 +374,8 @@ pub(crate) fn run_session(
         stats: Stats::default(),
         mismatches: Vec::new(),
         schedule: options.schedule,
-        jobs,
+        jobs: jobs.map(|jobs| std::sync::Arc::new(crate::jobs::Admission::new(jobs))),
+        lead: None,
         within: None,
         within_case: None,
         selection: chosen,
@@ -553,134 +554,173 @@ pub(crate) fn run_session(
     let mut written = None;
     // The chunk compiled ahead; dropping it drops what its mutations did not take.
     let mut ahead = None;
-    for (position, &(index, mutation, resolution)) in selected.iter().enumerate() {
-        if workers > 1 && position % chunk == 0 {
-            drop(ahead.take());
-            let patches = selected[position..selected.len().min(position + chunk)]
-                .iter()
-                .flat_map(|(_, mutation, resolution)| match resolution {
-                    Resolution::Live(resolution) => search.live_compiles(mutation, resolution),
-                    // Tier 1 decides it with no call (or it is resolved live at its turn).
-                    Resolution::Memo(_) => Vec::new(),
-                })
-                .collect::<Vec<_>>();
-            ahead = Some(spec.validator.compile_ahead(&patches, workers));
-        }
-        let (mut row, corpus_error) = match resolution {
-            Resolution::Live(resolution) => search.search_one(mutation, resolution),
-            Resolution::Memo(facts) => search.search_memo(mutation, facts).unwrap_or_else(|| {
-                search.search_one(mutation, &resolve(manifest, &spec.loaded, mutation))
-            }),
-        };
-        if let Some(mismatch) = resolution_mismatches.remove(&index) {
-            search.mismatches.push(mismatch);
-            row = resolution_mismatch(row);
-        }
-        search.record_fields(&mut row, mutation);
-        if let Some(value) = generated.get(&mutation.id) {
-            row["generated"] = value.clone();
-        }
-        search.fill_projections(&mut row);
-        if search.selection.is_some() {
-            on_selection(&mut row, !search.candidates.is_empty());
-        }
-        row["action"] = json!(
-            front
-                .refused
-                .get(&mutation.id)
-                .and_then(|refusal| refused_action(refusal.reason))
-                .or_else(|| action_spelled(
-                    row["status"].as_str().unwrap_or_default(),
-                    // A survivor that rests on a horizon (`horizon`) is told so, and what would
-                    // observe past it.
-                    // A grammar survivor with no reason of its own is told to write a case whose
-                    // parse differs, not one that matches an edited rule.
-                    if let Some(horizons) = row.get("horizon").and_then(Value::as_array) {
-                        Some(horizon_reason(horizons))
-                    } else if crate::report::edits_grammar(&row)
-                        && row["status"] == "survived"
-                        && row["reason"].is_null()
-                    {
-                        Some(crate::report::GRAMMAR_SURVIVOR_REASON)
-                    } else {
-                        row["reason"].as_str()
-                    },
-                    front.spelling,
-                ))
-        );
-        if let Some(progress) = front.progress {
-            progress(&format!(
-                "run: mutation {} of {selected_count}, `{}`: {}",
-                position + 1,
-                mutation.id,
-                row["status"].as_str().unwrap_or("no status"),
-            ));
-        }
-        if corpus_error {
-            // The corpus error of a call the projections' search made leaves the row its own
-            // reason ([`Search::project_row`]).
-            let reason = match &row["projection_search"]["error"]["reason"] {
-                Value::Null => row["reason"].clone(),
-                reason => reason.clone(),
-            };
-            stopped = Some(json!({"mutation": mutation.id, "reason": reason}));
-            ok = false;
-        }
-        if row.get("cache_error").is_some()
-            || (row["status"] == "error" && row["reason"] == "no-comparable-program")
-        {
-            ok = false;
-        }
-        rows.push(row);
-        // Each write of the report is the document as far as the run has come, so that a run
-        // that stops still leaves its rows; a run that stores no report builds none.
-        if store_report {
-            let document = annotated(document(
-                &record,
-                Some(update.spec_digest),
-                &program_rows,
-                rows.clone(),
-                stopped.clone(),
-                Accounting {
-                    outcome_cache: outcome_cache(&search),
-                    mismatches: &search.mismatches,
-                    baseline_runs: runner.baseline_runs(),
-                    schedule: json!(schedule_name(options.schedule)),
-                    untargeted_rules: untargeted.clone(),
-                    data: spec.data.value(),
-                    exclusion: exclusion.clone(),
-                    result: spec.result.value(),
-                    cycle_cells: spec
-                        .cycle_cells
-                        .as_ref()
-                        .map(crate::report::cycle_cells_value),
-                    execution: update.execution.value(),
-                    stop: manifest.stop.as_ref().map(|_| manifest),
-                    observe: manifest.observe_value(),
-                    projections: manifest.projections_value(),
-                    // Nothing is written to the lock before the run ends.
-                    lock: lock.as_ref().map_or(Value::Null, Lock::pending),
-                    coverage: Some(&stop_coverage),
-                    list: &list.mutations,
-                    pending: &list.pending,
-                    waivers: &manifest.mutation_waivers,
-                    programs: &manifest.programs,
-                },
-            ));
-            match store.write_json(&report_path, &document) {
-                Ok(()) => written = Some(document),
-                Err(e) => {
-                    if let Some(last) = rows.last_mut() {
-                        last["cache_error"] = json!(format!("cannot write the report: {e}"));
-                    }
-                    ok = false;
-                }
+    // `run --jobs`: the leads of the mutations to come, made on worker threads while the
+    // calling thread runs the mutations before them ([`super::ahead::Leads`]), as many
+    // mutations ahead as the ceiling, on one worker fewer (one at least); every lead and every
+    // job of a call's own pool is admitted by the command's one admission.
+    let leads = search.jobs.clone().map(|admission| {
+        let window = admission.jobs().ceiling.get();
+        super::ahead::Leads::new(admission, window)
+    });
+    let parts = search.worker_parts();
+    std::thread::scope(|scope| {
+        // However the loop ends (a corpus error stops it), the workers end with it.
+        let _closing = leads.as_ref().map(super::ahead::Leads::closing);
+        if let Some(leads) = &leads {
+            for worker in 0..leads.window().saturating_sub(1).max(1) {
+                // A worker that cannot be started leaves its leads waiting, dropped at their
+                // turn.
+                let _ = std::thread::Builder::new()
+                    .name(format!("kink-flow-lead-{worker}"))
+                    .stack_size(kink_corpus::cli::DEFINITION_STACK_BYTES)
+                    .spawn_scoped(scope, || leads.work(&parts));
             }
         }
-        if stopped.is_some() {
-            break;
+        for (position, &(index, mutation, resolution)) in selected.iter().enumerate() {
+            if workers > 1 && position % chunk == 0 {
+                drop(ahead.take());
+                let patches = selected[position..selected.len().min(position + chunk)]
+                    .iter()
+                    .flat_map(|(_, mutation, resolution)| match resolution {
+                        Resolution::Live(resolution) => search.live_compiles(mutation, resolution),
+                        // Tier 1 decides it with no call (or it is resolved live at its turn).
+                        Resolution::Memo(_) => Vec::new(),
+                    })
+                    .collect::<Vec<_>>();
+                ahead = Some(spec.validator.compile_ahead(&patches, workers));
+            }
+            if let Some(leads) = &leads {
+                for turn in position + 1..selected.len().min(position + 1 + leads.window()) {
+                    let (_, next, resolution) = selected[turn];
+                    if let Resolution::Live(Ok(resolved)) = resolution
+                        && !leads.queued(turn)
+                        && let Some(job) = search.lead_job(turn, next, resolved)
+                    {
+                        leads.push(job);
+                    }
+                }
+                search.lead = leads.take(position);
+            }
+            let (mut row, corpus_error) = match resolution {
+                Resolution::Live(resolution) => search.search_one(mutation, resolution),
+                Resolution::Memo(facts) => {
+                    search.search_memo(mutation, facts).unwrap_or_else(|| {
+                        search.search_one(mutation, &resolve(manifest, &spec.loaded, mutation))
+                    })
+                }
+            };
+            // A lead no call of the mutation took is dropped unread.
+            search.lead = None;
+            if let Some(mismatch) = resolution_mismatches.remove(&index) {
+                search.mismatches.push(mismatch);
+                row = resolution_mismatch(row);
+            }
+            search.record_fields(&mut row, mutation);
+            if let Some(value) = generated.get(&mutation.id) {
+                row["generated"] = value.clone();
+            }
+            search.fill_projections(&mut row);
+            if search.selection.is_some() {
+                on_selection(&mut row, !search.candidates.is_empty());
+            }
+            row["action"] = json!(
+                front
+                    .refused
+                    .get(&mutation.id)
+                    .and_then(|refusal| refused_action(refusal.reason))
+                    .or_else(|| action_spelled(
+                        row["status"].as_str().unwrap_or_default(),
+                        // A survivor that rests on a horizon (`horizon`) is told so, and what would
+                        // observe past it.
+                        // A grammar survivor with no reason of its own is told to write a case whose
+                        // parse differs, not one that matches an edited rule.
+                        if let Some(horizons) = row.get("horizon").and_then(Value::as_array) {
+                            Some(horizon_reason(horizons))
+                        } else if crate::report::edits_grammar(&row)
+                            && row["status"] == "survived"
+                            && row["reason"].is_null()
+                        {
+                            Some(crate::report::GRAMMAR_SURVIVOR_REASON)
+                        } else {
+                            row["reason"].as_str()
+                        },
+                        front.spelling,
+                    ))
+            );
+            if let Some(progress) = front.progress {
+                progress(&format!(
+                    "run: mutation {} of {selected_count}, `{}`: {}",
+                    position + 1,
+                    mutation.id,
+                    row["status"].as_str().unwrap_or("no status"),
+                ));
+            }
+            if corpus_error {
+                // The corpus error of a call the projections' search made leaves the row its own
+                // reason ([`Search::project_row`]).
+                let reason = match &row["projection_search"]["error"]["reason"] {
+                    Value::Null => row["reason"].clone(),
+                    reason => reason.clone(),
+                };
+                stopped = Some(json!({"mutation": mutation.id, "reason": reason}));
+                ok = false;
+            }
+            if row.get("cache_error").is_some()
+                || (row["status"] == "error" && row["reason"] == "no-comparable-program")
+            {
+                ok = false;
+            }
+            rows.push(row);
+            // Each write of the report is the document as far as the run has come, so that a run
+            // that stops still leaves its rows; a run that stores no report builds none.
+            if store_report {
+                let document = annotated(document(
+                    &record,
+                    Some(update.spec_digest),
+                    &program_rows,
+                    rows.clone(),
+                    stopped.clone(),
+                    Accounting {
+                        outcome_cache: outcome_cache(&search),
+                        mismatches: &search.mismatches,
+                        baseline_runs: runner.baseline_runs(),
+                        schedule: json!(schedule_name(options.schedule)),
+                        untargeted_rules: untargeted.clone(),
+                        data: spec.data.value(),
+                        exclusion: exclusion.clone(),
+                        result: spec.result.value(),
+                        cycle_cells: spec
+                            .cycle_cells
+                            .as_ref()
+                            .map(crate::report::cycle_cells_value),
+                        execution: update.execution.value(),
+                        stop: manifest.stop.as_ref().map(|_| manifest),
+                        observe: manifest.observe_value(),
+                        projections: manifest.projections_value(),
+                        // Nothing is written to the lock before the run ends.
+                        lock: lock.as_ref().map_or(Value::Null, Lock::pending),
+                        coverage: Some(&stop_coverage),
+                        list: &list.mutations,
+                        pending: &list.pending,
+                        waivers: &manifest.mutation_waivers,
+                        programs: &manifest.programs,
+                    },
+                ));
+                match store.write_json(&report_path, &document) {
+                    Ok(()) => written = Some(document),
+                    Err(e) => {
+                        if let Some(last) = rows.last_mut() {
+                            last["cache_error"] = json!(format!("cannot write the report: {e}"));
+                        }
+                        ok = false;
+                    }
+                }
+            }
+            if stopped.is_some() {
+                break;
+            }
         }
-    }
+    });
     drop(ahead);
     // Re-pin L1-4 fix 1 (review D5): `--verify` resolved every mutation of the list, so a memo
     // record that differs from the live resolution of a mutation it did not search (not selected
@@ -1093,6 +1133,7 @@ pub(crate) fn search_derived(
         spelling,
         projected: None,
         jobs: None,
+        lead: None,
         finished: Finished::new(vocabulary, manifest),
         // A derived search judges under no projection, so every request is cut at its first
         // decided difference, as without projections.

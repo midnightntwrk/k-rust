@@ -2450,9 +2450,9 @@ fn min_value_float_at_p1x1_is_the_point_float_min_value_off_domain() {
 /// `minValueFloat` and `maxValueFloat` at positive fields off that point, in both modes and
 /// taking no reading: binary32 and binary64 step (`minValueFloat` to the least subnormal, the
 /// smallest positive finite value); `minValueFloat(113, 15)`, which has a value the backend does
-/// not compute, is the refusal naming no row; and so is `maxValueFloat(1, 1)`, whose value is 0
-/// of a sign the text leaves open (point max-zero-sign, which no registry row carries), since
-/// krust computes no datum of `p1x1`.
+/// not compute, is the refusal naming no row. `maxValueFloat(1, 1)` is a zero of `p1x1`, the
+/// value 0, the datum unnamed (kk:t525-float-bounds-no-positive-datum (5)): no open point and no
+/// refusal, the step taken and the application left as the end's datum.
 #[test]
 fn float_bounds_off_the_point_name_no_row() {
     let refusal = |symbol: &str, precision: i64, exponent_bits: i64| {
@@ -2498,10 +2498,11 @@ fn float_bounds_off_the_point_name_no_row() {
             }
         }
     }
-    for (symbol, precision, exponent_bits, format) in [
-        ("minValueFloat", 113, 15, "p113x15"),
-        ("maxValueFloat", 1, 1, "p1x1"),
-    ] {
+    // maxValueFloat(1, 1): one datum stated, none named; the end holds the application itself.
+    for outcome in refusal("maxValueFloat", 1, 1) {
+        assert_eq!(outcome, (1, None), "maxValueFloat(1, 1)");
+    }
+    for (symbol, precision, exponent_bits, format) in [("minValueFloat", 113, 15, "p113x15")] {
         for (depth, detail) in refusal(symbol, precision, exponent_bits) {
             let detail = detail.expect("refused");
             assert_eq!(depth, 0, "{detail}");
@@ -2536,8 +2537,11 @@ fn special_operand(application: &str) -> BackendDefinition {
 /// zero, and `--Float` of every zero but binary64's `0.0`, whose negation `domains.md`:1554
 /// states. A default-mode run takes the parameter's default (`abs-positive-zero`,
 /// `neg-flip-zero`), recording it by the reading id the entry's multi-point form gives; a strict
-/// run stops at the point, the application left as written, taking no reading. A finite nonzero
-/// operand, and `--Float 0.0`, read nothing.
+/// run stops at the point, the application left as written, taking no reading. `neg-flip-zero`
+/// gives the other zero of the one the operand's token names, so it also reads
+/// float-zero-literal-sign (kk:t290-float-literal-neg-zero), taking `written-sign`;
+/// `abs-positive-zero` gives +0 whichever zero is named. A finite nonzero operand, and
+/// `--Float 0.0`, read nothing.
 #[test]
 fn absolute_value_and_negation_of_a_float_zero_read_their_points() {
     let id = |parameter: &str, reading: &str| {
@@ -2627,6 +2631,10 @@ fn absolute_value_and_negation_of_a_float_zero_read_their_points() {
             leaf.halt_reason
         );
         assert!(leaf.readings().is_empty(), "{application}: strict");
+        let mut readings = vec![(point.parameter, reading)];
+        if reading == "neg-flip-zero" {
+            readings.push(("float-zero-literal-sign", "written-sign"));
+        }
         assert_eq!(
             leaves(&run(&definition, "go{}()", ReadingMode::Default)),
             [(
@@ -2634,7 +2642,7 @@ fn absolute_value_and_negation_of_a_float_zero_read_their_points() {
                     "{:?}",
                     internal_term(&definition, &format!("doneF{{}}({})", float(value)))
                 ),
-                vec![(point.parameter, reading)],
+                readings,
                 None
             )],
             "{application}: default"
@@ -2667,17 +2675,35 @@ fn absolute_value_and_negation_of_a_float_zero_read_their_points() {
 /// `ImplementationChosenValue` whose row (`registry_rows::chosen_row`) is the point's; every
 /// other route leaves the application as written. A finite
 /// nonzero operand, a nonzero divisor, a nonzero difference and binary64's `0.0 -Float 0.0`,
-/// which `domains.md`:1553 states, carry no mark.
+/// which `domains.md`:1553 states, carry no mark. `1.0 /Float 0.0` is +inf or -inf as `0.0`
+/// names +0 or -0, so the execution also reads float-zero-literal-sign
+/// (kk:t290-float-literal-neg-zero), taking `written-sign`; every other case reads nothing.
 #[test]
 fn float_special_operands_with_a_rest_default_are_marked_naming_their_rows() {
     use k_rust_backend::diagnostic::BackendDiagnostic;
+    let reads_the_zero_sign = |application: &str| {
+        application == format!("divFloat{{}}({}, {})", float("1.0"), float("0.0"))
+    };
     let marks = |application: &str| {
         let definition = special_operand(application);
         let result = execution(&definition, "go{}()", ReadingMode::Default);
         let [leaf] = result.leaves.as_slice() else {
             panic!("{application}: {:#?}", result.leaves);
         };
-        assert!(leaf.readings().is_empty(), "{application}");
+        let readings = leaf
+            .readings()
+            .iter()
+            .map(|reading| (reading.parameter, reading.reading))
+            .collect::<Vec<_>>();
+        if reads_the_zero_sign(application) {
+            assert_eq!(
+                readings,
+                [("float-zero-literal-sign", "written-sign")],
+                "{application}"
+            );
+        } else {
+            assert!(readings.is_empty(), "{application}: {readings:?}");
+        }
         leaf.diagnostics
             .iter()
             .filter_map(|diagnostic| match diagnostic {
@@ -2708,18 +2734,29 @@ fn float_special_operands_with_a_rest_default_are_marked_naming_their_rows() {
         assert_eq!(marks(&application), [row], "{application}");
         // Outside an execution the application is left as written, reading nothing (at the
         // partial `/Float` its definedness is open too, so the step's leaf is beside `go()`).
+        // Known over-record: at `1.0 /Float 0.0` the hook takes `written-sign` before the
+        // composition withholds the `float-zero-divisor` value, and the reading stays recorded
+        // though the answer left as written does not rest on it.
         let definition = special_operand(&application);
         let outside = leaves(&run(&definition, "go{}()", ReadingMode::Default));
+        let over_recorded = if reads_the_zero_sign(&application) {
+            vec![("float-zero-literal-sign", "written-sign")]
+        } else {
+            vec![]
+        };
         let written = (
             format!(
                 "{:?}",
                 internal_term(&definition, &format!("doneF{{}}({application})"))
             ),
-            vec![],
+            over_recorded.clone(),
             None,
         );
         assert!(
-            outside.contains(&written) && outside.iter().all(|leaf| leaf.1.is_empty()),
+            outside.contains(&written)
+                && outside
+                    .iter()
+                    .all(|leaf| leaf.1.is_empty() || leaf.1 == over_recorded),
             "{application}: outside an execution: {outside:#?}"
         );
     }
