@@ -930,6 +930,8 @@ fn the_blocked_rows_are_exactly_the_known_ones() {
             "substitution-variable-position",
             "claim-without-path-attribute",
             "claim-unmentioned-counter",
+            "requires-of-several-values-or",
+            "requires-predicate-at-bool",
             "float-literal-above-range",
         ]
     );

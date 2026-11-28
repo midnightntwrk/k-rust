@@ -952,6 +952,9 @@ pub enum RuleKind {
     Ceil,
 }
 
+// A value of the load only, moved once into its theory: boxing the larger variant would cost an
+// allocation per rule and save nothing that lasts.
+#[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum InternalizedRule {
     Term(RuleKind, RewriteRule),
@@ -4421,7 +4424,9 @@ fn visit_condition_encodings(pattern: &kore::Pattern, positive: bool, reads: &mu
 }
 
 /// Whether `pattern`, read at Bool, denotes at most one value at every valuation: a term, or an
-/// `\and` with such an argument (an intersection with a set of at most one value).
+/// `\and` with such an argument (an intersection with a set of at most one value). A term here is
+/// what [`is_term_pattern`] accepts, as the slot reads it; an alias application or a set variable,
+/// which may denote more, is taken as one too and reads no row (not yet covered).
 fn denotes_at_most_one_value(pattern: &kore::Pattern) -> bool {
     is_term_pattern(pattern)
         || matches!(pattern, kore::Pattern::And { arguments, .. }

@@ -699,19 +699,9 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "alias.rs measure_aliases refuses a definition with a recursive alias at load (DefinitionError::AliasCycle), the text undefined's reading rules valid with its theory unchanged: krust answers no such text, naming no row",
     ),
     row(
-        "requires-of-several-values-or",
-        "follows",
-        "rule::RequiresReads marks a rewrite rule whose requires slot reads \\equals(P, true) as P, P a connective over terms that may denote several values; rewrite::apply requires_reading_answer reads can-evaluate-to-true where the rule applies and records it (OpenPoint::REQUIRES_OF_SEVERAL_VALUES_OR); kompile's #Or requires, conjoined with a free Bool variable, states that reading itself and reads nothing",
-    ),
-    row(
         "float-inexact-conversion",
         "follows",
         "nearest-even at every inexact conversion: roundFloat's round_to (an as-f32 cast), Int2Float's correctly rounded to_f32/to_f64 and a literal's correctly rounded str::parse (builtin/float.rs:628-642, 956-982; k-rust-domain float.rs parse_f32, parse_f64); no reading is recorded, ChosenClass::FloatRounding marking only Float2Int's tie (float-rounding)",
-    ),
-    row(
-        "requires-predicate-at-bool",
-        "follows",
-        "rule::RequiresReads marks a rewrite rule whose requires slot reads \\equals(P, true) as P, P a predicate at Bool; rewrite::apply requires_reading_answer reads can-evaluate-to-true wherever the rule applies, its requires decided or not, and records it (OpenPoint::REQUIRES_PREDICATE_AT_BOOL)",
     ),
     row(
         "random-and-uuid-results",
@@ -975,6 +965,16 @@ pub const BLOCKED: &[BlockedRow] = &[
     BlockedRow {
         row: "claim-unmentioned-counter",
         problem: "counter-any, the default, but silent: a claim that does not mention the generated counter gets <generatedCounter> _GenN => ?_GenM, an existential on the right side (k-rust kompile/passes/resolve_fresh_constants.rs:385-395), and no reading is recorded (ticket krust-claim-unmentioned-counter)",
+    },
+    // A rewrite rule's requires reads the two rows and records them (rule::RequiresReads,
+    // rewrite::apply requires_reading_answer); the rows stay here for the other slots.
+    BlockedRow {
+        row: "requires-of-several-values-or",
+        problem: "can-evaluate-to-true, the default, but silent at an equation's requires (rule.rs internalize_requires) and a claim's (ConditionSlot::First): PredicateReading::Slot reads \\equals(P, true), P a connective over terms that may denote several values, as P, and no open point records it there; a rewrite rule's requires records it (rule::RequiresReads, OpenPoint::REQUIRES_OF_SEVERAL_VALUES_OR) (ticket krust-equation-requires-readings)",
+    },
+    BlockedRow {
+        row: "requires-predicate-at-bool",
+        problem: "can-evaluate-to-true, the default, but silent at an equation's requires (rule.rs internalize_requires) and a claim's (ConditionSlot::First): PredicateReading::Slot reads \\equals(P, true), P a predicate at Bool, as P, and no open point records it there; a rewrite rule's requires records it (rule::RequiresReads, OpenPoint::REQUIRES_PREDICATE_AT_BOOL) (ticket krust-equation-requires-readings)",
     },
     BlockedRow {
         row: "float-literal-above-range",

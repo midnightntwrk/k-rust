@@ -2440,6 +2440,14 @@ fn instantiate(
             .collect(),
         RuleRhs::Top => return Err(PhaseExit::Attempt(RuleAttempt::NotApplicable)),
         RuleRhs::Bottom => {
+            // The rule applies here, building no term, by its condition slot's reading, as an
+            // alternative does (`apply_rhs_alternative`): that it applies, and so that the rules
+            // of a later priority group are not tried, rests on `can-evaluate-to-true`.
+            if !rule.computed_attributes.requires_reads.negative
+                && let Some(reason) = requires_reading_answer(rule)
+            {
+                return Err(PhaseExit::Attempt(RuleAttempt::Indeterminate(reason)));
+            }
             // A declared `preserves-definedness` claims the result defined where the match and
             // the `requires` hold, and a `#Bottom` right-hand side is defined nowhere: the step
             // applies, so the claim is refuted at this instance. The right-hand side builds no

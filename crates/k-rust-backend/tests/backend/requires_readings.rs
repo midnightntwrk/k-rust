@@ -36,9 +36,15 @@ const GK_OR_FREE: &str = r#"axiom{} \rewrites{SortCmd{}}(\and{SortCmd{}}(gk{}(X:
 /// `gp(X) => done() requires X >Int 0`: a Boolean term, one value at each valuation.
 const GP_PLAIN: &str = r#"axiom{} \rewrites{SortCmd{}}(\and{SortCmd{}}(gp{}(X:SortInt{}), \equals{SortBool{}, SortCmd{}}(gtInt{}(X:SortInt{}, \dv{SortInt{}}("0")), \dv{SortBool{}}("true"))), done{}()) [label{}("gp-plain")]"#;
 
+/// `gb(X) => #Bottom requires #Top`: a predicate requires that holds, and a right-hand side that
+/// builds no term. That the rule applies, so that the rule of priority 60 is not tried, rests on
+/// `can-evaluate-to-true` as a built result does.
+const GB_BOTTOM: &str = r#"axiom{} \rewrites{SortCmd{}}(\and{SortCmd{}}(gb{}(X:SortInt{}), \equals{SortBool{}, SortCmd{}}(\top{SortBool{}}(), \dv{SortBool{}}("true"))), \bottom{SortCmd{}}()) [label{}("gb-bottom")]"#;
+
 /// `h(X) => other()` at priority 60 for each head `h`, tried where the rule of priority 50 does
 /// not apply.
-const OTHERS: [&str; 5] = [
+const OTHERS: [&str; 6] = [
+    r#"axiom{} \rewrites{SortCmd{}}(\and{SortCmd{}}(gb{}(X:SortInt{}), \top{SortCmd{}}()), other{}()) [priority{}("60"), label{}("gb-other")]"#,
     r#"axiom{} \rewrites{SortCmd{}}(\and{SortCmd{}}(gt{}(X:SortInt{}), \top{SortCmd{}}()), other{}()) [priority{}("60"), label{}("gt-other")]"#,
     r#"axiom{} \rewrites{SortCmd{}}(\and{SortCmd{}}(gc{}(X:SortInt{}), \top{SortCmd{}}()), other{}()) [priority{}("60"), label{}("gc-other")]"#,
     r#"axiom{} \rewrites{SortCmd{}}(\and{SortCmd{}}(go{}(X:SortInt{}), \top{SortCmd{}}()), other{}()) [priority{}("60"), label{}("go-other")]"#,
@@ -58,6 +64,7 @@ module M
   symbol go{}(SortInt{}) : SortCmd{} [constructor{}(), functional{}()]
   symbol gk{}(SortInt{}) : SortCmd{} [constructor{}(), functional{}()]
   symbol gp{}(SortInt{}) : SortCmd{} [constructor{}(), functional{}()]
+  symbol gb{}(SortInt{}) : SortCmd{} [constructor{}(), functional{}()]
   symbol done{}() : SortCmd{} [constructor{}(), functional{}()]
   symbol other{}() : SortCmd{} [constructor{}(), functional{}()]
   hooked-symbol divInt{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), hook{}("INT.tdiv"), smt-hook{}("div")]
@@ -67,7 +74,7 @@ module M
   axiom{R} \implies{R}(\top{R}(), \equals{R, R}(\ceil{SortInt{}, R}(divInt{}(I1:SortInt{}, I2:SortInt{})), \and{R}(\equals{SortBool{}, R}(neInt{}(I2:SortInt{}, \dv{SortInt{}}("0")), \dv{SortBool{}}("true")), \top{R}()))) [label{}("ceil-div"), simplification{}()]
 "#,
     );
-    for rule in [GT_TOP, GC_CEIL, GO_OR, GK_OR_FREE, GP_PLAIN]
+    for rule in [GT_TOP, GC_CEIL, GO_OR, GK_OR_FREE, GP_PLAIN, GB_BOTTOM]
         .into_iter()
         .chain(OTHERS)
     {
@@ -172,6 +179,30 @@ fn a_predicate_requires_that_holds_reads_requires_predicate_at_bool() {
             "{subject}"
         );
     }
+}
+
+/// `gb(0)`: the rule of priority 50 applies by `can-evaluate-to-true` and builds `#Bottom`, so the
+/// rule of priority 60 is not tried and `other()` is no leaf; under `evaluates-to-true` it would
+/// be. A strict run stops at the subject, taking no reading.
+#[test]
+fn a_predicate_requires_whose_rule_builds_bottom_reads_requires_predicate_at_bool() {
+    let definition = load();
+    let solver = k_rust_backend::smt::NoSolver;
+    let subject = at("gb", 0);
+    let other = printed(&definition, "other{}()");
+    let default = run(&definition, &subject, ReadingMode::Default, &solver);
+    assert!(
+        default.iter().all(|(term, _, _)| *term != other),
+        "{default:#?}"
+    );
+    assert_eq!(
+        run(&definition, &subject, ReadingMode::Strict, &solver),
+        [(
+            printed(&definition, &subject),
+            vec![],
+            Halt::Open(OpenPoint::REQUIRES_PREDICATE_AT_BOOL)
+        )]
+    );
 }
 
 /// `go(1)` and `go(-10)`: the disjunction over two comparisons denotes `true` and `false`, so the
@@ -318,9 +349,12 @@ mod symbolic {
     use super::*;
     use k_rust_backend::smt::Z3Solver;
 
-    /// `gc(Y)`: the predicate requires is contingent, so the rule applies where `Y` is not 0,
-    /// that leaf recording `requires-predicate-at-bool`, and the rule of priority 60 at `Y = 0`,
-    /// where both readings agree, its leaf recording nothing. A strict run stops at `gc(Y)`.
+    /// `gc(Y)`: the predicate requires is contingent, so the rule applies where `Y` is not 0, and
+    /// the rule of priority 60 at `Y = 0`. Both leaves record `requires-predicate-at-bool`: the
+    /// remainder's condition `Y = 0` is the complement of where the rule applies by
+    /// `can-evaluate-to-true`, derived from that candidate's work, and under `evaluates-to-true`
+    /// the step would give `other()` at every `Y`, no leaf of condition `Y = 0`. A strict run
+    /// stops at `gc(Y)`.
     #[test]
     fn a_contingent_predicate_requires_reads_the_row_where_it_applies() {
         let definition = load();
@@ -332,7 +366,11 @@ mod symbolic {
                 vec![PREDICATE_AT_BOOL],
                 Halt::Other,
             ),
-            (printed(&definition, "other{}()"), vec![], Halt::Other),
+            (
+                printed(&definition, "other{}()"),
+                vec![PREDICATE_AT_BOOL],
+                Halt::Other,
+            ),
         ];
         expected.sort_by(|left, right| left.0.cmp(&right.0));
         assert_eq!(
@@ -347,6 +385,33 @@ mod symbolic {
                 Halt::Open(OpenPoint::REQUIRES_PREDICATE_AT_BOOL)
             )]
         );
+    }
+
+    /// kompile's writing `gk(1)`, its free Bool variable read by the solver: the rule applies, as
+    /// the written sentence states, and reads no row.
+    #[test]
+    fn kompiles_or_requires_with_a_free_bool_variable_applies_and_reads_nothing() {
+        let definition = load();
+        let solver = Z3Solver::new(&definition).expect("Z3 starts");
+        let subject = at("gk", 1);
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let leaves = run(&definition, &subject, mode, &solver);
+            assert!(
+                leaves.iter().all(|(_, readings, halt)| readings.is_empty()
+                    && !matches!(
+                        halt,
+                        Halt::Open(
+                            OpenPoint::REQUIRES_OF_SEVERAL_VALUES_OR
+                                | OpenPoint::REQUIRES_PREDICATE_AT_BOOL
+                        )
+                    )),
+                "{leaves:#?}"
+            );
+            assert!(
+                leaves.iter().any(|(term, _, _)| *term == printed(&definition, "done{}()")),
+                "{leaves:#?}"
+            );
+        }
     }
 
     /// `gp(Y)`: a plain Boolean `requires`, contingent, splits the subject at `Y >Int 0` and reads
