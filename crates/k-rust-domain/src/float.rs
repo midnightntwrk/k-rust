@@ -13,7 +13,8 @@ mod canonical;
 pub mod rounding_model;
 
 pub use canonical::{
-    FloatTextRefusal, MAX_FLOAT_CANONICAL_BITS, canonical_float_text, float_canonical_bits_estimate,
+    FloatTextRefusal, MAX_FLOAT_CANONICAL_BITS, above_range_sign, canonical_float_text,
+    float_canonical_bits_estimate,
 };
 
 /// A Float format `pNxM`: `N` bits of precision and `M` exponent bits, both positive integers
@@ -155,13 +156,19 @@ pub fn is_float_syntax(token: &str) -> bool {
 }
 
 /// The binary32 value of `text`, the body of a Float literal (without its suffix): Rust's
-/// correctly rounded parse, and the infinities and NaN by name.
+/// correctly rounded parse, and the infinities and NaN by name. `None` for a literal above range
+/// (`canonical_float_text`, the row `float-literal-above-range`), which names no value: one Rust's
+/// parse reads as the largest finite value or an infinity is classified on its exact rational.
 pub fn parse_f32(text: &str) -> Option<f32> {
     match text {
         "Infinity" => Some(f32::INFINITY),
         "-Infinity" => Some(f32::NEG_INFINITY),
         "NaN" => Some(f32::NAN),
-        _ => text.parse().ok(),
+        _ => {
+            let value: f32 = text.parse().ok()?;
+            let near = value.is_infinite() || value.abs() == f32::MAX;
+            in_range(text, near, 24, 8).then_some(value)
+        }
     }
 }
 
@@ -171,8 +178,24 @@ pub fn parse_f64(text: &str) -> Option<f64> {
         "Infinity" => Some(f64::INFINITY),
         "-Infinity" => Some(f64::NEG_INFINITY),
         "NaN" => Some(f64::NAN),
-        _ => text.parse().ok(),
+        _ => {
+            let value: f64 = text.parse().ok()?;
+            let near = value.is_infinite() || value.abs() == f64::MAX;
+            in_range(text, near, 53, 11).then_some(value)
+        }
     }
+}
+
+/// Whether the binary32 or binary64 literal body `text`, which Rust's parse reads as the largest
+/// finite value or an infinity when `near`, names a value: not above range, and not refused for
+/// its size. A body outside FLOAT-SYNTAX is read as Rust's parse reads it.
+fn in_range(text: &str, near: bool, precision: u32, exponent_bits: u32) -> bool {
+    !near
+        || !is_float_syntax(text)
+        || matches!(
+            canonical::binary_above_range_text(text, precision, exponent_bits),
+            Ok(None)
+        )
 }
 
 /// The canonical text of the binary32 value `value` (`canonical_float_text`).
