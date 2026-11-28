@@ -282,13 +282,15 @@ fn partial_at(sort: &str, value: &str, near: &str) -> BackendDefinition {
 
 /// d2 with `1p8`, apart from `255p8` in every model: `g(255p8)` is stuck at a partial symbol,
 /// so `k(0)` reduces to an undefined term and to `5`: the pair is genuine. The Float case,
-/// `1.0e400` beside MAX, rests on the term layer separating the above-range term from MAX by
-/// its text; float-literal-above-range routes that pair (`term::float_class`), so this case is
-/// to be re-read where that routing lands.
+/// `1.0e400` beside MAX, is not: whether the above-range term is apart from MAX rests on
+/// float-literal-above-range, whose `rest` lets an interpretation give the literal MAX's value,
+/// and the pair-level route (`term::float_class`) answers that separation in no reading, so the
+/// search leaves the pair undecided.
 #[test]
 fn a_partial_application_stuck_in_every_model_leaves_the_pair_genuine() {
     assert!(pair_finding(&partial_at(MINT, "1p8", NEAR), "k-g").is_genuine());
-    assert!(pair_finding(&partial_at(FLOAT, "1.0e400", MAX), "k-g").is_genuine());
+    let above_range = pair_finding(&partial_at(FLOAT, "1.0e400", MAX), "k-g");
+    assert!(!above_range.is_genuine(), "{above_range}");
 }
 
 /// d2 with `256p8`: in the model where its element is `255p8`, `g(255p8)` is `5` and the pair

@@ -1943,13 +1943,28 @@ mod tests {
                 Err(point),
                 "{hook}{operands:?}: strict"
             );
+            // Where the pick's value rests on which zero a zero token names (+inf or -inf as
+            // `0.0` names +0 or -0; -0 or +0 as each `-0.0` or `0.0` does), the run also reads
+            // float-zero-literal-sign. `0.0f /Float -0.0f` is NaN at every zero either names.
+            let mut expected_readings = vec![ParameterReading::of(point, reading)];
+            if [
+                ("FLOAT.div", ["-1.0", "0.0"]),
+                ("FLOAT.add", ["-0.0", "-0.0"]),
+                ("FLOAT.sub", ["-0.0", "0.0"]),
+            ]
+            .iter()
+            .any(|(at, pair)| *at == hook && pair.as_slice() == operands)
+            {
+                expected_readings.push(ParameterReading::of(
+                    OpenPoint::FLOAT_ZERO_LITERAL_SIGN,
+                    crate::open_point::WRITTEN_SIGN,
+                ));
+            }
+            // A scope lists its readings by parameter.
+            expected_readings.sort_by_key(|reading| reading.parameter);
             match in_mode(ReadingMode::Default, evaluation) {
                 Ok((BuiltinResult::Value(value), readings)) => {
-                    assert_eq!(
-                        readings,
-                        vec![ParameterReading::of(point, reading)],
-                        "{hook}{operands:?}: default"
-                    );
+                    assert_eq!(readings, expected_readings, "{hook}{operands:?}: default");
                     let value = computed(&value);
                     match expected {
                         Some(expected) => {
@@ -2178,14 +2193,12 @@ mod tests {
             )
         };
         let sign = |negative: bool| BuiltinResult::Value(bool_term(negative));
-        let reads: [(&str, &[&str], BuiltinResult); 9] = [
+        let reads: [(&str, &[&str], BuiltinResult); 7] = [
             ("FLOAT.sign", &["-0.0"], sign(true)),
             ("FLOAT.sign", &["0.0"], sign(false)),
             ("FLOAT.sign", &["-0.0f"], sign(true)),
             ("FLOAT.sign", &["-0.0p113x15"], sign(true)),
-            ("FLOAT.add", &["-0.0", "0.0"], canonical("0.0")),
             ("FLOAT.mul", &["0.0", "2.0"], canonical("0.0")),
-            ("FLOAT.div", &["1.0", "-0.0"], canonical("-Infinity")),
             ("FLOAT.floor", &["-0.0"], canonical("-0.0")),
             ("FLOAT.max", &["0.0", "-0.0"], canonical("0.0")),
         ];
@@ -2194,6 +2207,46 @@ mod tests {
             let evaluation = || evaluate(hook, &arguments);
             assert_reads(POINT, WRITTEN_SIGN, &expected, evaluation);
             assert!(unevaluated(evaluation()), "{hook}{operands:?} in no scope");
+        }
+        // At a point of kk:t143-float-special-operands whose pick's value rests on the zero a
+        // token names, the answer reads both rows together (a scope lists them by parameter): a
+        // strict run stops at the point. `-0.0 +Float 0.0` is +0 at +0 and -0 at -0
+        // (zero-result-sign's per-case picks), and `1.0 /Float -0.0` is -inf at -0 and +inf at
+        // +0.
+        let at_points: [(&str, &[&str], OpenPoint, &str, BuiltinResult); 2] = [
+            (
+                "FLOAT.add",
+                &["-0.0", "0.0"],
+                OpenPoint::FLOAT_ZERO_RESULT_SIGN,
+                crate::open_point::SIGNED_LIMITS,
+                canonical("0.0"),
+            ),
+            (
+                "FLOAT.div",
+                &["1.0", "-0.0"],
+                OpenPoint::FLOAT_ZERO_DIVISOR,
+                crate::open_point::SIGNED_LIMITS,
+                canonical("-Infinity"),
+            ),
+        ];
+        for (hook, operands, point, pick, expected) in at_points {
+            let arguments: Vec<Term> = operands.iter().map(|token| float(token)).collect();
+            let evaluation = || evaluate(hook, &arguments);
+            assert_eq!(
+                in_mode(ReadingMode::Strict, evaluation),
+                Err(point),
+                "{hook}{operands:?} strict"
+            );
+            let mut readings = vec![
+                ParameterReading::of(point, pick),
+                ParameterReading::of(POINT, WRITTEN_SIGN),
+            ];
+            readings.sort_by_key(|reading| reading.parameter);
+            assert_eq!(
+                in_mode(ReadingMode::Default, evaluation),
+                Ok((expected, readings)),
+                "{hook}{operands:?} default"
+            );
         }
         // `--Float -0.0`: neg-zero's `neg-flip-zero` gives the other zero of the operand's, so
         // the answer rests on both points, read together.
@@ -2214,7 +2267,7 @@ mod tests {
         );
         // `-1.0e-400` is no zero token: its decimal is nonzero and rounds to the negative zero
         // (AM-8), whatever a zero token names.
-        let controls: [(&str, &[&str], BuiltinResult); 8] = [
+        let controls: [(&str, &[&str], BuiltinResult); 7] = [
             ("FLOAT.eq", &["0.0", "-0.0"], sign(true)),
             ("FLOAT.add", &["0.0", "1.0"], canonical("1.0")),
             ("FLOAT.sub", &["0.0", "0.0"], canonical("0.0")),
@@ -2222,7 +2275,6 @@ mod tests {
             ("FLOAT.neg", &["0.0"], canonical("-0.0")),
             ("FLOAT.sign", &["-1.0e-400"], sign(true)),
             ("FLOAT.mul", &["-1.0e-400", "2.0"], canonical("-0.0")),
-            ("FLOAT.div", &["1.0", "-1.0e-400"], canonical("-Infinity")),
         ];
         for (hook, operands, expected) in controls {
             let arguments: Vec<Term> = operands.iter().map(|token| float(token)).collect();
@@ -2243,6 +2295,20 @@ mod tests {
             Ok((
                 canonical("0.0"),
                 vec![ParameterReading::of(OpenPoint::FLOAT_NEG_ZERO, NEG_FLIP_ZERO)]
+            ))
+        );
+        // `1.0 /Float -1.0e-400` reads zero-divisor alone: its divisor is the negative zero.
+        assert_eq!(
+            in_mode(ReadingMode::Default, || evaluate(
+                "FLOAT.div",
+                &[float("1.0"), float("-1.0e-400")]
+            )),
+            Ok((
+                canonical("-Infinity"),
+                vec![ParameterReading::of(
+                    OpenPoint::FLOAT_ZERO_DIVISOR,
+                    crate::open_point::SIGNED_LIMITS
+                )]
             ))
         );
         // `absFloat(-0.0)` under abs-positive-zero is the positive zero whichever zero is named.

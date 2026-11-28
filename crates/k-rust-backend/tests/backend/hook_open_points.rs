@@ -523,7 +523,8 @@ fn assert_reads_beside(
 }
 
 /// [`assert_reads_beside`] where the application reads `readings` together, `point`'s own
-/// first: a strict run stops at `point`, and a default-mode run records every one of them.
+/// among them, listed by parameter: a strict run stops at `point`, and a default-mode run
+/// records every one of them.
 fn assert_reads_with_beside(
     declarations: &str,
     wrap: &str,
@@ -2964,6 +2965,8 @@ fn float_zero_divisors_and_zero_results_read_the_per_case_pick() {
         if reads_the_sign {
             readings.push(("float-zero-literal-sign", "written-sign"));
         }
+        // A leaf lists its readings by parameter.
+        readings.sort_unstable();
         assert_reads_with_beside(
             &declarations,
             "doneF",
