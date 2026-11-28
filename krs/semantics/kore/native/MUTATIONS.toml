@@ -1599,6 +1599,42 @@ file = "kore.k"
 find = "=> ovlUpMatch(Fa, `kore'App`(G, Gs, Gp), G, injSymIn(cxAtOf(Fa), keys_list(cxAtOf(Fa))), ovlSorts(cxSyOf(Fa), F), ovlSorts(cxSyOf(Fa), G), Ts)"
 replace = "=> undecided(noModelAnswer())"
 
+[[mutation]]
+id = "t407-overload-equal-covered-only-taken"
+misunderstanding = "kk:t407-overload-uncovered's reading overload-equal-covered-only is taken at every family: the tutorial's distinctness and the projection do not reach overloaded productions at all, so nothing is stated of a general production's term at arguments its more specific overload does not cover, and kore.k answers the ticket KK-OVL-UNCOVERED there (against the registry's decided policy meet-closed-family, parameter overload-uncovered-arguments, which picks overload-equal for a family closed under meets: the term shares no element with the specific production's terms). The edit is rule [t407-overload-equal-uncovered]'s right side. native/controls/c381-ovl-uncovered-ticket kills it: the start sumEE(a, a), a a constructor of SortE and no injected element of SortV, against r = sumEI(E, I) => c; the family is meet-closed, so under the default the start is apart from every sumEI term and the end is {sumEE(a, a)}; taken, unsupported(\"KK-OVL-UNCOVERED\"), kore.k's answer before OVLSLICE's increment 2"
+[[mutation.edit]]
+file = "kore.k"
+find = "rule [t407-overload-equal-uncovered]: ovlUncoveredMatch(true) => apart"
+replace = "rule [t407-overload-equal-uncovered]: ovlUncoveredMatch(true) => undecided(unsupported(ticketOvlUncovered()))"
+
+[[mutation]]
+id = "t407-as-written-taken"
+misunderstanding = "kk:t407-overload-uncovered's reading as-written is taken at uncovered arguments: both written sentences hold, the overload axiom and the no-confusion of the family's productions at all arguments (t197's kore.txt:90 and :78), so the theory has no model and nothing is concluded of a configuration, uncovered arguments included (against the registry's decided policy meet-closed-family, whose picks both hold the restriction and so make :78 false at covered arguments). The edit is rule [t407-overload-equal-uncovered]'s right side, which becomes the no-model interim. native/controls/c381-ovl-uncovered-ticket kills it: under the default the end is {sumEE(a, a)}; taken, unsupported(\"KK-EQ-NO-MODEL\")"
+[[mutation.edit]]
+file = "kore.k"
+find = "rule [t407-overload-equal-uncovered]: ovlUncoveredMatch(true) => apart"
+replace = "rule [t407-overload-equal-uncovered]: ovlUncoveredMatch(true) => undecided(noModelAnswer())"
+
+[[mutation]]
+id = "t407-distinct-taken"
+misunderstanding = "kk:t407-overload-uncovered's reading distinct is taken (kk:t197-overload-ctor#distinct): the restriction is dropped, and the productions of a family are constructors like any other, sharing no element at any arguments, so a pattern of one production is apart from a term of another of its family whichever is the general one (against the registry's decided policy meet-closed-family, whose picks both hold the restriction at covered arguments). The edits make both covered-direction rules apart: rule [t197-overload-equal]'s right side, and ovlDownMatch's at arguments written as their injections. native/controls/c380-ovl-covered-lower kills it from the specific term's side (the end {c}; taken, {sumEI(a, v)}), and native/controls/c641-ovl-covered-down from the general term's side: the start sumEE(a, inj(v)) against r = sumEI(E, I) => c; under the default the start is sumEI(a, v), r applies and the end is {c}; taken, r does not apply and the end is {sumEE(a, inj(v))}. At uncovered arguments of a meet-closed family the reading agrees with the default (rule [t407-overload-equal-uncovered] apart under both)"
+[[mutation.edit]]
+file = "kore.k"
+find = "=> ovlUpMatch(Fa, `kore'App`(G, Gs, Gp), G, injSymIn(cxAtOf(Fa), keys_list(cxAtOf(Fa))), ovlSorts(cxSyOf(Fa), F), ovlSorts(cxSyOf(Fa), G), Ts)"
+replace = "=> apart"
+[[mutation.edit]]
+file = "kore.k"
+find = "ovlArgsOf(Us:KorePatterns)) => match(Fa, L, `kore'App`(P, .KoreSorts, Us))"
+replace = "ovlArgsOf(Us:KorePatterns)) => apart"
+
+[[mutation]]
+id = "t407-meet-test-dropped"
+misunderstanding = "kk:t407-overload-uncovered's policy meet-closed-family is read without its test: overload-equal is picked at every family, closed under meets or not, so a general production's term at arguments a more specific overload does not cover is apart from that overload's terms (against the policy's reason: without a member at the meet of two productions whose argument sorts share a lower bound, overload-equal has no model there, and the pick is overload-equal-covered-only, which states nothing of such a term). The edit makes the meet test true. native/controls/c640-ovl-not-meet-closed kills it: Q at (SortE, SortE), L at (SortV, SortE), R at (SortE, SortV), no member at (SortV, SortV), r = L(X, Y) => c, the start Q(a, a); under the default nothing is stated of Q(a, a) against L's terms and kore.k answers unsupported(\"KK-OVL-UNCOVERED\"); taken, the start is apart from every L-term and the end is {Q(a, a)}"
+[[mutation.edit]]
+file = "kore.k"
+find = "=> ovlUncoveredMatch(ovlMeetClosed(Fa, Q, P) andBool"
+replace = "=> ovlUncoveredMatch(true andBool"
+
 # --- the subsort relation closed, and an injection apart from a constructor (kore.k section 18)
 
 [[mutation]]
