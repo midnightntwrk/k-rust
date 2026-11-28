@@ -885,7 +885,7 @@ pub(super) fn with_snapshot_rows(snapshots: Vec<Option<Value>>, judged: Vec<Valu
 /// definition rejects the program, its canonical document and the front end's comparison; and
 /// the sides that end at an end the flow declares incomplete, whose verdict every acceptance and
 /// end view takes (`silence`). `refusal_undecided`: whether it is not decided that the
-/// definition does not refuse the program at every end ([`refused_everywhere_undecided`]).
+/// definition does not refuse the program at every end (`refused_everywhere_undecided`).
 pub struct AcceptanceSide<'a> {
     pub definition: &'a Acceptance,
     pub refused_everywhere: bool,
