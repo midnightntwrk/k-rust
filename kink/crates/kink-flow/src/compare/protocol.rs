@@ -793,7 +793,11 @@ fn identity_digest_in(
                     path.display()
                 ));
             }
-            read(&format!("{key} `{name}`"), &path, &path.display().to_string())
+            read(
+                &format!("{key} `{name}`"),
+                &path,
+                &path.display().to_string(),
+            )
         })
         .collect::<Result<Vec<_>, _>>()?;
     Ok(digest(
