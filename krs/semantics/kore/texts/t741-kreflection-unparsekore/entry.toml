@@ -1,0 +1,62 @@
+id = "t741-kreflection-unparsekore"
+kind = "text"
+family = "kequal"
+subject = "#unparseKORE(T) (KREFLECTION.printKORE; sort-parametric, function, not total, not impure, of sort String): what K's text states of its value, whose one sentence says it takes a K term and converts it to a string; at terms of several sorts, .K and the empty string among them."
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:2393 (K 7.1.337)", quote = "  syntax {Sort} String ::= #unparseKORE(Sort) [function, hook(KREFLECTION.printKORE)]" }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["KREFLECTION.printKORE"]
+statement = "At every term T, of whatever sort the declaration is instantiated at, #unparseKORE(T) has exactly one value, a String, and no sentence of K's text names which string. #unparseKORE(5), #unparseKORE(.K) and #unparseKORE(\"\") are each one string the text does not name. The text states no property of the string beyond that it is one: not that it is a KORE text of T, nor that different terms give different strings."
+points = [
+  { at = "#unparseKORE(5)", value = "unstated" },
+  { at = "#unparseKORE(.K), #unparseKORE(\"\")", value = "unstated, unstated" },
+]
+reason = '''
+A bare line number is a line of domains.md.
+(1) The declaration. #unparseKORE is declared at every sort Sort of its argument, of sort String, with the attribute function and the hook KREFLECTION.printKORE, and neither total nor impure (2393). function states at most one value (user_manual.md:540-544). total is absent, so the declaration does not state that a value exists (user_manual.md:546-548 gives at least one value to a symbol that carries it, and no sentence says anything of one that does not).
+(2) The sentence. "`#unparseKORE` - Takes a K term and converts it to a string" (2373). It states the operation at a K term and names no term at which it gives nothing or something else: read as stating a value, a String, at every term. The declaration is parametric in its argument's sort and the sentence sets no sort apart, so the entry reads "a K term" as a term of any sort at which the declaration is instantiated: 5 at Int, .K at K, "" at String. With (1), #unparseKORE(T) has exactly one value at every T, a String.
+(3) Which string. No sentence says. The section's opening calls its functions mostly deprecated and largely unsupported, and lists #unparseKORE among the exceptions (2366-2373): it says whether the function may be used, not what it gives. The names #unparseKORE and KREFLECTION.printKORE are no sentences, as returnsUnit's name is none (kk:t524-io-log-string (4)): the word KORE in them states no property of the string. The one sentence that names KORE nearby, of #trace, contrasts logging in surface syntax with logging as KORE (2681-2682) and does not speak of #unparseKORE. So at every T the value is one string the text does not name (kk:t14-total-no-equation's shape, SCHEMA.md 2.2, "A value the text leaves open"): each string is a hypothesis, not a reading, and the point is settled with no reading. Nor does any sentence say that different terms give different strings: "converts" names no such property, and the entry states none.
+(4) The step most open to reversal is (2)'s: the production is not total, and the existence of a value at every term rests on reading 2373 as stating the operation at every K term. Reversed, the text is silent on whether #unparseKORE(T) has a value at all; silence gives no reading, so the entry would stay settled with that existence unstated as well.
+(5) The entry has no [ruling.kore]. Read: domains.md 2362-2396 (the Meta operations section).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2366-2373 (K 7.1.337)"
+quote = '''Provided below are a few miscellaneous, mostly deprecated functions in K.
+It is not recommended to use any of them directly as they are largely
+unsupported in modern K. There are a few exceptions:
+
+* `#getenv` - Returns the value of an environment variable
+* `#kompiledDirectory` - Returns the path to the current compiled K definition
+  directory.
+* `#unparseKORE` - Takes a K term and converts it to a string.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2393 (K 7.1.337)"
+quote = "  syntax {Sort} String ::= #unparseKORE(Sort) [function, hook(KREFLECTION.printKORE)]"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = '''The `function`
+attribute tells K that a given symbol should be simplified immediately when it
+appears anywhere in the configuration. Semantically, it means that evaluation
+of that symbol will result in at most one return value (that is, the symbol is
+a *partial function*).'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-548 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2681-2682 (K 7.1.337)"
+quote = '''Terms can also be logged to standard error in _surface syntax_, rather than as
+KORE using `#trace`.'''

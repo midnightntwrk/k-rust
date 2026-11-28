@@ -1,0 +1,37 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c834-kdfloat9-range-total-unnamed.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort F declared with hook{}("FLOAT.Float"), B with hook{}("BOOL.Bool"); sign, isNaN and
+#   neg declared with hook{}("FLOAT.sign"), hook{}("FLOAT.isNaN") and hook{}("FLOAT.neg"), each a function
+#   and total, at the sorts K's text declares signFloat, isNaN and --Float (domains.md:1536, 1544, 1562);
+#   constants go and c of three arguments; the one-value axioms of go and of every c-term; the apart
+#   axiom; and the one rewrite axiom go => c(sign(1.0e39f), isNaN(-1.0e309), neg(1.0e39f)), each literal a
+#   \dv of F written inside its application. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to
+#   (3)).
+#   The literals. 1.0e39f is 10^39 in binary32 and -1.0e309 is -10^309 in binary64 (domains.md:1478-1490;
+#   kk:t90-float-literal-forms (2)), each above its format's overflow threshold T: t90's point
+#   out-of-range-literal (3), which the registry decides rest (parameter float-literal-above-range), whose
+#   value is some: in each interpretation the literal names one datum of its format, and the text names
+#   none. Each \dv is one element (rule t90-out-of-range-one-value).
+#   The applications. kk:t296-total-silent-hook, settled: a hooked symbol declared total has exactly one
+#   value at every argument of its sorts, also where no sentence and no prose states which. Each of sign,
+#   isNaN and neg is declared total, and no sentence states which datum the literal names, so none states
+#   its sign bit, whether it is a NaN, or its negation. So each application has exactly one value and none
+#   is named: the unnamed application, written as itself (rules t296-range-sign-unnamed,
+#   t296-range-isnan-unnamed, t296-range-neg-unnamed), one element in every model (kore.k section 12, "the
+#   decided row's one value"). c's one-value axiom gives the c-term one value and nothing applies to
+#   c-terms, so the end is {c(sign(1.0e39f), isNaN(-1.0e309), neg(1.0e39f))}.
+#   What this control tells. A reader that keeps the literal's ticket at a total hook (the probes
+#   t296-range-sign-unread, t296-range-isnan-unread, t296-range-neg-unread, each the state before KDFLOAT9
+#   at one hook) answers KK-WAVE0-S2-FLOAT-RANGE.
+
+[inputs]
+DEF = { "$file" = "c834-kdfloat9-range-total-unnamed.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C834-KDFLOAT9-RANGE-TOTAL-UNNAMED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblsign\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1.0e39f\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"LblisNaN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-1.0e309\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblneg\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1.0e39f\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]

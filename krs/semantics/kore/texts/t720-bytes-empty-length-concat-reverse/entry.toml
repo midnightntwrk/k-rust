@@ -1,0 +1,93 @@
+id = "t720-bytes-empty-length-concat-reverse"
+kind = "text"
+family = "strings"
+subject = "The values of .Bytes, lengthBytes at Int, +Bytes and reverseBytes: what the BYTES module states of them, at the empty Bytes on either side of +Bytes, at one byte, and at Bytes whose bytes are 0 and 255. The MInt variant of lengthBytes (BYTES.lengthMInt) is kk:t538-bytes-mint-signedness's and is not ruled here."
+rests_on = ["kk:t405-hook-attribute", "kk:t34-collection-values"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:2033 (K 7.1.337)", quote = '''syntax Bytes ::= ".Bytes" [function, total, hook(BYTES.empty)]''' }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["BYTES.empty", "BYTES.length", "BYTES.concat", "BYTES.reverse"]
+statement = "A Bytes is a finite sequence of bytes, each an integer from 0 to 255. .Bytes is the sequence of no byte. lengthBytes(B), at sort Int, is the number of bytes of B: 0 at .Bytes. B1 +Bytes B2 is the bytes of B1 followed by the bytes of B2, in their order, so .Bytes on either side gives the other operand. reverseBytes(B) is the bytes of B in the opposite order: .Bytes at .Bytes, and B itself at a Bytes of one byte. All four are total, and no argument is set apart. <61 62 63> names the Bytes of the bytes 0x61, 0x62 and 0x63, in that order, and <> the Bytes of no byte; no Bytes literal is written."
+points = [
+  { at = ".Bytes", value = "<>" },
+  { at = "lengthBytes(.Bytes), lengthBytes(<61 62 63>), lengthBytes(<00 FF>)", value = "0, 3, 2" },
+  { at = "<61 62> +Bytes <63>, <63> +Bytes <61 62>", value = "<61 62 63>, <63 61 62>" },
+  { at = ".Bytes +Bytes <61>, <61> +Bytes .Bytes, .Bytes +Bytes .Bytes", value = "<61>, <61>, <>" },
+  { at = "reverseBytes(<61 62 63>), reverseBytes(<00 FF>)", value = "<63 62 61>, <FF 00>" },
+  { at = "reverseBytes(<61>), reverseBytes(.Bytes)", value = "<61>, <>" },
+]
+reason = """
+A bare line number is a line of domains.md. <61 62 63> names the Bytes of those bytes, written in hexadecimal, and <> the Bytes of no byte; no Bytes literal is written, K's text stating no value of one (kk:t405-hook-attribute (12), as kk:t539-bytes-encode-decode-wellformed writes its byte sequences).
+(1) What a Bytes is. Bytes is "an implementation of fixed-width arrays of Bytes" (1987-1988), a byte's value is in the range [0..255] (2103-2104), and the values of the sort are the finite sequences of bytes, different sequences different elements (kk:t405-hook-attribute D and (12)). The four productions carry the hooks BYTES.empty, BYTES.length, BYTES.concat and BYTES.reverse, and each is declared total (2033, 2205, 2216, 2196): each has a value at every argument (user_manual.md:546-548). The hook gives each production the operation as K's text states it (kk:t405-hook-attribute A).
+(2) .Bytes. "The byte array of length zero is represented by `.Bytes`" (2030), of the production declared with the hook BYTES.empty (2033). An array of length zero holds no byte, so .Bytes is the sequence of no byte, <>, and there is one such sequence.
+(3) lengthBytes at Int. "You can get the length of a `Bytes` term" (2201), by lengthBytes(Bytes), of sort Int, hooked BYTES.length (2205). The length of a finite sequence is the number of its elements, here bytes; 2030 uses the word in that sense, an array of length zero being one of no byte, and the FFI module reads it the same way: #nativeRead reads "exactly `lengthBytes(Mem)` bytes" (ffi.md:186-187). So lengthBytes(.Bytes) = 0, lengthBytes(<61 62 63>) = 3, and lengthBytes(<00 FF>) = 2: a byte counts as one whatever its value, 0 and 255 included. The rest of 2201-2202, that the length "can be either an `Int` or an `MInt`" (written "lenghth" there) and that only 64-bit and 256-bit MInt types are supported, is of the production at MInt{Width} (2206, BYTES.lengthMInt), kk:t538-bytes-mint-signedness's (9); it states no other value at Int.
+(4) +Bytes. "You can create a new `Bytes` object by concatenating two `Bytes` objects together" (2212-2213), by the production Bytes "+Bytes" Bytes hooked BYTES.concat (2216). The concatenation of two sequences is the sequence of the first one's elements followed by the second one's, each in its own order, and the two operands of the infix production are the first written and the second: B1 +Bytes B2 is the bytes of B1 followed by those of B2. So <61 62> +Bytes <63> = <61 62 63>, and <63> +Bytes <61 62> = <63 61 62>, another sequence (1). Where an operand is .Bytes it adds no byte: .Bytes +Bytes <61> and <61> +Bytes .Bytes are both <61>, and .Bytes +Bytes .Bytes is <>. Concatenation of sequences is associative, so the attribute right (2216), which says how B1 +Bytes B2 +Bytes B3 is parsed, changes no value. The step most open to reversal is the order of the operands: the sentence says "concatenating two `Bytes` objects together" and does not itself say which comes first. That the first operand's bytes come first is what concatenating a written B1 and B2 means, as K's text reads _List_ of two lists (kk:t34-collection-values, the concatenation of sequences, with ListItem(1) ListItem(2) and ListItem(2) ListItem(1) two lists); no sentence of BYTES puts the second first.
+(5) reverseBytes. "You can reverse a `Bytes` object" (2191), by reverseBytes(Bytes) hooked BYTES.reverse (2196). To reverse a sequence is to give its elements in the opposite order: the byte at position i of B, from 0, is at position lengthBytes(B) - 1 - i of reverseBytes(B), and the length is the same. So reverseBytes(<61 62 63>) = <63 62 61> and reverseBytes(<00 FF>) = <FF 00>. At one byte the opposite order is the same order: reverseBytes(<61>) = <61>. At .Bytes there is no byte to order: reverseBytes(.Bytes) = <>.
+(6) The sentences on storage, weighed. 2191-2193 says that where the mutable-representation flag of kompile is active, reversing "will not create a new `Bytes` object and will instead modify the original", and the section's opening says that with that flag "multiple references can occur to the same `Bytes` object and when one is modified, the others are also modified", and that care should be taken, divergent behavior being possible "unless the `Bytes` type is used in a manner that preserves consistency" (1989-1995). Both speak of a representation opted into by a flag, and of objects and references, which a value of the sort is not: a value is a sequence of bytes (1), and the same sequence wherever it occurs. They name no value of reverseBytes other than (5)'s; the opening warns that a run using the flag may behave differently from a run without it, consistency lost, which states no other value of the operation. So the values here are the operations' at the text as written, and what a run with that flag does is outside them, as the note on code points beyond 256 is outside STRING's values at kk:t713-string-code-point-above-255 (3). The "O(1)" and "O(N)" of 2191, 2201 and 2213 speak of cost and state no value.
+(7) No argument set apart. Each production is total ((1)) and no sentence names an argument at which its value is another or there is none. The off-domain arguments of the other BYTES operations (an index, a range, a length) have no counterpart here: the empty Bytes is a Bytes like any other, and each operation's sentence reaches it, as (3), (4) and (5) state.
+Read: domains.md 1984-2034 and 2189-2219."""
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1987-1995 (K 7.1.337)"
+quote = "Provided here is the syntax of an implementation of fixed-width arrays of Bytes in K. This type is hooked to an implementation of bytes provided by the backend. On the LLVM backend, it is possible to opt in to a faster, mutable representation (using the `--llvm-mutable-bytes` flag to `kompile`) where multiple references can occur to the same `Bytes` object and when one is modified, the others are also modified. Care should be taken when using this feature, however, as it is possible to experience divergent behavior with symbolic backends unless the `Bytes` type is used in a manner that preserves consistency."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2030 (K 7.1.337)"
+quote = "The byte array of length zero is represented by `.Bytes`."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2033 (K 7.1.337)"
+quote = '''syntax Bytes ::= ".Bytes" [function, total, hook(BYTES.empty)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2103-2104 (K 7.1.337)"
+quote = "The result is `#False` if `value` is not in the range [0..255]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2191-2193 (K 7.1.337)"
+quote = "You can reverse a `Bytes` object in O(N) time. If `--llvm-mutable-bytes` is active, this will not create a new `Bytes` object and will instead modify the original."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2196 (K 7.1.337)"
+quote = "syntax Bytes ::= reverseBytes(Bytes) [function, total, hook(BYTES.reverse)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2201-2202 (K 7.1.337)"
+quote = "You can get the length of a `Bytes` term in O(1) time. The lenghth can be either an `Int` or an `MInt`. Currently, only 64-bit and 256-bit `MInt` types are supported."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2205-2206 (K 7.1.337)"
+quote = "syntax Int ::= lengthBytes(Bytes) [function, total, hook(BYTES.length), smtlib(lengthBytes)] syntax {Width} MInt{Width} ::= lengthBytes(Bytes) [function, total, hook(BYTES.lengthMInt)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2212-2213 (K 7.1.337)"
+quote = "You can create a new `Bytes` object by concatenating two `Bytes` objects together in O(N) time."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2216 (K 7.1.337)"
+quote = '''syntax Bytes ::= Bytes "+Bytes" Bytes [function, total, hook(BYTES.concat), right]'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/ffi.md:186-187 (K 7.1.337)"
+quote = "`#nativeRead(Addr, Mem)` will read native memory at address `Addr` into `Mem`, reading exactly `lengthBytes(Mem)` bytes."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-548 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments."

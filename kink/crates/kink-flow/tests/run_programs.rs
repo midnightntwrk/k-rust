@@ -15,7 +15,10 @@ use kink_flow::{
     mutant_ends::MUTANT_ENDS_DIRECTORY,
     outcomes::OUTCOMES_DIRECTORY,
     results::CACHE_DIRECTORY,
-    search::{NOT_KILLED_ON_SELECTION, PROGRAMS_SELECTED, RunMode, RunOptions, run_with},
+    search::{
+        NOT_KILLED_ON_SELECTION, PROGRAMS_SELECTED, RunMode, RunOptions, UNDECIDED_ON_SELECTION,
+        run_with,
+    },
 };
 use serde_json::{Value, json};
 use std::{
@@ -152,6 +155,37 @@ fn not_killed_on_the_selection_is_no_finding() {
     assert!(kink_flow::report::mutation_expectation(&row).is_null());
     let row = json!({"id": "m", "status": NOT_KILLED_ON_SELECTION, "expect": null});
     assert!(kink_flow::report::implied_expectation(&row, None, &[]).is_null());
+    // Nor does a row a selected run left undecided: the corpus was asked nothing either.
+    assert_eq!(
+        kink_flow::cli::mutation_exit_status(UNDECIDED_ON_SELECTION, Some("work-budget")),
+        EXIT_YES
+    );
+    let row = json!({"id": "m", "status": UNDECIDED_ON_SELECTION, "selected_status": "unknown",
+        "expect": "kill"});
+    assert!(kink_flow::report::mutation_expectation(&row).is_null());
+    let row = json!({"id": "m", "status": UNDECIDED_ON_SELECTION, "selected_status": "timeout",
+        "expect": null});
+    assert!(kink_flow::report::implied_expectation(&row, None, &[]).is_null());
+    // Each tells its author what the selection did, never that the runner failed.
+    for (status, reason) in [
+        (NOT_KILLED_ON_SELECTION, None),
+        (
+            NOT_KILLED_ON_SELECTION,
+            Some(kink_flow::search::NO_SELECTED_PROGRAM),
+        ),
+        (UNDECIDED_ON_SELECTION, None),
+        (UNDECIDED_ON_SELECTION, Some("work-budget")),
+    ] {
+        let action = kink_flow::report::action(status, reason).unwrap();
+        assert!(
+            !action.starts_with("report it"),
+            "{status} {reason:?}: {action}"
+        );
+        assert!(
+            action.contains("--programs-from"),
+            "{status} {reason:?}: {action}"
+        );
+    }
 }
 
 /// `--programs-from` selects the programs of the unexplained and the open differences, never a
@@ -333,6 +367,7 @@ mod kink_tier {
         assert_eq!(row(&full, "sub-off-by-one")["killed_by"], json!(["sub"]));
         assert!(full.get(PROGRAMS_SELECTED).is_none());
         assert!(full["counts"].get(NOT_KILLED_ON_SELECTION).is_none());
+        assert!(full["counts"].get(UNDECIDED_ON_SELECTION).is_none());
         let selected = calc("selected");
         let selected_lock = selected.join("kink.lock");
         fs::copy(&lock, &selected_lock).unwrap();
@@ -403,6 +438,7 @@ mod kink_tier {
         assert!(row(&document, "mul-becomes-add")["expectation"].is_null());
         assert_eq!(document["counts"]["survived"], 0);
         assert_eq!(document["counts"][NOT_KILLED_ON_SELECTION], 3);
+        assert_eq!(document["counts"][UNDECIDED_ON_SELECTION], 0);
         assert_eq!(document["survivors"], json!([]));
         let matrix_ids = document["matrix"]["programs"]
             .as_array()

@@ -1,0 +1,18 @@
+[]
+module C830-KDFLOAT8-T144-INFINITY-SIGN
+  sort SortS{} []
+  // F is Float's domain and B Bool's, by their sort hooks; their names say nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortB{}, SortB{}, SortB{}, SortB{}, SortB{}) : SortS{} []
+  // signFloat, by its hook attribute, total, as K's text declares it (domains.md:1536)
+  hooked-symbol Lblsign{}(SortF{}) : SortB{} [function{}(), total{}(), hook{}("FLOAT.sign")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortB{}, K1:SortB{}, K2:SortB{}, K3:SortB{}, K4:SortB{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortB{}, X1:SortB{}, X2:SortB{}, X3:SortB{}, X4:SortB{}))) []
+  // go steps to c of signFloat at five tokens Infinity, each token inside its application
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblsign{}(\dv{SortF{}}("Infinity")), Lblsign{}(\dv{SortF{}}("+Infinity")), Lblsign{}(\dv{SortF{}}("-Infinity")), Lblsign{}(\dv{SortF{}}("Infinityf")), Lblsign{}(\dv{SortF{}}("-Infinityp24x8")))) []
+endmodule []

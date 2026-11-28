@@ -3794,8 +3794,9 @@ fn evaluate_hookless_equality(
 /// of those readings the answer rests on (none where it holds in every reading).
 type PairAnswer = (Option<bool>, ReadingPairs);
 
-/// Of two sets of readings, each enough for an answer, the one to ask: one that no above-range
-/// pair is in comes first, since no reading separates such a pair.
+/// Of two sets of readings, each enough for an answer, the one to ask: one holding no
+/// above-range pair that krust's pick reads as one infinity comes first, since no reading
+/// separates such a pair (`ReadingPair::FloatAboveRangeOneInfinity`).
 fn preferred_readings(first: Option<ReadingPairs>, second: ReadingPairs) -> ReadingPairs {
     first.map_or(second, |first| {
         if second.without_above_range() && !first.without_above_range() {

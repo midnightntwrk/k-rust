@@ -36,7 +36,7 @@ quote = '''    // Domain values
     | "\dv" "{" <sort> "}" "(" <string-literal> ")"'''
 
 [[ruling.basis]]
-source = "kore-syntax"
+source = "kore-implicits"
 locator = "haskell-backend/docs/kore-implicits.md:59-62 (K 7.1.337)"
 quote = '''## Domain values ... \dv{S}(#String) : S'''
 
@@ -220,3 +220,8 @@ parameter = "hookless-token-literal"
 reading = "distinct-elements"
 decided_by = "KCore"
 reason = "Default distinct-elements: the reading Γ and the executors take today; it makes the initializer application a second name for the start (kk:t439-kompiled-start (4)), and for a user-declared token sort with no hook attribute it is the K-level reading of distinct texts (kk:t19-token-sort-pred (4)); a default is execution's choice, not a ruling (SCHEMA 2.4)."
+
+[rules]
+grammar = ['\dv']
+attribute = ["hasDomainValues"]
+sort = ["SortKConfigVar"]

@@ -84,7 +84,8 @@ class PointTicket(unittest.TestCase):
         report = check.reading_coverage(PACKAGE)
         pt = report['point_ticket']
         self.assertEqual(pt['faults'], [])
-        self.assertIn('kk:t176-count-empty-needle#rest', pt['ids'])
+        # Since KDSTR4 kore.k answers no decided point by a ticket, so the catalogue may hold no
+        # point-ticket row; the rows' form is pinned by the synthetic tests above.
         by_id = {r['id']: r for r in report['ids']}
         for h in pt['ids']:
             self.assertEqual(check.status_class(by_id[h]['status']), check.UNCOVERED)

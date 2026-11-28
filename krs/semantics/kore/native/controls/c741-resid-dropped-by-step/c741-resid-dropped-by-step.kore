@@ -1,0 +1,23 @@
+[]
+module C741-RESID-DROPPED-BY-STEP
+  sort SortS{} []
+  // F is Float's domain, by its sort hook; its name says nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortF{}) : SortS{} []
+  symbol Lbld{}() : SortS{} []
+  // /Float, by its hook attribute, a function not total, as K's text declares it (domains.md:1566)
+  hooked-symbol Lbldiv{}(SortF{}, SortF{}) : SortF{} [function{}(), hook{}("FLOAT.div")]
+  // go, every c-term and d denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortF{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  // no element is two of go, a c-term and d
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortF{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbld{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortF{}), Lbld{}())) []
+  // go steps to c of 1.0 /Float 0.0
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbldiv{}(\dv{SortF{}}("1.0"), \dv{SortF{}}("0.0")))) []
+  // every c-term steps to d, which does not hold the argument
+  axiom{} \rewrites{SortS{}} (Lblc{}(X:SortF{}), Lbld{}()) []
+endmodule []

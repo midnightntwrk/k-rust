@@ -855,3 +855,137 @@ fn the_pending_rows_file_is_exactly_pending_rows() {
         path.display()
     );
 }
+
+/// kink's condition at `float-literal-above-range` (a8, 2026-11-28; `docs/compatibility.md`,
+/// Domain values): krust treats a Float literal above range as defined, a term that denotes a
+/// value, which is sound only while every sense of the row gives such a literal a value. The
+/// senses are the row's readings, read from its entry's `[[reading]]` tables at its point, and
+/// its measured columns. Each is checked to be a value, not to be one of a list of senses known
+/// today (MAX, +Infinity, a finite value outside the format), so a sense KCore adds is checked by
+/// what it is:
+/// - a reading: its catalogue value class at the row's point is `some` (each interpretation
+///   names a value), not `none`, `some-or-none` or `not-a-value`, and the row's default is one
+///   of them;
+/// - a column: an unmeasured one is no sense; a measured one whose mutant names a reading of the
+///   entry takes that reading's class; any other is an implementation's outcome, which the
+///   registry gives no class, so it is read by the registry's spellings of a sense with no value
+///   (the reserved `rest`, `no-value`, no value, `\bottom`, an abort, a throw or a refusal), none of
+///   which it may take; krust's own column names its pick at the row, which the backend computes
+///   as an infinity (the `FLOAT` hooks' and the term layer's tests).
+#[test]
+fn every_sense_of_float_literal_above_range_is_a_value() {
+    const ROW: &str = "float-literal-above-range";
+    let registry = read_toml(&repository().join("kcore/open-points.toml"));
+    let row = registry["parameter"]
+        .as_array()
+        .expect("[[parameter]] tables")
+        .iter()
+        .map(|row| row.as_table().expect("a [[parameter]] table"))
+        .find(|row| string(row, "name") == Some(ROW))
+        .unwrap_or_else(|| panic!("{ROW} is a registry row"));
+    let point = string(row, "point").expect("the row decides one point of its entry");
+    let directory = string(row, "entry")
+        .and_then(|entry| entry.strip_prefix("kk:"))
+        .expect("an entry is kk:<dir>");
+    let entry = read_toml(
+        &repository()
+            .join("krs/semantics/kore/texts")
+            .join(directory)
+            .join("entry.toml"),
+    );
+    let mut problems = Vec::new();
+    // Each reading at the point, with its value class there.
+    let classes: BTreeMap<&str, Option<&str>> = readings_at(&entry, Some(point))
+        .into_iter()
+        .map(|name| {
+            let table = entry["reading"]
+                .as_array()
+                .expect("[[reading]] tables")
+                .iter()
+                .map(|reading| reading.as_table().expect("a [[reading]] table"))
+                .find(|reading| string(reading, "name") == Some(name))
+                .expect("a reading readings_at named");
+            let class = table
+                .get("value")
+                .and_then(|value| value.get(point))
+                .and_then(toml::Value::as_str);
+            (name, class)
+        })
+        .collect();
+    if classes.is_empty() {
+        problems.push(format!("{ROW}: its entry has no reading at {point}"));
+    }
+    for (name, class) in &classes {
+        if *class != Some("some") {
+            problems.push(format!(
+                "{ROW}: reading {name} has value class {class:?} at {point}, not some"
+            ));
+        }
+    }
+    match string(row, "default") {
+        Some(default) if classes.contains_key(default) => {}
+        default => problems.push(format!(
+            "{ROW}: the default {default:?} is no reading of its entry at {point}, whose sense \
+             names no value class"
+        )),
+    }
+    let no_value = |text: &str| {
+        let text = text.to_ascii_lowercase();
+        text == "rest"
+            || text.starts_with("rest:")
+            || [
+                "no-value",
+                "no value",
+                "bottom",
+                "undefined",
+                "abort",
+                "throw",
+                "refuse",
+                "refusal",
+            ]
+            .iter()
+            .any(|spelling| text.contains(spelling))
+    };
+    let columns = row
+        .get("columns")
+        .and_then(toml::Value::as_array)
+        .expect("a departure row's columns");
+    for column in columns {
+        let column = column.as_table().expect("a column table");
+        let source = string(column, "source").expect("a column's source");
+        let outcome = string(column, "outcome").expect("a column's outcome");
+        if outcome == "unmeasured" {
+            continue;
+        }
+        match string(column, "mutant") {
+            Some(mutant) => match classes.get(mutant) {
+                Some(class) if *class != Some("some") => problems.push(format!(
+                    "{ROW}: the {source} column's {mutant} is a reading of class {class:?}"
+                )),
+                Some(_) => {}
+                None if no_value(mutant) || no_value(outcome) => problems.push(format!(
+                    "{ROW}: the {source} column's {mutant} ({outcome}) is a sense with no value"
+                )),
+                None => {}
+            },
+            // A column without a mutant agrees with the decision or leaves it unsettled: its
+            // sense is the readings' (above), unless its outcome itself names no value.
+            None if source != "text" && no_value(outcome) => problems.push(format!(
+                "{ROW}: the {source} column's outcome ({outcome}) is a sense with no value"
+            )),
+            None => {}
+        }
+        if source == "krust" {
+            let mutant = string(column, "mutant");
+            let pick = mutant.is_some_and(|mutant| {
+                Parameter::named(ROW).is_some_and(|parameter| parameter.krust_pick(mutant))
+            });
+            if !pick {
+                problems.push(format!(
+                    "{ROW}: krust's column ({mutant:?}) is no pick the backend takes there"
+                ));
+            }
+        }
+    }
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}

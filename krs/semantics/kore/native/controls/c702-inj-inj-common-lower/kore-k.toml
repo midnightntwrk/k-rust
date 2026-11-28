@@ -1,0 +1,24 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c702-inj-inj-common-lower.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c701-inj-inj-apart's text with a sort C and the subsort sentences of C < A and C < B. The
+#   rewrite axiom r at T is inj{A,T}(a) => c, the start inj{B,T}(b).
+#   C is below both A and B in the relation, so kk:t401-inj-ctor-distinct (2) does not hold at A < T
+#   and B < T ([ruling.kore] (6): no sort D that is S1 or below it and S2 or below it): by coherence
+#   the two injections share the elements injected from C (t401 [ruling] (3), which says nothing
+#   there). Whether inj{B,T}(b) is among r's left side's elements is that unruled relation of the two
+#   injections' images, beyond what coherence through C states, and kore.k section 16 does not read it:
+#   the match keeps the injection's ticket (matchOther, injInjBy). The end is
+#   unsupported("KK-WAVE0-S2-INJ"), the interim answer, not a ruled end. It is the near miss of
+#   c701-inj-inj-apart, and guards the common-lower-sort test of rule t401-inj-inj-apart.
+
+[inputs]
+DEF = { "$file" = "c702-inj-inj-common-lower.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C702-INJ-INJ-COMMON-LOWER"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-INJ\\\"\",\"String\"))" } }]

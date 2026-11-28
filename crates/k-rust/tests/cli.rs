@@ -10401,7 +10401,7 @@ const FOLDED_HOOK_CASES: &[FoldedHookCase] = &[
         "STRING.chr",
         &["Int"],
         "String",
-        &[&["65"], &["233"], &["255"]],
+        &[&["65"], &["233"], &["255"], &["955"]],
     ),
     (
         "STRING.concat",
@@ -10481,7 +10481,7 @@ const FOLDED_HOOK_CASES: &[FoldedHookCase] = &[
         "STRING.ord",
         &["String"],
         "Int",
-        &[&[r#""\xff""#], &[r#""é""#]],
+        &[&[r#""\xff""#], &[r#""é""#], &[r#""\U0001f980""#]],
     ),
     (
         "STRING.replaceAll",
@@ -10788,16 +10788,17 @@ endmodule
 /// string-code-point-above-255 re-pin: the fold takes no reading, so it leaves as written the
 /// cases whose value rests on a character above 255, where the byte sense holds no string of one
 /// such character (KCore's row string-code-point-above-255, decided `rest`, krust's pick
-/// recorded in a run): `chrChar(955)`, `chrChar(128000)`, `lengthString("héllo\U0001f980")` and
-/// `ordChar("\U0001f980")`. Each is replaced by a neighbour every reading determines alike, a
-/// character at or below 255 (`chrChar(233)`, `lengthString("héllo")`, `ordChar("\xff")`), and
-/// `chrChar` above 255 is pinned unfolded in `kompile_passes`
-/// (`folds_string_chr_only_for_unicode_scalar_values`).
+/// recorded in a run). `chrChar(955)` and `ordChar("\U0001f980")` stay cases, among the ones the
+/// fold leaves ([`FOLD_LEAVES`]); `chrChar(128000)` and `lengthString("héllo\U0001f980")` are
+/// replaced by neighbours every reading determines alike (`chrChar(233)`,
+/// `lengthString("héllo")`, beside `ordChar("\xff")`), and `chrChar` above 255 is pinned
+/// unfolded in `kompile_passes` (`folds_string_chr_only_for_unicode_scalar_values`).
 ///
 /// float-zero-literal-sign re-pin: the fold is work that must hold in every reading, so it leaves
-/// as written the cases whose result rests on which zero a zero token names
-/// ([`FOLD_LEAVES_AT_ZERO_LITERAL_SIGN`]), and only those; the run evaluates them to the same
-/// values, taking written-sign and recording it (`--report-readings`).
+/// as written the cases whose result rests on which zero a zero token names.
+///
+/// The fold leaves as written exactly the cases of [`FOLD_LEAVES`]. Both runs evaluate each of
+/// them to its value there, taking the reading it names and recording it (`--report-readings`).
 #[test]
 fn folded_and_evaluated_applications_agree() {
     let manifest: toml::Value =
@@ -10860,7 +10861,7 @@ fn folded_and_evaluated_applications_agree() {
         })
         .expect("the rule for lits is emitted");
     // Each `res` of the rule, in the order the definition writes them, beside its case: the fold
-    // leaves a hooked application in exactly the cases at float-zero-literal-sign.
+    // leaves a hooked application in exactly the cases of `FOLD_LEAVES`.
     let mut left = Vec::new();
     hooked_results(literal_rule, &mut left);
     let cases = FOLDED_HOOK_CASES
@@ -10876,9 +10877,9 @@ fn folded_and_evaluated_applications_agree() {
         .collect::<BTreeSet<_>>();
     assert_eq!(
         left,
-        FOLD_LEAVES_AT_ZERO_LITERAL_SIGN
+        FOLD_LEAVES
             .iter()
-            .copied()
+            .map(|(hook, case, ..)| (*hook, *case))
             .collect::<BTreeSet<_>>(),
         "the fold leaves a hooked application in {literal_rule}"
     );
@@ -10909,31 +10910,109 @@ fn folded_and_evaluated_applications_agree() {
     let (literal, runtime) = (run("lits"), run("rts"));
     assert!(literal.0.contains("Lblres{}("), "{}", literal.0);
     assert_eq!(literal.0, runtime.0);
-    // Both runs evaluate the cases the fold leaves, taking written-sign, the default reading, and
-    // recording it, and take the same readings.
-    assert!(
-        literal
-            .1
-            .iter()
-            .any(|reading| reading == "float-zero-literal-sign=written-sign"),
-        "{:?}",
-        literal.1
+    // The run evaluates each case the fold leaves to its value: the value of each `res` of the
+    // final configuration, in the order of the cases.
+    let mut values = Vec::new();
+    result_values(
+        &parse_pattern(&literal.0).unwrap_or_else(|error| panic!("{error}: {}", literal.0)),
+        &mut values,
     );
+    assert_eq!(values.len(), cases.len(), "{}", literal.0);
+    for (hook, case, _, value) in FOLD_LEAVES {
+        let index = cases
+            .iter()
+            .position(|known| known == &(*hook, *case))
+            .expect("a case of FOLDED_HOOK_CASES");
+        assert_eq!(
+            values[index].as_ref(),
+            Some(&parse_pattern(value).unwrap()),
+            "{hook} of {case:?}"
+        );
+    }
+    // Both runs take, and record, the reading each case the fold leaves rests on, and take the
+    // same readings.
+    for (hook, case, reading, _) in FOLD_LEAVES {
+        assert!(
+            literal.1.iter().any(|taken| taken == reading),
+            "{hook} of {case:?}: {reading} not among {:?}",
+            literal.1
+        );
+    }
     assert_eq!(literal.1, runtime.1);
     fs::remove_dir_all(root).unwrap();
 }
 
-/// The cases of [`FOLDED_HOOK_CASES`] whose result rests on which zero a zero token names
-/// (kk:t290-float-literal-neg-zero, the point float-zero-literal-sign): `-0.0 *Float 1.0`,
-/// `roundFloat(-0.0, 24, 8)` and `signFloat(-0.0)` (each of the zero's sign). The fold takes no
-/// reading, so it leaves them as written; a run takes written-sign. (`-0.0 +Float 0.0` is no
-/// case: it is also the t143 point zero-result-sign, and `FLOAT.add`'s cases replace it by
-/// `-0.0 +Float 1.5`, which rests on no zero's sign.)
-const FOLD_LEAVES_AT_ZERO_LITERAL_SIGN: &[(&str, &[&str])] = &[
-    ("FLOAT.mul", &["-0.0", "1.0"]),
-    ("FLOAT.round", &["-0.0", "24", "8"]),
-    ("FLOAT.sign", &["-0.0"]),
+/// The cases of [`FOLDED_HOOK_CASES`] the fold leaves as written, because their value rests on a
+/// reading of a row of KCore's registry and the fold takes no reading: each with that reading as
+/// `--report-readings` lists it (`parameter=reading`), which a default-mode run takes and records,
+/// and the value the run gives (a domain value of the hook's result sort, as KORE).
+/// - float-zero-literal-sign (kk:t290-float-literal-neg-zero), which zero a zero token names:
+///   `-0.0 *Float 1.0`, `roundFloat(-0.0, 24, 8)` and `signFloat(-0.0)` (each of the zero's
+///   sign); a run takes written-sign. (`-0.0 +Float 0.0` is no case: it is also the t143 point
+///   zero-result-sign, and `FLOAT.add`'s cases replace it by `-0.0 +Float 1.5`, which rests on no
+///   zero's sign.)
+/// - string-code-point-above-255 (decided `rest`), where the byte sense holds no string of one
+///   character above 255: `chrChar(955)` and `ordChar("\U0001f980")`; a run takes krust's pick
+///   code-points, the string of the one character U+03BB and the code point 0x1F980 = 129408.
+const FOLD_LEAVES: &[(&str, &[&str], &str, &str)] = &[
+    (
+        "FLOAT.mul",
+        &["-0.0", "1.0"],
+        "float-zero-literal-sign=written-sign",
+        r#"\dv{SortFloat{}}("-0e+00p53x11")"#,
+    ),
+    (
+        "FLOAT.round",
+        &["-0.0", "24", "8"],
+        "float-zero-literal-sign=written-sign",
+        r#"\dv{SortFloat{}}("-0e+00p24x8")"#,
+    ),
+    (
+        "FLOAT.sign",
+        &["-0.0"],
+        "float-zero-literal-sign=written-sign",
+        r#"\dv{SortBool{}}("true")"#,
+    ),
+    (
+        "STRING.chr",
+        &["955"],
+        "string-code-point-above-255=code-points",
+        r#"\dv{SortString{}}("λ")"#,
+    ),
+    (
+        "STRING.ord",
+        &[r#""\U0001f980""#],
+        "string-code-point-above-255=code-points",
+        r#"\dv{SortInt{}}("129408")"#,
+    ),
 ];
+
+/// For each `res` application in `pattern`, in preorder, the first domain value it holds, in
+/// preorder: the value of a `res` of a hooked result (`res(kseq(inj(V), dotk()))`).
+fn result_values(pattern: &Pattern, values: &mut Vec<Option<Pattern>>) {
+    fn first_value(pattern: &Pattern) -> Option<Pattern> {
+        match pattern {
+            Pattern::DomainValue { .. } => Some(pattern.clone()),
+            Pattern::Application { arguments, .. }
+            | Pattern::AssociativeApplication { arguments, .. }
+            | Pattern::And { arguments, .. } => arguments.iter().find_map(first_value),
+            _ => None,
+        }
+    }
+    match pattern {
+        Pattern::Application { symbol, arguments } if symbol.name == "Lblres" => {
+            values.push(arguments.iter().find_map(first_value));
+        }
+        Pattern::Application { arguments, .. }
+        | Pattern::AssociativeApplication { arguments, .. }
+        | Pattern::And { arguments, .. } => {
+            for argument in arguments {
+                result_values(argument, values);
+            }
+        }
+        _ => {}
+    }
+}
 
 /// For each `res` application in `pattern`, in preorder, whether it holds an application of one
 /// of [`folded_hook_definition`]'s hooked functions `hk<n>`.
@@ -16906,15 +16985,16 @@ endmodule
 /// GAP A2: a nonzero Float literal rounding to a zero names the zero of its sign, so the zero
 /// `-1.0e-400` rounds to is negative and `tiny` is proven.
 ///
-/// float-literal-above-range re-pin: `1.0e400`, where IEEE 754 overflows, is the open point
-/// float-literal-above-range (kk:t90-float-literal-forms, decided `rest`): the senses of the
-/// value sentence part there (the format's nearest value, the largest finite one, against
-/// +Infinity), and a proof takes no reading of the point that separates such a literal from
-/// another Float, so every claim through it is open, neither proven nor disproved: the
-/// destination check at `r(1.0e400)` against `r(Infinity)` is undecided (`big-inf`, `eq-inf`,
-/// `id-lit`), and so is whether `g(1.0e400) = 1` applies at the largest finite value (`gidx`,
-/// `grhs`, `gctor`). The follow-up converting an above-range literal to krust's pick in a
-/// default-mode run moves these claims again.
+/// float-literal-above-range re-pin (krust's pick): `1.0e400`, where IEEE 754 overflows, is the
+/// open point float-literal-above-range (kk:t90-float-literal-forms, decided `rest`): the senses
+/// of the value sentence part there (the format's nearest value, the largest finite one, against
+/// +Infinity). A default-mode proof takes krust's pick `overflow-to-infinity` where it separates
+/// such a literal from another Float, and says so: `g(1.0e400) = 1` does not apply at the
+/// largest finite value, so `gidx`, `grhs` and `gctor` are proven under the pick, each naming
+/// it, and not saved (`tiny` is not saved either: its circularities are those proofs). The
+/// destination check at `r(1.0e400)` against `r(Infinity)`, which the pick reads as one
+/// infinity but the term layer does not identify, stays undecided (`big-inf`, `eq-inf`,
+/// `id-lit`).
 #[test]
 fn kprove_proves_claims_through_every_float_literal_on_its_one_element() {
     let source = format!(
@@ -16937,8 +17017,22 @@ endmodule
         "proven",
         "{output}"
     );
-    for claim in ["big-inf", "eq-inf", "id-lit", "gidx", "grhs", "gctor"] {
+    for claim in ["big-inf", "eq-inf", "id-lit"] {
         assert_undecided(&verdicts, claim, &output);
+    }
+    for claim in ["gidx", "grhs", "gctor"] {
+        assert_eq!(
+            claim_verdict(&verdicts, claim, &output),
+            "proven",
+            "{claim}: {output}"
+        );
+        assert!(
+            output.contains(&format!(
+                "the proof of claim LIT-SPEC.{claim} took the reading overflow-to-infinity of \
+                 the open parameter float-literal-above-range"
+            )),
+            "{claim}: {output}"
+        );
     }
 }
 

@@ -37,9 +37,7 @@ theorem embSt_sorted (s : St) : (K₀ sig).sortOf (embSt s) = some 39 := embSt_s
 /-! ## Sorts at `RefKk.defn.sem` -/
 
 theorem sortOf_sem_kemb (v : GroundTerm) : RefKk.defn.sem.sortOf v = (K₀ sig).sortOf v :=
-  (congrFun (Semantics.sortOf_withHooks RefKk.defn.sem HookParams.none
-    (by intro k hk; rw [show RefKk.defn.sem.params = _root_.KK.c₀.params from rfl,
-      _root_.KK.Prio.hparams] at hk; cases hk)) v).symm
+  (congrFun (Semantics.sortOf_withHooks RefKk.defn.sem HookParams.none _root_.KK.Prio.noRawParams) v).symm
 
 theorem emb_sorted_sem (t : T) : RefKk.defn.sem.sortOf (emb t) = some 33 :=
   (sortOf_sem_kemb _).trans (emb_sorted t)

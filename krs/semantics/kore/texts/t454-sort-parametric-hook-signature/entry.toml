@@ -131,3 +131,6 @@ quote = '''hooked-symbol Lblpick{SortS}(SortBool{}, SortS, SortS) : SortS [funct
 source = "kompiled"
 locator = "../t195-ite-other-sort/kore.txt:70 (K 7.1.337)"
 quote = '''axiom{R, SortSort} \exists{R} (Val:SortSort, \equals{SortSort, R} (Val:SortSort, Lblite{SortSort}(K0:SortBool{}, K1:SortSort, K2:SortSort))) [functional{}()]'''
+
+[rules]
+grammar = ['<sort-variable>']

@@ -285,15 +285,20 @@ function generate(b: Native): Obj {
     throw new Error('kompiled.toml row empty-module: text, file_sha256 and key disagree')
   }
   const n1Table = readToml<Manifest>(join(HERE, 'kompiled.toml'))
-  const universeRows = n1Table.entry.filter(r => r.id === 'universe')
-  if (universeRows.length !== 1) throw new Error(`n1/kompiled.toml: ${universeRows.length} rows with id universe, not 1`)
-  const universeRow = universeRows[0]
-  const universeFile = readFileSync(join(HERE, 'universe.k'))
-  if (universeRow.files.length !== 1 || sha256(universeFile) !== universeRow.file_sha256[0] || cacheKey(universeRow as never) !== universeRow.key) {
-    throw new Error('n1/kompiled.toml row universe: n1/universe.k, file_sha256 and key disagree')
+  // The two universe texts: universe.k by the haskell backend, and universe-concrete.k by the llvm
+  // backend for the [concrete] modules the first leaves out (README.md, "The universe texts").
+  const universeBuild = (id: string, file: string) => {
+    const rows = n1Table.entry.filter(r => r.id === id)
+    if (rows.length !== 1) throw new Error(`n1/kompiled.toml: ${rows.length} rows with id ${id}, not 1`)
+    const row = rows[0]
+    if (row.files.length !== 1 || row.files[0] !== file || sha256(readFileSync(join(HERE, file))) !== row.file_sha256[0] || cacheKey(row as never) !== row.key) {
+      throw new Error(`n1/kompiled.toml row ${id}: n1/${file}, file_sha256 and key disagree`)
+    }
+    return { row, parsed: parse(b, readCached(join(N1_ROOT, n1Table.pin, row.key, 'definition.kore'), row, 'n1/kompiled.toml')) }
   }
+  const { row: universeRow, parsed: universe } = universeBuild('universe', 'universe.k')
+  const { row: concreteRow, parsed: concrete } = universeBuild('universe-concrete', 'universe-concrete.k')
   const empty = parse(b, cached(emptyRow))
-  const universe = parse(b, readCached(join(N1_ROOT, n1Table.pin, universeRow.key, 'definition.kore'), universeRow, 'n1/kompiled.toml'))
 
   // native kore.k (N3's text): the current kore-k row, read and checked by n3.ts.
   const koreKRead = readDefinition()
@@ -303,7 +308,7 @@ function generate(b: Native): Obj {
   // The builtin Source keys and the empty module's main-module sentences, by kind and name.
   const source = (s: Obj) => b.koreSentenceAttributeStringNative(JSON.stringify(s), SOURCE)
   const builtinSources = new Set<string>()
-  for (const p of [empty, universe]) for (const s of p.located) {
+  for (const p of [empty, universe, concrete]) for (const s of p.located) {
     const src = source(s.sentence)
     if (src !== null) builtinSources.add(src)
   }
@@ -316,14 +321,15 @@ function generate(b: Native): Obj {
   }
 
   // Attribute keys seen in compiled texts.
-  type Seen = { universe: number; koreK: number; entryTexts: number; koreTexts: number }
+  type Seen = { universe: number; universeConcrete: number; koreK: number; entryTexts: number; koreTexts: number }
   const seen = new Map<string, Seen>()
   const seenRecord = (k: string) => {
     let r = seen.get(k)
-    if (!r) { r = { universe: 0, koreK: 0, entryTexts: 0, koreTexts: 0 }; seen.set(k, r) }
+    if (!r) { r = { universe: 0, universeConcrete: 0, koreK: 0, entryTexts: 0, koreTexts: 0 }; seen.set(k, r) }
     return r
   }
   for (const [k, n] of keyCounts(universe)) seenRecord(k).universe = n
+  for (const [k, n] of keyCounts(concrete)) seenRecord(k).universeConcrete = n
   for (const [k, n] of keyCounts(koreK)) seenRecord(k).koreK = n
 
   // The entries, by directory and file name.
@@ -483,39 +489,59 @@ function generate(b: Native): Obj {
   // whole), with its declarations and whether each carries `total` (an attribute key whose
   // decoding is "total"). An entry rules it by naming it ([rules].hook or [ruling].hook) and
   // exercises it by the census's hook facts (a hook its own sentences declare or apply).
+  // A hook name of the concrete compile that the haskell one also declares keeps the haskell one's
+  // declarations; a name only the concrete compile declares takes its declarations from it.
   const isTotal = (s: Obj) => attributeKeys(s.attributes).some(k => decode(k) === 'total')
   const declarationsOf = new Map<string, Obj[]>()
-  for (const s of universe.located) {
-    if (s.hook === undefined) continue
-    const d: Obj = { kind: String(s.sentence.tag), name: String(s.sentence.name), total: isTotal(s.sentence) }
-    declarationsOf.set(s.hook, [...(declarationsOf.get(s.hook) ?? []), d])
+  const hookCompile = new Map<string, string>()
+  for (const [compile, p] of [['universe', universe], ['universe-concrete', concrete]] as const) {
+    const own = new Map<string, Obj[]>()
+    for (const s of p.located) {
+      if (s.hook === undefined) continue
+      const d: Obj = { kind: String(s.sentence.tag), name: String(s.sentence.name), total: isTotal(s.sentence) }
+      own.set(s.hook, [...(own.get(s.hook) ?? []), d])
+    }
+    for (const [h, ds] of own) if (!declarationsOf.has(h)) { declarationsOf.set(h, ds); hookCompile.set(h, compile) }
   }
+  const compileLocator = (c: string) => (c === 'universe' ? 'the universe compile' : 'the concrete universe compile')
   const hookNames = sorted(declarationsOf.keys())
   const world = new Set(hand.world.hooks)
-  for (const h of world) if (!declarationsOf.has(h)) throw new Error(`ROWS.toml [world]: ${h} is no hook name of the universe's compile`)
+  for (const h of world) if (!declarationsOf.has(h)) throw new Error(`ROWS.toml [world]: ${h} is no hook name of the universe compiles`)
   const hookExercised = (h: string, e: Entry) => e.facts !== null && (e.facts.hooksDeclared.has(h) || e.facts.hooksApplied.has(h))
   const parts = hookParts(b, hookNames)
   for (const h of hookNames) {
     const { ids, byTie } = ruledTies(e => (e.claims.hook.has(h) ? 'claim' : null))
     const p = parts.get(h)!
     ledger.push(finish({
-      id: `h:${h}`, group: 'hook', family: p.family, construct: h, locator: 'the universe compile', entries: ids, byTie,
+      id: `h:${h}`, group: 'hook', family: p.family, construct: h, locator: compileLocator(hookCompile.get(h)!), entries: ids, byTie,
       exercisedBy: entries.filter(e => hookExercised(h, e)).map(e => e.id),
       detail: { dispatched: p.dispatched, class: world.has(h) ? 'W' : 'P', declarations: declarationsOf.get(h)! },
     }, undefined))
   }
 
-  // Declaration rows: one per sort the universe's compile declares, with its sort hook if any. An
-  // entry rules it by naming the sort ([rules].sort, its KORE name) or by ruling its sort hook, and
-  // exercises it as it exercises the sort hook.
-  const sortDeclarations = universe.located.filter(s => s.sentence.tag === 'Sort')
-  const sortNames = new Set(sortDeclarations.map(s => String(s.sentence.name)))
+  // Declaration rows: one per sort either universe compile declares, with its sort hook if any. A
+  // sort both declare is one row; its hook is the one either gives (the concrete compile gives
+  // StringBuffer its hook, the haskell one declares it hookless through STRING-BUFFER-IN-K), and two
+  // different hooks are refused. An entry rules it by naming the sort ([rules].sort, its KORE name)
+  // or by ruling its sort hook, and exercises it as it exercises the sort hook.
+  type SortDeclaration = { name: string; hook?: string; module: string; compile: string }
+  const sortDeclarations: SortDeclaration[] = []
+  for (const [compile, p] of [['universe', universe], ['universe-concrete', concrete]] as const) {
+    for (const s of p.located.filter(s => s.sentence.tag === 'Sort')) {
+      const name = String(s.sentence.name)
+      const prior = sortDeclarations.find(d => d.name === name)
+      if (prior === undefined) { sortDeclarations.push({ name, hook: s.hook, module: s.module, compile }); continue }
+      if (s.hook === undefined || s.hook === prior.hook) continue
+      if (prior.hook !== undefined) throw new Error(`sort ${name}: hook ${prior.hook} in ${prior.compile}, ${s.hook} in ${compile}`)
+      Object.assign(prior, { hook: s.hook, module: s.module, compile })
+    }
+  }
+  const sortNames = new Set(sortDeclarations.map(s => s.name))
   for (const s of sortDeclarations) {
-    const name = String(s.sentence.name)
-    const hook = s.hook
+    const { name, hook } = s
     const { ids, byTie } = ruledTies(e => (e.claims.sort.has(name) ? 'claim' : hook !== undefined && e.claims.hook.has(hook) ? 'hook' : null))
     ledger.push(finish({
-      id: `d:${name}`, group: 'declaration', family: 'sort', construct: name, locator: `the universe compile, module ${s.module}`, entries: ids, byTie,
+      id: `d:${name}`, group: 'declaration', family: 'sort', construct: name, locator: `${compileLocator(s.compile)}, module ${s.module}`, entries: ids, byTie,
       exercisedBy: hook === undefined ? [] : entries.filter(e => hookExercised(hook, e)).map(e => e.id),
       detail: { hook: hook ?? null },
     }, undefined))
@@ -561,7 +587,7 @@ function generate(b: Native): Obj {
   // sort with no sort hook. A claim of one is not checked.
   const uncomputed = new Set([
     ...hand.row.filter(r => r.tags === undefined && r.kinds === undefined && r.structure === undefined && r.conditions === undefined).map(r => r.id),
-    ...sortDeclarations.filter(s => s.hook === undefined).map(s => `d:${String(s.sentence.name)}`),
+    ...sortDeclarations.filter(s => s.hook === undefined).map(s => `d:${s.name}`),
   ])
   const claimsWithNoRow: Obj[] = []
   const claimsNotExercised: Obj[] = []
@@ -592,6 +618,7 @@ function generate(b: Native): Obj {
     source: {
       pin: manifest.pin,
       universe: { pin: n1Table.pin, key: universeRow.key, definition_kore_sha256: universeRow.definition_kore_sha256 },
+      universeConcrete: { pin: n1Table.pin, key: concreteRow.key, definition_kore_sha256: concreteRow.definition_kore_sha256 },
       emptyModule: { key: emptyRow.key, definition_kore_sha256: emptyRow.definition_kore_sha256 },
       koreK: { pin: koreKRead.pin, key: koreKRow.key, definition_kore_sha256: koreKRow.definition_kore_sha256 },
       builtinSourceKeys: builtinSources.size,
@@ -614,7 +641,8 @@ function generate(b: Native): Obj {
       claimsNotExercised: claimsNotExercised.length,
       manualAttributesInNoText: manualMissing.length,
       notSeparated: notSeparated.length,
-      universe: { sentences: count(universe.located, s => String(s.sentence.tag)), hooks: hookNames.length, attributeKeys: keyCounts(universe).size },
+      universe: { sentences: count(universe.located, s => String(s.sentence.tag)), attributeKeys: keyCounts(universe).size },
+      universeConcrete: { sentences: count(concrete.located, s => String(s.sentence.tag)), attributeKeys: keyCounts(concrete).size, hooksOnlyHere: hookNames.filter(h => hookCompile.get(h) === 'universe-concrete'), sortsOnlyHere: sortDeclarations.filter(s => s.compile === 'universe-concrete').map(s => s.name) },
       hooks: {
         names: hookNames.length,
         declarations: allDeclarations.length,

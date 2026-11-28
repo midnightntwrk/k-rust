@@ -1,0 +1,77 @@
+id = "t742-kvar-sort"
+kind = "text"
+family = "tokens"
+subject = "The sort KVar, declared syntax KVar [token, hook(KVAR.KVar)] in KVAR-SYNTAX (substitution.md:44): what K's text states the sort's elements are and what its sort hook states; at the tokens x, _ and _5, at the strings that are not of KVar's form (the empty string, 1x, x-y), and at the KVar and the Id of one text."
+rests_on = ["kk:t19-token-sort-pred", "kk:t401-inj-ctor-distinct", "kk:t405-hook-attribute"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/substitution.md:44 (K 7.1.337)", quote = "  syntax KVar [token, hook(KVAR.KVar)]" }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = "KVar is a sort of identifiers. Its elements are the strings that begin with a letter A to Z or a to z or an underscore and continue with zero or more such letters, digits 0 to 9 or underscores, each string one element of KVar, given by its text: two KVars of different texts are different elements, and KVar has no other element. A token of KVar's syntax denotes the KVar of its text: x, _ and _5 are three different KVars. The empty string, 1x and x-y are the texts of no KVar. The KVar x and the Id x are different elements of every sort above both, as KItem, where no sort is below or equal to both. The sort hook hook(KVAR.KVar) states that KVar is this domain, as a sort hook states that its sort is the domain K's text names for it. What the substitution operators do with a KVar is not ruled here."
+reason = '''
+A bare line number is a line of substitution.md.
+(1) What the sort is. "K introduces a new hooked sort, `KVar`" (23); "The syntax of `KVar` is the same as for sort `Id` in `DOMAINS`, but with a different sort name" (24-25); "A `KVar` is simply an identifier with special meaning during substitution" (30). KVar is declared a token sort with the hook KVAR.KVar (44). So a KVar is an identifier, a token of sort KVar, which K's text gives as a typed string: a token is given by its sort and its text (kk:t19-token-sort-pred (4), first bullet, from the sentences on tokens, which name no hook).
+(2) Which texts. "`KVar`s must begin with a letter or underscore, and can be followed by zero or more letters, numbers, or underscores" (31-32). Its words letter and number are those of the syntax that 24-25 says KVar shares with Id: KVar's token syntax is r"[A-Za-z\\_][A-Za-z0-9\\_]*", with #LowerId and #UpperId (38-40), which is Id's (domains.md:2282-2284), and #LowerId and #UpperId match only strings of that form (r"[a-z][a-zA-Z0-9]*" and r"[A-Z][a-zA-Z0-9]*", kast.md:64-65). So the texts of KVars are the strings of that regular expression: x, _ and _5 are such texts; the empty string, 1x (a digit first) and x-y (a hyphen) are not. A letter outside A to Z and a to z is no letter of that syntax.
+(3) No other element. 31-32 says what every KVar must be, not only what the parser accepts: its subject is the KVars. So KVar has no element but the identifiers of (2). The sort hook says the same in the shape kk:t405-hook-attribute (D) states of a hooked sort: the hook attribute of a sort states that the sort is the domain K's text names for it, and for KVar that is the identifiers of (1) and (2).
+(4) Different texts, different KVars. A KVar is simply an identifier (30), with Id's syntax under another sort name (24-25), and two Ids of different texts are different elements (kk:t19-token-sort-pred (4)): an identifier is its name. So two KVars of different texts are different elements, and x, _ and _5 are three.
+(5) KVar and Id. KVar has "a different sort name" (25), and no sentence puts KVar below or above Id or gives the two a common lower sort. A token's sort is part of it (1), and tokens of two sorts such that no sort is below or equal to both are different elements of every sort above both (kk:t19-token-sort-pred (5), by kk:t401-inj-ctor-distinct (2)): the KVar x and the Id x are different elements of KItem. Where a text of its own makes a sort below or equal to both, this entry states nothing (kk:t401-inj-ctor-distinct (3)).
+(6) The steps most open to reversal. (3)'s "no other element": if 31-32 is held to state the lexical syntax only, the entry states only that each token of (2) is one KVar, different texts different KVars, and leaves whether KVar has other elements unstated. (2)'s reading of letter and number by 24-25: if 31-32's "letter" is held to name letters beyond A to Z and a to z, (3) admits KVars of such texts, which no token of KVar's syntax writes. (4)'s distinctness: kk:t19-token-sort-pred (4) states it of a token sort with no hook, and KVar has one, so carrying it to KVar rests on 30's "simply an identifier" alone; if that is held not to make a KVar its name, the entry states that each token is one KVar and not when two are one.
+(7) What is not ruled here. The "special meaning during substitution" (30), what the substitution operators understand of a KVar (23-24), and binder (65-70) are kk:t476-substitution-capture-aware's. String2KVar, hooked STRING.string2token at KVar (51), at a sort with a hook, is kk:t529-string2token-hooked-sort's (kk:t528-string2token sets such a sort apart), its open point at any string not of (2), as String2KVar("1x"), or String2KVar("_-1"), which freshKVar(-1) gives by its rule (54). Which parser holds KVAR-SYNTAX-PROGRAM-PARSING, kk:t438-id-syntax-program-view leaves unstated (its (6)). The entry has no [ruling.kore]: in a written KORE text the sort hook carries this domain by kk:t405-hook-attribute's convention, and this entry states nothing more of the written sentences. Read: substitution.md 1-70; domains.md 2262-2302 (program identifiers).'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/substitution.md:23-28 (K 7.1.337)"
+quote = '''K introduces a new hooked sort, `KVar`, which the substitution operator
+(defined below) understands in a particular way. The syntax of `KVar` is the
+same as for sort `Id` in `DOMAINS`, but with a different sort name. Similarly,
+some of the same operators are defined over `KVar` which are defined for `Id`,
+such as conversion from `String` to `KVar` and support for the `!Var:KVar`
+syntax.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/substitution.md:30-32 (K 7.1.337)"
+quote = '''A `KVar` is simply an identifier with special meaning during substitution.
+`KVar`s must begin with a letter or underscore,
+and can be followed by zero or more letters, numbers, or underscores.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/substitution.md:38-40 (K 7.1.337)"
+quote = '''  syntax KVar ::= r"[A-Za-z\\_][A-Za-z0-9\\_]*"     [prec(1), token]
+                | #LowerId                                             [token]
+                | #UpperId                                             [token]'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/substitution.md:44 (K 7.1.337)"
+quote = "  syntax KVar [token, hook(KVAR.KVar)]"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/substitution.md:51-54 (K 7.1.337)"
+quote = '''  syntax KVar ::= String2KVar (String) [function, total, hook(STRING.string2token)]
+  syntax KVar ::= freshKVar(Int)    [freshGenerator, function, total, private]
+
+  rule freshKVar(I:Int) => String2KVar("_" +String Int2String(I))'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2282-2284 (K 7.1.337)"
+quote = '''  syntax Id ::= r"[A-Za-z\\_][A-Za-z0-9\\_]*"     [prec(1), token]
+              | #LowerId                                             [token]
+              | #UpperId                                             [token]'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:64-65 (K 7.1.337)"
+quote = '''  syntax #LowerId ::= r"[a-z][a-zA-Z0-9]*"                    [prec(2), token]
+  syntax #UpperId ::= r"[A-Z][a-zA-Z0-9]*"                    [prec(2), token]'''
+
+[rules]
+hook = ["KVAR.KVar"]
+sort = ["SortKVar"]

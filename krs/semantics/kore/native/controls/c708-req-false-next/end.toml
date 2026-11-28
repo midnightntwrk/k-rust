@@ -1,0 +1,19 @@
+# The end the native kore.k must give the control c708-req-false-next (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C708-REQ-FALSE-NEXT"
+argument = '''
+The text is c707-req-true-applies's: r1 = go(X) => b requires gt(X, 0) (50) and r2 = go(X) => c
+[priority(60)], as kompile writes them. The start is go(-1).
+r1's requires under the match X = -1 is -1 >Int 0, false (domains.md:1324-1325). A rule whose
+requires evaluates to anything but true does not apply, gives no step, and the rules of a larger
+number are tried as where its left side does not match (kk:t01-rule-applies [ruling]). So r2 is
+tried; it applies, and go(-1) steps to c alone. c is in no left side: it is final
+(kk:t06-final-configuration).
+The end: {c}. The mutation t01-requires-ignored-taken, which reads r1 as its term part alone, steps
+go(-1) to b and ends {b}.
+'''
+
+[[end]]
+finals = ["Lblc{}()"]

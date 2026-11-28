@@ -7,7 +7,7 @@
   its label, every clause without existential variables (`sortedOK`) and with the right side's
   predicate `\top` (one kernel decision), `PrioDecided` (`KK.prioDecided`) and `CoDefined`
   (`KK.coDefined`); `ClausePreDecided`, every clause's predicate being `\top`; and `OpenLaws`, the
-  definition having no parameter symbol.
+  definition having no open generator.
 -/
 import User.PrioDecided
 import User.CoDefined
@@ -42,8 +42,8 @@ theorem clausePostDecided : ClausePostDecided c₀ :=
     refine List.all_eq_true.mpr fun f hf => List.all_eq_true.mpr fun cl hcl => ?_
     exact (Bool.and_eq_true _ _ ▸ List.all_eq_true.mp (List.all_eq_true.mp tops f hf) cl hcl).2)
 
-/-- kore.k declares no parameter symbol, so no open generator has a law to meet. -/
-theorem openLaws : OpenLaws c₀ := fun k hk => by rw [Prio.hparams] at hk; cases hk
+/-- Both sorted conditional parameters are implemented, so no open generator has a law to meet. -/
+theorem openLaws : OpenLaws c₀ := openLaws_of_plain Prio.noRawParams
 
 /-- **kore.k's theory with its step's closure has a model at `HookParams.none`** (`Consistent`). -/
 theorem consistent : Consistent (defn.sem.withHooks HookParams.none) :=
