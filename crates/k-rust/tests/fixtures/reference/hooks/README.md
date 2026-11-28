@@ -198,6 +198,7 @@ printf '%s\n' "$program" > INPUT
 ref krun --temp-dir . --no-exc-wrap --color off -d "$backend" INPUT
 krust kcompile evidence-mint4-cases.k "${modules[@]}" -o krust-dir
 KRUST_READING_MODE=default krust krun --definition krust-dir --sort Pgm --expression "$program"
+```
 
 ## PROBE5 · Float bounds at thin formats
 
