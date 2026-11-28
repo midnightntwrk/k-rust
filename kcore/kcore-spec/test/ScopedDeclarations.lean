@@ -1,5 +1,6 @@
 import KcoreSpec.Account
 import KcoreSpec.ScopedInert
+import KcoreSpec.ScopedValues
 
 /-! The public reader on empty-prefix texts, using the actual signature and AML premises. -/
 
@@ -62,7 +63,59 @@ private def refusedAt (ss : List Kore.Sentence) (i : Nat) (reason : RefusalReaso
 #guard refusedAt [sortDecl "SortS", sortDecl "SortS"] 1 .duplicateDeclaration
 #guard refusedAt [sortDecl "SortInt"] 0 .registrySortName
 #guard refusedAt [sortDecl "SortS", symbolDecl "dotk" [] "S" []] 1 .registrySymbolName
-#guard refusedAt [sortDecl "SortS", symbolDecl "Lblf" [] "S" [attr "function"]] 1 .unaccounted
+#guard refusedAt [sortDecl "SortS", symbolDecl "Lblf" [] "S" [⟨⟨⟨"function"⟩⟩, [], [.string "x"]⟩]] 1 .unaccounted
+
+private def values := singleton [sortDecl "SortS", sortDecl "SortT",
+  symbolDecl "Lblz" [] "S" [attr "constructor", attr "functional"],
+  symbolDecl "Lbls" ["S"] "T" [attr "functional", attr "constructor"],
+  symbolDecl "Lblbare" [] "S" [], symbolDecl "Lblctor" [] "S" [attr "constructor"],
+  symbolDecl "Lblpartial" [] "S" [attr "function"], symbolDecl "Lblone" [] "S" [attr "functional"]]
+
+#eval show IO Unit from do
+  let .ok (.declarations d) := readDefinition values | throw (IO.userError "value declarations refused")
+  let rs := [Spec.ReadingId.functionalAttr]
+  let s := nRegSorts
+  let z := nRegSyms + 2
+  let r := ReadResult.declarations (k := values) d
+  let zp := ap "Lblz" []
+  let sp := ap "Lbls" [zp]
+  let zv := GroundTerm.ctor z []
+  let sv := GroundTerm.ctor (z+1) [zv]
+  unless d.readValue? rs zp == some (zv, s) && d.readValue? rs sp == some (sv, s+1) &&
+      r.valueSort? rs sv == some (s+1) && (d.readValue? [] zp).isNone &&
+      (d.readValue? [.ctorNoConfusion] zp).isNone && (d.readValue? rs (ap "Lbls" [sp])).isNone &&
+      (d.readValue? rs (ap "Lbls" [])).isNone do throw (IO.userError "constructor value membership")
+  unless r.lookupCtor? (z+3) == some ⟨z+3, [], s⟩ && r.lookupFn? (z+4) == some ⟨z+4, [], s⟩ &&
+      (r.lookupFn? z).isNone && (r.lookupFn? (z+5)).isNone && (r.lookupCtor? (z+2)).isNone &&
+      ["Lblbare", "Lblctor", "Lblpartial", "Lblone", "Lblmissing", "dotk"].all
+        (fun f => (d.readValue? rs (ap f [])).isNone) do throw (IO.userError "declaration roles")
+  unless [dotk, kseq, intAdd, nRegSyms, z+6].all (fun f =>
+      (r.lookupFn? f).isNone && (r.lookupCtor? f).isNone && (r.valueSort? rs (.ctor f [])).isNone) &&
+      (r.valueSort? rs (int 0)).isNone && (r.valueSort? rs (.inj s Srt.kitem zv)).isNone &&
+      (r.valueSort? rs (.list Srt.list [])).isNone do throw (IO.userError "inactive value form")
+  let text := selectedText values 0
+  let [zero, succ, _, ctor, fn, one] := Spec.symDecls text | throw (IO.userError "declaration order")
+  -- Only Lblz and Lblctor form a distinct pair. Lbls has another result sort.
+  let nc := Spec.ReadingId.ctorNoConfusion
+  let fnl := Spec.ReadingId.functionalAttr
+  let expected := [zero, succ, ctor].map Spec.noConfusionSelf ++ [Spec.noConfusionPair zero ctor]
+  let pats := fun (key : String) (axs : List Kore.Axiom) => axs.map fun ax => (Spec.readingItem text key ax).pat
+  unless decide ((Spec.readings text nc).map (·.pat) = pats nc.key expected) &&
+      decide ((Spec.readings text fnl).map (·.pat) = pats fnl.key ([zero, succ, one].map Spec.functionalAxiom)) &&
+      decide ((Spec.functionBoundItems text).map (·.pat) =
+        pats "kk:t244-eq-many-valued-no-functional" [Spec.functionBoundAxiom fn]) do
+    throw (IO.userError "attribute premise inventory")
+
+-- Exercise the same queries at the configured reader's public entry point.
+#eval show IO Unit from do
+  let k ← IO.ofExcept (Kore.parseDefinition (← IO.FS.readFile "test/fixtures/kk-empty-module/definition.kore"))
+  let .ok (.configured d) := readDefinition k | throw (IO.userError "configured read failed")
+  let r := ReadResult.configured (k := k) d
+  let dk := GroundTerm.ctor dotk []
+  unless r.valueSort? [] dk == some Srt.k && r.valueSort? [] (int 0) == some Srt.int &&
+      r.lookupCtor? kseq == some ⟨kseq, [Srt.kitem, Srt.k], Srt.k⟩ &&
+      d.sem.allFns.all (fun fn => r.lookupFn? fn.label == some fn.sig) do
+    throw (IO.userError "configured lookup or membership")
 
 -- A second module stays on the configured route in this slice. Its declarations are absent
 -- from the selected signature when the root does not import it.

@@ -18,7 +18,7 @@ structure DeclarationNames where
   deriving Repr
 
 def DeclarationNames.ofText (text : Kore.Definition) : DeclarationNames :=
-  ⟨text.sortDecls.map (·.name), text.symbolDecls.map (·.name)⟩
+  ⟨text.sortDecls.map (·.name), (Spec.symDecls text).map (·.name)⟩
 
 /-- Each own sort reserves its usual predicate number even when no predicate is declared. -/
 def DeclarationNames.sort? (n : DeclarationNames) (s : String) : Option Srt :=
@@ -59,6 +59,11 @@ logical signature items with a reference to each declared sort. -/
 def declarationsInScope (names : DeclarationNames) (items : List Item) : Bool :=
   items.all fun it => (psyms it.pat).all names.active
 
+/-- Check the support of the settled function bounds and both available attribute readings.
+Checking support does not select a reading. -/
+def declarationLawItems (text : Kore.Definition) : List Item :=
+  Spec.functionBoundItems text ++ Spec.readings text .functionalAttr ++ Spec.readings text .ctorNoConfusion
+
 /-- The signature theory on precisely this text. A successful reader certifies the *whole*
 signature. A premise with an out-of-scope reference would refuse the read. -/
 structure DeclarationRead (text : Kore.Definition) where
@@ -67,29 +72,44 @@ structure DeclarationRead (text : Kore.Definition) where
   names_eq : names = .ofText text
   items_eq : items = (Theory.ofDefinition text).signature
   inScope : declarationsInScope names items = true
+  lawsInScope : declarationsInScope names (declarationLawItems text) = true
 
 namespace DeclarationRead
 
 variable {text : Kore.Definition}
 
-/-- The arity of a numbered, monomorphic symbol. Both its argument sorts and its result sort
-must resolve in the selected declarations. `CtorSig` records the arity only. -/
-def signature? (d : DeclarationRead text) (f : KCore.Sym) : Option CtorSig :=
+/-- The declaration at an own number, with the attributes as written. -/
+def declaration? (d : DeclarationRead text) (f : KCore.Sym) : Option Spec.SymDecl :=
   let base := nRegSyms + d.names.sorts.length
-  if f < base then none else do
-    let decl ← text.symbolDecls[f - base]?
-    let sortId := fun (s : Kore.KSort) => match s with
-      | .ctor h [] => d.names.sort? h.ident.name
-      | _ => none
-    return ⟨f, ← decl.args.mapM sortId, ← sortId decl.result⟩
+  if f < base then none else (Spec.symDecls text)[f - base]?
+
+/-- Both the argument and result sorts must resolve in the selected declarations. -/
+def arity? (d : DeclarationRead text) (f : KCore.Sym) (decl : Spec.SymDecl) : Option CtorSig := do
+  guard decl.params.isEmpty
+  let sortId := fun (s : Kore.KSort) => match s with
+    | .ctor h [] => d.names.sort? h.ident.name
+    | _ => none
+  return ⟨f, ← decl.args.mapM sortId, ← sortId decl.result⟩
+
+/-- The declared arity carries no constructor or functionality premise. -/
+def signature? (d : DeclarationRead text) (f : KCore.Sym) : Option CtorSig :=
+  (d.declaration? f).bind (d.arity? f)
 
 /-- Neither a registered slot nor a reserved predicate slot yields a symbol signature. -/
 theorem signature?_below {d : DeclarationRead text} {f : KCore.Sym}
     (h : f < nRegSyms + d.names.sorts.length) : d.signature? f = none := by
-  simp only [signature?, h, ite_true]
+  simp [signature?, declaration?, h]
 
 /-- The premises supplied by plain declarations, including AML definedness at every variable. -/
 def Γ (d : DeclarationRead text) : Premises KoreAML.Sym := itemsPremises d.items
+
+/-- The selected signature, the settled at-most-one bound, and the attribute sentences of
+the named readings. A constructor shape alone does not select either reading. -/
+def valuePremises (d : DeclarationRead text) (rs : List Spec.ReadingId) : Premises KoreAML.Sym := fun φ =>
+  d.Γ φ ∨ ∃ it : Item, it.pat = φ ∧
+    (it ∈ Spec.functionBoundItems text ∨
+     (.functionalAttr ∈ rs ∧ it ∈ Spec.readings text .functionalAttr) ∨
+     (.ctorNoConfusion ∈ rs ∧ it ∈ Spec.readings text .ctorNoConfusion))
 
 /-- Every premise comes from the selected text's settled theory. -/
 theorem stated (d : DeclarationRead text) {φ : KoreAML.P} (h : d.Γ φ) : Spec.specFull text φ := by
@@ -97,6 +117,15 @@ theorem stated (d : DeclarationRead text) {φ : KoreAML.P} (h : d.Γ φ) : Spec.
   · rw [d.items_eq] at hit
     exact .inl (.inl ⟨it, List.mem_append_left _ (List.mem_append_left _ hit), eq⟩)
   · exact .inl (.inr hdef)
+
+theorem valuePremises_stated (d : DeclarationRead text) {rs : List Spec.ReadingId} {φ : KoreAML.P}
+    (h : d.valuePremises rs φ) : Spec.specFull text φ ∨ Spec.readingsFull text rs [] [] φ := by
+  rcases h with h | ⟨it, rfl, h⟩
+  · exact .inl (d.stated h)
+  rcases h with hb | ⟨hr, hit⟩ | ⟨hr, hit⟩
+  · exact .inl (.inr (.inr (.inr (.inr ⟨it, hb, rfl⟩))))
+  · exact .inr (.inl (.inl ⟨_, hr, .inl (.inl ⟨it, hit, rfl⟩)⟩))
+  · exact .inr (.inl (.inl ⟨_, hr, .inl (.inl ⟨it, hit, rfl⟩)⟩))
 
 /-- Every occurrence in a premise is logical or resolves against a declaration in this scope. -/
 theorem active_of_mem (d : DeclarationRead text) {φ : KoreAML.P} (h : d.Γ φ)
