@@ -1,0 +1,40 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c951-kdunnamed-keq-neg-nan.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: sorts K and KItem by the names t405 [ruling.kore] (2) gives them; F declared with
+#   hook{}("FLOAT.Float"), B with hook{}("BOOL.Bool"); kseq and dotk, a K sequence; k, a constructor of
+#   the text's own making an item of a Float; eqk declared with hook{}("KEQUAL.eq") at (K, K) : B and neg
+#   with hook{}("FLOAT.neg") at the sorts of --Float (domains.md:2325, 1562), each a function and total,
+#   with the functional axioms kompile writes for a symbol declared total; the one-value axioms of go,
+#   every c-term, every kseq-term, dotk and every k-term; the apart axiom; the one-way axioms of kseq and
+#   k; and the one rewrite axiom go => c(eqk(kseq(k(neg(NaN)), dotk), kseq(k(NaN), dotk))), each literal a
+#   \dv of F. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)). This is PROBE14's case
+#   017, (--Float NaN) ==K NaN (crates/k-rust/tests/fixtures/reference/hooks/README.md:1187).
+#   The operands. NaN is one element (kk:t90-float-literal-forms, nan-literal-identity decided
+#   one-positive-nan). neg(NaN) is a NaN of the operand's format by t143's neg-nan, which NaN not said:
+#   nan-sign-after-negation, decided rest, value some, the unnamed application (rule
+#   t143-nan-sign-after-negation-rest), one element. So each operand, an item under k in a sequence, is
+#   one element.
+#   eqk. The one-way axioms of kseq and k carry the question to neg(NaN) against NaN: whether neg(NaN)'s
+#   datum is the literal's element is exactly what nan-sign-after-negation leaves unsaid (t143 (c)), and no
+#   fact of the text decides it. eqk is declared total, its functional axiom states one value, true or
+#   false (kk:t296-total-silent-hook (1)); which one no sentence states (t296 (5)). So the application is
+#   the unnamed one, written as itself (rule t296-keq-unnamed), one element, and c's one-value axiom gives
+#   the c-term one value; nothing applies to c-terms, so the end is
+#   {c(eqk(kseq(k(neg(NaN)), dotk), kseq(k(NaN), dotk)))}.
+#   What this control tells. Before KDUNNAMED kore.k answered KK-WAVE0-S2-DV-MATCH here (a \dv matched
+#   against an application). Under the probe alternative sign-kept (mutation
+#   t143-nan-sign-after-negation-sign-kept-taken) neg(NaN) is the literal's element and the end is
+#   {c(true)}, as K 7.1.337's LLVM backend measured (PROBE14 case 017, T); the ticket kept (mutation
+#   t296-keq-unnamed-unread) answers KK-WAVE0-S2-DV-MATCH.
+
+[inputs]
+DEF = { "$file" = "c951-kdunnamed-keq-neg-nan.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C951-KDUNNAMED-KEQ-NEG-NAN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbleqk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"kseq\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblneg\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"NaN\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"dotk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"kseq\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"NaN\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"dotk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
