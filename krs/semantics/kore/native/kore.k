@@ -6527,6 +6527,8 @@ module KORE-NATIVE
   //     row's; the host is the means: krust's Base2String writes lower-case letters (krust krun of a
   //     scratch definition, KDSTR6: Base2String(255, 16) = "ff", Base2String(10, 11) = "a"), so the
   //     decided case is its result unchanged, and c770 holds that. Leading zeros are no point ((9)).
+  //     On kdhostrev the value rules below answer KK-WAVE0-S2-HOST-CHOSEN-WAIT instead, and b2sCase
+  //     and its rule are removed (see the note at the rules; kdhostdec restores them).
   //     (intDv, kore.k's one spelling of an Int value in a pattern, is the end writer's, and no value
   //     of this hook.)
   syntax HDom ::= string2IntDom(List)               [function, total, symbol(string2IntDom)]
@@ -7131,9 +7133,10 @@ module KORE-NATIVE
   // The host-chosen wait (a8's ruling, 2026-11-28, route (c) now, route (a) to come): a value a
   // KCore row decides, at arguments kore.k's guards keep inside the row's domain, where the host hook
   // that computes it is on kink-native's implementation-chosen lists (BYTES.bytes2string,
-  // BYTES.string2bytes, STRING.base2string). kink-flow excludes a definition that applies one, so
-  // kore.k answers this ticket there until kink honours the decided row (native/TICKETS.toml; the
-  // branch kdhostdec restores the host calls).
+  // BYTES.string2bytes, STRING.base2string). kink-flow excludes a whole definition that applies
+  // either BYTES hook (its definition-level census), and judges STRING.base2string, a k-rust class,
+  // per run (a run that reads a class value is excluded). So kore.k answers this ticket there until
+  // kink honours the decided row (native/TICKETS.toml; the branch kdhostdec restores the host calls).
                   | ticketHostChosenWait()   [function, total, symbol(ticketHostChosenWait)]
   rule ticketHostChosenWait()   => "KK-WAVE0-S2-HOST-CHOSEN-WAIT"
   rule ticketMemsetHost()       => "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-MEMSET"

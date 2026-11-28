@@ -32,8 +32,8 @@ So the text's end is c("ff", "a", "-101", "0", "-12", "0"), a c-term no rule rew
 (kk:t06-final-configuration).
 kore.k's answer on kdhostrev (a8's ruling, 2026-11-28, route (c)). The values above are decided, and
 kore.k's guards keep every b2s here inside Base2String's domain (radix 16, 11 and 2, all in 2 to 36),
-but the host's Base2String is on kink-native's implementation-chosen lists, and kink-flow excludes a
-definition that applies it. So kore.k answers KK-WAVE0-S2-HOST-CHOSEN-WAIT at each b2s: at b2s(255,
+but the host's Base2String is on kink-native's implementation-chosen lists (a k-rust class, which
+kink-flow judges per run: a run that reads its value is excluded). So kore.k answers KK-WAVE0-S2-HOST-CHOSEN-WAIT at each b2s: at b2s(255,
 16), b2s(10, 11) and b2s(0, 2) directly, and at b2s(-5, 2) through the sign rule
 (t466-base2string-negative-signed), "-" before the numeral of 5, which is the ticket. A ticket stops
 the whole run, so the end is that ticket, not a c-term, and i2s's two values, still the host's
@@ -42,7 +42,7 @@ ticket waits on kink honouring decided rows (route (a)); the branch kdhostdec re
 call, this control's c-term end and its mutant t466-base2string-letter-case-uppercase-taken.
 What this control tells. On kdhostrev, a Base2String read as having no value inside its domain (at
 any of the four) would end {} instead, and a Base2String still taking the host's value would end at
-a c-term, which kink-flow's exclusion of the definition is the reason to avoid.
+a c-term, a run kink-flow may exclude for reading a class value.
 '''
 
 [[end]]
