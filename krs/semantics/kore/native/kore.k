@@ -9417,7 +9417,20 @@ module KORE-NATIVE
   rule fSign(fVal(F)) => hBool(signFloat(F))
   rule fSign(fNaN(_, _)) => hTicket(ticketFloatNaN())
   rule [t144-infinity-sign-ends]: fSign(fInf(Neg, _, _)) => hBool(Neg)
-  rule fSign(fSome(T)) => hTicket(T)
+  // At a literal at or above its format's overflow threshold (fSome of ticketFloatRange, KDFLOAT9;
+  // a8's ruling of 2026-11-28): kk:t296-total-silent-hook, settled, states that a hooked symbol
+  // declared total has exactly one value at every argument of its sorts (its (1): total and
+  // function), and signFloat is declared total (domains.md:1536). The literal is one element (rule
+  // t90-out-of-range-one-value: t90's rest, value some, one datum of the format per
+  // interpretation), and no sentence states which datum, so none states its sign bit (t296 (5):
+  // the entry rules where no sentence and no prose states a value). So signFloat there has one
+  // value and none is named: the unnamed application (hUnnamed, as at t143-neg-infinity-rest),
+  // which headGuard reads as one element. A tie (fSome of ticketFloatRound) is no such literal:
+  // which value it has is open, with no one-value fact, so it keeps its ticket. Alternatives: the
+  // probe t296-range-sign-unread (the ticket kept), and t296-range-total-some-unread (the value
+  // read as 'some or none', the reading t296 rejects).
+  rule [t296-range-sign-unnamed]: fSign(fSome(T)) => hUnnamed requires T ==String ticketFloatRange()
+  rule fSign(fSome(T)) => hTicket(T) requires notBool T ==String ticketFloatRange()
   rule fSign(fMaybe(T)) => hTicket(T)
   // isNaN: false at a number, true at a NaN literal, whichever NaN (1541); at a token,
   // kk:t144-float-comparisons's point, decided ends (registry parameter float-infinity-token-order):
@@ -9426,7 +9439,11 @@ module KORE-NATIVE
   rule fIsNaN(fVal(F)) => hBool(isNaN(F))
   rule fIsNaN(fNaN(_, _)) => hBool(true)
   rule [t144-infinity-isnan-ends]: fIsNaN(fInf(_, _, _)) => hBool(false)
-  rule fIsNaN(fSome(T)) => hTicket(T)
+  // At a past-range literal: isNaN is declared total (1544), so by kk:t296-total-silent-hook it has
+  // one value there, and no sentence states which datum the literal names (t90's rest): the unnamed
+  // application, as fSign's (alternatives t296-range-isnan-unread, t296-range-total-some-unread).
+  rule [t296-range-isnan-unnamed]: fIsNaN(fSome(T)) => hUnnamed requires T ==String ticketFloatRange()
+  rule fIsNaN(fSome(T)) => hTicket(T) requires notBool T ==String ticketFloatRange()
   rule fIsNaN(fMaybe(T)) => hTicket(T)
 
   // maxValueFloat (1601-1602, 1625) and Int2Float (1653-1654, 1661) at their Int fields. A field
@@ -9494,7 +9511,13 @@ module KORE-NATIVE
   // (t144-infinity-token-one-value). Alternative: the reading neg-infinity, the token of the other
   // sign, which kore.k does not write (t143-neg-infinity-neg-infinity-taken).
   rule [t143-neg-infinity-rest]: fNeg(fInf(_, _, _)) => hUnnamed
-  rule fNeg(fSome(T)) => hTicket(T)
+  // At a past-range literal: --Float is declared total (1562), so by kk:t296-total-silent-hook it
+  // has one value there; the literal names one datum no sentence names (t90's rest), so neither is
+  // the value of its negation named: the unnamed application, as fSign's (alternatives
+  // t296-range-neg-unread, t296-range-total-some-unread). absFloat at such a literal keeps the
+  // ticket for now: its controls c324 and c761 pin KK-WAVE0-S2-FLOAT-RANGE there, a8's to move.
+  rule [t296-range-neg-unnamed]: fNeg(fSome(T)) => hUnnamed requires T ==String ticketFloatRange()
+  rule fNeg(fSome(T)) => hTicket(T) requires notBool T ==String ticketFloatRange()
   rule fNeg(fMaybe(T)) => hTicket(T)
   // absFloat (1578, 1608): the number without its sign at a number not zero. At both zeros of every
   // format, kk:t143-float-special-operands's point abs-zero, which the registry decides (parameter

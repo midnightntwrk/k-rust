@@ -1994,6 +1994,46 @@ misunderstanding = "A probe, no reading: a literal at or above its format's over
     requires isFInf(A) orBool isFInf(B) [priority(40)]'''
 
 [[mutation]]
+id = "t296-range-sign-unread"
+misunderstanding = "A probe, no reading: signFloat at a Float literal at or above its format's overflow threshold keeps the literal's ticket (as before KDFLOAT9), against kk:t296-total-silent-hook, settled: a hooked symbol declared total has exactly one value at every argument of its sorts, signFloat is declared total (domains.md:1536), and the literal is one element (rule t90-out-of-range-one-value), so the application has one value, none named. The edit is at the rule t296-range-sign-unnamed (kore.k, FLOATSLICE, fSign). native/controls/c834-kdfloat9-range-total-unnamed kills it: c(sign(1.0e39f), isNaN(-1.0e309), neg(1.0e39f)), the unnamed applications, under kore.k; unread, KK-WAVE0-S2-FLOAT-RANGE"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t296-range-sign-unnamed]: fSign(fSome(T)) => hUnnamed requires T ==String ticketFloatRange()'''
+  replace = '''rule [t296-range-sign-unnamed]: fSign(fSome(T)) => hTicket(T) requires T ==String ticketFloatRange()'''
+
+[[mutation]]
+id = "t296-range-isnan-unread"
+misunderstanding = "A probe, no reading: isNaN at a Float literal at or above its format's overflow threshold keeps the literal's ticket (as before KDFLOAT9), against kk:t296-total-silent-hook, settled: isNaN is declared total (domains.md:1544) and the literal is one element, so the application has one value, none named. The edit is at the rule t296-range-isnan-unnamed (kore.k, FLOATSLICE, fIsNaN). native/controls/c834-kdfloat9-range-total-unnamed kills it: the unnamed applications under kore.k; unread, KK-WAVE0-S2-FLOAT-RANGE"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t296-range-isnan-unnamed]: fIsNaN(fSome(T)) => hUnnamed requires T ==String ticketFloatRange()'''
+  replace = '''rule [t296-range-isnan-unnamed]: fIsNaN(fSome(T)) => hTicket(T) requires T ==String ticketFloatRange()'''
+
+[[mutation]]
+id = "t296-range-neg-unread"
+misunderstanding = "A probe, no reading: --Float at a Float literal at or above its format's overflow threshold keeps the literal's ticket (as before KDFLOAT9), against kk:t296-total-silent-hook, settled: --Float is declared total (domains.md:1562) and the literal is one element, so the application has one value, none named. The edit is at the rule t296-range-neg-unnamed (kore.k, FLOATSLICE, fNeg). native/controls/c834-kdfloat9-range-total-unnamed kills it: the unnamed applications under kore.k; unread, KK-WAVE0-S2-FLOAT-RANGE"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t296-range-neg-unnamed]: fNeg(fSome(T)) => hUnnamed requires T ==String ticketFloatRange()'''
+  replace = '''rule [t296-range-neg-unnamed]: fNeg(fSome(T)) => hTicket(T) requires T ==String ticketFloatRange()'''
+
+[[mutation]]
+id = "t296-range-total-some-unread"
+misunderstanding = "A probe of the reading kk:t296-total-silent-hook rejects: a hook has no value where its prose states none, so signFloat, isNaN and --Float at a Float literal at or above its format's overflow threshold are residuals of unknown definedness (hRest), where each is declared total (domains.md:1536, 1544, 1562) and a function, so one value, none named (t296, settled, its (1) and (4)). The edits are at the rules t296-range-sign-unnamed, t296-range-isnan-unnamed and t296-range-neg-unnamed (kore.k, FLOATSLICE), one edit per rule. native/controls/c835-kdfloat9-range-total-defined kills it at both documents: go => c(sign(1.0e39f), isNaN(1.0e39f), neg(-1.0e309)), c(X, Y, Z) => d ends {d}; unread, go's right side may be without a value and the end is conditioned on it, KK-EQ-SILENT"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t296-range-sign-unnamed]: fSign(fSome(T)) => hUnnamed requires T ==String ticketFloatRange()'''
+  replace = '''rule [t296-range-sign-unnamed]: fSign(fSome(T)) => hRest requires T ==String ticketFloatRange()'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t296-range-isnan-unnamed]: fIsNaN(fSome(T)) => hUnnamed requires T ==String ticketFloatRange()'''
+  replace = '''rule [t296-range-isnan-unnamed]: fIsNaN(fSome(T)) => hRest requires T ==String ticketFloatRange()'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t296-range-neg-unnamed]: fNeg(fSome(T)) => hUnnamed requires T ==String ticketFloatRange()'''
+  replace = '''rule [t296-range-neg-unnamed]: fNeg(fSome(T)) => hRest requires T ==String ticketFloatRange()'''
+
+[[mutation]]
 id = "t440-unconstrained-taken"
 misunderstanding = "kk:t440-hookless-token-dv's reading unconstrained is taken: hasDomainValues{}() at a sort with no hook{}() adds no sentence, so a \\dv of such a sort is stated neither one element nor apart from another of a different decoded string (against the registry's decided default, parameter hookless-token-literal, default distinct-elements). The edit clears both flags of the choice rule t440-distinct-elements (kore.k, TOKENSLICE). native/controls/c360-tokslice-hookless-value kills it: under the default go => c(\\dv{K}(\"k1\"), \\dv{K}(\"\\x6b2\")) ends c(k1, k2); taken, the final's one value is not stated, KK-WAVE0-L3-UNSTATED. c361-tokslice-hookless-apart and c362-tokslice-token-hooks kill it too (whether k1 and k2 are one element, KK-WAVE0-L3-UNSTATED; the token hooks' arguments, KK-WAVE0-S2-HOOK-LIT)"
   [[mutation.edit]]

@@ -1,0 +1,26 @@
+[]
+module C835-KDFLOAT9-RANGE-TOTAL-DEFINED
+  sort SortS{} []
+  // F is Float's domain and B Bool's, by their sort hooks; their names say nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortB{}, SortB{}, SortF{}) : SortS{} []
+  symbol Lbld{}() : SortS{} []
+  // signFloat, isNaN and --Float, by their hook attributes, each total, as K's text declares them (domains.md:1536, 1544, 1562)
+  hooked-symbol Lblsign{}(SortF{}) : SortB{} [function{}(), total{}(), hook{}("FLOAT.sign")]
+  hooked-symbol LblisNaN{}(SortF{}) : SortB{} [function{}(), total{}(), hook{}("FLOAT.isNaN")]
+  hooked-symbol Lblneg{}(SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.neg")]
+  // go, every c-term and d denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortB{}, K1:SortB{}, K2:SortF{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  // no element is two of go, a c-term and d
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortB{}, X1:SortB{}, X2:SortF{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbld{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortB{}, X1:SortB{}, X2:SortF{}), Lbld{}())) []
+  // go steps to c of signFloat, isNaN and --Float, each at a literal past its format's range
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblsign{}(\dv{SortF{}}("1.0e39f")), LblisNaN{}(\dv{SortF{}}("1.0e39f")), Lblneg{}(\dv{SortF{}}("-1.0e309")))) []
+  // every c-term steps to d
+  axiom{} \rewrites{SortS{}} (Lblc{}(X:SortB{}, Y:SortB{}, Z:SortF{}), Lbld{}()) []
+endmodule []

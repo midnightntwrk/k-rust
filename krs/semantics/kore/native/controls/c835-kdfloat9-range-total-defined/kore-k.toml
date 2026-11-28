@@ -1,0 +1,41 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c835-kdfloat9-range-total-defined.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort F declared with hook{}("FLOAT.Float"), B with hook{}("BOOL.Bool"); sign, isNaN and
+#   neg declared with hook{}("FLOAT.sign"), hook{}("FLOAT.isNaN") and hook{}("FLOAT.neg"), each a function
+#   and total, at the sorts K's text declares signFloat, isNaN and --Float (domains.md:1536, 1544, 1562);
+#   constants go and d, and c of three arguments; the one-value axioms of go, of every c-term and of d;
+#   the three apart axioms; and the two rewrite axioms go => c(sign(1.0e39f), isNaN(1.0e39f),
+#   neg(-1.0e309)) and c(X, Y, Z) => d, each literal a \dv of F. No name is read (kk:t405-hook-attribute
+#   [ruling.kore] (1) to (3)).
+#   Each literal is past its format's range (t90's point out-of-range-literal, decided rest, value some:
+#   one datum of the format per interpretation, none named) and one element (rule
+#   t90-out-of-range-one-value). By kk:t296-total-silent-hook, settled, each total hook has exactly one
+#   value there, none named: the unnamed application (rules t296-range-sign-unnamed,
+#   t296-range-isnan-unnamed, t296-range-neg-unnamed), one element in every model.
+#   The step at go: its right side is one element (c's one-value axiom), so go has that one successor,
+#   and kk:t03-applied-rule-blocks's point (a right side with no value) is not met. The step at the
+#   c-term: c(X, Y, Z) holds it at X, Y and Z the three applications' elements, and d denotes one element,
+#   so its successor is d, which drops no residual of unknown definedness (there is none). d is apart
+#   from go and from every c-term, so no left side holds d and d is final (kk:t06-final-configuration).
+#   The end is {d} under each block:
+#   - Strict (no hypothesis): {Lbld{}()}.
+#   - Under kk:t03-applied-rule-blocks#undefined-rhs-does-not-block: the same: {Lbld{}()}.
+#   What this control tells. Reading the value as 'some or none', the reading t296 rejects (a hook has no
+#   value where its prose states none), makes each application a residual of unknown definedness (the
+#   probe t296-range-total-some-unread). Then go's right side has no value in an interpretation where an
+#   application has none, and the end is conditioned on it under each block (KK-EQ-SILENT): strict, at
+#   the step c(X, Y, Z) => d, which drops the residual; under undefined-rhs-does-not-block, at go's step.
+#   A reader that keeps the literal's ticket at a total hook (the probes t296-range-sign-unread,
+#   t296-range-isnan-unread, t296-range-neg-unread) answers KK-WAVE0-S2-FLOAT-RANGE at go's right side.
+
+[inputs]
+DEF = { "$file" = "c835-kdfloat9-range-total-defined.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C835-KDFLOAT9-RANGE-TOTAL-DEFINED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
