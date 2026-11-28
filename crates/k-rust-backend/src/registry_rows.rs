@@ -74,8 +74,12 @@ pub const BN128_OFF_DOMAIN: &str = "bn128-off-domain";
 pub const MINT_SORT_WITHOUT_WIDTH: &str = "mint-sort-without-width";
 /// The chosen class `float-destination`.
 pub const FLOAT_DESTINATION: &str = "float-destination";
-/// The chosen class `nan-sign`.
-pub const NAN_SIGN: &str = "nan-sign";
+/// Which element a NaN literal names, the row of the chosen class `nan-sign`
+/// (kk:t90-float-literal-forms, point nan-literal-identity).
+pub const FLOAT_NAN_LITERAL_IDENTITY: &str = "float-nan-literal-identity";
+/// Which NaN `--Float` of a NaN is (kk:t143-float-special-operands, point
+/// nan-sign-after-negation).
+pub const FLOAT_NAN_SIGN_AFTER_NEGATION: &str = "float-nan-sign-after-negation";
 /// The case of `STRING.base2string`'s letter digits, the row of the chosen class `letter-case`
 /// (kk:t466-string-int-conversions-off-syntax, point base2string-letter-case).
 pub const BASE2STRING_LETTER_CASE: &str = "base2string-letter-case";
@@ -154,10 +158,6 @@ pub const PENDING_ROWS: &[PendingRow] = &[
     PendingRow {
         name: FLOAT_DESTINATION,
         point: "the result format of a Float operation over a binary32 and a binary64 operand",
-    },
-    PendingRow {
-        name: NAN_SIGN,
-        point: "the sign bit signFloat gives of a NaN",
     },
     PendingRow {
         name: SIGNED_ZERO,
@@ -579,7 +579,7 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     row(
         FLOAT_NEG_NAN,
         "follows",
-        "builtin::float reads neg-nan at --Float of a NaN of binary32 and binary64, giving the format's NaN, and records it (OpenPoint::FLOAT_NEG_NAN); another format is the ArgumentOutOfRange refusal",
+        "builtin::float reads neg-nan at --Float of a NaN of binary32 and binary64, with float-nan-sign-after-negation, giving the format's NaN, and records it (OpenPoint::FLOAT_NEG_NAN); another format is the ArgumentOutOfRange refusal",
     ),
     row(
         FLOAT_ZERO_RESULT_SIGN,
@@ -831,6 +831,16 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "weaker",
         "term::head::rigid_occurrence, occurs_rigidly and occurs_rigidly_below_k_sequence take an injection as no path of a cycle (head.rs:1146, :1186, :1117), so the unifier's bind keeps X = c(inj(X)) and X = inj(c(X)) as an equation (unification.rs:462-468) and the matcher's binding defers the pair to its caller (matching/mod.rs:3533-3536), in every reading mode, recording nothing: krust refutes no cycle through an injection, where injection-inclusion refutes those along written subsort pairs, so it answers fewer, contradicting none (ticket krust-injection-cycle-at-subsort-pairs, which folds into krust-constructor-attribute-sites)",
     ),
+    row(
+        FLOAT_NAN_LITERAL_IDENTITY,
+        "weaker",
+        "an execution takes one-positive-nan, the decided reading, at signFloat of a NaN of any format and spelling, or of the NaN 0.0 /Float 0.0 gives, the format's one NaN (builtin::float float_sign, false), and marks the leaf ImplementationChosenValue naming this row (class nan-sign, float::nan_sign, builtin::chosen_value, chosen_row); a choice_sampling seed may take true; every other route leaves the application unevaluated",
+    ),
+    row(
+        FLOAT_NAN_SIGN_AFTER_NEGATION,
+        "follows",
+        "decided rest: at --Float of a NaN of binary32 and binary64 a default-mode run takes krust's own pick sign-kept, the format's one NaN, the element its NaN literal names, records it by name with float-neg-nan (not decided) and gives that NaN (builtin::float negation_or_absolute_value, open_point::chosen_or_picked, PROBE_PICKS); a strict run stops there; work in no scope withholds, unevaluated, naming the point float-neg-nan; an Explore assignment of rest records it and leaves the application unevaluated",
+    ),
     // The frontend rows, in FRONTEND_ROWS' order: the site is in crates/k-rust.
     row(
         LITERAL_EQUAL_PREC_REGEX,
@@ -929,7 +939,6 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "withheld on every route: left unevaluated, Unspecified (mint.rs, no_width)",
     ),
     row(FLOAT_DESTINATION, "weaker", MARKED),
-    row(NAN_SIGN, "weaker", MARKED),
     row(SIGNED_ZERO, "weaker", MARKED),
     row(FRESH_NAME, "weaker", MARKED),
     row(
@@ -1115,13 +1124,14 @@ pub fn disposition_problems(
 
 /// The row a recorded implementation-chosen value of class `class` at `hook` names: a class
 /// names its own row, except `order` and `item` (collection-member-order), `letter-case`
-/// (base2string-letter-case) and `outside-domain`, whose row is the hook's. `None` for an `outside-domain` value of a hook the shared set has no
+/// (base2string-letter-case), `nan-sign` (float-nan-literal-identity) and `outside-domain`,
+/// whose row is the hook's. `None` for an `outside-domain` value of a hook the shared set has no
 /// row for: a hook a definition's own table serves outside krust's default table.
 pub fn chosen_row(hook: &str, class: ChosenClass) -> Option<&'static str> {
     Some(match class {
         ChosenClass::Order | ChosenClass::Item => "collection-member-order",
         ChosenClass::FloatDestination => FLOAT_DESTINATION,
-        ChosenClass::NanSign => NAN_SIGN,
+        ChosenClass::NanSign => FLOAT_NAN_LITERAL_IDENTITY,
         ChosenClass::LetterCase => BASE2STRING_LETTER_CASE,
         ChosenClass::SignedZero => SIGNED_ZERO,
         ChosenClass::FreshName => FRESH_NAME,
@@ -1284,11 +1294,11 @@ mod tests {
         let without: Vec<RowDisposition> = DISPOSITIONS
             .iter()
             .copied()
-            .filter(|entry| entry.row != NAN_SIGN)
+            .filter(|entry| entry.row != SIGNED_ZERO)
             .collect();
         assert_eq!(
             disposition_problems(&known, &without, BLOCKED),
-            vec![DispositionProblem::Missing(NAN_SIGN.to_owned())]
+            vec![DispositionProblem::Missing(SIGNED_ZERO.to_owned())]
         );
 
         let mut unknown = DISPOSITIONS.to_vec();
@@ -1301,8 +1311,8 @@ mod tests {
         let differs: Vec<RowDisposition> = DISPOSITIONS
             .iter()
             .map(|entry| {
-                if entry.row == NAN_SIGN {
-                    row(NAN_SIGN, "differs", entry.reason)
+                if entry.row == SIGNED_ZERO {
+                    row(SIGNED_ZERO, "differs", entry.reason)
                 } else {
                     *entry
                 }
@@ -1310,14 +1320,14 @@ mod tests {
             .collect();
         assert_eq!(
             disposition_problems(&known, &differs, BLOCKED),
-            vec![DispositionProblem::Differs(NAN_SIGN.to_owned())]
+            vec![DispositionProblem::Differs(SIGNED_ZERO.to_owned())]
         );
 
         let unread: Vec<RowDisposition> = DISPOSITIONS
             .iter()
             .map(|entry| {
-                if entry.row == NAN_SIGN {
-                    row(NAN_SIGN, "refuses", entry.reason)
+                if entry.row == SIGNED_ZERO {
+                    row(SIGNED_ZERO, "refuses", entry.reason)
                 } else {
                     *entry
                 }
@@ -1325,7 +1335,7 @@ mod tests {
             .collect();
         assert_eq!(
             disposition_problems(&known, &unread, BLOCKED),
-            vec![DispositionProblem::RefusalNamesNoRow(NAN_SIGN.to_owned())]
+            vec![DispositionProblem::RefusalNamesNoRow(SIGNED_ZERO.to_owned())]
         );
 
         // A blocked row stands in for its disposition: without it the row is missing, and
@@ -1360,10 +1370,14 @@ mod tests {
             let named = chosen_row("ANY.hook", class).expect("a class names its row");
             assert!(is_known_row(named), "{class:?}: {named}");
             // A class of its own row is spelled as the row, so a warning naming the class
-            // names the row; `letter-case`'s row is the registry's base2string-letter-case.
+            // names the row; `letter-case`'s row is the registry's base2string-letter-case, and
+            // `nan-sign`'s float-nan-literal-identity.
             if !matches!(
                 class,
-                ChosenClass::Order | ChosenClass::Item | ChosenClass::LetterCase
+                ChosenClass::Order
+                    | ChosenClass::Item
+                    | ChosenClass::LetterCase
+                    | ChosenClass::NanSign
             ) {
                 assert_eq!(named, class.name(), "{class:?}");
             }
@@ -1405,15 +1419,15 @@ mod tests {
             );
         }
         // The points of kk:t143-float-special-operands are registry readings, no class: no
-        // site classifies these hooks outside-domain, and nan-sign and signed-zero name their
-        // own rows at every hook.
+        // site classifies these hooks outside-domain, and nan-sign (whose row is
+        // float-nan-literal-identity) and signed-zero name their rows at every hook.
         for hook in ["FLOAT.abs", "FLOAT.neg", "FLOAT.floor", "FLOAT.div"] {
             assert_eq!(chosen_row(hook, ChosenClass::OutsideDomain), None, "{hook}");
         }
-        for hook in ["FLOAT.abs", "FLOAT.neg"] {
+        for hook in ["FLOAT.sign", "FLOAT.abs", "FLOAT.neg"] {
             assert_eq!(
                 chosen_row(hook, ChosenClass::NanSign),
-                Some(NAN_SIGN),
+                Some(FLOAT_NAN_LITERAL_IDENTITY),
                 "{hook}"
             );
         }
@@ -1517,8 +1531,8 @@ mod tests {
             vec!["line 1: no-such-row names no registry row".to_owned()]
         );
         assert_eq!(
-            readings_tsv_problems("x\tnan-sign\tsome-value\n"),
-            vec!["line 1: nan-sign is a pending row, which no run reads".to_owned()]
+            readings_tsv_problems("x\tsigned-zero\tsome-value\n"),
+            vec!["line 1: signed-zero is a pending row, which no run reads".to_owned()]
         );
         assert_eq!(
             readings_tsv_problems("x\tlist-off-range\tresidue\n"),

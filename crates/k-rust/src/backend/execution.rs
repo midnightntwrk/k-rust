@@ -3255,7 +3255,7 @@ mod chosen_row_naming_tests {
         );
         assert_eq!(
             chosen_class_and_row("FLOAT.sign", ChosenClass::NanSign),
-            "nan-sign"
+            "nan-sign; registry row float-nan-literal-identity"
         );
         assert_eq!(
             chosen_class_and_row("OWN.hook", ChosenClass::OutsideDomain),

@@ -1,19 +1,24 @@
 //! `signFloat` is "the value of the sign bit", and a format has one NaN, which every spelling of
 //! `NaN` in one format names (determined by `Float2String`'s round trip through the one `NaN`
 //! lexeme per format), whose sign bit `domains.md` does not give: the hook is total, so
-//! `signFloat` of a NaN has a Bool value in every model, but which one the definition leaves
-//! open (class `nan-sign`). Inside an
-//! execution (`EvaluationMode::Execution`) k-rust answers `false`; outside one the application
-//! stays unevaluated as a defined value, so that no proof verdict reads that choice. Every other
-//! sign is determined and evaluated in every mode.
+//! `signFloat` of a NaN has a Bool value in every model. The registry row
+//! float-nan-literal-identity decides it (`one-positive-nan`: every NaN literal of a format names
+//! one element, a NaN whose sign is positive), and, as at base2string-letter-case, an execution
+//! (`EvaluationMode::Execution`) takes the decided `false` and marks it (class `nan-sign`);
+//! outside one the application stays unevaluated as a defined value. The NaN `--Float` gives of a
+//! NaN is the rest row float-nan-sign-after-negation, read at `--Float`: krust's pick
+//! `sign-kept`, taken and recorded only in default mode. Every other sign is determined and
+//! evaluated in every mode.
 
 use k_rust_backend::{
+    builtin::ChosenClass,
     definition::BackendDefinition,
     diagnostic::{self, BackendDiagnostic},
     evaluation::{EvaluationMode, current, with_evaluation},
-    open_point::{ReadingMode, ReadingScope},
+    open_point::{Assignment, OpenPoint, ReadingMode, ReadingScope},
+    registry_rows::chosen_row,
     rule::Predicate,
-    simplify::SimplificationOptions,
+    simplify::{SimplificationError, SimplificationOptions},
     smt::NoSolver,
     term::Term,
 };
@@ -29,6 +34,10 @@ module MAIN
     [function{}(), total{}(), hook{}("FLOAT.sign")]
   hooked-symbol mulFloat{}(SortFloat{}, SortFloat{}) : SortFloat{}
     [function{}(), total{}(), hook{}("FLOAT.mul")]
+  hooked-symbol negFloat{}(SortFloat{}) : SortFloat{}
+    [function{}(), total{}(), hook{}("FLOAT.neg")]
+  hooked-symbol divFloat{}(SortFloat{}, SortFloat{}) : SortFloat{}
+    [function{}(), hook{}("FLOAT.div")]
 endmodule []"#;
 
 fn definition() -> BackendDefinition {
@@ -153,5 +162,151 @@ fn every_other_sign_is_evaluated_in_every_mode() {
                 "{mode:?} {operand}"
             );
         }
+    }
+}
+
+/// `0.0 /Float 0.0`, the format's NaN (float-zero-divisor's per-case pick
+/// `nan-and-negative-zero` at a zero dividend).
+const ZERO_OVER_ZERO: &str =
+    r#"divFloat{}(\dv{SortFloat{}}("0.0"), \dv{SortFloat{}}("0.0"))"#;
+
+/// `--Float` of the NaN token `nan`.
+fn negated(nan: &str) -> String {
+    format!(r#"negFloat{{}}(\dv{{SortFloat{{}}}}("{nan}"))"#)
+}
+
+/// The simplification of `source` in the current scope, its error kept.
+fn attempt(definition: &BackendDefinition, source: &str) -> Result<Term, SimplificationError> {
+    let term = internal_term(definition, source);
+    unstopped::simplify(definition, &term, SimplificationOptions::default())
+        .map(|simplification| simplification.term)
+}
+
+/// The readings `scope` recorded, as (parameter, reading) pairs.
+fn taken(scope: &ReadingScope) -> Vec<(&'static str, &'static str)> {
+    scope
+        .readings()
+        .iter()
+        .map(|reading| (reading.parameter, reading.reading))
+        .collect()
+}
+
+/// float-nan-literal-identity's `one-positive-nan`: every NaN literal of a format names that
+/// format's one NaN, a positive one, and `0.0 /Float 0.0` gives that NaN. Inside an execution
+/// in a default-mode scope `signFloat` of each is `false`, the decided value, which is marked
+/// (class `nan-sign`, naming the row), as base2string-letter-case's decided value is, and
+/// records no reading of its own: the quotient records only its own point, float-zero-divisor.
+#[test]
+fn a_literal_nan_and_the_nan_of_zero_over_zero_are_positive() {
+    let definition = definition();
+    assert_eq!(
+        chosen_row("FLOAT.sign", ChosenClass::NanSign),
+        Some("float-nan-literal-identity")
+    );
+    let cases = NANS
+        .iter()
+        .map(|nan| (sign(nan), vec![]))
+        .chain([(
+            format!("signFloat{{}}({ZERO_OVER_ZERO})"),
+            vec![("float-zero-divisor", "nan-and-negative-zero")],
+        )]);
+    for (source, readings) in cases {
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        let (term, _) = with_evaluation(EvaluationMode::Execution, || {
+            simplified(&definition, &source)
+        });
+        assert_eq!(term, internal_term(&definition, &boolean(false)), "{source}");
+        assert_eq!(taken(&scope), readings, "{source}");
+    }
+}
+
+/// `signFloat(--Float NaN)`: `--Float` of a NaN reads float-neg-nan (a NaN of the operand's
+/// format) and the rest row float-nan-sign-after-negation (which NaN). A default-mode execution
+/// takes krust's own pick `sign-kept`, the format's one NaN, records it by name beside neg-nan,
+/// and so gives `false`, that NaN's sign; `--Float NaN` is then the literal's element.
+#[test]
+fn the_sign_of_a_negated_nan_is_krusts_recorded_pick() {
+    let definition = definition();
+    for nan in ["NaN", "NaNf"] {
+        let source = format!("signFloat{{}}({})", negated(nan));
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        let (term, _) = with_evaluation(EvaluationMode::Execution, || {
+            simplified(&definition, &source)
+        });
+        assert_eq!(term, internal_term(&definition, &boolean(false)), "{source}");
+        assert_eq!(
+            taken(&scope),
+            vec![
+                ("float-nan-sign-after-negation", "sign-kept"),
+                ("float-neg-nan", "neg-nan"),
+            ],
+            "{source}"
+        );
+        drop(scope);
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        let (term, _) = with_evaluation(EvaluationMode::Execution, || {
+            simplified(&definition, &negated(nan))
+        });
+        assert_eq!(
+            term,
+            internal_term(&definition, &format!(r#"\dv{{SortFloat{{}}}}("{nan}")"#)),
+            "{nan}: --Float {nan} is the literal's element"
+        );
+        drop(scope);
+    }
+}
+
+/// A strict run stops at `--Float` of a NaN, taking no reading; an Explore scope that assigns
+/// float-neg-nan alone stops there too, needing float-nan-sign-after-negation, which it does not
+/// assign; one that assigns that row `rest` records it and leaves `--Float NaN` unevaluated, a
+/// NaN the text does not name; work in no scope withholds, the application left as written.
+#[test]
+fn a_negated_nan_halts_strict_needs_the_row_under_explore_and_withholds_in_no_scope() {
+    let definition = definition();
+    let source = format!("signFloat{{}}({})", negated("NaN"));
+    let written = internal_term(&definition, &source);
+    for mode in [EvaluationMode::Execution, EvaluationMode::Proof] {
+        let scope = ReadingScope::enter(ReadingMode::Strict);
+        let result = with_evaluation(mode, || attempt(&definition, &source));
+        assert!(
+            matches!(&result, Err(SimplificationError::OpenPoint { point, .. })
+                if *point == OpenPoint::FLOAT_NEG_NAN),
+            "{mode:?} strict: {result:?}"
+        );
+        assert_eq!(taken(&scope), vec![], "{mode:?} strict");
+        assert_eq!(scope.opened(), Some(OpenPoint::FLOAT_NEG_NAN), "{mode:?} strict");
+        drop(scope);
+
+        let neg_nan = Assignment::empty()
+            .with("float-neg-nan", "neg-nan")
+            .expect("neg-nan is a reading of float-neg-nan");
+        let scope = ReadingScope::enter(ReadingMode::explore(neg_nan.clone()));
+        let result = with_evaluation(mode, || attempt(&definition, &source));
+        assert!(result.is_err(), "{mode:?} explore neg-nan: {result:?}");
+        assert_eq!(
+            scope.needed(),
+            Some(OpenPoint::FLOAT_NAN_SIGN_AFTER_NEGATION),
+            "{mode:?} explore neg-nan"
+        );
+        drop(scope);
+
+        let rest = neg_nan
+            .with("float-nan-sign-after-negation", "rest")
+            .expect("rest is a reading of float-nan-sign-after-negation");
+        let scope = ReadingScope::enter(ReadingMode::explore(rest));
+        let result = with_evaluation(mode, || attempt(&definition, &source));
+        assert_eq!(result, Ok(written.clone()), "{mode:?} explore rest");
+        assert_eq!(
+            taken(&scope),
+            vec![
+                ("float-nan-sign-after-negation", "rest"),
+                ("float-neg-nan", "neg-nan"),
+            ],
+            "{mode:?} explore rest"
+        );
+        drop(scope);
+
+        let result = with_evaluation(mode, || attempt(&definition, &source));
+        assert_eq!(result, Ok(written.clone()), "{mode:?} no scope");
     }
 }

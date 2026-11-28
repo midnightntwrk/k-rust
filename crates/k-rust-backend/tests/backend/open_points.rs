@@ -880,7 +880,7 @@ fn every_row_of_the_registry_and_the_pending_set_has_one_krust_disposition() {
     let file_only: Vec<&str> = file.iter().map(String::as_str).collect();
     let problems = disposition_problems(&file_only, DISPOSITIONS, BLOCKED);
     assert!(
-        problems.contains(&DispositionProblem::UnknownRow("nan-sign".to_owned())),
+        problems.contains(&DispositionProblem::UnknownRow("signed-zero".to_owned())),
         "{problems:#?}"
     );
 }

@@ -361,6 +361,17 @@ impl OpenPoint {
         parameter: "float-neg-nan",
     };
 
+    /// kk:t143-float-special-operands, point nan-sign-after-negation: which NaN `--Float` of a
+    /// NaN is, of either format krust computes (`builtin::float`), read with neg-nan, which
+    /// decides only that it is a NaN of the operand's format. Its sign, and whether it is the
+    /// element the format's NaN literal names (kk:t90-float-literal-forms, point
+    /// nan-literal-identity), are the interpretation's (`rest`). krust's own value there is that
+    /// element ([`SIGN_KEPT`], a krust pick): a default-mode run takes it and records it, a
+    /// strict run stops, and work in no scope withholds.
+    pub const FLOAT_NAN_SIGN_AFTER_NEGATION: Self = Self {
+        parameter: "float-nan-sign-after-negation",
+    };
+
     /// kk:t143-float-special-operands, point zero-result-sign: the sign of a zero result of
     /// `+Float` or `-Float` over two finite operands of one format krust computes, but binary64's
     /// `0.0 -Float 0.0`, whose positive zero `domains.md`:1553 states (`builtin::float`).
@@ -686,15 +697,24 @@ impl Parameter {
 
     /// Whether `reading` names a value krust picks for itself where this row's choice gives
     /// `rest` (owner ruling, relayed by a8, 2026-11-28): a name the row records
-    /// ([`Self::records`]) that its choice does not admit, or [`UNSPECIFIED`], at a row whose
-    /// choice gives `rest`. A default-mode run takes such a pick and records it ([`answer`]);
+    /// ([`Self::records`]) that its choice does not admit, [`UNSPECIFIED`], or a probe
+    /// alternative of the row's point krust computes ([`PROBE_PICKS`]), at a row whose choice
+    /// gives `rest`. A default-mode run takes such a pick and records it ([`answer`]);
     /// being no registry decision, it is not decided (`k_rust::backend::proving::is_decided`). A
     /// strict run stops there, and work that must hold in every reading withholds, as at any
     /// `rest`.
     pub fn krust_pick(&self, reading: &str) -> bool {
         self.gives_rest()
             && !self.choice.admits(reading)
-            && (self.records(reading) || reading == UNSPECIFIED)
+            && (self.records(reading) || reading == UNSPECIFIED || self.probe_pick(reading))
+    }
+
+    /// Whether `reading` is a probe alternative of this row's point that krust takes as its own
+    /// value ([`PROBE_PICKS`]): no reading of the entry, so no Explore assignment takes it.
+    fn probe_pick(&self, reading: &str) -> bool {
+        PROBE_PICKS
+            .iter()
+            .any(|pick| pick.parameter == self.name && pick.reading == reading)
     }
 
     /// Whether `reading` is the mutant id of one of this departure row's own columns, at a row
@@ -794,6 +814,21 @@ pub(crate) const REST: &str = "rest";
 /// chrchar-surrogate-number at a `total` symbol (`builtin::at_open_points`), and
 /// float-to-int-non-finite (`builtin::float`).
 pub(crate) const UNSPECIFIED: &str = "unspecified";
+/// The probe alternative `sign-kept` of kk:t143-float-special-operands' point
+/// nan-sign-after-negation (the registry row float-nan-sign-after-negation names it a probe
+/// mutant, the catalogue a probe alternative, no reading): `--Float` of a NaN is the element the
+/// format's NaN literal names, so its sign is that element's and it is `==K` the literal. krust
+/// computes one NaN per format, so `--Float` of a NaN gives that NaN: krust's own value at the
+/// row's `rest` ([`Parameter::krust_pick`], [`PROBE_PICKS`]).
+pub(crate) const SIGN_KEPT: &str = "sign-kept";
+/// The probe alternatives krust takes as its own value at a row whose choice gives `rest`, where
+/// no reading of the entry and no departure column names the value krust computes: each the
+/// probe mutant the registry row's reason names, recorded by that name ([`Parameter::krust_pick`])
+/// and assigned by no Explore scope ([`Parameter::records`] is false).
+const PROBE_PICKS: &[ParameterReading] = &[ParameterReading {
+    parameter: OpenPoint::FLOAT_NAN_SIGN_AFTER_NEGATION.parameter,
+    reading: SIGN_KEPT,
+}];
 /// kk:t144-float-comparisons' reading `ends`: the token `Infinity` names the value above every
 /// other Float value, of every format, and `-Infinity` the value below every other.
 pub(crate) const ENDS: &str = "ends";
@@ -2580,6 +2615,22 @@ pub const PARAMETERS: &[Parameter] = &[
         readings: &["injection-leaf", "injection-inclusion"],
         kind: RowKind::Choice,
         choice: Choice::Default("injection-inclusion"),
+    },
+    Parameter {
+        name: "float-nan-literal-identity",
+        entry: "kk:t90-float-literal-forms",
+        point: Some("nan-literal-identity"),
+        readings: &["one-positive-nan"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("one-positive-nan"),
+    },
+    Parameter {
+        name: "float-nan-sign-after-negation",
+        entry: "kk:t143-float-special-operands",
+        point: Some("nan-sign-after-negation"),
+        readings: &["rest"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("rest"),
     },
 ];
 
@@ -4693,6 +4744,24 @@ mod tests {
                 "{parameter}"
             );
         }
+        // krust's value at float-nan-sign-after-negation, the probe alternative sign-kept: a
+        // pick, but no reading of the entry, so no Explore assignment takes it; and no pick of
+        // another row.
+        let negation = Parameter::named("float-nan-sign-after-negation").expect("a registry row");
+        assert!(negation.krust_pick(SIGN_KEPT));
+        assert!(!negation.records(SIGN_KEPT));
+        assert!(!negation.krust_pick(REST));
+        assert!(!negation.krust_pick("sign-flips"));
+        assert!(
+            Assignment::empty()
+                .with("float-nan-sign-after-negation", SIGN_KEPT)
+                .is_none()
+        );
+        assert!(
+            !Parameter::named("float-neg-nan")
+                .expect("a registry row")
+                .krust_pick(SIGN_KEPT)
+        );
         let decided = Parameter::named("rfind-direction").expect("a registry row");
         assert!(!decided.krust_pick(UNSPECIFIED));
         assert!(!decided.krust_pick(AT_OR_BEFORE));

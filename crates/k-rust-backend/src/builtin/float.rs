@@ -292,13 +292,16 @@ pub(crate) fn evident_format(
 /// the literal syntax writes one unsigned `NaN` lexeme per format beside signed zeros and
 /// infinities, and `Float2String` round-trips every `Float` through that syntax, so every NaN of
 /// a format is that lexeme's value (determined; `docs/compatibility.md`, "Backend scope"). The
-/// description does not say which sign bit that NaN has, so only the sign bit is open: it gives
-/// the application a Bool value in every model, whatever its declaration says, but which one the
-/// definition does not determine (class `nan-sign`): the evaluator's `false` is k-rust's pick,
-/// applied only in an execution, which marks it (`super::implementation_chosen`). The argument
-/// is read exactly as the evaluator reads it. (`absFloat` and `--Float` of a NaN are the points
-/// abs-nan and neg-nan of kk:t143-float-special-operands, registry readings, not this class:
-/// [`negation_or_absolute_value`].)
+/// description does not say which sign bit that NaN has. The registry row
+/// float-nan-literal-identity (kk:t90-float-literal-forms, point nan-literal-identity) decides
+/// it: every NaN literal of a format, whatever its spelling, names that format's one NaN, whose
+/// sign is positive (`one-positive-nan`), so the evaluator's `false` is the decided value. As at
+/// base2string-letter-case, only an execution takes it, and marks it naming that row (class
+/// `nan-sign`, `super::implementation_chosen`); every other route leaves the application
+/// unevaluated. The NaN `0.0 /Float 0.0` gives is that NaN too. The argument is read exactly as
+/// the evaluator reads it. (`absFloat` and `--Float` of a NaN are the points abs-nan, neg-nan
+/// and nan-sign-after-negation of kk:t143-float-special-operands, registry readings, not this
+/// class: [`negation_or_absolute_value`].)
 pub(crate) fn nan_sign(hook: &str, arguments: &[Term]) -> Option<String> {
     if hook != "FLOAT.sign" {
         return None;
@@ -312,8 +315,8 @@ pub(crate) fn nan_sign(hook: &str, arguments: &[Term]) -> Option<String> {
         Ok(None) | Err(_) => false,
     };
     nan.then(|| {
-        "FLOAT.sign of a NaN reads a sign bit the NaN literal is not given; k-rust's pick, \
-         false, applies only in an execution"
+        "FLOAT.sign of a NaN reads the sign of its format's one NaN, positive by \
+         float-nan-literal-identity (one-positive-nan): false, which only an execution takes"
             .into()
     })
 }
@@ -919,11 +922,13 @@ fn resting_zero<'t>(
 /// `abs-positive-zero` (`neg-flip-zero`) and records it; a strict run stops there. An infinity
 /// and a NaN are the points abs-infinity and abs-nan (neg-infinity and neg-nan), read alike:
 /// `abs-infinity` gives the positive infinity of the operand's format, `neg-infinity` the
-/// infinity of the other sign, and `abs-nan` and `neg-nan` the format's NaN.
+/// infinity of the other sign, and `abs-nan` and `neg-nan` the format's NaN. `--Float` of a NaN
+/// also reads nan-sign-after-negation, which NaN that is: krust's pick `sign-kept`, the format's
+/// one NaN, is taken and recorded only in default mode (`crate::open_point::chosen_or_picked`).
 fn negation_or_absolute_value(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     use crate::open_point::{
         ABS_INFINITY, ABS_NAN, ABS_POSITIVE_ZERO, KEEPS_ZERO, NEG_FLIP_ZERO, NEG_INFINITY,
-        NEG_KEEPS_ZERO, NEG_NAN, OpenPoint, WRITTEN_SIGN,
+        NEG_KEEPS_ZERO, NEG_NAN, OpenPoint, SIGN_KEPT, WRITTEN_SIGN,
     };
     let absolute = hook == "FLOAT.abs";
     let operation = |value: KFloat| if absolute { value.abs() } else { value.neg() };
@@ -943,11 +948,28 @@ fn negation_or_absolute_value(hook: &str, arguments: &[Term]) -> HookResult<Buil
     let sign = (zero_token(&arguments[0])
         && matches!(reading, Some(NEG_FLIP_ZERO | KEEPS_ZERO | NEG_KEEPS_ZERO)))
     .then(|| crate::open_point::chosen_reading(sign_point, false));
+    // neg-nan states only that `--Float` of a NaN is a NaN of the operand's format; which one,
+    // its sign and whether it is the element the format's NaN literal names, is
+    // nan-sign-after-negation's point, read with it. krust computes one NaN per format, so the
+    // NaN it gives is that element: krust's own pick sign-kept at the row's `rest`, which a
+    // default-mode run takes and records. Under `rest` itself (a strict run's, an Explore
+    // assignment's) the result is a NaN the text does not name: the application is left
+    // unevaluated.
+    let negated_nan_point = OpenPoint::FLOAT_NAN_SIGN_AFTER_NEGATION;
+    let negated_nan = (point == OpenPoint::FLOAT_NEG_NAN).then(|| {
+        crate::open_point::chosen_or_picked(negated_nan_point, false, SIGN_KEPT)
+    });
     let mut readings = vec![(point, reading)];
     readings.extend(sign.map(|sign| (sign_point, sign)));
+    readings.extend(negated_nan.map(|negated| (negated_nan_point, negated)));
     super::at_open_points(point, &readings, &arguments[0], || {
         if let Some(sign) = sign
             && sign? != WRITTEN_SIGN
+        {
+            return Some(super::Stated::Nothing);
+        }
+        if let Some(negated) = negated_nan
+            && negated? != SIGN_KEPT
         {
             return Some(super::Stated::Nothing);
         }
@@ -2024,6 +2046,14 @@ mod tests {
                 expected_readings.push(ParameterReading::of(
                     OpenPoint::FLOAT_ZERO_LITERAL_SIGN,
                     crate::open_point::WRITTEN_SIGN,
+                ));
+            }
+            // `--Float` of a NaN also reads which NaN it gives: krust's pick sign-kept at the
+            // rest row float-nan-sign-after-negation, recorded by name.
+            if point == OpenPoint::FLOAT_NEG_NAN {
+                expected_readings.push(ParameterReading::of(
+                    OpenPoint::FLOAT_NAN_SIGN_AFTER_NEGATION,
+                    crate::open_point::SIGN_KEPT,
                 ));
             }
             // A scope lists its readings by parameter.

@@ -514,7 +514,7 @@ pub enum ChosenClass {
     Item,
     /// The result format of a Float operation over a binary32 and a binary64 operand.
     FloatDestination,
-    /// The sign bit of a format's one NaN (`signFloat`).
+    /// The sign bit of a format's one NaN (`signFloat`), the row float-nan-literal-identity.
     NanSign,
     /// The case of `Base2String`'s letter digits (one case per model, "consistently").
     LetterCase,
@@ -728,9 +728,11 @@ impl<'a> HookOutcome<'a> {
 /// - `FloatDestination`: `+Float`, `-Float`, `*Float`, `/Float`, `minFloat` and `maxFloat` over a
 ///   binary32 and a binary64 operand are the exact result rounded to some destination format,
 ///   which no text names (`float::mixed_destination`, the reading the evaluator widens).
-/// - `NanSign`: `signFloat` of a NaN, of any format, reads a sign bit no text gives
-///   (`float::nan_sign`). (`absFloat` and `--Float` of a NaN are no class: they are the points
-///   abs-nan and neg-nan of kk:t143-float-special-operands, registry readings.)
+/// - `NanSign`: `signFloat` of a NaN, of any format, reads the sign of the format's one NaN,
+///   which no sentence gives and the registry row float-nan-literal-identity decides positive
+///   (`float::nan_sign`); as at `LetterCase`, only an execution takes the decided value.
+///   (`absFloat` and `--Float` of a NaN are no class: they are the points abs-nan, neg-nan and
+///   nan-sign-after-negation of kk:t143-float-special-operands, registry readings.)
 /// - `LetterCase`: `Base2String` with a radix above 10 whose result holds a letter digit; the
 ///   case "is determined by the backend", one case for every application in a model.
 /// - `SignedZero`: `minFloat` and `maxFloat` of `+0.0` and `-0.0` in either order, one format,
