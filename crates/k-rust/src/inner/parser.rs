@@ -989,7 +989,7 @@ pub(crate) struct LiteralMention {
 /// `kk:t430-literal-two-prec`), and a keyword beside a literal token production
 /// (`literal-keyword-and-token-production`, `kk:t431-literal-keyword-and-token`, which rests on
 /// the first). Both rows are decided `rest`, and the frontend's choice there is to refuse: it
-/// halts at the token, the same answer for every program that reaches it.
+/// halts at the token, the same answer for every program that reaches the halt.
 pub(crate) fn two_precedences_halt_message(
     token: &str,
     location: Option<(u32, u32)>,
