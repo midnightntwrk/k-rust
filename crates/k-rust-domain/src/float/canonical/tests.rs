@@ -716,3 +716,123 @@ fn the_above_range_boundary_is_the_overflow_condition() {
     assert_eq!(parse_f64("-1.0e400"), None);
     assert_eq!(parse_f32("1.0e39"), None);
 }
+
+/// The exact decimal expansion of `numerator / 2^places`, as kore.k's writer states it: the
+/// integer part, `.`, and the fractional digits without trailing zeros (`0` for an integer),
+/// computed as `numerator * 5^places` with the point `places` digits from the right.
+fn dyadic_spelling(negative: bool, numerator: &BigUint, places: u32, suffix: &str) -> String {
+    let scaled = (numerator * BigUint::from(5_u8).pow(places)).to_string();
+    let places = places as usize;
+    let padded = format!(
+        "{}{scaled}",
+        "0".repeat((places + 1).saturating_sub(scaled.len()))
+    );
+    let (whole, fraction) = padded.split_at(padded.len() - places);
+    let fraction = fraction.trim_end_matches('0');
+    let fraction = if fraction.is_empty() { "0" } else { fraction };
+    let sign = if negative { "-" } else { "" };
+    format!("{sign}{whole}.{fraction}{suffix}")
+}
+
+fn kore_k(token: &str) -> String {
+    kore_k_float_text(token).unwrap_or_else(|refusal| panic!("{token}: {refusal}"))
+}
+
+#[test]
+fn kore_k_spelling_is_the_exact_decimal_of_the_rounded_value() {
+    let big = |value: u64| BigUint::from(value);
+    let cases: Vec<(&str, String)> = vec![
+        ("1500.0", "1500.0p53x11".into()),
+        ("1.5e3", "1500.0p53x11".into()),
+        ("1.5000000000000000e+03p53x11", "1500.0p53x11".into()),
+        ("0.15e4d", "1500.0p53x11".into()),
+        ("-2.5", "-2.5p53x11".into()),
+        ("0.0", "0.0p53x11".into()),
+        ("-0.0", "-0.0p53x11".into()),
+        ("-0.0f", "-0.0p24x8".into()),
+        // binary64's 0.1 is 3602879701896397 / 2^55, the nearest value of 53 bits.
+        (
+            "0.1",
+            dyadic_spelling(false, &big(3_602_879_701_896_397), 55, "p53x11"),
+        ),
+        // binary32's 0.1 is 13421773 / 2^27.
+        ("0.1f", dyadic_spelling(false, &big(13_421_773), 27, "p24x8")),
+        // The least subnormals: 2^-1074 and 2^-149.
+        ("4.9e-324", dyadic_spelling(false, &big(1), 1074, "p53x11")),
+        ("-1.0e-45f", dyadic_spelling(true, &big(1), 149, "p24x8")),
+        // Below half the least subnormal: the zero of the written sign.
+        ("-1.0e-400", "-0.0p53x11".into()),
+        // binary16 (p11x5): 0.1 * 2^14 = 1638.4 rounds to 1638; 1.0001 to 1; 1e-7 is
+        // 1.68 * 2^-24, at the least subnormal's quantum, and rounds to 2 * 2^-24.
+        ("0.1p11x5", dyadic_spelling(false, &big(1638), 14, "p11x5")),
+        ("1.0001p11x5", "1.0p11x5".into()),
+        ("1.0e-7p11x5", dyadic_spelling(false, &big(1), 23, "p11x5")),
+        ("65504.0p11x5", "65504.0p11x5".into()),
+        ("-1.0e-30p11x5", "-0.0p11x5".into()),
+        ("0.75p053x011", "0.75p53x11".into()),
+    ];
+    for (token, expected) in &cases {
+        assert_eq!(kore_k(token), *expected, "{token}");
+    }
+    assert_eq!(
+        kore_k("0.1"),
+        "0.1000000000000000055511151231257827021181583404541015625p53x11"
+    );
+    assert_eq!(kore_k("0.1f"), "0.100000001490116119384765625p24x8");
+    // The largest finite binary64, (2^53 - 1) * 2^971, an integer.
+    let max = ((BigUint::one() << 53_u32) - 1_u8) << 971_u32;
+    assert_eq!(kore_k("1.7976931348623157e308"), format!("{max}.0p53x11"));
+    assert_eq!(kore_k("-1.7976931348623157e308"), format!("-{max}.0p53x11"));
+    // Every text written reads back as the value its literal names.
+    for (token, expected) in &cases {
+        assert_eq!(canonical(expected), canonical(token), "{token}");
+    }
+}
+
+#[test]
+fn kore_k_spelling_rounds_a_midway_literal_as_the_canonical_text_reads_it() {
+    // 2^53 + 1 lies midway between 2^53 and 2^53 + 2: read to the even one. kore.k's reader
+    // gives this literal no value (control c322-floatslice-literal-tie); the divergence is
+    // documented on `kore_k_float_text`.
+    assert_eq!(kore_k("9007199254740993.0"), "9007199254740992.0p53x11");
+}
+
+#[test]
+fn kore_k_spelling_refuses_nan_infinity_above_range_and_unreadable_literals() {
+    use KoreKFloatRefusal as Refused;
+    for (token, refused) in [
+        ("NaN", Refused::NaN),
+        ("NaNf", Refused::NaN),
+        ("NaNp11x5", Refused::NaN),
+        ("Infinity", Refused::Infinity),
+        ("-Infinity", Refused::Infinity),
+        ("+Infinityf", Refused::Infinity),
+        ("-Infinityp11x5", Refused::Infinity),
+        ("1.0e400", Refused::AboveRange),
+        ("-1.0e400", Refused::AboveRange),
+        ("1.0e39f", Refused::AboveRange),
+        ("65520.0p11x5", Refused::AboveRange),
+        ("-NaN", Refused::Unreadable(FloatTextRefusal::NotALiteral)),
+        ("1.0p24", Refused::Unreadable(FloatTextRefusal::NotALiteral)),
+        ("1.0p24x", Refused::Unreadable(FloatTextRefusal::NotALiteral)),
+        ("1.0.0", Refused::Unreadable(FloatTextRefusal::NotALiteral)),
+        ("inf", Refused::Unreadable(FloatTextRefusal::NotALiteral)),
+        (
+            "1.0p0x11",
+            Refused::Unreadable(FloatTextRefusal::ZeroFormatField),
+        ),
+        (
+            "1.0p1x8",
+            Refused::Unreadable(FloatTextRefusal::UncomputedFormat),
+        ),
+    ] {
+        assert_eq!(kore_k_float_text(token), Err(refused), "{token}");
+    }
+    assert_eq!(Refused::NaN.kind(), "nan");
+    assert_eq!(Refused::Infinity.kind(), "infinity");
+    assert_eq!(Refused::AboveRange.kind(), "above-range");
+    assert_eq!(
+        Refused::Unreadable(FloatTextRefusal::NotALiteral).kind(),
+        "unreadable"
+    );
+}
