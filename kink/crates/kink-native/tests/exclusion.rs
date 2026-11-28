@@ -3959,12 +3959,12 @@ fn a_base2string_rule_records_the_decided_letter_case() {
                 },
                 "start({argument}): {execution:?}"
             );
-            // The open read is the run's only obstacle, so its determinacy is open; the run that
-            // reads a determined value is decided (kink `trust.md`, "What a determinacy kill
-            // trusts").
+            // The strict run's open-point leaf at the letter case is its only obstacle, so its
+            // determinacy is open; the run that reads a determined value is decided (kink
+            // `trust.md`, "What a determinacy kill trusts").
             assert_eq!(
                 exclusions.determinacy(&execution, None),
-                if marked {
+                if reads {
                     Determinacy::Open
                 } else {
                     Determinacy::Decided
