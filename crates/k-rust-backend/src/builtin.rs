@@ -4474,14 +4474,23 @@ mod tests {
         )
     }
 
+    /// `symbol`, an ordinary constructor, with its one value stated (form F1) as a kompiled text
+    /// states it: no equality over it rests on kk:t400-ctor-functional's reading.
+    fn stated(mut symbol: Symbol) -> Symbol {
+        symbol.attributes = symbol.attributes.with_stated_facts(
+            crate::term::StatedSymbolFacts::new(true, false, Default::default()),
+        );
+        symbol
+    }
+
     #[test]
     fn fu17_equality_checks_every_constructor_argument() {
         let int = Sort::simple("SortInt");
-        let p = Arc::new(Symbol::constructor(
+        let p = Arc::new(stated(Symbol::constructor(
             "p",
             vec![int, int],
             Sort::simple("SortPair"),
-        ));
+        )));
         let pair = |name, value| {
             Term::application(
                 p.clone(),
@@ -4550,7 +4559,7 @@ mod tests {
             .stack_size(64 << 20)
             .spawn(|| {
                 let sort = Sort::simple("SortS");
-                let wrap = Arc::new(Symbol::constructor("w", vec![sort], sort));
+                let wrap = Arc::new(stated(Symbol::constructor("w", vec![sort], sort)));
                 let chain = |name: &str| {
                     (0..LEVELS).fold(Term::variable(Variable::new(name, sort)), |term, _| {
                         Term::application(wrap.clone(), Vec::new(), vec![term])
@@ -4583,7 +4592,7 @@ mod tests {
         let sort = Sort::simple("SortElem");
         let constant = |name| {
             Term::application(
-                Arc::new(Symbol::constructor(name, Vec::new(), sort)),
+                Arc::new(stated(Symbol::constructor(name, Vec::new(), sort))),
                 Vec::new(),
                 Vec::new(),
             )
@@ -4622,11 +4631,11 @@ mod tests {
     #[test]
     fn fu17_equality_leaves_algebraic_argument_mismatches_undecided() {
         let sort = Sort::simple("SortElem");
-        let c = Arc::new(Symbol::constructor(
+        let c = Arc::new(stated(Symbol::constructor(
             "c",
             vec![Sort::simple("SortInt")],
             sort,
-        ));
+        )));
         let constant =
             |value| Term::application(c.clone(), Vec::new(), vec![int_term(BigInt::from(value))]);
         for (axioms, associative) in [
@@ -5103,9 +5112,11 @@ mod tests {
         );
         let seq =
             |item: Term, tail: Term| Term::application(kseq.clone(), Vec::new(), vec![item, tail]);
+        // `kseq` and `dotk` are the prelude's, which no sentence gives one value; the items and
+        // the user's constructors are ordinary ones, their one value stated (form F1).
         let item = |name: &str| {
             Term::application(
-                Arc::new(Symbol::constructor(name, Vec::new(), k_item)),
+                Arc::new(stated(Symbol::constructor(name, Vec::new(), k_item))),
                 Vec::new(),
                 Vec::new(),
             )
@@ -5127,7 +5138,7 @@ mod tests {
         let user = |name: &str, sort: &Sort, arguments: Vec<Term>| {
             let argument_sorts = arguments.iter().map(Term::sort).collect();
             Term::application(
-                Arc::new(Symbol::constructor(name, argument_sorts, *sort)),
+                Arc::new(stated(Symbol::constructor(name, argument_sorts, *sort))),
                 Vec::new(),
                 arguments,
             )
@@ -5189,13 +5200,30 @@ mod tests {
             (x.clone(), bare_z, None),
             (a.clone(), seq(a.clone(), dotk.clone()), None),
         ]);
+        // `true` on equal operands holding `kseq` or `dotk`, which no written sentence gives one
+        // value, reads each as one element, kk:t400-ctor-functional's `one-value`: each hook
+        // runs in a default-mode scope, which takes it and records it there and nowhere else.
         for (left, right, expected) in cases {
             for (left, right) in [(&left, &right), (&right, &left)] {
                 let arguments = [left.clone(), right.clone()];
-                let result = |hook| match evaluate_hook(hook, &arguments) {
-                    Ok(Ok(BuiltinResult::Value(value))) => read_bool(&value),
-                    Ok(Ok(BuiltinResult::NotApplicable)) => None,
-                    other => panic!("{hook} on {left:?} and {right:?}: {other:?}"),
+                let reads_one_value = expected == Some(true)
+                    && left.constructor_resting_on_one_value().is_some();
+                let result = |hook| {
+                    let scope = crate::open_point::ReadingScope::enter(
+                        crate::open_point::ReadingMode::Default,
+                    );
+                    let value = match evaluate_hook(hook, &arguments) {
+                        Ok(Ok(BuiltinResult::Value(value))) => read_bool(&value),
+                        Ok(Ok(BuiltinResult::NotApplicable)) => None,
+                        other => panic!("{hook} on {left:?} and {right:?}: {other:?}"),
+                    };
+                    let expected_readings: &[_] = if reads_one_value {
+                        &[crate::open_point::ONE_VALUE]
+                    } else {
+                        &[]
+                    };
+                    assert_eq!(scope.readings(), expected_readings, "{hook} on {left:?}");
+                    value
                 };
                 assert_eq!(result("KEQUAL.eq"), expected, "{left:?} ==K {right:?}");
                 assert_eq!(
@@ -7343,9 +7371,15 @@ mod tests {
         let apply = |symbol: &Arc<Symbol>, arguments: Vec<Term>| {
             Term::application(symbol.clone(), Vec::new(), arguments)
         };
-        let c = symbol("c", 1, &|_| {});
-        let d = symbol("d", 1, &|_| {});
-        let k = symbol("k", 1, &|_| {});
+        // The free constructors are ordinary ones, their one value stated (form F1).
+        let ordinary = |attributes: &mut SymbolAttributes| {
+            *attributes = attributes.clone().with_stated_facts(
+                crate::term::StatedSymbolFacts::new(true, false, Default::default()),
+            );
+        };
+        let c = symbol("c", 1, &ordinary);
+        let d = symbol("d", 1, &ordinary);
+        let k = symbol("k", 1, &ordinary);
         let assoc = symbol("g", 2, &|attributes| {
             attributes.set_symbol_type(SymbolType::Function(FunctionType::Total));
             *attributes = attributes
@@ -7422,7 +7456,13 @@ mod tests {
         let mut answers = [0_usize; 3];
         for left in &terms {
             for right in &terms {
-                let expected = role_equality(left, right);
+                // `wrap` and the macro `m` are written `constructor{}()` with no one-value
+                // sentence (F1), so `true` on operands holding one reads each as one element,
+                // kk:t400-ctor-functional's `one-value`, which work outside a run withholds.
+                let expected = match role_equality(left, right) {
+                    Some(true) if left.constructor_resting_on_one_value().is_some() => None,
+                    expected => expected,
+                };
                 assert_eq!(
                     evaluate_equality(left, right, None),
                     expected,

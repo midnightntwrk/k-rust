@@ -1352,17 +1352,18 @@ mod tests {
             .unwrap()
     }
 
-    /// A constructor application `name(argument)` of sort `KItem` on an `Int`.
+    /// A constructor application `name(argument)` of sort `KItem` on an `Int`: an ordinary
+    /// constructor, its one value stated (form F1) as a kompiled text states it.
     fn applied(name: &str, argument: Term) -> Term {
-        Term::application(
-            Arc::new(crate::term::Symbol::constructor(
-                name,
-                vec![Sort::simple("SortInt")],
-                Sort::simple("SortKItem"),
-            )),
-            Vec::new(),
-            vec![argument],
-        )
+        let mut symbol = crate::term::Symbol::constructor(
+            name,
+            vec![Sort::simple("SortInt")],
+            Sort::simple("SortKItem"),
+        );
+        symbol.attributes = symbol.attributes.with_stated_facts(
+            crate::term::StatedSymbolFacts::new(true, false, BTreeSet::new()),
+        );
+        Term::application(Arc::new(symbol), Vec::new(), vec![argument])
     }
 
     /// The constructor-like element `n` of the pool the union tests draw from: domain values
