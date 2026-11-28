@@ -1489,10 +1489,10 @@ fn only_readings_the_registry_does_not_decide_leave_a_result_open() {
     ));
     let decided = reading(two.name, "priority-smaller");
     let other = reading(two.name, "priority-larger");
-    let pending = reading(
-        k_rust::k_rust_backend::registry_rows::SUBSTR_OFF_RANGE,
-        "some-reading",
-    );
+    // A row the registry does not carry yet (one of `PENDING_ROWS`), so it decides no reading.
+    let pending_row = k_rust::k_rust_backend::registry_rows::STRING_TO_INT_OFF_SYNTAX;
+    assert!(k_rust::k_rust_backend::registry_rows::pending(pending_row).is_some());
+    let pending = reading(pending_row, "some-reading");
     let unknown = reading("no-such-row", "some-reading");
     assert!(super::decided_reading(&decided));
     for undecided in [&other, &pending, &unknown] {
@@ -1519,9 +1519,9 @@ fn only_readings_the_registry_does_not_decide_leave_a_result_open() {
     let readings = [decided, pick, other, pending];
     let reason = super::undecided_readings(&readings).unwrap();
     assert!(
-        reason.contains(
-            "(rule-with-two-priorities = priority-larger, substr-off-range = some-reading)"
-        ),
+        reason.contains(&format!(
+            "(rule-with-two-priorities = priority-larger, {pending_row} = some-reading)"
+        )),
         "{reason}"
     );
     assert_eq!(
