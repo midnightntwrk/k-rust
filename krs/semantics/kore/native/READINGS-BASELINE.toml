@@ -315,6 +315,12 @@ strict = false
 "kk:t712-chrchar-surrogate#no-value" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t712-chrchar-surrogate#rest" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t712-chrchar-surrogate#surrogate-string" = { status = "recorded-no-mutation" }
+"kk:t716-rangemap-choice-which-key#least-first" = { status = "uncovered", waits_on = "NDHOOKS" }
+"kk:t716-rangemap-choice-which-key#rest" = { status = "uncovered", waits_on = "NDHOOKS" }
+"kk:t716-rangemap-choice-which-key#value-order" = { status = "uncovered", waits_on = "NDHOOKS" }
+"kk:t717-rangemap-update-improper-range#rest" = { status = "uncovered", waits_on = "COLLSLICE" }
+"kk:t717-rangemap-update-improper-range#update-no-value" = { status = "uncovered", waits_on = "COLLSLICE" }
+"kk:t717-rangemap-update-improper-range#update-unchanged" = { status = "uncovered", waits_on = "COLLSLICE" }
 "kk:t538-bytes-mint-signedness#signed" = { status = "uncovered", waits_on = "BYTESSLICE" }
 "kk:t538-bytes-mint-signedness#unsigned" = { status = "uncovered", waits_on = "BYTESSLICE" }
 "kk:t541-decodebytes-ill-formed#maximal-subparts" = { status = "uncovered", waits_on = "BYTESSLICE" }
