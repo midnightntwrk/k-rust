@@ -562,8 +562,10 @@ prose = "An implementation limit of kore.k's, named by its condition: the host c
 # (mintGap, given the hook's ticket; two widths at one sort answer KK-WAVE0-S2-MINT-WIDTH first).
 # roundMInt (two widths, {Width1, Width2}) and MInt2Bytes (a Bytes place) are read at their
 # signatures and answer theirs (MInt2Bytes off width 256 answers KK-WAVE0-S2-BYTES-UNNAMED). The other
-# two, signExtendMInt and Bytes2MInt, are described by no sentence (HOOK-UNDESCRIBED's point, HOOK-PLAN
-# 8): no run answers their names, and each answers the gate's KK-WAVE0-S2-HOOK until that is ruled.
+# two, signExtendMInt and Bytes2MInt, are described by no sentence: since KKUNDESC kore.k reads them as
+# HOOK-UNDESCRIBED's (kk:t405-hook-attribute reason (14); kore.k section 11), with no host call, so
+# their two host tickets are retired; the library's own {Width} declarations answer the gate's
+# KK-WAVE0-S2-PARAM.
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-MINT-HOST-UNEVALUATED-POW"
@@ -611,8 +613,8 @@ prose = "roundMInt at {Width1, Width2} MInt{Width1} ::= roundMInt(MInt{Width2}) 
 ticket = "KK-WAVE0-S2-MINT-HOST-UNEVALUATED-SEXT"
 family = "KK-WAVE0-S2"
 construct = "MINT.sext (signExtendMInt), which krust's backend does not evaluate"
-function = "none: not produced yet (the signature is not read)"
-prose = "NOT PRODUCED YET; no run answers this name. signExtendMInt (domains.md:3067) has its declaration and no sentence: the paragraph above it (3059-3063) describes roundMInt alone, and a symbol's name states no value (as kk:t473-mint-bytes-conversion (3) reads Bytes2MInt's). So it is HOOK-UNDESCRIBED's point (HOOK-PLAN 8), as Bytes2MInt is, and kore.k does not read it: an application answers the gate's KK-WAVE0-S2-HOOK. Once HOOK-UNDESCRIBED rules and the value it gives is one K's text states, krust's gap at MINT.sext is this ticket's. Answered when that ruling lands, krust's backend evaluates MINT.sext, and kore.k reads its signature (two widths, as roundMInt's)."
+function = "none: retired (no rule names it)"
+prose = "RETIRED by KKUNDESC: no run of kore.k as written answers it, and none will. signExtendMInt (domains.md:3067) has its declaration and no sentence (kk:t563-mint-sext (3)), so it is a hook K's text describes nowhere (kk:t405-hook-attribute reason (14)): declared total it has one value no sentence names, the unnamed application (kore.k section 11, HOOK-UNDESCRIBED, rule t296-undescribed-unnamed; control c992 at STRING.directionality), and declared a function and not total in an object text, rest (rule t468-undescribed-rest, control c993). Neither asks the host, so krust's gap at MINT.sext is no gap of kore.k's. The library's own declaration, at {Width1, Width2}, answers the gate's KK-WAVE0-S2-PARAM (an application with sort parameters), not this ticket."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-MINT-HOST-UNEVALUATED-MINT2BYTES"
@@ -625,8 +627,8 @@ prose = "MInt2Bytes at {Width} Bytes ::= MInt2Bytes(MInt{Width}) (domains.md:293
 ticket = "KK-WAVE0-S2-MINT-HOST-UNEVALUATED-BYTES2MINT"
 family = "KK-WAVE0-S2"
 construct = "MINT.bytes2MInt (Bytes2MInt), which krust's backend does not evaluate"
-function = "none: not produced yet (the signature is not read)"
-prose = "NOT PRODUCED YET; no run answers this name. Bytes2MInt has a Bytes place, and BYTES is not imported into kore.k (HOOK-PLAN 6.2 (a)), so an application answers the gate's KK-WAVE0-S2-HOOK. When the signature is read, krust's gap at MINT.bytes2MInt is this ticket's (kk:t473-mint-bytes-conversion (3)). Answered when krust's backend evaluates MINT.bytes2MInt and kore.k reads its signature."
+function = "none: retired (no rule names it)"
+prose = "RETIRED by KKUNDESC: no run of kore.k as written answers it, and none will. No sentence describes Bytes2MInt's operation (kk:t473-mint-bytes-conversion (3)), so MINT.bytes2MInt is a hook K's text describes nowhere (kk:t405-hook-attribute reason (14)): declared total it has one value no sentence names, the unnamed application (kore.k section 11, HOOK-UNDESCRIBED, rule t296-undescribed-unnamed), and declared a function and not total in an object text, rest (rule t468-undescribed-rest). No signature is tested there and the host is not asked, so krust's gap at MINT.bytes2MInt is no gap of kore.k's. The library's own declaration, at {Width}, answers the gate's KK-WAVE0-S2-PARAM, not this ticket."
 
 [[ticket]]
 ticket = "KK-NDHOOKS-CHOICE-UNNAMED"
@@ -878,9 +880,9 @@ prose = "NOT PRODUCED YET; no run answers this name. A limit of kore.k's, named 
 [[ticket]]
 ticket = "KK-HOOK-UNDESCRIBED"
 family = "KK-HOOK"
-construct = "a hooked symbol whose hook no sentence of K's text describes, where no entry rules what the hook attribute alone states there"
+construct = "a hooked symbol whose hook string names no hook of K's library, where kore.k has no list of the library's hooks to tell it by"
 function = "none: not produced yet (no rule names it; such a hook answers the gate's KK-WAVE0-S2-HOOK)"
-prose = "NOT PRODUCED YET; no run answers this name. A limit of kore.k's, named by its condition: an application of a symbol whose hook{}() attribute names a hook no sentence of K's text describes (HOOK-PLAN.md section 8): a builtin hook with a declaration and no describing sentence (STRING.category and STRING.directionality, KREFLECTION.sort and KREFLECTION.getKLabel, MINT.bytes2MInt, MINT.sext), or a hook string in an object text that names no builtin hook. kk:t405-hook-attribute (A) states nothing else of such a symbol by the attribute, and kk:t296-total-silent-hook gives a total one an unnamed value at each argument (kk:t473-mint-bytes-conversion (3) reads Bytes2MInt so); whether that settles every such hook, or a new unsettled entry with t405 (B)'s silent readings is needed (a total symbol one unnamed value, a non-total one rest), is HOOK-PLAN section 8's open question. Until it is ruled kore.k has no answer to give there. The ticket names what kore.k does not read, not a property of K's text. Not this ticket: STRING.uuid, whose results are kk:t468-rand-uuid-results's, and a world-dependent hook (KK-HOOK-WORLD, HOOK-PLAN section 7). Today every such application answers the gate's KK-WAVE0-S2-HOOK (symGate, declGate: a hooked symbol no row of the table reads). Produced when HOOK-PLAN section 8's question is ruled and kore.k reads these hooks; it must land before the STRING slice reads category and directionality, before kore.k reads bytes2MInt, and before family 5's KREFLECTION (HOOK-PLAN section 8)."
+prose = "NOT PRODUCED YET; no run answers this name. A limit of kore.k's, named by its condition. The question HOOK-PLAN.md section 8 left is ruled by kk:t405-hook-attribute reason (14): a symbol whose hook no sentence of K's text describes is at every argument of t405 B's third kind, so declared total it has one value no sentence names (kk:t296-total-silent-hook) and declared a function and not total it takes kk:t468-rand-uuid-results's point (kk:t792-kreflection-sort-getsymbol, kk:t793-string-category-results), decided rest. Since KKUNDESC kore.k reads the library hooks K's text describes nowhere (STRING.category and STRING.directionality, KREFLECTION.sort and KREFLECTION.getKLabel, MINT.bytes2MInt, MINT.sext; kore.k section 11, HOOK-UNDESCRIBED, the explicit set undClass) at a declaration with no sort parameters that carries function{}(): the unnamed application where a one-value fact is written (rule t296-undescribed-unnamed, control c992), else a residual (rules t792-kreflection-rest, t793-string-category-rest, t468-undescribed-rest; controls c990, c991, c993). What stays this ticket's: a hook string in an object text that names no hook of K's library, t405 (14)'s other case. Telling it needs an explicit list of the library's hook names, which kore.k does not hold, and a hook kore.k does not read is no evidence that the library lacks it (control c994: KREFLECTION.printKORE, which K's text describes, keeps the gate's ticket). Also not read: such a hook at a declaration without function{}(), outside t468's point. The ticket names what kore.k does not read, not a property of K's text. Not this ticket: STRING.uuid, whose results are kk:t468-rand-uuid-results's, and a world-dependent hook (KK-HOOK-WORLD, HOOK-PLAN section 7). Today every such application answers the gate's KK-WAVE0-S2-HOOK (symGate, declGate). Produced when kore.k holds the library's hook names, as data checked against K's builtin files, and reads such a string as t405 (14) rules it."
 
 # A work ticket (owner, 2026-11-29, "Hand-written controls become K-shaped; Haskell takes the named
 # hypothesis meanwhile"; owner KRS): written before it is built. No run answers its name, and no

@@ -364,6 +364,19 @@ parameter = "chrchar-surrogate-number"
 reading = "kk:t712-chrchar-surrogate#rest"
 labels = ["KORE-NATIVE.t712-chrchar-surrogate-rest"]
 
+# KKUNDESC, section 11 HOOK-UNDESCRIBED, undRest: a hook K's text describes nowhere, declared a
+# function with no one-value fact (kk:t405-hook-attribute reason (14)), takes t468's point, decided
+# rest by t468's registry row, which kk:t792-kreflection-sort-getsymbol and
+# kk:t793-string-category-results take over and add no row of their own; the application stays a
+# residual (the gate's KK-WAVE0-S2-HOOK it answered before). Alternatives: closure-none,
+# t792-closure-none-taken (c990), t793-closure-none-taken (c991) and
+# t468-undescribed-closure-none-taken (c993), each {} in place of the residual final.
+[[default]]
+entry = "kk:t468-rand-uuid-results"
+parameter = "random-and-uuid-results"
+reading = "kk:t468-rand-uuid-results#rest"
+labels = ["KORE-NATIVE.t792-kreflection-rest", "KORE-NATIVE.t793-string-category-rest", "KORE-NATIVE.t468-undescribed-rest"]
+
 # kore.k section 11, STRSLICE, replaceDom. Alternatives: some-value, t175-some-value-taken; rest,
 # t175-rest-taken (MUTATIONS.toml rows and their killer owed: HOOK-PLAN 6.1 (c), "Left").
 [[default]]
