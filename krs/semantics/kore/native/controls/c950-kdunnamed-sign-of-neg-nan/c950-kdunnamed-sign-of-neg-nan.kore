@@ -1,0 +1,22 @@
+[]
+module C950-KDUNNAMED-SIGN-OF-NEG-NAN
+  sort SortS{} []
+  // F is Float's domain and B Bool's, by their sort hooks; their names say nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortB{}) : SortS{} []
+  // sign is FLOAT.sign and neg FLOAT.neg, each total, at the sorts K's text declares signFloat and --Float (domains.md:1536, 1562)
+  hooked-symbol Lblsign{}(SortF{}) : SortB{} [function{}(), total{}(), hook{}("FLOAT.sign")]
+  hooked-symbol Lblneg{}(SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.neg")]
+  // the functional axioms kompile writes for a symbol declared total: every sign-term and every neg-term denotes exactly one element
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, Lblsign{}(K0:SortF{}))) []
+  axiom{R} \exists{R} (Val:SortF{}, \equals{SortF{}, R} (Val:SortF{}, Lblneg{}(K0:SortF{}))) []
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortB{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortB{}))) []
+  // go steps to c of signFloat of --Float at the NaN literal
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblsign{}(Lblneg{}(\dv{SortF{}}("NaN"))))) []
+endmodule []

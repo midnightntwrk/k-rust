@@ -37,6 +37,8 @@ import {
   renumberGeneratedVariablesNative,
   replaceKoreAttributesNative,
   runFuzzCampaignNative,
+  wrapRewriteSidesNative,
+  addHasDomainValuesNative,
   type NativeBackend,
   type NativeDiagnostic,
   type NativeCompileDefinitionOptions,
@@ -3809,6 +3811,69 @@ export function replaceKoreAttributes(definitionText: string, edits: KoreAttribu
     definitionText,
     edits.map(({ attributes, ...target }) => ({ ...target, attributes: JSON.stringify(attributes) })),
   )
+}
+
+/**
+ * A KORE definition's text after a form rewrite (`wrapRewriteSides`, `addHasDomainValues`), and
+ * each place the rewrite reached, in module and sentence order. Every byte of the input outside
+ * the change is kept; where nothing changed, `text` is the input.
+ */
+export interface KoreFormRewrite<Applied> {
+  text: string
+  applied: Applied[]
+}
+
+/** What `wrapRewriteSides` did to one side of a rewrite. */
+export type KoreRewriteSideOutcome = 'wrapped' | 'already-wrapped'
+
+/** One rewrite of an axiom that `wrapRewriteSides` reached. */
+export interface KoreRewriteWrap {
+  module: string
+  /** The axiom's index among the module's sentences, from 0, every kind counted. */
+  sentence: number
+  /** The rewrite's index among the axiom's rewrites, in written order: 0 for an axiom that is one rewrite. */
+  rewrite: number
+  /** The rewrite's sort, as KORE writes it (`SortGeneratedTopCell{}`). */
+  sort: string
+  left: KoreRewriteSideOutcome
+  right: KoreRewriteSideOutcome
+}
+
+/** One sort declaration `addHasDomainValues` gave the attribute. */
+export interface KoreDomainValuesAdded {
+  module: string
+  /** The declaration's index among the module's sentences, from 0, every kind counted. */
+  sentence: number
+  /** The sort's name. */
+  sort: string
+}
+
+/**
+ * The KORE definition `definitionText` with each side `φ` of each rewrite axiom written
+ * `\and{S}(\top{S}(), φ)`, `S` the rewrite's sort. `\top{S}()` denotes all of `S`, so the new side
+ * denotes what `φ` does in every model, and the axiom states what it stated. The rewrites of an
+ * axiom are its pattern, the right operand of an `\implies` and each operand of an `\and` on that
+ * spine; a requires clause written in the left side (`\and{S}(L, \equals{…}(…))`) is part of that
+ * side and is wrapped with it. A side already `\and{S}(\top{S}(), φ)` (two operands, `\top` at the
+ * rewrite's sort first) is left as is and reported `already-wrapped`, so a second run changes
+ * nothing. Claims and axioms with no rewrite are untouched. Only the inserted bytes are new.
+ * Throws where the text does not parse, and where an axiom holds a `\rewrites` off its spine
+ * (which patterns are rule sides is then not determined), naming the module and sentence.
+ */
+export function wrapRewriteSides(definitionText: string): KoreFormRewrite<KoreRewriteWrap> {
+  return JSON.parse(wrapRewriteSidesNative(definitionText)) as KoreFormRewrite<KoreRewriteWrap>
+}
+
+/**
+ * The KORE definition `definitionText` with `hasDomainValues{}()` added at the end of the
+ * attribute list of each sort declaration that carries a `hook` attribute and no `hasDomainValues`
+ * one. A hooked sort's domain values are keyed on its hook (kk:t405-hook-attribute D), so the
+ * attribute adds no sentence there. A sort with no `hook` attribute, whatever its keyword, is never
+ * touched: there kk:t440-hookless-token-dv leaves open what the attribute states. Only the inserted
+ * bytes are new. Throws where the text does not parse.
+ */
+export function addHasDomainValues(definitionText: string): KoreFormRewrite<KoreDomainValuesAdded> {
+  return JSON.parse(addHasDomainValuesNative(definitionText)) as KoreFormRewrite<KoreDomainValuesAdded>
 }
 
 /** A term in canonical form (`RunnableDefinition.canonicalTerm`). */
