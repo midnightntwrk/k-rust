@@ -8984,7 +8984,12 @@ fn reference_hook_string_index_boundaries_follow_domains_md() {
         "substr-end-past-length",
         "substr-start-after-end",
     ] {
-        assert!(stderr.contains(parameter), "{parameter}: {stderr}");
+        assert!(
+            readings
+                .iter()
+                .any(|taken| taken.starts_with(&format!("{parameter}="))),
+            "{parameter}: {readings:?}"
+        );
     }
 }
 
@@ -16362,7 +16367,10 @@ fn kprove_saves_a_proof_resting_on_decided_readings_listing_them() {
     // The saved proof's reading is reported, and neither it nor the circularities' warn.
     let stderr = String::from_utf8_lossy(&second.stderr);
     assert_eq!(readings, reported, "{stderr}");
-    assert!(!stderr.contains("reading residue"), "{stderr}");
+    assert!(
+        !stderr.contains("residue of the open parameter"),
+        "{stderr}"
+    );
     assert_eq!(
         saved_claim_readings(&saved),
         [listed.clone(), listed.clone()]
@@ -16379,7 +16387,10 @@ fn kprove_saves_a_proof_resting_on_decided_readings_listing_them() {
     // Both claims are proven from saved proofs alone, which rest on the reading: it is reported.
     let stderr = String::from_utf8_lossy(&third.stderr);
     assert_eq!(readings, reported, "{stderr}");
-    assert!(!stderr.contains("reading residue"), "{stderr}");
+    assert!(
+        !stderr.contains("residue of the open parameter"),
+        "{stderr}"
+    );
     assert_eq!(saved_claim_readings(&saved), [listed.clone(), listed]);
 
     fs::remove_dir_all(root).unwrap();
@@ -16446,7 +16457,10 @@ fn kprove_saves_no_proof_resting_on_a_reading_no_registry_choice_admits() {
         ),
         "{stderr}"
     );
-    assert!(!stderr.contains("reading residue"), "{stderr}");
+    assert!(
+        !stderr.contains("residue of the open parameter"),
+        "{stderr}"
+    );
     assert_eq!(
         readings,
         [
