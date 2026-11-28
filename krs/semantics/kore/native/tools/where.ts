@@ -14,26 +14,27 @@
 // here.
 //
 // NAME is one of
-//   - a symbol as K writes it (`ticketClaim`, `findDom`): the Symbol sentences whose `symbol`
-//     attribute (KORE `symbol'Kywd'{}("…")`) holds NAME, or whose KORE name the binding decodes to
-//     NAME (decodeKoreLabel), or whose KORE name is NAME (`LblticketClaim`);
-//   - a rule label (`t13-rest`), selected by the binding's label filter (sentences({label})),
-//     whole, or as written under one of the definition's modules (`KORE-NATIVE.t13-rest`: kompile
-//     writes a rule's label qualified by its module's name).
+//   - a symbol as K writes it (`ticketClaim`, `findDom`): the Symbol sentences the binding's name
+//     filter selects (sentences({name})): by KORE name (`LblticketClaim`), by the `symbol`
+//     attribute's string, or by the K label the KORE name decodes to;
+//   - a rule label (`t13-rest`), selected by the binding's label filters: written whole
+//     (sentences({label})), or qualified by one of the definition's modules
+//     (sentences({labelUnqualified}), `KORE-NATIVE.t13-rest`: kompile writes a rule's label
+//     qualified by its module's name). The two select disjoint sentences.
 //
 // For a symbol it prints its declaration and every axiom whose pattern applies it, one line each:
 //
-//   <role>[,<role>…]  <Source attribute>  <Location attribute>  [label <label>]  (<KORE name>)
+//   <role>[,<role>…]  <file>:<line>:<column>-<endLine>:<endColumn>  [label <label>]  (<KORE name>)
 //
 // a role being `declared`, `left` (the rule's left side, a function equation's argument patterns
 // included), `right`, `requires` or `ensures`, read off the rule's KORE form as kompile writes it:
 // \rewrites(\and(L, R), \and(T, E)) and \implies(C, \equals(L, \and(T, E))), the `\in` operands
-// of C left and its other conjuncts requires. An axiom of another form is `other`. The Source and
-// Location attributes are printed as the binding gives their strings (koreSentenceAttributeString),
-// `Location(line,column,endLine,endColumn)` of kore.k, not read further: the binding does not yet
-// answer a sentence's location as numbers. Axioms the compiler generates carry neither attribute
-// (no-confusion, functionality); they are counted, not listed. For a label it prints each sentence
-// carrying it, its role `labelled`.
+// of C left and its other conjuncts requires. An axiom of another form is `other`. The location is
+// the binding's (LocatedKoreSentence.location, from the sentence's Source and Location
+// attributes): the K file, `(no Source)` where none is named, and the span's lines and columns,
+// numbered from 1. Axioms the compiler generates carry no location (no-confusion, functionality);
+// they are counted, not listed. For a label it prints each sentence carrying it, its role
+// `labelled`.
 //
 // Exit 0 when every NAME is found, 1 when one is not (named on stderr), 2 on a usage error, a file
 // it cannot read, or a kore.k the binding does not compile.
@@ -46,10 +47,6 @@ import { fileURLToPath } from "node:url";
 const nativeDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MAIN_MODULE = "KORE-NATIVE";
 const SYNTAX_FILE = "kore-syntax.k";
-// The KORE names of the K attributes read here, as kompile writes them.
-const SYMBOL_ATTRIBUTE = "symbol'Kywd'";
-const SOURCE_ATTRIBUTE = "org'Stop'kframework'Stop'attributes'Stop'Source";
-const LOCATION_ATTRIBUTE = "org'Stop'kframework'Stop'attributes'Stop'Location";
 
 type KorePattern = { tag: string; name?: string; [k: string]: unknown };
 type KoreSentence = { tag: string; name?: string; pattern?: KorePattern; attributes: KorePattern[] };
@@ -58,11 +55,18 @@ interface LocatedKoreSentence {
   index: number;
   sentence: KoreSentence;
   label?: string;
+  location?: KoreSourceLocation;
   span?: { startLine: number; endLine: number };
 }
+interface KoreSourceLocation {
+  source: string | null;
+  startLine: number;
+  startColumn: number;
+  endLine: number;
+  endColumn: number;
+}
 interface KoreDefinition {
-  moduleNames(): string[];
-  sentences(filter?: { kind?: string; label?: string }): LocatedKoreSentence[];
+  sentences(filter?: { kind?: string; label?: string; labelUnqualified?: string; name?: string }): LocatedKoreSentence[];
 }
 interface Binding {
   compileDefinition(options: {
@@ -72,8 +76,6 @@ interface Binding {
     sources?: { name: string; text: string }[];
   }): { definitionKore: string };
   KoreDefinition: { parse(source: string): KoreDefinition };
-  koreSentenceAttributeString(sentence: KoreSentence, key: string): string | null;
-  decodeKoreLabel(symbol: string): string;
 }
 
 function usage(message: string): never {
@@ -201,29 +203,24 @@ function main(): number {
     process.exit(2);
   }
 
-  const attr = (s: KoreSentence, key: string) => binding.koreSentenceAttributeString(s, key);
+  const where = (l: KoreSourceLocation | undefined) =>
+    l === undefined
+      ? "(no location)"
+      : `${l.source ?? "(no Source)"}:${l.startLine}:${l.startColumn}-${l.endLine}:${l.endColumn}`;
   const line = (ls: LocatedKoreSentence, role: string) => {
     const s = ls.sentence;
-    const parts = [role, attr(s, SOURCE_ATTRIBUTE) ?? "(no Source)", attr(s, LOCATION_ATTRIBUTE) ?? "(no Location)"];
+    const parts = [role, where(ls.location)];
     if (ls.label !== undefined) parts.push(`label ${ls.label}`);
     if (s.tag === "Symbol") parts.push(`(${s.name})`);
     process.stdout.write(`${parts.join("  ")}\n`);
   };
 
-  const symbols = definition.sentences({ kind: "Symbol" });
   const axioms = definition.sentences({ kind: "Axiom" });
   let missing = 0;
   for (const name of names) {
     process.stdout.write(`== ${name}\n`);
-    const declared = symbols.filter(
-      (ls) =>
-        ls.sentence.name === name ||
-        attr(ls.sentence, SYMBOL_ATTRIBUTE) === name ||
-        binding.decodeKoreLabel(ls.sentence.name as string) === name,
-    );
-    const labelled = [name, ...definition.moduleNames().map((m) => `${m}.${name}`)].flatMap((label) =>
-      definition.sentences({ label }),
-    );
+    const declared = definition.sentences({ name });
+    const labelled = [...definition.sentences({ label: name }), ...definition.sentences({ labelUnqualified: name })];
     if (declared.length === 0 && labelled.length === 0) {
       process.stderr.write(`where.ts: ${name} is no symbol and no label of the definition\n`);
       missing++;
@@ -237,13 +234,13 @@ function main(): number {
     for (const ls of axioms) {
       const pattern = ls.sentence.pattern as KorePattern;
       if (!applies(pattern, koreNames)) continue;
-      if (attr(ls.sentence, SOURCE_ATTRIBUTE) === null) {
+      if (ls.location === undefined) {
         generated++;
         continue;
       }
       line(ls, [...roles(pattern, koreNames)].join(","));
     }
-    process.stdout.write(`(${generated} generated axioms without a Source attribute also apply ${[...koreNames].join(", ")})\n`);
+    process.stdout.write(`(${generated} generated axioms without a location also apply ${[...koreNames].join(", ")})\n`);
   }
   return missing === 0 ? 0 : 1;
 }
