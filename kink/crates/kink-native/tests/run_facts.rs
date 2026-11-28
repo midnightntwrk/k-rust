@@ -522,23 +522,22 @@ fn the_passages_the_short_circuit_judgement_rests_on_are_pinned() {
 /// how a run in default mode answers a step at a parameter of KCore's registry, and what it
 /// records. `answer` and `answer_readings` call `answer_decided`, which in a default-mode scope
 /// takes the readings only where each is decided (`Choice::admits`: the registry row's default,
-/// or one of a decided row's policy picks; `chosen_reading` and `registry_reading` compute
-/// them), extends the scope's `used` readings, and notes each on the path
+/// or one of a decided row's policy picks; `chosen_reading` computes them), extends the scope's `used` readings, and notes each on the path
 /// (`path_facts::note(ParameterReading)`), which a leaf lists as its `readings`. A scope that
 /// answers open (a run's, `ReadingScope::enter`) stops at a point it takes no reading of
 /// (`stop`, the `open(<parameter>)` halt); with no scope open, or in a scope that withholds
 /// (`ReadingScope::withholding`), `answer_decided` withholds: no reading is recorded, the point
-/// stays undecided, and there is no successor and no refutation, which is no stop. An Explore
-/// scope answers through `explore_answer`; a symbolic decider asks `decides_symbolically` or
-/// `decides_by_reading`, and a rewrite step `takes_readings`. kink tells a decided reading by
+/// stays undecided, and there is no successor and no refutation, which is no stop. A symbolic
+/// decider asks `decides_symbolically`, and a rewrite step `takes_readings` (k-rust's test-only
+/// Explore mode is gone since registry-cut stage 2). kink tells a decided reading by
 /// `Choice::admits` (kink-native `reading_decided`), whose rows k-rust's own test
 /// `the_parameters_mirror_kcores_registry` (`crates/k-rust-backend/tests/backend/open_points.rs`)
 /// holds to `kcore/open-points.toml`; kink does not restate the registry.
 ///
 /// What kink rests on, and so what is pinned (narrowed 2026-11-28, from 14 passages to 4): kink
 /// checks every reading a leaf lists itself (`undecided_reading`, by `Choice::admits`), so it does
-/// not rest on how k-rust computes a decided reading (`chosen_reading`, `registry_reading`), on the
-/// scopes' prose (`enter`, `withholding`) or on the Explore and symbolic routes, which kink's
+/// not rest on how k-rust computes a decided reading (`chosen_reading`), on the scopes' prose
+/// (`enter`, `withholding`) or on the symbolic route, which kink's
 /// default-mode runs do not take or which reach the funnel below. It rests on what it cannot check:
 /// `admits`'s contract, which it calls; that every reading work takes goes through one funnel,
 /// `answer_decided`, which in a run's scope answers by `answer_in`; that `answer_in` in default
