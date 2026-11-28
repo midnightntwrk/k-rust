@@ -377,7 +377,10 @@ fn assert_verdicts(document: &Value) {
     assert_eq!(swapped["verdict"], "different", "{swapped:#}");
     assert_eq!(
         swapped["difference"],
-        json!({"format": "kink-end/1", "at": "end", "definition": "stopped", "implementation": "final"})
+        json!({"format": "kink-end/1", "at": "end", "definition": "stopped",
+               "implementation": "final",
+               "readings": {"definition": ["kk:t439-kompiled-start#initializer-value"],
+                            "implementation": []}})
     );
 }
 
@@ -907,7 +910,8 @@ fn the_verdicts_are_the_corpus_records_compare_section() {
     assert!(
         section.contains(&format!(
             "implementation = \"named\"\nprogram = \"cases/a/case.toml\"\nview = \
-             \"whole\"\nrequired = true\nverdict = \"equal\"\nrequest_sha256 = \"{}\"\n\
+             \"whole\"\nrequired = true\nverdict = \"equal\"\noutcome = \"final\"\n\
+             request_sha256 = \"{}\"\n\
              identity_sha256 = \"{identity}\"\n",
             row(&document, "named", "cases/a/case.toml")["request_sha256"]
                 .as_str()
