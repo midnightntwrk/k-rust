@@ -1927,7 +1927,8 @@ module KORE-NATIVE
   // Apart: a written sentence, or ctorApart (below: both symbols carry constructor{}(), under
   // kk:t396-ctor-attribute-alone's default constructors-for-sort). Two rules, one the negation of
   // the other's guard, at two symbols not both of overload families; the third rule takes those
-  // (section 3b, rule [t407-family-apart-uncovered]).
+  // (section 3b, rule [t407-family-apart-uncovered]). A match asks it through apartAt (section
+  // 18), which first reads kk:t401-inj-ctor-distinct (1) where one head is an injection at its sorts.
   rule apartWhy(facts(_, Di, _, At, Sy), F:KoreSymbolId, G:KoreSymbolId) => noWhy
     requires notBool ovlBoth(Di, F, G) andBool (dpair(F, G) in Di orBool ctorApart(Sy, At, F, G))
   // The interim answer to kk:t423-unstated-fact-conditional-end's ruled end (a conditioned finals
@@ -2380,8 +2381,8 @@ module KORE-NATIVE
                  | conflict(Acc, Match)                              [function, total, symbol(conflict)]
 
   rule match(_, `kore'ElemVar`(X:KoreId, S:KoreSort), T:KorePattern) => matched(`kore'ElemVar`(X, S) |-> T)
-  rule match(Fa, `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns), `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns))
-    => headsAt(unnamedSym(Fa, F), unnamedSym(Fa, G), apartWhy(Fa, F, G))
+  rule match(Fa, `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns), `kore'App`(F:KoreSymbolId, Fs:KoreSorts, _:KorePatterns))
+    => headsAt(unnamedSym(Fa, F), unnamedSym(Fa, G), apartAt(Fa, F, Fs, G, Gs))   // apartWhy, or t401 (1) at an injection (section 18)
     requires F =/=K G andBool notBool unitOpen(Fa, `kore'App`(G, Gs, Gp)) andBool ovlLink(Fa, G, F) ==K ovlNone
   // Two heads an overload axiom relates (section 3b): kk:t197-overload-ctor's decided default
   // overload-equal (registry row overload-covered-arguments), the restriction at covered arguments,
@@ -2667,10 +2668,14 @@ module KORE-NATIVE
   // a theory with no model answers nomodel whatever its rules (NOMODEL, k-rust-a8's ruling (3),
   // 2026-11-28; before it prepare ran first, and a t409 rule pair at S answered open(t409) at a theory
   // with no model). Dispatch by rule.
-  rule <k> groundChecked(true, S:KoreSort, P:KorePattern) => modelOf(ctxOf(St, At, Sy), S, P) </k>
+  // The context also holds the closed subsort relation and the symbols an overload attribute names,
+  // read from the attributes of every axiom of the scope, rules among them (section 18); the check
+  // reads neither.
+  rule <k> groundChecked(true, S:KoreSort, P:KorePattern) => modelOf(convCtx(ctxOf(St, At, Sy), St Hs), S, P) </k>
        <symbols> Sy </symbols>
        <attrs> At </attrs>
        <stated> St </stated>
+       <rules> Hs </rules>
   syntax KItem ::= modelOf(Ctx, KoreSort, KorePattern)       [symbol(modelOf)]
                  | modelBy(Bool, Ctx, KoreSort, KorePattern) [symbol(modelBy)]
   rule <k> modelOf(Cx, S:KoreSort, P:KorePattern) => modelBy(unitNoModel(cxFa(Cx)), Cx, S, P) </k>
@@ -7973,10 +7978,11 @@ module KORE-NATIVE
   //     S1 < S2 < S3, inj{S2,S3}(inj{S1,S2}(x)) = inj{S1,S3}(x), one element. The prelude's own
   //     triangle axiom carries simplification{}() and is a claim (kk:t399 [ruling] (2)), so
   //     factsOf reads nothing of it, and no instance off the relation has either fact.
-  //   - kore.k reads the relation at its written pairs (injAt), not its closure: the closure asks
-  //     for a walk over the written instances, a Set, and no rule of kore.k matches a Set pattern
-  //     (FLOW.toml, [spec]). A pair of the closure that is not written answers ticketInj where one
-  //     of its facts is asked.
+  //   - This section reads an injection's facts at its written instances (injAt), not along the
+  //     closure. A pair of the closure that is not written answers ticketInj where one of these
+  //     facts is asked. The closed relation itself, keyed by the subsort{A, B}() attribute as
+  //     kk:t399 [ruling.kore] (4) keys it, is section 18's, which reads it for
+  //     kk:t401-inj-ctor-distinct (1) alone.
   //   - So an injection application is read where its argument is (the gate, ctorOther, fnOther);
   //     its one value and its one way hold at a written pair (oneValueAt, oneWayAt); its value is
   //     the injection of its argument's value, and a value inj{X,A}(W) injected along A < B is the
@@ -7987,7 +7993,8 @@ module KORE-NATIVE
   // Any other application with sort parameters keeps ticketParam. Two injections into one sort
   // from different sorts the first not written below the second answer ticketInj too: whether
   // they share an element is kk:t401-inj-ctor-distinct's convention (2) where no sort lies below
-  // both, and coherence where one does, which this section does not read yet.
+  // both, and coherence where one does, which this section does not read yet. An injection against
+  // a symbol is t401's convention (1), section 18 (apartAt).
   syntax String ::= ticketInj() [function, total, symbol(ticketInj)]   // an injection at sorts this section does not read
   rule ticketInj() => "KK-WAVE0-S2-INJ"
 
@@ -8233,5 +8240,134 @@ module KORE-NATIVE
   rule hookValue("STRING.token2string", ListItem(hTok(T))) => hStr(T)
   rule hookValue("STRING.string2token", ListItem(hStr(T))) => hTok(T)
   rule encodeH(R:KoreSort, hTok(T)) => vals(ListItem(strDv(R, T)))
+
+  // ================================================================ 18. the subsort relation closed; an injection apart from a constructor
+  //
+  // The relation. The subsort relation of a text is the set of pairs (A, B) for which some axiom of
+  // the text carries the attribute subsort{A, B}(), closed under transitivity
+  // (kk:t399-inj-coherence-convention [ruling] (3) and [ruling.kore] (4); kk:t401-inj-ctor-distinct
+  // [ruling.kore] (4): "the written subsort axioms (the sentences with attribute subsort{S', S}()),
+  // closed under transitivity"). Its key is the attribute, an attribute of a sentence the written
+  // text carries, read here from every axiom of $MODULE's scope, stated or rewrite (subPairs). The
+  // closure is computed once, with the context (convCtx, from groundChecked): the written pairs
+  // give each sort the List of its written supersorts (supersOf), and each sort's cone above it is
+  // walked once with a Set of the sorts seen (coneFrom, as section 15's reach walks aliases), so the
+  // cost is the written pairs times the cones, not a fact per pair of pairs. Each pair A < B of the
+  // closure is held as the item subBelow(A, B) of the facts' first Set, which rules read by `in`
+  // only (no rule matches a Set pattern, FLOW.toml [spec]). A cycle of written pairs puts each of
+  // its sorts below itself, which is what transitivity gives.
+  //   Section 16's facts at sort arguments (injAt: one value, one way, the match and the value of an
+  //   injection) still read the written one-value sentence of the instance; they are not widened to
+  //   the closure here.
+  //
+  // kk:t401-inj-ctor-distinct (1), read by the scope test of its [ruling.kore] (4) and stated as
+  // the sentence of its (6), axiom{} \not{S}(\and{S}(c(X1, ..., Xn), inj{S',S}(Y0:S'))): at a
+  // symbol c and a pair S' < S where
+  //   - the closed relation gives S' < S and does not give S below or equal to S' (S' and S
+  //     different, and no subBelow(S, S'));
+  //   - c is declared by a symbol sentence, not a hooked-symbol sentence, with result sort S, and S
+  //     is not SortK{} (t401Decl; c is also read with no sort parameter, its result then a sort
+  //     and not a sort variable, so that it is S itself);
+  //   - c's attributes hold none of function{}(), sortInjection{}(), anywhere{}(), macro{}(),
+  //     macro-rec{}(), alias{}(), alias-rec{}() (ctorExcluded, kk:t400-ctor-functional's list,
+  //     section 3), idem{}() and unit{}() (by name: kompile writes unit{}(e{}()), t401
+  //     [ruling.kore] (5));
+  //   - c is the argument c{}() of no symbol-overload{}() attribute of an axiom of the scope; the
+  //     attribute's arguments are read and nothing else of the axiom (t401 [ruling.kore] (4)).
+  // There no element is both among c(x) and inj{S',S}(v): the two heads are apart (apartAt, rule
+  // t401-inj-ctor-apart), in either order of left side and term. The test reads the absence of
+  // function{}() and not the presence of constructor{}(), so a symbol with assoc or comm stays in
+  // scope (t401 [ruling.kore] (5)). Every other pair of heads asks apartWhy as before, so outside
+  // the scope an injection against a symbol keeps KK-WAVE0-L3-UNSTATED where no sentence states the
+  // fact. kk:t401-inj-ctor-distinct (2), two injections into one sort, is not read here
+  // (matchOther's ticketInj, section 16).
+  syntax SubPair ::= subPair(KoreSort, KoreSort)   [symbol(subPair)]     // a written pair A < B
+  syntax SubItem ::= subBelow(KoreSort, KoreSort)  [symbol(subBelow)]    // A < B in the closed relation
+                   | overloadNamed(KoreSymbolId)   [symbol(overloadNamed)]
+  syntax Ctx   ::= convCtx(Ctx, List)              [function, total, symbol(convCtx)]     // the axioms of the scope, Held items
+  syntax Facts ::= convFacts(Facts, List)          [function, total, symbol(convFacts)]
+  rule convCtx(ectx(Fa, E, Q, U), Hs) => ectx(convFacts(Fa, Hs), E, Q, U)
+  rule convFacts(facts(Fu, Di, In, At, Sy), Hs)
+    => facts(Fu |Set subClosure(supersOf(subPairs(Hs), .Map)) |Set overloadsOf(Hs), Di, In, At, Sy)
+
+  // The written pairs: each attribute subsort{A, B}() of an axiom.
+  syntax List ::= subPairs(List)    [function, total, symbol(subPairs)]
+                | subPairsIn(List)  [function, total, symbol(subPairsIn)]   // an axiom's attributes
+                | heldAttrs(Held)   [function, total, symbol(heldAttrs)]
+  rule heldAttrs(stated(_, _, As)) => As
+  rule heldAttrs(heldRule(_, _, _, _, As)) => As
+  rule subPairs(.List) => .List
+  rule subPairs(ListItem(H:Held) L) => subPairsIn(heldAttrs(H)) subPairs(L)
+  rule subPairs(ListItem(_) L) => subPairs(L) [owise]
+  rule subPairsIn(.List) => .List
+  rule subPairsIn(ListItem(`kore'App`(N:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)), .KorePatterns)) L)
+    => ListItem(subPair(A, B)) subPairsIn(L)
+    requires N ==K #token("subsort", "KoreId")
+  rule subPairsIn(ListItem(_) L) => subPairsIn(L) [owise]
+
+  // Each sort's written supersorts; then each sort's cone, every sort reached from it upward.
+  syntax Map  ::= supersOf(List, Map)      [function, total, symbol(supersOf)]
+  syntax List ::= supersAt(Map, KoreSort)  [function, total, symbol(supersAt)]
+  syntax Set  ::= subClosure(Map)                          [function, total, symbol(subClosure)]
+                | subCones(Map, List)                      [function, total, symbol(subCones)]   // .., the sorts with a written supersort
+                | coneFrom(Map, KoreSort, List, Set)       [function, total, symbol(coneFrom)]   // .., the sort, to visit, seen
+  rule supersOf(.List, M) => M
+  rule supersOf(ListItem(subPair(A:KoreSort, B:KoreSort)) L, M) => supersOf(L, M[A <- ListItem(B) supersAt(M, A)])
+  rule supersOf(ListItem(_) L, M) => supersOf(L, M) [owise]
+  rule supersAt(M, A:KoreSort) => {M[A]}:>List requires A in_keys(M)
+  rule supersAt(M, A:KoreSort) => .List requires notBool A in_keys(M)
+  rule subClosure(M) => subCones(M, keys_list(M))
+  rule subCones(_, .List) => .Set
+  rule subCones(M, ListItem(A:KoreSort) L) => coneFrom(M, A, supersAt(M, A), .Set) |Set subCones(M, L)
+  rule subCones(M, ListItem(_) L) => subCones(M, L) [owise]
+  rule coneFrom(_, _, .List, _) => .Set
+  rule coneFrom(M, A:KoreSort, ListItem(B:KoreSort) Ws, Sn) => coneFrom(M, A, Ws, Sn) requires B in Sn
+  rule coneFrom(M, A:KoreSort, ListItem(B:KoreSort) Ws, Sn)
+    => SetItem(subBelow(A, B)) |Set coneFrom(M, A, Ws supersAt(M, B), Sn SetItem(B))
+    requires notBool B in Sn
+  rule coneFrom(M, A:KoreSort, ListItem(_) Ws, Sn) => coneFrom(M, A, Ws, Sn) [owise]
+
+  // The symbols an overload attribute names: each argument c{}() of a symbol-overload{}()
+  // attribute of an axiom.
+  syntax Set ::= overloadsOf(List)            [function, total, symbol(overloadsOf)]
+               | overloadsIn(List)            [function, total, symbol(overloadsIn)]
+               | overloadArgs(KorePatterns)   [function, total, symbol(overloadArgs)]
+  rule overloadsOf(.List) => .Set
+  rule overloadsOf(ListItem(H:Held) L) => overloadsIn(heldAttrs(H)) |Set overloadsOf(L)
+  rule overloadsOf(ListItem(_) L) => overloadsOf(L) [owise]
+  rule overloadsIn(.List) => .Set
+  rule overloadsIn(ListItem(`kore'App`(N:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) L) => overloadArgs(Ps) |Set overloadsIn(L)
+    requires N ==K #token("symbol-overload", "KoreId")
+  rule overloadsIn(ListItem(_) L) => overloadsIn(L) [owise]
+  rule overloadArgs(.KorePatterns) => .Set
+  rule overloadArgs(`kore'Patterns`(`kore'App`(C:KoreSymbolId, .KoreSorts, .KorePatterns), Ps:KorePatterns)) => SetItem(overloadNamed(C)) |Set overloadArgs(Ps)
+  rule overloadArgs(`kore'Patterns`(_:KorePattern, Ps:KorePatterns)) => overloadArgs(Ps) [owise]
+
+  // Two heads at one place of a match, each at its sort arguments: an injection at S', S against a
+  // symbol t401's scope test selects at S' < S, either way round, is apart (t401 (1)); any other
+  // pair asks apartWhy. Two rules, one the negation of the other's guard.
+  syntax Why  ::= apartAt(Facts, KoreSymbolId, KoreSorts, KoreSymbolId, KoreSorts) [function, total, symbol(apartAt)]
+  syntax Bool ::= injCtorApart(Facts, KoreSymbolId, KoreSorts, KoreSymbolId, KoreSorts) [function, total, symbol(injCtorApart)]
+                | t401Selected(Map, Map, Set, KoreSymbolId, KoreSort) [function, total, symbol(t401Selected)]   // symbols, attributes, facts, c, S
+                | t401Decl(SymDecl, KoreSort)                         [function, total, symbol(t401Decl)]
+                | t401Excluded(Map, Set, KoreSymbolId)                [function, total, symbol(t401Excluded)]
+  rule [t401-inj-ctor-apart]: apartAt(Fa, F:KoreSymbolId, Fs:KoreSorts, G:KoreSymbolId, Gs:KoreSorts) => noWhy
+    requires injCtorApart(Fa, F, Fs, G, Gs) orBool injCtorApart(Fa, G, Gs, F, Fs)
+  rule apartAt(Fa, F:KoreSymbolId, Fs:KoreSorts, G:KoreSymbolId, Gs:KoreSorts) => apartWhy(Fa, F, G)
+    requires notBool (injCtorApart(Fa, F, Fs, G, Gs) orBool injCtorApart(Fa, G, Gs, F, Fs))
+  // I an injection at S', S; C at no sort argument.
+  rule injCtorApart(facts(Fu, _, _, At, Sy), I:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(S:KoreSort, .KoreSorts)), C:KoreSymbolId, .KoreSorts)
+    => injSym(Sy, At, I) andBool subBelow(A, S) in Fu andBool notBool (S ==K A orBool subBelow(S, A) in Fu)
+       andBool t401Selected(Sy, At, Fu, C, S)
+  rule injCtorApart(_, _, _, _, _) => false [owise]
+  rule t401Selected(Sy, At, Fu, C:KoreSymbolId, S:KoreSort) => t401Decl({Sy[C]}:>SymDecl, S) andBool notBool t401Excluded(At, Fu, C)
+    requires C in_keys(Sy)
+  rule t401Selected(Sy, _, _, C:KoreSymbolId, _) => false requires notBool C in_keys(Sy)
+  rule t401Decl(sym(.KoreSortVars, _, R:KoreSort, false), S:KoreSort) => R ==K S andBool S =/=K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts)
+  rule t401Decl(_, _) => false [owise]   // a hooked-symbol or alias sentence, or a sort parameter
+  rule t401Excluded(At, Fu, C:KoreSymbolId)
+    => ctorExcluded(At, C)
+       orBool symHasNamed(At, C, #token("idem", "KoreId")) orBool symHasNamed(At, C, #token("unit", "KoreId"))
+       orBool overloadNamed(C) in Fu
 
 endmodule
