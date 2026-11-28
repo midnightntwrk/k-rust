@@ -601,17 +601,25 @@ fn the_byte_conversions_are_evaluated_only_where_a_run_reads_the_map() {
             );
             assert!(diagnostics.is_empty(), "{source} {mode:?}: {diagnostics:?}");
         }
-        let scope = ReadingScope::enter(ReadingMode::Default);
-        let (term, _) = with_evaluation(EvaluationMode::Execution, || {
-            simplified(&definition, source)
-        });
-        assert_eq!(term, internal_term(&definition, expected), "{source}");
-        let readings = scope
-            .readings()
-            .iter()
-            .map(|reading| (reading.parameter, reading.reading))
-            .collect::<Vec<_>>();
-        assert_eq!(readings, [("bytes-string-char-map", "latin1")], "{source}");
+        for mode in [EvaluationMode::Proof, EvaluationMode::Execution] {
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            let (term, _) = with_evaluation(mode, || simplified(&definition, source));
+            assert_eq!(
+                term,
+                internal_term(&definition, expected),
+                "{source} {mode:?}"
+            );
+            let readings = scope
+                .readings()
+                .iter()
+                .map(|reading| (reading.parameter, reading.reading))
+                .collect::<Vec<_>>();
+            assert_eq!(
+                readings,
+                [("bytes-string-char-map", "latin1")],
+                "{source} {mode:?}"
+            );
+        }
     }
 }
 
