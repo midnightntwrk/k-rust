@@ -130,11 +130,30 @@
 //! as it derives a module's imports from its sentences.
 //!
 //! **Evaluation** ([`Searcher`]): one k-rust `search_pattern_kore` per (pattern, program) on the
-//! baseline, from the program's admitted initial state: search type all (`=>*`, every reachable
+//! baseline, from the program's start (below): search type all (`=>*`, every reachable
 //! configuration, the initial one included), state set, `max_results` 1 (the search stops at the
 //! first match), the manifest's `max_depth` and simplifier iterations, under kink's watchdog of
 //! `budget.time_ms`. A search has no work budget at k-rust 0068938b1 (KINK-24, drafted), so the
 //! clock is its only bound on a runaway program.
+//!
+//! **The start** (`Searcher::start`). A search asks what the program's run reaches, so it starts
+//! where that run starts. The program's initial state, as kink-corpus assembles it, is the
+//! application of the definition's top cell initializer to the configuration map; a run does not
+//! send it as given but the start the definition admits in kink's reading mode (kink-native
+//! `admitted_start`, k-rust `KompiledStart::admit`): the constructor pattern the initializers'
+//! equations give, which denotes the configuration the application denotes and holds no
+//! `KConfigVar` domain value, so the search compares no configuration map's keys and takes no
+//! kk:t440-hookless-token-dv reading for them. A search starts there too. Where that start's
+//! content rests on a reading (kk:t439-kompiled-start's `initializer-value`, where it writes
+//! `<generatedCounter>`'s content), every answer the search gives rests on it, as every leaf of the
+//! run does: it is on every match's path readings and on the search's own list, so a hit and a
+//! `no` are decided by it as by every reading the search took (below; [`decided`]). In default
+//! mode, kink's, a start whose constructor pattern cannot be built is the application itself,
+//! which the search evaluates, resting on no content reading, as the run's start is; a start
+//! admission refuses (an initializer looks up a variable the state does not bind) starts no run,
+//! and the answer is `error`, as for a program that is not admitted. The search from an end or a
+//! reached state (the stopped route's bindings, an expected end) starts at that state, which
+//! admission leaves as given.
 //!
 //! **The stopped route** ([`Route::StoppedRun`], [`Searcher::run_stopped`]): on a corpus with
 //! `[stop]` the case's system is the truncated one, whose every path ends at its last stop event
@@ -228,7 +247,7 @@
 //!   operator whose value depends on the short-circuit reading, the search's `shortCircuitReadings`
 //!   list holds no entry that counts, as kink-campaign judges a run's list, kink-native
 //!   `DefinitionExclusions::short_circuit_excludes` and `state_exclusion`: an empty list means that
-//!   every evaluation the search used, the initial state's normalization included, gives the same
+//!   every evaluation the search used, the normalization of its start included, gives the same
 //!   value under a reading that skips the operand after a deciding one, so its states and its
 //!   exploration are that reading's too, while an entry that counts is a place where another
 //!   reading may reach another state; a backend that lists no readings gives no `no` there), and
@@ -293,8 +312,8 @@
 //!   or match, a matched state not shown defined, a stack-exhausted state, the census, a load
 //!   stack stop, a baseline run that is not comparable, an undecided solver answer the search
 //!   received.
-//! - `invalid-pattern` (above) and `error` (a program that is not admitted, a search k-rust
-//!   refuses).
+//! - `invalid-pattern` (above) and `error` (a program that is not admitted, a start the
+//!   definition does not admit, a search k-rust refuses).
 //!
 //! **Premises** (the kink-flow README, "Checking a pattern", states them for the reader). Every
 //! answer rests on k-rust's search being sound and exact for "some reachable state matches" under
@@ -364,8 +383,9 @@ use kink_native::{
     coverage::{Authorship, RuleAuthors},
     exclusion::{DefinitionExclusions, Exclusion, state_references_implementation_chosen},
     execution::{
-        DefinitionTables, ExecutionAdapter, HaltClass, MatchedState, ReadingOutput, ResultRun,
-        RunFacts, SolverProfile, StateMatchRequest, UndecidedMatchReasonOutput, undecided_reading,
+        DefinitionTables, ExecutionAdapter, HaltClass, MatchedState, READING_MODE, ReadingOutput,
+        ResultRun, RunFacts, SolverProfile, StateMatchRequest, UndecidedMatchReasonOutput,
+        admitted_start, start_readings, undecided_reading,
     },
 };
 use kink_patch::{Sha256Digest, canonical_json, payload_digest};
@@ -1923,17 +1943,45 @@ impl Searcher {
     /// searched, if any: it applies a hook whose value the definition leaves open (kink-native
     /// `state_references_implementation_chosen`, as the campaign runner reads it). Whether its
     /// value depends on the short-circuit reading is judged on the search's own list, which holds
-    /// the initial state's normalization ([`Self::search`]), as the runner judges a run's
+    /// the normalization of its start ([`Self::search`]), as the runner judges a run's
     /// (`DefinitionExclusions::state_exclusion`).
     pub fn state_exclusion(&self, initial: &Pattern) -> Option<Exclusion> {
         state_references_implementation_chosen(&self.definition, initial)
             .then_some(Exclusion::ImplementationChosenHook)
     }
 
+    /// The state a search from `state` begins at, and the readings its content rests on
+    /// (module docs, "The start"): where `state` is an application of the definition's top cell
+    /// initializer, the start a run of it begins at, admitted in kink's reading mode
+    /// (kink-native `admitted_start`, [`READING_MODE`]), with the readings of its content
+    /// (kink-native `start_readings`: sorted, each once); every other state (a state a run
+    /// reached, an end) as given, resting on none.
+    ///
+    /// # Errors
+    ///
+    /// Admission's refusal, as a run's is (kink-native `ExecutionAdapterFailure::InvalidState`):
+    /// a variable an initializer looks up that `state` does not bind. In default mode a start
+    /// whose constructor pattern cannot be built is not refused: it is the application, which the
+    /// search evaluates, resting on no content reading.
+    fn start(&self, state: &Pattern) -> Result<(Pattern, Vec<ReadingOutput>), String> {
+        match admitted_start(&self.definition, state, READING_MODE) {
+            Ok(Some(start)) => Ok((start.pattern, start_readings(&start.content_readings))),
+            Ok(None) => Ok((state.clone(), Vec::new())),
+            Err(error) => Err(error.to_string()),
+        }
+    }
+
     /// One search (module docs) and its wall time.
     pub fn search(&mut self, initial: &Pattern, lowered: &LoweredPattern) -> (SearchOutcome, u64) {
+        let started = Instant::now();
+        let wall_ms = || u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+        // The search starts where the program's run starts (module docs, "The start").
+        let (state, start) = match self.start(initial) {
+            Ok(start) => start,
+            Err(error) => return (not_admitted(&error), wall_ms()),
+        };
         let request = SearchPatternRequest {
-            state: initial.clone(),
+            state,
             pattern: lowered.target.clone(),
             module_name: None,
             search_type: SearchTypeArg::All,
@@ -1943,15 +1991,14 @@ impl Searcher {
             max_simplification_iterations: SIMPLIFICATION_ITERATIONS,
             // kink's one reading mode (kink-native `READING_MODE`, default): a step on a decided
             // parameter takes its registry default or policy pick and records it, and an answer
-            // rests on a reading only where every one the search took is decided (`decided`,
-            // `outcome`).
-            reading_mode: kink_native::execution::READING_MODE,
+            // rests on a reading only where every one the search took, and every one its start
+            // rests on ([`rest_on_start`]), is decided (`decided`, `outcome`).
+            reading_mode: READING_MODE,
             schema_version: BACKEND_SCHEMA_VERSION,
         };
         let time = Duration::from_millis(self.budget.time_ms);
         let listed = self.backend.capabilities().short_circuit_readings;
         let ground = initial.free_variables().is_empty();
-        let started = Instant::now();
         // The search's undecided solver answers are read from its operation record (module docs).
         let ((result, record), fired) = watchdog(time, || {
             with_operation_record(|| self.backend.search_pattern_kore(request))
@@ -1959,7 +2006,7 @@ impl Searcher {
         let definition = &self.definition;
         let exclusions = &self.exclusions;
         let outcome = outcome(
-            result,
+            result.map(|response| rest_on_start(response, &start)),
             record.unknown_answers,
             fired,
             self.budget,
@@ -1972,8 +2019,7 @@ impl Searcher {
                 })
             },
         );
-        let wall_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
-        (outcome, wall_ms)
+        (outcome, wall_ms())
     }
 
     /// Whether `end`, an end of a program's baseline run, matches `lowered` (`crate::expect`,
@@ -1990,8 +2036,13 @@ impl Searcher {
         left_out: &BTreeSet<String>,
         refutable: bool,
     ) -> SearchOutcome {
+        // An end is a state a run reached, which admission leaves as given ([`Self::start`]).
+        let (state, start) = match self.start(end) {
+            Ok(start) => start,
+            Err(error) => return not_admitted(&error),
+        };
         let request = SearchPatternRequest {
-            state: end.clone(),
+            state,
             pattern: lowered.target.clone(),
             module_name: None,
             search_type: SearchTypeArg::All,
@@ -2001,9 +2052,9 @@ impl Searcher {
             max_simplification_iterations: SIMPLIFICATION_ITERATIONS,
             // kink's one reading mode (kink-native `READING_MODE`, default): a step on a decided
             // parameter takes its registry default or policy pick and records it, and an answer
-            // rests on a reading only where every one the search took is decided (`decided`,
-            // `outcome`).
-            reading_mode: kink_native::execution::READING_MODE,
+            // rests on a reading only where every one the search took, and every one its start
+            // rests on ([`rest_on_start`]), is decided (`decided`, `outcome`).
+            reading_mode: READING_MODE,
             schema_version: BACKEND_SCHEMA_VERSION,
         };
         let time = Duration::from_millis(self.budget.time_ms);
@@ -2015,7 +2066,7 @@ impl Searcher {
         let definition = &self.definition;
         let exclusions = &self.exclusions;
         end_outcome(
-            result,
+            result.map(|response| rest_on_start(response, &start)),
             record.unknown_answers,
             fired,
             self.budget,
@@ -2213,10 +2264,20 @@ impl Searcher {
     /// definition, as the answer they explain is. Where the search fails or gives no match
     /// without a condition, the bindings are absent, `{absent: reason}`, which no array of
     /// bindings is (an empty array says the author wrote no variable). The bindings are for the
-    /// reader only: no answer reads them.
+    /// reader only: no answer reads them, so the readings a search's start rests on
+    /// ([`Self::start`]; none for a reached state, which admission leaves as given) bear on none.
     fn stopped_bindings(&mut self, state: &Pattern, lowered: &LoweredPattern) -> Value {
+        let absent = |reason: String| json!({ "absent": reason });
+        let state = match self.start(state) {
+            Ok((state, _)) => state,
+            Err(error) => {
+                return absent(format!(
+                    "the reached state is not admitted as a search's start: {error}"
+                ));
+            }
+        };
         let request = SearchPatternRequest {
-            state: state.clone(),
+            state,
             pattern: lowered.target.clone(),
             module_name: None,
             search_type: SearchTypeArg::All,
@@ -2228,10 +2289,9 @@ impl Searcher {
             // parameter takes its registry default or policy pick and records it, and an answer
             // rests on a reading only where every one the search took is decided (`decided`,
             // `outcome`).
-            reading_mode: kink_native::execution::READING_MODE,
+            reading_mode: READING_MODE,
             schema_version: BACKEND_SCHEMA_VERSION,
         };
-        let absent = |reason: String| json!({ "absent": reason });
         match self.backend.search_pattern_kore(request) {
             Err(error) => absent(format!(
                 "matching the reached state against the pattern again failed: {error}"
@@ -2829,6 +2889,41 @@ fn holds_conjunction(pattern: &Pattern) -> bool {
         };
     });
     found
+}
+
+/// The outcome of a search whose start the definition does not admit (`error`, the reason
+/// admission gives; [`Searcher::start`]): no run of the program starts there, so the search has
+/// nothing to explore, as a program that is not admitted has no run.
+fn not_admitted(reason: &str) -> SearchOutcome {
+    SearchOutcome::Failed(format!(
+        "the program's start is not admitted (k-rust KompiledStart::admit): {reason}"
+    ))
+}
+
+/// `response`, a search from a start whose content rests on `start` ([`Searcher::start`]), with
+/// those readings on every match's path (its state's `readings`) and on the search's own list
+/// (`readings`): every answer the search gives rests on its start, whether or not its path
+/// reads the position, as every leaf of a run from that start does (kink-native
+/// `rest_on_start`). So a match and a completed exploration are decided by them as by the
+/// search's own ([`decided`], [`outcome`], [`end_outcome`]). Each list stays sorted, each
+/// reading once.
+fn rest_on_start(
+    mut response: KorePatternSearchResponse,
+    start: &[ReadingOutput],
+) -> KorePatternSearchResponse {
+    if start.is_empty() {
+        return response;
+    }
+    let merge = |readings: &mut Vec<ReadingOutput>| {
+        readings.extend(start.iter().cloned());
+        readings.sort();
+        readings.dedup();
+    };
+    merge(&mut response.readings);
+    for found in &mut response.matches {
+        merge(&mut found.state.readings);
+    }
+    response
 }
 
 /// The search's outcome (module docs: what makes a match decided and an exploration complete);
@@ -3592,6 +3687,40 @@ mod tests {
             }
             other => panic!("expected an unknown with {cause:?}, got {other:?}"),
         }
+    }
+
+    /// A search from an admitted start rests every answer on the readings its content rests on
+    /// (`rest_on_start`, module docs "The start"): on each match's path and the search's own
+    /// list, sorted and each once, so a decided one leaves a hit and a `no` as they are, and one
+    /// no registry choice takes makes both open, as the search's own reading would.
+    #[test]
+    fn every_answer_rests_on_the_readings_of_its_start() {
+        let reading = |parameter: &str, reading: &str| ReadingOutput {
+            parameter: parameter.to_owned(),
+            reading: reading.to_owned(),
+        };
+        let decided = reading("start-counter", "initializer-value");
+        let open = reading("start-counter", "counter-unstated");
+        let mut found = decided_match();
+        found.state.readings = vec![decided.clone()];
+        let merged = rest_on_start(response(vec![found], vec![]), std::slice::from_ref(&decided));
+        assert_eq!(merged.readings, vec![decided.clone()]);
+        assert_eq!(merged.matches[0].state.readings, vec![decided.clone()]);
+        assert!(matches!(run(merged, &always), SearchOutcome::Hit(_)));
+        let complete = rest_on_start(response(vec![], vec![]), std::slice::from_ref(&decided));
+        assert_eq!(
+            run(complete, &always),
+            SearchOutcome::Complete { smt_unknowns: 0 }
+        );
+        let hit = rest_on_start(
+            response(vec![decided_match()], vec![]),
+            std::slice::from_ref(&open),
+        );
+        incomplete(&run(hit, &always), "counter-unstated");
+        let no = rest_on_start(response(vec![], vec![]), std::slice::from_ref(&open));
+        incomplete(&run(no, &always), "counter-unstated");
+        let none = rest_on_start(response(vec![decided_match()], vec![]), &[]);
+        assert!(none.readings.is_empty() && none.matches[0].state.readings.is_empty());
     }
 
     #[test]
