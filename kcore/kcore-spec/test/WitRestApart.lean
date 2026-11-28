@@ -20,14 +20,12 @@
   of `coreOK`: `faithCoreOK` implies it (`Semantics.hooksApart_of_faithCoreOK`, HooksApart.lean),
   and `Definition.namesOK` asks it beside `predsApart`.
 -/
-import KcoreSpec
+import KcoreSpec.NamesApart
 
 set_option autoImplicit false
 set_option maxRecDepth 100000
 
 namespace KCore.Faithful.WitRestApart
-
-open Faithful.Model
 
 /-- A list without repetition keeps none under a map that is injective where it is defined. -/
 theorem nodup_filterMap {f : Nat → Option Nat} : ∀ {l : List Nat}, l.Nodup →
@@ -59,7 +57,7 @@ theorem aux_ge (B n k : Nat) (hk : k < B) (h : B + n ≤ k) : False := by omega
 
 /-- The predicate `sortPreds` builds for the sort `X`: `predOf X` where it labels no function of
 `c.fns`. -/
-def predIn (c : Semantics) (X : Srt) : Option Sym := (predOf X).filter fun p => !c.fns.any (·.label == p)
+def predIn (c : Semantics) (X : Srt) : Option Sym := (c.sortPredicate? X).filter fun p => !c.fns.any (·.label == p)
 
 theorem sortPreds_labels (c : Semantics) :
     c.sortPreds.map (·.label) = isK :: isKItem :: c.sortsBelowKItem.filterMap (predIn c) := by
@@ -68,12 +66,15 @@ theorem sortPreds_labels (c : Semantics) :
   congr 1
   funext X
   unfold predIn
-  cases (predOf X).filter fun p => !c.fns.any (·.label == p) <;> rfl
+  cases (c.sortPredicate? X).filter fun p => !c.fns.any (·.label == p) <;> rfl
 
 /-- A predicate `sortPreds` builds is `predOf`'s and labels no function of `c.fns`. -/
 theorem predIn_some {c : Semantics} {X : Srt} {p : Sym} (h : predIn c X = some p) :
     predOf X = some p ∧ ∀ f ∈ c.fns, f.label ≠ p := by
   unfold predIn at h
+  unfold Semantics.sortPredicate? at h
+  split at h
+  · cases h
   cases hX : predOf X with
   | none => rw [hX] at h; cases h
   | some a =>

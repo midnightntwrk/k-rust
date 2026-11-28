@@ -31,8 +31,8 @@ convention W1 of ../SCHEMA.md 2.3's conditioned normal form (CONDNF, k-rust-a8's
 2026-11-28; a match the theory leaves undecided, not taken: the state cut by the left side it may
 meet), its definedness not written (absorption). One list in every model, while the element it
 denotes varies. kore.k does not write that end yet: its matcher answers silentAnswer(),
-unsupported("KK-EQ-SILENT"), where the residual meets d's left side, and the document waits
-under native/tools/expect.ts's CONDITIONED_END_WAITS until the binding has the form. (Before
+unsupported("KK-EQ-SILENT"), where the residual meets d's left side; native/FLOW.toml waives the
+expectation with that answer, ticket KK-EQ-SILENT, until kore.k computes the conditioned end. (Before
 KD-DECIDE4 the point was a named silence whose open set was known only from below,
 unsupported("KK-EQ-OPEN-SET-PARTIAL"); from KD-DECIDE4 to KDROWS3 rule t13-rest answered
 KK-EQ-SILENT at the point itself.)
@@ -40,7 +40,7 @@ The alternatives part from it: under closure-none f(c) denotes nothing and the e
 (mutation t13-closure-none-taken); under any-member d steps to the unnamed application f(c), and
 the step's check that the successor rests on a one-value fact of f, which no sentence writes,
 answers another ticket (mutation t13-any-member-taken: KK-WAVE0-L3-UNSTATED). Neither is killed
-here while the document waits; c136-kd4-t13-uninspected and c182-t13-residual-in-successor kill
+here while the expectation is waived; c136-kd4-t13-uninspected and c182-t13-residual-in-successor kill
 them.
 '''
 

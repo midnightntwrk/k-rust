@@ -277,6 +277,8 @@ structure Semantics where
   here or not. KItemWritten.lean closes it under the declared pairs (`writtenBelowKItem`) and
   names the sorts held below KItem without a written path (`kitemOmitted`). -/
   writtenKItem : List Srt := []
+  /-- Sorts whose reserved predicate number has no symbol declaration in the text. -/
+  absentSortPreds : List Srt := []
   /-- the meaning of the parameter symbols that no registry hook interprets. Theorems about
   a definition with parameters are stated for every `hooks` (`withHooks`); no decided condition
   reads this field, so a condition decided on the parsed data holds for every interpretation by
@@ -392,12 +394,16 @@ def subsorts : List (Srt × Srt) :=
 
 def le (a b : Srt) : Bool := a == b || c.subsorts.contains (a, b)
 
+/-- The predicate declared for X, at its reserved number when present. -/
+def sortPredicate? (X : Srt) : Option Sym :=
+  if c.absentSortPreds.contains X then none else predOf X
+
 /-- The generated sort predicates: `isK(K) = true`; `isKItem(kseq(I, dotk)) = true`, otherwise
 `false`; for each sort X below KItem with a predicate (`predOf`) that labels no function of
 `c.fns`, `isX(kseq(inj{X,KItem}(V), dotk)) = true`, otherwise `false`. "Otherwise" is a clause of
 priority 200 over a variable of sort K. A predicate that labels a function of `c.fns` is that
 function.
-These are the equations kompile writes for every definition (Emit.lean writes those of
+These are the ordinary equations of the declared predicates (Emit.lean writes those of
 `userSorts`; the fixed text holds the library's), read as functions. -/
 def sortPreds : List Fn :=
   let tt := Term.dv Srt.bool (.bool true)
@@ -407,7 +413,7 @@ def sortPreds : List Fn :=
   [⟨isK, [Srt.k], Srt.bool, [{ vars := [Srt.k], pats := [.var 0], req := none, rhs := tt, ens := none }], true⟩,
    ⟨isKItem, [Srt.k], Srt.bool,
     [{ vars := [Srt.kitem], pats := [.app kseq [.var 0, dk]], req := none, rhs := tt, ens := none }, otherwise], true⟩] ++
-  c.sortsBelowKItem.filterMap fun X => ((predOf X).filter fun p => !c.fns.any (·.label == p)).map fun p =>
+  c.sortsBelowKItem.filterMap fun X => ((c.sortPredicate? X).filter fun p => !c.fns.any (·.label == p)).map fun p =>
     ⟨p, [Srt.k], Srt.bool,
       [{ vars := [X], pats := [.app kseq [.inj X Srt.kitem (.var 0), dk]], req := none, rhs := tt, ens := none },
         otherwise], true⟩
