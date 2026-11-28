@@ -1,0 +1,21 @@
+# The end the native kore.k must give the control c705-lhs-top-step (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C705-LHS-TOP-STEP"
+argument = '''
+The text: at sort Exp the constants a and b, at sort S c of one argument and the constant r; a, b,
+r and every c-term stated to denote exactly one element, a and b apart, c-terms and r apart, c one
+way. One rewrite axiom at S: r1 = c(\top{Exp}) => r, kk:t124-rule-lhs-top's rule. The start is c(b).
+\top denotes the whole carrier of Exp, and c(\top) denotes c(x) for every element x of Exp
+(kk:t124-rule-lhs-top [ruling], reason (2); kk:t10-fn-innermost (2)). So c(b), one element, is in
+r1's left side, and its one successor is r1's right side, r, one element (kk:t02-step-successors
+[ruling.kore] (1), (3)).
+r is in no left side, c-terms and r being apart: it is final (kk:t06-final-configuration).
+The end: {r}. The probe lhs-top-matches-nothing, which reads \top at a term position as holding no
+element, leaves c(b) final and ends {c(b)}. Before KDSIDE kore.k answered the side-form ticket
+KK-WAVE0-S2-SIDE at r1's \top.
+'''
+
+[[end]]
+finals = ["Lblr{}()"]

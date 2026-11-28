@@ -1,0 +1,35 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c773-strslice-t466-base2string-radix.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); b2s
+#   declared with hook{}("STRING.base2string") at (N, N) : T, function{}() and no total{}(); constants
+#   go and c of one argument at T; the one-value axioms of go and of every c-term; the apart axiom
+#   \not(\and(go, c(X0))); and the one rewrite axiom go => c(b2s(5, 37)). The run starts at go. No name
+#   is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)): T is String's domain and N Int's by their
+#   sort hooks, and b2s passes t405 (2)'s test at the sorts K's text states STRING.base2string at,
+#   (Int, Int) : String (domains.md:1836).
+#   The value of b2s(5, 37). "This radix can be anywhere between 2 and 36" (1826), said of both
+#   conversions in a radix (1825), states the radix domain, and 37 falls outside it; no sentence names
+#   digits there (1826-1828). kk:t466-string-int-conversions-off-syntax (6) settles the point in its text
+#   column: the prelude's "not defined" (14-15) reads as no value, and 16-17 ground no other reading.
+#   kore.k computes it (rule t466-base2string-radix-no-value). So b2s(5, 37) has no value, and
+#   c(b2s(5, 37)) denotes nothing (kk:t10-fn-innermost; kk:t07-undefined-initial-term reason (2)).
+#   The step at go. The rule's left side holds go and its right side has no value:
+#   kk:t03-applied-rule-blocks's point, which the registry decides (parameter
+#   rule-blocks-with-undefined-result, default applied-blocks, which kore.k computes in the strict run).
+#   So the rule applies at go and gives it no successor, go is no final configuration
+#   (kk:t06-final-configuration; ../SCHEMA.md 2.3), and the end is {}, as at c201-strslice-t174-chr-no-value.
+#   What this control tells. A Base2String with some value at radix 37 (a probe, no reading of t466 (10))
+#   is a string no sentence names, which kore.k does not carry; a kore.k that left the point open answers
+#   a ticket. Neither is {}.
+
+[inputs]
+DEF = { "$file" = "c773-strslice-t466-base2string-radix.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C773-STRSLICE-T466-BASE2STRING-RADIX"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]

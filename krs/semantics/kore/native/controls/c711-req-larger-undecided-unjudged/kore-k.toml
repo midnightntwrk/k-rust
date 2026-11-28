@@ -1,0 +1,33 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c711-req-larger-undecided-unjudged.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: at sort S the go-terms over Int, b and c, each stated to denote exactly one element, and
+#   stated apart. loop : Int -> Bool is a function symbol with the one equation loop(X) = loop(X +Int 1),
+#   plus INT.add by its hook; f : Int -> Bool is a function symbol with no equation. Three rewrite
+#   axioms at S: r1 = go(X) => b (no priority attribute, 50), r2 = go(X) => c requires loop(X) and
+#   r3 = go(X) => c requires f(X), both [priority(60)], as kompile writes them. The start is go(0).
+#   r1 matches go(0) and has no requires: it applies. A rule of a larger number is tried only after
+#   every rule of a smaller number has been shown not to apply (kk:t01-rule-applies [ruling] and reason
+#   (1): at a(1) the rule of priority 40 applies, "so the rule of priority 50 is not tried"); in the
+#   written axioms, r2 and r3 enter guarded by the negation of r1's left side (t01 [ruling.kore], by
+#   kk:t02-step-successors's conventions), so at go(0) their instances, requires included, ask nothing.
+#   So neither requires is part of the step at go(0), whatever loop(0) or f(0) denotes, and go(0)
+#   steps to b alone. b is in no left side: it is final (kk:t06-final-configuration).
+#   The end: {b}. Where r2 or r3 stands alone at S, its requires bears, and kore.k answers an
+#   unsupported verdict there quickly (KK-EQ-S1 at loop's equation, KK-WAVE0-L3-UNSTATED at f(0)).
+#   c711 guards that an open verdict above the least applying number leaves the answer {b}
+#   (settledBelow's matched clause, KDREQ2). A step that judges both requires here too ends {b} as
+#   well (measured): their verdicts stand at 60, above the applying number 50, and bear on no end. The
+#   same argument covers a judgment that forks or has no model (resStop): it is argued, not measured,
+#   since no cheap requires reaches it.
+
+[inputs]
+DEF = { "$file" = "c711-req-larger-undecided-unjudged.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C711-REQ-LARGER-UNDECIDED-UNJUDGED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

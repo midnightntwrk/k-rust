@@ -1,0 +1,23 @@
+# The end the native kore.k must give the control c757-kdbytes6-t539-utf8-non-shortest (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from
+# this file.
+module = "C757-KDBYTES6-T539-UTF8-NON-SHORTEST"
+argument = '''
+The text: as c751-kdbytes5-t541-decode-ill-formed's, with the one rewrite axiom
+go => c(slen(dec("UTF-8", i2b(2, 49327, BE)))). The run starts at go.
+The values. i2b(2, 49327, BE) is the bytes C0 AF (kk:t180-int2bytes-length (2)), two whole UTF-8 code
+units. C0 is in no first-byte range of Table 3-7 (kk:t539-bytes-encode-decode-wellformed
+external_quote[9]), so the sequence is ill-formed; it is the standard's own example of one, "because
+C0 is not well-formed in the First Byte column" (t539 external_quote[23]), a non-shortest form, by
+Table 3-6's bits the code point U+002F (t539 external_quote[24]). That is kk:t541-decodebytes-ill-formed's
+point, decided no-value (rule t541-decodebytes-ill-formed-no-value): dec has no value, and neither
+has the right side. So go has no successor and the end is {} (kk:t06-final-configuration).
+What this control tells. Table 3-7's ranges, not Table 3-6's bit distribution alone, decide the
+domain: the non-shortest forms the standard says were problematic before Version 3.1 are ill-formed in
+the version read (t539-utf8-non-shortest-taken hands C0 AF to the host's decodeBytes, which has no
+value there: the run ends in \bottom with no answer).
+'''
+
+[[end]]
+finals = []

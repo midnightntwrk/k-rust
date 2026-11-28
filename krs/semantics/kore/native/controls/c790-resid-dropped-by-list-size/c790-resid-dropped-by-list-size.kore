@@ -1,0 +1,25 @@
+[]
+module C790-RESID-DROPPED-BY-LIST-SIZE
+  sort SortS{} []
+  sort SortKItem{} []
+  // N is Int's domain by its sort hook; L is List's domain by its sort hook, its element el at KItem
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortL{} [concat{}(Lblcat{}()), element{}(Lblel{}()), hook{}("LIST.List"), unit{}(Lblnil{}())]
+  // go and r are constructors of S; a, b and c are constructors of KItem
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblr{}(SortN{}) : SortS{} [constructor{}(), functional{}()]
+  symbol Lbla{}() : SortKItem{} [constructor{}(), functional{}()]
+  symbol Lblb{}() : SortKItem{} [constructor{}(), functional{}()]
+  symbol Lblc{}() : SortKItem{} [constructor{}(), functional{}()]
+  // f is a function with one equation, f(a) = b; none applies at c
+  symbol Lblf{}(SortKItem{}) : SortKItem{} [function{}()]
+  // cat, el, nil and size are LIST.concat, LIST.element, LIST.unit and LIST.size by their hooks;
+  // their names say nothing
+  hooked-symbol Lblcat{}(SortL{}, SortL{}) : SortL{} [function{}(), functional{}(), hook{}("LIST.concat"), total{}()]
+  hooked-symbol Lblel{}(SortKItem{}) : SortL{} [function{}(), functional{}(), hook{}("LIST.element"), total{}()]
+  hooked-symbol Lblnil{}() : SortL{} [function{}(), functional{}(), hook{}("LIST.unit"), total{}()]
+  hooked-symbol Lblsize{}(SortL{}) : SortN{} [function{}(), functional{}(), hook{}("LIST.size"), total{}()]
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortKItem{}, R} (X0:SortKItem{}, Lbla{}()), \top{R} ())), \equals{SortKItem{}, R} (Lblf{}(X0:SortKItem{}), \and{SortKItem{}} (Lblb{}(), \top{SortKItem{}} ()))) []
+  // go steps to r of the size of the one-item list of f(c)
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblr{}(Lblsize{}(Lblel{}(Lblf{}(Lblc{}()))))) []
+endmodule []

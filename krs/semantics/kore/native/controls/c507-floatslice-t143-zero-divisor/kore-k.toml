@@ -1,0 +1,30 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c507-floatslice-t143-zero-divisor.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort F declared with hook{}("FLOAT.Float"); div declared with hook{}("FLOAT.div"), a
+#   function and not total, at the sorts K's text declares /Float (domains.md:1566); constants go and c
+#   of one argument; the one-value axioms of go and of every c-term; the apart axiom; and the one
+#   rewrite axiom go => c(div(1.0, 0.0)), each literal a \dv of F. No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   1.0 is binary64's 1 and 0.0 its positive zero (kk:t290-float-literal-neg-zero, decided
+#   written-sign). A zero divisor is kk:t143-float-special-operands's point zero-divisor: the quotient
+#   sentence supplies no quotient there (1556-1558), FLOAT writes no #False, and /Float is not total.
+#   The registry decides it rest (parameter float-zero-divisor), whose value is some or none per
+#   interpretation: the application stays a residual of unknown definedness (rule
+#   t143-zero-divisor-rest). Nothing applies to c-terms, so the end is the c-term holding it,
+#   {c(div(1.0p53x11, 0.0p53x11))}, each operand in its one spelling.
+#   What this control tells. Under signed-limits (mutation t143-zero-divisor-signed-limits-taken) the
+#   quotient is Infinity, which kore.k writes in no term (KK-WAVE0-S2-FLOAT-INFINITY); under
+#   nan-and-negative-zero (mutation t143-zero-divisor-nan-and-negative-zero-taken) a NaN
+#   (KK-WAVE0-S2-FLOAT-NAN).
+
+[inputs]
+DEF = { "$file" = "c507-floatslice-t143-zero-divisor.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C507-FLOATSLICE-T143-ZERO-DIVISOR"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbldiv\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1.0p53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0.0p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

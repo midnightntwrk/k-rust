@@ -1,0 +1,21 @@
+[]
+module C705-LHS-TOP-STEP
+  sort SortExp{} []
+  sort SortS{} []
+  symbol Lbla{}() : SortExp{} []
+  symbol Lblb{}() : SortExp{} []
+  symbol Lblc{}(SortExp{}) : SortS{} []
+  symbol Lblr{}() : SortS{} []
+  // a, b, r and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortExp{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblr{}())) []
+  // no element is both an a and a b, or both a c-term and an r
+  axiom{} \not{SortExp{}} (\and{SortExp{}} (Lbla{}(), Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortExp{}), Lblr{}())) []
+  // c is one way
+  axiom{} \implies{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortExp{}), Lblc{}(Y0:SortExp{})), Lblc{}(\and{SortExp{}} (X0:SortExp{}, Y0:SortExp{}))) []
+  // r1: c(#Top) => r, kk:t124-rule-lhs-top's rule
+  axiom{} \rewrites{SortS{}} (Lblc{}(\top{SortExp{}}()), Lblr{}()) []
+endmodule []

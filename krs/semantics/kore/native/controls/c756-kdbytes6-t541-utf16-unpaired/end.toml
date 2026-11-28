@@ -1,0 +1,25 @@
+# The end the native kore.k must give the control c756-kdbytes6-t541-utf16-unpaired (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from
+# this file.
+module = "C756-KDBYTES6-T541-UTF16-UNPAIRED"
+argument = '''
+The text: as c751-kdbytes5-t541-decode-ill-formed's, with the one rewrite axiom
+go => c(slen(dec("UTF-16BE", i2b(4, 3691042816, BE)))). The run starts at go.
+The values. i2b(4, 3691042816, BE) is the bytes DC 00 D8 00 (kk:t180-int2bytes-length (2)).
+"UTF-16BE" is a listed name, and four bytes are two whole UTF-16 code units, read big-endian: DC00,
+then D800. Each is in D800..DFFF, and each has a neighbour in that range, but by Table 3-5 a pair is a
+unit of D800..DBFF followed by one of DC00..DFFF (kk:t539-bytes-encode-decode-wellformed (10),
+external_quote[21]): DC00 is not preceded by such a unit and D800 is not followed by one, so neither
+is part of a well-formed subsequence, and the sequence is ill-formed (D91 bullet 2, t541
+external_quote[4]). That is t541's point, decided no-value (rule t541-decodebytes-ill-formed-no-value):
+dec has no value, and neither has the right side. So go has no successor and the end is {}
+(kk:t06-final-configuration).
+What this control tells. Units of the surrogate range in the wrong order are ill-formed, though no unit
+is without a neighbour in D800..DFFF: "isolated" read as "no neighbour in the range" would hand this
+sequence on as well-formed (t539-utf16-adjacent-surrogates-taken: the host's decodeBytes has no value
+there and the run ends in \bottom with no answer).
+'''
+
+[[end]]
+finals = []
