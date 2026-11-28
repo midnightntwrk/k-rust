@@ -7681,8 +7681,11 @@ module KORE-NATIVE
   // three evaluations), and reading them there again would evaluate each argument twice at every
   // depth. The check is of one application's value, not of the term around it: where the rest of
   // the right side still holds R (r2(ite(true, a, R), R)), the end would carry the condition, and
-  // keptOf's silentAnswer there is a weaker claim than the end.
-  syntax EvRes ::= keptOf(List, EvRes)                               [function, total, symbol(keptOf)]
+  // keptOf's silentAnswer there is a weaker claim than the end (accepted as weaker-sound, a8
+  // 2026-11-28; the lift is ticket KK-RESID-KEPT-WHOLE-SUCCESSOR). A new C1 or H-class hook, or a
+  // new route by which a value replaces an application, must be wired to keptOf, or this argument
+  // extended to it, in the same change: otherwise the argument lapses silently.
+  syntax EvRes ::= keptOf(List, EvRes)                              [function, total, symbol(keptOf)]
                  | lookupDec(Map, Facts, KoreSort, Dec, EvArgs)      [function, total, symbol(lookupDec)]
   syntax List  ::= itemResids(Map, List)                             [function, total, symbol(itemResids)]
                  | decResids(Map, Dec)                               [function, total, symbol(decResids)]
