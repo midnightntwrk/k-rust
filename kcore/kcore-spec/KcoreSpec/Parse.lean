@@ -8025,7 +8025,16 @@ def envRead (m : Kore.Module) (S : Scan) : Rd Env := do
   -- equation of it: a function with the text's equation, numbered as the definition's own
   -- (`Names.own`); the kernel text holds its declaration and equation (`Builtins.kernelText`)
   let unboxFn := (heads.flatten).contains unboxName && S.eqs.any fun e => e.fn == unboxName && !e.dom
-  -- `append`, where a sentence applies it: a function with the prelude's equations
+  -- KSEQ's two equations belong to every configured definition.
+  -- On K sequences they define a fresh function by structural recursion on its first argument.
+  -- At `dotk` it returns the second sequence. At `kseq(I, KS)` it keeps `I` and recurses on `KS`.
+  -- Every finite sequence reaches `dotk`, so the definition is total and terminates.
+  -- So the clauses are a definitional extension, and that is the reason the reader may omit them
+  -- when no sentence applies `append`: adding them should change no answer about a term without it.
+  -- That conservativity is not yet proved (ticket K3S3-CONS: for every judgement φ over the old
+  -- signature, Γ c ∪ E ⊧ φ ↔ Γ c ⊧ φ). The direction ⇒ needs every model of Γ c to expand to one
+  -- of E, which recursion on finite sequences alone does not give where a model's K carrier holds
+  -- elements no finite kseq/dotk term names, or kseq is not injective.
   let genFnNames := (if (heads.flatten).contains "append" then ["append"] else []) ++
     (if unboxFn then [unboxName] else []) ++ treeFns
   -- a sort's projection `project:X` that a user sentence or such an initializer applies: a function
