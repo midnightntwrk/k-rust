@@ -5635,30 +5635,42 @@ module KORE-NATIVE
   rule chrDom(_) => h2In [owise]
   rule [t174-ord-no-value]: ordDom(ListItem(hStr(S))) => h2None requires lengthString(S) =/=Int 1
   rule ordDom(_) => h2In [owise]
-  // substrString(S, B, E): described at 0 <= B < E <= the length (domains.md:1751-1755). At B > E,
-  // kk:t170-substr-invalid-indices's point (readings empty-string, rest; undecided): ticketSubstrReversed.
-  // At B = E, kk:t171-substr-empty-range's (empty-range, rest; undecided): ticketSubstrEmpty, but
-  // at the edges. At (0, 0) and (n, n) of a non-empty S of length n, t171's reason derives "" under
+  // substrString(S, B, E): described at 0 <= B < E <= the length n (domains.md:1751-1755), the host's
+  // substr there (h2In). Every other pair is a point of one entry, each decided by a registry row
+  // (kcore/open-points.toml; native/DEFAULTS.toml), one labelled rule per row, the four guards apart
+  // pairwise by a literal and its negation (B > E, B = E, B < E; then B < 0 or not):
+  //   - B > E, at every sign: kk:t170-substr-invalid-indices, row substr-start-after-end, default
+  //     empty-string: the interval [B..E) holds no index, "" ([t170-substr-empty-string]).
+  //   - B = E, at every sign, but the two edges below: kk:t171-substr-empty-range, row
+  //     substr-empty-range-inside, default empty-range: every empty range is "", the empty S's (0, 0)
+  //     included ([t171-substr-empty-range]).
+  //   - B < E and B < 0, at every E: kk:t183-substr-negative-start, row substr-negative-start,
+  //     default characters-in-range: the characters of S at the interval's indices, a negative
+  //     startIndex acting as 0, so the first min(E, n) characters, "" where E <= 0, S where E > n
+  //     ([t183-substr-negative-start], prefixOf: the host's substr at the valid pair (0, min(E, n))).
+  //   - 0 <= B < E and E > n: kk:t182-substr-past-length, row substr-end-past-length, default
+  //     characters-in-range: an endIndex past the length acts as the length, so S from B on, "" where
+  //     B >= n ([t182-substr-past-length], suffixFrom: the host's substr at the valid pair (B, n)).
+  // The alternatives, taken (MUTATIONS.toml): t170-rest-taken, t171-rest-taken, t182-rest-taken and
+  // t183-rest-taken (substrString is total, so rest is one string no sentence names, which kore.k
+  // does not carry: ticketStrUnnamed); t171-prose-holds-taken (no value inside the string).
+  // The edges. At (0, 0) and (n, n) of a non-empty S of length n, t171's reason derives "" under
   // every reading (its "edge empty ranges", decided 2026-11-26): replaceFirst(S, S, "c") is "c" by
   // its description, and its equation (domains.md:1901-1903) makes it substrString(S, 0, 0) +String
   // "c" +String substrString(S, n, n), each one string; so both are "", no reading's choice and no
   // default (substrEdge, h2Str("")). At the empty S, (0, 0) is no edge of that derivation: there
   // the derivation turns on findString("", "", 0), whether the empty string occurs at index 0 = n,
   // which is kk:t245-rfind-direction's length point (searchAtLength, decided rest), so it derives
-  // no one string, and (0, 0) stays the ticket. At 0 <= B < E beyond the length a silent point (t170 (5)): one string no sentence
-  // names, ticketSubstrPast. At B < 0 < E no entry rules: ticketSubstrNeg.
-  // No registry row decides t170 or t171, so neither ticket rule is a labelled default (a8's
-  // ruling, 2026-11-28). The readings, taken (MUTATIONS.toml): t170-empty-string-taken and
-  // t171-empty-range-taken (h2Str("")); t170-rest-taken and t171-rest-taken (one string no sentence
-  // names, which kore.k does not carry: ticketStrUnnamed).
+  // no one string; there t171's decided default gives "" ([t171-substr-empty-range]).
   syntax Bool ::= substrEdge(String, Int) [function, total, symbol(substrEdge)]   // the string, B = E
   rule substrEdge(S, B) => lengthString(S) >Int 0 andBool (B ==Int 0 orBool B ==Int lengthString(S))
-  rule substrDom(ListItem(hStr(_)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Open(ticketSubstrReversed()) requires B >Int E
-  rule substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Open(ticketSubstrEmpty()) requires B ==Int E andBool notBool substrEdge(S, B)
+  rule [t170-substr-empty-string]: substrDom(ListItem(hStr(_)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Str("") requires B >Int E
+  rule [t171-substr-empty-range]: substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Str("") requires B ==Int E andBool notBool substrEdge(S, B)
   rule substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Str("") requires B ==Int E andBool substrEdge(S, B)
-  rule substrDom(ListItem(hStr(_)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Open(ticketSubstrNeg()) requires B <Int E andBool B <Int 0
-  rule substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Open(ticketSubstrPast())
-    requires B <Int E andBool B >=Int 0 andBool E >Int lengthString(S)
+  rule [t183-substr-negative-start]: substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Str(prefixOf(S, minInt(E, lengthString(S))))
+    requires B <Int E andBool B <Int 0
+  rule [t182-substr-past-length]: substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Str(suffixFrom(S, B))
+    requires B <Int E andBool notBool B <Int 0 andBool E >Int lengthString(S)
   rule substrDom(_) => h2In [owise]
   // findString(S, T, I): the first occurrence of T in S starting at I, -1 where T is not found
   // (domains.md:1763-1765). The sentence speaks at every index, the index bounding the search, and T
@@ -5966,10 +5978,6 @@ module KORE-NATIVE
                   | ticketReplaceNeg()     [function, total, symbol(ticketReplaceNeg)]      // t175's point, under its rest
                   | ticketStrUnnamed()     [function, total, symbol(ticketStrUnnamed)]      // a value no sentence names, under some-value
                   | ticketStrSurrogate()   [function, total, symbol(ticketStrSurrogate)]    // chrChar at a surrogate (t405 (12))
-                  | ticketSubstrReversed() [function, total, symbol(ticketSubstrReversed)]  // t170
-                  | ticketSubstrEmpty()    [function, total, symbol(ticketSubstrEmpty)]     // t171
-                  | ticketSubstrPast()     [function, total, symbol(ticketSubstrPast)]      // t170 (5), silent
-                  | ticketSubstrNeg()      [function, total, symbol(ticketSubstrNeg)]       // unruled
                   | ticketFindNeg()        [function, total, symbol(ticketFindNeg)]         // t184; since KDSTRLAG no rule produces it (rest)
                   | ticketStrEmptyNeedle() [function, total, symbol(ticketStrEmptyNeedle)]  // unruled here
                   | ticketCountEmpty()     [function, total, symbol(ticketCountEmpty)]      // t176
@@ -5987,10 +5995,6 @@ module KORE-NATIVE
   rule ticketReplaceNeg()     => "KK-WAVE0-S2-REPLACE-NEG"
   rule ticketStrUnnamed()     => "KK-WAVE0-S2-STR-UNNAMED"
   rule ticketStrSurrogate()   => "KK-WAVE0-S2-STR-SURROGATE"
-  rule ticketSubstrReversed() => "KK-WAVE0-S2-SUBSTR-REVERSED"
-  rule ticketSubstrEmpty()    => "KK-WAVE0-S2-SUBSTR-EMPTY"
-  rule ticketSubstrPast()     => "KK-WAVE0-S2-SUBSTR-PAST"
-  rule ticketSubstrNeg()      => "KK-WAVE0-S2-SUBSTR-NEG"
   rule ticketFindNeg()        => "KK-WAVE0-S2-FIND-NEG"
   rule ticketStrEmptyNeedle() => "KK-WAVE0-S2-STR-EMPTY-NEEDLE"
   rule ticketCountEmpty()     => "KK-WAVE0-S2-COUNT-EMPTY"

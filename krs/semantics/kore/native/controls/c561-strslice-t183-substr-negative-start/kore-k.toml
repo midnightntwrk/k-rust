@@ -1,0 +1,33 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c561-strslice-t183-substr-negative-start.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); sub
+#   declared with hook{}("STRING.substr") at (T, N, N) : T, function{}() and total{}(); constants go and
+#   c of three arguments at T; the one-value axioms of go and of every c-term; the apart axiom
+#   \not(\and(go, c(X0, X1, X2))); and the one rewrite axiom
+#   go => c(sub("abc", -1, 2), sub("abc", -3, -1), sub("abc", -1, 5)). The run starts at go. No name is
+#   read (kk:t405-hook-attribute [ruling.kore] (1) to (3)): T is String's domain and N Int's by their
+#   sort hooks, and sub passes t405 (2)'s test at the sorts K's text states STRING.substr at,
+#   (String, Int, Int) : String (domains.md:1758).
+#   The values. Each pair has a negative startIndex below its endIndex: kk:t183-substr-negative-start's
+#   point, whatever endIndex is (its (1)), unsettled, its readings characters-in-range (the characters
+#   of the string whose indices fall in [startIndex..endIndex), a negative index naming no character)
+#   and rest (the symbol is total, the value is one string no sentence names). The registry decides the
+#   point: row substr-negative-start, default characters-in-range (kcore/open-points.toml), which kore.k
+#   computes ([t183-substr-negative-start], kore.k section 11, STRSLICE). So, as the entry's own answers
+#   state, sub("abc", -1, 2) is "ab", sub("abc", -3, -1) is "" and sub("abc", -1, 5) is "abc". go's rule
+#   applies at go (no requires) and gives c("ab", "", "abc"), a c-term no rule rewrites: the end is
+#   {c("ab", "", "abc")} (kk:t06-final-configuration).
+#   What this control tells. t183-rest-taken answers KK-WAVE0-S2-STR-UNNAMED, kore.k carrying no value
+#   no sentence names; that is not {c("ab", "", "abc")}.
+
+[inputs]
+DEF = { "$file" = "c561-strslice-t183-substr-negative-start.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C561-STRSLICE-T183-SUBSTR-NEGATIVE-START"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"ab\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"abc\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]
