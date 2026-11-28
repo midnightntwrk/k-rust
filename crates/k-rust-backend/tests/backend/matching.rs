@@ -599,6 +599,9 @@ fn keeps_matching_injective_functions_undecomposed_during_rewriting() {
 
 #[test]
 fn anywhere_heads_are_rigid_only_for_rewrite_matching() {
+    // The anywhere head's rigid normal forms rest on `functional{}()` alone: outside a run they
+    // withhold (krust-load-claims-carry-readings); a default run takes `functional-axiom`.
+    let _run = crate::support::default_run_taking_functional_axiom();
     let syntax = parse_definition(
         r#"[]
             module MAIN
@@ -1072,12 +1075,19 @@ fn refutes_sort_membership_when_a_ground_overload_cannot_lower() {
         match_terms_in_definition(MatchMode::Evaluate, &definition, &pattern, &subject),
         MatchResult::Failed(FailReason::DifferentSorts(..))
     ));
+    // As in `anywhere_heads_are_rigid_only_for_rewrite_matching`, the refutation also uses the
+    // rigid normal forms of an anywhere head, which rest on `functional{}()` alone, so the
+    // default scope records kk:t397's `functional-axiom` beside it; outside every scope both
+    // withhold.
     assert_eq!(
         scope.readings(),
-        [k_rust_backend::open_point::ParameterReading {
-            parameter: "overload-uncovered-arguments",
-            reading: "overload-equal",
-        }]
+        [
+            crate::support::FUNCTIONAL_AXIOM,
+            k_rust_backend::open_point::ParameterReading {
+                parameter: "overload-uncovered-arguments",
+                reading: "overload-equal",
+            }
+        ]
     );
     drop(scope);
     assert!(matches!(

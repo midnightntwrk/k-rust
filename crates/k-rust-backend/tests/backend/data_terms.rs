@@ -97,12 +97,17 @@ fn an_irreducible_overload_application_over_data_is_data() {
         k_rust_backend::open_point::ReadingMode::Default,
     );
     assert!(data(&definition, &heads, &nested));
+    // The judgement also uses the one value of a symbol that has it from `functional{}()` alone,
+    // so the scope records kk:t397's `functional-axiom` beside it.
     assert_eq!(
         scope.readings(),
-        [k_rust_backend::open_point::ParameterReading {
-            parameter: "overload-uncovered-arguments",
-            reading: "overload-equal",
-        }]
+        [
+            crate::support::FUNCTIONAL_AXIOM,
+            k_rust_backend::open_point::ParameterReading {
+                parameter: "overload-uncovered-arguments",
+                reading: "overload-equal",
+            }
+        ]
     );
     drop(scope);
     // The constructor-like terms stay data whatever the heads.

@@ -282,6 +282,9 @@ fn an_unnormalized_ground_anywhere_redex_is_not_structurally_distinct() {
 
 #[test]
 fn constructor_terms_and_certified_anywhere_normal_forms_stay_structurally_distinct() {
+    // `tag`'s rigid normal forms rest on `functional{}()` alone: outside a run they withhold
+    // (krust-load-claims-carry-readings); a default run takes `functional-axiom` and records it.
+    let _run = crate::support::default_run_taking_functional_axiom();
     let definition = definition(false);
     let distinct =
         |left: &Term, right: &Term| left.structurally_distinct_after_normalization(right);
@@ -334,6 +337,8 @@ fn predicate_simplification_does_not_refute_an_anywhere_redex_equality() {
 
 #[test]
 fn predicate_simplification_still_refutes_constructor_and_normal_form_equalities() {
+    // As in `constructor_terms_and_certified_anywhere_normal_forms_stay_structurally_distinct`.
+    let _run = crate::support::default_run_taking_functional_axiom();
     let definition = definition(true);
     let solver = FixedValiditySolver(Validity::Contingent);
     assert_eq!(
@@ -377,6 +382,8 @@ fn set_definedness_keeps_the_disequality_of_an_anywhere_redex_and_its_normal_for
 
 #[test]
 fn set_definedness_still_separates_constructor_and_certified_elements() {
+    // As in `constructor_terms_and_certified_anywhere_normal_forms_stay_structurally_distinct`.
+    let _run = crate::support::default_run_taking_functional_axiom();
     let definition = definition(false);
     let constructors = set_of_cells(&definition, "addr{}(s{}(z{}()))", "addr{}(z{}())");
     assert!(!has_disequality(
@@ -409,6 +416,8 @@ fn set_definedness_still_separates_constructor_and_certified_elements() {
 /// no normal form, and otherwise only through certified normal forms.
 #[test]
 fn injections_are_separated_by_sorts_and_certified_normal_forms_only() {
+    // As in `constructor_terms_and_certified_anywhere_normal_forms_stay_structurally_distinct`.
+    let _run = crate::support::default_run_taking_functional_axiom();
     let solver = FixedValiditySolver(Validity::Contingent);
     let guarded = definition(true);
     // `SortNat` and `SortAddress` share no subsort: no value of one is a value of the other,
@@ -450,6 +459,8 @@ fn injections_are_separated_by_sorts_and_certified_normal_forms_only() {
 
 #[test]
 fn a_constructor_application_is_not_an_injection_but_an_uncertified_anywhere_one_may_be() {
+    // As in `constructor_terms_and_certified_anywhere_normal_forms_stay_structurally_distinct`.
+    let _run = crate::support::default_run_taking_functional_axiom();
     let definition = definition(false);
     let injected = internal_term(&definition, "inj{SortSub{}, SortAddress{}}(sub{}())");
     assert!(
@@ -501,6 +512,8 @@ fn an_equation_set_aside_by_concrete_or_symbolic_withholds_the_normal_form_certi
 /// are certified as before.
 #[test]
 fn the_same_equation_without_the_attribute_is_applied_and_certifies_its_result() {
+    // As in `constructor_terms_and_certified_anywhere_normal_forms_stay_structurally_distinct`.
+    let _run = crate::support::default_run_taking_functional_axiom();
     let definition = definition_with(false, "");
     let left = simplified(&definition, "wrap{}(s{}(pick{}(z{}())))");
     let right = simplified(&definition, "wrap{}(pick{}(z{}()))");
@@ -525,6 +538,8 @@ fn the_same_equation_without_the_attribute_is_applied_and_certifies_its_result()
 /// application, so `tag(s(z)) = tag(z)` is not refuted.
 #[test]
 fn a_conjunctive_left_hand_side_the_index_files_apart_withholds_every_certificate() {
+    // As in `constructor_terms_and_certified_anywhere_normal_forms_stay_structurally_distinct`.
+    let _run = crate::support::default_run_taking_functional_axiom();
     let lemma = r#"
                 axiom{R} \implies{R}(
                     \top{R}(),

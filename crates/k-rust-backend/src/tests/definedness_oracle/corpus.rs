@@ -47,6 +47,11 @@ fn term(definition: &BackendDefinition, source: &str) -> Term {
 
 #[test]
 fn the_fun_list_family_is_accepted_and_its_values_keep_their_claims() {
+    // The hand-trimmed fixture declares the family's greater productions `functional{}()` with
+    // no one-value sentence, so their rigid normal forms are kk:t397's reading
+    // `functional-axiom`: the claims are read in a default run, which takes and records it
+    // (outside every run they withhold, ticket krust-load-claims-carry-readings).
+    let _run = crate::open_point::default_run_taking_functional_axiom();
     let definition = load(FUN_LISTS, "OVERLOADED-LIST-OWISE");
     let claims = definition.value_claims();
     assert!(claims.unjoined().is_empty(), "{:?}", claims.unjoined());

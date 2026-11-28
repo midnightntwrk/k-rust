@@ -498,3 +498,23 @@ text = "KCore's ΓDomains (Faithful.lean:340-366) holds the graph of every inter
 [[note]]
 implementation = "kompile"
 text = "kompile 7.1.337 writes hooked-symbol and hooked-sort sentences with hook{}(\"H\") and no axiom of any hooked value (kore.txt of kk:t193-hook-eq-user, kk:t237-hook-eq-owed); the hook's meaning reaches the written text only by the attribute."
+
+[[note]]
+implementation = "llvm"
+text = "Reason (12)'s open point, whether the surrogate code points U+D800..U+DFFF are characters of a String, measured in PROBE10 (crates/k-rust/tests/fixtures/reference/hooks/README.md, \"PROBE10\", landed 5de92b578d), cases 060 and 061: the literals \"\\uD800\" and \"A\\uDC00\" are rejected by one implementation, the KORE scanner krun runs as kore-expand-macros before either backend (the README's link [p10-scanner] names llvm-backend lib/parser/KOREScanner.l:147-150), which the Haskell and LLVM runs share, with one message on both, 'The surrogate code points in the range [U+D800, U+DFFF] are illegal in Unicode escape sequences' (evidence-bytes10-cases.haskell.err:842-849, evidence-bytes10-cases.llvm.err:103-110). That is one implementation's answer, counted once, not two backends'. It is evidence on the point, not the reason: KORE's string literals cannot write a surrogate (kore-syntax.md:33, [ruling.kore]'s basis), and K's \\u and \\U escapes reach every code point to 0x10ffff (domains.md:1700-1703), which is why (12) leaves the point open."
+
+[[note]]
+implementation = "haskell"
+text = "PROBE10 cases 062 and 063 (crates/k-rust/tests/fixtures/reference/hooks/evidence-bytes10-cases.haskell.out:122-129): chrChar(55296) and chrChar(56320) each give a String of length 1 whose one code point is 65533, U+FFFD. So no String of this backend holds a surrogate: its own evidence on reason (12)'s point is the scalar-values-only side, reached by substitution at chrChar (kk:t712-chrchar-surrogate), not by a sentence of K's text."
+
+[[note]]
+implementation = "llvm"
+text = "PROBE10 cases 062 and 063 (crates/k-rust/tests/fixtures/reference/hooks/evidence-bytes10-cases.llvm.err:111-124): chrChar(55296) and chrChar(56320) abort with '[hook_STRING_chr]: Ord must be <= 255'. PROBE11 (README.md \"PROBE11\", landed bc16707fc5) shows why: this backend stores a String as bytes, chrChar builds one byte and ordChar reads one, and chrChar aborts at every argument above 255 (cases 012-016, crates/k-rust/tests/fixtures/reference/hooks/evidence-str11-cases.llvm.err:15-45; README.md PROBE11 lines 665-667 and 708-710). The bound applies to every value above 255 alike, so it says nothing specific of the surrogates and is no evidence on reason (12)'s point; the literal runs (cases 060 and 061) stop in the shared scanner (the note above)."
+
+[[note]]
+implementation = "krust"
+text = "PROBE10 (crates/k-rust/tests/fixtures/reference/hooks/README.md, \"PROBE10\", t543): krust rejects the literal \"\\uD800\" itself ('invalid String token: invalid Unicode scalar') and leaves chrChar(55296) and chrChar(56320) unevaluated (evidence-bytes10-cases.krust.out:223-268). It is no evidence on reason (12)'s point: krust picks for itself, and an unevaluated application states nothing."
+
+[[note]]
+implementation = "kcore"
+text = "Reason (12)'s point on String, whether the surrogate code points are characters, is decided by KCore's registry row string-surrogate-code-points."

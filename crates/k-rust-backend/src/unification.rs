@@ -456,8 +456,11 @@ impl Unifier<'_> {
             // only. Below any other root (a function, an equation head, a collection) the
             // occurrence may vanish when that root is evaluated (`X = incPos(X -Int 1)` holds
             // for every `X`), so the equation is kept for evaluation to decide: it is neither a
-            // binding nor a contradiction.
-            if let Some(cycle) = rigid_occurrence(&variable, &term) {
+            // binding nor a contradiction. A cycle through `kseq` refutes only where the step
+            // reads `k-sequence-freeness` (`RigidCycle::refutes`); otherwise it is kept so.
+            if let Some(cycle) = rigid_occurrence(&variable, &term)
+                && cycle.refutes()
+            {
                 return Err(UnificationFailure::VariableRecursion(cycle));
             }
             self.equations.push((Term::variable(variable), term));
@@ -708,6 +711,55 @@ mod tests {
             UnificationResult::Bottom(UnificationFailure::VariableRecursion(cycle))
                 if cycle.variable().name.as_ref() == "X"
         ));
+    }
+
+    /// `X = kseq(a, X)` has no solution only among finite sequences, sentence (c) of
+    /// kk:t104-kseq-attributes, which no attribute of the written KORE carries: a default-mode
+    /// run refutes it and records `free-sequences`, a strict run stops there, and work no run
+    /// answers with keeps the equation.
+    #[test]
+    fn a_cycle_through_kseq_reads_k_sequence_freeness() {
+        use crate::open_point::{
+            K_SEQUENCE_FREE_SEQUENCES, OpenPoint, ReadingMode, ReadingScope,
+        };
+        let cycle = || {
+            unify_term_pairs(
+                &definition(),
+                Substitution::new(),
+                [(
+                    var("X"),
+                    constructor("kseq", vec![constructor("a", Vec::new()), var("X")]),
+                )],
+            )
+        };
+        let refuted = |result: &UnificationResult| {
+            matches!(
+                result,
+                UnificationResult::Bottom(UnificationFailure::VariableRecursion(_))
+            )
+        };
+
+        assert!(!refuted(&cycle()), "no run's scope: the equation is kept");
+
+        let default = ReadingScope::enter(ReadingMode::Default);
+        assert!(refuted(&cycle()));
+        assert_eq!(default.readings(), [K_SEQUENCE_FREE_SEQUENCES]);
+        drop(default);
+
+        let strict = ReadingScope::enter(ReadingMode::Strict);
+        assert!(!refuted(&cycle()));
+        assert_eq!(strict.opened(), Some(OpenPoint::K_SEQUENCE_FREENESS));
+        drop(strict);
+
+        // A cycle through another free constructor reads nothing of the row.
+        let default = ReadingScope::enter(ReadingMode::Default);
+        let other = unify_term_pairs(
+            &definition(),
+            Substitution::new(),
+            [(var("X"), constructor("g", vec![var("X")]))],
+        );
+        assert!(refuted(&other));
+        assert!(default.readings().is_empty());
     }
 
     /// regression-new spec-rule-application def62: after `Y2 := X2 -Int 1` the deferred pair
@@ -1064,6 +1116,10 @@ mod tests {
     /// normal form distinct from `wrap(z)`.
     #[test]
     fn refutes_an_anywhere_pair_no_equation_reaches() {
+        // `wrap` states its one value by `functional{}()` alone: its rigid normal forms are read
+        // in a default run, which takes `functional-axiom` (outside every run they withhold,
+        // ticket krust-load-claims-carry-readings).
+        let _run = crate::open_point::default_run_taking_functional_axiom();
         assert!(matches!(
             unify_anywhere("wrap{}(s{}(s{}(X:SortNat{})))", "wrap{}(z{}())"),
             UnificationResult::Bottom(UnificationFailure::DifferentSymbols(_))
@@ -1073,6 +1129,8 @@ mod tests {
     /// A ground application no equation reaches is refuted by the scan.
     #[test]
     fn refutes_ground_anywhere_applications_no_equation_reaches() {
+        // As in `refutes_an_anywhere_pair_no_equation_reaches`.
+        let _run = crate::open_point::default_run_taking_functional_axiom();
         assert!(matches!(
             unify_anywhere("wrap{}(s{}(s{}(z{}())))", "wrap{}(z{}())"),
             UnificationResult::Bottom(UnificationFailure::DifferentSymbols(_))
@@ -1111,6 +1169,8 @@ mod tests {
     /// Instance-normal applications of an equal `anywhere` head decompose into their arguments.
     #[test]
     fn decomposes_instance_normal_anywhere_applications() {
+        // As in `refutes_an_anywhere_pair_no_equation_reaches`, for `pair`.
+        let _run = crate::open_point::default_run_taking_functional_axiom();
         let UnificationResult::Unified(result) = unify_anywhere(
             "pair{}(X:SortNat{}, s{}(s{}(Y:SortNat{})))",
             "pair{}(z{}(), s{}(s{}(z{}())))",

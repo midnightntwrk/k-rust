@@ -15,7 +15,7 @@ use k_rust_backend::substitution::Substitution;
 use k_rust_backend::unification::{UnificationResult, unify_term_pairs};
 use k_rust_kore::kore::parser::parse_definition;
 
-use crate::support::internal_term;
+use crate::support::{FUNCTIONAL_AXIOM, internal_term};
 
 fn load(sentences: &str) -> BackendDefinition {
     let source = format!("[]\nmodule MAIN\n{sentences}\nendmodule []\n");
@@ -416,22 +416,15 @@ fn names_overload_row(reason: &IndeterminateReason) -> bool {
 
 /// Whether `leaves` is the one leaf `term`, an `Indeterminate` halt naming
 /// overload-uncovered-arguments, with no reading recorded, as a strict run's leaf is
-/// ([`default_open_at_overload_row`] for a default run's).
+/// ([`open_at_overload_row_reading`] for a default run's).
 fn open_at_overload_row(leaves: &[ExecutionLeaf], term: &k_rust_backend::term::Term) -> bool {
     open_at_overload_row_reading(leaves, term, &[])
 }
 
-/// [`open_at_overload_row`] for a default run over a definition of the overload family: its
-/// constructors overload constructors, so its load records
+/// [`open_at_overload_row`] with `readings` recorded, as a default run's leaf over a definition
+/// of the overload family is: its constructors overload constructors, so its load records
 /// overload-covered-arguments#overload-equal ([`COVERED_OVERLOAD_EQUAL`]), which every default
-/// run over it lists, open leaves included.
-fn default_open_at_overload_row(
-    leaves: &[ExecutionLeaf],
-    term: &k_rust_backend::term::Term,
-) -> bool {
-    open_at_overload_row_reading(leaves, term, &[COVERED_OVERLOAD_EQUAL])
-}
-
+/// run over it lists, open leaves included, beside what its own steps took.
 fn open_at_overload_row_reading(
     leaves: &[ExecutionLeaf],
     term: &k_rust_backend::term::Term,
@@ -482,15 +475,21 @@ fn a_lift_refuted_at_uncovered_arguments_follows_the_family_closure() {
     let closed = overload_family_text(true);
     let subject = internal_term(&closed, UNCOVERED);
     let refuted = run(&closed, UNCOVERED, ReadingMode::Default);
+    // `l`, `r` and `q` are rigid by `functional{}()` alone (kk:t397's `functional-axiom`): the
+    // refutation rests on their roots being values' roots as well as on overload-equal. The
+    // load's overload-covered-arguments#overload-equal is listed too.
     assert!(
         matches!(
             refuted.as_slice(),
             [leaf] if leaf.pattern.term == subject
                 && matches!(leaf.halt_reason, HaltReason::Stuck)
-                && leaf.readings() == [COVERED_OVERLOAD_EQUAL, OVERLOAD_EQUAL]
+                && leaf.readings() == [FUNCTIONAL_AXIOM, COVERED_OVERLOAD_EQUAL, OVERLOAD_EQUAL]
         ),
         "{refuted:#?}"
     );
+    // The strict run takes no reading and does not step. Its step rests on both points, so
+    // either is a valid stop; the run names the overload row's, at the subject. (A strict match
+    // scope alone, below, names `functional-attribute-meaning`.)
     let strict = run(&closed, UNCOVERED, ReadingMode::Strict);
     assert!(open_at_overload_row(&strict, &subject), "{strict:#?}");
 
@@ -504,27 +503,43 @@ fn a_lift_refuted_at_uncovered_arguments_follows_the_family_closure() {
             matches!(result, MatchResult::Indeterminate { .. }),
             "{mode:?}: {result:?}"
         );
+        // As in `a_run_at_uncovered_arguments_of_an_open_family_is_open`: the default scope
+        // takes `functional-axiom` to read the roots of `l` and `r` as values' roots, which leaves
+        // the clash to the overload row (moved from no reading); the strict scope's first stop is
+        // that reading's point, taking none (moved from the overload row).
+        let (taken, opened) = match mode {
+            ReadingMode::Default => (
+                vec![FUNCTIONAL_AXIOM],
+                OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS,
+            ),
+            _ => (Vec::new(), OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING),
+        };
         assert_eq!(
             (scope.readings(), scope.opened()),
-            (Vec::new(), Some(OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS)),
+            (taken, Some(opened)),
             "{mode:?}"
         );
     }
 
     let done = internal_term(&open, "done{}()");
+    // The rule's root `l(X, E)` is read as a value's root against `r(...)` only because `l` is
+    // rigid, by `functional{}()` alone: the default run takes `functional-axiom` for it, beside
+    // the load's overload-covered-arguments#overload-equal under which it lifts. The strict run
+    // takes neither: as above, its match withholds the lift and the unification it falls back on
+    // stops at the subject, open(overload-uncovered-arguments), taking none.
     let lifted = run(&open, MEET, ReadingMode::Default);
     assert!(
         matches!(
             lifted.as_slice(),
             [leaf] if leaf.pattern.term == done
                 && matches!(leaf.halt_reason, HaltReason::Stuck)
-                && leaf.readings() == [COVERED_OVERLOAD_EQUAL]
+                && leaf.readings() == [FUNCTIONAL_AXIOM, COVERED_OVERLOAD_EQUAL]
         ),
-        "{lifted:#?}"
+        "Default: {lifted:#?}"
     );
     let subject = internal_term(&open, MEET);
     let strict = run(&open, MEET, ReadingMode::Strict);
-    assert!(open_at_overload_row(&strict, &subject), "{strict:#?}");
+    assert!(open_at_overload_row(&strict, &subject), "Strict: {strict:#?}");
 }
 
 /// The reading `overload-covered-arguments#overload-equal`.
@@ -650,11 +665,14 @@ fn under_a_non_free_head_the_match_takes_no_reading_and_the_closed_family_simpli
     let closed = overload_family_text_with(true, WRAPPED);
     let held = internal_term(&closed, HELD);
     let leaves = run(&closed, HELD, ReadingMode::Default);
+    // The closed family's anywhere heads and `k` have their one value from `functional{}()`
+    // alone, so the run's steps also take kk:t397's `functional-axiom`.
     assert!(
         !leaves.is_empty()
             && leaves
                 .iter()
-                .all(|leaf| leaf.readings() == [COVERED_OVERLOAD_EQUAL, OVERLOAD_EQUAL]),
+                .all(|leaf| leaf.readings()
+                    == [FUNCTIONAL_AXIOM, COVERED_OVERLOAD_EQUAL, OVERLOAD_EQUAL]),
         "{leaves:#?}"
     );
     let strict = run(&closed, HELD, ReadingMode::Strict);
@@ -662,12 +680,14 @@ fn under_a_non_free_head_the_match_takes_no_reading_and_the_closed_family_simpli
     let closed = overload_family_text_with(true, WRAPPED);
     let subject = internal_term(&closed, "go{}(r{}(c{}(), one{}()))");
     let refuted = run(&closed, "go{}(r{}(c{}(), one{}()))", ReadingMode::Default);
+    // As in `a_lift_refuted_at_uncovered_arguments_follows_the_family_closure`: the refutation
+    // rests on `functional-axiom` too, and the load's reading is listed.
     assert!(
         matches!(
             refuted.as_slice(),
             [leaf] if leaf.pattern.term == subject
                 && matches!(leaf.halt_reason, HaltReason::Stuck)
-                && leaf.readings() == [COVERED_OVERLOAD_EQUAL, OVERLOAD_EQUAL]
+                && leaf.readings() == [FUNCTIONAL_AXIOM, COVERED_OVERLOAD_EQUAL, OVERLOAD_EQUAL]
         ),
         "{refuted:#?}"
     );
@@ -726,13 +746,21 @@ fn a_run_at_uncovered_arguments_of_an_open_family_is_open() {
     const UNCOVERED: &str = "go{}(r{}(c{}(), one{}()))";
     let open = overload_family_text(false);
     let subject = internal_term(&open, UNCOVERED);
+    // `l` and `r` are rigid by `functional{}()` alone: the default run takes kk:t397's
+    // `functional-axiom` to read their roots as values' roots, which is what leaves the clash to
+    // the overload row, so the open leaf records it, beside the load's
+    // overload-covered-arguments#overload-equal.
     let leaves = run(&open, UNCOVERED, ReadingMode::Default);
     assert!(
-        default_open_at_overload_row(&leaves, &subject),
-        "{leaves:#?}"
+        open_at_overload_row_reading(
+            &leaves,
+            &subject,
+            &[FUNCTIONAL_AXIOM, COVERED_OVERLOAD_EQUAL]
+        ),
+        "Default: {leaves:#?}"
     );
     let leaves = run(&open, UNCOVERED, ReadingMode::Strict);
-    assert!(open_at_overload_row(&leaves, &subject), "{leaves:#?}");
+    assert!(open_at_overload_row(&leaves, &subject), "Strict: {leaves:#?}");
 }
 
 /// kk:t332-ovl-fun-lhs-int's shape: the constructor `dblExp(Exp)` overloading the function
@@ -792,8 +820,12 @@ fn overloading_constructor_text_with(extra: &str) -> BackendDefinition {
 /// overloading-constructor-in-left-side (kk:t332-ovl-fun-lhs-int, default `rest`): whether
 /// `run(dblExp(V))` matches `run(inj(n))` turns on whether some element of Exp is taken by
 /// `dblExp` to `inj(n)`. At an even `n` the text states it (`V = inj(n / 2)`), at an odd one it
-/// does not; no step krust computes inverts `dblInt`, so krust refutes the left side at neither:
-/// the run stops at the point, taking no reading, and gives neither `done0()` nor `done1()`.
+/// does not; no step krust computes inverts `dblInt`, so krust refutes the left side at neither,
+/// and the run gives neither `done0()` nor `done1()`. `dblExp` here has its one value from
+/// `functional{}()` alone (no written one-value sentence), and reading its application as a
+/// value's root takes kk:t397's `functional-axiom`: a default run takes it and then stops at
+/// the point, open(overloading-constructor-in-left-side); a strict run stops first at
+/// `functional-attribute-meaning`. Neither takes a reading of the overload rows.
 #[test]
 fn an_overloading_constructor_in_a_left_side_gives_no_value() {
     let definition = overloading_constructor_text();
@@ -802,7 +834,18 @@ fn an_overloading_constructor_in_a_left_side_gives_no_value() {
         "run{}(inj{SortInt{}, SortExp{}}(three{}()))",
     ] {
         let term = internal_term(&definition, subject);
-        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        for (mode, taken, stop) in [
+            (
+                ReadingMode::Default,
+                vec![FUNCTIONAL_AXIOM],
+                OpenPoint::OVERLOADING_CONSTRUCTOR_IN_LEFT_SIDE,
+            ),
+            (
+                ReadingMode::Strict,
+                Vec::new(),
+                OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING,
+            ),
+        ] {
             let leaves = run(&definition, subject, mode);
             assert!(
                 matches!(
@@ -810,8 +853,8 @@ fn an_overloading_constructor_in_a_left_side_gives_no_value() {
                     [leaf] if leaf.pattern.term == term
                         && matches!(&leaf.halt_reason, HaltReason::Indeterminate(
                             IndeterminateReason::OpenPoint { point, .. })
-                            if *point == OpenPoint::OVERLOADING_CONSTRUCTOR_IN_LEFT_SIDE)
-                        && leaf.readings().is_empty()
+                            if *point == stop)
+                        && leaf.readings() == taken
                 ),
                 "{subject} {mode:?}: {leaves:#?}"
             );
@@ -824,7 +867,9 @@ fn an_overloading_constructor_in_a_left_side_gives_no_value() {
 /// `dblExp(c())` is not the pattern's `c()` is the constructor's distinctness at an argument
 /// `dblInt` does not cover, which `overload-equal` states and `distinct` states too, but only
 /// `overload-equal` is the decided reading: a default-mode match refutes the pair and records
-/// it; a strict one stops at the point; outside every scope the pair is left undecided.
+/// it, beside kk:t397's `functional-axiom`, by which `dblExp`'s application (one value from
+/// `functional{}()` alone) is read as a value's root; a strict one stops at the first of these
+/// points, `functional-attribute-meaning`; outside every scope the pair is left undecided.
 #[test]
 fn a_subjects_overloading_constructor_is_separated_under_overload_equal() {
     let definition = overloading_constructor_text_with(
@@ -843,16 +888,22 @@ fn a_subjects_overloading_constructor_is_separated_under_overload_equal() {
     assert_eq!(
         recorded,
         Some((
-            vec![ParameterReading {
-                parameter: point.parameter,
-                reading: "overload-equal"
-            }],
+            vec![
+                ParameterReading {
+                    parameter: point.parameter,
+                    reading: "overload-equal"
+                },
+                FUNCTIONAL_AXIOM
+            ],
             None
         ))
     );
     let (result, recorded) = attempt(Some(ReadingMode::Strict));
     assert!(matches!(result, MatchResult::Indeterminate { .. }), "{result:?}");
-    assert_eq!(recorded, Some((Vec::new(), Some(point))));
+    assert_eq!(
+        recorded,
+        Some((Vec::new(), Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING)))
+    );
     let (result, recorded) = attempt(None);
     assert!(matches!(result, MatchResult::Indeterminate { .. }), "{result:?}");
     assert_eq!(recorded, None);

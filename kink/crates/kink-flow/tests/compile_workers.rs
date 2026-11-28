@@ -121,6 +121,8 @@ fn search(dir: &Path, list: &str, workers: usize, schedule: ScheduleMode) -> (Va
         &manifest,
         &mutations,
         &RunOptions {
+            jobs: None,
+            memory_reserve_kib: None,
             only: Vec::new(),
             cache: None,
             compile_workers: Some(workers),

@@ -157,6 +157,25 @@
 //! through a recursion with no stack guard, review L1-3-1 D1; relinking and compiling depend on
 //! neither, "Concurrency").
 //!
+//! `run --jobs N` ([`RunOptions::jobs`], [`crate::jobs`]) runs the baseline result runs on up to
+//! N worker threads, as the host's memory admits them (`[budget] memory_mb`, the reserve), before
+//! any row of the result update is judged (`results::update_results_with`). It may, because
+//! k-rust promises that an execute result is the same on any thread and on a fresh or a used
+//! backend except for a run that reports stack stops, a request refused for a stack segment and a
+//! definition whose load met stack stops ("Determinism and concurrency"): each worker runs its
+//! program on a runner and a backend of its own, every answer is read on the calling thread in
+//! corpus order, and an answer outside that promise (read as kink reads it: a result that is not
+//! a function of its key for a reason other than the clock, `results::HostDependence`, or a run
+//! a judgement of which was left unjudged) is discarded, and its program runs again on the
+//! calling thread once the pool has drained, alone, as the serial run makes it. Every answer used
+//! is adopted, in corpus order, into the command's baseline session, so the kill search reuses
+//! it as it reuses the serial run's. Every record is written and every row judged on the calling
+//! thread, so the document (but its wall-clock members and `admitted_on_reserve`), the records
+//! and the lock are the serial run's. The mutations still run one at a time, as above: their
+//! loads, checks and executions on the calling thread. `--jobs 1` and no `--jobs` are the serial
+//! run exactly. The compile workers compose with it: they compile ahead within the kill search,
+//! after the pool has drained.
+//!
 //! `run --verify` ([`RunMode::Verify`]) decides nothing from tier 1: it runs step 4 with tier 1
 //! off for every mutation (under first-kill k alone when k is in O, then the cold call over O
 //! unless k killed), then one call per valid record whose program those calls did not execute,
@@ -240,7 +259,7 @@ use crate::{
     },
     results::{
         BaselineRunner, ProgramRow, RESULT_SCHEMA_VERSION, ResultClass, cache_directory, kebab,
-        millis, run_digest, runner_refusal, update_results,
+        millis, run_digest, runner_refusal,
     },
 };
 use k_rust::definition::AttributeKey;
@@ -385,6 +404,15 @@ pub struct RunOptions {
     /// `--locked`: compare the lock the run would write with the file and leave the lock
     /// unwritten (the cache is written as in any run); a difference is a finding (exit 1).
     pub locked: bool,
+    /// `--jobs N`: up to N jobs at once, each on a worker thread, as the host's memory admits
+    /// them ([`crate::jobs`]; `None` or 1: the serial run, exactly). Every live baseline result
+    /// run is such a job (module documentation, "Threads"). Every run document (but its
+    /// wall-clock members and `admitted_on_reserve`), outcome record, result record and lock is
+    /// the same for every N.
+    pub jobs: Option<std::num::NonZeroUsize>,
+    /// `--memory-reserve GIB`, in KiB: the memory `--jobs` keeps free when admitting a job
+    /// (`None`: a tenth of the host's total).
+    pub memory_reserve_kib: Option<u64>,
 }
 
 // `ScheduleMode` has no default of its own: a campaign schedule is not something kink-campaign's
@@ -399,6 +427,8 @@ impl Default for RunOptions {
             schedule: ScheduleMode::FirstKill,
             lock: None,
             locked: false,
+            jobs: None,
+            memory_reserve_kib: None,
         }
     }
 }

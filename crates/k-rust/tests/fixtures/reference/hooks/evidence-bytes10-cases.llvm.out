@@ -1,0 +1,88 @@
+=== kompile mint8 (exit 113) ===
+=== kompile codec (exit 113) ===
+=== 001 mint getM(b"abc",1p64) (exit 0) ===
+<k>
+  98p64 ~> .K
+</k>
+=== 002 mint getI(b"abc",1) (exit 0) ===
+<k>
+  98 ~> .K
+</k>
+=== 003 mint putM(b"abc",1p64,90p64) (exit 0) ===
+<k>
+  b"aZc" ~> .K
+</k>
+=== 004 mint putI(b"abc",1,90) (exit 0) ===
+<k>
+  b"aZc" ~> .K
+</k>
+=== 005 mint subM(b"abc",0p64,2p64) (exit 0) ===
+<k>
+  b"ab" ~> .K
+</k>
+=== 006 mint subI(b"abc",0,2) (exit 0) ===
+<k>
+  b"ab" ~> .K
+</k>
+=== 007 mint replM(b"abc",1p64,b"Z") (exit 0) ===
+<k>
+  b"aZc" ~> .K
+</k>
+=== 008 mint replI(b"abc",1,b"Z") (exit 0) ===
+<k>
+  b"aZc" ~> .K
+</k>
+=== 009 mint leftM(b"ab",4p64,90p64) (exit 0) ===
+<k>
+  b"ZZab" ~> .K
+</k>
+=== 010 mint leftI(b"ab",4,90) (exit 0) ===
+<k>
+  b"ZZab" ~> .K
+</k>
+=== 011 mint rightM(b"ab",4p64,90p64) (exit 0) ===
+<k>
+  b"abZZ" ~> .K
+</k>
+=== 012 mint rightI(b"ab",4,90) (exit 0) ===
+<k>
+  b"abZZ" ~> .K
+</k>
+=== 013 mint getM(b"abc",9223372036854775808p64) (exit 255) ===
+=== 014 mint putM(b"abc",9223372036854775808p64,90p64) (exit 255) ===
+=== 015 mint putM(b"abc",1p64,9223372036854775808p64) (exit 255) ===
+=== 016 mint subM(b"abc",9223372036854775808p64,2p64) (exit 255) ===
+=== 017 mint subM(b"abc",0p64,9223372036854775808p64) (exit 255) ===
+=== 018 mint replM(b"abc",9223372036854775808p64,b"Z") (exit 255) ===
+=== 019 mint leftM(b"ab",9223372036854775808p64,256p64) (exit 255) ===
+=== 020 mint leftM(b"ab",4p64,9223372036854775808p64) (exit 255) ===
+=== 021 mint rightM(b"ab",9223372036854775808p64,256p64) (exit 255) ===
+=== 022 mint rightM(b"ab",4p64,9223372036854775808p64) (exit 255) ===
+=== 023 mint leftM(b"ab",2p64,9223372036854775808p64) (exit 0) ===
+<k>
+  b"ab" ~> .K
+</k>
+=== 024 mint leftI(b"ab",2,9223372036854775808) (exit 0) ===
+<k>
+  b"ab" ~> .K
+</k>
+=== 025 mint rightM(b"ab",2p64,9223372036854775808p64) (exit 0) ===
+<k>
+  b"ab" ~> .K
+</k>
+=== 026 mint rightI(b"ab",2,9223372036854775808) (exit 0) ===
+<k>
+  b"ab" ~> .K
+</k>
+=== 058 string literal("A") (exit 0) ===
+<k>
+  observed ( 1 , point ( 65 , endPoints ) ) ~> .K
+</k>
+=== 059 string character(65) (exit 0) ===
+<k>
+  observed ( 1 , point ( 65 , endPoints ) ) ~> .K
+</k>
+=== 060 string literal("\uD800") (exit 255) ===
+=== 061 string literal("A\uDC00") (exit 255) ===
+=== 062 string character(55296) (exit 255) ===
+=== 063 string character(56320) (exit 255) ===

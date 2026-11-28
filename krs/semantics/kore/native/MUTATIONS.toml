@@ -273,8 +273,8 @@ id = "inj-subsort-required"
 misunderstanding = "an injection inj{From, To}(..) is well sorted only along a subsort From < To the text states, so a text that applies inj at a pair with no stated subsort is refused (the retired kore.k's injSubsort reading). Slice 1 reads no subsort axiom, and none of its texts states one, so the mutant refuses every application of inj; on these texts the two coincide"
   [[mutation.edit]]
   file = "kore.k"
-  find = "=> withCheck(declSort(names(So, Sy), {Sy[F]}:>SymDecl, Ss, Ps), sortsKnown(names(So, Sy), Ss))"
-  replace = "=> withCheck(declSort(names(So, Sy), {Sy[F]}:>SymDecl, Ss, Ps), sortsKnown(names(So, Sy), Ss) &&C #if F ==K #token(\"inj\", \"KoreId\") #then ill #else pass #fi)"
+  find = "=> withCheck(declSort(names(So, Sy), {Sy:Map [ F ]}:>SymDecl, Ss, Ps), sortsKnown(names(So, Sy), Ss))"
+  replace = "=> withCheck(declSort(names(So, Sy), {Sy:Map [ F ]}:>SymDecl, Ss, Ps), sortsKnown(names(So, Sy), Ss) &&C #if F ==K #token(\"inj\", \"KoreId\") #then ill #else pass #fi)"
 
 [[mutation]]
 id = "equals-axiom-refused"
@@ -527,10 +527,10 @@ id = "eq-simplification-read"
 misunderstanding = "a simplification axiom of the equation form is an equation axiom of its function (against kk:t217-simp-ens and kk:t12-eq-priority-owise [ruling.kore]: a claim, neither restricted nor a competitor). native/controls/c15-simplification-claim kills it"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''    => eqsOf(L, I +Int 1, At, E[F <- eqsAt(E, F) ListItem(eqn(I, F, Ts, P, Q, As))])
+  find = '''    => eqsOf(L, I +Int 1, At, E:Map [ F <- eqsAt(E, F) ListItem(eqn(I, F, Ts, P, Q, As)) ])
     requires symHasNamed(At, F, #token("function", "KoreId"))
              andBool notBool hasNamed(As, #token("simplification", "KoreId"))'''
-  replace = '''    => eqsOf(L, I +Int 1, At, E[F <- eqsAt(E, F) ListItem(eqn(I, F, Ts, P, Q, As))])
+  replace = '''    => eqsOf(L, I +Int 1, At, E:Map [ F <- eqsAt(E, F) ListItem(eqn(I, F, Ts, P, Q, As)) ])
     requires symHasNamed(At, F, #token("function", "KoreId"))'''
 
 [[mutation]]
@@ -578,9 +578,9 @@ id = "eq-equality-not-read"
 misunderstanding = "an equality that is no equation axiom (a bare or mirrored \\equals) states nothing (against kk:t12-eq-priority-owise [ruling.kore], 3rd bullet: it is a sentence of the theory as written). native/controls/c22-bare-equals-conflict and c23-bare-equals-value kill it"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''    => E[F <- eqsAt(E, F) ListItem(eqn(I, F, Ts, P, Q, As))]
+  find = '''    => E:Map [ F <- eqsAt(E, F) ListItem(eqn(I, F, Ts, P, Q, As)) ]
     requires symHasNamed(At, F, #token("function", "KoreId"))'''
-  replace = '''    => E[F <- eqsAt(E, F) ListItem(eqn(I, F, Ts, P, Q, As))]
+  replace = '''    => E:Map [ F <- eqsAt(E, F) ListItem(eqn(I, F, Ts, P, Q, As)) ]
     requires symHasNamed(At, F, #token("function", "KoreId")) andBool false'''
 
 # --- the silent point and commuting operands (KK-EQ-SILENT) --------------------------------------
@@ -696,6 +696,18 @@ misunderstanding = "~Int X is -X, the twos-complement read as the negation (agai
   file = "kore.k"
   find = '''rule hookValue("INT.not", ListItem(hInt(X))) => hInt(~Int X)'''
   replace = '''rule hookValue("INT.not", ListItem(hInt(X))) => hInt(0 -Int X)'''
+
+[[mutation]]
+id = "hook-in-equation-unread"
+misunderstanding = "a hooked symbol is H's operation, and a \\dv of a domain its literal's value, only at the start and in a rewrite rule's right side or requires, so a hook or a \\dv in an equation's premise or right side answers KK-EQ-S1 (kore.k before INTB2; against kk:t405-hook-attribute (A) and (D) with [ruling.kore] (3): a production declared with hook(H) is H's operation and a literal of a domain one element, sentences of the theory that name no place in the text). The two edits restore the place test at the application (t405-hook-anywhere) and at the \\dv (t405-dv-anywhere). native/controls/c600-intb2-hook-in-equation kills it: f's equations hold gt(X, 0) = true and gt(X, 0) = false in their premises and plus(X, 1) and 0 in their right sides, and go => c(f(2), f(-1)) ends {c(3, 0)}; taken, KK-EQ-S1"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''=> evAppAt(h1Sym(cxSy(Cx), cxAt(Cx), F), symKind(cxSy(Cx), cxAt(Cx), F), Cx, Sg, Stk, Th, F, Ps)'''
+  replace = '''=> evAppAt(Stk ==K .List andBool h1Sym(cxSy(Cx), cxAt(Cx), F), symKind(cxSy(Cx), cxAt(Cx), F), Cx, Sg, Stk, Th, F, Ps)'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''evParam(Cx, _, _, _, P:KorePattern) => evOther(Cx, true, P) [owise]'''
+  replace = '''evParam(Cx, _, Stk, _, P:KorePattern) => evOther(Cx, Stk ==K .List, P) [owise]'''
 
 # --- hooks: the partial INT hooks (H2) ------------------------------------------------------------
 
@@ -960,23 +972,23 @@ misunderstanding = "the axioms of $MODULE's theory are read through their aliase
 
 [[mutation]]
 id = "t202-rest-taken"
-misunderstanding = "kk:t202-int-pow-negative's reading rest is taken: the text states no value of A ^Int B at B < 0, each interpretation giving its own, so at every B < 0 the point's readings cannot all be run to an end and kore.k answers its ticket KK-WAVE0-S2-POW-NEG (against the registry's decided default, parameter int-pow-negative, policy stated-value-else-none: integer-power at |A| = 1, the power there, and no-value elsewhere). native/controls/c52-h2-int-pow-negative kills it at |A| > 1: under the default pow(2, -1) has no value, so go's rule, whose right side is empty, applies and gives go no successor (kk:t03-applied-rule-blocks's decided default applied-blocks), and the end is {}; taken, KK-WAVE0-S2-POW-NEG. native/controls/c118-kdefaults-t202-unit-base kills it at |A| = 1: the end {c(1, -1, 1, -1, 0)} under the default; taken, a ticket"
+misunderstanding = "kk:t202-int-pow-negative's reading rest is taken: the text states no value of A ^Int B at B < 0 and no absence of one, each interpretation giving its own value or none, so at every B < 0 the application stays a residual of unknown definedness (h2Rest; before INTB2 this mutation answered the ticket KK-WAVE0-S2-POW-NEG) (against the registry's decided default, parameter int-pow-negative, policy stated-value-else-none: integer-power at |A| = 1, the power there, and no-value elsewhere). native/controls/c52-h2-int-pow-negative kills it at |A| > 1: under the default pow(2, -1) has no value, so go's rule, whose right side is empty, applies and gives go no successor (kk:t03-applied-rule-blocks's decided default applied-blocks), and the end is {}; taken, the end holds the residual c(pow(2, -1)). native/controls/c118-kdefaults-t202-unit-base kills it at |A| = 1: the end {c(1, -1, 1, -1, 0)} under the default; taken, the pow and pm applications stay residuals"
   [[mutation.edit]]
   file = "kore.k"
   find = '''powNeg(A, B) => h2Val(A ^Int (0 -Int B)) requires absInt(A) ==Int 1'''
-  replace = '''powNeg(A, _) => h2Open(ticketPowNeg()) requires absInt(A) ==Int 1'''
+  replace = '''powNeg(A, _) => h2Rest requires absInt(A) ==Int 1'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''powNeg(A, _) => h2None requires absInt(A) =/=Int 1'''
-  replace = '''powNeg(A, _) => h2Open(ticketPowNeg()) requires absInt(A) =/=Int 1'''
+  replace = '''powNeg(A, _) => h2Rest requires absInt(A) =/=Int 1'''
 
 [[mutation]]
 id = "t202-integer-power-taken"
-misunderstanding = "kk:t202-int-pow-negative's reading integer-power is taken at the whole point: A ^Int B at B < 0 is the power at |A| = 1 and is not stated elsewhere, so at |A| > 1 and A = 0 kore.k answers the ticket KK-WAVE0-S2-POW-NEG, as under rest (against the registry's decided default, parameter int-pow-negative, policy stated-value-else-none, whose pick at |A| not 1 is no-value, the application having no value). native/controls/c52-h2-int-pow-negative kills it: under the default pow(2, -1) has no value, so go's rule, whose right side is empty, applies and gives go no successor (kk:t03-applied-rule-blocks's decided default applied-blocks), and the end is {}; taken, KK-WAVE0-S2-POW-NEG"
+misunderstanding = "kk:t202-int-pow-negative's reading integer-power is taken at the whole point: A ^Int B at B < 0 is the power at |A| = 1 and is not stated elsewhere, so at |A| > 1 and A = 0 the application stays a residual of unknown definedness, as under rest (h2Rest; before INTB2 this mutation answered the ticket KK-WAVE0-S2-POW-NEG) (against the registry's decided default, parameter int-pow-negative, policy stated-value-else-none, whose pick at |A| not 1 is no-value, the application having no value). native/controls/c52-h2-int-pow-negative kills it: under the default pow(2, -1) has no value, so go's rule, whose right side is empty, applies and gives go no successor (kk:t03-applied-rule-blocks's decided default applied-blocks), and the end is {}; taken, the end holds the residual c(pow(2, -1))"
   [[mutation.edit]]
   file = "kore.k"
   find = '''powNeg(A, _) => h2None requires absInt(A) =/=Int 1'''
-  replace = '''powNeg(A, _) => h2Open(ticketPowNeg()) requires absInt(A) =/=Int 1'''
+  replace = '''powNeg(A, _) => h2Rest requires absInt(A) =/=Int 1'''
 
 [[mutation]]
 id = "t202-no-value-taken"
@@ -988,23 +1000,23 @@ misunderstanding = "kk:t202-int-pow-negative's reading no-value is taken at the 
 
 [[mutation]]
 id = "t208-rest-taken"
-misunderstanding = "kk:t208-int-powmod-negative's reading rest is taken: the text states no value of A ^Int B at B < 0, so none of A ^%Int B C at B < 0 and C not 0, and kore.k answers its ticket KK-WAVE0-S2-POWMOD-NEG there (against the registry's decided default, parameter int-powmod-negative, policy stated-value-else-none by int-pow-negative's pick at the same A and B: (A ^Int B) %Int C at |A| = 1, no value elsewhere). native/controls/c118-kdefaults-t202-unit-base kills it at |A| = 1 (the end {c(1, -1, 1, -1, 0)}; taken, KK-WAVE0-S2-POWMOD-NEG), and native/controls/c119-kdefaults-t208-no-value at |A| > 1 and A = 0 ({}: the right side is empty, and under kk:t03-applied-rule-blocks's decided default applied-blocks go's rule applies and gives go no successor; taken, KK-WAVE0-S2-POWMOD-NEG)"
+misunderstanding = "kk:t208-int-powmod-negative's reading rest is taken: the text states no value of A ^Int B at B < 0, so none of A ^%Int B C at B < 0 and C not 0, each interpretation giving it (A ^Int B) %Int C or nothing, and the application stays a residual of unknown definedness there (h2Rest; before INTB2 this mutation answered the ticket KK-WAVE0-S2-POWMOD-NEG) (against the registry's decided default, parameter int-powmod-negative, policy stated-value-else-none by int-pow-negative's pick at the same A and B: (A ^Int B) %Int C at |A| = 1, no value elsewhere). native/controls/c118-kdefaults-t202-unit-base kills it at |A| = 1 (the end {c(1, -1, 1, -1, 0)}; taken, the pm applications stay residuals), and native/controls/c119-kdefaults-t208-no-value at |A| > 1 and A = 0 ({}: the right side is empty, and under kk:t03-applied-rule-blocks's decided default applied-blocks go's rule applies and gives go no successor; taken, the end holds the residuals c(pm(2, -1, 5), pm(0, -1, 5)))"
   [[mutation.edit]]
   file = "kore.k"
   find = '''powmodNeg(h2Val(V), C) => h2Val(V %Int C)'''
-  replace = '''powmodNeg(h2Val(_), _) => h2Open(ticketPowmodNeg())'''
+  replace = '''powmodNeg(h2Val(_), _) => h2Rest'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''powmodNeg(h2None, _) => h2None'''
-  replace = '''powmodNeg(h2None, _) => h2Open(ticketPowmodNeg())'''
+  replace = '''powmodNeg(h2None, _) => h2Rest'''
 
 [[mutation]]
 id = "t208-integer-power-taken"
-misunderstanding = "kk:t208-int-powmod-negative's reading integer-power is taken at the whole point: A ^%Int B C at B < 0 and C not 0 is the power's remainder by C at |A| = 1 and is not stated elsewhere, so where the power has no value kore.k answers the ticket KK-WAVE0-S2-POWMOD-NEG (against the registry's decided default, parameter int-powmod-negative, by int-pow-negative's pick: no-value at |A| > 1 and A = 0, so (A ^Int B) %Int C has none, kk:t30-hooks-strict). native/controls/c119-kdefaults-t208-no-value kills it: under the default pm(2, -1, 5) and pm(0, -1, 5) have no value, so go's rule, whose right side is empty, applies and gives go no successor (kk:t03-applied-rule-blocks's decided default applied-blocks), and the end is {}; taken, KK-WAVE0-S2-POWMOD-NEG"
+misunderstanding = "kk:t208-int-powmod-negative's reading integer-power is taken at the whole point: A ^%Int B C at B < 0 and C not 0 is the power's remainder by C at |A| = 1 and is not stated elsewhere, so where the power has no value the application stays a residual of unknown definedness (h2Rest; before INTB2 this mutation answered the ticket KK-WAVE0-S2-POWMOD-NEG) (against the registry's decided default, parameter int-powmod-negative, by int-pow-negative's pick: no-value at |A| > 1 and A = 0, so (A ^Int B) %Int C has none, kk:t30-hooks-strict). native/controls/c119-kdefaults-t208-no-value kills it: under the default pm(2, -1, 5) and pm(0, -1, 5) have no value, so go's rule, whose right side is empty, applies and gives go no successor (kk:t03-applied-rule-blocks's decided default applied-blocks), and the end is {}; taken, the end holds the residuals c(pm(2, -1, 5), pm(0, -1, 5))"
   [[mutation.edit]]
   file = "kore.k"
   find = '''powmodNeg(h2None, _) => h2None'''
-  replace = '''powmodNeg(h2None, _) => h2Open(ticketPowmodNeg())'''
+  replace = '''powmodNeg(h2None, _) => h2Rest'''
 
 [[mutation]]
 id = "t208-no-value-taken"
@@ -1336,8 +1348,8 @@ id = "c1-list-get-counts-from-one"
 misunderstanding = "L[I] at a non-negative index counts from 1, the first item at index 1, against domains.md:960-963 (0 the first item). The edit is at getAt's rule for 0 <= I < size(L) (kore.k section 12). native/controls/c247-collslice-list-get-front kills it: get of the sequence k(1), k(2), k(3) at 1 is k(2); counted from 1, k(1)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule getAt(idx(I), Es) => vals(ListItem(Es[I])) requires 0 <=Int I andBool I <Int size(Es)'''
-  replace = '''rule getAt(idx(I), Es) => vals(ListItem(Es[I -Int 1])) requires 0 <=Int I andBool I <Int size(Es)'''
+  find = '''rule getAt(idx(I), Es) => vals(ListItem(Es:List [ I:Int ])) requires 0 <=Int I andBool I <Int size(Es)'''
+  replace = '''rule getAt(idx(I), Es) => vals(ListItem(Es:List [ I -Int 1 ])) requires 0 <=Int I andBool I <Int size(Es)'''
 
 [[mutation]]
 id = "t427-no-value-taken"
@@ -1465,11 +1477,11 @@ misunderstanding = "kk:t143-float-special-operands's point abs-zero is taken at 
 
 [[mutation]]
 id = "float-literal-exponent-unread"
-misunderstanding = "A Float literal's exponent is not read: the value is the mantissa alone, against domains.md:1478-1483 (the mantissa times 10 to the exponent). The edit is at fMant's rule for a mantissa with an integer part (kore.k, FLOATSLICE). native/controls/c320-floatslice-values kills it: 1.5E+3 is 1500 in binary64, written 1500.0p53x11; unread, 1.5p53x11"
+misunderstanding = "A Float literal's exponent is not read: the value is the mantissa alone, against domains.md:1478-1483 (the mantissa times 10 to the exponent). The edit is at fPointInt's rule for a mantissa with an integer part (kore.k, FLOATSLICE), whose exponent text X is then unread. native/controls/c320-floatslice-values kills it: 1.5E+3 is 1500 in binary64, written 1500.0p53x11; unread, 1.5p53x11"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''fExp(X) -Int (lengthString(Mn) -Int Pt -Int 1), N, M)'''
-  replace = '''0 -Int (lengthString(Mn) -Int Pt -Int 1), N, M)'''
+  find = '''rule fPointInt(true, Neg, I, F, X, N, M) => fDec(Neg, String2Int(I +String F), fExp(X) -Int lengthString(F), N, M)'''
+  replace = '''rule fPointInt(true, Neg, I, F, _, N, M) => fDec(Neg, String2Int(I +String F), 0 -Int lengthString(F), N, M)'''
 
 [[mutation]]
 id = "t442-some-value-taken"
@@ -1548,9 +1560,9 @@ id = "t451-rest-taken"
 misunderstanding = "kk:t451-collection-member-order's reading rest is taken at (2): K's text names no member choice gives at a Set or Map of two or more, each interpretation giving its own, so the point's readings cannot all be run to an end and kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default value-order, parameter collection-member-order: the least member under the order kore.k names). The edit is at choiceOf's rule for two or more members (rule t451-choice-value-order, kore.k section 12b). native/controls/c422-nd-t451-choice-numerals kills it (choice of k(9), k(10) is k(10) under the default; taken, unsupported(KK-WAVE0-S2-HOOK)), and so do c423-nd-t451-choice-written-order and c424-nd-t451-map-choice"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''  rule [t451-choice-value-order]: choiceOf(Cx, ListItem(M:KorePattern) ListItem(N:KorePattern) Ms)
+  find = '''rule [t451-choice-value-order]: choiceOf(Cx, ListItem(M:KorePattern) ListItem(N:KorePattern) Ms)
     => choiceLeast(nvAll(cxSy(Cx), cxAt(Cx), ListItem(M) ListItem(N) Ms), ListItem(M) ListItem(N) Ms)'''
-  replace = '''  rule [t451-choice-value-order]: choiceOf(_, ListItem(_:KorePattern) ListItem(_:KorePattern) _)
+  replace = '''rule [t451-choice-value-order]: choiceOf(_, ListItem(_:KorePattern) ListItem(_:KorePattern) _)
     => evStop(unsupported(ticketHook()))'''
 
 [[mutation]]
@@ -1570,9 +1582,9 @@ id = "nd-choice-first-written"
 misunderstanding = "choice at a Set or Map of two or more members gives the member (key) written first, as if a collection's written order were an order of its members. A Set's or a Map's members have no order of their own: two terms of the same items denote one collection (kk:t34-collection-values), and choice gives the same member for the same collection (domains.md:388-390, 799-801), so a choice by written order gives one collection two members. The edit is at choiceOf's rule for two or more members (rule t451-choice-value-order, kore.k section 12b). native/controls/c423-nd-t451-choice-written-order kills it (k(1) under the default; taken, k(2)), and so do c422-nd-t451-choice-numerals (k(9)) and c424-nd-t451-map-choice (k(2))"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''  rule [t451-choice-value-order]: choiceOf(Cx, ListItem(M:KorePattern) ListItem(N:KorePattern) Ms)
+  find = '''rule [t451-choice-value-order]: choiceOf(Cx, ListItem(M:KorePattern) ListItem(N:KorePattern) Ms)
     => choiceLeast(nvAll(cxSy(Cx), cxAt(Cx), ListItem(M) ListItem(N) Ms), ListItem(M) ListItem(N) Ms)'''
-  replace = '''  rule [t451-choice-value-order]: choiceOf(_, ListItem(M:KorePattern) ListItem(_:KorePattern) _)
+  replace = '''rule [t451-choice-value-order]: choiceOf(_, ListItem(M:KorePattern) ListItem(_:KorePattern) _)
     => vals(ListItem(M))'''
 
 [[mutation]]
@@ -1644,8 +1656,9 @@ misunderstanding = "A left side's conjunction \\and{S}(P1, P2) of two patterns i
 
 [[mutation]]
 id = "inj-same-sort-identity"
-misunderstanding = "A probe, no reading: inj{S,S}(x), an injection of a sort into itself, is read as x. No sentence of a text states it and no implementation reads it (under \"Readings need evidence\" it is no reading of an entry): kk:t413-inj-no-subsort-pair rules inj applied at any sort parameters, S and S among them, a well-sorted application of a declared symbol whose theory is the written sentences, and kk:t399-inj-coherence-convention's conventions hold along the written subsort relation only. The edit is at the one site where kore.k gives an injection application its value (injWrap, kore.k section 16, reached by evParam for the start and every right side): at sort arguments S, S the argument's value is returned in place of inj{S,S} of it. Matching a left side inj{S,S}(P) is not edited, so the probe is the value reading alone. native/controls/c470-inj-same-sort-not-identity kills it (the start inj{SortS{}, SortS{}}(a) with no rewrite axiom is final, {inj{SortS{}, SortS{}}(a)}; taken, {a})"
+misunderstanding = "A probe, no reading: inj{S,S}(x), an injection of a sort into itself, is read as x. No sentence of a text states it and no implementation reads it (under \"Readings need evidence\" it is no reading of an entry): kk:t413-inj-no-subsort-pair rules inj applied at any sort parameters, S and S among them, a well-sorted application of a declared symbol whose theory is the written sentences, and kk:t399-inj-coherence-convention's conventions hold along the written subsort relation only. The edit is at the one site where kore.k gives an injection application its value (injWrap, kore.k section 16, reached by evParam for the start and every right side): at sort arguments S, S the argument's value is returned in place of inj{S,S} of it. It is one rule, injWrap's rule that wraps the value, its left side written at two sort arguments: evParam reaches injWrap only through injApp, which holds at an application of two sort arguments and one argument alone, so at every other pair the rule wraps as before. Matching a left side inj{S,S}(P) is not edited, so the probe is the value reading alone. native/controls/c470-inj-same-sort-not-identity kills it (the start inj{SortS{}, SortS{}}(a) with no rewrite axiom is final, {inj{SortS{}, SortS{}}(a)}; taken, {a})"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''  rule injWrap(_, V:KorePattern) => V [owise]   // evParam passes an injection application only'''
-  replace = '''  rule injWrap(`kore'App`(_:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(A, .KoreSorts)), _:KorePatterns), V:KorePattern) => V [priority(40)]  rule injWrap(_, V:KorePattern) => V [owise]   // evParam passes an injection application only'''
+  find = '''rule injWrap(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), V:KorePattern) => `kore'App`(F, Ss, `kore'Patterns`(V, .KorePatterns))'''
+  replace = '''rule injWrap(`kore'App`(F:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)), _:KorePatterns), V:KorePattern)
+    => #if A ==K B #then V #else `kore'App`(F, `kore'Sorts`(A, `kore'Sorts`(B, .KoreSorts)), `kore'Patterns`(V, .KorePatterns)) #fi'''
