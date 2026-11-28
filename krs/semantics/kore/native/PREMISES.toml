@@ -268,7 +268,11 @@ t541-maximal-subparts-taken = ["defaults"]
 t541-rest-taken = ["defaults"]
 t542-rest-taken = ["defaults"]
 # KDBYTES6: decodeBytes' domain guard at UTF-8 and UTF-16, the recogniser of t539's quoted rows; each
-# mutant hands the host bytes outside the ruled domain, so `hooks`.
+# mutant hands the host bytes outside the ruled domain, so `hooks`. Their classes (k-rust-a8, batch D):
+# t539-utf8-non-shortest-taken is a reading, a version one (../SCHEMA.md 2.2): K names no version of
+# Unicode, and before Version 3.1 the non-shortest forms were decoded (D92 bullet 3). The other two
+# are probes, no reading claimed: t539-utf8-surrogates-taken (killed by c758) and
+# t539-utf16-adjacent-surrogates-taken (killed by c756).
 t539-utf8-non-shortest-taken = ["hooks"]
 t539-utf8-surrogates-taken = ["hooks"]
 t539-utf16-adjacent-surrogates-taken = ["hooks"]
