@@ -6937,10 +6937,12 @@ module KORE-NATIVE
   //     no value, whatever the other argument (kk:t540-bytes-encoding-unlisted-name, settled).
   //   - encodeBytes at a listed name: the host's encodeBytes (kk:t539-bytes-encode-decode-wellformed,
   //     settled, at a String of scalar values). A String holding a surrogate code point,
-  //     kk:t543-encodebytes-surrogate's scope (decided default rest), is no String kore.k holds: the
-  //     registry row string-surrogate-code-points decides that no String holds one (scalar-values-only,
-  //     t405 (12)), chrChar at a surrogate answers KK-WAVE0-S2-STR-SURROGATE before any String is made,
-  //     and the host's String holds scalar values only. So t543's point has no instance here and no rule.
+  //     kk:t543-encodebytes-surrogate's scope (decided default rest), is no String kore.k holds: a
+  //     surrogate escape in a literal is no escape of KORE's and is not read (decodeLit: decBad,
+  //     ticketDv), chrChar at a surrogate answers KK-WAVE0-S2-STR-SURROGATE before any String is made
+  //     (t405 (12)'s point; t405 names a registry row string-surrogate-code-points, not on this
+  //     branch's kcore/open-points.toml), and the host's String holds scalar values only. So t543's
+  //     point has no instance here and no rule.
   //   - decodeBytes at a listed name (decDom): .Bytes is "" (t539), the host's. A length that is no
   //     whole number of the scheme's code units (cuSize) is kk:t542-decodebytes-partial-code-unit's
   //     point, decided default no-value (decodebytes-partial-code-unit). At whole code units, a
