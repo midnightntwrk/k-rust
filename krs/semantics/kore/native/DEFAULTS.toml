@@ -180,9 +180,8 @@ reading = "kk:t493-injective-attribute-alone#unique-output"
 labels = ["KORE-NATIVE.t493-one-value", "KORE-NATIVE.t493-one-way"]
 
 # KD-DECIDE4's rows, t214's and t13's choice rules.
-# kk:t447-replaceat-memset-negative-start has its row below (BYTESSLICE). kk:t448-replaceat-empty-off-range
-# has none: its decided default is rest, one value or none, which kore.k does not carry, so no labelled
-# rule computes it and kore.k answers the point's ticket KK-WAVE0-S2-REPLACEAT-EMPTY (replAtDom).
+# kk:t447-replaceat-memset-negative-start and kk:t448-replaceat-empty-off-range have their rows below
+# (BYTESSLICE; t448's since KDDEFCITE).
 
 # BYTESSLICE (kore.k, "BYTESSLICE: BYTES values and hooks"), replAtDom, msDom and b2iVal.
 # t178: alternatives letter, t178-letter-taken; rest, t178-rest-taken (c303).
@@ -191,6 +190,17 @@ entry = "kk:t178-replaceat-end-bound"
 parameter = "replaceat-end-bound"
 reading = "kk:t178-replaceat-end-bound#description"
 labels = ["KORE-NATIVE.t178-replaceat-end-bound"]
+
+# KDDEFCITE, replAtDom: replaceAtBytes of an empty src at I < 0 or I > L, decided rest, the
+# application staying a residual (the KK-WAVE0-S2-REPLACEAT-EMPTY ticket it answered is retired).
+# Alternatives: letter, t448-letter-taken (no value); description, t448-description-taken (dest).
+# Controls: c821-kddefcite-t448-replaceat-empty-below (dest of two bytes, index -1) and
+# c822-kddefcite-t448-replaceat-empty-past (index 3), each a residual that kills both.
+[[default]]
+entry = "kk:t448-replaceat-empty-off-range"
+parameter = "replaceat-empty-off-range"
+reading = "kk:t448-replaceat-empty-off-range#rest"
+labels = ["KORE-NATIVE.t448-replaceat-empty-rest"]
 
 # t179: alternative rest, t179-rest-taken (c304).
 [[default]]
@@ -343,6 +353,16 @@ entry = "kk:t174-chr-off-range"
 parameter = "chr-ord-off-range"
 reading = "kk:t174-chr-off-range#no-value"
 labels = ["KORE-NATIVE.t174-chr-no-value", "KORE-NATIVE.t174-ord-no-value"]
+
+# KDDEFCITE, chrDom: chrChar at a surrogate's number (55296 to 57343), decided rest, the application
+# staying a residual (the KK-WAVE0-S2-STR-SURROGATE ticket it answered is retired). Alternative:
+# no-value, t712-no-value-taken, killed by c820-kddefcite-t712-chrchar-surrogate (chr(55296), the
+# residual; {} under no-value). surrogate-string has no mutant (native/UNMUTATED.toml).
+[[default]]
+entry = "kk:t712-chrchar-surrogate"
+parameter = "chrchar-surrogate-number"
+reading = "kk:t712-chrchar-surrogate#rest"
+labels = ["KORE-NATIVE.t712-chrchar-surrogate-rest"]
 
 # kore.k section 11, STRSLICE, replaceDom. Alternatives: some-value, t175-some-value-taken; rest,
 # t175-rest-taken (MUTATIONS.toml rows and their killer owed: HOOK-PLAN 6.1 (c), "Left").

@@ -6146,9 +6146,14 @@ module KORE-NATIVE
   // The alternatives: some-value (t174-some-value-taken: a value no sentence names, which kore.k
   // does not carry, ticketStrUnnamed) and rest (t174-rest-taken: the point's ticket, ticketChrOrd).
   // A surrogate's number is a code point, no point of t174's: chrChar there is kk:t712-chrchar-surrogate's
-  // point (whether a String holds a surrogate is t405 reason (12)'s): ticketStrSurrogate.
+  // point, parameter chrchar-surrogate-number, decided default rest. Under string-surrogate-code-points'
+  // decided scalar-values-only (t405 reason (12)) no String holds a surrogate, so no character has the
+  // number, and the text states neither a value nor that there is none: each interpretation gives its
+  // own String or none, and the application stays a residual of unknown definedness (h2Rest, as
+  // [t494-below-zero-rest]). Alternative: no-value, t712-no-value-taken. surrogate-string stands only
+  // with t405's mutant surrogates-are-characters, a String no host value holds (native/UNMUTATED.toml).
   rule [t174-chr-no-value]: chrDom(ListItem(hInt(V))) => h2None requires V <Int 0 orBool V >Int 1114111
-  rule chrDom(ListItem(hInt(V))) => h2Open(ticketStrSurrogate()) requires V >=Int 55296 andBool V <=Int 57343
+  rule [t712-chrchar-surrogate-rest]: chrDom(ListItem(hInt(V))) => h2Rest requires V >=Int 55296 andBool V <=Int 57343
   rule chrDom(_) => h2In [owise]
   rule [t174-ord-no-value]: ordDom(ListItem(hStr(S))) => h2None requires lengthString(S) =/=Int 1
   rule ordDom(_) => h2In [owise]
@@ -6575,11 +6580,11 @@ module KORE-NATIVE
   syntax String ::= ticketChrOrd()         [function, total, symbol(ticketChrOrd)]          // t174's point, under its rest
                   | ticketReplaceNeg()     [function, total, symbol(ticketReplaceNeg)]      // t175's point, under its rest
                   | ticketStrUnnamed()     [function, total, symbol(ticketStrUnnamed)]      // a value no sentence names, under some-value
-                  | ticketStrSurrogate()   [function, total, symbol(ticketStrSurrogate)]    // chrChar at a surrogate (t405 (12))
+  // KK-WAVE0-S2-STR-SURROGATE is retired (KDDEFCITE): chrChar at a surrogate's number is computed
+  // under its decided default rest ([t712-chrchar-surrogate-rest]).
   rule ticketChrOrd()         => "KK-WAVE0-S2-CHR-ORD"
   rule ticketReplaceNeg()     => "KK-WAVE0-S2-REPLACE-NEG"
   rule ticketStrUnnamed()     => "KK-WAVE0-S2-STR-UNNAMED"
-  rule ticketStrSurrogate()   => "KK-WAVE0-S2-STR-SURROGATE"
 
   // ---------------------------------------------------------------- BYTESSLICE: BYTES values and hooks
   //
@@ -6832,9 +6837,13 @@ module KORE-NATIVE
   // t178's then meet this one at a complementary literal each.
   rule replAtDom(L, I, N, _, _) => h2None
     requires 0 <=Int I andBool notBool I +Int N <Int L andBool notBool I +Int N ==Int L andBool N >Int 0
-  // kk:t448-replaceat-empty-off-range: an empty src at I < 0 or I > L; its decided default is rest,
-  // one value or none, which kore.k does not carry: the point's ticket.
-  rule replAtDom(L, I, N, _, _) => h2Open(ticketReplaceAtEmpty()) requires N ==Int 0 andBool (I <Int 0 orBool I >Int L)
+  // kk:t448-replaceat-empty-off-range, decided default rest (replaceat-empty-off-range): an empty src
+  // at I < 0 or I > L. The #False sentence gives no value there (letter) and the description dest
+  // (the vacuous replacement), and no outcome satisfies both, so the text states nothing: each
+  // interpretation gives its own Bytes or none, and the application stays a residual of unknown
+  // definedness (h2Rest, as [t494-below-zero-rest]). Alternatives: letter, t448-letter-taken (no
+  // value); description, t448-description-taken (dest).
+  rule [t448-replaceat-empty-rest]: replAtDom(L, I, N, _, _) => h2Rest requires N ==Int 0 andBool (I <Int 0 orBool I >Int L)
   // kk:t447-replaceat-memset-negative-start, decided default no-value (bytes-negative-start): I < 0
   // whose end I + N is a valid index.
   rule [t447-replaceat-negative-start]: replAtDom(L, I, N, _, _) => h2None
@@ -6976,8 +6985,8 @@ module KORE-NATIVE
   //     settled, at a String of scalar values). A String holding a surrogate code point,
   //     kk:t543-encodebytes-surrogate's scope (decided default rest), is no String kore.k holds: a
   //     surrogate escape in a literal is no escape of KORE's and is not read (decodeLit: decBad,
-  //     ticketDv), chrChar at a surrogate answers KK-WAVE0-S2-STR-SURROGATE before any String is made
-  //     (t405 (12)'s point, which the registry row string-surrogate-code-points decides
+  //     ticketDv), chrChar at a surrogate's number is a residual, never a String value
+  //     ([t712-chrchar-surrogate-rest]; t405 (12)'s point, which the registry row string-surrogate-code-points decides
   //     scalar-values-only: no String holds a surrogate), and the host's String holds scalar values
   //     only. So t543's point has no instance here and no rule (native/UNMUTATED.toml).
   //   - decodeBytes at a listed name (decDom): .Bytes is "" (t539), the host's. A length that is no
@@ -7105,7 +7114,6 @@ module KORE-NATIVE
                   | ticketBytesUnnamed()     [function, total, symbol(ticketBytesUnnamed)]
                   | ticketBytesStringMap()   [function, total, symbol(ticketBytesStringMap)]
                   | ticketPadAtLeast()       [function, total, symbol(ticketPadAtLeast)]
-                  | ticketReplaceAtEmpty()   [function, total, symbol(ticketReplaceAtEmpty)]
                   | ticketMemsetEmptyValue() [function, total, symbol(ticketMemsetEmptyValue)]
                   | ticketMemsetEmptyOff()   [function, total, symbol(ticketMemsetEmptyOff)]
                   | ticketMemsetNegCount()   [function, total, symbol(ticketMemsetNegCount)]
@@ -7121,7 +7129,6 @@ module KORE-NATIVE
   rule ticketBytesUnnamed()     => "KK-WAVE0-S2-BYTES-UNNAMED"
   rule ticketBytesStringMap()   => "KK-WAVE0-S2-BYTES-STRING-MAP"
   rule ticketPadAtLeast()       => "KK-WAVE0-S2-PAD-AT-LEAST"
-  rule ticketReplaceAtEmpty()   => "KK-WAVE0-S2-REPLACEAT-EMPTY"
   rule ticketMemsetEmptyValue() => "KK-WAVE0-S2-MEMSET-EMPTY-VALUE"
   rule ticketMemsetEmptyOff()   => "KK-WAVE0-S2-MEMSET-EMPTY-OFF"
   rule ticketMemsetNegCount()   => "KK-WAVE0-S2-MEMSET-NEG-COUNT"

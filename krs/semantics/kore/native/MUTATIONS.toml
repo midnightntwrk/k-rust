@@ -1165,6 +1165,14 @@ misunderstanding = "kk:t174-chr-off-range's reading some-value is taken: chrChar
   replace = '''ordDom(ListItem(hStr(S))) => h2Open(ticketStrUnnamed()) requires lengthString(S) =/=Int 1'''
 
 [[mutation]]
+id = "t712-no-value-taken"
+misunderstanding = "kk:t712-chrchar-surrogate's reading no-value is taken: chrChar at a surrogate's number (55296 to 57343) has no value; the registry's decided default is rest (kcore/open-points.toml chrchar-surrogate-number), the text stating neither a value nor that there is none, since under string-surrogate-code-points' scalar-values-only no character has the number. The edit is at the labelled rule t712-chrchar-surrogate-rest (kore.k STRSLICE, chrDom). native/controls/c820-kddefcite-t712-chrchar-surrogate kills it: under rest go's one final is c(chr(55296)), the residual; under no-value go's rule gives go no successor (t03's decided default applied-blocks), {}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t712-chrchar-surrogate-rest]: chrDom(ListItem(hInt(V))) => h2Rest'''
+  replace = '''rule [t712-chrchar-surrogate-rest]: chrDom(ListItem(hInt(V))) => h2None'''
+
+[[mutation]]
 id = "t174-rest-taken"
 misunderstanding = "kk:t174-chr-off-range's reading rest is taken: the text does not choose, each interpretation giving chrChar at a number that is no code point, and ordChar at a string that is not one code point, some value or none, so the point's readings cannot all be run to an end and kore.k answers its ticket KK-WAVE0-S2-CHR-ORD (against the registry's decided default, parameter chr-ord-off-range, default no-value). Two edits, one per rule of the parameter. native/controls/c201-strslice-t174-chr-no-value kills it at chrChar: under the default chr(-1) has no value, go's rule applies and gives go no successor (kk:t03-applied-rule-blocks's decided default applied-blocks), and the end is {}; taken, KK-WAVE0-S2-CHR-ORD. native/controls/c202-strslice-t174-ord-no-value kills it at ordChar the same way"
   [[mutation.edit]]
@@ -1546,6 +1554,22 @@ misunderstanding = "kk:t179-memset-bounds's point (a memset run of count >= 1 th
   file = "kore.k"
   find = '''rule [t179-memset-bounds]: msDom(L, I, C, _) => h2None'''
   replace = '''rule [t179-memset-bounds]: msDom(L, I, C, _) => h2Open(ticketMemsetBounds())'''
+
+[[mutation]]
+id = "t448-letter-taken"
+misunderstanding = "kk:t448-replaceat-empty-off-range's reading letter is taken: replaceAtBytes of an empty src at an index below 0 or past dest's length has no value, by the #False sentence alone; the registry's decided default is rest (kcore/open-points.toml replaceat-empty-off-range), the two sentences conflicting there so that the text states nothing. The edit is at the labelled rule t448-replaceat-empty-rest (kore.k BYTESSLICE, replAtDom). native/controls/c821-kddefcite-t448-replaceat-empty-below (index -1) and c822-kddefcite-t448-replaceat-empty-past (index 3) kill it: under rest the application is a residual whose definedness the c-term's step to d does not settle, KK-EQ-SILENT; under letter go's rule gives go no successor (t03's decided default applied-blocks), {}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t448-replaceat-empty-rest]: replAtDom(L, I, N, _, _) => h2Rest'''
+  replace = '''rule [t448-replaceat-empty-rest]: replAtDom(L, I, N, _, _) => h2None'''
+
+[[mutation]]
+id = "t448-description-taken"
+misunderstanding = "kk:t448-replaceat-empty-off-range's reading description is taken: replaceAtBytes of an empty src at an index below 0 or past dest's length is dest, the vacuous replacement of no bytes; the registry's decided default is rest (kcore/open-points.toml replaceat-empty-off-range). The edit is at the labelled rule t448-replaceat-empty-rest (kore.k BYTESSLICE, replAtDom). native/controls/c821-kddefcite-t448-replaceat-empty-below and c822-kddefcite-t448-replaceat-empty-past kill it: under rest KK-EQ-SILENT; under description go steps to c of dest and that to d, {d}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t448-replaceat-empty-rest]: replAtDom(L, I, N, _, _) => h2Rest'''
+  replace = '''rule [t448-replaceat-empty-rest]: replAtDom(L, I, N, D, _) => h2Bytes(D)'''
 
 [[mutation]]
 id = "t447-rest-taken"
