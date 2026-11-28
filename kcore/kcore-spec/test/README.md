@@ -1015,12 +1015,12 @@ with the premise `⌈rhs ∧ ens⌉` (`ReadingNote.ruleRightDefined`).
   value or both none (no value at a negative index or length, the sign extension also at length
   0, through the shifts' `#False`); hand-derived points, and points without a value where Γ states
   ⊥ under every interpretation; `^%Int` has no value at a zero modulus (Γ states ⊥), the
-  truncating remainder `(A ^Int B) %Int C` at a non-negative exponent and another modulus (Γ's
+  truncating remainder `(A ^Int B) %Int C` at a nonzero modulus wherever the integer power exists (Γ's
   statement under every interpretation, `-2 ^%Int 3 5` = -3 among the points: the prose states the
   value, the `smt-hook` is how a solver query encodes the production and states none), and is
-  silent at a negative exponent; there Γ does not entail the prose's equality of `A ^%Int B C` with
-  `(A ^Int B) %Int C`, and no statement says that relation is undetermined by the text. The row `INT.pow`: the power at a non-negative exponent, Γ's statement under every
-  interpretation; silent at a negative one (`2 ^Int -1`).
+  silent at a negative exponent of a nonunit base. The row `INT.pow` gives the integer power at
+  nonnegative exponents and at all exponents of ±1. Γ states the result under every interpretation.
+  Negative exponents of other bases reach fallback (`2 ^Int -1`).
 - `test/HooksBool.lean`: the 14 supported hook rows of BOOL (the sort and nine operations), KEQUAL
   (`==K`, `=/=K`, `ite`) and KVAR (the sort) against the prose of domains.md and substitution.md,
   cited by line: the whole truth table of each BOOL operation, the result and Γ's statement under

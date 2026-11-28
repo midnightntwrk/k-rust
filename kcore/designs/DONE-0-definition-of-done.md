@@ -603,3 +603,9 @@ That agreement is an obligation on the evaluator. On this base, for example, fin
 
 The C8 part 3(d) amendment about the `kore-native-documents` gate cites the `premises.ts (bun)` step of `krs/semantics/kore/native/check-documents.sh`.
 That step runs `bun native/tools/premises.ts`.
+
+## Amendment 2026-11-28 — trusted base (4), `^%Int` at a negative exponent (SILENTFIX)
+
+The trusted-base item (4) says that at b < 0, m ≠ 0 the `intPowMod` arm "gives none, silent, since `A ^Int B` has no stated value there". Since `int-pow-negative` and `int-powmod-negative` are decided (`stated-value-else-none`, picking `integer-power` at |a| = 1), that holds only for a ≠ ±1.
+At b < 0, m ≠ 0 and a = ±1 the arm gives `(a ^ |b|).tmod m`: 1, or −1 at an odd |b|, reduced by m (`powmod_gamma`). At other bases it still reaches silent fallback (`powmod_silent`).
+The recorded limit in the same item applies only at a ≠ ±1. There the prose still states that `A ^%Int B C` and `(A ^Int B) %Int C` are equal in value, and Γ, which leaves each side to the interpretation, does not entail that equality. At a = ±1 both sides have the stated value, and Γ gives it.

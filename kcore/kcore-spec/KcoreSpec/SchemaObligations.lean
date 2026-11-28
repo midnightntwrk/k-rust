@@ -47,7 +47,8 @@ C denotes a sufficient decidable condition, E an unconditional case, and N a mis
   entry rules it yet.
 * At an uncovered function call Γ writes a fallback equation (t13). A total function must have
   a value even where no clause fixes one (t14). At a silent hook call the parsed parameter selects bottom,
-  even at unit bases where t202/t208 select an integer and at points without a decided row.
+  including at points without a decided row. At negative exponents of ±1, t202/t208 give fixed
+  integer values (for modular power, at a nonzero modulus), so those calls bypass fallback.
   See `designs/schema-fallback-silent-points.md` for every silent head and each ruling's scope. Non-literal strings at Int or Bool and non-canonical spellings are
   never named by Γ (`den` writes each value's own literal), so nothing here concerns them.
 
@@ -158,7 +159,7 @@ Interpret the AML definedness tag applied to any element as the whole universe.
 The sorted ceil at (Int, Int) sends each integer to the integer carrier. Next is empty.
 Each literal tag applied to Int denotes its parsed integer if there is one, and the empty set otherwise,
 with one addition: the spellings "4" and "5" each also denote ω.
-Interpret power on integers as integer exponentiation at nonnegative exponents and as 0 at negative exponents.
+Interpret power on integers as the integer power wherever it exists, and as 0 at negative exponents of bases other than ±1.
 Give it empty output on other inputs. Both nullary symbols denote 0.
 Represent each curried operation by its own tag and fresh partial applications, with the indicated sets at saturation.
 All other symbol denotations and application triples are empty.
@@ -169,7 +170,7 @@ There are no written literals for G-dv-arity. Empty next satisfies the sorted st
 There is no addition or subtraction declaration for the Int fixed point (Spec.lean:651,756).
 The remaining Int sentences compare only the integer parts of literal denotations, including at alternative spellings.
 At every tuple the positive power equation likewise compares the integer parts, and the extra argument ω produces no result.
-Negative exponents are silent (Hooks.lean:202,992). This accounts for `hookSpec`, the finite conventions and the readings.
+Negative exponents of nonunit bases are silent (`hasIntegerPower`, `silentTable`). This accounts for `hookSpec`, the finite conventions and the readings.
 
 * **Arity, value, distinctness.** At Int the literal "4" contains ω and has two elements. The distinct values 4 and 5 overlap at ω.
 * **Hook graph.** The AML left side at (2, 2) contains just 4. Its required right side also contains ω.
