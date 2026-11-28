@@ -1538,8 +1538,14 @@ struct Matcher<'a> {
     /// Whether this match decomposed two applications of one production of a ruled overload
     /// family, and if so whether every such family is closed under meets: a refutation, and the
     /// bindings being the only ones, rest on its injectivity at uncovered arguments
-    /// (kk:t407-overload-uncovered), asked when the match concludes ([`Matcher::conclude`]).
+    /// (kk:t407-overload-uncovered), asked when the match concludes ([`Matcher::conclude`]),
+    /// and for a refutation only where it does not hold without them
+    /// ([`Matcher::refuted_without_overload_readings`]).
     overloaded_decomposition: Option<bool>,
+    /// Whether such a pair is left undecided rather than decomposed: set on the matcher
+    /// [`Matcher::refuted_without_overload_readings`] runs, which asks whether a refutation
+    /// holds without that injectivity.
+    defers_overloaded_decomposition: bool,
     /// The first pair the matcher refuted only at hookless literals of different texts, which
     /// refutes the problem under kk:t440-hookless-token-dv's sentence (a) alone. Matching goes on
     /// past it, as a refutation of another pair refutes the problem in every reading
@@ -1698,6 +1704,7 @@ impl<'a> Matcher<'a> {
             tentative_arguments: false,
             overload_lifts: Vec::new(),
             overloaded_decomposition: None,
+            defers_overloaded_decomposition: false,
             instance_arm: false,
             instance_candidate: false,
             instance_head: None,
@@ -1763,6 +1770,33 @@ impl<'a> Matcher<'a> {
         result: Result<(), FailReason>,
         original: impl FnOnce() -> Vec<(Term, Term)>,
     ) -> (MatchResult, Bindings) {
+        // A decomposition of an overloaded production read its injectivity at uncovered
+        // arguments (kk:t407-overload-uncovered): where the family's reading does not give it, a
+        // refutation refutes nothing and the bindings only suffice, as past a tentative
+        // decomposition.
+        // A success is not asked: its bindings are given as sufficient only, which holds in
+        // every reading. Nor is a refutation that holds with no such pair decomposed and no
+        // overload reading taken, which is one in every reading.
+        if let Some(meet_closed) = self.overloaded_decomposition
+            && !self.tentative_arguments
+        {
+            if let Err(reason) = result {
+                let pairs = original();
+                if !self.refuted_without_overload_readings(pairs.clone())
+                    && !crate::open_point::separates_overload_family(meet_closed)
+                {
+                    return (
+                        MatchResult::Indeterminate {
+                            substitution: Substitution::new(),
+                            remainder: pairs,
+                        },
+                        Bindings::Forced,
+                    );
+                }
+                return (MatchResult::Failed(reason), Bindings::Forced);
+            }
+            self.tentative_arguments = true;
+        }
         let tentative = || {
             (
                 MatchResult::Indeterminate {
@@ -1772,18 +1806,6 @@ impl<'a> Matcher<'a> {
                 Bindings::Forced,
             )
         };
-        // A decomposition of an overloaded production read its injectivity at uncovered
-        // arguments (kk:t407-overload-uncovered): where the family's reading does not give it, a
-        // refutation refutes nothing and the bindings only suffice, as past a tentative
-        // decomposition.
-        // A success is not asked: its bindings are given as sufficient only, which holds in
-        // every reading.
-        if let Some(meet_closed) = self.overloaded_decomposition
-            && !self.tentative_arguments
-            && (result.is_ok() || !crate::open_point::separates_overload_family(meet_closed))
-        {
-            self.tentative_arguments = true;
-        }
         if let Err(reason) = result {
             if self.tentative_arguments {
                 return tentative();
@@ -2125,6 +2147,9 @@ impl<'a> Matcher<'a> {
                 if pattern != subject
                     && let Some(meet_closed) = ruled_overload_family(&[&pattern, &subject])
                 {
+                    if self.defers_overloaded_decomposition {
+                        return self.defer(pattern, subject);
+                    }
                     self.overloaded_decomposition =
                         Some(self.overloaded_decomposition.unwrap_or(true) && meet_closed);
                 }
@@ -2843,6 +2868,26 @@ impl<'a> Matcher<'a> {
                 .iter()
                 .filter_map(|lesser| definition.symbols().get(lesser))
                 .any(|lesser| crate::open_point::declared_function(lesser))
+    }
+
+    /// Whether the problem `pairs`, this matcher's own, is refuted with no pair of applications
+    /// of one overloaded production decomposed ([`Matcher::defers_overloaded_decomposition`]) and
+    /// in a scope that takes no reading: a refutation in every reading of the family, which
+    /// [`Matcher::conclude`] gives without asking the family's. It is run only where this
+    /// matcher decomposed such a pair and was refuted, with its mode and evidence.
+    fn refuted_without_overload_readings(&self, pairs: Vec<(Term, Term)>) -> bool {
+        let _withheld = crate::open_point::ReadingScope::withholding();
+        let mut nested = Matcher::new(self.mode, self.sorts, self.definition, pairs);
+        nested.normal_forms.settled = self.normal_forms.settled;
+        nested
+            .normal_forms
+            .given
+            .0
+            .clone_from(&self.normal_forms.given.0);
+        nested.unread_frames = self.unread_frames;
+        nested.instance_arm = self.instance_arm;
+        nested.defers_overloaded_decomposition = true;
+        nested.run().is_err() && !nested.tentative_arguments
     }
 
     /// The refutation of the lifted pair ([`Matcher::resolve_overloads`]) taken on its own, with
