@@ -1847,22 +1847,6 @@ point = "StringBuffer2String of a buffer built from .StringBuffer by appending s
 expected = '''finals: {c(\dv{String}("ab"), \dv{String}(""))}'''
 
 [[group]]
-id = "attr-top-cell-initializer"
-action = "new"
-source = "hand-written"
-rows = ["a:topCellInitializer"]
-what = '''A new control native/controls/<c>-attr-top-cell-initializer, written by hand in the kompiled shape, K-shaped. The definition attribute topCellInitializer{}(LblinitTop{}()). Constructors top(KCell, CounterCell), k(S), counter(Int), go, done : S. initTop() : Top, a function, with its one equation initTop() = top(k(go), counter(0)). One rewrite axiom top(k(go), C) => top(k(done), C). start.kore is the application initTop(). The citation is kk:t439-kompiled-start.
-What it tests: t439 (4), that the initializer's application and the constructor pattern its equation gives are one start. It does not test the start-counter reading. A control's start is explicit, and initTop's equation fixes the counter whatever the attribute states.
-Why a new control: under today's census nothing else gives this row a case. Every kompiled case already cites kk:t439, and its text holds this definition attribute (c17-init-function among them). But n1.ts reads a kompiled entry's facts from its residue sentences only (factsOf(residue), with no outerKeys), so the attribute is never held there; for hand-written texts n1.ts does add outerKeys. If the census counted the definition attributes of kompiled texts, every case would be a case of this row and this control would be unneeded. That is reported as a census question, not built.'''
-
-[[group.test]]
-row = "a:topCellInitializer"
-entry = "kk:t439-kompiled-start"
-point = "t439 (4): the start initTop(), the initializer's application, denotes what the constructor pattern its equation gives denotes, through the equation only. Readings initializer-value (the default) and counter-unstated part on what the attribute states of a kompiled case's own start. This explicit start does not reach that point."
-expected = "open on kk:t439-kompiled-start; default initializer-value: finals {top(k(done), counter(0))}. Under counter-unstated the end is the same here, because the start and its equation are explicit."
-
-
-[[group]]
 id = "sort-id-kvar-token"
 action = "new"
 source = "hand-written"
