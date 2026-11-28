@@ -31,8 +31,6 @@ pub const STRING_TO_INT_OFF_SYNTAX: &str = "string-to-int-off-syntax";
 pub const RADIX_CONVERSION_OFF_DOMAIN: &str = "radix-conversion-off-domain";
 /// `STRING.string2token` of a text that names no element of the sort.
 pub const STRING_TO_TOKEN_NO_ELEMENT: &str = "string-to-token-no-element";
-/// `STRING.chr` at a surrogate code point.
-pub const CHR_SURROGATE: &str = "chr-surrogate";
 /// `BYTES.decodeBytes` of a byte sequence its encoding does not decode.
 pub const DECODE_BYTES_UNDECODABLE: &str = "decode-bytes-undecodable";
 /// `BYTES.string2bytes` of a string holding a code point above 255.
@@ -112,10 +110,6 @@ pub const PENDING_ROWS: &[PendingRow] = &[
     PendingRow {
         name: STRING_TO_TOKEN_NO_ELEMENT,
         point: "String2Token of a text that names no element of the sort",
-    },
-    PendingRow {
-        name: CHR_SURROGATE,
-        point: "chrChar at a surrogate code point U+D800..U+DFFF",
     },
     PendingRow {
         name: DECODE_BYTES_UNDECODABLE,
@@ -805,8 +799,8 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     ),
     row(
         "chrchar-surrogate-number",
-        "follows",
-        "builtin::string chr leaves chrChar at 0xD800..0xDFFF unevaluated, Unspecified with its definedness unknown, on every route and in every mode (string.rs:682-702), computing no value and no bottom, which is rest's answer and holds under every interpretation; the leaf names no row (point None), so nothing is recorded",
+        "weaker",
+        "builtin::string chr leaves chrChar at 0xD800..0xDFFF unevaluated, Unspecified with its definedness unknown and point None (string.rs:682-702), on every route and in every mode, computing no value and no bottom, rest's answer; but the leaf names no row, so a run records no rest and strict mode does not stop there, and the application is noted as an unsupported hook (as at float-to-int-non-finite; replaceat-empty-off-range is the recorded shape)",
     ),
     // The frontend rows, in FRONTEND_ROWS' order: the site is in crates/k-rust.
     row(
@@ -849,11 +843,6 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         STRING_TO_TOKEN_NO_ELEMENT,
         "weaker",
         "an execution takes the evaluator's bottom (Undescribed) and marks it outside-domain naming this row; withheld elsewhere, and on every route at a total symbol",
-    ),
-    row(
-        CHR_SURROGATE,
-        "weaker",
-        "withheld on every route: left unevaluated, Unspecified (string.rs, the surrogate check)",
     ),
     row(
         DECODE_BYTES_UNDECODABLE,

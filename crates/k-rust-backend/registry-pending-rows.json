@@ -12,10 +12,6 @@
     "point": "String2Token of a text that names no element of the sort"
   },
   {
-    "name": "chr-surrogate",
-    "point": "chrChar at a surrogate code point U+D800..U+DFFF"
-  },
-  {
     "name": "decode-bytes-undecodable",
     "point": "decodeBytes of a byte sequence its encoding does not decode"
   },
