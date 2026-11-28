@@ -717,11 +717,11 @@ const RUN_OPTIONS: &[VerbOption] = &[
     ),
     option(
         "--jobs N|auto",
-        "run up to N baseline result runs at once (auto: the host's available parallelism; \
-         default: 1), each on its own thread and starting only when the host's memory holds \
-         [budget] memory_mb beside the runs in flight and the reserve; a run that met a stack \
-         stop is made again alone, and the document, the records and the lock are those of one \
-         run at a time",
+        "run up to N baseline result runs, or mutant runs of one campaign call, at once (auto: \
+         the host's available parallelism; default: 1), each on its own thread and starting only \
+         when the host's memory holds [budget] memory_mb beside the runs in flight and the \
+         reserve; a run that met a stack stop is made again alone, and the document, the records \
+         and the lock are those of one run at a time",
     ),
     option(
         "--memory-reserve GIB",
