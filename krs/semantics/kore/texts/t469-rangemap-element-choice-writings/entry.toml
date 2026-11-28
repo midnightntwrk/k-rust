@@ -8,6 +8,9 @@ rests_on = ["kk:t405-hook-attribute", "kk:t355-rangemap-off-domain", "kk:t451-co
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:525 (K 7.1.337)", quote = '''syntax RangeMap ::= Range "r|->" KItem                      [function, hook(RANGEMAP.elementRng), symbol(_r|->_), injective]''' }
 kompile = "not-run"
 
+[rules]
+hook = ["RANGEMAP.elementRng"]
+
 [ruling]
 status = "unsettled"
 hook = ["RANGEMAP.choice"]

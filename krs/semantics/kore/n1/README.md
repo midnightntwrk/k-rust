@@ -9,7 +9,7 @@ The comparison of the per-family counts with `native/HOOK-PLAN.md` section 2 is 
 
 | file | what it is |
 | --- | --- |
-| `ROWS.toml` | the hand rows: 49 grammar rows and 19 validity rows from `haskell-backend/docs/kore-syntax.md` (K 7.1.337), their hand ties, and the attribute names of `docs/user_manual.md`'s Attribute Index; the W hook names (`[world]`) and the hook-value entries' hook lists (`[[hookValue]]`) |
+| `ROWS.toml` | the hand rows: 49 grammar rows and 19 validity rows from `haskell-backend/docs/kore-syntax.md` (K 7.1.337), each grammar row's `name` (the value an entry's `[rules].grammar` names it by), their older hand ties, and the attribute names of `docs/user_manual.md`'s Attribute Index; the W hook names (`[world]`) |
 | `universe.k` | the universe text: one module importing every builtin module of K 7.1.337 a semantic module can import; its header lists the 32 modules left out and why |
 | `kompiled.toml` | N1's own build table: the universe text's one row, apart from the catalogue's index |
 | `n1.ts` | generates `N1.json`; `--check` regenerates and compares |
@@ -74,13 +74,20 @@ The builds of runs 1 and 2 were deleted from the cache. Run 3's build was first 
 | hook | 296 | one per hook name the universe's compile declares (below, "Hook rows") |
 | declaration | 37 | one per sort the universe's compile declares, with its sort hook if any (11 have one) |
 
-A row is tied to an entry by a computed fact or, where none can be, by a hand tie in `ROWS.toml` (`entries = [...]`). The computed facts are:
-- a JSON tag of the binding's sentence JSON, in a sentence's body (its attributes' tags are recorded apart and tie no row);
-- a sentence kind;
-- for a hand-written KORE text: its definition and modules, and the condition the binding's `validity()` names;
-- an attribute key.
+### Ties
 
-Hand ties are used only for the two comment forms (t106), the raw-character row (t492) and the validity rows. The escapes have no tie at all: the binding gives a literal's decoded value, so no computed fact sees an escape, and hand ties were not sought.
+A row has two kinds of tie, and only one covers it (owner and k-rust-a8, 2026-11-28):
+- **Ruled** (the row's `entries`, counted by kind in `byTie`): an entry rules the row when it names the construct in its `[rules]` table or its `[ruling].hook` (`../SCHEMA.md` 2.5, "What an entry rules"), joined by whole-value equality to the row's key (a grammar row's `name` in `ROWS.toml`, a hook name, an attribute key, a sort's KORE name). A `ROWS.toml` hand tie (`entries = [...]`) counts too. Those were written before `[rules]` existed, for the validity rows, the comments (t106), the raw character (t492), `\mu`/`\nu` (t690), the assoc forms (t691) and claim (t692), and moving them into the entries is pending. A row is covered only by a ruled tie: `counts.rowsRuled` is the headline.
+- **Exercised** (the row's `exercisedBy`): the entry's own text holds the construct, a computed fact of the census. It moves no coverage. It says where cases exist, and it checks the claims: a claim of an entry with a text of its own that the text does not exercise is listed in `uncovered.claimsNotExercised`, and a claimed name that is no row's key in `uncovered.claimsWithNoRow`. The computed facts are:
+  - a JSON tag of the binding's sentence JSON, in a sentence's body (its attributes' tags are recorded apart and exercise no row);
+  - a sentence kind;
+  - for a hand-written KORE text, its definition and modules, and the condition the binding's `validity()` names;
+  - an attribute key;
+  - a hook the entry's own sentences declare or apply (a sort's declaration row is exercised as its sort hook's row is).
+
+  No computed fact sees an escape or a comment (the binding gives a literal's decoded value and drops comments), nor a sort with no sort hook, so a claim of one is not checked.
+
+Until 2026-11-28 the two were one tie, and "tied" counted 339 rows. 146 of those were exercised and ruled by no entry.
 
 ### State
 
@@ -90,7 +97,7 @@ A row's state is one of: case, ruled refusal, "stated, not executed", open.
 - The validity rows, and the grammar row `g-string-literal-raw-character`, are "ruled refusal" (`ROWS.toml`): their entries rule that a text failing the condition is refused, an end that is a refusal, not unsupported.
 - "stated, not executed" needs `kore.k`'s answers, so it is not used yet.
 
-The four done-parts are columns of each row. Slice 1 fills `ruled` with the number of tied entries (cases and texts apart) and leaves `mutations`, `kcore` and `compare` as `unknown`.
+The four done-parts are columns of each row. `ruled` gives the number of entries that rule the row (cases and texts apart); `mutations`, `kcore` and `compare` are `unknown`.
 
 ### Hook rows and declaration rows
 
@@ -108,15 +115,15 @@ Both come from the universe's compile through the binding: each hooked sort's or
 
 - **Counts:** 296 names and 298 declarations, 11 sorts and 287 symbols. IO.traceTerm and STRING.string2token are declared twice each, so `total` is recorded per declaration (142 carry it). 42 names are W.
 - **Class:** `native/HOOK-PLAN.md` names the W hooks in sections 4 (b), 6.1 and 7. Section 7 names FFI, TIMER and UNIFICATION as whole families, so their names come from their builtin files (`ROWS.toml`'s `[world]` comment). Every other name is P. n1.ts refuses a W name that is no hook name of the compile.
-- **Ties:**
-  - an entry is tied to a hook row when its own sentences declare or apply the hook: the census's `hooksDeclared` and `hooksApplied`, joined by whole name;
-  - or by a hand tie: an entry whose `[ruling]` `hook = [..]` lists the name, transcribed whole into `ROWS.toml`'s `[[hookValue]]` (91 entries). A hook-value entry (`form = "hook-value"`) carries the field by its form; an entry of another form, or an unsettled one, carries it where its sentences or its ruling state the hook's value at some argument, judged by its words (a bare mention ties nothing, nor does a value an entry uses as a premise while saying it does not rule it). t474's four BUFFER names have no hook row, the universe leaving out the `[concrete]` module, and are listed in `hookValueHooksWithNoRow`;
-  - a declaration row is tied as its sort hook's row is. A sort with no hook has no tie.
+- **Ties** (above, "Ties"):
+  - an entry rules a hook row when its `[ruling].hook` or `[rules].hook` names the hook, whole. A hook-value entry (`form = "hook-value"`) carries `[ruling].hook` by its form. An entry of another form, or an unsettled one, carries it where its sentences or its ruling state the hook's value at some argument, judged by its words (KDHOOKTIE: a bare mention ties nothing, nor does a value an entry uses as a premise while saying it does not rule it). Until 2026-11-28 `ROWS.toml` held a hand copy of these lists, `[[hookValue]]`. It equalled the entries' fields at its 91 entries, missed three (t527, t528, t713), and is retired: the ledger reads the entries. t474's four BUFFER names have no hook row, the universe leaving out the `[concrete]` module, and are listed in `claimsWithNoRow`;
+  - an entry exercises a hook row when its own sentences declare or apply the hook: the census's `hooksDeclared` and `hooksApplied`, joined by whole name;
+  - a declaration row is ruled by an entry whose `[rules].sort` names the sort or that rules its sort hook, and is exercised as its sort hook's row is.
 - **Family.** a8 ruled that families are keyed by **hook namespace**, given by the binding's `hookParts(hook) -> { namespace, name, dispatched } | null`.
   - The recorded compile cannot give the family otherwise. It flattens every builtin module into its main module, so no declaration states the K module that declares it. The hook name is never split here.
   - n1.ts calls the native `hookPartsNative` once per hook name (the function the binding's `hookPartsAll` maps over; n1.ts loads only native functions). `family` is the answer's `namespace` and `dispatched` the same answer's. A null answer, `hookPartsAll`'s `unknown: true`, is `unknown` in both columns; `counts.hooks.unknownFamily` lists those names (one: `KVAR.KVar`, a namespace krust's code does not name).
   - The tie does not depend on the family: a hook row is tied by its whole hook name, so filling the family moved no tie.
-  - `counts.hooks.families` gives, per family: its names, the names tied to an entry, and the names dispatched, not dispatched and W.
+  - `counts.hooks.families` gives, per family: its names, the names ruled and exercised, and the names dispatched, not dispatched and W.
   - Pending: the comparison of these counts with HOOK-PLAN section 2's table (316 names over all builtin files, 278 in `domains.md`).
 
 ## The census
@@ -128,13 +135,13 @@ Each entry gets one class:
 | `kompiled` | the entry's `kompiled.toml` row (which decides first, whatever its K file is named) has exit 0 and a cached text; the census reads its residue (below) |
 | `kore-text` | a hand-written KORE text; the census reads the whole file |
 | `rejected` | kompile refused the K text, so there is no compiled text |
-| `declaration` | the entry quotes a declaration and has no text; a hook-value entry among them is tied to its hooks' rows by hand |
+| `declaration` | the entry quotes a declaration and has no text; it exercises no row, and rules the rows its claims name |
 | `no-row` | a K text with no `kompiled.toml` row |
 
 For each entry the census records:
 - the sentence kinds, the binding's JSON tags, the attribute keys;
 - the hooks its sentences declare, and the hooks of the symbols its axioms apply (joined to the declarations by exact name);
-- the rows it ties.
+- its claims (`[rules]` and `[ruling].hook`), the rows it rules (`rules`) and the rows it exercises (`exercises`).
 
 **An entry's text (the one judgement call).** A kompiled entry's sentences are those of its main module that meet both conditions:
 1. They carry no Source attribute, or one whose string is not a member of the builtin compiles' Source-string set. The builtin compiles are the empty module and the universe, every sentence of every module.
@@ -147,15 +154,16 @@ The Source string is used only as an opaque key, by whole-value set membership. 
 
 ## The uncovered list
 
-`N1.json`'s `uncovered` holds six lists:
-- the rows tied to no entry, hook and declaration rows included (`counts.rowsWithNoEntryByGroup`);
-- the entries tied to no row (with their class);
-- the manual's attribute names that no compiled text carries (decoded by the binding's `decodeKoreLabelNative`, joined by whole-value equality; frontend-only attributes such as `bracket` land here);
-- the entries not separated;
-- the hook-value entries' hook names that no hook row has (`hookValueHooksWithNoRow`, by entry);
-- the hooks an entry's own sentences declare or apply that no hook row has (`censusHooksWithNoRow`, by entry).
+`N1.json`'s `uncovered` holds these lists:
+- `rowsNotRuled`: the rows no entry rules, hook and declaration rows included (`counts.rowsNotRuledByGroup`); `rowsWithNoTie`, those of them no entry exercises either;
+- `entriesWithNoRow`: the entries that rule and exercise no row (with their class);
+- `claimsWithNoRow`: the claimed names that are no row's key, by entry and field;
+- `claimsNotExercised`: the claims of an entry with a text of its own that its text does not exercise (skipped for a row no computed fact can see);
+- `manualAttributesInNoText`: the manual's attribute names that no compiled text carries (decoded by the binding's `decodeKoreLabelNative`, joined by whole-value equality; frontend-only attributes such as `bracket` land here);
+- `notSeparated`: the entries not separated;
+- `censusHooksWithNoRow`: the hooks an entry's own sentences declare or apply that no hook row has, by entry.
 
-At slice 1 the untied rows are the string literal as a pattern (kore-syntax.md:166; a literal inside `\dv` is the domain-value row, and literals in attribute arguments are recorded as `attributeTags`, which tie no pattern row), `\iff`, `\mu`, `\nu`, `\left-assoc`, `\right-assoc`, the claim sentence, the 9 escapes, and the attribute keys `freshGenerator`, `impure`, `smt-hook`, `smtlib`, `symbolic`, `topCellInitializer` and `update`. Those keys occur in compiled texts, but only in builtin or generated sentences, never in an entry's own.
+The string literal as a pattern (kore-syntax.md:166) is exercised by no entry: a literal inside `\dv` is the domain-value row, and literals in attribute arguments are recorded as `attributeTags`, which exercise no pattern row. The attribute keys `freshGenerator`, `impure`, `smt-hook`, `smtlib`, `symbolic`, `topCellInitializer` and `update` occur in compiled texts, but only in builtin or generated sentences, never in an entry's own.
 
 ## Relation to COVERAGE.toml
 

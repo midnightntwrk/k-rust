@@ -10403,7 +10403,7 @@ const FOLDED_HOOK_CASES: &[FoldedHookCase] = &[
         "STRING.chr",
         &["Int"],
         "String",
-        &[&["65"], &["955"], &["128000"], &["255"]],
+        &[&["65"], &["233"], &["255"]],
     ),
     (
         "STRING.concat",
@@ -10465,7 +10465,7 @@ const FOLDED_HOOK_CASES: &[FoldedHookCase] = &[
         "STRING.length",
         &["String"],
         "Int",
-        &[&[r#""héllo\U0001f980""#], &[r#""""#]],
+        &[&[r#""héllo""#], &[r#""""#]],
     ),
     (
         "STRING.lt",
@@ -10483,7 +10483,7 @@ const FOLDED_HOOK_CASES: &[FoldedHookCase] = &[
         "STRING.ord",
         &["String"],
         "Int",
-        &[&[r#""\U0001f980""#], &[r#""é""#]],
+        &[&[r#""\xff""#], &[r#""é""#]],
     ),
     (
         "STRING.replaceAll",
@@ -10786,6 +10786,15 @@ endmodule
 /// occurrence at or before the start and the last at or after it differ) as written; each is
 /// replaced by a neighbour every reading determines alike: `""` below the length, and `rfind`
 /// where both directions give one occurrence or none.
+///
+/// string-code-point-above-255 re-pin: the fold takes no reading, so it leaves as written the
+/// cases whose value rests on a character above 255, where the byte sense holds no string of one
+/// such character (KCore's row string-code-point-above-255, decided `rest`, krust's pick
+/// recorded in a run): `chrChar(955)`, `chrChar(128000)`, `lengthString("héllo\U0001f980")` and
+/// `ordChar("\U0001f980")`. Each is replaced by a neighbour every reading determines alike, a
+/// character at or below 255 (`chrChar(233)`, `lengthString("héllo")`, `ordChar("\xff")`), and
+/// `chrChar` above 255 is pinned unfolded in `kompile_passes`
+/// (`folds_string_chr_only_for_unicode_scalar_values`).
 ///
 /// float-zero-literal-sign re-pin: the fold is work that must hold in every reading, so it leaves
 /// as written the cases whose result rests on which zero a zero token names

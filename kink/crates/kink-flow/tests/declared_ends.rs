@@ -1064,7 +1064,9 @@ fn an_end_view_of_a_k_flow_compares_k_cells_as_k_text() {
     assert_eq!(
         compare_row(&document, "differs", "print")["views"][0]["difference"],
         json!({"format": "kink-k-cell/1", "cell": "out", "definition": "3",
-               "implementation": "4"}),
+               "implementation": "4",
+               "readings": {"definition": ["kk:t439-kompiled-start#initializer-value"],
+                            "implementation": []}}),
         "{document:#}"
     );
     assert_eq!(
@@ -1473,7 +1475,9 @@ fn a_refusal_s_reason_on_a_k_flow_is_compared_as_a_term() {
         entry("other")["difference"],
         json!({"format": "kink-k-refusal/1",
                "definition": {"class": "refused", "end": "failed", "reason": "\"fail 4\""},
-               "implementation": {"class": "refused", "end": "failed", "reason": "\"fail 5\""}}),
+               "implementation": {"class": "refused", "end": "failed", "reason": "\"fail 5\""},
+               "readings": {"definition": ["kk:t439-kompiled-start#initializer-value"],
+                            "implementation": []}}),
         "{document:#}"
     );
     let (name, expected) = (
@@ -1923,7 +1927,9 @@ fn several_refused_ends_that_hold_at_one_end_are_several_ends() {
                {"format": "kink-k-refusal/1",
                 "definition": {"class": "refused", "end": "failed", "reason": "\"both 1\""},
                 "implementation": {"class": "refused", "end": "failed",
-                                   "reason": "\"both 2\""}}]),
+                                   "reason": "\"both 2\""},
+               "readings": {"definition": ["kk:t439-kompiled-start#initializer-value"],
+                            "implementation": []}}]),
         "{document:#}"
     );
     assert_eq!(
@@ -1934,7 +1940,9 @@ fn several_refused_ends_that_hold_at_one_end_are_several_ends() {
         json!(["different",
                {"format": "kink-k-refusal/1",
                 "definition": {"class": "several-ends", "end": ["failed", "lost"]},
-                "implementation": {"class": "refused", "end": "gone"}}]),
+                "implementation": {"class": "refused", "end": "gone"},
+                "readings": {"definition": ["kk:t439-kompiled-start#initializer-value"],
+                             "implementation": []}}]),
         "{document:#}"
     );
     let row = document["checks"]
