@@ -827,11 +827,11 @@ fn a_marks_answer_names_its_row() {
     };
     assert!(
         listed(json!({
-            "hook": "STRING.base2string",
-            "class": "letter-case",
-            "row": "base2string-letter-case"
+            "hook": "FLOAT.neg",
+            "class": "nan-sign",
+            "row": "float-neg-nan"
         }))
-        .contains("(letter-case, row base2string-letter-case)")
+        .contains("(nan-sign, row float-neg-nan)")
     );
     let unrowed = listed(json!({"hook": "MYHOOKS.off", "class": "outside-domain"}));
     assert!(unrowed.contains("(outside-domain)"), "{unrowed}");

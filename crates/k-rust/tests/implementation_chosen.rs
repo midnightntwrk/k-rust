@@ -452,11 +452,12 @@ module MAIN
   imports STRING
   imports SUBSTITUTION
   syntax Exp ::= KVar | lam(KVar, Exp) [binder] | app(Exp, Exp) | Int
-  syntax Pgm ::= mixed(Float) | nan(Float) | b2s(Int) | mz(Float) | sub(Exp, Exp, KVar)
-               | done(KItem)
+  syntax Pgm ::= mixed(Float) | nan(Float) | neg(Float) | b2s(Int) | mz(Float)
+               | sub(Exp, Exp, KVar) | done(KItem)
   configuration <k> $PGM:Pgm </k>
   rule mixed(F) => done(F +Float 2.0)
   rule nan(F) => done(signFloat(F /Float F))
+  rule neg(F) => done(--Float F)
   rule b2s(I) => done(Base2String(I, 16))
   rule mz(F) => done(minFloat(F, --Float F))
   rule sub(T, V, X) => done(T[V / X])
@@ -464,7 +465,7 @@ endmodule
 "#;
 
 #[test]
-fn float_letter_case_and_substitution_values_computed_at_run_time_are_marked() {
+fn float_and_substitution_values_computed_at_run_time_are_marked() {
     assert_marked(
         VALUES,
         "mixed(0.1f)",
@@ -480,18 +481,68 @@ fn float_letter_case_and_substitution_values_computed_at_run_time_are_marked() {
             mark("FLOAT.sign", "nan-sign"),
         ],
     );
-    assert_marked(
-        VALUES,
-        "b2s(255)",
-        &[mark("STRING.base2string", "letter-case")],
-    );
-    assert_marked(VALUES, "b2s(9)", &[]);
+    assert_marked(VALUES, "neg(NaN)", &[mark("FLOAT.neg", "nan-sign")]);
+    assert_marked(VALUES, "neg(1.0)", &[]);
     assert_marked(VALUES, "mz(0.0)", &[mark("FLOAT.min", "signed-zero")]);
     assert_marked(
         VALUES,
         "sub(lam(y, app(x, y)), 1, x)",
         &[mark("SUBSTITUTION.substOne", "fresh-name")],
     );
+}
+
+/// kk:t466-string-int-conversions-off-syntax, point base2string-letter-case: the case of the
+/// letters `Base2String` writes is an open point, read where the result holds a digit from 10
+/// up. A default-mode run takes `lowercase` (`ff` of 255 in radix 16) and records it on every
+/// leaf, with no mark; a strict run stops there, taking no reading. A result of the digits 0 to
+/// 9 alone (9 in radix 16) reads the same in either case: no reading, no mark. (Moved: 255 was
+/// the mark `letter-case`, a class no longer.)
+#[test]
+fn base2string_letter_case_is_a_recorded_reading_not_a_mark() {
+    let (kore, initial) = compile(VALUES, "b2s(255)");
+    for modality in MODALITIES {
+        let default = execute(&kore, &initial, modality);
+        assert!(!leaves(&default).is_empty(), "{modality:?}: {default:#}");
+        for leaf in leaves(&default) {
+            assert!(printed(leaf).contains(r#""ff""#), "{modality:?}: {default:#}");
+            assert_eq!(
+                readings(leaf),
+                [(
+                    "base2string-letter-case".to_owned(),
+                    "lowercase".to_owned()
+                )],
+                "{modality:?}: {default:#}"
+            );
+            assert!(marks(leaf).is_empty(), "{modality:?}: {default:#}");
+        }
+        assert!(run_marks(&default).is_empty(), "{modality:?}: {default:#}");
+    }
+    let strict = execute_edited(
+        &kore,
+        &initial,
+        ResultModalityOutput::PathSet,
+        ExecutionStrategy::All,
+        |request| request.reading_mode = ReadingModeArg::Strict,
+    );
+    let [leaf] = leaves(&strict).as_slice() else {
+        panic!("one leaf: {strict:#}");
+    };
+    assert_eq!(leaf["reason"], "indeterminate", "{strict:#}");
+    assert_eq!(leaf["cause"]["kind"], "open-point", "{strict:#}");
+    assert_eq!(
+        leaf["cause"]["parameter"], "base2string-letter-case",
+        "{strict:#}"
+    );
+    assert!(readings(leaf).is_empty(), "{strict:#}");
+    let (kore, initial) = compile(VALUES, "b2s(9)");
+    for modality in MODALITIES {
+        let result = execute(&kore, &initial, modality);
+        assert!(!leaves(&result).is_empty(), "{modality:?}: {result:#}");
+        for leaf in leaves(&result) {
+            assert!(readings(leaf).is_empty(), "{modality:?}: {result:#}");
+            assert!(marks(leaf).is_empty(), "{modality:?}: {result:#}");
+        }
+    }
 }
 
 /// A mark names its registry row on the wire (`registry_rows::chosen_row`): each leaf's
@@ -507,9 +558,10 @@ fn a_mark_names_its_registry_row_and_an_unmarked_run_names_none() {
             .collect::<Vec<_>>()
     };
     for (program, row) in [
-        // The class keeps its name, letter-case; its registry row is base2string-letter-case
-        // (registry_rows::chosen_row, since the row landed under that name).
-        ("b2s(255)", "base2string-letter-case"),
+        // The class nan-sign names its own row but at `absFloat` and `--Float`, whose rows are
+        // kk:t143-float-special-operands' (registry_rows::chosen_row): `--Float NaN` names
+        // float-neg-nan.
+        ("neg(NaN)", "float-neg-nan"),
         ("mixed(0.1f)", "float-destination"),
     ] {
         let (kore, initial) = compile(VALUES, program);
@@ -531,7 +583,7 @@ fn a_mark_names_its_registry_row_and_an_unmarked_run_names_none() {
             .collect::<Vec<_>>();
         assert_eq!(rows(listed), [row], "{program}: {result:#}");
     }
-    let (kore, initial) = compile(VALUES, "b2s(9)");
+    let (kore, initial) = compile(VALUES, "neg(1.0)");
     let unmarked = execute(&kore, &initial, ResultModalityOutput::PathSet);
     assert!(!leaves(&unmarked).is_empty(), "{unmarked:#}");
     for leaf in leaves(&unmarked) {
@@ -555,9 +607,10 @@ fn a_mark_names_its_registry_row_and_an_unmarked_run_names_none() {
 /// (`float-rounding`: an inexact `Int2Float`, `Int2Float` of 0, an inexact `roundFloat`,
 /// `Float2Int` at a tie, an inexact root of a positive value), a value outside a described domain
 /// (`outside-domain`: a root of a negative value, `floorFloat` of a non-integer rounding to a
-/// zero, the ECDSA failure values, a BN128 sum of a non-point). A byte conversion, a hex output and
-/// a BN128 value on points are determined (AM-1, AM-2 and AM-3 of `docs/amendments.md`) and
-/// unmarked.
+/// zero, the ECDSA failure values, a BN128 sum of a non-point). A hex output and a BN128 value on
+/// points are determined (AM-2 and AM-3 of `docs/amendments.md`) and unmarked; a byte conversion
+/// is the open point bytes-string-char-map (kk:t461-bytes-string-char-map), a recorded reading,
+/// and unmarked too.
 ///
 /// GAP A2: the inexact and zero `Int2Float`, the inexact `roundFloat` and root and `floorFloat`
 /// to a zero are IEEE 754's (`docs/amendments.md`, AM-4 to AM-6), so they are unmarked; the
@@ -668,7 +721,8 @@ endmodule
 /// defined, so it is marked (`zr(29)`); where it is `\bottom` (`zb(1, 3)`), the `#if` is
 /// undefined, the step is undefined and its leaf, the unstepped state, is marked. The controls
 /// are determined: a BN128 sum of points (`zb(1, 2)`, AM-3) and the `total` `String2Bytes`
-/// (AM-1), whose operands are defined in every model, so the leaf is unmarked.
+/// (a value in every reading of bytes-string-char-map), whose operands are defined in every
+/// model, so the leaf is unmarked.
 #[test]
 fn a_discarded_operand_whose_definedness_is_an_outcome_k_rust_picks_is_marked() {
     assert_marked(
@@ -875,77 +929,79 @@ fn a_string_value_outside_its_description_is_marked() {
     }
 }
 
-/// The mark the tests of the mark machinery below read: the letter case of `Base2String` at
-/// radix 16 of a number with a letter digit (`letter-case`), which k-rust writes in lower case.
-/// (Moved: they read the listing order of `keys_list`, the mark `order`, which is now the open
-/// point collection-member-order, kk:t451-collection-member-order, and marks nothing.)
-fn letter_case() -> Mark {
-    mark("STRING.base2string", "letter-case")
+/// The mark the tests of the mark machinery below read: `Float2Int` of a tie, which the text
+/// rounds to no named integer (`float-rounding`) and k-rust rounds to the even one, 2.5 to 2 and
+/// 3.5 to 4. (Moved: they read the letter case of `Base2String`, the mark `letter-case`, now the
+/// open point base2string-letter-case, and before that the listing order of `keys_list`, the
+/// mark `order`, now the open point collection-member-order; both are recorded readings and mark
+/// nothing.)
+fn tie() -> Mark {
+    mark("FLOAT.float2int", "float-rounding")
 }
 
 const CONDITIONS: &str = r#"
 module MAIN
   imports INT
-  imports STRING
-  syntax String ::= f(Int) [function]
-  rule f(N) => Base2String(N, 16)
-  syntax Pgm ::= r(Int) | q(Int) | a(Int) | b(Int)
+  imports FLOAT
+  syntax Int ::= f(Float) [function]
+  rule f(F) => Float2Int(F)
+  syntax Pgm ::= r(Float) | q(Float) | a(Int) | b(Int)
   configuration <k> $PGM:Pgm </k>
-  rule r(N) => a(1) requires Base2String(N, 16) ==String "a"
+  rule r(F) => a(1) requires Float2Int(F) ==Int 2
   rule r(_) => b(2) [owise]
-  rule q(N) => a(1) requires lengthString(f(N)) >Int 0
+  rule q(F) => a(1) requires f(F) >Int 0
   rule q(_) => b(2) [owise]
 endmodule
 "#;
 
-/// The attempt of `r`'s first rule reads the letter case whether or not it applies: when its
-/// condition is false the owise rule fires, and in another case the condition may hold.
+/// The attempt of `r`'s first rule reads the tie's rounding whether or not it applies: when its
+/// condition is false the owise rule fires, and in another model the condition may hold.
 #[test]
 fn a_condition_that_read_an_open_value_marks_the_leaf_whether_or_not_the_rule_applied() {
-    let case = [letter_case()];
-    // k-rust writes 10 as `a`: the condition holds, `a`.
-    assert_marked(CONDITIONS, "r(10)", &case);
-    // 11 is `b`: the condition is false and the owise rule gives `b`.
-    assert_marked(CONDITIONS, "r(11)", &case);
-    let (kore, initial) = compile(CONDITIONS, "r(11)");
+    let case = [tie()];
+    // k-rust rounds 2.5 to 2: the condition holds, `a`.
+    assert_marked(CONDITIONS, "r(2.5)", &case);
+    // 3.5 is 4: the condition is false and the owise rule gives `b`; rounded down it holds.
+    assert_marked(CONDITIONS, "r(3.5)", &case);
+    let (kore, initial) = compile(CONDITIONS, "r(3.5)");
     let result = execute(&kore, &initial, ResultModalityOutput::PathSet);
     leaf_with(&result, "Lblb'LPar");
     // An equation reached only inside a `requires` marks too.
-    assert_marked(CONDITIONS, "q(10)", &case);
+    assert_marked(CONDITIONS, "q(2.5)", &case);
 }
 
 const CANDIDATES: &str = r#"
 module MAIN
   imports INT
-  imports STRING
-  syntax Int ::= t(Int) [function, total]
-  rule t(N) => 1 /Int (lengthString(Base2String(N, 16)) -Int 1)
-  syntax Pgm ::= s(Int) | v(Int) | w(Int) | x(KItem) | y(Int)
+  imports FLOAT
+  syntax Int ::= t(Float) [function, total]
+  rule t(F) => 1 /Int (Float2Int(F) -Int 2)
+  syntax Pgm ::= s(Float) | v(Float) | w(Float) | x(KItem) | y(Int)
   configuration <k> $PGM:Pgm </k>
-  rule s(N) => x(Base2String(N, 16))
+  rule s(F) => x(Float2Int(F))
   rule s(_) => y(1)
-  // The right-hand side reads Base2String and is undefined on one digit; the sibling is defined
-  // everywhere, so the candidate leaves no leaf.
-  rule v(N) => x(1 /Int (lengthString(Base2String(N, 16)) -Int 1))
+  // The right-hand side reads Float2Int and is undefined where k-rust rounds the tie 2.5 to 2;
+  // the sibling is defined everywhere, so the candidate leaves no leaf.
+  rule v(F) => x(1 /Int (Float2Int(F) -Int 2))
   rule v(_) => y(1)
   // The same through a function declared total, which only the successor's normalization shows
   // undefined.
-  rule w(N) => x(t(N))
+  rule w(F) => x(t(F))
   rule w(_) => y(1)
 endmodule
 "#;
 
-/// Under `path-set` the leaf of the candidate whose right-hand side read the letter case carries
-/// the mark and its sibling's does not: the sibling's leaf is a leaf in every model.
+/// Under `path-set` the leaf of the candidate whose right-hand side read the tie's rounding
+/// carries the mark and its sibling's does not: the sibling's leaf is a leaf in every model.
 #[test]
 fn only_the_candidate_whose_right_hand_side_read_an_open_value_is_marked() {
-    let (kore, initial) = compile(CANDIDATES, "s(10)");
+    let (kore, initial) = compile(CANDIDATES, "s(2.5)");
     for modality in MODALITIES {
         let result = execute(&kore, &initial, modality);
         assert_eq!(leaves(&result).len(), 2, "{result:#}");
         assert_eq!(
             marks(leaf_with(&result, "Lblx'LPar")),
-            BTreeSet::from([letter_case()]),
+            BTreeSet::from([tie()]),
             "{modality:?}: {result:#}"
         );
         assert_eq!(
@@ -953,7 +1009,7 @@ fn only_the_candidate_whose_right_hand_side_read_an_open_value_is_marked() {
             BTreeSet::new(),
             "{modality:?}: {result:#}"
         );
-        assert_eq!(run_marks(&result), [letter_case()]);
+        assert_eq!(run_marks(&result), [tie()]);
     }
 }
 
@@ -964,7 +1020,7 @@ fn only_the_candidate_whose_right_hand_side_read_an_open_value_is_marked() {
 /// and the `y` leaf carries the mark.
 #[test]
 fn under_the_sequential_strategy_a_rejected_candidates_mark_is_on_the_leaf_taken_after_it() {
-    for program in ["v(10)", "w(10)"] {
+    for program in ["v(2.5)", "w(2.5)"] {
         let (kore, initial) = compile(CANDIDATES, program);
         for modality in MODALITIES {
             let result = execute_with(&kore, &initial, modality, ExecutionStrategy::Any);
@@ -972,10 +1028,10 @@ fn under_the_sequential_strategy_a_rejected_candidates_mark_is_on_the_leaf_taken
             assert_eq!(leaves(&result).len(), 1, "{context}");
             assert_eq!(
                 marks(leaf_with(&result, "Lbly'LPar")),
-                BTreeSet::from([letter_case()]),
+                BTreeSet::from([tie()]),
                 "{context}"
             );
-            assert_eq!(run_marks(&result), [letter_case()], "{context}");
+            assert_eq!(run_marks(&result), [tie()], "{context}");
         }
     }
 }
@@ -984,7 +1040,7 @@ fn under_the_sequential_strategy_a_rejected_candidates_mark_is_on_the_leaf_taken
 /// leaves no leaf, but in another model it may give one: the result's list names its mark.
 #[test]
 fn a_vanished_candidates_mark_is_on_the_result_list_and_on_no_leaf() {
-    for program in ["v(10)", "w(10)"] {
+    for program in ["v(2.5)", "w(2.5)"] {
         let (kore, initial) = compile(CANDIDATES, program);
         for modality in MODALITIES {
             let result = execute(&kore, &initial, modality);
@@ -992,7 +1048,7 @@ fn a_vanished_candidates_mark_is_on_the_result_list_and_on_no_leaf() {
             assert_eq!(leaves(&result).len(), 1, "{context}");
             leaf_with(&result, "Lbly'LPar");
             assert_eq!(marks(&leaves(&result)[0]), BTreeSet::new(), "{context}");
-            assert_eq!(run_marks(&result), [letter_case()], "{context}");
+            assert_eq!(run_marks(&result), [tie()], "{context}");
         }
     }
 }
@@ -1000,13 +1056,13 @@ fn a_vanished_candidates_mark_is_on_the_result_list_and_on_no_leaf() {
 const DIAMOND: &str = r#"
 module MAIN
   imports INT
-  imports STRING
-  syntax Pgm ::= a(Int) | b(Int) | c(Int) | d(Int) | e(Int)
+  imports FLOAT
+  syntax Pgm ::= a(Float) | b(Float) | c(Float) | d(Float) | e(Int)
   configuration <k> $PGM:Pgm </k>
-  rule [ab]: a(N) => b(N)
-  rule [ac]: a(N) => c(N)
-  rule [bd]: b(N) => d(N)
-  rule [cd]: c(N) => d(N) requires lengthString(Base2String(N, 16)) >Int 0
+  rule [ab]: a(F) => b(F)
+  rule [ac]: a(F) => c(F)
+  rule [bd]: b(F) => d(F)
+  rule [cd]: c(F) => d(F) requires Float2Int(F) >Int 0
   rule [de]: d(_) => e(1 /Int 0)
 endmodule
 "#;
@@ -1018,8 +1074,8 @@ endmodule
 /// path is marked.
 #[test]
 fn a_mark_never_blocks_a_state_set_merge_and_reaches_the_result_list() {
-    let (kore, initial) = compile(DIAMOND, "a(10)");
-    let case = letter_case();
+    let (kore, initial) = compile(DIAMOND, "a(2.5)");
+    let case = tie();
     let state_set = execute(&kore, &initial, ResultModalityOutput::StateSet);
     // The result of main 9906372f8, where nothing marks: one leaf, five states visited and four expanded (the merged arrival is visited, not expanded).
     assert_eq!(leaves(&state_set).len(), 1, "{state_set:#}");
@@ -1048,29 +1104,30 @@ fn a_mark_never_blocks_a_state_set_merge_and_reaches_the_result_list() {
 const DISCARDED: &str = r#"
 module MAIN
   imports INT
-  imports STRING
+  imports FLOAT
   imports BOOL
   imports K-EQUAL
   syntax G1Point ::= g1(Int, Int)
   syntax G1Point ::= BN128Add(G1Point, G1Point) [function, hook(KRYPTO.bn128add)]
   syntax Int ::= px(G1Point) [function]
   rule px(g1(X, _)) => X
-  syntax Pgm ::= s(G1Point) | p(Int, G1Point) | size2(Int) | done(Int)
+  syntax Pgm ::= s(G1Point) | p(Int, G1Point) | tie2(Float) | done(Int)
   configuration <k> $PGM:Pgm </k>
   rule s(P) => p(1, P)
   rule s(P) => p(2, P)
   rule s(P) => p(3, P)
   rule p(N, P) => done(#if true #then N #else px(BN128Add(g1(0, 0), P)) #fi)
-  rule size2(N) => done(#if true #then 1 #else lengthString(Base2String(N, 16)) #fi)
+  rule tie2(F) => done(#if true #then 1 #else Float2Int(F) #fi)
 endmodule
 "#;
 
-/// The operand a decided `#if` discards is only checked for definedness. `Base2String` has a
-/// value in either letter case, so the definedness of `lengthString(Base2String(10, 16))` is the
-/// same whatever the case: no mark. (Moved: the operand was `size(keys_list(M))`.)
+/// The operand a decided `#if` discards is only checked for definedness. `Float2Int` of a tie
+/// has a value however the tie rounds, so the definedness of `Float2Int(2.5)` is the same in
+/// every model: no mark. (Moved: the operand was `lengthString(Base2String(10, 16))`, of a
+/// class no longer, and before that `size(keys_list(M))`.)
 #[test]
 fn a_discarded_operand_whose_definedness_cannot_depend_on_the_value_is_not_marked() {
-    assert_marked(DISCARDED, "size2(10)", &[]);
+    assert_marked(DISCARDED, "tie2(2.5)", &[]);
 }
 
 /// Here the discarded operand's definedness depends on the outcome k-rust picks: the BN128 sum
@@ -1160,22 +1217,22 @@ fn a_discarded_operand_whose_definedness_depends_on_the_member_reads_the_point()
 const SEARCH: &str = r#"
 module MAIN
   imports INT
-  imports STRING
-  syntax Pgm ::= s(Int) | a(Int) | b(Int) | c(Int)
+  imports FLOAT
+  syntax Pgm ::= s(Float) | a(Float) | b(Float) | c(Int)
   configuration <k> $PGM:Pgm </k>
-  rule s(N) => b(N)
-  rule s(N) => a(N)
+  rule s(F) => b(F)
+  rule s(F) => a(F)
   rule b(_) => c(2)
-  rule a(N) => c(lengthString(Base2String(N, 16)))
+  rule a(F) => c(Float2Int(F))
 endmodule
 "#;
 
 /// Both paths reach `c(2)` at depth 2; the search keeps the first (through `b`, unmarked) and
-/// drops the second (through `a`, which read the letter case of `ff`). The kept state carries the
-/// dropped one's mark.
+/// drops the second (through `a`, which read the rounding of the tie 2.5). The kept state
+/// carries the dropped one's mark.
 #[test]
 fn a_search_duplicate_that_carries_a_mark_gives_it_to_the_kept_state() {
-    let (kore, initial) = compile(SEARCH, "s(255)");
+    let (kore, initial) = compile(SEARCH, "s(2.5)");
     let response = backend(&kore)
         .search_kore(SearchRequest {
             search_type: SearchTypeArg::All,
@@ -1189,30 +1246,32 @@ fn a_search_duplicate_that_carries_a_mark_gives_it_to_the_kept_state() {
         .filter(|state| printed(state).contains("Lblc'LPar"))
         .collect::<Vec<_>>();
     assert_eq!(c.len(), 1, "{response:#}");
-    assert_eq!(marks(c[0]), BTreeSet::from([letter_case()]), "{response:#}");
+    assert_eq!(marks(c[0]), BTreeSet::from([tie()]), "{response:#}");
 }
 
 const SURVIVORS: &str = r#"
 module MAIN
   imports INT
-  imports STRING
+  imports FLOAT
   imports BOOL
   imports K-EQUAL
-  syntax Pgm ::= w(Int) | x(Int) | z(Int) | h(Int)
+  syntax Pgm ::= w(Float) | x(Int) | z(Int) | h(Int)
   configuration <k> $PGM:Pgm </k>
-  rule [wx]: w(N) => x(1 /Int (#if Base2String(N, 16) ==String "a" #then 0 #else 1 #fi))
+  rule [wx]: w(F) => x(1 /Int (#if Float2Int(F) ==Int 2 #then 0 #else 1 #fi))
   rule [wz]: w(_) => z(3)
   rule [zz]: z(N) => z(N -Int 1) requires N >Int 0
   rule [zh]: z(0) => h(0)
 endmodule
 "#;
 
-/// Whether `wx` is defined rests on the letter case. k-rust writes 10 as `a`, so the divisor is
-/// 0 and `wx` is undefined: `wz` is the state's one successor. At 11, `b`, the divisor is 1 and
-/// `wx` gives `x(1)`, which is what 10 gives in the other case: `w` has two successors. (Moved:
-/// the programs were maps whose `keys_list` order decided the divisor, the mark `order`, now the
-/// open point collection-member-order, kk:t451-collection-member-order.)
-const SURVIVOR_PROGRAMS: [&str; 2] = ["w(10)", "w(11)"];
+/// Whether `wx` is defined rests on the tie's rounding. k-rust rounds 2.5 to 2, so the divisor
+/// is 0 and `wx` is undefined: `wz` is the state's one successor. At 3.5, 4 or 3, the divisor is
+/// 1 and `wx` gives `x(1)`, which is what 2.5 gives in the model that rounds it to 3: `w` has
+/// two successors. (Moved: the programs were `w(10)` and `w(11)`, whose `Base2String` letter
+/// case decided the divisor, the mark `letter-case`, now the open point
+/// base2string-letter-case; before that maps whose `keys_list` order decided it, the mark
+/// `order`, now the open point collection-member-order, kk:t451-collection-member-order.)
+const SURVIVOR_PROGRAMS: [&str; 2] = ["w(2.5)", "w(3.5)"];
 
 /// A named change to a request.
 type RequestEdit = (&'static str, fn(&mut ExecuteRequest));
@@ -1231,11 +1290,11 @@ const COUNT_OPTIONS: [RequestEdit; 3] = [
 /// With no such option, `h(0)` is reached through `wz` whatever `wx` gives, and it is unmarked;
 /// `x(1)` is marked. A terminal or cut-point rule, or a stop at a branch, ends the run at `w` or
 /// `z(3)` only where `wz` is `w`'s one successor, which rests on `wx`'s undefinedness: in the other
-/// case the run of `w(10)` ends with `x(1)` and `h(0)` instead. So under each of them every leaf
-/// carries `wx`'s mark (the halting state's path takes every candidate's marks).
+/// model the run of `w(2.5)` ends with `x(1)` and `h(0)` instead. So under each of them every
+/// leaf carries `wx`'s mark (the halting state's path takes every candidate's marks).
 #[test]
 fn a_halt_that_rests_on_how_many_candidates_survive_carries_every_candidates_marks() {
-    let case = BTreeSet::from([letter_case()]);
+    let case = BTreeSet::from([tie()]);
     for program in SURVIVOR_PROGRAMS {
         let (kore, initial) = compile(SURVIVORS, program);
         for modality in MODALITIES {
@@ -1258,15 +1317,15 @@ fn a_halt_that_rests_on_how_many_candidates_survive_carries_every_candidates_mar
                 for leaf in leaves(&result) {
                     assert_eq!(marks(leaf), case, "{context}");
                 }
-                assert_eq!(run_marks(&result), [letter_case()], "{context}");
+                assert_eq!(run_marks(&result), [tie()], "{context}");
             }
         }
     }
 }
 
 /// `maxWork` and `maxBreadth` count the states of every path, so where they cut a run rests on
-/// the paths off a leaf's own: on `w(11)`, with `maxWork` 3, `z(3)` is a `work-bound` leaf
-/// because `x(1)` took a state, and in the other case the run of `w(10)` cuts at `z(1)`;
+/// the paths off a leaf's own: on `w(3.5)`, with `maxWork` 3, `z(3)` is a `work-bound` leaf
+/// because `x(1)` took a state, and in the other model the run of `w(2.5)` cuts at `z(1)`;
 /// with `maxBreadth` 1, `x(1)` and `z(3)` are `breadth-bound` leaves only because `w` has two
 /// successors. Every leaf of such a run carries every mark of the run's list.
 #[test]
@@ -1283,7 +1342,7 @@ fn a_run_bounded_by_work_or_breadth_marks_every_leaf_with_its_list() {
                     execute_edited(&kore, &initial, modality, ExecutionStrategy::All, edit);
                 let context = format!("{program}, {bound}, {modality:?}: {result:#}");
                 let list = run_marks(&result);
-                assert_eq!(list, [letter_case()], "{context}");
+                assert_eq!(list, [tie()], "{context}");
                 assert!(!leaves(&result).is_empty(), "{context}");
                 for leaf in leaves(&result) {
                     assert_eq!(
@@ -1301,11 +1360,11 @@ fn a_run_bounded_by_work_or_breadth_marks_every_leaf_with_its_list() {
 /// `wx`'s mark stays on its own paths. Under `path-set` the `h(0)` that `wz` leads to is
 /// unmarked with `zh` as the terminal or the cut-point rule (the leaf is `h(0)` or `z(0)`).
 /// Where a candidate of the state is a stop rule, its marks are on the state's path even when it
-/// vanished: with `wx` as the terminal rule, `wx` is undefined on `w(10)` and `wz` is `w`'s one
-/// successor, while in the other case `wx` survives too, so every leaf carries the mark.
+/// vanished: with `wx` as the terminal rule, `wx` is undefined on `w(2.5)` and `wz` is `w`'s one
+/// successor, while in the other model `wx` survives too, so every leaf carries the mark.
 #[test]
 fn a_state_whose_candidates_use_no_stop_rule_keeps_their_marks_on_their_own_paths() {
-    let case = BTreeSet::from([letter_case()]);
+    let case = BTreeSet::from([tie()]);
     let unselected: [(RequestEdit, &str); 2] = [
         (
             ("terminal-zh", |request| {
@@ -1353,12 +1412,12 @@ fn a_state_whose_candidates_use_no_stop_rule_keeps_their_marks_on_their_own_path
 const MERGE: &str = r#"
 module MAIN
   imports INT
-  imports STRING
-  syntax Pgm ::= a(Int) | b(Int) | c(Int) | x(Int)
+  imports FLOAT
+  syntax Pgm ::= a(Float) | b(Int) | c(Float) | x(Int)
   configuration <k> $PGM:Pgm </k>
-  rule [ac]: a(N) => c(N)
+  rule [ac]: a(F) => c(F)
   rule [ab]: a(_) => b(3)
-  rule [cx]: c(N) => x(0) requires Base2String(N, 16) ==String "A"
+  rule [cx]: c(F) => x(0) requires Float2Int(F) ==Int 3
   rule [bb]: b(N) => b(N -Int 1) requires N >Int 0
   rule [bx]: b(0) => x(0)
 endmodule
@@ -1368,20 +1427,20 @@ endmodule
 const MERGE_AB_FIRST: &str = r#"
 module MAIN
   imports INT
-  imports STRING
-  syntax Pgm ::= a(Int) | b(Int) | c(Int) | x(Int)
+  imports FLOAT
+  syntax Pgm ::= a(Float) | b(Int) | c(Float) | x(Int)
   configuration <k> $PGM:Pgm </k>
   rule [ab]: a(_) => b(3)
-  rule [ac]: a(N) => c(N)
-  rule [cx]: c(N) => x(0) requires Base2String(N, 16) ==String "A"
+  rule [ac]: a(F) => c(F)
+  rule [cx]: c(F) => x(0) requires Float2Int(F) ==Int 3
   rule [bb]: b(N) => b(N -Int 1) requires N >Int 0
   rule [bx]: b(0) => x(0)
 endmodule
 "#;
 
 /// `x(0)` is reached through the `b` chain at depth 5 in every model and, in the model that
-/// writes letter digits in upper case, also through `c` at depth 2 (`cx`'s condition reads the
-/// letter case of 10, which k-rust writes `a`). A `state-set` result keeps the
+/// rounds the tie 2.5 up, also through `c` at depth 2 (`cx`'s condition reads the rounding of
+/// 2.5, which k-rust rounds to 2). A `state-set` result keeps the
 /// first `x(0)` leaf it meets, which may stand for a later one of another halt: in that model,
 /// with `maxDepth` 5 the depth-2 `stuck` leaf stands for the depth-5 `depth-bound` one, and with
 /// `cx` as the terminal rule the `terminal` leaf stands for the `stuck` one. k-rust's unmarked
@@ -1392,7 +1451,7 @@ endmodule
 /// unchanged.
 #[test]
 fn under_state_set_a_leaf_another_halt_can_stand_for_carries_the_list() {
-    let case = BTreeSet::from([letter_case()]);
+    let case = BTreeSet::from([tie()]);
     let cases: [(RequestEdit, bool); 4] = [
         (("plain", |_| {}), false),
         (("max-depth-5", |request| request.max_depth = Some(5)), true),
@@ -1410,13 +1469,13 @@ fn under_state_set_a_leaf_another_halt_can_stand_for_carries_the_list() {
         ),
     ];
     for source in [MERGE, MERGE_AB_FIRST] {
-        let (kore, initial) = compile(source, "a(10)");
+        let (kore, initial) = compile(source, "a(2.5)");
         for modality in MODALITIES {
             for ((option, edit), replaceable) in cases {
                 let result =
                     execute_edited(&kore, &initial, modality, ExecutionStrategy::All, edit);
                 let context = format!("{option}, {modality:?}: {result:#}");
-                assert_eq!(run_marks(&result), [letter_case()], "{context}");
+                assert_eq!(run_marks(&result), [tie()], "{context}");
                 let expected = if replaceable && modality == ResultModalityOutput::StateSet {
                     case.clone()
                 } else {
@@ -1436,13 +1495,13 @@ fn under_state_set_a_leaf_another_halt_can_stand_for_carries_the_list() {
 const SEARCH_ON: &str = r#"
 module MAIN
   imports INT
-  imports STRING
-  syntax Pgm ::= s(Int) | a(Int) | b(Int) | c(Int) | e(Int)
+  imports FLOAT
+  syntax Pgm ::= s(Float) | a(Float) | b(Float) | c(Int) | e(Int)
   configuration <k> $PGM:Pgm </k>
-  rule s(N) => b(N)
-  rule s(N) => a(N)
+  rule s(F) => b(F)
+  rule s(F) => a(F)
   rule b(_) => c(2)
-  rule a(N) => c(lengthString(Base2String(N, 16)))
+  rule a(F) => c(Float2Int(F))
   rule c(N) => e(N)
 endmodule
 "#;
@@ -1457,14 +1516,14 @@ fn state_marks(states: &[Value], head: &str) -> Vec<BTreeSet<Mark>> {
         .collect()
 }
 
-/// The `c(2)` reached through `a`, which read the letter case of `ff`, is dropped as a duplicate of the one
-/// reached through `b`. The kept state carries its mark, and so does every state derived from
-/// it (`e(2)`): the dropped state's successors are the kept one's. Every search response lists
-/// the mark.
+/// The `c(2)` reached through `a`, which read the rounding of the tie 2.5, is dropped as a
+/// duplicate of the one reached through `b`. The kept state carries its mark, and so does every
+/// state derived from it (`e(2)`): the dropped state's successors are the kept one's. Every
+/// search response lists the mark.
 #[test]
 fn a_search_duplicates_marks_reach_the_kept_states_descendants_and_every_search_lists_them() {
-    let (kore, initial) = compile(SEARCH_ON, "s(255)");
-    let case = BTreeSet::from([letter_case()]);
+    let (kore, initial) = compile(SEARCH_ON, "s(2.5)");
+    let case = BTreeSet::from([tie()]);
     let search = SearchRequest {
         search_type: SearchTypeArg::All,
         ..SearchRequest::new(initial.clone())
@@ -1482,14 +1541,14 @@ fn a_search_duplicates_marks_reach_the_kept_states_descendants_and_every_search_
         std::slice::from_ref(&case),
         "{response:#}"
     );
-    assert_eq!(run_marks(&response), [letter_case()], "{response:#}");
+    assert_eq!(run_marks(&response), [tie()], "{response:#}");
     // A path search keeps both paths: only those through `a` are marked.
     let paths = serde_json::to_value(backend(&kore).search_paths_kore(search).unwrap()).unwrap();
     let witnesses = paths["witnesses"].as_array().unwrap();
     let mut e = state_marks(witnesses, "Lble'LPar");
     e.sort();
     assert_eq!(e, [BTreeSet::new(), case.clone()], "{paths:#}");
-    assert_eq!(run_marks(&paths), [letter_case()], "{paths:#}");
+    assert_eq!(run_marks(&paths), [tie()], "{paths:#}");
     let target = parse_pattern("VarResult:SortGeneratedTopCell{}").unwrap();
     let pattern = SearchPatternRequest {
         search_type: SearchTypeArg::All,
@@ -1497,7 +1556,7 @@ fn a_search_duplicates_marks_reach_the_kept_states_descendants_and_every_search_
     };
     let matched =
         serde_json::to_value(backend(&kore).search_pattern_kore(pattern.clone()).unwrap()).unwrap();
-    assert_eq!(run_marks(&matched), [letter_case()], "{matched:#}");
+    assert_eq!(run_marks(&matched), [tie()], "{matched:#}");
     // The match of the kept `c(2)` was taken before the duplicate was dropped; it takes the marks
     // its result received since, and so does the match of `e(2)`.
     let matched_states = matched["matches"]
@@ -1517,7 +1576,7 @@ fn a_search_duplicates_marks_reach_the_kept_states_descendants_and_every_search_
         serde_json::to_value(backend(&kore).search_pattern_paths_kore(pattern).unwrap()).unwrap();
     assert_eq!(
         run_marks(&matched_paths),
-        [letter_case()],
+        [tie()],
         "{matched_paths:#}"
     );
 }
@@ -1525,10 +1584,10 @@ fn a_search_duplicates_marks_reach_the_kept_states_descendants_and_every_search_
 const PATTERN_EXISTENTIAL: &str = r#"
 module MAIN
   imports INT
-  imports STRING
-  syntax Pgm ::= go(Int) | c(Int) | t(Int)
+  imports FLOAT
+  syntax Pgm ::= go(Float) | c(Int) | t(Int)
   configuration <k> $PGM:Pgm </k>
-  rule [g1]: go(N) => t(lengthString(Base2String(N, 16)))
+  rule [g1]: go(F) => t(Float2Int(F))
   rule [t]: t(N) => c(N)
   rule [g2]: go(_) => c(?X) ensures ?X ==Int 2
 endmodule
@@ -1537,13 +1596,13 @@ endmodule
 /// Two distinct search states can have one solution: `g2` gives `c(?X)` with `?X` equal to 2,
 /// whose state differs from the `c(2)` that `g1` and `t` give by its constraint on the minted
 /// variable, and a target that names only the term matches both with the same bindings. The
-/// graph search keeps both, the unmarked one at depth 1 and the one that read the letter case
-/// of `ff` at depth 2. The pattern search keeps the first match for the solution, and it carries
-/// the mark of the dropped one.
+/// graph search keeps both, the unmarked one at depth 1 and the one that read the rounding of
+/// the tie 2.5 at depth 2. The pattern search keeps the first match for the solution, and it
+/// carries the mark of the dropped one.
 #[test]
 fn a_pattern_match_dropped_as_the_same_solution_gives_its_marks_to_the_kept_match() {
-    let (kore, initial) = compile(PATTERN_EXISTENTIAL, "go(255)");
-    let case = BTreeSet::from([letter_case()]);
+    let (kore, initial) = compile(PATTERN_EXISTENTIAL, "go(2.5)");
+    let case = BTreeSet::from([tie()]);
     let search = SearchRequest {
         search_type: SearchTypeArg::All,
         ..SearchRequest::new(initial.clone())
@@ -1584,19 +1643,23 @@ fn a_pattern_match_dropped_as_the_same_solution_gives_its_marks_to_the_kept_matc
 const SEARCH_END: &str = r#"
 module MAIN
   imports INT
-  imports STRING
-  syntax Pgm ::= go(Int) | c(Int)
+  imports FLOAT
+  syntax Pgm ::= go(Float) | c(Int)
   configuration <k> $PGM:Pgm </k>
-  rule go(N) => c(lengthString(Base2String(N, 16)))
+  rule go(F) => c(0) requires Float2Int(F) ==Int 2
 endmodule
 "#;
 
 /// With one result allowed, the search stops at the initial state, and whether it ends
-/// `exhausted` or at its result bound rests on that state's step, which reads the letter case:
-/// the result is unmarked (its path read nothing), and the search's list names the mark.
+/// `exhausted` or at its result bound rests on that state's step, which reads the tie's
+/// rounding: k-rust rounds 2.5 to 2 and the step applies, while in the model that rounds it to 3
+/// the state has no successor. The result is unmarked (its path read nothing), and the search's
+/// list names the mark. (`Float2Int` is `total`, so the step's existence must rest on a
+/// condition: a right-hand side `c(Float2Int(F))` is defined in every model and reads nothing
+/// there.)
 #[test]
 fn the_end_of_a_bounded_search_rests_on_its_list() {
-    let (kore, initial) = compile(SEARCH_END, "go(255)");
+    let (kore, initial) = compile(SEARCH_END, "go(2.5)");
     let response = serde_json::to_value(
         backend(&kore)
             .search_kore(SearchRequest {
@@ -1613,7 +1676,7 @@ fn the_end_of_a_bounded_search_rests_on_its_list() {
         [BTreeSet::new()],
         "{response:#}"
     );
-    assert_eq!(run_marks(&response), [letter_case()], "{response:#}");
+    assert_eq!(run_marks(&response), [tie()], "{response:#}");
 }
 
 const PLAIN: &str = r#"
@@ -2529,25 +2592,26 @@ mod backend_runs {
     const LOOP: &str = r#"
 module MAIN
   imports INT
-  imports STRING
-  syntax Pgm ::= loop(Int, Int) | done(Int)
+  imports FLOAT
+  syntax Pgm ::= loop(Int, Float) | done(Int)
   configuration <k> $PGM:Pgm </k>
-  rule [hit]: loop(N, B) => done(N) requires Base2String(B, 16) ==String "A"
-  rule loop(N, B) => loop(N -Int 1, B) requires N >Int 0 [priority(60)]
+  rule [hit]: loop(N, F) => done(N) requires Float2Int(F) ==Int 3
+  rule loop(N, F) => loop(N -Int 1, F) requires N >Int 0 [priority(60)]
   rule loop(0, _) => done(0) [priority(60)]
 endmodule
 "#;
 
     /// The sequential step keeps one refutation memo for the run, shared by its initial
-    /// patterns. `hit`'s condition is refuted through the letter case of 10 (k-rust's `a`) on
-    /// the first pattern; a memo that stored that refutation would answer the second pattern's
-    /// attempt without reading the case, and that path's leaf would carry no mark. A refutation
-    /// that read an open value is not stored, so every leaf is marked. (Moved: the condition read
-    /// the listing of `keys_list`, the mark `order`, now the open point collection-member-order,
-    /// kk:t451-collection-member-order.)
+    /// patterns. `hit`'s condition is refuted through the rounding of the tie 2.5 (k-rust's 2)
+    /// on the first pattern; a memo that stored that refutation would answer the second
+    /// pattern's attempt without reading the rounding, and that path's leaf would carry no mark.
+    /// A refutation that read an open value is not stored, so every leaf is marked. (Moved: the
+    /// condition read the letter case of `Base2String`, the mark `letter-case`, now the open
+    /// point base2string-letter-case, and before that the listing of `keys_list`, the mark
+    /// `order`, now the open point collection-member-order, kk:t451-collection-member-order.)
     #[test]
     fn a_refutation_that_read_an_open_value_is_not_reused_without_its_mark() {
-        let (kore, initial) = compile(LOOP, "loop(2, 10)");
+        let (kore, initial) = compile(LOOP, "loop(2, 2.5)");
         let (mut backend, pattern) = internal(&kore, &initial);
         let definition = backend.select_definition(None).unwrap();
         let result = execute_disjunction_with_solver_and_observer(
