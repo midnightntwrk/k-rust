@@ -1,0 +1,2 @@
+=== 010 ordinalOf(aĀb) (exit 0) ===
+warning: execution ended with no successor at depth 1: rule 2cea936e10de635785d8816d4fc2fac4bbec91cdfe2308221470e541fe2103a8 applied with an undefined result; refuted obligation \ceil{SortInt{}, SortGeneratedTopCell{}}(LblordChar'LParUndsRParUnds'STRING-COMMON'Unds'Int'Unds'String{}(\dv{SortString{}}("a\u0100b")))

@@ -71,7 +71,7 @@ macro_rules! usage_line {
          coverage FLOW.toml [--tier 1|2] [--depth N] [--verify] [--lock FILE [--locked]] \
          [--cache DIR] [--output json|text|verdicts] | kink-flow run \
          FLOW.toml MUTATIONS [--only ID]... [--verify] \
-         [--full] [--lock FILE [--locked]] [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] \
+         [--full [--program ID]... [--programs-from SUMMARY]] [--lock FILE [--locked]] [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] \
          [--no-memo] [--progress] [--cache DIR] [--output json|verdicts] | kink-flow report \
          FLOW.toml [--cache DIR] [--output json|verdicts] | kink-flow query FLOW.toml [PATTERNS.toml] \
          [--only ID]... [--verify] [--full] [--lock FILE [--locked]] [--no-explain] [--cache DIR] | kink-flow fuzz FLOW.toml \
@@ -705,6 +705,17 @@ const RUN_OPTIONS: &[VerbOption] = &[
         "run every comparable program on every mutation, and list every killer (killed_by)",
     ),
     option(
+        "--program ID",
+        "with --full: run the mutants on this program only (repeatable); every baseline still \
+         runs, each recorded cell is the one a full run records, a mutation none of them kills is \
+         not-killed-on-selection, and the lock is read, never written",
+    ),
+    option(
+        "--programs-from SUMMARY",
+        "with --full: also run the mutants on each program a saved compare --summary document \
+         lists under its unexplained and open differences, the cells compare --explain lacks",
+    ),
+    option(
         "--lock FILE",
         "the killer record: try each mutation's recorded killer first, and rewrite FILE after a \
          run that judged the whole list",
@@ -1124,9 +1135,10 @@ impl Verb {
                  [--locked]] [--cache DIR] [--output json|text|verdicts]"
             }
             Self::Run => {
-                "run FLOW.toml MUTATIONS [--only ID]... [--verify] [--full] [--lock FILE \
-                 [--locked]] [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] \
-                 [--no-memo] [--progress] [--cache DIR] [--output json|verdicts]"
+                "run FLOW.toml MUTATIONS [--only ID]... [--verify] [--full [--program ID]... \
+                 [--programs-from SUMMARY]] [--lock FILE [--locked]] [--compile-workers N] [--jobs \
+                 N|auto [--memory-reserve GIB]] [--no-memo] [--progress] [--cache DIR] [--output \
+                 json|verdicts]"
             }
             Self::Report => "report FLOW.toml [--cache DIR] [--output json|verdicts]",
             Self::Query => {
@@ -2859,6 +2871,18 @@ fn run_options(args: &[String]) -> Result<(RunOptions, RunMode, OutputFormat, bo
                     options.only.push(id.clone());
                 }
             }
+            "--program" => {
+                let id = args.next().ok_or("--program needs a program id")?;
+                if !options.programs.contains(id) {
+                    options.programs.push(id.clone());
+                }
+            }
+            "--programs-from" if options.programs_from.is_none() => {
+                let file = args
+                    .next()
+                    .ok_or("--programs-from needs a summary document")?;
+                options.programs_from = Some(PathBuf::from(file));
+            }
             "--cache" if options.cache.is_none() => {
                 let directory = args.next().ok_or("--cache needs a directory")?;
                 options.cache = Some(PathBuf::from(directory));
@@ -2883,6 +2907,19 @@ fn run_options(args: &[String]) -> Result<(RunOptions, RunMode, OutputFormat, bo
         return Err(
             "--memory-reserve is the memory --jobs keeps free between jobs: give --jobs".to_owned(),
         );
+    }
+    // A selection of programs: the cells of `run --full`, never re-proved or locked; a summary
+    // that does not read is a usage error here, an id that names no program of the corpus one
+    // the run refuses once the manifest is read (`search::program_selection`).
+    if options.selects_programs() {
+        if let Some(conflict) =
+            crate::search::selection_conflict(options.schedule, mode, options.locked)
+        {
+            return Err(conflict.to_owned());
+        }
+        if let Some(path) = &options.programs_from {
+            crate::compare::summary::selected_programs(path)?;
+        }
     }
     Ok((options, mode, output.unwrap_or_default(), progress))
 }

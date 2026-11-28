@@ -1650,6 +1650,22 @@ fn last_run(
         ));
         return json!({"found": true, "current": false});
     }
+    // A run restricted to named programs (`run --full --program`, `--programs-from`) judged the
+    // mutants on those programs alone: a status it gives (`not-killed-on-selection`, and an
+    // `unknown` or `timeout` of the selection) says nothing of the corpus's other programs.
+    if !document["programs_selected"].is_null() {
+        warnings.push(warning(
+            "stale-run-document",
+            format!(
+                "the last run document is of a run restricted to named programs \
+                 (`programs_selected`), so its statuses and witnesses are of those programs \
+                 alone: run `{}` again without --program or --programs-from for the mutation's \
+                 witnesses",
+                spelling.verb(Verb::Run)
+            ),
+        ));
+        return json!({"found": true, "current": false});
+    }
     // The corpus's programs as `run` keys them: each id with its program digest, null for a
     // program whose inputs are refused (as its row's).
     let corpus = manifest
