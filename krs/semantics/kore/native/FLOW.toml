@@ -336,12 +336,20 @@ identity = { files = ["adapters/reference-k-kore-k.mts", "reference-k.pin", "kor
 answers = "answers/"
 views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
 
-# L2, reference K run directly (adapters/reference-k-direct.mts): a case's kompiled definition.kore
-# run by the pinned Haskell backend from the reference's own initialization of PGM, no kore.k in
-# between, its finals written as kore.k's answer cell (adapters/finals-answer.mts). Its identity is
-# the two adapter files, the pin, and kore-syntax.k, whose grammar reads each final at KorePattern
-# (through KORE_K_KRUST_DEFINITION), so the answer's text is a function of it; kore.k's own
-# sentences do not enter the answer. time_ms is 300000: a reference run of a kompiled case takes
+# L2, reference K run directly (adapters/reference-k-direct.mts): a program's KORE text (a case's
+# kompiled definition.kore, or a native text) run by the pinned Haskell backend, no kore.k in
+# between, its finals written as kore.k's answer cell (adapters/finals-answer.mts). The server is
+# the plain kore-rpc (not the booster, whose loader requires every symbol to be declared a
+# constructor or a function), and the start is that server's simplify of PGM. DEF reaches the
+# server and kore-exec after two rewrites of its form that keep its meaning (a8, 2026-11-29): each
+# rewrite side φ written \and{S}(\top{S}(), φ), and hasDomainValues{}() on each sort declaration
+# that carries hook{}(..), never on a hookless sort; a final's `metrics` counts them. The binding
+# (KORE_K_BINDING) makes both rewrites and reads every term. Its identity is the two adapter files,
+# the pin, kore-syntax.k, whose grammar reads each final at KorePattern (through
+# KORE_K_KRUST_DEFINITION), so the answer's text is a function of it, and `env` KORE_K_BINDING,
+# whose file kink digests (as krust-direct's row does), so a rebuilt binding is another build of the
+# leg and its answers are asked again; kore.k's own sentences do not enter the answer. time_ms is
+# 300000: a reference run of a kompiled case takes
 # minutes. It is given the inputs as every implementation here is: DEF is the text the
 # case document's `$file` names (tools/expect.ts), which the adapter writes to its own temporary
 # directory. Its pair claim with reference-k-kore-k is the [[check]] l2-agrees-with-l1 below.
@@ -351,7 +359,7 @@ command = ["bun", "adapters/reference-k-direct.mts"]
 given = "inputs"
 time_ms = 300000
 memory_mb = 16384
-identity = { files = ["adapters/reference-k-direct.mts", "adapters/finals-answer.mts", "reference-k.pin", "kore-syntax.k"] }
+identity = { files = ["adapters/reference-k-direct.mts", "adapters/finals-answer.mts", "reference-k.pin", "kore-syntax.k"], env = ["KORE_K_BINDING"] }
 answers = "answers-l2/"
 views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
 

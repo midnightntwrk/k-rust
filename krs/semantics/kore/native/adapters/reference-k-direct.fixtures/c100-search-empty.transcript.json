@@ -100,5 +100,17 @@
    "output": "\\bottom{SortGeneratedTopCell{}}()\n",
    "stderr": ""
   }
+ },
+ {
+  "call": "execute",
+  "args": {
+   "maxDepth": 1
+  },
+  "reply": {
+   "result": {
+    "reason": "depth-bound",
+    "depth": 1
+   }
+  }
  }
 ]
