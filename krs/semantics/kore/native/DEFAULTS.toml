@@ -334,6 +334,33 @@ point = "neg-zero"
 reading = "kk:t143-float-special-operands/neg-zero#neg-flip-zero"
 labels = ["KORE-NATIVE.t143-neg-flip-zero"]
 
+# FLOAT4 (kore.k, FLOATSLICE, fI2fBy): Int2Float at an integer that is no datum of the format is the
+# host's, nearest with ties to even, a departure on an implementation's alternative (the entry holds
+# it as a [[note]]). Alternative: the text's rest, t142-rest-taken (the residual), killed by
+# native/controls/c327-floatslice-t142-int2float-inexact. down and up are probe mutants, not written.
+[[default]]
+entry = "kk:t142-float-inexact-rounding"
+parameter = "float-inexact-conversion"
+reading = "kk:t142-float-inexact-rounding#nearest-even"
+labels = ["KORE-NATIVE.t142-inexact-conversion-nearest-even"]
+
+# FLOAT4 (kore.k, FLOATSLICE, fNoPoint and fPointFrac): t90's point literal-forms by its policy
+# either-form-value: productions at a mantissa with no decimal point (1e3 is 1000), prose-form at a
+# sign before a mantissa with no integer part (-.5 is -1/2). prose-form's third pick, no value at a
+# field of 0, is not computed: kore.k carries no \dv that denotes nothing, so a field of 0 answers
+# KK-WAVE0-S2-FLOAT-FORM. Alternatives, each one reading alone: prose-form,
+# t90-literal-forms-prose-form-taken (c502); productions, t90-literal-forms-productions-taken (c503).
+[[default]]
+entry = "kk:t90-float-literal-forms"
+parameter = "float-literal-forms"
+point = "literal-forms"
+policy = "either-form-value"
+picks = ["productions", "prose-form"]
+labels = ["KORE-NATIVE.t90-literal-forms-productions", "KORE-NATIVE.t90-literal-forms-prose-form"]
+[default.controls]
+productions = ["c502-floatslice-t90-no-point"]
+prose-form = ["c503-floatslice-t90-signed-fraction"]
+
 # FLOATSLICE, increment 2 (kore.k, FLOATSLICE, fField): maxValueFloat and Int2Float at a precision or
 # an exponent width not positive have no value. Alternatives: some-value, t442-some-value-taken; rest
 # (and productions and prose-form, each "as rest leaves it"), t442-rest-taken; both killed by

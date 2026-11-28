@@ -1504,12 +1504,36 @@ misunderstanding = "A Float literal past its format's range is built on the host
   replace = '''rule fNum(fcRange, Neg, D, X, N, M) => fVal(fBuild(Neg, D, X, N, M))'''
 
 [[mutation]]
-id = "float-int2float-inexact-host-read"
-misunderstanding = "Int2Float at an integer that is no datum of the format is handed to the host, whose rounding (nearest-even) is taken as the value, against kk:t142-float-inexact-rounding: no sentence names a direction of rounding (readings down, up, rest). The edit is at fI2fBy's rule for an integer that is no datum (kore.k, FLOATSLICE). native/controls/c327-floatslice-t142-int2float-inexact kills it: i2f(16777217, 24, 8) answers KK-WAVE0-S2-FLOAT-INEXACT as due; taken, the c-term of the host's 2^24"
+id = "t142-rest-taken"
+misunderstanding = "kk:t142-float-inexact-rounding's reading rest is taken, the text's own column: Int2Float at an integer that is no datum of the format is some Float or none per interpretation, so the application stays a residual of unknown definedness, against the registry's decided departure (parameter float-inexact-conversion, default nearest-even, an implementation's alternative). The edit is at the rule t142-inexact-conversion-nearest-even (kore.k, FLOATSLICE, fI2fBy). native/controls/c327-floatslice-t142-int2float-inexact kills it: i2f(16777217, 24, 8) is 2^24 under the default, the even of the tie 2^24 and 2^24 + 2; taken, the residual i2f(16777217, 24, 8). down and up, which no implementation shows, are probe mutants not written yet"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule fI2fBy(C, _, _, _) => hTicket(ticketFloatInexact()) requires C =/=K fcExact'''
-  replace = '''rule fI2fBy(C, I, P, E) => hFloat(Int2Float(I, P, E)) requires C =/=K fcExact'''
+  find = '''rule [t142-inexact-conversion-nearest-even]: fI2fBy(C, I, P, E) => hFloat(Int2Float(I, P, E)) requires C =/=K fcExact'''
+  replace = '''rule [t142-inexact-conversion-nearest-even]: fI2fBy(C, _, _, _) => hRest requires C =/=K fcExact'''
+
+[[mutation]]
+id = "t90-literal-forms-prose-form-taken"
+misunderstanding = "kk:t90-float-literal-forms's reading prose-form is taken alone at its point literal-forms: a mantissa with no decimal point (1e3, digits alone), which only the productions admit, is no literal, against the registry's decided policy (parameter float-literal-forms, either-form-value, picks productions and prose-form: at a string of one form only, the reading under which it has a stated value). The edit is at the rule t90-literal-forms-productions (kore.k, FLOATSLICE, fNoPoint). native/controls/c502-floatslice-t90-no-point kills it: abs(1e3) is 1000 in binary64 under the policy; taken, KK-WAVE0-S2-HOOK-LIT"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t90-literal-forms-productions]: fNoPoint(true, Neg, Mn, X, N, M) => fDec(Neg, String2Int(Mn), fExp(X), N, M)'''
+  replace = '''rule [t90-literal-forms-productions]: fNoPoint(true, _, _, _, _, _) => dvLitNone'''
+
+[[mutation]]
+id = "t90-literal-forms-productions-taken"
+misunderstanding = "kk:t90-float-literal-forms's reading productions is taken alone at its point literal-forms: a sign before a mantissa with no integer part (+.5, -.5), which only the prose's form admits, is no literal, against the registry's decided policy (parameter float-literal-forms, either-form-value, picks productions and prose-form). The edit is at the rule t90-literal-forms-prose-form (kore.k, FLOATSLICE, fPointFrac). native/controls/c503-floatslice-t90-signed-fraction kills it: abs(-.5) is 1/2 in binary64 under the policy; taken, KK-WAVE0-S2-HOOK-LIT"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t90-literal-forms-prose-form]: fPointFrac(true, true, Neg, F, X, N, M) => fDec(Neg, String2Int(F), fExp(X) -Int lengthString(F), N, M)'''
+  replace = '''rule [t90-literal-forms-prose-form]: fPointFrac(true, true, _, _, _, _, _) => dvLitNone'''
+
+[[mutation]]
+id = "float-literal-underflow-range-taken"
+misunderstanding = "A Float literal whose rational is below half its format's least datum is answered as past the range (KK-WAVE0-S2-FLOAT-RANGE), against kk:t90-float-literal-forms (2): the literal sentence rounds it to the nearest value of the format (domains.md:1481-1483), which is 0, and t90's out-of-range point is above the largest value only (registry row float-literal-above-range: below the smallest subnormal the text gives 0). The edit is at fClassBelow's rule for such a rational (kore.k, FLOATSLICE). native/controls/c504-floatslice-literal-underflow kills it: abs(1.0e-50f) is binary32's positive zero, 0.0p24x8; taken, KK-WAVE0-S2-FLOAT-RANGE"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fClassBelow(true, _, _, _, _) => fcZero'''
+  replace = '''rule fClassBelow(true, _, _, _, _) => fcRange'''
 
 [[mutation]]
 id = "t440-unconstrained-taken"
