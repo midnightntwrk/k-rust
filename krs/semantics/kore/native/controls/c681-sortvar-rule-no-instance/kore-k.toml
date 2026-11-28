@@ -1,0 +1,22 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c681-sortvar-rule-no-instance.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: sorts SortS{} and SortBox{X}, a constant a of SortS{} stated to denote one element, and
+#   one rewrite axiom with the sort variable X, axiom{X} \rewrites{SortBox{X}}(V:SortBox{X},
+#   V:SortBox{X}). The start is a.
+#   The end. A rewrite axiom with sort parameters stands for its instances, each at its own sort
+#   (kk:t02-step-successors [ruling]). Every instance of this one is of a sort SortBox{S}, and no such
+#   sort is SortS{}, so no instance is a rule of the start's sort: none competes at SortS{} or steps an
+#   element of it (t02 (2)). No rule applies to a, so a is final (kk:t06-final-configuration). The end
+#   is {a}.
+
+[inputs]
+DEF = { "$file" = "c681-sortvar-rule-no-instance.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C681-SORTVAR-RULE-NO-INSTANCE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

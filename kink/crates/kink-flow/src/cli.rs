@@ -84,7 +84,9 @@ macro_rules! usage_line {
          ([[patterns]]) | kink-flow compare FLOW.toml [--only NAME]... [--lock FILE \
          [--locked]] [--jobs N|auto [--memory-reserve GIB]] [--cache DIR] [--explain \
          [--mutations MUTATIONS]] [--output json|text|verdicts] | kink-flow compare FLOW.toml \
-         --summary DOCUMENT [--output json|text] | kink-flow prune FLOW.toml \
+         --summary DOCUMENT [--output json|text] | kink-flow compare FLOW.toml --fill [--only \
+         NAME]... [--jobs N|auto [--memory-reserve GIB]] [--cache DIR] [--output json|text] | \
+         kink-flow prune FLOW.toml \
          (MUTATIONS [PATTERNS.toml] | [FLOW.toml]...) [--full] [--lock FILE] \
          [--compile-workers N] [--progress] [--cache DIR] [--output json|text] | kink-flow admit FLOW.toml FILE... [--found-by TEXT] \
          [--reason TEXT] [--cache DIR] [--mutations MUTATIONS [--lock FILE] [--only ID]...] \
@@ -904,6 +906,15 @@ const COMPARE_OPTIONS: &[VerbOption] = &[
          --output json (json or text; per leg and check, its verdicts and, made with \
          --explain, its differences by explanation); a --lock is read for nothing",
     ),
+    option(
+        "--fill",
+        "run each selected implementation's requests and keep its answers (its committed \
+         records and the cache) as compare keeps them, running no baseline of the definition \
+         and judging nothing: per implementation, the runs made, the answers already kept, the \
+         programs not asked and the failures (json or text); an implementation whose requests \
+         rest on a run of the definition (given start, a trace view, or in no [[check]] with \
+         two implementation subjects) is refused; a --lock is read for nothing",
+    ),
 ];
 
 const ADMIT_OPTIONS: &[VerbOption] = &[
@@ -1134,7 +1145,8 @@ impl Verb {
                 "compare FLOW.toml [--only NAME]... [--lock FILE [--locked]] [--jobs N|auto \
                  [--memory-reserve GIB]] [--cache DIR] [--explain [--mutations MUTATIONS]] \
                  [--output json|text|verdicts] | kink-flow compare FLOW.toml --summary DOCUMENT \
-                 [--output json|text]"
+                 [--output json|text] | kink-flow compare FLOW.toml --fill [--only NAME]... \
+                 [--jobs N|auto [--memory-reserve GIB]] [--cache DIR] [--output json|text]"
             }
             Self::Prune => {
                 "prune FLOW.toml (MUTATIONS [PATTERNS.toml] | [FLOW.toml]...) [--full] [--lock \
@@ -2049,6 +2061,13 @@ pub fn run_command(
         FlowCommand::Fuzz { templates, request } => {
             fuzz_command(manifest, templates, request, front)
         }
+        FlowCommand::Compare { options, .. } if options.fill => crate::compare::fill::command(
+            manifest,
+            options,
+            front
+                .implementations
+                .map(|vocabulary| vocabulary as &dyn crate::compare::Vocabulary),
+        ),
         FlowCommand::Compare { options, .. } => {
             let document = crate::compare::command(
                 manifest,
@@ -2984,6 +3003,7 @@ fn compare_options(
                 let document = args.next().ok_or("--summary needs a compare document")?;
                 options.summary = Some(PathBuf::from(document));
             }
+            "--fill" if !options.fill => options.fill = true,
             "--output" if output.is_none() => {
                 let value = args.next().ok_or("--output needs json, text or verdicts")?;
                 output = Some(match value.as_str() {
@@ -3023,6 +3043,30 @@ fn compare_options(
             return Err(
                 "--summary prints the summary as json or text: a verdicts rendering is of the \
                  compare document itself"
+                    .to_owned(),
+            );
+        }
+    }
+    // A fill keeps answers and judges nothing, so it takes no option of a judgement. `--lock` is
+    // accepted and read for nothing, as under `--summary`: a front end names the corpus record by
+    // default (`krs kink compare`).
+    if options.fill {
+        let judging = [
+            ("--summary", options.summary.is_some()),
+            ("--locked", options.locked),
+            ("--explain", options.explain),
+            ("--mutations", options.mutations.is_some()),
+        ];
+        if let Some((flag, _)) = judging.iter().find(|(_, given)| *given) {
+            return Err(format!(
+                "--fill keeps the implementations' answers and judges nothing: {flag} is an \
+                 option of a comparison"
+            ));
+        }
+        if output == Some(OutputFormat::Verdicts) {
+            return Err(
+                "--fill prints what it ran and kept as json or text: a verdicts rendering is of \
+                 a compare document"
                     .to_owned(),
             );
         }
@@ -3101,6 +3145,8 @@ pub fn text(document: &Value) -> Result<String, String> {
         crate::compare::text(document)
     } else if document["schema"] == crate::compare::summary::SUMMARY_SCHEMA {
         crate::compare::summary::text(document)
+    } else if document["schema"] == crate::compare::fill::FILL_SCHEMA {
+        crate::compare::fill::text(document)
     } else if document["schema"] == crate::accept::ACCEPT_SCHEMA {
         crate::accept::text(document)
     } else {

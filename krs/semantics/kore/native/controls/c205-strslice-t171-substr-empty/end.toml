@@ -12,16 +12,18 @@ No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)): T is String's
 by their sort hooks, and sub passes t405 (2)'s test at the sorts K's text states STRING.substr at,
 (String, Int, Int) : String (domains.md:1758).
 The value of sub("abc", 1, 1). startIndex equals endIndex, at 1, inside the string of length 3:
-kk:t171-substr-empty-range's point, unsettled, its readings empty-range (the value is "") and rest
-(the symbol is total, the value is one string no sentence names). Its edge empty ranges, (0, 0) and
-(3, 3) here, are "" under every reading (its reason; c208), but (1, 1) is no edge: no library
-equation reaches it, and the readings part there. They give different ends at go's step: {c("")}
-under empty-range; under rest a c-term at a string no sentence names. So the point is open, and no
-registry row decides it: kore.k answers the point's ticket, KK-WAVE0-S2-SUBSTR-EMPTY, the interim of
-that open end (kore.k section 11, STRSLICE).
-What this control tells. Under empty-range the end is {c("")}; under rest kore.k, which carries no
-value no sentence names, answers KK-WAVE0-S2-STR-UNNAMED. Neither is the point's ticket.
+kk:t171-substr-empty-range's point, unsettled, its readings empty-range (the value is ""),
+prose-holds (no value inside the string) and rest (the symbol is total, the value is one string no
+sentence names). Its edge empty ranges, (0, 0) and (3, 3) here, are "" under every reading (its
+reason; c208), but (1, 1) is no edge: no library equation reaches it, and the readings part there.
+The registry decides the point: row substr-empty-range-inside, default empty-range (kcore/
+open-points.toml), which kore.k computes ([t171-substr-empty-range], kore.k section 11, STRSLICE).
+So sub("abc", 1, 1) is "", go's rule applies at go (no requires) and gives c(""), a c-term no rule
+rewrites: the end is {c("")} (kk:t06-final-configuration).
+What this control tells. t171-prose-holds-taken gives sub("abc", 1, 1) no value, so go's rule
+gives no successor under t03's decided default applied-blocks, {}; t171-rest-taken answers
+KK-WAVE0-S2-STR-UNNAMED, kore.k carrying no value no sentence names. Neither is {c("")}.
 '''
 
 [[end]]
-unsupported = "KK-WAVE0-S2-SUBSTR-EMPTY"
+finals = ['Lblc{}(\dv{SortT{}}(""))']

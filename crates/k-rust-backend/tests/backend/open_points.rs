@@ -928,6 +928,9 @@ fn the_blocked_rows_are_exactly_the_known_ones() {
             "requires-of-several-values-or",
             "requires-predicate-at-bool",
             "float-literal-above-range",
+            // Recorded nowhere on main, exposed by KK-REG release 12; ticket
+            // krust-constructor-attribute-sites.
+            "constructor-terms-finite",
         ]
     );
 }
