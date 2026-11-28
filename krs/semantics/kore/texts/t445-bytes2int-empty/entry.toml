@@ -86,3 +86,6 @@ parameter = "bytes-to-int-empty"
 reading = "zero"
 decided_by = "KCore"
 reason = "Zero is the reading under which Bytes2Int's representation sentence (domains.md:2059-2063) reaches .Bytes, as at int-to-bytes-unsigned-negative, int-pow-negative and mint-division-by-zero: the default is the reading under which a K sentence states something at the point. The round-trip sentence and the library's equation at 0 (2074-2077, 2250-2251), both of Int2BytesNoLen's production, agree with it and are evidence only. Both readings have models; the default names a hypothesis and discharges nothing."
+
+[rules]
+hook = ["BYTES.bytes2int"]

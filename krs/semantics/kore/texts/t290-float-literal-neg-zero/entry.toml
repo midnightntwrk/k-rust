@@ -80,3 +80,6 @@ parameter = "float-zero-literal-sign"
 reading = "written-sign"
 decided_by = "KCore"
 reason = "Rule 2, measured. In LLVM (crates/k-rust/tests/fixtures/reference/hooks/evidence-zero-sign.llvm.out, cases 01-04 and 09-10 of evidence-zero-sign.k) (-0.0) -Float 0.0 and (-0.0) +Float (-0.0) are -0.0 with signFloat true, and 0.0 -Float (-0.0) and 0.0 +Float (-0.0) are +0.0 with signFloat false, at binary64 and at binary32 (-0.0f, 0.0f) [measured]; under round-to-nearest a difference or sum of zeros is negative only where the operands make it so, so the literal -0.0 is the negative zero and 0.0 the positive one. The static literal is mpfr_set_str of the written text, sign included (llvm-backend lib/codegen/CreateStaticTerm.cpp:242-244) [source]. The Haskell backend has no FLOAT evaluator [source]. written-sign is that sense; rest is the reading of the text's silence alone. A default names a hypothesis; it discharges nothing."
+
+[rules]
+hook = ["FLOAT.Float"]

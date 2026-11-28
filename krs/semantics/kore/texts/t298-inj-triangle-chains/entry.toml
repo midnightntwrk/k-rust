@@ -132,3 +132,6 @@ text = "kompile writes the prelude, with the triangle's sort variables unrestric
 [[note]]
 implementation = "haskell"
 text = "Two documents beside kore-syntax.md are evidence only, since neither is a source of the schema. docs/attributes.md:120-123 says simplification evaluations are not part of the semantics. docs/injections/injections.tex proposes the composition axiom with unrestricted sort variables (its item 4) and calls the proposal aggressive. Its margin notes say that the transitivity of injections makes sense on the legal sort instances only, and that injections describe the subsort partial order."
+
+[rules]
+attribute = ["sortInjection"]
